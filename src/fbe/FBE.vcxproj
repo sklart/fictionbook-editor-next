@@ -391,6 +391,10 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClCompile Include="table\TableStructuralEditor.cpp" />
     <ClCompile Include="FindResultsPane.cpp" />
     <ClCompile Include="Fb2QualityChecker.cpp" />
+    <ClCompile Include="fb2-operations\Fb2Operations.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
+    <ClCompile Include="fb2-operations\Fb2OperationOutput.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
+    <ClCompile Include="fb2-operations\Fb2OperationsDialog.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
+    <ClCompile Include="fb2-operations\Fb2OperationsCommand.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="GLLogo.cpp" />
     <ClCompile Include="ImageImport.cpp" />
     <ClCompile Include="image\ImageDocumentInserter.cpp" />
@@ -663,6 +667,9 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="settings\ui\SettingsWordsDlg.h" />
     <ClInclude Include="Speller.h" />
     <ClInclude Include="Fb2QualityChecker.h" />
+    <ClInclude Include="fb2-operations\Fb2Operations.h" />
+    <ClInclude Include="fb2-operations\Fb2OperationOutput.h" />
+    <ClInclude Include="fb2-operations\Fb2OperationsDialog.h" />
     <ClInclude Include="SpellText.h" />
     <ClInclude Include="CustomDictionaryIO.h" />
     <ClInclude Include="Splitter.h" />
@@ -698,6 +705,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="extras\http_download.h" />
     <ClInclude Include="extras\SHA256.h" />
     <ClInclude Include="testing\RuntimeTestScenarios.inl" />
+    <ClInclude Include="testing\RuntimeTestFb2Operations.inl" />
     <ClInclude Include="testing\RuntimeTestScenarioMode.h" />
     <ClInclude Include="testing\RuntimeTestPortableState.inl" />
     <ClInclude Include="testing\PluginOptionsDialogProbe.h" />
@@ -731,6 +739,10 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <None Include="res\FBE.ico" />
     <None Include="res\FBE2.ico" />
     <None Include="res\Fb2Quality.ico" />
+    <None Include="res\Fb2Merge.ico" />
+    <None Include="res\Fb2Split.ico" />
+    <None Include="res\icons\fb2-merge.svg" />
+    <None Include="res\icons\fb2-split.svg" />
     <None Include="res\ScriptCard.ico" />
     <None Include="res\insert_column_left.bmp" />
     <None Include="res\insert_column_right.bmp" />

@@ -23,6 +23,8 @@
 #define IDR_EXTRAICONS                  111
 #define IDI_FB2_QUALITY                 299
 #define IDI_SCRIPT_CARD                 16000
+#define IDI_FB2_MERGE                   16001
+#define IDI_FB2_SPLIT                   16002
 #define IDS_HOTKEY_EDIT_ADD_BODY        111
 #define IDS_HOTKEY_EDIT_ADD_EPIGRAPH    112
 #define IDS_HOTKEY_EDIT_ADD_IMAGE       113
@@ -787,6 +789,8 @@
 #define IDS_CTXMENU_PASTE_TEXT           61411
 #define IDS_HOTKEY_EDIT_PASTE_TEXT       61412
 #define IDS_HOTKEY_FILE_CLOSE            61413
+#define IDS_HOTKEY_FILE_MERGE_FB2        61414
+#define IDS_HOTKEY_FILE_SPLIT_FB2        61415
 #define IDC_CREATE_BACKUP_FILE          1128
 #define IDC_FBE_NEXT_SAVING_GROUP       1129
 #define IDC_SHOW_FULL_PATH_IN_WINDOW_TITLE 1130
@@ -848,6 +852,8 @@
 #define ID_FILE_RESTART                       58000
 #define ID_FILE_IMPORT_PLACEHOLDER            58001
 #define ID_FILE_EXPORT_PLACEHOLDER            58002
+#define ID_FILE_MERGE_FB2                     58003
+#define ID_FILE_SPLIT_FB2                     58004
 #define IDC_STATIC_WORDS_NEW_WORD       1626
 #define IDC_ARCHIVE_ENTRY_LIST           1638
 #define IDC_ARCHIVE_ENTRY_MESSAGE        1639
@@ -863,7 +869,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        300
-#define _APS_NEXT_COMMAND_VALUE         58003
+#define _APS_NEXT_COMMAND_VALUE         58005
 #define _APS_NEXT_CONTROL_VALUE         1901
 #define _APS_NEXT_SYMED_VALUE           133
 #endif

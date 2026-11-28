@@ -1,3 +1,115 @@
+if(IsFbeTestScenario(L"fb2-file-icons-runtime") || IsFbeTestScenario(L"fb2-file-icons-restored")) {
+    const bool restored = IsFbeTestScenario(L"fb2-file-icons-restored");
+    bool passed = true;
+    CStringA report;
+    const auto check = [&](const char* name, bool ok) {
+        report.AppendFormat("%s=%d\n", name, ok);
+        passed = passed && ok;
+    };
+    const UINT merge = ID_FILE_MERGE_FB2, split = ID_FILE_SPLIT_FB2;
+    const HMENU fileMenu = ::GetSubMenu(m_MenuBar.GetMenu(), 0);
+    check("file_menu_commands", FindMenuPositionByCommand(fileMenu, merge) >= 0 &&
+        FindMenuPositionByCommand(fileMenu, split) >= 0 && !RequiresOpenDocument(merge) && !RequiresOpenDocument(split));
+    check("tooltips", !GetRuntimeToolbarToolTipText(merge).IsEmpty() && !GetRuntimeToolbarToolTipText(split).IsEmpty());
+    const auto present = [this](UINT command) { return m_CmdToolbar.CommandToIndex(command) >= 0; };
+    if(restored) {
+        check("layout_restored", !present(merge) && present(split));
+    } else {
+        const auto has = [](const TBBUTTONS& buttons, UINT command) {
+            for(int i = 0; i < buttons.GetSize(); ++i)
+                if(buttons[i].idCommand == static_cast<int>(command)) return true;
+            return false;
+        };
+        TBBUTTONS catalog, defaults;
+        check("catalog", GetAvailableButtons(m_CmdToolbar, catalog) && has(catalog, merge) && has(catalog, split));
+        check("defaults", GetDefaultButtons(m_CmdToolbar, defaults) && has(defaults, merge) && !has(defaults, split) &&
+            present(merge) && !present(split));
+        std::vector<PortableToolbarItem> layout;
+        const bool captured = ToolbarLayoutAdapter::Capture(m_CmdToolbar, layout);
+        std::vector<TBBUTTON> available;
+        for(int i = 0; i < catalog.GetSize(); ++i) available.push_back(catalog[i]);
+        const auto apply = [&] {
+            return ToolbarLayoutAdapter::Apply(m_CmdToolbar, layout, available) && UpdateCommandToolbarItems(layout);
+        };
+        PortableToolbarItem added = {};
+        added.command = static_cast<int>(split);
+        layout.push_back(added);
+        check("customize", captured && apply() && present(split));
+        const auto graphics = [this](UINT dpi) {
+            const int expectedSize = UiMetrics::ScaleForDpi(_Settings.GetMainToolbarIconSize(), dpi);
+            if(!RebuildCommandToolbarImages(dpi)) return false;
+            const HIMAGELIST images = m_CmdToolbar.GetImageList();
+            int width = 0, height = 0;
+            if(!::ImageList_GetIconSize(images, &width, &height) || width != expectedSize || height != expectedSize)
+                return false;
+            UpdateFb2FileMenuIcons(m_MenuBar, ATL::_AtlBaseModule.GetModuleInstance(), dpi);
+            int priorImage = -1;
+            std::vector<DWORD> priorPixels;
+            for(const auto& item : kFb2FileCommandImages) {
+                const LRESULT bitmapIndex = m_CmdToolbar.SendMessage(TB_GETBITMAP, item.command);
+                if(bitmapIndex < 0 || bitmapIndex >= ::ImageList_GetImageCount(images) || bitmapIndex == priorImage)
+                    return false;
+                priorImage = static_cast<int>(bitmapIndex);
+                const HBITMAP menuBitmap = ThemeManager::NativeMenuBitmap(item.command);
+                const int size = UiMetrics::ScaleForDpi(16, dpi);
+                DIBSECTION section = {};
+                ::GdiFlush();
+                if(::GetObjectW(menuBitmap, sizeof(section), &section) != sizeof(section) ||
+                    !section.dsBm.bmBits || section.dsBm.bmWidth != size ||
+                    abs(section.dsBmih.biHeight) != size || section.dsBm.bmBitsPixel != 32)
+                    return false;
+                const DWORD* begin = static_cast<const DWORD*>(section.dsBm.bmBits);
+                const std::vector<DWORD> pixels(begin, begin + size * size);
+                const bool visible = std::any_of(pixels.begin(), pixels.end(), [](DWORD value) { return (value >> 24) != 0; });
+                const bool smooth = std::any_of(pixels.begin(), pixels.end(), [](DWORD value) {
+                    const DWORD alpha = value >> 24;
+                    return alpha > 0 && alpha < 255;
+                });
+                if((pixels.front() >> 24) || !visible || !smooth || pixels == priorPixels) return false;
+                priorPixels = pixels;
+            }
+            return true;
+        };
+        const auto exercise = [&](InterfacePalette palette) {
+            if(!ThemeManager::SetNamedPalette(palette)) return false;
+            bool ok = true;
+            for(const int size : {16, 20, 24, 32}) {
+                _Settings.SetMainToolbarIconSize(size);
+                for(const UINT dpi : {96U, 144U, 192U}) ok = graphics(dpi) && ok;
+            }
+            return ok;
+        };
+        const InterfacePalette original = ThemeManager::GetNamedPalette();
+        const int oldSize = _Settings.GetMainToolbarIconSize();
+        check("light_dpi", exercise(INTERFACE_PALETTE_CATPPUCCIN_LATTE));
+        check("dark_dpi", exercise(INTERFACE_PALETTE_GRAPHITE));
+        wchar_t contrastValue[8] = {};
+        const DWORD oldContrast = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_HIGH_CONTRAST", contrastValue, _countof(contrastValue));
+        ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_HIGH_CONTRAST", L"1");
+        ThemeManager::RefreshSystemTheme();
+        check("high_contrast_dpi", ThemeManager::IsHighContrast() && exercise(INTERFACE_PALETTE_GRAPHITE));
+        ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_HIGH_CONTRAST", oldContrast ? contrastValue : nullptr);
+        ThemeManager::RefreshSystemTheme();
+        const DWORD before = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+        bool rebuilt = true;
+        for(int i = 0; i < 12; ++i) rebuilt = graphics(i % 2 ? 96 : 192) && rebuilt;
+        const DWORD after = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+        check("gdi_rebuild", rebuilt && before && after && after <= before + 2);
+        _Settings.SetMainToolbarIconSize(oldSize);
+        ThemeManager::SetNamedPalette(original);
+        check("restore_dpi", graphics(UiMetrics::DpiForWindow(m_hWnd)));
+        layout.erase(std::remove_if(layout.begin(), layout.end(), [merge](const PortableToolbarItem& item) {
+            return item.command == static_cast<int>(merge);
+        }), layout.end());
+        check("layout_saved", apply() && !present(merge) && present(split));
+    }
+    report.AppendFormat("result=%s\n", passed ? "PASS" : "FAIL");
+    DWORD written = 0;
+    output.Write(report, report.GetLength(), &written);
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
 if (IsFbeTestScenario(L"quality-icon-theme-runtime")) {
     const InterfacePalette original = ThemeManager::GetNamedPalette();
     auto draw = [&](bool adapted, bool live) {

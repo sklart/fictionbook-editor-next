@@ -224,7 +224,8 @@ public:
 bool IsHighContrastEnabled()
 {
 	// Test only: exercise palette transitions without changing the user's Windows theme.
-	static const bool controlled = RuntimeTests::IsScenario(L"interface-high-contrast-runtime");
+	static const bool controlled = RuntimeTests::IsScenario(L"interface-high-contrast-runtime") ||
+		RuntimeTests::IsScenario(L"fb2-file-icons-runtime");
 	if(controlled) {
 		wchar_t forced[2] = {};
 		if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_HIGH_CONTRAST", forced, _countof(forced)) == 1 &&

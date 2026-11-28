@@ -52,7 +52,7 @@ public:
         try { files.push_back(file); } catch (...) { ::DeleteFileW(file.temporary.c_str()); throw; }
         return S_OK;
     }
-    HRESULT Commit() {
+    HRESULT Commit(bool allowReplacement = true) {
         // Flush and validate the complete staging set before replacing anything.
         for (auto& file : files) {
             HANDLE handle = ::CreateFileW(file.temporary.c_str(), GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -63,6 +63,7 @@ public:
             if (!closed) return Error();
             const DWORD attributes = ::GetFileAttributesW(file.target.c_str());
             file.existed = attributes != INVALID_FILE_ATTRIBUTES;
+            if (file.existed && !allowReplacement) return HRESULT_FROM_WIN32(ERROR_FILE_EXISTS);
             if (file.existed && (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) return HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED);
             if (file.existed) { const HRESULT backup = Temporary(file.target, file.backup); if (FAILED(backup)) return backup; }
         }

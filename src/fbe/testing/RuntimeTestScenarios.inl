@@ -8,6 +8,8 @@
 #include "TreeMarkerProbe.h"
 #include "../../common/ModernFileDialog.h"
 #include "../../common/DeploymentContext.h"
+#include "../fb2-operations/Fb2OperationOutput.h"
+#include "../fb2-operations/Fb2OperationsDialog.h"
 #include "RuntimeTestPortableState.inl"
 
 // The adapter stays in the editor translation unit. The shared standalone
@@ -216,7 +218,8 @@ LRESULT CMainFrame::OnSourceMemoryBenchmark(UINT message, WPARAM wparam, LPARAM 
         if (FAILED(output.Create(AU::_ARGS.source_memory_benchmark_path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS))) return 0;
         return RunSettingsDialogRuntime(output);
     }
-    if (RuntimeTests::IsScenario(L"ui-defects-runtime") || RuntimeTests::IsScenario(L"quality-icon-theme-runtime")) {
+    if (RuntimeTests::IsScenario(L"ui-defects-runtime") || RuntimeTests::IsScenario(L"quality-icon-theme-runtime") ||
+        RuntimeTests::IsScenario(L"fb2-file-icons-runtime") || RuntimeTests::IsScenario(L"fb2-file-icons-restored")) {
         PluginOptionsProbe::paletteForWindow = EditorPluginProbePalette;
         CAtlFile output;
         if (FAILED(output.Create(AU::_ARGS.source_memory_benchmark_path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS))) return 0;
@@ -258,6 +261,7 @@ __declspec(noinline) LRESULT CMainFrame::RunLegacyRuntimeScenarios(UINT, WPARAM,
 __declspec(noinline) LRESULT CMainFrame::RunRuntimeArchiveScenarios(CAtlFile& output, bool& scenarioHandled)
 {
     scenarioHandled = true;
+#include "RuntimeTestFb2Operations.inl"
 #include "RuntimeTestArchiveAndLifecycle.inl"
     scenarioHandled = false;
     return 0;

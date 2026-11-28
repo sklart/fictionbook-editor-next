@@ -30,6 +30,8 @@ void BuildDefaults(std::vector<CHotkeysGroup>& groups, DWORD interfaceLanguageId
 	// Validate
 	CHotkey FileValidate(L"Validate", IDS_HOTKEY_FILE_VALIDATE, NULL, ID_FILE_VALIDATE, VK_F8);
 	file_hotkeys_group.m_hotkeys.push_back(FileValidate);
+	file_hotkeys_group.m_hotkeys.emplace_back(L"MergeFb2", IDS_HOTKEY_FILE_MERGE_FB2, 0, ID_FILE_MERGE_FB2, 0);
+	file_hotkeys_group.m_hotkeys.emplace_back(L"SplitFb2", IDS_HOTKEY_FILE_SPLIT_FB2, 0, ID_FILE_SPLIT_FB2, 0);
 
 	//Edit group hotkeys
 	CHotkeysGroup edit_hotkeys_group(L"Edit", IDS_HOTKEY_GROUP_EDIT);

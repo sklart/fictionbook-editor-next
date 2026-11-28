@@ -443,10 +443,13 @@ LRESULT CALLBACK StatusBarThemeProc(HWND window, UINT message, WPARAM wParam, LP
 	const UINT dpi = UiMetrics::DpiForWindow(window);
 	const int leftPadding = UiMetrics::ScaleForDpi(6, dpi);
 	const int rightPadding = UiMetrics::ScaleForDpi(4, dpi);
-	const int count = static_cast<int>(::SendMessage(window, SB_GETPARTS, 0, 0));
+	const bool simple = ::SendMessage(window, SB_ISSIMPLE, 0, 0) != 0;
+	const int count = simple ? 1 : static_cast<int>(::SendMessage(window, SB_GETPARTS, 0, 0));
 	for(int index = 0; index < count; ++index)
 	{
-		RECT pane = {}; if(!::SendMessage(window, SB_GETRECT, index, reinterpret_cast<LPARAM>(&pane))) continue;
+		RECT pane = client;
+		const int part = simple ? SB_SIMPLEID : index;
+		if(!simple && !::SendMessage(window, SB_GETRECT, part, reinterpret_cast<LPARAM>(&pane))) continue;
 		if(index != 0)
 		{
 			RECT separator = { pane.left, pane.top + 2, pane.left + 1, pane.bottom - 2 };
@@ -455,13 +458,13 @@ LRESULT CALLBACK StatusBarThemeProc(HWND window, UINT message, WPARAM wParam, LP
 		// SB_GETTEXTW has no buffer-size parameter.  Query and consume the
 		// length synchronously on the status bar's owner thread, and never
 		// interpret an owner-drawn pane's application data as a string.
-		const LRESULT textInfo = ::SendMessageW(window, SB_GETTEXTLENGTHW, index, 0);
+		const LRESULT textInfo = ::SendMessageW(window, SB_GETTEXTLENGTHW, part, 0);
 		if(textInfo == -1 || (HIWORD(static_cast<DWORD>(textInfo)) & SBT_OWNERDRAW) != 0)
 			continue;
 		const size_t textLength = LOWORD(static_cast<DWORD>(textInfo));
 		std::vector<wchar_t> text(textLength + 1, L'\0');
 		if(textLength != 0)
-			::SendMessageW(window, SB_GETTEXTW, index, reinterpret_cast<LPARAM>(text.data()));
+			::SendMessageW(window, SB_GETTEXTW, part, reinterpret_cast<LPARAM>(text.data()));
 		::SetBkMode(dc, TRANSPARENT);
 		::SetTextColor(dc, index == 0 ? ThemeManager::TextColor() : ThemeManager::SecondaryTextColor());
 		pane.left += leftPadding; pane.right -= rightPadding;
@@ -621,6 +624,19 @@ LRESULT CALLBACK MainMenuBarWindowThemeProc(HWND window, UINT message, WPARAM wP
 LRESULT CALLBACK MainMenuBarThemeProc(HWND window, UINT message, WPARAM wParam,
 	LPARAM lParam, UINT_PTR, DWORD_PTR reference)
 {
+	if(message == WM_MENUSELECT && lParam && !(HIWORD(wParam) & MF_POPUP)) {
+		const WORD command = LOWORD(wParam);
+		if(command == ID_FILE_MERGE_FB2 || command == ID_FILE_SPLIT_FB2) {
+			const LRESULT result = ::DefSubclassProc(window, message, wParam, lParam);
+			HWND status = ::GetDlgItem(window, ATL_IDW_STATUS_BAR);
+			CString text = FbeLoadRuntimeString(command);
+			const int separator = text.Find(L'\n');
+			if(separator >= 0) text.Truncate(separator);
+			if(status) ::SendMessageW(status, SB_SETTEXTW, SB_SIMPLEID | SBT_NOBORDERS,
+				reinterpret_cast<LPARAM>(text.GetString()));
+			return result;
+		}
+	}
 	if(message != WM_NOTIFY || !ThemeManager::UsesPaletteSurface())
 		return ::DefSubclassProc(window, message, wParam, lParam);
 
@@ -689,6 +705,8 @@ static const RuntimeMenuCommandBinding kMainFrameMenuCommandBindings[] = {
 	{ ID_FILE_SAVE_AS, L"fbe.menu.idr_mainframe.file.save_as" },
 	{ ID_FILE_VALIDATE, L"fbe.menu.idr_mainframe.file.validate" },
 	{ ID_FILE_QUALITY_CHECK, L"fbe.menu.idr_mainframe.file.quality_check" },
+	{ ID_FILE_MERGE_FB2, L"fbe.menu.idr_mainframe.file.merge_fb2" },
+	{ ID_FILE_SPLIT_FB2, L"fbe.menu.idr_mainframe.file.split_fb2" },
 	{ ID_FILE_RESTART, L"fbe.menu.idr_mainframe.file.restart" },
 	{ ID_APP_EXIT, L"fbe.menu.idr_mainframe.file.exit" },
 	{ ID_EDIT_UNDO, L"fbe.menu.idr_mainframe.edit.undo" },
@@ -824,6 +842,8 @@ CString CMainFrame::GetRuntimeToolbarToolTipText(UINT commandId) const
 	fallback = (fallback != NULL) ? fallback + 1 : resourceText;
 	const LPCWSTR key = toolbarKey != NULL ? toolbarKey : FindRuntimeMainFrameMenuCommandKey(commandId);
 	const CString localized = key != NULL ? FbeLoadRuntimeStringByKey(key, fallback) : CString(fallback);
+	if(commandId == ID_FILE_MERGE_FB2 || commandId == ID_FILE_SPLIT_FB2)
+		return FbeSettings::Hotkeys::CommandTooltip(_Settings.m_hotkey_groups, commandId, StripMenuMnemonics(localized));
 	return StripMenuMnemonics(localized);
 }
 
@@ -1322,6 +1342,96 @@ static int AddQualityToolbarIcon(HIMAGELIST images, HINSTANCE module, int size)
 	if (index < 0) index = ::ImageList_AddIcon(images, icon);
 	::DestroyIcon(icon);
 	return index;
+}
+
+static const struct Fb2FileCommandImage {
+	UINT command;
+	UINT resource;
+} kFb2FileCommandImages[] = {
+	{ ID_FILE_MERGE_FB2, IDI_FB2_MERGE },
+	{ ID_FILE_SPLIT_FB2, IDI_FB2_SPLIT }
+};
+
+static HANDLE CommandToolbarPalette()
+{
+	if(ThemeManager::IsHighContrast()) return reinterpret_cast<HANDLE>(3);
+	return reinterpret_cast<HANDLE>(ThemeManager::IsDark() ? 2 : 1);
+}
+
+static HBITMAP CreateFb2FileCommandBitmap(HICON icon, int size, bool menu)
+{
+	HBITMAP bitmap = FbeScripts::Detail::CreateMenuBitmap(icon, size);
+	if(!bitmap || (!ThemeManager::IsDark() && !ThemeManager::IsHighContrast())) return bitmap;
+	::GdiFlush();
+	DIBSECTION section = {};
+	if(::GetObjectW(bitmap, sizeof(section), &section) != sizeof(section) || !section.dsBm.bmBits) return bitmap;
+	DWORD* pixels = static_cast<DWORD*>(section.dsBm.bmBits);
+	const COLORREF foreground = ::GetSysColor(menu ? COLOR_MENUTEXT : COLOR_BTNTEXT);
+	const COLORREF background = ::GetSysColor(menu ? COLOR_MENU : COLOR_BTNFACE);
+	const bool highContrast = ThemeManager::IsHighContrast();
+	for(int index = 0; index < size * size; ++index) {
+		const DWORD pixel = pixels[index], alpha = pixel >> 24;
+		if(!alpha) continue;
+		const DWORD red = (pixel >> 16) & 255, green = (pixel >> 8) & 255, blue = pixel & 255;
+		if(highContrast) {
+			// Keep the white paper inside each document distinct from its outline
+			// and arrow, even when the system palette reverses dark and light.
+			const DWORD lightness = (red * 3 + green * 6 + blue) / 10;
+			const COLORREF color = lightness * 255 > alpha * 164 ? background : foreground;
+			pixels[index] = (alpha << 24) | ((GetRValue(color) * alpha / 255) << 16) |
+				((GetGValue(color) * alpha / 255) << 8) | (GetBValue(color) * alpha / 255);
+		} else if(blue * 255 < alpha * 138) {
+			const DWORD lift = 58 * alpha / 255;
+			pixels[index] = (alpha << 24) | ((std::min)(alpha, red + lift) << 16) |
+				((std::min)(alpha, green + lift) << 8) | (std::min)(alpha, blue + lift);
+		}
+	}
+	return bitmap;
+}
+
+static int AddFb2FileToolbarIcon(HIMAGELIST list, HINSTANCE module, UINT resource, int size)
+{
+	CIcon icon(static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(resource),
+		IMAGE_ICON, size, size, LR_DEFAULTCOLOR)));
+	if(icon.IsNull()) return -1;
+	CBitmap bitmap(CreateFb2FileCommandBitmap(icon, size, false));
+	return bitmap.IsNull() ? -1 : ::ImageList_Add(list, bitmap, nullptr);
+}
+
+static void UpdateFb2FileMenuIcons(CCommandBarCtrl& bar, HINSTANCE module, UINT dpi)
+{
+	const int size = UiMetrics::ScaleForDpi(16, dpi ? dpi : 96);
+	for(const auto& image : kFb2FileCommandImages) {
+		CIcon source(static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(image.resource),
+			IMAGE_ICON, size, size, LR_DEFAULTCOLOR)));
+		CBitmap bitmap(CreateFb2FileCommandBitmap(source, size, true));
+		if(!bitmap.IsNull()) {
+			HBITMAP& registered = g_ownedNativeMenuBitmaps[image.command];
+			ThemeManager::RegisterNativeMenuBitmap(image.command, bitmap);
+			if(registered) ::DeleteObject(registered);
+			registered = bitmap.Detach();
+		}
+		// WTL owns the light/standard menu list. Its dimensions come from
+		// IDR_MAINFRAME_SMALL; the native renderer above uses the live DPI.
+		int width = 16, height = 16;
+		if(bar.m_hImageList) ::ImageList_GetIconSize(bar.m_hImageList, &width, &height);
+		CIcon standard(static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(image.resource),
+			IMAGE_ICON, width, height, LR_DEFAULTCOLOR)));
+		if(standard.IsNull()) continue;
+		if(ThemeManager::IsHighContrast() && width == height) {
+			CBitmap contrast(CreateFb2FileCommandBitmap(standard, width, true));
+			if(!contrast.IsNull()) {
+				std::vector<BYTE> mask(static_cast<size_t>((width + 15) / 16) * 2 * height, 0);
+				CBitmap monochrome(::CreateBitmap(width, height, 1, 1, mask.data()));
+				ICONINFO parts = {}; parts.fIcon = TRUE; parts.hbmMask = monochrome; parts.hbmColor = contrast;
+				if(HICON adapted = ::CreateIconIndirect(&parts)) {
+					standard.DestroyIcon();
+					standard.Attach(adapted);
+				}
+			}
+		}
+		if(!bar.ReplaceIcon(standard, image.command)) bar.AddIcon(standard, image.command);
+	}
 }
 
 static bool HasDocumentStyleConfigurationChanged(const EditorConfigurationSnapshot& before,
@@ -4103,6 +4213,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 	if (HICON qualityIcon = ::LoadIconW(_Module.GetResourceInstance(), MAKEINTRESOURCEW(IDI_FB2_QUALITY)))
 		m_MenuBar.AddIcon(qualityIcon, ID_FILE_QUALITY_CHECK);
   const HINSTANCE applicationModule = ATL::_AtlBaseModule.GetModuleInstance();
+	UpdateFb2FileMenuIcons(m_MenuBar, applicationModule, UiMetrics::DpiForWindow(m_hWnd));
   AddCommandBarBitmapFromModule(m_MenuBar, applicationModule,
     IDB_TOOLS_REFRESH_SCRIPTS, ID_TOOLS_REFRESH_SCRIPTS);
   AddCommandBarBitmapFromModule(m_MenuBar, applicationModule,
@@ -4193,11 +4304,45 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
     button.iString = 1;
 		AddToolbarButton(m_CmdToolbar, button, StripMenuMnemonics(FbeLoadRuntimeStringByKey(command.localizationKey, command.fallbackText)));
 	}
+	int fb2FileImages[_countof(kFb2FileCommandImages)] = {};
+	for(size_t index = 0; index < _countof(kFb2FileCommandImages); ++index) {
+		const auto& image = kFb2FileCommandImages[index];
+		fb2FileImages[index] = AddFb2FileToolbarIcon(m_commandToolbarImages, applicationModule, image.resource, qualityImageSize);
+		if(fb2FileImages[index] < 0) return -1;
+		TBBUTTON button = {};
+		button.iBitmap = fb2FileImages[index];
+		button.idCommand = image.command;
+		button.fsState = TBSTATE_ENABLED;
+		button.fsStyle = BTNS_BUTTON;
+		if(!AddToolbarButton(m_CmdToolbar, button, GetRuntimeToolbarToolTipText(image.command))) return -1;
+		if(image.command == ID_FILE_MERGE_FB2) {
+			const TBBUTTONS& catalog = m_aButtons.GetValueAt(m_aButtons.FindKey(m_CmdToolbar));
+			button = catalog[catalog.GetSize() - 1];
+			const int qualityPosition = m_CmdToolbar.CommandToIndex(ID_FILE_QUALITY_CHECK);
+			if(qualityPosition >= 0) m_CmdToolbar.InsertButton(qualityPosition + 1, &button);
+			if(defaultIndex >= 0) {
+				const TBBUTTONS previous = m_aDefaultButtons.GetValueAt(defaultIndex);
+				TBBUTTONS extended;
+				for(int i = 0; i < previous.GetSize(); ++i) {
+					extended.Add(previous[i]);
+					if(previous[i].idCommand == ID_FILE_QUALITY_CHECK) extended.Add(button);
+				}
+				m_aDefaultButtons.GetValueAt(defaultIndex) = extended;
+			}
+		}
+	}
 	// Restore commands toolbar layout and position
 	if (DeploymentContext::RegistryPersistenceAllowed())
 		m_CmdToolbar.RestoreState(HKEY_CURRENT_USER, _Settings.GetKeyPath() + L"\\Toolbars", L"CommandToolbar");
 	else
 		RestorePortableToolbarLayout(m_CmdToolbar, false);
+	for(size_t index = 0; index < _countof(kFb2FileCommandImages); ++index) {
+		TBBUTTONINFO info = {};
+		info.cbSize = sizeof(info);
+		info.dwMask = TBIF_IMAGE;
+		info.iImage = fb2FileImages[index];
+		m_CmdToolbar.SetButtonInfo(kFb2FileCommandImages[index].command, &info);
+	}
   for (size_t index = 0; index < kTableToolbarCommandCount; ++index)
   {
     if (m_table_toolbar_image_indices[index] < 0) continue;
@@ -4930,6 +5075,11 @@ bool CMainFrame::RebuildCommandToolbarImages(UINT dpi)
         imageIndices[i]=ToolbarFactory::AddBitmapFromModule(replacement,module,kTableToolbarCommands[i].bitmapResourceId,imageSize);
         if(imageIndices[i]<0) return false;
     }
+    int fb2FileImages[_countof(kFb2FileCommandImages)] = {};
+    for(size_t i = 0; i < _countof(kFb2FileCommandImages); ++i) {
+        fb2FileImages[i] = AddFb2FileToolbarIcon(replacement, module, kFb2FileCommandImages[i].resource, imageSize);
+        if(fb2FileImages[i] < 0) return false;
+    }
     if(ToolbarFactory::RebuildFailurePoint()==ToolbarFactory::RebuildFailure::Prepared) return false;
     const HIMAGELIST oldImages=m_commandToolbarImages,previous=m_CmdToolbar.GetImageList(),next=replacement;
     int oldWidth=0,oldHeight=0;
@@ -4984,6 +5134,11 @@ bool CMainFrame::RebuildCommandToolbarImages(UINT dpi)
         if(m_CmdToolbar.CommandToIndex(kTableToolbarCommands[i].commandId)>=0 &&
             !m_CmdToolbar.SetButtonInfo(kTableToolbarCommands[i].commandId,&info)) return rollback();
     }
+    for(size_t i = 0; i < _countof(kFb2FileCommandImages); ++i) {
+        const UINT command = kFb2FileCommandImages[i].command;
+        info.iImage = fb2FileImages[i];
+        if(m_CmdToolbar.CommandToIndex(command) >= 0 && !m_CmdToolbar.SetButtonInfo(command, &info)) return rollback();
+    }
     AutoSizeToolbar(m_CmdToolbar);
     if(bandIndex>=0) {
         REBARBANDINFO band=oldBand;band.fMask=RBBIM_CHILDSIZE;
@@ -4991,7 +5146,7 @@ bool CMainFrame::RebuildCommandToolbarImages(UINT dpi)
         if(!m_rebar.SetBandInfo(bandIndex,&band)) return rollback();
         m_rebar.SendMessage(WM_SIZE);
     }
-    if(!::SetPropW(m_CmdToolbar,L"FBE.Toolbar.DarkImages",reinterpret_cast<HANDLE>(ThemeManager::IsDark()&&!ThemeManager::IsHighContrast()?2:1)))return rollback();
+    if(!::SetPropW(m_CmdToolbar,L"FBE.Toolbar.DarkImages",CommandToolbarPalette()))return rollback();
     ::RemovePropW(m_CmdToolbar,L"FBE.Toolbar.ImageRestoreFailed");
     m_commandToolbarImages.Detach();m_commandToolbarImages.Attach(replacement.Detach());
     if(oldImages) ::ImageList_Destroy(oldImages);
@@ -5233,6 +5388,7 @@ LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
 	if(m_document_tree.IsWindow() && m_document_tree.m_tree.IsWindow())
 		m_document_tree.m_tree.UpdateDpiMetrics(newDpi);
 	RebuildOwnedNativeMenuBitmaps(ATL::_AtlBaseModule.GetModuleInstance(), newDpi);
+	UpdateFb2FileMenuIcons(m_MenuBar, ATL::_AtlBaseModule.GetModuleInstance(), newDpi);
 	RegisterCommandBarNativeMenuBitmaps(m_MenuBar, newDpi);
 	if (::IsWindow(m_MenuBar)) { ::SendMessage(m_MenuBar, WM_SETFONT, reinterpret_cast<WPARAM>(UiMetrics::MenuFont()), TRUE); m_MenuBar.AutoSize(); }
 	if (::IsWindow(m_CmdToolbar)) { RebuildCommandToolbarImages(newDpi); SetDialogFontForToolbarRow(m_CmdToolbar); AutoSizeToolbar(m_CmdToolbar); }
@@ -8916,8 +9072,11 @@ void CMainFrame::RefreshStatusMainPane()
 
 LRESULT CMainFrame::OnThemeChanged(UINT, WPARAM, LPARAM, BOOL&)
 {
-	const HANDLE imagePalette=reinterpret_cast<HANDLE>(ThemeManager::IsDark() && !ThemeManager::IsHighContrast()?2:1);
-	if(m_CmdToolbar.IsWindow() && ::GetPropW(m_CmdToolbar,L"FBE.Toolbar.DarkImages")!=imagePalette)
+	const HANDLE imagePalette = CommandToolbarPalette();
+	if(m_MenuBar.IsWindow())
+		UpdateFb2FileMenuIcons(m_MenuBar, ATL::_AtlBaseModule.GetModuleInstance(), UiMetrics::DpiForWindow(m_hWnd));
+	if(m_CmdToolbar.IsWindow() && (ThemeManager::IsHighContrast() ||
+		::GetPropW(m_CmdToolbar,L"FBE.Toolbar.DarkImages")!=imagePalette))
 		RebuildCommandToolbarImages(UiMetrics::DpiForWindow(m_CmdToolbar));
 	m_contextAttributeBars.ApplyTheme();
 	ApplyMainRebarTheme(m_rebar);

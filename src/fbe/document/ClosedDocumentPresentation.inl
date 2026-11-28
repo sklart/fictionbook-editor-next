@@ -9,6 +9,7 @@ bool CMainFrame::RequiresOpenDocument(UINT command)
         (command >= ID_STATUS_PANE_POSITION && command <= ID_STATUS_PANE_INSERT_MODE)) return false;
     switch (command) {
     case ID_FILE_NEW: case ID_FILE_OPEN: case ID_APP_EXIT: case ID_FILE_RESTART:
+    case ID_FILE_MERGE_FB2: case ID_FILE_SPLIT_FB2:
     case ID_APP_ABOUT: case ID_VIEW_OPTIONS: case ID_TOOLS_OPTIONS:
     case ID_VIEW_STATUS_BAR: case ID_VIEW_SCRIPT_TOOLBARS_MANAGE:
     case ID_VIEW_TREE: case ID_PANE_CLOSE:

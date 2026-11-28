@@ -737,6 +737,8 @@ END
 // remains consistent on all systems.
 IDR_MAINFRAME           ICON                    "res\\FBE2.ico"
 IDI_FB2_QUALITY         ICON                    "res\\Fb2Quality.ico"
+IDI_FB2_MERGE           ICON                    "res\\Fb2Merge.ico"
+IDI_FB2_SPLIT           ICON                    "res\\Fb2Split.ico"
 IDI_SCRIPT_CARD         ICON                    "res\\ScriptCard.ico"
 IDI_OLDICON             ICON                    "res\\FBE.ico"
 IDB_TABLE_INSERT_ROW_ABOVE BITMAP                  "res\\insert_row_above.bmp"
@@ -980,6 +982,9 @@ BEGIN
         MENUITEM "Save &As...",                 ID_FILE_SAVE_AS
         MENUITEM "&Validate",                   ID_FILE_VALIDATE
         MENUITEM "FB2 &Quality Check",           ID_FILE_QUALITY_CHECK
+        MENUITEM SEPARATOR
+        MENUITEM "Merge FB2...",                ID_FILE_MERGE_FB2
+        MENUITEM "Split FB2...",                ID_FILE_SPLIT_FB2
         MENUITEM SEPARATOR
         POPUP "&Import"
         BEGIN
@@ -1233,6 +1238,8 @@ BEGIN
     ID_EDIT_INS_INLINEIMAGE "Insert an inline image at cursor\nInsert inline image"
     ID_FILE_VALIDATE        "Validate current document against FictionBook schema\nValidate"
     ID_FILE_QUALITY_CHECK   "Analyze links, binaries, structure and metadata\nFB2 Quality Check"
+    ID_FILE_MERGE_FB2       "Combine several FB2 books into one\nMerge FB2..."
+    ID_FILE_SPLIT_FB2       "Save selected top-level sections as separate FB2 books\nSplit FB2..."
     ID_EDIT_ADD_EPIGRAPH    "Add epigraph to selected object\nAdd epigraph"
     ID_EDIT_ADD_IMAGE       "Add an image to the selected object\nAdd image"
     ID_EDIT_ADD_ANN         "Add annotation to the selected obejct\nAdd annotation"
@@ -1259,6 +1266,8 @@ BEGIN
     IDS_HOTKEY_FILE_SAVE    "Save"
     IDS_HOTKEY_FILE_SAVEAS  "Save as..."
     IDS_HOTKEY_FILE_VALIDATE "Validate"
+    IDS_HOTKEY_FILE_MERGE_FB2 "Merge FB2"
+    IDS_HOTKEY_FILE_SPLIT_FB2 "Split FB2"
     IDS_HOTKEY_GROUP_FILE   "File"
     IDS_HOTKEY_EDIT_ADD_ANNOTATION "Add annotation"
     IDS_HOTKEY_EDIT_ADD_BODY "Add body"

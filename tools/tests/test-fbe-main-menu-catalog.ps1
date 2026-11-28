@@ -80,6 +80,8 @@ foreach ($language in $expectedLanguages) {
 foreach ($requiredKey in @(
     'fbe.menu.idr_mainframe.popup.file',
     'fbe.menu.idr_mainframe.file.open',
+    'fbe.menu.idr_mainframe.file.merge_fb2',
+    'fbe.menu.idr_mainframe.file.split_fb2',
     'fbe.menu.idr_mainframe.popup.edit',
     'fbe.menu.idr_mainframe.popup.view',
     'fbe.menu.idr_mainframe.popup.insert',

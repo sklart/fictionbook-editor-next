@@ -39,6 +39,7 @@ $consumers = @{
     IFileOpenDialog = @{ File = 'src\fbe\document\ui\DocumentFileDialogs.cpp'; Invocation = 'FbeLoadRuntimeStringByKey' }
     IFileSaveDialog = @{ File = 'src\fbe\document\ui\DocumentFileDialogs.cpp'; Invocation = 'FbeLoadRuntimeStringByKey' }
     IFileDialog = @{ File = 'src\fbe\document\ui\DocumentFileDialogs.cpp'; Invocation = 'FbeLoadRuntimeStringByKey' }
+    Fb2OperationsDialog = @{ File = 'src\fbe\fb2-operations\Fb2OperationsDialog.cpp'; AdditionalFiles = @('src\fbe\fb2-operations\Fb2Operations.cpp', 'src\fbe\fb2-operations\Fb2OperationOutput.cpp', 'src\fbe\fb2-operations\Fb2OperationsCommand.cpp'); Invocation = 'FbeLoadRuntimeStringByKey' }
     'runtime/main.js' = @{ File = 'runtime\main.js'; Invocation = 'GetLocalizedString' }
     IDS_REPL_ALL_CAPT = @{ File = 'src\fbe\FBEview.cpp'; Invocation = 'FbeLoadRuntimeStringByKey' }
     IDS_REPL_DONE_MSG = @{ File = 'src\fbe\FBEview.cpp'; Invocation = 'FbeLoadRuntimeStringByKey' }
@@ -179,6 +180,16 @@ foreach ($entry in $catalog.strings.PSObject.Properties) {
         ($key -like 'fbe.quality.detail.*' -or $key -like 'fbe.quality.action.*') -and
         $consumerText.Contains('L"' + $key.Substring(0, $key.LastIndexOf('.') + 1) + '"') -and
         $consumerText.Contains('suffix = L"' + $key.Substring($key.LastIndexOf('.') + 1) + '"')
+    $dynamicFb2OperationKey = $false
+    if ($value.resource -eq 'Fb2OperationsDialog' -and $key -match '^fbe\.fb2_operations\.([a-z0-9_]+)$') {
+        $operationSuffix = $Matches[1]
+        $dynamicFb2OperationKey = $consumerText.Contains('L"fbe.fb2_operations.") + suffix') -and
+            $consumerText.Contains('L"' + $operationSuffix + '"')
+        if (-not $dynamicFb2OperationKey -and $operationSuffix -match '^(engine_|output_)([a-z0-9_]+)$') {
+            $dynamicFb2OperationKey = $consumerText.Contains('L"fbe.fb2_operations.' + $Matches[1] + '") + suffix') -and
+                $consumerText.Contains('L"' + $Matches[2] + '"')
+        }
+    }
     # Keep the translated legacy prompt; IFileSaveDialog now owns the visible
     # overwrite confirmation in the user's Windows UI language.
     $nativeOverwritePrompt = $key -eq 'fbe.quality.save.overwrite' -and
@@ -205,7 +216,7 @@ foreach ($entry in $catalog.strings.PSObject.Properties) {
         (Test-DescriptionPluralReplacement $consumerText) -and
         $null -ne $catalog.strings.PSObject.Properties['fbe.description.binary_file_forms']
     if (-not $genericBinding -and -not $manifestDrivenBackgroundPreset -and -not $dynamicSearchPresetKey -and
-        -not $dynamicQualityRuleKey -and -not $dynamicQualityHelpKey -and -not $nativeOverwritePrompt -and
+        -not $dynamicQualityRuleKey -and -not $dynamicQualityHelpKey -and -not $dynamicFb2OperationKey -and -not $nativeOverwritePrompt -and
         -not $retainedReplacement -and -not $retiredDescriptionAction -and -not $dynamicDescriptionKey -and -not $retainedDescriptionPlural -and -not $paletteStartupWarning -and -not $toolbarRestoreWarning -and -not $nbspHistoryWarning -and -not $consumerText.Contains($key)) {
         throw "JSON dialog key has no binding in its concrete runtime consumer: $key ($($value.resource))."
     }
