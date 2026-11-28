@@ -12,4 +12,6 @@ std::wstring ShowDialog(HWND owner, bool split, const std::wstring& snapshotXml,
 
 // Internal test entry point used only by the editor's runtime test scenario.
 bool TestDialogHelpers();
+bool TestSourceListDialog(HWND owner, const std::wstring& folder, const std::wstring& invalid);
+bool TestSplitDialog(HWND owner, const std::wstring& sourceXml);
 }

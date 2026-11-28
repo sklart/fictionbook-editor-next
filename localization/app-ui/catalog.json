@@ -6243,6 +6243,82 @@
         "pt-PT": "Abrir", "nl-NL": "Openen", "cs-CZ": "Otevřít", "bg-BG": "Отваряне"
       }
     },
+    "fbe.fb2_operations.engine_comment_inside_value": {
+      "resourceId": "",
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Cannot replace the value of %s without moving an XML comment.",
+        "ru-RU": "Замена значения %s потребовала бы переместить XML-комментарий.",
+        "uk-UA": "Заміна значення %s потребувала б переміщення XML-коментаря.",
+        "de-DE": "Der Wert von %s kann nicht ersetzt werden, ohne einen XML-Kommentar zu verschieben.",
+        "fr-FR": "Impossible de remplacer la valeur de %s sans déplacer un commentaire XML.",
+        "es-ES": "No se puede sustituir el valor de %s sin mover un comentario XML.",
+        "it-IT": "Impossibile sostituire il valore di %s senza spostare un commento XML.",
+        "pl-PL": "Zmiana wartości %s wymagałaby przeniesienia komentarza XML.",
+        "pt-PT": "Não é possível substituir o valor de %s sem mover um comentário XML.",
+        "nl-NL": "De waarde van %s kan niet worden vervangen zonder een XML-opmerking te verplaatsen.",
+        "cs-CZ": "Hodnotu %s nelze nahradit bez přesunutí komentáře XML.",
+        "bg-BG": "Стойността на %s не може да бъде заменена без преместване на XML коментар."
+      }
+    },
+    "fbe.fb2_operations.engine_comment_root_order": {
+      "resourceId": "",
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Cannot preserve the order of the main book's root comments.",
+        "ru-RU": "Не удалось сохранить порядок XML-комментариев на уровне корня основной книги.",
+        "uk-UA": "Не вдалося зберегти порядок XML-коментарів на рівні кореня основної книги.",
+        "de-DE": "Die Reihenfolge der XML-Kommentare am Wurzelelement des Hauptbuchs konnte nicht erhalten werden.",
+        "fr-FR": "Impossible de conserver l’ordre des commentaires XML à la racine du livre principal.",
+        "es-ES": "No se puede conservar el orden de los comentarios XML en la raíz del libro principal.",
+        "it-IT": "Impossibile conservare l’ordine dei commenti XML alla radice del libro principale.",
+        "pl-PL": "Nie można zachować kolejności komentarzy XML w elemencie głównym książki.",
+        "pt-PT": "Não é possível conservar a ordem dos comentários XML na raiz do livro principal.",
+        "nl-NL": "De volgorde van de XML-opmerkingen bij het hoofdelement van het hoofdboek kan niet worden behouden.",
+        "cs-CZ": "Pořadí komentářů XML v kořenovém prvku hlavní knihy nelze zachovat.",
+        "bg-BG": "Редът на XML коментарите в кореновия елемент на основната книга не може да се запази."
+      }
+    },
+    "fbe.fb2_operations.engine_secondary_comments": {
+      "resourceId": "",
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "XML comments belonging to unmerged document or metadata fields remain in the source (%s, %s comments).",
+        "ru-RU": "XML-комментарии к документу и неперенесённым полям метаданных остались в исходнике (%s, количество: %s).",
+        "uk-UA": "XML-коментарі до документа й неперенесених полів метаданих залишилися у джерелі (%s, кількість: %s).",
+        "de-DE": "XML-Kommentare zum Dokument und zu nicht übernommenen Metadatenfeldern bleiben in der Quelle (%s, Anzahl: %s).",
+        "fr-FR": "Les commentaires XML du document et des métadonnées non fusionnées restent dans la source (%s, nombre : %s).",
+        "es-ES": "Los comentarios XML del documento y de los metadatos no combinados permanecen en el original (%s, cantidad: %s).",
+        "it-IT": "I commenti XML del documento e dei metadati non uniti restano nell’originale (%s, numero: %s).",
+        "pl-PL": "Komentarze XML dokumentu i niepołączonych pól metadanych pozostają w źródle (%s, liczba: %s).",
+        "pt-PT": "Os comentários XML do documento e dos metadados não combinados permanecem na origem (%s, quantidade: %s).",
+        "nl-NL": "XML-opmerkingen van het document en niet-samengevoegde metadatavelden blijven in de bron (%s, aantal: %s).",
+        "cs-CZ": "Komentáře XML k dokumentu a nepřevzatým metadatům zůstaly ve zdroji (%s, počet: %s).",
+        "bg-BG": "XML коментарите към документа и непрехвърлените метаданни остават в източника (%s, брой: %s)."
+      }
+    },
+    "fbe.error.xml_comment_anchor": {
+      "resourceId": "",
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Could not determine where to preserve an XML comment.",
+        "ru-RU": "Не удалось определить, где сохранить XML-комментарий.",
+        "uk-UA": "Не вдалося визначити, де зберегти XML-коментар.",
+        "de-DE": "Die Position des XML-Kommentars konnte nicht ermittelt werden.",
+        "fr-FR": "Impossible de déterminer où conserver un commentaire XML.",
+        "es-ES": "No se pudo determinar dónde conservar un comentario XML.",
+        "it-IT": "Impossibile determinare dove conservare un commento XML.",
+        "pl-PL": "Nie można ustalić, gdzie zachować komentarz XML.",
+        "pt-PT": "Não foi possível determinar onde conservar um comentário XML.",
+        "nl-NL": "Kan niet bepalen waar een XML-opmerking moet worden behouden.",
+        "cs-CZ": "Nepodařilo se určit, kam uložit komentář XML.",
+        "bg-BG": "Не може да се определи къде да се запази XML коментарът."
+      }
+    },
     "fbe.status.fbd.validation_not_applicable": {
       "resourceId": "",
       "runtimeOnly": true,

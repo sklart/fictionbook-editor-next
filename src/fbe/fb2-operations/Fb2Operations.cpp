@@ -2,9 +2,12 @@
 #include "Fb2Operations.h"
 #include "../Fb2QualityChecker.h"
 #include "../RuntimeLocalization.h"
-#include "../extras/SHA256.h"
+#include <bcrypt.h>
+#include "../../common/fb2/Fb2BinaryInspector.h"
+#include "../../common/fb2/Fb2CoverThumbnail.h"
 
-#include <limits>
+#include <algorithm>
+#include <iterator>
 #include <map>
 #include <set>
 #include <shlwapi.h>
@@ -13,6 +16,7 @@
 
 #pragma comment(lib, "shlwapi.lib")
 #pragma comment(lib, "crypt32.lib")
+#pragma comment(lib, "bcrypt.lib")
 
 namespace Fb2Operations {
 namespace {
@@ -172,14 +176,28 @@ std::wstring NumberedTitle(const std::wstring& title, size_t index)
 
 void SetContent(const Doc& document, const Node& node, const std::wstring& value)
 {
-    // Retain attributes and XML comments when replacing simple content.
+    if (Text(node) == value) return;
+    Node lastText;
+    bool seenText = false, seenCommentAfterText = false;
+    for (Node child = node->firstChild; child; child = child->nextSibling) {
+        if (child->nodeType == MSXML2::NODE_COMMENT && seenText)
+            seenCommentAfterText = true;
+        if (child->nodeType != MSXML2::NODE_TEXT && child->nodeType != MSXML2::NODE_CDATA_SECTION)
+            continue;
+        if (seenCommentAfterText)
+            throw Error{EngineText(L"comment_inside_value",
+                L"Cannot replace the value of %s without moving an XML comment.", String(node->nodeName))};
+        seenText = true;
+        lastText = child;
+    }
+    const Node next = lastText ? lastText->GetnextSibling() : Node{};
     for (Node child = node->firstChild; child;) {
         const Node following = child->nextSibling;
         if (child->nodeType == MSXML2::NODE_TEXT || child->nodeType == MSXML2::NODE_CDATA_SECTION)
             node->removeChild(child);
         child = following;
     }
-    node->appendChild(document->createTextNode(value.c_str()));
+    Insert(node, Node(document->createTextNode(value.c_str())), next);
 }
 
 struct Unit {
@@ -196,6 +214,7 @@ struct Identity {
     std::wstring id;
     size_t unit;
     bool section;
+    size_t outline;
 };
 
 struct Link {
@@ -203,6 +222,7 @@ struct Link {
     std::wstring target;
     size_t unit;
     bool image, note;
+    size_t outline;
 };
 
 struct Book {
@@ -214,10 +234,12 @@ struct Book {
     std::vector<Identity> ids;
     std::map<std::wstring, size_t> idIndex;
     std::vector<Link> links;
+    std::vector<Node> outlineNodes;
+    std::vector<size_t> outlineUnits;
     BookInfo info;
     size_t sectionCount{};
 
-    Book(const Doc& doc, const Cancel& cancel) : document(doc), root(doc->documentElement)
+    Book(const Doc& doc, const Cancel& cancel, bool collectOutline = false) : document(doc), root(doc->documentElement)
     {
         description = Child(root, L"description");
         titleInfo = Child(description, L"title-info");
@@ -228,6 +250,10 @@ struct Book {
         main = bodies.front();
         info.title = DisplayText(Child(titleInfo, L"book-title"));
         info.language = Trim(Text(Child(titleInfo, L"lang")));
+        info.hasCover = Child(Child(titleInfo, L"coverpage"), L"image") != nullptr;
+        const auto series = Child(titleInfo, L"sequence");
+        info.series = Trim(Attribute(series, L"name"));
+        info.seriesNumber = Trim(Attribute(series, L"number"));
         for (const auto& author : Children(titleInfo, L"author")) {
             std::wstring fullName;
             for (const auto* field : { L"first-name", L"middle-name", L"last-name" }) {
@@ -246,12 +272,12 @@ struct Book {
             units.push_back({node, parent, kind, part, 0, {}});
             return index;
         };
-        struct Entry { Node node; size_t unit, depth; bool parentIsBody; };
-        std::vector<Entry> pending{{root, 0, 0, false}};
+        struct Entry { Node node; size_t unit, depth, outline; bool parentIsBody; };
+        std::vector<Entry> pending{{root, 0, 0, NoSection, false}};
         size_t seenBodies = 0;
         while (!pending.empty()) {
             CheckCancelled(cancel);
-            auto [node, unit, depth, parentIsBody] = std::move(pending.back());
+            auto [node, unit, depth, outline, parentIsBody] = std::move(pending.back());
             pending.pop_back();
             const bool body = depth == 1 && Is(node, L"body");
             const bool section = Is(node, L"section");
@@ -274,13 +300,28 @@ struct Book {
                     ++info.noteCount;
                 }
             }
-            if (section && units[unit].kind == Unit::MainSection) ++sectionCount;
+            if (section && units[unit].kind == Unit::MainSection) {
+                ++sectionCount;
+                if (collectOutline) {
+                    SectionInfo infoEntry;
+                    infoEntry.parent = outline;
+                    if (outline != NoSection) infoEntry.depth = info.outline[outline].depth + 1;
+                    infoEntry.title = parentIsBody ? info.sections[units[unit].sectionIndex] : DisplayText(Child(node, L"title"));
+                    infoEntry.id = Attribute(node, L"id");
+                    outline = info.outline.size();
+                    if (infoEntry.title.empty())
+                        infoEntry.title = NumberedTitle(info.title, outline);
+                    info.outline.push_back(std::move(infoEntry));
+                    outlineNodes.push_back(node);
+                    outlineUnits.push_back(unit);
+                }
+            }
             if (const auto attr = AttributeNode(node, L"id")) {
                 auto id = Text(attr);
                 if (id.empty()) throw Error{EngineText(L"empty_id", L"An element has an empty ID.")};
                 if (!idIndex.emplace(id, ids.size()).second)
                     throw Error{EngineText(L"duplicate_id", L"Duplicate ID in one source: %s.", id)};
-                ids.push_back({attr, std::move(id), unit, section});
+                ids.push_back({attr, std::move(id), unit, section, outline});
             }
             const auto href = AttributeNode(node, L"href", LinkNamespace);
             const auto value = Text(href);
@@ -289,12 +330,12 @@ struct Book {
             const bool note = anchor && _wcsicmp(Attribute(node, L"type").c_str(), L"note") == 0;
             if (!value.empty() && value.front() == L'#') {
                 units[unit].links.push_back(links.size());
-                links.push_back({href, value.substr(1), unit, image, note});
+                links.push_back({href, value.substr(1), unit, image, note, outline});
             } else if (image || note) {
                 throw Error{image ? EngineText(L"image_not_local", L"An image must reference a local binary.") : EngineText(L"note_not_local", L"A note must use a local link.")};
             }
             for (Node child = node->lastChild; child; child = child->previousSibling)
-                if (child->nodeType == MSXML2::NODE_ELEMENT) pending.push_back({child, unit, depth + 1, body});
+                if (child->nodeType == MSXML2::NODE_ELEMENT) pending.push_back({child, unit, depth + 1, outline, body});
         }
         if (parts.empty()) throw Error{EngineText(L"no_top_section", L"The main body has no top-level section.")};
     }
@@ -321,11 +362,11 @@ std::wstring SourceLabel(const Source& source)
     return source.path.substr(source.path.find_last_of(L"\\/") + 1);
 }
 
-Book ReadBook(const Source& source, const Cancel& cancel)
+Book ReadBook(const Source& source, const Cancel& cancel, bool collectOutline = false)
 {
     CheckCancelled(cancel);
     try {
-        return Book(Load(source), cancel);
+        return Book(Load(source), cancel, collectOutline);
     } catch (const Error& error) {
         throw Error{SourceLabel(source) + L": " + error.message};
     }
@@ -412,37 +453,66 @@ void RefreshMetadata(const Doc& document, const Node& description, bool split)
               : L"Created by merging FB2 books in FictionBook Editor Next.";
 }
 
-std::wstring GenreKey(const Node& node)
+void AppendMetadataKey(const Node& node, std::vector<std::wstring>& key)
 {
-    auto match = Attribute(node, L"match");
-    return Trim(Text(node)) + L"\n" + (match.empty() ? L"100" : match);
+    if (node->nodeType != MSXML2::NODE_ELEMENT) {
+        const auto value = String(_bstr_t(node->nodeValue));
+        if (node->nodeType == MSXML2::NODE_TEXT && Trim(value).empty()) return;
+        key.push_back(L"#" + std::to_wstring(node->nodeType));
+        key.push_back(value);
+        return;
+    }
+    key.push_back(L"<");
+    key.push_back(String(node->namespaceURI));
+    key.push_back(String(node->baseName));
+    std::map<std::pair<std::wstring, std::wstring>, std::wstring> attributes;
+    for (long index = 0; index < node->attributes->length; ++index) {
+        const Node attribute = node->attributes->item[index];
+        auto space = String(attribute->namespaceURI);
+        if (space == NamespaceDeclaration || String(attribute->nodeName) == L"xmlns") continue;
+        attributes.emplace(std::make_pair(std::move(space), String(attribute->baseName)), Text(attribute));
+    }
+    for (const auto& [name, value] : attributes) {
+        key.push_back(L"@");
+        key.push_back(name.first);
+        key.push_back(name.second);
+        key.push_back(value);
+    }
+    for (Node child = node->firstChild; child; child = child->nextSibling) AppendMetadataKey(child, key);
+    key.push_back(L">");
 }
 
-std::vector<std::wstring> AuthorKey(const Node& author)
+std::vector<std::wstring> MetadataKey(const Node& node)
 {
     std::vector<std::wstring> details;
-    for (Node field = author->firstChild; field; field = field->nextSibling) {
-        if (field->nodeType != MSXML2::NODE_ELEMENT) continue;
-        details.push_back(String(field->baseName));
-        details.push_back(Attribute(field, L"lang", XmlNamespace));
-        details.push_back(Trim(Text(field)));
-    }
+    AppendMetadataKey(node, details);
     return details;
 }
 
+struct MetadataSource {
+    Node description, titleInfo;
+    std::wstring title, author;
+    long surroundingComments{};
+    long transferredCoverComments{};
+};
+
 void MergeMetadataFields(const Doc& document, const Node& description,
-    const std::vector<Book>& books, size_t metadataSource)
+    const std::vector<MetadataSource>& books, size_t metadataSource, AnnotationMode annotation, Result* result)
 {
     const auto titleInfo = Child(description, L"title-info");
-    auto genres = Children(titleInfo, L"genre");
-    auto authors = Children(titleInfo, L"author");
-    std::set<std::wstring> genreKeys;
-    std::set<std::vector<std::wstring>> authorKeys;
-    for (const auto& genre : genres) genreKeys.insert(GenreKey(genre));
-    for (const auto& author : authors) authorKeys.insert(AuthorKey(author));
+    std::set<std::vector<std::wstring>> genreKeys, authorKeys;
+    const auto initialize = [&](std::wstring_view tag, auto& known) {
+        for (const auto& field : Children(titleInfo, tag)) {
+            if (known.insert(MetadataKey(field)).second) continue;
+            if (!field->selectSingleNode(L".//comment()")) titleInfo->removeChild(field);
+        }
+    };
+    initialize(L"genre", genreKeys);
+    initialize(L"author", authorKeys);
     const auto title = Child(titleInfo, L"book-title");
     if (!title) throw Error{EngineText(L"no_title_field", L"The selected metadata has no book-title element.")};
-    Node firstAuthor = authors.empty() ? title : authors.front();
+    Node firstAuthor = Child(titleInfo, L"author");
+    if (!firstAuthor) firstAuthor = title;
 
     std::set<std::wstring> keywordKeys;
     std::vector<std::wstring> keywords;
@@ -461,16 +531,34 @@ void MergeMetadataFields(const Doc& document, const Node& description,
     const auto previousKeywordCount = keywords.size();
     for (size_t index = 0; index < books.size(); ++index) {
         if (index == metadataSource) continue;
-        const auto& incoming = books[index].titleInfo;
+        const auto& book = books[index];
+        const auto& incoming = book.titleInfo;
+        long retainedComments = book.transferredCoverComments;
         for (const auto& genre : Children(incoming, L"genre")) {
-            if (genreKeys.insert(GenreKey(genre)).second)
+            if (genreKeys.insert(MetadataKey(genre)).second) {
                 Insert(titleInfo, Import(document, genre), firstAuthor);
+                retainedComments += genre->selectNodes(L".//comment()")->length;
+            }
         }
         for (const auto& author : Children(incoming, L"author")) {
-            if (authorKeys.insert(AuthorKey(author)).second)
+            if (authorKeys.insert(MetadataKey(author)).second) {
                 Insert(titleInfo, Import(document, author), title);
+                retainedComments += author->selectNodes(L".//comment()")->length;
+            }
         }
         addKeywords(incoming);
+        if (result) {
+            if (annotation == AnnotationMode::Combined) {
+                if (const auto incomingAnnotation = Child(incoming, L"annotation"))
+                    retainedComments += incomingAnnotation->selectNodes(L".//comment()")->length;
+            }
+            const long remaining = book.surroundingComments +
+                book.description->selectNodes(L".//comment()")->length - retainedComments;
+            if (remaining > 0)
+                result->warnings.push_back(EngineText(L"secondary_comments",
+                    L"XML comments belonging to unmerged document or metadata fields remain in the source (%s, %s comments).",
+                    book.title, std::to_wstring(remaining)));
+        }
     }
     if (keywords.size() > previousKeywordCount) {
         auto field = Child(titleInfo, L"keywords");
@@ -487,28 +575,321 @@ void MergeMetadataFields(const Doc& document, const Node& description,
     }
 }
 
-void AddSourceCovers(const Doc& document, const Node& content, const Book& source)
+constexpr std::array<LPCWSTR, MetadataFieldCount> MetadataTags{
+    L"book-title", L"author", L"genre", L"lang", L"keywords", L"sequence", L"annotation", L"coverpage", L"publish-info"
+};
+
+bool ScalarMetadata(MetadataField field)
 {
-    Node covers;
-    for (const auto* kind : { L"title-info", L"src-title-info" }) {
-        const auto page = Child(Child(source.description, kind), L"coverpage");
-        for (const auto& image : Children(page, L"image")) {
-            if (!covers) covers = AppendElement(document, content, L"section");
-            AppendImport(document, AppendElement(document, covers, L"p"), image);
+    return field == MetadataField::Title || field == MetadataField::Language || field == MetadataField::Keywords;
+}
+
+Node MetadataParent(const Node& description, MetadataField field)
+{
+    return field == MetadataField::Publication ? description : Child(description, L"title-info");
+}
+
+size_t MetadataRank(const Node& parent, std::wstring_view tag)
+{
+    static constexpr std::wstring_view descriptionOrder[] = {
+        L"title-info", L"src-title-info", L"document-info", L"publish-info", L"custom-info", L"output"
+    };
+    static constexpr std::wstring_view titleOrder[] = {
+        L"genre", L"author", L"book-title", L"annotation", L"keywords", L"date", L"coverpage",
+        L"lang", L"src-lang", L"translator", L"sequence"
+    };
+    const auto* begin = Is(parent, L"description") ? std::begin(descriptionOrder) : std::begin(titleOrder);
+    const auto* end = Is(parent, L"description") ? std::end(descriptionOrder) : std::end(titleOrder);
+    return static_cast<size_t>(std::find(begin, end, tag) - begin);
+}
+
+void ReplaceMetadata(const Node& parent, LPCWSTR tag, const std::vector<Node>& replacements)
+{
+    const auto original = Children(parent, tag);
+    Node before;
+    if (!original.empty()) before = original.back()->nextSibling;
+    else {
+        const auto rank = MetadataRank(parent, tag);
+        for (Node node = parent->firstChild; node; node = node->nextSibling) {
+            if (node->nodeType != MSXML2::NODE_ELEMENT || MetadataRank(parent, String(node->baseName)) <= rank) continue;
+            before = node;
+            break;
         }
+    }
+    const size_t changed = (std::min)(original.size(), replacements.size());
+    for (size_t index = 0; index < changed; ++index) parent->replaceChild(replacements[index], original[index]);
+    for (size_t index = changed; index < original.size(); ++index) parent->removeChild(original[index]);
+    for (size_t index = changed; index < replacements.size(); ++index) Insert(parent, replacements[index], before);
+}
+
+std::vector<Node> ReadMetadataEdit(MetadataField field, const std::wstring& value)
+{
+    const size_t index = static_cast<size_t>(field);
+    const auto invalid = [&] {
+        return Error{EngineText(L"invalid_metadata", L"Invalid value for FB2 metadata field %s.", MetadataTags[index])};
+    };
+    if (ScalarMetadata(field)) {
+        if ((field == MetadataField::Title || field == MetadataField::Language) && Trim(value).empty()) throw invalid();
+        return {};
+    }
+    if (Trim(value).empty()) {
+        if (field == MetadataField::Authors || field == MetadataField::Genres) throw invalid();
+        return {};
+    }
+    const auto document = NewDocument();
+    const std::wstring xml = L"<edit xmlns=\"" + std::wstring(BookNamespace) + L"\" xmlns:xlink=\"" +
+        LinkNamespace + L"\" xmlns:l=\"" + LinkNamespace + L"\" xmlns:link=\"" + LinkNamespace + L"\">" +
+        value + L"</edit>";
+    if (document->loadXML(xml.c_str()) != VARIANT_TRUE)
+        throw Error{invalid().message + ParseMessage(document->parseError)};
+    std::vector<Node> nodes;
+    for (Node node = document->documentElement->firstChild; node; node = node->nextSibling) {
+        if (node->nodeType == MSXML2::NODE_TEXT && Trim(Text(node)).empty()) continue;
+        if (!Is(node, MetadataTags[index])) throw invalid();
+        nodes.push_back(node);
+    }
+    if (nodes.empty() || (field >= MetadataField::Annotation && nodes.size() > 1)) throw invalid();
+    return nodes;
+}
+
+void RemapMetadataReferences(const Node& node, const std::map<std::wstring, std::wstring>& primaryIds)
+{
+    if (const auto id = AttributeNode(node, L"id")) {
+        const auto mapped = primaryIds.find(Text(id));
+        if (mapped != primaryIds.end()) id->nodeValue = _variant_t(mapped->second.c_str());
+    }
+    if (const auto href = AttributeNode(node, L"href", LinkNamespace)) {
+        const auto reference = Text(href);
+        if (!reference.empty() && reference.front() == L'#') {
+            const auto mapped = primaryIds.find(reference.substr(1));
+            if (mapped != primaryIds.end()) href->nodeValue = _variant_t((L"#" + mapped->second).c_str());
+        }
+    }
+    for (Node child = node->firstChild; child; child = child->nextSibling)
+        if (child->nodeType == MSXML2::NODE_ELEMENT) RemapMetadataReferences(child, primaryIds);
+}
+
+void ApplyMetadataEdits(const Doc& document, const Node& description, const MergeMetadataOptions& options,
+    const std::map<std::wstring, std::wstring>& primaryIds, bool allowCover)
+{
+    for (size_t index = 0; index < options.edits.size(); ++index) {
+        if (!options.edits[index]) continue;
+        const auto field = static_cast<MetadataField>(index);
+        if (field == MetadataField::Annotation && options.annotation != AnnotationMode::Primary) continue;
+        if (field == MetadataField::Cover && !allowCover) continue;
+        const auto tag = MetadataTags[index];
+        const auto& value = *options.edits[index];
+        const auto parent = MetadataParent(description, field);
+        const auto parsed = ReadMetadataEdit(field, value);
+        if (ScalarMetadata(field)) {
+            auto existing = Child(parent, tag);
+            if (!existing && value.empty()) continue;
+            if (!existing) {
+                existing = Element(document, tag);
+                ReplaceMetadata(parent, tag, {existing});
+            }
+            SetContent(document, existing, value);
+            continue;
+        }
+        std::vector<Node> replacements;
+        std::set<std::vector<std::wstring>> unique;
+        for (const auto& node : parsed) {
+            if ((field == MetadataField::Authors || field == MetadataField::Genres) &&
+                !unique.insert(MetadataKey(node)).second && !node->selectSingleNode(L".//comment()")) continue;
+            auto imported = Import(document, node);
+            RemapMetadataReferences(imported, primaryIds);
+            replacements.push_back(std::move(imported));
+        }
+        ReplaceMetadata(parent, tag, replacements);
     }
 }
 
+void ApplyAnnotation(const Doc& document, const Node& description, const std::vector<MetadataSource>& books,
+    size_t primary, AnnotationMode mode)
+{
+    if (mode == AnnotationMode::Primary) return;
+    const auto parent = Child(description, L"title-info");
+    if (mode == AnnotationMode::Empty) {
+        ReplaceMetadata(parent, L"annotation", {});
+        return;
+    }
+    if (mode == AnnotationMode::Contents) {
+        const auto annotation = Element(document, L"annotation");
+        for (size_t index = 0; index < books.size(); ++index) {
+            const auto& book = books[index];
+            auto title = book.title.empty() ? NumberedTitle(L"FB2", index) : book.title;
+            if (!book.author.empty()) title += L" — " + book.author;
+            AppendElement(document, annotation, L"p")->text = title.c_str();
+        }
+        ReplaceMetadata(parent, L"annotation", {annotation});
+        return;
+    }
+    auto annotation = Child(parent, L"annotation");
+    const auto annotationLanguage = [](const Node& node, const Node& titleInfo) {
+        const auto explicitLanguage = AttributeNode(node, L"lang", XmlNamespace);
+        return explicitLanguage ? Text(explicitLanguage) : Text(Child(titleInfo, L"lang"));
+    };
+    auto language = annotation ? annotationLanguage(annotation, parent) : std::wstring{};
+    for (size_t index = 0; index < books.size(); ++index) {
+        if (index == primary) continue;
+        const auto incoming = Child(books[index].titleInfo, L"annotation");
+        if (!incoming) continue;
+        const auto incomingLanguage = annotationLanguage(incoming, books[index].titleInfo);
+        if (!annotation) {
+            annotation = Import(document, incoming);
+            language = incomingLanguage;
+            if (!language.empty() && !AttributeNode(annotation, L"lang", XmlNamespace))
+                SetAttribute(document, annotation, L"xml:lang", language, XmlNamespace);
+            ReplaceMetadata(parent, L"annotation", {annotation});
+            continue;
+        }
+        auto target = annotation;
+        const auto id = Attribute(incoming, L"id");
+        if (!id.empty() || incomingLanguage != language) {
+            // cite is legal inside an annotation and can own the source ID
+            // and language. It cannot contain another cite.
+            if (Child(incoming, L"cite") || (incomingLanguage.empty() && incomingLanguage != language))
+                throw Error{EngineText(L"annotation_context",
+                    L"Cannot combine the annotation of %s without changing its ID or language.", books[index].title)};
+            target = AppendElement(document, annotation, L"cite");
+            if (!id.empty()) SetAttribute(document, target, L"id", id);
+            if (!incomingLanguage.empty()) SetAttribute(document, target, L"xml:lang", incomingLanguage, XmlNamespace);
+        }
+        for (Node child = incoming->firstChild; child; child = child->nextSibling)
+            AppendImport(document, target, child);
+    }
+}
+
+Node AddSourceCovers(const Doc& document, const Node& content, const std::vector<Node>& pages)
+{
+    Node covers;
+    for (const auto& page : pages) {
+        for (Node entry = page->firstChild; entry; entry = entry->nextSibling) {
+            const bool image = Is(entry, L"image");
+            if (!image && entry->nodeType != MSXML2::NODE_COMMENT &&
+                entry->nodeType != MSXML2::NODE_PROCESSING_INSTRUCTION) continue;
+            if (!covers) covers = AppendElement(document, content, L"section");
+            AppendImport(document, image ? AppendElement(document, covers, L"p") : covers, entry);
+        }
+    }
+    return covers;
+}
+
+void SetBodyLanguage(const Doc& document, const Node& section, const Book& source)
+{
+    if (AttributeNode(section, L"lang", XmlNamespace)) return;
+    if (const auto language = AttributeNode(source.main, L"lang", XmlNamespace))
+        SetAttribute(document, section, L"xml:lang", Text(language), XmlNamespace);
+    else if (!source.info.language.empty())
+        SetAttribute(document, section, L"xml:lang", source.info.language, XmlNamespace);
+}
+
+using GroupPath = std::vector<std::wstring>;
+using MergeGroups = std::map<GroupPath, Node>;
+
+Node MergeGroup(const Doc& document, const Node& body, const GroupPath& path, MergeGroups& groups)
+{
+    Node parent = body;
+    GroupPath prefix;
+    for (const auto& title : path) {
+        prefix.push_back(title);
+        auto group = groups.find(prefix);
+        if (group == groups.end()) {
+            const auto node = AppendElement(document, parent, L"section");
+            AppendElement(document, AppendElement(document, node, L"title"), L"p")->text = title.c_str();
+            group = groups.emplace(prefix, node).first;
+        }
+        parent = group->second;
+    }
+    return parent;
+}
+
+std::vector<GroupPath> OrderMergeGroups(const Book& book, const MergeBookSelection& selection)
+{
+    std::vector<GroupPath> ordered;
+    std::map<size_t, size_t> positions;
+    const auto invalid = [&] {
+        return Error{EngineText(L"invalid_merge_groups", L"The group assignment is invalid for %s.", book.info.title)};
+    };
+    for (const auto section : selection.sections) {
+        if (section >= book.info.outline.size()) throw invalid();
+        if (book.info.outline[section].parent == NoSection) {
+            positions.emplace(section, ordered.size());
+            ordered.emplace_back();
+        }
+    }
+    std::set<size_t> assigned;
+    for (const auto& [section, path] : selection.groups) {
+        const auto position = positions.find(section);
+        if (position == positions.end() || !assigned.insert(section).second) throw invalid();
+        auto& destination = ordered[position->second];
+        for (const auto& name : path) {
+            auto title = Trim(name);
+            if (title.empty()) throw invalid();
+            destination.push_back(std::move(title));
+        }
+    }
+    return ordered;
+}
+
+void MergeDirectBody(const Doc& document, const Node& body, const Book& source, const std::vector<Node>& coverPages,
+    const std::vector<GroupPath>& paths, MergeGroups& groups, const Cancel& cancel)
+{
+    Node prelude;
+    Node destination = paths.empty() ? body : MergeGroup(document, body, paths.front(), groups);
+    std::vector<Node> pendingComments;
+    int previousHeader = 0;
+    size_t chapters = 0;
+    const auto finishPrelude = [&] {
+        if (!prelude) return;
+        AppendElement(document, prelude, L"empty-line");
+        prelude = nullptr;
+    };
+    for (Node child = source.main->firstChild; child; child = child->nextSibling) {
+        CheckCancelled(cancel);
+        if (child->nodeType == MSXML2::NODE_COMMENT || child->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION) {
+            if (chapters != 0 && !paths.empty()) pendingComments.push_back(child);
+            else AppendImport(document, prelude ? prelude : destination, child);
+            continue;
+        }
+        if (Is(child, L"section")) {
+            if (chapters == 0) {
+                finishPrelude();
+                if (const auto covers = AddSourceCovers(document, destination, coverPages))
+                    SetBodyLanguage(document, covers, source);
+            } else if (!paths.empty()) {
+                destination = MergeGroup(document, body, paths[chapters], groups);
+                for (const auto& comment : pendingComments) AppendImport(document, destination, comment);
+                pendingComments.clear();
+            }
+            ++chapters;
+            const auto section = AppendImport(document, destination, child);
+            SetBodyLanguage(document, section, source);
+            continue;
+        }
+        const int header = Is(child, L"title") ? 1 : Is(child, L"epigraph") ? 2 : Is(child, L"image") ? 3 : 0;
+        if (header == 0) continue;
+        // A body image may precede its title, while a section image must
+        // follow it. Split the front matter when necessary to keep its order.
+        if (prelude && header < previousHeader) finishPrelude();
+        if (!prelude) {
+            prelude = AppendElement(document, destination, L"section");
+            SetBodyLanguage(document, prelude, source);
+        }
+        AppendImport(document, prelude, child);
+        previousHeader = header;
+    }
+    for (const auto& comment : pendingComments) AppendImport(document, destination, comment);
+}
+
 void MergeBody(const Doc& document, const Node& body, const Book& source, size_t index,
-    bool metadataSource, const Cancel& cancel)
+    const std::vector<Node>& coverPages, const Cancel& cancel, const std::wstring& wrapperTitle)
 {
     const auto wrapper = AppendElement(document, body, L"section");
-    if (const auto language = AttributeNode(source.main, L"lang", XmlNamespace))
-        SetAttribute(document, wrapper, L"xml:lang", Text(language), XmlNamespace);
-    else if (!source.info.language.empty())
-        SetAttribute(document, wrapper, L"xml:lang", source.info.language, XmlNamespace);
+    SetBodyLanguage(document, wrapper, source);
     AppendElement(document, AppendElement(document, wrapper, L"title"), L"p")->text =
-        (source.info.title.empty() ? NumberedTitle(L"FB2", index) : source.info.title).c_str();
+        (!wrapperTitle.empty() ? wrapperTitle :
+            source.info.title.empty() ? NumberedTitle(L"FB2", index) : source.info.title).c_str();
     const auto originalTitle = Child(source.main, L"title");
     const auto content = originalTitle ? AppendElement(document, wrapper, L"section") : wrapper;
     if (originalTitle) AppendImport(document, content, originalTitle);
@@ -516,7 +897,7 @@ void MergeBody(const Doc& document, const Node& body, const Book& source, size_t
         AppendImport(document, content, epigraph);
     if (const auto image = Child(source.main, L"image"))
         AppendImport(document, content, image);
-    if (!metadataSource) AddSourceCovers(document, content, source);
+    AddSourceCovers(document, content, coverPages);
     for (Node child = source.main->firstChild; child; child = child->nextSibling) {
         CheckCancelled(cancel);
         if (Is(child, L"section") || child->nodeType == MSXML2::NODE_COMMENT ||
@@ -525,23 +906,195 @@ void MergeBody(const Doc& document, const Node& body, const Book& source, size_t
     }
 }
 
-void MergeStyles(const Doc& destination, const Node& root, const std::vector<Book>& books)
+void ApplyMergeSelection(Book& book, const MergeBookSelection& selection, const Cancel& cancel)
 {
-    using Definitions = std::map<std::wstring, std::set<std::wstring>>;
-    Definitions merged;
+    const auto count = book.info.outline.size();
+    const auto invalid = [&] {
+        return Error{EngineText(L"invalid_merge_sections", L"The selection of sections is invalid for %s.", book.info.title)};
+    };
+    if (selection.sections.empty()) throw invalid();
+    std::vector<bool> keep(count);
+    std::vector<std::vector<size_t>> original(count + 1), desired(count + 1);
+    const auto group = [&](size_t section) {
+        const auto parent = book.info.outline[section].parent;
+        return parent == NoSection ? count : parent;
+    };
+    for (const size_t section : selection.sections) {
+        CheckCancelled(cancel);
+        if (section >= count || keep[section]) throw invalid();
+        keep[section] = true;
+        desired[group(section)].push_back(section);
+    }
+    for (size_t section = 0; section < count; ++section) {
+        const auto parent = group(section);
+        if (keep[section] && parent != count && !keep[parent]) throw invalid();
+        original[parent].push_back(section);
+    }
+    if (original == desired) return;
+
+    for (const auto& link : book.links) {
+        CheckCancelled(cancel);
+        if (link.outline != NoSection && !keep[link.outline]) continue;
+        const auto target = book.Target(link).outline;
+        if (target != NoSection && !keep[target])
+            throw Error{EngineText(L"excluded_section_link",
+                L"A retained link in %s points to an excluded section via #%s.", book.info.title, link.target)};
+    }
+
+    // Replace each retained section with a temporary slot. The slots leave
+    // comments, processing instructions and headers between sections in place.
+    for (size_t parent = 0; parent <= count; ++parent) {
+        if (parent != count && !keep[parent]) continue;
+        if (original[parent] == desired[parent]) continue;
+        std::vector<Node> slots;
+        slots.reserve(desired[parent].size());
+        for (const size_t section : original[parent]) {
+            CheckCancelled(cancel);
+            const auto& node = book.outlineNodes[section];
+            if (keep[section]) {
+                Node slot(book.document->createComment(L""));
+                node->parentNode->replaceChild(slot, node);
+                slots.push_back(std::move(slot));
+            } else {
+                node->parentNode->removeChild(node);
+            }
+        }
+        for (size_t index = 0; index < slots.size(); ++index) {
+            const auto& slot = slots[index];
+            slot->parentNode->replaceChild(book.outlineNodes[desired[parent][index]], slot);
+        }
+    }
+    book = Book(book.document, cancel);
+}
+
+struct ImportedRootNodes {
+    std::vector<Node> styles, bodies, binaries;
+    Node description;
+};
+
+struct StylesheetSelection {
+    std::vector<std::vector<bool>> emit, verify;
+};
+
+StylesheetSelection SelectStylesheets(const std::vector<Book>& books, size_t primary, StylesheetPolicy policy,
+    size_t chosen, const std::vector<std::wstring>& labels, Result& result, const Cancel& cancel)
+{
+    StylesheetSelection selection;
     for (const auto& book : books) {
-        Definitions incoming;
-        for (const auto& style : book.styles)
-            incoming[Attribute(style, L"type")].insert(Text(style));
-        for (const auto& [type, definitions] : incoming) {
-            const auto existing = merged.find(type);
-            if (existing != merged.end() && existing->second != definitions)
-                throw Error{EngineText(L"style_conflict", L"Conflicting stylesheet definitions (%s) in %s.", type, book.info.title)};
+        selection.emit.emplace_back(book.styles.size(), false);
+        selection.verify.emplace_back(book.styles.size(), false);
+    }
+    if (policy == StylesheetPolicy::Primary || policy == StylesheetPolicy::OtherBook) {
+        if (chosen >= books.size())
+            throw Error{EngineText(L"style_source_missing", L"Select an included book as the stylesheet source.")};
+        std::fill(selection.emit[chosen].begin(), selection.emit[chosen].end(), true);
+        selection.verify[chosen] = selection.emit[chosen];
+        result.warnings.push_back(EngineText(L"style_source_changed",
+            L"Only styles from %s were kept. The appearance of the other books may change.", labels[chosen]));
+        return selection;
+    }
+
+    struct Definitions {
+        size_t book;
+        std::vector<size_t> indices;
+        std::vector<std::wstring> texts;
+    };
+    std::map<std::wstring, std::vector<Definitions>> byType;
+    for (size_t offset = 0; offset < books.size(); ++offset) {
+        const size_t index = (primary + offset) % books.size();
+        const auto& book = books[index];
+        for (size_t style = 0; style < book.styles.size(); ++style) {
+            CheckCancelled(cancel);
+            const auto node = book.styles[style];
+            auto& definitions = byType[FbeFb2Binary::NormalizeMimeType(Attribute(node, L"type"))];
+            if (definitions.empty() || definitions.back().book != index) definitions.push_back({index, {}, {}});
+            definitions.back().indices.push_back(style);
+            definitions.back().texts.push_back(Text(node));
         }
-        for (const auto& style : book.styles) {
-            auto& known = merged[Attribute(style, L"type")];
-            if (known.insert(Text(style)).second) AppendImport(destination, root, style);
+    }
+    std::wstring conflicts;
+    for (const auto& [type, definitions] : byType) {
+        const auto& first = definitions.front();
+        const bool conflicting = std::any_of(definitions.begin(), definitions.end(), [&](const auto& other) {
+            // Rules with the same declarations can still differ by cascade order.
+            return first.texts != other.texts;
+        });
+        if (conflicting) {
+            std::wstring names;
+            for (const auto& variant : definitions) {
+                if (!names.empty()) names += L" / ";
+                names += labels[variant.book];
+            }
+            if (policy == StylesheetPolicy::StopOnConflict) {
+                if (!conflicts.empty()) conflicts += L"\r\n";
+                conflicts += EngineText(L"style_conflict", L"Conflicting stylesheet definitions (%s) in %s.", type, names);
+            } else {
+                result.warnings.push_back(EngineText(L"style_conflict_omitted",
+                    L"Conflicting styles of type %s were omitted (%s). The appearance of the books may change.", type, names));
+            }
+            continue;
         }
+        for (const auto style : first.indices) selection.emit[first.book][style] = true;
+        for (const auto& variant : definitions)
+            for (const auto style : variant.indices) selection.verify[variant.book][style] = true;
+    }
+    if (!conflicts.empty()) throw Error{std::move(conflicts)};
+    return selection;
+}
+
+void MergeStyles(const Doc& destination, const Node& root, const std::vector<Book>& books,
+    size_t primary, const StylesheetSelection& selection, const std::vector<std::wstring>& labels,
+    ImportedRootNodes& primaryNodes, Result& result)
+{
+    primaryNodes.styles.resize(books[primary].styles.size());
+    for (size_t offset = 0; offset < books.size(); ++offset) {
+        const size_t index = (primary + offset) % books.size();
+        const auto& styles = books[index].styles;
+        long discardedComments = 0;
+        for (size_t style = 0; style < styles.size(); ++style) {
+            if (selection.emit[index][style]) {
+                const auto added = AppendImport(destination, root, styles[style]);
+                if (index == primary) primaryNodes.styles[style] = added;
+            } else discardedComments += styles[style]->selectNodes(L".//comment()")->length;
+        }
+        if (discardedComments)
+            result.warnings.push_back(EngineText(L"style_comments_in_source",
+                L"Comments in omitted styles remain in %s (%s comments).", labels[index], std::to_wstring(discardedComments)));
+    }
+}
+
+void CopyPrimaryRootComments(const Doc& document, const Node& root, const Book& primary,
+    const ImportedRootNodes& primaryNodes, const Cancel& cancel)
+{
+    std::vector<Node> pending;
+    size_t styles = 0, bodies = 0, binaries = 0;
+    Node previous;
+    for (Node node = primary.root->firstChild; node; node = node->nextSibling) {
+        CheckCancelled(cancel);
+        if (node->nodeType == MSXML2::NODE_COMMENT || node->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION) {
+            pending.push_back(node);
+            continue;
+        }
+        Node anchor;
+        if (Is(node, L"stylesheet")) anchor = primaryNodes.styles[styles++];
+        else if (Is(node, L"description")) anchor = primaryNodes.description;
+        else if (Is(node, L"body")) anchor = primaryNodes.bodies[bodies++];
+        else if (Is(node, L"binary")) anchor = primaryNodes.binaries[binaries++];
+        if (!anchor) continue;
+        if (!pending.empty() && previous && previous->selectNodes(L"preceding-sibling::*")->length >=
+            anchor->selectNodes(L"preceding-sibling::*")->length)
+            throw Error{EngineText(L"comment_root_order", L"Cannot preserve the order of the main book's root comments.")};
+        for (const auto& comment : pending) Insert(root, Import(document, comment), anchor);
+        pending.clear();
+        previous = anchor;
+    }
+    for (const auto& comment : pending) AppendImport(document, root, comment);
+    bool beforeRoot = true;
+    for (Node node = primary.document->firstChild; node; node = node->nextSibling) {
+        CheckCancelled(cancel);
+        if (node->nodeType == MSXML2::NODE_ELEMENT) beforeRoot = false;
+        if (node->nodeType == MSXML2::NODE_COMMENT)
+            Insert(Node(document), Import(document, node), beforeRoot ? root : Node{});
     }
 }
 
@@ -602,20 +1155,20 @@ void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& inc
     }
 }
 
-void CheckStylesheetReferences(const Book& book, const std::map<std::wstring, std::wstring>& renamed,
-    const Cancel& cancel)
+template <typename Visitor>
+void VisitStyleReferences(const Book& book, const std::map<std::wstring, std::wstring>& ids,
+    const Cancel& cancel, Visitor visit, const std::vector<bool>* retainedStyles = nullptr)
 {
-    if (renamed.empty()) return;
-    const auto unsafe = [&](const std::wstring& id) {
-        throw Error{EngineText(L"style_reference", L"Styles in %s may refer to the renamed ID #%s.",
-            book.info.title, id)};
-    };
-    for (const auto& style : book.styles) {
+    if (ids.empty()) return;
+    const auto inspect = [&](const std::wstring& text) {
         CheckCancelled(cancel);
-        const auto text = Text(style);
-        // Escapes can hide selector IDs and URL fragments. The operations
-        // leave styles intact and reject a remap if its effect is uncertain.
-        if (text.find(L'\\') != std::wstring::npos) unsafe(renamed.begin()->first);
+        if (text.find(L'\\') != std::wstring::npos) {
+            for (const auto& id : ids) {
+                CheckCancelled(cancel);
+                visit(id.first);
+            }
+            return;
+        }
         for (size_t marker = text.find(L'#'); marker != std::wstring::npos; marker = text.find(L'#', marker + 1)) {
             CheckCancelled(cancel);
             size_t end = marker + 1;
@@ -626,21 +1179,251 @@ void CheckStylesheetReferences(const Book& book, const std::map<std::wstring, st
                 if (nameCharacter) continue;
                 if (c != L'.') break;
                 auto prefix = text.substr(marker + 1, end - marker - 1);
-                if (renamed.count(prefix)) unsafe(prefix);
+                if (ids.count(prefix)) visit(prefix);
             }
             const auto id = text.substr(marker + 1, end - marker - 1);
-            if (renamed.count(id)) unsafe(id);
+            if (ids.count(id)) visit(id);
+        }
+    };
+    for (size_t index = 0; index < book.styles.size(); ++index)
+        if (!retainedStyles || (*retainedStyles)[index]) inspect(Text(book.styles[index]));
+    const auto inlineStyles = book.document->selectNodes(L"//@style");
+    for (long index = 0; index < inlineStyles->length; ++index) inspect(Text(Node(inlineStyles->item[index])));
+}
+
+void CheckStylesheetReferences(const Book& book, const std::map<std::wstring, std::wstring>& renamed,
+    const Cancel& cancel, const std::vector<bool>* retainedStyles = nullptr)
+{
+    VisitStyleReferences(book, renamed, cancel, [&](const std::wstring& id) {
+        throw Error{EngineText(L"style_reference", L"Styles in %s may refer to the renamed ID #%s.",
+            book.info.title, id)};
+    }, retainedStyles);
+}
+
+constexpr size_t Base64Chunk = 16384;
+using Digest = std::array<BYTE, 32>;
+
+bool Base64Space(wchar_t ch)
+{
+    return ch == L' ' || ch == L'\t' || ch == L'\r' || ch == L'\n';
+}
+
+template <typename Visitor>
+void VisitBinaryText(const Node& binary, const Cancel& cancel, Visitor visit)
+{
+    for (Node child = binary->firstChild; child; child = child->nextSibling) {
+        if (child->nodeType != MSXML2::NODE_TEXT && child->nodeType != MSXML2::NODE_CDATA_SECTION) continue;
+        const MSXML2::IXMLDOMCharacterDataPtr text(child);
+        const long length = text->length;
+        for (long start = 0; start < length;) {
+            CheckCancelled(cancel);
+            const long count = (std::min)(static_cast<long>(Base64Chunk), length - start);
+            const auto value = text->substringData(start, count);
+            visit(std::wstring_view(static_cast<const wchar_t*>(value), value.length()));
+            start += count;
         }
     }
 }
 
-void AccountForBinaries(const Book& book, const std::map<std::wstring, std::wstring>& renamed, Result& result, const Cancel& cancel)
+struct BinarySize {
+    uint64_t encoded{}, decoded{};
+};
+
+BinarySize MeasureBinary(const Node& binary, const Cancel& cancel)
+{
+    BinarySize size;
+    uint64_t alphabet = 0, padding = 0;
+    VisitBinaryText(binary, cancel, [&](std::wstring_view text) {
+        size.encoded += text.size();
+        for (const auto ch : text) {
+            if (Base64Space(ch)) continue;
+            if (ch == L'=') ++padding;
+            else ++alphabet;
+        }
+    });
+    if (alphabet && padding <= 2 && (alphabet + padding) % 4 == 0)
+        size.decoded = (alphabet + padding) / 4 * 3 - padding;
+    return size;
+}
+
+class StreamingHash {
+    BCRYPT_ALG_HANDLE algorithm = nullptr;
+    BCRYPT_HASH_HANDLE hash = nullptr;
+
+    static Error Failure() { return Error{EngineText(L"base64_hash", L"Cannot compute the binary SHA-256.")}; }
+
+public:
+    StreamingHash()
+    {
+        if (!BCRYPT_SUCCESS(::BCryptOpenAlgorithmProvider(&algorithm, BCRYPT_SHA256_ALGORITHM, nullptr, 0))) throw Failure();
+        if (!BCRYPT_SUCCESS(::BCryptCreateHash(algorithm, &hash, nullptr, 0, nullptr, 0, 0))) {
+            ::BCryptCloseAlgorithmProvider(algorithm, 0);
+            throw Failure();
+        }
+    }
+    ~StreamingHash()
+    {
+        ::BCryptDestroyHash(hash);
+        ::BCryptCloseAlgorithmProvider(algorithm, 0);
+    }
+    StreamingHash(const StreamingHash&) = delete;
+    StreamingHash& operator=(const StreamingHash&) = delete;
+
+    void Add(BYTE* buffer, DWORD size)
+    {
+        if (!BCRYPT_SUCCESS(::BCryptHashData(hash, buffer, size, 0))) throw Failure();
+    }
+
+    Digest Finish()
+    {
+        Digest digest{};
+        if (!BCRYPT_SUCCESS(::BCryptFinishHash(hash, digest.data(), static_cast<ULONG>(digest.size()), 0))) throw Failure();
+        return digest;
+    }
+};
+
+template <typename Reader>
+Digest HashBase64(Reader read, const Cancel& cancel)
+{
+    StreamingHash hash;
+    std::array<wchar_t, Base64Chunk> encoded{};
+    std::array<BYTE, Base64Chunk / 4 * 3> decoded{};
+    DWORD length = 0;
+    unsigned padding = 0;
+    bool empty = true;
+    const auto invalid = [] { return Error{EngineText(L"base64_decode", L"Cannot decode base64 data.")}; };
+    const auto flush = [&] {
+        CheckCancelled(cancel);
+        DWORD bytes = static_cast<DWORD>(decoded.size());
+        if (length % 4 != 0 || !::CryptStringToBinaryW(encoded.data(), length, CRYPT_STRING_BASE64 | CRYPT_STRING_STRICT,
+            decoded.data(), &bytes, nullptr, nullptr) || !bytes) throw invalid();
+        hash.Add(decoded.data(), bytes);
+        length = 0;
+        empty = false;
+    };
+    read([&](std::wstring_view text) {
+        for (const auto ch : text) {
+            if (Base64Space(ch)) continue;
+            if (padding && (ch != L'=' || length == 0)) throw invalid();
+            if (ch == L'=') {
+                if (++padding > 2) throw invalid();
+            } else if (!((ch >= L'A' && ch <= L'Z') || (ch >= L'a' && ch <= L'z') ||
+                (ch >= L'0' && ch <= L'9') || ch == L'+' || ch == L'/')) throw invalid();
+            encoded[length++] = ch;
+            if (length == encoded.size()) flush();
+        }
+    });
+    if (length) flush();
+    if (empty) throw invalid();
+    return hash.Finish();
+}
+
+bool HasBinaryAnnotations(const Node& binary)
+{
+    for (Node child = binary->firstChild; child; child = child->nextSibling)
+        if (child->nodeType == MSXML2::NODE_COMMENT || child->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION) return true;
+    const auto attributes = binary->attributes;
+    for (long index = 0; index < attributes->length; ++index) {
+        const Node attribute = attributes->item[index];
+        const auto name = String(attribute->nodeName);
+        if (name != L"id" && name != L"content-type" && name != L"xmlns" &&
+            String(attribute->namespaceURI) != NamespaceDeclaration) return true;
+    }
+    return false;
+}
+
+std::set<std::wstring> KeepStyledBinaries(const Book& book, std::set<size_t>& referenced, const Cancel& cancel)
+{
+    std::map<std::wstring, std::wstring> binaryIds;
+    for (const auto& id : book.ids) {
+        CheckCancelled(cancel);
+        if (book.units[id.unit].kind == Unit::Binary) binaryIds.emplace(id.id, id.id);
+    }
+    std::set<std::wstring> styled;
+    VisitStyleReferences(book, binaryIds, cancel, [&](const std::wstring& id) {
+        styled.insert(id);
+        referenced.insert(book.ids[book.idIndex.at(id)].unit);
+    });
+    return styled;
+}
+
+void DeduplicateBinaries(const Book& book, std::set<size_t>& referenced, const std::set<std::wstring>& styled,
+    Result& result, const Cancel& cancel)
+{
+    result.deduplication.requested = true;
+    struct Candidate {
+        const Identity* identity;
+        BinarySize size;
+        bool protectedId;
+    };
+    std::map<std::pair<std::wstring, uint64_t>, std::vector<Candidate>> buckets;
+    for (const auto& id : book.ids) {
+        CheckCancelled(cancel);
+        const auto& unit = book.units[id.unit];
+        if (unit.kind != Unit::Binary || !referenced.count(id.unit)) continue;
+        auto mime = FbeFb2Binary::NormalizeMimeType(Attribute(unit.root, L"content-type"));
+        if (mime.empty()) continue;
+        const auto size = MeasureBinary(unit.root, cancel);
+        if (size.decoded == 0) continue;
+        buckets[{std::move(mime), size.decoded}].push_back({&id, size, styled.count(id.id) != 0 || HasBinaryAnnotations(unit.root)});
+    }
+
+    bool protectedDuplicates = false;
+    std::map<std::wstring, std::wstring> replacements;
+    for (const auto& bucket : buckets) {
+        const auto& candidates = bucket.second;
+        if (candidates.size() < 2) continue;
+        std::map<Digest, std::vector<const Candidate*>> byHash;
+        for (const auto& candidate : candidates) {
+            CheckCancelled(cancel);
+            const auto& binary = book.units[candidate.identity->unit].root;
+            const auto digest = HashBase64([&](auto visit) { VisitBinaryText(binary, cancel, visit); }, cancel);
+            byHash[digest].push_back(&candidate);
+        }
+        for (const auto& group : byHash) {
+            const auto& equal = group.second;
+            if (equal.size() < 2) continue;
+            const auto protectedEntry = std::find_if(equal.begin(), equal.end(), [](const auto* item) { return item->protectedId; });
+            const auto* kept = protectedEntry == equal.end() ? equal.front() : *protectedEntry;
+            for (const auto* item : equal) {
+                if (item == kept) continue;
+                if (item->protectedId) {
+                    protectedDuplicates = true;
+                    continue;
+                }
+                const auto& oldId = item->identity->id;
+                const auto& keptId = kept->identity->id;
+                replacements.emplace(oldId, keptId);
+                referenced.erase(item->identity->unit);
+                result.deduplication.aliases.emplace_back(oldId, keptId);
+                result.deduplication.base64Bytes += item->size.encoded;
+                ++result.deduplication.removed;
+            }
+        }
+    }
+    for (const auto& link : book.links) {
+        CheckCancelled(cancel);
+        const auto replacement = replacements.find(link.target);
+        if (replacement != replacements.end()) link.attribute->nodeValue = _variant_t((L"#" + replacement->second).c_str());
+    }
+    if (protectedDuplicates)
+        result.warnings.push_back(EngineText(L"dedup_protected", L"Some duplicate attachments were kept to preserve styles or XML annotations."));
+}
+
+void AccountForBinaries(const Book& book, const std::map<std::wstring, std::wstring>& renamed,
+    const std::set<std::wstring>& keep, bool deduplicate, Result& result, const Cancel& cancel)
 {
     std::set<size_t> referenced;
     for (const auto& link : book.links) {
         CheckCancelled(cancel);
         referenced.insert(book.Target(link).unit);
     }
+    for (const auto& id : book.ids) {
+        CheckCancelled(cancel);
+        if (book.units[id.unit].kind == Unit::Binary && keep.count(id.id)) referenced.insert(id.unit);
+    }
+    const auto styled = KeepStyledBinaries(book, referenced, cancel);
+    if (deduplicate) DeduplicateBinaries(book, referenced, styled, result, cancel);
     for (size_t unit = 1; unit < book.units.size(); ++unit) {
         CheckCancelled(cancel);
         if (book.units[unit].kind != Unit::Binary) continue;
@@ -658,6 +1441,66 @@ void AccountForBinaries(const Book& book, const std::map<std::wstring, std::wstr
     result.renamedIds = result.idChanges.size();
 }
 
+std::wstring EncodeCover(const CoverImage& image)
+{
+    constexpr DWORD flags = CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF;
+    const auto size = static_cast<DWORD>(image.bytes.size());
+    DWORD width = 0;
+    if (!::CryptBinaryToStringW(image.bytes.data(), size, flags, nullptr, &width))
+        throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+    std::wstring encoded(width, L'\0');
+    if (!::CryptBinaryToStringW(image.bytes.data(), size, flags, encoded.data(), &width))
+        throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+    encoded.resize(width);
+    return encoded;
+}
+
+Node BuildExternalCover(const Doc& document, const Node& description, const CoverImage& image,
+    const std::set<std::wstring>& reserved, const std::set<std::wstring>& used)
+{
+    const auto suffix = image.mime == L"image/jpeg" ? L".jpg" : image.mime == L"image/gif" ? L".gif" : L".png";
+    std::wstring id = std::wstring(L"fbe_cover") + suffix;
+    for (size_t index = 2; reserved.count(id) || used.count(id) ||
+        description->selectSingleNode((L".//*[@id='" + id + L"']").c_str()); ++index)
+        id = L"fbe_cover_" + std::to_wstring(index) + suffix;
+    const auto titleInfo = Child(description, L"title-info");
+    const auto page = Element(document, L"coverpage");
+    const auto cover = AppendElement(document, page, L"image");
+    SetAttribute(document, cover, L"xlink:href", L"#" + id, LinkNamespace);
+    ReplaceMetadata(titleInfo, L"coverpage", {page});
+    const auto binary = Element(document, L"binary");
+    SetAttribute(document, binary, L"id", id);
+    SetAttribute(document, binary, L"content-type", image.mime);
+    binary->text = EncodeCover(image).c_str();
+    return binary;
+}
+
+}
+
+CoverImage LoadCoverImage(const std::wstring& path)
+{
+    const auto invalid = [&] {
+        return Error{EngineText(L"invalid_cover_file", L"Cannot read a supported JPEG, PNG or GIF cover from %s.", path)};
+    };
+    const auto raw = ::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (raw == INVALID_HANDLE_VALUE) throw invalid();
+    const CHandle file(raw);
+    LARGE_INTEGER length{};
+    constexpr DWORD maxSize = 64 * 1024 * 1024;
+    if (::GetFileType(file) != FILE_TYPE_DISK || !::GetFileSizeEx(file, &length) ||
+        length.QuadPart <= 0 || length.QuadPart > maxSize) throw invalid();
+    CoverImage result;
+    result.path = path;
+    result.bytes.resize(static_cast<size_t>(length.QuadPart));
+    DWORD read = 0;
+    if (!::ReadFile(file, result.bytes.data(), static_cast<DWORD>(result.bytes.size()), &read, nullptr) ||
+        read != result.bytes.size()) throw invalid();
+    result.mime = FbeFb2Binary::DetectMimeType(result.bytes);
+    if (result.mime != L"image/jpeg" && result.mime != L"image/png" && result.mime != L"image/gif") throw invalid();
+    FB2CoverThumbnail::DecodedImage decoded, checked;
+    if (!FB2CoverThumbnail::TryDecode(result.bytes, decoded) ||
+        !FB2CoverThumbnail::TryResizeToFit(decoded, 32, checked)) throw invalid();
+    return result;
 }
 
 MSXML2::IXMLDOMDocument2Ptr Load(const Source& source)
@@ -684,15 +1527,37 @@ MSXML2::IXMLDOMDocument2Ptr Load(const Source& source)
 
 BookInfo Analyze(const Source& source, const Cancel& cancel)
 {
-    auto book = ReadBook(source, cancel);
+    auto book = ReadBook(source, cancel, true);
+    book.info.sectionCount = book.sectionCount;
     for (const auto& link : book.links) {
         CheckCancelled(cancel);
         try {
-            book.Target(link);
+            const auto& target = book.Target(link);
+            if (link.outline != NoSection) {
+                auto& outline = book.info.outline[link.outline];
+                if (link.note) outline.notes.push_back(link.target);
+                if (link.image) outline.images.push_back(link.target);
+                if (target.outline != NoSection) outline.linkedSections.push_back(target.outline);
+            }
         } catch (const Error& error) {
             book.info.warnings.push_back(error.message);
+            if (link.outline != NoSection)
+                book.info.outline[link.outline].warnings.push_back(error.message);
         }
     }
+    const auto deduplicate = [](auto& entries) {
+        std::sort(entries.begin(), entries.end());
+        entries.erase(std::unique(entries.begin(), entries.end()), entries.end());
+    };
+    for (auto& entry : book.info.outline) {
+        deduplicate(entry.notes);
+        deduplicate(entry.images);
+        deduplicate(entry.linkedSections);
+    }
+    const auto metadata = NewDocument();
+    const auto root = metadata->appendChild(Import(metadata, book.root, false));
+    AppendImport(metadata, root, book.description);
+    book.info.metadataXml = String(metadata->xml);
     if (!source.xml.empty()) {
         book.info.size = static_cast<uint64_t>(source.xml.size()) * sizeof(wchar_t);
     } else {
@@ -703,27 +1568,108 @@ BookInfo Analyze(const Source& source, const Cancel& cancel)
     return std::move(book.info);
 }
 
-Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel,
-    const std::wstring& titleOverride)
+MetadataValues PreviewMergeMetadata(const std::vector<const BookInfo*>& books, size_t primary, AnnotationMode mode)
 {
-    if (sources.size() < 2 || metadataSource >= sources.size())
+    if (primary >= books.size()) throw Error{EngineText(L"merge_selection", L"Select the main metadata source.")};
+    std::vector<Doc> snapshots;
+    std::vector<MetadataSource> sources;
+    for (const auto* book : books) {
+        auto document = NewDocument();
+        if (document->loadXML(book->metadataXml.c_str()) != VARIANT_TRUE)
+            throw Error{EngineText(L"invalid_xml", L"Invalid FB2 XML") + ParseMessage(document->parseError)};
+        const auto description = Child(document->documentElement, L"description");
+        sources.push_back({description, Child(description, L"title-info"), book->title, book->author});
+        snapshots.push_back(std::move(document));
+    }
+    const auto document = NewDocument();
+    const auto description = document->appendChild(Import(document, sources[primary].description));
+    MergeMetadataFields(document, description, sources, primary, mode, nullptr);
+    ApplyAnnotation(document, description, sources, primary, mode);
+    MetadataValues values;
+    for (size_t index = 0; index < values.size(); ++index) {
+        const auto field = static_cast<MetadataField>(index);
+        for (const auto& node : Children(MetadataParent(description, field), MetadataTags[index])) {
+            if (ScalarMetadata(field)) values[index] = Text(node);
+            else {
+                const auto fragment = NewDocument();
+                fragment->appendChild(Import(fragment, node));
+                if (!values[index].empty()) values[index] += L"\r\n";
+                values[index] += String(fragment->xml);
+            }
+        }
+    }
+    return values;
+}
+
+void CheckMetadataEdit(MetadataField field, const std::wstring& value)
+{
+    ReadMetadataEdit(field, value);
+}
+
+Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel,
+    const std::wstring& titleOverride, const MergePlan* plan)
+{
+    size_t primaryIndex = metadataSource;
+    const size_t count = plan ? plan->books.size() : sources.size();
+    if (count < 2 || metadataSource >= sources.size())
         throw Error{EngineText(L"merge_selection", L"Select at least two books and the main metadata source.")};
+    const auto sourceIndex = [&](size_t index) { return plan ? plan->books[index].source : index; };
+    if (plan) {
+        primaryIndex = NoSection;
+        std::set<size_t> unique;
+        for (size_t index = 0; index < count; ++index) {
+            const size_t selected = sourceIndex(index);
+            if (selected >= sources.size() || !unique.insert(selected).second)
+                throw Error{EngineText(L"merge_selection", L"Select at least two books and the main metadata source.")};
+            if (selected == metadataSource) primaryIndex = index;
+        }
+        if (primaryIndex == NoSection)
+            throw Error{EngineText(L"merge_selection", L"Select at least two books and the main metadata source.")};
+    }
     std::vector<Book> books;
-    books.reserve(sources.size());
+    books.reserve(count);
+    std::vector<std::vector<GroupPath>> groupedPaths(count);
     std::set<std::wstring> reserved, used;
-    for (const auto& source : sources) {
-        books.push_back(ReadBook(source, cancel));
+    for (size_t index = 0; index < count; ++index) {
+        const auto& source = sources[sourceIndex(index)];
+        books.push_back(ReadBook(source, cancel, plan != nullptr));
         try {
             EnsureRootConvertible(books.back(), cancel);
             EnsureMainBodyConvertible(books.back());
+            if (plan) {
+                if (plan->layout == MergeLayout::CustomGroups)
+                    groupedPaths[index] = OrderMergeGroups(books.back(), plan->books[index]);
+                ApplyMergeSelection(books.back(), plan->books[index], cancel);
+            }
         } catch (const Error& error) {
             throw Error{SourceLabel(source) + L": " + error.message};
         }
         for (const auto& id : books.back().ids) reserved.insert(id.id);
     }
     Result result;
-    std::map<std::wstring, std::wstring> renamedIds;
+    const auto stylePolicy = plan ? plan->styles.policy : StylesheetPolicy::StopOnConflict;
+    size_t styleSource = primaryIndex;
+    std::vector<std::wstring> styleLabels;
+    styleLabels.reserve(books.size());
+    if (stylePolicy == StylesheetPolicy::OtherBook) styleSource = NoSection;
     for (size_t index = 0; index < books.size(); ++index) {
+        const auto input = sourceIndex(index);
+        const auto label = SourceLabel(sources[input]);
+        const auto& title = books[index].info.title;
+        styleLabels.push_back(title.empty() ? label : title + L" [" + label + L"]");
+        if (stylePolicy == StylesheetPolicy::OtherBook && plan->styles.source == input) styleSource = index;
+    }
+    const auto styles = SelectStylesheets(books, primaryIndex, stylePolicy, styleSource, styleLabels, result, cancel);
+    std::map<std::wstring, std::wstring> renamedIds;
+    std::map<std::wstring, std::wstring> primaryIds;
+    const bool singleStyleSource = stylePolicy == StylesheetPolicy::Primary || stylePolicy == StylesheetPolicy::OtherBook;
+    std::vector<size_t> idOrder;
+    if (singleStyleSource) idOrder.push_back(styleSource);
+    for (size_t index = 0; index < books.size(); ++index)
+        if (!singleStyleSource || index != styleSource) idOrder.push_back(index);
+    // Let the explicitly chosen stylesheet keep the IDs it already uses.
+    // Output book order and XML links are independent of this allocation order.
+    for (const auto index : idOrder) {
         auto& book = books[index];
         std::map<std::wstring, std::wstring> renamed;
         for (const auto& id : book.ids) {
@@ -737,34 +1683,97 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
             id.attribute->nodeValue = _variant_t(renamedId.c_str());
             renamedIds.emplace(std::move(renamedId), id.id);
         }
-        CheckStylesheetReferences(book, renamed, cancel);
+        CheckStylesheetReferences(book, renamed, cancel, &styles.verify[index]);
         for (const auto& link : book.links) {
             CheckCancelled(cancel);
             try {
                 book.Target(link);
             } catch (const Error& error) {
-                throw Error{SourceLabel(sources[index]) + L": " + error.message};
+                throw Error{SourceLabel(sources[sourceIndex(index)]) + L": " + error.message};
             }
             const auto replacement = renamed.find(link.target);
             if (replacement != renamed.end())
                 link.attribute->nodeValue = _variant_t((L"#" + replacement->second).c_str());
         }
+        if (index == primaryIndex) primaryIds = std::move(renamed);
     }
     const auto document = NewDocument();
-    const auto& primary = books[metadataSource];
+    const auto& primary = books[primaryIndex];
     const auto root = document->appendChild(Import(document, primary.root, false));
-    MergeStyles(document, root, books);
+    ImportedRootNodes primaryNodes;
+    MergeStyles(document, root, books, primaryIndex, styles, styleLabels, primaryNodes, result);
     const auto description = AppendImport(document, root, primary.description);
-    MergeMetadataFields(document, description, books, metadataSource);
+    primaryNodes.description = description;
+    const MergeCoverOptions coverOptions = plan ? plan->cover : MergeCoverOptions{};
+    size_t mainCover = coverOptions.mode == CoverMode::Primary ? primaryIndex : NoSection;
+    if (coverOptions.mode == CoverMode::OtherBook) {
+        for (size_t index = 0; index < books.size(); ++index)
+            if (sourceIndex(index) == coverOptions.source && books[index].info.hasCover) mainCover = index;
+        if (mainCover == NoSection)
+            throw Error{EngineText(L"cover_source_missing", L"Select an included book with a cover.")};
+    }
+    const auto coverComments = [](const Node& info) {
+        const auto page = Child(info, L"coverpage");
+        return page ? page->selectNodes(L".//comment()")->length : 0L;
+    };
+    std::vector<MetadataSource> metadataSources;
+    metadataSources.reserve(books.size());
+    for (size_t index = 0; index < books.size(); ++index) {
+        const auto& book = books[index];
+        const bool insert = coverOptions.otherCovers == OtherCoverMode::Insert;
+        const long transferred = (index == mainCover || insert ? coverComments(book.titleInfo) : 0L) +
+            (insert ? coverComments(Child(book.description, L"src-title-info")) : 0L);
+        metadataSources.push_back({book.description, book.titleInfo, book.info.title, book.info.author,
+            book.document->selectNodes(L"/comment()")->length + book.root->selectNodes(L"comment()")->length, transferred});
+    }
+    const auto mode = plan ? plan->metadata.annotation : AnnotationMode::Primary;
+    MergeMetadataFields(document, description, metadataSources, primaryIndex, mode, &result);
+    ApplyAnnotation(document, description, metadataSources, primaryIndex, mode);
+    if (plan) ApplyMetadataEdits(document, description, plan->metadata, primaryIds, coverOptions.mode == CoverMode::Primary);
+    Node externalCover;
+    const auto titleInfo = Child(description, L"title-info");
+    if (coverOptions.mode == CoverMode::OtherBook) {
+        ReplaceMetadata(titleInfo, L"coverpage", {Import(document, Child(books[mainCover].titleInfo, L"coverpage"))});
+    } else if (coverOptions.mode == CoverMode::None) {
+        ReplaceMetadata(titleInfo, L"coverpage", {});
+    } else if (coverOptions.mode == CoverMode::External) {
+        if (!coverOptions.external || coverOptions.external->bytes.empty())
+            throw Error{EngineText(L"cover_external_missing", L"Choose an external cover image.")};
+        externalCover = BuildExternalCover(document, description, *coverOptions.external, reserved, used);
+        result.externalCoverPath = coverOptions.external->path;
+    }
     if (const auto title = Trim(titleOverride); !title.empty())
         SetContent(document, Child(Child(description, L"title-info"), L"book-title"), title);
     RefreshMetadata(document, description, false);
 
     const auto body = AppendElement(document, root, L"body");
+    primaryNodes.bodies.push_back(body);
+    MergeGroups groups;
+    std::set<std::wstring> otherCoverIds;
     for (size_t index = 0; index < books.size(); ++index) {
         CheckCancelled(cancel);
         const auto& book = books[index];
-        MergeBody(document, body, book, index, index == metadataSource, cancel);
+        std::vector<Node> pages;
+        if (index != mainCover) {
+            if (const auto page = Child(book.titleInfo, L"coverpage")) pages.push_back(page);
+        }
+        if (index != primaryIndex) {
+            if (const auto page = Child(Child(book.description, L"src-title-info"), L"coverpage")) pages.push_back(page);
+        }
+        if (coverOptions.otherCovers != OtherCoverMode::Insert) {
+            for (const auto& page : pages) {
+                for (const auto& image : Children(page, L"image")) {
+                    const auto href = Attribute(image, L"href", LinkNamespace);
+                    if (!href.empty() && href.front() == L'#') otherCoverIds.insert(href.substr(1));
+                }
+            }
+            pages.clear();
+        }
+        if (plan && plan->layout != MergeLayout::BookSections)
+            MergeDirectBody(document, body, book, pages, groupedPaths[index], groups, cancel);
+        else
+            MergeBody(document, body, book, index, pages, cancel,
+                plan ? Trim(plan->books[index].wrapperTitle) : std::wstring{});
         result.sectionCount += book.sectionCount;
         result.noteCount += book.info.noteCount;
     }
@@ -775,38 +1784,146 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
             const auto& incoming = book.bodies[index];
             const auto name = AuxiliaryBodyName(incoming);
             if (!Fb2Quality::IsNoteBody(false, name)) {
-                AppendImport(document, root, incoming);
+                const auto added = AppendImport(document, root, incoming);
+                if (&book == &primary) primaryNodes.bodies.push_back(added);
                 continue;
             }
             const auto existing = auxiliaryBodies.find(name);
             if (existing != auxiliaryBodies.end()) {
                 MergeAuxiliaryBody(document, existing->second, incoming, name, cancel);
+                if (&book == &primary) primaryNodes.bodies.push_back(existing->second);
             } else {
                 const auto added = AppendImport(document, root, incoming);
                 if (Attribute(incoming, L"name") != name) SetAttribute(document, added, L"name", name);
                 auxiliaryBodies.emplace(name, added);
+                if (&book == &primary) primaryNodes.bodies.push_back(added);
             }
         }
     }
     for (const auto& book : books) {
         for (Node node = book.root->firstChild; node; node = node->nextSibling) {
             CheckCancelled(cancel);
-            if (Is(node, L"binary") || node->nodeType == MSXML2::NODE_COMMENT ||
-                node->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION)
+            if (Is(node, L"binary")) {
+                const auto added = AppendImport(document, root, node);
+                if (&book == &primary) primaryNodes.binaries.push_back(added);
+            } else if (&book != &primary && node->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION) {
                 AppendImport(document, root, node);
+            }
         }
     }
+    if (externalCover) root->appendChild(externalCover);
+    CopyPrimaryRootComments(document, root, primary, primaryNodes, cancel);
     const Book output(document, cancel);
-    AccountForBinaries(output, renamedIds, result, cancel);
+    std::set<std::wstring> keepCovers;
+    if (coverOptions.otherCovers == OtherCoverMode::KeepBinary)
+        keepCovers = std::move(otherCoverIds);
+    else if (coverOptions.otherCovers == OtherCoverMode::DropUnused) {
+        for (const auto& link : output.links) otherCoverIds.erase(link.target);
+        std::map<std::wstring, std::wstring> candidates;
+        for (const auto& id : otherCoverIds) candidates.emplace(id, id);
+        VisitStyleReferences(output, candidates, cancel, [&](const std::wstring& id) { keepCovers.insert(id); });
+        if (!keepCovers.empty()) {
+            result.warnings.push_back(EngineText(L"keep_covers_for_styles",
+                L"Cover images were kept because a stylesheet may reference them."));
+        }
+    }
+    AccountForBinaries(output, renamedIds, keepCovers, plan && plan->deduplicateBinaries, result, cancel);
     result.auxiliaryBodyCount = output.bodies.size() - 1;
     result.document = document;
     return result;
 }
 
-Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
+std::wstring SplitTitle(const BookInfo& book, const SplitSelection& selection)
 {
-    auto book = ReadBook(source, cancel);
-    if (sectionIndex >= book.parts.size()) throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
+    if (selection.sections.empty() || selection.sections.front() >= book.outline.size())
+        throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
+    if (const auto supplied = Trim(selection.title); !supplied.empty()) return supplied;
+    const auto& outline = book.outline;
+    size_t section = selection.sections.front();
+    if (selection.context != SplitContext::NamesOnly) return outline[section].title;
+    std::wstring title = outline[section].title;
+    for (section = outline[section].parent; section != NoSection; section = outline[section].parent)
+        title = outline[section].title + L" — " + title;
+    return title;
+}
+
+namespace {
+enum class SectionRetention { Omitted, Header, Shell, Content };
+
+void FlattenSplitRoots(const Book& book, const std::vector<bool>& roots, const Cancel& cancel)
+{
+    const auto& outline = book.info.outline;
+    for (size_t section = 0; section < outline.size(); ++section) {
+        CheckCancelled(cancel);
+        if (!roots[section] || outline[section].parent == NoSection) continue;
+        const auto& node = book.outlineNodes[section];
+        size_t ancestor = outline[section].parent;
+        Node inheritedLanguage;
+        for (;;) {
+            if (!inheritedLanguage)
+                inheritedLanguage = AttributeNode(book.outlineNodes[ancestor], L"lang", XmlNamespace);
+            if (outline[ancestor].parent == NoSection) break;
+            ancestor = outline[ancestor].parent;
+        }
+        if (inheritedLanguage && !AttributeNode(node, L"lang", XmlNamespace))
+            SetAttribute(book.document, node, L"xml:lang", Text(inheritedLanguage), XmlNamespace);
+        const auto& anchor = book.outlineNodes[ancestor];
+        // Preserve comments immediately preceding the selected section.
+        std::vector<Node> comments;
+        for (Node before = node->previousSibling; before; before = before->previousSibling) {
+            if (before->nodeType == MSXML2::NODE_COMMENT || before->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION)
+                comments.push_back(before);
+            else if (before->nodeType != MSXML2::NODE_TEXT || !Trim(Text(before)).empty()) break;
+        }
+        for (auto before = comments.rbegin(); before != comments.rend(); ++before) {
+            (*before)->parentNode->removeChild(*before);
+            Insert(book.main, *before, anchor);
+        }
+        node->parentNode->removeChild(node);
+        Insert(book.main, node, anchor);
+    }
+}
+
+Result SplitBook(Book& book, const SplitSelection& selection, const Cancel& cancel)
+{
+    const auto titleText = SplitTitle(book.info, selection);
+    const auto& outline = book.info.outline;
+    const bool flatten = selection.context == SplitContext::NamesOnly || selection.context == SplitContext::Standalone;
+    std::vector<bool> roots(outline.size()), ancestors(outline.size());
+    for (const auto section : selection.sections) {
+        if (section >= outline.size()) throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
+        if (roots[section])
+            throw Error{EngineText(L"split_overlap", L"Select each section once and avoid selecting a section with one of its descendants.")};
+        roots[section] = true;
+    }
+    std::vector<SectionRetention> retained(outline.size(), SectionRetention::Omitted);
+    for (size_t section = 0; section < outline.size(); ++section) {
+        CheckCancelled(cancel);
+        const auto parent = outline[section].parent;
+        const bool insideSelection = parent != NoSection && retained[parent] == SectionRetention::Content;
+        if (insideSelection && roots[section])
+            throw Error{EngineText(L"split_overlap", L"Select each section once and avoid selecting a section with one of its descendants.")};
+        if (insideSelection || roots[section]) retained[section] = SectionRetention::Content;
+        if (!roots[section]) continue;
+        for (size_t ancestor = parent; ancestor != NoSection && !ancestors[ancestor]; ancestor = outline[ancestor].parent)
+            ancestors[ancestor] = true;
+    }
+    if (!flatten)
+        for (size_t section = 0; section < outline.size(); ++section)
+            if (ancestors[section]) retained[section] = selection.context == SplitContext::Parents ? SectionRetention::Header : SectionRetention::Shell;
+
+    const auto visibleIdentity = [&](const Identity& target) {
+        if (target.outline == NoSection) return true;
+        const auto state = retained[target.outline];
+        return state == SectionRetention::Content || state == SectionRetention::Header ||
+            (state == SectionRetention::Shell && target.section);
+    };
+    std::map<std::wstring, std::wstring> removedContext;
+    for (const auto& id : book.ids)
+        if (id.outline != NoSection && ancestors[id.outline] && !visibleIdentity(id)) removedContext.emplace(id.id, id.id);
+    VisitStyleReferences(book, removedContext, cancel, [&](const std::wstring& id) {
+        throw Error{EngineText(L"split_style_context", L"A stylesheet may depend on the omitted parent context via #%s.", id)};
+    });
     std::vector<bool> keep(book.units.size());
     std::vector<bool> hasKeptAuxiliarySection(book.units.size());
     std::set<size_t> emptyAuxiliaryBodies;
@@ -824,7 +1941,10 @@ Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
         }
     };
     include(0);
-    include(book.parts[sectionIndex]);
+    for (const auto section : selection.sections) include(book.outlineUnits[section]);
+    std::set<size_t> styleUnits;
+    KeepStyledBinaries(book, styleUnits, cancel);
+    for (const auto unit : styleUnits) include(unit);
     Result result;
     while (!pending.empty()) {
         CheckCancelled(cancel);
@@ -833,11 +1953,14 @@ Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
         for (const auto linkIndex : book.units[sourceUnit].links) {
             CheckCancelled(cancel);
             const auto& link = book.links[linkIndex];
-            const auto target = book.Target(link).unit;
-            const auto& unit = book.units[target];
-            if (unit.kind == Unit::MainSection && unit.sectionIndex != sectionIndex)
-                throw Error{EngineText(L"cross_link", L"“%s” links to “%s” via #%s.", book.info.sections[sectionIndex], book.info.sections[unit.sectionIndex], link.target)};
-            include(target);
+            if (link.outline != NoSection && retained[link.outline] != SectionRetention::Content &&
+                retained[link.outline] != SectionRetention::Header) continue;
+            const auto& target = book.Target(link);
+            const auto& unit = book.units[target.unit];
+            if (!visibleIdentity(target))
+                throw Error{EngineText(L"cross_link", L"“%s” links to “%s” via #%s.", titleText,
+                    outline[target.outline].title, link.target)};
+            include(target.unit);
             include(unit.parent);
         }
         if (!pending.empty()) continue;
@@ -850,9 +1973,26 @@ Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
             include(first);
         }
     }
+    if (flatten) FlattenSplitRoots(book, roots, cancel);
+    for (size_t section = 0; section < outline.size(); ++section) {
+        CheckCancelled(cancel);
+        const auto& node = book.outlineNodes[section];
+        const auto parent = outline[section].parent;
+        if (retained[section] == SectionRetention::Omitted &&
+            (parent == NoSection || retained[parent] != SectionRetention::Omitted))
+            node->parentNode->removeChild(node);
+        else if (retained[section] == SectionRetention::Shell) {
+            for (Node child = node->firstChild; child;) {
+                const Node next = child->nextSibling;
+                if (child->nodeType == MSXML2::NODE_ELEMENT && !Is(child, L"section")) node->removeChild(child);
+                child = next;
+            }
+        }
+    }
     for (size_t index = book.units.size(); index > 1; --index) {
         CheckCancelled(cancel);
         const auto& unit = book.units[index - 1];
+        if (unit.kind == Unit::MainSection) continue;
         if (!keep[index - 1]) {
             unit.root->parentNode->removeChild(unit.root);
         } else {
@@ -862,7 +2002,7 @@ Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
     }
     const auto title = Child(book.titleInfo, L"book-title");
     if (!title) throw Error{EngineText(L"no_title_field", L"The selected metadata has no book-title element.")};
-    SetContent(book.document, title, book.info.sections[sectionIndex]);
+    SetContent(book.document, title, titleText);
     RefreshMetadata(book.document, book.description, true);
     const Book output(book.document, cancel);
     for (const auto& link : output.links) output.Target(link);
@@ -870,6 +2010,23 @@ Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
     result.sectionCount = output.sectionCount;
     result.auxiliaryBodyCount = output.bodies.size() - 1;
     return result;
+}
+}
+
+Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
+{
+    auto book = ReadBook(source, cancel, true);
+    if (sectionIndex >= book.parts.size())
+        throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
+    const auto unit = book.parts[sectionIndex];
+    const auto section = static_cast<size_t>(std::find(book.outlineUnits.begin(), book.outlineUnits.end(), unit) - book.outlineUnits.begin());
+    return SplitBook(book, {{section}, SplitContext::Parents, {}}, cancel);
+}
+
+Result Split(const Source& source, const SplitSelection& selection, const Cancel& cancel)
+{
+    auto book = ReadBook(source, cancel, true);
+    return SplitBook(book, selection, cancel);
 }
 
 void Validate(const MSXML2::IXMLDOMDocument2Ptr& document, const std::wstring& schemaPath,
@@ -913,27 +2070,7 @@ void ValidateSemantics(const MSXML2::IXMLDOMDocument2Ptr& document, const Cancel
 
 std::array<BYTE, 32> BinarySha256(const std::wstring& base64)
 {
-    const auto length = base64.size();
-    if (!length || length > (std::numeric_limits<DWORD>::max)())
-        throw Error{EngineText(L"base64_length", L"Invalid base64 length.")};
-    const DWORD flags = CRYPT_STRING_BASE64 | CRYPT_STRING_STRICT;
-    DWORD bytes = 0;
-    if (!::CryptStringToBinaryW(base64.c_str(), static_cast<DWORD>(length), flags, nullptr, &bytes, nullptr, nullptr) || !bytes)
-        throw Error{EngineText(L"base64_decode", L"Cannot decode base64 data.")};
-    if (bytes > INT_MAX) throw Error{EngineText(L"base64_too_large", L"The binary is too large to compare.")};
-    std::vector<BYTE> binary(bytes);
-    if (!::CryptStringToBinaryW(base64.c_str(), static_cast<DWORD>(length), flags, binary.data(), &bytes, nullptr, nullptr))
-        throw Error{EngineText(L"base64_decode", L"Cannot decode base64 data.")};
-    const BYTE empty = 0;
-    const CString hash = FCCrypt::Get_SHA256(binary.empty() ? &empty : binary.data(), static_cast<int>(bytes));
-    std::array<BYTE, 32> digest{};
-    if (hash.GetLength() != static_cast<int>(digest.size() * 2))
-        throw Error{EngineText(L"base64_hash", L"Cannot compute the binary SHA-256.")};
-    for (size_t index = 0; index < digest.size(); ++index) {
-        const wchar_t hex[]{hash[static_cast<int>(index * 2)], hash[static_cast<int>(index * 2 + 1)], L'\0'};
-        digest[index] = static_cast<BYTE>(wcstoul(hex, nullptr, 16));
-    }
-    return digest;
+    return HashBase64([&](auto visit) { visit(std::wstring_view(base64)); }, {});
 }
 
 }

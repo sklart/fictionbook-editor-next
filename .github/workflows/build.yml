@@ -309,6 +309,15 @@ jobs:
             if ('${{ steps.image-stack-cache.outputs.cache-hit }}' -eq 'true') { $arguments.ReusePreparedImageStack = $true }
             ./tools/build/build.ps1 @arguments
           } finally { $watch.Stop(); "seconds=$([math]::Round($watch.Elapsed.TotalSeconds, 1))" >> $env:GITHUB_OUTPUT }
+      - name: Run FB2 merge, split and file icon regressions
+        shell: pwsh
+        timeout-minutes: 6
+        env:
+          FBE_RUNTIME_FAILURE_ARTIFACTS: out/tests/runtime-failure
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/tests/test-fbe-fb2-operations-runtime.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/tests/test-fbe-fb2-file-icons-runtime.ps1 -FbeExe out/Release/FBE.exe
       - name: Verify generated MIDL comments and restore the clean source for P0
         shell: pwsh
         run: |

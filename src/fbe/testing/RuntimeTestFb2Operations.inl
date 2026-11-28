@@ -94,10 +94,335 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         const auto secondXml = start + styles +
             substitute(substitute(titleInfo, L"Alice", L"Amanda"), L"First", L"Second") + body +
             binary(L"cover.png", otherPng) + binary(L"note.png", png) + close;
+        const auto nestedXml = substitute(firstXml, L"<p>Second part</p>",
+            L"<section id='one'><p>First nested</p><!-- first nested comment --></section>"
+            L"<!-- between nested -->"
+            L"<section id='two'><p>Second nested</p><!-- second nested comment --></section>");
+        auto nestedSplitXml = substitute(nestedXml, L"<section id=\"chapter2\"><title><p>Chapter two</p></title>",
+            L"<section id='chapter2' xml:lang='fr'><title><p>Chapter two</p></title>"
+            L"<epigraph><p>Parent epigraph</p></epigraph><!-- before nested section -->");
+        nestedSplitXml = substitute(nestedSplitXml, L"<p>First nested</p>",
+            L"<p>First nested <a type='note' link:href='#n1'>[1]</a></p>");
+        const Source nestedSplitSource{sourcePath, nestedSplitXml};
+        check("split-dialog-depth-manual-groups-and-preview", TestSplitDialog(m_hWnd, nestedSplitXml));
+        const auto nestedParent = Split(nestedSplitSource, {{2}, SplitContext::Parents, {}});
+        Validate(nestedParent.document, schema);
+        check("split-nested-keeps-parents-and-transitive-dependencies",
+            matches(nestedParent.document, L"//f:section[@id='chapter2'][@xml:lang='fr'][f:epigraph]/f:section[@id='one']") == 1 &&
+            matches(nestedParent.document, L"//f:section[@id='two'] | //f:section[@id='chapter_n_1']") == 0 &&
+            matches(nestedParent.document, L"//f:body[@name='notes']/f:section[@id='n1'] | //f:body[@name='comments']/f:section[@id='n2']") == 2 &&
+            matches(nestedParent.document, L"//f:binary[@id='note.png']") == 1);
+        const auto nestedShell = Split(nestedSplitSource, {{2}, SplitContext::Shells, {}});
+        Validate(nestedShell.document, schema);
+        check("split-nested-minimal-parent-shell",
+            matches(nestedShell.document, L"//f:section[@id='chapter2'][@xml:lang='fr'][not(f:title or f:epigraph)]/f:section[@id='one']") == 1 &&
+            matches(nestedShell.document, L"//f:section[@id='chapter2']/comment()[.=' before nested section ']") == 1);
+        const auto nestedFlat = Split(nestedSplitSource, {{2}, SplitContext::Standalone, {}});
+        Validate(nestedFlat.document, schema);
+        check("split-nested-standalone-inherits-language",
+            matches(nestedFlat.document, L"/f:FictionBook/f:body[1]/f:section[@id='one'][@xml:lang='fr']/comment()[.=' first nested comment ']") == 1 &&
+            matches(nestedFlat.document, L"/f:FictionBook/f:body[1]/comment()[.=' before nested section '][following-sibling::*[1][@id='one']]") == 1 &&
+            matches(nestedFlat.document, L"//f:section[@id='chapter2']") == 0);
+        const auto nestedNameOnly = Split(nestedSplitSource, {{2}, SplitContext::NamesOnly, {}});
+        check("split-nested-parent-names-used-only-in-title",
+            matches(nestedNameOnly.document, L"//f:book-title[starts-with(., 'Chapter two')]") == 1 &&
+            matches(nestedNameOnly.document, L"/f:FictionBook/f:body[1]/f:section[@id='one']") == 1);
+        const auto nestedGroup = Split(nestedSplitSource, {{2, 3}, SplitContext::Standalone, L"Nested volume"});
+        Validate(nestedGroup.document, schema);
+        check("split-groups-multiple-nested-sections",
+            matches(nestedGroup.document, L"//f:book-title[.='Nested volume']") == 1 &&
+            matches(nestedGroup.document, L"/f:FictionBook/f:body[1]/f:section[@id='one' or @id='two']") == 2);
+        const Source crossNested{sourcePath, substitute(nestedSplitXml, L"First nested <a",
+            L"First nested <a link:href='#two'>Following section</a> <a")};
+        const Source styledNested{sourcePath, substitute(nestedSplitXml, L"p { color: navy; }",
+            L"#chapter2 p { color: navy; }")};
+        check("split-nested-rejects-omitted-links-and-styled-parent-context",
+            rejected([&] { Split(crossNested, {{2}, SplitContext::Parents, {}}); }) &&
+            rejected([&] { Split(styledNested, {{2}, SplitContext::Standalone, {}}); }) &&
+            rejected([&] { Split(nestedSplitSource, {{1, 2}, SplitContext::Parents, {}}); }));
+        const auto sourceList = prefix + L".source-list";
+        const auto subfolder = sourceList + L"\\nested";
+        const auto invalidSource = prefix + L".invalid-source.fb2";
+        if (!::CreateDirectoryW(sourceList.c_str(), nullptr) || !::CreateDirectoryW(subfolder.c_str(), nullptr))
+            throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+        Load({{}, substitute(secondXml, L"</title-info>", L"<sequence name='Alternate' number='10'/></title-info>")})
+            ->save((sourceList + L"\\second.fb2").c_str());
+        Load({{}, substitute(nestedXml, L"</title-info>", L"<sequence name='Example' number='2'/></title-info>")})
+            ->save((subfolder + L"\\first.FB2").c_str());
+        Load({{}, firstXml})->save((sourceList + L"\\ignored.xml").c_str());
+        {
+            CAtlFile invalidFile;
+            CheckError(invalidFile.Create(invalidSource.c_str(), GENERIC_WRITE, 0, CREATE_NEW));
+            constexpr char malformed[] = "<broken";
+            CheckError(invalidFile.Write(malformed, static_cast<DWORD>(sizeof(malformed) - 1)));
+        }
+        check("merge-dialog-source-list-layout-and-metadata", TestSourceListDialog(m_hWnd, sourceList, invalidSource));
         const auto externalSource = prefix + L".second-source.fb2";
         Load({{}, secondXml})->save(externalSource.c_str());
         const auto secondBefore = xmlText(Load({externalSource, {}}));
         const std::vector<Source> inputs{{sourcePath, firstXml}, {externalSource, {}}};
+        auto conflictingStyles = inputs;
+        conflictingStyles[0].xml = substitute(firstXml, L"p { color: navy; }",
+            L"p { background-image: url(#unused.png); }<!-- primary sheet comment -->");
+        conflictingStyles[0].xml = substitute(conflictingStyles[0].xml, L"<description>", L"<!-- stylesheet boundary --><description>");
+        conflictingStyles[1].xml = substitute(secondXml, L"p { color: navy; }",
+            L"#chapter_n_1 { background-image: url(#other-style.png); }");
+        conflictingStyles[1].xml = substitute(conflictingStyles[1].xml, close.c_str(), (binary(L"other-style.png", png) + close).c_str());
+        MergePlan stylesheetPlan;
+        stylesheetPlan.books = {{0, {}, {0, 1}, {}}, {1, {}, {0, 1}, {}}};
+        bool stylesheetDiagnostic = false;
+        try { Merge(conflictingStyles, 0, {}, {}, &stylesheetPlan); }
+        catch (const Error& error) {
+            stylesheetDiagnostic = error.message.find(L"text/css") != std::wstring::npos &&
+                error.message.find(L"First") != std::wstring::npos && error.message.find(L"Second") != std::wstring::npos;
+        }
+        check("merge-stylesheet-conflict-names-type-and-both-books", stylesheetDiagnostic);
+        stylesheetPlan.styles.policy = StylesheetPolicy::Primary;
+        const auto primaryStyleResult = Merge(conflictingStyles, 0, {}, {}, &stylesheetPlan);
+        Validate(primaryStyleResult.document, schema);
+        check("merge-keeps-primary-styles-and-css-only-binary",
+            matches(primaryStyleResult.document, L"//f:stylesheet[@type='text/css'][contains(., '#unused.png')]") == 1 &&
+            matches(primaryStyleResult.document, L"//f:binary[@id='unused.png']") == 1 &&
+            matches(primaryStyleResult.document, L"//f:binary[@id='other-style.png']") == 0 &&
+            !primaryStyleResult.warnings.empty());
+        stylesheetPlan.styles = {StylesheetPolicy::OtherBook, 1};
+        const auto selectedStyleResult = Merge(conflictingStyles, 0, {}, {}, &stylesheetPlan);
+        Validate(selectedStyleResult.document, schema);
+        check("merge-keeps-selected-stylesheet-ids-and-rewrites-xml-links",
+            matches(selectedStyleResult.document, L"//f:stylesheet[@type='text/css'][contains(., '#chapter_n_1')]") == 1 &&
+            matches(selectedStyleResult.document, L"//f:binary[@id='other-style.png']") == 1 &&
+            matches(selectedStyleResult.document, L"//f:section[@id='chapter_n_1']/f:p/f:a[@l:href='#chapter_n_1']") == 1 &&
+            matches(selectedStyleResult.document, L"//f:section[@id='fb2_1_chapter_n_1']/f:p/f:a[@l:href='#fb2_1_chapter_n_1']") == 1 &&
+            !selectedStyleResult.warnings.empty());
+        auto unsafeInlineStyle = conflictingStyles;
+        unsafeInlineStyle[0].xml = substitute(unsafeInlineStyle[0].xml, L"<p>Second part</p>",
+            L"<table style='url(#chapter_n_1)'><tr><td>Second part</td></tr></table>");
+        check("merge-refuses-to-rewrite-an-inline-style",
+            rejected([&] { Merge(unsafeInlineStyle, 0, {}, {}, &stylesheetPlan); }));
+        stylesheetPlan.styles = {StylesheetPolicy::OtherBook, 2};
+        check("merge-rejects-missing-stylesheet-source",
+            rejected([&] { Merge(conflictingStyles, 0, {}, {}, &stylesheetPlan); }));
+        stylesheetPlan.styles.policy = StylesheetPolicy::Compatible;
+        const auto compatibleStyleResult = Merge(conflictingStyles, 0, {}, {}, &stylesheetPlan);
+        Validate(compatibleStyleResult.document, schema);
+        check("merge-keeps-compatible-styles-and-root-anchors",
+            matches(compatibleStyleResult.document, L"//f:stylesheet[@type='text/plain']") == 1 &&
+            matches(compatibleStyleResult.document, L"//f:stylesheet[@type='text/css'] | //f:binary[@id='unused.png' or @id='other-style.png']") == 0 &&
+            matches(compatibleStyleResult.document, L"/f:FictionBook/comment()[.=' stylesheet boundary '][following-sibling::*[1][self::f:description]]") == 1 &&
+            compatibleStyleResult.warnings.size() >= 2);
+        auto reversedRules = inputs;
+        reversedRules[0].xml = substitute(firstXml, L"</stylesheet>",
+            L"</stylesheet><stylesheet type='text/css'>p { color: red; }</stylesheet>");
+        reversedRules[1].xml = substitute(secondXml, L"<stylesheet type=\"text/css\">p { color: navy; }</stylesheet>",
+            L"<stylesheet type='text/css'>p { color: red; }</stylesheet><stylesheet type='text/css'>p { color: navy; }</stylesheet>");
+        check("merge-detects-conflict-in-css-cascade-order",
+            rejected([&] { Merge(reversedRules, 0); }));
+        auto duplicates = inputs;
+        const auto wrappedPng = png.substr(0, 19) + L"\n\t" + png.substr(19);
+        duplicates[1].xml = substitute(secondXml, binary(L"note.png", png).c_str(), binary(L"note.png", wrappedPng).c_str());
+        MergePlan deduplicationPlan;
+        deduplicationPlan.books = {{0, {}, {0, 1}, {}}, {1, {}, {0, 1}, {}}};
+        const auto baselineAttachments = Merge(duplicates, 0, {}, {}, &deduplicationPlan);
+        check("merge-deduplication-disabled-by-default",
+            !baselineAttachments.deduplication.requested && matches(baselineAttachments.document, L"//f:binary") == 4);
+        deduplicationPlan.deduplicateBinaries = true;
+        const auto deduplicated = Merge(duplicates, 0, {}, {}, &deduplicationPlan);
+        Validate(deduplicated.document, schema);
+        check("merge-deduplicates-by-bytes-and-redirects-every-reference",
+            deduplicated.deduplication.requested && deduplicated.deduplication.removed == 2 &&
+            deduplicated.deduplication.aliases.size() == 2 &&
+            deduplicated.deduplication.base64Bytes == png.size() + wrappedPng.size() &&
+            matches(deduplicated.document, L"//f:binary") == 2 &&
+            matches(deduplicated.document, L"//f:binary[@id='fb2_2_cover.png']") == 1 &&
+            matches(deduplicated.document, L"//f:coverpage/f:image[@l:href='#cover.png']") == 1 &&
+            matches(deduplicated.document, L"//f:body[@name='comments']//f:image[@l:href='#cover.png']") == 2);
+        auto differentMime = duplicates;
+        differentMime[1].xml = substitute(differentMime[1].xml, binary(L"note.png", wrappedPng).c_str(),
+            (L"<binary id='note.png' content-type='application/octet-stream'>" + wrappedPng + L"</binary>").c_str());
+        const auto separateMime = Merge(differentMime, 0, {}, {}, &deduplicationPlan);
+        check("merge-deduplication-keeps-distinct-mime",
+            separateMime.deduplication.removed == 1 && matches(separateMime.document,
+                L"//f:binary[@id='fb2_2_note.png'][@content-type='application/octet-stream']") == 1);
+        auto protectedAttachments = duplicates;
+        protectedAttachments[0].xml = substitute(firstXml, L"href=\"#note.png\"", L"href=\"#note-a.png\"");
+        protectedAttachments[0].xml = substitute(protectedAttachments[0].xml, L"id=\"note.png\"", L"id=\"note-a.png\"");
+        protectedAttachments[0].xml = substitute(protectedAttachments[0].xml, binary(L"cover.png", png).c_str(),
+            (L"<binary id='cover.png' content-type='image/png'><!-- binary annotation -->" + png + L"</binary>").c_str());
+        for (auto& source : protectedAttachments)
+            source.xml = substitute(source.xml, L"p { color: navy; }", L"p { background-image: url(#note-a.png); }");
+        const auto preservedAttachments = Merge(protectedAttachments, 0, {}, {}, &deduplicationPlan);
+        check("merge-deduplication-preserves-css-and-commented-binaries",
+            preservedAttachments.deduplication.removed == 1 && !preservedAttachments.warnings.empty() &&
+            matches(preservedAttachments.document, L"//f:binary[@id='cover.png'][comment()=' binary annotation ']") == 1 &&
+            matches(preservedAttachments.document, L"//f:binary[@id='note-a.png']") == 1);
+        auto coverInputs = inputs;
+        coverInputs[0].xml = substitute(firstXml, L"id=\"unused.png\"", L"id=\"fbe_cover.png\"");
+        coverInputs[1].xml = substitute(
+            substitute(secondXml, L"<image link:href=\"#cover.png\"/><p>", L"<p>"),
+            L"<coverpage>", L"<coverpage><!-- alternate cover -->");
+        MergePlan coverPlan;
+        coverPlan.books = {{0, {}, {0, 1}, {}}, {1, {}, {0, 1}, {}}};
+        coverPlan.cover.mode = CoverMode::OtherBook;
+        coverPlan.cover.source = 1;
+        const auto secondaryCover = Merge(coverInputs, 0, {}, {}, &coverPlan);
+        Validate(secondaryCover.document, schema);
+        check("merge-selects-other-book-cover",
+            matches(secondaryCover.document, L"//f:title-info/f:coverpage[comment()=' alternate cover ']/f:image[@l:href='#fb2_2_cover.png']") == 1 &&
+            matches(secondaryCover.document, L"/f:FictionBook/f:body//f:image[@l:href='#fb2_2_cover.png']") == 0 &&
+            matches(secondaryCover.document, L"/f:FictionBook/f:body//f:image[@l:href='#cover.png']") >= 1 &&
+            secondaryCover.warnings.empty());
+        coverPlan.cover.source = 2;
+        check("merge-rejects-unavailable-cover-source", rejected([&] { Merge(coverInputs, 0, {}, {}, &coverPlan); }));
+        coverPlan.cover.mode = CoverMode::None;
+        coverPlan.cover.otherCovers = OtherCoverMode::KeepBinary;
+        const auto retainedCovers = Merge(coverInputs, 0, {}, {}, &coverPlan);
+        check("merge-cover-only-keeps-binary",
+            matches(retainedCovers.document, L"//f:coverpage | //f:image[@l:href='#fb2_2_cover.png']") == 0 &&
+            matches(retainedCovers.document, L"//f:binary[@id='fb2_2_cover.png']") == 1);
+        coverPlan.cover.otherCovers = OtherCoverMode::DropUnused;
+        const auto removedCovers = Merge(coverInputs, 0, {}, {}, &coverPlan);
+        check("merge-drops-only-unused-cover",
+            matches(removedCovers.document, L"//f:coverpage | //f:binary[@id='fb2_2_cover.png']") == 0 &&
+            matches(removedCovers.document, L"//f:binary[@id='cover.png']") == 1 &&
+            matches(removedCovers.document, L"//f:section[@id='chapter_n_1']/f:image[@l:href='#cover.png']") == 1);
+        auto cssCovers = coverInputs;
+        cssCovers[1].xml = substitute(cssCovers[1].xml, L"href=\"#cover.png\"", L"href=\"#styled.png\"");
+        cssCovers[1].xml = substitute(cssCovers[1].xml, L"id=\"cover.png\"", L"id=\"styled.png\"");
+        for (auto& source : cssCovers)
+            source.xml = substitute(source.xml, L"p { color: navy; }", L"p { background-image: url(#styled.png); }");
+        const auto stylesheetCover = Merge(cssCovers, 0, {}, {}, &coverPlan);
+        check("merge-keeps-cover-with-possible-stylesheet-reference",
+            matches(stylesheetCover.document, L"//f:binary[@id='styled.png']") == 1);
+        const auto externalImagePath = prefix + L".new-cover.png";
+        {
+            std::vector<uint8_t> bytes;
+            if (!FbeFb2Binary::DecodeBase64(png, bytes)) throw _com_error(E_FAIL);
+            CAtlFile outputImage;
+            CheckError(outputImage.Create(externalImagePath.c_str(), GENERIC_WRITE, 0, CREATE_NEW));
+            CheckError(outputImage.Write(bytes.data(), static_cast<DWORD>(bytes.size())));
+        }
+        check("merge-rejects-non-image-cover", rejected([&] { LoadCoverImage(sourcePath); }));
+        coverPlan.cover.mode = CoverMode::External;
+        coverPlan.cover.external = std::make_shared<CoverImage>(LoadCoverImage(externalImagePath));
+        const auto externalCoverResult = Merge(coverInputs, 0, {}, {}, &coverPlan);
+        Validate(externalCoverResult.document, schema);
+        const auto payload = externalCoverResult.document->selectSingleNode(L"//*[local-name()='binary'][@id='fbe_cover_2.png']");
+        check("merge-external-cover-preserves-bytes",
+            payload && BinarySha256(std::wstring(static_cast<const wchar_t*>(_bstr_t(payload->text)))) == BinarySha256(png) &&
+            matches(externalCoverResult.document, L"//f:coverpage/f:image[@l:href='#fbe_cover_2.png']") == 1);
+        const auto coverAlias = prefix + L".cover-alias.fb2";
+        const bool linkedCover = ::CreateHardLinkW(coverAlias.c_str(), externalImagePath.c_str(), nullptr) != FALSE;
+        check("merge-protects-external-cover-from-output-alias", linkedCover &&
+            rejected([&] { CheckOutputTarget(coverAlias, coverInputs, true, externalImagePath); }) &&
+            rejected([&] { StagedOutput stage(externalCoverResult, coverAlias, coverInputs, schema, true); }));
+        auto metadataInputs = inputs;
+        metadataInputs[0].xml = substitute(firstXml, L"<coverpage>",
+            L"<annotation><p>Primary annotation</p></annotation><coverpage>");
+        auto secondaryMetadata = substitute(secondXml, L"<coverpage>",
+            L"<annotation id='secondary-ann' xml:lang='de'><p>Secondary annotation</p><!-- annotation comment --></annotation><coverpage>");
+        secondaryMetadata = substitute(secondaryMetadata, L"Amanda</first-name><last-name>Smith</last-name>",
+            L"Alice</first-name><last-name>Smith</last-name><email>other@example.test</email>");
+        metadataInputs[1].xml = secondaryMetadata;
+        const auto firstMetadata = Analyze(metadataInputs[0]);
+        const auto secondMetadata = Analyze(metadataInputs[1]);
+        const auto metadataIndex = [](MetadataField field) { return static_cast<size_t>(field); };
+        const auto metadataPreview = PreviewMergeMetadata({&firstMetadata, &secondMetadata}, 0, AnnotationMode::Combined);
+        CheckMetadataEdit(MetadataField::Cover, metadataPreview[metadataIndex(MetadataField::Cover)]);
+        CheckMetadataEdit(MetadataField::Authors, metadataPreview[metadataIndex(MetadataField::Authors)]);
+        check("merge-metadata-preview-aligned-with-inputs",
+            metadataPreview[metadataIndex(MetadataField::Title)] == L"First" &&
+            metadataPreview[metadataIndex(MetadataField::Authors)].find(L"other@example.test") != std::wstring::npos &&
+            metadataPreview[metadataIndex(MetadataField::Cover)].find(L"cover.png") != std::wstring::npos &&
+            metadataPreview[metadataIndex(MetadataField::Annotation)].find(L"Secondary annotation") != std::wstring::npos);
+        MergePlan metadataPlan;
+        metadataPlan.books = {{0, {}, {0, 1}, {}}, {1, {}, {0, 1}, {}}};
+        metadataPlan.metadata.annotation = AnnotationMode::Combined;
+        const auto combinedAnnotations = Merge(metadataInputs, 0, {}, {}, &metadataPlan);
+        Validate(combinedAnnotations.document, schema);
+        check("merge-annotation-combined-and-distinct-authors",
+            matches(combinedAnnotations.document, L"//f:title-info/f:author[f:first-name='Alice']") == 2 &&
+            matches(combinedAnnotations.document, L"//f:title-info/f:genre") == 1 &&
+            matches(combinedAnnotations.document, L"//f:title-info/f:annotation/f:p[.='Primary annotation']") == 1 &&
+            matches(combinedAnnotations.document, L"//f:annotation/f:cite[@id='secondary-ann' and @xml:lang='de'][f:p='Secondary annotation']/comment()") == 1);
+        auto incompatibleAnnotation = metadataInputs;
+        incompatibleAnnotation[1].xml = substitute(secondaryMetadata, L"<p>Secondary annotation</p>",
+            L"<cite><p>Secondary annotation</p></cite>");
+        check("merge-annotation-rejects-loss-of-context",
+            rejected([&] { Merge(incompatibleAnnotation, 0, {}, {}, &metadataPlan); }));
+        metadataPlan.metadata.annotation = AnnotationMode::Empty;
+        check("merge-annotation-empty",
+            matches(Merge(metadataInputs, 0, {}, {}, &metadataPlan).document, L"//f:title-info/f:annotation") == 0);
+        metadataPlan.metadata.annotation = AnnotationMode::Contents;
+        check("merge-annotation-contents",
+            matches(Merge(metadataInputs, 0, {}, {}, &metadataPlan).document,
+                L"//f:title-info/f:annotation[f:p[contains(., 'First')]][f:p[contains(., 'Second')]]") == 1);
+        metadataPlan.metadata.annotation = AnnotationMode::Primary;
+        auto& edits = metadataPlan.metadata.edits;
+        edits[metadataIndex(MetadataField::Title)] = L"Edited metadata title";
+        edits[metadataIndex(MetadataField::Authors)] = L"<author><nickname>New author</nickname></author><author><nickname>New author</nickname></author>";
+        edits[metadataIndex(MetadataField::Genres)] = L"<genre>sf</genre>";
+        edits[metadataIndex(MetadataField::Language)] = L"fr";
+        edits[metadataIndex(MetadataField::Keywords)] = L"edited keywords";
+        edits[metadataIndex(MetadataField::Series)] = L"<sequence name='Edited series' number='7'/>";
+        edits[metadataIndex(MetadataField::Annotation)] = L"<annotation><p>Manual annotation</p></annotation>";
+        edits[metadataIndex(MetadataField::Cover)] = L"<coverpage><image xlink:href='#note.png'/></coverpage>";
+        edits[metadataIndex(MetadataField::Publication)] = L"<publish-info><book-name>Edited edition</book-name><year>2026</year></publish-info>";
+        for (size_t index = 0; index < edits.size(); ++index) CheckMetadataEdit(static_cast<MetadataField>(index), *edits[index]);
+        check("merge-metadata-fragment-blocks-wrong-field",
+            rejected([&] { CheckMetadataEdit(MetadataField::Authors, L"<genre>sf</genre>"); }) &&
+            rejected([&] { CheckMetadataEdit(MetadataField::Annotation, L"<!DOCTYPE annotation><annotation/>"); }));
+        const auto editedMetadata = Merge(metadataInputs, 1, {}, {}, &metadataPlan);
+        Validate(editedMetadata.document, schema);
+        check("merge-edits-all-result-metadata-fields",
+            matches(editedMetadata.document, L"//f:title-info[f:book-title='Edited metadata title'][f:genre='sf'][f:lang='fr'][f:keywords='edited keywords']"
+                L"[f:sequence/@number='7'][f:annotation/f:p='Manual annotation'][f:coverpage/f:image/@l:href='#fb2_2_note.png']"
+                L"[count(f:author)=1][f:author/f:nickname='New author']") == 1 &&
+            matches(editedMetadata.document, L"//f:publish-info[f:book-name='Edited edition'][f:year='2026']") == 1 &&
+            matches(editedMetadata.document, L"//f:document-info/f:author/f:nickname[.='Producer']") == 1);
+        const std::vector<Source> plannedInputs{{sourcePath, nestedXml}, inputs.back(), {invalidSource, {}}};
+        const auto outline = Analyze(plannedInputs.front()).outline;
+        check("merge-outline-index-and-dependencies", outline.size() == 4 && outline[2].parent == 1 &&
+            outline[3].parent == 1 && outline.front().notes == std::vector<std::wstring>{L"n1"} &&
+            outline.front().images == std::vector<std::wstring>{L"cover.png"});
+        const MergePlan selectedSections{{{0, L"Selected volume", {1, 3, 0}, {}}, {1, L"", {0, 1}, {}}}};
+        const auto plannedMerge = Merge(plannedInputs, 0, {}, {}, &selectedSections);
+        Validate(plannedMerge.document, schema);
+        check("merge-uses-selected-section-order", plannedMerge.sectionCount == 5 &&
+            matches(plannedMerge.document, L"//f:section[f:title/f:p='Selected volume']") == 1 &&
+            matches(plannedMerge.document, L"//f:section[@id='chapter2']/following-sibling::f:section[@id='chapter_n_1']") == 1 &&
+            matches(plannedMerge.document, L"//f:section[@id='one'] | //comment()[.=' first nested comment ']") == 0 &&
+            matches(plannedMerge.document, L"//f:section[@id='two']/comment()[.=' second nested comment ']") == 1 &&
+            matches(plannedMerge.document, L"//f:section[@id='chapter2']/comment()[.=' between nested ']") == 1);
+        auto linkToExcluded = plannedInputs;
+        linkToExcluded[0].xml = substitute(nestedXml, L"link:href=\"#chapter_n_1\">ordinary", L"link:href=\"#one\">ordinary");
+        check("merge-blocks-link-to-excluded-section",
+            rejected([&] { Merge(linkToExcluded, 0, {}, {}, &selectedSections); }));
+        auto directInputs = plannedInputs;
+        directInputs[0].xml = substitute(nestedXml, L"<body><title><p>Body heading</p></title>",
+            L"<body xml:lang='fr'><image link:href='#cover.png'/><!-- header comment -->"
+            L"<title><p>Body heading</p></title><epigraph><p>Body epigraph</p></epigraph>");
+        auto directPlan = selectedSections;
+        directPlan.layout = MergeLayout::DirectSections;
+        const auto directMerge = Merge(directInputs, 0, {}, {}, &directPlan);
+        Validate(directMerge.document, schema);
+        check("merge-direct-preserves-front-matter-and-language",
+            matches(directMerge.document, L"/f:FictionBook/f:body[1]/f:section[@id='chapter2' and @xml:lang='fr']/f:section[@id='two']") == 1 &&
+            matches(directMerge.document, L"/f:FictionBook/f:body[1]/f:section[@id='chapter_n_1' and @xml:lang='en']") == 1 &&
+            matches(directMerge.document, L"/f:FictionBook/f:body[1]/f:section[f:image][comment()=' header comment ']/following-sibling::f:section[f:title/f:p='Body heading'][f:epigraph/f:p='Body epigraph']") == 1 &&
+            matches(directMerge.document, L"//f:section[f:title/f:p='Selected volume']") == 0);
+        auto customPlan = directPlan;
+        customPlan.layout = MergeLayout::CustomGroups;
+        customPlan.books[0].groups = {{1, {L"Collection", L"Shared chapters"}}, {0, {L"Other chapters"}}};
+        customPlan.books[1].groups = {{1, {L"Collection", L"Shared chapters"}}};
+        const auto customMerge = Merge(directInputs, 0, {}, {}, &customPlan);
+        Validate(customMerge.document, schema);
+        check("merge-custom-groups-across-books",
+            matches(customMerge.document, L"//f:section[f:title/f:p='Collection']/f:section[f:title/f:p='Shared chapters']/f:section[@id='chapter2' or @id='fb2_2_chapter2']") == 2 &&
+            matches(customMerge.document, L"/f:FictionBook/f:body[1]/f:section[f:title/f:p='Other chapters']/f:section[@id='chapter_n_1']") == 1 &&
+            matches(customMerge.document, L"/f:FictionBook/f:body[1]/f:section[@id='fb2_2_chapter_n_1']") == 1);
+        customPlan.books[0].groups.push_back({3, {L"Wrong nesting"}});
+        check("merge-rejects-group-assignment-for-a-nested-section",
+            rejected([&] { Merge(directInputs, 0, {}, {}, &customPlan); }));
         const auto fromUnsaved = Merge({{sourcePath, activeBefore}, inputs.back()}, 0);
         check("merge-uses-unsaved-snapshot", matches(fromUnsaved.document, L"//f:p[contains(., 'OAriginal source file.')]") == 1);
         const auto merged = Merge(inputs, 0);
@@ -136,6 +461,30 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             matches(coverMerge.document, L"/f:FictionBook/f:body[1]/f:section[2]//f:image") >= 1);
         check("binary-hash-compares-bytes", BinarySha256(png) == BinarySha256(L"\r\n" + png) &&
             BinarySha256(png) != BinarySha256(otherPng));
+        const std::array<BYTE, 32> streamingDigest{
+            0xaf, 0x99, 0xb4, 0x66, 0x4f, 0xd9, 0x53, 0x41, 0x28, 0x07, 0x34, 0xa5, 0xec, 0xa7, 0xce, 0xf0,
+            0xf3, 0xb7, 0x63, 0x8d, 0xd7, 0x13, 0x78, 0xd1, 0xca, 0x8e, 0x0b, 0x3e, 0x40, 0xe9, 0xa7, 0x83
+        };
+        const std::wstring longBase64 = std::wstring(16383, L'A') + L"\n" + std::wstring(16385, L'A') + L"YQ==";
+        check("binary-hash-streaming-crosses-chunk-boundaries",
+            BinarySha256(longBase64) == streamingDigest && rejected([&] { BinarySha256(L"YQ==YWJj"); }));
+        auto largeAttachments = inputs;
+        for (size_t index = 0; index < largeAttachments.size(); ++index) {
+            const auto id = index == 0 ? L"payload-a.bin" : L"payload-b.bin";
+            const auto xml = index == 0 ? firstXml : secondXml;
+            largeAttachments[index].xml = substitute(xml, L"<p>Second part</p>",
+                (std::wstring(L"<p><a link:href='#") + id + L"'>Attachment</a></p>").c_str());
+            largeAttachments[index].xml = substitute(largeAttachments[index].xml, close.c_str(),
+                (std::wstring(L"<binary id='") + id + L"' content-type='application/octet-stream'>" +
+                    longBase64 + L"</binary>" + close).c_str());
+        }
+        const auto largeDeduplicated = Merge(largeAttachments, 0, {}, {}, &deduplicationPlan);
+        Validate(largeDeduplicated.document, schema);
+        check("merge-deduplicates-attachment-crossing-dom-chunk-boundaries",
+            largeDeduplicated.deduplication.base64Bytes >= longBase64.size() &&
+            matches(largeDeduplicated.document, L"//f:binary[@id='payload-a.bin']") == 1 &&
+            matches(largeDeduplicated.document, L"//f:binary[@id='payload-b.bin']") == 0 &&
+            matches(largeDeduplicated.document, L"//f:a[@l:href='#payload-a.bin']") == 2);
         check("merge-conflicting-css-rejected", rejected([&] {
             Merge({{{}, substitute(firstXml, L"color: navy", L"color: red")}, inputs.back()}, 0);
         }));
@@ -306,7 +655,8 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
                         }
                         value = std::move(collapsed);
                     }
-                    if (value.find_first_not_of(L" \r\n\t") != std::wstring::npos)
+                    if (node->nodeType == MSXML2::NODE_COMMENT ||
+                        value.find_first_not_of(L" \r\n\t") != std::wstring::npos)
                         result.push_back(std::to_wstring(node->nodeType) + L":" + std::move(value));
                     return;
                 }
@@ -321,13 +671,39 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
                 if (string(node->baseName) == L"binary") {
                     const auto bytes = BinarySha256(string(node->text));
                     result.emplace_back(bytes.begin(), bytes.end());
+                    size_t encodedOffset = 0;
+                    for (XmlNode child = node->firstChild; child; child = child->nextSibling) {
+                        const auto value = string(_bstr_t(child->nodeValue));
+                        if (child->nodeType == MSXML2::NODE_COMMENT)
+                            result.push_back(std::to_wstring(encodedOffset) + L":" + value);
+                        else if (child->nodeType == MSXML2::NODE_TEXT || child->nodeType == MSXML2::NODE_CDATA_SECTION)
+                            encodedOffset += static_cast<size_t>(std::count_if(value.begin(), value.end(),
+                                [](wchar_t ch) { return ch != L' ' && ch != L'\t' && ch != L'\r' && ch != L'\n'; }));
+                    }
                 } else {
                     for (XmlNode child = node->firstChild; child; child = child->nextSibling) self(self, child);
                 }
                 result.push_back(L"-");
             };
-            visit(visit, XmlNode(document->documentElement));
+            for (XmlNode child = document->firstChild; child; child = child->nextSibling) {
+                if (child->nodeType == MSXML2::NODE_ELEMENT || child->nodeType == MSXML2::NODE_COMMENT)
+                    visit(visit, child);
+            }
             return result;
+        };
+        const auto sameSignature = [&](const std::vector<std::wstring>& expected,
+            const MSXML2::IXMLDOMDocument2Ptr& document) {
+            if (!document) return false;
+            const auto actual = signature(document);
+            if (expected == actual) return true;
+            const auto first = std::mismatch(expected.begin(), expected.end(), actual.begin(), actual.end());
+            CStringA difference;
+            difference.Format("roundtrip-difference index=%zu expected=%ls actual=%ls\n",
+                static_cast<size_t>(first.first - expected.begin()),
+                first.first == expected.end() ? L"<end>" : first.first->c_str(),
+                first.second == actual.end() ? L"<end>" : first.second->c_str());
+            write(difference);
+            return false;
         };
         const auto editorRoundTrip = [&](const Result& result, const std::wstring& path, bool verifyNavigation) {
             WriteOutput(result, path, inputs, schema, false);
@@ -373,23 +749,131 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             const auto saved = Load({path, {}});
             Validate(saved, schema);
             ValidateSemantics(saved, {}, semanticWarnings);
-            const auto actual = signature(saved);
-            if (expected != actual) {
-                const auto first = std::mismatch(expected.begin(), expected.end(), actual.begin(), actual.end());
-                CStringA difference;
-                difference.Format("roundtrip-difference index=%zu expected=%ls actual=%ls\n",
-                    static_cast<size_t>(first.first - expected.begin()),
-                    first.first == expected.end() ? L"<end>" : first.first->c_str(),
-                    first.second == actual.end() ? L"<end>" : first.second->c_str());
-                write(difference);
-                return false;
-            }
-            return true;
+            return sameSignature(expected, saved);
         };
         check("editor-merge-roundtrip", editorRoundTrip(merged, prefix + L".editor-merge.fb2", true));
+        check("editor-selected-merge-roundtrip", editorRoundTrip(plannedMerge, prefix + L".editor-selected-merge.fb2", false));
+        check("editor-selected-stylesheet-roundtrip", editorRoundTrip(selectedStyleResult, prefix + L".editor-css-source.fb2", false));
+        check("editor-compatible-stylesheet-roundtrip", editorRoundTrip(compatibleStyleResult, prefix + L".editor-css-compatible.fb2", false));
+        check("editor-deduplicated-attachments-roundtrip", editorRoundTrip(deduplicated, prefix + L".editor-dedup.fb2", false));
+        check("editor-other-book-cover-roundtrip", editorRoundTrip(secondaryCover, prefix + L".editor-other-cover.fb2", false));
+        check("editor-external-cover-roundtrip", editorRoundTrip(externalCoverResult, prefix + L".editor-external-cover.fb2", false));
+        check("editor-merged-metadata-roundtrip", editorRoundTrip(editedMetadata, prefix + L".editor-merged-metadata.fb2", false));
+        check("editor-combined-annotation-roundtrip", editorRoundTrip(combinedAnnotations, prefix + L".editor-combined-annotation.fb2", false));
+        check("editor-direct-merge-roundtrip", editorRoundTrip(directMerge, prefix + L".editor-direct-merge.fb2", false));
+        check("editor-custom-layout-roundtrip", editorRoundTrip(customMerge, prefix + L".editor-custom-layout.fb2", false));
         check("editor-custom-note-roundtrip", editorRoundTrip(custom, prefix + L".editor-custom.fb2", true));
         check("editor-split-first-roundtrip", editorRoundTrip(part, prefix + L".editor-part1.fb2", false));
         check("editor-split-second-roundtrip", editorRoundTrip(next, prefix + L".editor-part2.fb2", false));
+        check("editor-nested-split-roundtrip", editorRoundTrip(nestedFlat, prefix + L".editor-nested-split.fb2", false));
+        auto commentXml = substitute(firstXml, L"<description>", L"<!-- before description --><description>");
+        commentXml = substitute(commentXml, L"<title-info>", L"<title-info><!-- inside title-info -->");
+        commentXml = substitute(commentXml, L"<book-title>", L"<!-- repeated --><!-- repeated --><!--  --><book-title>");
+        commentXml = substitute(commentXml, L"<version>", L"<!-- inside document-info --><version>");
+        commentXml = substitute(commentXml, L"</description>",
+            L"<custom-info info-type='fixture'>before<!-- inside custom-info --><!-- adjacent custom-info -->after</custom-info></description><!-- after description -->");
+        commentXml = substitute(commentXml, L"</body><binary", L"</body><!-- before binaries --><binary");
+        commentXml = substitute(commentXml, L"id=\"note.png\" content-type=\"image/png\">iVBO",
+            L"id=\"note.png\" content-type=\"image/png\">iVBO\n<!-- inside binary -->\n");
+        commentXml = L"<!-- before document -->" + commentXml + L"<!-- after document -->";
+        Result comments;
+        comments.document = Load({{}, commentXml});
+        const auto secondaryComments = substitute(substitute(secondXml,
+            L"<first-name>Amanda", L"<!-- transferred author --><first-name>Amanda"),
+            L"<version>", L"<!-- secondary version --><version>");
+        const auto mergedComments = Merge({{sourcePath, secondaryComments}, {externalSource, commentXml}}, 1);
+        Validate(mergedComments.document, schema);
+        check("merge-primary-and-secondary-comment-policy",
+            matches(mergedComments.document, L"/comment()[.=' before document '][following-sibling::f:FictionBook]") == 1 &&
+            matches(mergedComments.document, L"/comment()[.=' after document '][preceding-sibling::f:FictionBook]") == 1 &&
+            matches(mergedComments.document, L"/f:FictionBook/comment()[.=' before description '][following-sibling::*[1][self::f:description]]") == 1 &&
+            matches(mergedComments.document, L"/f:FictionBook/comment()[.=' after description '][following-sibling::*[1][self::f:body]]") == 1 &&
+            matches(mergedComments.document, L"/f:FictionBook/comment()[.=' before binaries '][following-sibling::*[1][@id='fb2_2_cover.png']]") == 1 &&
+            matches(mergedComments.document, L"//f:author[f:first-name='Amanda']/comment()[.=' transferred author ']") == 1 &&
+            matches(mergedComments.document, L"//comment()[.=' secondary version ']") == 0 &&
+            mergedComments.warnings.size() == 1);
+        const auto firstWithComments = Split({sourcePath, commentXml}, 0);
+        const auto secondWithComments = Split({sourcePath, commentXml}, 1);
+        Validate(firstWithComments.document, schema);
+        Validate(secondWithComments.document, schema);
+        check("split-comment-ownership",
+            matches(firstWithComments.document, L"/comment()") == 2 &&
+            matches(secondWithComments.document, L"/comment()") == 2 &&
+            matches(firstWithComments.document, L"//f:custom-info/comment()") == 2 &&
+            matches(secondWithComments.document, L"//f:custom-info/comment()") == 2 &&
+            matches(firstWithComments.document, L"//comment()[.=' retain this ']") == 1 &&
+            matches(secondWithComments.document, L"//comment()[.=' retain this ']") == 0);
+        const auto commentPath = prefix + L".editor-comments.fb2";
+        const bool commentRoundTrip = editorRoundTrip(comments, commentPath, false);
+        check("editor-outside-body-comments-roundtrip", commentRoundTrip);
+        if (commentRoundTrip) {
+            const auto expected = signature(Load({commentPath, {}}));
+            const bool wasDirty = DocChanged(), wasRecoveryDirty = m_doc->DocRelChanged();
+            const auto undoCountBefore = m_source.SendMessage(SCI_GETUNDOACTIONS);
+            const auto analysis = m_doc->CreateDOMForAnalysis();
+            check("editor-outside-body-comments-detached", analysis && matches(analysis, L"/comment()") == 2 &&
+                sameSignature(expected, Load({{}, xmlText(analysis)})) &&
+                DocChanged() == wasDirty && m_doc->DocRelChanged() == wasRecoveryDirty &&
+                m_source.SendMessage(SCI_GETUNDOACTIONS) == undoCountBefore);
+
+            ShowView(SOURCE);
+            if (!IsSourceActive()) throw _com_error(E_UNEXPECTED);
+            const std::string code(CW2A(readActiveSource().c_str(), CP_UTF8));
+            const auto marker = code.find("before document");
+            if (marker == std::string::npos) throw _com_error(E_UNEXPECTED);
+            const char changedMarker[] = "changed in source";
+            m_source.SendMessage(SCI_SETTARGETRANGE, marker, marker + strlen("before document"));
+            m_source.SendMessage(SCI_REPLACETARGET, sizeof(changedMarker) - 1, reinterpret_cast<LPARAM>(changedMarker));
+            ShowView(BODY);
+            const auto fromCode = m_doc->CreateDOMForAnalysis();
+            const auto changedInCode = substitute(commentXml, L"before document", L"changed in source");
+            check("editor-outside-body-comments-source", !IsSourceActive() && fromCode &&
+                sameSignature(signature(Load({{}, changedInCode})), Load({{}, xmlText(fromCode)})));
+
+            const auto html = MSHTML::IHTMLDocument3Ptr(m_doc->m_body.Document());
+            const auto chapter = MSHTML::IHTMLElement2Ptr(html->getElementById(L"chapter2"));
+            const auto paragraphs = chapter->getElementsByTagName(L"P");
+            const auto plain = MSHTML::IHTMLElementPtr(paragraphs->item(paragraphs->length - 1, 0));
+            CheckError(plain->put_innerText(_bstr_t(L"Edited paragraph")));
+            const auto editedTextXml = substitute(changedInCode, L"Second part", L"Edited paragraph");
+            const auto expectedTextEdit = signature(Load({{}, editedTextXml}));
+            check("editor-outside-body-comments-text-edit-save", SaveFile(false) == OK &&
+                sameSignature(expectedTextEdit, Load({commentPath, {}})));
+            const auto metadata = MSHTML::IHTMLInputElementPtr(html->getElementById(L"tiTitle"));
+            CheckError(metadata->put_value(_bstr_t(L"Edited title")));
+            const auto editedXml = substitute(editedTextXml, L">First</book-title>", L">Edited title</book-title>");
+            const auto expectedEdit = signature(Load({{}, editedXml}));
+            const auto recoveryPath = prefix + L".editor-comments-recovery.fb2";
+            const bool recoverySaved = m_doc->SaveRecoveryCopy(recoveryPath.c_str());
+            check("editor-outside-body-comments-recovery", recoverySaved && sameSignature(expectedEdit, Load({recoveryPath, {}})));
+            const auto copyPath = prefix + L".editor-comments-copy.fb2";
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", copyPath.c_str());
+            const bool savedAs = SaveFile(true) == OK;
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", nullptr);
+            check("editor-outside-body-comments-edits-save-as", savedAs &&
+                sameSignature(expectedEdit, Load({copyPath, {}})) && sameSignature(expectedTextEdit, Load({commentPath, {}})));
+
+            const auto customInfo = MSHTML::IHTMLElement2Ptr(html->getElementById(L"ci"));
+            const auto customType = MSHTML::IHTMLInputElementPtr(customInfo->getElementsByTagName(L"INPUT")->item(0, 0));
+            const auto customValue = MSHTML::IHTMLTextAreaElementPtr(customInfo->getElementsByTagName(L"TEXTAREA")->item(0, 0));
+            CheckError(customValue->put_value(_bstr_t(L"Moved surrounding text")));
+            CString anchorError;
+            check("editor-ambiguous-comment-stops-snapshot",
+                !m_doc->CreateDOMForAnalysis(&anchorError) && anchorError.Find(L"custom-info") >= 0 &&
+                sameSignature(expectedEdit, Load({copyPath, {}})));
+            CheckError(customType->put_value(_bstr_t(L"")));
+            CheckError(customValue->put_value(_bstr_t(L"")));
+            const auto removed = m_doc->CreateDOMForAnalysis();
+            check("editor-removed-field-owns-comment", removed && matches(removed, L"//f:custom-info") == 0 &&
+                matches(removed, L"//comment()[.=' inside custom-info ']") == 0 && matches(removed, L"/comment()") == 2);
+            CheckError(customType->put_value(_bstr_t(L"fixture")));
+            CheckError(customValue->put_value(_bstr_t(L"beforeafter")));
+            if (SaveFile(false) != OK) throw _com_error(E_FAIL);
+            const bool recoveryReopened = recoverySaved && LoadFile(recoveryPath.c_str()) == OK;
+            const auto recovered = recoveryReopened ? m_doc->CreateDOMForAnalysis() : MSXML2::IXMLDOMDocument2Ptr{};
+            check("editor-outside-body-comments-recovery-reopen", recovered &&
+                sameSignature(expectedEdit, Load({{}, xmlText(recovered)})));
+        }
         // Probe the relative link already published by older versions. New
         // exports must never produce this link, regardless of its round-trip.
         const auto relativePath = prefix + L".editor-cross-link.fb2";
@@ -407,7 +891,17 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         const DWORD corpus2Length = ::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_CORPUS_2", corpus2, _countof(corpus2));
         if (corpus1Length && corpus1Length < _countof(corpus1) && corpus2Length && corpus2Length < _countof(corpus2)) {
             const std::vector<Source> corpus{{corpus1, {}}, {corpus2, {}}};
-            const auto corpusResult = Merge(corpus, 0);
+            MergePlan corpusPlan;
+            corpusPlan.deduplicateBinaries = true;
+            for (size_t index = 0; index < corpus.size(); ++index) {
+                MergeBookSelection selected{index, {}, {}, {}};
+                const auto info = Analyze(corpus[index]);
+                selected.sections.reserve(info.outline.size());
+                for (size_t section = 0; section < info.outline.size(); ++section)
+                    selected.sections.push_back(section);
+                corpusPlan.books.push_back(std::move(selected));
+            }
+            const auto corpusResult = Merge(corpus, 0, {}, {}, &corpusPlan);
             const auto corpusPath = prefix + L".corpus-merge.fb2";
             WriteOutput(corpusResult, corpusPath, corpus, schema, false);
             const auto corpusSaved = Load({corpusPath, {}});
@@ -415,6 +909,10 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             ValidateSemantics(corpusSaved, {}, semanticWarnings);
             check("corpus-merge-published-and-opened", matches(corpusSaved, L"/f:FictionBook/f:body[1]/f:section") == 2 &&
                 LoadFile(corpusPath.c_str()) == OK && m_doc && m_doc->m_body.Document() != nullptr);
+            check("corpus-deduplication-ran", corpusResult.deduplication.requested);
+            CStringA metrics;
+            metrics.Format("corpus-duplicates-removed=%zu\n", corpusResult.deduplication.removed);
+            write(metrics);
         }
     } catch (const Error& error) {
         write(CStringA(CString(error.message.c_str())) + "\n");

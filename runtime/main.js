@@ -1894,6 +1894,158 @@ function ShowDescElements()
 // flatten invalid nesting before the visual tree can be inspected.
 var fbeUnsafeSourceStructure = false;
 function apiHasUnsafeSourceStructure() { return fbeUnsafeSourceStructure; }
+var fbeXmlCommentAnchors = null;
+
+function XmlCommentElementKey(node)
+{
+	var key = node.namespaceURI + "|" + node.baseName;
+	if (node.namespaceURI != fbNS) return key;
+	var attribute;
+	switch (node.baseName) {
+	case "body": attribute = "name"; break;
+	case "binary": attribute = "id"; break;
+	case "stylesheet": attribute = "type"; break;
+	}
+	return attribute ? key + "|" + (node.getAttribute(attribute) || "") : key;
+}
+
+function XmlCommentFindChild(parent, anchor)
+{
+	if (!anchor) return null;
+	var matches = [], i, match = -1, count = 0;
+	for (var node = parent.firstChild; node; node = node.nextSibling) {
+		if (node.nodeType == 1 && XmlCommentElementKey(node) == anchor.key) matches.push(node);
+	}
+	if (matches.length == 0) return null;
+	if (anchor.peers.length == 1 && matches.length == 1) return matches[0];
+	var unchanged = matches.length == anchor.peers.length;
+	for (i = 0; i < matches.length; ++i) {
+		var text = matches[i].text;
+		if (text != anchor.peers[i]) unchanged = false;
+		if (text == anchor.text) { match = i; ++count; }
+	}
+	if (unchanged) return matches[anchor.index];
+	if (count == 1) {
+		for (i = 0; i < anchor.peers.length; ++i) {
+			if (i != anchor.index && anchor.text == anchor.peers[i]) throw new Error(0, anchor.key);
+		}
+		return matches[match];
+	}
+	throw new Error(0, anchor.key);
+}
+
+function CaptureXmlCommentAnchors(parent)
+{
+	var elements = {}, children = [], gaps = [];
+	var left = null, comments = [], text = "";
+	var binary = parent.namespaceURI == fbNS && parent.baseName == "binary";
+	for (var node = parent.firstChild; ; node = node.nextSibling) {
+		if (!node || node.nodeType == 1) {
+			var right = null;
+			if (node) {
+				var key = XmlCommentElementKey(node);
+				var peers = elements[key];
+				if (!peers) { peers = []; elements[key] = peers; }
+				right = {key:key, index:peers.length, peers:peers, text:null};
+				peers.push(node);
+			}
+			if (comments.length) gaps.push({left:left, right:right, text:/[^\x20\t\r\n]/.test(text) ? text : "", comments:comments});
+			if (!node) break;
+			if (!(node.namespaceURI == fbNS && node.baseName == "body") && node.selectSingleNode(".//comment()"))
+				children.push({anchor:right, subtree:CaptureXmlCommentAnchors(node)});
+			left = right;
+			comments = [];
+			text = "";
+		} else if (node.nodeType == 8) {
+			comments.push({value:node.nodeValue, offset:text.length});
+		} else if (node.nodeType == 3 || node.nodeType == 4) {
+			text += binary ? node.nodeValue.replace(/[ \t\r\n]/g, "") : node.nodeValue;
+		}
+	}
+	function freeze(anchor) {
+		if (!anchor || anchor.text !== null) return;
+		var peers = anchor.peers, values = [];
+		// Unique structural keys do not need the contents of their elements.
+		for (var i = 0; i < peers.length; ++i) values.push(peers.length == 1 ? "" : peers[i].text);
+		anchor.peers = values;
+		anchor.text = values[anchor.index];
+	}
+	for (var i = 0; i < children.length; ++i) freeze(children[i].anchor);
+	for (var j = 0; j < gaps.length; ++j) { freeze(gaps[j].left); freeze(gaps[j].right); }
+	return {children:children, gaps:gaps};
+}
+
+function RestoreXmlCommentAnchors(doc, parent, tree)
+{
+	var i, node;
+	var binary = parent.namespaceURI == fbNS && parent.baseName == "binary";
+	for (i = 0; i < tree.children.length; ++i) {
+		var child = tree.children[i];
+		node = XmlCommentFindChild(parent, child.anchor);
+		// A removed field also removes any comments within that field.
+		if (node) RestoreXmlCommentAnchors(doc, node, child.subtree);
+	}
+	for (i = 0; i < tree.gaps.length; ++i) {
+		var gap = tree.gaps[i];
+		var left = XmlCommentFindChild(parent, gap.left), right = XmlCommentFindChild(parent, gap.right);
+		var first = left ? left.nextSibling : parent.firstChild;
+		var reference = right || (gap.right && (!gap.left || left) ? first : null);
+		if (left && right) {
+			for (node = first; node && node != right; node = node.nextSibling) {}
+			if (!node) throw new Error(0, parent.nodeName);
+		}
+		if (!gap.text) {
+			if (!left && !right && gap.left && gap.right && parent.selectSingleNode("*")) throw new Error(0, parent.nodeName);
+			for (var j = 0; j < gap.comments.length; ++j)
+				parent.insertBefore(doc.createComment(gap.comments[j].value), reference);
+			continue;
+		}
+		var text = "", nodes = [];
+		for (node = first; node && node != right; node = node.nextSibling) {
+			if (node.nodeType == 1) throw new Error(0, parent.nodeName);
+			if (node.nodeType == 3 || node.nodeType == 4) {
+				if (binary) node.nodeValue = node.nodeValue.replace(/[ \t\r\n]/g, "");
+				nodes.push({node:node, start:text.length});
+				text += node.nodeValue;
+			}
+		}
+		var nextComment = null, nextOffset = -1;
+		for (var k = gap.comments.length - 1; k >= 0; --k) {
+			var comment = gap.comments[k], offset = comment.offset;
+			if (text != gap.text) {
+				if (offset == gap.text.length) offset = text.length;
+				else if (offset != 0) throw new Error(0, parent.nodeName);
+			}
+			if (offset == nextOffset) {
+				nextComment = parent.insertBefore(doc.createComment(comment.value), nextComment);
+				continue;
+			}
+			for (var n = nodes.length - 1; n >= 0 && nodes[n].start > offset; --n) {}
+			var target = n >= 0 ? nodes[n].node : first;
+			if (n >= 0 && offset > nodes[n].start) {
+				var value = target.nodeValue, split = offset - nodes[n].start;
+				if (split < value.length) {
+					var tail = doc.createNode(target.nodeType, target.nodeName, "");
+					tail.nodeValue = value.substr(split);
+					target.nodeValue = value.substr(0, split);
+					parent.insertBefore(tail, target.nextSibling);
+				}
+				target = target.nextSibling;
+			}
+			nextComment = parent.insertBefore(doc.createComment(comment.value), target || right);
+			nextOffset = offset;
+		}
+	}
+}
+
+function RestoreEditorXmlComments(doc)
+{
+	if (!fbeXmlCommentAnchors) return "";
+	try { RestoreXmlCommentAnchors(doc, doc, fbeXmlCommentAnchors); }
+	catch (error) { return error.description || error.message || "XML"; }
+	return "";
+}
+
 function LoadFromDOM(dom, lang)
 {
 	TraceScript("J300", "operation=LoadFromDOM");
@@ -1918,6 +2070,7 @@ function LoadFromDOM(dom, lang)
 	TraceScript("J350", "operation=ShowDescElements");
 	if(!ShowDescElements()) return false;
 	InitDescriptionUI(document.getElementById("fbw_desc"));
+	fbeXmlCommentAnchors = CaptureXmlCommentAnchors(dom);
 	TraceScript("J351", "operation=ShowDescElements result");
 	TraceScript("J399", "operation=LoadFromDOM success");
 	return true;

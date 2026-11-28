@@ -57,6 +57,7 @@ BY_HANDLE_FILE_INFORMATION FileIdentity(HANDLE handle)
 struct InputFile {
     std::wstring path;
     bool snapshot;
+    bool cover = false;
 };
 
 struct HandleCloser {
@@ -64,13 +65,14 @@ struct HandleCloser {
 };
 using FileGuard = std::unique_ptr<void, HandleCloser>;
 
-std::vector<InputFile> InputFiles(const std::vector<Source>& inputs)
+std::vector<InputFile> InputFiles(const std::vector<Source>& inputs, const std::wstring& externalCoverPath)
 {
     std::vector<InputFile> files;
     for (const auto& source : inputs) {
         if (!source.path.empty())
             files.push_back({AbsoluteFilePath(source.path), !source.xml.empty()});
     }
+    if (!externalCoverPath.empty()) files.push_back({AbsoluteFilePath(externalCoverPath), true, true});
     return files;
 }
 
@@ -94,8 +96,12 @@ std::optional<BY_HANDLE_FILE_INFORMATION> ProtectInputs(
     const FileGuard targetHandle(targetExists ? opened : nullptr);
     const auto targetId = targetExists ? FileIdentity(targetHandle.get()) : BY_HANDLE_FILE_INFORMATION{};
     for (const auto& file : files) {
+        const auto inputTarget = [&] {
+            return file.cover ? OutputError(L"source_cover", L"The destination refers to the selected cover image. Choose another name.") :
+                OutputError(L"source", L"The destination refers to an input FB2 file. Choose another name.");
+        };
         if (::CompareStringOrdinal(target.c_str(), -1, file.path.c_str(), -1, TRUE) == CSTR_EQUAL)
-            throw OutputError(L"source", L"The destination refers to an input FB2 file. Choose another name.");
+            throw inputTarget();
         // Keep each input open without FILE_SHARE_DELETE through publication.
         // This also protects a source reached through a new hard-link alias.
         HANDLE input = ::CreateFileW(file.path.c_str(), GENERIC_READ,
@@ -106,7 +112,7 @@ std::optional<BY_HANDLE_FILE_INFORMATION> ProtectInputs(
         }
         FileGuard guard(input);
         if (targetExists && SameFile(targetId, FileIdentity(guard.get())))
-            throw OutputError(L"source", L"The destination refers to an input FB2 file. Choose another name.");
+            throw inputTarget();
         guards.push_back(std::move(guard));
     }
     if (!overwrite && targetExists)
@@ -123,20 +129,21 @@ struct StagedOutput::State {
     std::optional<BY_HANDLE_FILE_INFORMATION> existingTarget;
     FbeExport::FileTransaction transaction;
 
-    State(const std::wstring& path, const std::vector<Source>& sources, bool replace)
-        : target(AbsoluteFilePath(path)), inputs(InputFiles(sources)), overwrite(replace) {}
+    State(const std::wstring& path, const std::vector<Source>& sources, bool replace, const std::wstring& externalCoverPath)
+        : target(AbsoluteFilePath(path)), inputs(InputFiles(sources, externalCoverPath)), overwrite(replace) {}
 };
 
-void CheckOutputTarget(const std::wstring& target, const std::vector<Source>& inputs, bool overwrite)
+void CheckOutputTarget(const std::wstring& target, const std::vector<Source>& inputs, bool overwrite,
+    const std::wstring& externalCoverPath)
 {
     std::vector<FileGuard> guards;
-    ProtectInputs(AbsoluteFilePath(target), InputFiles(inputs), overwrite, guards);
+    ProtectInputs(AbsoluteFilePath(target), InputFiles(inputs, externalCoverPath), overwrite, guards);
 }
 
 StagedOutput::StagedOutput(const Result& result, const std::wstring& target, const std::vector<Source>& inputs,
     const std::wstring& schemaPath, bool overwrite, const Cancel& cancel, std::vector<std::wstring>* warnings,
     const std::atomic_bool* cancelled)
-    : state_(std::make_unique<State>(target, inputs, overwrite))
+    : state_(std::make_unique<State>(target, inputs, overwrite, result.externalCoverPath))
 {
     {
         std::vector<FileGuard> guards;

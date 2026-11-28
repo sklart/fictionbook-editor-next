@@ -41,7 +41,7 @@ try {
     foreach ($inputHash in $corpusHashes) {
         if ((Get-FileHash -LiteralPath $inputHash.Path).Hash -ne $inputHash.Hash) { throw 'A corpus input was modified.' }
     }
-    if ($exitCode -ne 0 -or $evidence -notmatch 'result=PASS') { throw "FB2 operations scenario failed: $evidence" }
+    if ($exitCode -ne 0 -or $evidence -notmatch '(?m)^result=PASS\r?$') { throw "FB2 operations scenario failed: $evidence" }
     $passed = $true
     Write-Output $evidence
 } finally {

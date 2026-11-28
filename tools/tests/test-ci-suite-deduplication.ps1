@@ -38,6 +38,45 @@ foreach ($mode in @('portable','installed')) {
 }
 $tokens = $null; $errors = $null
 $verifyAst = [Management.Automation.Language.Parser]::ParseInput($verify, [ref]$tokens, [ref]$errors)
+$fb2Step = [regex]::Match($workflow, '(?ms)^      - name: Run FB2 merge, split and file icon regressions\r?\n.*?(?=^      - name:)')
+$compileAt = $workflow.IndexOf('- name: Build Release Win32')
+$laterRuntimeAt = $workflow.IndexOf('- name: Run XML source theme v1 runtime regression')
+if (-not $fb2Step.Success -or $compileAt -lt 0 -or $fb2Step.Index -le $compileAt -or
+    $fb2Step.Index -ge $laterRuntimeAt -or $fb2Step.Value -notmatch '(?m)^\s+timeout-minutes: [1-9]\d*\s*$') {
+    throw 'FB2 operation and icon checks must have a bounded step between the Release Win32 build and later runtime suites.'
+}
+$isolation = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+foreach ($code in @('Resolve-Path -LiteralPath $FbeExe', "Join-Path ([IO.Path]::GetTempPath())", "'portable.ini'",
+    'Join-Path $Isolation.DataPath', '$Process.WaitForExit($TimeoutSeconds * 1000)', 'Stop-Process -Id $processId -Force',
+    'return $Process.ExitCode', '$env:FBE_RUNTIME_FAILURE_ARTIFACTS')) {
+    if (-not $isolation.Contains($code)) { throw "Runtime isolation contract is missing $code." }
+}
+foreach ($test in 'test-fbe-fb2-operations-runtime.ps1', 'test-fbe-fb2-file-icons-runtime.ps1') {
+    $pattern = [regex]::Escape($test)
+    if ([regex]::Matches($workflow, $pattern).Count -ne 1 -or
+        $fb2Step.Value -notmatch "$pattern\s+-FbeExe out/Release/FBE\.exe") {
+        throw "$test must run once in the early workflow step using the built FBE.exe."
+    }
+    $calls = @($verifyAst.FindAll({ param($node)
+        $node -is [Management.Automation.Language.CommandAst] -and
+            $node.InvocationOperator -eq [Management.Automation.Language.TokenKind]::Ampersand -and $node.Extent.Text -match $pattern
+    }, $true))
+    if ($calls.Count -ne 1 -or -not $calls[0].Extent.Text.Contains('-FbeExe (Join-Path $outputDir "FBE.exe")')) {
+        throw "$test must run once with the release executable in verify-release."
+    }
+    $guard = $calls[0].Parent
+    while ($guard -and $guard -isnot [Management.Automation.Language.IfStatementAst]) { $guard = $guard.Parent }
+    if (-not $guard -or $guard.Clauses[0].Item1.Extent.Text -ne '-not $SkipEarlyRuntimeSuites') {
+        throw "$test must run locally and be skipped by the later CI release gate."
+    }
+    $body = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot $test)
+    foreach ($code in @('New-IsolatedFbeRuntime -FbeExe $FbeExe', 'New-IsolatedFbeSettingsSeed', "'--portable'",
+        'Wait-IsolatedFbeProcess', '-Report $report -TimeoutSeconds $TimeoutSeconds', 'Get-Content -LiteralPath $report -Raw',
+        '-ne 0 -or', 'result=PASS', 'finally', 'Complete-IsolatedFbeRuntime')) {
+        if (-not $body.Contains($code)) { throw "$test runtime contract is missing $code." }
+    }
+}
+Write-Host 'FB2 operations and file icons CI contract: PASS'
 $themeCall = $verifyAst.Find({ param($node)
     $node -is [Management.Automation.Language.CommandAst] -and $node.Extent.Text.Contains('test-interface-theme-policy-runtime.ps1')
 }, $true)

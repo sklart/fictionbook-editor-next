@@ -6,7 +6,8 @@
 
 namespace Fb2Operations {
 
-void CheckOutputTarget(const std::wstring& target, const std::vector<Source>& inputs, bool overwrite);
+void CheckOutputTarget(const std::wstring& target, const std::vector<Source>& inputs, bool overwrite,
+    const std::wstring& externalCoverPath = {});
 
 // Keep these objects until all selected parts are staged. Destroying an
 // uncommitted object removes its temporary file.

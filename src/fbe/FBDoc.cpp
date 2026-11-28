@@ -1890,6 +1890,20 @@ static void ConfigureFictionBookSaxReader(MSXML2::ISAXXMLReaderPtr reader,
 	reader->putFeature(L"exhaustive-errors", VARIANT_TRUE);
 }
 
+static MSXML2::IXMLDOMDocument2Ptr ParseEditorSource(BSTR text)
+{
+	// The SAX content handler alone does not retain comments. Parse the same
+	// validated source into the editable DOM with DTDs and externals disabled.
+	auto document = U::CreateDocument(true);
+	document->async = VARIANT_FALSE;
+	document->validateOnParse = VARIANT_FALSE;
+	document->resolveExternals = VARIANT_FALSE;
+	document->preserveWhiteSpace = VARIANT_TRUE;
+	document->setProperty(L"ProhibitDTD", _variant_t(true));
+	document->loadXML(text);
+	return document;
+}
+
 static CString FbdStructureValidationMessage(const wchar_t* key, const wchar_t* fallback)
 {
 	return FbeLoadRuntimeStringByKey(key, fallback);
@@ -2300,6 +2314,25 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
       CString value(text->nodeValue);
       if (value.Replace(nbsp, L"\u00A0")) text->nodeValue = _variant_t(value);
     }
+  }
+  CComVariant commentError;
+  CheckError(body.Invoke1(L"RestoreEditorXmlComments", &args[2], &commentError));
+  if (commentError.vt == VT_BSTR && ::SysStringLen(commentError.bstrVal) != 0)
+  {
+    CString message = FbeLoadRuntimeStringByKey(L"fbe.error.xml_comment_anchor",
+      L"Could not determine where to preserve an XML comment.");
+    message += L" ";
+    message += commentError.bstrVal;
+    if (analysisError) *analysisError = message;
+    StartupTrace::HResult(L"document", L"D227", E_FAIL, message);
+    CComPtr<ICreateErrorInfo> details;
+    CComPtr<IErrorInfo> info;
+    if (SUCCEEDED(::CreateErrorInfo(&details)))
+    {
+      details->SetDescription(CComBSTR(message));
+      details.QueryInterface(&info);
+    }
+    throw _com_error(E_FAIL, info.Detach());
   }
   Indent(root,ndoc,0);
   return ndoc;
@@ -3321,23 +3354,6 @@ bool  Doc::SetXMLAndValidate(HWND sci,bool fValidateOnly,int& errline,int& errco
     CComPtr<CComObject<SAXErrorHandler> > eh(ehp);
     rdr->putErrorHandler(eh);
 
-    // construct a document
-    MSXML2::IXMLDOMDocument2Ptr	dom;
-
-    if (!fValidateOnly || fileType == FictionBookFileType::Fbd) {
-      dom=U::CreateDocument(true);
-
-      // construct an xml writer
-      MSXML2::IMXWriterPtr	wrt;
-      CheckError(wrt.CreateInstance(L"Msxml2.MXXMLWriter.6.0"));
-
-      // connect document to the writer
-      wrt->output=dom.GetInterfacePtr();
-
-      // connect the writer to the reader
-      rdr->putContentHandler(MSXML2::ISAXContentHandlerPtr(wrt));
-	}
-
     // Ordinary Source validation reads Scintilla.  The internal XML backend
     // supplies a candidate BSTR, but both cases continue through this exact
     // SAX/schema/FBD validation and LoadFromDOM implementation.
@@ -3370,12 +3386,10 @@ bool  Doc::SetXMLAndValidate(HWND sci,bool fValidateOnly,int& errline,int& errco
 	  U::MessageBox(::GetActiveWindow(), msg, cpt, MB_OK|MB_ICONERROR);
       return false;
     }
-    VARIANT vt;
-    ::VariantInit(&vt);
-    V_VT(&vt)=VT_BSTR;
-    V_BSTR(&vt)=ustr.Detach();
-    HRESULT hr=rdr->raw_parse(vt);
-    ::VariantClear(&vt);
+    CComVariant sourceText;
+    sourceText.vt = VT_BSTR;
+    sourceText.bstrVal = ustr.Detach();
+    const HRESULT hr = rdr->raw_parse(sourceText);
 
 	if (FAILED(hr)) {
       if (!eh->m_msg.IsEmpty()) {
@@ -3390,6 +3404,20 @@ bool  Doc::SetXMLAndValidate(HWND sci,bool fValidateOnly,int& errline,int& errco
       } else
 	U::ReportError(hr);
       return false;
+    }
+
+    MSXML2::IXMLDOMDocument2Ptr dom;
+    if (!fValidateOnly || fileType == FictionBookFileType::Fbd) {
+      dom = ParseEditorSource(sourceText.bstrVal);
+      const MSXML2::IXMLDOMParseErrorPtr error = dom->parseError;
+      if (error->errorCode != 0) {
+        errline = error->line;
+        errcol = error->linepos;
+        const CString reason(static_cast<const wchar_t*>(_bstr_t(error->reason)));
+        if (errorMessage) *errorMessage = reason;
+        ::SendMessage(m_frame, AU::WM_SETSTATUSTEXT, 0, reinterpret_cast<LPARAM>(reason.GetString()));
+        return false;
+      }
     }
 
 	if (fileType == FictionBookFileType::Fbd)
@@ -3601,26 +3629,10 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
     CComPtr<CComObject<SAXErrorHandler> > eh(ehp);
     rdr->putErrorHandler(eh);
 
-    *xml=U::CreateDocument(true);
-
-    // construct an xml writer
-    MSXML2::IMXWriterPtr	wrt;
-    CheckError(wrt.CreateInstance(L"Msxml2.MXXMLWriter.6.0"));
-
-    // connect document to the writer
-    wrt->output=xml->GetInterfacePtr();
-
-    // connect the writer to the reader
-	rdr->putContentHandler(MSXML2::ISAXContentHandlerPtr(wrt));
-
-    // now parse it!
-    // oh well, let's waste more memory
-
-    VARIANT vt;
+    VARIANT vt{};
     V_VT(&vt)=VT_BSTR;
     V_BSTR(&vt)=text;
-    HRESULT hr=rdr->raw_parse(vt);
-    //::VariantClear(&vt);
+    const HRESULT hr=rdr->raw_parse(vt);
 
 	bstr_t msg(static_cast<LPCWSTR>(eh->m_msg));
     if (FAILED(hr))
@@ -3637,6 +3649,15 @@ bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
 	  }
       return false;
     }
+
+	*xml = ParseEditorSource(text);
+	const MSXML2::IXMLDOMParseErrorPtr error = (*xml)->parseError;
+	if (error->errorCode != 0)
+	{
+		const CString reason(static_cast<const wchar_t*>(_bstr_t(error->reason)));
+		::SendMessage(m_frame, AU::WM_SETSTATUSTEXT, 0, reinterpret_cast<LPARAM>(reason.GetString()));
+		return false;
+	}
 
 	if (fileType == FictionBookFileType::Fbd)
 	{
