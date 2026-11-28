@@ -1419,6 +1419,12 @@ restart:
 		MSHTML::IHTMLDOMNodePtr next;
 		next = cur->nextSibling;
 
+		// FB2 comments have no editable HTML element. Keep them in place
+		// through the cleanup pass used by both Save and recovery.
+		if (cur->nodeType == MSXML2::NODE_COMMENT || U::scmp(cur->nodeName, L"!") == 0) {
+			cur = next;
+			continue;
+		}
 		if (RemoveUnk(cur,doc))
 			goto restart;
 

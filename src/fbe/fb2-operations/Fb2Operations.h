@@ -4,8 +4,8 @@
 #include <array>
 #include <atomic>
 #include <functional>
-#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 // Include after stdafx.h, which provides the editor's MSXML6 type library.
@@ -29,7 +29,8 @@ struct BookInfo {
 
 struct Result {
     MSXML2::IXMLDOMDocument2Ptr document;
-    size_t sectionCount{}, noteCount{}, imageCount{}, renamedIds{};
+    size_t sectionCount{}, noteCount{}, imageCount{}, renamedIds{}, auxiliaryBodyCount{};
+    std::vector<std::pair<std::wstring, std::wstring>> idChanges;
     std::vector<std::wstring> warnings;
 };
 
@@ -37,10 +38,9 @@ using Cancel = std::function<bool()>;
 
 MSXML2::IXMLDOMDocument2Ptr Load(const Source& source);
 BookInfo Analyze(const Source& source, const Cancel& cancel = {});
-Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel = {});
+Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel = {},
+    const std::wstring& titleOverride = {});
 Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel = {});
-Result Split(const Source& source, size_t sectionIndex,
-    const std::map<size_t, std::wstring>& outputNames, const Cancel& cancel = {});
 void Validate(const MSXML2::IXMLDOMDocument2Ptr& document,
     const std::wstring& schemaPath, const Cancel& cancel = {});
 void ValidateSemantics(const MSXML2::IXMLDOMDocument2Ptr& document, const Cancel& cancel,

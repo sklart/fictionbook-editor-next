@@ -2,9 +2,17 @@
 
 #include <atlstr.h>
 #include <atomic>
+#include <string_view>
 #include <vector>
 
 namespace Fb2Quality {
+// The first FB2 body is the reading flow. A named subsequent body can
+// contain note sections regardless of its conventional or custom name.
+inline bool IsNoteBody(bool isMainBody, std::wstring_view name)
+{
+	return !isMainBody && name.find_first_not_of(L" \t\r\n") != std::wstring_view::npos;
+}
+
 enum class Severity { Error, Warning, Info };
 enum class Category { Xml, Links, Images, Notes, Structure, Metadata };
 struct Issue {

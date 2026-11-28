@@ -1369,6 +1369,22 @@ static void SetTitle(MSXML2::IXMLDOMElementPtr xe,MSXML2::IXMLDOMDocument2 *xml,
 	SetAttr(xe,L"title",FB::FBNS,title,xml);
 }
 
+static MSXML2::IXMLDOMNodePtr SerializeBodyComment(MSHTML::IHTMLDOMNode* node,
+    MSXML2::IXMLDOMDocument2* document)
+{
+  if (node->nodeType == NODE_COMMENT)
+    return document->createComment(_bstr_t(node->nodeValue));
+  if (U::scmp(node->nodeName, L"!") != 0)
+    return {};
+  // Legacy MSHTML document modes expose comments as elements named "!".
+  const MSHTML::IHTMLCommentElementPtr comment(node);
+  if (!comment) return {};
+  CString text(static_cast<const wchar_t*>(_bstr_t(comment->text)));
+  if (text.Left(4) == L"<!--" && text.Right(3) == L"-->")
+    text = text.Mid(4, text.GetLength() - 7);
+  return document->createComment(static_cast<const wchar_t*>(text));
+}
+
 // handle inline formatting
 static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
 						MSXML2::IXMLDOMDocument2 *doc)
@@ -1475,6 +1491,8 @@ static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
   while ((bool)cn) {
     if (cn->nodeType==NODE_TEXT/*3*/)
       xinl->appendChild(MkText(cn,doc));
+    else if (const auto comment = SerializeBodyComment(cn, doc))
+      xinl->appendChild(comment);
     else if ((cn->nodeType==NODE_ELEMENT/*1*/) && (!fImg)) // added by SeNS
       xinl->appendChild(ProcessInline(cn,doc));
     cn=cn->nextSibling;
@@ -1558,6 +1576,8 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
   while ((bool)hp) {
     if (hp->nodeType==NODE_TEXT/*3*/) // text segment
       xp->appendChild(MkText(hp,doc));
+    else if (const auto comment = SerializeBodyComment(hp, doc))
+      xp->appendChild(comment);
     else if (hp->nodeType==NODE_ELEMENT/*1*/)
       xp->appendChild(ProcessInline(hp,doc));
     hp=hp->nextSibling;
@@ -1590,7 +1610,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 
   // Preserve language inherited by structural containers when round-tripping
   // through the visual editor.  Epigraph does not permit xml:lang in FB2 XSD.
-  if (U::scmp(cls,L"section")==0 || U::scmp(cls,L"poem")==0 ||
+  if (U::scmp(cls,L"body")==0 || U::scmp(cls,L"section")==0 || U::scmp(cls,L"poem")==0 ||
       U::scmp(cls,L"stanza")==0 || U::scmp(cls,L"cite")==0 ||
       U::scmp(cls,L"annotation")==0 || U::scmp(cls,L"title")==0) {
     _bstr_t language(AU::GetAttrB(div,L"xml:lang"));
@@ -1618,6 +1638,16 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
   const wchar_t *bn=U::scmp(cls,L"stanza")==0 ? L"v" : L"p";
 
   while ((bool)fc) {
+    if (const auto comment = SerializeBodyComment(fc, doc)) {
+      Indent(xdiv,doc,indent+1);
+      xdiv->appendChild(comment);
+      fc=fc->nextSibling;
+      continue;
+    }
+    if (fc->nodeType != NODE_ELEMENT) {
+      fc=fc->nextSibling;
+      continue;
+    }
     _bstr_t	name(fc->nodeName);
     MSHTML::IHTMLElementPtr efc(fc);
 	// process empty lines

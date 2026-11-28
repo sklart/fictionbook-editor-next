@@ -458,7 +458,8 @@ struct Scan {
 				inMainBody = !body;
 				body = true;
 				const CString bodyName = Attribute(node, L"name");
-				inNotes = bodyName.CompareNoCase(L"notes") == 0 || bodyName.CompareNoCase(L"comments") == 0;
+				inNotes = parentName == L"FictionBook" && path.size() == 2 &&
+					IsNoteBody(inMainBody, bodyName.GetString());
 				sourceNoteId.Empty();
 				if (inMainBody) bodyPath = path;
 				else if (bodyName.IsEmpty())

@@ -38,6 +38,11 @@ public:
     FileTransaction() = default;
     FileTransaction(const FileTransaction&) = delete;
     FileTransaction& operator=(const FileTransaction&) = delete;
+    const std::wstring* UnrestoredBackup() const noexcept {
+        for (const auto& file : files)
+            if (file.applied && file.existed && !file.backup.empty()) return &file.backup;
+        return nullptr;
+    }
     ~FileTransaction() {
         for (const auto& file : files) {
             if (!file.temporary.empty()) ::DeleteFileW(file.temporary.c_str());

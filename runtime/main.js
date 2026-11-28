@@ -3176,14 +3176,20 @@ function MakeCustInfo(doc,desc,indent)
 
 function MakeStylesheets(doc,indent)
 {
- if (!document.getElementById("stylesheetId")) return;
- var s=document.getElementById("stylesheetId").value;
- if (s=="") return;
- var styles=doc.createNode(1,"stylesheet",fbNS);
- SetAttr(styles, "type", "text/css");
- Indent(doc.documentElement,1);
- doc.documentElement.appendChild(styles);
- styles.appendChild(doc.createTextNode(s));
+ var primary=document.getElementById("stylesheetId");
+ if (!primary) return;
+ var fields=primary.parentNode.getElementsByTagName("textarea");
+ for (var i=0;i<fields.length;i++) {
+  var field=fields[i];
+  if (field.id!="stylesheetId" && field.className!="fbe-additional-stylesheet") continue;
+  var type=field.getAttribute("fbtype",2);
+  if (!type && field.value=="") continue;
+  var styles=doc.createNode(1,"stylesheet",fbNS);
+  SetAttr(styles,"type",type || "text/css");
+  Indent(doc.documentElement,indent);
+  doc.documentElement.appendChild(styles);
+  styles.appendChild(doc.createTextNode(field.value));
+ }
 }
 
 function GetDesc(doc,ann,hist)

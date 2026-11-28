@@ -171,7 +171,15 @@ void StagedOutput::Commit(const Cancel& cancel)
         throw OutputError(L"changed", L"The destination changed while preparing the FB2 file.");
     CheckCancellation(cancel);
     const auto committed = state_->transaction.Commit(expected.has_value());
-    if (FAILED(committed)) throw _com_error(committed);
+    if (FAILED(committed)) {
+        if (const auto* backup = state_->transaction.UnrestoredBackup()) {
+            auto error = OutputError(L"restore_failed",
+                L"Could not restore the previous file. Backup beside the destination");
+            error.message += L" — " + backup->substr(backup->find_last_of(L"\\/") + 1);
+            throw error;
+        }
+        throw _com_error(committed);
+    }
 }
 
 void WriteOutput(const Result& result, const std::wstring& target, const std::vector<Source>& inputs,

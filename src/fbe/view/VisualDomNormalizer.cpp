@@ -6,6 +6,9 @@ namespace FbeVisualDom {
 static bool IsNativeTableBlockName(const _bstr_t &name) {
   return U::scmp(name, L"TABLE") == 0;
 }
+static bool IsComment(MSHTML::IHTMLDOMNode* node) {
+  return node->nodeType == 8 || U::scmp(node->nodeName, L"!") == 0;
+}
 static bool HasDivClass(MSHTML::IHTMLDOMNode *node, const wchar_t *className) {
   MSHTML::IHTMLElementPtr element(node);
   return element && U::scmp(element->tagName, L"DIV") == 0 &&
@@ -59,6 +62,8 @@ static bool IsEmptyNode(MSHTML::IHTMLDOMNode *node) {
   if (!node || node->nodeType != 1)
     return false;
   _bstr_t name(node->nodeName);
+  if (IsComment(node))
+    return false;
   // BR is converted to a paragraph boundary later in normalization; an empty
   // P is an author-visible empty line.  Neither is disposable whitespace.
   if (U::scmp(name, L"P") == 0 || U::scmp(name, L"BR") == 0)
@@ -172,7 +177,7 @@ void PackText(MSHTML::IHTMLElement2Ptr element,
     for (MSHTML::IHTMLDOMNodePtr current(div->firstChild); current;) {
       _bstr_t name(current->nodeName);
       if (U::scmp(name, L"P") && U::scmp(name, L"DIV") &&
-          !IsNativeTableBlockName(name)) {
+          !IsNativeTableBlockName(name) && !IsComment(current)) {
         MSHTML::IHTMLElementPtr paragraph(document->createElement(L"P"));
         MSHTML::IHTMLDOMNodePtr paragraphNode(paragraph);
         current->replaceNode(paragraphNode);
@@ -180,7 +185,7 @@ void PackText(MSHTML::IHTMLElement2Ptr element,
         while ((bool)paragraphNode->nextSibling) {
           name = paragraphNode->nextSibling->nodeName;
           if (U::scmp(name, L"P") == 0 || U::scmp(name, L"DIV") == 0 ||
-              IsNativeTableBlockName(name))
+              IsNativeTableBlockName(name) || IsComment(paragraphNode->nextSibling))
             break;
           paragraphNode->appendChild(paragraphNode->nextSibling);
         }

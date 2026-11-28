@@ -63,5 +63,8 @@ int wmain(int argc, wchar_t** argv)
     const BOOL saved = ::WriteFile(file, "replacement", 11, &written, NULL);
     ::CloseHandle(file);
     if (!saved || written != 11) return 4;
-    return transaction.Commit() == HRESULT_FROM_WIN32(ERROR_UNABLE_TO_MOVE_REPLACEMENT_2) ? 0 : 5;
+    if (transaction.Commit() != HRESULT_FROM_WIN32(ERROR_UNABLE_TO_MOVE_REPLACEMENT_2)) return 5;
+    const auto* backup = transaction.UnrestoredBackup();
+    if (failRestore) return backup && ::GetFileAttributesW(backup->c_str()) != INVALID_FILE_ATTRIBUTES ? 0 : 6;
+    return backup ? 7 : 0;
 }

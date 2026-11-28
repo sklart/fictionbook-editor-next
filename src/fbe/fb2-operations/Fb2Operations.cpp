@@ -5,6 +5,7 @@
 #include "../extras/SHA256.h"
 
 #include <limits>
+#include <map>
 #include <set>
 #include <shlwapi.h>
 #include <string_view>
@@ -201,7 +202,7 @@ struct Link {
     Node attribute;
     std::wstring target;
     size_t unit;
-    bool image, note, anchor;
+    bool image, note;
 };
 
 struct Book {
@@ -288,7 +289,7 @@ struct Book {
             const bool note = anchor && _wcsicmp(Attribute(node, L"type").c_str(), L"note") == 0;
             if (!value.empty() && value.front() == L'#') {
                 units[unit].links.push_back(links.size());
-                links.push_back({href, value.substr(1), unit, image, note, anchor});
+                links.push_back({href, value.substr(1), unit, image, note});
             } else if (image || note) {
                 throw Error{image ? EngineText(L"image_not_local", L"An image must reference a local binary.") : EngineText(L"note_not_local", L"A note must use a local link.")};
             }
@@ -306,7 +307,9 @@ struct Book {
         const auto& target = ids[id->second];
         if (link.image && units[target.unit].kind != Unit::Binary)
             throw Error{EngineText(L"not_binary", L"Image link #%s does not target a binary.", link.target)};
-        if (link.note && (units[target.unit].kind != Unit::AuxiliarySection || !target.section))
+        const auto& unit = units[target.unit];
+        if (link.note && (unit.kind != Unit::AuxiliarySection || !target.section ||
+            !Fb2Quality::IsNoteBody(false, Attribute(units[unit.parent].root, L"name"))))
             throw Error{EngineText(L"not_aux_section", L"Note link #%s does not target an additional body section.", link.target)};
         return target;
     }
@@ -542,6 +545,63 @@ void MergeStyles(const Doc& destination, const Node& root, const std::vector<Boo
     }
 }
 
+std::wstring AuxiliaryBodyName(const Node& body)
+{
+    auto name = Attribute(body, L"name");
+    if (_wcsicmp(name.c_str(), L"notes") == 0) return L"notes";
+    if (_wcsicmp(name.c_str(), L"comments") == 0) return L"comments";
+    return name;
+}
+
+void MergeAuxiliaryBody(const Doc& document, const Node& target, const Node& incoming,
+    const std::wstring& name, const Cancel& cancel)
+{
+    const auto conflict = [&] {
+        return Error{EngineText(L"aux_body_conflict",
+            L"Conflicting attributes, title or image in additional body «%s».", name)};
+    };
+    // Only name and xml:lang are allowed by the XSD. Namespace declarations
+    // belong to the imported nodes and do not determine body compatibility.
+    for (const auto& body : {target, incoming}) {
+        const auto attributes = body->attributes;
+        for (long i = 0; i < attributes->length; ++i) {
+            const Node attribute = attributes->item[i];
+            const auto local = String(attribute->baseName);
+            const auto ns = String(attribute->namespaceURI);
+            if (!(ns.empty() && local == L"name") && !(ns == XmlNamespace && local == L"lang") &&
+                ns != NamespaceDeclaration && String(attribute->nodeName) != L"xmlns")
+                throw conflict();
+        }
+    }
+    const auto language = Attribute(target, L"lang", XmlNamespace);
+    if (language != Attribute(incoming, L"lang", XmlNamespace))
+        throw conflict();
+
+    for (const auto* singleton : {L"image", L"title"}) {
+        const auto nodes = Children(incoming, singleton);
+        if (nodes.empty()) continue;
+        if (nodes.size() > 1) throw conflict();
+        if (const auto existing = Child(target, singleton)) {
+            if (String(existing->xml) != String(nodes.front()->xml)) throw conflict();
+        } else {
+            Node before = std::wstring_view(singleton) == L"image" ? Child(target, L"title") : Node{};
+            if (!before) before = Child(target, L"epigraph");
+            if (!before) before = Child(target, L"section");
+            Insert(target, Import(document, nodes.front()), before);
+        }
+    }
+    const auto firstSection = Child(target, L"section");
+    for (Node child = incoming->firstChild; child; child = child->nextSibling) {
+        CheckCancelled(cancel);
+        if (Is(child, L"image") || Is(child, L"title")) continue;
+        if (Is(child, L"epigraph")) {
+            Insert(target, Import(document, child), firstSection);
+        } else {
+            AppendImport(document, target, child);
+        }
+    }
+}
+
 void CheckStylesheetReferences(const Book& book, const std::map<std::wstring, std::wstring>& renamed,
     const Cancel& cancel)
 {
@@ -574,7 +634,7 @@ void CheckStylesheetReferences(const Book& book, const std::map<std::wstring, st
     }
 }
 
-void AccountForBinaries(const Book& book, const std::set<std::wstring>& renamed, Result& result, const Cancel& cancel)
+void AccountForBinaries(const Book& book, const std::map<std::wstring, std::wstring>& renamed, Result& result, const Cancel& cancel)
 {
     std::set<size_t> referenced;
     for (const auto& link : book.links) {
@@ -589,35 +649,13 @@ void AccountForBinaries(const Book& book, const std::set<std::wstring>& renamed,
         else
             book.root->removeChild(book.units[unit].root);
     }
-    for (const auto& id : book.ids)
-        if ((book.units[id.unit].kind != Unit::Binary || referenced.count(id.unit)) && renamed.count(id.id))
-            ++result.renamedIds;
-}
-
-std::wstring EncodeUriComponent(const std::wstring& value)
-{
-    if (value.size() > INT_MAX) throw Error{EngineText(L"uri_too_long", L"The relative URL is too long.")};
-    const int length = static_cast<int>(value.size());
-    const int bytes = ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(), length,
-        nullptr, 0, nullptr, nullptr);
-    if (!bytes) throw Error{EngineText(L"uri_invalid", L"Cannot encode the relative URL.")};
-    std::string utf8(static_cast<size_t>(bytes), '\0');
-    if (!::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, value.data(), length,
-        utf8.data(), bytes, nullptr, nullptr)) throw Error{EngineText(L"uri_invalid", L"Cannot encode the relative URL.")};
-    std::wstring encoded;
-    for (const auto character : utf8) {
-        const auto byte = static_cast<unsigned char>(character);
-        if ((byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') ||
-            (byte >= '0' && byte <= '9') || byte == '-' || byte == '.' || byte == '_' || byte == '~') {
-            encoded.push_back(static_cast<wchar_t>(byte));
-            continue;
-        }
-        constexpr wchar_t hex[] = L"0123456789ABCDEF";
-        encoded.push_back(L'%');
-        encoded.push_back(hex[byte >> 4]);
-        encoded.push_back(hex[byte & 15]);
+    for (const auto& id : book.ids) {
+        CheckCancelled(cancel);
+        if (book.units[id.unit].kind == Unit::Binary && !referenced.count(id.unit)) continue;
+        const auto previous = renamed.find(id.id);
+        if (previous != renamed.end()) result.idChanges.emplace_back(previous->second, id.id);
     }
-    return encoded;
+    result.renamedIds = result.idChanges.size();
 }
 
 }
@@ -665,7 +703,8 @@ BookInfo Analyze(const Source& source, const Cancel& cancel)
     return std::move(book.info);
 }
 
-Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel)
+Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel,
+    const std::wstring& titleOverride)
 {
     if (sources.size() < 2 || metadataSource >= sources.size())
         throw Error{EngineText(L"merge_selection", L"Select at least two books and the main metadata source.")};
@@ -683,7 +722,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
         for (const auto& id : books.back().ids) reserved.insert(id.id);
     }
     Result result;
-    std::set<std::wstring> renamedIds;
+    std::map<std::wstring, std::wstring> renamedIds;
     for (size_t index = 0; index < books.size(); ++index) {
         auto& book = books[index];
         std::map<std::wstring, std::wstring> renamed;
@@ -696,7 +735,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
             used.insert(renamedId);
             renamed.emplace(id.id, renamedId);
             id.attribute->nodeValue = _variant_t(renamedId.c_str());
-            renamedIds.insert(std::move(renamedId));
+            renamedIds.emplace(std::move(renamedId), id.id);
         }
         CheckStylesheetReferences(book, renamed, cancel);
         for (const auto& link : book.links) {
@@ -717,10 +756,11 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
     MergeStyles(document, root, books);
     const auto description = AppendImport(document, root, primary.description);
     MergeMetadataFields(document, description, books, metadataSource);
+    if (const auto title = Trim(titleOverride); !title.empty())
+        SetContent(document, Child(Child(description, L"title-info"), L"book-title"), title);
     RefreshMetadata(document, description, false);
 
     const auto body = AppendElement(document, root, L"body");
-    SetAttribute(document, body, L"name", L"main");
     for (size_t index = 0; index < books.size(); ++index) {
         CheckCancelled(cancel);
         const auto& book = books[index];
@@ -728,10 +768,24 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
         result.sectionCount += book.sectionCount;
         result.noteCount += book.info.noteCount;
     }
+    std::map<std::wstring, Node> auxiliaryBodies;
     for (const auto& book : books) {
         for (size_t index = 1; index < book.bodies.size(); ++index) {
             CheckCancelled(cancel);
-            AppendImport(document, root, book.bodies[index]);
+            const auto& incoming = book.bodies[index];
+            const auto name = AuxiliaryBodyName(incoming);
+            if (!Fb2Quality::IsNoteBody(false, name)) {
+                AppendImport(document, root, incoming);
+                continue;
+            }
+            const auto existing = auxiliaryBodies.find(name);
+            if (existing != auxiliaryBodies.end()) {
+                MergeAuxiliaryBody(document, existing->second, incoming, name, cancel);
+            } else {
+                const auto added = AppendImport(document, root, incoming);
+                if (Attribute(incoming, L"name") != name) SetAttribute(document, added, L"name", name);
+                auxiliaryBodies.emplace(name, added);
+            }
         }
     }
     for (const auto& book : books) {
@@ -742,18 +796,14 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
                 AppendImport(document, root, node);
         }
     }
-    AccountForBinaries(Book(document, cancel), renamedIds, result, cancel);
+    const Book output(document, cancel);
+    AccountForBinaries(output, renamedIds, result, cancel);
+    result.auxiliaryBodyCount = output.bodies.size() - 1;
     result.document = document;
     return result;
 }
 
 Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
-{
-    return Split(source, sectionIndex, {}, cancel);
-}
-
-Result Split(const Source& source, size_t sectionIndex,
-    const std::map<size_t, std::wstring>& outputNames, const Cancel& cancel)
 {
     auto book = ReadBook(source, cancel);
     if (sectionIndex >= book.parts.size()) throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
@@ -785,17 +835,8 @@ Result Split(const Source& source, size_t sectionIndex,
             const auto& link = book.links[linkIndex];
             const auto target = book.Target(link).unit;
             const auto& unit = book.units[target];
-            if (unit.kind == Unit::MainSection && unit.sectionIndex != sectionIndex) {
-                const auto filename = outputNames.find(unit.sectionIndex);
-                if (!link.anchor || link.note || filename == outputNames.end() ||
-                    filename->second.empty() || filename->second.find_first_of(L"\\/:") != std::wstring::npos) {
-                    throw Error{EngineText(L"cross_link", L"“%s” links to “%s” via #%s.", book.info.sections[sectionIndex], book.info.sections[unit.sectionIndex], link.target)};
-                }
-                const auto destination = EncodeUriComponent(filename->second) + L"#" + EncodeUriComponent(link.target);
-                link.attribute->nodeValue = _variant_t(destination.c_str());
-                result.warnings.push_back(EngineText(L"cross_link_rewritten", L"Internal link #%s now points to %s.", link.target, filename->second));
-                continue;
-            }
+            if (unit.kind == Unit::MainSection && unit.sectionIndex != sectionIndex)
+                throw Error{EngineText(L"cross_link", L"“%s” links to “%s” via #%s.", book.info.sections[sectionIndex], book.info.sections[unit.sectionIndex], link.target)};
             include(target);
             include(unit.parent);
         }
@@ -827,6 +868,7 @@ Result Split(const Source& source, size_t sectionIndex,
     for (const auto& link : output.links) output.Target(link);
     result.document = book.document;
     result.sectionCount = output.sectionCount;
+    result.auxiliaryBodyCount = output.bodies.size() - 1;
     return result;
 }
 
@@ -865,10 +907,6 @@ void ValidateSemantics(const MSXML2::IXMLDOMDocument2Ptr& document, const Cancel
         if (issue.severity == Fb2Quality::Severity::Warning)
             warnings.emplace_back(issue.message.GetString());
         if (issue.severity != Fb2Quality::Severity::Error) continue;
-        // The generic checker recognizes only the conventional names "notes"
-        // and "comments". Book::Target has already checked the actual section
-        // and additional-body membership without relying on a name.
-        if (issue.code == L"Q-NOTE-WRONG-TARGET") continue;
         throw Error{std::wstring(issue.message.GetString())};
     }
 }

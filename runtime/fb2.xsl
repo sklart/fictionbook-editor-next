@@ -86,7 +86,10 @@
 		<br/>
         <fieldset unselectable="on">
          <legend unselectable="on" class="top"><xsl:value-of select="$IDS_STYLES_TABLE"/></legend>
-         <textarea id="stylesheetId" rows="10"><xsl:value-of select="/f:FictionBook/f:stylesheet"/></textarea>
+         <textarea id="stylesheetId" rows="10" fbtype="{/f:FictionBook/f:stylesheet[1]/@type}"><xsl:value-of select="/f:FictionBook/f:stylesheet[1]"/></textarea>
+         <xsl:for-each select="/f:FictionBook/f:stylesheet[position() &gt; 1]">
+          <textarea class="fbe-additional-stylesheet" style="display:none" fbtype="{@type}"><xsl:value-of select="."/></textarea>
+         </xsl:for-each>
         </fieldset>
 	</xsl:template>
 
@@ -122,8 +125,15 @@
   <!-- structure -->
   <xsl:template match="f:body">
     <div class="body" fbname="{@name}"><!-- container -->
+      <xsl:if test="@xml:lang">
+        <xsl:attribute name="xml:lang"><xsl:value-of select="@xml:lang"/></xsl:attribute>
+      </xsl:if>
       <xsl:apply-templates/>
     </div>
+  </xsl:template>
+
+  <xsl:template match="comment()[ancestor::f:body]">
+    <xsl:comment><xsl:value-of select="."/></xsl:comment>
   </xsl:template>
 
 

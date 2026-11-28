@@ -23,7 +23,7 @@ namespace
 enum Control : int
 {
     AddFiles = 101, AddCurrent, Books, Remove, Up, Down, UseMetadata, Details,
-    Sections, Template, KeepLinks, Destination, Browse, Preview, Status,
+    Sections, Template, ResultTitle, Destination, Browse, Preview, Status,
     Progress, AnalyzeButton, RunButton, ReportButton, OpenButton,
     ProfileName, LoadProfile, SaveProfile
 };
@@ -349,16 +349,19 @@ struct SourceGuard
 struct Summary
 {
     std::vector<std::wstring> files, warnings;
+    std::vector<std::pair<std::wstring, std::wstring>> idChanges;
     std::wstring error;
-    size_t sections = 0, notes = 0, images = 0, renamed = 0;
+    size_t sections = 0, notes = 0, images = 0, renamed = 0, auxiliaryBodies = 0, plannedFiles = 0;
 
-    void Saved(const Result& result, std::wstring path)
+    void Saved(Result& result, std::wstring path)
     {
         files.push_back(std::move(path));
         sections += result.sectionCount;
         notes += result.noteCount;
         images += result.imageCount;
         renamed += result.renamedIds;
+        auxiliaryBodies += result.auxiliaryBodyCount;
+        if (!result.idChanges.empty()) idChanges = std::move(result.idChanges);
     }
 };
 
@@ -557,9 +560,13 @@ void Dialog::Initialize()
         Preview, 230, 165, 220, 76, WS_EX_CLIENTEDGE);
     if (split)
     {
-        CreateControl(L"BUTTON", Tr(L"keep_links", L"Keep internal links within the same file"),
-            WS_TABSTOP | BS_AUTOCHECKBOX, KeepLinks, 8, 244, 342, 12);
-        ::CheckDlgButton(window, KeepLinks, BST_CHECKED);
+        Label(L"keep_links", L"Links to other parts prevent splitting.", 8, 244, 442);
+    }
+    else
+    {
+        Label(L"result_title", L"Result title (optional)", 8, 244, 155);
+        CreateControl(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, ResultTitle, 167, 242, 283, 14, WS_EX_CLIENTEDGE);
+        ::SendDlgItemMessageW(window, ResultTitle, EM_LIMITTEXT, 512, 0);
     }
     Label(split ? L"directory" : L"output_file", split ? L"Destination folder" : L"Output file", 8, 260, 107);
     CreateControl(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, Destination, 112, 257, 255, 14, WS_EX_CLIENTEDGE);
@@ -686,8 +693,8 @@ void Dialog::UpdateButtons()
     Enable(UseMetadata, idle && haveSelection && static_cast<size_t>(selected) != metadata);
     Enable(Sections, idle && ready);
     Enable(Template, idle);
-    Enable(KeepLinks, idle);
     Enable(Destination, idle);
+    Enable(ResultTitle, idle && !split);
     Enable(Browse, idle);
     Enable(ProfileName, idle && profilesValid);
     Enable(LoadProfile, idle && profilesValid);
@@ -979,10 +986,11 @@ void Dialog::ConfirmExport()
     }
     report.clear();
     published.clear();
-    const bool keepLinks = !split || ::IsDlgButtonChecked(window, KeepLinks) == BST_CHECKED;
     const std::wstring changed = Tr(L"source_changed", L"The source changed after analysis. Analyze it again.");
+    const std::wstring titleOverride = split ? std::wstring{} : Text(ResultTitle);
     phase = Phase::Build;
-    StartJob(Job::Export, [this, outputs = std::move(targets), keepLinks, changed](const Cancel& cancel) mutable {
+    StartJob(Job::Export, [this, outputs = std::move(targets), changed, titleOverride](const Cancel& cancel) mutable {
+        summary.plannedFiles = outputs.size();
         std::vector<std::unique_ptr<SourceGuard>> inputGuards;
         inputGuards.reserve(sources.size());
         for (size_t i = 0; i < sources.size(); ++i)
@@ -1000,9 +1008,6 @@ void Dialog::ConfirmExport()
                 throw Error{name + L"\r\n" + ComError(error)};
             }
         }
-        std::map<size_t, std::wstring> outputNames;
-        if (!keepLinks)
-            for (const auto& output : outputs) outputNames.emplace(output.section, Leaf(output.path));
         struct Part
         {
             Result stats;
@@ -1019,9 +1024,8 @@ void Dialog::ConfirmExport()
             {
                 const auto& output = outputs[i];
                 Result part;
-                if (!split) part = Merge(sources, metadata, cancel);
-                else if (keepLinks) part = Split(sources.front(), output.section, cancel);
-                else part = Split(sources.front(), output.section, outputNames, cancel);
+                if (!split) part = Merge(sources, metadata, cancel, titleOverride);
+                else part = Split(sources.front(), output.section, cancel);
                 auto stage = std::make_unique<StagedOutput>(part, output.path, sources, schema,
                     output.overwrite, cancel, &summary.warnings, &cancelled);
                 summary.warnings.insert(summary.warnings.end(), part.warnings.begin(), part.warnings.end());
@@ -1067,10 +1071,13 @@ std::wstring Dialog::MakeReport() const
     };
     std::wstring result = line(Tr(L"source_count", L"Source books"), sources.size());
     result += line(Tr(L"result_count", L"Created files"), summary.files.size());
+    result += line(Tr(L"planned_count", L"Planned files"), summary.plannedFiles);
     result += line(Tr(L"section_count", L"Sections"), summary.sections);
     result += line(Tr(L"notes", L"Notes"), summary.notes);
+    result += line(Tr(L"auxiliary_body_count", L"Additional bodies"), summary.auxiliaryBodies);
     result += line(Tr(L"images", L"Images"), summary.images);
     result += line(Tr(L"renamed", L"Renamed IDs"), summary.renamed);
+    for (const auto& [before, after] : summary.idChanges) result += before + L" → " + after + L"\r\n";
     for (const auto& file : summary.files) result += Leaf(file) + L"\r\n";
     if (cancelled) result += L"\r\n" + Tr(L"cancelled", L"Operation cancelled.") + L"\r\n";
     for (const auto& book : books)
@@ -1237,7 +1244,6 @@ void Dialog::LoadNamedProfile()
         {
             Text(Template, profile.pattern.empty() ? std::wstring(kDefaultPattern) : profile.pattern);
             Text(Destination, profile.folder);
-            ::CheckDlgButton(window, KeepLinks, profile.keepLinks ? BST_CHECKED : BST_UNCHECKED);
         }
         else
         {
@@ -1288,7 +1294,7 @@ void Dialog::SaveNamedProfile()
     profile.folder = split ? Text(Destination) : Parent(Text(Destination));
     if (!split && profile.folder.empty()) profile.folder = mergeFolder;
     profile.pattern = split ? Text(Template) : L"";
-    profile.keepLinks = !split || ::IsDlgButtonChecked(window, KeepLinks) == BST_CHECKED;
+    profile.keepLinks = true;
     auto existing = std::find_if(updated.begin(), updated.end(), [&](const Profile& entry) {
         return entry.split == split && WindowsEqual(entry.name, name);
     });
