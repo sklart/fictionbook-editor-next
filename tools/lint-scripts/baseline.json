@@ -1610,41 +1610,6 @@
     "occurrence": 1
   },
   {
-    "file": "runtime/HTML/Создать сноски из выделенных абзацев - задание параметров.htm",
-    "ruleId": "no-undef",
-    "message": "'dialogHeight' is not defined.",
-    "sourceContext": "dialogHeight=\"640px\";",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/HTML/Создать сноски из выделенных абзацев - задание параметров.htm",
-    "ruleId": "no-undef",
-    "message": "'dialogHeight' is not defined.",
-    "sourceContext": "var msgWindow = window.open(\"Создать сноски из выделенных абзацев - показ текстов сносок.htm\",null,\"height=\"+dialogHeight+\",width=\"+dialogWidth+\",status=no,toolbar=no,menubar=no,location=no,scrollbars=yes,resizable=yes\");",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/HTML/Создать сноски из выделенных абзацев - задание параметров.htm",
-    "ruleId": "no-undef",
-    "message": "'dialogWidth' is not defined.",
-    "sourceContext": "dialogWidth=\"700px\";",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/HTML/Создать сноски из выделенных абзацев - задание параметров.htm",
-    "ruleId": "no-undef",
-    "message": "'dialogWidth' is not defined.",
-    "sourceContext": "var msgWindow = window.open(\"Создать сноски из выделенных абзацев - показ текстов сносок.htm\",null,\"height=\"+dialogHeight+\",width=\"+dialogWidth+\",status=no,toolbar=no,menubar=no,location=no,scrollbars=yes,resizable=yes\");",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/HTML/Создать сноски из выделенных абзацев - задание параметров.htm",
-    "ruleId": "no-undef",
-    "message": "'upperIndex1' is not defined.",
-    "sourceContext": "upperIndex1=true;",
-    "occurrence": 1
-  },
-  {
     "file": "runtime/HTML/Создать сноски или комментарии из абзацев, помеченных звездочками - задание параметров.htm",
     "ruleId": "no-undef",
     "message": "'dialogHeight' is not defined.",

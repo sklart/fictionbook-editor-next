@@ -1,7 +1,10 @@
 //Скрипт «Создать сноски или комментарии из абзацев, помеченных маркерами»
 //Автор Sclex
+//Версия 7.8.1 для FBE Next — автор версии sklart.
+//Сноски и комментарии распознаются и в абзацах, начинающихся с текста вроде <xyz>.
+//Отказ от создания и запуск без подходящих абзацев не добавляют шаг отмены.
 
-var notesFromSelectedParagraphs_versionNum="7.3";
+var notesFromSelectedParagraphs_versionNum="7.8.1";
 
 function Run() {
  var dialogWidth="700px";

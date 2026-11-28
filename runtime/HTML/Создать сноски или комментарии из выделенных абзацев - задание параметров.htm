@@ -1,7 +1,7 @@
 <html>
 <head>
  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
- <!-- version 4.2 -->
+ <!-- version 4.4.1 -->
  <meta http-equiv="MSThemeCompatible" content="yes">
  <style>
   body, input{font-family:Tahoma; font-size:16px;margin:2px;}
@@ -10,7 +10,7 @@
  <script language=JavaScript type="text/javascript">
   window.returnValue=0;
   var params=window.dialogArguments;
-  document.title="Создать сноски из выделенных абзацев v"+params["versionNum"]+". Автор Sclex.";
+  document.title="Создать сноски или комментарии из выделенных абзацев v"+params["versionNum"]+". Автор Sclex. Доработка sklart.";
   var myWin=params["window"];
   var targetBodyName="targetBodyName не задано.";
   var targetBodyTitle="targetBodyTitle не задано.";
@@ -54,7 +54,7 @@
     ' var refMarkersCnt;'+
     ' var searchOnlyBeforeSelection=true;'+
     ' var blockStartParagraph=null;'+
-    ' var fbwBody,refMarkerStr,BlockStartNode,BlockEndNode;'+
+    ' var fbwBody,refMarkerStr;'+
     ' var currNewNoteNumber=1;'+
     ' var removeAllTagsRegExp,refMarkerRegExp;'+
     ' var whatDoWeDo=null;'+
@@ -74,7 +74,7 @@
     ' }');
    myWin.eval(
     ' function unmakeEntities(s) {'+
-    '  return s.replace(/&shy;/gi,String.fromCharCode(173)).replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&amp;/gi,"&").replace(/&nbsp;/gi,nbspChar);'+
+    '  return s.replace(/&nbsp;/gi,nbspChar).replace(/&shy;/gi,String.fromCharCode(173)).replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/&amp;/gi,"&");'+
     ' }');
    myWin.eval(
     ' function unsupReferences(p) {'+
@@ -274,6 +274,7 @@
     '}');
    myWin.eval(
     ' function removeSymbolsBeyondTags(str,beginIndex,howManySymbolsToRemove,substrToInsert) {'+
+//    '  alert("На входе в removeSymbolsBeyondTags.\\n\\nstr:\\n"+str+"\\n\\nbeginIndex: "+beginIndex+"\\n\\nsubstrToInsert:"+substrToInsert);'+
     '  var i=0;'+
     '  var removedSymbolsCnt=0;'+
     '  var insideTag=false;'+
@@ -335,12 +336,10 @@
     '  var pInnerHTML, foundMarkerLen;'+
     '  var divInnerHTML=p.innerHTML;'+
     '  var notFirstParagraphMarker=makeEntities("'+document.getElementById("notFirstParagraphStr").value.replace(/\\/g,"\\\\").replace(/"/g,'\\"')+'");'+
-    '  var openingTagHTML="<"+MyTagName+" id="+startId+"></"+MyTagName+">";'+
-    '  var closingTagHTML="<"+MyTagName+" id="+endId+"></"+MyTagName+">";'+
     '  var ps=p.getElementsByTagName("P");'+
     '  if (ps.length==0) return;'+
     '  var firstP=ps[0];'+
-    '  pInnerHTML=firstP.innerHTML.replace(openingTagHTML,"").replace(closingTagHTML,"");'+
+    '  pInnerHTML=firstP.innerHTML;'+
     '  foundMarkerLen=findMarkerLen(firstP.innerText,notFirstParagraphMarker);'+
     '  if (notesTextCnt==0) notesTextCnt++;'+
     '  if (foundMarkerLen==0 && firstNoteFlag==false) {'+
@@ -363,11 +362,8 @@
     ' '+
     ' function processP(p) {'+
     ' '+
-    '  if (p.firstChild && p.firstChild.nodeName.toUpperCase()=="B" && p.firstChild.id=="BlockEnd"+rndm) return;'+
     ' '+
-    '  var openingTagHTML="<"+MyTagName+" id="+startId+"></"+MyTagName+">";'+
-    '  var closingTagHTML="<"+MyTagName+" id="+endId+"></"+MyTagName+">";'+
-    '  var pInnerHTML=p.innerHTML.replace(openingTagHTML,"").replace(closingTagHTML,"");'+
+    '  var pInnerHTML=p.innerHTML;'+
     '  var notFirstParagraphMarker=makeEntities("'+document.getElementById("notFirstParagraphStr").value.replace(/\\/g,"\\\\").replace(/"/g,'\\"')+'");'+
 //    '  alert("Not First Paragraph Str\\n\\n"+notFirstParagraphMarker);'+
 //    '  alert("pInnerHTML с удаленными тегами:\\n\\n"+pInnerHTML.replace(removeTagsRegExp,""));'+
@@ -391,8 +387,6 @@
     '  firstNoteFlag=false;'+
     ' }'+ // конец функции processP
     ''+
-    ' var tr,ptr;'+
-    ' var MyTagName="B";'+
     ' var tr=document.selection.createRange();'+
     ' var errMsg="Пожалуйста вначале выделите абзацы, из которых будут извлечены тексты сносок.";'+
     ' if (!tr || tr.compareEndPoints("StartToEnd",tr)==0) {'+
@@ -404,105 +398,26 @@
     '  return;'+
     ' }'+
     ' var body=document.getElementById("fbw_body");'+
-    ' var coll=tr.getClientRects();'+
-    ' var ttr1 = document.selection.createRange();'+
-    ' var el= document.elementFromPoint(coll[0].left, coll[0].top);'+
-    ' var cursorPos=null;'+
-    ' if (tr.compareEndPoints("StartToEnd",tr)==0) {'+
-    '  var el2=document.getElementById("CursorPosition");'+
-    '  if (el2) el2.removeAttribute("id");'+
-    ' ttr1.pasteHTML("<"+MyTagName+" id=CursorPosition></"+MyTagName+">");'+
-    ' cursorPos=document.getElementById("CursorPosition");'+
-    ' ttr1.expand("word");'+
+    ' var parent=tr.parentElement();'+
+    ' if (parent!=body && !body.contains(parent)) return "Ничего не выделено";'+
+    ' while (parent!=body && parent.nodeName!="P" && parent.nodeName!="DIV") parent=parent.parentNode;'+
+    ' var paragraphs=parent.nodeName=="P" ? [parent] : parent.getElementsByTagName("P");'+
+    ' var paragraphRange=document.body.createTextRange();'+
+    ' var lastContainer=null;'+
+    ' for (var k=0; k<paragraphs.length; k++) {'+
+    '  var p=paragraphs[k];'+
+    '  paragraphRange.moveToElementText(p);'+
+    '  if (tr.compareEndPoints("EndToStart",paragraphRange)<=0) break;'+
+    '  if (tr.compareEndPoints("StartToEnd",paragraphRange)>=0) continue;'+
+    '  if (!blockStartParagraph) blockStartParagraph=p;'+
+    '  var container=p.parentNode;'+
+    '  while (container!=body && !/^(poem|cite|table|epigraph)$/.test(container.className)) container=container.parentNode;'+
+    '  if (container==body) processP(p);'+
+    '  else if (container!=lastContainer) {'+
+    '   processContainer(container);'+
+    '   lastContainer=container;'+
+    '  }'+
     ' }'+
-    // поставим маркеры блока в виде пустых ссылок
-    ' var rndm=Math.round(Math.random()*100000).toString();'+
-    ' var startId="BlockStart"+rndm;'+
-    ' var endId="BlockEnd"+rndm;'+
-    ' tr=ttr1.duplicate();'+
-    ' tr.collapse();'+
-    ' tr.pasteHTML("<"+MyTagName+" id="+startId+"></"+MyTagName+">");'+
-    ' tr=ttr1.duplicate();'+
-    ' tr.collapse(false);'+
-    ' tr.pasteHTML("<"+MyTagName+" id="+endId+"></"+MyTagName+">");'+
-    ' while (el && el.nodeName!="DIV" && el.nodeName!="P") { el=el.parentNode; }'+
-    ' var insideSelection = false;'+
-    ' var processingEnded=false;'+
-    ' ptr=el;'+
-//    ' alert("fbwBody: \\n\\n"+document.getElementById("fbw_body").innerHTML);'+
-    ' while (!processingEnded) {'+
-    // nodeType=1 для элемента (тэга) и nodeType=3 для текста
-    // если встретили маркер начала блока, ...
-    '  if (ptr.nodeType==1 && ptr.nodeName==MyTagName &&'+
-    '  ptr.getAttribute("id")==startId) {'+
-    // меняем флаг, т.к. попали внутрь выделения
-    '   insideSelection=true;'+
-    // запомним ноду ссылки, чтобы потом удалить ее
-    '   BlockStartNode=ptr;'+
-    '   blockStartParagraph=BlockStartNode;'+
-    '   while (blockStartParagraph.nodeName!="BODY" && blockStartParagraph.nodeName!="P")'+
-    '    blockStartParagraph=blockStartParagraph.parentNode;'+
-    '   var pp=ptr;'+
-    '   while (pp && pp.nodeName.toUpperCase()!="BODY" && pp.nodeName.toUpperCase()!="P") pp=pp.parentNode;'+
-    '   if (pp.nodeName.toUpperCase()=="P" && insideSelection && pp.firstChild!=BlockEndNode) {'+
-    //processFlag=true;
-    '    var pp2=pp.parentNode;'+
-    '    while (pp2.nodeName=="DIV" '+
-    '     && pp2.className!="poem" && pp2.className!="cite" && pp2.className!="table" && pp2.className!="epigraph")'+
-    '     pp2=pp2.parentNode;'+
-    '    if (pp2.className=="poem" || pp2.className=="cite" || pp2.className=="table" || pp2.className=="epigraph") {'+
-    '     processContainer(pp2);'+
-    '     ptr=pp2.nextSibling;'+
-    '    }'+
-    '    else'+
-    '     processP(pp);'+
-    '   }'+
-    '   }'+
-    // аналогично для маркера конца выделения
-    '   if (ptr.nodeType==1 && ptr.nodeName==MyTagName &&'+
-    '   ptr.getAttribute("id")==endId) {'+
-    '    insideSelection=false;'+
-    '    processingEnded=true;'+
-    '    BlockEndNode=ptr;'+
-    '   }'+
-    // если нашли текст и находимся внутри P и внутри выделения...
-    '   if (insideSelection && ptr.nodeName=="P" && ptr.firstChild!=BlockEndNode) processP(ptr);'+
-    '   if (insideSelection && ptr.nodeName=="DIV" && ptr.className && '+
-    '       (ptr.className=="epigraph" || ptr.className=="poem" || ptr.className=="table" || ptr.className=="cite")) { '+
-    '    processContainer(ptr);'+
-    '    nextPtr=ptr.nextSibling;'+
-    '   } else '+
-    // переходим на следующий узел
-    '   if (ptr.firstChild!=null) {'+
-    '    nextPtr=ptr.firstChild;'+
-    '   } else {'+
-    '    nextPtr=ptr;'+
-    '    while (nextPtr && nextPtr!=body && !nextPtr.nextSibling) {'+
-    '     nextPtr=nextPtr.parentNode;'+
-    '    }'+
-    '    if (nextPtr && nextPtr!=body) nextPtr=nextPtr.nextSibling;'+
-    '    else nextPtr=null;'+
-    '   }'+
-    '   if (!nextPtr) break;'+
-    '  ptr=nextPtr;'+
-    ' }'+
-    // удаляем маркеры блока
-    ' var tr1=document.body.createTextRange();'+
-    ' if (!cursorPos) {'+
-    '  BlockStartNode=document.getElementById(startId);'+
-    '  BlockEndNode=document.getElementById(endId);'+
-    '  tr1.moveToElementText(BlockStartNode);'+
-    '  var tr2=document.body.createTextRange();'+
-    '  tr2.moveToElementText(BlockEndNode);'+
-    '  tr1.setEndPoint("StartToStart",tr2);'+
-    '  tr1.select();'+
-    ' } else {'+
-    '  tr1.moveToElementText(cursorPos);'+
-    '  tr1.select();'+
-    ' }'+
-    ' if (BlockStartNode) BlockStartNode.removeNode(true);'+
-    ' if (BlockEndNode) BlockEndNode.removeNode(true);'+
-//    ' alert("Найдено текстов сносок: "+notesTextCnt);'+
     '}'); // конец функции extractNotesInMyWin
    myWin.eval(
     ' function hrefPointsIntoTargetBody(myHref) {'+
@@ -615,12 +530,15 @@
 //    '    alert("Искать будем вот по чем:\\n\\n"+pInnerHTML.replace(removeAllTagsRegExp,""));'+
     '    var checkResult=true;'+
     '    while (checkResult) {'+
+//    '     alert("htmlStr10:\\n\\n"+htmlStr10);'+
     '     srchResult=refMarkerRegExp.exec(htmlStr10);'+
     '     if (!srchResult) return;'+
 //    '     alert("Присваивание pos номер 1.");'+
     '     myPos=srchResult.index;'+
+    '     if (upperIndex1) '+
+    '      myPos=htmlStr10.substr(0,myPos).replace(removeAllTagsRegExp,"").length;'+
 //    '     alert("myPos: "+myPos);'+
-    '     var strBeginning=htmlStr10.substr(0,myPos).replace(removeAllTagsRegExp,"");'+
+    '     var strBeginning=htmlStr10.substr(0,myPos);'+
 //    '     alert("Присваивание pos номер 2.\\n\\nstrBeginning:"+strBeginning+"\\n\\nmakeEntities(strBeginning):"+makeEntities(strBeginning));'+
     '     if (upperIndex1)'+
     '      myPos=strBeginning.length;'+
@@ -835,7 +753,7 @@
     '}'); //конец функции addNotesInMyWin
    myWin.eval(
     ' function getVersionStr() {'+
-    '  return "Создать сноски из выделенных абзацев v"+notesFromSelectedParagraphs_versionNum+".\\nАвтор Sclex.";'+
+    '  return "Создать сноски или комментарии из выделенных абзацев v"+notesFromSelectedParagraphs_versionNum+".\\nАвтор Sclex. Доработка sklart.";'+
     ' }');
    myWin.eval(
     ' function renumberNotes() {'+
@@ -890,9 +808,7 @@
     '   MsgBox("Ошибка. Должно быть выделение в тексте книги, а не в поле ввода.");'+
     '   return;'+
     '  }'+*/
-    '  window.external.BeginUndoUnit(document,"создание сносок из выделенных абзацев");'+
     '  if (extractNotesInMyWin(document)=="Ничего не выделено") {'+
-    '   window.external.EndUndoUnit(document);'+
     '   return;'+
     '  }'+
     '  whatDoWeDo="Считаем маркеры знаков сноски";'+
@@ -923,15 +839,19 @@
     '   units(notesTextCnt, {nom: "Найден", gen: "Найдены", plu: "Найдено"})+" "+'+
     '   notesTextCnt+" "+units(notesTextCnt, wordForms)+".\\n\\n"+'+
     '   "Ура! Эти числа совпали. А значит, "+noteName2+" можно создать.\\n\\nСоздать "+noteName2+"?")) return "Создание сносок отменено пользователем";'+
-    '   targetBody=findTargetBody();'+
-    '   whatDoWeDo="Делаем сноски";'+
-    '   addNotesInMyWin(document);'+
-    '   renumberNotes();'+
-    '   window.external.SetStatusBarText(units(notesTextCnt, {nom: "Был добавлен", gen: "Были добавлены", plu: "Было добавлено"})'+
-    '    +" "+notesTextCnt+" "+'+
-    '    units(notesTextCnt, wordForms)+".");'+
+    '  window.external.BeginUndoUnit(document,"создание сносок из выделенных абзацев");'+
+    '   try {'+
+    '    targetBody=findTargetBody();'+
+    '    whatDoWeDo="Делаем сноски";'+
+    '    addNotesInMyWin(document);'+
+    '    renumberNotes();'+
+    '    window.external.SetStatusBarText(units(notesTextCnt, {nom: "Был добавлен", gen: "Были добавлены", plu: "Было добавлено"})'+
+    '     +" "+notesTextCnt+" "+'+
+    '     units(notesTextCnt, wordForms)+".");'+
+    '   } finally {'+
+    '    window.external.EndUndoUnit(document);'+
+    '   }'+
     '  }'+
-    '  window.external.EndUndoUnit(document);'+
     ' }'
     ); // конец функции doAll()
   }
@@ -1056,9 +976,12 @@
      myWin.refMarkerRegExp=/\*/g;
      myWin.interpretAsRegExp=true;
     }
+    if (document.getElementById("radio7").checked) {
+     myWin.refMarkerRegExp=/#+/g;
+     myWin.interpretAsRegExp=true;
+    }
     myWin.upperIndex1=false;
     if (document.getElementById("radio6").checked) {
-     upperIndex1=true;
      myWin.refMarkerRegExp=new RegExp("(([¹²³⁴⁵⁶⁷⁸⁹⁰]+)(<SUP>[0-9¹²³⁴⁵⁶⁷⁸⁹⁰]*(?=[^<]*</SUP>)(</SUP>[¹²³⁴⁵⁶⁷⁸⁹⁰]+)?)*)|"+
                                       "(([¹²³⁴⁵⁶⁷⁸⁹⁰]+<SUP>)?[0-9¹²³⁴⁵⁶⁷⁸⁹⁰]+(?=[^<]*</SUP>)(</SUP>[¹²³⁴⁵⁶⁷⁸⁹⁰]+)?)","g");
      myWin.interpretAsRegExp=true;
@@ -1102,9 +1025,9 @@
    s+="</DIV>"; // закрывающий тег от DIV class=body
    s+="</DIV>"; // закрывающий тег от DIV id=fbw_body
    var coll={};
-   dialogWidth="700px";
-   dialogHeight="640px";
-   var msgWindow = window.open("Создать сноски из выделенных абзацев - показ текстов сносок.htm",null,"height="+dialogHeight+",width="+dialogWidth+",status=no,toolbar=no,menubar=no,location=no,scrollbars=yes,resizable=yes");
+   var dialogWidth="700px";
+   var dialogHeight="640px";
+   var msgWindow = window.open("Создать сноски или комментарии из выделенных абзацев - показ текстов сносок.htm",null,"height="+dialogHeight+",width="+dialogWidth+",status=no,toolbar=no,menubar=no,location=no,scrollbars=yes,resizable=yes");
    if (myWin.document.body.style.fontFamily)
     msgWindow.document.body.style.fontFamily=myWin.document.body.style.fontFamily;
    if (myWin.document.body.style.fontSize)
@@ -1123,9 +1046,7 @@
 
   function extractNotesTexts() {
    myWin.eval(
-    ' window.external.BeginUndoUnit(document,"извлечение текстов сносок либо комментариев");'+
-    ' extractNotesInMyWin();'+
-    ' window.external.EndUndoUnit(document);'
+    ' extractNotesInMyWin();'
    );
   }
 
@@ -1138,7 +1059,8 @@
  <label for="radio3"><input type=radio id="radio3" name="noteSign" value="3"> вида [~1~]</label>
  <label for="radio4"><input type=radio id="radio4" name="noteSign" value="4"> вида {~1~}</label>
  <label for="radio5"><input type=radio id="radio5" name="noteSign" value="5"> * (одна звездочка)</label><br>
- <label for="radio6"><input type=radio id="radio6" name="noteSign" value="6 "checked> число надстрочным текстом</label><br>
+ <label for="radio6"><input type=radio id="radio6" name="noteSign" value="6 "checked> число надстрочным текстом</label>
+ <label for="radio7"><input type=radio id="radio7" name="noteSign" value="7"> вида #</label><br>
  <label for="radio20"><input type=radio id="radio20" name="noteSign" value="20">задать свой:</label>
  <div style="padding-left:30px; padding-right:0; padding-top:0; padding-bottom:0;">
   <input type=text style="width:600px;" id=refMarkerStr value="[*]" onfocus="getElementById('radio20').checked=true;"><br>
