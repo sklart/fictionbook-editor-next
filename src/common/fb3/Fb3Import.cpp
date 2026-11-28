@@ -813,27 +813,47 @@ void Converter::Body(const Node& node, const Node& description) {
 }
 
 bool Converter::Person(const Node& node, View role) {
-    const auto title = Trim(Text(Child(node, L"title")));
-    const auto first = Trim(Text(Child(node, L"first-name")));
-    const auto middle = Trim(Text(Child(node, L"middle-name")));
-    const auto last = Trim(Text(Child(node, L"last-name")));
-    if (title.empty() && first.empty() && middle.empty() && last.empty()) return false;
-    m_xml += L'<'; m_xml += role; m_xml += L'>';
-    if (!first.empty() || !last.empty()) {
-        Element(L"first-name", first);
-        if (!middle.empty()) Element(L"middle-name", middle);
-        Element(L"last-name", last);
-        if (!title.empty()) Element(L"nickname", title);
-    } else Element(L"nickname", title.empty() ? middle : title);
     const auto description = Text(Child(node, L"description"));
-    const auto contacts = ReadContactFields(description);
+    const auto metadata = ReadPersonDescription(description);
+    const auto titleNode = Child(node, L"title");
+    const bool restoreName = metadata && metadata->nameFlags.has_value();
+    auto first = Text(Child(node, L"first-name"));
+    auto middle = Text(Child(node, L"middle-name"));
+    auto last = Text(Child(node, L"last-name"));
+    const auto title = restoreName ? Text(Child(titleNode, L"main")) : Trim(Text(titleNode));
+    if (!restoreName) {
+        first = Trim(std::move(first));
+        middle = Trim(std::move(middle));
+        last = Trim(std::move(last));
+        if (title.empty() && first.empty() && middle.empty() && last.empty()) return false;
+    }
+    m_xml += L'<'; m_xml += role; m_xml += L'>';
+    if (restoreName) {
+        const auto flags = *metadata->nameFlags;
+        if (!(flags & NicknameOnly)) {
+            Element(L"first-name", first);
+            if (flags & HasMiddleName) Element(L"middle-name", middle);
+            Element(L"last-name", flags & EmptyLastName ? View() : View(last));
+        }
+        if (flags & HasNickname) Element(L"nickname", flags & EmptyNickname ? View() : View(title));
+    } else {
+        if (!first.empty() || !last.empty()) {
+            Element(L"first-name", first);
+            if (!middle.empty()) Element(L"middle-name", middle);
+            Element(L"last-name", last);
+            if (!title.empty()) Element(L"nickname", title);
+        } else Element(L"nickname", title.empty() ? middle : title);
+    }
     const auto href = Attribute(node, L"href", XlinkNamespace);
-    if (SafeLink(href) && (!contacts || std::none_of(contacts->begin(), contacts->end(), [&](const ContactField& field) {
-        return field.homePage && field.value == href;
-    }))) Element(L"home-page", href);
-    if (contacts) {
-        for (const auto& field : *contacts) if (field.homePage) Element(L"home-page", field.value);
-        for (const auto& field : *contacts) if (!field.homePage) Element(L"email", field.value);
+    if (!href.empty()) {
+        if (!SafeLink(href)) Warn(L"An unsupported legacy FB3 homepage was omitted.", L"unsupported-homepage", L"home-page");
+        else if (!metadata || std::none_of(metadata->contacts.begin(), metadata->contacts.end(), [&](const ContactField& field) {
+            return field.homePage && field.value == href;
+        })) Element(L"home-page", href);
+    }
+    if (metadata) {
+        for (const auto& field : metadata->contacts) if (field.homePage) Element(L"home-page", field.value);
+        for (const auto& field : metadata->contacts) if (!field.homePage) Element(L"email", field.value);
     }
     auto uuid = Attribute(node, L"id");
     if (uuid.empty()) uuid = Attribute(node, L"uuid");
@@ -1026,7 +1046,7 @@ void Converter::Metadata(const Node& node, const std::filesystem::path& schema) 
             const auto descriptions = Children(person, L"description");
             return (role == L"author" || role == L"translator" || role == L"editor") &&
                 Attribute(person, L"percent").empty() && SimpleTitle(Child(person, L"title")) &&
-                (descriptions.empty() || (descriptions.size() == 1 && ReadContactFields(Text(descriptions.front())))) &&
+                (descriptions.empty() || (descriptions.size() == 1 && ReadPersonDescription(Text(descriptions.front())))) &&
                 OnlyElements(person, {L"title", L"first-name", L"middle-name", L"last-name", L"description"});
         });
     for (const auto& field : Children(node)) {

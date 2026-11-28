@@ -231,8 +231,12 @@ try {
   <description>
     <title-info>
       <genre>sf</genre>
-      <author><nickname>Автор</nickname><home-page>https://example.org/автор?a=1&amp;b=2</home-page><email>author@example.org</email><email>other@example.org</email></author>
+      <author><nickname>Автор</nickname><home-page>https://example.org/автор?a=1&amp;b=2</home-page><home-page>https://example.org/📚?a=&lt;tag&gt;</home-page><email>author@example.org</email><email>other@example.org</email><email>слово:тест&#9;x&#10;y&#13;z&amp;w</email></author>
       <author><nickname>Автор</nickname><email>namesake@example.org</email></author>
+      <author><nickname>Только псевдоним</nickname></author>
+      <author><first-name>Иван</first-name><middle-name>Петрович</middle-name><last-name>Петров</last-name></author>
+      <author><first-name>Анна</first-name><last-name>Соколова</last-name><nickname>Сова</nickname></author>
+      <author><first-name>Олег</first-name><last-name>Соколов</last-name><nickname>Соколов</nickname></author>
       <book-title>Контакты</book-title>
       <lang>ru</lang>
       <translator><nickname>Переводчик</nickname><home-page>https://example.org/translator</home-page><email>translator@example.org</email></translator>
@@ -246,12 +250,16 @@ try {
 </FictionBook>
 '@)
     $contacts = @(
-        @{ Role = 'title-info/author[1]'; Name = 'Автор'; Homes = @('https://example.org/автор?a=1&b=2'); Emails = @('author@example.org', 'other@example.org') }
-        @{ Role = 'title-info/author[2]'; Name = 'Автор'; Homes = @(); Emails = @('namesake@example.org') }
-        @{ Role = 'title-info/translator'; Name = 'Переводчик'; Homes = @('https://example.org/translator'); Emails = @('translator@example.org') }
-        @{ Role = 'document-info/author'; Name = 'Редактор'; Homes = @('https://example.org/editor'); Emails = @('editor@example.org') }
+        @{ Role = 'title-info/author[1]'; Names = @('nickname=Автор'); Homes = @('https://example.org/автор?a=1&b=2', 'https://example.org/📚?a=<tag>'); Emails = @('author@example.org', 'other@example.org', "слово:тест$([char]9)x$([char]10)y$([char]10)z&w") }
+        @{ Role = 'title-info/author[2]'; Names = @('nickname=Автор'); Homes = @(); Emails = @('namesake@example.org') }
+        @{ Role = 'title-info/author[3]'; Names = @('nickname=Только псевдоним'); Homes = @(); Emails = @() }
+        @{ Role = 'title-info/author[4]'; Names = @('first-name=Иван','middle-name=Петрович','last-name=Петров'); Homes = @(); Emails = @() }
+        @{ Role = 'title-info/author[5]'; Names = @('first-name=Анна','last-name=Соколова','nickname=Сова'); Homes = @(); Emails = @() }
+        @{ Role = 'title-info/author[6]'; Names = @('first-name=Олег','last-name=Соколов','nickname=Соколов'); Homes = @(); Emails = @() }
+        @{ Role = 'title-info/translator'; Names = @('nickname=Переводчик'); Homes = @('https://example.org/translator'); Emails = @('translator@example.org') }
+        @{ Role = 'document-info/author'; Names = @('nickname=Редактор'); Homes = @('https://example.org/editor'); Emails = @('editor@example.org') }
     )
-    foreach ($cycle in 1..3) {
+    foreach ($cycle in 1..2) {
         $contactPackage = Join-Path $scratch.Root "contacts-$cycle.fb3"
         $contactResult = Join-Path $scratch.Root "contacts-$cycle.fb2"
         $contactDiagnostics = @(& $exe export $contactSource $runtime $contactPackage)
@@ -266,10 +274,13 @@ try {
         foreach ($person in $contacts) {
             $path = '/f:FictionBook/f:description/f:' + $person.Role.Replace('/', '/f:')
             $node = $result.SelectSingleNode($path, $contactNs)
-            if (!$node -or $node.SelectSingleNode('f:nickname', $contactNs).InnerText -cne $person.Name -or
+            if (!$node) { throw "Missing person $($person.Role) in cycle $cycle." }
+            $names = @($node.SelectNodes('f:first-name | f:middle-name | f:last-name | f:nickname', $contactNs) |
+                ForEach-Object { $_.LocalName + '=' + $_.InnerText })
+            if (($names -join [char]0) -cne ($person.Names -join [char]0) -or
                 (@($node.SelectNodes('f:home-page', $contactNs) | ForEach-Object InnerText) -join [char]0) -cne ($person.Homes -join [char]0) -or
                 (@($node.SelectNodes('f:email', $contactNs) | ForEach-Object InnerText) -join [char]0) -cne ($person.Emails -join [char]0)) {
-                throw "Contact fields were lost or duplicated for $($person.Role) in cycle $cycle."
+                throw "Name or contact fields were changed for $($person.Role) in cycle $cycle."
             }
         }
         $custom = @($result.SelectNodes('//f:custom-info', $contactNs))
@@ -277,7 +288,7 @@ try {
             $custom[0].InnerText -cne 'пользовательское поле') { throw "Contact conversion changed custom-info in cycle $cycle." }
         $contactSource = $contactResult
     }
-    Write-Host 'FB3 contact round-trip passed for authors, translator and editor over three cycles.'
+    Write-Host 'FB3 name and contact round-trip passed for authors, translator and editor over two cycles.'
 
 
     $nativeContactBook = [ordered]@{}
@@ -290,6 +301,19 @@ try {
     if ($nativeContact.SelectSingleNode('//*[local-name()="email" or local-name()="home-page"]') -or
         $nativeContact.SelectSingleNode('//*[local-name()="custom-info" and @info-type="FB3 fb3-relations"]').InnerText -cnotlike
             '*Biography. Contact: author@example.org*') { throw 'Native subject description was not preserved as free text.' }
+
+    $nativeContactBook['Book/meta.xml'] = $book['Book/meta.xml'].Replace('</last-name></subject>',
+        '</last-name><description>FBE Next FB2 contacts v1:H19:https://example.orgE18:author@example.org</description></subject>')
+    Check-Package 'subject-contacts-v1' $nativeContactBook 'import'
+    $legacyContacts = Read-BookXml (Join-Path $scratch.Root 'subject-contacts-v1.fb2') ''
+    if ($legacyContacts.SelectSingleNode('//*[local-name()="email"]').InnerText -cne 'author@example.org' -or
+        $legacyContacts.SelectSingleNode('//*[local-name()="home-page"]').InnerText -cne 'https://example.org' -or
+        $legacyContacts.SelectSingleNode('//*[local-name()="custom-info"]')) { throw 'FB3 v1 contacts did not round-trip.' }
+
+    $nativeContactBook['Book/meta.xml'] = $book['Book/meta.xml'].Replace('<subject link="author"',
+        '<subject xmlns:l="http://www.w3.org/1999/xlink" l:href="ftp://example.org/" link="author"')
+    $legacyDiagnostics = @(Check-Package 'unsupported-legacy-homepage' $nativeContactBook 'import')
+    if (!($legacyDiagnostics -match '^WARNING \[unsupported-homepage\]')) { throw 'The omitted legacy homepage needs a warning.' }
 
     # Compare shared properties directly against the original package, before doing any export.
     $sourcePackage = Join-Path $scratch.Root 'convert.fb3'

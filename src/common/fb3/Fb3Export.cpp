@@ -621,13 +621,24 @@ void Exporter::Person(Xml& xml, const Node& node, View role) {
     if (!first.empty()) xml.Element(L"first-name", first);
     if (!middle.empty()) xml.Element(L"middle-name", middle);
     xml.Element(L"last-name", last.empty() ? title : last);
-    Text contacts;
-    for (const auto& homePage : Children(node, L"home-page")) AppendContactField(contacts, true, Content(homePage));
-    for (const auto& email : Children(node, L"email")) AppendContactField(contacts, false, Content(email));
-    if (!contacts.empty()) {
-        Info(L"FB2 contact fields were retained as reversible FB3 subject metadata.", L"metadata-retained", L"subject");
-        xml.Element(L"description", contacts);
+    unsigned nameFlags = 0;
+    if (!Child(node, L"first-name")) nameFlags |= NicknameOnly;
+    if (Child(node, L"nickname")) {
+        nameFlags |= HasNickname;
+        if (nickname.empty()) nameFlags |= EmptyNickname;
     }
+    if (!(nameFlags & NicknameOnly)) {
+        if (last.empty()) nameFlags |= EmptyLastName;
+        if (Child(node, L"middle-name")) nameFlags |= HasMiddleName;
+    }
+    auto description = BeginPersonDescription(nameFlags);
+    const auto headerLength = description.size();
+    for (const auto& homePage : Children(node, L"home-page")) AppendContactField(description, true, Content(homePage));
+    for (const auto& email : Children(node, L"email")) AppendContactField(description, false, Content(email));
+    if (description.size() != headerLength) {
+        Info(L"FB2 contact fields were retained as reversible FB3 subject metadata.", L"metadata-retained", L"subject");
+    }
+    xml.Element(L"description", description);
     xml.End(L"subject");
 }
 
