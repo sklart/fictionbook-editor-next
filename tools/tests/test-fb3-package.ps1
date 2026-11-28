@@ -225,6 +225,72 @@ try {
             try { return [xml]$reader.ReadToEnd() } finally { $reader.Dispose() }
         } finally { $zip.Dispose() }
     }
+    $contactSource = Join-Path $scratch.Root 'contacts.fb2'
+    [IO.File]::WriteAllText($contactSource, @'
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description>
+    <title-info>
+      <genre>sf</genre>
+      <author><nickname>Автор</nickname><home-page>https://example.org/автор?a=1&amp;b=2</home-page><email>author@example.org</email><email>other@example.org</email></author>
+      <author><nickname>Автор</nickname><email>namesake@example.org</email></author>
+      <book-title>Контакты</book-title>
+      <lang>ru</lang>
+      <translator><nickname>Переводчик</nickname><home-page>https://example.org/translator</home-page><email>translator@example.org</email></translator>
+    </title-info>
+    <document-info><author><nickname>Редактор</nickname><home-page>https://example.org/editor</home-page><email>editor@example.org</email></author>
+      <date value="2026-11-28">2026-11-28T00:00:00Z</date><id>7027fa9a-0c72-52af-a708-2526bf9c3054</id><version>1.0</version>
+    </document-info>
+    <custom-info info-type="fixture">пользовательское поле</custom-info>
+  </description>
+  <body><section><p>Текст</p></section></body>
+</FictionBook>
+'@)
+    $contacts = @(
+        @{ Role = 'title-info/author[1]'; Name = 'Автор'; Homes = @('https://example.org/автор?a=1&b=2'); Emails = @('author@example.org', 'other@example.org') }
+        @{ Role = 'title-info/author[2]'; Name = 'Автор'; Homes = @(); Emails = @('namesake@example.org') }
+        @{ Role = 'title-info/translator'; Name = 'Переводчик'; Homes = @('https://example.org/translator'); Emails = @('translator@example.org') }
+        @{ Role = 'document-info/author'; Name = 'Редактор'; Homes = @('https://example.org/editor'); Emails = @('editor@example.org') }
+    )
+    foreach ($cycle in 1..3) {
+        $contactPackage = Join-Path $scratch.Root "contacts-$cycle.fb3"
+        $contactResult = Join-Path $scratch.Root "contacts-$cycle.fb2"
+        $contactDiagnostics = @(& $exe export $contactSource $runtime $contactPackage)
+        if ($LASTEXITCODE -ne 0) { throw "Contact fixture export failed in cycle $cycle." }
+        if (!($contactDiagnostics -match '^INFO \[metadata-retained\] FB2 contact fields') -or
+            ($contactDiagnostics -match '^(WARNING|ERROR) ')) { throw 'Reversible contact metadata must be informational.' }
+        & $exe import $contactPackage (Join-Path $runtime 'FictionBook.xsd') $contactResult
+        if ($LASTEXITCODE -ne 0) { throw "Contact fixture import failed in cycle $cycle." }
+        $result = Read-BookXml $contactResult ''
+        $contactNs = [Xml.XmlNamespaceManager]::new($result.NameTable)
+        $contactNs.AddNamespace('f', 'http://www.gribuser.ru/xml/fictionbook/2.0')
+        foreach ($person in $contacts) {
+            $path = '/f:FictionBook/f:description/f:' + $person.Role.Replace('/', '/f:')
+            $node = $result.SelectSingleNode($path, $contactNs)
+            if (!$node -or $node.SelectSingleNode('f:nickname', $contactNs).InnerText -cne $person.Name -or
+                (@($node.SelectNodes('f:home-page', $contactNs) | ForEach-Object InnerText) -join [char]0) -cne ($person.Homes -join [char]0) -or
+                (@($node.SelectNodes('f:email', $contactNs) | ForEach-Object InnerText) -join [char]0) -cne ($person.Emails -join [char]0)) {
+                throw "Contact fields were lost or duplicated for $($person.Role) in cycle $cycle."
+            }
+        }
+        $custom = @($result.SelectNodes('//f:custom-info', $contactNs))
+        if ($custom.Count -ne 1 -or $custom[0].GetAttribute('info-type') -cne 'fixture' -or
+            $custom[0].InnerText -cne 'пользовательское поле') { throw "Contact conversion changed custom-info in cycle $cycle." }
+        $contactSource = $contactResult
+    }
+    Write-Host 'FB3 contact round-trip passed for authors, translator and editor over three cycles.'
+
+
+    $nativeContactBook = [ordered]@{}
+    foreach ($part in $book.GetEnumerator()) { $nativeContactBook.Add($part.Key, $part.Value) }
+    $nativeContactBook['Text/sample.xml'] = $schemaBody
+    $nativeContactBook['Book/meta.xml'] = $book['Book/meta.xml'].Replace('</last-name></subject>',
+        '</last-name><description>Biography. Contact: author@example.org</description></subject>')
+    Check-Package 'native-subject-description' $nativeContactBook 'import'
+    $nativeContact = Read-BookXml (Join-Path $scratch.Root 'native-subject-description.fb2') ''
+    if ($nativeContact.SelectSingleNode('//*[local-name()="email" or local-name()="home-page"]') -or
+        $nativeContact.SelectSingleNode('//*[local-name()="custom-info" and @info-type="FB3 fb3-relations"]').InnerText -cnotlike
+            '*Biography. Contact: author@example.org*') { throw 'Native subject description was not preserved as free text.' }
+
     # Compare shared properties directly against the original package, before doing any export.
     $sourcePackage = Join-Path $scratch.Root 'convert.fb3'
     $sourceBody = Read-BookXml $sourcePackage 'sample.xml'

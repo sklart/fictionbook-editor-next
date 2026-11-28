@@ -62,7 +62,8 @@ inline void ReportPluginDiagnostics(IFBEPluginHost& host, HINSTANCE module, cons
 inline void ReportPluginError(IFBEPluginHost& host, HINSTANCE module, const wchar_t* prefix, const Error& error) noexcept {
     try {
         const auto code = std::wstring(prefix) + error.code;
-        host.ReportMessage(0, ATL::CComBSTR(code.c_str()), ATL::CComBSTR(error.message.c_str()));
+        const auto detail = FormatDiagnostic({Severity::Error, error.code, error.message, error.element, error.location});
+        host.ReportMessage(0, ATL::CComBSTR(code.c_str()), ATL::CComBSTR(detail.c_str()));
         std::wstring summary = DiagnosticSummary(module, error.code, Severity::Error, IsRussianUi(host));
         if (!error.location.empty()) summary += L" [" + error.location.substr(0, 96) + L"]";
         if (!error.message.empty()) summary += L"\r\n" + error.message.substr(0, 512);

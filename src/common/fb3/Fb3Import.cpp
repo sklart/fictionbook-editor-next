@@ -1,4 +1,5 @@
 #include "Fb3Import.h"
+#include "Fb3ContactFields.h"
 #include "Fb3Image.h"
 #include "Fb3Package.h"
 #include "../fb2/Fb2BinaryInspector.h"
@@ -824,8 +825,16 @@ bool Converter::Person(const Node& node, View role) {
         Element(L"last-name", last);
         if (!title.empty()) Element(L"nickname", title);
     } else Element(L"nickname", title.empty() ? middle : title);
+    const auto description = Text(Child(node, L"description"));
+    const auto contacts = ReadContactFields(description);
     const auto href = Attribute(node, L"href", XlinkNamespace);
-    if (SafeLink(href)) Element(L"home-page", href);
+    if (SafeLink(href) && (!contacts || std::none_of(contacts->begin(), contacts->end(), [&](const ContactField& field) {
+        return field.homePage && field.value == href;
+    }))) Element(L"home-page", href);
+    if (contacts) {
+        for (const auto& field : *contacts) if (field.homePage) Element(L"home-page", field.value);
+        for (const auto& field : *contacts) if (!field.homePage) Element(L"email", field.value);
+    }
     auto uuid = Attribute(node, L"id");
     if (uuid.empty()) uuid = Attribute(node, L"uuid");
     if (!uuid.empty()) Element(L"id", uuid);
@@ -1014,9 +1023,11 @@ void Converter::Metadata(const Node& node, const std::filesystem::path& schema) 
     const bool simpleRelations = OnlyElements(Child(node, L"fb3-relations"), {L"subject"}) &&
         std::all_of(relations.begin(), relations.end(), [](const Node& person) {
             const auto role = Attribute(person, L"link");
+            const auto descriptions = Children(person, L"description");
             return (role == L"author" || role == L"translator" || role == L"editor") &&
                 Attribute(person, L"percent").empty() && SimpleTitle(Child(person, L"title")) &&
-                OnlyElements(person, {L"title", L"first-name", L"middle-name", L"last-name"});
+                (descriptions.empty() || (descriptions.size() == 1 && ReadContactFields(Text(descriptions.front())))) &&
+                OnlyElements(person, {L"title", L"first-name", L"middle-name", L"last-name", L"description"});
         });
     for (const auto& field : Children(node)) {
         const auto tag = Name(field);

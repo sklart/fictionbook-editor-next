@@ -1,5 +1,6 @@
 #include "Fb3Export.h"
 #include "Fb3Batch.h"
+#include "Fb3ContactFields.h"
 #include "Fb3Image.h"
 #include "Fb3Package.h"
 #include "Fb3Schema.h"
@@ -620,16 +621,12 @@ void Exporter::Person(Xml& xml, const Node& node, View role) {
     if (!first.empty()) xml.Element(L"first-name", first);
     if (!middle.empty()) xml.Element(L"middle-name", middle);
     xml.Element(L"last-name", last.empty() ? title : last);
-    Text details;
-    for (const auto& field : Children(node)) {
-        if (Tag(field) == L"email" || Tag(field) == L"home-page") {
-            if (!details.empty()) details += L'\n';
-            details += Content(field);
-        }
-    }
-    if (!details.empty()) {
-        Warn(L"FB2 author contact fields were retained in the FB3 person's description.");
-        xml.Element(L"description", details);
+    Text contacts;
+    for (const auto& homePage : Children(node, L"home-page")) AppendContactField(contacts, true, Content(homePage));
+    for (const auto& email : Children(node, L"email")) AppendContactField(contacts, false, Content(email));
+    if (!contacts.empty()) {
+        Info(L"FB2 contact fields were retained as reversible FB3 subject metadata.", L"metadata-retained", L"subject");
+        xml.Element(L"description", contacts);
     }
     xml.End(L"subject");
 }
@@ -674,6 +671,7 @@ void Exporter::Metadata(Xml& xml, const Node& description) {
     xml.Attribute(L"version", version.empty() ? L"1.0" : version);
     xml.value += L'>';
     xml.Open(L"title"); xml.Element(L"main", name); xml.End(L"title");
+    if (Child(description, L"src-title-info")) Warn(L"FB2 source-edition title metadata has no FB3 equivalent.", L"layout", L"src-title-info");
     const auto customFields = Children(description, L"custom-info");
     constexpr View seriesIdPrefix = L"FBE Next/FB3 series ID ";
     for (const auto& field : customFields) {
@@ -696,7 +694,11 @@ void Exporter::Metadata(Xml& xml, const Node& description) {
     }
     xml.End(L"fb3-relations");
     xml.Open(L"fb3-classification");
-    for (const auto& genre : Children(title, L"genre")) xml.Element(L"subject", Content(genre));
+    for (const auto& genre : Children(title, L"genre")) {
+        const auto match = Attr(genre, L"match");
+        if (!match.empty() && match != L"100") Warn(L"FB2 genre match percentages have no FB3 equivalent.", L"layout", L"genre");
+        xml.Element(L"subject", Content(genre));
+    }
     xml.End(L"fb3-classification");
     xml.Element(L"lang", language.empty() ? L"und" : language);
     const auto srcLang = Field(title, L"src-lang");

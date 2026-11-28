@@ -1,5 +1,6 @@
 #include <atlbase.h>
 #include <algorithm>
+#include <string_view>
 #include <atlcom.h>
 #include <msxml6.h>
 #include <cstdio>
@@ -28,7 +29,12 @@ public:
     STDMETHOD(GetCancellationToken)(IFBECancellationToken** token) override { return QueryInterface(__uuidof(IFBECancellationToken), reinterpret_cast<void**>(token)); }
     STDMETHOD(IsCancellationRequested)(BOOL* value) override { *value = cancelled || (cancelAtStart && starts >= cancelAtStart); return S_OK; }
     STDMETHOD(ReportMessage)(LONG severity, BSTR, BSTR text) override {
-        if (text && *text && severity == 0) ++details;
+        if (text && *text && severity == 0) {
+            ++details;
+            constexpr std::wstring_view contactPrefix = L"INFO [metadata-retained] FB2 contact fields";
+            if (wcsncmp(text, L"ERROR [", 7) == 0) ++errorDetails;
+            if (std::wstring_view(text).substr(0, contactPrefix.size()) == contactPrefix) ++contactDetails;
+        }
         if (text && *text && severity == 1) { ++warnings; warningText += text; }
         if (text && *text && severity == 2) ++errors;
         return S_OK;
@@ -41,6 +47,7 @@ public:
     }
     const wchar_t* locale = L"ru-RU";
     std::wstring warningText;
+    unsigned errorDetails = 0, contactDetails = 0;
     BOOL cancelled = FALSE;
     unsigned cancelAtStart = 0;
     unsigned starts = 0, completions = 0, details = 0, warnings = 0, errors = 0;
@@ -106,21 +113,21 @@ bool CheckExport(HMODULE dll, const wchar_t* input, const wchar_t* broken, IStre
     ULONG written = 0;
     if (FAILED(snapshotObject->xml->Write(invalid, sizeof(invalid) - 1, &written)) || written != sizeof(invalid) - 1) return false;
     if (plugin->Export(host, CComBSTR(input), snapshot) != HRESULT_FROM_WIN32(ERROR_INVALID_DATA) ||
-        ReadBytes(target) != output || rawHost->errors != 1 || rawHost->completions != 1) return false;
+        ReadBytes(target) != output || rawHost->errors != 1 || rawHost->errorDetails != 1 || rawHost->completions != 1) return false;
 
     auto* infoHost = new CComObjectNoLock<Host>;
     CComPtr<IFBEPluginHost> infoHostInterface(infoHost);
     snapshotObject->xml.Release();
     constexpr char minimal[] =
         "<FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\"><description>"
-        "<title-info><genre>sf</genre><author><nickname>Author</nickname></author><book-title>Test</book-title><lang>en</lang></title-info>"
+        "<title-info><genre>sf</genre><author><nickname>Author</nickname><email>author@example.org</email></author><book-title>Test</book-title><lang>en</lang></title-info>"
         "<document-info><author><nickname>Editor</nickname></author><date value=\"2026-11-28\">2026-11-28T00:00:00Z</date>"
         "<id>7027fa9a-0c72-52af-a708-2526bf9c3054</id><version>1.0</version></document-info></description>"
         "<body><section><p>Chapter without an ID</p></section></body></FictionBook>";
     if (FAILED(::CreateStreamOnHGlobal(nullptr, TRUE, &snapshotObject->xml)) ||
         FAILED(snapshotObject->xml->Write(minimal, sizeof(minimal) - 1, &written)) || written != sizeof(minimal) - 1) return false;
     return SUCCEEDED(plugin->Export(infoHostInterface, CComBSTR(input), snapshot)) &&
-        infoHost->details && !infoHost->warnings && !infoHost->errors && infoHost->completions == 1;
+        infoHost->contactDetails == 1 && !infoHost->warnings && !infoHost->errors && infoHost->completions == 1;
 }
 
 bool Check(HMODULE dll, const wchar_t* input, const wchar_t* broken, HMODULE exporter) {
@@ -171,7 +178,7 @@ bool Check(HMODULE dll, const wchar_t* input, const wchar_t* broken, HMODULE exp
         plugin->Import(host, &name, &stream) != cancellation || name || stream || rawHost->starts != 1) return false;
     if (!::SetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_FB3_PATH", broken)) return false;
     return plugin->Import(host, &name, &stream) == HRESULT_FROM_WIN32(ERROR_INVALID_DATA) &&
-        !name && !stream && rawHost->errors == 1 && rawHost->starts == 2 && rawHost->completions == 1;
+        !name && !stream && rawHost->errors == 1 && rawHost->errorDetails == 1 && rawHost->starts == 2 && rawHost->completions == 1;
 }
 
 }
