@@ -2,9 +2,9 @@
 
 **FictionBook Editor Next (FBE Next)** — бесплатный редактор электронных книг формата **FictionBook 2 (`.fb2`)** для Windows. Проект продолжает развитие классического FictionBook Editor: сохраняет привычное визуальное редактирование, работу со структурой книги и JavaScript-скриптами, дополняя их современными инструментами и повышенной надёжностью.
 
-**Актуальный стабильный выпуск: [3.0.11](https://github.com/sklart/fictionbook-editor-next/releases/tag/v3.0.11) (25 ноября 2026 года).**
+**Актуальный стабильный выпуск: [3.0.12](https://github.com/sklart/fictionbook-editor-next/releases/tag/v3.0.12) (28 ноября 2026 года).**
 
-[**Скачать**](https://github.com/sklart/fictionbook-editor-next/releases/latest) · [Что нового в 3.0.11](https://github.com/sklart/fictionbook-editor-next/releases/tag/v3.0.11) · [Все выпуски](https://github.com/sklart/fictionbook-editor-next/releases) · [Сообщить об ошибке](https://github.com/sklart/fictionbook-editor-next/issues) · [Документация](docs/README.md)
+[**Скачать**](https://github.com/sklart/fictionbook-editor-next/releases/latest) · [Что нового в 3.0.12](https://github.com/sklart/fictionbook-editor-next/releases/tag/v3.0.12) · [Все выпуски](https://github.com/sklart/fictionbook-editor-next/releases) · [Сообщить об ошибке](https://github.com/sklart/fictionbook-editor-next/issues) · [Документация](docs/README.md)
 
 <img src="https://github.com/user-attachments/assets/90e20705-7b6f-4a3e-a2d3-6b9f91ddf94d" alt="Светлая и тёмная темы FictionBook Editor Next" width="1000">
 
