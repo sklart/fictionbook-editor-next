@@ -234,12 +234,13 @@ try {
       <author><nickname>Автор</nickname><home-page>https://example.org/автор?a=1&amp;b=2</home-page><home-page>https://example.org/📚?a=&lt;tag&gt;</home-page><email>author@example.org</email><email>other@example.org</email><email>слово:тест&#9;x&#10;y&#13;z&amp;w</email></author>
       <author><nickname>Автор</nickname><email>namesake@example.org</email></author>
       <author><nickname>Только псевдоним</nickname></author>
+      <author><nickname>Только псевдоним</nickname></author>
       <author><first-name>Иван</first-name><middle-name>Петрович</middle-name><last-name>Петров</last-name></author>
-      <author><first-name>Анна</first-name><last-name>Соколова</last-name><nickname>Сова</nickname></author>
+      <author><first-name>Анна</first-name><last-name>Соколова</last-name><nickname>Сова</nickname><id>1234ABCD-1234-4567-89AB-ABCDEF123456</id></author>
       <author><first-name>Олег</first-name><last-name>Соколов</last-name><nickname>Соколов</nickname></author>
       <book-title>Контакты</book-title>
       <lang>ru</lang>
-      <translator><nickname>Переводчик</nickname><home-page>https://example.org/translator</home-page><email>translator@example.org</email></translator>
+      <translator><nickname>Автор</nickname><email>namesake@example.org</email></translator>
     </title-info>
     <document-info><author><nickname>Редактор</nickname><home-page>https://example.org/editor</home-page><email>editor@example.org</email></author>
       <date value="2026-11-28">2026-11-28T00:00:00Z</date><id>7027fa9a-0c72-52af-a708-2526bf9c3054</id><version>1.0</version>
@@ -253,12 +254,21 @@ try {
         @{ Role = 'title-info/author[1]'; Names = @('nickname=Автор'); Homes = @('https://example.org/автор?a=1&b=2', 'https://example.org/📚?a=<tag>'); Emails = @('author@example.org', 'other@example.org', "слово:тест$([char]9)x$([char]10)y$([char]10)z&w") }
         @{ Role = 'title-info/author[2]'; Names = @('nickname=Автор'); Homes = @(); Emails = @('namesake@example.org') }
         @{ Role = 'title-info/author[3]'; Names = @('nickname=Только псевдоним'); Homes = @(); Emails = @() }
-        @{ Role = 'title-info/author[4]'; Names = @('first-name=Иван','middle-name=Петрович','last-name=Петров'); Homes = @(); Emails = @() }
-        @{ Role = 'title-info/author[5]'; Names = @('first-name=Анна','last-name=Соколова','nickname=Сова'); Homes = @(); Emails = @() }
-        @{ Role = 'title-info/author[6]'; Names = @('first-name=Олег','last-name=Соколов','nickname=Соколов'); Homes = @(); Emails = @() }
-        @{ Role = 'title-info/translator'; Names = @('nickname=Переводчик'); Homes = @('https://example.org/translator'); Emails = @('translator@example.org') }
+        @{ Role = 'title-info/author[4]'; Names = @('nickname=Только псевдоним'); Homes = @(); Emails = @() }
+        @{ Role = 'title-info/author[5]'; Names = @('first-name=Иван','middle-name=Петрович','last-name=Петров'); Homes = @(); Emails = @() }
+        @{ Role = 'title-info/author[6]'; Names = @('first-name=Анна','last-name=Соколова','nickname=Сова'); Homes = @(); Emails = @() }
+        @{ Role = 'title-info/author[7]'; Names = @('first-name=Олег','last-name=Соколов','nickname=Соколов'); Homes = @(); Emails = @() }
+        @{ Role = 'title-info/translator'; Names = @('nickname=Автор'); Homes = @(); Emails = @('namesake@example.org') }
         @{ Role = 'document-info/author'; Names = @('nickname=Редактор'); Homes = @('https://example.org/editor'); Emails = @('editor@example.org') }
     )
+    function Read-ParticipantIds($file) {
+        $meta = Read-BookXml $file 'description.xml'
+        $meta.SelectNodes('//*[local-name()="fb3-relations"]/*[local-name()="subject"]') |
+            ForEach-Object { $_.GetAttribute('id') }
+    }
+    $originalContactSource = $contactSource
+    $originalIds = @()
+    $explicitId = '1234ABCD-1234-4567-89AB-ABCDEF123456'
     foreach ($cycle in 1..2) {
         $contactPackage = Join-Path $scratch.Root "contacts-$cycle.fb3"
         $contactResult = Join-Path $scratch.Root "contacts-$cycle.fb2"
@@ -266,29 +276,69 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "Contact fixture export failed in cycle $cycle." }
         if (!($contactDiagnostics -match '^INFO \[metadata-retained\] FB2 contact fields') -or
             ($contactDiagnostics -match '^(WARNING|ERROR) ')) { throw 'Reversible contact metadata must be informational.' }
+        $ids = @(Read-ParticipantIds $contactPackage)
+        if ($ids.Count -ne $contacts.Count -or @($ids | Sort-Object -Unique).Count -ne $ids.Count) {
+            throw "Duplicate or missing FB3 participant UUID in cycle $cycle."
+        }
+        if ($ids[5] -cne $explicitId) { throw 'Explicit participant UUID was changed.' }
+        if ($cycle -eq 1) { $originalIds = $ids }
+        elseif (($ids -join ',') -cne ($originalIds -join ',')) { throw 'Participant UUIDs changed after reimport.' }
         & $exe import $contactPackage (Join-Path $runtime 'FictionBook.xsd') $contactResult
         if ($LASTEXITCODE -ne 0) { throw "Contact fixture import failed in cycle $cycle." }
         $result = Read-BookXml $contactResult ''
         $contactNs = [Xml.XmlNamespaceManager]::new($result.NameTable)
         $contactNs.AddNamespace('f', 'http://www.gribuser.ru/xml/fictionbook/2.0')
+        $personIndex = 0
         foreach ($person in $contacts) {
             $path = '/f:FictionBook/f:description/f:' + $person.Role.Replace('/', '/f:')
             $node = $result.SelectSingleNode($path, $contactNs)
             if (!$node) { throw "Missing person $($person.Role) in cycle $cycle." }
             $names = @($node.SelectNodes('f:first-name | f:middle-name | f:last-name | f:nickname', $contactNs) |
                 ForEach-Object { $_.LocalName + '=' + $_.InnerText })
-            if (($names -join [char]0) -cne ($person.Names -join [char]0) -or
+            if ($node.SelectSingleNode('f:id', $contactNs).InnerText -cne $ids[$personIndex] -or
+                ($names -join [char]0) -cne ($person.Names -join [char]0) -or
                 (@($node.SelectNodes('f:home-page', $contactNs) | ForEach-Object InnerText) -join [char]0) -cne ($person.Homes -join [char]0) -or
                 (@($node.SelectNodes('f:email', $contactNs) | ForEach-Object InnerText) -join [char]0) -cne ($person.Emails -join [char]0)) {
-                throw "Name or contact fields were changed for $($person.Role) in cycle $cycle."
+                throw "UUID, name or contact fields were changed for $($person.Role) in cycle $cycle."
             }
+            ++$personIndex
         }
         $custom = @($result.SelectNodes('//f:custom-info', $contactNs))
         if ($custom.Count -ne 1 -or $custom[0].GetAttribute('info-type') -cne 'fixture' -or
             $custom[0].InnerText -cne 'пользовательское поле') { throw "Contact conversion changed custom-info in cycle $cycle." }
         $contactSource = $contactResult
     }
-    Write-Host 'FB3 name and contact round-trip passed for authors, translator and editor over two cycles.'
+    $repeatedExport = Join-Path $scratch.Root 'contacts-repeat.fb3'
+    & $exe export $originalContactSource $runtime $repeatedExport
+    if ($LASTEXITCODE -ne 0 -or ((Read-ParticipantIds $repeatedExport) -join ',') -cne ($originalIds -join ',')) {
+        throw 'UUIDs changed when exporting the same unchanged FB2.'
+    }
+    & $exe schema $repeatedExport (Join-Path $runtime 'FB3Schemas')
+    if ($LASTEXITCODE -ne 0) { throw 'The package with unique UUIDs failed FB3 schema validation.' }
+
+    $sourceText = Get-Content -LiteralPath $originalContactSource -Raw -Encoding UTF8
+    $collisionId = $originalIds[0].ToUpperInvariant()
+    $collisionSource = Join-Path $scratch.Root 'contacts-reserved.fb2'
+    $collisionExport = Join-Path $scratch.Root 'contacts-reserved.fb3'
+    [IO.File]::WriteAllText($collisionSource, $sourceText.Replace($explicitId, $collisionId))
+    & $exe export $collisionSource $runtime $collisionExport
+    if ($LASTEXITCODE -ne 0) { throw 'The allocator did not resolve a generated/explicit UUID collision.' }
+    $collisionIds = @(Read-ParticipantIds $collisionExport)
+    if ($collisionIds[5] -cne $collisionId -or $collisionIds[0] -ieq $collisionId -or
+        @($collisionIds | Sort-Object -Unique).Count -ne $contacts.Count) {
+        throw 'A generated UUID collided with a later explicit UUID.'
+    }
+
+    $conflictSource = Join-Path $scratch.Root 'contacts-conflicting.fb2'
+    [IO.File]::WriteAllText($conflictSource, $sourceText.Replace('<email>namesake@example.org</email></author>',
+        "<email>namesake@example.org</email><id>$($explicitId.ToLowerInvariant())</id></author>"))
+    $unchanged = (Get-FileHash -LiteralPath $repeatedExport).Hash
+    $conflictDiagnostic = @(& $exe export $conflictSource $runtime $repeatedExport 2>&1)
+    if ($LASTEXITCODE -ne 1 -or ($conflictDiagnostic -join ' ') -notmatch ('Conflicting FB2 participants.*' + $explicitId) -or
+        (Get-FileHash -LiteralPath $repeatedExport).Hash -ne $unchanged) {
+        throw 'Conflicting explicit UUIDs must fail with a diagnostic and preserve the existing output.'
+    }
+    Write-Host 'FB3 participant UUID allocation and name/contact round-trips passed.'
 
 
     $nativeContactBook = [ordered]@{}

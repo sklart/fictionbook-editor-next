@@ -103,6 +103,24 @@ bool IsUuid(View value) {
     return true;
 }
 
+Text UuidKey(Text id) {
+    for (auto& ch : id) {
+        if (ch >= L'A' && ch <= L'F') ch = static_cast<wchar_t>(ch + (L'a' - L'A'));
+    }
+    return id;
+}
+
+Text PersonIdentity(const Node& node) {
+    Text identity;
+    for (const auto& field : Children(node)) {
+        const auto name = Tag(field);
+        if (name == L"id") continue;
+        const auto value = Content(field);
+        identity += name + L':' + std::to_wstring(value.size()) + L':' + value;
+    }
+    return identity;
+}
+
 Text StableUuid(const Text& key) {
     // UUIDv5, with a fixed namespace unique to this converter.
     constexpr std::uint8_t ns[]{0x5a,0x28,0x9b,0xd2,0x10,0xe2,0x4e,0x36,0x98,0xef,0xc4,0xad,0x7a,0xba,0xa9,0x14};
@@ -259,6 +277,8 @@ private:
     std::map<Text, Resource, std::less<>> m_resources;
     std::map<Text, Text, std::less<>> m_ids;
     std::map<Text, std::deque<Text>, std::less<>> m_seriesIdentities;
+    std::set<Text> m_reservedPersonIds;
+    std::map<Text, size_t> m_personOccurrences;
     std::set<Text, std::less<>> m_emitted, m_notes, m_messages;
     struct Reference { Text id; size_t offset; bool note; };
     std::vector<Reference> m_references;
@@ -615,7 +635,13 @@ void Exporter::Person(Xml& xml, const Node& node, View role) {
     }
     if (title.empty()) { title = L"Unknown"; Warn(L"A required FB3 author name was absent in FB2.", L"source-metadata", L"author"); }
     auto id = Field(node, L"id");
-    if (!IsUuid(id)) id = StableUuid(m_bookId + L"/person/" + Text(role) + L"/" + title);
+    if (!IsUuid(id)) {
+        const auto key = m_bookId + L"/person/" + Text(role) + L"/" + PersonIdentity(node)
+            + L"/" + std::to_wstring(id.size()) + L':' + id + L"/";
+        auto& occurrence = m_personOccurrences[key];
+        do { id = StableUuid(key + std::to_wstring(++occurrence)); }
+        while (!m_reservedPersonIds.insert(id).second);
+    }
     xml.Start(L"subject"); xml.Attribute(L"id", id); xml.Attribute(L"link", role); xml.value += L'>';
     xml.Open(L"title"); xml.Element(L"main", title); xml.End(L"title");
     if (!first.empty()) xml.Element(L"first-name", first);
@@ -659,6 +685,7 @@ void Exporter::Sequence(Xml& xml, const Node& node, bool paper) {
         id = std::move(identity->second.front());
         identity->second.pop_front();
     } else id = StableUuid(m_bookId + L"/sequence/" + std::to_wstring(++m_ordinal) + L"/" + name);
+    m_reservedPersonIds.insert(UuidKey(id));
     xml.Start(L"sequence"); xml.Attribute(L"id", id);
     if (!number.empty() && number.front() != L'-') xml.Attribute(L"number", number);
     else if (!number.empty()) { name += L" #" + number; Warn(L"A negative FB2 series number was appended to the FB3 series title."); }
@@ -692,10 +719,33 @@ void Exporter::Metadata(Xml& xml, const Node& description) {
         if (IsUuid(id)) m_seriesIdentities[Content(field)].push_back(id);
     }
     for (const auto& sequence : Children(title, L"sequence")) Sequence(xml, sequence);
+    const auto authors = Children(title, L"author"), translators = Children(title, L"translator"), editors = Children(info, L"author");
+    const auto owners = Children(info, L"publisher");
+    // A generated ID must not claim an explicit UUID from a later source record.
+    std::map<Text, Text> explicitPeople;
+    for (const auto* group : {&authors, &translators, &editors}) {
+        for (const auto& person : *group) {
+            const auto id = Field(person, L"id");
+            if (!IsUuid(id)) continue;
+            const auto key = UuidKey(id);
+            const auto identity = PersonIdentity(person);
+            const auto [previous, inserted] = explicitPeople.emplace(key, identity);
+            if (!inserted && previous->second != identity) {
+                Fail(L"Conflicting FB2 participants share UUID " + id + L". Assign distinct IDs before exporting.",
+                    L"conflicting-person-id", L"subject", id);
+            }
+            m_reservedPersonIds.insert(key);
+        }
+    }
+    for (const auto& owner : owners) {
+        const auto id = Field(owner, L"id");
+        if (IsUuid(id)) m_reservedPersonIds.insert(UuidKey(id));
+    }
+    m_reservedPersonIds.insert(UuidKey(m_bookId));
+
     xml.Open(L"fb3-relations");
-    for (const auto& author : Children(title, L"author")) Person(xml, author, L"author");
-    for (const auto& translator : Children(title, L"translator")) Person(xml, translator, L"translator");
-    const auto editors = Children(info, L"author");
+    for (const auto& author : authors) Person(xml, author, L"author");
+    for (const auto& translator : translators) Person(xml, translator, L"translator");
     const auto editorLabel = editors.size() == 1 && Children(editors.front()).size() == 1
         ? Field(editors.front(), L"nickname") : Text();
     if (editorLabel.empty()) {
@@ -719,7 +769,6 @@ void Exporter::Metadata(Xml& xml, const Node& description) {
         if (date) { xml.Start(L"date"); xml.Attribute(L"value", Attr(date, L"value")); xml.value += L'>'; xml.Escape(Content(date)); xml.End(L"date"); }
         xml.End(L"written");
     }
-    const auto owners = Children(info, L"publisher");
     if (!owners.empty()) {
         Xml rights;
         for (const auto& owner : owners) {
