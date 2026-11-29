@@ -47,7 +47,8 @@ if (-not $fb2Step.Success -or $compileAt -lt 0 -or $fb2Step.Index -le $compileAt
 }
 $isolation = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 foreach ($code in @('Resolve-Path -LiteralPath $FbeExe', "Join-Path ([IO.Path]::GetTempPath())", "'portable.ini'",
-    'Join-Path $Isolation.DataPath', '$Process.WaitForExit($TimeoutSeconds * 1000)', 'Stop-Process -Id $processId -Force',
+    'Join-Path $Isolation.DataPath', '$Process.WaitForExit($TimeoutSeconds * 1000)',
+    'Stop-IsolatedRuntimeProcess $Process', '$null = $Process.Handle', '$Process.Kill()', '$Process.WaitForExit(10000)',
     'return $Process.ExitCode', '$env:FBE_RUNTIME_FAILURE_ARTIFACTS')) {
     if (-not $isolation.Contains($code)) { throw "Runtime isolation contract is missing $code." }
 }
