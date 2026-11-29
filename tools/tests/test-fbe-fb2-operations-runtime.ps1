@@ -288,3 +288,6 @@ try {
     $env:FBE_FB2_OPERATIONS_BATCH_ONLY = $oldBatchOnly
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }
+
+# Expected nonzero CLI results must not leak into the CI step's exit status.
+exit 0
