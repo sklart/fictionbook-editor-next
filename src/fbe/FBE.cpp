@@ -26,6 +26,7 @@
 #include "RuntimeLocalization.h"
 #include "ExternalHelper.h"
 #include "..\\common\\DeploymentContext.h"
+#include "fb2-operations/Fb2OperationsDialog.h"
 #include "UpdateArtifact.h"
 #include "../version.h"
 
@@ -649,6 +650,10 @@ Scintilla::ILexer5* CreateEditorLexer(const char* name)
 
 int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPTSTR lpstrCmdLine, int nCmdShow)
 {
+	ConfigureDllSearchPath();
+	int batchExitCode = 0;
+	if (Fb2Operations::TryRunBatchCommandLine(batchExitCode)) return batchExitCode;
+
 	int nRet=1;
 	StartupTrace::AppendTestStartupBreadcrumb("process-start");
 	const bool editorBackgroundSettingsTest = IsEditorBackgroundSettingsTest();
@@ -677,7 +682,6 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPTSTR lp
 		return 2;
 	}
 
-  ConfigureDllSearchPath();
 	StartupTrace::AppendTestStartupBreadcrumb("dll-search-configured");
   StartupTrace::Start();
   CrashDiagnostics::Initialize();

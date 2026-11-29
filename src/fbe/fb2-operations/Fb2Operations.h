@@ -9,6 +9,7 @@
 #include <string>
 #include <utility>
 #include <vector>
+#include "../archive/ArchiveReader.h"
 
 // Include after stdafx.h, which provides the editor's MSXML6 type library.
 namespace Fb2Operations {
@@ -16,6 +17,7 @@ namespace Fb2Operations {
 struct Source {
     std::wstring path;
     std::wstring xml; // Nonempty for a detached snapshot of the open book.
+    std::optional<FbeArchive::Entry> archiveEntry{};
 };
 
 struct Error {
@@ -93,11 +95,32 @@ struct MergePlan {
 };
 
 enum class SplitContext { Parents, Shells, NamesOnly, Standalone };
+enum class SplitCoverMode { EveryPart, FirstPart };
+
+struct SplitLinkRemoval {
+    size_t linkIndex{};
+    std::wstring anchorXml;
+};
 
 struct SplitSelection {
     std::vector<size_t> sections;
     SplitContext context = SplitContext::Parents;
     std::wstring title;
+    std::vector<SplitLinkRemoval> unlink{};
+    bool keepCover = true;
+};
+
+struct SizedSplitPart {
+    SplitSelection selection;
+    uint64_t estimatedBytes{};
+    bool exceedsTarget{};
+};
+
+enum class SplitLinkAction { Combine, Exclude, Unlink };
+
+struct SplitLinkAdjustment {
+    std::vector<SplitSelection> parts;
+    std::vector<std::wstring> removals;
 };
 
 struct BinaryDeduplication {
@@ -117,16 +140,39 @@ struct Result {
 };
 
 using Cancel = std::function<bool()>;
+enum class OperationPhase { Scan, Analyze, CheckTargets, Structure, Sections, Notes, Images, Validate, Write, Publish };
+using OperationProgress = std::function<void(OperationPhase)>;
 
-MSXML2::IXMLDOMDocument2Ptr Load(const Source& source);
+// Construct, use and destroy on the same COM apartment.
+class SplitOperation {
+    struct State;
+    std::unique_ptr<State> state;
+
+public:
+    SplitOperation(const Source& source, std::vector<SplitSelection> selections, const Cancel& cancel = {});
+    ~SplitOperation();
+    SplitOperation(const SplitOperation&) = delete;
+    SplitOperation& operator=(const SplitOperation&) = delete;
+
+    Result BuildPart(size_t index, const Cancel& cancel = {}, const OperationProgress& progress = {}) const;
+};
+
+MSXML2::IXMLDOMDocument2Ptr Load(const Source& source, const Cancel& cancel = {});
+bool IsFb2Zip(const std::wstring& path);
+std::vector<Source> ListZipSources(const std::wstring& path, const Cancel& cancel = {});
+CComPtr<IStream> CancellableStream(IStream* stream, const Cancel& cancel);
 BookInfo Analyze(const Source& source, const Cancel& cancel = {});
 MetadataValues PreviewMergeMetadata(const std::vector<const BookInfo*>& books, size_t primary, AnnotationMode mode);
 void CheckMetadataEdit(MetadataField field, const std::wstring& value);
 CoverImage LoadCoverImage(const std::wstring& path);
 Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel = {},
-    const std::wstring& titleOverride = {}, const MergePlan* plan = nullptr);
+    const std::wstring& titleOverride = {}, const MergePlan* plan = nullptr, const OperationProgress& progress = {});
 Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel = {});
 Result Split(const Source& source, const SplitSelection& selection, const Cancel& cancel = {});
+std::vector<SizedSplitPart> PlanSplitBySize(const Source& source, uint64_t targetBytes, const Cancel& cancel = {},
+    SplitCoverMode cover = SplitCoverMode::EveryPart, const OperationProgress& progress = {});
+SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSelection> parts,
+    SplitLinkAction action, const Cancel& cancel = {}, const OperationProgress& progress = {});
 std::wstring SplitTitle(const BookInfo& book, const SplitSelection& selection);
 void Validate(const MSXML2::IXMLDOMDocument2Ptr& document,
     const std::wstring& schemaPath, const Cancel& cancel = {});

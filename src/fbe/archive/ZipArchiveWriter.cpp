@@ -18,10 +18,29 @@ bool OpenZipReader(archive* reader, const CString& path)
 		archive_read_open_filename_w(reader, path, 10240) == ARCHIVE_OK;
 }
 
+bool OpenZipWriter(archive* writer, const CString& path)
+{
+	return writer && archive_write_set_format_zip(writer) == ARCHIVE_OK &&
+		archive_write_set_options(writer, "hdrcharset=UTF-8") == ARCHIVE_OK &&
+		archive_write_open_filename_w(writer, path) == ARCHIVE_OK;
+}
+
 CString PathOf(archive_entry* entry)
 {
 	const wchar_t* wide = archive_entry_pathname_w(entry);
 	return wide ? CString(wide) : CString();
+}
+
+bool WriteBytes(archive* writer, const unsigned char* bytes, size_t size)
+{
+	while (size)
+	{
+		const la_ssize_t written = archive_write_data(writer, bytes, size);
+		if (written <= 0 || static_cast<size_t>(written) > size) return false;
+		bytes += written;
+		size -= static_cast<size_t>(written);
+	}
+	return true;
 }
 
 bool CopyPayload(archive* reader, archive* writer)
@@ -32,13 +51,7 @@ bool CopyPayload(archive* reader, archive* writer)
 		const la_ssize_t read = archive_read_data(reader, buffer, sizeof(buffer));
 		if (read == 0) return true;
 		if (read < 0) return false;
-		size_t offset = 0;
-		while (offset < static_cast<size_t>(read))
-		{
-			const la_ssize_t written = archive_write_data(writer, buffer + offset, static_cast<size_t>(read) - offset);
-			if (written <= 0 || static_cast<size_t>(written) > static_cast<size_t>(read) - offset) return false;
-			offset += static_cast<size_t>(written);
-		}
+		if (!WriteBytes(writer, buffer, static_cast<size_t>(read))) return false;
 	}
 }
 
@@ -51,21 +64,49 @@ std::string Utf8Path(const CString& path)
 	return std::string(&buffer[0]);
 }
 
-bool WritePayload(archive* writer, const std::vector<unsigned char>& payload)
-{
-	size_t offset = 0;
-	while (offset < payload.size())
-	{
-		const la_ssize_t written = archive_write_data(writer, &payload[offset], payload.size() - offset);
-		if (written <= 0 || static_cast<size_t>(written) > payload.size() - offset) return false;
-		offset += static_cast<size_t>(written);
-	}
-	return true;
-}
 }
 
 namespace FbeArchive
 {
+bool WriteZipDocument(const CString& destination, const Entry& entry, IStream* payload, Error& error,
+	const std::function<bool()>& cancel)
+{
+	error = Error();
+	if (entry.uncompressedSize > kMaximumDocumentBytes) { error.code = ErrorCode::EntryTooLarge; return false; }
+	error.code = ErrorCode::WriteFailed;
+	if (!payload || DetectFictionBookFileType(entry.path) != FictionBookFileType::Fb2 ||
+		entry.path.FindOneOf(L"<>:\"/\\|?*") >= 0) return false;
+	for (int index = 0; index < entry.path.GetLength(); ++index)
+		if (entry.path[index] < L' ') return false;
+	const auto name = Utf8Path(entry.path);
+	if (name.empty()) return false;
+	if (cancel && cancel()) { error.code = ErrorCode::Cancelled; return false; }
+	Writer writer;
+	if (!OpenZipWriter(writer.value, destination)) return false;
+	archive_entry* header = archive_entry_new();
+	if (!header) return false;
+	archive_entry_set_pathname_utf8(header, name.c_str());
+	archive_entry_set_filetype(header, AE_IFREG);
+	archive_entry_set_perm(header, 0644);
+	archive_entry_set_size(header, static_cast<la_int64_t>(entry.uncompressedSize));
+	const int headerResult = archive_write_header(writer.value, header);
+	archive_entry_free(header);
+	if (headerResult != ARCHIVE_OK) return false;
+	unsigned char buffer[64 * 1024];
+	for (auto remaining = entry.uncompressedSize; remaining;) {
+		if (cancel && cancel()) { error.code = ErrorCode::Cancelled; return false; }
+		const auto request = static_cast<ULONG>((std::min)(remaining, static_cast<unsigned __int64>(sizeof(buffer))));
+		ULONG read = 0;
+		if (FAILED(payload->Read(buffer, request, &read)) || !read || read > request ||
+			!WriteBytes(writer.value, buffer, read)) return false;
+		remaining -= read;
+	}
+	if (archive_write_finish_entry(writer.value) != ARCHIVE_OK || archive_write_close(writer.value) != ARCHIVE_OK)
+		return false;
+	error = Error();
+	return true;
+}
+
 bool RewriteZipEntry(const CString& storagePath, const Entry& target,
 	const std::vector<unsigned char>& replacement, Error& error)
 {
@@ -81,12 +122,11 @@ bool RewriteZipEntry(const CString& storagePath, const Entry& target,
 	if (!::DeleteFileW(temporary)) { error.code = ErrorCode::WriteFailed; error.systemError = ::GetLastError(); return false; }
 	bool completed = false;
 	Reader reader; Writer writer;
-	if (!OpenZipReader(reader.value, storagePath) || !writer.value ||
-		archive_write_set_format_zip(writer.value) != ARCHIVE_OK ||
-		archive_write_set_options(writer.value, "hdrcharset=UTF-8") != ARCHIVE_OK ||
-		archive_write_open_filename_w(writer.value, temporary) != ARCHIVE_OK)
+	if (!OpenZipReader(reader.value, storagePath) || !OpenZipWriter(writer.value, temporary))
 	{
-		error.code = ErrorCode::WriteFailed; error.systemError = static_cast<DWORD>(archive_errno(writer.value)); goto cleanup;
+		error.code = ErrorCode::WriteFailed;
+		if (writer.value) error.systemError = static_cast<DWORD>(archive_errno(writer.value));
+		goto cleanup;
 	}
 	archive_entry* header = NULL; unsigned int ordinal = 0; bool replaced = false;
 	for (;;)
@@ -109,7 +149,7 @@ bool RewriteZipEntry(const CString& storagePath, const Entry& target,
 		if (writeHeader < ARCHIVE_WARN) { error.code = ErrorCode::WriteFailed; goto cleanup; }
 		if (match)
 		{
-			if (!WritePayload(writer.value, replacement)) { error.code = ErrorCode::WriteFailed; goto cleanup; }
+			if (!WriteBytes(writer.value, replacement.data(), replacement.size())) { error.code = ErrorCode::WriteFailed; goto cleanup; }
 			if (archive_write_finish_entry(writer.value) < ARCHIVE_WARN) { error.code = ErrorCode::WriteFailed; goto cleanup; }
 			archive_read_data_skip(reader.value); replaced = true;
 		}

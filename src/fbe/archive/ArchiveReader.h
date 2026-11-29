@@ -1,6 +1,8 @@
 #pragma once
 
 #include <atlstr.h>
+#include <functional>
+#include <objidl.h>
 #include <vector>
 
 #include "..\\document\\DocumentLocation.h"
@@ -20,8 +22,13 @@ struct Entry
 // 32-bit process while still allowing image-heavy FictionBook files.
 const unsigned __int64 kMaximumDocumentBytes = 512ULL * 1024ULL * 1024ULL;
 
-bool EnumerateFictionBookEntries(const CString& storagePath, std::vector<Entry>& entries, Error& error);
-bool ReadEntry(const CString& storagePath, const Entry& entry, std::vector<unsigned char>& bytes, Error& error);
+bool EnumerateFictionBookEntries(const CString& storagePath, std::vector<Entry>& entries, Error& error,
+    bool zipOnly = false, const std::function<bool()>& cancel = {});
+bool ReadEntry(const CString& storagePath, const Entry& entry, std::vector<unsigned char>& bytes, Error& error,
+    bool zipOnly = false, const std::function<bool()>& cancel = {});
+// The caller owns the staging path and is responsible for validation and publication.
+bool WriteZipDocument(const CString& destination, const Entry& entry, IStream* payload, Error& error,
+    const std::function<bool()>& cancel = {});
 bool RewriteZipEntry(const CString& storagePath, const Entry& entry,
     const std::vector<unsigned char>& replacement, Error& error);
 }

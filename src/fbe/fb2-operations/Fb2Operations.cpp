@@ -34,6 +34,13 @@ void CheckCancelled(const Cancel& cancel)
         throw _com_error(HRESULT_FROM_WIN32(ERROR_CANCELLED));
 }
 
+void EnterPhase(OperationPhase phase, const OperationProgress& progress, const Cancel& cancel)
+{
+    CheckCancelled(cancel);
+    if (progress) progress(phase);
+    CheckCancelled(cancel);
+}
+
 template <typename... Args>
 std::wstring EngineText(const wchar_t* suffix, const wchar_t* fallback, const Args&... arguments)
 {
@@ -219,6 +226,7 @@ struct Identity {
 
 struct Link {
     Node attribute;
+    Node element;
     std::wstring target;
     size_t unit;
     bool image, note;
@@ -330,7 +338,7 @@ struct Book {
             const bool note = anchor && _wcsicmp(Attribute(node, L"type").c_str(), L"note") == 0;
             if (!value.empty() && value.front() == L'#') {
                 units[unit].links.push_back(links.size());
-                links.push_back({href, value.substr(1), unit, image, note, outline});
+                links.push_back({href, node, value.substr(1), unit, image, note, outline});
             } else if (image || note) {
                 throw Error{image ? EngineText(L"image_not_local", L"An image must reference a local binary.") : EngineText(L"note_not_local", L"A note must use a local link.")};
             }
@@ -359,14 +367,16 @@ struct Book {
 std::wstring SourceLabel(const Source& source)
 {
     if (!source.xml.empty()) return EngineText(L"open_book", L"Open book");
-    return source.path.substr(source.path.find_last_of(L"\\/") + 1);
+    auto label = source.path.substr(source.path.find_last_of(L"\\/") + 1);
+    if (source.archiveEntry) label += L" [" + std::wstring(source.archiveEntry->path.GetString()) + L"]";
+    return label;
 }
 
 Book ReadBook(const Source& source, const Cancel& cancel, bool collectOutline = false)
 {
     CheckCancelled(cancel);
     try {
-        return Book(Load(source), cancel, collectOutline);
+        return Book(Load(source, cancel), cancel, collectOutline);
     } catch (const Error& error) {
         throw Error{SourceLabel(source) + L": " + error.message};
     }
@@ -419,6 +429,12 @@ void EnsureRootConvertible(const Book& source, const Cancel& cancel)
     }
 }
 
+bool CanResetSplitHistory(const Node& history)
+{
+    // A body link may target an ID in the history. Keep that provenance intact.
+    return history && !history->selectSingleNode(L".//*[@id]");
+}
+
 void RefreshMetadata(const Doc& document, const Node& description, bool split)
 {
     const auto info = Child(description, L"document-info");
@@ -448,6 +464,13 @@ void RefreshMetadata(const Doc& document, const Node& description, bool split)
 
     auto history = Child(info, L"history");
     if (!history) history = Insert(info, Element(document, L"history"), Child(info, L"publisher"));
+    if (split && CanResetSplitHistory(history)) {
+        for (Node child = history->firstChild; child;) {
+            const Node next = child->nextSibling;
+            if (child->nodeType == MSXML2::NODE_ELEMENT) history->removeChild(child);
+            child = next;
+        }
+    }
     AppendElement(document, history, L"p")->text =
         split ? L"Created by splitting an FB2 book in FictionBook Editor Next."
               : L"Created by merging FB2 books in FictionBook Editor Next.";
@@ -1503,8 +1526,160 @@ CoverImage LoadCoverImage(const std::wstring& path)
     return result;
 }
 
-MSXML2::IXMLDOMDocument2Ptr Load(const Source& source)
+namespace {
+class CancelIoStream : public CComObjectRootEx<CComSingleThreadModel>, public IStream
 {
+    HRESULT Status() const noexcept
+    {
+        try { return cancel() ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : S_OK; }
+        catch (...) { return E_FAIL; }
+    }
+
+    template<class Byte, class Transfer>
+    HRESULT TransferChunks(Byte* data, ULONG count, ULONG* transferred, HRESULT shortTransfer, Transfer transfer) const
+    {
+        if (transferred) *transferred = 0;
+        if (!count) return Status();
+        if (!data) return STG_E_INVALIDPOINTER;
+        constexpr ULONG chunkSize = 64 * 1024;
+        ULONG offset = 0;
+        while (offset < count) {
+            const auto status = Status();
+            if (FAILED(status)) return status;
+            const ULONG requested = (std::min)(count - offset, chunkSize);
+            ULONG moved = 0;
+            const auto result = transfer(data + offset, requested, &moved);
+            offset += moved;
+            if (transferred) *transferred = offset;
+            if (FAILED(result)) return result;
+            if (moved < requested) return shortTransfer;
+        }
+        return S_OK;
+    }
+
+public:
+    CComPtr<IStream> inner;
+    Cancel cancel;
+
+    BEGIN_COM_MAP(CancelIoStream)
+        COM_INTERFACE_ENTRY(IStream)
+        COM_INTERFACE_ENTRY(ISequentialStream)
+    END_COM_MAP()
+
+    STDMETHOD(Read)(void* data, ULONG count, ULONG* read) override
+    {
+        return TransferChunks(static_cast<BYTE*>(data), count, read, S_FALSE,
+            [&](BYTE* chunk, ULONG length, ULONG* moved) { return inner->Read(chunk, length, moved); });
+    }
+    STDMETHOD(Write)(const void* data, ULONG count, ULONG* written) override
+    {
+        return TransferChunks(static_cast<const BYTE*>(data), count, written, STG_E_MEDIUMFULL,
+            [&](const BYTE* chunk, ULONG length, ULONG* moved) { return inner->Write(chunk, length, moved); });
+    }
+    STDMETHOD(Seek)(LARGE_INTEGER offset, DWORD origin, ULARGE_INTEGER* position) override
+    { return inner->Seek(offset, origin, position); }
+    STDMETHOD(SetSize)(ULARGE_INTEGER size) override { return inner->SetSize(size); }
+    STDMETHOD(CopyTo)(IStream* target, ULARGE_INTEGER count, ULARGE_INTEGER* read, ULARGE_INTEGER* written) override
+    {
+        const auto status = Status();
+        return FAILED(status) ? status : inner->CopyTo(target, count, read, written);
+    }
+    STDMETHOD(Commit)(DWORD flags) override { return inner->Commit(flags); }
+    STDMETHOD(Revert)() override { return inner->Revert(); }
+    STDMETHOD(LockRegion)(ULARGE_INTEGER offset, ULARGE_INTEGER count, DWORD type) override
+    { return inner->LockRegion(offset, count, type); }
+    STDMETHOD(UnlockRegion)(ULARGE_INTEGER offset, ULARGE_INTEGER count, DWORD type) override
+    { return inner->UnlockRegion(offset, count, type); }
+    STDMETHOD(Stat)(STATSTG* info, DWORD flags) override { return inner->Stat(info, flags); }
+    STDMETHOD(Clone)(IStream** clone) override
+    {
+        if (!clone) return E_POINTER;
+        *clone = nullptr;
+        CComPtr<IStream> copy;
+        const auto status = inner->Clone(&copy);
+        if (FAILED(status)) return status;
+        try { *clone = CancellableStream(copy, cancel).Detach(); }
+        catch (const _com_error& error) { return error.Error(); }
+        catch (...) { return E_FAIL; }
+        return S_OK;
+    }
+};
+}
+
+CComPtr<IStream> CancellableStream(IStream* stream, const Cancel& cancel)
+{
+    if (!cancel) return CComPtr<IStream>(stream);
+    CComObject<CancelIoStream>* wrapper = nullptr;
+    const auto status = CComObject<CancelIoStream>::CreateInstance(&wrapper);
+    if (FAILED(status)) throw _com_error(status);
+    CComPtr<IStream> result(wrapper);
+    wrapper->inner = stream;
+    wrapper->cancel = cancel;
+    return result;
+}
+
+bool IsFb2Zip(const std::wstring& path)
+{
+    constexpr wchar_t extension[] = L".fb2.zip";
+    constexpr int length = _countof(extension) - 1;
+    return path.size() >= length &&
+        ::CompareStringOrdinal(path.data() + path.size() - length, length, extension, length, TRUE) == CSTR_EQUAL;
+}
+
+namespace {
+[[noreturn]] void ZipReadError(const FbeArchive::Error& error)
+{
+    using Code = FbeArchive::ErrorCode;
+    if (error.code == Code::Cancelled) throw _com_error(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+    LPCWSTR key = L"fbe.archive.error.corrupted", text = L"The archive is corrupted or cannot be read.";
+    switch (error.code) {
+    case Code::EntryTooLarge: key = L"fbe.archive.error.too_large"; text = L"The FictionBook document in the archive is too large to open."; break;
+    case Code::EntryNotFound: key = L"fbe.archive.error.entry_missing"; text = L"The selected document no longer exists in the archive."; break;
+    case Code::NoFictionBookEntries: key = L"fbe.archive.error.no_documents"; text = L"No FictionBook documents were found in the archive."; break;
+    case Code::Encrypted: key = L"fbe.archive.error.encrypted"; text = L"The archive is password protected. Opening protected archives is not supported yet."; break;
+    default: break;
+    }
+    throw Error{FbeLoadRuntimeStringByKey(key, text).GetString()};
+}
+
+CComPtr<IStream> ZipSourceStream(const Source& source, const FbeArchive::Entry& entry, const Cancel& cancel)
+{
+    std::vector<unsigned char> bytes;
+    FbeArchive::Error error;
+    if (!FbeArchive::ReadEntry(source.path.c_str(), entry, bytes, error, true, cancel)) ZipReadError(error);
+    HGLOBAL memory = ::GlobalAlloc(GMEM_MOVEABLE, (std::max)(bytes.size(), size_t{1}));
+    if (!memory) throw _com_error(E_OUTOFMEMORY);
+    void* data = ::GlobalLock(memory);
+    if (!data) { ::GlobalFree(memory); throw _com_error(E_OUTOFMEMORY); }
+    if (!bytes.empty()) memcpy(data, bytes.data(), bytes.size());
+    ::GlobalUnlock(memory);
+    CComPtr<IStream> stream;
+    const auto created = ::CreateStreamOnHGlobal(memory, TRUE, &stream);
+    if (FAILED(created)) { ::GlobalFree(memory); throw _com_error(created); }
+    ULARGE_INTEGER size{};
+    size.QuadPart = bytes.size();
+    const auto resized = stream->SetSize(size);
+    if (FAILED(resized)) throw _com_error(resized);
+    return stream;
+}
+}
+
+std::vector<Source> ListZipSources(const std::wstring& path, const Cancel& cancel)
+{
+    std::vector<FbeArchive::Entry> entries;
+    FbeArchive::Error error;
+    if (!FbeArchive::EnumerateFictionBookEntries(path.c_str(), entries, error, true, cancel)) ZipReadError(error);
+    std::vector<Source> books;
+    for (auto& entry : entries)
+        if (entry.documentType == FictionBookFileType::Fb2)
+            books.push_back({path, {}, std::move(entry)});
+    if (books.empty()) ZipReadError({FbeArchive::ErrorCode::NoFictionBookEntries});
+    return books;
+}
+
+MSXML2::IXMLDOMDocument2Ptr Load(const Source& source, const Cancel& cancel)
+{
+    CheckCancelled(cancel);
     auto document = NewDocument();
     VARIANT_BOOL loaded = VARIANT_FALSE;
     if (!source.xml.empty()) {
@@ -1513,11 +1688,24 @@ MSXML2::IXMLDOMDocument2Ptr Load(const Source& source)
         loaded = document->loadXML(source.xml.c_str());
     } else {
         CComPtr<IStream> input;
-        const HRESULT open = ::SHCreateStreamOnFileEx(source.path.c_str(),
-            STGM_READ | STGM_SHARE_DENY_WRITE, 0, FALSE, nullptr, &input);
-        if (FAILED(open)) throw Error{EngineText(L"cannot_read", L"Cannot read the FB2 file (%s).", std::to_wstring(open))};
-        loaded = document->load(_variant_t(static_cast<IUnknown*>(input)));
+        if (source.archiveEntry) input = ZipSourceStream(source, *source.archiveEntry, cancel);
+        else if (IsFb2Zip(source.path)) {
+            const auto books = ListZipSources(source.path, cancel);
+            if (books.size() != 1) throw Error{EngineText(L"zip_select_entry", L"Select an FB2 document from this ZIP archive.")};
+            input = ZipSourceStream(books.front(), *books.front().archiveEntry, cancel);
+        } else {
+            const HRESULT open = ::SHCreateStreamOnFileEx(source.path.c_str(),
+                STGM_READ | STGM_SHARE_DENY_WRITE, 0, FALSE, nullptr, &input);
+            if (FAILED(open)) throw Error{EngineText(L"cannot_read", L"Cannot read the FB2 file (%s).", std::to_wstring(open))};
+        }
+        const auto stream = CancellableStream(input, cancel);
+        try { loaded = document->load(_variant_t(static_cast<IUnknown*>(stream))); }
+        catch (const _com_error&) {
+            CheckCancelled(cancel);
+            throw;
+        }
     }
+    CheckCancelled(cancel);
     if (loaded != VARIANT_TRUE)
         throw Error{EngineText(L"invalid_xml", L"Invalid FB2 XML") + ParseMessage(document->parseError)};
     if (!Is(document->documentElement, L"FictionBook"))
@@ -1560,6 +1748,8 @@ BookInfo Analyze(const Source& source, const Cancel& cancel)
     book.info.metadataXml = String(metadata->xml);
     if (!source.xml.empty()) {
         book.info.size = static_cast<uint64_t>(source.xml.size()) * sizeof(wchar_t);
+    } else if (source.archiveEntry) {
+        book.info.size = source.archiveEntry->uncompressedSize;
     } else {
         WIN32_FILE_ATTRIBUTE_DATA data{};
         if (::GetFileAttributesExW(source.path.c_str(), GetFileExInfoStandard, &data))
@@ -1607,8 +1797,9 @@ void CheckMetadataEdit(MetadataField field, const std::wstring& value)
 }
 
 Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel,
-    const std::wstring& titleOverride, const MergePlan* plan)
+    const std::wstring& titleOverride, const MergePlan* plan, const OperationProgress& progress)
 {
+    EnterPhase(OperationPhase::Analyze, progress, cancel);
     size_t primaryIndex = metadataSource;
     const size_t count = plan ? plan->books.size() : sources.size();
     if (count < 2 || metadataSource >= sources.size())
@@ -1633,19 +1824,24 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
     for (size_t index = 0; index < count; ++index) {
         const auto& source = sources[sourceIndex(index)];
         books.push_back(ReadBook(source, cancel, plan != nullptr));
+        auto& book = books.back();
         try {
-            EnsureRootConvertible(books.back(), cancel);
-            EnsureMainBodyConvertible(books.back());
+            EnsureRootConvertible(book, cancel);
+            EnsureMainBodyConvertible(book);
             if (plan) {
                 if (plan->layout == MergeLayout::CustomGroups)
-                    groupedPaths[index] = OrderMergeGroups(books.back(), plan->books[index]);
-                ApplyMergeSelection(books.back(), plan->books[index], cancel);
+                    groupedPaths[index] = OrderMergeGroups(book, plan->books[index]);
+                ApplyMergeSelection(book, plan->books[index], cancel);
             }
         } catch (const Error& error) {
             throw Error{SourceLabel(source) + L": " + error.message};
         }
-        for (const auto& id : books.back().ids) reserved.insert(id.id);
+        for (const auto& id : book.ids) {
+            CheckCancelled(cancel);
+            reserved.insert(id.id);
+        }
     }
+    EnterPhase(OperationPhase::Structure, progress, cancel);
     Result result;
     const auto stylePolicy = plan ? plan->styles.policy : StylesheetPolicy::StopOnConflict;
     size_t styleSource = primaryIndex;
@@ -1746,6 +1942,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
         SetContent(document, Child(Child(description, L"title-info"), L"book-title"), title);
     RefreshMetadata(document, description, false);
 
+    EnterPhase(OperationPhase::Sections, progress, cancel);
     const auto body = AppendElement(document, root, L"body");
     primaryNodes.bodies.push_back(body);
     MergeGroups groups;
@@ -1777,6 +1974,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
         result.sectionCount += book.sectionCount;
         result.noteCount += book.info.noteCount;
     }
+    EnterPhase(OperationPhase::Notes, progress, cancel);
     std::map<std::wstring, Node> auxiliaryBodies;
     for (const auto& book : books) {
         for (size_t index = 1; index < book.bodies.size(); ++index) {
@@ -1800,6 +1998,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
             }
         }
     }
+    EnterPhase(OperationPhase::Images, progress, cancel);
     for (const auto& book : books) {
         for (Node node = book.root->firstChild; node; node = node->nextSibling) {
             CheckCancelled(cancel);
@@ -1850,53 +2049,183 @@ std::wstring SplitTitle(const BookInfo& book, const SplitSelection& selection)
 namespace {
 enum class SectionRetention { Omitted, Header, Shell, Content };
 
-void FlattenSplitRoots(const Book& book, const std::vector<bool>& roots, const Cancel& cancel)
+template<class ResolveLink>
+std::set<size_t> CollectSplitUnits(const Book& book, const std::vector<size_t>& seeds,
+    const Cancel& cancel, ResolveLink resolve, const std::set<size_t>& common = {})
 {
-    const auto& outline = book.info.outline;
-    for (size_t section = 0; section < outline.size(); ++section) {
+    std::set<size_t> included, populatedBodies, emptyBodies;
+    std::vector<size_t> pending;
+    const auto include = [&](size_t unit) {
+        if (common.count(unit) || !included.insert(unit).second) return;
+        pending.push_back(unit);
+        const auto& entry = book.units[unit];
+        if (entry.kind == Unit::AuxiliaryBody && !populatedBodies.count(unit))
+            emptyBodies.insert(unit);
+        if (entry.kind == Unit::AuxiliarySection) {
+            populatedBodies.insert(entry.parent);
+            emptyBodies.erase(entry.parent);
+        }
+    };
+    for (const auto unit : seeds) include(unit);
+    while (!pending.empty()) {
         CheckCancelled(cancel);
-        if (!roots[section] || outline[section].parent == NoSection) continue;
-        const auto& node = book.outlineNodes[section];
-        size_t ancestor = outline[section].parent;
-        Node inheritedLanguage;
-        for (;;) {
-            if (!inheritedLanguage)
-                inheritedLanguage = AttributeNode(book.outlineNodes[ancestor], L"lang", XmlNamespace);
-            if (outline[ancestor].parent == NoSection) break;
-            ancestor = outline[ancestor].parent;
+        const auto unit = pending.back();
+        pending.pop_back();
+        for (const auto index : book.units[unit].links) {
+            CheckCancelled(cancel);
+            const auto target = resolve(book.links[index]);
+            if (target == NoSection) continue;
+            include(target);
+            include(book.units[target].parent);
         }
-        if (inheritedLanguage && !AttributeNode(node, L"lang", XmlNamespace))
-            SetAttribute(book.document, node, L"xml:lang", Text(inheritedLanguage), XmlNamespace);
-        const auto& anchor = book.outlineNodes[ancestor];
-        // Preserve comments immediately preceding the selected section.
-        std::vector<Node> comments;
-        for (Node before = node->previousSibling; before; before = before->previousSibling) {
-            if (before->nodeType == MSXML2::NODE_COMMENT || before->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION)
-                comments.push_back(before);
-            else if (before->nodeType != MSXML2::NODE_TEXT || !Trim(Text(before)).empty()) break;
+        if (!pending.empty()) continue;
+        // A link into an additional body header still requires a section for XSD.
+        while (!emptyBodies.empty()) {
+            const auto first = book.units[*emptyBodies.begin()].firstSection;
+            if (!first) throw Error{EngineText(L"empty_aux_body", L"A linked additional body has no section.")};
+            include(first);
         }
-        for (auto before = comments.rbegin(); before != comments.rend(); ++before) {
-            (*before)->parentNode->removeChild(*before);
-            Insert(book.main, *before, anchor);
-        }
-        node->parentNode->removeChild(node);
-        Insert(book.main, node, anchor);
     }
+    return included;
 }
 
-Result SplitBook(Book& book, const SplitSelection& selection, const Cancel& cancel)
+uint64_t SerializedUtf8Bytes(const Node& node)
 {
-    const auto titleText = SplitTitle(book.info, selection);
+    const _bstr_t xml = node->xml;
+    if (xml.length() == 0) return 0;
+    const int bytes = ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, xml, -1, nullptr, 0, nullptr, nullptr);
+    if (!bytes) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+    return static_cast<uint64_t>(bytes - 1);
+}
+
+uint64_t SplitBodyBytes(const Node& body, const Cancel& cancel)
+{
+    uint64_t bytes = SerializedUtf8Bytes(body->cloneNode(VARIANT_FALSE));
+    for (Node child = body->firstChild; child; child = child->nextSibling) {
+        CheckCancelled(cancel);
+        if (!Is(child, L"section")) bytes += SerializedUtf8Bytes(child);
+    }
+    return bytes;
+}
+
+uint64_t SplitBinaryBytes(const Node& binary, const Cancel& cancel)
+{
+    uint64_t bytes = SerializedUtf8Bytes(binary->cloneNode(VARIANT_FALSE));
+    VisitBinaryText(binary, cancel, [&](std::wstring_view text) { bytes += text.size(); });
+    for (Node child = binary->firstChild; child; child = child->nextSibling) {
+        CheckCancelled(cancel);
+        if (child->nodeType != MSXML2::NODE_TEXT && child->nodeType != MSXML2::NODE_CDATA_SECTION)
+            bytes += SerializedUtf8Bytes(child);
+    }
+    return bytes;
+}
+
+uint64_t SharedSplitBytes(const Book& book, const Cancel& cancel)
+{
+    uint64_t bytes = SerializedUtf8Bytes(book.root->cloneNode(VARIANT_FALSE)) + SplitBodyBytes(book.main, cancel);
+    for (Node child = book.document->firstChild; child; child = child->nextSibling) {
+        CheckCancelled(cancel);
+        if (child->nodeType != MSXML2::NODE_ELEMENT) bytes += SerializedUtf8Bytes(child);
+    }
+    for (Node child = book.root->firstChild; child; child = child->nextSibling) {
+        CheckCancelled(cancel);
+        if (!Is(child, L"binary") && !Is(child, L"body")) bytes += SerializedUtf8Bytes(child);
+    }
+    return bytes;
+}
+
+void AppendFlattenedSection(const Book& book, size_t section, const Doc& document, const Node& body, const Cancel& cancel)
+{
     const auto& outline = book.info.outline;
-    const bool flatten = selection.context == SplitContext::NamesOnly || selection.context == SplitContext::Standalone;
-    std::vector<bool> roots(outline.size()), ancestors(outline.size());
+    const auto& node = book.outlineNodes[section];
+    Node inheritedLanguage;
+    for (size_t ancestor = outline[section].parent; ancestor != NoSection; ancestor = outline[ancestor].parent) {
+        CheckCancelled(cancel);
+        inheritedLanguage = AttributeNode(book.outlineNodes[ancestor], L"lang", XmlNamespace);
+        if (inheritedLanguage) break;
+    }
+    std::vector<Node> comments;
+    for (Node before = node->previousSibling; before; before = before->previousSibling) {
+        CheckCancelled(cancel);
+        if (before->nodeType == MSXML2::NODE_COMMENT || before->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION)
+            comments.push_back(before);
+        else if (before->nodeType != MSXML2::NODE_TEXT || !Trim(Text(before)).empty()) break;
+    }
+    for (auto before = comments.rbegin(); before != comments.rend(); ++before) AppendImport(document, body, *before);
+    const auto copy = AppendImport(document, body, node);
+    if (inheritedLanguage && !AttributeNode(copy, L"lang", XmlNamespace))
+        SetAttribute(document, copy, L"xml:lang", Text(inheritedLanguage), XmlNamespace);
+}
+
+struct SplitScope
+{
+    std::vector<bool> roots;
+    std::vector<SectionRetention> retained;
+    std::set<size_t> units;
+    std::vector<size_t> conflicts;
+
+    bool Contains(const Identity& target) const
+    {
+        if (target.outline == NoSection) return true;
+        const auto state = retained[target.outline];
+        return state == SectionRetention::Content || state == SectionRetention::Header ||
+            (state == SectionRetention::Shell && target.section);
+    }
+};
+
+bool FlattenSplit(SplitContext context)
+{
+    return context == SplitContext::NamesOnly || context == SplitContext::Standalone;
+}
+
+std::vector<Node> SplitCovers(const Node& description)
+{
+    std::vector<Node> covers;
+    for (const auto& info : {Child(description, L"title-info"), Child(description, L"src-title-info")}) {
+        auto entries = Children(info, L"coverpage");
+        covers.insert(covers.end(), entries.begin(), entries.end());
+    }
+    return covers;
+}
+
+bool IsSplitCoverLink(const Link& link, const std::vector<Node>& covers)
+{
+    if (covers.empty() || !link.image || link.unit != 0) return false;
+    const Node parent = link.element->parentNode;
+    return std::find(covers.begin(), covers.end(), parent) != covers.end();
+}
+
+Node ResettableSplitHistory(const Book& book)
+{
+    const auto history = Child(Child(book.description, L"document-info"), L"history");
+    return CanResetSplitHistory(history) ? history : Node{};
+}
+
+bool IsSplitHistoryLink(const Link& link, const Node& oldHistory)
+{
+    if (!oldHistory || link.unit != 0) return false;
+    for (Node parent = link.element->parentNode; parent; parent = parent->parentNode)
+        if (parent == oldHistory) return true;
+    return false;
+}
+
+SplitScope GetSplitScope(const Book& book, const SplitSelection& selection, const std::set<size_t>& styleUnits, const Cancel& cancel)
+{
+    if (selection.sections.empty())
+        throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
+    const auto& outline = book.info.outline;
+    SplitScope scope;
+    scope.roots.resize(outline.size());
+    auto& roots = scope.roots;
+    std::vector<bool> ancestors(outline.size());
     for (const auto section : selection.sections) {
         if (section >= outline.size()) throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
         if (roots[section])
             throw Error{EngineText(L"split_overlap", L"Select each section once and avoid selecting a section with one of its descendants.")};
         roots[section] = true;
     }
-    std::vector<SectionRetention> retained(outline.size(), SectionRetention::Omitted);
+    auto& retained = scope.retained;
+    retained.resize(outline.size(), SectionRetention::Omitted);
     for (size_t section = 0; section < outline.size(); ++section) {
         CheckCancelled(cancel);
         const auto parent = outline[section].parent;
@@ -1908,125 +2237,525 @@ Result SplitBook(Book& book, const SplitSelection& selection, const Cancel& canc
         for (size_t ancestor = parent; ancestor != NoSection && !ancestors[ancestor]; ancestor = outline[ancestor].parent)
             ancestors[ancestor] = true;
     }
-    if (!flatten)
+    if (!FlattenSplit(selection.context))
         for (size_t section = 0; section < outline.size(); ++section)
             if (ancestors[section]) retained[section] = selection.context == SplitContext::Parents ? SectionRetention::Header : SectionRetention::Shell;
 
-    const auto visibleIdentity = [&](const Identity& target) {
-        if (target.outline == NoSection) return true;
-        const auto state = retained[target.outline];
-        return state == SectionRetention::Content || state == SectionRetention::Header ||
-            (state == SectionRetention::Shell && target.section);
-    };
     std::map<std::wstring, std::wstring> removedContext;
     for (const auto& id : book.ids)
-        if (id.outline != NoSection && ancestors[id.outline] && !visibleIdentity(id)) removedContext.emplace(id.id, id.id);
+        if (id.outline != NoSection && ancestors[id.outline] && !scope.Contains(id)) removedContext.emplace(id.id, id.id);
     VisitStyleReferences(book, removedContext, cancel, [&](const std::wstring& id) {
         throw Error{EngineText(L"split_style_context", L"A stylesheet may depend on the omitted parent context via #%s.", id)};
     });
-    std::vector<bool> keep(book.units.size());
-    std::vector<bool> hasKeptAuxiliarySection(book.units.size());
-    std::set<size_t> emptyAuxiliaryBodies;
-    std::vector<size_t> pending;
-    const auto include = [&](size_t unit) {
-        if (keep[unit]) return;
-        keep[unit] = true;
-        pending.push_back(unit);
-        const auto& entry = book.units[unit];
-        if (entry.kind == Unit::AuxiliaryBody && !hasKeptAuxiliarySection[unit])
-            emptyAuxiliaryBodies.insert(unit);
-        if (entry.kind == Unit::AuxiliarySection) {
-            hasKeptAuxiliarySection[entry.parent] = true;
-            emptyAuxiliaryBodies.erase(entry.parent);
+    std::vector<size_t> seeds{0};
+    for (const auto section : selection.sections) seeds.push_back(book.outlineUnits[section]);
+    seeds.insert(seeds.end(), styleUnits.begin(), styleUnits.end());
+    const auto omittedCovers = selection.keepCover ? std::vector<Node>{} : SplitCovers(book.description);
+    const auto oldHistory = ResettableSplitHistory(book);
+    scope.units = CollectSplitUnits(book, seeds, cancel, [&](const Link& link) {
+        if (IsSplitCoverLink(link, omittedCovers) || IsSplitHistoryLink(link, oldHistory)) return NoSection;
+        if (link.outline != NoSection && retained[link.outline] != SectionRetention::Content &&
+            retained[link.outline] != SectionRetention::Header) return NoSection;
+        const auto& target = book.Target(link);
+        if (!scope.Contains(target)) {
+            scope.conflicts.push_back(static_cast<size_t>(&link - book.links.data()));
+            return NoSection;
         }
-    };
-    include(0);
-    for (const auto section : selection.sections) include(book.outlineUnits[section]);
-    std::set<size_t> styleUnits;
-    KeepStyledBinaries(book, styleUnits, cancel);
-    for (const auto unit : styleUnits) include(unit);
-    Result result;
-    while (!pending.empty()) {
-        CheckCancelled(cancel);
-        const auto sourceUnit = pending.back();
-        pending.pop_back();
-        for (const auto linkIndex : book.units[sourceUnit].links) {
+        return target.unit;
+    });
+    return scope;
+}
+
+std::wstring SplitLinkDescription(const Book& book, const std::wstring& partTitle, const Link& link)
+{
+    const auto& outline = book.info.outline;
+    const auto& target = book.Target(link);
+    const auto& origin = link.outline == NoSection ? partTitle : outline[link.outline].title;
+    return EngineText(L"cross_link", L"“%s” links to “%s” via #%s.", origin, outline[target.outline].title, link.target);
+}
+
+bool CanUnlink(const Link& link)
+{
+    if (link.note || link.image || !Is(link.element, L"a")) return false;
+    const auto attributes = link.element->attributes;
+    for (long index = 0; index < attributes->length; ++index) {
+        const auto attribute = attributes->item[index];
+        const auto space = String(attribute->namespaceURI);
+        const auto name = String(attribute->baseName);
+        if (space == LinkNamespace && (name == L"href" || name == L"type")) continue;
+        if (space.empty() && name == L"type") continue;
+        if (space == L"http://www.w3.org/2000/xmlns/") continue;
+        return false;
+    }
+    return true;
+}
+
+std::wstring UnlinkWarning(const Book& book, const std::wstring& title, const Link& link)
+{
+    return EngineText(L"split_link_removed", L"Link removed: %s", SplitLinkDescription(book, title, link));
+}
+
+struct IndexedSplitSource
+{
+    const Book book;
+    std::vector<size_t> subtreeEnd, rootUnits;
+    std::set<size_t> styles;
+
+    IndexedSplitSource(const Source& source, const Cancel& cancel)
+        : book(ReadBook(source, cancel, true)), subtreeEnd(book.info.outline.size())
+    {
+        for (size_t end = subtreeEnd.size(); end > 0; --end) {
             CheckCancelled(cancel);
-            const auto& link = book.links[linkIndex];
-            if (link.outline != NoSection && retained[link.outline] != SectionRetention::Content &&
-                retained[link.outline] != SectionRetention::Header) continue;
-            const auto& target = book.Target(link);
-            const auto& unit = book.units[target.unit];
-            if (!visibleIdentity(target))
-                throw Error{EngineText(L"cross_link", L"“%s” links to “%s” via #%s.", titleText,
-                    outline[target.outline].title, link.target)};
-            include(target.unit);
-            include(unit.parent);
+            const auto section = end - 1;
+            auto& boundary = subtreeEnd[section];
+            boundary = (std::max)(boundary, end);
+            const auto parent = book.info.outline[section].parent;
+            if (parent != NoSection) subtreeEnd[parent] = (std::max)(subtreeEnd[parent], boundary);
         }
-        if (!pending.empty()) continue;
-        // A link can target an ID in the header of an additional body. XSD
-        // still requires a section under that body; retain one when needed.
-        while (!emptyAuxiliaryBodies.empty()) {
-            const auto body = *emptyAuxiliaryBodies.begin();
-            const auto first = book.units[body].firstSection;
-            if (!first) throw Error{EngineText(L"empty_aux_body", L"A linked additional body has no section.")};
-            include(first);
+        for (size_t index = 1; index < book.units.size(); ++index) {
+            CheckCancelled(cancel);
+            const auto kind = book.units[index].kind;
+            if (kind == Unit::AuxiliaryBody || kind == Unit::Binary) rootUnits.push_back(index);
         }
+        KeepStyledBinaries(book, styles, cancel);
     }
-    if (flatten) FlattenSplitRoots(book, roots, cancel);
-    for (size_t section = 0; section < outline.size(); ++section) {
+};
+
+void AppendSplitMain(const IndexedSplitSource& source, const SplitScope& scope, bool flatten,
+    const Doc& document, const Node& root, const Cancel& cancel)
+{
+    const auto& book = source.book;
+    const auto main = root->appendChild(Import(document, book.main, false));
+    struct Frame {
+        Node child, destination;
+        bool shell;
+    };
+    std::vector<Frame> frames{{book.main->firstChild, main, false}};
+    size_t section = 0;
+    while (!frames.empty()) {
         CheckCancelled(cancel);
-        const auto& node = book.outlineNodes[section];
-        const auto parent = outline[section].parent;
-        if (retained[section] == SectionRetention::Omitted &&
-            (parent == NoSection || retained[parent] != SectionRetention::Omitted))
-            node->parentNode->removeChild(node);
-        else if (retained[section] == SectionRetention::Shell) {
-            for (Node child = node->firstChild; child;) {
-                const Node next = child->nextSibling;
-                if (child->nodeType == MSXML2::NODE_ELEMENT && !Is(child, L"section")) node->removeChild(child);
-                child = next;
+        auto& frame = frames.back();
+        const auto node = frame.child;
+        if (!node) {
+            frames.pop_back();
+            continue;
+        }
+        frame.child = node->nextSibling;
+        if (!Is(node, L"section")) {
+            if (!frame.shell || node->nodeType != MSXML2::NODE_ELEMENT)
+                AppendImport(document, frame.destination, node);
+            continue;
+        }
+        if (section >= book.outlineNodes.size() || node != book.outlineNodes[section])
+            throw _com_error(E_UNEXPECTED);
+        const auto boundary = source.subtreeEnd[section];
+        switch (scope.retained[section]) {
+        case SectionRetention::Content:
+            AppendImport(document, frame.destination, node);
+            section = boundary;
+            break;
+        case SectionRetention::Omitted:
+            if (flatten) {
+                while (++section < boundary) {
+                    CheckCancelled(cancel);
+                    if (scope.roots[section]) {
+                        AppendFlattenedSection(book, section, document, main, cancel);
+                        section = source.subtreeEnd[section] - 1;
+                    }
+                }
             }
+            section = boundary;
+            break;
+        case SectionRetention::Header:
+        case SectionRetention::Shell:
+        {
+            const bool shell = scope.retained[section] == SectionRetention::Shell;
+            const auto parent = frame.destination->appendChild(Import(document, node, false));
+            frames.push_back({node->firstChild, parent, shell});
+            ++section;
+            break;
+        }
         }
     }
-    for (size_t index = book.units.size(); index > 1; --index) {
+    if (section != book.outlineNodes.size()) throw _com_error(E_UNEXPECTED);
+}
+
+Doc ProjectSplit(const IndexedSplitSource& source, const SplitScope& scope, bool flatten, const Cancel& cancel,
+    const OperationProgress& progress)
+{
+    const auto& book = source.book;
+    const auto document = NewDocument();
+    const Node documentNode(document);
+    Node root;
+    for (Node child = book.document->firstChild; child; child = child->nextSibling) {
         CheckCancelled(cancel);
-        const auto& unit = book.units[index - 1];
-        if (unit.kind == Unit::MainSection) continue;
-        if (!keep[index - 1]) {
-            unit.root->parentNode->removeChild(unit.root);
-        } else {
-            if (unit.kind == Unit::AuxiliarySection) ++result.noteCount;
-            if (unit.kind == Unit::Binary) ++result.imageCount;
+        if (child == book.root) root = documentNode->appendChild(Import(document, child, false));
+        else AppendImport(document, documentNode, child);
+    }
+    if (!root) throw _com_error(E_UNEXPECTED);
+
+    size_t nextRootUnit = 0;
+    bool notes = false, images = false;
+    for (Node child = book.root->firstChild; child; child = child->nextSibling) {
+        CheckCancelled(cancel);
+        if (child == book.main) {
+            EnterPhase(OperationPhase::Sections, progress, cancel);
+            AppendSplitMain(source, scope, flatten, document, root, cancel);
+            continue;
+        }
+        if (nextRootUnit == source.rootUnits.size() || child != book.units[source.rootUnits[nextRootUnit]].root) {
+            AppendImport(document, root, child);
+            continue;
+        }
+        const size_t index = source.rootUnits[nextRootUnit++];
+        if (!scope.units.count(index)) continue;
+        if (book.units[index].kind == Unit::Binary) {
+            if (!images) EnterPhase(OperationPhase::Images, progress, cancel);
+            images = true;
+            AppendImport(document, root, child);
+            continue;
+        }
+        if (!notes) EnterPhase(OperationPhase::Notes, progress, cancel);
+        notes = true;
+        const auto body = root->appendChild(Import(document, child, false));
+        size_t section = index + 1;
+        for (Node node = child->firstChild; node; node = node->nextSibling) {
+            CheckCancelled(cancel);
+            if (Is(node, L"section")) {
+                if (section >= book.units.size() || book.units[section].root != node) throw _com_error(E_UNEXPECTED);
+                if (!scope.units.count(section++)) continue;
+            }
+            AppendImport(document, body, node);
         }
     }
-    const auto title = Child(book.titleInfo, L"book-title");
+    if (nextRootUnit != source.rootUnits.size()) throw _com_error(E_UNEXPECTED);
+    return document;
+}
+
+Result SplitBook(const IndexedSplitSource& source, const SplitSelection& selection, const Cancel& cancel,
+    const OperationProgress& progress = {})
+{
+    EnterPhase(OperationPhase::Structure, progress, cancel);
+    const auto& book = source.book;
+    const auto titleText = SplitTitle(book.info, selection);
+    const auto scope = GetSplitScope(book, selection, source.styles, cancel);
+    Result result;
+    if (selection.unlink.empty() && !scope.conflicts.empty()) {
+        std::wstring diagnostics;
+        for (const auto index : scope.conflicts) {
+            CheckCancelled(cancel);
+            if (!diagnostics.empty()) diagnostics += L"\r\n";
+            diagnostics += SplitLinkDescription(book, titleText, book.links[index]);
+        }
+        throw Error{std::move(diagnostics)};
+    }
+    const auto stale = [] { return Error{EngineText(L"split_unlink_stale", L"The conflicts changed. Review the links again.")}; };
+    if (selection.unlink.size() != scope.conflicts.size()) throw stale();
+    std::map<std::wstring, size_t> removals;
+    for (size_t position = 0; position < scope.conflicts.size(); ++position) {
+        CheckCancelled(cancel);
+        const auto index = scope.conflicts[position];
+        const auto& [approvedIndex, approvedXml] = selection.unlink[position];
+        const auto& link = book.links[index];
+        if (approvedIndex != index || approvedXml != String(link.element->xml)) throw stale();
+        if (!CanUnlink(link))
+            throw Error{EngineText(L"split_unlink_unsupported", L"This link cannot safely be removed: %s",
+                SplitLinkDescription(book, titleText, link))};
+        ++removals[link.target];
+        result.warnings.push_back(UnlinkWarning(book, titleText, link));
+    }
+
+    const auto document = ProjectSplit(source, scope, FlattenSplit(selection.context), cancel, progress);
+    const auto description = Child(document->documentElement, L"description");
+    if (!selection.keepCover)
+        for (const auto& page : SplitCovers(description)) page->parentNode->removeChild(page);
+    const auto title = Child(Child(description, L"title-info"), L"book-title");
     if (!title) throw Error{EngineText(L"no_title_field", L"The selected metadata has no book-title element.")};
-    SetContent(book.document, title, titleText);
-    RefreshMetadata(book.document, book.description, true);
-    const Book output(book.document, cancel);
-    for (const auto& link : output.links) output.Target(link);
-    result.document = book.document;
+    SetContent(document, title, titleText);
+    RefreshMetadata(document, description, true);
+    EnterPhase(OperationPhase::Validate, progress, cancel);
+    const Book output(document, cancel);
+    for (const auto& link : output.links) {
+        CheckCancelled(cancel);
+        const auto removed = removals.find(link.target);
+        if (removed == removals.end() || output.idIndex.count(link.target)) {
+            output.Target(link);
+            continue;
+        }
+        if (!CanUnlink(link)) throw stale();
+        const Node parent = link.element->parentNode;
+        while (const Node child = link.element->firstChild) {
+            CheckCancelled(cancel);
+            Insert(parent, child, link.element);
+        }
+        parent->removeChild(link.element);
+        if (--removed->second == 0) removals.erase(removed);
+    }
+    if (!removals.empty()) throw stale();
+    result.document = document;
     result.sectionCount = output.sectionCount;
+    result.noteCount = output.info.noteCount;
+    result.imageCount = output.info.imageCount;
     result.auxiliaryBodyCount = output.bodies.size() - 1;
     return result;
 }
 }
 
+struct SplitOperation::State
+{
+    const IndexedSplitSource source;
+    const std::vector<SplitSelection> selections;
+
+    State(const Source& input, std::vector<SplitSelection> parts, const Cancel& cancel)
+        : source(input, cancel), selections(std::move(parts)) {}
+};
+
+SplitOperation::SplitOperation(const Source& source, std::vector<SplitSelection> selections, const Cancel& cancel)
+    : state(std::make_unique<State>(source, std::move(selections), cancel)) {}
+
+SplitOperation::~SplitOperation() = default;
+
+Result SplitOperation::BuildPart(size_t index, const Cancel& cancel, const OperationProgress& progress) const
+{
+    if (index >= state->selections.size()) throw _com_error(E_INVALIDARG);
+    return SplitBook(state->source, state->selections[index], cancel, progress);
+}
+
 Result Split(const Source& source, size_t sectionIndex, const Cancel& cancel)
 {
-    auto book = ReadBook(source, cancel, true);
+    const IndexedSplitSource indexed(source, cancel);
+    const auto& book = indexed.book;
     if (sectionIndex >= book.parts.size())
         throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
     const auto unit = book.parts[sectionIndex];
     const auto section = static_cast<size_t>(std::find(book.outlineUnits.begin(), book.outlineUnits.end(), unit) - book.outlineUnits.begin());
-    return SplitBook(book, {{section}, SplitContext::Parents, {}}, cancel);
+    return SplitBook(indexed, {{section}, SplitContext::Parents, {}}, cancel);
 }
 
 Result Split(const Source& source, const SplitSelection& selection, const Cancel& cancel)
 {
-    auto book = ReadBook(source, cancel, true);
-    return SplitBook(book, selection, cancel);
+    return SplitOperation(source, {selection}, cancel).BuildPart(0, cancel);
+}
+
+SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSelection> parts,
+    SplitLinkAction action, const Cancel& cancel, const OperationProgress& progress)
+{
+    if (parts.empty()) return {};
+    EnterPhase(OperationPhase::Analyze, progress, cancel);
+    const auto book = ReadBook(source, cancel, true);
+    EnterPhase(OperationPhase::Structure, progress, cancel);
+    std::set<size_t> styleUnits;
+    KeepStyledBinaries(book, styleUnits, cancel);
+    if (action == SplitLinkAction::Exclude) {
+        parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const SplitSelection& part) {
+            return !GetSplitScope(book, part, styleUnits, cancel).conflicts.empty();
+        }), parts.end());
+        return {std::move(parts), {}};
+    }
+    if (action == SplitLinkAction::Unlink) {
+        std::vector<std::wstring> descriptions;
+        for (auto& part : parts) {
+            part.unlink.clear();
+            const auto scope = GetSplitScope(book, part, styleUnits, cancel);
+            if (scope.conflicts.empty()) continue;
+            const auto title = SplitTitle(book.info, part);
+            for (const auto index : scope.conflicts) {
+                CheckCancelled(cancel);
+                const auto& link = book.links[index];
+                if (!CanUnlink(link))
+                    throw Error{EngineText(L"split_unlink_unsupported", L"This link cannot safely be removed: %s",
+                        SplitLinkDescription(book, title, link))};
+                part.unlink.push_back({index, String(link.element->xml)});
+                auto description = SplitLinkDescription(book, title, link);
+                if (const auto label = DisplayText(link.element); !label.empty()) description += L" «" + label + L"»";
+                descriptions.push_back(std::move(description));
+            }
+        }
+        return {std::move(parts), std::move(descriptions)};
+    }
+
+    const auto& outline = book.info.outline;
+    std::vector<size_t> owners(outline.size(), NoSection);
+    for (size_t part = 0; part < parts.size(); ++part)
+        for (const auto section : parts[part].sections) {
+            CheckCancelled(cancel);
+            if (section >= outline.size())
+                throw Error{EngineText(L"section_removed", L"The selected section no longer exists.")};
+            if (owners[section] != NoSection)
+                throw Error{EngineText(L"split_overlap", L"Select each section once and avoid selecting a section with one of its descendants.")};
+            owners[section] = part;
+        }
+    for (size_t section = 0; section < outline.size(); ++section) {
+        CheckCancelled(cancel);
+        const auto parent = outline[section].parent;
+        if (parent == NoSection || owners[parent] == NoSection) continue;
+        if (owners[section] != NoSection)
+            throw Error{EngineText(L"split_overlap", L"Select each section once and avoid selecting a section with one of its descendants.")};
+        owners[section] = owners[parent];
+    }
+
+    // Keep original part positions stable while finding transitive conflicts.
+    // Combining changes the scope and can expose additional retained links.
+    for (size_t part = 0; part < parts.size();) {
+        CheckCancelled(cancel);
+        if (parts[part].sections.empty()) {
+            ++part;
+            continue;
+        }
+        size_t linked = NoSection;
+        const auto scope = GetSplitScope(book, parts[part], styleUnits, cancel);
+        for (const auto index : scope.conflicts) {
+            const size_t other = owners[book.Target(book.links[index]).outline];
+            if (other != NoSection && other != part && parts[other].context == parts[part].context) {
+                linked = other;
+                break;
+            }
+        }
+        if (linked == NoSection) {
+            ++part;
+            continue;
+        }
+        const auto earlier = (std::min)(part, linked);
+        const auto later = (std::max)(part, linked);
+        auto& retained = parts[earlier];
+        auto& absorbed = parts[later];
+        if (retained.title.empty()) retained.title = SplitTitle(book.info, retained);
+        retained.sections.insert(retained.sections.end(), absorbed.sections.begin(), absorbed.sections.end());
+        std::sort(retained.sections.begin(), retained.sections.end());
+        absorbed.sections.clear();
+        for (auto& owner : owners) {
+            CheckCancelled(cancel);
+            if (owner == later) owner = earlier;
+        }
+        part = earlier;
+    }
+    parts.erase(std::remove_if(parts.begin(), parts.end(), [](const SplitSelection& part) {
+        return part.sections.empty();
+    }), parts.end());
+    return {std::move(parts), {}};
+}
+
+std::vector<SizedSplitPart> PlanSplitBySize(const Source& source, uint64_t targetBytes, const Cancel& cancel, SplitCoverMode cover,
+    const OperationProgress& progress)
+{
+    if (!targetBytes) throw _com_error(E_INVALIDARG);
+    EnterPhase(OperationPhase::Analyze, progress, cancel);
+    const auto book = ReadBook(source, cancel, true);
+    EnterPhase(OperationPhase::Structure, progress, cancel);
+    const auto count = book.parts.size();
+    std::vector<size_t> topSections;
+    topSections.reserve(count);
+    for (size_t index = 0; index < book.info.outline.size(); ++index)
+        if (book.info.outline[index].parent == NoSection) topSections.push_back(index);
+
+    std::set<size_t> styleUnits;
+    KeepStyledBinaries(book, styleUnits, cancel);
+    std::vector<size_t> sharedSeeds{0};
+    sharedSeeds.insert(sharedSeeds.end(), styleUnits.begin(), styleUnits.end());
+    const auto covers = cover == SplitCoverMode::FirstPart ? SplitCovers(book.description) : std::vector<Node>{};
+    const auto oldHistory = ResettableSplitHistory(book);
+    std::set<size_t> firstCoverUnits;
+    bool sharedNeedsMain = false;
+    const auto shared = CollectSplitUnits(book, sharedSeeds, cancel, [&](const Link& link) {
+        if (IsSplitHistoryLink(link, oldHistory)) return NoSection;
+        const auto unit = book.Target(link).unit;
+        if (IsSplitCoverLink(link, covers)) {
+            firstCoverUnits.insert(unit);
+            return NoSection;
+        }
+        if (book.units[unit].kind != Unit::MainSection) return unit;
+        sharedNeedsMain = true;
+        return NoSection;
+    });
+    std::vector<size_t> rangeEnd(count);
+    for (size_t index = 0; index < count; ++index) rangeEnd[index] = index;
+    // A reference from content included in every output forces one part. Other
+    // references forbid boundaries between the linked top-level sections.
+    if (sharedNeedsMain) rangeEnd.front() = count - 1;
+    std::vector<std::set<size_t>> footprints;
+    footprints.reserve(count);
+    for (size_t index = 0; index < count; ++index) {
+        footprints.push_back(CollectSplitUnits(book, {book.parts[index]}, cancel, [&](const Link& link) {
+            const auto target = book.Target(link).unit;
+            const auto& unit = book.units[target];
+            if (unit.kind != Unit::MainSection) return target;
+            const auto first = (std::min)(index, unit.sectionIndex);
+            rangeEnd[first] = (std::max)(rangeEnd[first], (std::max)(index, unit.sectionIndex));
+            return NoSection;
+        }, shared));
+    }
+
+    std::vector<uint64_t> unitBytes(book.units.size());
+    const auto weight = [&](size_t unit) {
+        CheckCancelled(cancel);
+        const auto& entry = book.units[unit];
+        auto& bytes = unitBytes[unit];
+        if (!bytes) {
+            if (entry.kind == Unit::AuxiliaryBody) bytes = SplitBodyBytes(entry.root, cancel);
+            else if (entry.kind == Unit::Binary) bytes = SplitBinaryBytes(entry.root, cancel);
+            else bytes = SerializedUtf8Bytes(entry.root);
+        }
+        return bytes;
+    };
+    uint64_t fixedBytes = SharedSplitBytes(book, cancel);
+    if (oldHistory) {
+        for (Node child = oldHistory->firstChild; child; child = child->nextSibling) {
+            CheckCancelled(cancel);
+            if (child->nodeType == MSXML2::NODE_ELEMENT) {
+                const auto bytes = SerializedUtf8Bytes(child);
+                fixedBytes -= (std::min)(fixedBytes, bytes);
+            }
+        }
+    }
+    fixedBytes += 80; // A new history entry and refreshed document metadata.
+    for (const auto unit : shared)
+        if (unit) fixedBytes += weight(unit);
+
+    uint64_t firstBytes = fixedBytes;
+    for (const auto& page : covers) {
+        const auto bytes = SerializedUtf8Bytes(page);
+        fixedBytes -= (std::min)(fixedBytes, bytes);
+    }
+    for (const auto unit : shared) firstCoverUnits.erase(unit);
+    for (const auto unit : firstCoverUnits) firstBytes += weight(unit);
+    std::vector<SizedSplitPart> parts;
+    SizedSplitPart current{{}, firstBytes, false};
+    std::set<size_t> inPart = std::move(firstCoverUnits);
+    const auto finish = [&] {
+        current.exceedsTarget = current.estimatedBytes > targetBytes;
+        parts.push_back(std::move(current));
+        current = {{}, fixedBytes, false};
+        current.selection.keepCover = cover == SplitCoverMode::EveryPart;
+        inPart.clear();
+    };
+    for (size_t first = 0; first < count;) {
+        CheckCancelled(cancel);
+        size_t last = rangeEnd[first];
+        std::set<size_t> block;
+        for (size_t index = first; index <= last; ++index) {
+            CheckCancelled(cancel);
+            last = (std::max)(last, rangeEnd[index]);
+            block.merge(footprints[index]);
+        }
+        uint64_t blockBytes = 0, addedBytes = 0;
+        for (const auto unit : block) {
+            const auto bytes = weight(unit);
+            blockBytes += bytes;
+            if (!inPart.count(unit)) addedBytes += bytes;
+        }
+        if (!current.selection.sections.empty() && current.estimatedBytes + addedBytes > targetBytes) {
+            finish();
+            addedBytes = blockBytes;
+        }
+        current.estimatedBytes += addedBytes;
+        inPart.merge(block);
+        current.selection.sections.insert(current.selection.sections.end(), topSections.begin() + first,
+            topSections.begin() + last + 1);
+        if (current.estimatedBytes > targetBytes) finish();
+        first = last + 1;
+    }
+    if (!current.selection.sections.empty()) finish();
+    return parts;
 }
 
 void Validate(const MSXML2::IXMLDOMDocument2Ptr& document, const std::wstring& schemaPath,

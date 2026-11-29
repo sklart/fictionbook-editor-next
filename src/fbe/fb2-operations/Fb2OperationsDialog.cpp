@@ -2,11 +2,13 @@
 #include "Fb2OperationsDialog.h"
 #include "Fb2Operations.h"
 #include "Fb2OperationOutput.h"
+#include "../ArchiveEntryPicker.h"
 #include "BackupFileCommit.h"
 #include "RuntimeLocalization.h"
 #include "ThemeManager.h"
 #include "UiMetrics.h"
 #include "apputils.h"
+#include "utils.h"
 #include "../../common/ExportFileTransaction.h"
 #include "../../common/ModernFileDialog.h"
 #include "../../common/RuntimeLocalizationCommon.h"
@@ -15,6 +17,8 @@
 #include <atomic>
 #include <climits>
 #include <filesystem>
+#include <initializer_list>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <numeric>
@@ -22,6 +26,8 @@
 #include <shellapi.h>
 #include <string_view>
 #include <thread>
+#include <type_traits>
+#include <variant>
 
 namespace Fb2Operations
 {
@@ -34,13 +40,18 @@ enum Control : int
     Progress, AnalyzeButton, RunButton, ReportButton, OpenButton,
     ProfileName, LoadProfile, SaveProfile, AddFolder, Recursive, ClearBooks, SortField, SortBooks,
     ToggleOutline, OutlineUp, OutlineDown, RenameWrapper, MergeLayoutField, EditMetadata,
-    SplitModeField, SplitDepthField, SplitContextField
+    SplitModeField, SplitDepthField, SplitContextField, CheckParts, SplitSizeLabel, SplitSizeField, SplitLinks,
+    SplitTitlePattern, SplitCoverField, ManageProfiles
 };
 
-enum class Phase : unsigned { Scan, Analyze, CheckTargets, Build, Write };
+using Phase = OperationPhase;
 enum class BookSort { FileName, Title, Author, Series, SeriesNumber };
-enum class SplitPickMode { Top, Depth, Manual, Groups };
+enum class SplitPickMode { Top, Depth, Manual, Groups, BySize };
+enum class ProfileLinks { Strict, Combine, Exclude, ReviewRemovals };
+enum SplitGroupCommand : UINT { AddGroup = 1, RenameGroup, DeleteGroup, AssignGroup, UnassignGroup,
+    GroupUp, GroupDown, CombineGroups, DivideGroup, FirstGroupTarget = 100 };
 constexpr UINT_PTR kPoll = 1;
+constexpr UINT_PTR kDragScroll = 2;
 constexpr size_t kMaxProfiles = 64;
 constexpr size_t kMaxPattern = 200;
 constexpr wchar_t kDefaultPattern[] = L"{n} - {title}";
@@ -75,9 +86,10 @@ bool WindowsEqual(const std::wstring& left, const std::wstring& right)
     return ::CompareStringOrdinal(left.c_str(), -1, right.c_str(), -1, TRUE) == CSTR_EQUAL;
 }
 
-bool IsFb2Path(std::wstring_view path)
+bool IsFb2Path(const std::wstring& path)
 {
-    return path.size() >= 4 && ::CompareStringOrdinal(path.data() + path.size() - 4, 4, L".fb2", 4, TRUE) == CSTR_EQUAL;
+    return IsFb2Zip(path) ||
+        (path.size() >= 4 && ::CompareStringOrdinal(path.data() + path.size() - 4, 4, L".fb2", 4, TRUE) == CSTR_EQUAL);
 }
 
 bool BookTextLess(const std::wstring& left, const std::wstring& right)
@@ -117,7 +129,7 @@ struct SeriesInteger
 };
 
 void DiscoverFb2Files(const std::wstring& folder, bool recursive, const Cancel& cancel,
-    std::vector<std::wstring>& paths, std::vector<std::wstring>& unreadable)
+    std::vector<std::wstring>& paths, std::vector<std::wstring>& unreadable, const std::wstring& excludedFolder = {})
 {
     namespace fs = std::filesystem;
     std::vector<fs::path> pending{folder};
@@ -125,6 +137,7 @@ void DiscoverFb2Files(const std::wstring& folder, bool recursive, const Cancel& 
     {
         const fs::path directory = std::move(pending.back());
         pending.pop_back();
+        if (!excludedFolder.empty() && WindowsEqual(directory.native(), excludedFolder)) continue;
         std::error_code error;
         for (fs::directory_iterator item(directory, error), end; item != end && !cancel(); item.increment(error))
         {
@@ -178,13 +191,30 @@ bool IsReserved(const std::wstring& name)
     return (stem[3] >= L'1' && stem[3] <= L'9') || stem[3] == L'\u00B9' || stem[3] == L'\u00B2' || stem[3] == L'\u00B3';
 }
 
-std::wstring FileStem(const std::wstring& value)
+constexpr size_t kMaxFileStem = 140;
+constexpr std::wstring_view kFb2Extension = L".fb2";
+
+std::wstring_view Fb2Extension(const std::wstring& name)
 {
+    return IsFb2Zip(name) ? L".fb2.zip" : L".fb2";
+}
+
+std::wstring WithFb2Extension(std::wstring name, bool zip)
+{
+    if (IsFb2Path(name)) name.resize(name.size() - Fb2Extension(name).size());
+    else if (zip && name.size() >= 4 && WindowsEqual(name.substr(name.size() - 4), L".zip"))
+        name.resize(name.size() - 4);
+    return name + (zip ? L".fb2.zip" : L".fb2");
+}
+
+std::wstring FileStem(std::wstring_view value, size_t capacity = kMaxFileStem)
+{
+    if (!capacity) return {};
     std::wstring result;
     const std::wstring invalid = L"<>:\"/\\|?*";
     for (wchar_t ch : value)
     {
-        if (result.size() == 140) break;
+        if (result.size() == capacity) break;
         result += ch < 32 || invalid.find(ch) != std::wstring::npos ? L'_' : ch;
     }
     // Truncation can land between the two UTF-16 code units of a character.
@@ -192,45 +222,93 @@ std::wstring FileStem(const std::wstring& value)
     while (!result.empty() && (result.back() == L'.' || result.back() == L' ')) result.pop_back();
     const size_t start = result.find_first_not_of(L' ');
     if (start != std::wstring::npos && start > 0) result.erase(0, start);
-    if (result.empty()) result = L"FB2";
-    if (IsReserved(result)) result.insert(result.begin(), L'_');
+    if (result.empty()) result.assign(std::wstring_view(L"FB2").substr(0, capacity));
+    if (IsReserved(result)) {
+        if (result.size() == capacity) result.pop_back();
+        result.insert(result.begin(), L'_');
+    }
     return result;
 }
 
-std::wstring ExpandName(std::wstring pattern, size_t index, const std::wstring& title)
+struct SplitNames
 {
-    if (pattern.size() >= 4 && WindowsEqual(pattern.substr(pattern.size() - 4), L".fb2"))
-        pattern.resize(pattern.size() - 4);
+    const BookInfo& book;
+    std::wstring_view sectionTitle, title;
+    size_t originalNumber, partNumber;
+};
+
+std::wstring ExpandSplitTemplate(std::wstring_view pattern, const SplitNames& values)
+{
     std::wstring name;
     for (size_t position = 0; position < pattern.size();)
     {
-        if (pattern.compare(position, 3, L"{n}") == 0)
+        if (pattern[position] != L'{')
         {
-            name += std::to_wstring(index + 1);
-            position += 3;
-        }
-        else if (pattern.compare(position, 7, L"{title}") == 0)
-        {
-            name += title;
-            position += 7;
-        }
-        else
             name += pattern[position++];
+            continue;
+        }
+        const auto end = pattern.find(L'}', position + 1);
+        if (end == std::wstring_view::npos) {
+            name.append(pattern.substr(position));
+            break;
+        }
+        const auto token = pattern.substr(position + 1, end - position - 1);
+        if (token == L"n") name += std::to_wstring(values.originalNumber);
+        else if (token == L"part" || token == L"number") name += std::to_wstring(values.partNumber);
+        else if (token == L"title") name += values.title;
+        else if (token == L"section-title") name += values.sectionTitle;
+        else if (token == L"book-title") name += values.book.title;
+        else if (token == L"author") name += values.book.author;
+        else if (token == L"series") name += values.book.series;
+        else if (token == L"series-number") name += values.book.seriesNumber;
+        else if (token.size() == 9 && token.substr(0, 8) == L"number:0" && token.back() >= L'1' && token.back() <= L'9')
+        {
+            const auto number = std::to_wstring(values.partNumber);
+            const auto width = static_cast<size_t>(token.back() - L'0');
+            if (width > number.size()) name.append(width - number.size(), L'0');
+            name += number;
+        }
+        else name.append(pattern.substr(position, end - position + 1));
+        position = end + 1;
     }
-    return FileStem(name);
+    return name;
 }
 
-std::wstring UniqueFileName(const std::wstring& stem, OutputNames& names)
+std::wstring ExpandName(std::wstring pattern, const SplitNames& values)
 {
-    std::wstring name = stem + L".fb2";
+    if (IsFb2Path(pattern)) pattern.resize(pattern.size() - Fb2Extension(pattern).size());
+    return ExpandSplitTemplate(pattern, values);
+}
+
+size_t OutputNameCapacity(const std::wstring& directory)
+{
+    if (directory.empty()) return MAX_PATH - 1;
+    wchar_t absolute[MAX_PATH]{};
+    const DWORD length = ::GetFullPathNameW(Join(directory, L"a").c_str(), _countof(absolute), absolute, nullptr);
+    // Publication also needs a temporary filename in the same directory.
+    constexpr size_t maxStagingDirectory = MAX_PATH - 14;
+    return length && length - 1 <= maxStagingDirectory ? _countof(absolute) - length : 0;
+}
+
+std::wstring UniqueFileName(const std::wstring& stem, OutputNames& names, size_t capacity = MAX_PATH - 1,
+    std::wstring_view extension = kFb2Extension)
+{
+    if (capacity <= extension.size()) return {};
+    const size_t stemCapacity = capacity - extension.size();
+    const auto limitedStem = FileStem(stem, (std::min)(kMaxFileStem, stemCapacity));
+    auto name = limitedStem;
+    name.append(extension);
     const auto first = names.emplace(name, 2);
     if (first.second) return name;
     auto& suffix = first.first->second;
-    do
+    for (;;)
     {
-        name = stem + L" (" + std::to_wstring(suffix++) + L").fb2";
-    } while (!names.emplace(name, 2).second);
-    return name;
+        const auto ending = L" (" + std::to_wstring(suffix++) + L")";
+        if (ending.size() >= stemCapacity) return {};
+        name = FileStem(stem, (std::min)(kMaxFileStem, stemCapacity - ending.size())) + ending;
+        name.append(extension);
+        if (names.emplace(name, 2).second) return name;
+    }
 }
 
 std::wstring AbsolutePath(const std::wstring& path)
@@ -284,9 +362,26 @@ void WriteText(const std::wstring& path, const std::wstring& text, bool overwrit
 
 struct Profile
 {
-    std::wstring name, pattern, folder;
+    std::wstring name, pattern, folder, titlePattern;
     bool split = false;
-    bool keepLinks = true;
+    std::optional<BookSort> sort;
+    MergeLayout mergeLayout = MergeLayout::BookSections;
+    MergeMetadataOptions metadata;
+    CoverMode mergeCover = CoverMode::Primary;
+    OtherCoverMode otherCovers = OtherCoverMode::Insert;
+    StylesheetPolicy styles = StylesheetPolicy::StopOnConflict;
+    bool deduplicate = false;
+    SplitPickMode splitMode = SplitPickMode::Top;
+    SplitContext splitContext = SplitContext::Parents;
+    SplitCoverMode splitCover = SplitCoverMode::EveryPart;
+    unsigned depth = 1, sizeMiB = 10;
+    ProfileLinks links = ProfileLinks::Strict;
+    bool confirmOverwrite = true;
+};
+
+constexpr size_t kProfileStoreLimit = 256 * 1024;
+constexpr std::array<LPCWSTR, MetadataFieldCount> kProfileMetadataKeys = {
+    L"title", L"authors", L"genres", L"language", L"keywords", L"series", nullptr, nullptr, L"publication"
 };
 
 bool Take(const std::wstring& json, size_t& start, wchar_t token)
@@ -297,12 +392,16 @@ bool Take(const std::wstring& json, size_t& start, wchar_t token)
     return true;
 }
 
-bool ProfileString(const std::wstring& json, size_t& start, LPCWSTR field, std::wstring& result, size_t limit)
+bool ProfileNumber(const std::wstring& json, size_t& start, unsigned& number)
 {
-    std::wstring name;
-    return FbeRuntimeLocalization::JsonParseString(json, start, name) && name == field
-        && Take(json, start, L':') && FbeRuntimeLocalization::JsonParseString(json, start, result)
-        && result.find(L'\0') == std::wstring::npos && result.size() <= limit;
+    FbeRuntimeLocalization::JsonSkipWhitespace(json, start);
+    const auto first = start;
+    number = 0;
+    while (start < json.size() && json[start] >= L'0' && json[start] <= L'9') {
+        if (start - first == 6 || (start > first && json[first] == L'0')) return false;
+        number = number * 10 + static_cast<unsigned>(json[start++] - L'0');
+    }
+    return start != first;
 }
 
 std::wstring Quote(const std::wstring& value)
@@ -322,44 +421,107 @@ std::wstring Quote(const std::wstring& value)
     return result + L'"';
 }
 
+using ProfileFields = std::map<std::wstring, std::variant<std::wstring, unsigned>>;
+
+bool ReadProfileFields(const std::wstring& json, size_t& cursor, ProfileFields& fields)
+{
+    if (!Take(json, cursor, L'{')) return false;
+    do
+    {
+        std::wstring key, value;
+        if (!FbeRuntimeLocalization::JsonParseString(json, cursor, key) || !Take(json, cursor, L':')) return false;
+        FbeRuntimeLocalization::JsonSkipWhitespace(json, cursor);
+        if (cursor < json.size() && json[cursor] == L'"') {
+            if (!FbeRuntimeLocalization::JsonParseString(json, cursor, value) || value.find(L'\0') != std::wstring::npos ||
+                !fields.emplace(key, std::move(value)).second) return false;
+        } else {
+            unsigned number = 0;
+            if (!ProfileNumber(json, cursor, number) || !fields.emplace(key, number).second) return false;
+        }
+    } while (Take(json, cursor, L','));
+    return Take(json, cursor, L'}');
+}
+
+bool DecodeProfile(const ProfileFields& fields, unsigned version, Profile& profile)
+{
+    const auto string = [&](LPCWSTR key, std::wstring& result, size_t limit, bool required = true) {
+        const auto pos = fields.find(key);
+        if (pos == fields.end()) return !required;
+        const auto* value = std::get_if<std::wstring>(&pos->second);
+        if (!value || value->size() > limit) return false;
+        result = *value;
+        return true;
+    };
+    const auto option = [&](LPCWSTR key, auto& result, unsigned max) {
+        const auto pos = fields.find(key);
+        if (pos == fields.end()) return false;
+        const auto* value = std::get_if<unsigned>(&pos->second);
+        if (!value || *value > max) return false;
+        result = static_cast<std::decay_t<decltype(result)>>(*value);
+        return true;
+    };
+    std::wstring mode;
+    if (!string(L"name", profile.name, 80) || profile.name.empty() ||
+        !string(L"mode", mode, 5) || (mode != L"merge" && mode != L"split") ||
+        !string(L"folder", profile.folder, MAX_PATH) || !string(L"pattern", profile.pattern, kMaxPattern)) return false;
+    profile.split = mode == L"split";
+    if (version == 1) {
+        std::wstring links;
+        return string(L"links", links, 8) && (links == L"strict" || links == L"relative");
+    }
+    unsigned sort = 0;
+    if (!string(L"titlePattern", profile.titlePattern, kMaxPattern) || !option(L"sort", sort, 5) ||
+        !option(L"mergeLayout", profile.mergeLayout, 2) || !option(L"annotation", profile.metadata.annotation, 3) ||
+        !option(L"mergeCover", profile.mergeCover, 3) || !option(L"otherCovers", profile.otherCovers, 2) ||
+        !option(L"styles", profile.styles, 3) || !option(L"deduplicate", profile.deduplicate, 1) ||
+        !option(L"splitMode", profile.splitMode, 4) || !option(L"splitContext", profile.splitContext, 3) ||
+        !option(L"splitCover", profile.splitCover, 1) || !option(L"depth", profile.depth, 999999) || !profile.depth ||
+        !option(L"sizeMiB", profile.sizeMiB, 999999) || !profile.sizeMiB ||
+        !option(L"links", profile.links, 3) || !option(L"confirmOverwrite", profile.confirmOverwrite, 1)) return false;
+    if (sort) profile.sort = static_cast<BookSort>(sort - 1);
+    for (size_t index = 0; index < kProfileMetadataKeys.size(); ++index) {
+        const auto key = kProfileMetadataKeys[index];
+        if (!key || !fields.count(key)) continue;
+        std::wstring value;
+        if (!string(key, value, kProfileStoreLimit)) return false;
+        profile.metadata.edits[index] = std::move(value);
+    }
+    return true;
+}
+
 bool ParseProfiles(const std::wstring& revision, std::vector<Profile>& profiles)
 {
     profiles.clear();
-    if (revision.size() > 256 * 1024) return false;
+    if (revision.size() > kProfileStoreLimit) return false;
     size_t cursor = 0;
+    unsigned version = 0;
     std::wstring field;
     if (!Take(revision, cursor, L'{') ||
         !FbeRuntimeLocalization::JsonParseString(revision, cursor, field) || field != L"schemaVersion" ||
-        !Take(revision, cursor, L':') || !Take(revision, cursor, L'1') || !Take(revision, cursor, L',') ||
+        !Take(revision, cursor, L':') || !ProfileNumber(revision, cursor, version) || (version != 1 && version != 2) || !Take(revision, cursor, L',') ||
         !FbeRuntimeLocalization::JsonParseString(revision, cursor, field) || field != L"profiles" ||
         !Take(revision, cursor, L':') || !Take(revision, cursor, L'['))
         return false;
+    std::vector<Profile> parsed;
     if (!Take(revision, cursor, L']'))
     {
         do
         {
             Profile profile;
-            std::wstring mode, links;
-            if (profiles.size() == kMaxProfiles || !Take(revision, cursor, L'{') ||
-                !ProfileString(revision, cursor, L"name", profile.name, 80) || profile.name.empty() ||
-                !Take(revision, cursor, L',') || !ProfileString(revision, cursor, L"mode", mode, 5) ||
-                !Take(revision, cursor, L',') || !ProfileString(revision, cursor, L"folder", profile.folder, MAX_PATH) ||
-                !Take(revision, cursor, L',') || !ProfileString(revision, cursor, L"pattern", profile.pattern, kMaxPattern) ||
-                !Take(revision, cursor, L',') || !ProfileString(revision, cursor, L"links", links, 8) ||
-                !Take(revision, cursor, L'}') || (mode != L"merge" && mode != L"split") ||
-                (links != L"strict" && links != L"relative"))
+            ProfileFields fields;
+            if (parsed.size() == kMaxProfiles || !ReadProfileFields(revision, cursor, fields) || !DecodeProfile(fields, version, profile))
                 return false;
-            profile.split = mode == L"split";
-            profile.keepLinks = links == L"strict";
-            for (const auto& existing : profiles)
+            for (const auto& existing : parsed)
                 if (existing.split == profile.split && WindowsEqual(existing.name, profile.name)) return false;
-            profiles.push_back(std::move(profile));
+            parsed.push_back(std::move(profile));
         } while (Take(revision, cursor, L','));
         if (!Take(revision, cursor, L']')) return false;
     }
     if (!Take(revision, cursor, L'}')) return false;
     FbeRuntimeLocalization::JsonSkipWhitespace(revision, cursor);
-    return cursor == revision.size();
+    if (cursor != revision.size()) return false;
+    profiles = std::move(parsed);
+    return true;
 }
 
 bool ReadProfiles(const std::wstring& path, std::vector<Profile>& profiles, std::wstring& revision)
@@ -376,7 +538,7 @@ bool ReadProfiles(const std::wstring& path, std::vector<Profile>& profiles, std:
 
 std::wstring SerializeProfiles(const std::vector<Profile>& profiles)
 {
-    std::wstring document = L"{\"schemaVersion\":1,\"profiles\":[";
+    std::wstring document = L"{\"schemaVersion\":2,\"profiles\":[";
     bool first = true;
     for (const auto& profile : profiles)
     {
@@ -385,7 +547,28 @@ std::wstring SerializeProfiles(const std::vector<Profile>& profiles)
         document += L"\n{\"name\":" + Quote(profile.name) + L",\"mode\":" +
             Quote(profile.split ? L"split" : L"merge") + L",\"folder\":" +
             Quote(profile.folder) + L",\"pattern\":" + Quote(profile.pattern) +
-            L",\"links\":" + Quote(profile.keepLinks ? L"strict" : L"relative") + L'}';
+            L",\"titlePattern\":" + Quote(profile.titlePattern);
+        const auto option = [&](LPCWSTR key, auto value) {
+            document += L"," + Quote(key) + L":" + std::to_wstring(static_cast<unsigned>(value));
+        };
+        option(L"sort", profile.sort ? static_cast<unsigned>(*profile.sort) + 1 : 0);
+        option(L"mergeLayout", profile.mergeLayout);
+        option(L"annotation", profile.metadata.annotation);
+        option(L"mergeCover", profile.mergeCover);
+        option(L"otherCovers", profile.otherCovers);
+        option(L"styles", profile.styles);
+        option(L"deduplicate", profile.deduplicate);
+        option(L"splitMode", profile.splitMode);
+        option(L"splitContext", profile.splitContext);
+        option(L"splitCover", profile.splitCover);
+        option(L"depth", profile.depth);
+        option(L"sizeMiB", profile.sizeMiB);
+        option(L"links", profile.links);
+        option(L"confirmOverwrite", profile.confirmOverwrite);
+        for (size_t index = 0; index < kProfileMetadataKeys.size(); ++index)
+            if (kProfileMetadataKeys[index] && profile.metadata.edits[index])
+                document += L"," + Quote(kProfileMetadataKeys[index]) + L":" + Quote(*profile.metadata.edits[index]);
+        document += L'}';
     }
     return document + L"\n]}\n";
 }
@@ -395,6 +578,24 @@ struct Output
     std::wstring path;
     bool overwrite = false;
     SplitSelection splitSelection;
+    uint64_t estimatedBytes{};
+    bool exceedsTarget{};
+};
+
+std::vector<SplitSelection> TakeSplitSelections(std::vector<Output>& outputs)
+{
+    std::vector<SplitSelection> selections;
+    selections.reserve(outputs.size());
+    for (auto& output : outputs) selections.push_back(std::move(output.splitSelection));
+    return selections;
+}
+
+struct CheckedPart
+{
+    size_t sections{}, notes{}, images{};
+    int bytes{};
+    std::wstring error;
+    std::vector<std::wstring> warnings;
 };
 
 struct SourceRevision
@@ -430,6 +631,369 @@ struct SourceGuard
     }
 };
 
+enum class BatchGrouping { Folder, Series, Separate };
+enum class BatchStatus { Ready, Blocked, Done, Failed, Cancelled, NotRun };
+
+struct BatchJob
+{
+    std::wstring name, detail;
+    std::vector<Source> inputs;
+    std::vector<SourceRevision> revisions;
+    MergePlan merge;
+    std::vector<Output> outputs;
+    std::vector<std::wstring> published, warnings;
+    BatchStatus status = BatchStatus::Ready;
+};
+
+struct BatchInput
+{
+    Source source;
+    SourceRevision revision;
+    BookInfo book;
+};
+
+void ExecuteBatchJob(BatchJob& job, const std::wstring& schema, bool split, const Cancel& cancel,
+    const std::atomic_bool& cancelled, const OperationProgress& progress, bool publish);
+
+std::vector<Output> BatchSplitOutputs(const BatchInput& input, const Profile& profile, const std::wstring& folder,
+    OutputNames& names, const Cancel& cancel)
+{
+    std::vector<SplitSelection> selections;
+    std::vector<SizedSplitPart> sized;
+    std::map<size_t, size_t> ordinals;
+    if (profile.splitMode == SplitPickMode::BySize) {
+        sized = PlanSplitBySize(input.source, uint64_t{profile.sizeMiB} * 1024 * 1024, cancel, profile.splitCover);
+        for (const auto& part : sized) selections.push_back(part.selection);
+    } else {
+        if (profile.splitMode != SplitPickMode::Top && profile.splitMode != SplitPickMode::Depth)
+            throw Error{Tr(L"batch_split_mode", L"Batch splitting needs top-level, depth or size settings.")};
+        const size_t depth = profile.splitMode == SplitPickMode::Depth ? profile.depth : 1;
+        for (size_t index = 0; index < input.book.outline.size(); ++index) {
+            if (cancel()) throw _com_error(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+            if (input.book.outline[index].depth == depth) {
+                ordinals.emplace(index, selections.size() + 1);
+                selections.push_back({{index}, profile.splitContext, {}, {}, profile.splitCover == SplitCoverMode::EveryPart || selections.empty()});
+            }
+        }
+        if (profile.links == ProfileLinks::Combine || profile.links == ProfileLinks::Exclude)
+            selections = AdjustSplitLinks(input.source, std::move(selections),
+                profile.links == ProfileLinks::Combine ? SplitLinkAction::Combine : SplitLinkAction::Exclude, cancel).parts;
+    }
+    if (selections.empty()) throw Error{Tr(L"batch_no_parts", L"The selected rules produced no parts.")};
+    const auto capacity = OutputNameCapacity(folder);
+    std::vector<Output> outputs;
+    for (size_t index = 0; index < selections.size(); ++index) {
+        auto& part = selections[index];
+        const auto section = SplitTitle(input.book, part);
+        const auto original = sized.empty() ? ordinals.at(part.sections.front()) : index + 1;
+        SplitNames values{input.book, section, section, original, index + 1};
+        CString title(ExpandSplitTemplate(profile.titlePattern, values).c_str());
+        title.Trim();
+        part.title = title.IsEmpty() ? section : std::wstring(title.GetString());
+        part.keepCover = profile.splitCover == SplitCoverMode::EveryPart || index == 0;
+        values.title = part.title;
+        const auto name = UniqueFileName(ExpandName(profile.pattern.empty() ? kDefaultPattern : profile.pattern, values),
+            names, capacity, Fb2Extension(profile.pattern));
+        if (name.empty()) throw Error{Tr(L"destination_path", L"The destination path is invalid or too long.")};
+        Output output{Join(folder, name), false, std::move(part)};
+        if (!sized.empty()) {
+            output.estimatedBytes = sized[index].estimatedBytes;
+            output.exceedsTarget = sized[index].exceedsTarget;
+        }
+        outputs.push_back(std::move(output));
+    }
+    return outputs;
+}
+
+bool BatchInputLess(const BatchInput& left, const BatchInput& right, BookSort sort)
+{
+    switch (sort) {
+    case BookSort::FileName: return BookTextLess(Leaf(left.source.path), Leaf(right.source.path));
+    case BookSort::Title: return BookTextLess(left.book.title, right.book.title);
+    case BookSort::Author: return BookTextLess(left.book.author, right.book.author);
+    case BookSort::Series: return BookTextLess(left.book.series, right.book.series);
+    case BookSort::SeriesNumber: return SeriesInteger(left.book.seriesNumber) < SeriesInteger(right.book.seriesNumber);
+    }
+    return false;
+}
+
+std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wstring& destination, const std::wstring& schema,
+    const Profile& profile, BatchGrouping grouping, const Cancel& cancel, const std::atomic_bool& cancelled,
+    const OperationProgress& progress)
+{
+    progress(Phase::Scan);
+    std::vector<std::wstring> paths, unreadable;
+    const auto normalized = [](const std::wstring& folder) {
+        auto path = AbsolutePath(folder);
+        const auto driveRoot = std::filesystem::path(path).root_path().native().size();
+        while (path.size() > driveRoot && (path.back() == L'\\' || path.back() == L'/')) path.pop_back();
+        return path;
+    };
+    const auto sourceRoot = normalized(sourceFolder);
+    const auto outputRoot = normalized(destination);
+    DiscoverFb2Files(sourceRoot, true, cancel, paths, unreadable, WindowsEqual(sourceRoot, outputRoot) ? L"" : outputRoot);
+    progress(Phase::Analyze);
+    std::vector<BatchJob> jobs;
+    for (const auto& path : unreadable) {
+        BatchJob problem;
+        problem.name = path;
+        problem.status = BatchStatus::Blocked;
+        problem.detail = Tr(L"source_unreadable", L"Could not read");
+        jobs.push_back(std::move(problem));
+    }
+    std::map<std::wstring, std::vector<BatchInput>, FileNameLess> groups;
+    std::vector<Source> sources;
+    for (auto& path : paths) {
+        if (cancel()) return {};
+        if (IsFb2Zip(path)) {
+            try {
+                auto entries = ListZipSources(path, cancel);
+                sources.insert(sources.end(), std::make_move_iterator(entries.begin()), std::make_move_iterator(entries.end()));
+                continue;
+            } catch (const Error&) {}
+        }
+        sources.push_back({std::move(path), {}});
+    }
+    for (auto& source : sources) {
+        if (cancel()) return {};
+        BatchInput input;
+        input.source = std::move(source);
+        try {
+            const SourceGuard guard(input.source);
+            input.revision = guard.revision;
+            input.book = Analyze(input.source, cancel);
+        } catch (const Error& error) { input.book.error = error.message; }
+        catch (const _com_error& error) { input.book.error = ComError(error); }
+        if (cancel()) return {};
+        if (grouping == BatchGrouping::Series && input.book.series.empty()) {
+            BatchJob problem;
+            problem.name = Leaf(input.source.path);
+            problem.inputs.push_back(std::move(input.source));
+            problem.status = BatchStatus::Blocked;
+            problem.detail = input.book.error.empty() ? Tr(L"batch_no_series", L"This book has no series.") : input.book.error;
+            jobs.push_back(std::move(problem));
+        } else {
+            auto key = grouping == BatchGrouping::Series ? input.book.series :
+                grouping == BatchGrouping::Folder ? std::filesystem::path(input.source.path).parent_path().native() :
+                input.source.path;
+            if (grouping == BatchGrouping::Separate && input.source.archiveEntry)
+                key += L"\t" + std::to_wstring(input.source.archiveEntry->occurrence);
+            groups[key].push_back(std::move(input));
+        }
+    }
+    progress(Phase::Structure);
+    OutputNames names;
+    for (auto& [key, members] : groups) {
+        if (cancel()) return {};
+        BatchJob job;
+        job.name = grouping == BatchGrouping::Series ? key :
+            grouping == BatchGrouping::Separate ? Leaf(members.front().source.path) : Leaf(key);
+        if (grouping == BatchGrouping::Separate && members.front().source.archiveEntry)
+            job.name += L" [" + std::wstring(members.front().source.archiveEntry->path.GetString()) + L"]";
+        if (job.name.empty()) job.name = key;
+        if (profile.sort || grouping == BatchGrouping::Series) {
+            const auto sort = profile.sort.value_or(BookSort::SeriesNumber);
+            std::stable_sort(members.begin(), members.end(), [&](const auto& left, const auto& right) {
+                return BatchInputLess(left, right, sort);
+            });
+        }
+        try {
+            for (const auto& input : members) {
+                job.inputs.push_back(input.source);
+                job.revisions.push_back(input.revision);
+                for (const auto& warning : input.book.warnings) job.warnings.push_back(Leaf(input.source.path) + L" — " + warning);
+                if (!input.book.error.empty()) {
+                    if (!job.detail.empty()) job.detail += L"\r\n";
+                    job.detail += Leaf(input.source.path) + L" — " + input.book.error;
+                }
+            }
+            if (!job.detail.empty()) throw Error{job.detail};
+            if (profile.split) job.outputs = BatchSplitOutputs(members.front(), profile, outputRoot, names, cancel);
+            else {
+                if (members.size() < 2) throw Error{Tr(L"batch_merge_count", L"Each merge job needs at least two books.")};
+                auto& plan = job.merge;
+                plan.layout = profile.mergeLayout;
+                plan.metadata = profile.metadata;
+                plan.cover.mode = profile.mergeCover;
+                plan.cover.otherCovers = profile.otherCovers;
+                plan.styles.policy = profile.styles;
+                plan.deduplicateBinaries = profile.deduplicate;
+                for (size_t index = 0; index < members.size(); ++index) {
+                    MergeBookSelection selected{index, {}, {}, {}};
+                    selected.sections.resize(members[index].book.outline.size());
+                    std::iota(selected.sections.begin(), selected.sections.end(), size_t{0});
+                    plan.books.push_back(std::move(selected));
+                    if (index != 0 && members[index].book.hasCover && plan.cover.source == NoSection)
+                        plan.cover.source = index;
+                }
+                plan.styles.source = 1;
+                const auto& title = plan.metadata.edits[static_cast<size_t>(MetadataField::Title)];
+                const auto name = UniqueFileName(title && !title->empty() ? *title : job.name, names,
+                    OutputNameCapacity(outputRoot), Fb2Extension(profile.pattern));
+                if (name.empty()) throw Error{Tr(L"destination_path", L"The destination path is invalid or too long.")};
+                job.outputs.push_back({Join(outputRoot, name), false, {}});
+            }
+            for (const auto& output : job.outputs) CheckOutputTarget(output.path, job.inputs, false);
+            ExecuteBatchJob(job, schema, profile.split, cancel, cancelled, progress, false);
+        } catch (const Error& error) {
+            job.status = BatchStatus::Blocked;
+            job.detail = error.message;
+        } catch (const _com_error& error) {
+            job.status = BatchStatus::Blocked;
+            job.detail = ComError(error);
+        }
+        jobs.push_back(std::move(job));
+    }
+    return jobs;
+}
+
+void ExecuteBatchJob(BatchJob& job, const std::wstring& schema, bool split, const Cancel& cancel,
+    const std::atomic_bool& cancelled, const OperationProgress& progress, bool publish)
+{
+    progress(Phase::Analyze);
+    std::vector<std::unique_ptr<SourceGuard>> guards;
+    for (size_t index = 0; index < job.inputs.size(); ++index) {
+        if (cancel()) throw _com_error(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+        auto guard = std::make_unique<SourceGuard>(job.inputs[index]);
+        if (!(guard->revision == job.revisions[index]))
+            throw Error{Leaf(job.inputs[index].path) + L" — " + Tr(L"source_changed", L"The source changed after analysis. Analyze it again.")};
+        guards.push_back(std::move(guard));
+    }
+    std::unique_ptr<SplitOperation> operation;
+    if (split) {
+        std::vector<SplitSelection> selections;
+        for (const auto& output : job.outputs) selections.push_back(output.splitSelection);
+        operation = std::make_unique<SplitOperation>(job.inputs.front(), std::move(selections), cancel);
+    }
+    std::vector<std::unique_ptr<StagedOutput>> staged;
+    for (size_t index = 0; index < job.outputs.size(); ++index) {
+        const auto& output = job.outputs[index];
+        const auto part = split ? operation->BuildPart(index, cancel, progress) : Merge(job.inputs, 0, cancel, {}, &job.merge, progress);
+        if (!publish) {
+            progress(Phase::Validate);
+            Validate(part.document, schema, cancel);
+            std::vector<std::wstring> warnings;
+            ValidateSemantics(part.document, cancel, warnings, &cancelled);
+            continue;
+        }
+        job.warnings.insert(job.warnings.end(), part.warnings.begin(), part.warnings.end());
+        if (output.exceedsTarget)
+            job.warnings.push_back(Leaf(output.path) + L" — " + Tr(L"split_size_exceeded", L"This part exceeds the target size. Its sections and dependencies must stay together."));
+        staged.push_back(std::make_unique<StagedOutput>(part, output.path, job.inputs, schema, false, cancel,
+            &job.warnings, &cancelled, progress));
+    }
+    if (!publish) return;
+    operation.reset();
+    progress(Phase::Publish);
+    job.published.reserve(staged.size());
+    for (size_t index = 0; index < staged.size(); ++index) {
+        auto path = job.outputs[index].path;
+        staged[index]->Commit(cancel);
+        job.published.push_back(std::move(path));
+    }
+    job.status = BatchStatus::Done;
+}
+
+std::wstring BatchReport(const std::vector<BatchJob>& jobs)
+{
+    std::wstring report;
+    for (const auto& job : jobs) {
+        if (!report.empty()) report += L"\r\n";
+        std::wstring state;
+        switch (job.status) {
+        case BatchStatus::Ready: state = Tr(L"batch_ready", L"Ready"); break;
+        case BatchStatus::Blocked: state = Tr(L"batch_blocked", L"Blocked in preview"); break;
+        case BatchStatus::Done: state = Tr(L"batch_done", L"Completed"); break;
+        case BatchStatus::Failed: state = Tr(L"failed", L"The operation could not be completed."); break;
+        case BatchStatus::Cancelled: state = Tr(L"cancelled", L"Operation cancelled."); break;
+        case BatchStatus::NotRun: state = Tr(L"batch_not_run", L"Not run"); break;
+        }
+        report += job.name + L" — " + state + L"\r\n";
+        for (const auto& input : job.inputs) {
+            report += L"  " + input.path;
+            if (input.archiveEntry) report += L" [" + std::wstring(input.archiveEntry->path.GetString()) + L"]";
+            report += L"\r\n";
+        }
+        for (size_t index = 0; index < job.outputs.size(); ++index) {
+            const auto& output = job.outputs[index];
+            const auto label = job.status == BatchStatus::Ready ? Tr(L"batch_output", L"Planned output") :
+                index < job.published.size() ? Tr(L"published_files", L"Published files") :
+                Tr(L"unpublished_files", L"Unpublished files");
+            report += L"  " + label + L" — " + output.path;
+            if (output.estimatedBytes)
+                report += L" · " + Tr(L"split_size_estimate", L"Estimated size (UTF-8 bytes)") + L" " + std::to_wstring(output.estimatedBytes);
+            if (output.exceedsTarget)
+                report += L" — " + Tr(L"split_size_exceeded", L"This part exceeds the target size. Its sections and dependencies must stay together.");
+            report += L"\r\n";
+        }
+        if (!job.detail.empty()) report += job.detail + L"\r\n";
+        for (const auto& warning : job.warnings) report += warning + L"\r\n";
+    }
+    return report;
+}
+
+const Profile& BatchProfile(const std::vector<Profile>& profiles, const std::wstring& name, bool split)
+{
+    const auto selected = std::find_if(profiles.begin(), profiles.end(), [&](const Profile& profile) {
+        return profile.split == split && WindowsEqual(profile.name, name);
+    });
+    if (selected == profiles.end()) throw Error{Tr(L"choose_profile", L"Choose a saved profile.")};
+    if (!split && selected->mergeCover == CoverMode::External)
+        throw Error{Tr(L"batch_external_cover", L"Choose a batch profile that uses a cover from the input books or omits the cover.")};
+    if (split && (selected->splitMode == SplitPickMode::Manual || selected->splitMode == SplitPickMode::Groups))
+        throw Error{Tr(L"batch_split_mode", L"Batch splitting needs top-level, depth or size settings.")};
+    return *selected;
+}
+
+void RunBatchJobs(std::vector<BatchJob>& jobs, const std::wstring& schema, bool split, const Cancel& cancel,
+    const std::atomic_bool& cancelled, const OperationProgress& progress,
+    const std::function<void(size_t)>& startStep, const std::function<void()>& finishStep)
+{
+    for (size_t index = 0; index < jobs.size(); ++index) {
+        startStep(index);
+        auto& entry = jobs[index];
+        if (entry.status == BatchStatus::Ready) {
+            if (cancel()) {
+                entry.status = BatchStatus::NotRun;
+                continue;
+            }
+            try { ExecuteBatchJob(entry, schema, split, cancel, cancelled, progress, true); }
+            catch (const Error& error) {
+                entry.status = BatchStatus::Failed;
+                entry.detail = error.message;
+            } catch (const _com_error& error) {
+                if (error.Error() == HRESULT_FROM_WIN32(ERROR_CANCELLED)) entry.status = BatchStatus::Cancelled;
+                else {
+                    entry.status = BatchStatus::Failed;
+                    entry.detail = ComError(error);
+                }
+            }
+        }
+        finishStep();
+    }
+}
+
+bool WriteBatchMessage(DWORD stream, const std::wstring& message)
+{
+    if (message.empty()) return true;
+    if (message.size() > INT_MAX) return false;
+    const int length = static_cast<int>(message.size());
+    const int size = ::WideCharToMultiByte(CP_UTF8, 0, message.data(), length, nullptr, 0, nullptr, nullptr);
+    if (!size) return false;
+    std::string bytes(size, '\0');
+    if (!::WideCharToMultiByte(CP_UTF8, 0, message.data(), length, bytes.data(), size, nullptr, nullptr))
+        return false;
+    const auto handle = ::GetStdHandle(stream);
+    size_t offset = 0;
+    while (offset < bytes.size()) {
+        DWORD written = 0;
+        const auto count = static_cast<DWORD>((std::min)(bytes.size() - offset, size_t{65536}));
+        if (!::WriteFile(handle, bytes.data() + offset, count, &written, nullptr) || !written) return false;
+        offset += written;
+    }
+    return true;
+}
+
 struct MergeDraft
 {
     SourceRevision revision;
@@ -444,6 +1008,7 @@ struct OutlineRef
 {
     size_t book = NoSection;
     size_t section = NoSection;
+    size_t group = NoSection;
 };
 
 struct MetadataLinks
@@ -831,7 +1396,7 @@ struct Summary
     std::vector<std::pair<std::wstring, std::wstring>> idChanges;
     std::wstring error;
     BinaryDeduplication deduplication;
-    size_t sections = 0, notes = 0, images = 0, renamed = 0, auxiliaryBodies = 0, plannedFiles = 0;
+    size_t sections = 0, notes = 0, images = 0, renamed = 0, auxiliaryBodies = 0;
 
     void Saved(Result& result, std::wstring path)
     {
@@ -859,14 +1424,19 @@ class Dialog
     std::vector<Profile> profiles;
     size_t metadata = 0;
     std::wstring profileRevision, mergeFolder, opened, report;
-    bool profilesValid = true, ready = false, initializing = false;
+    size_t profileDepth = 1;
+    std::optional<BookSort> profileSort;
+    ProfileLinks profileLinks = ProfileLinks::Strict;
+    bool pendingProfileSort = false, pendingProfileLinks = false, confirmOverwrite = true;
+    bool profilesValid = true, ready = false, initializing = false, mergeZip = false;
     std::vector<std::wstring> published;
 
-    enum class Job { None, FolderScan, Analysis, PrepareExport, Export };
+    enum class Job { None, FolderScan, Analysis, PlanSplitSize, CheckSplit, AdjustLinks, PrepareExport, Export, BatchPlan, BatchRun };
     Job job = Job::None;
     std::thread worker;
     std::atomic<bool> cancelled = false, done = false;
     std::atomic<size_t> step = 0;
+    std::atomic<size_t> completedSteps = 0;
     std::atomic<Phase> phase = Phase::Analyze;
     std::vector<std::wstring> progressNames;
     std::vector<BookInfo> analyzed;
@@ -874,10 +1444,21 @@ class Dialog
     std::vector<std::wstring> discovered, unreadable;
     std::vector<std::wstring> sourceScanWarnings;
     std::vector<Output> targets;
+    std::vector<BatchJob> batchJobs;
+    std::wstring batchPreview;
+    bool batchActive = false, batchReady = false;
+    std::vector<CheckedPart> checkedParts;
+    std::vector<SizedSplitPart> sizedSplitParts;
+    SplitLinkAction linkAction = SplitLinkAction::Combine;
+    SplitLinkAdjustment adjustedLinks;
+    std::vector<std::vector<SplitLinkRemoval>> approvedUnlinks;
+    std::vector<std::wstring> approvedRemovals;
     Summary summary;
-    std::vector<HWND> widgets;
-    std::vector<RECT> controlRects;
+    struct PositionedControl { HWND handle; RECT bounds; int row; };
+    std::vector<PositionedControl> widgets;
+    RECT baseClient{}, baseWindow{};
     UINT dpi = 0;
+    UINT layoutDpi = 0;
     std::function<void(Dialog&)> sourceListProbe;
     MergeMetadataOptions metadataOptions;
     MergeCoverOptions coverOptions;
@@ -890,8 +1471,9 @@ class Dialog
     std::vector<OutlineRef> outlineRefs;
     std::vector<HTREEITEM> outlineBooks;
     std::vector<bool> omittedSplitSections, pickedSplitSections;
-    std::map<size_t, std::wstring> splitGroups;
+    std::vector<SplitSelection> splitGroups;
     bool rebuildingOutline = false;
+    HTREEITEM draggedOutline = nullptr;
 
     void CreateControl(LPCWSTR type, const std::wstring& title, DWORD style,
         int id, int x, int y, int width, int height, DWORD extended = 0)
@@ -902,8 +1484,7 @@ class Dialog
             rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, window,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetResourceInstance(), nullptr);
         if (!control) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
-        widgets.push_back(control);
-        controlRects.push_back(rect);
+        widgets.push_back({control, rect, y});
         if (font) ::SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
     }
 
@@ -915,6 +1496,16 @@ class Dialog
     void Button(LPCWSTR suffix, LPCWSTR text, int id, int x, int y, int width)
     {
         CreateControl(L"BUTTON", Tr(suffix, text), WS_TABSTOP | BS_PUSHBUTTON, id, x, y, width, 15);
+    }
+
+    void SplitPatternControl(int id, int x, int y, int width, std::initializer_list<std::wstring> patterns)
+    {
+        CreateControl(L"COMBOBOX", L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL,
+            id, x, y, width, 85);
+        for (const auto& pattern : patterns)
+            ::SendDlgItemMessageW(window, id, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(pattern.c_str()));
+        ::SendDlgItemMessageW(window, id, CB_LIMITTEXT, kMaxPattern, 0);
+        ::SendDlgItemMessageW(window, id, CB_SETCURSEL, 0, 0);
     }
 
     HWND ControlWindow(int id) const { return ::GetDlgItem(window, id); }
@@ -929,7 +1520,25 @@ class Dialog
         return value;
     }
 
+    std::wstring PatternText(int id) const
+    {
+        const auto item = ::SendDlgItemMessageW(window, id, CB_GETCURSEL, 0, 0);
+        if (item == CB_ERR) return Text(id);
+        const auto length = ::SendDlgItemMessageW(window, id, CB_GETLBTEXTLEN, item, 0);
+        if (length == CB_ERR) return Text(id);
+        std::wstring value(static_cast<size_t>(length) + 1, L'\0');
+        const auto copied = ::SendDlgItemMessageW(window, id, CB_GETLBTEXT, item, reinterpret_cast<LPARAM>(value.data()));
+        if (copied == CB_ERR) return Text(id);
+        value.resize(static_cast<size_t>(copied));
+        return value;
+    }
+
     void Text(int id, const std::wstring& text) const { ::SetDlgItemTextW(window, id, text.c_str()); }
+    void SetSplitPattern(int id, const std::wstring& text) const
+    {
+        ::SendDlgItemMessageW(window, id, CB_SETCURSEL, static_cast<WPARAM>(-1), 0);
+        Text(id, text);
+    }
     void Enable(int id, bool enabled) const { ::EnableWindow(ControlWindow(id), enabled); }
     void Notify(const std::wstring& message, UINT style = MB_OK | MB_ICONWARNING) const
     {
@@ -938,20 +1547,30 @@ class Dialog
 
     void Initialize();
     void LayoutForDpi(WPARAM wParam, LPARAM lParam);
+    void LayoutControls();
     void PopulateBooks(int selection);
     void PopulateSections();
-    void PopulateSplitOutline(size_t preferred = NoSection);
+    void PopulateSplitOutline(OutlineRef preferred = {});
     void EditSplitOutline();
+    void EditSplitGroups(OutlineRef selected);
+    size_t GroupOf(size_t section) const;
+    OutlineRef ChangeSplitGroup(UINT command, OutlineRef selected, size_t target, const std::wstring& name);
     SplitPickMode CurrentSplitMode() const;
     size_t CurrentSplitDepth() const;
+    SplitCoverMode CurrentSplitCover() const;
+    uint64_t SplitTargetBytes() const;
     bool IsSplitPicked(size_t section, SplitPickMode mode, size_t depth) const;
-    bool SetSplitGroup(size_t section, const std::wstring& name);
+    bool SetSplitGroup(size_t section, size_t group);
     std::vector<SplitSelection> BuildSplitSelections() const;
     HTREEITEM InsertOutlineItem(HTREEITEM parent, std::wstring label, OutlineRef ref);
     void PopulateOutline(OutlineRef preferred);
     void SyncMergeDrafts();
     void SelectMetadata();
     OutlineRef SelectedOutline() const;
+    OutlineRef OutlineAt(HTREEITEM target) const;
+    void TrackOutlineDrag(POINT point, bool drop);
+    void ScrollOutlineDrag();
+    void EndOutlineDrag();
     void OutlineNotify(const NMHDR& notification);
     void EditOutline(int command);
     bool SetMergeGroup(OutlineRef ref, const std::wstring& input);
@@ -978,10 +1597,18 @@ class Dialog
     void ScanSourceFolder(const std::wstring& root, bool recursive);
     void AddDroppedFiles(HDROP drop);
     void MoveBook(int delta);
+    void MoveBookTo(size_t from, size_t to);
     void SortSourceBooks();
     bool HaveSourceErrors() const;
     void ChooseDestination();
     void StartAnalysis();
+    void CheckSplitParts();
+    void CalculateSplitSize();
+    void EditSplitLinks();
+    void AdjustPartLinks(SplitLinkAction action);
+    void UseSplitGroups(std::vector<SplitSelection> parts);
+    void ForgetLinkReview();
+    void AcceptUnlinks();
     void StartExport();
     void ConfirmExport();
     void StartJob(Job type, std::function<void(const Cancel&)> task);
@@ -991,9 +1618,21 @@ class Dialog
     void OpenResult();
     void RefillProfiles(const std::wstring& currentName = {});
     void LoadNamedProfile();
-    void SaveNamedProfile();
+    void ApplyProfile(const Profile& profile);
+    void ApplyProfileSort();
+    bool ApplyPendingProfileLinks();
+    Profile CaptureProfile(const std::wstring& name) const;
+    void SaveNamedProfile(const std::wstring& name, bool createOnly = false);
+    void EditProfiles();
+    void ChooseBatch(const std::wstring& profileName, BatchGrouping grouping);
+    void StartBatchPlan(const Profile& profile, BatchGrouping grouping, const std::wstring& sourceFolder,
+        const std::wstring& destination);
+    void StartBatchRun();
+    void ClearBatch();
+    void EditSavedProfile(const std::wstring& selected, const std::wstring& name, bool copy);
+    void ChangeProfiles(const std::wstring& selected, const std::function<void(std::vector<Profile>&)>& edit);
     void OnCommand(WPARAM wParam);
-    std::vector<Output> Plan() const;
+    std::vector<Output> Plan(std::wstring* issue = nullptr) const;
 
     int SelectedBook() const
     {
@@ -1002,6 +1641,8 @@ class Dialog
 
     std::wstring SourceName(const Source& source) const
     {
+        if (source.archiveEntry)
+            return Leaf(source.path) + L" [" + std::wstring(source.archiveEntry->path.GetString()) + L"]";
         if (source.xml.empty()) return Leaf(source.path);
         const auto snapshot = Tr(L"current", L"Current book (snapshot)");
         return source.path.empty() ? snapshot : Leaf(source.path) + L" (" + snapshot + L")";
@@ -1036,10 +1677,35 @@ public:
             {
             case WM_INITDIALOG: self->Initialize(); return TRUE;
             case WM_COMMAND: self->OnCommand(wParam); return TRUE;
+            case WM_SIZE:
+                if (wParam != SIZE_MINIMIZED) self->LayoutControls();
+                return TRUE;
+            case WM_GETMINMAXINFO:
+                if (self->layoutDpi) {
+                    auto& limits = *reinterpret_cast<MINMAXINFO*>(lParam);
+                    limits.ptMinTrackSize.x = ::MulDiv(self->baseWindow.right - self->baseWindow.left, self->dpi, self->layoutDpi);
+                    limits.ptMinTrackSize.y = ::MulDiv(self->baseWindow.bottom - self->baseWindow.top, self->dpi, self->layoutDpi);
+                }
+                return TRUE;
             case WM_NOTIFY:
                 if (lParam) self->OutlineNotify(*reinterpret_cast<const NMHDR*>(lParam));
                 break;
-            case WM_TIMER: if (wParam == kPoll) { self->Poll(); return TRUE; } break;
+            case WM_MOUSEMOVE:
+            case WM_LBUTTONUP:
+                if (self->draggedOutline) {
+                    const auto point = MAKEPOINTS(lParam);
+                    self->TrackOutlineDrag({point.x, point.y}, message == WM_LBUTTONUP);
+                    return TRUE;
+                }
+                break;
+            case WM_CANCELMODE:
+            case WM_CAPTURECHANGED:
+                self->EndOutlineDrag();
+                break;
+            case WM_TIMER:
+                if (wParam == kPoll) { self->Poll(); return TRUE; }
+                if (wParam == kDragScroll) { self->ScrollOutlineDrag(); return TRUE; }
+                break;
             case WM_CLOSE: self->CancelOrClose(); return TRUE;
             case WM_DROPFILES: self->AddDroppedFiles(reinterpret_cast<HDROP>(wParam)); return TRUE;
             case WM_DPICHANGED: self->LayoutForDpi(wParam, lParam); return TRUE;
@@ -1058,7 +1724,10 @@ public:
 
     std::wstring Show(HWND owner);
     static bool TestSourceList(HWND owner, const std::wstring& folder, const std::wstring& invalid);
-    static bool TestSplitSelection(HWND owner, const std::wstring& sourceXml);
+    static bool TestBatch(HWND owner, const std::wstring& folder, const std::wstring& schemaPath,
+        const std::wstring& firstXml, const std::wstring& secondXml);
+    static bool TestSplitSelection(HWND owner, const std::wstring& sourceXml, const std::wstring& schemaPath,
+        const std::wstring& testSettings);
 };
 
 void Dialog::Initialize()
@@ -1067,6 +1736,8 @@ void Dialog::Initialize()
     const std::wstring caption = split ? Tr(L"split", L"Split FB2") : Tr(L"merge", L"Merge FB2");
     ::SetWindowTextW(window, caption.c_str());
     dpi = UiMetrics::DpiForWindow(window);
+    ::GetClientRect(window, &baseClient);
+    ::GetWindowRect(window, &baseWindow);
     font = UiMetrics::CreateDialogFontForDpi(dpi);
     Label(L"sources", L"Source books", 8, 7, 325);
     CreateControl(L"LISTBOX", L"", WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
@@ -1093,10 +1764,9 @@ void Dialog::Initialize()
     }
     else
     {
-        Label(L"pattern", L"File name pattern ({n}, {title})", 8, 89, 205);
-        CreateControl(L"EDIT", kDefaultPattern, WS_TABSTOP | ES_AUTOHSCROLL, Template,
-            215, 86, 235, 14, WS_EX_CLIENTEDGE);
-        ::SendDlgItemMessageW(window, Template, EM_LIMITTEXT, kMaxPattern, 0);
+        Label(L"pattern", L"File name pattern ({n}, {title})", 8, 89, 162);
+        SplitPatternControl(Template, 173, 86, 277, {kDefaultPattern, L"{number:02}_{title}.fb2", L"{author}_{title}.fb2",
+            L"{series}_{series-number}_{title}.fb2", L"{number:02}_{title}.fb2.zip"});
     }
     CreateControl(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP,
         Details, 8, 106, 442, 40, WS_EX_CLIENTEDGE);
@@ -1110,11 +1780,17 @@ void Dialog::Initialize()
         constexpr DWORD choice = WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST;
         CreateControl(L"COMBOBOX", L"", choice, SplitModeField, 8, 225, 105, 88);
         for (const auto& label : {Tr(L"split_top", L"Top-level sections"), Tr(L"split_depth", L"By depth"),
-            Tr(L"split_manual", L"Selected sections"), Tr(L"split_groups", L"Groups")})
+            Tr(L"split_manual", L"Selected sections"), Tr(L"split_groups", L"Groups"),
+            Tr(L"split_by_size", L"By target size")})
             ::SendDlgItemMessageW(window, SplitModeField, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
         ::SendDlgItemMessageW(window, SplitModeField, CB_SETCURSEL, 0, 0);
         CreateControl(L"COMBOBOX", L"", choice, SplitDepthField, 116, 225, 40, 90);
         Button(L"split_pick", L"Toggle", ToggleOutline, 159, 225, 64);
+        Label(L"split_size_mib", L"Size (MiB)", 116, 228, 66, SplitSizeLabel);
+        CreateControl(L"EDIT", L"10", WS_TABSTOP | ES_AUTOHSCROLL | ES_NUMBER, SplitSizeField, 184, 225, 39, 14, WS_EX_CLIENTEDGE);
+        ::SendDlgItemMessageW(window, SplitSizeField, EM_LIMITTEXT, 6, 0);
+        ::ShowWindow(ControlWindow(SplitSizeLabel), SW_HIDE);
+        ::ShowWindow(ControlWindow(SplitSizeField), SW_HIDE);
         CreateControl(L"COMBOBOX", L"", choice, SplitContextField, 230, 225, 220, 93);
         for (const auto& label : {Tr(L"split_parents", L"Keep parent context"), Tr(L"split_shells", L"Minimal parent sections"),
             Tr(L"split_parent_names", L"Parent titles in part name"), Tr(L"split_standalone", L"Standalone section")})
@@ -1138,7 +1814,9 @@ void Dialog::Initialize()
         Preview, 230, 165, 220, 57, WS_EX_CLIENTEDGE);
     if (split)
     {
-        Label(L"keep_links", L"Links to other parts prevent splitting.", 8, 244, 442);
+        Label(L"keep_links", L"Links to other parts prevent splitting.", 8, 244, 220);
+        Button(L"split_links", L"Links…", SplitLinks, 230, 241, 96);
+        Button(L"split_check_parts", L"Check parts", CheckParts, 330, 241, 120);
     }
     else
     {
@@ -1153,17 +1831,30 @@ void Dialog::Initialize()
     Button(L"browse", L"Browse…", Browse, 373, 257, 77);
     Label(L"profile", L"Profile name", 8, 280, 107);
     CreateControl(L"COMBOBOX", L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL, ProfileName,
-        112, 277, 174, 85);
+        112, 277, 132, 85);
     ::SendDlgItemMessageW(window, ProfileName, CB_LIMITTEXT, 80, 0);
-    Button(L"load_profile", L"Apply profile", LoadProfile, 291, 277, 77);
-    Button(L"save_profile", L"Save profile", SaveProfile, 373, 277, 77);
-    Label(L"ready", L"Choose FB2 books to begin.", 8, 300, 442, Status);
-    CreateControl(PROGRESS_CLASSW, L"", 0, Progress, 8, 314, 442, 7);
-    Button(L"analyze", L"Analyze", AnalyzeButton, 8, 329, 66);
-    Button(L"create", L"Create FB2", RunButton, 79, 329, 81);
-    Button(L"save_report", L"Save report…", ReportButton, 165, 329, 84);
-    Button(L"open_result", L"Open result", OpenButton, 254, 329, 105);
-    Button(L"close", L"Close", IDCANCEL, 365, 329, 85);
+    Button(L"load_profile", L"Apply profile", LoadProfile, 248, 277, 65);
+    Button(L"save_profile", L"Save profile", SaveProfile, 317, 277, 65);
+    Button(L"manage_profiles", L"Profiles…", ManageProfiles, 386, 277, 64);
+    if (split)
+    {
+        Label(L"split_title_pattern", L"Book title pattern", 8, 300, 103);
+        SplitPatternControl(SplitTitlePattern, 112, 297, 190,
+            {L"{section-title}", Tr(L"split_title_part_pattern", L"{book-title}. Part {part}"), L"{book-title} — {section-title}"});
+        CreateControl(L"COMBOBOX", L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
+            SplitCoverField, 306, 297, 144, 66);
+        for (const auto& label : {Tr(L"split_cover_all", L"Cover in every part"), Tr(L"split_cover_first", L"Cover in first part only")})
+            ::SendDlgItemMessageW(window, SplitCoverField, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+        ::SendDlgItemMessageW(window, SplitCoverField, CB_SETCURSEL, 0, 0);
+    }
+    const int footerOffset = split ? 20 : 0;
+    Label(L"ready", L"Choose FB2 books to begin.", 8, 300 + footerOffset, 442, Status);
+    CreateControl(PROGRESS_CLASSW, L"", 0, Progress, 8, 314 + footerOffset, 442, 7);
+    Button(L"analyze", L"Analyze", AnalyzeButton, 8, 329 + footerOffset, 66);
+    Button(L"create", L"Create FB2", RunButton, 79, 329 + footerOffset, 81);
+    Button(L"save_report", L"Save report…", ReportButton, 165, 329 + footerOffset, 84);
+    Button(L"open_result", L"Open result", OpenButton, 254, 329 + footerOffset, 105);
+    Button(L"close", L"Close", IDCANCEL, 365, 329 + footerOffset, 85);
     profilesValid = !settings.empty() && ReadProfiles(Join(settings, L"Fb2OperationsProfiles.json"), profiles, profileRevision);
     RefillProfiles();
     if (split && !current.xml.empty())
@@ -1172,6 +1863,7 @@ void Dialog::Initialize()
         PopulateBooks(0);
     }
     ThemeManager::ApplyToWindow(window);
+    layoutDpi = dpi;
     ::SendMessageW(window, DM_SETDEFID, AddFiles, 0);
     initializing = false;
     UpdateButtons();
@@ -1189,24 +1881,41 @@ void Dialog::LayoutForDpi(WPARAM wParam, LPARAM lParam)
     const UINT nextDpi = HIWORD(wParam);
     if (!nextDpi || !dpi || !lParam) return;
     const auto* rect = reinterpret_cast<const RECT*>(lParam);
+    dpi = nextDpi;
     ::SetWindowPos(window, nullptr, rect->left, rect->top, rect->right - rect->left, rect->bottom - rect->top,
         SWP_NOZORDER | SWP_NOACTIVATE);
     HFONT newFont = UiMetrics::CreateDialogFontForDpi(nextDpi);
-    for (size_t i = 0; i < widgets.size(); ++i)
-    {
-        RECT& control = controlRects[i];
-        control = {::MulDiv(control.left, nextDpi, dpi), ::MulDiv(control.top, nextDpi, dpi),
-            ::MulDiv(control.right, nextDpi, dpi), ::MulDiv(control.bottom, nextDpi, dpi)};
-        ::SetWindowPos(widgets[i], nullptr, control.left, control.top, control.right - control.left,
-            control.bottom - control.top, SWP_NOZORDER | SWP_NOACTIVATE);
-        if (newFont) ::SendMessageW(widgets[i], WM_SETFONT, reinterpret_cast<WPARAM>(newFont), TRUE);
-    }
     if (newFont)
     {
+        for (const auto& control : widgets)
+            ::SendMessageW(control.handle, WM_SETFONT, reinterpret_cast<WPARAM>(newFont), TRUE);
         if (font) ::DeleteObject(font);
         font = newFont;
     }
-    dpi = nextDpi;
+    LayoutControls();
+}
+
+void Dialog::LayoutControls()
+{
+    if (!layoutDpi) return;
+    RECT client{};
+    ::GetClientRect(window, &client);
+    const auto y = [this](int pixel) { return ::MulDiv(pixel, dpi, layoutDpi); };
+    const int height = (std::max)(0, static_cast<int>(client.bottom) - y(baseClient.bottom));
+    const int sourcesHeight = split ? 0 : height / 4;
+    const int outlineHeight = height - sourcesHeight;
+    const int width = (std::max)(static_cast<int>(client.right), y(baseClient.right));
+    for (const auto& control : widgets) {
+        const auto& base = control.bounds;
+        const int id = ::GetDlgCtrlID(control.handle);
+        const int left = ::MulDiv(base.left, width, baseClient.right);
+        const int right = ::MulDiv(base.right, width, baseClient.right);
+        const int top = y(base.top) + (control.row >= 86 ? sourcesHeight : 0) + (control.row >= 225 ? outlineHeight : 0);
+        int controlHeight = y(base.bottom - base.top);
+        if (id == Books) controlHeight += sourcesHeight;
+        if (id == Sections || id == Preview) controlHeight += outlineHeight;
+        ::SetWindowPos(control.handle, nullptr, left, top, right - left, controlHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
 }
 
 void Dialog::PopulateBooks(int selection)
@@ -1241,7 +1950,7 @@ void Dialog::PopulateSections()
     omittedSplitSections.assign(count, false);
     pickedSplitSections.assign(count, false);
     splitGroups.clear();
-    const auto depth = CurrentSplitDepth();
+    sizedSplitParts.clear();
     ::SendDlgItemMessageW(window, SplitDepthField, CB_RESETCONTENT, 0, 0);
     size_t deepest = 1;
     if (count)
@@ -1252,7 +1961,7 @@ void Dialog::PopulateSections()
             const auto number = std::to_wstring(level);
             ::SendDlgItemMessageW(window, SplitDepthField, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(number.c_str()));
         }
-        ::SendDlgItemMessageW(window, SplitDepthField, CB_SETCURSEL, (std::min)(depth, deepest) - 1, 0);
+        ::SendDlgItemMessageW(window, SplitDepthField, CB_SETCURSEL, (std::min)(profileDepth, deepest) - 1, 0);
     }
     PopulateSplitOutline();
 }
@@ -1269,10 +1978,29 @@ size_t Dialog::CurrentSplitDepth() const
     return value < 0 ? 1 : static_cast<size_t>(value) + 1;
 }
 
+uint64_t Dialog::SplitTargetBytes() const
+{
+    const auto value = Text(SplitSizeField);
+    if (value.size() > 6) return 0;
+    uint64_t size = 0;
+    for (const auto digit : value)
+    {
+        if (digit < L'0' || digit > L'9') return 0;
+        size = size * 10 + static_cast<uint64_t>(digit - L'0');
+    }
+    return size * 1024 * 1024;
+}
+
+SplitCoverMode Dialog::CurrentSplitCover() const
+{
+    return ::SendDlgItemMessageW(window, SplitCoverField, CB_GETCURSEL, 0, 0) == 1 ?
+        SplitCoverMode::FirstPart : SplitCoverMode::EveryPart;
+}
+
 bool Dialog::IsSplitPicked(size_t section, SplitPickMode mode, size_t depth) const
 {
+    if (mode == SplitPickMode::BySize) return books.front().outline[section].parent == NoSection;
     if (mode == SplitPickMode::Manual) return pickedSplitSections[section];
-    if (mode == SplitPickMode::Groups) return splitGroups.count(section) != 0;
     return books.front().outline[section].depth == depth && !omittedSplitSections[section];
 }
 
@@ -1288,8 +2016,10 @@ HTREEITEM Dialog::InsertOutlineItem(HTREEITEM parent, std::wstring label, Outlin
     return TreeView_InsertItem(ControlWindow(Sections), &item);
 }
 
-void Dialog::PopulateSplitOutline(size_t preferred)
+void Dialog::PopulateSplitOutline(OutlineRef preferred)
 {
+    checkedParts.clear();
+    ForgetLinkReview();
     const HWND tree = ControlWindow(Sections);
     rebuildingOutline = true;
     TreeView_DeleteAllItems(tree);
@@ -1307,23 +2037,45 @@ void Dialog::PopulateSplitOutline(size_t preferred)
     const auto mode = CurrentSplitMode();
     const size_t depth = mode == SplitPickMode::Top ? 1 : CurrentSplitDepth();
     const bool groups = mode == SplitPickMode::Groups;
+    HTREEITEM selected = nullptr;
+    std::vector<size_t> membership;
+    if (groups)
+    {
+        membership.assign(book.outline.size(), NoSection);
+        for (size_t group = 0; group < splitGroups.size(); ++group)
+            for (const auto section : splitGroups[group].sections) membership[section] = group;
+
+        const auto output = InsertOutlineItem(TVI_ROOT, Tr(L"split_groups", L"Groups"), {});
+        for (size_t group = 0; group < splitGroups.size(); ++group)
+        {
+            const auto& part = splitGroups[group];
+            const auto item = InsertOutlineItem(output, std::to_wstring(group + 1) + L". " + part.title,
+                {0, NoSection, group});
+            if (preferred.group == group && preferred.section == NoSection) selected = item;
+            for (const auto section : part.sections)
+            {
+                const auto child = InsertOutlineItem(item, book.outline[section].title, {0, section, group});
+                if (preferred.group == group && preferred.section == section) selected = child;
+            }
+        }
+        TreeView_Expand(tree, output, TVE_EXPAND);
+    }
     for (size_t index = 0; index < book.outline.size(); ++index)
     {
         const auto& section = book.outline[index];
-        auto label = (IsSplitPicked(index, mode, depth) ? L"✓ " : L"– ") + section.title;
-        if (groups)
-        {
-            const auto group = splitGroups.find(index);
-            if (group != splitGroups.end()) label += L"  [" + group->second + L"]";
-        }
+        const size_t group = groups ? membership[index] : NoSection;
+        const bool included = groups ? group != NoSection : IsSplitPicked(index, mode, depth);
+        auto label = (included ? L"✓ " : L"– ") + section.title;
+        if (group != NoSection) label += L"  [" + splitGroups[group].title + L"]";
         const auto parent = section.parent == NoSection ? root : nodes[section.parent];
         nodes.push_back(InsertOutlineItem(parent, std::move(label), {0, index}));
     }
-    TreeView_Expand(tree, root, TVE_EXPAND);
-    if (preferred < nodes.size())
+    if (!groups || preferred.group == NoSection) TreeView_Expand(tree, root, TVE_EXPAND);
+    if (!selected && preferred.section < nodes.size()) selected = nodes[preferred.section];
+    if (selected)
     {
-        TreeView_SelectItem(tree, nodes[preferred]);
-        TreeView_EnsureVisible(tree, nodes[preferred]);
+        TreeView_SelectItem(tree, selected);
+        TreeView_EnsureVisible(tree, selected);
     }
     ::SendMessageW(tree, WM_SETREDRAW, TRUE, 0);
     ::InvalidateRect(tree, nullptr, TRUE);
@@ -1341,40 +2093,165 @@ bool SplitSelectionsOverlap(const std::vector<SectionInfo>& outline, size_t left
     return descendant(left, right) || descendant(right, left);
 }
 
-bool Dialog::SetSplitGroup(size_t section, const std::wstring& name)
+size_t Dialog::GroupOf(size_t section) const
 {
-    if (name.empty()) {
-        splitGroups.erase(section);
-        return true;
+    for (size_t group = 0; group < splitGroups.size(); ++group)
+        if (std::binary_search(splitGroups[group].sections.begin(), splitGroups[group].sections.end(), section)) return group;
+    return NoSection;
+}
+
+bool Dialog::SetSplitGroup(size_t section, size_t group)
+{
+    const size_t previous = GroupOf(section);
+    if (previous == group) return true;
+    if (group != NoSection)
+    {
+        for (const auto& part : splitGroups)
+            for (const auto other : part.sections)
+                if (SplitSelectionsOverlap(books.front().outline, section, other)) return false;
+        auto& members = splitGroups[group].sections;
+        members.insert(std::lower_bound(members.begin(), members.end(), section), section);
     }
-    for (const auto& entry : splitGroups)
-        if (SplitSelectionsOverlap(books.front().outline, section, entry.first)) return false;
-    splitGroups[section] = name;
+    if (previous != NoSection)
+    {
+        auto& members = splitGroups[previous].sections;
+        members.erase(std::lower_bound(members.begin(), members.end(), section));
+    }
     return true;
+}
+
+OutlineRef Dialog::ChangeSplitGroup(UINT command, OutlineRef selected, size_t target, const std::wstring& name)
+{
+    const auto group = selected.group;
+    switch (command)
+    {
+    case AddGroup:
+        splitGroups.push_back({{}, SplitContext::Parents, name});
+        return {0, NoSection, splitGroups.size() - 1};
+    case RenameGroup:
+        splitGroups[group].title = name;
+        return selected;
+    case DeleteGroup:
+        if (splitGroups[group].sections.empty()) splitGroups.erase(splitGroups.begin() + group);
+        return {};
+    case AssignGroup:
+        if (!SetSplitGroup(selected.section, target))
+        {
+            Notify(Tr(L"engine_split_overlap", L"Select each section once and avoid selecting a section with one of its descendants."));
+            return selected;
+        }
+        return {0, selected.section, target};
+    case UnassignGroup:
+        SetSplitGroup(selected.section, NoSection);
+        return {0, selected.section};
+    case GroupUp: case GroupDown:
+    {
+        const size_t next = command == GroupUp ? group - 1 : group + 1;
+        std::swap(splitGroups[group], splitGroups[next]);
+        return {0, NoSection, next};
+    }
+    case CombineGroups:
+    {
+        const auto& origin = splitGroups[target].sections;
+        auto& destination = splitGroups[group].sections;
+        std::vector<size_t> combined;
+        combined.reserve(origin.size() + destination.size());
+        std::merge(origin.begin(), origin.end(), destination.begin(), destination.end(), std::back_inserter(combined));
+        destination.swap(combined);
+        splitGroups.erase(splitGroups.begin() + target);
+        return {0, NoSection, group - (target < group ? 1 : 0)};
+    }
+    case DivideGroup:
+    {
+        auto& members = splitGroups[group].sections;
+        const auto boundary = std::lower_bound(members.begin(), members.end(), selected.section);
+        SplitSelection remainder{{boundary, members.end()}, SplitContext::Parents, name};
+        const auto index = static_cast<size_t>(boundary - members.begin());
+        splitGroups.insert(splitGroups.begin() + group + 1, std::move(remainder));
+        splitGroups[group].sections.resize(index);
+        return {0, selected.section, group + 1};
+    }
+    default: return selected;
+    }
+}
+
+void Dialog::EditSplitGroups(OutlineRef selected)
+{
+    if (!ready || HaveSourceErrors()) return;
+    const bool section = selected.section != NoSection;
+    const size_t group = section ? GroupOf(selected.section) : selected.group;
+    const bool groupNode = !section && group != NoSection;
+    CMenu menu(::CreatePopupMenu());
+    if (!menu.m_hMenu) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+    const auto item = [&](UINT id, LPCWSTR key, LPCWSTR english, bool enabled = true) {
+        ::AppendMenuW(menu, MF_STRING | (enabled ? MF_ENABLED : MF_GRAYED), id, Tr(key, english).c_str());
+    };
+    const auto addGroupSubmenu = [&](LPCWSTR key, LPCWSTR english) {
+        CMenu list(::CreatePopupMenu());
+        if (!list.m_hMenu) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+        for (size_t index = 0; index < splitGroups.size(); ++index)
+        {
+            if (index == group) continue;
+            CString label((std::to_wstring(index + 1) + L". " + splitGroups[index].title).c_str());
+            label.Replace(L"&", L"&&");
+            ::AppendMenuW(list, MF_STRING, FirstGroupTarget + index, label);
+        }
+        if (::GetMenuItemCount(list) == 0)
+            ::AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, Tr(key, english).c_str());
+        else if (::AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(list.m_hMenu), Tr(key, english).c_str()))
+            list.Detach();
+    };
+    item(AddGroup, L"split_group_new", L"New group…");
+    if (section)
+    {
+        addGroupSubmenu(L"split_group_assign", L"Move to group");
+        item(UnassignGroup, L"split_group_unassign", L"Remove section from group", group != NoSection);
+        if (selected.group != NoSection && splitGroups[group].sections.front() != selected.section)
+            item(DivideGroup, L"split_group_divide", L"Split group here…");
+    }
+    if (groupNode)
+    {
+        item(RenameGroup, L"rename_wrapper", L"Rename…");
+        item(DeleteGroup, L"remove", L"Remove", splitGroups[group].sections.empty());
+        item(GroupUp, L"up", L"Move up", group > 0);
+        item(GroupDown, L"down", L"Move down", group + 1 < splitGroups.size());
+        addGroupSubmenu(L"split_group_combine", L"Combine with group");
+    }
+    RECT button{};
+    ::GetWindowRect(ControlWindow(ToggleOutline), &button);
+    const UINT choice = ThemeManager::TrackPopupMenu(menu,
+        TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN, button.left, button.bottom, window);
+    if (!choice) return;
+    const UINT command = choice < FirstGroupTarget ? choice : section ? AssignGroup : CombineGroups;
+    CString name;
+    if (command == AddGroup || command == RenameGroup || command == DivideGroup)
+    {
+        if (command == RenameGroup) name = splitGroups[group].title.c_str();
+        const auto caption = Tr(L"split_groups", L"Groups");
+        const auto prompt = Tr(L"split_group_name", L"Enter the group name.");
+        if (AU::InputBoxOwned(name, caption.c_str(), prompt.c_str(), window) != IDYES) return;
+        name.Trim();
+        if (name.IsEmpty()) return;
+    }
+    const auto target = choice < FirstGroupTarget ? NoSection : choice - FirstGroupTarget;
+    PopulateSplitOutline(ChangeSplitGroup(command, selected, target, name.GetString()));
+    UpdatePreview();
 }
 
 void Dialog::EditSplitOutline()
 {
     const auto ref = SelectedOutline();
-    if (ref.section == NoSection) return;
-    const auto section = ref.section;
     const auto mode = CurrentSplitMode();
-    const auto& outline = books.front().outline;
+    if (mode == SplitPickMode::BySize) return;
     if (mode == SplitPickMode::Groups)
     {
-        const auto existing = splitGroups.find(section);
-        CString name(existing == splitGroups.end() ? L"" : existing->second.c_str());
-        const auto caption = Tr(L"split_groups", L"Groups");
-        const auto prompt = Tr(L"split_group_prompt", L"Enter a group name. Leave empty to remove this section from its group.");
-        if (AU::InputBoxOwned(name, caption.c_str(), prompt.c_str(), window) != IDYES) return;
-        name.Trim();
-        if (!SetSplitGroup(section, name.GetString()))
-        {
-            Notify(Tr(L"engine_split_overlap", L"Select each section once and avoid selecting a section with one of its descendants."));
-            return;
-        }
+        EditSplitGroups(ref);
+        return;
     }
-    else if (mode == SplitPickMode::Manual)
+    if (ref.section == NoSection) return;
+    const auto section = ref.section;
+    const auto& outline = books.front().outline;
+    if (mode == SplitPickMode::Manual)
     {
         const bool selected = !pickedSplitSections[section];
         if (selected)
@@ -1388,7 +2265,7 @@ void Dialog::EditSplitOutline()
         if (outline[section].depth != depth) return;
         omittedSplitSections[section] = !omittedSplitSections[section];
     }
-    PopulateSplitOutline(section);
+    PopulateSplitOutline(ref);
     UpdatePreview();
 }
 
@@ -1397,28 +2274,38 @@ std::vector<SplitSelection> Dialog::BuildSplitSelections() const
     std::vector<SplitSelection> parts;
     if (!ready || HaveSourceErrors()) return parts;
     const auto mode = CurrentSplitMode();
+    if (mode == SplitPickMode::BySize)
+    {
+        parts.reserve(sizedSplitParts.size());
+        for (const auto& part : sizedSplitParts) parts.push_back(part.selection);
+        return parts;
+    }
     const size_t depth = mode == SplitPickMode::Top ? 1 : CurrentSplitDepth();
     const auto value = ::SendDlgItemMessageW(window, SplitContextField, CB_GETCURSEL, 0, 0);
     const auto context = value < 0 ? SplitContext::Parents : static_cast<SplitContext>(value);
-    std::map<std::wstring, size_t> groupIndices;
+    if (mode == SplitPickMode::Groups)
+    {
+        for (const auto& group : splitGroups)
+            if (!group.sections.empty()) parts.push_back({group.sections, context, group.title});
+        return parts;
+    }
     for (size_t section = 0; section < books.front().outline.size(); ++section)
     {
         if (!IsSplitPicked(section, mode, depth)) continue;
-        if (mode == SplitPickMode::Groups)
-        {
-            const auto& name = splitGroups.at(section);
-            auto [entry, inserted] = groupIndices.try_emplace(name, parts.size());
-            if (inserted) parts.push_back({{}, context, name});
-            parts[entry->second].sections.push_back(section);
-        }
-        else parts.push_back({{section}, context, {}});
+        parts.push_back({{section}, context, {}});
     }
     return parts;
 }
 
 std::pair<std::wstring, bool> Dialog::DraftKey(size_t index) const
 {
-    return {sources[index].path, !sources[index].xml.empty()};
+    const auto& source = sources[index];
+    auto key = source.path;
+    if (source.archiveEntry) {
+        key += L'\0';
+        key += std::to_wstring(source.archiveEntry->occurrence);
+    }
+    return {std::move(key), !source.xml.empty()};
 }
 
 void Dialog::SyncMergeDrafts()
@@ -1460,11 +2347,16 @@ void Dialog::SelectMetadata()
 
 OutlineRef Dialog::SelectedOutline() const
 {
+    return OutlineAt(TreeView_GetSelection(ControlWindow(Sections)));
+}
+
+OutlineRef Dialog::OutlineAt(HTREEITEM target) const
+{
     if (!ready || rebuildingOutline) return {};
     const HWND tree = ControlWindow(Sections);
     TVITEMW item{};
     item.mask = TVIF_PARAM;
-    item.hItem = TreeView_GetSelection(tree);
+    item.hItem = target;
     if (!item.hItem || !TreeView_GetItem(tree, &item) || item.lParam <= 0 ||
         static_cast<size_t>(item.lParam) > outlineRefs.size()) return {};
     return outlineRefs[static_cast<size_t>(item.lParam) - 1];
@@ -1472,6 +2364,7 @@ OutlineRef Dialog::SelectedOutline() const
 
 void Dialog::PopulateOutline(OutlineRef preferred)
 {
+    EndOutlineDrag();
     const HWND tree = ControlWindow(Sections);
     rebuildingOutline = true;
     TreeView_DeleteAllItems(tree);
@@ -1538,11 +2431,89 @@ void Dialog::OutlineNotify(const NMHDR& notification)
         UpdateDetails();
         UpdateButtons();
     }
-    else if (notification.code == TVN_KEYDOWN &&
-        reinterpret_cast<const NMTVKEYDOWN&>(notification).wVKey == VK_SPACE)
-    {
-        ::PostMessageW(window, WM_COMMAND, ToggleOutline, 0);
+    else if (notification.code == TVN_BEGINDRAGW && !split) {
+        const auto& drag = reinterpret_cast<const NMTREEVIEWW&>(notification);
+        if (OutlineAt(drag.itemNew.hItem).book != NoSection) {
+            draggedOutline = drag.itemNew.hItem;
+            ::SetCapture(window);
+            ::SetTimer(window, kDragScroll, 100, nullptr);
+        }
     }
+    else if (notification.code == TVN_KEYDOWN) {
+        const auto key = reinterpret_cast<const NMTVKEYDOWN&>(notification).wVKey;
+        if (key == VK_SPACE) ::PostMessageW(window, WM_COMMAND, ToggleOutline, 0);
+    }
+}
+
+void Dialog::EndOutlineDrag()
+{
+    if (!draggedOutline) return;
+    draggedOutline = nullptr;
+    ::KillTimer(window, kDragScroll);
+    TreeView_SetInsertMark(ControlWindow(Sections), nullptr, FALSE);
+    if (::GetCapture() == window) ::ReleaseCapture();
+}
+
+void Dialog::ScrollOutlineDrag()
+{
+    if (!draggedOutline) return;
+    const HWND tree = ControlWindow(Sections);
+    POINT point{};
+    RECT bounds{};
+    if (!::GetCursorPos(&point) || !::GetWindowRect(tree, &bounds) || !::PtInRect(&bounds, point)) return;
+    const auto rowHeight = TreeView_GetItemHeight(tree);
+    if (point.y < bounds.top + rowHeight) ::SendMessageW(tree, WM_VSCROLL, SB_LINEUP, 0);
+    else if (point.y >= bounds.bottom - rowHeight) ::SendMessageW(tree, WM_VSCROLL, SB_LINEDOWN, 0);
+    else return;
+    ::ScreenToClient(window, &point);
+    TrackOutlineDrag(point, false);
+}
+
+template <typename T>
+void ReorderItem(std::vector<T>& items, size_t from, size_t to)
+{
+    if (from < to)
+        std::rotate(items.begin() + from, items.begin() + from + 1, items.begin() + to + 1);
+    else if (to < from)
+        std::rotate(items.begin() + to, items.begin() + from, items.begin() + from + 1);
+}
+
+void Dialog::TrackOutlineDrag(POINT point, bool drop)
+{
+    const HWND tree = ControlWindow(Sections);
+    ::MapWindowPoints(window, tree, &point, 1);
+    TVHITTESTINFO hit{};
+    hit.pt = point;
+    const auto target = TreeView_HitTest(tree, &hit);
+    const auto from = OutlineAt(draggedOutline);
+    const auto to = OutlineAt(target);
+    const bool sameLevel = from.book != NoSection && to.book != NoSection &&
+        ((from.section == NoSection && to.section == NoSection) ||
+            (from.book == to.book && from.section != NoSection && to.section != NoSection &&
+                books[from.book].outline[from.section].parent == books[to.book].outline[to.section].parent));
+    RECT item{};
+    const bool valid = sameLevel && target != draggedOutline && TreeView_GetItemRect(tree, target, &item, FALSE);
+    const bool after = valid && point.y >= item.top + (item.bottom - item.top) / 2;
+    TreeView_SetInsertMark(tree, valid ? target : nullptr, after);
+    if (!drop) return;
+    EndOutlineDrag();
+    if (!valid) return;
+    const auto destinationIndex = [after](size_t current, size_t targetIndex) {
+        return targetIndex + (after ? 1 : 0) - (current < targetIndex ? 1 : 0);
+    };
+    if (from.section == NoSection) {
+        MoveBookTo(from.book, destinationIndex(from.book, to.book));
+        return;
+    }
+    const auto parent = books[from.book].outline[from.section].parent;
+    auto& siblings = Draft(from.book).siblings[parent == NoSection ? 0 : parent + 1];
+    const auto dragged = std::find(siblings.begin(), siblings.end(), from.section);
+    const auto next = std::find(siblings.begin(), siblings.end(), to.section);
+    if (dragged == siblings.end() || next == siblings.end()) return;
+    const auto index = static_cast<size_t>(dragged - siblings.begin());
+    ReorderItem(siblings, index, destinationIndex(index, static_cast<size_t>(next - siblings.begin())));
+    PopulateOutline(from);
+    UpdatePreview();
 }
 
 void Dialog::EditOutline(int command)
@@ -1731,14 +2702,32 @@ MergeMetadataOptions Dialog::ResultMetadataOptions() const
 MergeCoverOptions Dialog::ResultCoverOptions() const
 {
     auto options = coverOptions;
-    if (options.mode == CoverMode::OtherBook) options.source = FindDraftSource(coverSource);
+    if (options.mode == CoverMode::OtherBook)
+    {
+        options.source = FindDraftSource(coverSource);
+        if (options.source == NoSection && coverSource == std::pair<std::wstring, bool>{} && ready)
+            for (size_t index = 0; index < books.size(); ++index)
+                if (index != metadata && Draft(index).included && books[index].hasCover) {
+                    options.source = index;
+                    break;
+                }
+    }
     return options;
 }
 
 MergeStylesheetOptions Dialog::ResultStylesheetOptions() const
 {
     auto options = stylesheetOptions;
-    if (options.policy == StylesheetPolicy::OtherBook) options.source = FindDraftSource(stylesheetSource);
+    if (options.policy == StylesheetPolicy::OtherBook)
+    {
+        options.source = FindDraftSource(stylesheetSource);
+        if (options.source == NoSection && stylesheetSource == std::pair<std::wstring, bool>{} && ready)
+            for (size_t index = 0; index < books.size(); ++index)
+                if (index != metadata && Draft(index).included) {
+                    options.source = index;
+                    break;
+                }
+    }
     return options;
 }
 
@@ -1909,7 +2898,8 @@ void Dialog::UpdateDetails()
 
 void Dialog::UpdateButtons()
 {
-    const bool idle = job == Job::None;
+    const bool available = job == Job::None;
+    const bool idle = available && !batchActive;
     ::DragAcceptFiles(window, idle);
     const int selected = SelectedBook();
     const bool haveSelection = selected >= 0;
@@ -1933,15 +2923,22 @@ void Dialog::UpdateButtons()
     const auto splitMode = CurrentSplitMode();
     if (split)
     {
+        const bool bySize = splitMode == SplitPickMode::BySize;
+        ::ShowWindow(ControlWindow(SplitDepthField), bySize ? SW_HIDE : SW_SHOWNA);
+        ::ShowWindow(ControlWindow(ToggleOutline), bySize ? SW_HIDE : SW_SHOWNA);
+        ::ShowWindow(ControlWindow(SplitSizeLabel), bySize ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(ControlWindow(SplitSizeField), bySize ? SW_SHOWNA : SW_HIDE);
+        Enable(SplitSizeField, idle && ready && bySize);
         const size_t depth = splitMode == SplitPickMode::Top ? 1 : CurrentSplitDepth();
         const bool eligible = haveOutline && outline.section != NoSection &&
             (splitMode == SplitPickMode::Groups || splitMode == SplitPickMode::Manual ||
              books.front().outline[outline.section].depth == depth);
         Text(ToggleOutline, splitMode == SplitPickMode::Groups ? Tr(L"group_chapters", L"Group…") : Tr(L"split_pick", L"Toggle"));
-        Enable(ToggleOutline, eligible);
+        Enable(ToggleOutline, !bySize &&
+            (eligible || (idle && ready && splitMode == SplitPickMode::Groups && !HaveSourceErrors())));
         Enable(SplitModeField, idle && ready);
         Enable(SplitDepthField, idle && ready && splitMode == SplitPickMode::Depth);
-        Enable(SplitContextField, idle && ready);
+        Enable(SplitContextField, idle && ready && !bySize);
     }
     else Enable(ToggleOutline, haveOutline);
     Enable(OutlineUp, haveOutline && !split);
@@ -1954,23 +2951,31 @@ void Dialog::UpdateButtons()
         ((layout == MergeLayout::BookSections && outline.section == NoSection) ||
          (custom && (outline.section == NoSection || books[outline.book].outline[outline.section].parent == NoSection))));
     Enable(Template, idle);
+    Enable(SplitTitlePattern, idle);
+    Enable(SplitCoverField, idle);
     Enable(Destination, idle);
     Enable(ResultTitle, idle && !split);
     Enable(EditMetadata, idle && CanEditMetadata());
     Enable(Browse, idle);
-    Enable(ProfileName, idle && profilesValid);
+    Enable(ProfileName, available && profilesValid);
     Enable(LoadProfile, idle && profilesValid);
     Enable(SaveProfile, idle && profilesValid);
+    Enable(ManageProfiles, available);
     Enable(AnalyzeButton, idle && !sources.empty());
     const bool canExport = split ? !BuildSplitSelections().empty() : CanMerge();
-    Enable(RunButton, idle && canExport);
-    Enable(ReportButton, idle && !report.empty());
-    Enable(OpenButton, idle && !published.empty());
-    Text(IDCANCEL, idle ? Tr(L"close", L"Close") : Tr(L"cancel", L"Cancel"));
-    Enable(IDCANCEL, idle || !cancelled);
+    const bool bySize = split && splitMode == SplitPickMode::BySize;
+    if (split) Text(CheckParts, bySize ? Tr(L"split_calculate", L"Calculate parts") : Tr(L"split_check_parts", L"Check parts"));
+    Enable(CheckParts, split && idle && (bySize ? ready && !HaveSourceErrors() && SplitTargetBytes() != 0 : canExport));
+    Enable(SplitLinks, split && idle && canExport);
+    Text(RunButton, batchActive ? Tr(L"batch_run", L"Run batch") : Tr(L"create", L"Create FB2"));
+    Enable(RunButton, available && (batchActive ? batchReady : canExport));
+    Enable(ReportButton, available && !report.empty());
+    Enable(OpenButton, available && !published.empty());
+    Text(IDCANCEL, available ? Tr(L"close", L"Close") : Tr(L"cancel", L"Cancel"));
+    Enable(IDCANCEL, available || !cancelled);
 }
 
-std::vector<Output> Dialog::Plan() const
+std::vector<Output> Dialog::Plan(std::wstring* issue) const
 {
     std::vector<Output> outputs;
     if (!ready || (split ? HaveSourceErrors() : !CanMerge())) return outputs;
@@ -1980,8 +2985,11 @@ std::vector<Output> Dialog::Plan() const
         if (!destination.empty()) outputs.push_back({destination, false, {}});
         return outputs;
     }
-    std::wstring pattern = Text(Template);
+    std::wstring pattern = PatternText(Template);
     if (pattern.empty()) pattern = kDefaultPattern;
+    const auto titlePattern = PatternText(SplitTitlePattern);
+    const auto cover = CurrentSplitCover();
+    const auto capacity = OutputNameCapacity(destination);
     OutputNames names;
     const auto mode = CurrentSplitMode();
     size_t originalOrdinal = 0, cursor = 0;
@@ -1995,21 +3003,87 @@ std::vector<Output> Dialog::Plan() const
                 if (books.front().outline[cursor++].depth == depth) ++originalOrdinal;
             number = originalOrdinal - 1;
         }
-        const auto stem = ExpandName(pattern, number, SplitTitle(books.front(), part));
-        outputs.push_back({Join(destination, UniqueFileName(stem, names)), false, std::move(part)});
+        const auto& book = books.front();
+        const auto sectionTitle = SplitTitle(book, part);
+        SplitNames values{book, sectionTitle, sectionTitle, number + 1, outputs.size() + 1};
+        CString title(ExpandSplitTemplate(titlePattern, values).c_str());
+        title.Trim();
+        part.title = title.IsEmpty() ? sectionTitle : std::wstring(title.GetString());
+        part.keepCover = cover == SplitCoverMode::EveryPart || outputs.empty();
+        values.title = part.title;
+        const auto name = UniqueFileName(ExpandName(pattern, values), names, capacity, Fb2Extension(pattern));
+        if (name.empty())
+        {
+            if (issue) *issue = Tr(L"destination_path", L"The destination path is invalid or too long.");
+            return {};
+        }
+        if (outputs.size() < approvedUnlinks.size()) part.unlink = approvedUnlinks[outputs.size()];
+        Output output{Join(destination, name), false, std::move(part)};
+        if (mode == SplitPickMode::BySize)
+        {
+            output.estimatedBytes = sizedSplitParts[number].estimatedBytes;
+            output.exceedsTarget = sizedSplitParts[number].exceedsTarget;
+        }
+        outputs.push_back(std::move(output));
     }
     return outputs;
 }
 
 void Dialog::UpdatePreview()
 {
+    if (batchActive) {
+        Text(Preview, batchPreview);
+        UpdateButtons();
+        return;
+    }
     std::wstring preview;
-    for (const auto& output : Plan())
+    std::wstring pathIssue;
+    const auto outputs = Plan(&pathIssue);
+    const auto mode = CurrentSplitMode();
+    if (split && mode == SplitPickMode::BySize)
+        preview = outputs.empty() ? Tr(L"split_size_hint", L"Enter a target size and calculate the parts.") + L"\r\n" :
+            Tr(L"planned_count", L"Planned files") + L" " + std::to_wstring(outputs.size()) + L"\r\n\r\n";
+    if (!pathIssue.empty()) preview += pathIssue + L"\r\n";
+    for (size_t index = 0; index < outputs.size(); ++index)
     {
+        const auto& output = outputs[index];
         preview += Leaf(output.path) + L"\r\n";
-        if (split && CurrentSplitMode() == SplitPickMode::Groups)
-            for (const auto section : output.splitSelection.sections)
-                preview += L"  " + books.front().outline[section].title + L"\r\n";
+        if (split)
+        {
+            preview += L"  " + SplitTitle(books.front(), output.splitSelection) + L"\r\n";
+            if (mode == SplitPickMode::Groups || mode == SplitPickMode::BySize)
+                for (const auto section : output.splitSelection.sections)
+                    preview += L"    " + books.front().outline[section].title + L"\r\n";
+        }
+        if (output.estimatedBytes)
+            preview += L"  " + Tr(L"split_size_estimate", L"Estimated size (UTF-8 bytes)") +
+                L" " + std::to_wstring(output.estimatedBytes) + L"\r\n";
+        if (output.exceedsTarget)
+            preview += L"  " + Tr(L"split_size_exceeded", L"This part exceeds the target size. Its sections and dependencies must stay together.") + L"\r\n";
+        if (index < checkedParts.size())
+        {
+            const auto& part = checkedParts[index];
+            if (part.error.empty())
+            {
+                preview += L"  " + Tr(L"section_count", L"Sections") + L" " + std::to_wstring(part.sections) +
+                    L" · " + Tr(L"notes", L"Notes") + L" " + std::to_wstring(part.notes) +
+                    L" · " + Tr(L"images", L"Images") + L" " + std::to_wstring(part.images) + L"\r\n";
+                if (part.bytes > 0)
+                    preview += L"  " + Tr(L"split_size_estimate", L"Estimated size (UTF-8 bytes)") +
+                        L" " + std::to_wstring(part.bytes) + L"\r\n";
+            }
+            else preview += L"  " + Tr(L"error", L"Error") + L" — " + part.error + L"\r\n";
+            for (const auto& warning : part.warnings)
+                preview += L"  " + Tr(L"warning", L"Warning") + L" — " + warning + L"\r\n";
+        }
+    }
+    const auto& removals = adjustedLinks.removals.empty() ? approvedRemovals : adjustedLinks.removals;
+    if (!removals.empty())
+    {
+        preview += L"\r\n" + (adjustedLinks.removals.empty() ?
+            Tr(L"split_unlinks_approved", L"Approved link removals") :
+            Tr(L"split_unlinks_preview", L"Proposed link removals")) + L"\r\n";
+        for (const auto& removal : removals) preview += removal + L"\r\n";
     }
     preview += ChapterLayoutPreview();
     for (const auto& warning : sourceScanWarnings) preview += warning + L"\r\n";
@@ -2053,7 +3127,7 @@ void Dialog::AddSources(bool fromCurrent)
     else
     {
         const std::wstring label = Tr(L"fb2_filter", L"FictionBook book");
-        const COMDLG_FILTERSPEC filters[] = {{label.c_str(), L"*.fb2"}};
+        const COMDLG_FILTERSPEC filters[] = {{label.c_str(), L"*.fb2;*.fb2.zip"}};
         ModernFileDialog::Request request;
         request.allowMultiSelect = !split;
         request.fileMustExist = true;
@@ -2073,17 +3147,33 @@ void Dialog::AddSources(bool fromCurrent)
 
 bool Dialog::AddPaths(const std::vector<std::wstring>& paths)
 {
-    std::set<std::wstring, FileNameLess> known;
+    std::map<std::wstring, std::set<size_t>, FileNameLess> known;
     if (!split)
         for (const auto& source : sources)
-            if (source.xml.empty()) known.insert(source.path);
+            if (source.xml.empty()) known[source.path].insert(source.archiveEntry ? source.archiveEntry->occurrence : NoSection);
     std::vector<Source> incoming;
     for (const auto& path : paths)
     {
         if (!IsFb2Path(path)) continue;
         const auto attributes = ::GetFileAttributesW(path.c_str());
         if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY)) continue;
-        if (known.insert(path).second) incoming.push_back({path, {}});
+        Source source{path, {}};
+        if (IsFb2Zip(path)) {
+            std::vector<Source> candidates;
+            try { candidates = ListZipSources(path); }
+            catch (const Error&) {} // Leave invalid archive in the source list for analysis.
+            if (candidates.size() == 1) source = std::move(candidates.front());
+            else if (candidates.size() > 1) {
+                std::vector<FbeArchive::Entry> entries;
+                for (const auto& candidate : candidates) entries.push_back(*candidate.archiveEntry);
+                CArchiveEntryPicker picker(entries);
+                if (picker.DoModal(window) != IDOK || picker.SelectedIndex() < 0 ||
+                    static_cast<size_t>(picker.SelectedIndex()) >= candidates.size()) continue;
+                source = std::move(candidates[static_cast<size_t>(picker.SelectedIndex())]);
+            }
+        }
+        if (known[path].insert(source.archiveEntry ? source.archiveEntry->occurrence : NoSection).second)
+            incoming.push_back(std::move(source));
         if (split && !incoming.empty()) break;
     }
     if (incoming.empty()) return false;
@@ -2148,6 +3238,7 @@ void Dialog::SortSourceBooks()
     const auto selection = ::SendDlgItemMessageW(window, SortField, CB_GETCURSEL, 0, 0);
     if (selection < 0 || (!ready && selection != 0)) return;
     const auto by = static_cast<BookSort>(selection);
+    profileSort = by;
     std::vector<std::wstring> keys;
     keys.reserve(sources.size());
     for (size_t index = 0; index < sources.size(); ++index)
@@ -2198,16 +3289,22 @@ void Dialog::MoveBook(int delta)
     const int from = SelectedBook();
     const int to = from + delta;
     if (from < 0 || to < 0 || static_cast<size_t>(to) >= sources.size()) return;
-    const size_t oldIndex = static_cast<size_t>(from), nextIndex = static_cast<size_t>(to);
-    std::swap(sources[oldIndex], sources[nextIndex]);
+    MoveBookTo(static_cast<size_t>(from), static_cast<size_t>(to));
+}
+
+void Dialog::MoveBookTo(size_t from, size_t to)
+{
+    if (from == to) return;
+    ReorderItem(sources, from, to);
     if (ready)
     {
-        std::swap(books[oldIndex], books[nextIndex]);
-        std::swap(revisions[oldIndex], revisions[nextIndex]);
+        ReorderItem(books, from, to);
+        ReorderItem(revisions, from, to);
     }
-    if (metadata == oldIndex) metadata = nextIndex;
-    else if (metadata == nextIndex) metadata = oldIndex;
-    PopulateBooks(to);
+    if (metadata == from) metadata = to;
+    else if (from < metadata && metadata <= to) --metadata;
+    else if (to <= metadata && metadata < from) ++metadata;
+    PopulateBooks(static_cast<int>(to));
     PopulateSections();
     UpdatePreview();
 }
@@ -2215,7 +3312,8 @@ void Dialog::MoveBook(int delta)
 void Dialog::ChooseDestination()
 {
     const std::wstring label = Tr(L"fb2_filter", L"FictionBook book");
-    const COMDLG_FILTERSPEC filters[] = {{label.c_str(), L"*.fb2"}};
+    const std::wstring archive = Tr(L"zip_filter", L"FictionBook ZIP archive");
+    const COMDLG_FILTERSPEC filters[] = {{label.c_str(), L"*.fb2"}, {archive.c_str(), L"*.fb2.zip"}};
     ModernFileDialog::Request request;
     request.pathMustExist = true;
     request.pickFolders = split;
@@ -2228,23 +3326,32 @@ void Dialog::ChooseDestination()
         if (request.initialFolder.empty()) request.initialFolder = mergeFolder;
         request.filters = filters;
         request.filterCount = _countof(filters);
-        request.filterIndex = 1;
-        request.defaultExtension = L"fb2";
+        const bool zipped = IsFb2Zip(currentDestination) || (currentDestination.empty() && mergeZip);
+        request.filterIndex = zipped ? 2 : 1;
+        request.defaultExtension = zipped ? L"zip" : L"fb2";
         request.initialFileName = Leaf(currentDestination);
         if (request.initialFileName.empty() && ready && metadata < books.size())
-            request.initialFileName = FileStem(books[metadata].title) + L".fb2";
+            request.initialFileName = WithFb2Extension(FileStem(books[metadata].title), zipped);
     }
     const auto result = ModernFileDialog::Show(window, request);
     if (result.outcome == ModernFileDialog::Outcome::Failed) throw _com_error(result.error);
-    if (result.outcome == ModernFileDialog::Outcome::Accepted)
-        Text(Destination, result.paths.front());
+    if (result.outcome == ModernFileDialog::Outcome::Accepted) {
+        auto path = result.paths.front();
+        if (!split) {
+            mergeZip = result.filterIndex == 2 || IsFb2Zip(path);
+            if (result.filterIndex == 2 && !IsFb2Zip(path)) path = WithFb2Extension(std::move(path), true);
+        }
+        Text(Destination, path);
+    }
 }
 
 void Dialog::StartJob(Job type, std::function<void(const Cancel&)> task)
 {
+    EndOutlineDrag();
     cancelled = false;
     done = false;
     step = 0;
+    completedSteps = 0;
     summary = {};
     analyzed.clear();
     analyzedRevisions.clear();
@@ -2257,7 +3364,9 @@ void Dialog::StartJob(Job type, std::function<void(const Cancel&)> task)
             task([this] { return cancelled.load(); });
         }
         catch (const Error& error) { summary.error = error.message; }
-        catch (const _com_error& error) { summary.error = ComError(error); }
+        catch (const _com_error& error) {
+            if (!cancelled || error.Error() != HRESULT_FROM_WIN32(ERROR_CANCELLED)) summary.error = ComError(error);
+        }
         catch (...) { summary.error = failed; }
         if (SUCCEEDED(initialized)) ::CoUninitialize();
         done.store(true);
@@ -2278,7 +3387,7 @@ void Dialog::StartJob(Job type, std::function<void(const Cancel&)> task)
         throw;
     }
     ::SendDlgItemMessageW(window, Progress, PBM_SETRANGE32, 0,
-        static_cast<LPARAM>(progressNames.empty() ? 1 : progressNames.size()));
+        static_cast<LPARAM>((std::max)(size_t{1}, progressNames.size()) * (type == Job::Export ? 2 : 1)));
     ::SendDlgItemMessageW(window, Progress, PBM_SETPOS, 0, 0);
     UpdateButtons();
     Poll();
@@ -2318,8 +3427,183 @@ void Dialog::StartAnalysis()
     });
 }
 
+void Dialog::CheckSplitParts()
+{
+    if (ApplyPendingProfileLinks()) return;
+    if (CurrentSplitMode() == SplitPickMode::BySize)
+    {
+        CalculateSplitSize();
+        return;
+    }
+    auto outputs = Plan();
+    if (!split || outputs.empty()) return;
+    progressNames.clear();
+    for (const auto& output : outputs) progressNames.push_back(Leaf(output.path));
+    checkedParts.clear();
+    UpdatePreview();
+    const auto changed = Tr(L"source_changed", L"The source changed after analysis. Analyze it again.");
+    phase = Phase::Analyze;
+    StartJob(Job::CheckSplit, [this, outputs = std::move(outputs), changed](const Cancel& cancel) mutable {
+        const SourceGuard guard(sources.front());
+        if (!(guard.revision == revisions.front())) throw Error{changed};
+        const SplitOperation operation(sources.front(), TakeSplitSelections(outputs), cancel);
+        const auto progress = [this](Phase currentPhase) { phase = currentPhase; };
+        std::vector<CheckedPart> evaluated;
+        evaluated.reserve(outputs.size());
+        for (size_t index = 0; index < outputs.size(); ++index)
+        {
+            step = index;
+            if (cancel()) return;
+            CheckedPart item;
+            try
+            {
+                auto part = operation.BuildPart(index, cancel, progress);
+                item.sections = part.sectionCount;
+                item.notes = part.noteCount;
+                item.images = part.imageCount;
+                item.warnings = std::move(part.warnings);
+                Validate(part.document, schema, cancel);
+                ValidateSemantics(part.document, cancel, item.warnings, &cancelled);
+                if (cancel()) return;
+                const _bstr_t xml = part.document->xml;
+                const int encoded = ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, xml, -1, nullptr, 0, nullptr, nullptr);
+                item.bytes = encoded > 0 ? encoded - 1 : 0;
+            }
+            catch (const Error& error) { item.error = error.message; }
+            catch (const _com_error& error) { item.error = ComError(error); }
+            if (cancel()) return;
+            evaluated.push_back(std::move(item));
+        }
+        checkedParts = std::move(evaluated);
+    });
+}
+
+void Dialog::CalculateSplitSize()
+{
+    const auto targetBytes = SplitTargetBytes();
+    if (!ready || !targetBytes || HaveSourceErrors()) return;
+    sizedSplitParts.clear();
+    ForgetLinkReview();
+    progressNames = {SourceName(sources.front())};
+    UpdatePreview();
+    const auto changed = Tr(L"source_changed", L"The source changed after analysis. Analyze it again.");
+    const auto cover = CurrentSplitCover();
+    phase = Phase::Analyze;
+    StartJob(Job::PlanSplitSize, [this, targetBytes, changed, cover](const Cancel& cancel) {
+        const SourceGuard guard(sources.front());
+        if (!(guard.revision == revisions.front())) throw Error{changed};
+        sizedSplitParts = PlanSplitBySize(sources.front(), targetBytes, cancel, cover,
+            [this](Phase currentPhase) { phase = currentPhase; });
+    });
+}
+
+void Dialog::UseSplitGroups(std::vector<SplitSelection> parts)
+{
+    for (auto& part : parts)
+    {
+        if (part.title.empty()) part.title = SplitTitle(books.front(), part);
+        std::sort(part.sections.begin(), part.sections.end());
+    }
+    if (!parts.empty())
+        ::SendDlgItemMessageW(window, SplitContextField, CB_SETCURSEL, static_cast<WPARAM>(parts.front().context), 0);
+    splitGroups = std::move(parts);
+    ::SendDlgItemMessageW(window, SplitModeField, CB_SETCURSEL, static_cast<WPARAM>(SplitPickMode::Groups), 0);
+    PopulateSplitOutline();
+    UpdatePreview();
+}
+
+void Dialog::AdjustPartLinks(SplitLinkAction action)
+{
+    auto parts = BuildSplitSelections();
+    if (parts.empty()) return;
+    pendingProfileLinks = false;
+    profileLinks = action == SplitLinkAction::Combine ? ProfileLinks::Combine :
+        action == SplitLinkAction::Exclude ? ProfileLinks::Exclude : ProfileLinks::ReviewRemovals;
+    linkAction = action;
+    adjustedLinks = {};
+    UpdatePreview();
+    progressNames = {SourceName(sources.front())};
+    const auto changed = Tr(L"source_changed", L"The source changed after analysis. Analyze it again.");
+    phase = Phase::Analyze;
+    StartJob(Job::AdjustLinks, [this, parts = std::move(parts), action, changed](const Cancel& cancel) mutable {
+        const SourceGuard guard(sources.front());
+        if (!(guard.revision == revisions.front())) throw Error{changed};
+        adjustedLinks = AdjustSplitLinks(sources.front(), std::move(parts), action, cancel,
+            [this](Phase currentPhase) { phase = currentPhase; });
+    });
+}
+
+void Dialog::ForgetLinkReview()
+{
+    adjustedLinks = {};
+    approvedUnlinks.clear();
+    approvedRemovals.clear();
+}
+
+void Dialog::AcceptUnlinks()
+{
+    if (adjustedLinks.removals.empty()) return;
+    approvedUnlinks.clear();
+    approvedUnlinks.reserve(adjustedLinks.parts.size());
+    for (auto& part : adjustedLinks.parts) approvedUnlinks.push_back(std::move(part.unlink));
+    approvedRemovals = std::move(adjustedLinks.removals);
+    adjustedLinks = {};
+    checkedParts.clear();
+    UpdatePreview();
+}
+
+void Dialog::EditSplitLinks()
+{
+    enum : UINT { Combine = 1, ManualEdit, Exclude, PrepareUnlinks, ConfirmUnlinks, CancelUnlinks, Strict };
+    CMenu menu(::CreatePopupMenu());
+    if (!menu.m_hMenu) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+    ::AppendMenuW(menu, MF_STRING, Strict, Tr(L"profile_links_strict", L"Strict link checking").c_str());
+    ::AppendMenuW(menu, MF_STRING, Combine, Tr(L"split_links_combine", L"Combine linked parts").c_str());
+    ::AppendMenuW(menu, MF_STRING, ManualEdit, Tr(L"split_links_manual", L"Move sections in the group editor").c_str());
+    ::AppendMenuW(menu, MF_STRING, Exclude, Tr(L"split_links_exclude", L"Exclude parts with conflicting links").c_str());
+    ::AppendMenuW(menu, MF_STRING, PrepareUnlinks, Tr(L"split_unlinks_prepare", L"Review link removals").c_str());
+    if (!adjustedLinks.removals.empty())
+        ::AppendMenuW(menu, MF_STRING, ConfirmUnlinks, Tr(L"split_unlinks_confirm", L"Confirm link removals…").c_str());
+    if (!adjustedLinks.removals.empty() || !approvedRemovals.empty())
+        ::AppendMenuW(menu, MF_STRING, CancelUnlinks, Tr(L"split_unlinks_cancel", L"Discard link removals").c_str());
+    RECT button{};
+    ::GetWindowRect(ControlWindow(SplitLinks), &button);
+    switch (ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN, button.left, button.bottom, window))
+    {
+    case Combine: AdjustPartLinks(SplitLinkAction::Combine); break;
+    case ManualEdit:
+        pendingProfileLinks = false;
+        profileLinks = ProfileLinks::Strict;
+        if (CurrentSplitMode() != SplitPickMode::Groups) UseSplitGroups(BuildSplitSelections());
+        ::SetFocus(ControlWindow(Sections));
+        Text(Status, Tr(L"split_links_edit_hint", L"Select a section and move it through the Group menu."));
+        break;
+    case Exclude: AdjustPartLinks(SplitLinkAction::Exclude); break;
+    case PrepareUnlinks: AdjustPartLinks(SplitLinkAction::Unlink); break;
+    case ConfirmUnlinks:
+    {
+        const auto warning = Tr(L"split_unlinks_warning", L"Remove the listed links from the output files? The link text stays in the book and the links become inactive.");
+        if (ThemeManager::MessageBox(window, warning.c_str(), Tr(L"split_unlinks_confirm", L"Confirm link removals…").c_str(),
+            MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES) AcceptUnlinks();
+        break;
+    }
+    case CancelUnlinks: case Strict:
+        pendingProfileLinks = false;
+        profileLinks = ProfileLinks::Strict;
+        ForgetLinkReview();
+        checkedParts.clear();
+        UpdatePreview();
+        break;
+    }
+}
+
 void Dialog::StartExport()
 {
+    if (batchActive) {
+        StartBatchRun();
+        return;
+    }
+    if (ApplyPendingProfileLinks()) return;
     auto outputs = Plan();
     if (outputs.empty() || (split && Text(Destination).empty()))
     {
@@ -2331,8 +3615,8 @@ void Dialog::StartExport()
     for (auto& output : outputs)
     {
         const std::wstring name = Leaf(output.path);
-        if (name.size() < 4 || !WindowsEqual(name.substr(name.size() - 4), L".fb2"))
-            throw Error{Tr(L"fb2_extension", L"Choose an output file with the .fb2 extension.")};
+        if (!IsFb2Path(name))
+            throw Error{Tr(L"fb2_extension", L"Choose an output file with the .fb2 or .fb2.zip extension.")};
         output.path = AbsolutePath(output.path);
         progressNames.push_back(name);
     }
@@ -2357,7 +3641,7 @@ void Dialog::StartExport()
             Output& output = targets[i];
             try
             {
-                output.overwrite = ::GetFileAttributesW(output.path.c_str()) != INVALID_FILE_ATTRIBUTES;
+                output.overwrite = confirmOverwrite && ::GetFileAttributesW(output.path.c_str()) != INVALID_FILE_ATTRIBUTES;
                 CheckOutputTarget(output.path, sources, output.overwrite, coverPath);
             }
             catch (const Error& error)
@@ -2390,6 +3674,7 @@ void Dialog::ConfirmExport()
     report.clear();
     published.clear();
     const std::wstring changed = Tr(L"source_changed", L"The source changed after analysis. Analyze it again.");
+    const auto sizeExceeded = Tr(L"split_size_exceeded", L"This part exceeds the target size. Its sections and dependencies must stay together.");
     const std::wstring titleOverride = split ? std::wstring{} : Text(ResultTitle);
     auto mergePlan = split ? MergePlan{} : BuildMergePlan();
     if (!split)
@@ -2400,9 +3685,10 @@ void Dialog::ConfirmExport()
         mergePlan.deduplicateBinaries = deduplicateBinaries;
         mergePlan.metadata.edits[static_cast<size_t>(MetadataField::Title)].reset();
     }
-    phase = Phase::Build;
-    StartJob(Job::Export, [this, outputs = std::move(targets), changed, titleOverride, mergePlan = std::move(mergePlan)](const Cancel& cancel) mutable {
-        summary.plannedFiles = outputs.size();
+    phase = Phase::Analyze;
+    StartJob(Job::Export, [this, outputs = std::move(targets), changed, sizeExceeded, titleOverride,
+        mergePlan = std::move(mergePlan)](const Cancel& cancel) mutable {
+        const auto progress = [this](Phase currentPhase) { phase = currentPhase; };
         std::vector<std::unique_ptr<SourceGuard>> inputGuards;
         inputGuards.reserve(sources.size());
         for (size_t index = 0; index < (split ? sources.size() : mergePlan.books.size()); ++index)
@@ -2426,6 +3712,8 @@ void Dialog::ConfirmExport()
             Result stats;
             std::unique_ptr<StagedOutput> stage;
         };
+        auto operation = split ?
+            std::make_unique<SplitOperation>(sources.front(), TakeSplitSelections(outputs), cancel) : nullptr;
         std::vector<Part> parts;
         parts.reserve(outputs.size());
         summary.files.reserve(outputs.size());
@@ -2437,13 +3725,15 @@ void Dialog::ConfirmExport()
             {
                 const auto& output = outputs[i];
                 Result part;
-                if (!split) part = Merge(sources, metadata, cancel, titleOverride, &mergePlan);
-                else part = Split(sources.front(), output.splitSelection, cancel);
+                if (!split) part = Merge(sources, metadata, cancel, titleOverride, &mergePlan, progress);
+                else part = operation->BuildPart(i, cancel, progress);
+                if (output.exceedsTarget) part.warnings.push_back(Leaf(output.path) + L" — " + sizeExceeded);
                 auto stage = std::make_unique<StagedOutput>(part, output.path, sources, schema,
-                    output.overwrite, cancel, &summary.warnings, &cancelled);
+                    output.overwrite, cancel, &summary.warnings, &cancelled, progress);
                 summary.warnings.insert(summary.warnings.end(), part.warnings.begin(), part.warnings.end());
                 part.document = nullptr;
                 parts.push_back({std::move(part), std::move(stage)});
+                ++completedSteps;
             }
             catch (const Error& error)
             {
@@ -2451,10 +3741,13 @@ void Dialog::ConfirmExport()
             }
             catch (const _com_error& error)
             {
+                if (error.Error() == HRESULT_FROM_WIN32(ERROR_CANCELLED)) throw;
                 throw Error{progressNames[i] + L"\r\n" + ComError(error)};
             }
         }
-        phase = Phase::Write;
+        operation.reset();
+        step = 0;
+        phase = Phase::Publish;
         for (size_t i = 0; i < outputs.size(); ++i)
         {
             step = i;
@@ -2464,6 +3757,7 @@ void Dialog::ConfirmExport()
             {
                 parts[i].stage->Commit(cancel);
                 summary.Saved(parts[i].stats, std::move(output.path));
+                ++completedSteps;
             }
             catch (const Error& error)
             {
@@ -2471,6 +3765,7 @@ void Dialog::ConfirmExport()
             }
             catch (const _com_error& error)
             {
+                if (error.Error() == HRESULT_FROM_WIN32(ERROR_CANCELLED)) throw;
                 throw Error{progressNames[i] + L"\r\n" + ComError(error)};
             }
         }
@@ -2484,7 +3779,7 @@ std::wstring Dialog::MakeReport() const
     };
     std::wstring result = line(Tr(L"source_count", L"Source books"), sources.size());
     result += line(Tr(L"result_count", L"Created files"), summary.files.size());
-    result += line(Tr(L"planned_count", L"Planned files"), summary.plannedFiles);
+    result += line(Tr(L"planned_count", L"Planned files"), progressNames.size());
     result += line(Tr(L"section_count", L"Sections"), summary.sections);
     result += line(Tr(L"notes", L"Notes"), summary.notes);
     result += line(Tr(L"auxiliary_body_count", L"Additional bodies"), summary.auxiliaryBodies);
@@ -2497,7 +3792,15 @@ std::wstring Dialog::MakeReport() const
         result += line(Tr(L"dedup_bytes", L"Base64 payload bytes saved"), summary.deduplication.base64Bytes);
         for (const auto& [before, after] : summary.deduplication.aliases) result += before + L" → " + after + L"\r\n";
     }
-    for (const auto& file : summary.files) result += Leaf(file) + L"\r\n";
+    if (!summary.files.empty()) {
+        result += L"\r\n" + Tr(L"published_files", L"Published files") + L"\r\n";
+        for (const auto& file : summary.files) result += Leaf(file) + L"\r\n";
+    }
+    if (summary.files.size() < progressNames.size()) {
+        result += L"\r\n" + Tr(L"unpublished_files", L"Unpublished files") + L"\r\n";
+        for (size_t index = summary.files.size(); index < progressNames.size(); ++index)
+            result += progressNames[index] + L"\r\n";
+    }
     if (cancelled) result += L"\r\n" + Tr(L"cancelled", L"Operation cancelled.") + L"\r\n";
     for (const auto& book : books)
         for (const auto& warning : book.warnings)
@@ -2516,31 +3819,62 @@ void Dialog::Poll()
     if (!done.load())
     {
         std::wstring status;
+        const Phase stage = phase.load();
         if (cancelled) status = Tr(L"cancelling", L"Cancelling…");
         else
         {
-            const Phase stage = phase.load();
             switch (stage)
             {
             case Phase::Scan: status = Tr(L"scanning_folder", L"Scanning folder"); break;
             case Phase::Analyze: status = Tr(L"analyzing", L"Analyzing"); break;
             case Phase::CheckTargets: status = Tr(L"checking_targets", L"Checking destinations"); break;
-            case Phase::Build: status = Tr(L"checking", L"Building and checking"); break;
+            case Phase::Structure: status = Tr(L"building_structure", L"Building structure"); break;
+            case Phase::Sections: status = Tr(L"copying_sections", L"Copying sections"); break;
+            case Phase::Notes: status = Tr(L"processing_notes", L"Processing notes"); break;
+            case Phase::Images: status = Tr(L"processing_images", L"Processing images"); break;
+            case Phase::Validate: status = Tr(L"validating_output", L"Validating output"); break;
             case Phase::Write: status = Tr(L"writing", L"Writing"); break;
+            case Phase::Publish: status = Tr(L"publishing_output", L"Publishing files"); break;
             }
-            if (index < progressNames.size())
-                status += L" [" + std::to_wstring(index + 1) + L"/" + std::to_wstring(progressNames.size()) +
-                    L"] " + progressNames[index];
         }
+        if (index < progressNames.size())
+            status += L" [" + std::to_wstring(index + 1) + L"/" + std::to_wstring(progressNames.size()) +
+                L"] " + progressNames[index];
         Text(Status, status);
-        ::SendDlgItemMessageW(window, Progress, PBM_SETPOS, index, 0);
+        ::SendDlgItemMessageW(window, Progress, PBM_SETPOS, job == Job::Export || job == Job::BatchRun ? completedSteps.load() : index, 0);
         return;
     }
     ::KillTimer(window, kPoll);
     if (worker.joinable()) worker.join();
     const Job finished = job;
     job = Job::None;
+    if (finished == Job::Export && summary.files.size() == progressNames.size() && summary.error.empty())
+        cancelled = false;
     const bool success = !cancelled && summary.error.empty();
+    if (finished == Job::BatchPlan || finished == Job::BatchRun) {
+        if (finished == Job::BatchRun)
+            for (auto& entry : batchJobs)
+                if (entry.status == BatchStatus::Ready) entry.status = BatchStatus::NotRun;
+        batchReady = finished == Job::BatchPlan && success && std::any_of(batchJobs.begin(), batchJobs.end(),
+            [](const BatchJob& entry) { return entry.status == BatchStatus::Ready; });
+        batchPreview = BatchReport(batchJobs);
+        if (!summary.error.empty()) batchPreview += summary.error + L"\r\n";
+        if (cancelled) batchPreview += Tr(L"cancelled", L"Operation cancelled.") + L"\r\n";
+        if (batchPreview.empty()) batchPreview = Tr(L"batch_empty", L"No batch jobs found.");
+        report = batchPreview;
+        if (finished == Job::BatchRun) {
+            published.clear();
+            for (const auto& entry : batchJobs)
+                published.insert(published.end(), entry.published.begin(), entry.published.end());
+        }
+        Text(Status, !success ? (cancelled ? Tr(L"cancelled", L"Operation cancelled.") : summary.error) :
+            finished == Job::BatchRun ? Tr(L"batch_run_done", L"Batch ended. Review each job in the report.") :
+            batchReady ? Tr(L"batch_review", L"Review the batch preview before running it.") :
+            Tr(L"batch_none_ready", L"No batch jobs are ready. See the preview."));
+        ::SendDlgItemMessageW(window, Progress, PBM_SETPOS, finished == Job::BatchRun ? completedSteps.load() : progressNames.size(), 0);
+        UpdatePreview();
+        return;
+    }
     if (finished == Job::FolderScan)
     {
         if (success)
@@ -2561,6 +3895,41 @@ void Dialog::Poll()
         ConfirmExport();
         return;
     }
+    if (finished == Job::CheckSplit || finished == Job::PlanSplitSize)
+    {
+        if (!success)
+        {
+            if (finished == Job::CheckSplit) checkedParts.clear();
+            else sizedSplitParts.clear();
+        }
+        Text(Status, cancelled ? Tr(L"cancelled", L"Operation cancelled.") :
+            !success ? summary.error :
+            finished == Job::CheckSplit ? Tr(L"split_parts_checked", L"Part check complete. See the preview.") :
+            Tr(L"split_size_calculated", L"Parts calculated. Review the preview."));
+        if (success) ::SendDlgItemMessageW(window, Progress, PBM_SETPOS, progressNames.size(), 0);
+        UpdatePreview();
+        return;
+    }
+    if (finished == Job::AdjustLinks)
+    {
+        std::wstring status;
+        if (cancelled) status = Tr(L"cancelled", L"Operation cancelled.");
+        else if (!success) status = summary.error;
+        else if (linkAction == SplitLinkAction::Unlink && !adjustedLinks.removals.empty())
+            status = Tr(L"split_unlinks_review", L"Review the proposed removals in the preview and confirm them in Links.");
+        else if (adjustedLinks.parts.size() == BuildSplitSelections().size())
+            status = Tr(L"split_links_no_change", L"The part plan is unchanged. Use Check parts to review links.");
+        else
+        {
+            status = adjustedLinks.parts.empty() ? Tr(L"split_links_empty", L"All parts with conflicting links were excluded.") :
+                Tr(L"split_links_updated", L"Review the updated groups before exporting.");
+            UseSplitGroups(std::move(adjustedLinks.parts));
+        }
+        if (!success || linkAction != SplitLinkAction::Unlink) adjustedLinks = {};
+        Text(Status, status);
+        UpdatePreview();
+        return;
+    }
     if (finished == Job::Analysis)
     {
         ready = !cancelled && summary.error.empty() && analyzed.size() == sources.size()
@@ -2578,6 +3947,7 @@ void Dialog::Poll()
         }
         PopulateBooks(SelectedBook());
         PopulateSections();
+        if (ready) ApplyProfileSort();
         if (!cancelled && !summary.error.empty()) Text(Details, summary.error);
     }
     else
@@ -2597,7 +3967,8 @@ void Dialog::Poll()
             Tr(L"analysis_source_errors", L"Analysis complete. Review the sources marked with errors.") :
             Tr(L"analysis_done", L"Analysis complete.")) : Tr(L"finished", L"FB2 files created.");
     Text(Status, status);
-    if (success) ::SendDlgItemMessageW(window, Progress, PBM_SETPOS, progressNames.size(), 0);
+    if (success || finished == Job::Export) ::SendDlgItemMessageW(window, Progress, PBM_SETPOS,
+        finished == Job::Export ? completedSteps.load() : progressNames.size(), 0);
     UpdatePreview();
 }
 
@@ -2677,31 +4048,127 @@ void Dialog::LoadNamedProfile()
     for (const auto& profile : profiles)
     {
         if (profile.split != split || !WindowsEqual(profile.name, name)) continue;
-        if (split)
-        {
-            Text(Template, profile.pattern.empty() ? std::wstring(kDefaultPattern) : profile.pattern);
-            Text(Destination, profile.folder);
-        }
-        else
-        {
-            mergeFolder = profile.folder;
-            const std::wstring existing = Text(Destination);
-            Text(Destination, existing.empty() || profile.folder.empty() ? L"" : Join(profile.folder, Leaf(existing)));
-            if (Text(Destination).empty() && ready && metadata < books.size() && !mergeFolder.empty())
-                Text(Destination, Join(mergeFolder, FileStem(books[metadata].title) + L".fb2"));
-        }
-        UpdatePreview();
-        Text(Status, Tr(L"profile_applied", L"Profile applied."));
+        ApplyProfile(profile);
         return;
     }
     throw Error{Tr(L"choose_profile", L"Choose a saved profile.")};
 }
 
-void Dialog::SaveNamedProfile()
+void Dialog::ApplyProfile(const Profile& profile)
 {
-    const std::wstring name = Text(ProfileName);
-    if (name.find_first_not_of(L" \t\r\n") == std::wstring::npos)
-        throw Error{Tr(L"profile_required", L"Enter a name for the profile.")};
+    confirmOverwrite = profile.confirmOverwrite;
+    if (split)
+    {
+        profileDepth = profile.depth;
+        profileLinks = profile.links;
+        pendingProfileLinks = profile.links != ProfileLinks::Strict;
+        ::SendDlgItemMessageW(window, SplitModeField, CB_SETCURSEL, static_cast<WPARAM>(profile.splitMode), 0);
+        ::SendDlgItemMessageW(window, SplitContextField, CB_SETCURSEL, static_cast<WPARAM>(profile.splitContext), 0);
+        ::SendDlgItemMessageW(window, SplitCoverField, CB_SETCURSEL, static_cast<WPARAM>(profile.splitCover), 0);
+        const auto levels = ::SendDlgItemMessageW(window, SplitDepthField, CB_GETCOUNT, 0, 0);
+        if (levels > 0) ::SendDlgItemMessageW(window, SplitDepthField, CB_SETCURSEL,
+            (std::min)(profileDepth, static_cast<size_t>(levels)) - 1, 0);
+        SetSplitPattern(Template, profile.pattern.empty() ? kDefaultPattern : profile.pattern);
+        SetSplitPattern(SplitTitlePattern, profile.titlePattern.empty() ? L"{section-title}" : profile.titlePattern);
+        sizedSplitParts.clear();
+        Text(SplitSizeField, std::to_wstring(profile.sizeMiB));
+        Text(Destination, profile.folder);
+        PopulateSplitOutline();
+    }
+    else
+    {
+        mergeFolder = profile.folder;
+        mergeZip = IsFb2Zip(profile.pattern);
+        const std::wstring existing = Text(Destination);
+        Text(Destination, existing.empty() || mergeFolder.empty() ? L"" : Join(mergeFolder, WithFb2Extension(Leaf(existing), mergeZip)));
+        if (Text(Destination).empty() && ready && metadata < books.size() && !mergeFolder.empty())
+            Text(Destination, Join(mergeFolder, WithFb2Extension(FileStem(books[metadata].title), mergeZip)));
+        ::SendDlgItemMessageW(window, MergeLayoutField, CB_SETCURSEL, static_cast<WPARAM>(profile.mergeLayout), 0);
+        metadataOptions = profile.metadata;
+        metadataLinks.clear();
+        Text(ResultTitle, metadataOptions.edits[static_cast<size_t>(MetadataField::Title)].value_or(L""));
+        coverOptions = {};
+        coverOptions.mode = profile.mergeCover;
+        coverOptions.otherCovers = profile.otherCovers;
+        coverSource = {};
+        stylesheetOptions = {profile.styles, NoSection};
+        stylesheetSource = {};
+        deduplicateBinaries = profile.deduplicate;
+        profileSort = profile.sort;
+        pendingProfileSort = profileSort.has_value();
+        ::SendDlgItemMessageW(window, SortField, CB_SETCURSEL, static_cast<WPARAM>(profileSort.value_or(BookSort::FileName)), 0);
+        ApplyProfileSort();
+        const int selected = SelectedBook();
+        PopulateOutline({selected < 0 ? NoSection : static_cast<size_t>(selected), NoSection});
+    }
+    UpdatePreview();
+    Text(Status, !split && profile.mergeCover == CoverMode::External ?
+        Tr(L"profile_external_cover", L"Profile applied. Choose an external cover in Metadata.") :
+        Tr(L"profile_applied", L"Profile applied."));
+}
+
+void Dialog::ApplyProfileSort()
+{
+    if (!split && pendingProfileSort && ready && profileSort) {
+        pendingProfileSort = false;
+        SortSourceBooks();
+    }
+}
+
+bool Dialog::ApplyPendingProfileLinks()
+{
+    if (!split || !pendingProfileLinks || BuildSplitSelections().empty()) return false;
+    pendingProfileLinks = false;
+    switch (profileLinks)
+    {
+    case ProfileLinks::Strict: return false;
+    case ProfileLinks::Combine: AdjustPartLinks(SplitLinkAction::Combine); break;
+    case ProfileLinks::Exclude: AdjustPartLinks(SplitLinkAction::Exclude); break;
+    case ProfileLinks::ReviewRemovals: AdjustPartLinks(SplitLinkAction::Unlink); break;
+    }
+    return true;
+}
+
+Profile Dialog::CaptureProfile(const std::wstring& name) const
+{
+    Profile profile;
+    profile.name = name;
+    profile.split = split;
+    profile.confirmOverwrite = confirmOverwrite;
+    if (split) {
+        profile.folder = Text(Destination);
+        profile.pattern = PatternText(Template);
+        profile.titlePattern = PatternText(SplitTitlePattern);
+        profile.splitMode = CurrentSplitMode();
+        const auto context = ::SendDlgItemMessageW(window, SplitContextField, CB_GETCURSEL, 0, 0);
+        if (context >= 0) profile.splitContext = static_cast<SplitContext>(context);
+        profile.splitCover = CurrentSplitCover();
+        profile.depth = static_cast<unsigned>((std::min)(profileDepth, size_t{999999}));
+        if (const auto bytes = SplitTargetBytes()) profile.sizeMiB = static_cast<unsigned>(bytes / (1024 * 1024));
+        profile.links = profileLinks;
+    } else {
+        const auto destination = Text(Destination);
+        profile.folder = Parent(destination);
+        if (profile.folder.empty()) profile.folder = mergeFolder;
+        if (IsFb2Zip(destination) || (destination.empty() && mergeZip)) profile.pattern = L".fb2.zip";
+        profile.sort = profileSort;
+        profile.mergeLayout = CurrentMergeLayout();
+        profile.metadata = metadataOptions;
+        const auto title = Text(ResultTitle);
+        auto& titleEdit = profile.metadata.edits[static_cast<size_t>(MetadataField::Title)];
+        if (title.empty()) titleEdit.reset();
+        else titleEdit = title;
+        profile.mergeCover = coverOptions.mode;
+        profile.otherCovers = coverOptions.otherCovers;
+        profile.styles = stylesheetOptions.policy;
+        profile.deduplicate = deduplicateBinaries;
+    }
+    return profile;
+}
+
+void Dialog::ChangeProfiles(const std::wstring& selected, const std::function<void(std::vector<Profile>&)>& edit)
+{
+    if (!profilesValid) return;
     const std::wstring path = Join(settings, L"Fb2OperationsProfiles.json");
     // Different editor windows can save the same profile store concurrently.
     DWORD hash = 2166136261u;
@@ -2725,32 +4192,191 @@ void Dialog::SaveNamedProfile()
         throw Error{Tr(L"profile_corrupt", L"The profile store is unreadable or damaged.")};
     if (revision != profileRevision)
         throw Error{Tr(L"profile_changed", L"Another window changed the profiles. Reopen this dialog to reload them.")};
-    Profile profile;
-    profile.name = name;
-    profile.split = split;
-    profile.folder = split ? Text(Destination) : Parent(Text(Destination));
-    if (!split && profile.folder.empty()) profile.folder = mergeFolder;
-    profile.pattern = split ? Text(Template) : L"";
-    profile.keepLinks = true;
-    auto existing = std::find_if(updated.begin(), updated.end(), [&](const Profile& entry) {
-        return entry.split == split && WindowsEqual(entry.name, name);
-    });
-    if (existing == updated.end())
-    {
-        if (updated.size() >= kMaxProfiles)
-            throw Error{Tr(L"profile_limit", L"The profile store is full.")};
-        updated.push_back(profile);
-    }
-    else *existing = profile;
+    edit(updated);
+    if (updated.size() > kMaxProfiles) throw Error{Tr(L"profile_limit", L"The profile store is full.")};
+    const std::wstring document = SerializeProfiles(updated);
+    if (document.size() > kProfileStoreLimit) throw Error{Tr(L"profile_limit", L"The profile store is full.")};
     const int result = ::SHCreateDirectoryExW(nullptr, settings.c_str(), nullptr);
     if (result != ERROR_SUCCESS && result != ERROR_ALREADY_EXISTS && result != ERROR_FILE_EXISTS)
         throw _com_error(HRESULT_FROM_WIN32(result));
-    const std::wstring document = SerializeProfiles(updated);
     WriteText(path, document, !revision.empty());
     profileRevision = document;
     profiles = std::move(updated);
-    RefillProfiles(name);
-    Text(Status, Tr(L"profile_saved", L"Profile saved."));
+    RefillProfiles(selected);
+    Text(Status, selected.empty() ? Tr(L"profile_removed", L"Profile deleted.") : Tr(L"profile_saved", L"Profile saved."));
+}
+
+void Dialog::SaveNamedProfile(const std::wstring& name, bool createOnly)
+{
+    CString trimmed(name.c_str());
+    trimmed.Trim();
+    if (trimmed.IsEmpty() || trimmed.GetLength() > 80)
+        throw Error{Tr(L"profile_required", L"Enter a name for the profile.")};
+    auto profile = CaptureProfile(trimmed.GetString());
+    const auto normalized = profile.name;
+    ChangeProfiles(normalized, [&](std::vector<Profile>& updated) {
+        auto existing = std::find_if(updated.begin(), updated.end(), [&](const Profile& entry) {
+            return entry.split == split && WindowsEqual(entry.name, normalized);
+        });
+        if (existing == updated.end()) updated.push_back(std::move(profile));
+        else if (createOnly) throw Error{Tr(L"profile_duplicate", L"A profile with that name already exists.")};
+        else *existing = std::move(profile);
+    });
+}
+
+void Dialog::EditProfiles()
+{
+    enum : UINT { Create = 1, Rename, Copy, RemoveSaved, Reset, Overwrite, BatchFolder, BatchSeries, BatchSeparate, BatchClear };
+    const auto selected = Text(ProfileName);
+    const bool exists = profilesValid && std::any_of(profiles.begin(), profiles.end(), [&](const Profile& profile) {
+        return profile.split == split && WindowsEqual(profile.name, selected);
+    });
+    CMenu menu(::CreatePopupMenu());
+    if (!menu.m_hMenu) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+    const auto add = [&](UINT id, LPCWSTR key, LPCWSTR fallback, UINT flags = MF_ENABLED) {
+        ::AppendMenuW(menu, MF_STRING | flags, id, Tr(key, fallback).c_str());
+    };
+    add(Create, L"profile_new", L"New profile…", profilesValid ? MF_ENABLED : MF_GRAYED);
+    add(Rename, L"profile_rename", L"Rename profile…", exists ? MF_ENABLED : MF_GRAYED);
+    add(Copy, L"profile_copy", L"Copy profile…", exists ? MF_ENABLED : MF_GRAYED);
+    add(RemoveSaved, L"profile_delete", L"Delete profile…", exists ? MF_ENABLED : MF_GRAYED);
+    ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    add(Reset, L"profile_defaults", L"Restore defaults");
+    add(Overwrite, L"profile_overwrite", L"Allow replacing files with confirmation", confirmOverwrite ? MF_CHECKED : MF_UNCHECKED);
+    ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    if (split) add(BatchSeparate, L"batch_split", L"Batch split from folder…", exists ? MF_ENABLED : MF_GRAYED);
+    else {
+        add(BatchFolder, L"batch_by_folder", L"Batch merge by folder…", exists ? MF_ENABLED : MF_GRAYED);
+        add(BatchSeries, L"batch_by_series", L"Batch merge by series…", exists ? MF_ENABLED : MF_GRAYED);
+    }
+    if (batchActive) add(BatchClear, L"batch_clear", L"Close batch preview");
+    RECT button{};
+    ::GetWindowRect(ControlWindow(ManageProfiles), &button);
+    const auto choice = ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN,
+        button.left, button.bottom, window);
+    if (!choice) return;
+    if (choice == BatchClear) {
+        ClearBatch();
+        return;
+    }
+    if (choice == BatchFolder || choice == BatchSeries || choice == BatchSeparate) {
+        ChooseBatch(selected, choice == BatchFolder ? BatchGrouping::Folder :
+            choice == BatchSeries ? BatchGrouping::Series : BatchGrouping::Separate);
+        return;
+    }
+    if (choice == Reset) {
+        Profile defaults;
+        defaults.split = split;
+        defaults.folder = split ? Text(Destination) : Parent(Text(Destination));
+        if (!split && defaults.folder.empty()) defaults.folder = mergeFolder;
+        ApplyProfile(defaults);
+        Text(Status, Tr(L"profile_defaults_restored", L"Default settings restored."));
+        return;
+    }
+    if (choice == Overwrite) {
+        confirmOverwrite = !confirmOverwrite;
+        return;
+    }
+    CString input;
+    if (choice == Rename) input = selected.c_str();
+    if (choice == RemoveSaved) {
+        if (ThemeManager::MessageBox(window, (Tr(L"profile_delete_confirm", L"Delete this saved profile?") + L"\r\n" + selected).c_str(),
+            Tr(L"manage_profiles", L"Profiles…").c_str(), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES) return;
+    } else {
+        if (AU::InputBoxOwned(input, Tr(L"manage_profiles", L"Profiles…").c_str(),
+            Tr(L"profile_required", L"Enter a name for the profile.").c_str(), window) != IDYES) return;
+        input.Trim();
+        if (input.IsEmpty() || input.GetLength() > 80)
+            throw Error{Tr(L"profile_required", L"Enter a name for the profile.")};
+    }
+    const std::wstring name(input.GetString());
+    if (choice == Create) {
+        SaveNamedProfile(name, true);
+        return;
+    }
+    EditSavedProfile(selected, name, choice == Copy);
+}
+
+void Dialog::EditSavedProfile(const std::wstring& selected, const std::wstring& name, bool copy)
+{
+    ChangeProfiles(name, [&](std::vector<Profile>& updated) {
+        const auto matches = [&](const Profile& entry, const std::wstring& value) {
+            return entry.split == split && WindowsEqual(entry.name, value);
+        };
+        const auto original = std::find_if(updated.begin(), updated.end(), [&](const Profile& entry) { return matches(entry, selected); });
+        if (original == updated.end()) throw Error{Tr(L"choose_profile", L"Choose a saved profile.")};
+        if (name.empty()) {
+            updated.erase(original);
+            return;
+        }
+        if (std::any_of(updated.begin(), updated.end(), [&](const Profile& entry) {
+            return (copy || &entry != &*original) && matches(entry, name);
+        })) throw Error{Tr(L"profile_duplicate", L"A profile with that name already exists.")};
+        if (!copy) original->name = name;
+        else {
+            auto duplicate = *original;
+            duplicate.name = name;
+            updated.push_back(std::move(duplicate));
+        }
+    });
+}
+
+void Dialog::ChooseBatch(const std::wstring& profileName, BatchGrouping grouping)
+{
+    const auto& selected = BatchProfile(profiles, profileName, split);
+    ModernFileDialog::Request request;
+    request.pickFolders = true;
+    request.pathMustExist = true;
+    request.title = Tr(L"batch_source_folder", L"Choose the source folder");
+    const auto sourceFolder = ModernFileDialog::Show(window, request);
+    if (sourceFolder.outcome == ModernFileDialog::Outcome::Failed) throw _com_error(sourceFolder.error);
+    if (sourceFolder.outcome != ModernFileDialog::Outcome::Accepted) return;
+    request.initialFolder = selected.folder;
+    request.title = Tr(L"batch_destination", L"Choose the output folder");
+    const auto destination = ModernFileDialog::Show(window, request);
+    if (destination.outcome == ModernFileDialog::Outcome::Failed) throw _com_error(destination.error);
+    if (destination.outcome != ModernFileDialog::Outcome::Accepted) return;
+    StartBatchPlan(selected, grouping, sourceFolder.paths.front(), destination.paths.front());
+}
+
+void Dialog::StartBatchPlan(const Profile& profile, BatchGrouping grouping, const std::wstring& sourceFolder,
+    const std::wstring& destination)
+{
+    batchJobs.clear();
+    batchPreview.clear();
+    batchActive = true;
+    batchReady = false;
+    report.clear();
+    progressNames = {sourceFolder};
+    phase = Phase::Scan;
+    StartJob(Job::BatchPlan, [this, profile, grouping, sourceFolder, destination](const Cancel& cancel) {
+        batchJobs = PlanBatch(sourceFolder, destination, schema, profile, grouping, cancel, cancelled,
+            [this](Phase currentPhase) { phase = currentPhase; });
+    });
+    UpdatePreview();
+}
+
+void Dialog::StartBatchRun()
+{
+    if (!batchReady) return;
+    batchReady = false;
+    progressNames.clear();
+    for (const auto& entry : batchJobs) progressNames.push_back(entry.name);
+    phase = Phase::Analyze;
+    StartJob(Job::BatchRun, [this](const Cancel& cancel) {
+        RunBatchJobs(batchJobs, schema, split, cancel, cancelled,
+            [this](Phase currentPhase) { phase = currentPhase; },
+            [this](size_t index) { step = index; }, [this]() { ++completedSteps; });
+    });
+}
+
+void Dialog::ClearBatch()
+{
+    batchJobs.clear();
+    batchPreview.clear();
+    batchActive = false;
+    batchReady = false;
+    UpdatePreview();
 }
 
 void Dialog::OnCommand(WPARAM wParam)
@@ -2758,7 +4384,11 @@ void Dialog::OnCommand(WPARAM wParam)
     const int id = LOWORD(wParam);
     const int notification = HIWORD(wParam);
     if (initializing) return;
-    if (id == IDCANCEL) { CancelOrClose(); return; }
+    if (id == IDCANCEL) {
+        if (draggedOutline) EndOutlineDrag();
+        else CancelOrClose();
+        return;
+    }
     if (job != Job::None) return;
     switch (id)
     {
@@ -2828,20 +4458,47 @@ void Dialog::OnCommand(WPARAM wParam)
     case SplitModeField: case SplitDepthField: case SplitContextField:
         if (split && notification == CBN_SELCHANGE)
         {
-            PopulateSplitOutline(SelectedOutline().section);
+            if (id == SplitDepthField) profileDepth = CurrentSplitDepth();
+            PopulateSplitOutline(SelectedOutline());
             UpdatePreview();
         }
         break;
-    case Template: case Destination:
+    case Destination:
         if (notification == EN_CHANGE) UpdatePreview();
+        break;
+    case Template: case SplitTitlePattern:
+        if (notification == CBN_EDITCHANGE || notification == CBN_SELCHANGE) {
+            if (id == SplitTitlePattern) checkedParts.clear();
+            UpdatePreview();
+        }
+        break;
+    case SplitCoverField:
+        if (notification == CBN_SELCHANGE)
+        {
+            sizedSplitParts.clear();
+            checkedParts.clear();
+            ForgetLinkReview();
+            UpdatePreview();
+        }
+        break;
+    case SplitSizeField:
+        if (notification == EN_CHANGE && ready)
+        {
+            sizedSplitParts.clear();
+            ForgetLinkReview();
+            UpdatePreview();
+        }
         break;
     case Browse: ChooseDestination(); break;
     case AnalyzeButton: StartAnalysis(); break;
+    case CheckParts: CheckSplitParts(); break;
+    case SplitLinks: EditSplitLinks(); break;
     case RunButton: StartExport(); break;
     case ReportButton: SaveReport(); break;
     case OpenButton: OpenResult(); break;
     case LoadProfile: LoadNamedProfile(); break;
-    case SaveProfile: SaveNamedProfile(); break;
+    case SaveProfile: SaveNamedProfile(Text(ProfileName)); break;
+    case ManageProfiles: EditProfiles(); break;
     }
 }
 
@@ -2859,13 +4516,125 @@ std::wstring Dialog::Show(HWND owner)
     };
 #pragma pack(pop)
     alignas(DWORD) TemplateData data = {};
-    data.dialog.style = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_SETFONT | DS_CENTER | DS_MODALFRAME;
+    data.dialog.style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MAXIMIZEBOX | DS_SETFONT | DS_CENTER;
     data.dialog.cx = 458;
-    data.dialog.cy = 352;
+    data.dialog.cy = split ? 372 : 352;
     const INT_PTR result = ::DialogBoxIndirectParamW(_Module.GetResourceInstance(), &data.dialog,
         owner, &Proc, reinterpret_cast<LPARAM>(this));
     if (result == -1) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
     return opened;
+}
+
+bool Dialog::TestBatch(HWND owner, const std::wstring& folder, const std::wstring& schemaPath,
+    const std::wstring& firstXml, const std::wstring& secondXml)
+{
+    const auto inputs = Join(folder, L"inputs");
+    const auto destination = Join(inputs, L"outputs");
+    const auto make = [](const std::wstring& path) {
+        const auto result = ::SHCreateDirectoryExW(nullptr, path.c_str(), nullptr);
+        if (result != ERROR_SUCCESS && result != ERROR_ALREADY_EXISTS) throw _com_error(HRESULT_FROM_WIN32(result));
+    };
+    make(destination);
+    for (const auto* name : {L"Alpha", L"Beta", L"Broken"}) make(Join(inputs, name));
+    const auto putBook = [&](const std::wstring& path, std::wstring xml, const std::wstring& series, unsigned number) {
+        const auto close = xml.find(L"</title-info>");
+        if (close == std::wstring::npos) throw _com_error(E_UNEXPECTED);
+        xml.insert(close, L"<sequence name='" + series + L"' number='" + std::to_wstring(number) + L"'/>");
+        WriteText(path, xml, false);
+    };
+    for (const auto* group : {L"Alpha", L"Beta"}) {
+        const auto groupPath = Join(inputs, group);
+        const auto series = std::wstring(L"Series ") + group;
+        putBook(Join(groupPath, L"b.fb2"), firstXml, series, 1);
+        putBook(Join(groupPath, L"a.fb2"), secondXml, series, 2);
+    }
+    WriteText(Join(Join(inputs, L"Broken"), L"bad.fb2"), L"<invalid>", false);
+    bool passed = false;
+    Dialog dialog(false, {}, schemaPath, {});
+    dialog.sourceListProbe = [&](Dialog& probe) {
+        const auto wait = [&] {
+            const auto deadline = ::GetTickCount64() + 15000;
+            while (probe.job != Job::None && ::GetTickCount64() < deadline) {
+                probe.Poll();
+                ::Sleep(10);
+            }
+            return probe.job == Job::None;
+        };
+        Profile profile;
+        profile.sort = BookSort::SeriesNumber;
+        probe.StartBatchPlan(profile, BatchGrouping::Folder, inputs, destination);
+        if (!wait() || !probe.batchReady || probe.batchJobs.size() != 3) return;
+        const auto& first = probe.batchJobs[0];
+        const auto& second = probe.batchJobs[1];
+        if (first.status != BatchStatus::Ready || second.status != BatchStatus::Ready ||
+            probe.batchJobs[2].status != BatchStatus::Blocked || Leaf(first.inputs[0].path) != L"b.fb2" ||
+            ::GetFileAttributesW(first.outputs[0].path.c_str()) != INVALID_FILE_ATTRIBUTES ||
+            ::GetFileAttributesW(second.outputs[0].path.c_str()) != INVALID_FILE_ATTRIBUTES ||
+            probe.Text(Preview).find(first.outputs[0].path) == std::wstring::npos) return;
+        const auto existing = first.outputs[0].path;
+        WriteText(existing, L"existing result", false);
+        probe.OnCommand(RunButton);
+        if (!wait() || probe.batchJobs[0].status != BatchStatus::Failed || probe.batchJobs[1].status != BatchStatus::Done ||
+            probe.published.size() != 1 || probe.report.find(existing) == std::wstring::npos) return;
+        std::wstring untouched;
+        if (!FbeRuntimeLocalization::ReadUtf8TextFile(existing.c_str(), untouched) || untouched != L"existing result") return;
+        Validate(Load({probe.published.front(), {}}), schemaPath);
+        probe.StartBatchPlan(profile, BatchGrouping::Series, inputs, destination);
+        if (!wait() || !probe.batchReady || probe.batchJobs.size() != 3 ||
+            std::count_if(probe.batchJobs.begin(), probe.batchJobs.end(), [](const BatchJob& entry) {
+                return entry.status == BatchStatus::Ready && entry.inputs.size() == 2;
+            }) != 2) return;
+        Profile splitProfile;
+        splitProfile.split = true;
+        splitProfile.splitMode = SplitPickMode::Depth;
+        splitProfile.depth = 1;
+        std::atomic_bool stop = false;
+        auto depth = PlanBatch(inputs, destination, schemaPath, splitProfile, BatchGrouping::Separate,
+            [] { return false; }, stop, [](Phase) {});
+        splitProfile.splitMode = SplitPickMode::BySize;
+        splitProfile.sizeMiB = 1;
+        const auto sized = PlanBatch(inputs, destination, schemaPath, splitProfile, BatchGrouping::Separate,
+            [] { return false; }, stop, [](Phase) {});
+        const auto readyWith = [](const std::vector<BatchJob>& jobs, size_t parts) {
+            return std::count_if(jobs.begin(), jobs.end(), [&](const BatchJob& entry) {
+                return entry.status == BatchStatus::Ready && entry.outputs.size() == parts;
+            });
+        };
+        if (depth.size() != 5 || sized.size() != 5 || readyWith(depth, 2) != 4 || readyWith(sized, 1) != 4) return;
+        const auto interrupted = std::find_if(depth.begin(), depth.end(), [](const BatchJob& entry) {
+            return entry.status == BatchStatus::Ready;
+        });
+        try {
+            ExecuteBatchJob(*interrupted, schemaPath, true, [&] { return stop.load(); }, stop,
+                [&](Phase currentPhase) { if (currentPhase == Phase::Publish) stop = true; }, true);
+        } catch (const _com_error& error) {
+            if (error.Error() != HRESULT_FROM_WIN32(ERROR_CANCELLED)) throw;
+            passed = interrupted->published.empty() && std::all_of(interrupted->outputs.begin(), interrupted->outputs.end(),
+                [](const Output& output) { return ::GetFileAttributesW(output.path.c_str()) == INVALID_FILE_ATTRIBUTES; });
+        }
+        if (!passed) return;
+        wchar_t zipFixture[MAX_PATH]{};
+        const auto zipLength = ::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_ZIP_FIXTURE", zipFixture, _countof(zipFixture));
+        if (!zipLength || zipLength >= _countof(zipFixture)) return;
+        passed = false;
+        const auto archived = Join(folder, L"archived");
+        make(archived);
+        const auto archiveInput = Join(archived, L"books.fb2.zip");
+        if (!::CopyFileW(zipFixture, archiveInput.c_str(), TRUE)) return;
+        splitProfile.pattern = L"{number:02}_{title}.fb2.zip";
+        stop = false;
+        auto zipJobs = PlanBatch(archived, destination, schemaPath, splitProfile, BatchGrouping::Separate,
+            [] { return false; }, stop, [](Phase) {});
+        if (zipJobs.size() != 3 || readyWith(zipJobs, 1) != 3) return;
+        for (auto& entry : zipJobs) {
+            if (entry.inputs.size() != 1 || !entry.inputs.front().archiveEntry || !IsFb2Zip(entry.outputs.front().path)) return;
+            ExecuteBatchJob(entry, schemaPath, true, [] { return false; }, stop, [](Phase) {}, true);
+            if (entry.published.size() != 1 || ListZipSources(entry.published.front()).size() != 1) return;
+        }
+        passed = true;
+    };
+    dialog.Show(owner);
+    return passed;
 }
 
 bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::wstring& invalid)
@@ -2928,6 +4697,39 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
         if (::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
         probe.OnCommand(Remove);
         if (probe.books.size() != 2 || !::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
+        RECT beforeTree{}, afterTree{}, frame{};
+        ::GetClientRect(tree, &beforeTree);
+        ::GetWindowRect(probe.window, &frame);
+        ::SetWindowPos(probe.window, nullptr, 0, 0, frame.right - frame.left + 80, frame.bottom - frame.top + 120,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        ::GetClientRect(tree, &afterTree);
+        if (afterTree.right <= beforeTree.right || afterTree.bottom <= beforeTree.bottom) return;
+
+        const auto dragBefore = [&](HTREEITEM from, HTREEITEM target) {
+            TreeView_EnsureVisible(tree, target);
+            RECT row{};
+            if (!TreeView_GetItemRect(tree, target, &row, TRUE)) return false;
+            POINT point{row.left + 1, row.top + 1};
+            ::MapWindowPoints(tree, probe.window, &point, 1);
+            NMTREEVIEWW notification{};
+            notification.hdr.idFrom = Sections;
+            notification.hdr.code = TVN_BEGINDRAGW;
+            notification.itemNew.hItem = from;
+            probe.OutlineNotify(notification.hdr);
+            if (!probe.draggedOutline) return false;
+            probe.TrackOutlineDrag(point, true);
+            return true;
+        };
+        auto first = TreeView_GetChild(tree, probe.outlineBooks[1]);
+        auto second = TreeView_GetNextSibling(tree, first);
+        if (!first || !second || !dragBefore(second, first) ||
+            probe.BuildMergePlan().books[1].sections != std::vector<size_t>{1, 2, 3, 0}) return;
+        first = TreeView_GetChild(tree, probe.outlineBooks[1]);
+        second = TreeView_GetNextSibling(tree, first);
+        if (!dragBefore(TreeView_GetChild(tree, first), second) ||
+            probe.BuildMergePlan().books[1].sections != std::vector<size_t>{1, 2, 3, 0}) return;
+        if (!dragBefore(second, first) ||
+            probe.BuildMergePlan().books[1].sections != std::vector<size_t>{0, 1, 2, 3}) return;
         const auto firstChapter = TreeView_GetChild(tree, probe.outlineBooks[1]);
         const auto secondChapter = TreeView_GetNextSibling(tree, firstChapter);
         const auto nested = TreeView_GetChild(tree, secondChapter);
@@ -2950,6 +4752,24 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
             probe.ChapterLayoutPreview().find(L"Part\r\n  Volume\r\n    Chapter two") == std::wstring::npos) return;
         if (!probe.SetMergeGroup({1, NoSection}, L"") || !probe.BuildMergePlan().books[1].groups.empty()) return;
         if (!probe.CanEditMetadata() || !MetadataEditor::Test(probe.window, {&probe.books[0], &probe.books[1]})) return;
+        Profile portable;
+        portable.mergeLayout = MergeLayout::DirectSections;
+        portable.metadata.annotation = AnnotationMode::Combined;
+        portable.metadata.edits[static_cast<size_t>(MetadataField::Title)] = L"Profile title";
+        portable.mergeCover = CoverMode::OtherBook;
+        portable.otherCovers = OtherCoverMode::DropUnused;
+        portable.styles = StylesheetPolicy::OtherBook;
+        portable.deduplicate = true;
+        portable.sort = BookSort::SeriesNumber;
+        probe.ApplyProfile(portable);
+        const auto restored = probe.CaptureProfile(L"Portable");
+        const auto cover = probe.ResultCoverOptions();
+        const auto style = probe.ResultStylesheetOptions();
+        if (restored.mergeLayout != portable.mergeLayout || restored.sort != portable.sort ||
+            restored.metadata.annotation != AnnotationMode::Combined || probe.Text(ResultTitle) != L"Profile title" ||
+            cover.mode != CoverMode::OtherBook || cover.otherCovers != OtherCoverMode::DropUnused ||
+            style.policy != StylesheetPolicy::OtherBook || style.source == NoSection || style.source == probe.metadata ||
+            !restored.deduplicate) return;
         probe.OnCommand(ClearBooks);
         passed = probe.sources.empty() && probe.books.empty() &&
             ::SendDlgItemMessageW(probe.window, Books, LB_GETCOUNT, 0, 0) == 0;
@@ -2958,17 +4778,26 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
     return passed;
 }
 
-bool Dialog::TestSplitSelection(HWND owner, const std::wstring& sourceXml)
+bool Dialog::TestSplitSelection(HWND owner, const std::wstring& sourceXml, const std::wstring& schemaPath,
+    const std::wstring& testSettings)
 {
+    const auto created = ::SHCreateDirectoryExW(nullptr, testSettings.c_str(), nullptr);
+    if (created != ERROR_SUCCESS && created != ERROR_ALREADY_EXISTS) throw _com_error(HRESULT_FROM_WIN32(created));
+    const auto file = Join(testSettings, L"Fb2OperationsProfiles.json");
+    WriteText(file, LR"({"schemaVersion":1,"profiles":[{"name":"Legacy","mode":"split","folder":"","pattern":"{n}_{title}","links":"relative"}]})", false);
     bool passed = false;
-    Dialog dialog(true, {{}, sourceXml}, {}, {});
+    Dialog dialog(true, {{}, sourceXml}, schemaPath, testSettings);
     dialog.sourceListProbe = [&](Dialog& probe) {
-        const auto deadline = ::GetTickCount64() + 15000;
-        while (probe.job != Job::None && ::GetTickCount64() < deadline)
-        {
-            probe.Poll();
-            ::Sleep(10);
-        }
+        const auto wait = [&] {
+            const auto deadline = ::GetTickCount64() + 15000;
+            while (probe.job != Job::None && ::GetTickCount64() < deadline)
+            {
+                probe.Poll();
+                ::Sleep(10);
+            }
+            return probe.job == Job::None;
+        };
+        if (!wait()) return;
         if (!probe.ready || probe.books.front().outline.size() != 4 || probe.Plan().size() != 2) return;
         const auto choose = [&](int control, WPARAM value) {
             ::SendDlgItemMessageW(probe.window, control, CB_SETCURSEL, value, 0);
@@ -2995,15 +4824,194 @@ bool Dialog::TestSplitSelection(HWND owner, const std::wstring& sourceXml)
         if (manual.size() != 1 || manual.front().splitSelection.sections != std::vector<size_t>{2}) return;
 
         choose(SplitModeField, static_cast<WPARAM>(SplitPickMode::Groups));
-        if (!probe.SetSplitGroup(2, L"Nested group") || !probe.SetSplitGroup(3, L"Nested group") ||
-            probe.SetSplitGroup(1, L"Overlap")) return;
-        const auto group = probe.Plan();
-        passed = group.size() == 1 && group.front().splitSelection.sections == std::vector<size_t>{2, 3} &&
-            group.front().splitSelection.title == L"Nested group";
+        const auto firstGroup = probe.ChangeSplitGroup(AddGroup, {}, NoSection, L"Nested group");
+        const auto secondGroup = probe.ChangeSplitGroup(AddGroup, {}, NoSection, L"Second group");
+        if (!probe.SetSplitGroup(2, firstGroup.group) || !probe.SetSplitGroup(3, firstGroup.group) ||
+            probe.SetSplitGroup(1, secondGroup.group)) return;
+        if (probe.Plan().size() != 1) return;
+
+        auto moved = probe.ChangeSplitGroup(AssignGroup, {0, 3}, secondGroup.group, {});
+        if (probe.Plan().size() != 2 || probe.GroupOf(3) != secondGroup.group) return;
+        auto active = probe.ChangeSplitGroup(GroupUp, {0, NoSection, moved.group}, NoSection, {});
+        auto plan = probe.Plan();
+        if (plan[0].path.find(L"Second group") == std::wstring::npos ||
+            plan[0].splitSelection.sections != std::vector<size_t>{3}) return;
+        active = probe.ChangeSplitGroup(RenameGroup, active, NoSection, L"Renamed group");
+        active = probe.ChangeSplitGroup(CombineGroups, active, 1, {});
+        plan = probe.Plan();
+        if (plan.size() != 1 || plan[0].splitSelection.title != L"Renamed group" ||
+            plan[0].splitSelection.sections != std::vector<size_t>{2, 3}) return;
+
+        moved = probe.ChangeSplitGroup(DivideGroup, {0, 3, active.group}, NoSection, L"New part");
+        probe.PopulateSplitOutline(moved);
+        const auto selection = probe.SelectedOutline();
+        plan = probe.Plan();
+        if (plan.size() != 2 || plan[0].splitSelection.sections != std::vector<size_t>{2} ||
+            plan[1].splitSelection.sections != std::vector<size_t>{3} ||
+            plan[1].splitSelection.title != L"New part" || selection.section != 3 || selection.group != moved.group) return;
+        probe.OnCommand(CheckParts);
+        if (!wait() || probe.checkedParts.size() != 2 || !probe.checkedParts[0].error.empty() ||
+            probe.checkedParts[1].error.find(L"#one") == std::wstring::npos ||
+            probe.Text(Preview).find(L"#one") == std::wstring::npos) return;
+        probe.AdjustPartLinks(SplitLinkAction::Unlink);
+        if (!wait() || probe.adjustedLinks.removals.size() != 1 ||
+            !probe.Plan()[1].splitSelection.unlink.empty()) return;
+        probe.AcceptUnlinks();
+        if (probe.Plan()[1].splitSelection.unlink.size() != 1) return;
+        probe.OnCommand(CheckParts);
+        if (!wait() || probe.checkedParts.size() != 2 || !probe.checkedParts[1].error.empty() ||
+            probe.checkedParts[1].warnings.empty()) return;
+        probe.ChangeSplitGroup(UnassignGroup, moved, NoSection, {});
+        probe.ChangeSplitGroup(DeleteGroup, {0, NoSection, moved.group}, NoSection, {});
+        if (probe.splitGroups.size() != 1 || probe.Plan().size() != 1 || probe.GroupOf(3) != NoSection) return;
+        probe.PopulateSplitOutline();
+        if (!probe.checkedParts.empty() || !probe.approvedUnlinks.empty()) return;
+        probe.OnCommand(CheckParts);
+        if (!wait() || probe.checkedParts.size() != 1) return;
+        const auto& checked = probe.checkedParts.front();
+        const auto preview = probe.Text(Preview);
+        if (!(checked.error.empty() && checked.sections == 1 && checked.notes != 0 &&
+            checked.images != 0 && checked.bytes > 0 &&
+            preview.find(L"Renamed group.fb2") != std::wstring::npos &&
+            preview.find(probe.books.front().outline[2].title) != std::wstring::npos &&
+            preview.find(std::to_wstring(checked.bytes)) != std::wstring::npos)) return;
+
+        choose(SplitModeField, static_cast<WPARAM>(SplitPickMode::BySize));
+        probe.Text(SplitSizeField, L"0");
+        if (::IsWindowEnabled(probe.ControlWindow(CheckParts)) || !probe.Plan().empty()) return;
+        probe.Text(SplitSizeField, L"1");
+        if (!::IsWindowEnabled(probe.ControlWindow(CheckParts))) return;
+        probe.OnCommand(CheckParts);
+        if (!wait()) return;
+        plan = probe.Plan();
+        if (plan.size() != 1 || plan[0].splitSelection.sections != std::vector<size_t>{0, 1} ||
+            !plan[0].estimatedBytes || plan[0].exceedsTarget ||
+            probe.Text(Preview).find(std::to_wstring(plan[0].estimatedBytes)) == std::wstring::npos) return;
+        probe.Text(SplitSizeField, L"2");
+        if (!probe.Plan().empty() || ::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
+
+        choose(SplitModeField, static_cast<WPARAM>(SplitPickMode::Top));
+        choose(Template, 1);
+        choose(SplitTitlePattern, 2);
+        choose(SplitCoverField, 1);
+        plan = probe.Plan();
+        if (plan.size() != 2 || plan[0].splitSelection.title != L"First — Chapter one" ||
+            Leaf(plan[0].path) != L"01_First — Chapter one.fb2" ||
+            !plan[0].splitSelection.keepCover || plan[1].splitSelection.keepCover) return;
+
+        probe.SetSplitPattern(SplitTitlePattern, L"{book-title} / {part}");
+        probe.SetSplitPattern(Template, L"{author}_{title}.fb2");
+        probe.OnCommand(MAKEWPARAM(Template, CBN_EDITCHANGE));
+        plan = probe.Plan();
+        if (!(plan.size() == 2 && plan[1].splitSelection.title == L"First / 2" &&
+            Leaf(plan[1].path) == L"Alice Smith_First _ 2.fb2" &&
+            probe.Text(Preview).find(L"First / 2") != std::wstring::npos)) return;
+        if (!probe.profilesValid || probe.profiles.size() != 1 || probe.profiles.front().links != ProfileLinks::Strict) return;
+        probe.confirmOverwrite = false;
+        probe.SaveNamedProfile(L"Current", true);
+        std::vector<Profile> saved;
+        std::wstring revision;
+        if (!ReadProfiles(file, saved, revision) || saved.size() != 2 || saved[0].links != ProfileLinks::Strict ||
+            saved[0].pattern != L"{n}_{title}" || revision.find(L"\"schemaVersion\":2") == std::wstring::npos) return;
+        probe.EditSavedProfile(L"Current", L"Copy", true);
+        probe.EditSavedProfile(L"Current", L"Renamed", false);
+        probe.EditSavedProfile(L"Copy", L"", false);
+        probe.Text(ProfileName, L"Legacy");
+        probe.LoadNamedProfile();
+        if (probe.profileLinks != ProfileLinks::Strict || !probe.confirmOverwrite ||
+            probe.PatternText(Template) != L"{n}_{title}") return;
+        probe.Text(ProfileName, L"Renamed");
+        probe.LoadNamedProfile();
+        plan = probe.Plan();
+        if (plan.size() != 2 || probe.confirmOverwrite || probe.CurrentSplitCover() != SplitCoverMode::FirstPart ||
+            Leaf(plan[1].path) != L"Alice Smith_First _ 2.fb2" || probe.profiles.size() != 2 ||
+            probe.profileLinks != ProfileLinks::ReviewRemovals || !probe.pendingProfileLinks ||
+            !plan[1].splitSelection.unlink.empty()) return;
+        Profile defaults;
+        defaults.split = true;
+        probe.ApplyProfile(defaults);
+        if (!probe.confirmOverwrite || probe.profileLinks != ProfileLinks::Strict || probe.pendingProfileLinks ||
+            probe.PatternText(Template) != kDefaultPattern || probe.profiles.size() != 2) return;
+        auto concurrent = probe.profiles;
+        concurrent.front().name = L"Other window changed this profile";
+        const auto concurrentDocument = SerializeProfiles(concurrent);
+        WriteText(file, concurrentDocument, true);
+        bool savedOverConcurrent = true;
+        try { probe.SaveNamedProfile(L"Stale"); }
+        catch (const Error&) { savedOverConcurrent = false; }
+        if (savedOverConcurrent || !ReadProfiles(file, saved, revision) || revision != concurrentDocument) return;
+        probe.progressNames = {L"exported-test.fb2", L"pending-test.fb2"};
+        probe.summary.files = {L"exported-test.fb2"};
+        probe.cancelled = true;
+        const auto partial = probe.MakeReport();
+        const auto publishedHeading = partial.find(Tr(L"published_files", L"Published files"));
+        const auto unpublishedHeading = partial.find(Tr(L"unpublished_files", L"Unpublished files"));
+        const auto firstFile = partial.find(probe.progressNames[0]);
+        const auto secondFile = partial.find(probe.progressNames[1]);
+        passed = publishedHeading < firstFile && firstFile < unpublishedHeading && unpublishedHeading < secondFile &&
+            secondFile < partial.find(Tr(L"cancelled", L"Operation cancelled."));
     };
     dialog.Show(owner);
     return passed;
 }
+}
+
+bool TryRunBatchCommandLine(int& exitCode)
+{
+    int count = 0;
+    const std::unique_ptr<LPWSTR, decltype(&::LocalFree)> args(::CommandLineToArgvW(::GetCommandLineW(), &count), ::LocalFree);
+    if (count < 2 || !args || std::wstring_view(args.get()[1]) != L"--fb2-batch") return false;
+
+    exitCode = 2;
+    std::atomic_bool cancelled{false};
+    try {
+        if (count != 9) throw Error{L"Invalid FB2 batch arguments."};
+        const auto values = args.get();
+        const std::unique_ptr<void, decltype(&::CloseHandle)> stop(::OpenEventW(SYNCHRONIZE, FALSE, values[8]), ::CloseHandle);
+        if (!stop) throw Error{L"Could not open the FB2 batch cancellation event."};
+        const std::wstring_view groupingName(values[4]), action(values[7]);
+        const bool split = groupingName == L"split";
+        if (!split && groupingName != L"folders" && groupingName != L"series")
+            throw Error{L"Specify folders, series or split grouping."};
+        if (action != L"preview" && action != L"run") throw Error{L"Specify preview or run."};
+        if (!std::filesystem::is_directory(values[5]) || !std::filesystem::is_directory(values[6]))
+            throw Error{L"The source and destination must be existing directories."};
+        const auto schema = Join(Parent(U::GetModulePath().GetString()), L"FictionBook.xsd");
+        if (!std::filesystem::is_regular_file(schema)) throw Error{L"FictionBook.xsd is missing beside FBE.exe."};
+        std::vector<Profile> profiles;
+        std::wstring revision;
+        if (!std::filesystem::is_regular_file(values[2]) || !ReadProfiles(values[2], profiles, revision))
+            throw Error{L"The FB2 operations profiles file could not be read or has an unsupported format."};
+        const auto& profile = BatchProfile(profiles, values[3], split);
+        const auto grouping = split ? BatchGrouping::Separate :
+            groupingName == L"series" ? BatchGrouping::Series : BatchGrouping::Folder;
+        const auto com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        if (FAILED(com)) throw _com_error(com);
+        struct ComScope { ~ComScope() { ::CoUninitialize(); } } comScope;
+        exitCode = 1;
+        const Cancel cancel = [&] {
+            if (::WaitForSingleObject(stop.get(), 0) == WAIT_OBJECT_0) cancelled = true;
+            return cancelled.load();
+        };
+        const OperationProgress progress = [](Phase) {};
+        auto jobs = PlanBatch(values[5], values[6], schema, profile, grouping, cancel, cancelled, progress);
+        if (cancel()) throw Error{Tr(L"cancelled", L"Operation cancelled.")};
+        if (jobs.empty()) throw Error{L"No FB2 batch jobs were found."};
+        const bool publish = action == L"run";
+        if (publish) RunBatchJobs(jobs, schema, split, cancel, cancelled, progress, [](size_t) {}, [] {});
+        if (!WriteBatchMessage(STD_OUTPUT_HANDLE, BatchReport(jobs))) throw Error{L"Could not write the FB2 batch report."};
+        const auto expected = publish ? BatchStatus::Done : BatchStatus::Ready;
+        if (std::all_of(jobs.begin(), jobs.end(), [expected](const BatchJob& entry) { return entry.status == expected; }))
+            exitCode = 0;
+    } catch (const Error& error) {
+        WriteBatchMessage(STD_ERROR_HANDLE, error.message + L"\r\n");
+    } catch (const _com_error& error) {
+        WriteBatchMessage(STD_ERROR_HANDLE, ComError(error) + L"\r\n");
+    } catch (const std::exception&) {
+        WriteBatchMessage(STD_ERROR_HANDLE, L"The FB2 batch operation could not be completed.\r\n");
+    }
+    if (exitCode == 1 && cancelled) exitCode = 3;
+    return true;
 }
 
 std::wstring ShowDialog(HWND owner, bool split, const std::wstring& snapshotXml,
@@ -3022,7 +5030,14 @@ bool TestDialogHelpers()
         SeriesInteger(L"2") < SeriesInteger(L"+02"))
         return false;
     const std::wstring title = L"\u041C\u0438\u0440";
-    if (ExpandName(L"{n} - {title}.FB2", 1, title + L": /?") != L"2 - " + title + L"_ __" ||
+    BookInfo namingBook;
+    namingBook.author = L"Author";
+    namingBook.series = L"Series";
+    namingBook.seriesNumber = L"9";
+    const auto unsafeTitle = title + L": /?";
+    const SplitNames tokens{namingBook, title, unsafeTitle, 2, 1};
+    if (FileStem(ExpandName(L"{n} - {title}.FB2", tokens)) != L"2 - " + title + L"_ __" ||
+        ExpandName(L"{number:02}_{author}_{series}_{series-number}.fb2", tokens) != L"01_Author_Series_9" ||
         FileStem(L"CON.txt") != L"_CON.txt" ||
         FileStem(L"lpt\u00B9.fb2") != L"_lpt\u00B9.fb2" ||
         FileStem(L" . . ") != L"FB2" ||
@@ -3034,15 +5049,47 @@ bool TestDialogHelpers()
         UniqueFileName(title + L" (2)", names) != title + L" (2) (2).fb2" ||
         UniqueFileName(title, names) != title + L" (3).fb2")
         return false;
-    const std::vector<Profile> input = {
-        {title, L"{n} \"{title}\"", L"C:\\Books", true, false},
-        {title, L"", L"D:\\Saved", false, true}
-    };
+    OutputNames limited;
+    const std::wstring folder = L"C:\\" + std::wstring(240, L'a');
+    const auto capacity = OutputNameCapacity(folder);
+    const auto longName = std::wstring(180, L'b');
+    const auto firstName = UniqueFileName(longName, limited, capacity);
+    const auto secondName = UniqueFileName(longName, limited, capacity);
+    if (firstName.empty() || secondName.empty() || firstName == secondName ||
+        Join(folder, firstName).size() >= MAX_PATH || Join(folder, secondName).size() >= MAX_PATH ||
+        OutputNameCapacity(folder + L"long") != 0 ||
+        UniqueFileName(L"CON", limited, 7) != L"_CO.fb2")
+        return false;
+    Profile splitProfile;
+    splitProfile.name = title;
+    splitProfile.split = true;
+    splitProfile.pattern = L"{n} \"{title}\"";
+    splitProfile.folder = L"C:\\Books";
+    splitProfile.titlePattern = L"{book-title} — {part}";
+    splitProfile.splitMode = SplitPickMode::BySize;
+    splitProfile.splitContext = SplitContext::Shells;
+    splitProfile.splitCover = SplitCoverMode::FirstPart;
+    splitProfile.depth = 3;
+    splitProfile.sizeMiB = 15;
+    splitProfile.links = ProfileLinks::ReviewRemovals;
+    splitProfile.confirmOverwrite = false;
+    Profile mergeProfile;
+    mergeProfile.name = title;
+    mergeProfile.sort = BookSort::SeriesNumber;
+    mergeProfile.mergeLayout = MergeLayout::DirectSections;
+    mergeProfile.metadata.annotation = AnnotationMode::Contents;
+    mergeProfile.metadata.edits[static_cast<size_t>(MetadataField::Title)] = title;
+    mergeProfile.metadata.edits[static_cast<size_t>(MetadataField::Keywords)] = L"";
+    mergeProfile.mergeCover = CoverMode::External;
+    mergeProfile.otherCovers = OtherCoverMode::KeepBinary;
+    mergeProfile.styles = StylesheetPolicy::Compatible;
+    mergeProfile.deduplicate = true;
+    const std::vector<Profile> input{splitProfile, mergeProfile};
     const std::wstring json = SerializeProfiles(input);
     std::vector<Profile> output;
     return ParseProfiles(json, output) && output.size() == input.size() &&
         SerializeProfiles(output) == json && !ParseProfiles(json + L"x", output) &&
-        !ParseProfiles(L"{\"schemaVersion\":2,\"profiles\":[]}", output) &&
+        !ParseProfiles(L"{\"schemaVersion\":3,\"profiles\":[]}", output) &&
         !ParseProfiles(SerializeProfiles({input.front(), input.front()}), output);
 }
 
@@ -3051,8 +5098,14 @@ bool TestSourceListDialog(HWND owner, const std::wstring& folder, const std::wst
     return Dialog::TestSourceList(owner, folder, invalid);
 }
 
-bool TestSplitDialog(HWND owner, const std::wstring& sourceXml)
+bool TestBatchDialog(HWND owner, const std::wstring& folder, const std::wstring& schemaPath,
+    const std::wstring& firstXml, const std::wstring& secondXml)
 {
-    return Dialog::TestSplitSelection(owner, sourceXml);
+    return Dialog::TestBatch(owner, folder, schemaPath, firstXml, secondXml);
+}
+
+bool TestSplitDialog(HWND owner, const std::wstring& sourceXml, const std::wstring& schemaPath, const std::wstring& testSettings)
+{
+    return Dialog::TestSplitSelection(owner, sourceXml, schemaPath, testSettings);
 }
 }

@@ -3,6 +3,7 @@
 #include "../RuntimeLocalization.h"
 #include "../../common/ExportFileTransaction.h"
 #include <optional>
+#include <shlwapi.h>
 
 namespace Fb2Operations {
 namespace {
@@ -142,22 +143,69 @@ void CheckOutputTarget(const std::wstring& target, const std::vector<Source>& in
 
 StagedOutput::StagedOutput(const Result& result, const std::wstring& target, const std::vector<Source>& inputs,
     const std::wstring& schemaPath, bool overwrite, const Cancel& cancel, std::vector<std::wstring>* warnings,
-    const std::atomic_bool* cancelled)
+    const std::atomic_bool* cancelled, const OperationProgress& progress)
     : state_(std::make_unique<State>(target, inputs, overwrite, result.externalCoverPath))
 {
     {
         std::vector<FileGuard> guards;
         state_->existingTarget = ProtectInputs(state_->target, state_->inputs, overwrite, guards);
     }
+    if (progress) progress(OperationPhase::Validate);
     Validate(result.document, schemaPath, cancel);
     CheckCancellation(cancel);
     std::wstring temporary;
     const auto staged = state_->transaction.Stage(state_->target, temporary);
     if (FAILED(staged)) throw _com_error(staged);
-    result.document->save(temporary.c_str());
+    const bool zip = IsFb2Zip(state_->target);
+    FbeExport::FileTransaction rawStage;
+    auto xmlPath = temporary;
+    if (zip) {
+        const auto raw = rawStage.Stage(state_->target, xmlPath);
+        if (FAILED(raw)) throw _com_error(raw);
+    }
+    if (progress) progress(OperationPhase::Write);
     CheckCancellation(cancel);
+    if (cancel) {
+        CComPtr<IStream> output;
+        const auto opened = ::SHCreateStreamOnFileEx(xmlPath.c_str(), STGM_WRITE | STGM_SHARE_EXCLUSIVE | STGM_CREATE,
+            0, FALSE, nullptr, &output);
+        if (FAILED(opened)) throw _com_error(opened);
+        const auto stream = CancellableStream(output, cancel);
+        try { result.document->save(_variant_t(static_cast<IUnknown*>(stream))); }
+        catch (const _com_error&) {
+            CheckCancellation(cancel);
+            throw;
+        }
+        const auto committed = output->Commit(STGC_DEFAULT);
+        if (FAILED(committed)) throw _com_error(committed);
+    } else result.document->save(xmlPath.c_str());
+    CheckCancellation(cancel);
+    Source saved{temporary, {}};
+    if (zip) {
+        CComPtr<IStream> input;
+        const auto opened = ::SHCreateStreamOnFileEx(xmlPath.c_str(), STGM_READ | STGM_SHARE_DENY_WRITE,
+            0, FALSE, nullptr, &input);
+        if (FAILED(opened)) throw _com_error(opened);
+        STATSTG info{};
+        const auto stat = input->Stat(&info, STATFLAG_NONAME);
+        if (FAILED(stat)) throw _com_error(stat);
+        const auto name = state_->target.substr(state_->target.find_last_of(L"\\/") + 1);
+        FbeArchive::Entry entry;
+        entry.path = name.substr(0, name.size() - 4).c_str();
+        entry.documentType = FictionBookFileType::Fb2;
+        entry.uncompressedSize = info.cbSize.QuadPart;
+        FbeArchive::Error error;
+        if (!FbeArchive::WriteZipDocument(temporary.c_str(), entry, input, error, cancel)) {
+            CheckCancellation(cancel);
+            if (error.code == FbeArchive::ErrorCode::EntryTooLarge)
+                throw OutputError(L"zip_size", L"The FB2 document exceeds the ZIP size limit.");
+            throw OutputError(L"zip_write", L"Could not write the FB2 ZIP archive.");
+        }
+        saved.archiveEntry = std::move(entry);
+    }
 
-    const auto reopened = Load({temporary, {}});
+    if (progress) progress(OperationPhase::Validate);
+    const auto reopened = Load(saved, cancel);
     Validate(reopened, schemaPath, cancel);
     std::vector<std::wstring> ignored;
     ValidateSemantics(reopened, cancel, warnings ? *warnings : ignored, cancelled);

@@ -37,6 +37,37 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         const CString schemaFile = U::GetProgDirFile(L"FictionBook.xsd");
         const std::wstring schema = static_cast<const wchar_t*>(schemaFile);
         const auto sourceBefore = xmlText(Load({sourcePath, {}}));
+        wchar_t zipInputPath[MAX_PATH]{};
+        const auto zipPathLength = ::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_ZIP_FIXTURE", zipInputPath, _countof(zipInputPath));
+        if (zipPathLength && zipPathLength < _countof(zipInputPath)) {
+            const auto zipBooks = ListZipSources(zipInputPath);
+            if (zipBooks.size() != 3) throw _com_error(E_UNEXPECTED);
+            check("zip-fb2-selection-filters-unsafe-entries-and-distinguishes-duplicates",
+                zipBooks[0].archiveEntry && zipBooks[1].archiveEntry && zipBooks[2].archiveEntry &&
+                zipBooks[0].archiveEntry->path == zipBooks[1].archiveEntry->path &&
+                zipBooks[0].archiveEntry->occurrence != zipBooks[1].archiveEntry->occurrence &&
+                Analyze(zipBooks[0]).title == L"Archive first" && Analyze(zipBooks[1]).title == L"Archive duplicate" &&
+                Analyze(zipBooks[2]).title == L"Archive second" && rejected([&] { Load({zipInputPath, {}}); }));
+            const auto mergedZip = Merge({zipBooks[0], zipBooks[2]}, 0);
+            const auto splitZip = Split(zipBooks[1], 0);
+            const auto zipOutput = prefix + L".compressed.fb2.zip";
+            WriteOutput(mergedZip, zipOutput, zipBooks, schema, false, [] { return false; });
+            const auto writtenEntries = ListZipSources(zipOutput);
+            const auto loadedZip = Load({zipOutput, {}});
+            Validate(loadedZip, schema);
+            check("zip-fb2-merge-and-split-roundtrip",
+                writtenEntries.size() == 1 && matches(loadedZip, L"/f:FictionBook/f:body[1]/f:section") == 2 &&
+                matches(splitZip.document, L"//f:book-title[contains(., 'Archive duplicate')]") == 1 &&
+                rejected([&] { WriteOutput(splitZip, zipInputPath, zipBooks, schema, true); }));
+            auto oversized = *zipBooks[0].archiveEntry;
+            oversized.path = L"oversized.fb2";
+            oversized.uncompressedSize = FbeArchive::kMaximumDocumentBytes + 1;
+            FbeArchive::Error archiveError;
+            const auto rejectedPath = prefix + L".oversized.fb2.zip";
+            check("zip-fb2-writer-rejects-oversized-entry", !FbeArchive::WriteZipDocument(rejectedPath.c_str(),
+                oversized, nullptr, archiveError) && archiveError.code == FbeArchive::ErrorCode::EntryTooLarge &&
+                ::GetFileAttributesW(rejectedPath.c_str()) == INVALID_FILE_ATTRIBUTES);
+        }
         ShowView(SOURCE);
         if (!IsSourceActive()) throw _com_error(E_UNEXPECTED);
         const auto readActiveSource = [&] {
@@ -94,6 +125,39 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         const auto secondXml = start + styles +
             substitute(substitute(titleInfo, L"Alice", L"Amanda"), L"First", L"Second") + body +
             binary(L"cover.png", otherPng) + binary(L"note.png", png) + close;
+        check("batch-preview-execution-conflicts-and-split-profiles",
+            TestBatchDialog(m_hWnd, prefix + L".batch", schema, firstXml, secondXml));
+        const Source withHistory{sourcePath, substitute(firstXml, L"<version>2.0</version>",
+            L"<version>2.0</version><history><!-- retained history note --><p>Original edition history</p></history>")};
+        const auto namedPart = Split(withHistory, {{1}, SplitContext::Parents, L"New volume", {}, false});
+        const auto referencedCoverPart = Split(withHistory, {{0}, SplitContext::Parents, {}, {}, false});
+        Validate(namedPart.document, schema);
+        Validate(referencedCoverPart.document, schema);
+        check("split-output-title-new-history-and-unused-cover-removal",
+            matches(namedPart.document, L"//f:book-title[.='New volume']") == 1 &&
+            matches(namedPart.document, L"//f:document-info/f:history[f:p[contains(.,'Created by splitting')]]") == 1 &&
+            matches(namedPart.document, L"//f:history/comment()[.=' retained history note ']") == 1 &&
+            matches(namedPart.document, L"//f:history/f:p[.='Original edition history']") == 0 &&
+            matches(namedPart.document, L"//f:coverpage | //f:binary") == 0 &&
+            matches(referencedCoverPart.document, L"//f:coverpage") == 0 &&
+            matches(referencedCoverPart.document, L"//f:binary[@id='cover.png' or @id='note.png']") == 2);
+        const Source linkedHistory{sourcePath, substitute(substitute(withHistory.xml, L"<p>Original edition history",
+            L"<p id='history-entry'>Original edition history"), L"<p>Second part</p>",
+            L"<p><a link:href='#history-entry'>Earlier edition</a></p>")};
+        const auto historyPart = Split(linkedHistory, {{1}, SplitContext::Parents, {}});
+        Validate(historyPart.document, schema);
+        check("split-history-preserves-paragraph-targets", matches(historyPart.document, L"//f:history/f:p[@id='history-entry']") == 1 &&
+            matches(historyPart.document, L"//f:a[@l:href='#history-entry']") == 1 &&
+            matches(historyPart.document, L"//f:history/f:p[contains(.,'Created by splitting')]") == 1);
+        const Source bigCover{sourcePath, substitute(firstXml, binary(L"cover.png", png).c_str(),
+            binary(L"cover.png", std::wstring(20000, L'A')).c_str())};
+        const auto sizedCoverAll = PlanSplitBySize(bigCover, 12000);
+        const auto sizedCoverFirst = PlanSplitBySize(bigCover, 12000, {}, SplitCoverMode::FirstPart);
+        check("split-size-counts-cover-only-on-requested-parts",
+            sizedCoverAll.size() == 2 && sizedCoverAll[1].exceedsTarget &&
+            sizedCoverFirst.size() == 2 && sizedCoverFirst[0].exceedsTarget && sizedCoverFirst[0].selection.keepCover &&
+            !sizedCoverFirst[1].exceedsTarget && !sizedCoverFirst[1].selection.keepCover &&
+            sizedCoverFirst[0].estimatedBytes == sizedCoverAll[0].estimatedBytes);
         const auto nestedXml = substitute(firstXml, L"<p>Second part</p>",
             L"<section id='one'><p>First nested</p><!-- first nested comment --></section>"
             L"<!-- between nested -->"
@@ -104,7 +168,10 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         nestedSplitXml = substitute(nestedSplitXml, L"<p>First nested</p>",
             L"<p>First nested <a type='note' link:href='#n1'>[1]</a></p>");
         const Source nestedSplitSource{sourcePath, nestedSplitXml};
-        check("split-dialog-depth-manual-groups-and-preview", TestSplitDialog(m_hWnd, nestedSplitXml));
+        const auto splitDialogXml = substitute(nestedSplitXml, L"<p>Second nested</p>",
+            L"<p>Second nested <a link:href='#one'>Previous section</a></p>");
+        check("split-dialog-depth-manual-groups-preview-and-profile-migration",
+            TestSplitDialog(m_hWnd, splitDialogXml, schema, prefix + L".profile-settings"));
         const auto nestedParent = Split(nestedSplitSource, {{2}, SplitContext::Parents, {}});
         Validate(nestedParent.document, schema);
         check("split-nested-keeps-parents-and-transitive-dependencies",
@@ -132,6 +199,39 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         check("split-groups-multiple-nested-sections",
             matches(nestedGroup.document, L"//f:book-title[.='Nested volume']") == 1 &&
             matches(nestedGroup.document, L"/f:FictionBook/f:body[1]/f:section[@id='one' or @id='two']") == 2);
+        const auto indexedSourcePath = prefix + L".indexed-split-source.fb2";
+        const auto indexedXml = L"<?xml version='1.0' encoding='UTF-8'?><?before-split test?><!-- before root -->" +
+            nestedSplitXml + L"<!-- after root --><?after-split test?>";
+        Load({{}, indexedXml})->save(indexedSourcePath.c_str());
+        const SplitOperation indexedSplit({indexedSourcePath, {}},
+            {{{2}, SplitContext::Standalone, L"Projected first", {}, false},
+             {{3}, SplitContext::Shells, L"Projected second"}});
+        // Replace only this test fixture to detect a second read of the input path.
+        Load({{}, firstXml})->save(indexedSourcePath.c_str());
+        const auto projectedSecond = indexedSplit.BuildPart(1);
+        check("split-cancelled-build-leaves-index-usable", rejected([&] {
+            size_t probes = 0;
+            indexedSplit.BuildPart(0, [&] { return ++probes == 5; });
+        }));
+        std::vector<OperationPhase> splitPhases;
+        const auto projectedFirst = indexedSplit.BuildPart(0, {}, [&](OperationPhase stage) { splitPhases.push_back(stage); });
+        check("split-progress-reports-structure-sections-notes-images-and-validation",
+            splitPhases == std::vector<OperationPhase>{OperationPhase::Structure, OperationPhase::Sections,
+                OperationPhase::Notes, OperationPhase::Images, OperationPhase::Validate});
+        const auto repeated = indexedSplit.BuildPart(1);
+        Validate(projectedFirst.document, schema);
+        Validate(projectedSecond.document, schema);
+        check("split-reuses-one-source-index-in-any-part-order", matches(projectedFirst.document,
+            L"/f:FictionBook/f:body[1]/f:section[@id='one'][@xml:lang='fr']") == 1 &&
+            matches(projectedSecond.document, L"/f:FictionBook/f:body[1]/f:section[@id='chapter2']/f:section[@id='two']") == 1 &&
+            matches(repeated.document, L"//f:section[@id='two']") == 1 &&
+            matches(Load({indexedSourcePath, {}}), L"//f:section[@id='one']") == 0);
+        check("split-projection-preserves-document-order-and-copies-only-used-content",
+            matches(projectedFirst.document, L"/comment()[.=' before root '][following-sibling::f:FictionBook] | /comment()[.=' after root '][preceding-sibling::f:FictionBook]") == 2 &&
+            matches(projectedFirst.document, L"/processing-instruction('before-split') | /processing-instruction('after-split')") == 2 &&
+            xmlText(projectedFirst.document).find(L"<?xml") == 0 &&
+            matches(projectedFirst.document, L"//f:section[@id='two'] | //f:coverpage | //f:binary[@id='unused.png' or @id='cover.png']") == 0 &&
+            matches(projectedFirst.document, L"//f:binary[@id='note.png']") == 1);
         const Source crossNested{sourcePath, substitute(nestedSplitXml, L"First nested <a",
             L"First nested <a link:href='#two'>Following section</a> <a")};
         const Source styledNested{sourcePath, substitute(nestedSplitXml, L"p { color: navy; }",
@@ -140,6 +240,77 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             rejected([&] { Split(crossNested, {{2}, SplitContext::Parents, {}}); }) &&
             rejected([&] { Split(styledNested, {{2}, SplitContext::Standalone, {}}); }) &&
             rejected([&] { Split(nestedSplitSource, {{1, 2}, SplitContext::Parents, {}}); }));
+        const std::vector<SplitSelection> linkParts{
+            {{2}, SplitContext::Standalone, L"Source part"}, {{3}, SplitContext::Standalone, L"Target part"},
+            {{0}, SplitContext::Standalone, L"Unaffected part"}};
+        const auto combinedLinkParts = AdjustSplitLinks(crossNested, linkParts, SplitLinkAction::Combine);
+        check("split-link-combines-parts-and-keeps-unrelated-part",
+            combinedLinkParts.parts.size() == 2 && combinedLinkParts.parts[0].sections == std::vector<size_t>{2, 3} &&
+            combinedLinkParts.parts[0].title == L"Source part" && combinedLinkParts.parts[1].sections == std::vector<size_t>{0});
+        for (const auto& selection : combinedLinkParts.parts) Validate(Split(crossNested, selection).document, schema);
+        const auto excludedLinkParts = AdjustSplitLinks(crossNested, linkParts, SplitLinkAction::Exclude);
+        check("split-link-excludes-only-parts-that-contain-conflicting-links",
+            excludedLinkParts.parts.size() == 2 && excludedLinkParts.parts[0].sections == std::vector<size_t>{3} &&
+            excludedLinkParts.parts[1].sections == std::vector<size_t>{0});
+        for (const auto& selection : excludedLinkParts.parts) Validate(Split(crossNested, selection).document, schema);
+        const Source unlinkSource{sourcePath, substitute(crossNested.xml, L">Following section</a>",
+            L">Follow <strong>this section</strong><!-- keep within link --></a>")};
+        const auto unlinkPreview = AdjustSplitLinks(unlinkSource, linkParts, SplitLinkAction::Unlink);
+        check("split-link-review-keeps-strict-default-until-explicit-approval", unlinkPreview.parts.size() == 3 &&
+            unlinkPreview.removals.size() == 1 && unlinkPreview.removals.front().find(L"#two") != std::wstring::npos &&
+            rejected([&] { Split(unlinkSource, linkParts.front()); }));
+        const auto unlinked = Split(unlinkSource, unlinkPreview.parts.front());
+        Validate(unlinked.document, schema);
+        check("split-link-removal-preserves-content-and-reports-change",
+            unlinked.warnings.size() == 1 && unlinked.warnings.front().find(L"#two") != std::wstring::npos &&
+            matches(unlinked.document, L"//f:section[@id='one']/f:p[f:strong[.='this section']]/comment()[.=' keep within link ']") == 1 &&
+            matches(unlinked.document, L"//f:a[@l:href='#two']") == 0 &&
+            matches(unlinked.document, L"//f:a[@l:href='#n1' and @type='note']") == 2);
+        auto invalidApproval = unlinkPreview.parts.front();
+        invalidApproval.unlink = {{NoSection, {}}};
+        check("split-link-rejects-stale-removal-and-unsafe-attributes", rejected([&] { Split(unlinkSource, invalidApproval); }) &&
+            rejected([&] {
+                const Source editedLink{sourcePath, substitute(unlinkSource.xml, L"Follow <strong>", L"Read <strong>")};
+                Split(editedLink, unlinkPreview.parts.front());
+            }) &&
+            rejected([&] {
+                const Source unsafe{sourcePath, substitute(unlinkSource.xml, L"<a link:href='#two'", L"<a xml:lang='fr' link:href='#two'")};
+                AdjustSplitLinks(unsafe, linkParts, SplitLinkAction::Unlink);
+            }));
+        auto sizedXml = substitute(firstXml, L"<p>Second part</p></section></body>",
+            L"<p>Second part</p></section><section id='third'><title><p>Third part</p></title><p>Third section</p></section></body>");
+        sizedXml = substitute(sizedXml, binary(L"note.png", png).c_str(), binary(L"note.png", std::wstring(20000, L'A')).c_str());
+        const Source sizedSource{sourcePath, sizedXml};
+        const auto sizedParts = PlanSplitBySize(sizedSource, 12000);
+        const auto singleSizedPart = PlanSplitBySize(sizedSource, 70000);
+        check("split-size-counts-shared-data-and-keeps-oversized-section",
+            sizedParts.size() == 2 && sizedParts[0].selection.sections == std::vector<size_t>{0} &&
+            sizedParts[0].estimatedBytes > 20000 && sizedParts[0].exceedsTarget &&
+            sizedParts[1].selection.sections == std::vector<size_t>{1, 2} && !sizedParts[1].exceedsTarget &&
+            singleSizedPart.size() == 1 && singleSizedPart[0].estimatedBytes <
+                sizedParts[0].estimatedBytes + sizedParts[1].estimatedBytes);
+        for (const auto& entry : sizedParts) Validate(Split(sizedSource, entry.selection).document, schema);
+        const Source linkedSizeSource{sourcePath, substitute(sizedXml, L"<p>Second note <a",
+            L"<p>Second note <a link:href='#third'>Go to third section</a> <a")};
+        const auto linkedSizeParts = PlanSplitBySize(linkedSizeSource, 12000);
+        check("split-size-keeps-contiguous-span-for-link-through-cyclic-notes",
+            linkedSizeParts.size() == 1 && linkedSizeParts[0].exceedsTarget &&
+            linkedSizeParts[0].selection.sections == std::vector<size_t>{0, 1, 2});
+        for (const auto& entry : linkedSizeParts) Validate(Split(linkedSizeSource, entry.selection).document, schema);
+        const Source transitivePartsSource{sourcePath, substitute(linkedSizeSource.xml, L"<p>Third section</p>",
+            L"<p><a link:href='#chapter2'>Back to chapter two</a></p>")};
+        const auto transitiveParts = AdjustSplitLinks(transitivePartsSource, {{{0}, {}, {}}, {{1}, {}, {}}, {{2}, {}, {}}},
+            SplitLinkAction::Combine);
+        check("split-link-combines-transitive-targets-through-cyclic-notes", transitiveParts.parts.size() == 1 &&
+            transitiveParts.parts[0].sections == std::vector<size_t>{0, 1, 2});
+        for (const auto& selection : transitiveParts.parts) Validate(Split(transitivePartsSource, selection).document, schema);
+        const Source sharedLinkSource{sourcePath, substitute(sizedXml, L"<p>Body heading</p>",
+            L"<p><a link:href='#third'>Go to third section</a></p>")};
+        const auto sharedLinkParts = PlanSplitBySize(sharedLinkSource, 12000);
+        check("split-size-keeps-main-target-of-shared-body-header",
+            sharedLinkParts.size() == 1 && sharedLinkParts[0].selection.sections == std::vector<size_t>{0, 1, 2});
+        for (const auto& entry : sharedLinkParts) Validate(Split(sharedLinkSource, entry.selection).document, schema);
+        check("split-size-can-cancel", rejected([&] { PlanSplitBySize(sizedSource, 12000, [] { return true; }); }));
         const auto sourceList = prefix + L".source-list";
         const auto subfolder = sourceList + L"\\nested";
         const auto invalidSource = prefix + L".invalid-source.fb2";
@@ -425,7 +596,11 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             rejected([&] { Merge(directInputs, 0, {}, {}, &customPlan); }));
         const auto fromUnsaved = Merge({{sourcePath, activeBefore}, inputs.back()}, 0);
         check("merge-uses-unsaved-snapshot", matches(fromUnsaved.document, L"//f:p[contains(., 'OAriginal source file.')]") == 1);
-        const auto merged = Merge(inputs, 0);
+        std::vector<OperationPhase> mergePhases;
+        const auto merged = Merge(inputs, 0, {}, {}, nullptr, [&](OperationPhase stage) { mergePhases.push_back(stage); });
+        check("merge-progress-reports-source-analysis-and-build-stages",
+            mergePhases == std::vector<OperationPhase>{OperationPhase::Analyze, OperationPhase::Structure,
+                OperationPhase::Sections, OperationPhase::Notes, OperationPhase::Images});
         const auto combined = merged.document;
         Validate(combined, schema);
         check("merge-wrappers", matches(combined, L"/f:FictionBook/f:body[1]/f:section") == 2);
@@ -601,13 +776,44 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         const auto cancelFirst = prefix + L".cancel-part1.fb2";
         const auto cancelSecond = prefix + L".cancel-part2.fb2";
         {
-            StagedOutput firstStage(part, cancelFirst, inputs, schema, false);
+            std::vector<OperationPhase> outputPhases;
+            StagedOutput firstStage(part, cancelFirst, inputs, schema, false, [] { return false; }, nullptr, nullptr,
+                [&](OperationPhase stage) { outputPhases.push_back(stage); });
+            check("staging-progress-reports-validation-save-and-reopen", outputPhases ==
+                std::vector<OperationPhase>{OperationPhase::Validate, OperationPhase::Write, OperationPhase::Validate});
             StagedOutput secondStage(next, cancelSecond, inputs, schema, false);
             firstStage.Commit();
             check("cancel-after-first-part", rejected([&] { secondStage.Commit([] { return true; }); }) &&
                 ::GetFileAttributesW(cancelSecond.c_str()) == INVALID_FILE_ATTRIBUTES &&
                 matches(Load({cancelFirst, {}}), L"//f:section[@id='chapter_n_1']") == 1);
         }
+        const auto interruptedDestination = prefix + L".cancel-during-write.fb2";
+        bool writingFile = false;
+        size_t writeChecks = 0;
+        bool cancelledWrite = false;
+        try {
+            StagedOutput interrupted(part, interruptedDestination, inputs, schema, false,
+                [&] { return writingFile && ++writeChecks >= 2; }, nullptr, nullptr,
+                [&](OperationPhase stage) { writingFile = stage == OperationPhase::Write; });
+        } catch (const _com_error& error) {
+            cancelledWrite = error.Error() == HRESULT_FROM_WIN32(ERROR_CANCELLED);
+        }
+        check("cancel-during-temporary-stream-write", cancelledWrite && writeChecks >= 2 &&
+            ::GetFileAttributesW(interruptedDestination.c_str()) == INVALID_FILE_ATTRIBUTES);
+        size_t readChecks = 0;
+        bool cancelledRead = false;
+        try { Load({sourcePath, {}}, [&] { return ++readChecks >= 2; }); }
+        catch (const _com_error& error) { cancelledRead = error.Error() == HRESULT_FROM_WIN32(ERROR_CANCELLED); }
+        check("cancel-during-source-stream-read", cancelledRead && readChecks >= 2);
+        CComPtr<IStream> scratchStream;
+        if (FAILED(::CreateStreamOnHGlobal(nullptr, TRUE, &scratchStream))) throw _com_error(E_OUTOFMEMORY);
+        size_t chunkChecks = 0;
+        const auto cancellable = CancellableStream(scratchStream, [&] { return ++chunkChecks >= 2; });
+        const std::vector<BYTE> streamData(128 * 1024, 0x2A);
+        ULONG transferred = 0;
+        const auto interruptedWrite = cancellable->Write(streamData.data(), static_cast<ULONG>(streamData.size()), &transferred);
+        check("cancel-between-chunks-of-one-stream-request", interruptedWrite == HRESULT_FROM_WIN32(ERROR_CANCELLED) &&
+            transferred > 0 && transferred < streamData.size());
         WIN32_FIND_DATAW temporary{};
         const auto pattern = prefix.substr(0, prefix.find_last_of(L"\\/") + 1) + L"fbe*.tmp";
         const HANDLE leftover = ::FindFirstFileW(pattern.c_str(), &temporary);
@@ -766,6 +972,11 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         check("editor-split-first-roundtrip", editorRoundTrip(part, prefix + L".editor-part1.fb2", false));
         check("editor-split-second-roundtrip", editorRoundTrip(next, prefix + L".editor-part2.fb2", false));
         check("editor-nested-split-roundtrip", editorRoundTrip(nestedFlat, prefix + L".editor-nested-split.fb2", false));
+        check("editor-split-custom-title-and-cover-roundtrip", editorRoundTrip(namedPart, prefix + L".editor-split-named.fb2", false));
+        check("editor-split-link-removal-roundtrip", editorRoundTrip(unlinked, prefix + L".editor-split-unlinked.fb2", false));
+        const auto nestedSizeParts = PlanSplitBySize(nestedSplitSource, 1);
+        check("editor-size-split-roundtrip", nestedSizeParts.size() == 2 && nestedSizeParts.front().exceedsTarget &&
+            editorRoundTrip(Split(nestedSplitSource, nestedSizeParts.front().selection), prefix + L".editor-size-split.fb2", true));
         auto commentXml = substitute(firstXml, L"<description>", L"<!-- before description --><description>");
         commentXml = substitute(commentXml, L"<title-info>", L"<title-info><!-- inside title-info -->");
         commentXml = substitute(commentXml, L"<book-title>", L"<!-- repeated --><!-- repeated --><!--  --><book-title>");
@@ -912,6 +1123,37 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             check("corpus-deduplication-ran", corpusResult.deduplication.requested);
             CStringA metrics;
             metrics.Format("corpus-duplicates-removed=%zu\n", corpusResult.deduplication.removed);
+            write(metrics);
+        }
+        wchar_t splitCorpusPath[MAX_PATH]{};
+        const auto splitCorpusLength = ::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_SPLIT_CORPUS", splitCorpusPath, _countof(splitCorpusPath));
+        if (splitCorpusLength && splitCorpusLength < _countof(splitCorpusPath)) {
+            const Source splitCorpus{splitCorpusPath, {}};
+            const auto sizeParts = PlanSplitBySize(splitCorpus, 1024 * 1024);
+            if (sizeParts.empty()) throw _com_error(E_UNEXPECTED);
+            std::vector<SplitSelection> selections;
+            for (const auto& sizedPart : sizeParts) selections.push_back(sizedPart.selection);
+            const SplitOperation corpusOperation(splitCorpus, std::move(selections));
+            size_t verifiedParts = 0;
+            for (size_t index = 1; index < sizeParts.size(); ++index) {
+                const auto projected = corpusOperation.BuildPart(index);
+                Validate(projected.document, schema);
+                ValidateSemantics(projected.document, {}, semanticWarnings);
+                if (matches(projected.document, L"/f:FictionBook/f:body[1]/f:section") ==
+                    static_cast<long>(sizeParts[index].selection.sections.size())) ++verifiedParts;
+            }
+            const auto sizeOutputPath = prefix + L".corpus-split-by-size.fb2";
+            WriteOutput(corpusOperation.BuildPart(0), sizeOutputPath, {splitCorpus}, schema, false);
+            const auto sizeSaved = Load({sizeOutputPath, {}});
+            Validate(sizeSaved, schema);
+            ValidateSemantics(sizeSaved, {}, semanticWarnings);
+            check("corpus-size-split-published", sizeParts.front().estimatedBytes != 0 &&
+                matches(sizeSaved, L"/f:FictionBook/f:body[1]/f:section") ==
+                    static_cast<long>(sizeParts.front().selection.sections.size()));
+            check("corpus-indexed-split-validates-every-part", verifiedParts + 1 == sizeParts.size());
+            CStringA metrics;
+            metrics.Format("corpus-size-parts=%zu\ncorpus-first-part-estimated-bytes=%llu\n", sizeParts.size(),
+                static_cast<unsigned long long>(sizeParts.front().estimatedBytes));
             write(metrics);
         }
     } catch (const Error& error) {

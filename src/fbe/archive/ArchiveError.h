@@ -6,7 +6,7 @@ enum class ErrorCode
 {
 	None, OpenFailed, UnsupportedFormat, Corrupted, Encrypted,
 	NoFictionBookEntries, EntryNotFound, EntryAmbiguous, EntryReadFailed,
-	EntryTooLarge, WriteFailed, ReplaceFailed, ModifiedExternally
+	EntryTooLarge, WriteFailed, ReplaceFailed, ModifiedExternally, Cancelled
 };
 
 struct Error

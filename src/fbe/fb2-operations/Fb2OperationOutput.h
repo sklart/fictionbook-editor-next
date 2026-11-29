@@ -15,7 +15,8 @@ class StagedOutput {
 public:
     StagedOutput(const Result& result, const std::wstring& target, const std::vector<Source>& inputs,
         const std::wstring& schemaPath, bool overwrite, const Cancel& cancel = {},
-        std::vector<std::wstring>* warnings = nullptr, const std::atomic_bool* cancelled = nullptr);
+        std::vector<std::wstring>* warnings = nullptr, const std::atomic_bool* cancelled = nullptr,
+        const OperationProgress& progress = {});
     ~StagedOutput();
     void Commit(const Cancel& cancel = {});
 
