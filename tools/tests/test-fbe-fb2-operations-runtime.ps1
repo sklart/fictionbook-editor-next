@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90, [string[]]$CorpusBooks, [string]$SplitCorpusBook)
+param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90, [string[]]$CorpusBooks, [string]$SplitCorpusBook, [switch]$BatchOnly)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
@@ -63,17 +63,19 @@ try {
         $corpusHashes += Get-FileHash -LiteralPath $splitCorpusFile
         $env:FBE_FB2_OPERATIONS_SPLIT_CORPUS = $splitCorpusFile
     }
-    $env:FBE_NEXT_TEST_MODE = '1'
-    $env:FBE_NEXT_TEST_SCENARIO = 'fb2-operations-runtime'
-    $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable', '-b', $report, $fixture) -WindowStyle Hidden -PassThru
-    $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds $TimeoutSeconds
-    $evidence = Get-Content -LiteralPath $report -Raw
-    if ((Get-FileHash -LiteralPath $fixture).Hash -ne $hash) { throw 'Input bytes changed during the scenario.' }
-    if ((Get-FileHash -LiteralPath $zipFixture).Hash -ne $zipHash) { throw 'The source ZIP archive was modified.' }
-    foreach ($inputHash in $corpusHashes) {
-        if ((Get-FileHash -LiteralPath $inputHash.Path).Hash -ne $inputHash.Hash) { throw 'A corpus input was modified.' }
+    if (-not $BatchOnly) {
+        $env:FBE_NEXT_TEST_MODE = '1'
+        $env:FBE_NEXT_TEST_SCENARIO = 'fb2-operations-runtime'
+        $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable', '-b', $report, $fixture) -WindowStyle Hidden -PassThru
+        $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds $TimeoutSeconds
+        $evidence = Get-Content -LiteralPath $report -Raw
+        if ((Get-FileHash -LiteralPath $fixture).Hash -ne $hash) { throw 'Input bytes changed during the scenario.' }
+        if ((Get-FileHash -LiteralPath $zipFixture).Hash -ne $zipHash) { throw 'The source ZIP archive was modified.' }
+        foreach ($inputHash in $corpusHashes) {
+            if ((Get-FileHash -LiteralPath $inputHash.Path).Hash -ne $inputHash.Hash) { throw 'A corpus input was modified.' }
+        }
+        if ($exitCode -ne 0 -or $evidence -notmatch '(?m)^result=PASS\r?$') { throw "FB2 operations scenario failed: $evidence" }
     }
-    if ($exitCode -ne 0 -or $evidence -notmatch '(?m)^result=PASS\r?$') { throw "FB2 operations scenario failed: $evidence" }
 
     $batchFolder = Join-Path $isolation.Root 'CLI план'
     $batchSource = Join-Path $batchFolder 'Исходные книги'
@@ -99,6 +101,22 @@ try {
     } | ConvertTo-Json | Set-Content -LiteralPath $planPath -Encoding UTF8
 
     $cli = Join-Path $PSScriptRoot '..\fb2-batch.ps1'
+    $rootOptions = @{ FbeExe = $isolation.Exe; ProfilesFile = $profilesPath; Profile = 'Мои книги'; Grouping = 'folders' }
+    $junction = Join-Path $batchFolder 'Псевдоним исходных'
+    $null = New-Item -ItemType Junction -Path $junction -Target $batchSource
+    try {
+        Push-Location -LiteralPath $batchFolder
+        try {
+            foreach ($destination in $batchSource, '.\Исходные книги\..\ИСХОДНЫЕ КНИГИ\', $junction) {
+                foreach ($publish in $false, $true) {
+                    $rejected = & $cli @rootOptions -SourceFolder $batchSource -Destination $destination -Run:$publish
+                    if ($LASTEXITCODE -ne 2 -or $rejected) { throw "An identical directory was accepted: $destination" }
+                }
+            }
+        } finally { Pop-Location }
+    } finally { [IO.Directory]::Delete($junction) }
+    if (@(Get-ChildItem -LiteralPath $batchSource -Force).Count -ne 2) { throw 'Rejecting equal folders changed the source directory.' }
+
     $preview = & $cli -FbeExe $isolation.Exe -ProfilesFile $profilesPath -Profile 'Мои книги' -Grouping folders -SourceFolder $batchSource -Destination $batchOutput
     if ($LASTEXITCODE -ne 0 -or $preview -notmatch 'Книга 2\.fb2' -or @(Get-ChildItem -LiteralPath $batchOutput -Force).Count) {
         throw "The CLI profile preview failed or wrote a result. $preview"
@@ -136,6 +154,36 @@ try {
         }
     }
 
+    $nestedOutput = Join-Path $batchSource 'Results'
+    $similarFolder = Join-Path $batchSource 'Results-old'
+    $null = New-Item -ItemType Directory -Path $nestedOutput, $similarFolder
+    $subBook1 = Join-Path $similarFolder 'Подкаталог 1.fb2'
+    $subBook2 = Join-Path $similarFolder 'Подкаталог 2.fb2'
+    Copy-Item -LiteralPath $firstSource -Destination $subBook1
+    Copy-Item -LiteralPath $secondSource -Destination $subBook2
+    $subHashes = Get-FileHash -LiteralPath $subBook1, $subBook2
+    $nestedRun = & $cli @rootOptions -SourceFolder $batchSource -Destination $nestedOutput -Run
+    $nestedResults = @(Get-ChildItem -LiteralPath $nestedOutput -File)
+    if ($LASTEXITCODE -ne 0 -or $nestedResults.Count -ne 2 -or $nestedRun -notmatch 'Подкаталог 2\.fb2') {
+        throw "Batch excluded a source subfolder or failed to publish. $nestedRun"
+    }
+    $nestedHashes = Get-FileHash -LiteralPath $nestedResults.FullName
+    $outputAlias = Join-Path $batchFolder 'Псевдоним результата'
+    $null = New-Item -ItemType Junction -Path $outputAlias -Target $nestedOutput
+    try {
+        $rerun = & $cli @rootOptions -SourceFolder $batchSource -Destination $outputAlias -Run
+        if ($LASTEXITCODE -ne 1 -or $rerun -notmatch 'Подкаталог 2\.fb2' -or
+            $rerun -match [regex]::Escape($nestedOutput + '\') -or
+            @(Get-ChildItem -LiteralPath $nestedOutput -Force).Count -ne 2) {
+            throw "Batch scanned the contents of its nested output folder. $rerun"
+        }
+    } finally { [IO.Directory]::Delete($outputAlias) }
+    foreach ($expectedHash in @($batchHashes) + @($subHashes) + @($nestedHashes)) {
+        if ((Get-FileHash -LiteralPath $expectedHash.Path).Hash -ne $expectedHash.Hash) {
+            throw "A nested batch run changed an existing file. $($expectedHash.Path)"
+        }
+    }
+
     $splitInput = Join-Path $batchFolder 'Книга на части'
     $splitOutput = Join-Path $batchFolder 'Части книги'
     $null = New-Item -ItemType Directory -Path $splitInput, $splitOutput -Force
@@ -149,8 +197,38 @@ try {
         throw "The CLI split failed or changed the input. $splitReport"
     }
 
+    $seriesInput = Join-Path $batchFolder 'Серии'
+    $seriesOutput = Join-Path $batchFolder 'Результаты серий'
+    $null = New-Item -ItemType Directory -Path $seriesInput, $seriesOutput
+    $seriesBooks = @(
+        @{ file = 'b-two'; series = 'Shelf?'; number = '2' },
+        @{ file = 'a-ten'; series = 'Shelf?'; number = '10' },
+        @{ file = 'c-invalid'; series = 'Shelf?'; number = 'invalid' },
+        @{ file = 'd-unnumbered'; series = 'Shelf?' },
+        @{ file = 'e-other-one'; series = 'Shelf*'; number = '1' },
+        @{ file = 'f-other-two'; series = 'Shelf*'; number = '2' },
+        @{ file = 'g-without-series' }
+    )
+    foreach ($entry in $seriesBooks) {
+        $sequence = if ($entry['series']) {
+            $number = if ($entry['number']) { ' number="' + $entry['number'] + '"' }
+            '<sequence name="' + $entry['series'] + '"' + $number + '/>'
+        } else { '' }
+        $path = Join-Path $seriesInput ($entry.file + '.fb2')
+        $fixtureText.Replace('Fixture</book-title>', "$($entry.file)</book-title>").Replace('</title-info>', "$sequence</title-info>") |
+            Set-Content -LiteralPath $path -Encoding UTF8
+    }
+    $seriesOptions = $rootOptions.Clone()
+    $seriesOptions.Grouping = 'series'
+    $seriesReport = & $cli @seriesOptions -SourceFolder $seriesInput -Destination $seriesOutput -Run
+    if ($LASTEXITCODE -ne 1 -or $seriesReport -notmatch '(?m)^g-without-series\.fb2 — ' -or
+        $seriesReport -notmatch '(?s)b-two\.fb2.*a-ten\.fb2.*c-invalid\.fb2.*d-unnumbered\.fb2' -or
+        @(Get-ChildItem -LiteralPath $seriesOutput -File -Filter '*.fb2').Count -ne 2) {
+        throw "Batch series numeric ordering, unknown numbers, grouping or filename disambiguation failed. $seriesReport"
+    }
+
     $passed = $true
-    Write-Output $evidence
+    if (-not $BatchOnly) { Write-Output $evidence }
     Write-Output 'batch_cli=PASS'
 } finally {
     $env:FBE_NEXT_TEST_MODE = $oldMode

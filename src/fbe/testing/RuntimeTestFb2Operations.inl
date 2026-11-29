@@ -328,6 +328,19 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             CheckError(invalidFile.Write(malformed, static_cast<DWORD>(sizeof(malformed) - 1)));
         }
         check("merge-dialog-source-list-layout-and-metadata", TestSourceListDialog(m_hWnd, sourceList, invalidSource));
+        const auto originalPalette = ThemeManager::GetNamedPalette();
+        const auto checkDialogLayout = [&](InterfacePalette palette) {
+            if (!ThemeManager::SetNamedPalette(palette)) return false;
+            std::wstring mergeFailure, splitFailure;
+            const bool mergeFits = TestDialogLayout(m_hWnd, false, mergeFailure);
+            const bool splitFits = TestDialogLayout(m_hWnd, true, splitFailure);
+            if (!mergeFits) write(CStringA("fb2-merge-layout-detail=") + CStringA(mergeFailure.c_str()) + "\n");
+            if (!splitFits) write(CStringA("fb2-split-layout-detail=") + CStringA(splitFailure.c_str()) + "\n");
+            return mergeFits && splitFits;
+        };
+        check("fb2-dialog-light-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_CATPPUCCIN_LATTE));
+        check("fb2-dialog-dark-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_GRAPHITE));
+        ThemeManager::SetNamedPalette(originalPalette);
         const auto externalSource = prefix + L".second-source.fb2";
         Load({{}, secondXml})->save(externalSource.c_str());
         const auto secondBefore = xmlText(Load({externalSource, {}}));
@@ -911,8 +924,7 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             write(difference);
             return false;
         };
-        const auto editorRoundTrip = [&](const Result& result, const std::wstring& path, bool verifyNavigation) {
-            WriteOutput(result, path, inputs, schema, false);
+        const auto verifyEditorRoundTrip = [&](const std::wstring& path, bool verifyNavigation) {
             const auto original = Load({path, {}});
             Validate(original, schema);
             const auto expected = signature(original);
@@ -956,6 +968,10 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             Validate(saved, schema);
             ValidateSemantics(saved, {}, semanticWarnings);
             return sameSignature(expected, saved);
+        };
+        const auto editorRoundTrip = [&](const Result& result, const std::wstring& path, bool verifyNavigation) {
+            WriteOutput(result, path, inputs, schema, false);
+            return verifyEditorRoundTrip(path, verifyNavigation);
         };
         check("editor-merge-roundtrip", editorRoundTrip(merged, prefix + L".editor-merge.fb2", true));
         check("editor-selected-merge-roundtrip", editorRoundTrip(plannedMerge, prefix + L".editor-selected-merge.fb2", false));
@@ -1019,6 +1035,8 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         check("editor-outside-body-comments-roundtrip", commentRoundTrip);
         if (commentRoundTrip) {
             const auto expected = signature(Load({commentPath, {}}));
+            check("editor-comments-repeated-save", SaveFile(false) == OK &&
+                sameSignature(expected, Load({commentPath, {}})));
             const bool wasDirty = DocChanged(), wasRecoveryDirty = m_doc->DocRelChanged();
             const auto undoCountBefore = m_source.SendMessage(SCI_GETUNDOACTIONS);
             const auto analysis = m_doc->CreateDOMForAnalysis();
@@ -1035,6 +1053,11 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             const char changedMarker[] = "changed in source";
             m_source.SendMessage(SCI_SETTARGETRANGE, marker, marker + strlen("before document"));
             m_source.SendMessage(SCI_REPLACETARGET, sizeof(changedMarker) - 1, reinterpret_cast<LPARAM>(changedMarker));
+            m_source.SendMessage(SCI_UNDO);
+            const bool commentUndo = readActiveSource().find(L"<!-- before document -->") != std::wstring::npos;
+            m_source.SendMessage(SCI_REDO);
+            check("editor-comments-source-undo-redo", commentUndo &&
+                readActiveSource().find(L"<!-- changed in source -->") != std::wstring::npos);
             ShowView(BODY);
             const auto fromCode = m_doc->CreateDOMForAnalysis();
             const auto changedInCode = substitute(commentXml, L"before document", L"changed in source");
@@ -1097,64 +1120,143 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             write(matches(saved, L"//f:a[@l:href='Part%202.fb2#chapter2']") == 1
                 ? "relative_link_preserved=yes\n" : "relative_link_preserved=no\n");
         }
+        struct CorpusMetrics {
+            ULONGLONG analyze{}, build{}, validate{}, writeAndPublish{}, bytes{};
+            size_t files{}, sections{}, notes{}, binaries{};
+        };
+        const auto reportCorpus = [&](LPCSTR mode, const CorpusMetrics& metrics) {
+            PROCESS_MEMORY_COUNTERS memory{};
+            memory.cb = sizeof(memory);
+            CheckError(::GetProcessMemoryInfo(::GetCurrentProcess(), &memory, sizeof(memory)) ? S_OK : E_FAIL);
+            CStringA line;
+            line.Format("corpus-metrics %s analysis_ms=%llu build_ms=%llu validation_ms=%llu write_publish_ms=%llu "
+                "peak_working_set_bytes=%llu peak_commit_bytes=%llu files=%zu bytes=%llu sections=%zu notes=%zu binaries=%zu\n",
+                mode, metrics.analyze, metrics.build, metrics.validate, metrics.writeAndPublish,
+                static_cast<unsigned long long>(memory.PeakWorkingSetSize), static_cast<unsigned long long>(memory.PeakPagefileUsage),
+                metrics.files, metrics.bytes, metrics.sections, metrics.notes, metrics.binaries);
+            write(line);
+        };
+        const auto corpusInput = [&](const Source& source, CorpusMetrics& metrics) {
+            const auto started = ::GetTickCount64();
+            const auto info = Analyze(source);
+            if (!info.error.empty()) throw Error{info.error};
+            metrics.analyze += ::GetTickCount64() - started;
+            const auto validationStarted = ::GetTickCount64();
+            const auto document = Load(source);
+            Validate(document, schema);
+            std::vector<std::wstring> warnings;
+            ValidateSemantics(document, {}, warnings);
+            metrics.validate += ::GetTickCount64() - validationStarted;
+            ++metrics.files;
+            metrics.bytes += info.size;
+            metrics.sections += static_cast<size_t>(matches(document, L"//f:section"));
+            metrics.notes += info.noteCount;
+            metrics.binaries += static_cast<size_t>(matches(document, L"/f:FictionBook/f:binary"));
+            return info;
+        };
+        const auto publishCorpus = [&](const Result& result, const std::wstring& path,
+            const std::vector<Source>& documents, CorpusMetrics& metrics) {
+            auto phase = OperationPhase::Validate;
+            auto started = ::GetTickCount64();
+            const auto transition = [&](OperationPhase next) {
+                const auto now = ::GetTickCount64();
+                auto& duration = phase == OperationPhase::Validate ? metrics.validate : metrics.writeAndPublish;
+                duration += now - started;
+                started = now;
+                phase = next;
+            };
+            StagedOutput stage(result, path, documents, schema, false, {}, nullptr, nullptr, transition);
+            transition(OperationPhase::Publish);
+            stage.Commit();
+            transition(OperationPhase::Publish);
+            WIN32_FILE_ATTRIBUTE_DATA data{};
+            CheckError(::GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &data) ? S_OK : E_FAIL);
+            metrics.bytes += (static_cast<ULONGLONG>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
+            ++metrics.files;
+            metrics.sections += static_cast<size_t>(matches(result.document, L"//f:section"));
+            metrics.notes += result.noteCount;
+            metrics.binaries += static_cast<size_t>(matches(result.document, L"/f:FictionBook/f:binary"));
+        };
         wchar_t corpus1[MAX_PATH]{}, corpus2[MAX_PATH]{};
         const DWORD corpus1Length = ::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_CORPUS_1", corpus1, _countof(corpus1));
         const DWORD corpus2Length = ::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_CORPUS_2", corpus2, _countof(corpus2));
         if (corpus1Length && corpus1Length < _countof(corpus1) && corpus2Length && corpus2Length < _countof(corpus2)) {
             const std::vector<Source> corpus{{corpus1, {}}, {corpus2, {}}};
+            CorpusMetrics inputsMetrics, metrics;
             MergePlan corpusPlan;
             corpusPlan.deduplicateBinaries = true;
             for (size_t index = 0; index < corpus.size(); ++index) {
                 MergeBookSelection selected{index, {}, {}, {}};
-                const auto info = Analyze(corpus[index]);
+                const auto info = corpusInput(corpus[index], inputsMetrics);
                 selected.sections.reserve(info.outline.size());
                 for (size_t section = 0; section < info.outline.size(); ++section)
                     selected.sections.push_back(section);
                 corpusPlan.books.push_back(std::move(selected));
             }
+            reportCorpus("merge-input", inputsMetrics);
+            const auto started = ::GetTickCount64();
             const auto corpusResult = Merge(corpus, 0, {}, {}, &corpusPlan);
+            metrics.build = ::GetTickCount64() - started;
             const auto corpusPath = prefix + L".corpus-merge.fb2";
-            WriteOutput(corpusResult, corpusPath, corpus, schema, false);
-            const auto corpusSaved = Load({corpusPath, {}});
-            Validate(corpusSaved, schema);
-            ValidateSemantics(corpusSaved, {}, semanticWarnings);
-            check("corpus-merge-published-and-opened", matches(corpusSaved, L"/f:FictionBook/f:body[1]/f:section") == 2 &&
-                LoadFile(corpusPath.c_str()) == OK && m_doc && m_doc->m_body.Document() != nullptr);
+            publishCorpus(corpusResult, corpusPath, corpus, metrics);
+            reportCorpus("merge-output", metrics);
+            check("corpus-merge-editor-roundtrip", matches(corpusResult.document, L"/f:FictionBook/f:body[1]/f:section") == 2 &&
+                verifyEditorRoundTrip(corpusPath, false));
             check("corpus-deduplication-ran", corpusResult.deduplication.requested);
-            CStringA metrics;
-            metrics.Format("corpus-duplicates-removed=%zu\n", corpusResult.deduplication.removed);
-            write(metrics);
+            CStringA deduplication;
+            deduplication.Format("corpus-duplicates-removed=%zu\n", corpusResult.deduplication.removed);
+            write(deduplication);
         }
         wchar_t splitCorpusPath[MAX_PATH]{};
         const auto splitCorpusLength = ::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_SPLIT_CORPUS", splitCorpusPath, _countof(splitCorpusPath));
         if (splitCorpusLength && splitCorpusLength < _countof(splitCorpusPath)) {
             const Source splitCorpus{splitCorpusPath, {}};
-            const auto sizeParts = PlanSplitBySize(splitCorpus, 1024 * 1024);
-            if (sizeParts.empty()) throw _com_error(E_UNEXPECTED);
-            std::vector<SplitSelection> selections;
-            for (const auto& sizedPart : sizeParts) selections.push_back(sizedPart.selection);
-            const SplitOperation corpusOperation(splitCorpus, std::move(selections));
-            size_t verifiedParts = 0;
-            for (size_t index = 1; index < sizeParts.size(); ++index) {
-                const auto projected = corpusOperation.BuildPart(index);
-                Validate(projected.document, schema);
-                ValidateSemantics(projected.document, {}, semanticWarnings);
-                if (matches(projected.document, L"/f:FictionBook/f:body[1]/f:section") ==
-                    static_cast<long>(sizeParts[index].selection.sections.size())) ++verifiedParts;
-            }
-            const auto sizeOutputPath = prefix + L".corpus-split-by-size.fb2";
-            WriteOutput(corpusOperation.BuildPart(0), sizeOutputPath, {splitCorpus}, schema, false);
-            const auto sizeSaved = Load({sizeOutputPath, {}});
-            Validate(sizeSaved, schema);
-            ValidateSemantics(sizeSaved, {}, semanticWarnings);
-            check("corpus-size-split-published", sizeParts.front().estimatedBytes != 0 &&
-                matches(sizeSaved, L"/f:FictionBook/f:body[1]/f:section") ==
-                    static_cast<long>(sizeParts.front().selection.sections.size()));
-            check("corpus-indexed-split-validates-every-part", verifiedParts + 1 == sizeParts.size());
-            CStringA metrics;
-            metrics.Format("corpus-size-parts=%zu\ncorpus-first-part-estimated-bytes=%llu\n", sizeParts.size(),
-                static_cast<unsigned long long>(sizeParts.front().estimatedBytes));
-            write(metrics);
+            CorpusMetrics inputsMetrics;
+            const auto info = corpusInput(splitCorpus, inputsMetrics);
+            reportCorpus("split-input", inputsMetrics);
+            std::vector<SplitSelection> top;
+            for (size_t index = 0; index < info.outline.size(); ++index)
+                if (info.outline[index].parent == NoSection) top.push_back({{index}});
+            if (top.size() < 3) throw _com_error(E_UNEXPECTED);
+            auto grouped = top;
+            grouped[0].sections.push_back(grouped[1].sections.front());
+            grouped.erase(grouped.begin() + 1);
+            const auto runSplit = [&](LPCSTR mode, const std::wstring& label, std::vector<SplitSelection> selections,
+                CorpusMetrics metrics) {
+                if (selections.size() < 2) throw _com_error(E_UNEXPECTED);
+                auto started = ::GetTickCount64();
+                const SplitOperation operation(splitCorpus, selections);
+                metrics.analyze += ::GetTickCount64() - started;
+                std::vector<std::wstring> sample;
+                for (size_t index = 0; index < selections.size(); ++index) {
+                    const auto path = prefix + L".corpus-" + label + L"-" + std::to_wstring(index + 1) + L".fb2";
+                    started = ::GetTickCount64();
+                    const auto result = operation.BuildPart(index);
+                    metrics.build += ::GetTickCount64() - started;
+                    publishCorpus(result, path, {splitCorpus}, metrics);
+                    if (index == 0 || (label == L"size" && index == selections.size() / 2))
+                        sample.push_back(path);
+                }
+                reportCorpus(mode, metrics);
+                for (const auto& path : sample)
+                    check("corpus-split-part-editor-roundtrip", verifyEditorRoundTrip(path, false));
+            };
+            const auto splitGroups = [&](LPCSTR mode, const std::wstring& label, std::vector<SplitSelection> selections) {
+                const auto started = ::GetTickCount64();
+                auto adjusted = AdjustSplitLinks(splitCorpus, std::move(selections), SplitLinkAction::Combine);
+                CorpusMetrics metrics;
+                metrics.analyze = ::GetTickCount64() - started;
+                runSplit(mode, label, std::move(adjusted.parts), metrics);
+            };
+            splitGroups("top", L"top", std::move(top));
+            splitGroups("grouped", L"grouped", std::move(grouped));
+            const auto started = ::GetTickCount64();
+            const auto sizeParts = PlanSplitBySize(splitCorpus, 4 * 1024 * 1024);
+            CorpusMetrics sizeMetrics;
+            sizeMetrics.analyze = ::GetTickCount64() - started;
+            std::vector<SplitSelection> bySize;
+            for (const auto& partBySize : sizeParts) bySize.push_back(partBySize.selection);
+            runSplit("size", L"size", std::move(bySize), sizeMetrics);
         }
     } catch (const Error& error) {
         write(CStringA(CString(error.message.c_str())) + "\n");

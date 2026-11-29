@@ -128,8 +128,62 @@ struct SeriesInteger
     }
 };
 
+struct BatchDirectoryError : Error {};
+
+class BatchDirectory
+{
+    // FileIdInfo is hidden by the Windows 7 SDK target. The existing API
+    // rejects this information class on systems that do not support it.
+    static constexpr auto kFileIdInfo = static_cast<FILE_INFO_BY_HANDLE_CLASS>(18);
+    struct FileId { ULONGLONG volume; BYTE identifier[16]; };
+    static_assert(sizeof(FileId) == 24);
+    std::unique_ptr<void, decltype(&::CloseHandle)> handle{nullptr, ::CloseHandle};
+    FileId identity{};
+    BY_HANDLE_FILE_INFORMATION legacy{};
+    bool hasIdentity = false;
+
+    bool HasLegacyIdentity() const
+    {
+        return legacy.dwVolumeSerialNumber && (legacy.nFileIndexHigh || legacy.nFileIndexLow);
+    }
+
+    static std::wstring IdentityError()
+    {
+        return Tr(L"batch_directory_identity",
+            L"Could not verify the folder identity. Choose accessible source and output folders.");
+    }
+
+public:
+    explicit BatchDirectory(const std::wstring& path)
+    {
+        const auto opened = ::CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
+            nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+        if (opened != INVALID_HANDLE_VALUE) {
+            handle.reset(opened);
+            if (::GetFileInformationByHandle(opened, &legacy) && (legacy.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                hasIdentity = ::GetFileInformationByHandleEx(opened, kFileIdInfo, &identity, sizeof(identity)) && identity.volume &&
+                    std::any_of(std::begin(identity.identifier), std::end(identity.identifier),
+                        [](BYTE byte) { return byte != 0; });
+                if (hasIdentity || HasLegacyIdentity()) return;
+            }
+        }
+        throw BatchDirectoryError{{IdentityError() + L"\r\n" + path}};
+    }
+
+    bool SameAs(const BatchDirectory& other) const
+    {
+        if (hasIdentity && other.hasIdentity)
+            return identity.volume == other.identity.volume &&
+                std::equal(std::begin(identity.identifier), std::end(identity.identifier), std::begin(other.identity.identifier));
+        if (!HasLegacyIdentity() || !other.HasLegacyIdentity())
+            throw BatchDirectoryError{{IdentityError()}};
+        return legacy.dwVolumeSerialNumber == other.legacy.dwVolumeSerialNumber &&
+            legacy.nFileIndexHigh == other.legacy.nFileIndexHigh && legacy.nFileIndexLow == other.legacy.nFileIndexLow;
+    }
+};
+
 void DiscoverFb2Files(const std::wstring& folder, bool recursive, const Cancel& cancel,
-    std::vector<std::wstring>& paths, std::vector<std::wstring>& unreadable, const std::wstring& excludedFolder = {})
+    std::vector<std::wstring>& paths, std::vector<std::wstring>& unreadable, const BatchDirectory* excluded = nullptr)
 {
     namespace fs = std::filesystem;
     std::vector<fs::path> pending{folder};
@@ -137,7 +191,8 @@ void DiscoverFb2Files(const std::wstring& folder, bool recursive, const Cancel& 
     {
         const fs::path directory = std::move(pending.back());
         pending.pop_back();
-        if (!excludedFolder.empty() && WindowsEqual(directory.native(), excludedFolder)) continue;
+        const auto opened = excluded ? std::optional<BatchDirectory>(std::in_place, directory.native()) : std::nullopt;
+        if (opened && opened->SameAs(*excluded)) continue;
         std::error_code error;
         for (fs::directory_iterator item(directory, error), end; item != end && !cancel(); item.increment(error))
         {
@@ -721,8 +776,6 @@ std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wst
     const Profile& profile, BatchGrouping grouping, const Cancel& cancel, const std::atomic_bool& cancelled,
     const OperationProgress& progress)
 {
-    progress(Phase::Scan);
-    std::vector<std::wstring> paths, unreadable;
     const auto normalized = [](const std::wstring& folder) {
         auto path = AbsolutePath(folder);
         const auto driveRoot = std::filesystem::path(path).root_path().native().size();
@@ -731,7 +784,13 @@ std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wst
     };
     const auto sourceRoot = normalized(sourceFolder);
     const auto outputRoot = normalized(destination);
-    DiscoverFb2Files(sourceRoot, true, cancel, paths, unreadable, WindowsEqual(sourceRoot, outputRoot) ? L"" : outputRoot);
+    const BatchDirectory sourceDirectory(sourceRoot), outputDirectory(outputRoot);
+    if (sourceDirectory.SameAs(outputDirectory))
+        throw BatchDirectoryError{{Tr(L"batch_same_directory",
+            L"The source and output folders are the same. Choose a separate output folder.")}};
+    progress(Phase::Scan);
+    std::vector<std::wstring> paths, unreadable;
+    DiscoverFb2Files(sourceRoot, true, cancel, paths, unreadable, &outputDirectory);
     progress(Phase::Analyze);
     std::vector<BatchJob> jobs;
     for (const auto& path : unreadable) {
@@ -1724,6 +1783,7 @@ public:
 
     std::wstring Show(HWND owner);
     static bool TestSourceList(HWND owner, const std::wstring& folder, const std::wstring& invalid);
+    static bool TestLayout(HWND owner, bool split, std::wstring& failure);
     static bool TestBatch(HWND owner, const std::wstring& folder, const std::wstring& schemaPath,
         const std::wstring& firstXml, const std::wstring& secondXml);
     static bool TestSplitSelection(HWND owner, const std::wstring& sourceXml, const std::wstring& schemaPath,
@@ -4637,6 +4697,84 @@ bool Dialog::TestBatch(HWND owner, const std::wstring& folder, const std::wstrin
     return passed;
 }
 
+bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure)
+{
+    bool passed = false;
+    Dialog dialog(splitMode, {}, {}, {});
+    dialog.sourceListProbe = [&](Dialog& probe) {
+        const auto center = probe.baseWindow;
+        const HWND tree = probe.ControlWindow(Sections);
+        const HWND close = probe.ControlWindow(IDCANCEL);
+        const auto bounds = [](HWND handle) {
+            RECT rect{};
+            ::GetWindowRect(handle, &rect);
+            return rect;
+        };
+        struct DisplayCase { UINT dpi; int workWidth; int workHeight; };
+        constexpr DisplayCase displays[] = {{96, 1280, 760}, {144, 1920, 1040}, {192, 2560, 1400}};
+        for (const auto& display : displays) {
+            const UINT testDpi = display.dpi;
+            const int width = ::MulDiv(center.right - center.left, testDpi, probe.layoutDpi);
+            const int height = ::MulDiv(center.bottom - center.top, testDpi, probe.layoutDpi);
+            if (width > display.workWidth || height > display.workHeight) {
+                failure = L"minimum " + std::to_wstring(width) + L"x" + std::to_wstring(height) +
+                    L" exceeds the work area at " + std::to_wstring(testDpi) + L" DPI";
+                return;
+            }
+            RECT requested{center.left, center.top, center.left + width, center.top + height};
+            probe.LayoutForDpi(MAKEWPARAM(testDpi, testDpi), reinterpret_cast<LPARAM>(&requested));
+            const auto frame = bounds(probe.window);
+            const auto footer = bounds(close);
+            const auto outline = bounds(tree);
+            if (outline.bottom <= outline.top || footer.top <= outline.bottom ||
+                footer.right >= frame.right || footer.bottom >= frame.bottom ||
+                !::GetNextDlgTabItem(probe.window, close, TRUE)) {
+                failure = L"tree, footer or Tab at " + std::to_wstring(testDpi) + L" DPI";
+                return;
+            }
+            for (const auto& control : probe.widgets) {
+                const auto style = ::GetWindowLongPtrW(control.handle, GWL_STYLE);
+                if (!(style & WS_VISIBLE)) continue;
+                wchar_t className[16]{}, title[256]{};
+                ::GetClassNameW(control.handle, className, _countof(className));
+                const bool button = WindowsEqual(className, L"Button");
+                if (!button && !WindowsEqual(className, L"Static")) continue;
+                if (!::GetWindowTextW(control.handle, title, _countof(title))) continue;
+                RECT textRect{}, area{};
+                ::GetClientRect(control.handle, &area);
+                const auto dc = ::GetDC(control.handle);
+                if (!dc) return;
+                const auto previous = ::SelectObject(dc, probe.font);
+                ::DrawTextW(dc, title, -1, &textRect, DT_CALCRECT | DT_SINGLELINE | (button ? 0 : DT_NOPREFIX));
+                if (previous) ::SelectObject(dc, previous);
+                ::ReleaseDC(control.handle, dc);
+                const auto type = style & BS_TYPEMASK;
+                const int reservedWidth = button && type == BS_AUTOCHECKBOX ? ::MulDiv(17, testDpi, 96) : 0;
+                if (textRect.right > area.right - reservedWidth || textRect.bottom > area.bottom) {
+                    if (!failure.empty()) failure += L" | ";
+                    failure += std::wstring(title) + L" at " + std::to_wstring(testDpi) + L" DPI";
+                }
+            }
+
+            ::SetWindowPos(probe.window, nullptr, 0, 0, width + 80, height + 120,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            const auto expanded = bounds(tree);
+            if (expanded.right - expanded.left <= outline.right - outline.left ||
+                expanded.bottom - expanded.top <= outline.bottom - outline.top) return;
+        }
+        if (!splitMode) {
+            for (int index = 1; index <= 128; ++index)
+                probe.sources.push_back({L"Book " + std::to_wstring(index) + L".fb2", {}});
+            probe.PopulateBooks(127);
+            if (probe.SelectedBook() != 127 || ::SendDlgItemMessageW(probe.window, Books, LB_GETCOUNT, 0, 0) != 128)
+                return;
+        }
+        passed = failure.empty();
+    };
+    dialog.Show(owner);
+    return passed;
+}
+
 bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::wstring& invalid)
 {
     bool passed = false;
@@ -5003,6 +5141,9 @@ bool TryRunBatchCommandLine(int& exitCode)
         const auto expected = publish ? BatchStatus::Done : BatchStatus::Ready;
         if (std::all_of(jobs.begin(), jobs.end(), [expected](const BatchJob& entry) { return entry.status == expected; }))
             exitCode = 0;
+    } catch (const BatchDirectoryError& error) {
+        exitCode = 2;
+        WriteBatchMessage(STD_ERROR_HANDLE, error.message + L"\r\n");
     } catch (const Error& error) {
         WriteBatchMessage(STD_ERROR_HANDLE, error.message + L"\r\n");
     } catch (const _com_error& error) {
@@ -5020,6 +5161,11 @@ std::wstring ShowDialog(HWND owner, bool split, const std::wstring& snapshotXml,
 {
     Dialog dialog(split, {snapshotPath, snapshotXml}, schemaPath, settingsDir);
     return dialog.Show(owner);
+}
+
+bool TestDialogLayout(HWND owner, bool split, std::wstring& failure)
+{
+    return Dialog::TestLayout(owner, split, failure);
 }
 
 bool TestDialogHelpers()

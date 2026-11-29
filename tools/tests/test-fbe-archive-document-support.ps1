@@ -34,7 +34,7 @@ Require $reader 'archive_read_support_format_zip' 'ZIP read support is missing.'
 Require $reader 'archive_read_support_format_rar5' 'RAR5 read support is missing.'
 Require $reader 'kMaximumDocumentBytes' 'Archive entry memory budget is missing.'
 Require $reader 'IsSafeEntryPath' 'Archive entry identities must reject unsafe path forms.'
-Require $reader 'segmentStart[\s\S]{0,300}L"\.\."' 'Archive entry identities must reject parent-directory segments.'
+# archive-zip-functional-test.cpp exercises parent-directory rejection on a real ZIP.
 Require $reader 'entries\.empty\(\).*ErrorCode::NoFictionBookEntries.*return false' 'An archive without FictionBook entries must fail resolution before any entry access.'
 Require $frame 'FbeArchiveUi::ResolveOpenRequest[\s\S]{0,1400}DiscardChanges' 'Archive resolve must precede document discard.'
 $dropHandler = [regex]::Match($frame, '(?s)LRESULT\s+CMainFrame::OnDropFiles\([^\r\n]*\)\s*\{(?<body>.*?)\r?\n\}').Groups['body'].Value
@@ -46,7 +46,7 @@ Require $writer 'ReplaceFileW' 'ZIP replacement must use ReplaceFileW.'
 Require $writer 'archive_entry_clone' 'ZIP writer must preserve unchanged entry metadata.'
 if ($writer -match 'archive_write_data_block') { throw 'ZIP writer must use sequential archive_read_data/archive_write_data, not data blocks.' }
 Require $writer 'archive_read_data\(reader, buffer' 'ZIP writer must copy unchanged payload through archive_read_data.'
-Require $writer 'archive_write_data\(writer, buffer \+ offset' 'ZIP writer must handle partial payload writes.'
+Require $writer 'archive_write_data\(writer, bytes, size\)[\s\S]{0,220}bytes \+= written;\s*size -= static_cast<size_t>\(written\);' 'ZIP writer must handle partial payload writes.'
 Require $writer 'archive_read_close\(reader.value\)' 'ZIP writer must close its input before ReplaceFile.'
 Require $writer 'archive_write_free\(writer.value\)[\s\S]{0,900}ReplaceFileW' 'ZIP writer must release its output handle before replacement.'
 Require $writer 'archive_read_free\(reader.value\)[\s\S]{0,700}ReplaceFileW' 'ZIP writer must release its input handle before replacement.'
