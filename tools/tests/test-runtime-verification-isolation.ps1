@@ -10,7 +10,7 @@ function Require([string]$Path, [string]$Pattern, [string]$Message) {
 
 Require 'tools\tests\RuntimeTestIsolation.ps1' 'fr-.*NewGuid' 'Isolated runtime must use a short unique disposable root.'
 Require 'tools\tests\RuntimeTestIsolation.ps1' 'DataPath=\$dataName' 'Each isolated runtime must use a unique DataPath.'
-Require 'tools\tests\RuntimeTestIsolation.ps1' 'WaitForExit\(\)' 'Child-process bookkeeping must complete before reading ExitCode.'
+Require 'tools\tests\RuntimeTestIsolation.ps1' 'WaitForExit\(\$TimeoutSeconds \* 1000\)' 'Waiting for the launched child must have a deadline.'
 Require 'tools\tests\RuntimeTestIsolation.ps1' 'Runtime failure artifacts' 'Failures must retain and report disposable-runtime artifacts.'
 Require 'tools\tests\test-fbe-archive-mru-runtime.ps1' 'Assert-MruRestart' 'MRU restart result must be checked field by field.'
 Require 'tools\tests\test-fbe-archive-mru-runtime.ps1' 'empty' 'MRU diagnostics must retain the informational empty field.'
@@ -48,6 +48,7 @@ try {
     }
     $child.Refresh()
     if (!$timeoutObserved -or !$child.HasExited) { throw 'Timeout must fail and reap the child before runtime cleanup.' }
+    $child.Dispose()
 
     $stdout = Join-Path $waitRoot 'redirect.stdout'
     $stderr = Join-Path $waitRoot 'redirect.stderr'
@@ -63,6 +64,7 @@ try {
     }
     $child.Refresh()
     if (!$redirectedTimeoutObserved -or !$child.HasExited) { throw 'Redirected timeout must fail and reap the child before cleanup.' }
+    $child.Dispose()
     Complete-IsolatedFbeRuntime -Isolation $waitIsolation -Passed $true
     if (Test-Path $waitRoot) { throw 'Reaped child prevented disposable cleanup.' }
 
@@ -70,7 +72,9 @@ try {
     $code = Wait-IsolatedFbeProcess -Process $child -Isolation $waitIsolation -Scenario 'controlled-nonzero-exit' -Report $waitReport -TimeoutSeconds 10
     if ($code -ne 7) { throw 'Nonzero child exit was hidden.' }
 } finally {
-    if ($child -and !$child.HasExited) { Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue; $child.WaitForExit() }
+    if ($child) {
+        try { $null = Stop-IsolatedRuntimeProcess $child } finally { $child.Dispose() }
+    }
 }
 $savedArtifacts = $env:FBE_RUNTIME_FAILURE_ARTIFACTS
 $testArtifacts = Join-Path $root ('build\isolation-test-' + [guid]::NewGuid().ToString('N'))
@@ -113,30 +117,65 @@ try {
                 function Get-CimInstance { throw 'controlled CIM denial' }
             }
             $owned = New-IsolatedFbeScratchDirectory -Name 'owned-process'
-            $ownedExe = Join-Path $owned.Root 'owned-cmd.exe'
-            Copy-Item -LiteralPath $env:ComSpec -Destination $ownedExe
-            $ping = Join-Path $env:SystemRoot 'System32\ping.exe'
-            $commandLine = '/d /c ""' + $ping + '" -n 30 127.0.0.1 >nul"'
-            $ownedChild = Start-Process -FilePath $ownedExe -ArgumentList $commandLine -WindowStyle Hidden -PassThru
+            $ownedExe = Join-Path $owned.Root 'owned-ping.exe'
+            Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\ping.exe') -Destination $ownedExe
+            $children = [Collections.Generic.List[Diagnostics.Process]]::new()
             try {
-                $detected = $false
-                for ($i = 0; $i -lt 30 -and -not $detected; $i++) { $detected = @(Get-IsolatedRuntimeProcesses $owned -AllowFallback | Where-Object ProcessId -eq $ownedChild.Id).Count -gt 0; if (-not $detected) { Start-Sleep -Milliseconds 100 } }
-                if (-not $detected) {
-                    $ownedChild.Refresh()
-                    $state = if ($ownedChild.HasExited) { "exited=$($ownedChild.ExitCode)" } else { 'still-running' }
-                    throw "The isolated non-FBE child was not detected: $state; restricted_path=$restrictedPath."
+                foreach ($number in 1..2) {
+                    $children.Add((Start-Process -FilePath $ownedExe -ArgumentList '-n 30 127.0.0.1' -WindowStyle Hidden -PassThru))
                 }
+                $detected = $false
+                for ($i = 0; $i -lt 30 -and -not $detected; $i++) { $detected = @(Get-IsolatedRuntimeProcesses $owned -AllowFallback | Where-Object { $_.ProcessId -in $children.Id }).Count -eq $children.Count; if (-not $detected) { Start-Sleep -Milliseconds 100 } }
+                if (-not $detected) { throw "The isolated non-FBE children were not both detected; restricted_path=$restrictedPath." }
                 $reported = $false
                 try { Complete-IsolatedFbeRuntime -Isolation $owned -Passed $true } catch { $reported = $_.Exception.Message -like 'Disposable runtime leaked process(es):*' }
-                $ownedChild.Refresh()
-                if (-not $reported -or -not $ownedChild.HasExited -or (Test-Path -LiteralPath $owned.Root)) { throw 'The isolated child must be stopped and the leaked-process failure reported.' }
+                if (-not $reported -or (Test-Path -LiteralPath $owned.Root)) { throw 'Forced cleanup must still report a leak and remove the runtime.' }
+                $log = Join-Path (Join-Path $testArtifacts (Split-Path -Leaf $owned.Root)) 'process-lifecycle.log'
+                $observations = @(Get-Content -LiteralPath $log | ConvertFrom-Json)
+                foreach ($ownedChild in $children) {
+                    $ownedChild.Refresh()
+                    $entry = @($observations | Where-Object { $_.process.ProcessId -eq $ownedChild.Id -and $_.before -eq 'running' -and $_.after -eq 'terminated' })
+                    if (-not $ownedChild.HasExited -or $entry.Count -ne 1) { throw 'Each isolated child must be stopped and recorded.' }
+                }
             } finally {
-                if (-not $ownedChild.HasExited) { Stop-Process -Id $ownedChild.Id -Force -ErrorAction SilentlyContinue; $ownedChild.WaitForExit() }
+                foreach ($ownedChild in $children) {
+                    try { $null = Stop-IsolatedRuntimeProcess $ownedChild } finally { $ownedChild.Dispose() }
+                }
                 if (Test-Path -LiteralPath $owned.Root) { Complete-IsolatedFbeRuntime -Isolation $owned -Passed $true }
                 if ($restrictedPath) { Remove-Item Function:Get-CimInstance -Force }
             }
         }
     } finally { [Environment]::SetEnvironmentVariable('Path', $savedProcessPath, 'Process') }
+    foreach ($scenario in @('already-exited', 'exit-during-enumeration')) {
+        $finished = New-IsolatedFbeScratchDirectory -Name $scenario
+        $finishedExe = Join-Path $finished.Root 'finished-ping.exe'
+        Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\ping.exe') -Destination $finishedExe
+        $finishedChild = Start-Process -FilePath $finishedExe -ArgumentList '-n 3 127.0.0.1' -WindowStyle Hidden -PassThru
+        try {
+            $finishedSnapshot = [pscustomobject]@{
+                ProcessId = $finishedChild.Id; Name = 'finished-ping.exe'; ExecutablePath = $finishedExe
+                CreationDate = $finishedChild.StartTime; ParentProcessId = $PID; CommandLine = "$finishedExe -n 3 127.0.0.1"
+            }
+            if ($scenario -eq 'already-exited' -and -not $finishedChild.WaitForExit(10000)) { throw 'Natural exit timed out.' }
+            function Get-CimInstance {
+                $finishedSnapshot
+                # Return the old snapshot even on the second enumeration. The
+                # process exits naturally before cleanup can act on that row.
+                if (-not $finishedChild.WaitForExit(10000)) { throw 'Natural exit timed out.' }
+            }
+            try { Complete-IsolatedFbeRuntime -Isolation $finished -Passed $true -KeepArtifacts }
+            finally { Remove-Item Function:Get-CimInstance -Force }
+            $log = Join-Path (Join-Path $testArtifacts (Split-Path -Leaf $finished.Root)) 'process-lifecycle.log'
+            $observations = @(Get-Content -LiteralPath $log | ConvertFrom-Json)
+            if ((Test-Path -LiteralPath $finished.Root) -or $finishedChild.ExitCode -ne 0 -or
+                $observations.Count -ne 2 -or @( $observations | Where-Object after -NotIn @('exited', 'gone') ).Count) {
+                throw "A stale CIM snapshot must not fail successful cleanup: $scenario."
+            }
+        } finally {
+            try { $null = Stop-IsolatedRuntimeProcess $finishedChild } finally { $finishedChild.Dispose() }
+            if (Test-Path -LiteralPath $finished.Root) { Complete-IsolatedFbeRuntime -Isolation $finished -Passed $true }
+        }
+    }
     $bounded = New-IsolatedFbeScratchDirectory -Name 'bounded'
     New-Item -ItemType Directory -Path (Join-Path $bounded.Root 'nested') | Out-Null
     Set-Content -LiteralPath (Join-Path $bounded.Root 'nested\evidence.txt') -Value 'diagnostic'
@@ -242,6 +281,7 @@ try {
     try { Complete-IsolatedFbeRuntime -Isolation $waitIsolation -Passed $false } catch { $rejected = $true }
     if (!$rejected -or !(Test-Path $waitRoot)) { throw 'Invalid diagnostics location must leave the runtime intact.' }
     Complete-IsolatedFbeRuntime -Isolation $waitIsolation -Passed $true
+    $env:FBE_RUNTIME_FAILURE_ARTIFACTS = $testArtifacts
     $unownedRoot = Join-Path ([IO.Path]::GetTempPath()) ('fr-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $unownedRoot | Out-Null
     try {
@@ -276,20 +316,47 @@ try {
         Complete-IsolatedFbeRuntime -Isolation $linked -Passed $true
     }
     $externalProcess = New-IsolatedFbeScratchDirectory -Name 'external-helper'
-    function Get-CimInstance { throw 'controlled CIM denial' }
-    function Get-Process {
-        param([int]$Id)
-        if ($PSBoundParameters.ContainsKey('Id')) { Microsoft.PowerShell.Management\Get-Process -Id $Id }
-        else { [pscustomobject]@{ Id=12345; ProcessName='FBE'; MainModule=[pscustomobject]@{FileName='C:\outside\FBE.exe'}; StartTime=[DateTime]::Now } }
-    }
+    $externalExe = Join-Path $testArtifacts 'FBE.exe'
+    Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\ping.exe') -Destination $externalExe
+    $externalChild = Start-Process -FilePath $externalExe -ArgumentList '-n 30 127.0.0.1' -WindowStyle Hidden -PassThru
     try {
-        $rejected = $false
-        try { Complete-IsolatedFbeRuntime -Isolation $externalProcess -Passed $true } catch { $rejected = $_.Exception.Message -like '*Cannot attribute helper process*' }
-        if (!$rejected -or !(Test-Path -LiteralPath $externalProcess.Root)) { throw 'An external FBE with unknown command line must retain the runtime.' }
+        $externalHash = (Get-FileHash -LiteralPath $externalExe).Hash
+        foreach ($scenario in @('no-cim', 'reused-pid', 'external-descendant')) {
+            switch ($scenario) {
+                'no-cim' { function Get-CimInstance { throw 'controlled CIM denial' } }
+                'reused-pid' {
+                    $oldCreation = $externalChild.StartTime.AddSeconds(-1)
+                    function Get-CimInstance {
+                        [pscustomobject]@{ ProcessId = $externalChild.Id; Name = 'FBE.exe'; ExecutablePath = $externalProcess.Exe
+                            CreationDate = $oldCreation; ParentProcessId = $PID; CommandLine = $externalProcess.Exe }
+                    }
+                }
+                'external-descendant' {
+                    $childStart = $externalChild.StartTime
+                    $parent = [pscustomobject]@{ ProcessId = $PID; StartTicks = $childStart.AddSeconds(-1).ToUniversalTime().Ticks; ExitTicks = $childStart.AddSeconds(1).ToUniversalTime().Ticks }
+                    $externalProcess | Add-Member -NotePropertyName LaunchedProcesses -NotePropertyValue @($parent)
+                    function Get-CimInstance {
+                        [pscustomobject]@{ ProcessId = $externalChild.Id; Name = 'outside.exe'; ExecutablePath = $externalExe
+                            CreationDate = $childStart; ParentProcessId = $PID; CommandLine = $null }
+                    }
+                }
+            }
+            try {
+                $rejected = $false
+                try { Complete-IsolatedFbeRuntime -Isolation $externalProcess -Passed $true } catch { $rejected = $_.Exception.Message -like '*Cannot verify isolated process*' }
+                if (!$rejected -or $externalChild.WaitForExit(0) -or !(Test-Path -LiteralPath $externalProcess.Root)) { throw "An unverified process must survive cleanup: $scenario." }
+                $evidence = Join-Path (Join-Path $testArtifacts (Split-Path -Leaf $externalProcess.Root)) 'process-lifecycle.log'
+                if (-not (Test-Path -LiteralPath $evidence)) { throw 'Unverified process diagnostics must be preserved.' }
+            } finally { Remove-Item Function:Get-CimInstance -Force }
+            # Each case uses its own evidence directory, as a real test run does.
+            $externalProcess.PSObject.Properties.Remove('LaunchedProcesses')
+            Complete-IsolatedFbeRuntime -Isolation $externalProcess -Passed $true
+            if ($scenario -ne 'external-descendant') { $externalProcess = New-IsolatedFbeScratchDirectory -Name 'external-helper' }
+        }
+        if ($externalHash -cne (Get-FileHash -LiteralPath $externalExe).Hash) { throw 'Cleanup changed a file outside the disposable runtime.' }
     } finally {
-        Remove-Item Function:Get-Process -Force
-        Remove-Item Function:Get-CimInstance -Force
-        Complete-IsolatedFbeRuntime -Isolation $externalProcess -Passed $true
+        try { $null = Stop-IsolatedRuntimeProcess $externalChild } finally { $externalChild.Dispose() }
+        if (Test-Path -LiteralPath $externalProcess.Root) { Complete-IsolatedFbeRuntime -Isolation $externalProcess -Passed $true }
     }
     $unknownProcesses = New-IsolatedFbeScratchDirectory -Name 'unavailable-process-list'
     function Get-CimInstance { throw 'controlled process enumeration failure' }

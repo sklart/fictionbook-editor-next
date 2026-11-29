@@ -50,20 +50,33 @@ breadcrumb=$BreadcrumbText
 function Invoke-RuntimeFbe([string]$Extension, [string]$Report) {
     $breadcrumb = Join-Path $directory ("breadcrumb$Extension.log")
     $oldBreadcrumb = $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB; $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = $breadcrumb
+    $process = $null; $identity = $null; $state = 'unverified'; $lastPhase = '<none>'
     try {
-        $process = Start-Process -FilePath $FbeExe -ArgumentList @('-b', $Report, '--portable', $fixture) -WorkingDirectory $portableRuntime -PassThru
-        $watch = [Diagnostics.Stopwatch]::StartNew(); $lastProgress = [Diagnostics.Stopwatch]::StartNew(); $lastBreadcrumbText = ''; $reportText = ''; $breadcrumbText = ''; $lastPhase = '<none>'
+        Set-IsolatedRuntimeStage $isolation "editor-background-runtime/$Extension"
+        $arguments = '-b "{0}" --portable "{1}"' -f $Report, $fixture
+        $process = Start-Process -FilePath $FbeExe -ArgumentList $arguments -WorkingDirectory $portableRuntime -PassThru
+        $identity = Get-LaunchedRuntimeProcess $isolation $process $FbeExe $arguments
+        $watch = [Diagnostics.Stopwatch]::StartNew(); $lastProgress = [Diagnostics.Stopwatch]::StartNew(); $lastBreadcrumbText = ''; $reportText = ''; $breadcrumbText = ''
         while($true) {
             if(Test-Path -LiteralPath $Report) { $reportText = Get-Content -LiteralPath $Report -Raw -ErrorAction SilentlyContinue }
             if(Test-Path -LiteralPath $breadcrumb) { $breadcrumbText = Get-Content -LiteralPath $breadcrumb -Raw -ErrorAction SilentlyContinue; $lastPhase = @($breadcrumbText -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 1)[0]; if(-not $lastPhase){$lastPhase='<none>'} }
 			if($breadcrumbText -cne $lastBreadcrumbText) { $lastBreadcrumbText = $breadcrumbText; $lastProgress.Restart() }
-            $process.Refresh(); if($process.HasExited){break}
-            if($lastProgress.Elapsed.TotalSeconds -ge $NoProgressSeconds -or $watch.Elapsed.TotalSeconds -ge $TimeoutSeconds) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue; $artifactDir = Save-RuntimeFailureArtifacts $Extension $Report $breadcrumb $process.Id 'timeout' $lastPhase $reportText $breadcrumbText; throw "extension=$Extension timed out; last phase=$lastPhase; seconds-since-progress=$([math]::Floor($lastProgress.Elapsed.TotalSeconds)); report=$reportText; breadcrumb=$breadcrumbText; pid=$($process.Id); artifact-dir=$artifactDir" }
-            Start-Sleep -Milliseconds 100
+            if ($process.WaitForExit(100)) { break }
+            if ($lastProgress.Elapsed.TotalSeconds -ge $NoProgressSeconds -or $watch.Elapsed.TotalSeconds -ge $TimeoutSeconds) {
+                $artifactDir = Save-RuntimeFailureArtifacts $Extension $Report $breadcrumb $process.Id 'timeout' $lastPhase $reportText $breadcrumbText
+                if (Stop-IsolatedRuntimeProcess $process) { $state = 'terminated' }
+                throw "extension=$Extension timed out; last phase=$lastPhase; seconds-since-progress=$([math]::Floor($lastProgress.Elapsed.TotalSeconds)); report=$reportText; breadcrumb=$breadcrumbText; pid=$($process.Id); artifact-dir=$artifactDir"
+            }
         }
+        $process.Refresh()
+        if (-not $process.HasExited) { throw "Process exit could not be confirmed: $($process.Id)" }
+        $state = "exited:$($process.ExitCode)"
         if(Test-Path -LiteralPath $Report) { $reportText = Get-Content -LiteralPath $Report -Raw -ErrorAction SilentlyContinue }
         if($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Report)) { $artifactDir = Save-RuntimeFailureArtifacts $Extension $Report $breadcrumb $process.Id $process.ExitCode $lastPhase $reportText $breadcrumbText; throw "extension=$Extension failed; last phase=$lastPhase; report=$reportText; breadcrumb=$breadcrumbText; pid=$($process.Id); artifact-dir=$artifactDir; exit=$($process.ExitCode)" }
-    } finally { if($null -eq $oldBreadcrumb){Remove-Item Env:FBE_NEXT_TEST_STARTUP_BREADCRUMB -ErrorAction SilentlyContinue}else{$env:FBE_NEXT_TEST_STARTUP_BREADCRUMB=$oldBreadcrumb} }
+    } finally {
+        if ($null -eq $oldBreadcrumb) { Remove-Item Env:FBE_NEXT_TEST_STARTUP_BREADCRUMB -ErrorAction SilentlyContinue } else { $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = $oldBreadcrumb }
+        Close-LaunchedRuntimeProcess $isolation $process $identity $state $lastPhase
+    }
 }
 
 $installedProfile = Join-Path $env:LOCALAPPDATA 'FBE Next'

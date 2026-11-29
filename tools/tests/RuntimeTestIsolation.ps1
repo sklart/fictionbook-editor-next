@@ -79,7 +79,11 @@ function New-IsolatedFbeRuntime {
         }
         New-Item -ItemType Directory -Path $dataPath -ErrorAction Stop | Out-Null
         [IO.File]::WriteAllText((Join-Path $runtime 'portable.ini'), "[Portable]`r`nDataPath=$dataName`r`n", [Text.UTF8Encoding]::new($false))
-        return [pscustomobject]@{ Root = $root; Runtime = $runtime; Exe = Join-Path $runtime 'FBE.exe'; DataPath = $dataPath; StagePath = Join-Path $root 'test-stage.txt'; SourceRuntime = $sourceRoot }
+        return [pscustomobject]@{
+            Root = $root; Runtime = $runtime; Exe = Join-Path $runtime 'FBE.exe'; DataPath = $dataPath
+            StagePath = Join-Path $root 'test-stage.txt'; SourceRuntime = $sourceRoot
+            LaunchedProcesses = [Collections.Generic.List[object]]::new()
+        }
     } catch {
         Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop
         throw
@@ -143,34 +147,165 @@ function Set-IsolatedRuntimeStage {
 function Get-IsolatedRuntimeProcesses {
     param([Parameter(Mandatory)]$Isolation, [switch]$AllowFallback)
     $ownedRoot = [IO.Path]::GetFullPath($Isolation.Root).TrimEnd('\') + '\'
+    $helpers = @('FBE', 'cl', 'link', 'ImportEPUBBatch', 'ExportEPUBBatch', 'ExportDOCXBatch')
+    $helperImages = @($helpers | ForEach-Object { "$_.exe" })
     # Failure to enumerate processes must never be interpreted as an empty list.
-    try { return @(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
-        ($_.ExecutablePath -and $_.ExecutablePath.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase)) -or
-        ($_.Name -in @('FBE.exe', 'ImportEPUBBatch.exe', 'ExportEPUBBatch.exe', 'ExportDOCXBatch.exe', 'cl.exe', 'link.exe') -and $_.CommandLine -and $_.CommandLine.IndexOf($ownedRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0)
-    }) } catch {
+    try {
+        $rows = @(Get-CimInstance Win32_Process -ErrorAction Stop)
+        $parents = @{}
+        if ($Isolation.PSObject.Properties['LaunchedProcesses']) {
+            foreach ($launched in $Isolation.LaunchedProcesses) { $parents[[int]$launched.ProcessId] += @($launched) }
+        }
+        foreach ($row in $rows) {
+            $startTicks = if ($row.CreationDate) { $row.CreationDate.ToUniversalTime().Ticks }
+            $child = $false
+            foreach ($parent in $parents[[int]$row.ParentProcessId]) {
+                if ($startTicks -and $startTicks -ge $parent.StartTicks -and (-not $parent.ExitTicks -or $startTicks -le $parent.ExitTicks)) {
+                    $child = $true
+                    break
+                }
+            }
+            $ownsImage = $row.ExecutablePath -and $row.ExecutablePath.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase)
+            $possibleHelper = $row.Name -in $helperImages -and ((-not $row.ExecutablePath -and -not $row.CommandLine) -or
+                ($row.CommandLine -and $row.CommandLine.IndexOf($ownedRoot, [StringComparison]::OrdinalIgnoreCase) -ge 0))
+            if ($ownsImage -or $possibleHelper -or $child) {
+                [pscustomobject]@{
+                    ProcessId = $row.ProcessId; Name = $row.Name; ExecutablePath = $row.ExecutablePath
+                    StartTicks = $startTicks; ParentProcessId = $row.ParentProcessId; CommandLine = $row.CommandLine
+                }
+            }
+        }
+    } catch {
         if (-not $AllowFallback) { throw }
         # No command lines are available here. An external helper may use
         # this runtime, so retain it if ownership cannot be established.
-        $helpers = @('FBE', 'cl', 'link', 'ImportEPUBBatch', 'ExportEPUBBatch', 'ExportDOCXBatch')
+        if ($Isolation.PSObject.Properties['LaunchedProcesses'] -and $Isolation.LaunchedProcesses.Count) {
+            throw "Cannot verify descendants of launched processes without CIM: $($_.Exception.Message)"
+        }
         $names = @{}; foreach ($name in $helpers) { $names[$name] = $true }
         foreach ($file in @(Get-ChildItem -LiteralPath $Isolation.Root -File -Filter '*.exe' -Recurse -Force -ErrorAction Stop)) { $names[$file.BaseName] = $true }
         $found = @()
         foreach ($process in @(Get-Process -ErrorAction Stop | Where-Object { $names.ContainsKey($_.ProcessName) })) {
             try {
+                if ($process.HasExited) { continue }
                 $path = $process.MainModule.FileName
                 if (-not $path) { throw 'Executable path unavailable' }
                 $ticks = $process.StartTime.ToUniversalTime().Ticks
+                if ($path.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase) -or $process.ProcessName -in $helpers) {
+                    $found += [pscustomobject]@{
+                        ProcessId = $process.Id; Name = $process.ProcessName; ExecutablePath = $path
+                        StartTicks = $ticks; ParentProcessId = $null; CommandLine = $null
+                    }
+                }
             } catch {
-                if (-not (Get-Process -Id $process.Id -ErrorAction SilentlyContinue)) { continue }
-                throw "Cannot verify process $($process.Id); runtime retained."
-            }
-            if ($path.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase)) {
-                $found += [pscustomobject]@{ ProcessId = $process.Id; ExecutablePath = $path; StartTicks = $ticks }
-            } elseif ($process.ProcessName -in $helpers) {
-                throw "Cannot attribute helper process $($process.Id) without CIM; runtime retained."
-            }
+                $process.Refresh()
+                if (-not $process.HasExited) { throw }
+            } finally { $process.Dispose() }
         }
         return $found
+    }
+}
+
+function Write-IsolatedProcessObservation {
+    param($Isolation, $Snapshot, [string]$Before, [string]$After, [string]$Detail)
+    $stagePath = Join-Path $Isolation.Root 'test-stage.txt'
+    $stage = if (Test-Path -LiteralPath $stagePath) { [IO.File]::ReadAllText($stagePath).Trim() }
+    $record = [ordered]@{
+        utc = [DateTime]::UtcNow.ToString('o'); runtime = $Isolation.Root; stage = $stage
+        process = $Snapshot; before = $Before; after = $After; detail = $Detail
+        created_utc = if ($Snapshot -and $Snapshot.StartTicks) { [DateTime]::new($Snapshot.StartTicks, [DateTimeKind]::Utc).ToString('o') }
+    }
+    $line = $record | ConvertTo-Json -Compress -Depth 4
+    [IO.File]::AppendAllText((Join-Path $Isolation.Root 'process-lifecycle.log'), $line + "`r`n")
+}
+
+function Get-LaunchedRuntimeProcess {
+    param($Isolation, [Diagnostics.Process]$Process, [string]$Exe, [string]$Arguments)
+    $null = $Process.Handle
+    $identity = [pscustomobject]@{
+        ProcessId = $Process.Id; Name = [IO.Path]::GetFileName($Exe); ExecutablePath = $Exe
+        StartTicks = $Process.StartTime.ToUniversalTime().Ticks; ExitTicks = $null; ParentProcessId = $PID
+        CommandLine = '"' + $Exe + '" ' + $Arguments
+    }
+    $Isolation.LaunchedProcesses.Add($identity)
+    return $identity
+}
+
+function Close-LaunchedRuntimeProcess {
+    param($Isolation, [Diagnostics.Process]$Process, $Identity, [string]$State, [string]$LastPhase)
+    if (-not $Process) { return }
+    try {
+        if ($Identity) {
+            if ($Process.WaitForExit(0)) {
+                $Identity.ExitTicks = $Process.ExitTime.ToUniversalTime().Ticks
+                if ($State -eq 'unverified') { $State = "exited:$($Process.ExitCode)" }
+            } else { $State = 'still-running' }
+            Write-IsolatedProcessObservation $Isolation $Identity 'launched' $State $LastPhase
+        }
+    } finally { $Process.Dispose() }
+}
+
+function Stop-IsolatedRuntimeProcess {
+    param([Diagnostics.Process]$Process)
+    # Keep the Windows process object alive through verification and termination.
+    # PID lookup by a separate command could act on a replacement process.
+    $null = $Process.Handle
+    if ($Process.WaitForExit(0)) { return $false }
+    try { $Process.Kill() }
+    catch {
+        if ($Process.WaitForExit(0)) { return $false }
+        throw
+    }
+    if (-not $Process.WaitForExit(10000)) { throw "Could not stop isolated process $($Process.Id)." }
+    return $true
+}
+
+function Confirm-IsolatedRuntimeProcess {
+    param($Isolation, $Snapshot, [switch]$VerifyOnly)
+    $process = $null
+    $before = 'snapshot-only'
+    $after = 'unverified'
+    $detail = ''
+    try {
+        try { $process = [Diagnostics.Process]::GetProcessById($Snapshot.ProcessId) }
+        catch [ArgumentException] { $after = 'gone'; return }
+
+        try {
+            $null = $process.Handle
+            if ($process.WaitForExit(0)) { $after = 'exited'; return }
+            $before = 'running'
+            $path = $process.MainModule.FileName
+            $ticks = $process.StartTime.ToUniversalTime().Ticks
+            $detail = "live_path=$path; live_start_ticks=$ticks"
+            $ownedRoot = [IO.Path]::GetFullPath($Isolation.Root).TrimEnd('\') + '\'
+            # Win32_Process.CreationDate has microsecond precision (10 DateTime ticks).
+            if (-not $Snapshot.StartTicks -or [Math]::Abs($ticks - $Snapshot.StartTicks) -ge 10 -or
+                -not $path -or $path -ine $Snapshot.ExecutablePath -or
+                -not $path.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Cannot verify isolated process $($Snapshot.ProcessId); runtime retained."
+            }
+        } catch {
+            # The process can exit while opening the handle or reading its image path.
+            $exited = $false
+            try { $exited = $process.WaitForExit(0) } catch { }
+            if ($exited) { $after = 'exited'; return }
+            throw
+        }
+        if ($VerifyOnly) {
+            if ($process.WaitForExit(0)) { $after = 'exited'; return }
+            throw "An isolated process is still running: $($Snapshot.ProcessId); runtime retained."
+        }
+        if (Stop-IsolatedRuntimeProcess $process) {
+            $after = 'terminated'
+            return $Snapshot.ProcessId
+        }
+        $after = 'exited'
+    } catch {
+        $detail = "$detail $($_.Exception.Message)"
+        throw
+    } finally {
+        if ($process) { $process.Dispose() }
+        Write-IsolatedProcessObservation $Isolation $Snapshot $before $after $detail
     }
 }
 
@@ -185,6 +320,7 @@ function Get-IsolatedRuntimeDiagnostics {
 
 function Wait-IsolatedFbeProcess {
     param([Parameter(Mandatory)][Diagnostics.Process]$Process, [Parameter(Mandatory)]$Isolation, [Parameter(Mandatory)][string]$Scenario, [Parameter(Mandatory)][string]$Report, [ValidateRange(1, 600)][int]$TimeoutSeconds)
+    $null = $Process.Handle
     if (-not $Process.WaitForExit($TimeoutSeconds * 1000)) {
         $processId = $Process.Id
         $commandLine = '<unavailable>'
@@ -192,11 +328,9 @@ function Wait-IsolatedFbeProcess {
             $observed = Get-CimInstance Win32_Process -Filter "ProcessId=$processId" -ErrorAction Stop
             if ($observed -and $observed.CommandLine) { $commandLine = [string]$observed.CommandLine }
         } catch { }
-        Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
-        $Process.WaitForExit()
+        $null = Stop-IsolatedRuntimeProcess $Process
         throw "FBE runtime scenario '$Scenario' timed out after $TimeoutSeconds seconds. PID=$processId; command_line=$commandLine; $(Get-IsolatedRuntimeDiagnostics $Isolation $Report)"
     }
-    $Process.WaitForExit()
     $Process.Refresh()
     if (-not $Process.HasExited) { throw "FBE runtime scenario '$Scenario': child process status unavailable. PID=$($Process.Id)" }
     return $Process.ExitCode
@@ -229,26 +363,31 @@ function Complete-IsolatedFbeRuntime {
         }
     }
     # The marker and (for abandoned runtimes) owner lifetime were verified above.
-    $leftovers = @(Get-IsolatedRuntimeProcesses $Isolation -AllowFallback)
-    if ($leftovers.Count -gt 0) {
-        foreach ($leftover in $leftovers) {
-            if ($null -ne $leftover.PSObject.Properties['StartTicks']) {
-                $current = Get-Process -Id $leftover.ProcessId -ErrorAction SilentlyContinue
-                if (-not $current) { continue }
-                try {
-                    if ($current.StartTime.ToUniversalTime().Ticks -ne $leftover.StartTicks -or $current.MainModule.FileName -ine $leftover.ExecutablePath) { throw 'Process identity changed' }
-                } catch { throw "Cannot verify isolated process $($leftover.ProcessId); runtime retained." }
-            }
-            Stop-Process -Id $leftover.ProcessId -Force -ErrorAction SilentlyContinue
-            Wait-Process -Id $leftover.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
+    $terminated = [Collections.Generic.List[int]]::new()
+    $processFailures = [Collections.Generic.List[string]]::new()
+    try {
+        $candidates = @(Get-IsolatedRuntimeProcesses $Isolation -AllowFallback)
+        foreach ($candidate in $candidates) {
+            try {
+                $stoppedId = Confirm-IsolatedRuntimeProcess $Isolation $candidate
+                if ($stoppedId) { $terminated.Add($stoppedId) }
+            } catch { $processFailures.Add($_.Exception.Message) }
         }
-        if (@(Get-IsolatedRuntimeProcesses $Isolation -AllowFallback).Count -gt 0) { throw "Could not stop an isolated process; runtime retained: $root" }
-        $Passed = $false
+        if ($candidates.Count) {
+            foreach ($candidate in @(Get-IsolatedRuntimeProcesses $Isolation -AllowFallback)) {
+                try { Confirm-IsolatedRuntimeProcess $Isolation $candidate -VerifyOnly }
+                catch { $processFailures.Add($_.Exception.Message) }
+            }
+        }
+    } catch {
+        $processFailures.Add($_.Exception.Message)
+        Write-IsolatedProcessObservation $Isolation $null 'enumerating' 'unverified' $_.Exception.Message
     }
+    if ($terminated.Count -or $processFailures.Count) { $Passed = $false }
     # The installed-mode test hive is named from this validated runtime root.
     # Delete only this runtime's subtree, including after an interrupted owner.
     $testRegistryPath = 'Software\FBE-Next-Test-Runtimes\' + (Split-Path -Leaf $root)
-    [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($testRegistryPath, $false)
+    if (-not $processFailures.Count) { [Microsoft.Win32.Registry]::CurrentUser.DeleteSubKeyTree($testRegistryPath, $false) }
     # KeepArtifacts requests bounded evidence, never the full temporary runtime.
     if (-not $Passed -or $KeepArtifacts) {
         $artifactRoot = if ($env:FBE_RUNTIME_FAILURE_ARTIFACTS) { $env:FBE_RUNTIME_FAILURE_ARTIFACTS } else { Join-Path $PSScriptRoot '..\..\out\tests\runtime-failure' }
@@ -274,11 +413,12 @@ function Complete-IsolatedFbeRuntime {
         $recovery = Join-Path $Isolation.DataPath 'Recovery'
         $diagnostics = Join-Path $Isolation.DataPath 'Diagnostics'
         $sourceRuntime = if ($null -ne $owner.PSObject.Properties['sourceRuntime']) { [string]$owner.sourceRuntime } else { '' }
-        # Crash dumps and book fixtures take priority. If one cannot be
+        # The process log, crash dumps and book fixtures take priority. If one cannot be
         # preserved within the budget, retain the marked profile for recovery.
-        foreach ($file in @($candidates | Sort-Object @{ Expression = { if ($_.Extension -in @('.dmp', '.fb2', '.fbd', '.epub', '.zip')) { 0 } elseif ($_.Extension -in @('.txt', '.log', '.stdout', '.stderr', '.tsv', '.csv', '.json', '.sha256')) { 1 } else { 2 } } })) {
+        $processLog = Join-Path $root 'process-lifecycle.log'
+        foreach ($file in @($candidates | Sort-Object @{ Expression = { if ($_.FullName -eq $processLog -or $_.Extension -in @('.dmp', '.fb2', '.fbd', '.epub', '.zip')) { 0 } elseif ($_.Extension -in @('.txt', '.log', '.stdout', '.stderr', '.tsv', '.csv', '.json', '.sha256')) { 1 } else { 2 } } })) {
             if ($file.Name -eq '.fbe-runtime-owner.json') { continue }
-            $required = $file.Extension -in @('.dmp', '.fb2', '.fbd', '.epub', '.zip')
+            $required = $file.FullName -eq $processLog -or $file.Extension -in @('.dmp', '.fb2', '.fbd', '.epub', '.zip')
             if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Extension.ToLowerInvariant() -notin $allowedExtensions) { $skipped++; continue }
             $relative = $file.FullName.Substring($root.Length).TrimStart('\')
             # PreserveContents keeps the relative evidence layout; it must not
@@ -315,6 +455,7 @@ function Complete-IsolatedFbeRuntime {
             $budgetLock.Dispose()
         }
     }
+    if ($processFailures.Count) { throw "Could not verify disposable runtime process cleanup: $($processFailures -join ' ') Runtime retained: $root" }
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction Stop
-    if ($leftovers.Count -gt 0) { throw "Disposable runtime leaked process(es): $($leftovers.ProcessId -join ', ')." }
+    if ($terminated.Count) { throw "Disposable runtime leaked process(es): $($terminated -join ', ')." }
 }
