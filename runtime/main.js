@@ -1977,13 +1977,13 @@ function CaptureXmlCommentAnchors(parent)
 
 function RestoreXmlCommentAnchors(doc, parent, tree)
 {
-	var i, node;
+	var i;
 	var binary = parent.namespaceURI == fbNS && parent.baseName == "binary";
 	for (i = 0; i < tree.children.length; ++i) {
 		var child = tree.children[i];
-		node = XmlCommentFindChild(parent, child.anchor);
+		var childNode = XmlCommentFindChild(parent, child.anchor);
 		// A removed field also removes any comments within that field.
-		if (node) RestoreXmlCommentAnchors(doc, node, child.subtree);
+		if (childNode) RestoreXmlCommentAnchors(doc, childNode, child.subtree);
 	}
 	for (i = 0; i < tree.gaps.length; ++i) {
 		var gap = tree.gaps[i];
@@ -1991,8 +1991,8 @@ function RestoreXmlCommentAnchors(doc, parent, tree)
 		var first = left ? left.nextSibling : parent.firstChild;
 		var reference = right || (gap.right && (!gap.left || left) ? first : null);
 		if (left && right) {
-			for (node = first; node && node != right; node = node.nextSibling) {}
-			if (!node) throw new Error(0, parent.nodeName);
+			for (var sibling = first; sibling && sibling != right; sibling = sibling.nextSibling) {}
+			if (!sibling) throw new Error(0, parent.nodeName);
 		}
 		if (!gap.text) {
 			if (!left && !right && gap.left && gap.right && parent.selectSingleNode("*")) throw new Error(0, parent.nodeName);
@@ -2001,7 +2001,7 @@ function RestoreXmlCommentAnchors(doc, parent, tree)
 			continue;
 		}
 		var text = "", nodes = [];
-		for (node = first; node && node != right; node = node.nextSibling) {
+		for (var node = first; node && node != right; node = node.nextSibling) {
 			if (node.nodeType == 1) throw new Error(0, parent.nodeName);
 			if (node.nodeType == 3 || node.nodeType == 4) {
 				if (binary) node.nodeValue = node.nodeValue.replace(/[ \t\r\n]/g, "");
