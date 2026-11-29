@@ -138,15 +138,6 @@ class BatchDirectory
     struct FileId { ULONGLONG volume; BYTE identifier[16]; };
     static_assert(sizeof(FileId) == 24);
     std::unique_ptr<void, decltype(&::CloseHandle)> handle{nullptr, ::CloseHandle};
-    FileId identity{};
-    BY_HANDLE_FILE_INFORMATION legacy{};
-    bool hasIdentity = false;
-
-    bool HasLegacyIdentity() const
-    {
-        return legacy.dwVolumeSerialNumber && (legacy.nFileIndexHigh || legacy.nFileIndexLow);
-    }
-
     static std::wstring IdentityError()
     {
         return Tr(L"batch_directory_identity",
@@ -154,32 +145,121 @@ class BatchDirectory
     }
 
 public:
-    explicit BatchDirectory(const std::wstring& path)
+    struct Identity
     {
-        const auto opened = ::CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE,
-            nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+        FileId id{};
+        BY_HANDLE_FILE_INFORMATION legacy{};
+        bool hasId = false;
+
+        bool HasLegacyIdentity() const
+        {
+            return legacy.dwVolumeSerialNumber && (legacy.nFileIndexHigh || legacy.nFileIndexLow);
+        }
+
+        bool SameAs(const Identity& other) const
+        {
+            if (hasId && other.hasId)
+                return id.volume == other.id.volume &&
+                    std::equal(std::begin(id.identifier), std::end(id.identifier), std::begin(other.id.identifier));
+            if (!HasLegacyIdentity() || !other.HasLegacyIdentity())
+                throw BatchDirectoryError{{IdentityError()}};
+            return legacy.dwVolumeSerialNumber == other.legacy.dwVolumeSerialNumber &&
+                legacy.nFileIndexHigh == other.legacy.nFileIndexHigh && legacy.nFileIndexLow == other.legacy.nFileIndexLow;
+        }
+    };
+
+private:
+    Identity identity;
+
+public:
+    explicit BatchDirectory(const std::wstring& path, bool physical = false)
+    {
+        const DWORD share = physical ? FILE_SHARE_READ : FILE_SHARE_READ | FILE_SHARE_WRITE;
+        const auto opened = ::CreateFileW(path.c_str(), FILE_READ_ATTRIBUTES, share,
+            nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS | (physical ? FILE_FLAG_OPEN_REPARSE_POINT : 0), nullptr);
         if (opened != INVALID_HANDLE_VALUE) {
             handle.reset(opened);
-            if (::GetFileInformationByHandle(opened, &legacy) && (legacy.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
-                hasIdentity = ::GetFileInformationByHandleEx(opened, kFileIdInfo, &identity, sizeof(identity)) && identity.volume &&
-                    std::any_of(std::begin(identity.identifier), std::end(identity.identifier),
+            if (::GetFileInformationByHandle(opened, &identity.legacy) &&
+                (identity.legacy.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) &&
+                (!physical || !(identity.legacy.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT))) {
+                auto& id = identity.id;
+                identity.hasId = ::GetFileInformationByHandleEx(opened, kFileIdInfo, &id, sizeof(id)) && id.volume &&
+                    std::any_of(std::begin(id.identifier), std::end(id.identifier),
                         [](BYTE byte) { return byte != 0; });
-                if (hasIdentity || HasLegacyIdentity()) return;
+                if (identity.hasId || identity.HasLegacyIdentity()) return;
             }
         }
         throw BatchDirectoryError{{IdentityError() + L"\r\n" + path}};
     }
 
-    bool SameAs(const BatchDirectory& other) const
+    const Identity& Snapshot() const { return identity; }
+    bool SameAs(const BatchDirectory& other) const { return identity.SameAs(other.identity); }
+
+    std::wstring PhysicalPath() const
     {
-        if (hasIdentity && other.hasIdentity)
-            return identity.volume == other.identity.volume &&
-                std::equal(std::begin(identity.identifier), std::end(identity.identifier), std::begin(other.identity.identifier));
-        if (!HasLegacyIdentity() || !other.HasLegacyIdentity())
+        wchar_t path[MAX_PATH + 8]{};
+        const auto length = ::GetFinalPathNameByHandleW(handle.get(), path, _countof(path), FILE_NAME_NORMALIZED | VOLUME_NAME_DOS);
+        if (!length || length >= _countof(path))
             throw BatchDirectoryError{{IdentityError()}};
-        return legacy.dwVolumeSerialNumber == other.legacy.dwVolumeSerialNumber &&
-            legacy.nFileIndexHigh == other.legacy.nFileIndexHigh && legacy.nFileIndexLow == other.legacy.nFileIndexLow;
+        constexpr std::wstring_view unc = LR"(\\?\UNC\)";
+        constexpr std::wstring_view dos = LR"(\\?\)";
+        const std::wstring_view resolved(path, length);
+        if (resolved.substr(0, unc.size()) == unc) return L"\\\\" + std::wstring(resolved.substr(unc.size()));
+        if (resolved.substr(0, dos.size()) == dos && resolved.size() > dos.size() + 2 &&
+            resolved[dos.size() + 1] == L':' && resolved[dos.size() + 2] == L'\\')
+            return std::wstring(resolved.substr(dos.size()));
+        throw BatchDirectoryError{{IdentityError()}};
     }
+};
+
+struct BatchRoots
+{
+    std::wstring source, output;
+    BatchDirectory::Identity sourceId, outputId;
+};
+
+class BatchExecution
+{
+    static BatchDirectory Verify(const std::wstring& path, const BatchDirectory::Identity& expected, bool physical = false)
+    {
+        try {
+            BatchDirectory current(path, physical);
+            if (expected.SameAs(current.Snapshot())) return current;
+        } catch (const BatchDirectoryError&) {}
+        throw BatchDirectoryError{{Tr(L"batch_directory_changed",
+            L"A batch folder changed after analysis. Analyze the batch again.") + L" — " + path}};
+    }
+
+    const BatchRoots& roots;
+    const BatchDirectory source, output;
+    const std::wstring physicalOutput;
+    // The resolved ancestry stays open without write or delete sharing, and no
+    // component may be a reparse point. Staging and cleanup use this path.
+    std::vector<BatchDirectory> physicalDirectories;
+
+public:
+    explicit BatchExecution(const BatchRoots& paths)
+        : roots(paths), source(Verify(roots.source, roots.sourceId)), output(Verify(roots.output, roots.outputId)),
+          physicalOutput(output.PhysicalPath())
+    {
+        if (source.SameAs(output))
+            throw BatchDirectoryError{{Tr(L"batch_same_directory",
+                L"The source and output folders are the same. Choose a separate output folder.")}};
+        std::vector<std::filesystem::path> stack;
+        for (std::filesystem::path path(physicalOutput); path.has_relative_path(); path = path.parent_path())
+            stack.push_back(path);
+        for (auto entry = stack.rbegin(); entry != stack.rend(); ++entry)
+            physicalDirectories.emplace_back(entry->native(), true);
+        CheckOutput();
+    }
+
+    void CheckOutput() const
+    {
+        Verify(roots.output, roots.outputId);
+        Verify(physicalOutput, roots.outputId, true);
+    }
+
+    std::wstring Target(const std::wstring& path) const { return Join(physicalOutput, Leaf(path)); }
 };
 
 void DiscoverFb2Files(const std::wstring& folder, bool recursive, const Cancel& cancel,
@@ -708,7 +788,7 @@ struct BatchInput
 };
 
 void ExecuteBatchJob(BatchJob& job, const std::wstring& schema, bool split, const Cancel& cancel,
-    const std::atomic_bool& cancelled, const OperationProgress& progress, bool publish);
+    const std::atomic_bool& cancelled, const OperationProgress& progress, const BatchExecution* execution);
 
 std::vector<Output> BatchSplitOutputs(const BatchInput& input, const Profile& profile, const std::wstring& folder,
     OutputNames& names, const Cancel& cancel)
@@ -774,7 +854,7 @@ bool BatchInputLess(const BatchInput& left, const BatchInput& right, BookSort so
 
 std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wstring& destination, const std::wstring& schema,
     const Profile& profile, BatchGrouping grouping, const Cancel& cancel, const std::atomic_bool& cancelled,
-    const OperationProgress& progress)
+    const OperationProgress& progress, BatchRoots* roots = nullptr)
 {
     const auto normalized = [](const std::wstring& folder) {
         auto path = AbsolutePath(folder);
@@ -788,6 +868,7 @@ std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wst
     if (sourceDirectory.SameAs(outputDirectory))
         throw BatchDirectoryError{{Tr(L"batch_same_directory",
             L"The source and output folders are the same. Choose a separate output folder.")}};
+    if (roots) *roots = {sourceRoot, outputRoot, sourceDirectory.Snapshot(), outputDirectory.Snapshot()};
     progress(Phase::Scan);
     std::vector<std::wstring> paths, unreadable;
     DiscoverFb2Files(sourceRoot, true, cancel, paths, unreadable, &outputDirectory);
@@ -893,7 +974,7 @@ std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wst
                 job.outputs.push_back({Join(outputRoot, name), false, {}});
             }
             for (const auto& output : job.outputs) CheckOutputTarget(output.path, job.inputs, false);
-            ExecuteBatchJob(job, schema, profile.split, cancel, cancelled, progress, false);
+            ExecuteBatchJob(job, schema, profile.split, cancel, cancelled, progress, nullptr);
         } catch (const Error& error) {
             job.status = BatchStatus::Blocked;
             job.detail = error.message;
@@ -907,7 +988,7 @@ std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wst
 }
 
 void ExecuteBatchJob(BatchJob& job, const std::wstring& schema, bool split, const Cancel& cancel,
-    const std::atomic_bool& cancelled, const OperationProgress& progress, bool publish)
+    const std::atomic_bool& cancelled, const OperationProgress& progress, const BatchExecution* execution)
 {
     progress(Phase::Analyze);
     std::vector<std::unique_ptr<SourceGuard>> guards;
@@ -928,7 +1009,7 @@ void ExecuteBatchJob(BatchJob& job, const std::wstring& schema, bool split, cons
     for (size_t index = 0; index < job.outputs.size(); ++index) {
         const auto& output = job.outputs[index];
         const auto part = split ? operation->BuildPart(index, cancel, progress) : Merge(job.inputs, 0, cancel, {}, &job.merge, progress);
-        if (!publish) {
+        if (!execution) {
             progress(Phase::Validate);
             Validate(part.document, schema, cancel);
             std::vector<std::wstring> warnings;
@@ -938,15 +1019,17 @@ void ExecuteBatchJob(BatchJob& job, const std::wstring& schema, bool split, cons
         job.warnings.insert(job.warnings.end(), part.warnings.begin(), part.warnings.end());
         if (output.exceedsTarget)
             job.warnings.push_back(Leaf(output.path) + L" — " + Tr(L"split_size_exceeded", L"This part exceeds the target size. Its sections and dependencies must stay together."));
-        staged.push_back(std::make_unique<StagedOutput>(part, output.path, job.inputs, schema, false, cancel,
+        execution->CheckOutput();
+        staged.push_back(std::make_unique<StagedOutput>(part, execution->Target(output.path), job.inputs, schema, false, cancel,
             &job.warnings, &cancelled, progress));
     }
-    if (!publish) return;
+    if (!execution) return;
     operation.reset();
-    progress(Phase::Publish);
     job.published.reserve(staged.size());
     for (size_t index = 0; index < staged.size(); ++index) {
-        auto path = job.outputs[index].path;
+        auto path = execution->Target(job.outputs[index].path);
+        progress(Phase::Publish);
+        execution->CheckOutput();
         staged[index]->Commit(cancel);
         job.published.push_back(std::move(path));
     }
@@ -978,7 +1061,7 @@ std::wstring BatchReport(const std::vector<BatchJob>& jobs)
             const auto label = job.status == BatchStatus::Ready ? Tr(L"batch_output", L"Planned output") :
                 index < job.published.size() ? Tr(L"published_files", L"Published files") :
                 Tr(L"unpublished_files", L"Unpublished files");
-            report += L"  " + label + L" — " + output.path;
+            report += L"  " + label + L" — " + (index < job.published.size() ? job.published[index] : output.path);
             if (output.estimatedBytes)
                 report += L" · " + Tr(L"split_size_estimate", L"Estimated size (UTF-8 bytes)") + L" " + std::to_wstring(output.estimatedBytes);
             if (output.exceedsTarget)
@@ -1004,10 +1087,11 @@ const Profile& BatchProfile(const std::vector<Profile>& profiles, const std::wst
     return *selected;
 }
 
-void RunBatchJobs(std::vector<BatchJob>& jobs, const std::wstring& schema, bool split, const Cancel& cancel,
+void RunBatchJobs(const BatchRoots& roots, std::vector<BatchJob>& jobs, const std::wstring& schema, bool split, const Cancel& cancel,
     const std::atomic_bool& cancelled, const OperationProgress& progress,
     const std::function<void(size_t)>& startStep, const std::function<void()>& finishStep)
 {
+    const BatchExecution execution(roots);
     for (size_t index = 0; index < jobs.size(); ++index) {
         startStep(index);
         auto& entry = jobs[index];
@@ -1016,8 +1100,13 @@ void RunBatchJobs(std::vector<BatchJob>& jobs, const std::wstring& schema, bool 
                 entry.status = BatchStatus::NotRun;
                 continue;
             }
-            try { ExecuteBatchJob(entry, schema, split, cancel, cancelled, progress, true); }
-            catch (const Error& error) {
+            try { ExecuteBatchJob(entry, schema, split, cancel, cancelled, progress, &execution); }
+            catch (const BatchDirectoryError&) {
+                entry.status = BatchStatus::Failed;
+                for (size_t next = index + 1; next < jobs.size(); ++next)
+                    if (jobs[next].status == BatchStatus::Ready) jobs[next].status = BatchStatus::NotRun;
+                throw;
+            } catch (const Error& error) {
                 entry.status = BatchStatus::Failed;
                 entry.detail = error.message;
             } catch (const _com_error& error) {
@@ -1030,6 +1119,11 @@ void RunBatchJobs(std::vector<BatchJob>& jobs, const std::wstring& schema, bool 
         }
         finishStep();
     }
+}
+
+int BatchDirectoryExitCode(const std::vector<BatchJob>& jobs)
+{
+    return std::any_of(jobs.begin(), jobs.end(), [](const BatchJob& entry) { return !entry.published.empty(); }) ? 1 : 2;
 }
 
 bool WriteBatchMessage(DWORD stream, const std::wstring& message)
@@ -1504,6 +1598,7 @@ class Dialog
     std::vector<std::wstring> sourceScanWarnings;
     std::vector<Output> targets;
     std::vector<BatchJob> batchJobs;
+    BatchRoots batchRoots;
     std::wstring batchPreview;
     bool batchActive = false, batchReady = false;
     std::vector<CheckedPart> checkedParts;
@@ -1803,16 +1898,16 @@ void Dialog::Initialize()
     CreateControl(L"LISTBOX", L"", WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
         Books, 8, 20, 332, 64, WS_EX_CLIENTEDGE);
     Button(L"add", L"Browse FB2…", AddFiles, 345, 20, split ? 105 : 54);
+    if (!split) Button(L"add_folder", L"Folder…", AddFolder, 401, 20, 49);
     Button(L"add_current", L"Use current book", AddCurrent, 345, 37, 105);
     if (!split)
     {
-        Button(L"add_folder", L"Folder…", AddFolder, 401, 20, 49);
         Button(L"remove", L"Remove", Remove, 345, 54, 52);
         Button(L"clear_sources", L"Clear list", ClearBooks, 399, 54, 51);
         CreateControl(L"BUTTON", Tr(L"include_subfolders", L"Include subfolders"), WS_TABSTOP | BS_AUTOCHECKBOX,
             Recursive, 345, 71, 105, 13);
-        Button(L"up", L"Move up", Up, 8, 88, 58);
-        Button(L"down", L"Move down", Down, 69, 88, 65);
+        Button(L"up", L"Up", Up, 8, 88, 58);
+        Button(L"down", L"Down", Down, 69, 88, 65);
         Button(L"metadata", L"Use this book’s metadata", UseMetadata, 137, 88, 118);
         CreateControl(L"COMBOBOX", L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
             SortField, 259, 88, 131, 90);
@@ -1835,6 +1930,8 @@ void Dialog::Initialize()
     Label(L"preview", L"Output preview / report", 230, 152, 220);
     CreateControl(WC_TREEVIEWW, L"", WS_TABSTOP | TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS,
         Sections, 8, 165, 215, 57, WS_EX_CLIENTEDGE);
+    CreateControl(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP,
+        Preview, 230, 165, 220, 57, WS_EX_CLIENTEDGE);
     if (split)
     {
         constexpr DWORD choice = WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST;
@@ -1860,8 +1957,8 @@ void Dialog::Initialize()
     else
     {
         Button(L"toggle_outline", L"Include / exclude", ToggleOutline, 8, 225, 76);
-        Button(L"up", L"Move up", OutlineUp, 86, 225, 40);
-        Button(L"down", L"Move down", OutlineDown, 128, 225, 41);
+        Button(L"up", L"Up", OutlineUp, 86, 225, 40);
+        Button(L"down", L"Down", OutlineDown, 128, 225, 41);
         Button(L"rename_wrapper", L"Rename…", RenameWrapper, 171, 225, 52);
         CreateControl(L"COMBOBOX", L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
             MergeLayoutField, 230, 225, 220, 74);
@@ -1870,8 +1967,6 @@ void Dialog::Initialize()
             ::SendDlgItemMessageW(window, MergeLayoutField, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
         ::SendDlgItemMessageW(window, MergeLayoutField, CB_SETCURSEL, 0, 0);
     }
-    CreateControl(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP,
-        Preview, 230, 165, 220, 57, WS_EX_CLIENTEDGE);
     if (split)
     {
         Label(L"keep_links", L"Links to other parts prevent splitting.", 8, 244, 220);
@@ -4411,7 +4506,7 @@ void Dialog::StartBatchPlan(const Profile& profile, BatchGrouping grouping, cons
     phase = Phase::Scan;
     StartJob(Job::BatchPlan, [this, profile, grouping, sourceFolder, destination](const Cancel& cancel) {
         batchJobs = PlanBatch(sourceFolder, destination, schema, profile, grouping, cancel, cancelled,
-            [this](Phase currentPhase) { phase = currentPhase; });
+            [this](Phase currentPhase) { phase = currentPhase; }, &batchRoots);
     });
     UpdatePreview();
 }
@@ -4424,7 +4519,7 @@ void Dialog::StartBatchRun()
     for (const auto& entry : batchJobs) progressNames.push_back(entry.name);
     phase = Phase::Analyze;
     StartJob(Job::BatchRun, [this](const Cancel& cancel) {
-        RunBatchJobs(batchJobs, schema, split, cancel, cancelled,
+        RunBatchJobs(batchRoots, batchJobs, schema, split, cancel, cancelled,
             [this](Phase currentPhase) { phase = currentPhase; },
             [this](size_t index) { step = index; }, [this]() { ++completedSteps; });
     });
@@ -4649,8 +4744,9 @@ bool Dialog::TestBatch(HWND owner, const std::wstring& folder, const std::wstrin
         splitProfile.splitMode = SplitPickMode::Depth;
         splitProfile.depth = 1;
         std::atomic_bool stop = false;
+        BatchRoots depthRoots;
         auto depth = PlanBatch(inputs, destination, schemaPath, splitProfile, BatchGrouping::Separate,
-            [] { return false; }, stop, [](Phase) {});
+            [] { return false; }, stop, [](Phase) {}, &depthRoots);
         splitProfile.splitMode = SplitPickMode::BySize;
         splitProfile.sizeMiB = 1;
         const auto sized = PlanBatch(inputs, destination, schemaPath, splitProfile, BatchGrouping::Separate,
@@ -4665,8 +4761,9 @@ bool Dialog::TestBatch(HWND owner, const std::wstring& folder, const std::wstrin
             return entry.status == BatchStatus::Ready;
         });
         try {
+            const BatchExecution execution(depthRoots);
             ExecuteBatchJob(*interrupted, schemaPath, true, [&] { return stop.load(); }, stop,
-                [&](Phase currentPhase) { if (currentPhase == Phase::Publish) stop = true; }, true);
+                [&](Phase currentPhase) { if (currentPhase == Phase::Publish) stop = true; }, &execution);
         } catch (const _com_error& error) {
             if (error.Error() != HRESULT_FROM_WIN32(ERROR_CANCELLED)) throw;
             passed = interrupted->published.empty() && std::all_of(interrupted->outputs.begin(), interrupted->outputs.end(),
@@ -4683,12 +4780,14 @@ bool Dialog::TestBatch(HWND owner, const std::wstring& folder, const std::wstrin
         if (!::CopyFileW(zipFixture, archiveInput.c_str(), TRUE)) return;
         splitProfile.pattern = L"{number:02}_{title}.fb2.zip";
         stop = false;
+        BatchRoots zipRoots;
         auto zipJobs = PlanBatch(archived, destination, schemaPath, splitProfile, BatchGrouping::Separate,
-            [] { return false; }, stop, [](Phase) {});
+            [] { return false; }, stop, [](Phase) {}, &zipRoots);
         if (zipJobs.size() != 3 || readyWith(zipJobs, 1) != 3) return;
         for (auto& entry : zipJobs) {
             if (entry.inputs.size() != 1 || !entry.inputs.front().archiveEntry || !IsFb2Zip(entry.outputs.front().path)) return;
-            ExecuteBatchJob(entry, schemaPath, true, [] { return false; }, stop, [](Phase) {}, true);
+            const BatchExecution execution(zipRoots);
+            ExecuteBatchJob(entry, schemaPath, true, [] { return false; }, stop, [](Phase) {}, &execution);
             if (entry.published.size() != 1 || ListZipSources(entry.published.front()).size() != 1) return;
         }
         passed = true;
@@ -4710,6 +4809,49 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure)
             ::GetWindowRect(handle, &rect);
             return rect;
         };
+        const std::vector<int> tabOrder = splitMode
+            ? std::vector<int>{Books, AddFiles, AddCurrent, Template, Details, Sections, Preview, SplitModeField,
+                SplitDepthField, ToggleOutline, SplitSizeField, SplitContextField, SplitLinks, CheckParts, Destination,
+                Browse, ProfileName, LoadProfile, SaveProfile, ManageProfiles, SplitTitlePattern, SplitCoverField,
+                AnalyzeButton, RunButton, ReportButton, OpenButton, IDCANCEL}
+            : std::vector<int>{Books, AddFiles, AddFolder, AddCurrent, Remove, ClearBooks, Recursive, Up, Down,
+                UseMetadata, SortField, SortBooks, Details, Sections, Preview, ToggleOutline, OutlineUp, OutlineDown,
+                RenameWrapper, MergeLayoutField, ResultTitle, EditMetadata, Destination, Browse, ProfileName,
+                LoadProfile, SaveProfile, ManageProfiles, AnalyzeButton, RunButton, ReportButton, OpenButton, IDCANCEL};
+        const auto verifyTabs = [&](bool canRun) {
+            std::vector<HWND> expected;
+            const HWND run = probe.ControlWindow(RunButton);
+            for (const int id : tabOrder) {
+                const auto control = probe.ControlWindow(id);
+                const auto style = ::GetWindowLongPtrW(control, GWL_STYLE);
+                if ((style & WS_VISIBLE) && ::IsWindowEnabled(control)) expected.push_back(control);
+            }
+            if (expected.empty() || expected.back() != close ||
+                (std::find(expected.begin(), expected.end(), run) != expected.end()) != canRun) return false;
+            HWND next = close;
+            HWND previous = expected.front();
+            for (size_t index = 0; index < expected.size(); ++index) {
+                next = ::GetNextDlgTabItem(probe.window, next, FALSE);
+                previous = ::GetNextDlgTabItem(probe.window, previous, TRUE);
+                if (next != expected[index] || previous != expected[expected.size() - 1 - index]) return false;
+            }
+            return true;
+        };
+        if (!verifyTabs(false) || (splitMode &&
+            (::GetWindowLongPtrW(probe.ControlWindow(SplitSizeField), GWL_STYLE) & WS_VISIBLE))) {
+            failure = L"initial Tab order";
+            return;
+        }
+        if (!splitMode) {
+            for (int index = 1; index <= 128; ++index)
+                probe.sources.push_back({L"Book " + std::to_wstring(index) + L".fb2", {}});
+            probe.PopulateBooks(127);
+            if (probe.SelectedBook() != 127 || ::SendDlgItemMessageW(probe.window, Books, LB_GETCOUNT, 0, 0) != 128)
+                return;
+        }
+        probe.batchActive = true;
+        probe.batchReady = true;
+        probe.UpdateButtons();
         struct DisplayCase { UINT dpi; int workWidth; int workHeight; };
         constexpr DisplayCase displays[] = {{96, 1280, 760}, {144, 1920, 1040}, {192, 2560, 1400}};
         for (const auto& display : displays) {
@@ -4728,7 +4870,7 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure)
             const auto outline = bounds(tree);
             if (outline.bottom <= outline.top || footer.top <= outline.bottom ||
                 footer.right >= frame.right || footer.bottom >= frame.bottom ||
-                !::GetNextDlgTabItem(probe.window, close, TRUE)) {
+                !verifyTabs(true)) {
                 failure = L"tree, footer or Tab at " + std::to_wstring(testDpi) + L" DPI";
                 return;
             }
@@ -4743,7 +4885,10 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure)
                 RECT textRect{}, area{};
                 ::GetClientRect(control.handle, &area);
                 const auto dc = ::GetDC(control.handle);
-                if (!dc) return;
+                if (!dc) {
+                    failure = L"GetDC at " + std::to_wstring(testDpi) + L" DPI: " + title;
+                    return;
+                }
                 const auto previous = ::SelectObject(dc, probe.font);
                 ::DrawTextW(dc, title, -1, &textRect, DT_CALCRECT | DT_SINGLELINE | (button ? 0 : DT_NOPREFIX));
                 if (previous) ::SelectObject(dc, previous);
@@ -4756,18 +4901,18 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure)
                 }
             }
 
-            ::SetWindowPos(probe.window, nullptr, 0, 0, width + 80, height + 120,
-                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            const auto beforeResize = bounds(probe.window);
+            // The test supplies its own display sizes. The CI desktop must not
+            // clamp the artificial resize to the runner's actual dimensions.
+            const BOOL resized = ::SetWindowPos(probe.window, nullptr, 0, 0,
+                beforeResize.right - beforeResize.left + 80, beforeResize.bottom - beforeResize.top + 120,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
             const auto expanded = bounds(tree);
-            if (expanded.right - expanded.left <= outline.right - outline.left ||
-                expanded.bottom - expanded.top <= outline.bottom - outline.top) return;
-        }
-        if (!splitMode) {
-            for (int index = 1; index <= 128; ++index)
-                probe.sources.push_back({L"Book " + std::to_wstring(index) + L".fb2", {}});
-            probe.PopulateBooks(127);
-            if (probe.SelectedBook() != 127 || ::SendDlgItemMessageW(probe.window, Books, LB_GETCOUNT, 0, 0) != 128)
+            if (!resized || expanded.right - expanded.left <= outline.right - outline.left ||
+                expanded.bottom - expanded.top <= outline.bottom - outline.top || !verifyTabs(true)) {
+                failure += L" resize, tree or Tab after expansion at " + std::to_wstring(testDpi) + L" DPI";
                 return;
+            }
         }
         passed = failure.empty();
     };
@@ -5132,11 +5277,20 @@ bool TryRunBatchCommandLine(int& exitCode)
             return cancelled.load();
         };
         const OperationProgress progress = [](Phase) {};
-        auto jobs = PlanBatch(values[5], values[6], schema, profile, grouping, cancel, cancelled, progress);
+        BatchRoots roots;
+        auto jobs = PlanBatch(values[5], values[6], schema, profile, grouping, cancel, cancelled, progress, &roots);
         if (cancel()) throw Error{Tr(L"cancelled", L"Operation cancelled.")};
         if (jobs.empty()) throw Error{L"No FB2 batch jobs were found."};
         const bool publish = action == L"run";
-        if (publish) RunBatchJobs(jobs, schema, split, cancel, cancelled, progress, [](size_t) {}, [] {});
+        if (publish) {
+            try { RunBatchJobs(roots, jobs, schema, split, cancel, cancelled, progress, [](size_t) {}, [] {}); }
+            catch (const BatchDirectoryError& error) {
+                exitCode = BatchDirectoryExitCode(jobs);
+                if (exitCode == 1) WriteBatchMessage(STD_OUTPUT_HANDLE, BatchReport(jobs));
+                WriteBatchMessage(STD_ERROR_HANDLE, error.message + L"\r\n");
+                return true;
+            }
+        }
         if (!WriteBatchMessage(STD_OUTPUT_HANDLE, BatchReport(jobs))) throw Error{L"Could not write the FB2 batch report."};
         const auto expected = publish ? BatchStatus::Done : BatchStatus::Ready;
         if (std::all_of(jobs.begin(), jobs.end(), [expected](const BatchJob& entry) { return entry.status == expected; }))
@@ -5166,6 +5320,103 @@ std::wstring ShowDialog(HWND owner, bool split, const std::wstring& snapshotXml,
 bool TestDialogLayout(HWND owner, bool split, std::wstring& failure)
 {
     return Dialog::TestLayout(owner, split, failure);
+}
+
+bool TestBatchDirectoryChanges(const std::wstring& folder, const std::wstring& schemaPath)
+{
+    const auto source = Join(folder, L"source");
+    const auto original = Join(folder, L"original");
+    const auto alternate = Join(folder, L"alternate");
+    const auto move = [](const std::wstring& from, const std::wstring& to) {
+        if (!::MoveFileExW(from.c_str(), to.c_str(), 0))
+            throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
+    };
+    const auto swapLink = [&](const std::wstring& path) {
+        move(path, path + L"-old");
+        move(path + L"-next", path);
+    };
+    const std::atomic_bool noCancellation{false};
+    const Cancel keepRunning = [] { return false; };
+    const auto noProgress = [](Phase) {};
+    Profile profile;
+    profile.split = true;
+    const auto preview = [&](const std::wstring& input, const std::wstring& output, BatchRoots& roots, const wchar_t* label) {
+        profile.pattern = std::wstring(label) + L"-{n}";
+        auto jobs = PlanBatch(input, output, schemaPath, profile, BatchGrouping::Separate, keepRunning,
+            noCancellation, noProgress, &roots);
+        if (jobs.size() != 2 || !std::all_of(jobs.begin(), jobs.end(), [](const BatchJob& entry) {
+            return entry.status == BatchStatus::Ready && entry.outputs.size() == 2;
+        })) throw _com_error(E_UNEXPECTED);
+        return jobs;
+    };
+    const auto run = [&](const BatchRoots& roots, std::vector<BatchJob>& jobs, const OperationProgress& progress,
+        const Cancel& cancel = [] { return false; }) {
+        RunBatchJobs(roots, jobs, schemaPath, true, cancel, noCancellation, progress, [](size_t) {}, [] {});
+    };
+    const auto rejected = [&](const BatchRoots& roots, std::vector<BatchJob>& jobs) {
+        try { run(roots, jobs, noProgress); }
+        catch (const BatchDirectoryError& error) {
+            return error.message.find(Tr(L"batch_directory_changed",
+                L"A batch folder changed after analysis. Analyze the batch again.")) == 0 &&
+                BatchDirectoryExitCode(jobs) == 2;
+        }
+        return false;
+    };
+    for (const auto* name : {L"out-source", L"out-other"}) {
+        BatchRoots roots;
+        const auto output = Join(folder, name);
+        auto jobs = preview(source, output, roots, name);
+        swapLink(output);
+        if (!rejected(roots, jobs)) return false;
+    }
+    {
+        BatchRoots roots;
+        const auto input = Join(folder, L"source-link");
+        auto jobs = preview(input, original, roots, L"changed-source");
+        swapLink(input);
+        if (!rejected(roots, jobs)) return false;
+    }
+    {
+        BatchRoots roots;
+        const auto output = Join(folder, L"recreated");
+        auto jobs = preview(source, output, roots, L"recreated");
+        if (!::RemoveDirectoryW(output.c_str()) || !::CreateDirectoryW(output.c_str(), nullptr) ||
+            !rejected(roots, jobs)) return false;
+    }
+    {
+        BatchRoots roots;
+        auto jobs = preview(source, original, roots, L"stable");
+        run(roots, jobs, noProgress);
+        if (!std::all_of(jobs.begin(), jobs.end(), [](const BatchJob& entry) {
+            return entry.status == BatchStatus::Done && entry.published.size() == 2;
+        })) return false;
+    }
+    {
+        BatchRoots roots;
+        auto jobs = preview(source, original, roots, L"cancelled");
+        bool stop = false;
+        run(roots, jobs, [&](Phase current) { if (current == Phase::Publish) stop = true; }, [&] { return stop; });
+        if (jobs[0].status != BatchStatus::Cancelled || jobs[1].status != BatchStatus::NotRun ||
+            !jobs[0].published.empty()) return false;
+    }
+    BatchRoots roots;
+    const auto output = Join(folder, L"partial");
+    auto jobs = preview(source, output, roots, L"partial");
+    size_t publication = 0;
+    try {
+        run(roots, jobs, [&](Phase current) {
+            if (current == Phase::Publish && ++publication == 2) swapLink(output);
+        });
+    } catch (const BatchDirectoryError&) {
+        const auto report = BatchReport(jobs);
+        return BatchDirectoryExitCode(jobs) == 1 && publication == 2 &&
+            jobs[0].status == BatchStatus::Failed && jobs[0].published.size() == 1 &&
+            jobs[1].status == BatchStatus::NotRun && jobs[1].published.empty() &&
+            report.find(Tr(L"published_files", L"Published files") + L" — " + jobs[0].published.front()) != std::wstring::npos &&
+            report.find(Tr(L"unpublished_files", L"Unpublished files") + L" — " + jobs[0].outputs[1].path) != std::wstring::npos &&
+            ::GetFileAttributesW(Join(alternate, Leaf(jobs[0].outputs[1].path)).c_str()) == INVALID_FILE_ATTRIBUTES;
+    }
+    return false;
 }
 
 bool TestDialogHelpers()

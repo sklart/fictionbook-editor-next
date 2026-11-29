@@ -36,6 +36,17 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         const std::wstring prefix = static_cast<const wchar_t*>(AU::_ARGS.source_memory_benchmark_path);
         const CString schemaFile = U::GetProgDirFile(L"FictionBook.xsd");
         const std::wstring schema = static_cast<const wchar_t*>(schemaFile);
+        if (::GetFileAttributesW((prefix + L".roots").c_str()) != INVALID_FILE_ATTRIBUTES)
+            check("batch-directory-changes-and-partial-publication",
+                TestBatchDirectoryChanges(prefix + L".roots", schema));
+        wchar_t batchOnly[2]{};
+        if (::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_BATCH_ONLY", batchOnly, _countof(batchOnly)) == 1 &&
+            batchOnly[0] == L'1') {
+            write(passed ? "result=PASS\n" : "result=FAIL\n");
+            output.Close();
+            ::PostQuitMessage(passed ? 0 : 1);
+            return 0;
+        }
         const auto sourceBefore = xmlText(Load({sourcePath, {}}));
         wchar_t zipInputPath[MAX_PATH]{};
         const auto zipPathLength = ::GetEnvironmentVariableW(L"FBE_FB2_OPERATIONS_ZIP_FIXTURE", zipInputPath, _countof(zipInputPath));
@@ -1130,7 +1141,8 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             CheckError(::GetProcessMemoryInfo(::GetCurrentProcess(), &memory, sizeof(memory)) ? S_OK : E_FAIL);
             CStringA line;
             line.Format("corpus-metrics %s analysis_ms=%llu build_ms=%llu validation_ms=%llu write_publish_ms=%llu "
-                "peak_working_set_bytes=%llu peak_commit_bytes=%llu files=%zu bytes=%llu sections=%zu notes=%zu binaries=%zu\n",
+                "process_cumulative_peak_working_set_bytes=%llu process_cumulative_peak_commit_bytes=%llu "
+                "files=%zu bytes=%llu sections=%zu notes=%zu binaries=%zu\n",
                 mode, metrics.analyze, metrics.build, metrics.validate, metrics.writeAndPublish,
                 static_cast<unsigned long long>(memory.PeakWorkingSetSize), static_cast<unsigned long long>(memory.PeakPagefileUsage),
                 metrics.files, metrics.bytes, metrics.sections, metrics.notes, metrics.binaries);

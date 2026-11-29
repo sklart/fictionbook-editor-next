@@ -11,6 +11,7 @@ $oldCorpus1 = $env:FBE_FB2_OPERATIONS_CORPUS_1
 $oldCorpus2 = $env:FBE_FB2_OPERATIONS_CORPUS_2
 $oldSplitCorpus = $env:FBE_FB2_OPERATIONS_SPLIT_CORPUS
 $oldZipFixture = $env:FBE_FB2_OPERATIONS_ZIP_FIXTURE
+$oldBatchOnly = $env:FBE_FB2_OPERATIONS_BATCH_ONLY
 try {
     $null = New-IsolatedFbeSettingsSeed -Isolation $isolation
     $fixture = Join-Path $isolation.Root 'fixture.fb2'
@@ -63,7 +64,38 @@ try {
         $corpusHashes += Get-FileHash -LiteralPath $splitCorpusFile
         $env:FBE_FB2_OPERATIONS_SPLIT_CORPUS = $splitCorpusFile
     }
-    if (-not $BatchOnly) {
+    $roots = "$report.roots"
+    foreach ($name in 'source', 'original', 'alternate', 'recreated') {
+        $null = New-Item -ItemType Directory -Path (Join-Path $roots $name) -Force
+    }
+    $rootBook = Join-Path $roots 'source\one.fb2'
+    $rootZip = Join-Path $roots 'source\two.fb2.zip'
+    $rootXml = $fixtureText.Replace('</body>', '<section><p>Second chapter.</p></section></body>')
+    Set-Content -LiteralPath $rootBook -Value $rootXml -Encoding UTF8
+    $rootArchive = [IO.Compression.ZipFile]::Open($rootZip, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $rootWriter = [IO.StreamWriter]::new($rootArchive.CreateEntry('two.fb2').Open(), [Text.UTF8Encoding]::new($false))
+        try { $rootWriter.Write($rootXml) } finally { $rootWriter.Dispose() }
+    } finally {
+        $rootArchive.Dispose()
+    }
+    $sentinels = foreach ($name in 'original', 'alternate') {
+        $path = Join-Path $roots "$name\previous.fb2"
+        Copy-Item -LiteralPath $fixture -Destination $path
+        $path
+    }
+    $beforeRoots = Get-FileHash -Algorithm SHA256 -LiteralPath (@($rootBook, $rootZip) + $sentinels)
+    $links = @{
+        'out-source' = 'original'; 'out-source-next' = 'source'
+        'out-other' = 'original'; 'out-other-next' = 'alternate'
+        'source-link' = 'source'; 'source-link-next' = 'alternate'
+        'partial' = 'original'; 'partial-next' = 'alternate'
+    }
+    try {
+        foreach ($name in $links.Keys) {
+            $null = New-Item -ItemType Junction -Path (Join-Path $roots $name) -Target (Join-Path $roots $links[$name])
+        }
+        $env:FBE_FB2_OPERATIONS_BATCH_ONLY = if ($BatchOnly) { '1' } else { $null }
         $env:FBE_NEXT_TEST_MODE = '1'
         $env:FBE_NEXT_TEST_SCENARIO = 'fb2-operations-runtime'
         $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable', '-b', $report, $fixture) -WindowStyle Hidden -PassThru
@@ -75,6 +107,22 @@ try {
             if ((Get-FileHash -LiteralPath $inputHash.Path).Hash -ne $inputHash.Hash) { throw 'A corpus input was modified.' }
         }
         if ($exitCode -ne 0 -or $evidence -notmatch '(?m)^result=PASS\r?$') { throw "FB2 operations scenario failed: $evidence" }
+        if ($evidence -notmatch '(?m)^batch-directory-changes-and-partial-publication=1\r?$') { throw 'Directory change regressions did not run.' }
+        foreach ($original in $beforeRoots) {
+            if ((Get-FileHash -Algorithm SHA256 -LiteralPath $original.Path).Hash -ne $original.Hash) {
+                throw "The directory changes modified an existing file. $($original.Path)"
+            }
+        }
+        if (@(Get-ChildItem -LiteralPath (Join-Path $roots 'source') -File -Force).Count -ne 2 -or
+            @(Get-ChildItem -LiteralPath (Join-Path $roots 'alternate') -File -Force).Count -ne 1 -or
+            @(Get-ChildItem -LiteralPath (Join-Path $roots 'original') -File -Force).Count -ne 6 -or
+            @(Get-ChildItem -LiteralPath (Join-Path $roots 'recreated') -Force).Count -ne 0) {
+            throw 'A staged file leaked, or a result was published into a different directory.'
+        }
+    } finally {
+        foreach ($item in Get-ChildItem -LiteralPath $roots -Directory -Force) {
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { [IO.Directory]::Delete($item.FullName) }
+        }
     }
 
     $batchFolder = Join-Path $isolation.Root 'CLI план'
@@ -228,7 +276,7 @@ try {
     }
 
     $passed = $true
-    if (-not $BatchOnly) { Write-Output $evidence }
+    Write-Output $evidence
     Write-Output 'batch_cli=PASS'
 } finally {
     $env:FBE_NEXT_TEST_MODE = $oldMode
@@ -237,5 +285,6 @@ try {
     $env:FBE_FB2_OPERATIONS_CORPUS_2 = $oldCorpus2
     $env:FBE_FB2_OPERATIONS_SPLIT_CORPUS = $oldSplitCorpus
     $env:FBE_FB2_OPERATIONS_ZIP_FIXTURE = $oldZipFixture
+    $env:FBE_FB2_OPERATIONS_BATCH_ONLY = $oldBatchOnly
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }
