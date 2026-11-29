@@ -43,7 +43,7 @@ private:
         HFONT font = nullptr;
         int width = -1;
         int height = -1;
-        int textWidth = 0;
+        SIZE extent = {};
     };
 
     struct Face
@@ -232,7 +232,7 @@ private:
         const bool partial = face->coverage == FontPreviewCoverage::Support::Partial &&
             x >= sampleLeft && x < sampleLeft + 8 * m_padding;
         const RECT label = NameArea(area, false, face->coverage);
-        if (!partial && (x < label.left || x >= label.right || face->rowName.textWidth <= label.right - label.left)) {
+        if (!partial && (x < label.left || x >= label.right || face->rowName.extent.cx <= label.right - label.left)) {
             HideHint();
             return;
         }
@@ -300,7 +300,7 @@ private:
         const auto face = std::find_if(m_faces.begin(), m_faces.end(), [&](const Face& entry) { return entry.name == name; });
         const POINT mouse = {static_cast<short>(LOWORD(point)), static_cast<short>(HIWORD(point))};
         if (face == m_faces.end() || !::PtInRect(&info.rcItem, mouse) ||
-            face->closedName.textWidth <= info.rcItem.right - info.rcItem.left - 2 * m_padding) {
+            face->closedName.extent.cx <= info.rcItem.right - info.rcItem.left - 2 * m_padding) {
             HideHint();
             return;
         }
@@ -364,23 +364,25 @@ private:
         return area;
     }
 
-    static RECT Measure(HDC dc, const wchar_t* text)
+    static SIZE Measure(HDC dc, const wchar_t* text, int length, bool simple)
     {
+        SIZE extent = {};
+        if (simple && ::GetTextExtentPoint32W(dc, text, length, &extent)) return extent;
         RECT bounds = {};
-        ::DrawTextW(dc, text, -1, &bounds, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
-        return bounds;
+        ::DrawTextW(dc, text, length, &bounds, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
+        return {bounds.right, bounds.bottom};
     }
 
-    HFONT Fit(HDC dc, HFONT original, FittedFont& result, const wchar_t* text, int width, int height)
+    HFONT Fit(HDC dc, HFONT original, FittedFont& result, const wchar_t* text, int length, bool simple, int width, int height)
     {
         if (result.width == width && result.height == height) return result.font;
         if (result.font && result.font != original) ::DeleteObject(result.font);
-        result = {nullptr, width, height, 0};
+        result = {nullptr, width, height, {}};
         const auto previous = ::SelectObject(dc, original ? original : InterfaceFont());
-        RECT bounds = Measure(dc, text);
-        result.textWidth = bounds.right;
+        SIZE extent = Measure(dc, text, length, simple && original);
+        result.extent = extent;
         LOGFONTW request = {};
-        if (original && bounds.bottom <= height && bounds.right <= width) {
+        if (original && extent.cy <= height && extent.cx <= width) {
             result.font = original;
             ::SelectObject(dc, previous);
             return original;
@@ -388,9 +390,9 @@ private:
         if (original) ::GetObjectW(original, sizeof(request), &request);
         // Estimate once, then account for rounding and hinting using real GDI extents.
         int size = -request.lfHeight;
-        while (original && (bounds.bottom > height || bounds.right > width) && size > 1 && width > 0 && height > 0) {
-            const int byWidth = bounds.right > width ? ::MulDiv(size, width, bounds.right) : size;
-            const int byHeight = bounds.bottom > height ? ::MulDiv(size, height, bounds.bottom) : size;
+        while (original && (extent.cy > height || extent.cx > width) && size > 1 && width > 0 && height > 0) {
+            const int byWidth = extent.cx > width ? ::MulDiv(size, width, extent.cx) : size;
+            const int byHeight = extent.cy > height ? ::MulDiv(size, height, extent.cy) : size;
             size = (std::max)(1, (std::min)({size - 1, byWidth, byHeight}));
             request.lfHeight = -size;
             const auto candidate = ::CreateFontIndirectW(&request);
@@ -398,10 +400,10 @@ private:
             ::SelectObject(dc, candidate);
             wchar_t actual[LF_FACESIZE] = {};
             if (::GetTextFaceW(dc, LF_FACESIZE, actual) && ::lstrcmpiW(actual, request.lfFaceName) == 0) {
-                bounds = Measure(dc, text);
-                if (bounds.bottom <= height && bounds.right <= width) {
+                extent = Measure(dc, text, length, simple);
+                if (extent.cy <= height && extent.cx <= width) {
                     result.font = candidate;
-                    result.textWidth = bounds.right;
+                    result.extent = extent;
                     break;
                 }
             }
@@ -410,10 +412,28 @@ private:
         }
         if (!result.font && original) {
             ::SelectObject(dc, InterfaceFont());
-            result.textWidth = Measure(dc, text).right;
+            result.extent = Measure(dc, text, length, false);
         }
         ::SelectObject(dc, previous);
         return result.font;
+    }
+
+    static bool DrawGlyphs(HDC dc, const wchar_t* text, int length, const RECT& area, SIZE extent)
+    {
+        if (length <= 0 || length >= LF_FACESIZE || extent.cx > area.right - area.left ||
+            extent.cy <= 0 || extent.cy > area.bottom - area.top) return false;
+
+        // The fixed specimen and printable ASCII names need no script layout.
+        // DrawText can initialize that layout for every cold face inside a native scroll.
+        std::array<WORD, LF_FACESIZE> glyphs = {};
+        if (::GetGlyphIndicesW(dc, text, length, glyphs.data(), GGI_MARK_NONEXISTING_GLYPHS) != static_cast<DWORD>(length) ||
+            !std::all_of(glyphs.begin(), glyphs.begin() + length, FontPreviewCoverage::IsGlyph)) return false;
+        const UINT oldAlign = ::SetTextAlign(dc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+        if (oldAlign == GDI_ERROR) return false;
+        const BOOL drawn = ::ExtTextOutW(dc, area.left, area.top + (area.bottom - area.top - extent.cy) / 2,
+            ETO_CLIPPED | ETO_GLYPH_INDEX, &area, reinterpret_cast<const wchar_t*>(glyphs.data()), length, nullptr);
+        ::SetTextAlign(dc, oldAlign);
+        return drawn != FALSE;
     }
 
     void Draw(const DRAWITEMSTRUCT& item)
@@ -442,24 +462,32 @@ private:
         if (item.itemID != static_cast<UINT>(-1)) {
             const std::wstring name = ItemName(item.itemID);
             Face& face = PreviewFace(item.hDC, name);
+            const int nameLength = static_cast<int>(name.size());
+            const bool simpleName = std::all_of(name.begin(), name.end(), [](wchar_t ch) { return ch >= L' ' && ch <= L'~'; });
             const int height = item.rcItem.bottom - item.rcItem.top;
             RECT text = NameArea(item.rcItem, closed, face.coverage);
+            auto& nameFit = closed ? face.closedName : face.rowName;
             const HFONT preview = Fit(item.hDC, face.readableName ? face.font : nullptr,
-                closed ? face.closedName : face.rowName, name.c_str(), (std::numeric_limits<int>::max)(), height);
+                nameFit, name.c_str(), nameLength, simpleName, (std::numeric_limits<int>::max)(), height);
             ::SelectObject(item.hDC, preview ? preview : InterfaceFont());
-            ::DrawTextW(item.hDC, name.c_str(), static_cast<int>(name.size()), &text,
-                DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+            if (!preview || !simpleName || !DrawGlyphs(item.hDC, name.c_str(), nameLength, text, nameFit.extent)) {
+                ::DrawTextW(item.hDC, name.c_str(), nameLength, &text,
+                    DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+            }
             if (!closed && face.coverage != FontPreviewCoverage::Support::None) {
                 const bool partial = face.coverage == FontPreviewCoverage::Support::Partial;
+                constexpr int sampleLength = _countof(FontPreviewCoverage::Sample) - 1;
                 RECT sample = item.rcItem;
                 sample.left = SampleLeft(item.rcItem);
                 sample.right -= m_padding;
                 const HFONT sampleFont = partial ? InterfaceFont() : Fit(item.hDC, face.font, face.sample,
-                    FontPreviewCoverage::Sample, sample.right - sample.left, height);
+                    FontPreviewCoverage::Sample, sampleLength, true, sample.right - sample.left, height);
                 if (sampleFont) {
                     ::SelectObject(item.hDC, sampleFont);
-                    ::DrawTextW(item.hDC, partial ? L"ⓘ" : FontPreviewCoverage::Sample, -1, &sample,
-                        DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+                    if (partial || !DrawGlyphs(item.hDC, FontPreviewCoverage::Sample, sampleLength, sample, face.sample.extent)) {
+                        ::DrawTextW(item.hDC, partial ? L"ⓘ" : FontPreviewCoverage::Sample, -1, &sample,
+                            DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+                    }
                 }
             }
         }

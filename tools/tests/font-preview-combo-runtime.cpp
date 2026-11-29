@@ -83,14 +83,24 @@ public:
             ::GetTextExtentPoint32W(m_dc, FontPreviewCoverage::Sample,
                 _countof(FontPreviewCoverage::Sample) - 1, &sampleSize);
             const int sampleWidth = sampleSize.cx + sampleSize.cx * 2 / 5 + 4 * padding;
-            const int rightColumn = Width - (std::min)(sampleWidth, Width / 2);
+            const int rightColumn = width - (std::min)(sampleWidth, width / 2);
             const bool closed = (state & ODS_COMBOBOXEDIT) != 0;
-            RECT nameArea = {padding, 0, (closed || expectedCoverage == Support::None ? Width : rightColumn) - padding, height};
+            RECT nameArea = {padding, 0, (closed || expectedCoverage == Support::None ? width : rightColumn) - padding, height};
             ::SelectObject(m_dc, expectedFont);
-            const UINT flags = DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS;
-            ::DrawTextW(m_dc, label, -1, &nameArea, flags);
+            const auto labelLength = static_cast<int>(wcslen(label));
+            SIZE labelExtent = {};
+            if (expectedFont != interfaceFont && ::GetTextExtentPoint32W(m_dc, label, labelLength, &labelExtent) &&
+                labelExtent.cx <= nameArea.right - nameArea.left) {
+                // Use character output as the reference for complete ASCII labels.
+                TEXTMETRICW metrics = {};
+                Require(::GetTextMetricsW(m_dc, &metrics), "reference preview metrics");
+                Require(::ExtTextOutW(m_dc, nameArea.left, (height - metrics.tmHeight) / 2,
+                    ETO_CLIPPED, &nameArea, label, static_cast<UINT>(labelLength), nullptr), "reference family preview");
+            } else {
+                ::DrawTextW(m_dc, label, -1, &nameArea, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_END_ELLIPSIS);
+            }
             if (!closed && expectedCoverage != Support::None) {
-                RECT sampleArea = {rightColumn, 0, Width - padding, height};
+                RECT sampleArea = {rightColumn, 0, width - padding, height};
                 if (expectedCoverage == Support::Partial) ::SelectObject(m_dc, interfaceFont);
                 const wchar_t* sample = expectedCoverage == Support::Partial ? L"ⓘ" : FontPreviewCoverage::Sample;
                 RECT measured = sampleArea;
@@ -325,6 +335,13 @@ int main()
                         canvas.Draw(list, index, ODS_COMBOBOXEDIT, expected, Support::None);
                         Require(closed == canvas.Pixels(list, true), "closed field must show just the face name");
                     }
+                    if (dpi == 96 && index == 1) {
+                        constexpr int narrowWidth = 40;
+                        canvas.Draw(list, index, ODS_COMBOBOXEDIT, nullptr, Support::None, narrowWidth);
+                        const auto narrow = canvas.Pixels(list, true);
+                        canvas.Draw(list, index, ODS_COMBOBOXEDIT, expected, Support::None, narrowWidth);
+                        Require(narrow == canvas.Pixels(list, true), "clipped family name must retain ellipsis");
+                    }
                     if (!fallback) ::DeleteObject(expected);
                     canvas.Draw(list, index, ODS_SELECTED);
                     Require(canvas.FirstPixel() == DibColor(selectionColor), "palette selection background");
@@ -390,8 +407,9 @@ int main()
             popup.cbSize = sizeof(popup);
             Require(::GetComboBoxInfo(list, &popup) && popup.hwndList, "scroll popup");
             for (int top : {30, 60, 90, 120, 160, 0}) {
-                ::SendMessageW(popup.hwndList, LB_SETTOPINDEX, top, 0);
+                Require(::SendMessageW(popup.hwndList, LB_SETTOPINDEX, top, 0) != LB_ERR, "scroll popup to requested row");
                 ::UpdateWindow(popup.hwndList);
+                Require(::SendMessageW(popup.hwndList, LB_GETTOPINDEX, 0, 0) == top, "popup did not scroll to requested row");
             }
             const auto scrolled = std::chrono::steady_clock::now();
             ::SendMessageW(list, CB_SHOWDROPDOWN, FALSE, 0);
