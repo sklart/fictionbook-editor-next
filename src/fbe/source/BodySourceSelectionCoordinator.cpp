@@ -181,8 +181,8 @@ bool BodyEndpoint(FB::Doc& document, XmlNode root, const XmlSelectionPosition& p
  const int index = positions.ByPath(XmlPath(root, xml)); if (index < 0) return false;
  position = positions.Position(index, text.GetLength()); return position >= 0;
 }
-bool SourceEndpoint(FB::Doc& document, XmlNode root, const XmlSelectionPosition& positions,
- int position, MSHTML::IHTMLTxtRangePtr& endpoint, bool& exact)
+bool PrepareSourceEndpoint(const XmlSelectionPosition& positions, int position,
+ SourceBodySelection::Endpoint& endpoint)
 {
  int index = positions.AtPosition(position); if (index < 0) return false;
  bool approximate = false;
@@ -198,10 +198,17 @@ bool SourceEndpoint(FB::Doc& document, XmlNode root, const XmlSelectionPosition&
   }
   index=nearest;approximate=true;
  }
- const XmlNode xml = ByPath(root, positions.Path(index));
+ endpoint.path = positions.Path(index);
+ if (!positions.TextOffset(index, position, endpoint.offset, endpoint.exact)) return false;
+ endpoint.exact = endpoint.exact && !approximate;
+ return true;
+}
+bool SourceEndpoint(FB::Doc& document, XmlNode root, const SourceBodySelection::Endpoint& position,
+ MSHTML::IHTMLTxtRangePtr& endpoint)
+{
+ const XmlNode xml = ByPath(root, position.path);
  const HtmlNode html = HtmlForXml(document, root, xml); if (!html) return false;
- int offset = 0; if (!positions.TextOffset(index, position, offset, exact)) return false;
- exact = exact && !approximate;
+ const int offset = position.offset;
  endpoint = MSHTML::IHTMLBodyElementPtr(document.m_body.Document()->body)->createTextRange();
  endpoint->moveToElementText(MSHTML::IHTMLElementPtr(html)); endpoint->collapse(VARIANT_TRUE);
  if (offset > 0 && endpoint->move(L"character", offset) != offset) return false;
@@ -213,19 +220,36 @@ bool SourceEndpoint(FB::Doc& document, XmlNode root, const XmlSelectionPosition&
 }
 }
 
+SourceBodySelection BodySourceSelectionCoordinator::PrepareSourceSelection(const SourceDocumentText& source)
+{
+ const XmlSelectionPosition positions(source.TextView());
+ SourceBodySelection prepared;
+ prepared.caret = source.caret;
+ prepared.valid = positions.Valid() &&
+  PrepareSourceEndpoint(positions, source.selectionStart, prepared.begin) &&
+  PrepareSourceEndpoint(positions, source.selectionEnd, prepared.end);
+ return prepared;
+}
+
 void BodySourceSelectionCoordinator::MapSourceSelectionToBody(FB::Doc& document,
  MSXML2::IXMLDOMDocumentPtr xml, const SourceDocumentText& source, EditorSelectionState& selection)
 {
+ MapSourceSelectionToBody(document, xml, PrepareSourceSelection(source), selection);
+}
+
+void BodySourceSelectionCoordinator::MapSourceSelectionToBody(FB::Doc& document,
+ MSXML2::IXMLDOMDocumentPtr xml, const SourceBodySelection& source, EditorSelectionState& selection)
+{
  selection.BodySource().sourceToBodyTransferred = false;
  selection.BodySource().sourceToBodyApproximate = false;
- const XmlSelectionPosition positions(std::wstring_view(source.text, source.text.GetLength()));
- MSHTML::IHTMLTxtRangePtr begin, end; bool beginExact = false, endExact = false;
- if (!positions.Valid() || !SourceEndpoint(document, xml->documentElement, positions, source.selectionStart, begin, beginExact) ||
-  !SourceEndpoint(document, xml->documentElement, positions, source.selectionEnd, end, endExact)) { selection.BodyRange() = MSHTML::IHTMLTxtRangePtr(document.m_body.Document()->selection->createRange()); Unavailable(L"BS202"); return; }
+ MSHTML::IHTMLTxtRangePtr begin, end;
+ const XmlNode root = xml ? XmlNode(xml->documentElement) : XmlNode();
+ if (!source.valid || !root || !SourceEndpoint(document, root, source.begin, begin) ||
+  !SourceEndpoint(document, root, source.end, end)) { selection.BodyRange() = MSHTML::IHTMLTxtRangePtr(document.m_body.Document()->selection->createRange()); Unavailable(L"BS202"); return; }
  if(!source.caret) begin->setEndPoint(L"EndToStart", end);
  selection.BodyRange() = begin;
  selection.BodySource().sourceToBodyTransferred = true;
- selection.BodySource().sourceToBodyApproximate = !beginExact || !endExact;
+ selection.BodySource().sourceToBodyApproximate = !source.begin.exact || !source.end.exact;
  if (selection.BodySource().sourceToBodyApproximate) StartupTrace::Event(L"selection", L"BS203", L"result=1");
 }
 

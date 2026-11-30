@@ -185,7 +185,7 @@ int wmain()
 	snapshotBuilder.Append(L"plain ", { 101, 0 });
 	snapshotBuilder.Append(L"text", { 202, 4 });
 	snapshotBuilder.Append(L" \xD83D\xDE00", { 303, 0 });
-	SearchTextSnapshot snapshot = snapshotBuilder.Build();
+	SearchTextSnapshot snapshot = std::move(snapshotBuilder).Build();
 	SearchDocumentPosition position = {};
 	std::size_t searchOffset = 0;
 	if (snapshot.Text != L"plain text \xD83D\xDE00" || snapshot.DocumentGeneration != 99)
@@ -204,7 +204,7 @@ int wmain()
 	paragraphs.Append(L"\x043F\x0435\x0440\x0432\x044B\x0439", { 1, 0 });
 	paragraphs.AppendUnmapped(L"\n");
 	paragraphs.Append(L"\x0432\x0442\x043E\x0440\x043E\x0439", { 2, 0 });
-	SearchTextSnapshot paragraphSnapshot = paragraphs.Build();
+	SearchTextSnapshot paragraphSnapshot = std::move(paragraphs).Build();
 	if (!paragraphSnapshot.TryGetDocumentPosition(6, &position) || position.SourceId != 1 || position.SourceOffset != 6)
 		return 29;
 	if (!paragraphSnapshot.TryGetDocumentPosition(7, &position) || position.SourceId != 2 || position.SourceOffset != 0)
@@ -216,7 +216,7 @@ int wmain()
 	SearchTextSnapshotBuilder adjacent(8);
 	adjacent.Append(L"left", { 10, 0 });
 	adjacent.Append(L"right", { 20, 0 });
-	SearchTextSnapshot adjacentSnapshot = adjacent.Build();
+	SearchTextSnapshot adjacentSnapshot = std::move(adjacent).Build();
 	if (!adjacentSnapshot.TryGetDocumentPosition(4, &position) || position.SourceId != 20 || position.SourceOffset != 0 ||
 		!adjacentSnapshot.TryGetSearchOffset(position, &searchOffset) || searchOffset != 4)
 		return 40;

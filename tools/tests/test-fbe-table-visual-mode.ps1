@@ -44,7 +44,7 @@ foreach($fragment in @('IsNativeTableBlockName', 'L"TABLE"', 'L"TBODY"', 'L"TR"'
     if($normalizerSource -notlike "*$fragment*") { throw "Нормализатор визуального редактора не сохраняет таблицы: $fragment" }
 }
 
-foreach($fragment in @('void PackText(', '!IsNativeTableBlockName(name)', 'IsNativeTableBlockName(name)')) {
+foreach($fragment in @('bool PackText(', '!IsNativeTableBlockName(name)', 'IsNativeTableBlockName(name)')) {
     if($normalizerSource -notlike "*$fragment*") { throw "PackText может вложить TABLE в автоматически созданный P: $fragment" }
 }
 

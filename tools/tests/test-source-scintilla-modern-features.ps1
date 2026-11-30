@@ -21,7 +21,7 @@ Assert-Contains $sourceEditor 'SCI_USEPOPUP\s*,\s*SC_POPUP_NEVER' 'disabled Engl
 Assert-Contains $sourceEditor 'ShowContextMenu' 'localized Source context menu'
 Assert-Contains $sourceEditor 'fbe\.context\.cut' 'runtime-localized Source context labels'
 Assert-Contains $sourceEditor 'SCI_SETUNDOSELECTIONHISTORY\s*,\s*config\.undoSelectionHistory' 'configurable undo selection and scroll history'
-Assert-Contains $sourceViewSession 'if\s*\(m_document->DocRelChanged\(\)\)\s*\{\s*const DWORD byteCount\s*=\s*::WideCharToMultiByte\(CP_UTF8,\s*0,\s*sourceText,\s*sourceText\.GetLength\(\),\s*NULL,\s*0,\s*NULL,\s*NULL\)' 'UTF-8 size pass only during Source reload'
+Assert-Contains $sourceViewSession 'if\s*\(m_document->DocRelChanged\(\)\)\s*\{\s*const int length\s*=\s*sourceText\.GetLength\(\);\s*const int byteCount\s*=\s*length\s*\?\s*::WideCharToMultiByte\(CP_UTF8,\s*0,\s*sourceText,\s*length,\s*nullptr,\s*0,\s*nullptr,\s*nullptr\)\s*:\s*0' 'UTF-8 size pass only during Source reload'
 Assert-Contains $sourceEditor 'lexer\.xml\.allow\.asp' 'disabled XML ASP lexer mode'
 Assert-Contains $sourceEditor 'lexer\.xml\.allow\.php' 'disabled XML PHP lexer mode'
 Assert-Contains $sourceEditor 'lexer\.xml\.allow\.scripts' 'disabled XML script lexer mode'

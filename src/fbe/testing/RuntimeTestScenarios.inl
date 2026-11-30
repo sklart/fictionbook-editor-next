@@ -203,8 +203,18 @@ __declspec(noinline) LRESULT CMainFrame::RunScriptingStage2Runtime(CAtlFile& out
     return 0;
 }
 
+#include "RuntimeTestLargeTextWorkload.inl"
+
 LRESULT CMainFrame::OnSourceMemoryBenchmark(UINT message, WPARAM wparam, LPARAM lparam, BOOL& handled)
 {
+    if (RuntimeTests::IsScenario(L"large-text-workload")) {
+        static bool active = false;
+        if (active) return 0;
+        active = true;
+        CAtlFile output;
+        if (FAILED(output.Create(AU::_ARGS.source_memory_benchmark_path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS))) return 0;
+        return RunLargeTextWorkload(output);
+    }
     if (RuntimeTests::IsScenario(L"custom-palette-manage")) { RunPortableStateTestScenario(); return 0; }
     if (RuntimeTests::IsScenario(L"scripting-stage2")) {
         CAtlFile output;

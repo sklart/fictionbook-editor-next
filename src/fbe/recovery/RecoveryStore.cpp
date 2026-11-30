@@ -14,7 +14,11 @@ bool TestFailure(const wchar_t* point)
 	::SetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_FAILURE", nullptr);
 	return true;
 }
-bool SnapshotHash(const CString& path, CString& result)
+}
+
+namespace FbeRecovery
+{
+bool RecoveryStore::HashSnapshot(const CString& path, CString& result)
 {
 	result.Empty();
 	HANDLE file = ::CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -37,10 +41,6 @@ bool SnapshotHash(const CString& path, CString& result)
 	for (BYTE value : digest) { result.AppendChar(hex[value >> 4]); result.AppendChar(hex[value & 15]); }
 	return true;
 }
-}
-
-namespace FbeRecovery
-{
 CString RecoveryStore::SnapshotPath() const
 {
 	CString directory(DeploymentContext::RecoveryDirectory().c_str());
@@ -72,10 +72,28 @@ bool RecoveryStore::InvalidateArchiveLocation() const
 	return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
 }
 
-bool RecoveryStore::WriteArchiveLocation(const DocumentLocation& location) const
+bool RecoveryStore::ReplacePreparedSnapshot(const CString& temporaryFile, const CString& destination) const
 {
-	CString digest;
-	if (!SnapshotHash(SnapshotPath(), digest)) return false;
+	const CString sidecar = ArchiveSidecarPath();
+	const CString priorIdentity = temporaryFile + L".location";
+	const bool hadIdentity = ::MoveFileExW(sidecar, priorIdentity, MOVEFILE_WRITE_THROUGH) != FALSE;
+	if (!hadIdentity) {
+		const DWORD error = ::GetLastError();
+		if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) return false;
+	}
+	if (!::MoveFileExW(temporaryFile, destination, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+		if (hadIdentity) ::MoveFileExW(priorIdentity, sidecar, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+		return false;
+	}
+	if (hadIdentity) ::DeleteFileW(priorIdentity);
+	return true;
+}
+
+bool RecoveryStore::WriteArchiveLocation(const DocumentLocation& location, const CString* preparedDigest) const
+{
+	CString computedDigest;
+	if (!preparedDigest && !HashSnapshot(SnapshotPath(), computedDigest)) return false;
+	const CString& digest = preparedDigest ? *preparedDigest : computedDigest;
 	if (TestFailure(L"sidecar-create")) return false;
 	const CString path = ArchiveSidecarPath(), temporary = path + L".tmp";
 	HANDLE file = ::CreateFile(temporary, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -108,7 +126,7 @@ bool RecoveryStore::ReadArchiveLocation(DocumentLocation& location) const
 	while (!fields.empty() && fields.back().IsEmpty()) fields.pop_back();
 	if (fields.size() != 9 || fields[0] != L"3") return false;
 	CString digest;
-	if (fields[8].GetLength() != 64 || !SnapshotHash(SnapshotPath(), digest) || fields[8] != digest) return false;
+	if (fields[8].GetLength() != 64 || !HashSnapshot(SnapshotPath(), digest) || fields[8] != digest) return false;
 	unsigned int kind = 0, occurrence = 0, type = 0;
 	unsigned __int64 lastWriteTime = 0, fileSize = 0;
 	if (!FbeNumbers::ParseUnsignedDecimal(fields[1], kind) || !FbeNumbers::ParseUnsignedDecimal(fields[2], occurrence) ||

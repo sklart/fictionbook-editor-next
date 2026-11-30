@@ -176,6 +176,7 @@ public:
 		m_CustomDictPath = pathToDictionary;
 		m_CustomDictCodepage = codePage;
 		LoadCustomDict();
+		m_checkedPageParagraphs.clear();
 		m_yoUsageCache.clear();
 		m_yoCustomExceptions.clear();
 		for(int index = 0; index < m_CustomDict.GetSize(); ++index)
@@ -234,10 +235,12 @@ public:
 
 	void CheckScroll();
 	void CheckElement(MSHTML::IHTMLElementPtr elem, long uniqID);
-	void ResetTestDiagnostics() { m_testCheckElementCalls = 0; m_testVisitedParagraphs = 0; m_testCheckScrollCalls = 0; }
+	void ResetTestDiagnostics() { m_testCheckElementCalls = 0; m_testVisitedParagraphs = 0; m_testCheckScrollCalls = 0; m_testRecheckedParagraphs = 0; }
 	long GetTestCheckElementCalls() const { return m_testCheckElementCalls; }
 	long GetTestVisitedParagraphs() const { return m_testVisitedParagraphs; }
 	long GetTestCheckScrollCalls() const { return m_testCheckScrollCalls; }
+	long GetTestRecheckedParagraphs() const { return m_testRecheckedParagraphs; }
+	void ResetPageCacheForTest() { m_checkedPageParagraphs.clear(); }
 	size_t GetTestHighlightCount() const { return m_ElementHighlights.size(); }
 	size_t GetTestHighlightCount(long elementID) const { return m_ElementHighlights.count(elementID); }
 	size_t TestHighlightedWords(long elementID, LPCWSTR expectedWord);
@@ -281,6 +284,7 @@ public:
 	{
 		m_ChangeWords.Add(badWord);
 		m_ChangeWordsTo.Add(goodWord);
+		m_checkedPageParagraphs.clear();
 	}
 
 protected:
@@ -313,9 +317,14 @@ protected:
 	bool m_isRussianDocument = false;
 	std::map<std::wstring, bool> m_yoUsageCache;
 	std::set<std::wstring> m_yoCustomExceptions;
+	std::map<CString, SPELL_RESULT> m_dictionaryWordResults;
+	std::set<long> m_checkedPageParagraphs;
+	long m_checkedMarkupVersion = -1;
+	int m_checkedYoAppearance = -1;
 	long m_testCheckElementCalls;
 	long m_testVisitedParagraphs;
 	long m_testCheckScrollCalls;
+	long m_testRecheckedParagraphs = 0;
 	int m_prevY, m_codePage;
 	HWND m_frame;
 	SPELL_LANG m_Lang;

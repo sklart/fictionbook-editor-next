@@ -371,6 +371,7 @@ void CSpeller::AttachDocument(MSHTML::IHTMLDocumentPtr doc)
 
 	// clear previous marks
 	m_ElementHighlights.clear();
+	m_checkedPageParagraphs.clear();
 
 	// clear collected ID's
 	m_uniqIDs.clear();
@@ -424,6 +425,7 @@ void CSpeller::DetachDocument()
 	m_prevSelRange = nullptr; m_selRange = nullptr;
 	m_impStart = nullptr; m_impEnd = nullptr; m_undoSrv = nullptr;
 	m_ElementHighlights.clear(); m_uniqIDs.clear(); m_yoUsageCache.clear();
+	m_checkedPageParagraphs.clear(); m_dictionaryWordResults.clear();
 	m_IgnoreWords.RemoveAll(); m_ChangeWords.RemoveAll(); m_ChangeWordsTo.RemoveAll();
 	m_CurrentSpellWord.Empty();
 	if (m_menuSuggestions) m_menuSuggestions->RemoveAll();
@@ -435,6 +437,8 @@ void CSpeller::DetachDocument()
 
 void CSpeller::SetDocumentLanguage()
 {
+	m_checkedPageParagraphs.clear();
+	m_dictionaryWordResults.clear();
 	m_yoUsageCache.clear();
 	m_Lang = LANG_NONE;
 	m_isRussianDocument = false;
@@ -607,6 +611,7 @@ void CSpeller::AddToDictionary()
 		// Match spell/suggest apostrophe preparation; Hunspell applies ICONV itself.
 		CStringA str = FbeEncodeDictionaryWord(FbePrepareDictionaryWord(word), m_codePage);
 		Hunspell_add(currDict, str);
+		m_dictionaryWordResults.clear();
 		// add to custom dictionary
 		m_CustomDict.Add(word);
 		m_yoUsageCache.clear();
@@ -627,6 +632,7 @@ void CSpeller::AddToDictionary(CString word)
 	// Keep the original spelling in the persisted list, but add the checked form.
 	CStringA str = FbeEncodeDictionaryWord(FbePrepareDictionaryWord(word), m_codePage);
 	Hunspell_add(currDict, str);
+	m_dictionaryWordResults.clear();
 	// add to custom dictionary
 	m_CustomDict.Add(word);
 	m_yoUsageCache.clear();
@@ -713,23 +719,29 @@ SPELL_RESULT CSpeller::SpellCheck(CString word)
 	// do spell check
 	if (currDict)
 	{
-		CString checkWord(word);
-
-		if (splitter->AlphaExceptions().Find(word[word.GetLength()-1]) > -1)
-			checkWord.Delete(word.GetLength()-1);
-
 		m_CurrentSpellWord = word;
-		checkWord = FbePrepareDictionaryWord(checkWord);
-		// remove accent
-		checkWord.Replace(L"\u0301", L"");
-		// Hunspell's Russian dictionary stores "ё" as "е".
-		if (currDict == m_Dictionaries[LANG_RU].handle) checkWord.Replace(L"\u0451", L"\u0435");
-
-		// encode string to the dictionary encoding 
-		CStringA str = FbeEncodeDictionaryWord(checkWord, m_codePage);
-
-		try { spellResult = (SPELL_RESULT) Hunspell_spell(currDict, str);  }
-		catch(...) { spellResult = SPELL_OK; }
+		const bool cacheable = word.GetLength() <= 64;
+		const auto found = cacheable ? m_dictionaryWordResults.find(word) : m_dictionaryWordResults.end();
+		if (found != m_dictionaryWordResults.end()) {
+			spellResult = found->second;
+		} else {
+			CString checkWord(word);
+			if (splitter->AlphaExceptions().Find(word[word.GetLength()-1]) > -1)
+				checkWord.Delete(word.GetLength()-1);
+			checkWord = FbePrepareDictionaryWord(checkWord);
+			checkWord.Replace(L"\u0301", L"");
+			// Hunspell's Russian dictionary stores "ё" as "е".
+			if (currDict == m_Dictionaries[LANG_RU].handle) checkWord.Replace(L"\u0451", L"\u0435");
+			const CStringA encoded = FbeEncodeDictionaryWord(checkWord, m_codePage);
+			try {
+				spellResult = static_cast<SPELL_RESULT>(Hunspell_spell(currDict, encoded));
+				// Ignore and replacement lists apply below on every call.
+				if (cacheable) {
+					if (m_dictionaryWordResults.size() >= 2048) m_dictionaryWordResults.clear();
+					m_dictionaryWordResults.emplace(word, spellResult);
+				}
+			} catch (...) {}
+		}
 
 		if (spellResult != SPELL_OK)
 		{
@@ -840,6 +852,7 @@ void CSpeller::MarkWords(MSHTML::IHTMLElementPtr elem, long uniqID, CWords& word
 		if (join) runs.back().last = index;
 		else runs.push_back({ index, index, category });
 	}
+	if (runs.empty()) return;
 	MSHTML::IMarkupPointerPtr cursor, limit, start, end, last;
 	m_ims->CreateMarkupPointer(&cursor);
 	m_ims->CreateMarkupPointer(&limit);
@@ -920,6 +933,7 @@ size_t CSpeller::TestHighlightedWords(long elementID, LPCWSTR expectedWord)
 //
 void CSpeller::ClearAllMarks()
 {
+	m_checkedPageParagraphs.clear();
 	for (HIGHLIGHT itr : m_ElementHighlights)
 	{
 		m_ihrs->RemoveSegment(itr.second);
@@ -932,6 +946,7 @@ void CSpeller::ClearAllMarks()
 //
 void CSpeller::ClearMarks (int elemID)
 {
+	m_checkedPageParagraphs.erase(elemID);
 	HIGHLIGHTS::iterator itr, lastElement;
 
 	itr = m_ElementHighlights.find(elemID);
@@ -1051,18 +1066,27 @@ void CSpeller::CheckCurrentPage()
 	MSHTML::IHTMLDocument2Ptr versionDocument(m_doc2);
 	MSHTML::IMarkupContainer2Ptr versionMarkup(m_mkc);
 	const long versionBefore = versionMarkup ? versionMarkup->GetVersionNumber() : -1;
+	int yoAppearance = -1;
+	if (m_checkRussianYoUsage && m_isRussianDocument)
+		yoAppearance = ThemeManager::IsHighContrast() ? 2 : static_cast<int>(ThemeManager::IsDark());
+	if (versionBefore < 0 || versionBefore != m_checkedMarkupVersion || yoAppearance != m_checkedYoAppearance)
+		m_checkedPageParagraphs.clear();
+	m_checkedYoAppearance = yoAppearance;
+	wchar_t testMode[2] = {};
+	const bool collectDiagnostic = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 && testMode[0] == L'1';
 	std::pair< std::set<long>::iterator, bool > pr;
 	int currNum, numChanges = 0;
 	MSHTML::IHTMLElementPtr elem, endElem;
 
+	const long viewportHeight = m_scrollElement->clientHeight;
 	// lookup first element on page
-	for (int y=10; y<m_scrollElement->clientHeight; y+=10)
+	for (int y=10; y<viewportHeight; y+=10)
 	{
 		elem = GetParagraphContainer(m_doc2->elementFromPoint(63, y));
 		if (elem) break;
 	}
 	// lookup last element on page
-	for (int y=m_scrollElement->clientHeight; y>10; y-=10)
+	for (int y=viewportHeight; y>10; y-=10)
 	{
 		endElem = GetParagraphContainer(m_doc2->elementFromPoint(63, y));
 		if (endElem) break;
@@ -1076,9 +1100,7 @@ void CSpeller::CheckCurrentPage()
 	const int fallbackParagraphLimit = 96;
 	for (int checked = 0; elem && (endElem || checked < fallbackParagraphLimit); ++checked)
 	{
-		wchar_t testMode[2] = {};
-		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 && testMode[0] == L'1')
-			++m_testVisitedParagraphs;
+		if (collectDiagnostic) ++m_testVisitedParagraphs;
 		currNum = MSHTML::IHTMLUniqueNamePtr(elem)->uniqueNumber;
 		
 		// Getting uniqueNumber from IHTMLUniqueName interface changes
@@ -1087,13 +1109,18 @@ void CSpeller::CheckCurrentPage()
 		pr = m_uniqIDs.insert(currNum);
 		if (pr.second) numChanges++;
 
-		CString innerText(static_cast<LPCWSTR>(elem->innerText));
-		if(!innerText.IsEmpty())
-		{
-			// remove underline
+		if (m_checkedPageParagraphs.find(currNum) == m_checkedPageParagraphs.end()) {
+			if (collectDiagnostic) ++m_testRecheckedParagraphs;
+			CString innerText(static_cast<LPCWSTR>(elem->innerText));
 			ClearMarks(currNum);
-			splitter->Split(&innerText, &words);
-			MarkWords(elem, currNum, words, innerText);
+			if (!innerText.IsEmpty()) {
+				splitter->Split(&innerText, &words);
+				MarkWords(elem, currNum, words, innerText);
+			}
+			if (versionBefore >= 0) {
+				if (m_checkedPageParagraphs.size() >= 256) m_checkedPageParagraphs.clear();
+				m_checkedPageParagraphs.insert(currNum);
+			}
 		}
 
 		if (elem == endElem)
@@ -1101,11 +1128,16 @@ void CSpeller::CheckCurrentPage()
 		elem = GetNextParagraph(elem, m_fbw_body);
 	}
 	
-	if (numChanges && versionBefore >= 0 && versionMarkup && versionMarkup == m_mkc && versionDocument == m_doc2) {
+	if (versionBefore >= 0 && versionMarkup == m_mkc && versionDocument == m_doc2) {
 		const long versionAfter = versionMarkup->GetVersionNumber();
-		if (versionAfter >= versionBefore && versionAfter - versionBefore == numChanges)
-			AdvanceVersionNumber(versionDocument, versionBefore, versionAfter);
+		if (versionAfter >= versionBefore && versionAfter - versionBefore == numChanges) {
+			m_checkedMarkupVersion = versionAfter;
+			if (numChanges) AdvanceVersionNumber(versionDocument, versionBefore, versionAfter);
+			return;
+		}
 	}
+	m_checkedPageParagraphs.clear();
+	m_checkedMarkupVersion = -1;
 }
 
 //

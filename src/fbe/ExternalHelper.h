@@ -11,6 +11,7 @@
 #include "RuntimeLocalization.h"
 #include "XmlScriptApi.h"
 #include "scripts/BorrowedVariant.h"
+#include "source/SourceViewDiagnostics.h"
 #include "..\\common\\ModernFileDialog.h"
 
 inline bool IsDiagnosticFaultInjectionEnabled(const wchar_t* point)
@@ -117,6 +118,12 @@ public:
     CString safeMessage = StartupTrace::SanitizeLogText(message ? message : L"", 512);
 	if (safeCode == L"J410")
 		StartupTrace::CountXsltTemplateBuild();
+	if (safeCode == L"J582")
+		FbeSourceDiagnostics::TraceLargeTextMemory(L"SM110");
+	else if (safeCode == L"J590")
+		FbeSourceDiagnostics::TraceLargeTextMemory(L"SM111");
+	else if (safeCode == L"J591")
+		FbeSourceDiagnostics::TraceLargeTextMemory(L"SM112");
     StartupTrace::ScriptEvent(safeCode, safeMessage);
     return S_OK;
   }

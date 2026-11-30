@@ -1,6 +1,7 @@
 #pragma once
 
 #include "RecoveryStore.h"
+#include <memory>
 
 namespace FB { class Doc; }
 
@@ -13,20 +14,28 @@ struct RestoreCandidate
 	bool archiveBacked;
 };
 
+enum class BackgroundResult { Idle, Pending, Saved, Failed, Discarded };
+
 class RecoveryService
 {
 public:
 	RecoveryService();
+	~RecoveryService();
 	bool Save(FB::Doc* document, bool documentChanged, bool sourceActive, bool sourceXmlInvalid,
 		const char* sourceText, size_t sourceTextLength, const DocumentLocation& location);
+	bool BeginBackground(FB::Doc& document, const DocumentLocation& location);
+	BackgroundResult FinishBackground(bool applicable, const DocumentLocation& currentLocation);
 	void DeleteIfWritten();
 	bool GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const;
 	void CompleteRestore();
 	CString SnapshotPath() const;
 
 private:
+	struct BackgroundSave;
+	bool FinishWrittenSnapshot(const DocumentLocation& location, const CString* preparedDigest = nullptr);
 	bool SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength) const;
 	RecoveryStore m_store;
 	bool m_written;
+	std::unique_ptr<BackgroundSave> m_background;
 };
 }

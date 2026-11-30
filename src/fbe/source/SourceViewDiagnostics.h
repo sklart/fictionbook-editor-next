@@ -31,7 +31,9 @@ struct ProcessMemorySnapshot
 	SIZE_T workingSetBytes;
 	SIZE_T committedBytes;
 	SIZE_T reservedBytes;
+	SIZE_T largestFreeRegionBytes;
 };
 
 ProcessMemorySnapshot GetProcessMemorySnapshot();
+void TraceLargeTextMemory(const wchar_t* stage);
 }

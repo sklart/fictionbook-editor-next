@@ -1082,10 +1082,29 @@
 		const HTREEITEM current = tree.CurrentStructureItem();
 		const bool currentInsideSelection = cursorElement && current != NULL &&
 			(tree.GetItemState(current, TVIS_SELECTED) & TVIS_SELECTED) && countSelectedVisible() == visibleCount;
-		const bool passed = hasItems && multiSelectPreserved && removeOne && selectAll && currentInsideSelection;
+		bool branchIndex = false;
+		if (hasItems && currentInsideSelection) {
+			MSHTML::IHTMLElementPtr branch(reinterpret_cast<MSHTML::IHTMLElement*>(tree.GetItemData(second)));
+			MSHTML::IHTMLDocument2Ptr html = m_doc->m_body.Document();
+			MSHTML::IHTMLDocument3Ptr document(html);
+			const auto oldCount = tree.GetCount();
+			const auto oldFallbacks = tree.StructureLinearFallbackCount();
+			CheckError(branch->insertAdjacentHTML(L"beforeEnd", L"<div class='section' id='tree-index-probe'><p>Nested</p></div>"));
+			MSHTML::IHTMLElementPtr nested = document->getElementById(L"tree-index-probe");
+			m_document_tree.UpdateDocumentStructure(html, MSHTML::IHTMLDOMNodePtr(branch));
+			m_document_tree.HighlightItemAtPos(nested);
+			const bool inserted = nested && tree.CurrentStructureItem() == tree.GetChildItem(second) &&
+				tree.GetCount() == oldCount + 1;
+			if (nested) MSHTML::IHTMLDOMNodePtr(nested)->removeNode(VARIANT_TRUE);
+			m_document_tree.UpdateDocumentStructure(html, MSHTML::IHTMLDOMNodePtr(branch));
+			m_document_tree.HighlightItemAtPos(element);
+			branchIndex = inserted && tree.GetCount() == oldCount && tree.CurrentStructureItem() == current &&
+				tree.StructureLinearFallbackCount() == oldFallbacks && countSelectedVisible() == visibleCount;
+		}
+		const bool passed = hasItems && multiSelectPreserved && removeOne && selectAll && currentInsideSelection && branchIndex;
 		CStringA report;
-		report.Format("multi=%d\nremove_one=%d\nselect_all=%d\ncurrent_in_selection=%d\ncurrent=%d\nelement=%d\ncursor=%d\nresult=%s\n",
-			multiSelectPreserved, removeOne, selectAll, currentInsideSelection, current != NULL, element != NULL, cursorElement != NULL, passed ? "pass" : "fail");
+		report.Format("multi=%d\nremove_one=%d\nselect_all=%d\ncurrent_in_selection=%d\nbranch_index=%d\ncurrent=%d\nelement=%d\ncursor=%d\nresult=%s\n",
+			multiSelectPreserved, removeOne, selectAll, currentInsideSelection, branchIndex, current != NULL, element != NULL, cursorElement != NULL, passed ? "pass" : "fail");
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
 	}
@@ -2468,15 +2487,57 @@
 		MSHTML::IHTMLElementCollectionPtr paragraphs(body ? MSHTML::IHTMLElement2Ptr(body)->getElementsByTagName(L"P") : NULL);
 		MSHTML::IHTMLElementPtr paragraph(paragraphs && paragraphs->length ? paragraphs->item(_variant_t(0L), _variant_t()) : NULL);
 		const CString original = paragraph ? CString(static_cast<LPCWSTR>(paragraph->innerText)) : CString();
+		m_Speller->ClearAllMarks();
+		m_Speller->ResetTestDiagnostics();
+		m_Speller->CheckCurrentPage();
+		const long initiallyChecked = m_Speller->GetTestRecheckedParagraphs();
+		const size_t initialMarks = m_Speller->GetTestHighlightCount();
+		m_Speller->ResetTestDiagnostics();
+		m_Speller->CheckCurrentPage();
+		const bool reused = initiallyChecked > 0 && m_Speller->GetTestVisitedParagraphs() > 0 &&
+			m_Speller->GetTestRecheckedParagraphs() == 0 && m_Speller->GetTestHighlightCount() == initialMarks &&
+			!m_doc->DocChanged();
+		CStringA cacheTimings;
+		MSHTML::IHTMLWindow2Ptr scrollWindow(m_doc->m_body.Document()->parentWindow);
+		LARGE_INTEGER frequency = {};
+		if (scrollWindow && ::QueryPerformanceFrequency(&frequency)) {
+			auto measureReturnToPage = [&](bool cached) {
+				scrollWindow->scrollTo(0, 0);
+				m_Speller->CheckCurrentPage();
+				scrollWindow->scrollTo(0, 600);
+				m_Speller->CheckCurrentPage();
+				scrollWindow->scrollTo(0, 0);
+				if (!cached) m_Speller->ResetPageCacheForTest();
+				LARGE_INTEGER before = {}, after = {};
+				::QueryPerformanceCounter(&before);
+				m_Speller->CheckCurrentPage();
+				::QueryPerformanceCounter(&after);
+				return (after.QuadPart - before.QuadPart) * 1000000 / frequency.QuadPart;
+			};
+			for (int repeat = 0; repeat < 6; ++repeat) {
+				const bool cachedFirst = repeat % 2 != 0;
+				const auto first = measureReturnToPage(cachedFirst);
+				const auto second = measureReturnToPage(!cachedFirst);
+				if (repeat != 0)
+					cacheTimings.AppendFormat("spell_uncached_us_%d\t%I64d\r\nspell_cached_us_%d\t%I64d\r\n",
+						repeat, cachedFirst ? second : first, repeat, cachedFirst ? first : second);
+			}
+		}
 		if (paragraph) paragraph->insertAdjacentText(L"beforeEnd", L" unsaved spelling test");
 		const bool dirtyBeforeSpell = m_doc->DocChanged();
+		m_Speller->ResetTestDiagnostics();
+		m_Speller->CheckCurrentPage();
+		const bool expiredAfterEdit = m_Speller->GetTestRecheckedParagraphs() > 0;
 		if (m_doc->m_body.Document()->parentWindow) m_doc->m_body.Document()->parentWindow->scrollTo(0, 10000);
 		m_Speller->CheckCurrentPage();
 		const bool dirtyPreserved = dirtyBeforeSpell && m_doc->DocChanged();
 		const bool contentPreserved = paragraph && CString(static_cast<LPCWSTR>(paragraph->innerText)) == original + L" unsaved spelling test";
 		CStringA report;
-		report.Format("spell_scroll_checks\t%ld\r\ncommand_state_updates\t%I64u\r\nselection_context_builds\t%I64u\r\ntoolbar_updates\t%I64u\r\nspell_dirty_preserved\t%d\r\nspell_content_preserved\t%d\r\n", scrollChecks, commandDelta, selectionDelta, toolbarDelta, dirtyPreserved, contentPreserved);
-		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close(); ::PostQuitMessage(written == static_cast<DWORD>(report.GetLength()) && dirtyPreserved && contentPreserved ? 0 : 1); return 0;
+		report.Format("spell_scroll_checks\t%ld\r\ncommand_state_updates\t%I64u\r\nselection_context_builds\t%I64u\r\ntoolbar_updates\t%I64u\r\nspell_dirty_preserved\t%d\r\nspell_content_preserved\t%d\r\nspell_cache_reused\t%d\r\nspell_cache_expired_after_edit\t%d\r\n",
+			scrollChecks, commandDelta, selectionDelta, toolbarDelta, dirtyPreserved, contentPreserved, reused, expiredAfterEdit);
+		report += cacheTimings;
+		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close();
+		::PostQuitMessage(written == static_cast<DWORD>(report.GetLength()) && dirtyPreserved && contentPreserved && reused && expiredAfterEdit ? 0 : 1); return 0;
 	}
 	if (IsFbeTestScenario(L"clipboard-fallback"))
 	{

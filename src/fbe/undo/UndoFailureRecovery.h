@@ -14,7 +14,8 @@ inline HRESULT Inject(LPCWSTR point) {
     ::SetEnvironmentVariableW(L"FBE_NEXT_UNDO_FAILURE", nullptr);
     return E_FAIL; // one failing call; compensation can run
 }
-inline unsigned long long DocumentState(MSHTML::IHTMLDocument2Ptr document) {
+inline unsigned long long DocumentState(MSHTML::IHTMLDocument2Ptr document,
+    MSHTML::IHTMLDOMNodePtr bodyBranches = nullptr) {
     unsigned long long hash = 14695981039346656037ULL;
     auto bytes = [&](const void* data, size_t size) {
         const BYTE* first = static_cast<const BYTE*>(data);
@@ -24,17 +25,84 @@ inline unsigned long long DocumentState(MSHTML::IHTMLDocument2Ptr document) {
     // MSHTML may materialize the default OPTION selection while rebuilding
     // cover lists. That flag is not book content; current SELECT values are
     // compared separately below, including explicit cover references.
-    CString markup(static_cast<LPCWSTR>(document->body->outerHTML));
-    markup.Replace(L"<OPTION selected ", L"<OPTION ");
-    markup.Replace(L"<OPTION selected>", L"<OPTION>");
-    string(_bstr_t(markup));
-    MSHTML::IHTMLElementCollectionPtr all(document->all);
-    for (long i = 0; i < all->length; ++i) {
-        IDispatchPtr element(all->item(i));
-        CComQIPtr<MSHTML::IHTMLInputElement> input(element);
-        CComQIPtr<MSHTML::IHTMLSelectElement> select(element);
-        if (input) string(input->value);
-        if (select) string(select->value);
+    auto appendMarkup = [&](const MSHTML::IHTMLElementPtr& element) {
+        CComBSTR markup;
+        CheckError(element->get_outerHTML(&markup));
+        if (markup) {
+            // Compact the caller-owned BSTR without allocating a second book.
+            auto stripOptionSelection = [&](LPCWSTR pattern) {
+                wchar_t* output = markup.m_str;
+                const wchar_t* input = output;
+                for (const wchar_t* match = wcsstr(input, pattern); match; match = wcsstr(input, pattern)) {
+                    const size_t keep = match - input + _countof(L"<OPTION") - 1;
+                    if (output != input) wmemmove(output, input, keep);
+                    output += keep;
+                    input = match + _countof(L"<OPTION selected") - 1;
+                }
+                if (output != input) wmemmove(output, input, wcslen(input) + 1);
+            };
+            stripOptionSelection(L"<OPTION selected ");
+            stripOptionSelection(L"<OPTION selected>");
+            bytes(markup.m_str, wcslen(markup.m_str) * sizeof(wchar_t));
+        }
+        const BYTE end = 0;
+        bytes(&end, 1);
+    };
+    const MSHTML::IHTMLElementPtr body(document->body);
+    if (bodyBranches) {
+        const MSHTML::IHTMLDOMNodePtr root(body);
+        auto appendBranch = [&](auto&& visit, const MSHTML::IHTMLDOMNodePtr& node, bool expandBody) -> void {
+            const long type = node->nodeType;
+            bytes(&type, sizeof(type));
+            if (type != 1) {
+                string(node->nodeName);
+                const _variant_t value(node->nodeValue);
+                if (value.vt == VT_BSTR) string(_bstr_t(value));
+                return;
+            }
+            const MSHTML::IHTMLElementPtr element(node);
+            const _bstr_t name(expandBody ? element->className : _bstr_t());
+            const auto* className = static_cast<LPCWSTR>(name);
+            const bool split = node == root || node == bodyBranches ||
+                (className && wcscmp(className, L"body") == 0);
+            bytes(&split, sizeof(split));
+            if (split) {
+                // Keep the container's serialized attributes and each child
+                // in order, while bounding temporary markup to one branch.
+                appendMarkup(MSHTML::IHTMLElementPtr(node->cloneNode(VARIANT_FALSE)));
+                for (MSHTML::IHTMLDOMNodePtr child(node->firstChild); child; child = child->nextSibling)
+                    visit(visit, child, node == bodyBranches);
+                const long end = 0;
+                bytes(&end, sizeof(end));
+            } else appendMarkup(element);
+        };
+        appendBranch(appendBranch, root, false);
+    } else appendMarkup(body);
+    const MSHTML::IHTMLElementCollectionPtr all(document->all);
+    if (bodyBranches) {
+        // The markup snapshot already captures the position and kind of every
+        // control. Read current values in tag order without enumerating text
+        // and formatting elements in the live document collection.
+        const MSHTML::IHTMLDocument3Ptr document3(document);
+        const auto inputs = document3->getElementsByTagName(L"INPUT");
+        const auto selects = document3->getElementsByTagName(L"SELECT");
+        const long inputCount = inputs->length;
+        const long selectCount = selects->length;
+        bytes(&inputCount, sizeof(inputCount));
+        for (long i = 0; i < inputCount; ++i)
+            string(MSHTML::IHTMLInputElementPtr(inputs->item(i))->value);
+        bytes(&selectCount, sizeof(selectCount));
+        for (long i = 0; i < selectCount; ++i)
+            string(MSHTML::IHTMLSelectElementPtr(selects->item(i))->value);
+    } else {
+        const long count = all->length;
+        for (long i = 0; i < count; ++i) {
+            IDispatchPtr element(all->item(i));
+            CComQIPtr<MSHTML::IHTMLInputElement> input(element);
+            CComQIPtr<MSHTML::IHTMLSelectElement> select(element);
+            if (input) string(input->value);
+            if (select) string(select->value);
+        }
     }
     MSHTML::IHTMLElementPtr binary(document->all->item(L"binobj"));
     MSHTML::IHTMLElementCollectionPtr nodes(MSHTML::IHTMLElement2Ptr(binary)->getElementsByTagName(L"DIV"));

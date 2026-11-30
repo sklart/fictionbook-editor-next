@@ -24,7 +24,12 @@ try {
     $invokeNormalizer = {
         $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList @('--portable', '-b', $report, $fixture) -PassThru
         $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario 'visual-dom-normalizer' -Report $report -TimeoutSeconds $TimeoutSeconds
-        if($exitCode -ne 0) { throw "FBE normalizer scenario failed: exit $exitCode." }
+        if($exitCode -ne 0) {
+            $details = if (Test-Path -LiteralPath $report -PathType Leaf) {
+                Get-Content -LiteralPath $report -Raw
+            } else { '<report missing>' }
+            throw "FBE normalizer scenario failed: exit $exitCode.`n$details"
+        }
     }
     try {
         $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = 'visual-dom-normalizer'; $env:FBE_NEXT_TEST_SKIP_CLIPBOARD = if($SkipClipboard) { '1' } else { $null }

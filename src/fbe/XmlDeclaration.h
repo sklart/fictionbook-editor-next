@@ -2,6 +2,7 @@
 
 #include <cwctype>
 #include <string>
+#include <string_view>
 
 struct FbeXmlDeclarationRange
 {
@@ -9,7 +10,7 @@ struct FbeXmlDeclarationRange
 	size_t end = std::wstring::npos;
 };
 
-inline bool FbeXmlDeclarationNameEquals(const std::wstring& name, const wchar_t* expected)
+inline bool FbeXmlDeclarationNameEquals(std::wstring_view name, const wchar_t* expected)
 {
 	const size_t expectedLength = std::char_traits<wchar_t>::length(expected);
 	if(name.length() != expectedLength) return false;
@@ -21,7 +22,7 @@ inline bool FbeXmlDeclarationNameEquals(const std::wstring& name, const wchar_t*
 // XML declaration is permitted only before all document content.  A UTF-16
 // BOM is represented by U+FEFF after the Source editor has decoded its UTF-8
 // buffer, so retain it while looking for the declaration.
-inline bool FbeFindLeadingXmlDeclaration(const std::wstring& xml, FbeXmlDeclarationRange& result)
+inline bool FbeFindLeadingXmlDeclaration(std::wstring_view xml, FbeXmlDeclarationRange& result)
 {
 	result = FbeXmlDeclarationRange();
 	size_t start = !xml.empty() && xml[0] == L'\xFEFF' ? 1 : 0;
@@ -35,7 +36,7 @@ inline bool FbeFindLeadingXmlDeclaration(const std::wstring& xml, FbeXmlDeclarat
 	return true;
 }
 
-inline bool FbeFindXmlDeclarationAttribute(const std::wstring& xml, const FbeXmlDeclarationRange& declaration,
+inline bool FbeFindXmlDeclarationAttribute(std::wstring_view xml, const FbeXmlDeclarationRange& declaration,
 	const wchar_t* expectedName, size_t& valueStart, size_t& valueLength, size_t* attributeStart = NULL)
 {
 	valueStart = std::wstring::npos;
@@ -49,7 +50,7 @@ inline bool FbeFindXmlDeclarationAttribute(const std::wstring& xml, const FbeXml
 		const size_t nameStart = position;
 		while(position < declaration.end && (iswalnum(xml[position]) || xml[position] == L'_' || xml[position] == L'-')) ++position;
 		if(nameStart == position) return false;
-		const std::wstring name = xml.substr(nameStart, position - nameStart);
+		const std::wstring_view name = xml.substr(nameStart, position - nameStart);
 		while(position < declaration.end && iswspace(xml[position])) ++position;
 		if(position >= declaration.end || xml[position++] != L'=') return false;
 		while(position < declaration.end && iswspace(xml[position])) ++position;
@@ -71,7 +72,7 @@ inline bool FbeFindXmlDeclarationAttribute(const std::wstring& xml, const FbeXml
 	return false;
 }
 
-inline std::wstring FbeExtractXmlDeclarationEncoding(const std::wstring& xml)
+inline std::wstring FbeExtractXmlDeclarationEncoding(std::wstring_view xml)
 {
 	FbeXmlDeclarationRange declaration;
 	size_t valueStart = std::wstring::npos;
@@ -79,34 +80,44 @@ inline std::wstring FbeExtractXmlDeclarationEncoding(const std::wstring& xml)
 	if(!FbeFindLeadingXmlDeclaration(xml, declaration) ||
 		!FbeFindXmlDeclarationAttribute(xml, declaration, L"encoding", valueStart, valueLength) || valueLength == 0)
 		return std::wstring();
-	return xml.substr(valueStart, valueLength);
+	return std::wstring(xml.substr(valueStart, valueLength));
 }
 
-inline std::wstring FbeSetXmlDeclarationEncoding(const std::wstring& xml, const std::wstring& encoding)
+struct FbeXmlDeclarationEncodingEdit
 {
-	if(encoding.empty()) return xml;
+	size_t offset = 0;
+	size_t length = 0;
+	std::wstring replacement;
+};
+
+inline FbeXmlDeclarationEncodingEdit FbeXmlDeclarationEncodingChange(
+	std::wstring_view xml, const std::wstring& encoding)
+{
+	if(encoding.empty()) return {};
 	FbeXmlDeclarationRange declaration;
 	if(FbeFindLeadingXmlDeclaration(xml, declaration))
 	{
 		size_t valueStart = std::wstring::npos;
 		size_t valueLength = 0;
 		if(FbeFindXmlDeclarationAttribute(xml, declaration, L"encoding", valueStart, valueLength))
-		{
-			std::wstring result(xml);
-			result.replace(valueStart, valueLength, encoding);
-			return result;
-		}
-		std::wstring result(xml);
+			return {valueStart, valueLength, encoding};
 		size_t standaloneStart = std::wstring::npos;
 		if(FbeFindXmlDeclarationAttribute(xml, declaration, L"standalone", valueStart, valueLength, &standaloneStart))
-			result.insert(standaloneStart, L"encoding=\"" + encoding + L"\" ");
-		else
-			result.insert(declaration.end, L" encoding=\"" + encoding + L"\"");
-		return result;
+			return {standaloneStart, 0, L"encoding=\"" + encoding + L"\" "};
+		return {declaration.end, 0, L" encoding=\"" + encoding + L"\""};
 	}
 
 	const size_t insertionPoint = !xml.empty() && xml[0] == L'\xFEFF' ? 1 : 0;
-	std::wstring result(xml);
-	result.insert(insertionPoint, L"<?xml version=\"1.0\" encoding=\"" + encoding + L"\"?>\r\n");
+	return {insertionPoint, 0, L"<?xml version=\"1.0\" encoding=\"" + encoding + L"\"?>\r\n"};
+}
+
+inline std::wstring FbeSetXmlDeclarationEncoding(std::wstring_view xml, const std::wstring& encoding)
+{
+	const auto edit = FbeXmlDeclarationEncodingChange(xml, encoding);
+	std::wstring result;
+	result.reserve(xml.size() - edit.length + edit.replacement.size());
+	result.append(xml.substr(0, edit.offset));
+	result.append(edit.replacement);
+	result.append(xml.substr(edit.offset + edit.length));
 	return result;
 }

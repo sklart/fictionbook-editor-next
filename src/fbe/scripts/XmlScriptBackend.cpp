@@ -245,7 +245,7 @@ XmlScriptDiagnostic XmlScriptBackend::ValidateCurrentDocument() const
 		CComBSTR source;
 		if (m_sourceIsActive()) {
 			SourceDocumentText current;
-			if (SourceDocumentTransfer::ReadSourceText(m_source, current) != SourceTransitionResult::Success) {
+			if (SourceDocumentTransfer::ReadSourceText(m_source, current, SourceTextFormat::TextWithUtf8) != SourceTransitionResult::Success) {
 				diagnostic.error = E_FAIL; return diagnostic;
 			}
 			if (current.utf8.size() > 1 && !::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, current.utf8.data(), static_cast<int>(current.utf8.size() - 1), NULL, 0)) {

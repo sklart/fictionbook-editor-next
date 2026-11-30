@@ -8,7 +8,10 @@
 #include "../FBDoc.h"
 #include "Scintilla.h"
 #include "../view/EditorSelectionState.h"
+#include "../testing/RuntimeTestScenarioMode.h"
+#include <algorithm>
 #include <memory>
+#include <optional>
 #include "../binary/BinaryMemoryAttribution.h"
 
 SourceViewSession::SourceViewSession(SourceEditorControl& source, FB::Doc*& document,
@@ -48,12 +51,32 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 	m_documentChanged = false;
 	m_lastApplyResult = SourceDocumentApplyResult();
 	m_selection.BodySource().sourceToBodyTransferred = false;
+	const bool sourceChanged = m_source.SendMessage(SCI_GETMODIFY) != 0;
+	constexpr sptr_t largeSourceBytes = 32 * 1024 * 1024;
+	const bool largeEditedSource = sourceChanged &&
+		(m_source.SendMessage(SCI_GETLENGTH) >= largeSourceBytes ||
+			RuntimeTests::IsScenario(L"body-source-transition-runtime"));
+	if (sourceChanged) {
+		// The cached serialization describes the old source. Release it
+		// before reading the edited buffer and building the candidate DOM.
+		m_serializedSourceCache = SourceSerializedTextCache();
+		if (largeEditedSource) m_savedXml = nullptr;
+	}
 	SourceDocumentText sourceDocument;
-	if(SourceDocumentTransfer::ReadSourceText(m_source, sourceDocument) != SourceTransitionResult::Success)
+	const auto format = sourceChanged || !m_savedXml ? SourceTextFormat::XmlInput : SourceTextFormat::Text;
+	if(SourceDocumentTransfer::ReadSourceText(m_source, sourceDocument, format) != SourceTransitionResult::Success)
 		return EditorSourceOperationResult::Failed;
+	std::optional<SourceBodySelection> prepared;
+	if (largeEditedSource) {
+		try { prepared = m_selectionMapper.PrepareSourceSelection(sourceDocument); }
+		catch (const std::bad_alloc&) {
+			// If the selection index cannot be built yet, retain the buffer
+			// and map it after the visual transition, as for smaller files.
+		}
+	}
 	m_lastApplyResult = SourceDocumentTransfer::ApplySourceDocument(
-		*m_document, sourceDocument, m_source.SendMessage(SCI_GETMODIFY) != 0,
-		m_savedXml, m_interfaceLanguage);
+		*m_document, sourceDocument, sourceChanged,
+		prepared.has_value(), m_savedXml, m_interfaceLanguage);
 	if(m_lastApplyResult.result == SourceTransitionResult::InvalidSource)
 		return EditorSourceOperationResult::InvalidSource;
 	if(m_lastApplyResult.result != SourceTransitionResult::Success)
@@ -62,7 +85,8 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 	// Clear ranges of the replaced HTML before mapping the new DOM. Clearing
 	// them in the frame afterwards discards the freshly restored Source caret.
 	if (m_documentChanged) m_selection.ClearHtmlRanges();
-	m_selectionMapper.MapSourceSelectionToBody(*m_document, m_savedXml, sourceDocument, m_selection);
+	if (!prepared) prepared = m_selectionMapper.PrepareSourceSelection(sourceDocument);
+	m_selectionMapper.MapSourceSelectionToBody(*m_document, m_savedXml, *prepared, m_selection);
 	// A replaced XML snapshot cannot hit the serialization cache on the next entry.
 	if (m_serializedSourceCache.xml != m_savedXml)
 		m_serializedSourceCache = SourceSerializedTextCache();
@@ -93,9 +117,17 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 	if(phaseProfiler) phaseProfiler->Mark("serialized source preparation");
 	if(m_document->DocRelChanged())
 	{
-		const DWORD byteCount = ::WideCharToMultiByte(CP_UTF8, 0, sourceText,
-			sourceText.GetLength(), NULL, 0, NULL, NULL);
+		const int length = sourceText.GetLength();
+		const int byteCount = length ? ::WideCharToMultiByte(CP_UTF8, 0, sourceText,
+			length, nullptr, 0, nullptr, nullptr) : 0;
+		if (length && !byteCount) return EditorSourceOperationResult::Failed;
+		wchar_t blockSetting[2] = {};
+		const bool blocks = RuntimeTests::IsScenario(L"large-text-workload") &&
+			::GetEnvironmentVariableW(L"FBE_PHASE_D_SOURCE_BLOCKS", blockSetting, _countof(blockSetting)) == 1 &&
+			blockSetting[0] == L'1';
+		constexpr int blockUnits = 256 * 1024;
 		if(phaseProfiler) phaseProfiler->Mark("UTF-8 size calculation");
+		m_source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
 		m_source.SendMessage(SCI_CLEARALL);
 		if(phaseProfiler) phaseProfiler->Mark("SCI_CLEARALL");
 		int lineCount = 1;
@@ -103,17 +135,34 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 			if (sourceText[index] == L'\n') ++lineCount;
 		m_source.SendMessage(SCI_ALLOCATELINES, lineCount);
 		if(phaseProfiler) phaseProfiler->Mark("line count estimation and SCI_ALLOCATELINES");
-		std::vector<char> buffer(byteCount);
+		if (blocks) m_source.SendMessage(SCI_ALLOCATE, byteCount);
+		std::vector<char> buffer(blocks ? (std::min)(byteCount, 3 * blockUnits) : byteCount);
 		FBE_C41_POINT("source_utf8_vector_live", static_cast<unsigned long long>(buffer.size()));
-		if(!buffer.empty())
+		FbeSourceDiagnostics::TraceLargeTextMemory(L"SM120");
+		const wchar_t* xml = sourceText;
+		for (int start = 0; start < length; )
 		{
-			::WideCharToMultiByte(CP_UTF8, 0, sourceText, sourceText.GetLength(),
-				buffer.data(), byteCount, NULL, NULL);
+			if (m_source.SendMessage(SCI_GETSTATUS) != SC_STATUS_OK) return EditorSourceOperationResult::Failed;
+			int end = blocks ? start + (std::min)(blockUnits, length - start) : length;
+			if (end < length)
+			{
+				const wchar_t before = xml[end - 1], after = xml[end];
+				const bool splitSurrogate = before >= 0xD800 && before <= 0xDBFF &&
+					after >= 0xDC00 && after <= 0xDFFF;
+				if (splitSurrogate || (before == L'\r' && after == L'\n')) --end;
+			}
+			const int written = ::WideCharToMultiByte(CP_UTF8, 0, xml + start, end - start,
+				buffer.data(), static_cast<int>(buffer.size()), nullptr, nullptr);
+			if (!written) return EditorSourceOperationResult::Failed;
 			if(phaseProfiler) phaseProfiler->Mark("UTF-16 to UTF-8 conversion");
-			m_source.SendMessage(SCI_APPENDTEXT, byteCount, reinterpret_cast<LPARAM>(buffer.data()));
+			m_source.SendMessage(SCI_APPENDTEXT, written, reinterpret_cast<LPARAM>(buffer.data()));
 			if(phaseProfiler) phaseProfiler->Mark("SCI_APPENDTEXT");
 			FBE_C41_POINT("source_scintilla_and_utf8_vector_live", static_cast<unsigned long long>(buffer.size()));
+			start = end;
 		}
+		FbeSourceDiagnostics::TraceLargeTextMemory(L"SM121");
+		if (m_source.SendMessage(SCI_GETSTATUS) != SC_STATUS_OK || m_source.SendMessage(SCI_GETLENGTH) != byteCount)
+			return EditorSourceOperationResult::Failed;
 	}
 	FBE_C41_POINT("source_utf8_vector_released", 0);
 	if (transferBodySelection)

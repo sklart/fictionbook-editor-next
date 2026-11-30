@@ -355,7 +355,7 @@ public:
 typedef CWinTraits<WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, 0>
 		  CFBEViewWinTraits;
 
-enum { FWD_SINK, BACK_SINK, RANGE_SINK };
+enum { FWD_SINK, BACK_SINK, RANGE_SINK, SEARCH_RANGE_SINK };
 
 class CFindDlgBase;
 class FRBase;
@@ -382,7 +382,8 @@ class CFBEView : public CWindowImpl<CFBEView, CAxWindow, CFBEViewWinTraits>, pub
 		 public IDispEventSimpleImpl<0, CFBEView, &DIID_HTMLDocumentEvents2>,
 		 public IDispEventSimpleImpl<1, CFBEView, &DIID_FBEHTMLElementEvents2>,
 		 public IDispEventSimpleImpl<0, CFBEView, &DIID_HTMLTextContainerEvents2>,
-		 public CHTMLChangeSink<CFBEView,RANGE_SINK>
+		 public CHTMLChangeSink<CFBEView,RANGE_SINK>,
+		 public CHTMLChangeSink<CFBEView,SEARCH_RANGE_SINK>
 {
 protected:
   typedef IDispEventSimpleImpl<0, CFBEView, &DIID_DWebBrowserEvents2> BrowserEvents;
@@ -392,6 +393,7 @@ protected:
   typedef CHTMLChangeSink<CFBEView,FWD_SINK>	  ForwardSink;
   typedef CHTMLChangeSink<CFBEView,BACK_SINK>	  BackwardSink;
   typedef CHTMLChangeSink<CFBEView,RANGE_SINK>	  RangeSink;
+  typedef CHTMLChangeSink<CFBEView,SEARCH_RANGE_SINK> SearchRangeSink;
 
   HWND			    m_frame;
   const CString		   *m_document_filename;
@@ -402,6 +404,7 @@ public:
   CString m_file_name, m_file_path;
   // changed by SeNS
   DWORD			    m_dirtyRangeCookie;
+  DWORD                     m_searchDirtyRangeCookie = 0;
   MSHTML::IMarkupServices2Ptr  m_mk_srv;
 
 protected:
@@ -531,7 +534,8 @@ protected:
 	bool DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart = false);
 	bool CanReuseDocumentSearch(const AU::Search::SearchQuery& query, std::uint64_t generation) const;
 	bool RebuildDocumentSearch(const AU::Search::SearchQuery& query, MSHTML::IHTMLTxtRangePtr selection, std::wstring* errorText = NULL, bool* expressionError = NULL);
-	void AdvanceSearchDocumentGeneration(bool refreshFindResultsPane = true);
+	void EnsureDesignSearchSnapshot(std::uint64_t generation);
+	void AdvanceSearchDocumentGeneration(bool refreshFindResultsPane = true, bool waitForDirtyRange = false);
 	std::uint64_t SearchDocumentGeneration() const { return m_design_search.Generation(); }
 	bool HasSavedSearchScope() const { return m_design_search.HasValidScope(m_fo.scope); }
 	void RefreshSearchHighlights();
@@ -874,6 +878,8 @@ public:
 	int ReplaceAllSearchCore(CString* errorText=NULL);
 	// Internal runtime regression setup; refuses use outside its named test.
 	bool ConfigureReplaceAllRuntimeTest(const CString& pattern, const CString& replacement, bool regexp);
+	bool PasteCapturedTextRuntimeTest(const CString& text);
+	std::size_t SearchSnapshotBuildCountForTest() const { return m_design_search.Coordinator().GetSnapshotBuildCountForTest(); }
 	int GlobalReplace(MSHTML::IHTMLElementPtr elem = NULL, CString cntTag = L"P");
 	int ToolWordsGlobalReplace(MSHTML::IHTMLElementPtr fbw_body, int* pIndex = NULL, int* globIndex = NULL, bool find = false, CString cntTag = L"P");
 
@@ -975,7 +981,7 @@ public:
   MSHTML::IHTMLElementPtr   SelectionsVAlignB(_bstr_t& valign);
 
   void                NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr dom);
-  void			    Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true);
+  void			    Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false);
   MSHTML::IHTMLDOMNodePtr ResolveNormalizationScope();
   void			    NormalizeScope(MSHTML::IHTMLDOMNodePtr dom);
   MSHTML::IHTMLDOMNodePtr   GetChangedNode();
@@ -1066,7 +1072,7 @@ public:
 
 private:
 	void ResetPendingDrop();
-	HRESULT NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true);
+	HRESULT NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks = true, bool preferBranches = false);
 	// added by SeNS
 	int m_startMatch, m_endMatch;
 };

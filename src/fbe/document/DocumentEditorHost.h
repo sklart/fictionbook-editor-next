@@ -40,7 +40,7 @@ public:
 	HRESULT SetExternalDispatch(IDispatchPtr dispatch);
 
 	void NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr node);
-	void Normalize(MSHTML::IHTMLDOMNodePtr node, bool normalizeLinks = true);
+	void Normalize(MSHTML::IHTMLDOMNodePtr node, bool normalizeLinks = true, bool preferBranches = false);
 	HRESULT AddImportedBinary(const BYTE* data, size_t size, const CString& logicalFileName,
 		const CString& mimeType);
 	MSHTML::IHTMLElementPtr SelectionStructCon();

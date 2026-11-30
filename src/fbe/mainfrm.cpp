@@ -107,6 +107,8 @@ static const UINT_PTR IMAGE_IMPORT_TEST_TIMER_ID = 0xFBF;
 static const UINT_PTR CARET_MARKER_TIMER_ID = 0xFC0;
 static const UINT RECOVERY_INTERVAL_MS = 2 * 60 * 1000;
 static const UINT RECOVERY_TYPING_DEBOUNCE_MS = 3 * 1000;
+static const UINT RECOVERY_MAX_TYPING_DEFERRAL_MS = 15 * 1000;
+static const UINT RECOVERY_BACKGROUND_POLL_MS = 100;
 static const UINT SCRIPT_TOOLBAR_BAND_ID_FIRST = 0x6000;
 static const UINT SCRIPT_TOOLBAR_BAND_ID_LAST = 0x6FFF;
 static SourceEditorConfig BuildSourceEditorConfig();
@@ -1605,7 +1607,7 @@ bool  CMainFrame::IsBandVisible(int id) {
   return (rbi.fStyle&RBBS_HIDDEN)==0;
 }
 
-void CMainFrame::AttachDocument(FB::Doc *doc)
+void CMainFrame::AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented)
 {
     if (!m_document_session.HasDocument()) { PresentClosedDocument(); return; }
     if (m_closed_document_ui) {
@@ -1622,6 +1624,7 @@ void CMainFrame::AttachDocument(FB::Doc *doc)
 		return;
 	}
     if (m_recoveryBinaryIdentity != doc->ClipboardIdentity()) {
+        m_recovery_typing_deadline = 0;
         m_recoveryBinarySnapshot.clear();
         m_recoveryBinaryIdentity = doc->ClipboardIdentity();
         m_recoveryBinaryValid = doc->CaptureRecoveryBinaries(m_recoveryBinarySnapshot);
@@ -1635,6 +1638,8 @@ void CMainFrame::AttachDocument(FB::Doc *doc)
 	UISetCheck(ID_VIEW_BODY, 1);
 	UISetCheck(ID_VIEW_DESC, 0);
 	UISetCheck(ID_VIEW_SOURCE, 0);
+	if (bodyAlreadyPresented)
+		m_splitter.SetSinglePaneMode(_Settings.ViewDocumentTree() ? SPLIT_PANE_NONE : SPLIT_PANE_RIGHT);
 	m_view.ActivateWnd(doc->m_body);
 	m_editor_view_state.Reset(EditorView::Body, EditorView::Description);
 	StartupTrace::SetActiveEditorMode(StartupTrace::EditorMode::Body);
@@ -1662,8 +1667,16 @@ void CMainFrame::AttachDocument(FB::Doc *doc)
 		m_Speller->SetCheckRussianYoUsage(_Settings.GetCheckRussianYoUsage());
 		m_Speller->SetHighlightMisspells(_Settings.GetHighlightMisspells());
 	} else if (m_Speller) m_Speller->SetEnabled(false);
-    ShowView(DESC);
-    ShowView(BODY);
+	if (bodyAlreadyPresented) {
+		// apiLoadFB2 has already shown Body. Toggling Description would lay
+		// out the entire visual document twice before the user can edit it.
+		m_view.FitPane(doc->m_body);
+		m_view.SetFocus();
+		ApplyEditorViewCommandUi(BODY, BODY);
+	} else {
+		ShowView(DESC);
+		ShowView(BODY);
+	}
 	m_view.ActivateWnd(doc->m_body);
 }
 
@@ -1901,7 +1914,7 @@ CMainFrame::FILE_OP_STATUS  CMainFrame::LoadFile(const wchar_t *initfilename, co
 	  return FAIL;
   }
 
-  AttachDocument(m_doc);
+  AttachDocument(m_doc, true);
   m_bad_xml = false;
   ResetStatusForDocument();
   return OK;
@@ -4514,7 +4527,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
   } else
     m_doc->SetFastMode(false);
 
-  AttachDocument(m_doc);
+  AttachDocument(m_doc, start_with_params);
 	StartupTrace::AppendTestStartupBreadcrumb("document-attached");
   StartupTrace::Event(L"mainframe", L"M140", L"document attached");
   UISetCheck(ID_VIEW_BODY,1);
@@ -4871,18 +4884,20 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
   return 0;
 }
 
+void CMainFrame::ReportRecoveryFailure()
+{
+    const CString message(FbeLoadRuntimeStringByKey(L"fbe.recovery.save_failed",
+        L"Recovery could not be updated. The previous recovery copy, if any, was preserved."));
+    ::SendMessage(m_hWnd, AU::WM_SETSTATUSTEXT, 0, reinterpret_cast<LPARAM>(message.GetString()));
+}
+
 bool CMainFrame::SaveRecoveryNow(bool forceBinary)
 {
 	// Detect binary-only edits even in forced shutdown paths; never copy a
     // complete Scintilla buffer for a clean document with unchanged binary.
     if (!m_doc) return true;
-    const auto reportRecoveryFailure = [&]() {
-        const CString message(FbeLoadRuntimeStringByKey(L"fbe.recovery.save_failed",
-            L"Recovery could not be updated. The previous recovery copy, if any, was preserved."));
-        ::SendMessage(m_hWnd, AU::WM_SETSTATUSTEXT, 0, reinterpret_cast<LPARAM>(static_cast<LPCWSTR>(message)));
-    };
     FB::Doc::RecoveryBinarySnapshot binaryBefore;
-    if (!m_doc->CaptureRecoveryBinaries(binaryBefore)) { reportRecoveryFailure(); return false; }
+    if (!m_doc->CaptureRecoveryBinaries(binaryBefore)) { ReportRecoveryFailure(); return false; }
     const GUID identityBefore = m_doc->ClipboardIdentity();
     const ULONGLONG generationBefore = m_recovery_generation;
     const bool binaryChanged = !m_recoveryBinaryValid || m_recoveryBinaryIdentity != identityBefore ||
@@ -4910,12 +4925,13 @@ bool CMainFrame::SaveRecoveryNow(bool forceBinary)
 	{
 		if (m_doc && m_doc->ClipboardIdentity() == identityBefore) {
             m_recovery_saved_generation = generationBefore;
+            m_recovery_typing_deadline = 0;
             m_recoveryBinarySnapshot.swap(binaryBefore);
             m_recoveryBinaryIdentity = identityBefore;
             m_recoveryBinaryValid = true;
         }
 		++g_recoveryDiagnostics.written;
-	} else reportRecoveryFailure();
+	} else ReportRecoveryFailure();
 	g_recoveryDiagnostics.Report();
 	return saved;
 }
@@ -4928,11 +4944,43 @@ void CMainFrame::MarkRecoveryDirty()
 
 bool CMainFrame::TryAutoRecovery()
 {
+    using FbeRecovery::BackgroundResult;
+    const bool applicable = m_doc && m_document_session.HasDocument() &&
+        m_doc->ClipboardIdentity() == m_backgroundRecoveryIdentity;
+    const auto background = m_recovery.FinishBackground(applicable, m_document_session.Location());
+    if (background == BackgroundResult::Pending) {
+        SetTimer(RECOVERY_TIMER_ID, RECOVERY_BACKGROUND_POLL_MS);
+        return true;
+    }
+    if (background == BackgroundResult::Saved) {
+        m_recovery_saved_generation = m_backgroundRecoveryGeneration;
+        m_recoveryBinarySnapshot.swap(m_backgroundRecoveryBinaries);
+        m_recoveryBinaryIdentity = m_backgroundRecoveryIdentity;
+        m_recoveryBinaryValid = true;
+        ++g_recoveryDiagnostics.written;
+        g_recoveryDiagnostics.Report();
+    }
+    m_backgroundRecoveryBinaries.clear();
+    m_backgroundRecoveryIdentity = GUID_NULL;
+    if (background == BackgroundResult::Saved || background == BackgroundResult::Failed) {
+        if (background == BackgroundResult::Failed) ReportRecoveryFailure();
+        const bool newerRevision = background == BackgroundResult::Saved &&
+            m_recovery_generation != m_recovery_saved_generation;
+        SetTimer(RECOVERY_TIMER_ID, newerRevision ? RECOVERY_TYPING_DEBOUNCE_MS : RECOVERY_INTERVAL_MS);
+        return background == BackgroundResult::Saved;
+    }
+    if (!m_doc || !m_document_session.HasDocument()) {
+        SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
+        return true;
+    }
     FB::Doc::RecoveryBinarySnapshot current;
-    const bool captured = m_doc && m_recoveryBinaryValid && m_recoveryBinaryIdentity == m_doc->ClipboardIdentity() && m_doc->CaptureRecoveryBinaries(current);
-    const bool binaryChanged = !captured || !FB::Doc::SameRecoveryBinaries(m_recoveryBinarySnapshot, current);
+    const bool captured = m_doc->CaptureRecoveryBinaries(current);
+    const bool binaryChanged = !captured || !m_recoveryBinaryValid ||
+        m_recoveryBinaryIdentity != m_doc->ClipboardIdentity() ||
+        !FB::Doc::SameRecoveryBinaries(m_recoveryBinarySnapshot, current);
 	if (!DocChanged() && !binaryChanged)
 	{
+		m_recovery_typing_deadline = 0;
 		++g_recoveryDiagnostics.skippedClean;
 		g_recoveryDiagnostics.Report();
 		SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
@@ -4940,21 +4988,44 @@ bool CMainFrame::TryAutoRecovery()
 	}
 	if (m_recovery_generation == m_recovery_saved_generation && !binaryChanged)
 	{
+		m_recovery_typing_deadline = 0;
 		SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
 		return true;
 	}
 	const DWORD sinceEdit = ::GetTickCount() - m_recovery_last_edit_tick;
 	if (m_recovery_last_edit_tick != 0 && sinceEdit < RECOVERY_TYPING_DEBOUNCE_MS)
 	{
-		++g_recoveryDiagnostics.deferredTyping;
-		g_recoveryDiagnostics.Report();
-		const UINT remaining = RECOVERY_TYPING_DEBOUNCE_MS - sinceEdit;
-		SetTimer(RECOVERY_TIMER_ID, (std::max)(1U, remaining));
-		return true;
+		const ULONGLONG now = ::GetTickCount64();
+		if (!m_recovery_typing_deadline)
+			m_recovery_typing_deadline = now + RECOVERY_MAX_TYPING_DEFERRAL_MS;
+		if (now < m_recovery_typing_deadline)
+		{
+			++g_recoveryDiagnostics.deferredTyping;
+			g_recoveryDiagnostics.Report();
+			const UINT debounceRemaining = RECOVERY_TYPING_DEBOUNCE_MS - sinceEdit;
+			const UINT remaining = (std::min)(debounceRemaining, static_cast<UINT>(m_recovery_typing_deadline - now));
+			SetTimer(RECOVERY_TIMER_ID, (std::max)(1U, remaining));
+			return true;
+		}
 	}
-	const bool saved = SaveRecoveryNow(binaryChanged);
-	SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
-	return saved;
+	m_recovery_typing_deadline = 0;
+	if (IsSourceActive() || m_bad_xml) {
+		const bool saved = SaveRecoveryNow(binaryChanged);
+		SetTimer(RECOVERY_TIMER_ID, RECOVERY_INTERVAL_MS);
+		return saved;
+	}
+	++g_recoveryDiagnostics.attempts;
+	const GUID identity = m_doc->ClipboardIdentity();
+	const ULONGLONG generation = m_recovery_generation;
+	const bool started = captured && m_recovery.BeginBackground(*m_doc, m_document_session.Location());
+	if (started) {
+		m_backgroundRecoveryBinaries.swap(current);
+		m_backgroundRecoveryIdentity = identity;
+		m_backgroundRecoveryGeneration = generation;
+	} else ReportRecoveryFailure();
+	g_recoveryDiagnostics.Report();
+	SetTimer(RECOVERY_TIMER_ID, started ? RECOVERY_BACKGROUND_POLL_MS : RECOVERY_INTERVAL_MS);
+	return started;
 }
 void CMainFrame::TryRestoreRecovery()
 {

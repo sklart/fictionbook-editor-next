@@ -113,8 +113,6 @@ function Run() {
 // Курсив;  Жирность;  Жирный курсив
  var reEm = new RegExp("<EM>","g");
  var reSt = new RegExp("<STRONG>","g");
- var mEm = [];
- var mStr = [];    //  Два массива, необходимые для определения жирного курсива
  var count_Em = 0;
  var count_St = 0;
  var count_EmSt = 0;
@@ -256,26 +254,58 @@ function Run() {
  var ptr;  // Элемент: <p>
 
 
+ function MatchCount(text, pattern) {
+   var matches = text.match(pattern);
+   return matches ? matches.length : 0;
+ }
+
+ function CountInlineFormatting(paragraph) {
+   // Обход не создаёт коллекции MSHTML для каждого абзаца.
+   var following = [];
+   var child = paragraph.firstChild;
+   while (child) {
+     if (child.nodeType == 1) {
+       if (child.tagName == "EM") {
+         count_Em++;
+         count_EmSt += MatchCount(child.innerHTML, reSt);
+       } else if (child.tagName == "STRONG") {
+         count_St++;
+         count_EmSt += MatchCount(child.innerHTML, reEm);
+       }
+     }
+     var next = child.nextSibling;
+     var nested = child.firstChild;
+     if (nested) {
+       if (next) following.push(next);
+       child = nested;
+     } else {
+       child = next || following.pop();
+     }
+   }
+ }
+
  function HandleP(ptr, tip) {
 
+   var parentClass = ptr.parentNode.className;
+   var paragraphClass = ptr.className;
    s=ptr.innerHTML;
    sct=ptr.innerText;
 
 
 // Поиск и подсчет внешнего форматирования
 
-   Ttl_=(ptr.parentNode.className=="title");         //   Заголовки
-   subt_ = (ptr.className=="subtitle");         //   Подзаголовки
-   poem_=(ptr.parentNode.className=="stanza")         //   Стихи
-   epig_=(ptr.parentNode.className=="epigraph")         //   Эпиграф
-   textAuthor_ = (ptr.className=="text-author");         //   Автор текста
+   Ttl_=(parentClass=="title");         //   Заголовки
+   subt_ = (paragraphClass=="subtitle");         //   Подзаголовки
+   poem_=(parentClass=="stanza")         //   Стихи
+   epig_=(parentClass=="epigraph")         //   Эпиграф
+   textAuthor_ = (paragraphClass=="text-author");         //   Автор текста
 
    if (subt_) {
            count_subt_p[tip]++;
            if (ptr.nextSibling == null  ||  ptr.nextSibling != null  &&  ptr.nextSibling.className != "subtitle")  count_subt[tip]++ }
 
    if (textAuthor_) {
-           switch (ptr.parentNode.className) {
+           switch (parentClass) {
                    case "poem":  {
                            count_tAutPoem_p[tip]++;
                            if (ptr.nextSibling == null  ||  ptr.nextSibling != null  &&  ptr.nextSibling.className != "text-author")  count_tAutPoem[tip]++;
@@ -294,7 +324,7 @@ function Run() {
                            break }
                    }    }
 
-   if (!subt_  &&  !textAuthor_  &&  ptr.parentNode.className=="section")    count_txt[tip]++;         //   Обычный текст
+   if (!subt_  &&  !textAuthor_  &&  parentClass=="section")    count_txt[tip]++;         //   Обычный текст
 
 
 // Поиск и подсчет пустых строк
@@ -308,7 +338,7 @@ function Run() {
            }
 
    count_littera+=sct.length;         //   Все символы
-   if (sct.search(reWord)!=-1)    count_Word+=sct.match(reWord).length;        //   Все слова
+   count_Word += MatchCount(sct, reWord);        //   Все слова
 
 
    if (divUp.search(/h/)!=-1)  return;   //  Выход из функции если это раздел истории
@@ -318,54 +348,44 @@ function Run() {
 
    if (s.search("<")!=-1)  {
 
-           mEm = ptr.getElementsByTagName("EM");
-           count_Em += mEm.length;                                                     // Курсив
-           for  (j=0; j<mEm.length; j++)
-                   if (mEm[j].innerHTML.search(reSt)!=-1)
-                           count_EmSt += mEm[j].innerHTML.match(reSt).length;      // Жирный курсив
+           CountInlineFormatting(ptr);
 
-           mStr = ptr.getElementsByTagName("STRONG");
-           count_St += mStr.length;                                                           // Жирность
-           for  (j=0; j<mStr.length; j++)
-                   if (mStr[j].innerHTML.search(reEm)!=-1)
-                           count_EmSt += mStr[j].innerHTML.match(reEm).length;      // Жирный курсив
-
-           if (s.search(reA10)!=-1)    count_A10+=s.match(reA10).length;      // Верхний индекс
-           if (s.search(reA11)!=-1)    count_A11+=s.match(reA11).length;      // Нижний индекс
-           if (s.search(reA12)!=-1)    count_A12+=s.match(reA12).length;      // Зачеркивание
-           if (s.search(reA13)!=-1)    count_A13+=s.match(reA13).length;      // Код
-           if (s.search(reA14)!=-1)    count_A14+=s.match(reA14).length;      // Стиль
-           if (s.search(reNot)!=-1)    count_Not+=s.match(reNot).length;      // Сноски на примечания
-           if (s.search(reCom)!=-1)    count_Com+=s.match(reCom).length;      // Сноски на комментарии
-           if (s.search(reA15)!=-1)    count_A15+=s.match(reA15).length;      // Ссылка
+           count_A10 += MatchCount(s, reA10);      // Верхний индекс
+           count_A11 += MatchCount(s, reA11);      // Нижний индекс
+           count_A12 += MatchCount(s, reA12);      // Зачеркивание
+           count_A13 += MatchCount(s, reA13);      // Код
+           count_A14 += MatchCount(s, reA14);      // Стиль
+           count_Not += MatchCount(s, reNot);      // Сноски на примечания
+           count_Com += MatchCount(s, reCom);      // Сноски на комментарии
+           count_A15 += MatchCount(s, reA15);      // Ссылка
            }
 
-   if (sct.search(reA41)!=-1)    count_A41+=sct.match(reA41).length;        //   «
-   if (sct.search(reA42)!=-1)    count_A42+=sct.match(reA42).length;        //   »
-   if (sct.search(reA43)!=-1)    count_A43+=sct.match(reA43).length;        //   „  (левая)
-   if (sct.search(reA44)!=-1)    count_A44+=sct.match(reA44).length;         //  “  (правая)
-   if (sct.search(reA45)!=-1)    count_A45+=sct.match(reA45).length;         //  "
+   count_A41 += MatchCount(sct, reA41);        //   «
+   count_A42 += MatchCount(sct, reA42);        //   »
+   count_A43 += MatchCount(sct, reA43);        //   „  (левая)
+   count_A44 += MatchCount(sct, reA44);         //  “  (правая)
+   count_A45 += MatchCount(sct, reA45);         //  "
 
 
-   if (sct.search(reA80)!=-1)    count_A80+=sct.match(reA80).length;        // Выделение разрядкой
-   if (sct.search(reA81)!=-1)    count_A81+=sct.match(reA81).length;        // Латиница в кириллице
+   count_A80 += MatchCount(sct, reA80);        // Выделение разрядкой
+   count_A81 += MatchCount(sct, reA81);        // Латиница в кириллице
    if (!subt_ && !Ttl_) if (sct.search(reA83)!=-1)    count_A83++;         // *  в начале строки
 
    A30_= (sct.search(reA30)!=-1);         //   [
    A32_= (sct.search(reA32)!=-1);         //   Фигурная скобка
 
    if (A30_)  if (sct.search(reA91)!=-1)    count_A91+=sct.match(reA91).length         // [ + буква
-   if (A32_)  if (sct.search(reA92)!=-1)    count_A92+=sct.match(reA92).length;         // Фигурная скобка + буква
+   if (A32_)  count_A92 += MatchCount(sct, reA92);         // Фигурная скобка + буква
 
    if (A30_) if (sct.search(reA93)!=-1)  {
            count_A93+=sct.match(reA93).length;         // [число]
-           if (s.search(reA93a)!=-1)    count_A93a+=s.match(reA93a).length;    }         // [число]  в теге сноски
+           count_A93a += MatchCount(s, reA93a);    }         // [число]  в теге сноски
    if (A32_) if (sct.search(reA94)!=-1)  {
            count_A94+=sct.match(reA94).length;         // {число}
-           if (s.search(reA94a)!=-1)    count_A94a+=s.match(reA94a).length;    }         // {число}  в теге сноски
+           count_A94a += MatchCount(s, reA94a);    }         // {число}  в теге сноски
 
-   if (s.search(reA95)!=-1)    count_A95+=s.match(reA95).length;         // Большие числа
-   if (sct.search(reA96)!=-1)    count_A96+=sct.match(reA96).length;         // Строчная бука + число
+   count_A95 += MatchCount(s, reA95);         // Большие числа
+   count_A96 += MatchCount(sct, reA96);         // Строчная бука + число
    if (!poem_  &&  sct.search(reA97)!=-1)    count_A97+=sct.match(reA97).length;         // Строчная буква в начале строки
 
    }   //  Конец создания функции "HandleP(ptr)"
@@ -422,7 +442,8 @@ function Run() {
 
          //  Создание краткой записи дерева разделов над любым узлом DIV
 
- for (n=0; n<mDiv.length; n++) {   //  Цикл просматривающий все разделы  DIV
+ var divCount = mDiv.length;
+ for (n=0; n<divCount; n++) {   //  Цикл просматривающий все разделы  DIV
          div = mDiv[n];
          divUp="";
 
@@ -468,16 +489,17 @@ function Run() {
          //  Обзор корневых разделов
          if (divUp.length == 1) {
                  mP = div.getElementsByTagName("P");   //  Получение всех параграфов корневого раздела
-                 for ( k=0; k<mP.length; k++)
+                 var paragraphCount = mP.length;
+                 for ( k=0; k<paragraphCount; k++)
                          HandleP(mP[k], tip);                 //  Применение к каждому параграфу функции "HandleP"
                  switch (divUp) {                           //  Определение и подсчет корневых разделов
-                         case "A": { count_anotFB++;  count_anotFB_p += mP.length;  break }
-                         case "h": { count_hist++;  count_hist_p += mP.length;
+                         case "A": { count_anotFB++;  count_anotFB_p += paragraphCount;  break }
+                         case "h": { count_hist++;  count_hist_p += paragraphCount;
                                VersionH = div.innerText.search(VersionFile)!=-1;
                                break }
-                         case "B": { count_body++;  count_body_p += mP.length;  break }
-                         case "b": { count_boNC++;  count_boNC_p += mP.length;  break }
-                         default: { count_X++;  count_X_p += mP.length;  break }
+                         case "B": { count_body++;  count_body_p += paragraphCount;  break }
+                         case "b": { count_boNC++;  count_boNC_p += paragraphCount;  break }
+                         default: { count_X++;  count_X_p += paragraphCount;  break }
                          }
                  }
 

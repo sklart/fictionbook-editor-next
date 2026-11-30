@@ -598,6 +598,12 @@ int wmain()
 	if (!result && (!AU::RegexBackend::Execute(replacementOptions, L"second", replacementMatches, replacementError) ||
 		replacementMatches.GetSize() != 1 || replacementMatches[0].SubMatches.GetSize() != 2 ||
 		replacementMatches[0].SubMatches[0] != L"second" || !replacementMatches[0].SubMatches[1].IsEmpty())) result = 32;
+	const std::wstring subject = L"xxsecondtrailing";
+	replacementOptions.Pattern = L"\\A(second)\\z";
+	if (!result && (!AU::RegexBackend::ExecuteText(replacementOptions,
+		std::wstring_view(subject).substr(2, 6), replacementMatches, replacementError) ||
+		replacementMatches.GetSize() != 1 || replacementMatches[0].SubMatches.GetSize() != 1 ||
+		replacementMatches[0].SubMatches[0] != L"second")) result = 126;
 	query.Text = L"\\b\\x{043A}\\x{043E}\\x{0442}\\b";
 	query.UnicodeProperties = true;
 	if (!result && (!coordinator.Rebuild(document, 46, query) || coordinator.GetSession().GetHitCount() != 1)) result = 18;
@@ -624,6 +630,70 @@ int wmain()
 		result = VerifyEmptyParagraphRegexAnchors();
 	if (!result)
 		result = VerifyDigitReplacementAtParagraphStart();
+
+	if (!result)
+	{
+		MSHTML::IHTMLElementPtr body(document->body);
+		body->innerHTML = L"<div id=fbw_body><p id=first>one&nbsp;two</p><p id=second>next</p><p id=last></p></div>";
+		MSHTML::IHTMLDocument3Ptr dom(document);
+		DocumentSearchCoordinator incremental;
+		SearchDocumentAdapter reference;
+		incremental.EnsureSnapshot(document, 1);
+		auto verifyLocalEdit = [&](const wchar_t* id, const wchar_t* text, std::uint64_t generation) {
+			MSHTML::IHTMLElementPtr paragraph(dom->getElementById(id));
+			paragraph->innerText = text;
+			incremental.Invalidate(true);
+			incremental.NoteDirtyScope(paragraph);
+			incremental.EnsureSnapshot(document, generation);
+			const auto expected = reference.BuildSnapshot(document, generation);
+			const auto& actual = incremental.GetSnapshot();
+			if (actual.Text != expected.Text || actual.Segments.size() != expected.Segments.size() ||
+				incremental.GetSnapshotBuildCountForTest() != 1 || actual.DocumentGeneration != generation)
+				return false;
+			for (std::size_t offset = 0; offset <= actual.Text.size(); ++offset)
+			{
+				AU::Search::SearchDocumentPosition before = {}, after = {};
+				if (actual.TryGetDocumentPosition(offset, &after) != expected.TryGetDocumentPosition(offset, &before) ||
+					before.SourceId != after.SourceId || before.SourceOffset != after.SourceOffset)
+					return false;
+			}
+			return true;
+		};
+		if (!verifyLocalEdit(L"first", L"longer\u00a0text", 2)) result = 122;
+		if (!result && !verifyLocalEdit(L"last", L"tail", 3)) result = 123;
+		if (!result && !verifyLocalEdit(L"last", L"", 4)) result = 124;
+		MSHTML::IHTMLElementPtr root(dom->getElementById(L"fbw_body"));
+		root->insertAdjacentHTML(L"beforeEnd", L"<p>new paragraph</p>");
+		incremental.Invalidate(true);
+		incremental.NoteDirtyScope(root);
+		incremental.EnsureSnapshot(document, 5);
+		if (!result && (incremental.GetSnapshotBuildCountForTest() != 2 ||
+			incremental.GetSnapshot().Text != reference.BuildSnapshot(document, 5).Text))
+			result = 125;
+	}
+
+	if (!result)
+	{
+		MSHTML::IHTMLBodyElementPtr rangeBody(document->body);
+		MSHTML::IHTMLElementPtr body(rangeBody);
+		body->innerHTML = L"<div id=fbw_body><p>one&nbsp;<strong>two&nbsp;</strong>three</p>"
+			L"<p id=unaligned>one&nbsp;two<br>three</p><p>unbroken</p></div>";
+		SearchDocumentAdapter adapter;
+		const auto snapshot = adapter.BuildSnapshot(document, 42);
+		MSHTML::IHTMLTxtRangePtr range(rangeBody->createTextRange());
+		range->moveToElementText(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"unaligned"));
+		const _bstr_t rawRangeText(range->text);
+		const std::wstring_view unaligned(static_cast<LPCWSTR>(rawRangeText), rawRangeText.length());
+		if (snapshot.Segments.size() != 3 || snapshot.Text.find(L"one\u00a0two\u00a0three") != 0 ||
+			unaligned.find(L'\n') == std::wstring_view::npos)
+			result = 126;
+		else
+		{
+			const auto& paragraph = snapshot.Segments[1];
+			if (std::wstring_view(snapshot.Text).substr(paragraph.SearchOffset, paragraph.Length) != unaligned)
+				result = 127;
+		}
+	}
 
 	persist = NULL;
 	document = NULL;

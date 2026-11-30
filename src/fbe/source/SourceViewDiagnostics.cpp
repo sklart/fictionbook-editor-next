@@ -1,6 +1,9 @@
 #include "../stdafx.h"
 #include "SourceViewDiagnostics.h"
 #include "VirtualAddressRange.h"
+#include "../StartupTrace.h"
+#include "../testing/RuntimeTestScenarioMode.h"
+#include <algorithm>
 #include <psapi.h>
 
 namespace FbeSourceDiagnostics
@@ -54,10 +57,31 @@ ProcessMemorySnapshot GetProcessMemorySnapshot()
 		if (result == 0) break;
 		if (memory.State == MEM_COMMIT) snapshot.committedBytes += memory.RegionSize;
 		else if (memory.State == MEM_RESERVE) snapshot.reservedBytes += memory.RegionSize;
+		else if (memory.State == MEM_FREE) snapshot.largestFreeRegionBytes =
+			(std::max)(snapshot.largestFreeRegionBytes, memory.RegionSize);
 		std::uintptr_t nextAddress = 0;
 		if (!NextVirtualRegion(reinterpret_cast<std::uintptr_t>(memory.BaseAddress), memory.RegionSize, address, nextAddress)) break;
 		address = nextAddress;
 	}
 	return snapshot;
+}
+
+void TraceLargeTextMemory(const wchar_t* stage)
+{
+	if (!StartupTrace::Enabled() || !RuntimeTests::IsScenario(L"large-text-workload")) return;
+	wchar_t enabled[2] = {};
+	if (::GetEnvironmentVariableW(L"FBE_PHASE_D_TRACE_PHASES", enabled, _countof(enabled)) != 1 ||
+		enabled[0] != L'1') return;
+	try
+	{
+		const auto memory = GetProcessMemorySnapshot();
+		CString details;
+		details.Format(L"source-private-bytes=%Iu; source-working-set-bytes=%Iu; source-committed-bytes=%Iu; "
+			L"source-reserved-bytes=%Iu; source-largest-free-region-bytes=%Iu",
+			memory.privateBytes, memory.workingSetBytes, memory.committedBytes, memory.reservedBytes,
+			memory.largestFreeRegionBytes);
+		StartupTrace::Event(L"source-memory", stage, details);
+	}
+	catch (...) {} // Diagnostics must not change the transition result under memory pressure.
 }
 }

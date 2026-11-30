@@ -9,13 +9,29 @@ if(IsFbeTestScenario(L"real-book-source-selection")) {
   MSHTML::IHTMLTxtRangePtr range(body ? body->createTextRange() : NULL);
   bool selected = false, transferred = false, textMatches = false, focus = false, typed = false, undone = false, returned = false;
   if(target && range) {
-   range->moveToElementText(target); range->collapse(VARIANT_TRUE); range->move(L"character",3); range->moveEnd(L"character",8);
-   CString before(static_cast<LPCWSTR>(range->text)); selected = before.GetLength() == 8;
+   constexpr int firstCharacter = 3, selectedCharacters = 8;
+   range->moveToElementText(target); range->collapse(VARIANT_TRUE);
+   range->move(L"character", firstCharacter); range->moveEnd(L"character", selectedCharacters);
+   CString before(static_cast<LPCWSTR>(range->text)); selected = before.GetLength() == selectedCharacters;
+   CString documentText(before);
+   const MSHTML::IHTMLDOMNodePtr paragraph(target);
+   const MSHTML::IHTMLDOMNodePtr firstChild(paragraph->firstChild);
+   if (firstChild && firstChild->nodeType == 3 && !firstChild->nextSibling) {
+    // MSHTML's plain-text selection reports NBSP as an ordinary space.
+    // The XML selection still needs to select the stored NBSP in this text node.
+    const _variant_t raw(firstChild->nodeValue);
+    if (raw.vt == VT_BSTR && raw.bstrVal) {
+     const CString span = CString(raw.bstrVal).Mid(firstCharacter, selectedCharacters);
+     CString visible(span);
+     visible.Replace(L'\xA0', L' ');
+     if (visible == before) documentText = span;
+    }
+   }
    m_doc->m_body.SetFocus(); range->select(); ShowView(SOURCE);
    const sptr_t start = m_source.SendMessage(SCI_GETSELECTIONSTART), end = m_source.SendMessage(SCI_GETSELECTIONEND);
    const std::string source = FbeScripts::SourceBytes(m_source);
    transferred = IsSourceActive() && m_editor_selection_state.BodySource().bodyToSourceTransferred && start >= 0 && end > start && static_cast<size_t>(end) <= source.size();
-   const CStringA expected(CW2A(before, CP_UTF8));
+   const CStringA expected(CW2A(documentText, CP_UTF8));
    textMatches = transferred && source.substr(static_cast<size_t>(start), static_cast<size_t>(end-start)) == static_cast<LPCSTR>(expected);
    focus = ::GetFocus() == m_source.m_hWnd;
    if(transferred) {

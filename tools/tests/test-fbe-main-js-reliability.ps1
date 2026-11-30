@@ -37,7 +37,7 @@ try {
     # main.js contains localized strings.  UTF-16 with BOM is the deterministic
     # input format for cscript.exe and avoids depending on the active ANSI page.
     $runnerScript = @'
-var timerId=0, timers={}, clearedTimers=[], messages=[], previewCalls=[], fullCalls=[], xslTemplateCreates=0, xslDomCreates=0;
+var timerId=0, timers={}, clearedTimers=[], messages=[], statusText="", previewCalls=[], fullCalls=[], xslTemplateCreates=0, xslDomCreates=0;
 function assert(condition, message) { if(!condition) { WScript.Echo("FAIL: "+message); WScript.Quit(1); } }
 function element(id) { return { id:id, style:{}, src:"", width:0, height:0, innerHTML:"", innerText:"", className:"", children:[], all:{}, appendChild:function(child){ this.children.push(child); child.parentElement=this; }, insertAdjacentElement:function(where, child){ this.inserted=child; child.parentElement=this; }, removeNode:function(){ if(this.collection) for(var n=0;n<this.collection.length;n++) if(this.collection[n]===this) { this.collection.splice(n,1); break; } } }; }
 var elements={};
@@ -81,6 +81,9 @@ function ActiveXObject(name) {
     # standalone JScript parser.  They are irrelevant to the isolated DOM
     # checks below, so normalize only the temporary test copy.
     $runnerSource = $source -replace 'window\.external\.inflateBlock\([^\r\n]*?\)\s*=\s*true;', 'window.external.inflateBlock = true;'
+    $runnerSource = $runnerSource.Replace('html.length >= 64 * 1024 * 1024', 'html.length >= 64')
+    $runnerSource = $runnerSource.Replace('html.length >= 16 * 1024 * 1024', 'html.length >= 16')
+    $runnerSource = $runnerSource.Replace('end - chunkStart >= 1024 * 1024', 'end - chunkStart >= 32')
     $runnerScript += $runnerSource
     $runnerScript += @'
 
@@ -90,14 +93,89 @@ assert(TextIntoHTML("&&<><>")=="&amp;&amp;&lt;&gt;&lt;&gt;", "TextIntoHTML escap
 // The body processor must see the unmodified document. HTML protection must
 // avoid attributes and comments, including a quoted greater-than character.
 var originalInput={value:"one  two"}, bodyProbe=element("probe");
+var textNode={nodeType:3,nodeValue:"one\uE000\uE000two\u00a0x",previousSibling:null};
+var commentNode={nodeType:8,nodeValue:"keep \uE000 comment",previousSibling:textNode};
+bodyProbe.lastChild=commentNode;
 var whitespaceProc={input:originalInput,output:'<p title="a > b">one  two&#32;x<!-- keep  comment --><em> </em></p>',setStartMode:function(){},transform:function(){assert(this.input.value=="one  two", "XSL sees original whitespace");}};
 TransformBodyPreservingSpaces(whitespaceProc, originalInput, bodyProbe);
 assert(bodyProbe.innerHTML.indexOf('title="a > b"')>=0 && bodyProbe.innerHTML.indexOf('<!-- keep  comment -->')>=0, "HTML attributes and comments are unchanged");
 assert(bodyProbe.innerHTML.indexOf('one  two')<0 && bodyProbe.innerHTML.indexOf('&#32;')<0, "HTML text spaces are protected");
+assert(textNode.nodeValue=="one  two\u00a0x" && commentNode.nodeValue=="keep \uE000 comment", "Restore text spaces without changing NBSP or comments");
+whitespaceProc.output="<p title='x> a  b' data-x=\"y>' z\">one  two</p><a title='unclosed > <p>tail  text";
+TransformBodyPreservingSpaces(whitespaceProc, originalInput, bodyProbe);
+assert(bodyProbe.innerHTML==="<p title='x> a  b' data-x=\"y>' z\">one\uE000\uE000two</p><a title='unclosed > <p>tail  text",
+  "Quoted tag delimiters and an incomplete trailing tag keep their exact boundaries");
+whitespaceProc.output="<";
+TransformBodyPreservingSpaces(whitespaceProc, originalInput, bodyProbe);
+assert(bodyProbe.innerHTML==="<", "An empty trailing tag consumes the complete input");
+
+var chunkProbe=element("chunk body"), inserted=[], released=0, childGroups=[];
+chunkProbe.insertAdjacentHTML=function(where, html) {
+  assert(where=="beforeEnd", "Top-level fragments append in document order");
+  inserted.push(html);
+  if(html.indexOf('<div class="body"')==0) {
+    var fragments=[];
+    childGroups.push(fragments);
+    this.lastChild={insertAdjacentHTML:function(where, fragment) {
+      assert(where=="beforeEnd", "Body fragments append in document order");
+      fragments.push(fragment);
+    }};
+  }
+};
+var annotation='<div class="annotation"><p>Annotation</p></div>';
+var sectionA='<div class="section"><p>A</p><table><tr><td>T</td></tr></table></div>';
+var sectionB='<div class="section"><p><em>B</em></p></div>';
+var sectionC='<div class="section"><p>C</p></div>';
+whitespaceProc.output=annotation+'<div class="body" fbname="one">'+sectionA+'<!-- boundary -->'+sectionB+
+  '</div><div class="body" fbname="notes">'+sectionC+'</div>';
+TransformBodyPreservingSpaces(whitespaceProc, originalInput, chunkProbe, function(){released++;});
+assert(released==1 && inserted[0]==annotation && childGroups.length==2, "Large owned input releases XML and keeps separate body wrappers");
+assert(childGroups[0][0]==sectionA && childGroups[0][1]=='<!-- boundary -->'+sectionB &&
+  childGroups[1][0]==sectionC, "Chunk boundaries preserve complete sections, tables and intervening comments");
+
+inserted.length=0;
+var unsupported=annotation+'<div class="body">'+sectionA+'<span>inline</span>'+sectionB+'</div>';
+whitespaceProc.output=unsupported;
+TransformBodyPreservingSpaces(whitespaceProc, originalInput, chunkProbe, function(){released++;});
+assert(released==1 && inserted.length==0 && chunkProbe.innerHTML==unsupported,
+  "An unsupported body child uses the whole HTML without releasing XML");
+
+var oldRestoreBodySpaces=window.external._RestoreBodySpaces, deferredRestoreCalls=0;
+window.external._RestoreBodySpaces=function(){deferredRestoreCalls++;};
+var stages={}, stagedRelease=0;
+whitespaceProc.output='<div class="body">'+sectionA+sectionB+'</div>';
+TransformBodyPreservingSpaces(whitespaceProc, originalInput, chunkProbe, function(){stagedRelease++;}, false, stages);
+assert(stages.body===chunkProbe && stages.spaceMarker.length===1 && stagedRelease===1 && deferredRestoreCalls===0,
+  "Chunked loading releases owned XML and defers native whitespace restoration");
+
+var smallFileBody=element("small file"), smallFileStages={};
+var smallFileText={nodeType:3,nodeValue:"x\uE000\uE000y",previousSibling:null};
+smallFileBody.lastChild=smallFileText;
+whitespaceProc.output="<p>x  y</p>";
+TransformBodyPreservingSpaces(whitespaceProc, originalInput, smallFileBody, null, false, smallFileStages);
+assert(smallFileText.nodeValue==="x  y" && !smallFileStages.body && deferredRestoreCalls===0,
+  "An ordinary file open restores spaces in JScript without deferring the body");
+
+var largeFileStages={};
+whitespaceProc.output='<p class="large">x  y</p>';
+TransformBodyPreservingSpaces(whitespaceProc, originalInput, smallFileBody, null, false, largeFileStages);
+assert(!largeFileStages.body && deferredRestoreCalls===1,
+  "Large unchunked HTML still restores spaces through the native helper");
+window.external._RestoreBodySpaces=oldRestoreBodySpaces;
 
 // Switching editor modes must select the matching stylesheet and be reversible.
 apiSetFastMode(true); assert(elements.css.href=="main_fast.css", "Fast Mode selects its stylesheet");
 apiSetFastMode(false); assert(elements.css.href=="main.css", "Normal Mode restores its stylesheet");
+var previousGetAttribute=elements.css.getAttribute;
+elements.css.href="file:///runtime/main.css";
+elements.css.getAttribute=function(name, flags) {
+  assert(name=="href" && flags==2, "Use the literal stylesheet path");
+  return "main.css";
+};
+apiSetFastMode(false);
+assert(elements.css.href=="file:///runtime/main.css", "The active stylesheet is not reloaded");
+elements.css.getAttribute=previousGetAttribute;
+elements.css.href="main.css";
 
 // A blank cover does nothing; preview and full image take distinct paths.
 var cover={getElementsByTagName:function(){return [{value:""}];}};
@@ -193,8 +271,66 @@ PutBinaries=function(){}; SetupDescription=function(){}; InitDescriptionUI=funct
 elements.fbw_desc.all.diID={value:"original-id"};
 messages.length=0; xslScenario="valid";
 assert(apiLoadFB2("valid.fb2", "english")=="utf-8", "a valid document returns its encoding after an XSL failure");
+var originalTransform=TransformXML;
+TransformXML=function(){TraceScript("J590","operation=body.innerHTML");throw {number:-2146828281,message:"Out of memory"};};
+assert(apiLoadFB2("valid.fb2", "english")===false, "DOM allocation failure reports an ordinary document load failure");
+assert(apiGetDiagnosticFailureStage()=="J590", "DOM allocation failure keeps its original stage");
+assert(elements.css.href=="main.css", "DOM allocation failure restores the stylesheet");
+var originalLoadFromDom=LoadFromDOM;
+LoadFromDOM=function(){TraceScript("J590","operation=body.innerHTML");throw {number:-2147024882,message:"Out of memory"};};
+window.external.SetStatusBarText=function(text){statusText=text;};
+assert(apiApplySourceBody({}, "english")===false, "Source-to-Body allocation failure returns a rejected transition");
+assert(apiGetDiagnosticFailureStage()=="J590", "Source-to-Body allocation failure keeps its original stage");
+assert(messages.length==0, "Source-to-Body allocation failure does not show a JScript modal dialog");
+assert(statusText==="Out of memory", "Source-to-Body allocation failure reports the reason in the status bar");
+LoadFromDOM=function(){return false;};
+assert(apiApplySourceBody({}, "english")===false, "A rejected Source body conversion preserves its failure result");
+LoadFromDOM=originalLoadFromDom;
+TransformXML=originalTransform;
+var renderedSource=element("source-probe");
+renderedSource.innerHTML="previous";
+var sourceHtml="<p>two  spaces</p>";
+var sourceProcessor={
+  output:sourceHtml,
+  transform:function(){},
+  setStartMode:function(){},
+  reset:function(){assert(renderedSource.innerHTML=="previous", "Source transform output is released before changing HTML"); this.output="";}
+};
+var originalSourceRestore=window.external._RestoreBodySpaces;
+window.external._RestoreBodySpaces=function(body, marker){body.innerHTML=body.innerHTML.split(marker).join(" ");};
+TransformBodyPreservingSpaces(sourceProcessor, {}, renderedSource, null, true);
+window.external._RestoreBodySpaces=originalSourceRestore;
+assert(sourceProcessor.output==="" && renderedSource.innerHTML===sourceHtml, "Source buffer release preserves rendered markup and repeated spaces");
 assert(messages.length==0, "a valid document after XSL recovery reports no error");
 assert(elements.css.href=="main.css", "a valid document after XSL recovery keeps CSS restored");
+
+var stagedSteps=[], savedFinishBody=FinishBodyTransform, savedFinishDocument=FinishDocumentTransform;
+LoadFromDOM=function(dom, language, releaseInput, sourceTransition, pending) {
+  assert(releaseInput && !sourceTransition && pending, "Only the native file loader requests staged loading");
+  pending.body=chunkProbe;
+  pending.spaceMarker="\uE000";
+  pending.commentAnchors=[];
+  return true;
+};
+window.external._RestoreBodySpaces=function(){throw new Error("Staged file loading must restore spaces outside JScript");};
+FinishBodyTransform=function(body){assert(body===chunkProbe, "The continuation finalizes the staged body"); stagedSteps.push("body");};
+FinishDocumentTransform=function(anchors, dom) {
+  assert(anchors.length===0 && dom===null, "The continuation reuses captured anchors without retaining XML");
+  stagedSteps.push("document");
+  return true;
+};
+assert(apiLoadFB2("valid.fb2", "english", null, true)==="\u0001FBE pending\uE000", "The first call reports a pending document and its marker");
+assert(elements.css.href==="" && stagedSteps.length===0, "The first call leaves CSS disabled and defers finalization");
+assert(apiContinueLoadFB2()===false && stagedSteps.length===0, "The continuation needs the native phase result");
+assert(apiContinueLoadFB2(0)==="utf-8" && stagedSteps.join(",")==="body,document", "The continuation finalizes the document and returns its encoding");
+assert(elements.css.href==="main.css" && apiContinueLoadFB2(0)===false, "The successful continuation restores CSS and consumes pending state");
+assert(apiLoadFB2("valid.fb2", "english", null, true)==="\u0001FBE pending\uE000", "A subsequent load can be staged again");
+assert(apiContinueLoadFB2(-2147024882)===false && apiGetDiagnosticFailureStage()==="J591", "A native allocation failure preserves its diagnostic stage");
+assert(elements.css.href==="main.css" && apiContinueLoadFB2(0)===false && stagedSteps.length===2, "The failed continuation restores CSS, consumes pending state and skips finalization");
+window.external._RestoreBodySpaces=oldRestoreBodySpaces;
+LoadFromDOM=originalLoadFromDom;
+FinishBodyTransform=savedFinishBody;
+FinishDocumentTransform=savedFinishDocument;
 assert(elements.fbw_body.innerHTML=="RECOVERED_BODY" && elements.fbw_desc.innerHTML=="RECOVERED DESCRIPTION", "a valid document after XSL recovery replaces the editor DOM");
 elements.fbw_desc.all.diID.value="kept-id";
 assert(apiLoadFB2("C:\\books\\blank.fb2", "english")=="utf-8" && elements.fbw_desc.all.diID.value=="kept-id", "ordinary book named blank.fb2 keeps its ID");

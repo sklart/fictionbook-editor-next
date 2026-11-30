@@ -229,9 +229,13 @@ public:
     FB::Doc::RecoveryBinarySnapshot m_recoveryBinarySnapshot;
     GUID m_recoveryBinaryIdentity = GUID_NULL;
     bool m_recoveryBinaryValid = false;
+    FB::Doc::RecoveryBinarySnapshot m_backgroundRecoveryBinaries;
+    GUID m_backgroundRecoveryIdentity = GUID_NULL;
+    ULONGLONG m_backgroundRecoveryGeneration = 0;
 	ULONGLONG			  m_recovery_generation;
 	ULONGLONG			  m_recovery_saved_generation;
 	DWORD				  m_recovery_last_edit_tick;
+	ULONGLONG          m_recovery_typing_deadline = 0;
   UINT            m_current_dpi;
   bool            m_status_layout_posted;
 
@@ -316,7 +320,7 @@ public:
   bool	  IsBandVisible(int id);
   
   // browser controls
-  void	  AttachDocument(FB::Doc *doc);
+  void	  AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented = false);
   void DetachDocumentForClose();
   void PresentClosedDocument();
   void SetDocumentCommandAvailability(bool available);
@@ -350,6 +354,7 @@ public:
   void TryRestoreRecovery();
   bool SaveRecoveryNow(bool forceBinary = false);
 	bool TryAutoRecovery();
+	void ReportRecoveryFailure();
 	void MarkRecoveryDirty();
 
   // show a specific view
@@ -725,6 +730,7 @@ public:
   LRESULT OnPostCreate(UINT, WPARAM, LPARAM, BOOL&);
   LRESULT OnPaletteLoadWarning(UINT, WPARAM, LPARAM, BOOL&);
   LRESULT OnSourceMemoryBenchmark(UINT, WPARAM, LPARAM, BOOL&);
+  LRESULT RunLargeTextWorkload(CAtlFile& output);
   LRESULT RunIssue64Runtime(CAtlFile& output);
   LRESULT RunUiDefectsRuntime(CAtlFile& output);
   LRESULT RunSettingsDialogRuntime(CAtlFile& output);

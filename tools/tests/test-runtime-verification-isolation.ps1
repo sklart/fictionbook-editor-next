@@ -197,7 +197,13 @@ try {
     $dump = [IO.File]::OpenWrite($dumpPath)
     try { $dump.SetLength(21MB) } finally { $dump.Dispose() }
     $rejected = $false
-    try { Complete-IsolatedFbeRuntime -Isolation $dumpProbe -Passed $false -PreserveContents } catch { $rejected = $_.Exception.Message -like 'Required fixture or crash dump exceeds the evidence budget*' }
+    try {
+        Complete-IsolatedFbeRuntime -Isolation $dumpProbe -Passed $false -PreserveContents
+    } catch {
+        $rejected = $_.Exception.Message -like 'Required fixture or crash dump exceeds the evidence budget*' -and
+            $_.Exception.Data['FbeRetainedRuntime'] -eq $dumpProbe.Root -and
+            $_.Exception.Data['FbeOversizedArtifact'] -eq $dumpPath
+    }
     if (!$rejected -or !(Test-Path -LiteralPath $dumpPath)) { throw 'An oversized crash dump must retain the marked profile for explicit recovery.' }
     Remove-Item -LiteralPath $dumpPath -Force
     Complete-IsolatedFbeRuntime -Isolation $dumpProbe -Passed $true

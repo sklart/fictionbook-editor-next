@@ -35,11 +35,12 @@ function New-IsolatedFbeScratchDirectory {
 }
 
 function New-IsolatedFbeRuntime {
-    param([Parameter(Mandatory)][string]$FbeExe, [Parameter(Mandatory)][string]$Name)
+    param([Parameter(Mandatory)][string]$FbeExe, [Parameter(Mandatory)][string]$Name,
+        [switch]$AbandonedRuntimeSweepDone)
 
     if ([string]::IsNullOrWhiteSpace($Name) -or $Name -match '[\\/:*?"<>|]') { throw 'Invalid isolated test name.' }
 
-    Remove-AbandonedIsolatedFbeRuntimes
+    if (!$AbandonedRuntimeSweepDone) { Remove-AbandonedIsolatedFbeRuntimes }
     $sourceExe = (Resolve-Path -LiteralPath $FbeExe).Path
     $sourceRoot = [IO.Path]::GetFullPath((Split-Path -Parent $sourceExe)).TrimEnd('\')
     $payload = @(Get-ChildItem -LiteralPath $sourceRoot -Force -ErrorAction Stop | Where-Object { $_.Name -notin @('.fbe-runtime-owner.json', 'Data', 'test-obj') })
@@ -172,6 +173,7 @@ function Get-IsolatedRuntimeProcesses {
                 [pscustomobject]@{
                     ProcessId = $row.ProcessId; Name = $row.Name; ExecutablePath = $row.ExecutablePath
                     StartTicks = $startTicks; ParentProcessId = $row.ParentProcessId; CommandLine = $row.CommandLine
+                    CheckExternalImage = !$child -and $row.Name -ieq 'FBE.exe' -and !$row.ExecutablePath -and !$row.CommandLine
                 }
             }
         }
@@ -260,6 +262,36 @@ function Stop-IsolatedRuntimeProcess {
     return $true
 }
 
+function Get-IsolatedProcessImagePath {
+    param([Diagnostics.Process]$Process)
+    if (-not ('FbeIsolatedImagePath' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class FbeIsolatedImagePath {
+    [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(
+        IntPtr process, uint flags, StringBuilder name, ref uint length);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+
+    public static string Read(int pid) {
+        const uint processQueryLimitedInformation = 0x1000;
+        IntPtr process = OpenProcess(processQueryLimitedInformation, false, pid);
+        if (process == IntPtr.Zero) return null;
+        try {
+            var name = new StringBuilder(32768);
+            uint length = (uint) name.Capacity;
+            return QueryFullProcessImageNameW(process, 0, name, ref length) ? name.ToString() : null;
+        } finally { CloseHandle(process); }
+    }
+}
+'@
+    }
+    [FbeIsolatedImagePath]::Read($Process.Id)
+}
+
 function Confirm-IsolatedRuntimeProcess {
     param($Isolation, $Snapshot, [switch]$VerifyOnly)
     $process = $null
@@ -274,12 +306,18 @@ function Confirm-IsolatedRuntimeProcess {
             $null = $process.Handle
             if ($process.WaitForExit(0)) { $after = 'exited'; return }
             $before = 'running'
-            $path = $process.MainModule.FileName
+            $checkExternalImage = $Snapshot.PSObject.Properties['CheckExternalImage'] -and $Snapshot.CheckExternalImage
+            $path = if ($checkExternalImage) { Get-IsolatedProcessImagePath $process } else { $process.MainModule.FileName }
             $ticks = $process.StartTime.ToUniversalTime().Ticks
             $detail = "live_path=$path; live_start_ticks=$ticks"
             $ownedRoot = [IO.Path]::GetFullPath($Isolation.Root).TrimEnd('\') + '\'
             # Win32_Process.CreationDate has microsecond precision (10 DateTime ticks).
-            if (-not $Snapshot.StartTicks -or [Math]::Abs($ticks - $Snapshot.StartTicks) -ge 10 -or
+            $sameProcess = $Snapshot.StartTicks -and [Math]::Abs($ticks - $Snapshot.StartTicks) -lt 10
+            if ($checkExternalImage -and $sameProcess -and $path -and
+                !$path.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase)) {
+                $after = 'external-image'; return
+            }
+            if (-not $sameProcess -or
                 -not $path -or $path -ine $Snapshot.ExecutablePath -or
                 -not $path.StartsWith($ownedRoot, [StringComparison]::OrdinalIgnoreCase)) {
                 throw "Cannot verify isolated process $($Snapshot.ProcessId); runtime retained."
@@ -436,7 +474,14 @@ function Complete-IsolatedFbeRuntime {
                 }
                 if ($identical) { $skipped++; continue }
             }
-            if ($required -and ($file.Length -gt $maxTotalBytes -or $totalBytes + $file.Length -gt $maxTotalBytes -or $copied -ge 500)) { throw "Required fixture or crash dump exceeds the evidence budget; runtime retained: $($file.FullName)" }
+            if ($required -and ($file.Length -gt $maxTotalBytes -or $totalBytes + $file.Length -gt $maxTotalBytes -or $copied -ge 500)) {
+                $retained = [IO.IOException]::new("Required fixture or crash dump exceeds the evidence budget; runtime retained: $($file.FullName)")
+                if (!$processFailures.Count -and !$terminated.Count) {
+                    $retained.Data['FbeRetainedRuntime'] = $root
+                    $retained.Data['FbeOversizedArtifact'] = $file.FullName
+                }
+                throw $retained
+            }
             if ((-not $required -and $file.Length -gt $maxFileBytes) -or $totalBytes + $file.Length -gt $maxTotalBytes -or $copied -ge 500) { $skipped++; continue }
             if (-not $PreserveContents -and $file.FullName.StartsWith($recovery + '\', [StringComparison]::OrdinalIgnoreCase)) { $relative = 'Recovery\' + $file.FullName.Substring($recovery.Length).TrimStart('\') }
             if (-not $PreserveContents -and $file.FullName.StartsWith($diagnostics + '\', [StringComparison]::OrdinalIgnoreCase)) { $relative = 'Diagnostics\' + $file.FullName.Substring($diagnostics.Length).TrimStart('\') }

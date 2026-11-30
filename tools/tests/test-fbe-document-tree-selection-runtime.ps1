@@ -32,7 +32,7 @@ try {
         }
     } finally { $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO = $savedMode, $savedScenario }
     $result = @{}; foreach($line in Get-Content -LiteralPath $report) { $parts = $line -split '=', 2; if($parts.Count -eq 2) { $result[$parts[0]] = $parts[1] } }
-    foreach($key in @('multi', 'remove_one', 'select_all', 'current_in_selection')) {
+    foreach($key in @('multi', 'remove_one', 'select_all', 'current_in_selection', 'branch_index')) {
         if($result[$key] -ne '1') { throw "Document Tree runtime check failed: $key (value '$($result[$key])')." }
     }
     if($result['result'] -ne 'pass') { throw "Document Tree runtime result: $($result['result'])" }

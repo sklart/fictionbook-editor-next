@@ -43,6 +43,11 @@ int wmain()
     const auto diagnostic = FbeDiagnosticPrivacy::Details(L"binary_store_entries=100; binary_lookup_count=500; binary_store_bytes=123; binary_data=SECRET; binary_dimensions_calculations=C:\\secret");
     if (diagnostic.find(L"binary_store_entries=100") == std::wstring::npos || diagnostic.find(L"binary_lookup_count=500") == std::wstring::npos ||
         diagnostic.find(L"SECRET") != std::wstring::npos || diagnostic.find(L"secret") != std::wstring::npos || diagnostic.find(L"binary_store_bytes") != std::wstring::npos) return 11;
+    const auto sourceMemory = FbeDiagnosticPrivacy::Details(
+        L"source-private-bytes=1; source-working-set-bytes=2; source-committed-bytes=3; "
+        L"source-reserved-bytes=4; source-largest-free-region-bytes=5; source-private-bytes=C:\\secret");
+    if (sourceMemory != L"source-private-bytes=1; source-working-set-bytes=2; source-committed-bytes=3; "
+        L"source-reserved-bytes=4; source-largest-free-region-bytes=5; details=omitted") return 12;
     puts("BinaryStore native unit: PASS (100 entries, 500 lookups, rename/conflicts/replace/remove/lifecycle/trace gating)");
     return 0;
 }

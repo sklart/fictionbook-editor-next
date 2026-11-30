@@ -3,10 +3,103 @@
 #include "..\\apputils.h"
 #include "..\\FBDoc.h"
 #include "..\\StartupTrace.h"
+#include <atomic>
+#include <thread>
 
 namespace FbeRecovery
 {
+struct RecoveryService::BackgroundSave
+{
+	CComPtr<IStream> marshaled;
+	CString path, schemaPath, temporaryFile, archiveDigest;
+	FictionBookFileType type = FictionBookFileType::Unknown;
+	DocumentLocation location;
+	std::thread worker;
+	std::atomic<bool> finished{false};
+	bool written = false;
+	bool cancelled = false; // Owned and observed by the UI thread only.
+
+	~BackgroundSave()
+	{
+		if (worker.joinable()) worker.join();
+		if (marshaled) {
+			LARGE_INTEGER start = {};
+			if (SUCCEEDED(marshaled->Seek(start, STREAM_SEEK_SET, nullptr)))
+				::CoReleaseMarshalData(marshaled);
+		}
+		if (!temporaryFile.IsEmpty()) ::DeleteFileW(temporaryFile);
+	}
+
+	bool Write()
+	{
+		if (FAILED(::CoInitializeEx(nullptr, COINIT_MULTITHREADED))) return false;
+		struct Apartment { ~Apartment() { ::CoUninitialize(); } } apartment;
+		MSXML2::IXMLDOMDocument2* raw = nullptr;
+		if (FAILED(::CoGetInterfaceAndReleaseStream(marshaled.Detach(), __uuidof(MSXML2::IXMLDOMDocument2),
+			reinterpret_cast<void**>(&raw)))) return false;
+		MSXML2::IXMLDOMDocument2Ptr document(raw, false);
+		if (!FB::Doc::WriteBackgroundRecovery(document, type, schemaPath, path, temporaryFile)) return false;
+		return !location.IsArchive() || RecoveryStore::HashSnapshot(temporaryFile, archiveDigest);
+	}
+
+	void Run() noexcept
+	{
+		try { written = Write(); }
+		catch (...) {} // A failed write leaves the previous recovery copy intact.
+		finished.store(true, std::memory_order_release);
+	}
+};
+
 RecoveryService::RecoveryService() : m_written(false) {}
+RecoveryService::~RecoveryService() = default;
+
+bool RecoveryService::BeginBackground(FB::Doc& document, const DocumentLocation& location)
+{
+	if (m_background) return false;
+	try {
+		const CString path = m_store.SnapshotPath();
+		if (!m_written && ::GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return false;
+		m_background = std::make_unique<BackgroundSave>();
+		auto& job = *m_background;
+		job.path = path;
+		job.location = location;
+		job.schemaPath = U::GetProgDirFile(L"FictionBook.xsd");
+		const auto snapshot = document.PrepareBackgroundRecovery(path, job.type);
+		if (snapshot && !job.cancelled) {
+			CheckError(::CoMarshalInterThreadInterfaceInStream(__uuidof(MSXML2::IXMLDOMDocument2),
+				snapshot.GetInterfacePtr(), &job.marshaled));
+			job.worker = std::thread([pending = &job] { pending->Run(); });
+			return true;
+		}
+	} catch (...) {}
+	m_background.reset();
+	return false;
+}
+
+BackgroundResult RecoveryService::FinishBackground(bool applicable, const DocumentLocation& currentLocation)
+{
+	if (!m_background) return BackgroundResult::Idle;
+	// The worker publishes its result, temporary path and digest together.
+	if (!m_background->finished.load(std::memory_order_acquire))
+		return BackgroundResult::Pending;
+	auto job = std::move(m_background);
+	const auto& location = job->location;
+	if (job->cancelled || !applicable || location.containerKind != currentLocation.containerKind ||
+		location.storagePath != currentLocation.storagePath || location.entryPath != currentLocation.entryPath ||
+		location.entryOccurrence != currentLocation.entryOccurrence || location.documentType != currentLocation.documentType ||
+		location.containerLastWriteTime != currentLocation.containerLastWriteTime ||
+		location.containerFileSize != currentLocation.containerFileSize)
+		return BackgroundResult::Discarded;
+	try {
+		if (!job->written || (!m_written && ::GetFileAttributesW(job->path) != INVALID_FILE_ATTRIBUTES) ||
+			!m_store.ReplacePreparedSnapshot(job->temporaryFile, job->path))
+			return BackgroundResult::Failed;
+		job->temporaryFile.Empty();
+		return FinishWrittenSnapshot(location, &job->archiveDigest) ? BackgroundResult::Saved : BackgroundResult::Failed;
+	} catch (...) {
+		return BackgroundResult::Failed;
+	}
+}
 
 bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* sourceText, size_t sourceTextLength) const
 {
@@ -57,6 +150,10 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 	const char* sourceText, size_t sourceTextLength, const DocumentLocation& location)
 {
 	if (!document || !documentChanged) return false;
+	// A forced save wins over any pending automatic write. The worker's
+	// private output can never be committed after this synchronous save.
+	if (m_background && !m_background->worker.joinable()) return false;
+	m_background.reset();
 	const CString snapshotPath(m_store.SnapshotPath());
 	if (!m_written && ::GetFileAttributes(snapshotPath) != INVALID_FILE_ATTRIBUTES) return false;
     // Never replace a confirmed recovery copy with malformed source text.
@@ -67,8 +164,13 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 	if (!m_store.InvalidateArchiveLocation()) return false;
 	const bool saved = sourceActive ? SaveSourceSnapshot(snapshotPath, sourceText, sourceTextLength) : (!sourceXmlInvalid && document->SaveRecoveryCopy(snapshotPath));
 	if (!saved && sourceXmlInvalid) StartupTrace::Warning(L"recovery", L"R130", L"source recovery skipped because source XML is invalid");
-	m_written = saved || m_written;
 	if (!saved) return false;
+	return FinishWrittenSnapshot(location);
+}
+
+bool RecoveryService::FinishWrittenSnapshot(const DocumentLocation& location, const CString* preparedDigest)
+{
+	m_written = true;
 	wchar_t testMode[4] = {}, testFault[40] = {};
 	if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 && testMode[0] == L'1' &&
 		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_FAILURE", testFault, _countof(testFault)) && wcscmp(testFault, L"after-snapshot") == 0) {
@@ -77,11 +179,12 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 	}
 	// A failed sidecar write leaves a usable standalone snapshot, never a
 	// confirmed archive pair; report the incomplete update to the caller.
-	return !location.IsArchive() || m_store.WriteArchiveLocation(location);
+	return !location.IsArchive() || m_store.WriteArchiveLocation(location, preparedDigest);
 }
 
 void RecoveryService::DeleteIfWritten()
 {
+	if (m_background) m_background->cancelled = true;
 	if (!m_written) return;
 	m_store.DeleteFiles();
 	m_written = false;
@@ -97,6 +200,7 @@ bool RecoveryService::GetRestoreCandidate(bool hasCommandLineArguments, RestoreC
 
 void RecoveryService::CompleteRestore()
 {
+	if (m_background) m_background->cancelled = true;
 	m_store.DeleteFiles();
 	m_written = false;
 }

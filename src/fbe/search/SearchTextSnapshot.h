@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace AU {
@@ -41,9 +42,9 @@ class SearchTextSnapshotBuilder {
 public:
 	explicit SearchTextSnapshotBuilder(std::uint64_t documentGeneration);
 
-	void Append(const std::wstring& text, const SearchDocumentPosition& documentStart);
-	void AppendUnmapped(const std::wstring& text);
-	SearchTextSnapshot Build() const;
+	void Append(std::wstring_view text, const SearchDocumentPosition& documentStart);
+	void AppendUnmapped(std::wstring_view text);
+	SearchTextSnapshot Build() &&;
 
 private:
 	SearchTextSnapshot m_snapshot;

@@ -87,8 +87,7 @@ bool DocumentSearchCoordinator::Rebuild(
 
 		CSimpleArray<AU::RegexBackend::MatchData> matches;
 		CString regexError;
-		CString source(m_snapshot.Text.data(), static_cast<int>(m_snapshot.Text.size()));
-		if (!AU::RegexBackend::Execute(options, source, matches, regexError))
+		if (!AU::RegexBackend::ExecuteText(options, m_snapshot.Text, matches, regexError))
 		{
 			m_session.Invalidate();
 			m_results.Invalidate();
@@ -142,6 +141,13 @@ void DocumentSearchCoordinator::EnsureSnapshot(
 	// The editable FB2 content consists of paragraphs in #fbw_body. Keeping
 	// them as separate sources excludes host metadata and preserves paragraph
 	// boundaries, while query changes reuse this DOM-derived snapshot.
+	if (m_snapshotDocument == document && m_dirtyScope && !m_waitingForDirtyRange &&
+		m_adapter.RefreshParagraph(document, m_dirtyScope, m_snapshot, documentGeneration))
+	{
+		m_dirtyScope = nullptr;
+		return;
+	}
+	ClearSnapshot();
 	m_snapshot = m_adapter.BuildSnapshot(document, documentGeneration);
 	m_snapshotDocument = document;
 	++m_snapshotBuildCount;
@@ -284,10 +290,31 @@ bool DocumentSearchCoordinator::CreateResultRange(
 	return result != NULL && m_adapter.CreateHitRange(document, m_snapshot, result->Hit, range);
 }
 
-void DocumentSearchCoordinator::Invalidate()
+void DocumentSearchCoordinator::ClearSnapshot()
 {
 	m_snapshot = AU::Search::SearchTextSnapshot();
 	m_snapshotDocument = NULL;
+	m_dirtyScope = nullptr;
+	m_waitingForDirtyRange = false;
+	m_adapter.Clear();
+}
+
+void DocumentSearchCoordinator::NoteDirtyScope(MSHTML::IHTMLElementPtr scope)
+{
+	if (!m_waitingForDirtyRange) return;
+	m_waitingForDirtyRange = false;
+	if (!scope || (m_dirtyScope && m_dirtyScope != scope))
+		ClearSnapshot();
+	else
+		m_dirtyScope = scope;
+}
+
+void DocumentSearchCoordinator::Invalidate(bool waitForDirtyRange)
+{
+	if (waitForDirtyRange && m_snapshotDocument)
+		m_waitingForDirtyRange = true;
+	else
+		ClearSnapshot();
 	m_session.Invalidate();
 	m_results.Invalidate();
 	m_previewCache.clear();

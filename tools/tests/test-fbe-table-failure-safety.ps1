@@ -69,7 +69,16 @@ try {
         [Text.UTF8Encoding]::new($false))
 @'
 <?xml version="1.0" encoding="utf-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>fault</book-title><lang>en</lang></title-info><document-info><program-used>test</program-used><id>fault-table-test</id><version>1.0</version></document-info></description><body><section><table id="fault-table"><tr><td>one</td><td>two</td></tr><tr><td>three</td><td>four</td></tr></table></section></body></FictionBook>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+    <description>
+        <title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>fault</book-title><lang>en</lang></title-info>
+        <document-info><author><nickname>Table test</nickname></author><program-used>test</program-used><date value="2026-01-01">1 January 2026</date><id>fault-table-test</id><version>1.0</version></document-info>
+    </description>
+    <body><section>
+        <table id="first-table"><tr><th>Heading</th><td>value</td></tr></table>
+        <table id="last-table"><tr><td>one</td><td>two</td></tr><tr><td>three</td><td>four</td></tr></table>
+    </section></body>
+</FictionBook>
 '@ | Set-Content -LiteralPath $fixture -Encoding utf8
     $originalHash = (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash
     $started = Get-Date

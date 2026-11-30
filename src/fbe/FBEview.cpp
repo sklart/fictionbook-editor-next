@@ -105,8 +105,15 @@ private:
 struct PasteChildSnapshot {
 	MSHTML::IHTMLDOMNodePtr node;
 	MSHTML::IHTMLDOMNodePtr clone;
-	CString html;
+    _bstr_t html;
 };
+
+static bool SamePasteMarkup(const _bstr_t& left, const _bstr_t& right)
+{
+    const auto* first = static_cast<const wchar_t*>(left);
+    const auto* second = static_cast<const wchar_t*>(right);
+    return wcscmp(first ? first : L"", second ? second : L"") == 0;
+}
 
 static std::vector<PasteChildSnapshot> CapturePasteChildren(MSHTML::IHTMLDOMNodePtr parent,
 	MSHTML::IHTMLDOMNodePtr cloneOnly = MSHTML::IHTMLDOMNodePtr(), bool cloneAll = true) {
@@ -117,7 +124,7 @@ static std::vector<PasteChildSnapshot> CapturePasteChildren(MSHTML::IHTMLDOMNode
 		if (cloneAll || (cloneOnly && (child == cloneOnly || child == cloneOnly->previousSibling ||
 			child == cloneOnly->nextSibling))) snapshot.clone = child->cloneNode(VARIANT_TRUE);
 		MSHTML::IHTMLElementPtr element(child);
-		snapshot.html = element ? CString(static_cast<LPCWSTR>(element->outerHTML)) : CString(static_cast<LPCWSTR>(_bstr_t(child->nodeValue)));
+		snapshot.html = element ? element->outerHTML : _bstr_t(child->nodeValue);
 		children.push_back(snapshot);
 	}
 	return children;
@@ -200,16 +207,20 @@ public:
 		m_beforeRecoveryClean = beforeRecoveryClean; m_saveVersion = saveVersion;
 		m_prefix = 0; m_suffix = 0;
 		m_beforeRetained.clear(); m_afterRetained.clear();
-		while (m_prefix < m_before.size() && m_prefix < m_after.size() && m_before[m_prefix].html == m_after[m_prefix].html) ++m_prefix;
+		while (m_prefix < m_before.size() && m_prefix < m_after.size() &&
+			SamePasteMarkup(m_before[m_prefix].html, m_after[m_prefix].html)) ++m_prefix;
 		while (m_suffix < m_before.size() - m_prefix && m_suffix < m_after.size() - m_prefix &&
-			m_before[m_before.size() - m_suffix - 1].html == m_after[m_after.size() - m_suffix - 1].html) ++m_suffix;
+			SamePasteMarkup(m_before[m_before.size() - m_suffix - 1].html,
+				m_after[m_after.size() - m_suffix - 1].html)) ++m_suffix;
+		// The undo unit needs node identity and clone state after the changed range is known.
+		for (auto& child : m_before) child.html = _bstr_t();
+		for (auto& child : m_after) child.html = _bstr_t();
 	}
 	bool Changed() const { return m_before.size() - m_prefix - m_suffix || m_after.size() - m_prefix - m_suffix; }
 	void RetainOriginalChildren() {
 		for (size_t i = m_prefix; i < m_before.size() - m_suffix; ++i) m_beforeRetained.push_back(m_before[i].node);
 		for (size_t i = m_prefix; i < m_after.size() - m_suffix; ++i) m_afterRetained.push_back(m_after[i].node);
 	}
-	const std::vector<PasteChildSnapshot>& Before() const { return m_before; }
 	bool PrepareChangedClones() {
 		for (size_t i = m_prefix; i < m_before.size() - m_suffix; ++i)
 			if (!m_before[i].clone) return false;
@@ -424,6 +435,7 @@ struct DeferredHtmlPaste {
     bool continueAtCaret = false;
     MSHTML::IHTMLTxtRangePtr selection;
     DWORD clipboardSequence = 0;
+    explicit DeferredHtmlPaste(const CString& text) : plainText(text), hasText(true) {}
     explicit DeferredHtmlPaste(CFBEView& view) {
         CheckError(FbeUndo::Inject(L"paste-capture"));
         const DWORD sequence = ::GetClipboardSequenceNumber();
@@ -846,6 +858,8 @@ CFBEView::~CFBEView()
 		}
 		if (m_mkc && m_dirtyRangeCookie)
 			m_mkc->UnRegisterForDirtyRange(m_dirtyRangeCookie);
+		if (m_mkc && m_searchDirtyRangeCookie)
+			m_mkc->raw_UnRegisterForDirtyRange(m_searchDirtyRangeCookie);
 	}
 	if(m_browser)
 		BrowserEvents::DispEventUnadvise(m_browser, &DIID_DWebBrowserEvents2);
@@ -1181,12 +1195,14 @@ bool	CFBEView::CheckSetCommand(WORD wID) {
 }
 
 // changes tracking
-MSHTML::IHTMLDOMNodePtr	  CFBEView::GetChangedNode() {
+static MSHTML::IHTMLElementPtr ReadDirtyScope(const MSHTML::IMarkupServices2Ptr& services,
+	const MSHTML::IMarkupContainer2Ptr& markup, DWORD cookie, bool requireBoth)
+{
   MSHTML::IMarkupPointerPtr	  p1,p2;
-  m_mk_srv->CreateMarkupPointer(&p1);
-  m_mk_srv->CreateMarkupPointer(&p2);
-
-  m_mkc->GetAndClearDirtyRange(m_dirtyRangeCookie,p1,p2);
+  services->CreateMarkupPointer(&p1);
+  services->CreateMarkupPointer(&p2);
+  const HRESULT result = markup->GetAndClearDirtyRange(cookie,p1,p2);
+  if (requireBoth && result != S_OK) return nullptr;
 
   MSHTML::IHTMLElementPtr	  e1,e2;
   p1->CurrentScope(&e1);
@@ -1194,10 +1210,29 @@ MSHTML::IHTMLDOMNodePtr	  CFBEView::GetChangedNode() {
   p1.Release();
   p2.Release();
 
+  if (requireBoth && (!e1 || !e2)) return nullptr;
   while ((bool)e1 && e1!=e2 && e1->contains(e2)!=VARIANT_TRUE)
     e1=e1->parentElement;
 
   return e1;
+}
+
+MSHTML::IHTMLDOMNodePtr CFBEView::GetChangedNode()
+{
+  return ReadDirtyScope(m_mk_srv, m_mkc, m_dirtyRangeCookie, false);
+}
+
+void CFBEView::EnsureDesignSearchSnapshot(std::uint64_t generation)
+{
+	auto& search = m_design_search.Coordinator();
+	if (m_searchDirtyRangeCookie && search.GetSnapshot().DocumentGeneration != generation)
+	{
+		// A dedicated cookie avoids consuming the range used by tree/idle. Drain
+		// it on every rebuild, including the first, to establish its baseline.
+		try { search.NoteDirtyScope(ReadDirtyScope(m_mk_srv, m_mkc, m_searchDirtyRangeCookie, true)); }
+		catch (const _com_error&) { search.NoteDirtyScope(nullptr); }
+	}
+	search.EnsureSnapshot(Document(), generation);
 }
 
 static bool IsEmptyNode(MSHTML::IHTMLDOMNode *node) {
@@ -1307,8 +1342,7 @@ static bool	MergeEqualHTMLElements(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocu
 			MSHTML::IHTMLElementPtr	curelem(cur);
 			// Whitespace is document content, even when it is the only text in
 			// an emphasis element; innerText can also collapse repeated spaces.
-			bstr_t curText = curelem->innerText;
-			if(curText.length() == 0 && !(bool)cur->firstChild)
+			if (!(bool)cur->firstChild && curelem->innerText.length() == 0)
 			{
 				// Preserve the whitespace while removing the empty formatting node.
 				MSHTML::IHTMLDOMNodePtr prev = cur->previousSibling;
@@ -1419,16 +1453,20 @@ restart:
 		MSHTML::IHTMLDOMNodePtr next;
 		next = cur->nextSibling;
 
-		// FB2 comments have no editable HTML element. Keep them in place
-		// through the cleanup pass used by both Save and recovery.
-		if (cur->nodeType == MSXML2::NODE_COMMENT || U::scmp(cur->nodeName, L"!") == 0) {
+		// Leave text and FB2 comments unchanged during Save and recovery.
+		const long type = cur->nodeType;
+		if (type == MSXML2::NODE_TEXT || type == MSXML2::NODE_COMMENT) {
+			cur = next;
+			continue;
+		}
+		const _bstr_t name(cur->nodeName);
+		if (U::scmp(name, L"!") == 0) {
 			cur = next;
 			continue;
 		}
 		if (RemoveUnk(cur,doc))
 			goto restart;
 
-		_bstr_t			name(cur->nodeName);
 		MSHTML::IHTMLElementPtr	curelem(cur);
 
 		if (U::scmp(name,L"B")==0 || U::scmp(name,L"I")==0) {
@@ -1501,9 +1539,14 @@ static void FixupLinks(MSHTML::IHTMLDOMNode *dom) {
 	if (!(bool)coll)
 		return;
 
-	if (coll->length == 0) coll = elem->getElementsByTagName(L"A");
+	long count = coll->length;
+	if (count == 0) {
+		coll = elem->getElementsByTagName(L"A");
+		if (!coll) return;
+		count = coll->length;
+	}
 
-	for (long l=0;l<coll->length;++l) {
+	for (long l = 0; l < count; ++l) {
 		MSHTML::IHTMLElementPtr a(coll->item(l));
 		if (!(bool)a)
 			continue;
@@ -2345,6 +2388,7 @@ class DropUndoUnit : public CComObjectRootEx<CComSingleThreadModel>, public IOle
     }
 	std::unique_ptr<FbeUndo::HistoryCheckpoint> m_history;
 	unsigned long long m_before = 0;
+	MSHTML::IHTMLDOMNodePtr m_rollbackBodyBranches;
 	FB::Doc::UndoSavepoints m_savepoints{};
 	MSHTML::IHTMLTxtRangePtr m_selection;
 public:
@@ -2357,15 +2401,16 @@ public:
 			m_clean = !document->DocChanged(); m_recoveryClean = !document->DocRelChanged();
 		}
 	}
-	void PrepareRollback(IOleUndoManager* manager) {
+	void PrepareRollback(IOleUndoManager* manager, MSHTML::IHTMLDOMNodePtr bodyBranches = nullptr) {
 		if (m_history || !m_document) return;
 		try {
 			auto history = std::make_unique<FbeUndo::HistoryCheckpoint>(manager);
-			const auto before = FbeUndo::DocumentState(m_document->m_body.Document());
+			const auto before = FbeUndo::DocumentState(m_document->m_body.Document(), bodyBranches);
 			auto savepoints = m_document->CaptureUndoSavepoints();
 			MSHTML::IHTMLTxtRangePtr selection;
 			try { selection = m_document->m_body.Document()->selection->createRange(); } catch (const _com_error&) {}
 			m_history = std::move(history); m_before = before;
+			m_rollbackBodyBranches = bodyBranches;
 			m_savepoints = std::move(savepoints); m_selection = selection;
 		} catch (const std::bad_alloc&) { _com_issue_error(E_OUTOFMEMORY); }
 	}
@@ -2373,7 +2418,7 @@ public:
 		try {
 			if (!m_history || !m_document) return E_UNEXPECTED;
 			CheckError(manager->UndoTo(this));
-			if (m_before != FbeUndo::DocumentState(m_document->m_body.Document())) return E_ABORT;
+			if (m_before != FbeUndo::DocumentState(m_document->m_body.Document(), m_rollbackBodyBranches)) return E_ABORT;
 			// Only this transaction's inverse is on redo: committing it cleared
 			// the old redo entries, which the checkpoint still owns.
 			CComPtr<IEnumOleUndoUnits> list; CheckError(manager->EnumRedoable(&list));
@@ -2469,8 +2514,9 @@ public:
 	{
 		if (!unit) return E_POINTER;
 		if (unit == static_cast<IOleUndoUnit*>(this)) return E_INVALIDARG;
-		if (StartupTrace::Enabled()) { CComBSTR name; unit->GetDescription(&name); StartupTrace::Event(L"undo", L"D417", name ? name.m_str : L"Drop parent Add"); }
 		if (m_open) return m_open->Add(unit);
+		if (m_units.empty() && StartupTrace::Enabled())
+			StartupTrace::Event(L"undo", L"D417", L"First recorded undo unit");
 		try { m_units.push_back(unit); }
 		catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 		if (m_units.size() > 1) m_units[m_units.size() - 2]->OnNextAdd();
@@ -2495,6 +2541,7 @@ public:
 		*state = UAS_NORMAL; return S_OK;
 	}
 	bool Empty() const { return m_units.empty(); }
+	size_t RecordedUnitCount() const { return m_units.size(); }
 	HRESULT CloseChildren()
 	{
 		if (!m_open) return S_OK;
@@ -2525,7 +2572,11 @@ HRESULT CFBEView::CloseDropUndoGroup(IOleUndoManager* manager, IOleParentUndoUni
 {
 	if (!manager || !parent) return E_POINTER;
 	auto unit = static_cast<DropUndoUnit*>(parent);
-	StartupTrace::Event(L"undo", L"D418", unit->Empty() ? L"Close empty drop group" : L"Close recorded drop group");
+	if (StartupTrace::Enabled()) {
+		CString details;
+		details.Format(L"count=%llu", static_cast<unsigned long long>(unit->RecordedUnitCount()));
+		StartupTrace::Event(L"undo", L"D418", details);
+	}
 	HRESULT hr = FbeUndo::Inject(L"paste-parent-close");
     if(SUCCEEDED(hr)) hr = manager->Close(parent, commit && !unit->Empty());
 	if (FAILED(hr))
@@ -2800,7 +2851,92 @@ void CFBEView::NormalizeScope(MSHTML::IHTMLDOMNodePtr dom)
 	CheckError(NormalizeWithoutUndo(dom));
 }
 
-HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks)
+static void NormalizeOrphan(MSHTML::IHTMLDocument2Ptr document,
+    MSHTML::IHTMLDOMNodePtr scope, bool normalizeLinks, bool tracePaste = false)
+{
+    if (tracePaste) StartupTrace::Event(L"normalization", L"N144", L"operation=remove unknown detached elements");
+    RemoveUnk(scope, document); CheckError(FbeUndo::Inject(L"normalize-remove"));
+    if (tracePaste) StartupTrace::Event(L"normalization", L"N145", L"operation=merge detached formatting");
+    MergeEqualHTMLElements(scope, document); CheckError(FbeUndo::Inject(L"normalize-merge"));
+    if (tracePaste) StartupTrace::Event(L"normalization", L"N146", L"operation=normalize detached structure");
+    FbeVisualDom::NormalizeStructure(document, scope); CheckError(FbeUndo::Inject(L"normalize-structure"));
+    if (tracePaste) StartupTrace::Event(L"normalization", L"N147", L"operation=update detached links");
+    if (normalizeLinks) FixupLinks(scope);
+    CheckError(FbeUndo::Inject(L"normalize-links"));
+    if (tracePaste) StartupTrace::Event(L"normalization", L"N148", L"operation=detached normalization complete");
+}
+
+static bool UseBranchNormalization(bool preferBranches)
+{
+    wchar_t testMode[2] = {}, testScope[8] = {};
+    if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 && testMode[0] == L'1') {
+        const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_NORMALIZATION_SCOPES", testScope, _countof(testScope));
+        if (length == 5 && wcscmp(testScope, L"force") == 0) return true;
+        if (length == 6 && wcscmp(testScope, L"legacy") == 0) return false;
+    }
+    return preferBranches;
+}
+
+static bool VerifyNormalizationByBranch(MSHTML::IHTMLDocument2Ptr document,
+    MSHTML::IHTMLDOMNodePtr root, bool normalizeLinks, bool& changed)
+{
+    auto decline = [](const wchar_t* code) {
+        if (StartupTrace::Enabled())
+            StartupTrace::Event(L"normalization", code, L"operation=branch verification declined");
+        return false;
+    };
+    auto verify = [&](MSHTML::IHTMLDOMNodePtr original, MSHTML::IHTMLDOMNodePtr owner) {
+        // Retain the owning elements' attributes and ancestry. In MSHTML
+        // these affect the markup seen by text and formatting normalization.
+        MSHTML::IHTMLDOMNodePtr wrapper(root->cloneNode(VARIANT_FALSE));
+        MSHTML::IHTMLDOMNodePtr destination(wrapper);
+        if (owner != root) {
+            destination = owner->cloneNode(VARIANT_FALSE);
+            wrapper->appendChild(destination);
+        }
+        destination->appendChild(original->cloneNode(VARIANT_TRUE));
+        NormalizeOrphan(document, wrapper, normalizeLinks);
+        const MSHTML::IHTMLDOMNodePtr normalized(destination->firstChild);
+        if (!normalized || normalized->nextSibling ||
+            (destination != wrapper && (wrapper->firstChild != destination || destination->nextSibling)))
+            return decline(L"N120");
+        const MSHTML::IHTMLElementPtr before(original), after(normalized);
+        if (!after || U::scmp(after->tagName, L"DIV") != 0 ||
+            U::scmp(before->className, after->className) != 0) return decline(L"N121");
+        if (!changed) changed = !SamePasteMarkup(before->outerHTML, after->outerHTML);
+        return true;
+    };
+    bool sawBody = false;
+    for (MSHTML::IHTMLDOMNodePtr child(root->firstChild); child; child = child->nextSibling) {
+        if (child->nodeType == 8) continue;
+        const MSHTML::IHTMLElementPtr container(child);
+        if (!container || U::scmp(container->tagName, L"DIV") != 0) return decline(L"N122");
+        const _bstr_t kind(container->className);
+        if (U::scmp(kind, L"annotation") == 0 || U::scmp(kind, L"history") == 0) {
+            if (!verify(child, root)) return false;
+            continue;
+        }
+        if (U::scmp(kind, L"body") != 0) return decline(L"N123");
+        // These block DIVs cannot merge with siblings, be packed into a P or
+        // be lifted across the body boundary. Check every complete branch.
+        bool sawBlock = false;
+        for (MSHTML::IHTMLDOMNodePtr branch(child->firstChild); branch; branch = branch->nextSibling) {
+            if (branch->nodeType == 8) continue;
+            const MSHTML::IHTMLElementPtr element(branch);
+            if (!element || U::scmp(element->tagName, L"DIV") != 0) return decline(L"N124");
+            const _bstr_t branchKind(element->className);
+            if (U::scmp(branchKind, L"section") && U::scmp(branchKind, L"title") &&
+                U::scmp(branchKind, L"epigraph") && U::scmp(branchKind, L"image")) return decline(L"N125");
+            if (!verify(branch, child)) return false;
+            sawBlock = true;
+        }
+        if (!sawBlock) return decline(L"N126");
+        sawBody = true;
+    }
+    return sawBody;
+}
+
+HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches)
 {
   try {
     MSHTML::IHTMLElementPtr scope(dom);
@@ -2813,6 +2949,11 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
       if (!child) return E_INVALIDARG;
     }
     const bool fullNormalization = U::scmp(scope->id, L"fbw_body") == 0;
+    wchar_t pasteSetting[2] = {};
+    const bool tracePaste = StartupTrace::Enabled() && RuntimeTests::IsScenario(L"large-text-workload") &&
+        ::GetEnvironmentVariableW(L"FBE_PHASE_D_PASTE_ONLY", pasteSetting, _countof(pasteSetting)) == 1 &&
+        pasteSetting[0] == L'1';
+    const bool trace = tracePaste || (fullNormalization && StartupTrace::Enabled());
     g_normalizationDiagnostics.Record(fullNormalization);
     MSHTML::IHTMLDOMNodePtr transform(scope);
     // Title repair may merge siblings in its containing section.
@@ -2830,20 +2971,117 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
     const long version = GetVersionNumber();
     MSHTML::IHTMLTxtRangePtr selection;
     DropSelectionEndpoint start, end;
+    wchar_t reuseSetting[2] = {};
+    const bool useBothEndpointsForBenchmark = tracePaste &&
+        ::GetEnvironmentVariableW(L"FBE_PHASE_D_REUSE_PASTE_CARET", reuseSetting, _countof(reuseSetting)) == 1 &&
+        reuseSetting[0] == L'0';
+    bool caretOnly = false;
+    if (tracePaste) StartupTrace::Event(L"normalization", L"N140", L"operation=capture selection start");
     try {
       selection = Document()->selection->createRange();
-      start.Capture(selection, true, Document()); end.Capture(selection, false, Document());
+      // A collapsed selection has one position. Measuring two identical
+      // endpoints can repeat an expensive scan of the pasted text.
+      if (!useBothEndpointsForBenchmark) {
+        try { caretOnly = selection->compareEndPoints(L"StartToEnd", selection) == 0; }
+        catch (const _com_error&) {}
+      }
+      if (caretOnly && tracePaste) StartupTrace::Event(L"normalization", L"N149", L"operation=reuse collapsed selection endpoint");
+      start.Capture(selection, true, Document());
+      if (!caretOnly) end.Capture(selection, false, Document());
     } catch (const _com_error&) {}
+    if (tracePaste) StartupTrace::Event(L"normalization", L"N141", L"operation=capture selection complete");
     PasteUndoRecordingScope compensation(manager, false), recording(manager);
     if (!recording.Blocked()) return E_UNEXPECTED;
+    auto restoreSelection = [&] {
+      if (tracePaste) StartupTrace::Event(L"normalization", L"N142", L"operation=restore selection start");
+      try {
+        if (selection) {
+          MSHTML::IHTMLTxtRangePtr first(start.Restore(Document()));
+          if (caretOnly) {
+            if (first) first->select();
+            else selection->select();
+          } else {
+            MSHTML::IHTMLTxtRangePtr last(end.Restore(Document()));
+            if (first && last) { first->setEndPoint(L"EndToStart", last); first->select(); }
+            else selection->select();
+          }
+        }
+      } catch (const _com_error&) {}
+      if (tracePaste) StartupTrace::Event(L"normalization", L"N143", L"operation=restore selection complete");
+    };
+    auto normalizeWithNativeUndo = [&](MSHTML::IHTMLDOMNodePtr bodyBranches = nullptr) -> HRESULT {
+      // The checked orphan pass precedes the live edit. The live pass keeps
+      // MSHTML's native markup pointers and records ordinary undo.
+      CheckError(recording.Close());
+      CComPtr<IOleUndoManager> liveManager;
+      CComPtr<IOleParentUndoUnit> liveParent;
+      OpenDropUndoGroup(liveManager, liveParent);
+      try {
+        if (parentStatus == S_FALSE) {
+          if (trace) StartupTrace::Event(L"normalization", L"N118", L"operation=capture normalization rollback");
+          CheckError(FbeUndo::Inject(L"normalize-checkpoint"));
+          static_cast<DropUndoUnit*>(liveParent.p)->PrepareRollback(liveManager, bodyBranches);
+        }
+      } catch (...) {
+        if (FAILED(CloseDropUndoGroup(liveManager, liveParent, false))) return E_ABORT;
+        throw;
+      }
+      HRESULT liveResult = S_OK;
+      try {
+        FbeDom::MarkupUndoUnitScope native(m_mk_srv, L"Normalize DOM");
+        if (trace) StartupTrace::Event(L"normalization", L"N114", L"operation=remove unknown live elements");
+        RemoveUnk(transform, Document());
+        if (trace) StartupTrace::Event(L"normalization", L"N115", L"operation=merge adjacent live formatting");
+        MergeEqualHTMLElements(transform, Document());
+        if (trace) StartupTrace::Event(L"normalization", L"N116", L"operation=normalize live structure");
+        FbeVisualDom::NormalizeStructure(Document(), transform, trace);
+        if (trace) StartupTrace::Event(L"normalization", L"N117", L"operation=update live links");
+        if (normalizeLinks) FixupLinks(transform);
+        if (trace) StartupTrace::Event(L"normalization", L"N138", L"operation=live link normalization complete");
+        CheckError(FbeUndo::Inject(L"normalize-live"));
+        native.Close();
+        if (trace) StartupTrace::Event(L"normalization", L"N139", L"operation=native normalization undo unit closed");
+        CheckError(FbeUndo::Inject(L"normalize-close"));
+        CheckError(FbeUndo::Inject(L"normalize-add"));
+      } catch (const _com_error& error) { liveResult = error.Error(); }
+      catch (const std::bad_alloc&) { liveResult = E_OUTOFMEMORY; }
+      if (FAILED(CloseDropUndoGroup(liveManager, liveParent, true))) return E_ABORT;
+      if (FAILED(liveResult)) {
+        if (trace) StartupTrace::HResult(L"normalization", L"N119", liveResult, L"live normalization failed");
+        if (parentStatus == S_FALSE && FAILED(static_cast<DropUndoUnit*>(liveParent.p)->RollbackRecorded(liveManager))) return E_ABORT;
+        CheckError(liveResult);
+      }
+      return S_OK;
+    };
     PasteRestoreJournal journal;
     bool applied = false;
     HRESULT result = S_OK;
     try {
+      if (fullNormalization && !blocked && parentStatus == S_FALSE && version >= 0 && UseBranchNormalization(preferBranches)) {
+        if (trace) StartupTrace::Event(L"normalization", L"N105", L"operation=verify branch normalization");
+        bool changed = false;
+        if (VerifyNormalizationByBranch(Document(), transform, normalizeLinks, changed)) {
+          if (GetVersionNumber() == version) {
+            if (changed) {
+              if (trace) StartupTrace::Event(L"normalization", L"N109", L"operation=apply branch-verified normalization");
+              if (FAILED(normalizeWithNativeUndo(transform))) return E_ABORT;
+            } else {
+              if (trace) StartupTrace::Event(L"normalization", L"N106", L"operation=normalization verified unchanged");
+              CheckError(recording.Close());
+            }
+            restoreSelection();
+            return S_OK;
+          }
+          if (trace) StartupTrace::Event(L"normalization", L"N108", L"operation=markup version changed");
+        }
+        if (trace) StartupTrace::Event(L"normalization", L"N107", L"operation=branch normalization fallback");
+      }
       // Work on an orphan copy: MSHTML inner/outerHTML setters can destroy
       // descendants even while COM references to them are retained. A failed
       // normalization must never touch nodes referenced by previous history.
+      if (trace) StartupTrace::Event(L"normalization", L"N110", L"operation=clone scope");
       MSHTML::IHTMLDOMNodePtr original(scope), copy(original->cloneNode(VARIANT_TRUE));
+      if (trace) StartupTrace::Event(L"normalization", L"N111", L"operation=normalize detached scope");
       std::vector<long> path;
       for (MSHTML::IHTMLDOMNodePtr node(transform); node != original; node = node->parentNode) {
         long index = 0; for (MSHTML::IHTMLDOMNodePtr prior(node->previousSibling); prior; prior = prior->previousSibling) ++index;
@@ -2854,12 +3092,10 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
         copyScope = copyScope->firstChild;
         for (long i = 0; i < *index; ++i) copyScope = copyScope->nextSibling;
       }
-      RemoveUnk(copyScope, Document()); CheckError(FbeUndo::Inject(L"normalize-remove"));
-      MergeEqualHTMLElements(copyScope, Document()); CheckError(FbeUndo::Inject(L"normalize-merge"));
-      FbeVisualDom::NormalizeStructure(Document(), copyScope); CheckError(FbeUndo::Inject(L"normalize-structure"));
-      if (normalizeLinks) FixupLinks(copyScope);
-      CheckError(FbeUndo::Inject(L"normalize-links"));
+      NormalizeOrphan(Document(), copyScope, normalizeLinks, tracePaste);
+      if (trace) StartupTrace::Event(L"normalization", L"N112", L"operation=capture normalized children");
       auto before = CapturePasteChildren(original, nullptr, false), after = CapturePasteChildren(copy, nullptr, false);
+      if (trace) StartupTrace::Event(L"normalization", L"N113", L"operation=compare normalized children");
       CComObject<PasteDomUndoUnit>* raw = nullptr;
       CheckError(CComObject<PasteDomUndoUnit>::CreateInstance(&raw));
       CComPtr<IOleUndoUnit> unit(raw);
@@ -2867,30 +3103,7 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
         savepoints.clean, savepoints.recoveryClean, version);
       if (raw->Changed()) {
         if (!blocked) {
-          // Preserve MSHTML's native markup pointers for the preceding drop.
-          // The orphan pass above validates the complete transformation, then
-          // the live pass records ordinary native undo in the current parent.
-          CheckError(recording.Close());
-          CComPtr<IOleUndoManager> liveManager; CComPtr<IOleParentUndoUnit> liveParent;
-          OpenDropUndoGroup(liveManager, liveParent);
-          if (parentStatus == S_FALSE) static_cast<DropUndoUnit*>(liveParent.p)->PrepareRollback(liveManager);
-          HRESULT liveResult = S_OK;
-          try {
-                FbeDom::MarkupUndoUnitScope native(m_mk_srv, L"Normalize DOM");
-            RemoveUnk(transform, Document()); MergeEqualHTMLElements(transform, Document());
-            FbeVisualDom::NormalizeStructure(Document(), transform); if (normalizeLinks) FixupLinks(transform);
-            CheckError(FbeUndo::Inject(L"normalize-live"));
-                native.Close();
-            CheckError(FbeUndo::Inject(L"normalize-close"));
-            CheckError(FbeUndo::Inject(L"normalize-add"));
-          } catch (const _com_error& error) { liveResult = error.Error(); }
-          catch (const std::bad_alloc&) { liveResult = E_OUTOFMEMORY; }
-          const HRESULT closed = CloseDropUndoGroup(liveManager, liveParent, true);
-          if (FAILED(closed)) return E_ABORT;
-          if (FAILED(liveResult)) {
-            if (parentStatus == S_FALSE && FAILED(static_cast<DropUndoUnit*>(liveParent.p)->RollbackRecorded(liveManager))) return E_ABORT;
-            CheckError(liveResult);
-          }
+          if (FAILED(normalizeWithNativeUndo())) return E_ABORT;
         } else {
         raw->RetainOriginalChildren(); // allocate all inverse state before mutation
         CheckError(raw->Restore(false, &journal)); applied = true;
@@ -2909,13 +3122,7 @@ HRESULT CFBEView::NormalizeWithoutUndo(MSHTML::IHTMLDOMNodePtr dom, bool normali
       if (FAILED(closed) || FAILED(compensated)) return E_ABORT;
       if (m_ownerDocument && result != E_ABORT) m_ownerDocument->RestoreUndoSavepoints(savepoints);
     }
-    try {
-      if (selection) {
-        MSHTML::IHTMLTxtRangePtr first(start.Restore(Document())), last(end.Restore(Document()));
-        if (first && last) { first->setEndPoint(L"EndToStart", last); first->select(); }
-        else selection->select();
-      }
-    } catch (const _com_error&) {}
+    restoreSelection();
     return result;
   } catch (const _com_error& error) { return error.Error(); }
   catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
@@ -2928,9 +3135,9 @@ void CFBEView::NormalizeDetachedForRecovery(MSHTML::IHTMLDOMNodePtr dom)
     FixupLinks(dom);
 }
 
-void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks)
+void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool preferBranches)
 {
-	CheckError(NormalizeWithoutUndo(dom, normalizeLinks));
+	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches));
 }
 
 LRESULT CFBEView::OnUndo(WORD, WORD, HWND, BOOL&)
@@ -3193,9 +3400,14 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
             }
             // Keep MSHTML's native edit units and markup pointers. Replacing
             // their nodes with snapshot clones breaks earlier native history.
+            const bool profilePaste = StartupTrace::Enabled() && RuntimeTests::IsScenario(L"large-text-workload");
+            const auto pastePhase = [profilePaste](const wchar_t* code, const wchar_t* name) {
+                if (profilePaste) StartupTrace::Event(L"clipboard", code, name);
+            };
             CComPtr<IOleUndoManager> pasteManager;
             CComPtr<IOleParentUndoUnit> pasteParent;
             pasteStage = L"CP306";
+            pastePhase(L"CP330", L"operation=prepare paste rollback");
             OpenDropUndoGroup(pasteManager, pasteParent);
             auto transaction = static_cast<DropUndoUnit*>(pasteParent.p);
             HRESULT result = S_OK;
@@ -3206,6 +3418,7 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
                 pasteStage = L"CP308";
                 FbeDom::MarkupUndoUnitScope native(m_mk_srv, L"Paste HTML");
                 pasteStage = L"CP309";
+                pastePhase(L"CP331", L"operation=insert clipboard content");
                 if (nativeText) {
                     // TextRange uses MSHTML's text insertion rules (including
                     // merging the first/last line into the current paragraph),
@@ -3227,6 +3440,7 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
 						placed->collapse(VARIANT_FALSE); placed->select();
 					}
 				} else pasteRange->pasteHTML(_bstr_t(insertHtml));
+                pastePhase(L"CP332", L"operation=finish insertion");
                 // pasteHTML copies the original paragraph's ID to its split
                 // tail. Keep the anchor on the original node only; record the
                 // removal natively so Undo restores the original attributes.
@@ -3242,8 +3456,10 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
                 native.Close();
                 pasteEnabled.Close();
                 pasteStage = L"CP311";
+                pastePhase(L"CP333", L"operation=normalize paste scope");
                 NormalizeScope(normalizationScope);
                 pasteStage = L"CP312";
+                pastePhase(L"CP334", L"operation=finish paste undo group");
                 transaction->FinishPaste();
             } catch (const _com_error& error) { result = error.Error(); CString diagnostic; diagnostic.Format(L"stage=%s; operation-stage=%s", pasteStage, pasteRoute); StartupTrace::HResult(L"clipboard", L"CP200", result, diagnostic); }
             catch (const std::bad_alloc&) { result = E_OUTOFMEMORY; }
@@ -3258,6 +3474,7 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
                 }
                 CheckError(result);
             }
+            pastePhase(L"CP335", L"operation=paste group closed");
 			return 0;
 		}
 		FbeDom::MarkupUndoUnitScope undo(m_mk_srv, L"Paste");
@@ -3472,13 +3689,13 @@ void CFBEView::ClearSearchHighlights()
 		m_search_highlight_overlay->Clear();
 }
 
-void CFBEView::AdvanceSearchDocumentGeneration(bool refreshFindResultsPane)
+void CFBEView::AdvanceSearchDocumentGeneration(bool refreshFindResultsPane, bool waitForDirtyRange)
 {
 	// Do this for every real dirty-range notification, including editor-owned
 	// operations performed under m_ignore_changes. That flag suppresses the
 	// application's dirty UI notification; it must never preserve stale search
 	// offsets, replacement previews or highlight geometry.
-	m_design_search.Advance();
+	m_design_search.Advance(waitForDirtyRange);
 	m_find_results_completion_status.Empty();
 	ClearSearchHighlights();
 	if (refreshFindResultsPane)
@@ -3790,9 +4007,20 @@ void  CFBEView::DoReplace() {
   if (FAILED(failure.Error())) U::ReportError(failure);
 }
 
+bool CFBEView::PasteCapturedTextRuntimeTest(const CString& text)
+{
+	if (!RuntimeTests::IsScenario(L"large-text-workload") || text.IsEmpty() || m_activeHtmlPaste || m_pendingHtmlPaste)
+		return false;
+	m_activeHtmlPaste = std::make_shared<DeferredHtmlPaste>(text);
+	BOOL handled = FALSE;
+	OnPaste(0, ID_EDIT_PASTE, nullptr, handled);
+	return true;
+}
+
 bool CFBEView::ConfigureReplaceAllRuntimeTest(const CString& pattern, const CString& replacement, bool regexp)
 {
-	if (!RuntimeTests::IsScenario(L"replace-all-runtime")) return false;
+	if (!RuntimeTests::IsScenario(L"replace-all-runtime") &&
+		!RuntimeTests::IsScenario(L"large-text-workload")) return false;
 	m_fo.ClearMatch();
 	m_fo.pattern = pattern;
 	m_fo.replacement = replacement;
@@ -4031,6 +4259,7 @@ int CFBEView::GlobalReplace(MSHTML::IHTMLElementPtr elem, CString cntTag)
 		// GlobalReplace is also used by Tools commands with an element scope. Map
 		// that DOM range once, then let Search Core filter snapshot hits; never
 		// fall back to IHTMLTxtRange::findText for literal replacements.
+		EnsureDesignSearchSnapshot(generation);
 		if (!m_design_search.Coordinator().Rebuild(Document(), generation, query))
 			return 0;
 		AU::Search::SearchRange scope;
@@ -4422,13 +4651,14 @@ void	CFBEView::EditorChanged(int id) {
   case FWD_SINK:
     break;
   case BACK_SINK:
+  case SEARCH_RANGE_SINK:
     break;
   case RANGE_SINK:
 	m_startMatch = m_endMatch = 0;
 	// A controlled Replace All owns the invalidation and publishes its status
 	// only after the complete Undo unit. Ordinary edits still invalidate here.
 	if (!m_design_search.ControlledReplaceAllMutation() && !m_design_search.ReplaceAllCompletionPending())
-		AdvanceSearchDocumentGeneration();
+		AdvanceSearchDocumentGeneration(true, !m_ignore_changes);
     if (!m_ignore_changes)
       ::SendMessage(m_frame,WM_COMMAND,MAKELONG(0,IDN_ED_CHANGED),(LPARAM)m_hWnd);
     break;
@@ -4529,6 +4759,14 @@ bool CFBEView::Init(bool normalizeDom)
   hr = document->QueryInterface(&markupContainer);
   StartupTrace::HResult(L"webbrowser", L"WB220", hr, L"QueryInterface(IMarkupContainer2)");
   if (FAILED(hr) || !markupContainer) return false;
+  // Source can rebuild the same MSHTML document. Each successful Init
+  // replaces both dirty-range registrations with fresh cookies.
+  if (m_mkc && m_dirtyRangeCookie)
+    m_mkc->raw_UnRegisterForDirtyRange(m_dirtyRangeCookie);
+  if (m_mkc && m_searchDirtyRangeCookie)
+    m_mkc->raw_UnRegisterForDirtyRange(m_searchDirtyRangeCookie);
+  m_dirtyRangeCookie = 0;
+  m_searchDirtyRangeCookie = 0;
   m_mkc = markupContainer.p;
 
   CComPtr<MSHTML::IHTMLElement> body;
@@ -4570,6 +4808,8 @@ bool CFBEView::Init(bool normalizeDom)
   hr = m_mkc->RegisterForDirtyRange((RangeSink*)this, &m_dirtyRangeCookie);
   StartupTrace::HResult(L"webbrowser", L"WB250", hr, L"RegisterForDirtyRange");
   if (FAILED(hr)) return false;
+  if (FAILED(m_mkc->raw_RegisterForDirtyRange(static_cast<SearchRangeSink*>(this), &m_searchDirtyRangeCookie)))
+    m_searchDirtyRangeCookie = 0;
 
   IDispatchPtr helper = CreateHelper();
   if (!helper)
@@ -5003,7 +5243,7 @@ bool CFBEView::RebuildDocumentSearch(const AU::Search::SearchQuery& query, MSHTM
 	if (expressionError != NULL)
 		*expressionError = false;
 	const std::uint64_t generation = SearchDocumentGeneration();
-	m_design_search.Coordinator().EnsureSnapshot(Document(), generation);
+	EnsureDesignSearchSnapshot(generation);
 	if (query.Scope == AU::Search::SearchScope::WholeDocument)
 	{
 		if (!m_design_search.Coordinator().Rebuild(Document(), generation, query, errorText))

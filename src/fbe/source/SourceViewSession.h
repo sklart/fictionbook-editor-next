@@ -2,6 +2,7 @@
 
 #include <atlstr.h>
 #include <msxml6.h>
+#include <vector>
 #include "../view/EditorViewController.h"
 #include "SourceDocumentTransfer.h"
 
@@ -10,12 +11,25 @@ class EditorSelectionState;
 namespace FB { class Doc; }
 namespace FbeSourceDiagnostics { class SourceViewPhaseProfiler; }
 
+struct SourceBodySelection
+{
+	struct Endpoint {
+		std::vector<int> path;
+		int offset = 0;
+		bool exact = false;
+	};
+	Endpoint begin, end;
+	bool valid = false;
+	bool caret = true;
+};
+
 class IBodySourceSelectionMapper
 {
 public:
 	virtual ~IBodySourceSelectionMapper() = default;
+	virtual SourceBodySelection PrepareSourceSelection(const SourceDocumentText& source) = 0;
 	virtual void MapSourceSelectionToBody(FB::Doc& document,
-		MSXML2::IXMLDOMDocumentPtr xml, const SourceDocumentText& source,
+		MSXML2::IXMLDOMDocumentPtr xml, const SourceBodySelection& source,
 		EditorSelectionState& selection) = 0;
 	virtual void MapBodySelectionToSource(FB::Doc& document,
 		MSXML2::IXMLDOMDocumentPtr xml, SourceEditorControl& source,

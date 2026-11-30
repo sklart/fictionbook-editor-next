@@ -43,7 +43,7 @@
                 MSXML2::IXMLDOMDocument2Ptr snapshot;
                 if (IsSourceActive()) {
                     SourceDocumentText source;
-                    if (SourceDocumentTransfer::ReadSourceText(m_source, source) != SourceTransitionResult::Success) CheckError(E_FAIL);
+					if (SourceDocumentTransfer::ReadSourceText(m_source, source, SourceTextFormat::TextWithUtf8) != SourceTransitionResult::Success) CheckError(E_FAIL);
                     if (std::find(source.utf8.begin(), source.utf8.end()-1, '\0') != source.utf8.end()-1) CheckError(E_INVALIDARG);
                     if (!source.utf8.empty() && !::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, source.utf8.data(),
                         static_cast<int>(source.utf8.size()-1), NULL, 0)) CheckError(E_INVALIDARG);

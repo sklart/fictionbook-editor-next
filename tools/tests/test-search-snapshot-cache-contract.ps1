@@ -14,10 +14,11 @@ foreach ($required in @(
     'm_snapshot\.DocumentGeneration\s*==\s*documentGeneration',
     'm_adapter\.BuildSnapshot\(document,\s*documentGeneration\)',
     'm_snapshotDocument\s*=\s*NULL',
-    'std::unordered_map<std::uint64_t,\s*std::size_t>\s+m_sourceIdIndexes',
-    'std::unordered_map<long,\s*std::size_t>\s+m_sourceElementIndexes',
-    'm_sourceIdIndexes\.find\(id\)',
-    'm_sourceElementIndexes\.find\(element->sourceIndex\)'
+    'std::unordered_map<IUnknown\*,\s*std::size_t>\s+m_sourceElementIndexes',
+    'id\s*<=\s*m_sources\.size\(\).*m_sources\[static_cast<std::size_t>\(id\s*-\s*1\)\]',
+    'm_sourceElementIndexes\.find\(identity\.p\)',
+    'm_adapter\.RefreshParagraph\(document,\s*m_dirtyScope,\s*m_snapshot,\s*documentGeneration\)',
+    'paragraph->sourceIndex\s*!=\s*source->MarkupIndex'
 )) {
     if (($coordinatorHeader + $coordinatorSource + $adapterHeader + $adapterSource) -notmatch $required) {
         throw "Не реализован контракт кэша search snapshot/index: $required"

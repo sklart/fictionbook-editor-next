@@ -1,9 +1,11 @@
 #pragma once
 
+#include <atlbase.h>
 #include <atlstr.h>
 #include <atlwin.h>
 #include <mshtml.h>
 #include <msxml6.h>
+#include <string_view>
 #include <vector>
 
 namespace FB { class Doc; }
@@ -15,15 +17,30 @@ enum class SourceTransitionResult
 	Failed
 };
 
+enum class SourceTextFormat
+{
+	Text,
+	TextWithUtf8,
+	XmlInput
+};
+
 struct SourceDocumentText
 {
 	CString text;
+	CComBSTR xmlInput;
 	std::vector<char> utf8;
 	int selectionStartByte = 0;
 	int selectionEndByte = 0;
 	int selectionStart = 0;
 	int selectionEnd = 0;
 	bool caret = true;
+
+	std::wstring_view TextView() const
+	{
+		if (xmlInput.m_str)
+			return std::wstring_view(xmlInput.m_str, xmlInput.Length());
+		return std::wstring_view(text, text.GetLength());
+	}
 };
 
 // Keeps the expensive XML text projection separate from the DOM snapshot.
@@ -55,12 +72,13 @@ class SourceDocumentTransfer
 {
 public:
 	struct TextRange { int start = -1; int end = -1; };
-	static SourceTransitionResult ReadSourceText(CWindow& source, SourceDocumentText& result);
+	static SourceTransitionResult ReadSourceText(CWindow& source, SourceDocumentText& result,
+		SourceTextFormat format = SourceTextFormat::Text);
 	static SourceTransitionResult PrepareSerializedSource(FB::Doc& document,
 		MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& encoding,
 		SourceSerializedTextCache& serializedCache, CString& sourceText);
 	static SourceDocumentApplyResult ApplySourceDocument(FB::Doc& document,
-		const SourceDocumentText& source, bool sourceChanged,
+		SourceDocumentText& source, bool sourceChanged, bool releaseXmlInput,
 		MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& interfaceLanguage);
 	static bool IsSupportedXmlEncoding(const CString& encoding);
 	static CString ExtractXmlDeclarationEncoding(const CString& xmlText);

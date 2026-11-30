@@ -51,11 +51,32 @@ if(-not $normalize) { throw 'Fallible normalization boundary is missing.' }
 foreach($required in @('copy(original->cloneNode(VARIANT_TRUE))', 'MSHTML::IHTMLDOMNodePtr copyScope(copy)', 'CheckError(recording.Close())', 'if (!blocked)', 'OpenDropUndoGroup(liveManager, liveParent)', 'CloseDropUndoGroup(liveManager, liveParent, true)', 'raw->RetainOriginalChildren()', 'RollbackRecorded(liveManager)', 'return result')) {
     if(-not $normalize.Contains($required)) { throw "Normalization lost preparation/transaction boundary: $required" }
 }
-foreach($operation in @('RemoveUnk', 'MergeEqualHTMLElements', 'FbeVisualDom::NormalizeStructure', 'FixupLinks')) {
-    $copyCall = [regex]::Match($normalize, [regex]::Escape($operation) + '\((?:Document\(\),\s*)?copyScope(?:,\s*Document\(\))?\)')
-    $liveCall = [regex]::Match($normalize, [regex]::Escape($operation) + '\((?:Document\(\),\s*)?transform(?:,\s*Document\(\))?\)')
-    if(-not $copyCall.Success -or -not $liveCall.Success -or $copyCall.Index -ge $liveCall.Index) { throw "Normalization must validate $operation on the orphan copy before the native live pass." }
-    if($liveCall.Index -le $normalize.IndexOf('FbeDom::MarkupUndoUnitScope native')) { throw "Live normalization escaped native undo: $operation" }
+$orphan = [regex]::Match($view, '(?s)static void NormalizeOrphan\([^)]*\)\s*\{(?<body>[^{}]*)\}').Groups['body'].Value
+$branch = [regex]::Match($view, '(?s)static bool VerifyNormalizationByBranch\(.*?(?=HRESULT CFBEView::NormalizeWithoutUndo\()').Value
+if($branch -notmatch '(?s)destination->appendChild\(original->cloneNode\(VARIANT_TRUE\)\);\s*NormalizeOrphan\(document, wrapper, normalizeLinks\);') {
+    throw 'Branch validation must normalize an orphan clone.'
+}
+foreach($path in @(
+    @('NormalizeOrphan(Document(), copyScope, normalizeLinks, tracePaste);', 'normalizeWithNativeUndo()'),
+    @('if (VerifyNormalizationByBranch(Document(), transform, normalizeLinks, changed))', 'normalizeWithNativeUndo(transform)')
+)) {
+    $prepare = $normalize.IndexOf($path[0])
+    $apply = $normalize.IndexOf($path[1])
+    if($prepare -lt 0 -or $apply -le $prepare) { throw "Orphan validation must precede the native live pass: $($path[1])." }
+}
+foreach($operation in @(
+    @('RemoveUnk(scope, document)', 'RemoveUnk(transform, Document())', 'normalize-remove'),
+    @('MergeEqualHTMLElements(scope, document)', 'MergeEqualHTMLElements(transform, Document())', 'normalize-merge'),
+    @('FbeVisualDom::NormalizeStructure(document, scope)', 'FbeVisualDom::NormalizeStructure(Document(), transform, trace)', 'normalize-structure'),
+    @('FixupLinks(scope)', 'FixupLinks(transform)', 'normalize-links')
+)) {
+    $copyCall = $orphan.IndexOf($operation[0])
+    $failureCheck = $orphan.IndexOf(('CheckError(FbeUndo::Inject(L"{0}"))' -f $operation[2]))
+    if($copyCall -lt 0 -or $failureCheck -le $copyCall) { throw "Orphan normalization lost a checked operation: $($operation[0])." }
+    $liveCall = $normalize.IndexOf($operation[1])
+    $nativeOpen = $normalize.IndexOf('FbeDom::MarkupUndoUnitScope native')
+    $nativeClose = $normalize.IndexOf('native.Close()', $nativeOpen)
+    if($liveCall -le $nativeOpen -or $liveCall -ge $nativeClose) { throw "Live normalization escaped native undo: $($operation[1])." }
 }
 if($view -notmatch 'void CFBEView::NormalizeScope\([^\r\n]*\)[\s\S]*?CheckError\(NormalizeWithoutUndo\(dom\)\)') { throw 'Paste ignores normalization failure.' }
 foreach($required in @('OpenDropUndoGroup(pasteManager, pasteParent)', 'transaction->PrepareRollback(pasteManager)', 'FbeDom::MarkupUndoUnitScope native(m_mk_srv, L"Paste HTML")', 'transaction->FinishPaste()', 'CloseDropUndoGroup(pasteManager, pasteParent, true)', 'RollbackRecorded(pasteManager)')) {

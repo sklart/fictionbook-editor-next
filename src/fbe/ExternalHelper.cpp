@@ -15,6 +15,7 @@
 #include "scripts/ScriptJson.h"
 #include "scripts/ScriptModalState.h"
 #include "scripts/ScriptSettingsStore.h"
+#include "view/VisualDomNormalizer.h"
 #include "../common/RuntimeLocalizationCommon.h"
 namespace FbeScripts { void RecordApiFailure(LPCWSTR method, HRESULT error) noexcept; }
 
@@ -38,6 +39,8 @@ const wchar_t* const ScriptingMethods[] = {
  L"PushStatusBarText", L"PopStatusBarText", L"ClearStatusBarText",
  L"SaveCurrentDocument", L"SaveCurrentDocumentAs", L"SaveDocumentCopy", L"SerializeCurrentDocument", L"SaveSerializedDocumentCopy"
 };
+constexpr DISPID RestoreBodySpacesDispid = 1006;
+
 DISPID ScriptingMethodId(LPCWSTR name)
 {
  if (!name) return DISPID_UNKNOWN;
@@ -49,6 +52,7 @@ DISPID ScriptingMethodId(LPCWSTR name)
  if (_wcsicmp(name, L"_BinaryStoreUniqueId") == 0) return 1003;
  if (_wcsicmp(name, L"_DescriptionAddAttachment") == 0) return 1004;
  if (_wcsicmp(name, L"_SetGeneratedDocumentId") == 0) return 1005;
+ if (_wcsicmp(name, L"_RestoreBodySpaces") == 0) return RestoreBodySpacesDispid;
  return DISPID_UNKNOWN;
 }
 }
@@ -258,6 +262,21 @@ HRESULT ExternalHelper::GetIDsOfNames(REFIID riid, LPOLESTR* names, UINT nameCou
 	if (logLookup) { RecordLogged(g_loggedNameLookups, methodDispid); StartupTrace::DispatchResult(L"external", L"XH120", result, details); }
 	return result;
 }
+static HRESULT InvokeRestoreBodySpaces(WORD flags, DISPPARAMS* parameters)
+{
+	if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
+	if (!parameters || parameters->cArgs != 2 || parameters->cNamedArgs) return DISP_E_BADPARAMCOUNT;
+	const auto* arguments = reinterpret_cast<const unsigned char*>(parameters->rgvarg);
+	if (!arguments) return E_POINTER;
+	VARIANTARG marker = {}, root = {};
+	FbeAutomation::ReadBorrowedVariant(arguments, marker);
+	FbeAutomation::ReadBorrowedVariant(arguments + sizeof(marker), root);
+	if (V_VT(&root) != VT_DISPATCH || !V_DISPATCH(&root) ||
+		V_VT(&marker) != VT_BSTR || ::SysStringLen(V_BSTR(&marker)) != 1)
+		return DISP_E_TYPEMISMATCH;
+	return FbeVisualDom::RestoreBodySpaces(V_DISPATCH(&root), V_BSTR(&marker)[0]);
+}
+
 HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags, DISPPARAMS* parameters, VARIANT* resultValue, EXCEPINFO* exceptionInfo, UINT* argumentError)
 {
 	// A new modal dialog disables the owner and also blocks COM reentry into
@@ -267,6 +286,8 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 		return DISP_E_UNKNOWNINTERFACE;
 	if (argumentError)
 		*argumentError = UINT_MAX;
+	if (dispid == RestoreBodySpacesDispid)
+		return InvokeRestoreBodySpaces(flags, parameters);
 	if (dispid == 1005) {
 		if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
 		if (!parameters || parameters->cArgs != 1) return DISP_E_BADPARAMCOUNT;

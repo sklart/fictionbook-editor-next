@@ -1,40 +1,62 @@
 #include "stdafx.h"
 
+#include <optional>
+#include <utility>
+
 #include "SearchDocumentAdapter.h"
 
 namespace {
+
+CComPtr<IUnknown> ElementIdentity(IUnknown* element)
+{
+	CComPtr<IUnknown> identity;
+	if (element) element->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&identity));
+	return identity;
+}
 
 // MSHTML TextRange exposes U+00A0 as U+0020. Recover it only when the
 // paragraph's DOM text aligns exactly with the range, so collapsed whitespace,
 // images and other non-text positions cannot shift search offsets.
 void RestoreAlignedNbsp(MSHTML::IHTMLElementPtr element, CString& rangeText)
 {
+	if (rangeText.Find(L' ') < 0) return;
 	MSHTML::IHTMLDOMNodePtr root(element);
-	if (!root || rangeText.IsEmpty()) return;
+	if (!root) return;
 	std::vector<MSHTML::IHTMLDOMNodePtr> pending;
 	for (MSHTML::IHTMLDOMNodePtr child(root->lastChild); child; child = child->previousSibling)
 		pending.push_back(child);
-	CString raw;
+	const std::wstring_view range(rangeText.GetString(), rangeText.GetLength());
+	CString restored = rangeText;
+	std::size_t offset = 0;
 	while (!pending.empty())
 	{
 		MSHTML::IHTMLDOMNodePtr node(pending.back()); pending.pop_back();
-		if (node->nodeType == 3)
+		const long type = node->nodeType;
+		if (type == 3)
 		{
 			const _variant_t value(node->nodeValue);
-			if (value.vt == VT_BSTR && value.bstrVal) raw += value.bstrVal;
-			if (raw.GetLength() > rangeText.GetLength()) return;
+			if (value.vt != VT_BSTR || !value.bstrVal) continue;
+			const std::wstring_view raw(value.bstrVal);
+			if (raw.size() > range.size() - offset) return;
+			const auto segment = range.substr(offset, raw.size());
+			if (raw != segment)
+			{
+				for (std::size_t index = 0; index < raw.size(); ++index)
+				{
+					if (raw[index] == segment[index]) continue;
+					if (raw[index] != L'\u00a0' || segment[index] != L' ') return;
+					restored.SetAt(static_cast<int>(offset + index), L'\u00a0');
+				}
+			}
+			offset += raw.size();
 		}
-		else if (node->nodeType == 1)
+		else if (type == 1)
 		{
 			for (MSHTML::IHTMLDOMNodePtr child(node->lastChild); child; child = child->previousSibling)
 				pending.push_back(child);
 		}
 	}
-	if (raw.GetLength() != rangeText.GetLength()) return;
-	for (int i = 0; i < raw.GetLength(); ++i)
-		if (raw[i] != rangeText[i] && !(raw[i] == L'\u00a0' && rangeText[i] == L' ')) return;
-	for (int i = 0; i < raw.GetLength(); ++i)
-		if (raw[i] == L'\u00a0') rangeText.SetAt(i, L'\u00a0');
+	if (offset == range.size()) rangeText = std::move(restored);
 }
 
 bool IsSearchParagraph(MSHTML::IHTMLElementPtr element)
@@ -45,15 +67,13 @@ bool IsSearchParagraph(MSHTML::IHTMLElementPtr element)
 	return tagName.length() != 0 && _wcsicmp(static_cast<LPCWSTR>(tagName), L"P") == 0;
 }
 
-bool IsDescendantOf(MSHTML::IHTMLElementPtr element, MSHTML::IHTMLElementPtr ancestor)
+CString ReadParagraph(MSHTML::IHTMLTxtRangePtr range, MSHTML::IHTMLElementPtr element)
 {
-	while (element)
-	{
-		if (element == ancestor)
-			return true;
-		element = element->parentElement;
-	}
-	return false;
+	range->moveToElementText(element);
+	_bstr_t rangeText(range->text);
+	CString text(static_cast<LPCWSTR>(rangeText));
+	RestoreAlignedNbsp(element, text);
+	return text;
 }
 
 bool TryMoveRangeAfterInlineImage(
@@ -97,6 +117,23 @@ bool TryMoveRangeAfterInlineImage(
 	return found;
 }
 
+bool TryDirectTextEndpoint(const MSHTML::IHTMLTxtRangePtr& sourceRange,
+	long textOffset, MSHTML::IHTMLTxtRangePtr& endpoint)
+{
+	MSHTML::IHTMLTxtRangePtr direct(endpoint->duplicate());
+	if (!direct || direct->move(L"character", textOffset) != textOffset) return false;
+	MSHTML::IHTMLTxtRangePtr prefix(sourceRange->duplicate());
+	if (!prefix) return false;
+	prefix->setEndPoint(L"EndToEnd", direct);
+	if (_bstr_t(prefix->text).length() != static_cast<unsigned long>(textOffset)) return false;
+	MSHTML::IHTMLTxtRangePtr previous(endpoint->duplicate());
+	if (!previous || previous->move(L"character", textOffset - 1) != textOffset - 1) return false;
+	prefix->setEndPoint(L"EndToEnd", previous);
+	if (_bstr_t(prefix->text).length() >= static_cast<unsigned long>(textOffset)) return false;
+	endpoint = direct;
+	return true;
+}
+
 bool MoveRangeStartToTextOffset(
 	MSHTML::IHTMLBodyElementPtr body,
 	MSHTML::IHTMLElementPtr source,
@@ -112,6 +149,8 @@ bool MoveRangeStartToTextOffset(
 	range->collapse(VARIANT_TRUE);
 	if (preferAfterInlineImage && TryMoveRangeAfterInlineImage(body, source, textOffset, range))
 		return true;
+	if (textOffset == 0)
+		return true;
 	// MSHTML's character movement counts inline controls (notably IMG), while
 	// IHTMLTxtRange::text omits them. This applies to fbw_body as well as BODY:
 	// find the first DOM position whose text prefix reaches the UTF-16 snapshot
@@ -121,7 +160,13 @@ bool MoveRangeStartToTextOffset(
 		return false;
 	limit->moveToElementText(source);
 	_bstr_t bodyText(limit->text);
-	limit->collapse(VARIANT_TRUE);
+	// Most text has a direct character endpoint. Accept it only if the
+	// measured prefix reaches the requested offset there for the first time.
+	// Inline controls, surrogate pairs and ambiguous boundaries retain the
+	// same search and endpoint affinities as the general path below.
+	if (textOffset <= bodyText.length() && textOffset <= static_cast<std::size_t>(LONG_MAX) &&
+		TryDirectTextEndpoint(limit, static_cast<long>(textOffset), range))
+		return true;
 	// htmlfile/MSHTML on older engines does not reliably accept LONG_MAX here;
 	// it may corrupt the range stack instead of simply clamping at body end.
 	// Text length plus one position per element safely bounds the additional
@@ -181,48 +226,43 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildSnapshot(
 	MSHTML::IHTMLDocument2Ptr document,
 	std::uint64_t documentGeneration)
 {
-	m_sources.clear();
-	m_sourceIdIndexes.clear();
-	m_sourceElementIndexes.clear();
+	Clear();
 	AU::Search::SearchTextSnapshotBuilder builder(documentGeneration);
 	if (!document || !document->body)
-		return builder.Build();
+		return std::move(builder).Build();
 
 	MSHTML::IHTMLBodyElementPtr body(document->body);
-	MSHTML::IHTMLElementCollectionPtr all(document->all);
 	MSHTML::IHTMLElementPtr searchRoot(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
 	if (!searchRoot)
 		searchRoot = MSHTML::IHTMLElementPtr(body);
-	if (!body || !all || !searchRoot)
-		return builder.Build();
+	MSHTML::IHTMLElement2Ptr root(searchRoot);
+	MSHTML::IHTMLElementCollectionPtr paragraphs(root ? root->getElementsByTagName(L"P") : nullptr);
+	MSHTML::IHTMLTxtRangePtr range(body ? body->createTextRange() : nullptr);
+	if (!paragraphs || !range)
+		return std::move(builder).Build();
 	std::uint64_t nextSourceId = 1;
 	bool hasPreviousParagraph = false;
 	bool lastParagraphWasEmpty = false;
-	for (long index = 0; index < all->length; ++index)
+	const long count = paragraphs->length;
+	for (long index = 0; index < count; ++index)
 	{
-		MSHTML::IHTMLElementPtr element(all->item(index));
-		if (!IsSearchParagraph(element) || !IsDescendantOf(element, searchRoot))
+		MSHTML::IHTMLElementPtr element(paragraphs->item(index));
+		if (!element)
 			continue;
 
-		MSHTML::IHTMLTxtRangePtr range(body->createTextRange());
-		if (!range)
-			continue;
-		range->moveToElementText(element);
-		_bstr_t rangeText(range->text);
-		CString paragraphText(static_cast<LPCWSTR>(rangeText));
-		RestoreAlignedNbsp(element, paragraphText);
+		const CString paragraphText = ReadParagraph(range, element);
 		if (hasPreviousParagraph)
 			builder.AppendUnmapped(L"\n");
 		hasPreviousParagraph = true;
 		lastParagraphWasEmpty = paragraphText.IsEmpty();
 
 		const std::uint64_t sourceId = nextSourceId++;
-		m_sources.push_back({ sourceId, element });
+		m_sources.push_back({ sourceId, element, element->sourceIndex });
 		const std::size_t sourceIndex = m_sources.size() - 1;
-		m_sourceIdIndexes[sourceId] = sourceIndex;
-		m_sourceElementIndexes[element->sourceIndex] = sourceIndex;
+		const auto identity = ElementIdentity(element.GetInterfacePtr());
+		if (identity) m_sourceElementIndexes[identity.p] = sourceIndex;
 		builder.Append(
-			std::wstring(static_cast<LPCWSTR>(paragraphText), paragraphText.GetLength()),
+			std::wstring_view(static_cast<LPCWSTR>(paragraphText), paragraphText.GetLength()),
 			{ sourceId, 0 });
 	}
 
@@ -233,19 +273,69 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildSnapshot(
 	if (lastParagraphWasEmpty)
 		builder.AppendUnmapped(L"\n");
 
-	return builder.Build();
+	return std::move(builder).Build();
+}
+
+bool SearchDocumentAdapter::RefreshParagraph(MSHTML::IHTMLDocument2Ptr document,
+	MSHTML::IHTMLElementPtr changed, AU::Search::SearchTextSnapshot& snapshot,
+	std::uint64_t documentGeneration) const try
+{
+	MSHTML::IHTMLElementPtr paragraph = changed;
+	while (paragraph && !IsSearchParagraph(paragraph)) paragraph = paragraph->parentElement;
+	const SourceRange* source = FindSource(paragraph);
+	if (!source || paragraph->sourceIndex != source->MarkupIndex) return false;
+	const std::size_t index = static_cast<std::size_t>(source->Id - 1);
+	if (index >= snapshot.Segments.size() || snapshot.Segments[index].DocumentStart.SourceId != source->Id)
+		return false;
+
+	// Nested paragraphs invalidate more than one searchable range.
+	if (index + 1 < m_sources.size())
+	{
+		const auto& next = m_sources[index + 1];
+		if (next.Element->sourceIndex != next.MarkupIndex || paragraph->contains(next.Element) == VARIANT_TRUE)
+			return false;
+	}
+	for (MSHTML::IHTMLElementPtr parent(paragraph->parentElement); parent; parent = parent->parentElement)
+		if (IsSearchParagraph(parent)) return false;
+	MSHTML::IHTMLElementCollectionPtr descendants(MSHTML::IHTMLElement2Ptr(paragraph)->getElementsByTagName(L"P"));
+	if (!descendants || descendants->length != 0) return false;
+
+	MSHTML::IHTMLBodyElementPtr body(document->body);
+	MSHTML::IHTMLTxtRangePtr range(body ? body->createTextRange() : nullptr);
+	if (!range) return false;
+	const CString text = ReadParagraph(range, paragraph);
+	std::wstring replacement(static_cast<LPCWSTR>(text), text.GetLength());
+	auto& segment = snapshot.Segments[index];
+	const auto oldLength = segment.Length;
+	const auto newLength = replacement.size();
+	const bool last = index + 1 == snapshot.Segments.size();
+	if (last && replacement.empty()) replacement.push_back(L'\n');
+	snapshot.Text.replace(segment.SearchOffset, oldLength + (last && oldLength == 0 ? 1 : 0), replacement);
+	segment.Length = newLength;
+	for (std::size_t following = index + 1; following < snapshot.Segments.size(); ++following)
+		snapshot.Segments[following].SearchOffset = snapshot.Segments[following].SearchOffset - oldLength + newLength;
+	snapshot.DocumentGeneration = documentGeneration;
+	return true;
+}
+catch (const _com_error&)
+{
+	return false;
+}
+
+void SearchDocumentAdapter::Clear()
+{
+	m_sourceElementIndexes.clear();
+	m_sources.clear();
 }
 
 AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildBodySnapshot(
 	MSHTML::IHTMLDocument2Ptr document,
 	std::uint64_t documentGeneration)
 {
-	m_sources.clear();
-	m_sourceIdIndexes.clear();
-	m_sourceElementIndexes.clear();
+	Clear();
 	AU::Search::SearchTextSnapshotBuilder builder(documentGeneration);
 	if (!document || !document->body)
-		return builder.Build();
+		return std::move(builder).Build();
 
 	MSHTML::IHTMLBodyElementPtr body(document->body);
 	MSHTML::IHTMLElementPtr searchRoot(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
@@ -253,19 +343,18 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildBodySnapshot(
 		searchRoot = MSHTML::IHTMLElementPtr(body);
 	MSHTML::IHTMLTxtRangePtr range(body ? body->createTextRange() : MSHTML::IHTMLTxtRangePtr());
 	if (!body || !searchRoot || !range)
-		return builder.Build();
+		return std::move(builder).Build();
 	range->moveToElementText(searchRoot);
 	_bstr_t rangeText(range->text);
 	CString text(static_cast<LPCWSTR>(rangeText));
 	const std::uint64_t sourceId = 1;
-	m_sources.push_back({ sourceId, searchRoot });
-	m_sourceIdIndexes[sourceId] = 0;
-	m_sourceElementIndexes[searchRoot->sourceIndex] = 0;
+	m_sources.push_back({ sourceId, searchRoot, searchRoot->sourceIndex });
+	const auto identity = ElementIdentity(searchRoot.GetInterfacePtr());
+	if (identity) m_sourceElementIndexes[identity.p] = 0;
 	builder.Append(
-		std::wstring(static_cast<LPCWSTR>(text), text.GetLength()),
+		std::wstring_view(static_cast<LPCWSTR>(text), text.GetLength()),
 		{ sourceId, 0 });
-	AU::Search::SearchTextSnapshot snapshot = builder.Build();
-	return snapshot;
+	return std::move(builder).Build();
 }
 
 bool SearchDocumentAdapter::CreateHitRange(
@@ -346,32 +435,45 @@ bool SearchDocumentAdapter::TryGetSearchOffset(
 		return false;
 	endpoint->collapse(useEnd ? VARIANT_FALSE : VARIANT_TRUE);
 
-	// parentElement() is not reliable for a collapsed range at an element
-	// boundary. Compare against every adapter-owned source range instead.
-	for (std::size_t index = 0; index < m_sources.size(); ++index)
+	const auto resolve = [&](const SourceRange& source, bool requireInterior) -> std::optional<bool>
 	{
-		const SourceRange& source = m_sources[index];
 		if (!source.Element)
-			continue;
+			return std::nullopt;
 		MSHTML::IHTMLDocument2Ptr document(source.Element->document);
 		MSHTML::IHTMLBodyElementPtr body(document ? MSHTML::IHTMLBodyElementPtr(document->body) : MSHTML::IHTMLBodyElementPtr());
 		MSHTML::IHTMLTxtRangePtr sourceRange(body ? body->createTextRange() : MSHTML::IHTMLTxtRangePtr());
 		if (!sourceRange)
-			continue;
+			return std::nullopt;
 		sourceRange->moveToElementText(source.Element);
 		MSHTML::IHTMLTxtRangePtr sourceStart(sourceRange->duplicate());
 		MSHTML::IHTMLTxtRangePtr sourceEnd(sourceRange->duplicate());
 		sourceStart->collapse(VARIANT_TRUE);
 		sourceEnd->collapse(VARIANT_FALSE);
-		if (endpoint->compareEndPoints(L"StartToStart", sourceStart) < 0 ||
-			endpoint->compareEndPoints(L"StartToStart", sourceEnd) > 0)
-			continue;
+		const long startOrder = endpoint->compareEndPoints(L"StartToStart", sourceStart);
+		if (startOrder < 0 || (requireInterior && startOrder == 0)) return std::nullopt;
+		const long endOrder = endpoint->compareEndPoints(L"StartToStart", sourceEnd);
+		if (endOrder > 0 || (requireInterior && endOrder == 0)) return std::nullopt;
 		sourceRange->setEndPoint(L"EndToStart", endpoint);
 		_bstr_t prefix(sourceRange->text);
 		return snapshot.TryGetSearchOffset(
 			{ source.Id, static_cast<std::size_t>(prefix.length()) },
 			searchOffset);
+	};
+
+	// A strict interior position can be resolved from its enclosing source.
+	// Pick the outermost indexed ancestor to retain document-order priority
+	// for nested ranges. Element boundaries still need the ordered scan.
+	try
+	{
+		const SourceRange* enclosingSource = nullptr;
+		for (MSHTML::IHTMLElementPtr element(endpoint->parentElement()); element; element = element->parentElement)
+			if (const SourceRange* candidate = FindSource(element)) enclosingSource = candidate;
+		if (enclosingSource)
+			if (const auto mapped = resolve(*enclosingSource, true)) return *mapped;
 	}
+	catch (const _com_error&) { }
+	for (const SourceRange& source : m_sources)
+		if (const auto mapped = resolve(source, false)) return *mapped;
 
 	// The Find dialog can retain a collapsed MSHTML selection in BODY just
 	// before/after #fbw_body.  That selection is outside the snapshot source,
@@ -405,14 +507,14 @@ bool SearchDocumentAdapter::TryGetSearchOffset(
 
 const SearchDocumentAdapter::SourceRange* SearchDocumentAdapter::FindSource(std::uint64_t id) const
 {
-	const auto found = m_sourceIdIndexes.find(id);
-	return found == m_sourceIdIndexes.end() ? NULL : &m_sources[found->second];
+	return id != 0 && id <= m_sources.size() ? &m_sources[static_cast<std::size_t>(id - 1)] : nullptr;
 }
 
 const SearchDocumentAdapter::SourceRange* SearchDocumentAdapter::FindSource(MSHTML::IHTMLElementPtr element) const
 {
 	if (!element)
 		return NULL;
-	const auto found = m_sourceElementIndexes.find(element->sourceIndex);
+	const auto identity = ElementIdentity(element.GetInterfacePtr());
+	const auto found = m_sourceElementIndexes.find(identity.p);
 	return found == m_sourceElementIndexes.end() ? NULL : &m_sources[found->second];
 }

@@ -1769,13 +1769,19 @@ function ShowCoverImage(prntEl,fullImg)
 
 // Protect spaces only after XSL has finished, so custom stylesheets see the
 // original XML and can use XPath whitespace comparisons and functions.
-function TransformBodyPreservingSpaces(proc, dom, body)
+function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTransition, stages)
 {
 	proc.setStartMode("body");
 	TraceScript("J581", "operation=body transform");
 	proc.transform();
 	TraceScript("J582", "operation=body output");
-	var html = String(proc.output), used = {}, chars = html.match(/[\uE000-\uF8FF]/g);
+	var html = String(proc.output);
+	// The candidate XML is still needed for Source selection mapping. The
+	// processor's complete HTML output is disposable once copied into JScript.
+	var largeHtml = html.length >= 16 * 1024 * 1024;
+	var releaseTransformBuffers = sourceTransition && largeHtml;
+	if(releaseTransformBuffers) proc.reset();
+	var used = {}, chars = html.match(/[\uE000-\uF8FF]/g);
 	var i, marker = "";
 	if(chars) for(i = 0; i < chars.length; i++) used[chars[i].charCodeAt(0)] = true;
 	for(var code = 0xE000; code <= 0xF8FF; code++) if(!used[code]) { marker = String.fromCharCode(code); break; }
@@ -1785,26 +1791,35 @@ function TransformBodyPreservingSpaces(proc, dom, body)
 	// are handled explicitly; whitespace between structural blocks remains as
 	// before, while whitespace inside text containers survives HTML parsing.
 	var parts = [], pos = 0, textDepth = 0;
+	var spaces = / |&#(?:32|x20);/gi;
+	// Match from immediately after '<'. An unmatched quote consumes the
+	// remainder, as in the character scanner used by the original loader.
+	var tagTail = /(?:[^"'>]+|"[^"]*"|'[^']*')*(?:>|["'][\s\S]*$|$)/g;
+	// Parsing the entire large HTML string can exhaust Win32 address space.
+	// Cut only between complete block children of a generated body wrapper.
+	var chunks = releaseInput && html.length >= 64 * 1024 * 1024 ? [] : null;
+	var divDepth = 0, inBody = false, chunkStart = 0, cuts = 0, canInsertChunks = true;
+	function flushChunk(kind) {
+		if(parts.length) chunks.push({kind: kind, html: parts.join("")});
+		parts = [];
+	}
 	while(pos < html.length) {
 		var start = html.indexOf("<", pos);
 		if(start < 0) start = html.length;
 		var text = html.substring(pos, start);
+		if(chunks && inBody && divDepth == 1 && /[^ \t\r\n]/.test(text)) canInsertChunks = false;
 		if(textDepth > 0 || /[^ \t\r\n]/.test(text))
-			text = text.replace(/ |&#(?:32|x20);/gi, marker);
+			text = text.replace(spaces, marker);
 		parts.push(text);
 		if(start == html.length) break;
-		var end, quote = "";
+		var end;
 		if(html.substr(start, 4) == "<!--") {
 			end = html.indexOf("-->", start + 4);
 			end = end < 0 ? html.length : end + 3;
 		} else {
-			end = start + 1;
-			for(; end < html.length; end++) {
-				var ch = html.charAt(end);
-				if(quote) { if(ch == quote) quote = ""; }
-				else if(ch == '"' || ch == "'") quote = ch;
-				else if(ch == ">") { end++; break; }
-			}
+			tagTail.lastIndex = start + 1;
+			var tail = tagTail.exec(html);
+			end = tail.index + tail[0].length;
 		}
 		var tag = html.substring(start, end);
 		var match = /^<\s*(\/?)\s*(p|td|th)\b/i.exec(tag);
@@ -1812,20 +1827,107 @@ function TransformBodyPreservingSpaces(proc, dom, body)
 			if(match[1]) textDepth = Math.max(0, textDepth - 1);
 			else if(!/\/\s*>$/.test(tag)) textDepth++;
 		}
+		if(chunks && /^<\/?div(?:\s|>)/i.test(tag)) {
+			if(tag.charAt(1) == "/") {
+				divDepth--;
+				if(inBody && divDepth == 0) {
+					flushChunk("children");
+					chunks.push({kind: "close", html: tag});
+					inBody = false;
+					pos = end;
+					continue;
+				}
+				if(inBody && divDepth == 1 && end - chunkStart >= 1024 * 1024) {
+					parts.push(tag);
+					flushChunk("children");
+					cuts++;
+					chunkStart = pos = end;
+					continue;
+				}
+			} else {
+				if(divDepth == 0 && /^<div\s+class=(?:"body"|'body'|body)(?:\s|>)/i.test(tag)) {
+					flushChunk("outer");
+					chunks.push({kind: "open", html: tag});
+					inBody = true;
+					divDepth++;
+					chunkStart = pos = end;
+					continue;
+				}
+				if(inBody && divDepth == 1 && !/^<div\s+class=(?:"(?:title|epigraph|image|section)"|'(?:title|epigraph|image|section)'|(?:title|epigraph|image|section))(?:\s|>)/i.test(tag) &&
+					!/^<div\s+onresizestart=(?:"return false"|'return false')\s+class=(?:"image"|'image'|image)(?:\s|>)/i.test(tag))
+					canInsertChunks = false;
+				divDepth++;
+			}
+		} else if(chunks && inBody && divDepth == 1 && tag.substr(0, 4) != "<!--") {
+			canInsertChunks = false;
+		}
 		parts.push(tag); pos = end;
 	}
+	var protectedHtml = null;
+	var insertChunks = chunks && cuts && canInsertChunks && divDepth == 0;
+	if(chunks) {
+		flushChunk("outer");
+		if(!insertChunks) {
+			for(i = 0; i < chunks.length; i++) parts.push(chunks[i].html);
+			chunks = null;
+		}
+	}
+	if(!insertChunks) {
+		protectedHtml = parts.join("");
+		if(releaseTransformBuffers) {
+			html = parts = chars = text = tag = match = null;
+			if(typeof CollectGarbage == "function") CollectGarbage();
+		}
+	}
+	else {
+		html = parts = chars = text = tag = match = null;
+		releaseInput(proc);
+		if(typeof CollectGarbage == "function") CollectGarbage();
+	}
 	TraceScript("J590", "operation=body.innerHTML");
-	body.innerHTML = parts.join("");
+	if(insertChunks) {
+		TraceScript("J589", "operation=chunked body insertion; count=" + chunks.length);
+		body.innerHTML = "";
+		var target = null;
+		for(i = 0; i < chunks.length; i++) {
+			var entry = chunks[i];
+			if(entry.kind == "children") target.insertAdjacentHTML("beforeEnd", entry.html);
+			else if(entry.kind == "open") {
+				body.insertAdjacentHTML("beforeEnd", entry.html + "</div>");
+				target = body.lastChild;
+			} else if(entry.kind == "outer") body.insertAdjacentHTML("beforeEnd", entry.html);
+			entry.html = null;
+		}
+	} else body.innerHTML = protectedHtml;
+	protectedHtml = null;
+	var nativeRestore = typeof window.external._RestoreBodySpaces;
+	if(insertChunks && stages && marker.length == 1 && (nativeRestore == "unknown" || nativeRestore == "function")) {
+		stages.body = body;
+		stages.spaceMarker = marker;
+		return;
+	}
+	TraceScript("J591", "operation=restore body spaces");
+	// On ordinary file opens, the script walk leaves less private memory
+	// committed after loading. Retain the native path for large HTML and Source.
+	if((!stages || largeHtml) && marker.length == 1 && (nativeRestore == "unknown" || nativeRestore == "function")) {
+		window.external._RestoreBodySpaces(body, marker);
+		return;
+	}
+	if(stages && !largeHtml) TraceScript("J593", "operation=restore file spaces in script");
+	var protectedSpaces = new RegExp(marker, "g");
 	var pending = [body];
 	while(pending.length) {
 		var current = pending.pop();
-		if(current.nodeType == 3 && current.nodeValue.indexOf(marker) >= 0)
-			current.nodeValue = current.nodeValue.split(marker).join(" ");
-		else for(var child = current.lastChild; child; child = child.previousSibling) pending.push(child);
+		if(current.nodeType == 3) {
+			var value = current.nodeValue;
+			if(value.indexOf(marker) >= 0) current.nodeValue = value.replace(protectedSpaces, " ");
+		} else {
+			for(var child = current.lastChild; child; child = child.previousSibling) pending.push(child);
+		}
 	}
 }
 
-function TransformXML(xslt, dom)
+function TransformXML(xslt, dom, releaseInput, sourceTransition, stages)
 {
 	TraceScript("J500", "operation=TransformXML");
 	TraceScript("J510", "operation=fbw_body");
@@ -1856,15 +1958,22 @@ function TransformXML(xslt, dom)
 	desc.onclick=ClickOnDesc;
 	TraceScript("J580", "operation=body mode");
 	HideNotePreview();
-	TransformBodyPreservingSpaces(proc, dom, body);
+	TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTransition, stages);
+	if(stages && stages.spaceMarker) return true;
+	FinishBodyTransform(body);
+	return true;
+}
+
+function FinishBodyTransform(body)
+{
 	TraceScript("J595", "operation=InflateParagraphs");
 	window.external.InflateParagraphs(body);
+	TraceScript("J596", "operation=note preview initialization");
 	// One delegated handler set is enough for all current and future note links.
 	InitNotePreview(body);
 	TraceScript("J597", "operation=document properties");
 	document.urlprefix="fbw-internal:";
 	TraceScript("J599", "operation=TransformXML success");
-	return true;
 }
 function ShowDescElements()
 {
@@ -2046,7 +2155,7 @@ function RestoreEditorXmlComments(doc)
 	return "";
 }
 
-function LoadFromDOM(dom, lang)
+function LoadFromDOM(dom, lang, ownsInput, sourceTransition, stages)
 {
 	TraceScript("J300", "operation=LoadFromDOM");
 	TraceScript("J310", "operation=namespaces");
@@ -2056,6 +2165,7 @@ function LoadFromDOM(dom, lang)
 	fbeUnsafeSourceStructure = true;
 	var unsafeNodes = dom.selectSingleNode("//*[local-name()='p' and ancestor::*[local-name()='p' or local-name()='subtitle' or local-name()='strong' or local-name()='emphasis' or local-name()='sub' or local-name()='sup' or local-name()='a' or local-name()='style' or local-name()='strikethrough' or local-name()='code']] | //@*[local-name()='href' and namespace-uri()!='http://www.w3.org/1999/xlink']");
 	fbeUnsafeSourceStructure = !!unsafeNodes;
+	unsafeNodes = null;
 	TraceScript("J320", "operation=GetStylePath");
 	var xpath=window.external.GetStylePath()+"\\fb2.xsl";
 	TraceScript("J321", "operation=GetStylePath result");
@@ -2064,17 +2174,62 @@ function LoadFromDOM(dom, lang)
 	TraceScript("J331", "operation=LoadXSL result");
 	if(!xsl) return false;
 	TraceScript("J340", "operation=TransformXML");
-	var ret=TransformXML(xsl, dom);
+	var commentAnchors = null;
+	var releaseInput = ownsInput && !fbeUnsafeSourceStructure ? function(proc) {
+		// Description and binary objects have already been imported.
+		commentAnchors = CaptureXmlCommentAnchors(dom);
+		proc.reset();
+		dom.loadXML("<released-file-input/>");
+	} : null;
+	var ret=TransformXML(xsl, dom, releaseInput, sourceTransition, stages);
+	if(ret && stages && stages.spaceMarker) {
+		stages.commentAnchors = commentAnchors;
+		return true;
+	}
 	TraceScript("J341", "operation=TransformXML result");
 	if(!ret) return false;
+	return FinishDocumentTransform(commentAnchors, dom);
+}
+
+function FinishDocumentTransform(commentAnchors, dom)
+{
 	TraceScript("J350", "operation=ShowDescElements");
 	if(!ShowDescElements()) return false;
 	InitDescriptionUI(document.getElementById("fbw_desc"));
-	fbeXmlCommentAnchors = CaptureXmlCommentAnchors(dom);
+	fbeXmlCommentAnchors = commentAnchors || CaptureXmlCommentAnchors(dom);
 	TraceScript("J351", "operation=ShowDescElements result");
 	TraceScript("J399", "operation=LoadFromDOM success");
 	return true;
 }
+
+function IsDocumentAllocationFailure(error)
+{
+	var number = 0;
+	try { number = error.number >>> 0; } catch(ignore) {}
+	return number == 0x800A0007 || number == 0x8007000E;
+}
+
+function apiApplySourceBody(dom, lang)
+{
+	diagnosticFailureStage = "";
+	var previousUnsafe = fbeUnsafeSourceStructure;
+	try {
+		var applied = LoadFromDOM(dom, lang, false, true);
+		if(!applied) fbeUnsafeSourceStructure = previousUnsafe;
+		return applied;
+	}
+	catch(error) {
+		fbeUnsafeSourceStructure = previousUnsafe;
+		if(!IsDocumentAllocationFailure(error)) throw error;
+		diagnosticFailureStage = diagnosticFailureStage || diagnosticOperationStage || "J900";
+		try { DiagError("J900", "apiApplySourceBody", error); } catch(ignore) {}
+		try {
+			window.external.SetStatusBarText(GetLocalizedStringOrDefault("fbe.error.out_of_memory", "Out of memory"));
+		} catch(ignore) {}
+		return false;
+	}
+}
+
 function XmlFromText(text)
 {
 	var xml = new ActiveXObject("Msxml2.DOMDocument.6.0"); // 4.0->6.0 TaF issues 201
@@ -2098,15 +2253,35 @@ function recursiveChangeNbsp(elem, repChar) {
  }
 }
 
-function apiLoadFB2(path, lang, logicalPath)
+var fbePendingFileLoad = null;
+
+function apiLoadFB2(path, lang, logicalPath, deferHeavyLoad)
+{
+	if(fbePendingFileLoad) return false;
+	return LoadFB2File(path, lang, logicalPath, deferHeavyLoad, null);
+}
+
+function apiContinueLoadFB2(restoreResult)
+{
+	var pending = fbePendingFileLoad;
+	if(!pending || typeof restoreResult != "number") return false;
+	fbePendingFileLoad = null;
+	pending.restoreResult = restoreResult;
+	return LoadFB2File(null, null, pending.displayPath, false, pending);
+}
+
+function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending)
 {
 	var displayPath=logicalPath || path;
-	diagnosticFailureStage = "";
-	diagnosticOperationStage = "J100";
-	diagnosticLastTraceEvent = "J100";
-	TraceDiagnosticEvent("J100", "operation=apiLoadFB2");
+	if(!pending) {
+		diagnosticFailureStage = "";
+		diagnosticOperationStage = "J100";
+		diagnosticLastTraceEvent = "J100";
+		TraceDiagnosticEvent("J100", "operation=apiLoadFB2");
+	}
 	var css=null;
 	var css_filename="";
+	var encoding;
 	var result=false;
 	var operationCompleted=false;
 	var cssRestoreFailed=false;
@@ -2119,8 +2294,27 @@ function apiLoadFB2(path, lang, logicalPath)
 		primaryFailureStage=diagnosticOperationStage;
 		throw controlledFailure;
 	}
+	function failBodyPreparation()
+	{
+		TraceScript("J161", "operation=LoadFromDOM result");
+		MsgBox("Error: can't prepare document for Body mode.");
+		failControlled();
+	}
 	try
 	{
+	if(pending) {
+		css = pending.css;
+		css_filename = pending.cssFilename;
+		encoding = pending.encoding;
+		TraceScript("J164", "operation=continue chunked file loading");
+		if(pending.restoreResult < 0) {
+			TraceScript("J591", "operation=restore body spaces failed");
+			throw {number: pending.restoreResult, message: "Could not restore body spaces"};
+		}
+		FinishBodyTransform(pending.body);
+		TraceScript("J341", "operation=TransformXML result");
+		if(!FinishDocumentTransform(pending.commentAnchors, null)) failBodyPreparation();
+	} else {
 	if(IsDiagnosticFaultInjectionEnabled("api-load-exception"))
 	{
 		TraceScript("J105", "operation=apiLoadFB2 injected exception");
@@ -2160,7 +2354,6 @@ function apiLoadFB2(path, lang, logicalPath)
 
 	TraceScript("J120", "operation=read declaration");
 	var pi = xml.firstChild;
-	var encoding;
 	if (pi)
 	{
 		var attr = pi.attributes;
@@ -2196,11 +2389,20 @@ function apiLoadFB2(path, lang, logicalPath)
 			}
 	}
 	TraceScript("J160", "operation=LoadFromDOM");
-	if (!LoadFromDOM(xml, lang))
-	{
-		TraceScript("J161", "operation=LoadFromDOM result");
-		MsgBox("Error: can't prepare document for Body mode.");
-		failControlled();
+	pi = attr = enc = sel = null;
+	var stages = deferHeavyLoad ? {} : null;
+	if(!LoadFromDOM(xml, lang, true, false, stages)) failBodyPreparation();
+	if(stages && stages.spaceMarker) {
+		TraceScript("J591", "operation=restore body spaces pending");
+		TraceScript("J163", "operation=defer completion of chunked file loading");
+		stages.displayPath = displayPath;
+		stages.encoding = encoding;
+		stages.css = css;
+		stages.cssFilename = css_filename;
+		fbePendingFileLoad = stages;
+		css = null;
+		return "\u0001FBE pending" + stages.spaceMarker;
+	}
 	}
 	TraceScript("J161", "operation=LoadFromDOM result");
 	if(IsDiagnosticFaultInjectionEnabled("controlled-load-failure"))
@@ -2242,7 +2444,10 @@ function apiLoadFB2(path, lang, logicalPath)
 		}
 		if(e!==controlledFailure)
 		{
-			originalException=e;
+			if(IsDocumentAllocationFailure(e))
+				controlledFailureOccurred=true;
+			else
+				originalException=e;
 			diagnosticFailureStage = diagnosticFailureStage || diagnosticOperationStage || "J900";
 			DiagError("J900", "apiLoadFB2", e);
 		}
@@ -2418,10 +2623,11 @@ function apiSetFastMode(fast)
   if(!css)
     return;
 
-  if(fast)
-    css.href="main_fast.css";
-  else
-    css.href="main.css";
+  var stylesheet = fast ? "main_fast.css" : "main.css";
+  // MSHTML can reload and lay out the whole document even when href is
+  // assigned the same value. Its normal href getter returns an absolute URL.
+  var current = css.getAttribute ? css.getAttribute("href", 2) : css.href;
+  if(current != stylesheet) css.href = stylesheet;
 }
 
 //======================================

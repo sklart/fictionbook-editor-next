@@ -1,16 +1,10 @@
 #include "SearchTextSnapshot.h"
 
+#include <algorithm>
+#include <utility>
+
 namespace AU {
 namespace Search {
-namespace {
-
-bool ContainsSearchOffset(const SearchTextSegment& segment, std::size_t searchOffset)
-{
-	return searchOffset >= segment.SearchOffset &&
-		searchOffset < segment.SearchOffset + segment.Length;
-}
-
-}
 
 bool SearchTextSnapshot::TryGetDocumentPosition(
 	std::size_t searchOffset,
@@ -20,52 +14,26 @@ bool SearchTextSnapshot::TryGetDocumentPosition(
 		return false;
 	// Prefer the right segment at an immediately adjacent boundary. This is
 	// important for a non-empty hit that begins exactly at that boundary.
-	for (std::size_t index = 0; index < Segments.size(); ++index)
+	const auto right = std::lower_bound(Segments.begin(), Segments.end(), searchOffset,
+		[](const SearchTextSegment& segment, std::size_t offset) { return segment.SearchOffset < offset; });
+	if (right != Segments.end() && searchOffset == right->SearchOffset)
 	{
-		const SearchTextSegment& segment = Segments[index];
-		if (searchOffset == segment.SearchOffset)
-		{
-			position->SourceId = segment.DocumentStart.SourceId;
-			position->SourceOffset = segment.DocumentStart.SourceOffset;
-			return true;
-		}
-	}
-	for (std::size_t index = 0; index < Segments.size(); ++index)
-	{
-		const SearchTextSegment& segment = Segments[index];
-		if (!ContainsSearchOffset(segment, searchOffset))
-			continue;
-		position->SourceId = segment.DocumentStart.SourceId;
-		position->SourceOffset = segment.DocumentStart.SourceOffset + searchOffset - segment.SearchOffset;
+		*position = right->DocumentStart;
 		return true;
 	}
-	// A boundary before unmapped text has no right source coordinate. Retain
-	// the left endpoint so `$` and other zero-length matches can be selected.
-	for (std::size_t index = 0; index < Segments.size(); ++index)
-	{
-		const SearchTextSegment& segment = Segments[index];
-		if (searchOffset == segment.SearchOffset + segment.Length)
-		{
-			position->SourceId = segment.DocumentStart.SourceId;
-			position->SourceOffset = segment.DocumentStart.SourceOffset + segment.Length;
-			return true;
-		}
-	}
+	if (right == Segments.begin())
+		return false;
+	const SearchTextSegment& left = *(right - 1);
+	const std::size_t offset = searchOffset - left.SearchOffset;
 	// The synthetic separator after a terminal empty paragraph represents the
 	// boundary after that paragraph. PCRE2 can report `$` at its end; resolve
 	// it back to the same explicit zero-length source anchor.
-	if (searchOffset == Text.size())
+	const bool terminalEmpty = offset == 1 && left.Length == 0 && searchOffset == Text.size();
+	if (offset <= left.Length || terminalEmpty)
 	{
-		for (std::size_t index = Segments.size(); index > 0; --index)
-		{
-			const SearchTextSegment& segment = Segments[index - 1];
-			if (segment.Length == 0 && segment.SearchOffset + 1 == searchOffset)
-			{
-				position->SourceId = segment.DocumentStart.SourceId;
-				position->SourceOffset = segment.DocumentStart.SourceOffset;
-				return true;
-			}
-		}
+		position->SourceId = left.DocumentStart.SourceId;
+		position->SourceOffset = left.DocumentStart.SourceOffset + (terminalEmpty ? 0 : offset);
+		return true;
 	}
 	return false;
 }
@@ -97,7 +65,7 @@ SearchTextSnapshotBuilder::SearchTextSnapshotBuilder(std::uint64_t documentGener
 }
 
 void SearchTextSnapshotBuilder::Append(
-	const std::wstring& text,
+	std::wstring_view text,
 	const SearchDocumentPosition& documentStart)
 {
 	// Keep an explicit anchor for an empty source paragraph. A zero-length
@@ -110,14 +78,14 @@ void SearchTextSnapshotBuilder::Append(
 	m_snapshot.Text += text;
 }
 
-void SearchTextSnapshotBuilder::AppendUnmapped(const std::wstring& text)
+void SearchTextSnapshotBuilder::AppendUnmapped(std::wstring_view text)
 {
 	m_snapshot.Text += text;
 }
 
-SearchTextSnapshot SearchTextSnapshotBuilder::Build() const
+SearchTextSnapshot SearchTextSnapshotBuilder::Build() &&
 {
-	return m_snapshot;
+	return std::move(m_snapshot);
 }
 
 }

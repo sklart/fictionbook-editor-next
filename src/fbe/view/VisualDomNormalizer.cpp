@@ -1,8 +1,61 @@
 #include "stdafx.h"
 #include "VisualDomNormalizer.h"
+#include "../StartupTrace.h"
 #include "../utils/utils.h"
+#include <algorithm>
+#include <new>
+#include <vector>
 
 namespace FbeVisualDom {
+HRESULT RestoreBodySpaces(IDispatch* root, wchar_t placeholder) noexcept
+{
+	if (placeholder < 0xE000 || placeholder > 0xF8FF) return E_INVALIDARG;
+
+	try
+	{
+		MSHTML::IHTMLDOMNodePtr node(root);
+		if (!node) return E_NOINTERFACE;
+		// Retain only the continuation at each ancestor. Wide books can have
+		// hundreds of thousands of siblings in one structural container.
+		std::vector<MSHTML::IHTMLDOMNodePtr> pending;
+		bool isRoot = true;
+		while (node)
+		{
+			MSHTML::IHTMLDOMNodePtr next;
+			if (!isRoot) next = node->nextSibling;
+			isRoot = false;
+			if (node->nodeType == 3)
+			{
+				CComVariant value;
+				CheckError(node->get_nodeValue(&value));
+				if (value.vt == VT_BSTR && value.bstrVal) {
+					wchar_t* const end = value.bstrVal + ::SysStringLen(value.bstrVal);
+					wchar_t* first = std::find(value.bstrVal, end, placeholder);
+					if (first != end) {
+						std::replace(first, end, placeholder, L' ');
+						CheckError(node->put_nodeValue(value));
+					}
+				}
+			}
+			else if (MSHTML::IHTMLDOMNodePtr child(node->firstChild); child)
+			{
+				if (next) pending.push_back(std::move(next));
+				node = std::move(child);
+				continue;
+			}
+			node = std::move(next);
+			if (!node && !pending.empty()) {
+				node = std::move(pending.back());
+				pending.pop_back();
+			}
+		}
+		return S_OK;
+	}
+	catch (const _com_error& error) { return error.Error(); }
+	catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+	catch (const CAtlException& error) { return error.m_hr; }
+}
+
 static bool IsNativeTableBlockName(const _bstr_t &name) {
   return U::scmp(name, L"TABLE") == 0;
 }
@@ -20,10 +73,13 @@ static bool HasDivClass(MSHTML::IHTMLDOMNode *node, const wchar_t *className) {
 static void FlattenNestedTitles(MSHTML::IHTMLDOMNodePtr node) {
   if (!node || node->nodeType != 1)
     return;
-  for (MSHTML::IHTMLDOMNodePtr current(node->firstChild); current;) {
+  MSHTML::IHTMLDOMNodePtr current(node->firstChild);
+  if (!current) return;
+  const bool insideTitle = HasDivClass(node, L"title");
+  for (; current;) {
     MSHTML::IHTMLDOMNodePtr next = current->nextSibling;
     FlattenNestedTitles(current);
-    if (HasDivClass(node, L"title") && HasDivClass(current, L"title")) {
+    if (insideTitle && HasDivClass(current, L"title")) {
       while ((bool)current->firstChild)
         node->insertBefore(current->firstChild, current.GetInterfacePtr());
       current->removeNode(VARIANT_TRUE);
@@ -88,26 +144,30 @@ static bool IsEmptyNode(MSHTML::IHTMLDOMNode *node) {
   }
   return U::is_whitespace(node->firstChild->nodeValue.bstrVal);
 }
-void RemoveEmptyNodes(MSHTML::IHTMLDOMNode *node) {
+static bool RemoveEmptyNodes(MSHTML::IHTMLDOMNode *node) {
   if (!node || node->nodeType != 1)
-    return;
+    return false;
   _bstr_t name(node->nodeName);
   if (U::scmp(name, L"TABLE") == 0 || U::scmp(name, L"TBODY") == 0 ||
       U::scmp(name, L"TR") == 0 || U::scmp(name, L"TD") == 0 ||
       U::scmp(name, L"TH") == 0)
-    return;
+    return false;
+  bool removed = false;
   for (MSHTML::IHTMLDOMNodePtr current(node->firstChild); current;) {
     MSHTML::IHTMLDOMNodePtr next;
     try {
       next = current->nextSibling;
     } catch (...) {
-      return;
+      return true; // Keep the follow-up pass after an incomplete scan.
     }
-    RemoveEmptyNodes(current);
-    if (IsEmptyNode(current))
+    removed |= RemoveEmptyNodes(current);
+    if (IsEmptyNode(current)) {
       current->removeNode(VARIANT_TRUE);
+      removed = true;
+    }
     current = next;
   }
+  return removed;
 }
 static void MoveUp(bool copyFormatting, MSHTML::IHTMLDOMNodePtr &node) {
   MSHTML::IHTMLDOMNodePtr parent(node->parentNode);
@@ -130,7 +190,7 @@ static void MoveUp(bool copyFormatting, MSHTML::IHTMLDOMNodePtr &node) {
   node = element->insertAdjacentElement(L"afterEnd",
                                         MSHTML::IHTMLElementPtr(node));
 }
-void BubbleUp(MSHTML::IHTMLDOMNode *node, const wchar_t *name) {
+bool BubbleUp(MSHTML::IHTMLDOMNode *node, const wchar_t *name) {
   MSHTML::IHTMLElement2Ptr element(node);
   MSHTML::IHTMLElementCollectionPtr elements(
       element->getElementsByTagName(name));
@@ -143,34 +203,39 @@ void BubbleUp(MSHTML::IHTMLDOMNode *node, const wchar_t *name) {
       MoveUp(true, child);
     MoveUp(false, child);
   }
+  return length != 0;
 }
 bool IsDirectSectionImage(MSHTML::IHTMLDOMNode *node) {
   MSHTML::IHTMLElementPtr image(node), parent(image ? image->parentElement : MSHTML::IHTMLElementPtr());
   return image && parent && U::scmp(image->tagName, L"DIV") == 0 && U::scmp(image->className, L"image") == 0 && U::scmp(parent->tagName, L"DIV") == 0 && U::scmp(parent->className, L"section") == 0;
 }
-void RelocateParagraphs(MSHTML::IHTMLDOMNode *node) {
+bool RelocateParagraphs(MSHTML::IHTMLDOMNode *node) {
   if (!node || node->nodeType != 1)
-    return;
+    return false;
   _bstr_t name(node->nodeName);
   if (U::scmp(name, L"TABLE") == 0 || U::scmp(name, L"TBODY") == 0 ||
       U::scmp(name, L"TR") == 0 || U::scmp(name, L"TD") == 0 ||
       U::scmp(name, L"TH") == 0)
-    return;
+    return false;
+  bool moved = false;
   for (MSHTML::IHTMLDOMNodePtr current(node->firstChild); current;
        current = current->nextSibling)
     if (current->nodeType == 1) {
       if (!U::scmp(current->nodeName, L"P")) {
-        BubbleUp(current, L"P");
-        BubbleUp(current, L"DIV");
+        moved |= BubbleUp(current, L"P");
+        moved |= BubbleUp(current, L"DIV");
       } else
-        RelocateParagraphs(current);
+        moved |= RelocateParagraphs(current);
     }
+  return moved;
 }
-void PackText(MSHTML::IHTMLElement2Ptr element,
+bool PackText(MSHTML::IHTMLElement2Ptr element,
               MSHTML::IHTMLDocument2 *document) {
   MSHTML::IHTMLElementCollectionPtr elements(
       element->getElementsByTagName(L"DIV"));
-  for (long index = 0; index < elements->length; ++index) {
+  const long length = elements->length;
+  bool packed = false;
+  for (long index = 0; index < length; ++index) {
     MSHTML::IHTMLDOMNodePtr div(elements->item(index));
     if (U::scmp(MSHTML::IHTMLElementPtr(div)->className, L"image") == 0)
       continue;
@@ -181,6 +246,7 @@ void PackText(MSHTML::IHTMLElement2Ptr element,
         MSHTML::IHTMLElementPtr paragraph(document->createElement(L"P"));
         MSHTML::IHTMLDOMNodePtr paragraphNode(paragraph);
         current->replaceNode(paragraphNode);
+        packed = true;
         paragraphNode->appendChild(current);
         while ((bool)paragraphNode->nextSibling) {
           name = paragraphNode->nextSibling->nodeName;
@@ -194,35 +260,57 @@ void PackText(MSHTML::IHTMLElement2Ptr element,
         current = current->nextSibling;
     }
   }
+  return packed;
 }
-void SplitBRs(MSHTML::IHTMLElement2Ptr element) {
+static bool SplitBRs(MSHTML::IHTMLElement2Ptr element) {
   // Replacing an entire structural owner reparses unaffected paragraphs and
   // turns MSHTML's serialized inter-paragraph whitespace into new range steps.
   // Rewrite only paragraphs that actually contain a BR, retaining their owner
   // and all unaffected sibling nodes (and their live selection coordinates).
+  MSHTML::IHTMLElementCollectionPtr breaks(element->getElementsByTagName(L"BR"));
+  if (breaks && breaks->length == 0) return false;
   MSHTML::IHTMLElementCollectionPtr collection(element->getElementsByTagName(L"P"));
   std::vector<MSHTML::IHTMLElementPtr> paragraphs;
-  for (long i = 0; collection && i < collection->length; ++i) paragraphs.push_back(MSHTML::IHTMLElementPtr(collection->item(i)));
+  const long paragraphCount = collection ? collection->length : 0;
+  for (long i = 0; i < paragraphCount; ++i) paragraphs.push_back(MSHTML::IHTMLElementPtr(collection->item(i)));
   MSHTML::IHTMLElementPtr root(element);
   if (root && U::scmp(root->tagName, L"P") == 0) paragraphs.push_back(root);
+  bool split = false;
   for (const auto& paragraph : paragraphs) {
     CString html(static_cast<LPCWSTR>(paragraph->outerHTML));
-    if (html.Replace(L"<BR>", L"</P><P>") > 0) paragraph->outerHTML = html.AllocSysString();
+    if (html.Replace(L"<BR>", L"</P><P>") > 0) {
+      paragraph->outerHTML = html.AllocSysString();
+      split = true;
+    }
   }
+  return split;
 }
 void NormalizeStructure(MSHTML::IHTMLDocument2Ptr document,
-                        MSHTML::IHTMLDOMNodePtr root) {
+                        MSHTML::IHTMLDOMNodePtr root, bool tracePhases) {
+  const auto phase = [tracePhases](const wchar_t* code, const wchar_t* name) {
+    if (tracePhases) StartupTrace::Event(L"normalization", code, name);
+  };
+  phase(L"N130", L"operation=normalize nested titles");
 	FlattenNestedTitles(root);
 	// A title is itself a valid normalization scope.  Still repair the one
 	// enclosing section when needed, rather than escalating a title paste to
 	// a BODY-wide pass.
 	MergeDirectSectionTitles(FindContainingSection(root));
-  RelocateParagraphs(root);
-  RemoveEmptyNodes(root);
-  PackText(MSHTML::IHTMLElement2Ptr(root), document);
-  RelocateParagraphs(root);
-  SplitBRs(MSHTML::IHTMLElement2Ptr(root));
-  RemoveEmptyNodes(root);
+  phase(L"N131", L"operation=relocate nested paragraphs");
+  const bool relocated = RelocateParagraphs(root);
+  phase(L"N132", L"operation=remove empty elements");
+  const bool removed = RemoveEmptyNodes(root);
+  phase(L"N133", L"operation=wrap structural text");
+  const bool packed = PackText(MSHTML::IHTMLElement2Ptr(root), document);
+  // Removing empty nodes cannot introduce a nested block. Repeat the scan
+  // only when an earlier pass moved a block or created a new paragraph.
+  phase(L"N134", L"operation=relocate paragraphs after structural changes");
+  if (relocated || packed) RelocateParagraphs(root);
+  phase(L"N135", L"operation=split paragraphs at line breaks");
+  const bool split = SplitBRs(MSHTML::IHTMLElement2Ptr(root));
+  phase(L"N136", L"operation=remove empty elements after structural changes");
+  if (removed || relocated || packed || split) RemoveEmptyNodes(root);
+  phase(L"N137", L"operation=normalize structure completed");
 }
 void KillDivs(MSHTML::IHTMLElement2Ptr element) {
   MSHTML::IHTMLElementCollectionPtr divs(element->getElementsByTagName(L"DIV"));

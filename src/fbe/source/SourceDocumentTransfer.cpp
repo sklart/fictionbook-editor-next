@@ -1,34 +1,55 @@
 #include "../stdafx.h"
 #include "SourceDocumentTransfer.h"
+#include "SourceViewDiagnostics.h"
 #include "Scintilla.h"
 #include "../apputils.h"
 #include "../FBDoc.h"
 #include "../StartupTrace.h"
 #include "../XmlDeclaration.h"
+#include <algorithm>
 #include <mlang.h>
 #include "BodySourceSelectionTransfer.h"
 #include "../binary/BinaryMemoryAttribution.h"
 
-SourceTransitionResult SourceDocumentTransfer::ReadSourceText(CWindow& source, SourceDocumentText& result)
+SourceTransitionResult SourceDocumentTransfer::ReadSourceText(CWindow& source, SourceDocumentText& result,
+	SourceTextFormat format)
 {
 	result = SourceDocumentText();
 	const sptr_t length = source.SendMessage(SCI_GETLENGTH);
 	if(length < 0 || length > INT_MAX - 1) return SourceTransitionResult::Failed;
-	result.utf8.resize(static_cast<size_t>(length) + 1);
-	if(!result.utf8.empty()) source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(result.utf8.data()));
-	const int characters = ::MultiByteToWideChar(CP_UTF8, 0, result.utf8.data(), static_cast<int>(length), NULL, 0);
-	if(length != 0 && characters == 0) return SourceTransitionResult::InvalidSource;
-	LPWSTR destination = result.text.GetBuffer(characters);
-	if(characters != 0) ::MultiByteToWideChar(CP_UTF8, 0, result.utf8.data(), static_cast<int>(length), destination, characters);
-	result.text.ReleaseBuffer(characters);
 	const sptr_t start = source.SendMessage(SCI_GETSELECTIONSTART);
 	const sptr_t end = source.SendMessage(SCI_GETSELECTIONEND);
 	if(start < 0 || end < 0 || start > length || end > length) return SourceTransitionResult::Failed;
+	const char* utf8 = nullptr;
+	if (format == SourceTextFormat::TextWithUtf8)
+	{
+		result.utf8.resize(static_cast<size_t>(length) + 1);
+		source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(result.utf8.data()));
+		utf8 = result.utf8.data();
+	}
+	else
+	{
+		// Borrow only for the synchronous conversions below. Further calls to
+		// Scintilla can invalidate the pointer by moving its gap buffer.
+		utf8 = reinterpret_cast<const char*>(source.SendMessage(SCI_GETCHARACTERPOINTER));
+	}
+	if (length && !utf8) return SourceTransitionResult::Failed;
+	const int characters = length ? ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), NULL, 0) : 0;
+	if(length != 0 && characters == 0) return SourceTransitionResult::InvalidSource;
+	const bool xmlInput = format == SourceTextFormat::XmlInput;
+	if (xmlInput)
+	{
+		result.xmlInput.Attach(::SysAllocStringLen(nullptr, characters));
+		if (!result.xmlInput.m_str) return SourceTransitionResult::Failed;
+	}
+	LPWSTR destination = xmlInput ? result.xmlInput.m_str : result.text.GetBuffer(characters);
+	if(characters != 0) ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(length), destination, characters);
+	if (!xmlInput) result.text.ReleaseBuffer(characters);
 	result.caret = start == end;
 	result.selectionStartByte = static_cast<int>(start);
 	result.selectionEndByte = static_cast<int>(end);
-	result.selectionStart = ::MultiByteToWideChar(CP_UTF8, 0, result.utf8.data(), static_cast<int>(start), NULL, 0);
-	result.selectionEnd = result.caret ? result.selectionStart : ::MultiByteToWideChar(CP_UTF8, 0, result.utf8.data(), static_cast<int>(end), NULL, 0);
+	result.selectionStart = start ? ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(start), NULL, 0) : 0;
+	result.selectionEnd = result.caret ? result.selectionStart : ::MultiByteToWideChar(CP_UTF8, 0, utf8, static_cast<int>(end), NULL, 0);
 	return SourceTransitionResult::Success;
 }
 
@@ -56,13 +77,19 @@ SourceTransitionResult SourceDocumentTransfer::PrepareSerializedSource(FB::Doc& 
 		{
 			_bstr_t serialized(cachedXml->xml);
 			FBE_C41_POINT("source_serialization_bstr_live", static_cast<unsigned long long>(serialized.length()) * sizeof(wchar_t));
-			const std::wstring normalized = FbeSetXmlDeclarationEncoding(
-				std::wstring(serialized.length() ? static_cast<const wchar_t*>(serialized) : L"", serialized.length()),
+			const std::wstring_view rawXml(
+				serialized.length() ? static_cast<const wchar_t*>(serialized) : L"", serialized.length());
+			const auto edit = FbeXmlDeclarationEncodingChange(rawXml,
 				std::wstring(static_cast<const wchar_t*>(encoding)));
-			if (normalized.size() > INT_MAX) return SourceTransitionResult::Failed;
-			// Normalize first: growing a raw-XML CString for the declaration retained
-			// about 50% spare capacity for the lifetime of this cached projection.
-			preparedText = CString(normalized.c_str(), static_cast<int>(normalized.size()));
+			const size_t finalLength = rawXml.size() - edit.length + edit.replacement.size();
+			if (finalLength >= INT_MAX) return SourceTransitionResult::Failed;
+			wchar_t* output = preparedText.GetBufferSetLength(static_cast<int>(finalLength));
+			std::copy_n(rawXml.data(), edit.offset, output);
+			std::copy(edit.replacement.begin(), edit.replacement.end(), output + edit.offset);
+			const size_t suffix = edit.offset + edit.length;
+			std::copy_n(rawXml.data() + suffix, rawXml.size() - suffix,
+				output + edit.offset + edit.replacement.size());
+			preparedText.ReleaseBufferSetLength(static_cast<int>(finalLength));
 		}
 		serializedCache.text = preparedText;
 		serializedCache.xml = cachedXml;
@@ -75,18 +102,19 @@ SourceTransitionResult SourceDocumentTransfer::PrepareSerializedSource(FB::Doc& 
 }
 
 SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& document,
-	const SourceDocumentText& source, bool sourceChanged,
+	SourceDocumentText& source, bool sourceChanged, bool releaseXmlInput,
 	MSXML2::IXMLDOMDocumentPtr& cachedXml, const CString& interfaceLanguage)
 {
 	SourceDocumentApplyResult result;
-	if(!sourceChanged)
+	if(!sourceChanged && cachedXml)
 	{
-		result.result = cachedXml ? SourceTransitionResult::Success : SourceTransitionResult::Failed;
+		result.result = SourceTransitionResult::Success;
 		return result;
 	}
 
-	BSTR sourceText = ::SysAllocStringLen(source.text, source.text.GetLength());
+	const BSTR sourceText = source.xmlInput.m_str;
 	if(!sourceText) return result;
+	FbeSourceDiagnostics::TraceLargeTextMemory(L"SM100");
 	MSXML2::IXMLDOMDocument2Ptr candidate;
 	if(!document.TextToXML(sourceText, (MSXML2::IXMLDOMDocument2Ptr*)(&candidate)))
 	{
@@ -94,18 +122,18 @@ SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& d
 		// through the generic script parser.
 		if(document.GetDocumentFileType() == FictionBookFileType::Fbd)
 		{
-			::SysFreeString(sourceText);
 			result.result = SourceTransitionResult::InvalidSource;
 			return result;
 		}
 		CComDispatchDriver body(document.m_body.Script());
-		CComVariant args[1];
+		VARIANT input{};
 		CComVariant parsed;
-		args[0] = sourceText;
-		CheckError(body.Invoke1(L"XmlFromText", &args[0], &parsed));
+		// The synchronous call borrows the buffer owned by the transfer.
+		input.vt = VT_BSTR;
+		input.bstrVal = sourceText;
+		CheckError(body.Invoke1(L"XmlFromText", &input, &parsed));
 		if(parsed.vt != VT_DISPATCH)
 		{
-			::SysFreeString(sourceText);
 			return result;
 		}
 		candidate = parsed.pdispVal;
@@ -118,25 +146,43 @@ SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& d
 				result.errorLine = error->line;
 				result.errorColumn = error->linepos;
 			}
-			::SysFreeString(sourceText);
 			result.result = SourceTransitionResult::InvalidSource;
 			return result;
 		}
 	}
-	::SysFreeString(sourceText);
+	FbeSourceDiagnostics::TraceLargeTextMemory(L"SM101");
 
-	// The old cache and the displayed document remain untouched until the
-	// candidate has passed parsing.  Commit their new values only at this point.
+	if (!sourceChanged)
+	{
+		// A failed application can leave the XML cache empty. If the user undoes
+		// the edit, restore the mapping snapshot without replacing the live HTML.
+		cachedXml = candidate;
+		result.result = SourceTransitionResult::Success;
+		return result;
+	}
+
+	const CString encoding(FbeExtractXmlDeclarationEncoding(source.TextView()).c_str());
+	if (releaseXmlInput) {
+		// The caller already has both selection endpoints. The candidate DOM
+		// owns its input by this point, so HTML construction needs no BSTR.
+		source.xmlInput.Empty();
+		FbeSourceDiagnostics::TraceLargeTextMemory(L"SM103");
+	}
+	// Publish the candidate cache only after applying it to the visual editor.
 	CComDispatchDriver script(document.m_body.Script());
 	CComVariant args[2];
 	args[1] = candidate.GetInterfacePtr();
 	args[0] = interfaceLanguage;
-	CheckError(script.InvokeN(L"LoadFromDOM", args, 2));
-	document.m_body.Init();
-	const CString encoding = ExtractXmlDeclarationEncoding(source.text);
+	CComVariant applied;
+	CheckError(script.InvokeN(L"apiApplySourceBody", args, 2, &applied));
+	FbeSourceDiagnostics::TraceLargeTextMemory(L"SM102");
+	if (applied.vt != VT_BOOL || applied.boolVal != VARIANT_TRUE)
+		return result;
+	if (!document.m_body.Init())
+		return result;
 	if(!encoding.IsEmpty()) document.m_encoding = encoding;
 	cachedXml = candidate;
-		FBE_C41_POINT("source_cached_dom_created", 0);
+	FBE_C41_POINT("source_cached_dom_created", 0);
 	result.result = SourceTransitionResult::Success;
 	result.documentChanged = true;
 	return result;
@@ -162,7 +208,8 @@ bool SourceDocumentTransfer::IsSupportedXmlEncoding(const CString& encoding)
 
 CString SourceDocumentTransfer::ExtractXmlDeclarationEncoding(const CString& xmlText)
 {
-	return CString(FbeExtractXmlDeclarationEncoding(std::wstring(static_cast<const wchar_t*>(xmlText))).c_str());
+	return CString(FbeExtractXmlDeclarationEncoding(
+		std::wstring_view(static_cast<const wchar_t*>(xmlText), xmlText.GetLength())).c_str());
 }
 
 int SourceDocumentTransfer::SkipXmlMarkupForward(const CString& sourceXml, int position)

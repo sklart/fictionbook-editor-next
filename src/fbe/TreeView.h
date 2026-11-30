@@ -91,7 +91,6 @@ protected:
 	std::function<void(const CString&)> m_open_script_location;
 	std::function<void(UINT)> m_run_script;
 	std::function<void(const CString&)> m_show_script_card;
-  std::map<long, HTREEITEM>	m_source_index;
 	// Item lParams retain the COM objects for the lifetime of these keys.
 	std::map<IUnknown*, HTREEITEM> m_identity_index;
   ULONGLONG				m_tree_index_lookup_count;
@@ -211,10 +210,10 @@ public:
 		if(m_move_to == item) m_move_to.m_hTreeItem = NULL;
 		m_insert_type = none;
 	}
-	m_source_index.clear();
-	m_identity_index.clear();
-    if (tvn->itemOld.lParam)
-      ((MSHTML::IHTMLElement*)tvn->itemOld.lParam)->Release();
+    if (auto* element = reinterpret_cast<MSHTML::IHTMLElement*>(tvn->itemOld.lParam)) {
+      EraseStructureItem(item, element);
+      element->Release();
+    }
     return 0;
   }
 
@@ -225,7 +224,7 @@ public:
   void ClearDocumentStructure() {
     if (m_script_mode) return;
     DeleteAllItems();
-    m_source_index.clear(); m_identity_index.clear(); m_current_path.clear();
+    m_identity_index.clear(); m_current_path.clear();
     m_current_item = NULL; m_last_lookup_item = NULL;
     InvalidateStructurePath();
   }
@@ -312,10 +311,11 @@ public:
  
 protected:
   CTreeItem LocatePosition(MSHTML::IHTMLElement *p);
-  void RebuildSourceIndex();
+  void RebuildStructureIndex();
 	void RefreshStructurePosition(const MSHTML::IHTMLDocument2Ptr& view);
 	void InvalidateStructurePath();
-  void IndexTreeItem(CTreeItem item);
+  void UpdateStructureIndex(CTreeItem first, bool insert);
+  void EraseStructureItem(HTREEITEM item, MSHTML::IHTMLElement* element);
   bool IsDropChangePosition(UINT flags, HTREEITEM	hitem);
   bool IsParent(CTreeItem	parent, CTreeItem	child);
   bool IsSibling(CTreeItem	item, CTreeItem	sibling);

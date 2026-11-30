@@ -68,6 +68,11 @@ try {
     $rows = @{}; foreach($line in Get-Content -LiteralPath $report) { $parts = $line -split '='; if($parts.Count -eq 2) { $rows[$parts[0]] = $parts[1] } }
     foreach($key in @('source_checkpoint_current','checkpoint_reused','checkpoint_forced','body_checkpoint_current','body_browser_fits','folded_selection_restored','source_focus_after_selection','source_typing_after_selection','source_typing_undo','source_backspace','source_backspace_undo','source_delete','source_delete_undo','source_delete_redo','source_delete_restored','source_arrow_collapse')) { if($rows[$key] -ne '1') { throw "BODY/SOURCE checkpoint/layout check failed: $key (value '$($rows[$key])')." } }
     foreach($key in @('source_active','source_current','body_without_change','valid_edit','edited_source','cycles','invalid_rejected','invalid_preserved','selection_saved','title_selection','title_caret_selection','annotation_selection','unicode_inline_selection','inline_selection','repeated_text_selection','tag_boundary_selection','paragraph_pair_selection','nested_section_selection','collapsed_caret_selection','body_to_source_selection','description_to_source_no_selection')) { if($rows[$key] -ne '1') { throw "BODY/SOURCE transition check failed: $key (value '$($rows[$key])')." } }
+    foreach($key in @('allocation_failure_preserved_source','allocation_failure_preserved_history','allocation_failure_rebuilt_snapshot')) {
+        if($rows[$key] -ne '1') { throw "Body/Source allocation failure regression: $key (value '$($rows[$key])')." }
+    }
+    if ($rows['edited_range_restored'] -ne '1') { throw 'The source selection was lost while applying the edited document.' }
+    if($rows['checkpoint_shared'] -ne '1') { throw 'Identical saved and recovery checkpoints did not share HTML.' }
     if ($Clipboard) { foreach ($key in @('source_clipboard_exercised','source_copy_paste','source_copy_paste_undo','source_copy_paste_redo')) { if ($rows[$key] -ne '1') { throw "BODY/SOURCE clipboard check failed: $key (value '$($rows[$key])')." } } }
     Write-Host "FBE BODY/SOURCE transition runtime passed: paragraphs=$ParagraphCount, fixture_bytes=$((Get-Item -LiteralPath $fixture).Length), elapsed_ms=$($timer.ElapsedMilliseconds)."
 } finally {

@@ -14,6 +14,7 @@
 #include "apputils.h"
 
 #include "FBDoc.h"
+#include "view/VisualDomNormalizer.h"
 #include "scripts/ScriptExecutionContext.h"
 #include "Scintilla.h"
 #include "Settings.h"
@@ -24,7 +25,11 @@
 #include "scripts/ScriptBinaryDocument.h"
 #include "binary/BinaryDocumentStore.inl"
 #include "BackupFileCommit.h"
+#include "testing/RuntimeTestScenarioMode.h"
+#include <chrono>
 #include <new>
+#include <psapi.h>
+#include <shlwapi.h>
 #include <vector>
 
 extern CElementDescMnr _EDMnr;
@@ -148,7 +153,7 @@ static CString GetDiagnosticFaultInjection()
 		L"api-load-return-false", L"api-load-exception", L"api-load-private-exception", L"first-set-external",
 		L"second-set-external", L"optional-diagnostic-api-missing", L"navigate-error",
 		L"document-complete-timeout", L"controlled-load-failure+css-restore-failure",
-		L"drop-row-after-normalize", L"change-colspan-after-normalize",
+		L"drop-row-after-normalize", L"change-colspan-after-normalize", L"table-snapshot-atl-oom",
 		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new"
 	};
 	for (UINT index = 0; index < _countof(allowed); ++index)
@@ -286,14 +291,32 @@ Doc::~Doc() {
   m_active_docs.Remove(this);
 }
 
-bool Doc::CaptureBodyHtml(CString& html) {
+bool Doc::CaptureBodyHtml(_bstr_t& html) {
 	try {
 		MSHTML::IHTMLDocument2Ptr document(m_editor.Document());
 		MSHTML::IHTMLElementPtr body(document ? MSHTML::IHTMLElementPtr(document->all->item(L"fbw_body")) : MSHTML::IHTMLElementPtr());
 		if (!body) return false;
-		html = static_cast<LPCWSTR>(body->innerHTML);
+		html = body->innerHTML;
 		return true;
 	} catch (const _com_error&) { return false; }
+}
+
+bool Doc::CaptureBodyHtml(CString& html, const CString* reusable) {
+	_bstr_t captured;
+	if (!CaptureBodyHtml(captured)) return false;
+	const wchar_t* text = static_cast<LPCWSTR>(captured);
+	if (reusable && reusable->Compare(text ? text : L"") == 0)
+		html = *reusable;
+	else
+		html = text;
+	return true;
+}
+
+static bool SameCapturedBodyHtml(const _bstr_t& left, const _bstr_t& right)
+{
+	const unsigned int length = left.length();
+	return length == right.length() && (length == 0 ||
+		std::char_traits<wchar_t>::compare(static_cast<LPCWSTR>(left), static_cast<LPCWSTR>(right), length) == 0);
 }
 
 bool Doc::CaptureDescriptionState(CString& state, bool allowLegacy) {
@@ -408,7 +431,7 @@ void Doc::MarkSavePoint() {
 	m_hasNewTemplateBaseline = false;
 	m_newTemplateEdited = false;
 	m_newTemplateXml.Empty();
-	m_hasSavedBodyHtml = CaptureBodyHtml(m_savedBodyHtml);
+	m_hasSavedBodyHtml = CaptureBodyHtml(m_savedBodyHtml, m_hasRecoveryBodyHtml ? &m_recoveryBodyHtml : nullptr);
 	m_reconcilePasteHistoryClean = false;
 	m_editor.ResetFormChanged();
     // A save may have serialized earlier bytes than a reentrant callback left
@@ -445,7 +468,7 @@ void Doc::ReconcileUnchangedStartupTemplate() {
 
 void Doc::MarkDocCP() {
 	m_body_cp = m_editor.GetVersionNumber();
-	m_hasRecoveryBodyHtml = CaptureBodyHtml(m_recoveryBodyHtml);
+	m_hasRecoveryBodyHtml = CaptureBodyHtml(m_recoveryBodyHtml, m_hasSavedBodyHtml ? &m_savedBodyHtml : nullptr);
 	m_editor.ResetFormCP();
 }
 
@@ -1020,20 +1043,20 @@ bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSour
 	TraceHtmlDocumentState(m_editor.Browser()->Document);
 	//FastMode();
 
-	CComVariant params[3];
+	CComVariant params[4];
+	V_VT(&params[0]) = VT_BOOL;
+	V_BOOL(&params[0]) = VARIANT_TRUE;
+	params[2] = _Settings.GetInterfaceLanguageName();
 	if (rawSource)
 	{
-		// InvokeFunc reverses its VARIANT array: apiLoadFB2(stream, language,
-		// logicalName) loads archive bytes without inventing a pseudo-path.
-		params[2] = static_cast<IUnknown*>(rawSource);
-		params[1] = _Settings.GetInterfaceLanguageName();
-		params[0] = filename;
+		// COM arguments are stored in reverse order. The stream and logical
+		// filename let apiLoadFB2 read archive bytes without a pseudo-path.
+		params[3] = static_cast<IUnknown*>(rawSource);
+		params[1] = filename;
 	}
 	else
 	{
-		// Keep the established two-argument contract: apiLoadFB2(path, language).
-		params[1] = filename;
-		params[0] = _Settings.GetInterfaceLanguageName();
+		params[3] = filename;
 	}
 	CComVariant res;
 
@@ -1093,8 +1116,31 @@ bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSour
 	StartupTrace::Event(L"document", L"J100", L"apiLoadFB2 begin");
 	StartupTrace::AppendTestStartupBreadcrumb("document-script-load-start");
 	FBE_BINARY_DIAG_BEGIN(ScriptLoad);
-    hr = InvokeFunc(L"apiLoadFB2", params, rawSource ? 3 : 2, res);
-    FBE_BINARY_DIAG_END(ScriptLoad);
+	hr = InvokeFunc(L"apiLoadFB2", params, _countof(params), res);
+	constexpr wchar_t pendingLoadPrefix[] = L"\x01" L"FBE pending";
+	constexpr size_t pendingLoadPrefixLength = _countof(pendingLoadPrefix) - 1;
+	if (SUCCEEDED(hr) && res.vt == VT_BSTR && res.bstrVal &&
+		::SysStringLen(res.bstrVal) == pendingLoadPrefixLength + 1 &&
+		wmemcmp(res.bstrVal, pendingLoadPrefix, pendingLoadPrefixLength) == 0)
+	{
+		// Restore spaces with no JScript invocation on the stack. Resume the
+		// script even on failure so it restores the original style sheet.
+		HRESULT restoreResult = E_FAIL;
+		try {
+			MSHTML::IHTMLDocument3Ptr htmlDocument(m_editor.Document());
+			MSHTML::IHTMLElementPtr body;
+			if (htmlDocument) body = htmlDocument->getElementById(L"fbw_body");
+			restoreResult = body ? FbeVisualDom::RestoreBodySpaces(body, res.bstrVal[pendingLoadPrefixLength]) : E_NOINTERFACE;
+		}
+		catch (const _com_error& error) { restoreResult = error.Error(); }
+		catch (const CAtlException& error) { restoreResult = error.m_hr; }
+		catch (const std::bad_alloc&) { restoreResult = E_OUTOFMEMORY; }
+		StartupTrace::HResult(L"document", L"J592", restoreResult, L"restore body spaces completed");
+		res.Clear();
+		CComVariant status(static_cast<LONG>(restoreResult));
+		hr = InvokeFunc(L"apiContinueLoadFB2", &status, 1, res);
+	}
+	FBE_BINARY_DIAG_END(ScriptLoad);
 	StartupTrace::HResult(L"document", L"J200", hr, L"apiLoadFB2");
 	if (FAILED(hr))
 	{
@@ -1863,6 +1909,25 @@ static bool ShouldUseFb2SchemaValidation(FictionBookFileType type)
 	return type != FictionBookFileType::Fbd;
 }
 
+static HRESULT ParseSaveValidationFile(MSXML2::ISAXXMLReaderPtr& reader, const CString& path)
+{
+    CComPtr<IStream> input;
+    CheckError(::SHCreateStreamOnFileEx(path, STGM_READ | STGM_SHARE_DENY_WRITE,
+        FILE_ATTRIBUTE_NORMAL, FALSE, nullptr, &input));
+    return reader->raw_parse(_variant_t(static_cast<IUnknown*>(input.p)));
+}
+
+static bool SaveUnderMemoryPressure()
+{
+    PROCESS_MEMORY_COUNTERS_EX memory = {};
+    memory.cb = sizeof(memory);
+    // The 100 MiB corpus is already above 2 GiB before normalization.
+    constexpr SIZE_T threshold = 2ULL * 1024 * 1024 * 1024;
+    return ::GetProcessMemoryInfo(::GetCurrentProcess(),
+        reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), sizeof(memory)) &&
+        memory.PrivateUsage >= threshold;
+}
+
 // MSXML schema collections are apartment-bound COM objects.  Keep one fully
 // populated cache per caller thread, while every SAX reader keeps its own
 // validation settings and error handler.
@@ -1882,9 +1947,14 @@ static MSXML2::IXMLDOMSchemaCollection2Ptr FictionBookSchemaCacheForCurrentThrea
 }
 
 static void ConfigureFictionBookSaxReader(MSXML2::ISAXXMLReaderPtr reader,
-	FictionBookFileType type, MSXML2::IXMLDOMSchemaCollection2Ptr& schemas)
+	FictionBookFileType type, MSXML2::IXMLDOMSchemaCollection2Ptr& schemas, const CString* workerSchemaPath = nullptr)
 {
-	schemas = FictionBookSchemaCacheForCurrentThread();
+	if (workerSchemaPath) {
+		CheckError(schemas.CreateInstance(L"Msxml2.XMLSchemaCache.6.0"));
+		schemas->add(FBNS, workerSchemaPath->GetString());
+	} else {
+		schemas = FictionBookSchemaCacheForCurrentThread();
+	}
 	reader->putFeature(L"schema-validation", ShouldUseFb2SchemaValidation(type) ? VARIANT_TRUE : VARIANT_FALSE);
 	reader->putProperty(L"schemas", schemas.GetInterfacePtr());
 	reader->putFeature(L"exhaustive-errors", VARIANT_TRUE);
@@ -2038,18 +2108,18 @@ HRESULT Doc::ValidateForScripting(BSTR sourceOverride, bool& valid, int& line, i
 MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool compactBinaries,
 	FictionBookFileType targetType, bool normalizeVisualDom, bool analysisSnapshot,
 	CString* analysisError, bool normalizeLiveLinks, bool normalizeDetached,
-    CString* serializedBody, CString* serializedDescription, bool* capturedSerializedState) {
+    _bstr_t* serializedBody, CString* serializedDescription, bool* capturedSerializedState, bool freeThreaded) try {
 	// GetBinaries converts every editor base64data value to bytes. MSXML formats
 	// the resulting bin.base64 text, so saving removes only that whitespace in
 	// place instead of converting every binary through MSXML a second time.
 	const bool profileTableSerialization = StartupTrace::Enabled();
 	const ULONGLONG profileStarted = profileTableSerialization ? ::GetTickCount64() : 0;
-	auto markTableSerializationPhase = [&](const wchar_t* phase)
+	auto markTableSerializationPhase = [&](const wchar_t* phase, const wchar_t* code = L"T300")
 	{
 		if (!profileTableSerialization) return;
 		CString message;
 		message.Format(L"CreateDOM phase=%s; elapsed-ms=%I64u", phase, ::GetTickCount64() - profileStarted);
-		StartupTrace::Event(L"table-profile", L"T300", message);
+		StartupTrace::Event(L"table-profile", code, message);
 	};
 	markTableSerializationPhase(L"start");
 
@@ -2058,32 +2128,47 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   // so comparing only its input and output cannot reject a deliberate delete.
   struct TableSnapshot {
     long tables, rows, td, th;
-    CString structure;
-    bool Equals(const TableSnapshot& other) const {
-      return tables == other.tables && rows == other.rows && td == other.td && th == other.th && structure == other.structure;
+    std::vector<CString> structure;
+    long firstDifferentTable;
+
+    void CheckTable(CString table, const TableSnapshot* expected) {
+      if (!expected) {
+        structure.push_back(std::move(table));
+      } else if (firstDifferentTable == 0) {
+        const auto index = static_cast<size_t>(tables - 1);
+        if (index >= expected->structure.size() || table != expected->structure[index])
+          firstDifferentTable = tables;
+      }
     }
-	CString Difference(const TableSnapshot& other) const {
-		int firstDifference = 0;
-		const int shared = min(structure.GetLength(), other.structure.GetLength());
-		while (firstDifference < shared && structure[firstDifference] == other.structure[firstDifference]) ++firstDifference;
-		const unsigned int nativeCode = firstDifference < structure.GetLength() ? structure[firstDifference] : 0;
-		const unsigned int serializedCode = firstDifference < other.structure.GetLength() ? other.structure[firstDifference] : 0;
-		CString result;
-		result.Format(L"native=%ld/%ld/%ld/%ld/%d; serialized=%ld/%ld/%ld/%ld/%d; first-difference=%d; chars=%04X/%04X",
-			tables, rows, td, th, structure.GetLength(), other.tables, other.rows, other.td, other.th, other.structure.GetLength(), firstDifference, nativeCode, serializedCode);
-		return result;
-	}
+
+    bool Matches(const TableSnapshot& expected) const {
+      return firstDifferentTable == 0 && tables == expected.tables && rows == expected.rows &&
+        td == expected.td && th == expected.th;
+    }
+
+    CString Difference(const TableSnapshot& expected) const {
+      const long table = firstDifferentTable ? firstDifferentTable :
+        (tables != expected.tables ? min(tables, expected.tables) + 1 : 0);
+      CString result;
+      result.Format(L"native=%ld/%ld/%ld/%ld; serialized=%ld/%ld/%ld/%ld; first-different-table=%ld",
+        expected.tables, expected.rows, expected.td, expected.th, tables, rows, td, th, table);
+      return result;
+    }
   };
-  const auto SnapshotNativeTables = [](MSHTML::IHTMLElementPtr root) -> TableSnapshot {
+  // Retain the initial signatures. The following passes compare one table
+  // at a time against them and only keep counters and the first mismatch.
+  const auto SnapshotNativeTables = [](MSHTML::IHTMLElementPtr root, const TableSnapshot* expected = nullptr) -> TableSnapshot {
     TableSnapshot result = {};
     if (!root) return result;
     MSHTML::IHTMLElementCollectionPtr tables(MSHTML::IHTMLElement2Ptr(root)->getElementsByTagName(L"TABLE"));
     if (!tables) return result;
-    for (long index = 0; index < tables->length; ++index) {
+    const long tableCount = tables->length;
+    for (long index = 0; index < tableCount; ++index) {
       MSHTML::IHTMLElementPtr table(tables->item(_variant_t(index), _variant_t()));
       if (!table || U::scmp(table->className, L"table") != 0) continue;
       MSHTML::IHTMLElement2Ptr nativeTable(table);
-      const long rows = nativeTable->getElementsByTagName(L"TR")->length;
+      const MSHTML::IHTMLElementCollectionPtr nativeRows(nativeTable->getElementsByTagName(L"TR"));
+      const long rows = nativeRows->length;
       const long td = nativeTable->getElementsByTagName(L"TD")->length;
       const long th = nativeTable->getElementsByTagName(L"TH")->length;
       ++result.tables; result.rows += rows; result.td += td; result.th += th;
@@ -2091,60 +2176,72 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
       CString part;
       part.Format(L"T%ld[id=%s;rows=%ld;td=%ld;th=%ld];", result.tables,
 		tableId.length() ? static_cast<const wchar_t*>(tableId) : L"", rows, td, th);
-      result.structure += part;
-	  MSHTML::IHTMLElementCollectionPtr nativeRows(nativeTable->getElementsByTagName(L"TR"));
-	  for (long rowIndex = 0; nativeRows && rowIndex < nativeRows->length; ++rowIndex) {
+	  for (long rowIndex = 0; rowIndex < rows; ++rowIndex) {
 		MSHTML::IHTMLElementPtr row(nativeRows->item(_variant_t(rowIndex), _variant_t()));
-		CString rowPart; rowPart.Format(L"R%ld[", rowIndex);
+		part.AppendFormat(L"R%ld[", rowIndex);
 		for (MSHTML::IHTMLDOMNodePtr node(row ? MSHTML::IHTMLDOMNodePtr(row)->firstChild : 0); node; node = node->nextSibling) {
 			if (node->nodeType != NODE_ELEMENT) continue;
-			MSHTML::IHTMLElementPtr cell(node); if (U::scmp(cell->tagName, L"TD") != 0 && U::scmp(cell->tagName, L"TH") != 0) continue;
+			MSHTML::IHTMLElementPtr cell(node);
+			const _bstr_t tag(cell->tagName);
+			const bool header = U::scmp(tag, L"TH") == 0;
+			if (!header && U::scmp(tag, L"TD") != 0) continue;
 			long colspan = _wtol(AU::GetAttrCS(cell, L"fbcolspan")); if (colspan < 1) colspan = _wtol(AU::GetAttrCS(cell, L"colspan")); if (colspan < 1) colspan = 1;
 			long rowspan = _wtol(AU::GetAttrCS(cell, L"fbrowspan")); if (rowspan < 1) rowspan = _wtol(AU::GetAttrCS(cell, L"rowspan")); if (rowspan < 1) rowspan = 1;
-			CString cellPart; cellPart.Format(L"%s:%ldx%ld,", U::scmp(cell->tagName, L"TH") == 0 ? L"H" : L"D", colspan, rowspan); rowPart += cellPart;
+			part.AppendFormat(L"%s:%ldx%ld,", header ? L"H" : L"D", colspan, rowspan);
 		}
-		rowPart += L"];"; result.structure += rowPart;
+		part += L"];";
 	  }
+      result.CheckTable(std::move(part), expected);
     }
     return result;
   };
 
-  const auto SnapshotSerializedTables = [](MSXML2::IXMLDOMDocument2Ptr document, bool annotation, bool history) -> TableSnapshot {
+  const auto SnapshotSerializedTables = [](MSXML2::IXMLDOMDocument2Ptr document, bool annotation, bool history,
+      const TableSnapshot& expected) -> TableSnapshot {
     TableSnapshot result = {};
     if (!document) return result;
     CString tablePath(L"/fb:FictionBook/fb:body//fb:table");
     if (annotation) tablePath += L" | /fb:FictionBook/fb:description/fb:title-info/fb:annotation//fb:table";
     if (history) tablePath += L" | /fb:FictionBook/fb:description/fb:document-info/fb:history//fb:table";
     MSXML2::IXMLDOMNodeListPtr tables(document->selectNodes(_bstr_t(tablePath)));
-    result.tables = tables->length;
-    for (long tableIndex = 0; tableIndex < tables->length; ++tableIndex) {
+    const long tableCount = tables->length;
+    for (long tableIndex = 0; tableIndex < tableCount; ++tableIndex) {
       MSXML2::IXMLDOMNodePtr table(tables->item[tableIndex]);
       MSXML2::IXMLDOMNamedNodeMapPtr attrs(table->attributes);
       MSXML2::IXMLDOMNodePtr id(attrs ? attrs->getNamedItem(L"id") : 0);
       MSXML2::IXMLDOMNodeListPtr rows(table->selectNodes(L"fb:tr"));
       MSXML2::IXMLDOMNodeListPtr td(table->selectNodes(L"fb:tr/fb:td"));
       MSXML2::IXMLDOMNodeListPtr th(table->selectNodes(L"fb:tr/fb:th"));
-      result.rows += rows->length; result.td += td->length; result.th += th->length;
+      const long rowCount = rows->length, tdCount = td->length, thCount = th->length;
+      ++result.tables; result.rows += rowCount; result.td += tdCount; result.th += thCount;
       CString part;
       part.Format(L"T%ld[id=%s;rows=%ld;td=%ld;th=%ld];", tableIndex + 1,
-        id ? (const wchar_t*)id->text : L"", rows->length, td->length, th->length);
-      result.structure += part;
-	  for (long rowIndex = 0; rowIndex < rows->length; ++rowIndex) {
-		MSXML2::IXMLDOMNodePtr row(rows->item[rowIndex]); CString rowPart; rowPart.Format(L"R%ld[", rowIndex);
+        id ? (const wchar_t*)id->text : L"", rowCount, tdCount, thCount);
+	  for (long rowIndex = 0; rowIndex < rowCount; ++rowIndex) {
+		MSXML2::IXMLDOMNodePtr row(rows->item[rowIndex]);
+		part.AppendFormat(L"R%ld[", rowIndex);
 		MSXML2::IXMLDOMNodePtr child(row ? row->firstChild : 0);
 		for (; child; child = child->nextSibling) {
-			if (child->nodeType != NODE_ELEMENT || (wcscmp(child->baseName, L"td") != 0 && wcscmp(child->baseName, L"th") != 0)) continue;
+			if (child->nodeType != NODE_ELEMENT) continue;
+			const _bstr_t tag(child->baseName);
+			const bool header = wcscmp(tag, L"th") == 0;
+			if (!header && wcscmp(tag, L"td") != 0) continue;
 			MSXML2::IXMLDOMNamedNodeMapPtr cellAttrs(child->attributes); MSXML2::IXMLDOMNodePtr colspanNode(cellAttrs ? cellAttrs->getNamedItem(L"colspan") : 0), rowspanNode(cellAttrs ? cellAttrs->getNamedItem(L"rowspan") : 0);
 			long colspan = colspanNode ? _wtol(colspanNode->text) : 1, rowspan = rowspanNode ? _wtol(rowspanNode->text) : 1; if (colspan < 1) colspan = 1; if (rowspan < 1) rowspan = 1;
-			CString cellPart; cellPart.Format(L"%s:%ldx%ld,", wcscmp(child->baseName, L"th") == 0 ? L"H" : L"D", colspan, rowspan); rowPart += cellPart;
+			part.AppendFormat(L"%s:%ldx%ld,", header ? L"H" : L"D", colspan, rowspan);
 		}
-		rowPart += L"];"; result.structure += rowPart;
+		part += L"];";
 	  }
+      result.CheckTable(std::move(part), &expected);
     }
     return result;
   };
 
   markTableSerializationPhase(L"native-before-normalize-start");
+  if (m_save_transaction_active && GetDiagnosticFaultInjection() == L"table-snapshot-atl-oom") {
+    ::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", nullptr);
+    throw CAtlException(E_OUTOFMEMORY);
+  }
   const MSHTML::IHTMLElementPtr liveRoot(MSHTML::IHTMLDocument3Ptr(m_editor.Document())->getElementById(L"fbw_body"));
   if (!liveRoot) _com_issue_error(E_FAIL);
   const MSHTML::IHTMLElementPtr visualRoot(normalizeDetached ? MSHTML::IHTMLElementPtr(MSHTML::IHTMLDOMNodePtr(liveRoot)->cloneNode(VARIANT_TRUE)) : liveRoot);
@@ -2162,7 +2259,9 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   if (normalizeVisualDom) {
     _EDMnr.CleanUpAll();
     markTableSerializationPhase(L"normalize-start");
-    m_editor.Normalize(m_editor.Document()->body, normalizeLiveLinks);
+    const bool preferBranches = m_save_transaction_active && targetType == FictionBookFileType::Fb2 &&
+        SaveUnderMemoryPressure();
+    m_editor.Normalize(m_editor.Document()->body, normalizeLiveLinks, preferBranches);
     markTableSerializationPhase(L"normalize-complete");
   }
 
@@ -2182,7 +2281,8 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   if (normalizeVisualDom && m_save_transaction_active && GetDiagnosticFaultInjection() == L"change-colspan-after-normalize")
   {
     MSHTML::IHTMLElementCollectionPtr cells(MSHTML::IHTMLElement2Ptr(m_editor.Document()->body)->getElementsByTagName(L"TD"));
-    MSHTML::IHTMLElementPtr cell(cells && cells->length ? cells->item(_variant_t(0L), _variant_t()) : 0);
+    const long cellCount = cells ? cells->length : 0;
+    MSHTML::IHTMLElementPtr cell(cellCount ? cells->item(_variant_t(cellCount - 1), _variant_t()) : 0);
     if (cell)
     {
       cell->setAttribute(L"fbcolspan", _variant_t(L"2"), 0);
@@ -2191,10 +2291,10 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     }
   }
 
-  markTableSerializationPhase(L"native-after-normalize-start");
-  const TableSnapshot tablesAfterNormalize = SnapshotNativeTables(visualRoot);
-  markTableSerializationPhase(L"native-after-normalize-complete");
-  if (!tablesBeforeNormalize.Equals(tablesAfterNormalize))
+  markTableSerializationPhase(L"native-after-normalize-start", L"T303");
+  const TableSnapshot tablesAfterNormalize = SnapshotNativeTables(visualRoot, &tablesBeforeNormalize);
+  markTableSerializationPhase(L"native-after-normalize-complete", L"T304");
+  if (!tablesAfterNormalize.Matches(tablesBeforeNormalize))
   {
     if (!analysisSnapshot) m_serialization_unsafe = true;
     if (analysisError) *analysisError = L"D224: native table structure changed while creating the analysis snapshot.";
@@ -2203,7 +2303,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
 
   // create document
-  MSXML2::IXMLDOMDocument2Ptr	ndoc(U::CreateDocument(false));
+  MSXML2::IXMLDOMDocument2Ptr	ndoc(U::CreateDocument(freeThreaded));
   ndoc->async=VARIANT_FALSE;
 
   // set encoding
@@ -2278,12 +2378,12 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 	}
 
   markTableSerializationPhase(L"serialized-snapshot-start");
-  const TableSnapshot serializedTables = SnapshotSerializedTables(ndoc, ann != NULL, hist != NULL);
+  const TableSnapshot serializedTables = SnapshotSerializedTables(ndoc, ann != NULL, hist != NULL, tablesBeforeNormalize);
   markTableSerializationPhase(L"serialized-snapshot-complete");
-  if (!tablesAfterNormalize.Equals(serializedTables))
+  if (!serializedTables.Matches(tablesBeforeNormalize))
   {
     if (!analysisSnapshot) m_serialization_unsafe = true;
-	CString difference(L"native table lost during CreateDOM; "); difference += tablesAfterNormalize.Difference(serializedTables);
+	CString difference(L"native table lost during CreateDOM; "); difference += serializedTables.Difference(tablesBeforeNormalize);
 	if (analysisError) *analysisError = CString(L"D225: ") + difference;
     StartupTrace::HResult(L"document", L"D225", E_FAIL, difference);
     _com_issue_error(E_FAIL);
@@ -2337,6 +2437,14 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   Indent(root,ndoc,0);
   return ndoc;
 }
+catch (const CAtlException& error) {
+  StartupTrace::HResult(L"table-profile", L"T305", error.m_hr, L"XML snapshot allocation or ATL failure");
+  _com_issue_error(error.m_hr);
+}
+catch (const std::bad_alloc&) {
+  StartupTrace::HResult(L"table-profile", L"T305", E_OUTOFMEMORY, L"XML snapshot allocation failed");
+  _com_issue_error(E_OUTOFMEMORY);
+}
 
 bool Doc::CheckVisualNestingForConversion()
 {
@@ -2351,10 +2459,17 @@ bool Doc::CheckVisualNestingForConversion()
         if (!root) _com_issue_error(E_FAIL);
         MSHTML::IHTMLElementCollectionPtr paragraphs(MSHTML::IHTMLElement2Ptr(root)->getElementsByTagName(L"P"));
         if (!paragraphs) _com_issue_error(E_FAIL);
-        for (long i = 0; i < paragraphs->length; ++i) {
+        const long version = m_editor.GetVersionNumber();
+        const long paragraphCount = paragraphs->length;
+        MSHTML::IHTMLElementPtr previousParent;
+        for (long i = 0; i < paragraphCount; ++i) {
             MSHTML::IHTMLElementPtr paragraph(paragraphs->item(_variant_t(i), _variant_t()));
             if (!paragraph) _com_issue_error(E_FAIL);
-            for (MSHTML::IHTMLElementPtr parent(paragraph->parentElement); parent && parent != root; parent = parent->parentElement) {
+            MSHTML::IHTMLElementPtr parent(paragraph->parentElement);
+            // Adjacent paragraphs with the same parent share every checked ancestor.
+            if (version >= 0 && parent == previousParent) continue;
+            previousParent = parent;
+            for (; parent && parent != root; parent = parent->parentElement) {
                 const _bstr_t tag(parent->tagName);
                 if (U::scmp(tag, L"P") == 0 || U::scmp(tag, L"STRONG") == 0 ||
                     U::scmp(tag, L"EM") == 0 || U::scmp(tag, L"SUB") == 0 ||
@@ -2363,6 +2478,7 @@ bool Doc::CheckVisualNestingForConversion()
                     _com_issue_error(E_INVALIDARG);
             }
         }
+        if (version >= 0 && m_editor.GetVersionNumber() != version) _com_issue_error(E_FAIL);
         return true;
     } catch (const _com_error&) {
         const CString message(FbeLoadRuntimeStringByKey(L"fbe.document.unsafe_nesting",
@@ -2419,7 +2535,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateScriptingSnapshot(const CString& encoding
 	return CreateDOMImp(encoding, true, m_file_type, false, true, &errorMessage);
 }
 
-static void CommitRecoveryFile(const CString& temporaryFile, const CString& destinationFile)
+static void FlushRecoveryFile(const CString& temporaryFile)
 {
 	HANDLE temporaryHandle = ::CreateFile(temporaryFile, GENERIC_WRITE, FILE_SHARE_READ,
 		NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -2432,6 +2548,11 @@ static void CommitRecoveryFile(const CString& temporaryFile, const CString& dest
 	if (!flushed)
 		throw _com_error(HRESULT_FROM_WIN32(flushError));
 
+}
+
+static void CommitRecoveryFile(const CString& temporaryFile, const CString& destinationFile)
+{
+	FlushRecoveryFile(temporaryFile);
 	if (!::MoveFileEx(temporaryFile, destinationFile,
 		MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
 		throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
@@ -2465,7 +2586,8 @@ bool  Doc::SaveToFile(const CString& filename,bool fValidateOnly,
 	}
 	m_last_save_error = S_OK;
 	const FictionBookFileType targetType = ResolveFictionBookTargetType(filename, m_filename);
-    CString serializedBody, serializedDescription;
+    _bstr_t serializedBody;
+    CString serializedDescription;
     bool capturedSerializedState = false;
     if (contentChangedAfterSerialization) *contentChangedAfterSerialization = true;
 	CString trace;
@@ -2503,9 +2625,49 @@ bool  Doc::SaveToFile(const CString& filename,bool fValidateOnly,
 	}
 	m_save_transaction_active = false;
 
-    // reparse the document
-    IStreamPtr	    isp(ndoc);
-    HRESULT hr=rdr->raw_parse(_variant_t((IUnknown *)isp));
+    struct TemporarySaveFile {
+      CString path;
+      bool preserve = false;
+      ~TemporarySaveFile() { if (!preserve && !path.IsEmpty()) ::DeleteFileW(path); }
+    } temporary;
+    const bool traceSave = StartupTrace::Enabled();
+    auto runSavePhase = [&](const wchar_t* begin, const wchar_t* end, auto phase) {
+      if (!traceSave) return phase();
+      StartupTrace::Event(L"document", begin, L"");
+      const auto started = std::chrono::steady_clock::now();
+      const HRESULT result = phase();
+      const auto duration = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - started).count();
+      CString timing;
+      timing.Format(L"duration-us=%I64d", static_cast<LONGLONG>(duration));
+      StartupTrace::HResult(L"document", end, result, timing);
+      return result;
+    };
+    auto writeTemporary = [&] {
+      const int separator = filename.ReverseFind(L'\\');
+      const CString directory = separator < 0 ? CString(L".\\") : filename.Left(separator);
+      temporary.path = CreateTemporaryFileName(directory, L"fbe");
+      const HRESULT saved = runSavePhase(L"D214", L"D215", [&] {
+        return ndoc->raw_save(_variant_t(temporary.path.GetString()));
+      });
+      if (FAILED(saved)) _com_issue_errorex(saved, ndoc, __uuidof(ndoc));
+    };
+    wchar_t validationSetting[2] = {};
+    const bool compareValidation = RuntimeTests::IsScenario(L"large-text-workload") &&
+      ::GetEnvironmentVariableW(L"FBE_PHASE_D_SAVE_VALIDATION_FILE", validationSetting, _countof(validationSetting)) == 1 &&
+      (validationSetting[0] == L'0' || validationSetting[0] == L'1');
+    const bool validateTemporary = !fValidateOnly && targetType == FictionBookFileType::Fb2 &&
+      (compareValidation ? validationSetting[0] == L'1' : SaveUnderMemoryPressure());
+    if (validateTemporary) {
+      writeTemporary();
+      ndoc.Release();
+    }
+
+    const HRESULT hr = runSavePhase(L"D212", L"D213", [&] {
+      if (validateTemporary) return ParseSaveValidationFile(rdr, temporary.path);
+      IStreamPtr input(ndoc);
+      return rdr->raw_parse(_variant_t(static_cast<IUnknown*>(input.GetInterfacePtr())));
+    });
     bool bErrSave = false;
 	if (FAILED(hr)) {
       if (!eh->m_msg.IsEmpty()) {
@@ -2557,31 +2719,9 @@ bool  Doc::SaveToFile(const CString& filename,bool fValidateOnly,
     }
 
 forcesave:
-    // now save it
-    // create tmp filename
-    CString	path(filename);
-    int		cp=path.ReverseFind(_T('\\'));
-    if (cp<0)
-      path=_T(".\\");
-    else
-      path.Delete(cp,path.GetLength()-cp);
-    CString	buf(CreateTemporaryFileName(path, _T("fbe")));
-
-    // try to save file
-    hr=ndoc->raw_save(_variant_t((const wchar_t *)buf));
-    if (FAILED(hr)) {
-      ::DeleteFile(buf);
-      _com_issue_errorex(hr,ndoc,__uuidof(ndoc));
-    }
-
-	bool preserveTemporaryFile = false;
-	try {
-		CommitSavedFile(buf, filename, _Settings.GetCreateBackupFile(), &preserveTemporaryFile);
-	}
-	catch (...) {
-		if (!preserveTemporaryFile) ::DeleteFile(buf);
-		throw;
-	}
+    if (temporary.path.IsEmpty()) writeTemporary();
+    CommitSavedFile(temporary.path, filename, _Settings.GetCreateBackupFile(), &temporary.preserve);
+    temporary.preserve = true;
 
 	if(bErrSave) {// Modification by Pilgrim
 		CString mes("Document saved with errors: ");
@@ -2618,13 +2758,104 @@ forcesave:
   }
 
   if (contentChangedAfterSerialization) {
-    CString currentBody, currentDescription;
+    _bstr_t currentBody;
+    CString currentDescription;
     *contentChangedAfterSerialization = !capturedSerializedState ||
         !CaptureBodyHtml(currentBody) || !CaptureDescriptionState(currentDescription, true) ||
-        currentBody != serializedBody || currentDescription != serializedDescription;
+        !SameCapturedBodyHtml(currentBody, serializedBody) || currentDescription != serializedDescription;
   }
   operation.Succeeded();
   return true;
+}
+
+Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded)
+{
+    ReconcileBinaryStore();
+    RecoveryDocumentSnapshot snapshot;
+    if (!CaptureBodyHtml(snapshot.body) || !CaptureDescriptionState(snapshot.description))
+        _com_issue_error(E_FAIL);
+    snapshot.binaryRevision = m_binaryStore.payloads.Revision();
+    snapshot.version = m_editor.GetVersionNumber();
+    snapshot.document = CreateDOMImp(
+        _Settings.KeepEncoding() ? m_encoding : _Settings.GetDefaultEncoding(), true,
+        targetType, false, true, nullptr, true, true, nullptr, nullptr, nullptr, freeThreaded);
+    if (!snapshot.document || m_editor.GetVersionNumber() != snapshot.version)
+        _com_issue_error(E_FAIL);
+    return snapshot;
+}
+
+bool Doc::RecoveryDocumentMatches(const RecoveryDocumentSnapshot& snapshot)
+{
+    if (m_editor.GetVersionNumber() != snapshot.version || m_binaryStore.Dirty() ||
+        m_binaryStore.payloads.Revision() != snapshot.binaryRevision)
+        return false;
+    _bstr_t body;
+    CString description;
+    return CaptureBodyHtml(body) && CaptureDescriptionState(description) &&
+        SameCapturedBodyHtml(body, snapshot.body) && description == snapshot.description;
+}
+
+static void ValidateRecoveryDocument(const MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType targetType,
+    const CString* workerSchemaPath = nullptr, const CString* temporaryFile = nullptr)
+{
+    MSXML2::ISAXXMLReaderPtr reader;
+    CheckError(reader.CreateInstance(L"Msxml2.SAXXMLReader.6.0"));
+    MSXML2::IXMLDOMSchemaCollection2Ptr schemas;
+    ConfigureFictionBookSaxReader(reader, targetType, schemas, workerSchemaPath);
+    if (temporaryFile) {
+        CheckError(ParseSaveValidationFile(reader, *temporaryFile));
+        return;
+    }
+    IStreamPtr input(document);
+    if (!input) _com_issue_error(E_NOINTERFACE);
+    CheckError(reader->raw_parse(_variant_t(static_cast<IUnknown*>(input.GetInterfacePtr()))));
+    if (targetType == FictionBookFileType::Fbd && !ValidateFbdDocumentStructure(document, nullptr))
+        _com_issue_error(E_FAIL);
+}
+
+static void SerializeRecoveryDocument(const MSXML2::IXMLDOMDocument2Ptr& document,
+    const CString& destination, CString& temporaryFile)
+{
+    const int separator = destination.ReverseFind(L'\\');
+    const CString directory = separator < 0 ? CString(L".\\") : destination.Left(separator);
+    temporaryFile = CreateTemporaryFileName(directory, L"fbr");
+    const HRESULT saved = document->raw_save(_variant_t(temporaryFile.GetString()));
+    if (FAILED(saved)) _com_issue_errorex(saved, document, __uuidof(document));
+}
+
+MSXML2::IXMLDOMDocument2Ptr Doc::PrepareBackgroundRecovery(const CString& filename, FictionBookFileType& type)
+{
+    if (m_recoverySnapshotInProgress) return nullptr;
+    struct Guard {
+        bool& active;
+        ~Guard() { active = false; }
+    } guard{m_recoverySnapshotInProgress};
+    m_recoverySnapshotInProgress = true;
+    if (!CheckVisualNestingForConversion()) return nullptr;
+    type = ResolveFictionBookTargetType(filename, m_filename);
+    const auto snapshot = CaptureRecoveryDocument(type, true);
+    if (!RecoveryDocumentMatches(snapshot)) return nullptr;
+    return snapshot.document;
+}
+
+bool Doc::WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType type,
+    const CString& schemaPath, const CString& destination, CString& temporaryFile)
+{
+    try {
+        if (type == FictionBookFileType::Fb2 &&
+            (SaveUnderMemoryPressure() || RuntimeTests::IsScenario(L"archive-recovery-create"))) {
+            SerializeRecoveryDocument(document, destination, temporaryFile);
+            document.Release();
+            ValidateRecoveryDocument(document, type, &schemaPath, &temporaryFile);
+        } else {
+            ValidateRecoveryDocument(document, type, &schemaPath);
+            SerializeRecoveryDocument(document, destination, temporaryFile);
+        }
+        FlushRecoveryFile(temporaryFile);
+        return true;
+    } catch (...) {
+        return false;
+    }
 }
 
 bool Doc::SaveRecoveryCopy(const CString& filename)
@@ -2637,38 +2868,13 @@ bool Doc::SaveRecoveryCopy(const CString& filename)
 	{
         if (!CheckVisualNestingForConversion()) return false;
         const FictionBookFileType targetType = ResolveFictionBookTargetType(filename, m_filename);
-        ReconcileBinaryStore();
-        CString bodyBefore, descriptionBefore;
-        if (!CaptureBodyHtml(bodyBefore) || !CaptureDescriptionState(descriptionBefore)) _com_issue_error(E_FAIL);
-        const unsigned long long binaryRevision = m_binaryStore.payloads.Revision();
-        const long version = m_editor.GetVersionNumber();
-		MSXML2::IXMLDOMDocument2Ptr document(CreateDOMImp(
-			_Settings.KeepEncoding() ? m_encoding : _Settings.GetDefaultEncoding(), true,
-            targetType, false, true, NULL, true, true));
-        if (!document || m_editor.GetVersionNumber() != version) _com_issue_error(E_FAIL);
-        MSXML2::ISAXXMLReaderPtr reader; CheckError(reader.CreateInstance(L"Msxml2.SAXXMLReader.6.0"));
-        MSXML2::IXMLDOMSchemaCollection2Ptr schemas; ConfigureFictionBookSaxReader(reader, targetType, schemas);
-        IStreamPtr input(document); if (!input) _com_issue_error(E_NOINTERFACE);
-        CheckError(reader->raw_parse(_variant_t(static_cast<IUnknown*>(input.GetInterfacePtr()))));
-        if (targetType == FictionBookFileType::Fbd && !ValidateFbdDocumentStructure(document, NULL)) _com_issue_error(E_FAIL);
+        const auto snapshot = CaptureRecoveryDocument(targetType, false);
+        const auto& document = snapshot.document;
+        ValidateRecoveryDocument(document, targetType);
 
-		CString directory(filename);
-		const int separator = directory.ReverseFind(L'\\');
-		if (separator < 0)
-			directory = L".\\";
-		else
-			directory.Delete(separator, directory.GetLength() - separator);
+        SerializeRecoveryDocument(document, filename, temporaryFile);
 
-		temporaryFile = CreateTemporaryFileName(directory, L"fbr");
-
-		const HRESULT result = document->raw_save(_variant_t((const wchar_t*)temporaryFile));
-		if (FAILED(result))
-			_com_issue_errorex(result, document, __uuidof(document));
-
-        CString bodyAfter, descriptionAfter;
-        if (m_editor.GetVersionNumber() != version || m_binaryStore.Dirty() ||
-            m_binaryStore.payloads.Revision() != binaryRevision || !CaptureBodyHtml(bodyAfter) ||
-            !CaptureDescriptionState(descriptionAfter) || bodyAfter != bodyBefore || descriptionAfter != descriptionBefore)
+        if (!RecoveryDocumentMatches(snapshot))
             _com_issue_error(E_FAIL);
 		CommitRecoveryFile(temporaryFile, filename);
 		TraceRecoveryEvent(L"R111", L"Автосохранение завершено", filename);

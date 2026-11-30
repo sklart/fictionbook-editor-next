@@ -193,24 +193,15 @@ CTreeItem CTreeView::LocatePosition(MSHTML::IHTMLElement *p) {
   if (GetCount()==0 || !p)
     return ret; // no items at all
 
-	// Walk the selection's ancestors. sourceIndex can move after a DOM edit;
-	// canonical COM identity also finds items whose cached index has shifted.
+	// Canonical COM identity follows an element even when a DOM edit moves it.
 	try {
 		for (MSHTML::IHTMLElementPtr current(p); current; current = current->parentElement) {
-			const std::map<long, HTREEITEM>::const_iterator found = m_source_index.find(current->sourceIndex);
-			if (found != m_source_index.end() &&
-				CComPtr<MSHTML::IHTMLElement>(reinterpret_cast<MSHTML::IHTMLElement*>(GetItemData(found->second))).IsEqualObject(current)) {
-				++m_tree_index_lookup_count;
-				return CTreeItem(found->second, this);
-			}
 			CComPtr<IUnknown> identity;
 			CheckError(current->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&identity)));
-			const auto stable = m_identity_index.find(identity);
-			if(stable != m_identity_index.end()) {
-				const HTREEITEM item = stable->second;
-				RebuildSourceIndex();
+			const auto found = m_identity_index.find(identity);
+			if (found != m_identity_index.end()) {
 				++m_tree_index_lookup_count;
-				return CTreeItem(item, this);
+				return CTreeItem(found->second, this);
 			}
 		}
 	}
@@ -218,32 +209,42 @@ CTreeItem CTreeView::LocatePosition(MSHTML::IHTMLElement *p) {
 
 	++m_tree_linear_fallback_count;
   SearchUnder(ret,ret,p);
-	RebuildSourceIndex();
 
   return ret;
 }
 
-void CTreeView::IndexTreeItem(CTreeItem item)
+void CTreeView::EraseStructureItem(HTREEITEM item, MSHTML::IHTMLElement* element)
 {
-	for (CTreeItem current(item); !current.IsNull(); current = current.GetNextSibling())
+	if (m_identity_index.empty()) return;
+	CComPtr<IUnknown> identity;
+	if (FAILED(element->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&identity)))) return;
+	const auto found = m_identity_index.find(identity);
+	if (found != m_identity_index.end() && found->second == item)
+		m_identity_index.erase(found);
+}
+
+void CTreeView::UpdateStructureIndex(CTreeItem first, bool insert)
+{
+	for (CTreeItem item(first); !item.IsNull(); item = item.GetNextSibling())
 	{
-		MSHTML::IHTMLElementPtr element(reinterpret_cast<MSHTML::IHTMLElement*>(current.GetData()));
-		if (element && element->sourceIndex >= 0)
-		{
-			m_source_index[element->sourceIndex] = current;
-			CComPtr<IUnknown> identity;
-			CheckError(element->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&identity)));
-			if(identity) m_identity_index[identity] = current;
+		auto* element = reinterpret_cast<MSHTML::IHTMLElement*>(item.GetData());
+		if (element) {
+			if (insert) {
+				CComPtr<IUnknown> identity;
+				if (SUCCEEDED(element->QueryInterface(IID_IUnknown, reinterpret_cast<void**>(&identity))) && identity)
+					m_identity_index[identity] = item;
+			} else {
+				EraseStructureItem(item, element);
+			}
 		}
-		if (current.HasChildren()) IndexTreeItem(current.GetChild());
+		if (item.HasChildren()) UpdateStructureIndex(item.GetChild(), insert);
 	}
 }
 
-void CTreeView::RebuildSourceIndex()
+void CTreeView::RebuildStructureIndex()
 {
-	m_source_index.clear();
 	m_identity_index.clear();
-	if (GetCount()) IndexTreeItem(CTreeItem(TVI_ROOT, this).GetChild());
+	if (GetCount()) UpdateStructureIndex(CTreeItem(TVI_ROOT, this).GetChild(), true);
 }
 
 void  CTreeView::HighlightItemAtPos(MSHTML::IHTMLElement *p) {
@@ -752,13 +753,11 @@ void  CTreeView::GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& view) {
   InvalidateStructurePath();
   m_current_path.clear();
   m_current_item = NULL;
-  m_source_index.clear();
   m_identity_index.clear();
   m_last_lookup_item=0;
 
   TreeNode  *root=GetDocTree(view);
   if (!root) {
-		m_source_index.clear();
 		m_current_item = NULL;
     SetRedraw(FALSE);
     DeleteAllItems();
@@ -770,7 +769,7 @@ void  CTreeView::GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& view) {
   if (fDisableRedraw)
     SetRedraw(TRUE);
   delete root;
-	RebuildSourceIndex();
+	RebuildStructureIndex();
 	RefreshStructurePosition(view);
 }
 
@@ -843,12 +842,11 @@ void  CTreeView::UpdateDocumentStructure(const MSHTML::IHTMLDocument2Ptr& v,MSHT
   m_current_path.clear();
   m_current_item = NULL;
   m_last_lookup_item = NULL;
-  m_source_index.clear();
-  m_identity_index.clear();
+	UpdateStructureIndex(ii.GetChild(), false);
   CompareTreesAndSet(nn.child,ii,fDisableRedraw);
+	UpdateStructureIndex(ii.GetChild(), true);
   if (fDisableRedraw)
     SetRedraw(TRUE);
-	RebuildSourceIndex();
 	RefreshStructurePosition(v);
 
  /* if((bool)selected_elem)
@@ -1554,7 +1552,7 @@ void CTreeView::SetScriptMode(bool value)
 	// Delete script nodes while their mode still identifies their item data.
 	// With no book, UpdateAll is deliberately blocked by the frame.
 	DeleteAllItems();
-	m_script_nodes.clear(); m_source_index.clear(); m_identity_index.clear();
+	m_script_nodes.clear(); m_identity_index.clear();
 	m_current_path.clear(); m_current_item = NULL; m_last_lookup_item = NULL;
 	m_script_mode = value;
 	ApplyModeAppearance();
@@ -1634,7 +1632,7 @@ void CTreeView::RebuildScriptTree()
 	m_current_path.clear();
 	m_last_lookup_item = NULL;
 	m_hItemFirstSel = NULL;
-	DeleteAllItems(); m_script_nodes.clear(); m_source_index.clear(); m_identity_index.clear(); m_favorite_group = NULL;
+	DeleteAllItems(); m_script_nodes.clear(); m_identity_index.clear(); m_favorite_group = NULL;
 	for(size_t favorite = 0; favorite < m_favorite_scripts.size(); ++favorite)
 		for(size_t index = 0; index < m_script_items.size(); ++index)
 		{

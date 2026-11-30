@@ -21,6 +21,8 @@ class RecoveryController
 {
 public:
 	bool Save(FB::Doc& document, const SnapshotRequest& request);
+	bool BeginBackground(FB::Doc& document, const DocumentLocation& location);
+	BackgroundResult FinishBackground(bool applicable, const DocumentLocation& currentLocation);
 	void DeleteIfWritten();
 	bool GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const;
 	void CommitRestoredIdentity(FB::Doc& document, DocumentSession& session, const RestoreCandidate& candidate);

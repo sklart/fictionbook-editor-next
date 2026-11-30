@@ -92,6 +92,9 @@ public:
 
   HRESULT GetLastSaveError() const { return m_last_save_error; }
   bool    SaveRecoveryCopy(const CString& filename);
+  MSXML2::IXMLDOMDocument2Ptr PrepareBackgroundRecovery(const CString& filename, FictionBookFileType& type);
+  static bool WriteBackgroundRecovery(MSXML2::IXMLDOMDocument2Ptr& document, FictionBookFileType type,
+                                     const CString& schemaPath, const CString& destination, CString& temporaryFile);
   bool    RecoverySnapshotInProgress() const { return m_recoverySnapshotInProgress || m_userSaveInProgress; }
   bool    BeginUserSave() { if (RecoverySnapshotInProgress()) return false; m_userSaveInProgress = true; return true; }
   void    EndUserSave() { m_userSaveInProgress = false; }
@@ -226,7 +229,8 @@ private:
 	CString m_savedDescriptionState;
 	unsigned long long m_savedBinaryRevision = 0, m_savedLegacyEpoch = 0, m_binaryLegacyEpoch = 0;
 	bool m_hasDescriptionSavepoint = false;
-	bool CaptureBodyHtml(CString& html);
+	bool CaptureBodyHtml(CString& html, const CString* reusable = nullptr);
+	bool CaptureBodyHtml(_bstr_t& html);
 	bool CaptureDescriptionState(CString& state, bool allowLegacy = false);
 
   // Последняя ошибка операции сохранения. Нужна, чтобы интерфейс мог
@@ -241,14 +245,23 @@ private:
   bool         m_postSaveChanges = false;
 
   // saving support
+  struct RecoveryDocumentSnapshot {
+    MSXML2::IXMLDOMDocument2Ptr document;
+    _bstr_t body;
+    CString description;
+    unsigned long long binaryRevision = 0;
+    long version = 0;
+  };
+  RecoveryDocumentSnapshot CaptureRecoveryDocument(FictionBookFileType targetType, bool freeThreaded);
+  bool RecoveryDocumentMatches(const RecoveryDocumentSnapshot& snapshot);
   bool	  SaveToFile(const CString& filename,bool fValidateOnly=false,int *errline=NULL,int *errcol=NULL,
                    bool reportAccessDenied=true, bool *contentChangedAfterSerialization=NULL);
   MSXML2::IXMLDOMDocument2Ptr CreateDOMImp(const CString& encoding, bool compactBinaries,
                                            FictionBookFileType targetType, bool normalizeVisualDom = true,
                                            bool analysisSnapshot = false, CString* analysisError = NULL,
                                            bool normalizeLiveLinks = true, bool normalizeDetached = false,
-                                           CString* serializedBody = NULL, CString* serializedDescription = NULL,
-                                           bool* capturedSerializedState = NULL);
+                                           _bstr_t* serializedBody = NULL, CString* serializedDescription = NULL,
+                                           bool* capturedSerializedState = NULL, bool freeThreaded = false);
 
   // loading support
 	void	  TransformXML(MSXML2::IXSLTemplatePtr tp,MSXML2::IXMLDOMDocument2Ptr doc,

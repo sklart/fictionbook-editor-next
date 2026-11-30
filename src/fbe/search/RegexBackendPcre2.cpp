@@ -84,6 +84,16 @@ bool RegexBackend::Execute(
 	CSimpleArray<RegexBackend::MatchData>& matches,
 	CString& errorText)
 {
+	return ExecuteText(options,
+		std::wstring_view(static_cast<LPCWSTR>(sourceString), sourceString.GetLength()), matches, errorText);
+}
+
+bool RegexBackend::ExecuteText(
+	const RegexBackend::Options& options,
+	std::wstring_view text,
+	CSimpleArray<RegexBackend::MatchData>& matches,
+	CString& errorText)
+{
 	uint32_t compileOptions;
 	int errorNumber = 0;
 	PCRE2_SIZE errorOffset = 0;
@@ -149,19 +159,22 @@ bool RegexBackend::Execute(
 		}
 	}
 
+	const wchar_t* const subject = text.empty() ? L"" : text.data();
+	const bool reuseUtfValidation = options.Global && RegexPcre2::CanReuseUtfValidation(
+		re, std::wstring_view(static_cast<LPCWSTR>(options.Pattern), options.Pattern.GetLength()));
 	const int matchResult = RegexPcre2::ForEachMatch(
 		re,
-		reinterpret_cast<PCRE2_SPTR>(static_cast<LPCWSTR>(sourceString)),
-		static_cast<PCRE2_SIZE>(sourceString.GetLength()),
+		reinterpret_cast<PCRE2_SPTR>(subject),
+		text.size(),
 		options.Global,
 		matchData,
 		matchContext,
-		[&matches, &sourceString, &captureNames](int, PCRE2_SIZE* ovector)
+		[&matches, subject, &captureNames](int, PCRE2_SIZE* ovector)
 		{
 			const PCRE2_SIZE matchStart = ovector[0];
 			const PCRE2_SIZE matchEnd = ovector[1];
 			RegexBackend::MatchData item;
-			item.Value = CString(static_cast<LPCWSTR>(sourceString) + matchStart,
+			item.Value = CString(subject + matchStart,
 				static_cast<int>(matchEnd - matchStart));
 			item.FirstIndex = static_cast<int>(matchStart);
 
@@ -172,7 +185,7 @@ bool RegexBackend::Execute(
 				const std::wstring name = captureNames[i];
 				if (groupStart != PCRE2_UNSET && groupEnd != PCRE2_UNSET)
 				{
-					item.SubMatches.Add(CString(static_cast<LPCWSTR>(sourceString) + groupStart,
+					item.SubMatches.Add(CString(subject + groupStart,
 						static_cast<int>(groupEnd - groupStart)));
 					item.Captures.push_back(Search::SearchCapture(
 						i, static_cast<std::size_t>(groupStart),
@@ -186,7 +199,8 @@ bool RegexBackend::Execute(
 				}
 			}
 			matches.Add(item);
-		});
+		},
+		reuseUtfValidation);
 	if (matchResult < 0)
 	{
 		errorText = BuildMatchErrorText(matchResult);

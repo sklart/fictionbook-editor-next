@@ -27,7 +27,7 @@ public:
 	DocumentSearchCoordinator& Coordinator() { return m_coordinator; }
 	const DocumentSearchCoordinator& Coordinator() const { return m_coordinator; }
 	std::uint64_t Generation() const { return m_generation.Value(); }
-	void Advance();
+	void Advance(bool waitForDirtyRange = false);
 
 	bool HasValidScope(AU::Search::SearchScope scope) const;
 	void SetScope(const AU::Search::SearchRange& range, AU::Search::SearchScope scope);

@@ -35,6 +35,8 @@ int wmain()
         ExpectEncoding(L"<?xml version=\"1.0\" encoding=utf-8?><x/>", L"") &&
         ExpectSource(L"<?xml version='1.1' standalone=\"yes\"?><x/>", L"windows-1251", L"<?xml version='1.1' encoding=\"windows-1251\" standalone=\"yes\"?><x/>") &&
         ExpectSource(L"<?xml version=\"1.0\" encoding='windows-1251' standalone='no'?><x/>", L"utf-8", L"<?xml version=\"1.0\" encoding='utf-8' standalone='no'?><x/>") &&
+        ExpectSource(L"<?xml version='1.0'?><x>\U0001F642\xA0</x>", L"utf-8", L"<?xml version='1.0' encoding=\"utf-8\"?><x>\U0001F642\xA0</x>") &&
+        ExpectSource(L"<?xml version='1.0' encoding='utf-8'?><x/>", L"", L"<?xml version='1.0' encoding='utf-8'?><x/>") &&
         ExpectSource(L"\xFEFF<x/>", L"utf-8", L"\xFEFF<?xml version=\"1.0\" encoding=\"utf-8\"?>\r\n<x/>") &&
         firstSource == L"<?xml version='1.0' encoding=\"windows-1251\" standalone=\"yes\"?><x/>" &&
         secondSource == L"<?xml version='1.0' encoding=\"utf-8\" standalone=\"yes\"?><x/>" ? 0 : 1;

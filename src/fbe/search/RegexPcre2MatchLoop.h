@@ -9,9 +9,24 @@
 #define PCRE2_STATIC
 #endif
 #include "pcre2.h"
+#include <string_view>
 
 namespace AU {
 namespace RegexPcre2 {
+
+inline bool CanReuseUtfValidation(pcre2_code* code, std::wstring_view pattern)
+{
+	// NO_UTF_CHECK changes PCRE2's checked prefix. Keep its default
+	// behavior for lookbehind (including word boundaries) and for \X,
+	// whose regional-indicator pairing can inspect preceding characters.
+	uint32_t options = 0;
+	uint32_t maxLookbehind = 0;
+	return pattern.find(L"\\X") == std::wstring_view::npos &&
+		pcre2_pattern_info(code, PCRE2_INFO_ALLOPTIONS, &options) == 0 &&
+		(options & (PCRE2_UTF | PCRE2_MATCH_INVALID_UTF)) == PCRE2_UTF &&
+		pcre2_pattern_info(code, PCRE2_INFO_MAXLOOKBEHIND, &maxLookbehind) == 0 &&
+		maxLookbehind == 0;
+}
 
 inline PCRE2_SIZE AdvanceUtf16CodePoint(
 	PCRE2_SPTR subject,
@@ -32,6 +47,7 @@ inline PCRE2_SIZE AdvanceUtf16CodePoint(
 // Returns zero after normal completion, otherwise the PCRE2 matching error.
 // The callback receives only collected matches: suppressed non-empty retries
 // after an empty match preserve FBE's historical collection semantics.
+// The subject remains immutable for the entire traversal, including callbacks.
 template <typename MatchHandler>
 int ForEachMatch(
 	pcre2_code* code,
@@ -40,14 +56,23 @@ int ForEachMatch(
 	bool global,
 	pcre2_match_data* matchData,
 	pcre2_match_context* matchContext,
-	MatchHandler onMatch)
+	MatchHandler onMatch,
+	bool reuseUtfValidation = false)
 {
 	PCRE2_SIZE offset = 0;
 	uint32_t globalOptions = 0;
+	bool subjectChecked = false;
 	while (true)
 	{
+		// The first match starts at zero and validates the entire UTF-16
+		// subject. Later matches only need the starting boundary checked.
+		// A pattern such as \C can leave the next offset on a low surrogate.
+		const bool characterBoundary = offset >= subjectLength ||
+			(subject[offset] & 0xfc00) != 0xdc00;
+		const uint32_t matchOptions = globalOptions |
+			(reuseUtfValidation && subjectChecked && characterBoundary ? PCRE2_NO_UTF_CHECK : 0);
 		const int result = pcre2_match(
-			code, subject, subjectLength, offset, globalOptions, matchData, matchContext);
+			code, subject, subjectLength, offset, matchOptions, matchData, matchContext);
 		if (result == PCRE2_ERROR_NOMATCH) {
 			if ((globalOptions & PCRE2_NOTEMPTY_ATSTART) != 0) {
 				offset = AdvanceUtf16CodePoint(subject, subjectLength, offset);
@@ -60,6 +85,7 @@ int ForEachMatch(
 		if (result < 0)
 			return result;
 
+		subjectChecked = true;
 		PCRE2_SIZE* ovector = pcre2_get_ovector_pointer(matchData);
 		const PCRE2_SIZE matchStart = ovector[0];
 		const bool retryAtEmptyMatch =

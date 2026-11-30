@@ -9,6 +9,14 @@ bool FbeRecovery::RecoveryController::Save(FB::Doc& document, const SnapshotRequ
 	return m_service.Save(&document, request.documentChanged, request.sourceActive, request.sourceXmlInvalid,
 		request.sourceText, request.sourceTextLength, request.location);
 }
+bool FbeRecovery::RecoveryController::BeginBackground(FB::Doc& document, const DocumentLocation& location)
+{
+	return m_service.BeginBackground(document, location);
+}
+FbeRecovery::BackgroundResult FbeRecovery::RecoveryController::FinishBackground(bool applicable, const DocumentLocation& currentLocation)
+{
+	return m_service.FinishBackground(applicable, currentLocation);
+}
 void FbeRecovery::RecoveryController::DeleteIfWritten() { m_service.DeleteIfWritten(); }
 bool FbeRecovery::RecoveryController::GetRestoreCandidate(bool hasCommandLineArguments, RestoreCandidate& candidate) const { return m_service.GetRestoreCandidate(hasCommandLineArguments, candidate); }
 void FbeRecovery::RecoveryController::CompleteRestore() { m_service.CompleteRestore(); }

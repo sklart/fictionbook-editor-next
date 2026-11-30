@@ -15,6 +15,9 @@ public:
 	AU::Search::SearchTextSnapshot BuildSnapshot(
 		MSHTML::IHTMLDocument2Ptr document,
 		std::uint64_t documentGeneration);
+	bool RefreshParagraph(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLElementPtr changed,
+		AU::Search::SearchTextSnapshot& snapshot, std::uint64_t documentGeneration) const;
+	void Clear();
 
 	// Uses one body-backed source range. It is the parity snapshot for Design
 	// search: all text MSHTML exposes through the body range is searchable,
@@ -49,11 +52,11 @@ private:
 	struct SourceRange {
 		std::uint64_t Id;
 		MSHTML::IHTMLElementPtr Element;
+		long MarkupIndex;
 	};
 	const SourceRange* FindSource(std::uint64_t id) const;
 	const SourceRange* FindSource(MSHTML::IHTMLElementPtr element) const;
 
 	std::vector<SourceRange> m_sources;
-	std::unordered_map<std::uint64_t, std::size_t> m_sourceIdIndexes;
-	std::unordered_map<long, std::size_t> m_sourceElementIndexes;
+	std::unordered_map<IUnknown*, std::size_t> m_sourceElementIndexes;
 };

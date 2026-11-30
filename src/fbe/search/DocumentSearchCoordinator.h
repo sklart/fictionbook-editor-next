@@ -69,7 +69,8 @@ public:
 		std::size_t index,
 		MSHTML::IHTMLTxtRangePtr& range) const;
 
-	void Invalidate();
+	void Invalidate(bool waitForDirtyRange = false);
+	void NoteDirtyScope(MSHTML::IHTMLElementPtr scope);
 
 	// Converts the current editor selection into a pure snapshot range.  Scope
 	// callers use this before rebuilding so Search Core never observes MSHTML.
@@ -82,6 +83,8 @@ private:
 	SearchDocumentAdapter m_adapter;
 	AU::Search::SearchTextSnapshot m_snapshot;
 	MSHTML::IHTMLDocument2Ptr m_snapshotDocument;
+	MSHTML::IHTMLElementPtr m_dirtyScope;
+	bool m_waitingForDirtyRange = false;
 	std::size_t m_snapshotBuildCount = 0;
 	std::size_t m_searchQueryRunCount = 0;
 	AU::Search::SearchSession m_session;
@@ -90,4 +93,5 @@ private:
 	mutable std::vector<std::size_t> m_previewMatchStarts;
 	mutable std::vector<std::size_t> m_previewMatchLengths;
 	mutable std::vector<bool> m_previewCached;
+	void ClearSnapshot();
 };

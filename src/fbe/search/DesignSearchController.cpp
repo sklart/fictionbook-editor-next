@@ -1,10 +1,10 @@
 #include "stdafx.h"
 #include "DesignSearchController.h"
 
-void DesignSearchController::Advance()
+void DesignSearchController::Advance(bool waitForDirtyRange)
 {
 	m_generation.Advance();
-	m_coordinator.Invalidate();
+	m_coordinator.Invalidate(waitForDirtyRange);
 	ResetScope();
 	m_hasLastZeroLengthHit = false;
 	ClearReplacePreview();

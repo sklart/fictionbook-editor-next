@@ -3,6 +3,7 @@
 
 #include <atlcoll.h>
 #include <atlstr.h>
+#include <string_view>
 #include <vector>
 
 #include "SearchTypes.h"
@@ -45,6 +46,11 @@ inline CString BuildWholeWordRegexPattern(const CString& pattern)
 bool Execute(
 	const Options& options,
 	const CString& sourceString,
+	CSimpleArray<MatchData>& matches,
+	CString& errorText);
+bool ExecuteText(
+	const Options& options,
+	std::wstring_view text,
 	CSimpleArray<MatchData>& matches,
 	CString& errorText);
 
