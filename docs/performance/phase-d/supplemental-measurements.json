@@ -1,0 +1,6290 @@
+{
+  "openAfterFiveSeconds": {
+    "results": [
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "attach_document_ms",
+        "baseline": {
+          "n": 3,
+          "median": 5734,
+          "min": 5563,
+          "max": 5750,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 5235,
+          "min": 5016,
+          "max": 5328,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 8.70247645622602,
+        "speedup": 1.0953199617956064,
+        "paired_directions": {
+          "lower": 3,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "body_dom_and_restore_ms",
+        "baseline": {
+          "n": 3,
+          "median": 4532,
+          "min": 4515,
+          "max": 4734,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 3719,
+          "min": 3531,
+          "max": 3781,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 17.93909973521624,
+        "speedup": 1.2186071524603388,
+        "paired_directions": {
+          "lower": 3,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "body_html_prepare_ms",
+        "baseline": {
+          "n": 3,
+          "median": 328,
+          "min": 328,
+          "max": 344,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 375,
+          "min": 359,
+          "max": 375,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -14.329268292682928,
+        "speedup": 0.8746666666666667,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "body_inner_html_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 3,
+          "median": 1203,
+          "min": 1188,
+          "max": 1219,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "body_restore_spaces_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 3,
+          "median": 2500,
+          "min": 2343,
+          "max": 2578,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "body_xslt_ms",
+        "baseline": {
+          "n": 3,
+          "median": 94,
+          "min": 94,
+          "max": 94,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 94,
+          "min": 94,
+          "max": 94,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 0.0,
+        "speedup": 1.0,
+        "paired_directions": {
+          "lower": 0,
+          "same": 3,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "close_ms",
+        "baseline": {
+          "n": 3,
+          "median": 228.4867,
+          "min": 199.0218,
+          "max": 231.5381,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 230.9357,
+          "min": 227.1777,
+          "max": 247.5293,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -1.071834815768263,
+        "speedup": 0.9893953165318312,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 2
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "inflate_and_preview_ms",
+        "baseline": {
+          "n": 3,
+          "median": 63,
+          "min": 62,
+          "max": 63,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 62,
+          "min": 47,
+          "max": 63,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 1.5873015873015872,
+        "speedup": 1.0161290322580645,
+        "paired_directions": {
+          "lower": 2,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "inflate_paragraphs_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 3,
+          "median": 62,
+          "min": 47,
+          "max": 63,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "initialize_extensions_ms",
+        "baseline": {
+          "n": 3,
+          "median": 6765,
+          "min": 5187,
+          "max": 6844,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 5547,
+          "min": 5172,
+          "max": 6750,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 18.004434589800443,
+        "speedup": 1.2195781503515413,
+        "paired_directions": {
+          "lower": 3,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "initialize_tree_window_ms",
+        "baseline": {
+          "n": 3,
+          "median": 109,
+          "min": 109,
+          "max": 172,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 187,
+          "min": 94,
+          "max": 187,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -71.55963302752293,
+        "speedup": 0.5828877005347594,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 2
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_document_ms",
+        "baseline": {
+          "n": 3,
+          "median": 8438,
+          "min": 8250,
+          "max": 8641,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 7500,
+          "min": 7297,
+          "max": 7656,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 11.116378288694003,
+        "speedup": 1.1250666666666667,
+        "paired_directions": {
+          "lower": 3,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_peak_private_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 638787584,
+          "min": 635961344,
+          "max": 639320064,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 652431360,
+          "min": 651001856,
+          "max": 654602240,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -2.135886222860587,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_peak_working_set_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 658984960,
+          "min": 658612224,
+          "max": 659451904,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 673964032,
+          "min": 673787904,
+          "max": 675880960,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -2.2730521801286634,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_private_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 283492352,
+          "min": 276647936,
+          "max": 293122048,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 308322304,
+          "min": 290881536,
+          "max": 345743360,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -8.758596775125701,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_stable_free_address_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 3510685696,
+          "min": 3496435712,
+          "max": 3519918080,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 3488653312,
+          "min": 3476226048,
+          "max": 3506503680,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 0.6275806468549214,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 2,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_stable_largest_free_region_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 2132910080,
+          "min": 2129305600,
+          "max": 2133893120,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 2129436672,
+          "min": 2128977920,
+          "max": 2134810624,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 0.16284830910452633,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 2,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_stable_private_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 288563200,
+          "min": 283021312,
+          "max": 299216896,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 296620032,
+          "min": 291188736,
+          "max": 352821248,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -2.7920511000709722,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 2
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_stable_working_set_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 322179072,
+          "min": 317083648,
+          "max": 335757312,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 332726272,
+          "min": 327401472,
+          "max": 384655360,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -3.2737073623453727,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 2
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_to_first_response_ms",
+        "baseline": {
+          "n": 3,
+          "median": 23402.7715,
+          "min": 21303.4497,
+          "max": 23619.7769,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 20484.6683,
+          "min": 19960.4973,
+          "max": 22082.8768,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 12.469049659353372,
+        "speedup": 1.142453036449704,
+        "paired_directions": {
+          "lower": 3,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_virtual_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 780570624,
+          "min": 771338240,
+          "max": 795860992,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 803643392,
+          "min": 785203200,
+          "max": 815292416,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -2.9558847451579218,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 2
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "open_working_set_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 316047360,
+          "min": 310218752,
+          "max": 328986624,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 343445504,
+          "min": 326221824,
+          "max": 376627200,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -8.668999481596682,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "read_and_parse_ms",
+        "baseline": {
+          "n": 3,
+          "median": 140,
+          "min": 125,
+          "max": 141,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 125,
+          "min": 125,
+          "max": 140,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 10.714285714285714,
+        "speedup": 1.12,
+        "paired_directions": {
+          "lower": 2,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "fixture_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "metric": "ready_frame_ms",
+        "baseline": {
+          "n": 3,
+          "median": 21109,
+          "min": 19125,
+          "max": 21360,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 18282,
+          "min": 17891,
+          "max": 19828,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 13.392391870766025,
+        "speedup": 1.154632972322503,
+        "paired_directions": {
+          "lower": 3,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "attach_document_ms",
+        "baseline": {
+          "n": 3,
+          "median": 734,
+          "min": 719,
+          "max": 750,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 641,
+          "min": 610,
+          "max": 641,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 12.670299727520437,
+        "speedup": 1.1450858034321374,
+        "paired_directions": {
+          "lower": 3,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "body_dom_and_restore_ms",
+        "baseline": {
+          "n": 3,
+          "median": 375,
+          "min": 359,
+          "max": 391,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 313,
+          "min": 297,
+          "max": 328,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 16.533333333333335,
+        "speedup": 1.1980830670926517,
+        "paired_directions": {
+          "lower": 3,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "body_html_prepare_ms",
+        "baseline": {
+          "n": 3,
+          "median": 31,
+          "min": 31,
+          "max": 32,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 47,
+          "min": 47,
+          "max": 47,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -51.61290322580645,
+        "speedup": 0.6595744680851063,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "body_inner_html_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 3,
+          "median": 125,
+          "min": 125,
+          "max": 125,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "body_restore_spaces_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 3,
+          "median": 188,
+          "min": 172,
+          "max": 203,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "body_xslt_ms",
+        "baseline": {
+          "n": 3,
+          "median": 0,
+          "min": 0,
+          "max": 16,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 0,
+          "min": 0,
+          "max": 15,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": null,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 2,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "close_ms",
+        "baseline": {
+          "n": 3,
+          "median": 206.0954,
+          "min": 190.5458,
+          "max": 223.4446,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 207.9443,
+          "min": 207.8449,
+          "max": 237.1636,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -0.8971088146557303,
+        "speedup": 0.9911086766985198,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "inflate_and_preview_ms",
+        "baseline": {
+          "n": 3,
+          "median": 16,
+          "min": 0,
+          "max": 16,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 100.0,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 2,
+          "same": 1,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "inflate_paragraphs_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 3,
+          "median": 0,
+          "min": 0,
+          "max": 0,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "initialize_extensions_ms",
+        "baseline": {
+          "n": 3,
+          "median": 5407,
+          "min": 5344,
+          "max": 5734,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 5578,
+          "min": 5531,
+          "max": 5734,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -3.162567042722397,
+        "speedup": 0.9693438508425959,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 2
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "initialize_tree_window_ms",
+        "baseline": {
+          "n": 3,
+          "median": 109,
+          "min": 94,
+          "max": 109,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 125,
+          "min": 109,
+          "max": 125,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -14.678899082568808,
+        "speedup": 0.872,
+        "paired_directions": {
+          "lower": 0,
+          "same": 1,
+          "higher": 2
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_document_ms",
+        "baseline": {
+          "n": 3,
+          "median": 1000,
+          "min": 953,
+          "max": 1063,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 953,
+          "min": 922,
+          "max": 953,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 4.7,
+        "speedup": 1.0493179433368311,
+        "paired_directions": {
+          "lower": 2,
+          "same": 1,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_peak_private_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 104718336,
+          "min": 104464384,
+          "max": 104771584,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 107986944,
+          "min": 107950080,
+          "max": 108027904,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -3.1213330204177425,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_peak_working_set_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 137224192,
+          "min": 137015296,
+          "max": 139649024,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 140541952,
+          "min": 140210176,
+          "max": 140599296,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -2.417766103516208,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_private_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 74334208,
+          "min": 74067968,
+          "max": 75509760,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 80191488,
+          "min": 80080896,
+          "max": 80867328,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -7.8796561604584525,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_stable_free_address_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 3828117504,
+          "min": 3826712576,
+          "max": 3843854336,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 3835457536,
+          "min": 3835424768,
+          "max": 3836661760,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -0.19173998688207455,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 2
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_stable_largest_free_region_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 2140774400,
+          "min": 2135072768,
+          "max": 2144051200,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 2137104384,
+          "min": 2135072768,
+          "max": 2142478336,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 0.17143403807519372,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 1,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_stable_private_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 74383360,
+          "min": 74227712,
+          "max": 76029952,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 77869056,
+          "min": 77762560,
+          "max": 78733312,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -4.686123348017621,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_stable_working_set_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 112766976,
+          "min": 112418816,
+          "max": 113577984,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 114913280,
+          "min": 114769920,
+          "max": 115216384,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -1.9033089971305075,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_to_first_response_ms",
+        "baseline": {
+          "n": 3,
+          "median": 9814.5443,
+          "min": 9285.8652,
+          "max": 9843.6158,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 9545.4524,
+          "min": 9300.5623,
+          "max": 9741.7586,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 2.741766624865094,
+        "speedup": 1.0281905863361698,
+        "paired_directions": {
+          "lower": 2,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_virtual_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 465424384,
+          "min": 449556480,
+          "max": 466874368,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 458977280,
+          "min": 458870784,
+          "max": 460083200,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 1.3852097615925512,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 2,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "open_working_set_bytes",
+        "baseline": {
+          "n": 3,
+          "median": 111804416,
+          "min": 111665152,
+          "max": 112390144,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 116375552,
+          "min": 116269056,
+          "max": 116391936,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -4.088511137162954,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 3
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "read_and_parse_ms",
+        "baseline": {
+          "n": 3,
+          "median": 15,
+          "min": 15,
+          "max": 16,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 15,
+          "min": 15,
+          "max": 16,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 0.0,
+        "speedup": 1.0,
+        "paired_directions": {
+          "lower": 1,
+          "same": 1,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "fixture_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "metric": "ready_frame_ms",
+        "baseline": {
+          "n": 3,
+          "median": 7313,
+          "min": 7172,
+          "max": 7563,
+          "p95": null
+        },
+        "optimized": {
+          "n": 3,
+          "median": 7313,
+          "min": 7235,
+          "max": 7422,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 0.0,
+        "speedup": 1.0,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 2
+        }
+      }
+    ],
+    "failures": [],
+    "environments": [
+      {
+        "cpu": [
+          "13th Gen Intel(R) Core(TM) i5-13400F"
+        ],
+        "logicalCpus": 16,
+        "os": "Microsoft Windows NT 10.0.26300.0",
+        "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+        "runtimeSha256": {
+          "baseline": {
+            "main.js": "A8533D6E607D274E1A8872EF0EB16490CB89BA7A0194DE5A7BFD07CB5AC9F870",
+            "main.css": "0E6FEF739EB09E0D11FE31ED02FA9FD4D41573C7EB20AA9781A99F4DB3BB60E9",
+            "main_fast.css": "0B349418252BDEA386CDE421DC30C3C0D2D486F8E5D45FAF34CE6F24F577E2DD",
+            "fb2.xsl": "E5D2AC0863880ED90D9DBA79761CC6A6D851C401465D92E74215A529C127262D",
+            "Scintilla.dll": "97D42CE203892B35A5C0A9427540641D4106D25F6D386A08260B5EF8E29F9D52",
+            "Lexilla.dll": "FA35AC05065439FAF484D4425978B7D636CA174F0EC5C327D68EB316E2BACE13",
+            "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+            "general-statistics.js": "BD3A488AEA4ED50F963EE9CDCCF99625C76A9933CC47B2CF811FC391592AF787",
+            "FBE.exe": "D985D27CA601A14D21725E325D77C12AC4DEB4AA6D24B25673841386A30F0F51"
+          },
+          "optimized": {
+            "main.js": "4724E01E03A163E2ACCB5B78CA34434253B862497362BA97F548C4D96E6D159D",
+            "main.css": "0E6FEF739EB09E0D11FE31ED02FA9FD4D41573C7EB20AA9781A99F4DB3BB60E9",
+            "main_fast.css": "0B349418252BDEA386CDE421DC30C3C0D2D486F8E5D45FAF34CE6F24F577E2DD",
+            "fb2.xsl": "E5D2AC0863880ED90D9DBA79761CC6A6D851C401465D92E74215A529C127262D",
+            "Scintilla.dll": "97D42CE203892B35A5C0A9427540641D4106D25F6D386A08260B5EF8E29F9D52",
+            "Lexilla.dll": "FA35AC05065439FAF484D4425978B7D636CA174F0EC5C327D68EB316E2BACE13",
+            "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+            "general-statistics.js": "F6DE2CBF7F46623BD206B74FCC0DCCF5716A38A96072096EED5012B84C999C8C",
+            "FBE.exe": "D6E5C78121464C8A50BAC0704E12A350F464C0236AEE684615A1DA4730A4AEEC"
+          }
+        },
+        "repeats": 3,
+        "warmups": 1,
+        "transitionRepeatsPerProcess": 5,
+        "transitionKind": "caret",
+        "scenario": "open",
+        "fixtures": [
+          "text-1mib",
+          "text-10mib"
+        ],
+        "fastMode": false,
+        "compareFastModes": false,
+        "trackWorkloadUi": false,
+        "traceWorkloadPhases": false,
+        "compareRecoveryModes": false,
+        "recoveryOnly": false,
+        "roundtripOnly": false,
+        "compareSaveValidationModes": false,
+        "sourceTransitionsOnly": false,
+        "sourceEdit": null,
+        "treeBranchEdit": false,
+        "largePasteLines": 0,
+        "searchSnapshotOnly": false,
+        "pasteOnly": false,
+        "compareSourceBlockModes": false,
+        "comparePasteCaretModes": false,
+        "compareNormalizationModes": false,
+        "verifyNormalizationRollback": false,
+        "readySettleMs": 5000,
+        "traceEnabled": true,
+        "timeoutSeconds": 180
+      }
+    ],
+    "fixtureFilter": null,
+    "variantLabels": {
+      "baseline": "Baseline",
+      "optimized": "Optimized"
+    },
+    "trialCompletion": [
+      {
+        "fixture": "text-1mib",
+        "build": "baseline",
+        "warmups": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        },
+        "measured": {
+          "expected": 3,
+          "missing": 0,
+          "statuses": {
+            "PASS": 3
+          }
+        }
+      },
+      {
+        "fixture": "text-1mib",
+        "build": "optimized",
+        "warmups": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        },
+        "measured": {
+          "expected": 3,
+          "missing": 0,
+          "statuses": {
+            "PASS": 3
+          }
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "build": "baseline",
+        "warmups": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        },
+        "measured": {
+          "expected": 3,
+          "missing": 0,
+          "statuses": {
+            "PASS": 3
+          }
+        }
+      },
+      {
+        "fixture": "text-10mib",
+        "build": "optimized",
+        "warmups": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        },
+        "measured": {
+          "expected": 3,
+          "missing": 0,
+          "statuses": {
+            "PASS": 3
+          }
+        }
+      }
+    ]
+  },
+  "open25MiB": {
+    "results": [
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "attach_document_ms",
+        "baseline": {
+          "n": 1,
+          "median": 14109,
+          "min": 14109,
+          "max": 14109,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 13015,
+          "min": 13015,
+          "max": 13015,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 7.753915940180027,
+        "speedup": 1.0840568574721474,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "body_dom_and_restore_ms",
+        "baseline": {
+          "n": 1,
+          "median": 15453,
+          "min": 15453,
+          "max": 15453,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 9938,
+          "min": 9938,
+          "max": 9938,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 35.68886300394745,
+        "speedup": 1.554940631917891,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "body_html_prepare_ms",
+        "baseline": {
+          "n": 1,
+          "median": 829,
+          "min": 829,
+          "max": 829,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 1047,
+          "min": 1047,
+          "max": 1047,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -26.29674306393245,
+        "speedup": 0.7917860553963706,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "body_inner_html_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 1,
+          "median": 3375,
+          "min": 3375,
+          "max": 3375,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "body_restore_spaces_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 1,
+          "median": 6563,
+          "min": 6563,
+          "max": 6563,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "body_xslt_ms",
+        "baseline": {
+          "n": 1,
+          "median": 218,
+          "min": 218,
+          "max": 218,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 250,
+          "min": 250,
+          "max": 250,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -14.678899082568808,
+        "speedup": 0.872,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "close_ms",
+        "baseline": {
+          "n": 1,
+          "median": 4051.0215,
+          "min": 4051.0215,
+          "max": 4051.0215,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 3971.1516,
+          "min": 3971.1516,
+          "max": 3971.1516,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 1.971599015211341,
+        "speedup": 1.02011252856728,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "inflate_and_preview_ms",
+        "baseline": {
+          "n": 1,
+          "median": 109,
+          "min": 109,
+          "max": 109,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 203,
+          "min": 203,
+          "max": 203,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -86.23853211009174,
+        "speedup": 0.5369458128078818,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "inflate_paragraphs_ms",
+        "baseline": null,
+        "optimized": {
+          "n": 1,
+          "median": 203,
+          "min": 203,
+          "max": 203,
+          "p95": null
+        },
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "initialize_extensions_ms",
+        "baseline": {
+          "n": 1,
+          "median": 6938,
+          "min": 6938,
+          "max": 6938,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 6000,
+          "min": 6000,
+          "max": 6000,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 13.519746324589219,
+        "speedup": 1.1563333333333334,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "initialize_tree_window_ms",
+        "baseline": {
+          "n": 1,
+          "median": 156,
+          "min": 156,
+          "max": 156,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 141,
+          "min": 141,
+          "max": 141,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 9.615384615384615,
+        "speedup": 1.1063829787234043,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "open_document_ms",
+        "baseline": {
+          "n": 1,
+          "median": 24719,
+          "min": 24719,
+          "max": 24719,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 19969,
+          "min": 19969,
+          "max": 19969,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 19.215987701767872,
+        "speedup": 1.2378686964795433,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "open_peak_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 1420517376,
+          "min": 1420517376,
+          "max": 1420517376,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 1431207936,
+          "min": 1431207936,
+          "max": 1431207936,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -0.7525821352571754,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "open_peak_working_set_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 1440841728,
+          "min": 1440841728,
+          "max": 1440841728,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 1453096960,
+          "min": 1453096960,
+          "max": 1453096960,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": -0.8505605967569535,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 0,
+          "same": 0,
+          "higher": 1
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "open_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 927256576,
+          "min": 927256576,
+          "max": 927256576,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 686104576,
+          "min": 686104576,
+          "max": 686104576,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 26.007041226958094,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "open_to_first_response_ms",
+        "baseline": {
+          "n": 1,
+          "median": 48112.7973,
+          "min": 48112.7973,
+          "max": 48112.7973,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 41884.7567,
+          "min": 41884.7567,
+          "max": 41884.7567,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 12.944665347903188,
+        "speedup": 1.1486946825215771,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "open_virtual_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 1447559168,
+          "min": 1447559168,
+          "max": 1447559168,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 1269583872,
+          "min": 1269583872,
+          "max": 1269583872,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 12.29485467222021,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "open_working_set_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 958722048,
+          "min": 958722048,
+          "max": 958722048,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 720101376,
+          "min": 720101376,
+          "max": 720101376,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 24.889452839620102,
+        "speedup": null,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "read_and_parse_ms",
+        "baseline": {
+          "n": 1,
+          "median": 328,
+          "min": 328,
+          "max": 328,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 313,
+          "min": 313,
+          "max": 313,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 4.573170731707317,
+        "speedup": 1.0479233226837061,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "ready_frame_ms",
+        "baseline": {
+          "n": 1,
+          "median": 45938,
+          "min": 45938,
+          "max": 45938,
+          "p95": null
+        },
+        "optimized": {
+          "n": 1,
+          "median": 39141,
+          "min": 39141,
+          "max": 39141,
+          "p95": null
+        },
+        "paired": true,
+        "reduction_pct": 14.79602943097218,
+        "speedup": 1.1736542244705042,
+        "paired_directions": {
+          "lower": 1,
+          "same": 0,
+          "higher": 0
+        }
+      }
+    ],
+    "failures": [],
+    "environments": [
+      {
+        "cpu": [
+          "13th Gen Intel(R) Core(TM) i5-13400F"
+        ],
+        "logicalCpus": 16,
+        "os": "Microsoft Windows NT 10.0.26300.0",
+        "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+        "runtimeSha256": {
+          "baseline": {
+            "main.js": "A8533D6E607D274E1A8872EF0EB16490CB89BA7A0194DE5A7BFD07CB5AC9F870",
+            "main.css": "0E6FEF739EB09E0D11FE31ED02FA9FD4D41573C7EB20AA9781A99F4DB3BB60E9",
+            "main_fast.css": "0B349418252BDEA386CDE421DC30C3C0D2D486F8E5D45FAF34CE6F24F577E2DD",
+            "fb2.xsl": "E5D2AC0863880ED90D9DBA79761CC6A6D851C401465D92E74215A529C127262D",
+            "Scintilla.dll": "97D42CE203892B35A5C0A9427540641D4106D25F6D386A08260B5EF8E29F9D52",
+            "Lexilla.dll": "FA35AC05065439FAF484D4425978B7D636CA174F0EC5C327D68EB316E2BACE13",
+            "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+            "general-statistics.js": "BD3A488AEA4ED50F963EE9CDCCF99625C76A9933CC47B2CF811FC391592AF787",
+            "FBE.exe": "D985D27CA601A14D21725E325D77C12AC4DEB4AA6D24B25673841386A30F0F51"
+          },
+          "optimized": {
+            "main.js": "4724E01E03A163E2ACCB5B78CA34434253B862497362BA97F548C4D96E6D159D",
+            "main.css": "0E6FEF739EB09E0D11FE31ED02FA9FD4D41573C7EB20AA9781A99F4DB3BB60E9",
+            "main_fast.css": "0B349418252BDEA386CDE421DC30C3C0D2D486F8E5D45FAF34CE6F24F577E2DD",
+            "fb2.xsl": "E5D2AC0863880ED90D9DBA79761CC6A6D851C401465D92E74215A529C127262D",
+            "Scintilla.dll": "97D42CE203892B35A5C0A9427540641D4106D25F6D386A08260B5EF8E29F9D52",
+            "Lexilla.dll": "FA35AC05065439FAF484D4425978B7D636CA174F0EC5C327D68EB316E2BACE13",
+            "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+            "general-statistics.js": "F6DE2CBF7F46623BD206B74FCC0DCCF5716A38A96072096EED5012B84C999C8C",
+            "FBE.exe": "D6E5C78121464C8A50BAC0704E12A350F464C0236AEE684615A1DA4730A4AEEC"
+          }
+        },
+        "repeats": 1,
+        "warmups": 1,
+        "transitionRepeatsPerProcess": 5,
+        "transitionKind": "caret",
+        "scenario": "open",
+        "fixtures": [
+          "text-25mib"
+        ],
+        "fastMode": false,
+        "compareFastModes": false,
+        "trackWorkloadUi": false,
+        "traceWorkloadPhases": false,
+        "compareRecoveryModes": false,
+        "recoveryOnly": false,
+        "roundtripOnly": false,
+        "compareSaveValidationModes": false,
+        "sourceTransitionsOnly": false,
+        "sourceEdit": null,
+        "treeBranchEdit": false,
+        "largePasteLines": 0,
+        "searchSnapshotOnly": false,
+        "pasteOnly": false,
+        "compareSourceBlockModes": false,
+        "comparePasteCaretModes": false,
+        "compareNormalizationModes": false,
+        "verifyNormalizationRollback": false,
+        "readySettleMs": 0,
+        "traceEnabled": true,
+        "timeoutSeconds": 180
+      }
+    ],
+    "fixtureFilter": null,
+    "variantLabels": {
+      "baseline": "Baseline",
+      "optimized": "Optimized"
+    },
+    "trialCompletion": [
+      {
+        "fixture": "text-25mib",
+        "build": "baseline",
+        "warmups": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        },
+        "measured": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        }
+      },
+      {
+        "fixture": "text-25mib",
+        "build": "optimized",
+        "warmups": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        },
+        "measured": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        }
+      }
+    ]
+  },
+  "optimizedWorkload25MiB": {
+    "results": [
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_ms",
+        "baseline": {
+          "n": 5,
+          "median": 16297.203,
+          "min": 16090.538,
+          "max": 16916.163,
+          "p95": 16877.0008
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1045647360.0,
+          "min": 1044185088.0,
+          "max": 1046335488.0,
+          "p95": 1046326476.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_repeated_ms",
+        "baseline": {
+          "n": 5,
+          "median": 196.537,
+          "min": 192.221,
+          "max": 213.636,
+          "p95": 212.24079999999998
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_repeated_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_repeated_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_repeated_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1024954368.0,
+          "min": 1022304256.0,
+          "max": 1029296128.0,
+          "p95": 1028464640.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_repeated_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1060859904.0,
+          "min": 1060581376.0,
+          "max": 1066164224.0,
+          "p95": 1065539174.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_body_source_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1082966016.0,
+          "min": 1081950208.0,
+          "max": 1084010496.0,
+          "p95": 1083961344.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_caret_ms",
+        "baseline": {
+          "n": 5,
+          "median": 45.178,
+          "min": 39.465,
+          "max": 48.97,
+          "p95": 48.3926
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_caret_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_caret_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_caret_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 627777536.0,
+          "min": 626053120.0,
+          "max": 630595584.0,
+          "p95": 630339993.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_caret_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 663416832.0,
+          "min": 661848064.0,
+          "max": 665382912.0,
+          "p95": 665070796.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_close_ms",
+        "baseline": {
+          "n": 5,
+          "median": 3797.93,
+          "min": 3741.338,
+          "max": 4026.742,
+          "p95": 4012.7992
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_close_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_close_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_close_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1900707840.0,
+          "min": 1873780736.0,
+          "max": 1923489792.0,
+          "p95": 1919343820.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_close_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1935351808.0,
+          "min": 1905283072.0,
+          "max": 1957859328.0,
+          "p95": 1953633894.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_ms",
+        "baseline": {
+          "n": 5,
+          "median": 127.317,
+          "min": 113.644,
+          "max": 158.109,
+          "p95": 153.9506
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 691748864.0,
+          "min": 686882816.0,
+          "max": 693186560.0,
+          "p95": 692962099.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_snapshot_builds_count",
+        "baseline": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_snapshot_builds_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_snapshot_builds_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_snapshot_builds_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 691748864.0,
+          "min": 686882816.0,
+          "max": 693186560.0,
+          "p95": 692962099.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_snapshot_builds_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 718315520.0,
+          "min": 715902976.0,
+          "max": 722444288.0,
+          "p95": 721619353.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_after_edit_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 718315520.0,
+          "min": 715902976.0,
+          "max": 722444288.0,
+          "p95": 721619353.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_all_ms",
+        "baseline": {
+          "n": 5,
+          "median": 93.371,
+          "min": 89.532,
+          "max": 105.506,
+          "p95": 103.36359999999999
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_all_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_all_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_all_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 684478464.0,
+          "min": 681844736.0,
+          "max": 687706112.0,
+          "p95": 687120384.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_all_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 711716864.0,
+          "min": 711217152.0,
+          "max": 717373440.0,
+          "p95": 716327321.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_first_ms",
+        "baseline": {
+          "n": 5,
+          "median": 43590.182,
+          "min": 42400.191,
+          "max": 45749.67,
+          "p95": 45695.7124
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_first_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_first_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_first_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 677732352.0,
+          "min": 674299904.0,
+          "max": 681533440.0,
+          "p95": 680887910.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_first_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 704499712.0,
+          "min": 702599168.0,
+          "max": 710119424.0,
+          "p95": 709364121.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_regex_ms",
+        "baseline": {
+          "n": 5,
+          "median": 214.716,
+          "min": 204.71,
+          "max": 236.476,
+          "p95": 234.56199999999998
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_regex_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_regex_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_regex_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 691376128.0,
+          "min": 688005120.0,
+          "max": 693665792.0,
+          "p95": 693210316.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_find_regex_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 718155776.0,
+          "min": 717164544.0,
+          "max": 723156992.0,
+          "p95": 722158387.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_goto_last_result_ms",
+        "baseline": {
+          "n": 5,
+          "median": 224.931,
+          "min": 223.43,
+          "max": 244.928,
+          "p95": 241.0658
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_goto_last_result_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_goto_last_result_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_goto_last_result_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 684527616.0,
+          "min": 681902080.0,
+          "max": 687755264.0,
+          "p95": 687169536.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_goto_last_result_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 711778304.0,
+          "min": 711274496.0,
+          "max": 717430784.0,
+          "p95": 716385484.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_integrated_ms",
+        "baseline": {
+          "n": 5,
+          "median": 244250.069,
+          "min": 234095.702,
+          "max": 291218.38,
+          "p95": 283131.55079999997
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_integrated_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_integrated_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_integrated_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1900707840.0,
+          "min": 1873780736.0,
+          "max": 1923489792.0,
+          "p95": 1919343820.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_integrated_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1935351808.0,
+          "min": 1905283072.0,
+          "max": 1957859328.0,
+          "p95": 1953633894.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_open_document_ms",
+        "baseline": {
+          "n": 5,
+          "median": 28027.121,
+          "min": 27704.773,
+          "max": 31258.396,
+          "p95": 30665.426
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_open_document_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_open_document_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_open_document_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 626339840.0,
+          "min": 624623616.0,
+          "max": 629198848.0,
+          "p95": 628943257.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_open_document_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 662007808.0,
+          "min": 660439040.0,
+          "max": 663982080.0,
+          "p95": 663669964.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_close_undo_ms",
+        "baseline": {
+          "n": 5,
+          "median": 31,
+          "min": 31,
+          "max": 32,
+          "p95": 31.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_insert_ms",
+        "baseline": {
+          "n": 5,
+          "median": 46,
+          "min": 31,
+          "max": 79,
+          "p95": 72.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_close_undo_ms",
+        "baseline": {
+          "n": 5,
+          "median": 281,
+          "min": 265,
+          "max": 312,
+          "p95": 309.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_insert_ms",
+        "baseline": {
+          "n": 5,
+          "median": 250,
+          "min": 234,
+          "max": 266,
+          "p95": 262.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_ms",
+        "baseline": {
+          "n": 5,
+          "median": 12391.803,
+          "min": 12093.825,
+          "max": 13480.881,
+          "p95": 13265.537400000001
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_normalize_ms",
+        "baseline": {
+          "n": 5,
+          "median": 9984,
+          "min": 9719,
+          "max": 10828,
+          "p95": 10668.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_prepare_ms",
+        "baseline": {
+          "n": 5,
+          "median": 1875,
+          "min": 1859,
+          "max": 2078,
+          "p95": 2043.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 672583680.0,
+          "min": 670806016.0,
+          "max": 711733248.0,
+          "p95": 705138688.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_large_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 718733312.0,
+          "min": 713908224.0,
+          "max": 756248576.0,
+          "p95": 749390233.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_ms",
+        "baseline": {
+          "n": 5,
+          "median": 2109.009,
+          "min": 2071.895,
+          "max": 2387.254,
+          "p95": 2331.9174
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_normalize_ms",
+        "baseline": {
+          "n": 5,
+          "median": 140,
+          "min": 125,
+          "max": 156,
+          "p95": 153.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_prepare_ms",
+        "baseline": {
+          "n": 5,
+          "median": 1890,
+          "min": 1828,
+          "max": 2171,
+          "p95": 2121.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 674947072.0,
+          "min": 621105152.0,
+          "max": 680554496.0,
+          "p95": 679636992.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_paste_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 720240640.0,
+          "min": 664498176.0,
+          "max": 727060480.0,
+          "p95": 726160179.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ready_repaint_ms",
+        "baseline": {
+          "n": 5,
+          "median": 0.003,
+          "min": 0.002,
+          "max": 0.148,
+          "p95": 0.1196
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ready_repaint_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ready_repaint_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ready_repaint_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 626339840.0,
+          "min": 624623616.0,
+          "max": 629198848.0,
+          "p95": 628943257.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ready_repaint_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 662020096.0,
+          "min": 660451328.0,
+          "max": 663994368.0,
+          "p95": 663682252.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ms",
+        "baseline": {
+          "n": 5,
+          "median": 11456.746,
+          "min": 10890.345,
+          "max": 18724.711,
+          "p95": 17282.5042
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1686429696.0,
+          "min": 1667559424.0,
+          "max": 1732083712.0,
+          "p95": 1726634393.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_max_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_max_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_max_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1686355968.0,
+          "min": 1667485696.0,
+          "max": 1732317184.0,
+          "p95": 1726805606.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_max_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1718243328.0,
+          "min": 1702158336.0,
+          "max": 1765580800.0,
+          "p95": 1760376422.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_probe_attempt_max_ms",
+        "baseline": {
+          "n": 5,
+          "median": 10008.805,
+          "min": 10003.019,
+          "max": 10011.433,
+          "p95": 10011.1712
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_timeouts_count",
+        "baseline": {
+          "n": 5,
+          "median": 1.0,
+          "min": 1.0,
+          "max": 1.0,
+          "p95": 1.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_timeouts_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_timeouts_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_timeouts_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1686355968.0,
+          "min": 1667485696.0,
+          "max": 1732317184.0,
+          "p95": 1726805606.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_ui_timeouts_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1718243328.0,
+          "min": 1702158336.0,
+          "max": 1765580800.0,
+          "p95": 1760376422.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_recovery_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1718284288.0,
+          "min": 1702199296.0,
+          "max": 1765625856.0,
+          "p95": 1760420659.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_redo_ms",
+        "baseline": {
+          "n": 5,
+          "median": 130.248,
+          "min": 125.375,
+          "max": 145.518,
+          "p95": 142.6174
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_redo_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_redo_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_redo_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 680189952.0,
+          "min": 677416960.0,
+          "max": 683384832.0,
+          "p95": 682790092.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_redo_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 707436544.0,
+          "min": 706793472.0,
+          "max": 712835072.0,
+          "p95": 711795507.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_repeat_regex_ms",
+        "baseline": {
+          "n": 5,
+          "median": 216.31,
+          "min": 205.033,
+          "max": 263.929,
+          "p95": 259.61139999999995
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_repeat_regex_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_repeat_regex_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_repeat_regex_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 686612480.0,
+          "min": 683974656.0,
+          "max": 689999872.0,
+          "p95": 689440358.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_repeat_regex_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 714473472.0,
+          "min": 713752576.0,
+          "max": 719925248.0,
+          "p95": 718887321.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_replace_all_ms",
+        "baseline": {
+          "n": 5,
+          "median": 5166.351,
+          "min": 4896.626,
+          "max": 6187.394,
+          "p95": 5997.1916
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_replace_all_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_replace_all_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_replace_all_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 687689728.0,
+          "min": 684806144.0,
+          "max": 688410624.0,
+          "p95": 688327065.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_replace_all_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 714940416.0,
+          "min": 713781248.0,
+          "max": 718008320.0,
+          "p95": 718000947.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_save_ms",
+        "baseline": {
+          "n": 5,
+          "median": 21310.084,
+          "min": 20149.07,
+          "max": 44641.259,
+          "p95": 40154.6124
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_save_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_save_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_save_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1900707840.0,
+          "min": 1873780736.0,
+          "max": 1923489792.0,
+          "p95": 1919343820.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_save_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1935351808.0,
+          "min": 1905283072.0,
+          "max": 1957859328.0,
+          "p95": 1953633894.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_script_statistics_ms",
+        "baseline": {
+          "n": 5,
+          "median": 7146.42,
+          "min": 6877.401,
+          "max": 7369.584,
+          "p95": 7355.4326
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_script_statistics_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_script_statistics_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_script_statistics_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1589579776.0,
+          "min": 1546637312.0,
+          "max": 1669734400.0,
+          "p95": 1654288384.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_script_statistics_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1623068672.0,
+          "min": 1583079424.0,
+          "max": 1703911424.0,
+          "p95": 1688967577.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_ms",
+        "baseline": {
+          "n": 5,
+          "median": 342.251,
+          "min": 325.319,
+          "max": 386.874,
+          "p95": 378.8648
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 651755520.0,
+          "min": 622583808.0,
+          "max": 657141760.0,
+          "p95": 656155443.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_repaint_ms",
+        "baseline": {
+          "n": 5,
+          "median": 0.009,
+          "min": 0.007,
+          "max": 0.047,
+          "p95": 0.0458
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_repaint_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_repaint_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_repaint_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 651755520.0,
+          "min": 622583808.0,
+          "max": 657141760.0,
+          "p95": 656155443.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_repaint_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 693190656.0,
+          "min": 663138304.0,
+          "max": 695975936.0,
+          "p95": 695504896.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_scroll_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 693190656.0,
+          "min": 663138304.0,
+          "max": 695975936.0,
+          "p95": 695504896.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_selection_ms",
+        "baseline": {
+          "n": 5,
+          "median": 40.887,
+          "min": 38.037,
+          "max": 52.12,
+          "p95": 49.9184
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_selection_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_selection_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_selection_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 629133312.0,
+          "min": 627417088.0,
+          "max": 631959552.0,
+          "p95": 631704780.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_selection_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 664788992.0,
+          "min": 663224320.0,
+          "max": 666763264.0,
+          "p95": 666449510.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_edited_ms",
+        "baseline": {
+          "n": 5,
+          "median": 41609.499,
+          "min": 40723.955,
+          "max": 46950.762,
+          "p95": 46077.1926
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_edited_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_edited_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_edited_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1656745984.0,
+          "min": 1639378944.0,
+          "max": 1751076864.0,
+          "p95": 1750565683.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_edited_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1693257728.0,
+          "min": 1676656640.0,
+          "max": 1786478592.0,
+          "p95": 1785991987.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_unchanged_ms",
+        "baseline": {
+          "n": 5,
+          "median": 3648.823,
+          "min": 3545.699,
+          "max": 4073.069,
+          "p95": 4072.9123999999997
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_unchanged_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_unchanged_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_unchanged_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1019875328.0,
+          "min": 1017024512.0,
+          "max": 1024200704.0,
+          "p95": 1023408537.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_body_unchanged_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1056169984.0,
+          "min": 1055531008.0,
+          "max": 1061269504.0,
+          "p95": 1060656742.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_edit_text_verified_count",
+        "baseline": {
+          "n": 5,
+          "median": 1.0,
+          "min": 1.0,
+          "max": 1.0,
+          "p95": 1.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_edit_text_verified_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_edit_text_verified_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_edit_text_verified_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1656745984.0,
+          "min": 1639378944.0,
+          "max": 1751076864.0,
+          "p95": 1750565683.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_source_edit_text_verified_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1693257728.0,
+          "min": 1676656640.0,
+          "max": 1786478592.0,
+          "p95": 1785991987.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_spellcheck_page_ms",
+        "baseline": {
+          "n": 5,
+          "median": 1.405,
+          "min": 1.271,
+          "max": 1.519,
+          "p95": 1.5038
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_spellcheck_page_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_spellcheck_page_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_spellcheck_page_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 651755520.0,
+          "min": 622583808.0,
+          "max": 657141760.0,
+          "p95": 656155443.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_spellcheck_page_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 693190656.0,
+          "min": 663138304.0,
+          "max": 695975936.0,
+          "p95": 695504896.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_insert_ms",
+        "baseline": {
+          "n": 5,
+          "median": 762.077,
+          "min": 743.54,
+          "max": 779.446,
+          "p95": 778.5476000000001
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_insert_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_insert_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_insert_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 640716800.0,
+          "min": 638631936.0,
+          "max": 650043392.0,
+          "p95": 649165209.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_insert_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 687214592.0,
+          "min": 683487232.0,
+          "max": 695246848.0,
+          "p95": 694103244.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_remove_ms",
+        "baseline": {
+          "n": 5,
+          "median": 769.106,
+          "min": 739.879,
+          "max": 794.133,
+          "p95": 789.8912
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_remove_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_remove_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_remove_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 640716800.0,
+          "min": 638631936.0,
+          "max": 649973760.0,
+          "p95": 649109504.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_branch_remove_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 687222784.0,
+          "min": 683495424.0,
+          "max": 695222272.0,
+          "p95": 694084403.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_ms",
+        "baseline": {
+          "n": 5,
+          "median": 3426.475,
+          "min": 3393.433,
+          "max": 3577.637,
+          "p95": 3576.1606
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 641695744.0,
+          "min": 639533056.0,
+          "max": 653680640.0,
+          "p95": 652255232.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_tree_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 688648192.0,
+          "min": 684445696.0,
+          "max": 698716160.0,
+          "p95": 697069568.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_dispatch_messages_ms",
+        "baseline": {
+          "n": 5,
+          "median": 101.684,
+          "min": 95.556,
+          "max": 134.885,
+          "p95": 130.9526
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_dispatch_messages_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_dispatch_messages_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_dispatch_messages_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 694198272.0,
+          "min": 689717248.0,
+          "max": 696541184.0,
+          "p95": 696097996.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_dispatch_messages_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 720736256.0,
+          "min": 718659584.0,
+          "max": 725733376.0,
+          "p95": 724750336.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_command_ms",
+        "baseline": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 16.0,
+          "p95": 15.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_command_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_command_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_command_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 694198272.0,
+          "min": 689717248.0,
+          "max": 696541184.0,
+          "p95": 696097996.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_command_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 720736256.0,
+          "min": 718659584.0,
+          "max": 725733376.0,
+          "p95": 724750336.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_ms",
+        "baseline": {
+          "n": 5,
+          "median": 23.402,
+          "min": 23.086,
+          "max": 40.452,
+          "p95": 37.1868
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 694198272.0,
+          "min": 689717248.0,
+          "max": 696541184.0,
+          "p95": 696097996.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_spell_ms",
+        "baseline": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 15.0,
+          "p95": 15.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_spell_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_spell_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_spell_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 694198272.0,
+          "min": 689717248.0,
+          "max": 696541184.0,
+          "p95": 696097996.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_spell_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 720736256.0,
+          "min": 718659584.0,
+          "max": 725733376.0,
+          "p95": 724750336.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_tree_ms",
+        "baseline": {
+          "n": 5,
+          "median": 0.0,
+          "min": 0.0,
+          "max": 0.0,
+          "p95": 0.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_tree_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_tree_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_tree_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 694198272.0,
+          "min": 689717248.0,
+          "max": 696541184.0,
+          "p95": 696097996.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_tree_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 720736256.0,
+          "min": 718659584.0,
+          "max": 725733376.0,
+          "p95": 724750336.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_idle_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 720736256.0,
+          "min": 718659584.0,
+          "max": 725733376.0,
+          "p95": 724750336.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_ms",
+        "baseline": {
+          "n": 5,
+          "median": 0.255,
+          "min": 0.201,
+          "max": 0.59,
+          "p95": 0.5236
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 677773312.0,
+          "min": 674349056.0,
+          "max": 681590784.0,
+          "p95": 680948531.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_ready_ms",
+        "baseline": {
+          "n": 5,
+          "median": 125.811,
+          "min": 118.642,
+          "max": 175.338,
+          "p95": 167.9954
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_ready_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_ready_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_ready_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 694198272.0,
+          "min": 689717248.0,
+          "max": 696541184.0,
+          "p95": 696097996.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_ready_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 720736256.0,
+          "min": 718659584.0,
+          "max": 725733376.0,
+          "p95": 724750336.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_to_ready_ms",
+        "baseline": {
+          "n": 5,
+          "median": 126.012,
+          "min": 118.854,
+          "max": 175.928,
+          "p95": 168.51839999999999
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_type_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 704626688.0,
+          "min": 702726144.0,
+          "max": 710250496.0,
+          "p95": 709493555.2
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ui_answered_response_max_ms",
+        "baseline": {
+          "n": 5,
+          "median": 947.572,
+          "min": 866.0001000000001,
+          "max": 1007.5462,
+          "p95": 1001.25474
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ui_answered_response_p95_ms",
+        "baseline": {
+          "n": 5,
+          "median": 864.231,
+          "min": 817.388355,
+          "max": 981.1557499999999,
+          "p95": 973.8548789999999
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ui_delayed_messages_count",
+        "baseline": {
+          "n": 5,
+          "median": 230,
+          "min": 221,
+          "max": 273,
+          "p95": 265.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ui_observed_wait_ms",
+        "baseline": {
+          "n": 5,
+          "median": 227449.32860000012,
+          "min": 218053.92410000006,
+          "max": 271861.0648000001,
+          "p95": 264330.8761600001
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ui_unanswered_attempt_max_ms",
+        "baseline": {
+          "n": 5,
+          "median": 1015.7915,
+          "min": 1015.2236,
+          "max": 1021.0361,
+          "p95": 1020.05154
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_ui_unanswered_messages_count",
+        "baseline": {
+          "n": 5,
+          "median": 221,
+          "min": 213,
+          "max": 265,
+          "p95": 257.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_undo_ms",
+        "baseline": {
+          "n": 5,
+          "median": 6847.602,
+          "min": 6601.168,
+          "max": 8916.692,
+          "p95": 8563.0606
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_undo_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1438171136.0,
+          "min": 1436499968.0,
+          "max": 1439690752.0,
+          "p95": 1439606374.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_undo_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1463050240.0,
+          "min": 1461706752.0,
+          "max": 1463963648.0,
+          "p95": 1463958732.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_undo_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 679124992.0,
+          "min": 676364288.0,
+          "max": 682332160.0,
+          "p95": 681737420.8
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_undo_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 706420736.0,
+          "min": 705753088.0,
+          "max": 711811072.0,
+          "p95": 710770688.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_validate_ms",
+        "baseline": {
+          "n": 5,
+          "median": 12001.599,
+          "min": 11228.747,
+          "max": 25404.467,
+          "p95": 22730.1804
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_validate_peak_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 2447572992.0,
+          "min": 2429624320.0,
+          "max": 2543464448.0,
+          "p95": 2543001600.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_validate_peak_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 2473009152.0,
+          "min": 2453245952.0,
+          "max": 2569064448.0,
+          "p95": 2568396800.0
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_validate_private_bytes",
+        "baseline": {
+          "n": 5,
+          "median": 1873129472.0,
+          "min": 1822519296.0,
+          "max": 1883111424.0,
+          "p95": 1883063910.4
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-25mib",
+        "fixture_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "metric": "workload_validate_working_set",
+        "baseline": {
+          "n": 5,
+          "median": 1904521216.0,
+          "min": 1855856640.0,
+          "max": 1914077184.0,
+          "p95": 1913649561.6
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      }
+    ],
+    "failures": [],
+    "environments": [
+      {
+        "cpu": [
+          "13th Gen Intel(R) Core(TM) i5-13400F"
+        ],
+        "logicalCpus": 16,
+        "os": "Microsoft Windows NT 10.0.26300.0",
+        "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+        "runtimeSha256": {
+          "baseline": {
+            "main.js": "4724E01E03A163E2ACCB5B78CA34434253B862497362BA97F548C4D96E6D159D",
+            "main.css": "0E6FEF739EB09E0D11FE31ED02FA9FD4D41573C7EB20AA9781A99F4DB3BB60E9",
+            "main_fast.css": "0B349418252BDEA386CDE421DC30C3C0D2D486F8E5D45FAF34CE6F24F577E2DD",
+            "fb2.xsl": "E5D2AC0863880ED90D9DBA79761CC6A6D851C401465D92E74215A529C127262D",
+            "Scintilla.dll": "97D42CE203892B35A5C0A9427540641D4106D25F6D386A08260B5EF8E29F9D52",
+            "Lexilla.dll": "FA35AC05065439FAF484D4425978B7D636CA174F0EC5C327D68EB316E2BACE13",
+            "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+            "general-statistics.js": "F6DE2CBF7F46623BD206B74FCC0DCCF5716A38A96072096EED5012B84C999C8C",
+            "FBE.exe": "D6E5C78121464C8A50BAC0704E12A350F464C0236AEE684615A1DA4730A4AEEC"
+          }
+        },
+        "repeats": 5,
+        "warmups": 1,
+        "transitionRepeatsPerProcess": 5,
+        "transitionKind": "caret",
+        "scenario": "workload",
+        "fixtures": [
+          "text-25mib"
+        ],
+        "fastMode": false,
+        "compareFastModes": false,
+        "trackWorkloadUi": true,
+        "traceWorkloadPhases": true,
+        "compareRecoveryModes": false,
+        "recoveryOnly": false,
+        "roundtripOnly": false,
+        "compareSaveValidationModes": false,
+        "sourceTransitionsOnly": false,
+        "sourceEdit": "paragraph-prefix-v2",
+        "treeBranchEdit": true,
+        "largePasteLines": 2048,
+        "searchSnapshotOnly": false,
+        "pasteOnly": false,
+        "compareSourceBlockModes": false,
+        "comparePasteCaretModes": false,
+        "compareNormalizationModes": false,
+        "verifyNormalizationRollback": false,
+        "readySettleMs": 0,
+        "traceEnabled": true,
+        "timeoutSeconds": 1200
+      }
+    ],
+    "fixtureFilter": null,
+    "variantLabels": {
+      "baseline": "Итоговый Optimized",
+      "optimized": "Вторая сборка"
+    },
+    "trialCompletion": [
+      {
+        "fixture": "text-25mib",
+        "build": "baseline",
+        "warmups": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        },
+        "measured": {
+          "expected": 5,
+          "missing": 0,
+          "statuses": {
+            "PASS": 5
+          }
+        }
+      }
+    ]
+  },
+  "optimizedOpenAndSave50MiB": {
+    "results": [
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_close_ms",
+        "baseline": {
+          "n": 1,
+          "median": 13868.129,
+          "min": 13868.129,
+          "max": 13868.129,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_close_peak_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 2502168576.0,
+          "min": 2502168576.0,
+          "max": 2502168576.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_close_peak_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 2518036480.0,
+          "min": 2518036480.0,
+          "max": 2518036480.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_close_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 1714839552.0,
+          "min": 1714839552.0,
+          "max": 1714839552.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_close_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 1740316672.0,
+          "min": 1740316672.0,
+          "max": 1740316672.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_integrated_ms",
+        "baseline": {
+          "n": 1,
+          "median": 139903.539,
+          "min": 139903.539,
+          "max": 139903.539,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_integrated_peak_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 2502168576.0,
+          "min": 2502168576.0,
+          "max": 2502168576.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_integrated_peak_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 2518036480.0,
+          "min": 2518036480.0,
+          "max": 2518036480.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_integrated_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 1714839552.0,
+          "min": 1714839552.0,
+          "max": 1714839552.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_integrated_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 1740316672.0,
+          "min": 1740316672.0,
+          "max": 1740316672.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_open_document_ms",
+        "baseline": {
+          "n": 1,
+          "median": 64606.297,
+          "min": 64606.297,
+          "max": 64606.297,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_open_document_peak_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 2502168576.0,
+          "min": 2502168576.0,
+          "max": 2502168576.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_open_document_peak_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 2518036480.0,
+          "min": 2518036480.0,
+          "max": 2518036480.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_open_document_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 1131528192.0,
+          "min": 1131528192.0,
+          "max": 1131528192.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_open_document_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 1163128832.0,
+          "min": 1163128832.0,
+          "max": 1163128832.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_ready_repaint_ms",
+        "baseline": {
+          "n": 1,
+          "median": 0.003,
+          "min": 0.003,
+          "max": 0.003,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_ready_repaint_peak_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 2502168576.0,
+          "min": 2502168576.0,
+          "max": 2502168576.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_ready_repaint_peak_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 2518036480.0,
+          "min": 2518036480.0,
+          "max": 2518036480.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_ready_repaint_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 1131528192.0,
+          "min": 1131528192.0,
+          "max": 1131528192.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_ready_repaint_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 1163141120.0,
+          "min": 1163141120.0,
+          "max": 1163141120.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_ms",
+        "baseline": {
+          "n": 1,
+          "median": 61423.269,
+          "min": 61423.269,
+          "max": 61423.269,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_normalize_links_ms",
+        "baseline": {
+          "n": 1,
+          "median": 15390,
+          "min": 15390,
+          "max": 15390,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_peak_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 2502168576.0,
+          "min": 2502168576.0,
+          "max": 2502168576.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_peak_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 2518036480.0,
+          "min": 2518036480.0,
+          "max": 2518036480.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_private_bytes",
+        "baseline": {
+          "n": 1,
+          "median": 1714839552.0,
+          "min": 1714839552.0,
+          "max": 1714839552.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_serialize_ms",
+        "baseline": {
+          "n": 1,
+          "median": 394.116,
+          "min": 394.116,
+          "max": 394.116,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_structure_pack_text_ms",
+        "baseline": {
+          "n": 1,
+          "median": 266,
+          "min": 266,
+          "max": 266,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_structure_relocate_ms",
+        "baseline": {
+          "n": 1,
+          "median": 562,
+          "min": 562,
+          "max": 562,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_structure_remove_empty_ms",
+        "baseline": {
+          "n": 1,
+          "median": 938,
+          "min": 938,
+          "max": 938,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_structure_split_breaks_ms",
+        "baseline": {
+          "n": 1,
+          "median": 78,
+          "min": 78,
+          "max": 78,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_structure_titles_ms",
+        "baseline": {
+          "n": 1,
+          "median": 1109,
+          "min": 1109,
+          "max": 1109,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_working_set",
+        "baseline": {
+          "n": 1,
+          "median": 1740316672.0,
+          "min": 1740316672.0,
+          "max": 1740316672.0,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      },
+      {
+        "fixture": "text-50mib",
+        "fixture_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "metric": "workload_save_xsd_ms",
+        "baseline": {
+          "n": 1,
+          "median": 1083.006,
+          "min": 1083.006,
+          "max": 1083.006,
+          "p95": null
+        },
+        "optimized": null,
+        "paired": false,
+        "reduction_pct": null,
+        "speedup": null
+      }
+    ],
+    "failures": [],
+    "environments": [
+      {
+        "cpu": [
+          "13th Gen Intel(R) Core(TM) i5-13400F"
+        ],
+        "logicalCpus": 16,
+        "os": "Microsoft Windows NT 10.0.26300.0",
+        "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+        "runtimeSha256": {
+          "baseline": {
+            "main.js": "4724E01E03A163E2ACCB5B78CA34434253B862497362BA97F548C4D96E6D159D",
+            "main.css": "0E6FEF739EB09E0D11FE31ED02FA9FD4D41573C7EB20AA9781A99F4DB3BB60E9",
+            "main_fast.css": "0B349418252BDEA386CDE421DC30C3C0D2D486F8E5D45FAF34CE6F24F577E2DD",
+            "fb2.xsl": "E5D2AC0863880ED90D9DBA79761CC6A6D851C401465D92E74215A529C127262D",
+            "Scintilla.dll": "97D42CE203892B35A5C0A9427540641D4106D25F6D386A08260B5EF8E29F9D52",
+            "Lexilla.dll": "FA35AC05065439FAF484D4425978B7D636CA174F0EC5C327D68EB316E2BACE13",
+            "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+            "general-statistics.js": "F6DE2CBF7F46623BD206B74FCC0DCCF5716A38A96072096EED5012B84C999C8C",
+            "FBE.exe": "D6E5C78121464C8A50BAC0704E12A350F464C0236AEE684615A1DA4730A4AEEC"
+          }
+        },
+        "repeats": 1,
+        "warmups": 1,
+        "transitionRepeatsPerProcess": 5,
+        "transitionKind": "caret",
+        "scenario": "workload",
+        "fixtures": [
+          "text-50mib"
+        ],
+        "fastMode": false,
+        "compareFastModes": false,
+        "trackWorkloadUi": false,
+        "traceWorkloadPhases": true,
+        "compareRecoveryModes": false,
+        "recoveryOnly": false,
+        "roundtripOnly": true,
+        "compareSaveValidationModes": false,
+        "sourceTransitionsOnly": false,
+        "sourceEdit": null,
+        "treeBranchEdit": false,
+        "largePasteLines": 0,
+        "searchSnapshotOnly": false,
+        "pasteOnly": false,
+        "compareSourceBlockModes": false,
+        "comparePasteCaretModes": false,
+        "compareNormalizationModes": false,
+        "verifyNormalizationRollback": false,
+        "readySettleMs": 0,
+        "traceEnabled": true,
+        "timeoutSeconds": 600
+      }
+    ],
+    "fixtureFilter": null,
+    "variantLabels": {
+      "baseline": "Optimized",
+      "optimized": "Вторая сборка"
+    },
+    "trialCompletion": [
+      {
+        "fixture": "text-50mib",
+        "build": "baseline",
+        "warmups": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        },
+        "measured": {
+          "expected": 1,
+          "missing": 0,
+          "statuses": {
+            "PASS": 1
+          }
+        }
+      }
+    ]
+  }
+}

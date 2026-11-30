@@ -1,0 +1,703 @@
+{
+  "comparativeWorkload1To10MiB": [
+    {
+      "fixture": "text-1mib",
+      "repeat": "00",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "00",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "00",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a",
+      "optimized_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "01",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "01",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "01",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a",
+      "optimized_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "02",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "02",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "02",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a",
+      "optimized_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "03",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "03",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "03",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a",
+      "optimized_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "04",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "04",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "04",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a",
+      "optimized_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "05",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "05",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90",
+      "optimized_sha256": "d1e3f0488e111945d2d2e61aabbab36d17421da9853166893fdbe5b774b41f90"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeat": "05",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a",
+      "optimized_sha256": "1e2a524155c1ab1004461335bc5fd8d66eebf5e1de885b61974178f0bcc5030a"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "00",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "00",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "00",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f",
+      "optimized_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "01",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "01",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "01",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f",
+      "optimized_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "02",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "02",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "02",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f",
+      "optimized_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "03",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "03",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "03",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f",
+      "optimized_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "04",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "04",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "04",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f",
+      "optimized_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "05",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "05",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29",
+      "optimized_sha256": "2481e38b872350858bb800c6e7687f0ccc1fba7a3f319d9fcf2a39e431c31f29"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeat": "05",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f",
+      "optimized_sha256": "15721fe1f57590f5a2ff58042e2fdd2f82ea2ab5c7398cc8e68b9613373ce66f"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "00",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "00",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "00",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92",
+      "optimized_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "01",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "01",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "01",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92",
+      "optimized_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "02",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "02",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "02",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92",
+      "optimized_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "03",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "03",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "03",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92",
+      "optimized_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "04",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "04",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "04",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92",
+      "optimized_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "05",
+      "output": "roundtrip.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "05",
+      "output": "recovery.fb2",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1",
+      "optimized_sha256": "c9febf3b0277cc5998d2a45d31d5b0f961c5eca5849a1c333f0425834c6ddbc1"
+    },
+    {
+      "fixture": "text-10mib",
+      "repeat": "05",
+      "output": "statistics.txt",
+      "equivalent": true,
+      "baseline_status": "PASS",
+      "optimized_status": "PASS",
+      "baseline_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92",
+      "optimized_sha256": "703023f6b7488a10955c9fb4374ba5beb7260426dd7bba778881bf69ac589c92"
+    }
+  ],
+  "optimizedWorkload25MiB": [
+    {
+      "repeat": 0,
+      "file": "roundtrip.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 0,
+      "file": "recovery.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 0,
+      "file": "statistics.txt",
+      "method": "normalized-statistics",
+      "expected": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "actual": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "equivalent": true
+    },
+    {
+      "repeat": 1,
+      "file": "roundtrip.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 1,
+      "file": "recovery.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 1,
+      "file": "statistics.txt",
+      "method": "normalized-statistics",
+      "expected": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "actual": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "equivalent": true
+    },
+    {
+      "repeat": 2,
+      "file": "roundtrip.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 2,
+      "file": "recovery.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 2,
+      "file": "statistics.txt",
+      "method": "normalized-statistics",
+      "expected": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "actual": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "equivalent": true
+    },
+    {
+      "repeat": 3,
+      "file": "roundtrip.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 3,
+      "file": "recovery.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 3,
+      "file": "statistics.txt",
+      "method": "normalized-statistics",
+      "expected": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "actual": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "equivalent": true
+    },
+    {
+      "repeat": 4,
+      "file": "roundtrip.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 4,
+      "file": "recovery.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 4,
+      "file": "statistics.txt",
+      "method": "normalized-statistics",
+      "expected": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "actual": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "equivalent": true
+    },
+    {
+      "repeat": 5,
+      "file": "roundtrip.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 5,
+      "file": "recovery.fb2",
+      "method": "bytes",
+      "expected": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "actual": "5407fa2419bbe0535ffd557a3b6f22aea6a4de020753267b6591cea62d6aa70d",
+      "equivalent": true
+    },
+    {
+      "repeat": 5,
+      "file": "statistics.txt",
+      "method": "normalized-statistics",
+      "expected": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "actual": "9853cfa9862962d6ce0014874f358fc1c4cc36c8cd4e5806d765c0e000ff821a",
+      "equivalent": true
+    }
+  ],
+  "binaryRoundtrip": {
+    "successfulRoundtrips": 4,
+    "embeddedObjectsPerRoundtrip": 109,
+    "allOutputsEquivalent": true,
+    "allEmbeddedObjectsEquivalent": true
+  },
+  "optimizedOpenAndSave50MiB": {
+    "successfulRoundtrips": 2,
+    "inputSha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+    "bodies": 2,
+    "allBodiesEquivalent": true,
+    "xsdValidated": true
+  }
+}

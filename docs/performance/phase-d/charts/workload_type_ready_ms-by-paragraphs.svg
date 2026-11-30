@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="430" viewBox="0 0 740 430">
+<rect width="740" height="430" fill="#fff"/>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#17212b">
+<text x="30" y="36" font-size="22" font-weight="600">Обработка сообщений после ввода</text>
+<text x="31" y="93" font-size="12">Медиана и диапазон от минимума до максимума</text>
+<text x="26" y="114" font-size="13">мс</text>
+<path d="M90 361.0H700" fill="none" stroke="#d9e1e7"/>
+<text x="80" y="365.0" text-anchor="end" font-size="12">0</text>
+<path d="M90.0 126V361" fill="none" stroke="#edf0f3"/>
+<text x="90.0" y="380" text-anchor="middle" font-size="12">0</text>
+<path d="M90 302.25H700" fill="none" stroke="#d9e1e7"/>
+<text x="80" y="306.25" text-anchor="end" font-size="12">29.2</text>
+<path d="M242.5 126V361" fill="none" stroke="#edf0f3"/>
+<text x="242.5" y="380" text-anchor="middle" font-size="12">4096</text>
+<path d="M90 243.5H700" fill="none" stroke="#d9e1e7"/>
+<text x="80" y="247.5" text-anchor="end" font-size="12">58.4</text>
+<path d="M395.0 126V361" fill="none" stroke="#edf0f3"/>
+<text x="395.0" y="380" text-anchor="middle" font-size="12">8193</text>
+<path d="M90 184.75H700" fill="none" stroke="#d9e1e7"/>
+<text x="80" y="188.75" text-anchor="end" font-size="12">87.6</text>
+<path d="M547.5 126V361" fill="none" stroke="#edf0f3"/>
+<text x="547.5" y="380" text-anchor="middle" font-size="12">1.229e+04</text>
+<path d="M90 126.0H700" fill="none" stroke="#d9e1e7"/>
+<text x="80" y="130.0" text-anchor="end" font-size="12">117</text>
+<path d="M700.0 126V361" fill="none" stroke="#edf0f3"/>
+<text x="700.0" y="380" text-anchor="middle" font-size="12">1.639e+04</text>
+<path d="M31 64h20" stroke="#95511e" stroke-width="3"/>
+<text x="59" y="68" font-size="14">Baseline</text>
+<polyline points="150.64,281.45 394.74,266.57 700.00,212.64" fill="none" stroke="#95511e" stroke-width="2"/>
+<path d="M150.64 257.27V282.70M146.64 257.27h8M146.64 282.70h8" stroke="#95511e" fill="none"/>
+<circle cx="150.64" cy="281.45" r="4" fill="#95511e"><title>1629, 39.56 мс [38.93–51.58], n=5</title></circle>
+<path d="M394.74 247.86V278.12M390.74 247.86h8M390.74 278.12h8" stroke="#95511e" fill="none"/>
+<circle cx="394.74" cy="266.57" r="4" fill="#95511e"><title>8186, 46.95 мс [41.21–56.26], n=5</title></circle>
+<path d="M700.00 143.41V226.40M696.00 143.41h8M696.00 226.40h8" stroke="#95511e" fill="none"/>
+<circle cx="700.00" cy="212.64" r="4" fill="#95511e"><title>1.639e+04, 73.77 мс [66.93–108.2], n=5</title></circle>
+<path d="M206 64h20" stroke="#007a77" stroke-width="3"/>
+<text x="234" y="68" font-size="14">Optimized</text>
+<polyline points="150.64,286.37 394.74,255.86 700.00,223.74" fill="none" stroke="#007a77" stroke-width="2"/>
+<path d="M150.64 267.82V287.77M146.64 267.82h8M146.64 287.77h8" stroke="#007a77" fill="none"/>
+<circle cx="150.64" cy="286.37" r="4" fill="#007a77"><title>1629, 37.11 мс [36.41–46.33], n=5</title></circle>
+<path d="M394.74 237.27V257.67M390.74 237.27h8M390.74 257.67h8" stroke="#007a77" fill="none"/>
+<circle cx="394.74" cy="255.86" r="4" fill="#007a77"><title>8186, 52.28 мс [51.38–61.52], n=5</title></circle>
+<path d="M700.00 201.82V231.29M696.00 201.82h8M696.00 231.29h8" stroke="#007a77" fill="none"/>
+<circle cx="700.00" cy="223.74" r="4" fill="#007a77"><title>1.639e+04, 68.25 мс [64.5–79.15], n=5</title></circle>
+<text x="395.0" y="410" text-anchor="middle" font-size="14">Абзацы</text>
+</g></svg>

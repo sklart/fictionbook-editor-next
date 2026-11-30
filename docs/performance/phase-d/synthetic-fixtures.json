@@ -1,0 +1,80 @@
+[
+  {
+    "file": "text-1mib.fb2",
+    "bytes": 1050259,
+    "characters": 568911,
+    "paragraphs": 1629,
+    "sections": 329,
+    "elements": 10706,
+    "notes": 128,
+    "links": 1200,
+    "max_paragraph_chars": 449,
+    "max_depth": 7,
+    "sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609"
+  },
+  {
+    "file": "text-5mib.fb2",
+    "bytes": 5245320,
+    "characters": 2850720,
+    "paragraphs": 8186,
+    "sections": 1647,
+    "elements": 50821,
+    "notes": 640,
+    "links": 6036,
+    "max_paragraph_chars": 449,
+    "max_depth": 7,
+    "sha256": "bfe3830042af027d67e9aa096ebfef05a1b228e7ea52682577229551a1226746"
+  },
+  {
+    "file": "text-10mib.fb2",
+    "bytes": 10492379,
+    "characters": 5704672,
+    "paragraphs": 16386,
+    "sections": 3295,
+    "elements": 100989,
+    "notes": 1280,
+    "links": 12084,
+    "max_paragraph_chars": 449,
+    "max_depth": 7,
+    "sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3"
+  },
+  {
+    "file": "text-25mib.fb2",
+    "bytes": 26221019,
+    "characters": 14253122,
+    "paragraphs": 40756,
+    "sections": 8035,
+    "elements": 250899,
+    "notes": 3000,
+    "links": 30204,
+    "max_paragraph_chars": 449,
+    "max_depth": 7,
+    "sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789"
+  },
+  {
+    "file": "text-50mib.fb2",
+    "bytes": 52429939,
+    "characters": 28563770,
+    "paragraphs": 78796,
+    "sections": 13107,
+    "elements": 496891,
+    "notes": 3000,
+    "links": 60636,
+    "max_paragraph_chars": 449,
+    "max_depth": 7,
+    "sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5"
+  },
+  {
+    "file": "text-100mib.fb2",
+    "bytes": 104858245,
+    "characters": 57190709,
+    "paragraphs": 154891,
+    "sections": 23253,
+    "elements": 988972,
+    "notes": 3000,
+    "links": 121512,
+    "max_paragraph_chars": 449,
+    "max_depth": 7,
+    "sha256": "7b9b1ee4d0ebdee54bdaeb4ac0d8054dc8f3d8547ad5092a7b6b8ab1ce29d8f1"
+  }
+]
