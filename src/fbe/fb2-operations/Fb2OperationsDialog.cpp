@@ -1568,6 +1568,9 @@ class Dialog
 {
     HWND window = nullptr;
     HFONT font = nullptr;
+    HICON smallIcon = nullptr, largeIcon = nullptr;
+    HWND tooltips = nullptr;
+    std::map<int, std::wstring> tooltipText;
     bool split;
     Source current;
     std::wstring schema, settings;
@@ -1700,6 +1703,8 @@ class Dialog
     }
 
     void Initialize();
+    void SetCaptionIcons();
+    void CreateTooltips();
     void LayoutForDpi(WPARAM wParam, LPARAM lParam);
     void LayoutControls();
     void PopulateBooks(int selection);
@@ -1813,6 +1818,8 @@ public:
         cancelled = true;
         if (worker.joinable()) worker.join();
         if (font) ::DeleteObject(font);
+        if (smallIcon) ::DestroyIcon(smallIcon);
+        if (largeIcon) ::DestroyIcon(largeIcon);
     }
 
     static INT_PTR CALLBACK Proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
@@ -1891,6 +1898,7 @@ void Dialog::Initialize()
     const std::wstring caption = split ? Tr(L"split", L"Split FB2") : Tr(L"merge", L"Merge FB2");
     ::SetWindowTextW(window, caption.c_str());
     dpi = UiMetrics::DpiForWindow(window);
+    SetCaptionIcons();
     ::GetClientRect(window, &baseClient);
     ::GetWindowRect(window, &baseWindow);
     font = UiMetrics::CreateDialogFontForDpi(dpi);
@@ -2017,6 +2025,7 @@ void Dialog::Initialize()
         sources.push_back(current);
         PopulateBooks(0);
     }
+    CreateTooltips();
     ThemeManager::ApplyToWindow(window);
     layoutDpi = dpi;
     ::SendMessageW(window, DM_SETDEFID, AddFiles, 0);
@@ -2031,22 +2040,67 @@ void Dialog::Initialize()
     }
 }
 
+void Dialog::SetCaptionIcons()
+{
+    const auto resource = MAKEINTRESOURCEW(split ? IDI_FB2_SPLIT : IDI_FB2_MERGE);
+    const auto load = [&](HICON& currentIcon, WPARAM kind, int pixels) {
+        const int size = UiMetrics::ScaleForDpi(pixels, dpi);
+        auto icon = static_cast<HICON>(::LoadImageW(_Module.GetResourceInstance(), resource, IMAGE_ICON, size, size, 0));
+        if (!icon) return;
+        ::SendMessageW(window, WM_SETICON, kind, reinterpret_cast<LPARAM>(icon));
+        if (currentIcon) ::DestroyIcon(currentIcon);
+        currentIcon = icon;
+    };
+    load(smallIcon, ICON_SMALL, 16);
+    load(largeIcon, ICON_BIG, 32);
+}
+
+void Dialog::CreateTooltips()
+{
+    tooltips = ::CreateWindowExW(WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr, WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
+        0, 0, 0, 0, window, nullptr, _Module.GetResourceInstance(), nullptr);
+    if (!tooltips) return;
+    ::SendMessageW(tooltips, TTM_SETMAXTIPWIDTH, 0, UiMetrics::ScaleForDpi(320, dpi));
+    const auto add = [&](int id, LPCWSTR key, LPCWSTR fallback) {
+        const auto control = ControlWindow(id);
+        if (!control) return;
+        auto& text = tooltipText.emplace(id, Tr(key, fallback)).first->second;
+        TOOLINFOW info{};
+        info.cbSize = sizeof(info);
+        info.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+        info.hwnd = window;
+        info.uId = reinterpret_cast<UINT_PTR>(control);
+        info.lpszText = text.data();
+        ::SendMessageW(tooltips, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&info));
+    };
+    add(AddCurrent, L"tip_current", L"Use the book open in the editor, including unsaved edits.");
+    add(Sections, L"tip_sections", L"Select a section to work with it in the outline.");
+    add(Preview, L"tip_preview", L"Shows planned output files, warnings and results.");
+    add(AnalyzeButton, L"tip_analyze", L"Check the source books and preview the result without writing files.");
+    if (split)
+        add(SplitModeField, L"tip_split_mode", L"Choose how to group sections into separate files.");
+    else
+        add(MergeLayoutField, L"tip_merge_layout", L"Choose how to arrange source books and sections in the output.");
+}
+
 void Dialog::LayoutForDpi(WPARAM wParam, LPARAM lParam)
 {
     const UINT nextDpi = HIWORD(wParam);
     if (!nextDpi || !dpi || !lParam) return;
     const auto* rect = reinterpret_cast<const RECT*>(lParam);
     dpi = nextDpi;
-    ::SetWindowPos(window, nullptr, rect->left, rect->top, rect->right - rect->left, rect->bottom - rect->top,
-        SWP_NOZORDER | SWP_NOACTIVATE);
+    SetCaptionIcons();
+    if (tooltips) ::SendMessageW(tooltips, TTM_SETMAXTIPWIDTH, 0, UiMetrics::ScaleForDpi(320, dpi));
     HFONT newFont = UiMetrics::CreateDialogFontForDpi(nextDpi);
     if (newFont)
     {
         for (const auto& control : widgets)
-            ::SendMessageW(control.handle, WM_SETFONT, reinterpret_cast<WPARAM>(newFont), TRUE);
+            ::SendMessageW(control.handle, WM_SETFONT, reinterpret_cast<WPARAM>(newFont), FALSE);
         if (font) ::DeleteObject(font);
         font = newFont;
     }
+    ::SetWindowPos(window, nullptr, rect->left, rect->top, rect->right - rect->left, rect->bottom - rect->top,
+        SWP_NOZORDER | SWP_NOACTIVATE);
     LayoutControls();
 }
 
@@ -2069,8 +2123,10 @@ void Dialog::LayoutControls()
         int controlHeight = y(base.bottom - base.top);
         if (id == Books) controlHeight += sourcesHeight;
         if (id == Sections || id == Preview) controlHeight += outlineHeight;
-        ::SetWindowPos(control.handle, nullptr, left, top, right - left, controlHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        ::SetWindowPos(control.handle, nullptr, left, top, right - left, controlHeight,
+            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
     }
+    ::RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
 void Dialog::PopulateBooks(int selection)
@@ -4671,7 +4727,8 @@ std::wstring Dialog::Show(HWND owner)
     };
 #pragma pack(pop)
     alignas(DWORD) TemplateData data = {};
-    data.dialog.style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MAXIMIZEBOX | DS_SETFONT | DS_CENTER;
+    data.dialog.style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MAXIMIZEBOX |
+        WS_CLIPCHILDREN | DS_SETFONT | DS_CENTER;
     data.dialog.cx = 458;
     data.dialog.cy = split ? 372 : 352;
     const INT_PTR result = ::DialogBoxIndirectParamW(_Module.GetResourceInstance(), &data.dialog,
@@ -4804,6 +4861,23 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure)
         const auto center = probe.baseWindow;
         const HWND tree = probe.ControlWindow(Sections);
         const HWND close = probe.ControlWindow(IDCANCEL);
+        if (!::SendMessageW(probe.window, WM_GETICON, ICON_SMALL, 0) ||
+            !::SendMessageW(probe.window, WM_GETICON, ICON_BIG, 0)) {
+            failure = L"caption icons";
+            return;
+        }
+        for (const int id : {AddCurrent, Sections, Preview, AnalyzeButton, splitMode ? SplitModeField : MergeLayoutField}) {
+            wchar_t text[256]{};
+            TOOLINFOW info{};
+            info.cbSize = sizeof(info);
+            info.hwnd = probe.window;
+            info.uId = reinterpret_cast<UINT_PTR>(probe.ControlWindow(id));
+            info.lpszText = text;
+            if (!::SendMessageW(probe.tooltips, TTM_GETTOOLINFOW, 0, reinterpret_cast<LPARAM>(&info))) {
+                failure = L"tooltip missing for control " + std::to_wstring(id);
+                return;
+            }
+        }
         const auto bounds = [](HWND handle) {
             RECT rect{};
             ::GetWindowRect(handle, &rect);
