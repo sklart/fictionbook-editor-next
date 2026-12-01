@@ -36,6 +36,14 @@ The bundled 3D assets by Tevy (`tevy.dev`) are adapted from v1 models and
 distributed under CC0 1.0. The source models and license text are recorded in
 `src/fbe/res/about-winter/source/`. [Tree](https://tevy.dev/models/christmas-tree) · [Snowman](https://tevy.dev/models/snowman) · [Sack](https://tevy.dev/models/sack-of-presents) · [Book](https://tevy.dev/models/open-book) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
+| Source GLB | SHA-256 | Adaptations |
+| --- | --- | --- |
+| `christmas-tree.glb` | `6fc2c6f190dbf0e89d54435c6be4d6fd454f7b0f52b290a4b90f52f948f6254e` | Removed the stand and selected ornaments. Adjusted foliage and lamp colors and lamp size. |
+| `christmas-tree-lod1.glb` | `80971e8ecbb3cfba1671c2995b256c67a59c6ab5e3c3ba4857f6242eb6b75232` | Applied the same changes to the lower-detail mesh. |
+| `snowman.glb` | `f0b5d9e7df87bc135d416e5b8854e7cbb06bf50da27bf2d1ca7475509789c606` | Adjusted the pose and separated the moving parts. |
+| `sack-of-presents.glb` | `f6fda9e7dad348722c77812809b81cbbb17cddd7818c4f6997683e50f4c43cc0` | Converted the mesh and textures to the application resource format. |
+| `open-book.glb` | `aaefe16d32181dc970cd451e6ee0a6ad729c159f1e1a852e3f65907d5b67c32e` | Converted the mesh and textures to the application resource format. |
+
 ## Bundled XML source-editor palettes
 
 The 21 JSON palettes in `runtime/Themes` adapt the names and base colours of

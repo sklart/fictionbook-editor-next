@@ -18,9 +18,8 @@ namespace AboutScene
 		void ResetCamera();
 		void ToggleOrbit();
 		void ToggleSnow();
-		void Draw(int width, int height, GLuint logo, float seconds);
+		void Draw(int width, int height, GLuint logo, float seconds, int pickX = -1, int pickY = -1);
 		bool DrawAntialiased(int width, int height, GLuint logo, float seconds);
-		void Click(int x, int y, int width, int height);
 		float GreetingOpacity() const;
 		unsigned LastPicked() const { return lastPicked; }
 
@@ -47,11 +46,12 @@ namespace AboutScene
 		};
 
 		enum Object : unsigned char { None, Tree, Snowman, Book, Gift, Star };
+		struct PickPixel;
 		void SetCamera(int width, int height) const;
-		void DrawWorld(GLuint logo, int width, int height) const;
+		void DrawWorld(GLuint logo, int width, int height, PickPixel* pick = nullptr) const;
 		void DrawSnow() const;
 		void DrawBackdrop(int width, int height) const;
-		Object ObjectAt(double x, double y, double z) const;
+		void Click(Object object);
 
 		WinterModel tree, snowman, sack, book;
 		MultisampleFrame multisampling;

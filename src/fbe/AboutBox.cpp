@@ -356,10 +356,7 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	if (!m_glLogo.SubclassWindow(GetDlgItem(IDC_AB_BANNER)) || m_glLogo.OpenGLError())
 		ShowStaticBanner();
 	else
-	{
 		GetDlgItem(IDC_AB_BANNER).ShowWindow(SW_SHOW);
-		SetFpsTracking(true);
-	}
 
 	// setup automatic updates engine
 	m_UpdateButton = GetDlgItem(IDC_UPDATE);
@@ -963,7 +960,7 @@ LRESULT CAboutDlg::OnSize(UINT, WPARAM state, LPARAM, BOOL& handled)
 
 void CAboutDlg::SetFpsTracking(bool active)
 {
-	if (active && !m_glLogo.OpenGLError())
+	if (active && m_bAllowResize && !IsIconic() && !m_glLogo.OpenGLError())
 	{
 		if (m_fpsSampleTime || !SetTimer(SceneFpsTimer, 1000)) return;
 		m_fpsSampleFrames = m_glLogo.FramesPresented();
@@ -981,7 +978,7 @@ void CAboutDlg::SetFpsTracking(bool active)
 void CAboutDlg::RefreshSceneCaption()
 {
 	const CString& base = m_bAllowResize ? m_sLogoCaption : m_AboutCaption;
-	if (m_sceneFps < 0)
+	if (!m_bAllowResize || m_sceneFps < 0)
 		SetWindowText(base);
 	else
 	{
@@ -1057,6 +1054,7 @@ LRESULT CAboutDlg::OnResizeOpenGLWindow(UINT, WPARAM, LPARAM, BOOL&)
 	GetClientRect(&rect);
 	m_glLogo.SetWindowPos(nullptr, &rect, SWP_NOZORDER | SWP_NOACTIVATE);
 	m_glLogo.SetFocus();
+	SetFpsTracking(true);
 	RefreshSceneCaption();
 	ModifyStyle(0, WS_MAXIMIZEBOX, SWP_FRAMECHANGED);
 	return 0;
@@ -1094,6 +1092,7 @@ void CAboutDlg::RestoreAboutLayout()
 	ModifyStyle(WS_MAXIMIZEBOX, 0, SWP_FRAMECHANGED);
 	SetWindowPos(nullptr, &dialog, SWP_NOZORDER | SWP_NOACTIVATE);
 	m_bAllowResize = false;
+	SetFpsTracking(false);
 	if (m_glLogo.IsWindow())
 		m_glLogo.SetWindowPos(nullptr, &logo, SWP_NOZORDER | SWP_NOACTIVATE);
 	for (int control : AboutControls)

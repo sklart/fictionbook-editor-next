@@ -55,6 +55,14 @@ namespace AboutScene
 		return std::clamp(pitch, 9.0f, 78.0f);
 	}
 
+	// An orbit is clear when it goes outside the cylinder or above its top.
+	// Using its far horizontal extent keeps the limit independent of azimuth.
+	inline float ClearOrbitDistance(float distance, float targetY, float rise, float run,
+		float horizontalReach, float obstacleTop)
+	{
+		return (std::max)(distance, (std::min)(horizontalReach/run, (obstacleTop - targetY)/rise));
+	}
+
 	inline void AdvanceRotation(float& angle, float& speed, float damping, float seconds)
 	{
 		const float magnitude = std::abs(speed);

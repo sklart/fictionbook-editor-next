@@ -40,6 +40,19 @@ int main()
 	assert(WinterDistance(8, 20) == 3.8f && WinterDistance(8, -20) == 16);
 	assert(WinterPitch(-100) == 9 && WinterPitch(160) == 78);
 
+	constexpr float radians = 0.01745329252f;
+	for (float pitch : {9.0f, 25.0f, 78.0f})
+	{
+		const float rise = std::sin(pitch*radians), run = std::cos(pitch*radians);
+		for (float targetY : {0.35f, 1.04f, 2.2f})
+		{
+			const float safe = ClearOrbitDistance(3.8f, targetY, rise, run, 4.9f, 3.29f);
+			assert(safe >= 3.8f);
+			assert(safe*run >= 4.9f - 0.00001f || targetY + safe*rise >= 3.29f - 0.00001f);
+			assert(ClearOrbitDistance(8.3f, targetY, rise, run, 4.9f, 3.29f) == 8.3f);
+		}
+	}
+
 	for (float sign : {-1.0f, 1.0f})
 	{
 		float angle = 0, speed = sign*0.1f;

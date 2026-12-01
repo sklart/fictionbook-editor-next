@@ -4,10 +4,15 @@ param(
     [string]$Evidence,
     [ValidateRange(1, 200)][int]$Cycles = 100,
     [switch]$SkipAnimationCapture,
+    [switch]$Quick,
     [switch]$FullEditor
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Quick) {
+    if (!$PSBoundParameters.ContainsKey('Cycles')) { $Cycles = 3 }
+    $SkipAnimationCapture = $true
+}
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 Add-Type -TypeDefinition @'
 using System;
@@ -38,9 +43,6 @@ public static class AboutSceneWindow {
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
     [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr window, uint flags);
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
-    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
-    [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
-    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, IntPtr extra);
     [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint flags);
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr BeginUpdateResource(string file, bool deleteAll);
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool UpdateResource(IntPtr update, IntPtr type, IntPtr name, ushort language, byte[] bytes, uint size);
@@ -63,9 +65,15 @@ public static class AboutSceneWindow {
         return found;
     }
     public static int Send(IntPtr window, uint message, int wp = 0, int lp = 0) {
-        if (SendMessageTimeout(window, message, (IntPtr)wp, (IntPtr)lp, 2, 4000, out IntPtr reply) == IntPtr.Zero)
-            throw new InvalidOperationException("Window stopped responding to message " + message);
-        return unchecked((int)reply.ToInt64());
+        // Client coordinates measured in ScreenClient are physical pixels.
+        IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        try {
+            if (SendMessageTimeout(window, message, (IntPtr)wp, (IntPtr)lp, 2, 4000, out IntPtr reply) == IntPtr.Zero)
+                throw new InvalidOperationException("Window stopped responding to message " + message);
+            return unchecked((int)reply.ToInt64());
+        } finally {
+            if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
+        }
     }
     public static IntPtr FindVisibleChild(IntPtr parent, string className) {
         IntPtr found = IntPtr.Zero;
@@ -108,30 +116,6 @@ public static class AboutSceneWindow {
                         return false;
             return root != IntPtr.Zero;
         } finally {
-            if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
-        }
-    }
-    public static void ClickScreen(IntPtr window, int x, int y) {
-        IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
-        IntPtr root = GetAncestor(window, 2);
-        var target = new Point { X = x, Y = y };
-        bool raised = GetAncestor(WindowFromPoint(target), 2) != root;
-        try {
-            if (raised) {
-                SetWindowPos(root, (IntPtr)(-1), 0, 0, 0, 0, 0x13);
-                System.Threading.Thread.Sleep(60);
-            }
-            if (root == IntPtr.Zero || GetAncestor(WindowFromPoint(target), 2) != root)
-                throw new InvalidOperationException("The scene is covered at the click position.");
-            if (!GetCursorPos(out Point origin) || !SetCursorPos(x, y))
-                throw new InvalidOperationException("Cannot position the mouse.");
-            try {
-                mouse_event(2, 0, 0, 0, IntPtr.Zero);
-                mouse_event(4, 0, 0, 0, IntPtr.Zero);
-                System.Threading.Thread.Sleep(60);
-            } finally { SetCursorPos(origin.X, origin.Y); }
-        } finally {
-            if (raised) SetWindowPos(root, (IntPtr)(-2), 0, 0, 0, 0, 0x13);
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
     }
@@ -259,19 +243,31 @@ function Send-Key([IntPtr]$Window, [int]$Key, [int]$Times = 1) {
 function Double-ClickScene([IntPtr]$Window) {
     [void][AboutSceneWindow]::Send($Window, 0x0203, 1, [AboutSceneWindow]::XY(8, 8))
 }
-function Test-WinterObjectClicks([IntPtr]$Banner) {
+function Click-ScenePoint([IntPtr]$Banner, [double]$X, [double]$Y, [int]$Expected) {
     $rect = [AboutSceneWindow]::ScreenClient($Banner)
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
+    $position = [AboutSceneWindow]::XY([int]($width/2 + $height*$X), [int]($height*$Y))
+    [void][AboutSceneWindow]::Send($Banner, 0x0201, 1, $position)
+    [void][AboutSceneWindow]::Send($Banner, 0x0202, 0, $position)
+    Assert-Scene ((Read-Scene $Banner 5) -eq 1) 'A single click did not start its timer.'
+    [void](Wait-Scene { (Read-Scene $Banner 5) -eq 0 } 'A single click did not reach its timer.')
+    $frames = Read-Scene $Banner 1
+    [void](Wait-Scene { (Read-Scene $Banner 1) -gt $frames } 'A single click did not reach a presented frame.')
+    $picked = Read-Scene $Banner 4
+    Assert-Scene ($picked -eq $Expected) "Expected object $Expected at ($X, $Y), got $picked."
+}
+function Test-WinterObjectClicks([IntPtr]$Banner) {
     foreach ($target in @(
-        @{ object = 1; x = -0.192; y = 0.44 },
+        @{ object = 1; x = -0.166; y = 0.49 },
         @{ object = 2; x = 0.185; y = 0.49 },
         @{ object = 3; x = 0.171; y = 0.59 },
+        @{ object = 4; x = -0.245; y = 0.65 },
         @{ object = 4; x = -0.137; y = 0.67 },
+        @{ object = 4; x = -0.068; y = 0.68 },
         @{ object = 5; x = -0.192; y = 0.253 }
     )) {
-        [AboutSceneWindow]::ClickScreen($Banner, ($rect.Left + [int]($width/2 + $height*$target.x)), ($rect.Top + [int]($height*$target.y)))
-        [void](Wait-Scene { (Read-Scene $Banner 4) -eq $target.object } "Object $($target.object) was not selected.")
+        Click-ScenePoint $Banner $target.x $target.y $target.object
     }
     [void](Wait-Scene { (Read-Scene $Banner 3) -eq 1 } 'Click on the star did not show the greeting.' 15000)
 }
@@ -343,7 +339,18 @@ function Measure-Scene($Process, [IntPtr]$Window, [string]$Mode) {
     }
 }
 
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+if ($Evidence) {
+    $Evidence = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Evidence)
+    $localOutput = (Join-Path $repo 'out') + [IO.Path]::DirectorySeparatorChar
+    Assert-Scene ($Evidence.StartsWith($localOutput, [StringComparison]::OrdinalIgnoreCase)) 'Use the local out directory for visual test evidence.'
+    Assert-Scene ($env:GITHUB_ACTIONS -ne 'true') 'Visual test evidence is disabled in CI.'
+}
+$previousFailureArtifacts = $env:FBE_RUNTIME_FAILURE_ARTIFACTS
+$privateOutput = if ($env:GITHUB_ACTIONS -eq 'true') { $env:RUNNER_TEMP } else { Join-Path $repo 'out/tests' }
+Assert-Scene (![string]::IsNullOrWhiteSpace($privateOutput)) 'Private runtime output directory is unavailable.'
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'about-scenes' -AbandonedRuntimeSweepDone
+$env:FBE_RUNTIME_FAILURE_ARTIFACTS = Join-Path $privateOutput 'about-scenes-private'
 $passed = $false
 $process = $null
 $reports = [Collections.Generic.List[object]]::new()
@@ -368,10 +375,9 @@ try {
     [void][AboutSceneWindow]::SetForegroundWindow($about)
     Assert-Scene ((Read-Scene $banner) -eq 1) 'Classic mode expected on November 30.'
     [void](Wait-Scene { (Read-Scene $banner 1) -gt 3 } 'Classic scene did not present.')
-    $normalTitle = Wait-Scene {
-        $caption = [AboutSceneWindow]::Caption($about)
-        if ($caption -match ' — [1-9]\d* FPS$') { $caption -replace ' — \d+ FPS$', '' }
-    } 'The About title did not show a measured FPS value.'
+    $normalTitle = [AboutSceneWindow]::Caption($about)
+    Start-Sleep -Milliseconds 1150
+    Assert-Scene ($normalTitle -notmatch ' FPS$' -and [AboutSceneWindow]::Caption($about) -ceq $normalTitle) 'Normal About displayed FPS.'
     $initialAbout = [AboutSceneWindow]::ScreenClient($about)
     $initialBanner = [AboutSceneWindow]::ScreenClient($banner)
     Save-Scene $banner 'classic-normal'
@@ -386,7 +392,7 @@ try {
     [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 810, 605, 0x14)
     Start-Sleep -Milliseconds 250
     Save-Scene $banner 'classic-expanded'
-    $reports.Add((Measure-Scene $process $banner 'classic-expanded'))
+    if ($Evidence -and !$Quick) { $reports.Add((Measure-Scene $process $banner 'classic-expanded')) }
     Send-Key $banner ([int][char]'W')
     Start-Sleep -Milliseconds 120
     Save-Scene $banner 'classic-wireframe'
@@ -399,6 +405,7 @@ try {
 
     Send-Key $banner ([int][char]'N')
     Assert-Scene ((Read-Scene $banner) -eq 2) 'N did not open the winter scene.'
+    [void](Wait-Scene { [AboutSceneWindow]::Caption($about) -match ' — [1-9]\d* FPS$' } 'Expanded winter did not show measured FPS.')
     [void][AboutSceneWindow]::Send($banner, 0x0201, 1, [AboutSceneWindow]::XY(35, 40))
     [void][AboutSceneWindow]::Send($banner, 0x0200, 0x000D, [AboutSceneWindow]::XY(-30, 75))
     [void][AboutSceneWindow]::Send($banner, 0x0202, 0, [AboutSceneWindow]::XY(-30, 75))
@@ -406,7 +413,7 @@ try {
     Send-Key $banner 0x24
     Start-Sleep -Milliseconds 500
     Save-Scene $banner 'winter-front'
-    $reports.Add((Measure-Scene $process $banner 'winter-expanded'))
+    if ($Evidence -and !$Quick) { $reports.Add((Measure-Scene $process $banner 'winter-expanded')) }
     Send-Key $banner ([int][char]'I')
     Start-Sleep -Milliseconds 550
     Save-Scene $banner 'winter-help'
@@ -416,7 +423,11 @@ try {
         Send-Key $banner 0x27 $view[1]
         Start-Sleep -Milliseconds 100
         Save-Scene $banner $view[0]
+        if ($view[0] -eq 'winter-side') { Click-ScenePoint $banner -0.181 0.578 3 }
     }
+    # From behind, the book projects onto the snowman. Only the latter is visible.
+    Click-ScenePoint $banner -0.162 0.459 2
+    Click-ScenePoint $banner 0.197 0.493 1
     Send-Key $banner 0x26 18
     Start-Sleep -Milliseconds 100
     Save-Scene $banner 'winter-top-angle'
@@ -428,6 +439,15 @@ try {
         Move-SceneCamera $banner 28 -21 5
         Save-Scene $banner 'winter-logo-gifts-close'
     }
+    Move-SceneCamera $banner 160 -90 24
+    Send-Key $banner 0x28 20
+    for ($turn = 0; $turn -lt 4; ++$turn) {
+        $beforeTurn = Read-Scene $banner 1
+        Send-Key $banner 0x27 45
+        [void](Wait-Scene { (Read-Scene $banner 1) -gt $beforeTurn } 'Close orbit did not present.')
+    }
+    Click-ScenePoint $banner 0.105 0.58 4
+    Save-Scene $banner 'winter-low-close'
     Send-Key $banner 0x24
     Send-Key $banner ([int][char]'H')
     Send-Key $banner ([int][char]'H')
@@ -442,6 +462,7 @@ try {
 
     Start-Sleep -Milliseconds 100
     Save-Scene $banner 'winter-before-click'
+    Click-ScenePoint $banner 0 0.08 0
     Test-WinterObjectClicks $banner
     Save-Scene $banner 'winter-greeting'
     if ($Evidence -and -not $SkipAnimationCapture) {
@@ -461,7 +482,12 @@ try {
     [void][AboutSceneWindow]::ShowWindow($about, 9)
     [void](Wait-Scene { (Read-Scene $banner 1) -gt $frames } 'Scene did not resume after restore.')
     [void](Wait-Scene { [AboutSceneWindow]::Caption($about) -match ' — [1-9]\d* FPS$' } 'FPS did not resume after restore.')
+    $blankPoint = [AboutSceneWindow]::XY(8, 8)
+    [void][AboutSceneWindow]::Send($banner, 0x0201, 1, $blankPoint)
+    [void][AboutSceneWindow]::Send($banner, 0x0202, 0, $blankPoint)
+    Assert-Scene ((Read-Scene $banner 5) -eq 1) 'The first half of a double click did not start its timer.'
     Double-ClickScene $banner
+    Assert-Scene ((Read-Scene $banner 5) -eq 0) 'A double click did not cancel its single click.'
     [void](Wait-Scene { [AboutSceneWindow]::IsWindowVisible($ok) } 'Original About controls did not return.')
     Start-Sleep -Milliseconds 140
     $restoredAbout = [AboutSceneWindow]::ScreenClient($about)
@@ -472,7 +498,7 @@ try {
         ($initialBanner | ConvertTo-Json -Compress), ($restoredBanner | ConvertTo-Json -Compress))
     Save-Scene $banner 'winter-normal'
     Save-Scene $about 'winter-about'
-    Assert-Scene (([AboutSceneWindow]::Caption($about) -replace ' — \d+ FPS$', '') -ceq $normalTitle) 'About did not restore its original caption.'
+    Assert-Scene ([AboutSceneWindow]::Caption($about) -ceq $normalTitle) 'About did not restore its exact original caption.'
     Send-Key $banner ([int][char]'N')
     Assert-Scene ((Read-Scene $banner) -eq 1) 'N did not return to classic.'
     Close-Scene $about
@@ -482,7 +508,7 @@ try {
     $gdiBeforeWarmup = [AboutSceneWindow]::GetGuiResources($process.Handle, 0)
     # Font, WGL and the main editor can allocate lazy caches on early opens.
     # Record that initial change separately, then measure the requested cycles.
-    $warmupCycles = 10
+    $warmupCycles = if ($Quick) { 0 } else { 10 }
     for ($i = -$warmupCycles; $i -lt $Cycles; ++$i) {
         $about = Open-Scene $process $frame
         $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
@@ -534,6 +560,7 @@ try {
         @{ date = '2026-12-20'; fail = ''; expected = 2; theme = 1 },
         @{ date = '2026-12-20'; fail = ''; expected = 2; theme = 2 }
     )
+    if ($Quick) { $cases = @($cases | Where-Object fail -in 'context', 'software') }
     $resourceFixture = Join-Path $isolation.Runtime 'FBE-resource-fixture.exe'
     foreach ($case in $cases) {
         $path = $isolation.Exe
@@ -561,11 +588,11 @@ try {
             }
             if ($case.fail -eq 'software') {
                 Assert-Scene ((Read-Scene $banner 6) -eq 1) 'The software pixel format was not used.'
-                if ($Evidence) { $reports.Add((Measure-Scene $process $banner 'winter-software-normal')) }
+                if ($Evidence -and !$Quick) { $reports.Add((Measure-Scene $process $banner 'winter-software-normal')) }
                 Double-ClickScene $banner
                 [void](Wait-Scene { -not [AboutSceneWindow]::IsWindowVisible([AboutSceneWindow]::GetDlgItem($about, 1)) } 'Software scene did not expand.')
                 [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 810, 605, 0x14)
-                if ($Evidence) { $reports.Add((Measure-Scene $process $banner 'winter-software-expanded')) }
+                if ($Evidence -and !$Quick) { $reports.Add((Measure-Scene $process $banner 'winter-software-expanded')) }
                 Send-Key $banner 0x24
                 Test-WinterObjectClicks $banner
                 Save-Scene $banner 'winter-software-greeting'
@@ -595,5 +622,6 @@ try {
         if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
         $process.Dispose()
     }
-    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
+    try { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed }
+    finally { $env:FBE_RUNTIME_FAILURE_ARTIFACTS = $previousFailureArtifacts }
 }

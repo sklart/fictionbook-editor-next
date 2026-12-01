@@ -243,6 +243,9 @@ jobs:
           ./tools/build/Initialize-CiUtf8.ps1
           ./tools/tests/test-vsdev-environment-long-path.ps1
           ./tools/tests/test-cmake-build-tree-fingerprint.ps1
+      - name: Check About dialog rendering math
+        shell: pwsh
+        run: ./tools/tests/test-about-scene-math.ps1
       - name: Summarize validation
         if: always()
         shell: pwsh
@@ -318,6 +321,16 @@ jobs:
           ./tools/build/Initialize-CiUtf8.ps1
           ./tools/tests/test-fbe-fb2-operations-runtime.ps1 -FbeExe out/Release/FBE.exe
           ./tools/tests/test-fbe-fb2-file-icons-runtime.ps1 -FbeExe out/Release/FBE.exe
+      - name: Check About dialog runtime
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          $privateLog = Join-Path $env:RUNNER_TEMP 'about-dialog-runtime.log'
+          try {
+            ./tools/tests/test-about-scenes-runtime.ps1 -FbeExe out/Release/FBE.exe -Quick -Cycles 3 -SkipAnimationCapture *> $privateLog
+          } catch {
+            throw 'About dialog runtime check failed.'
+          }
       - name: Verify generated MIDL comments and restore the clean source for P0
         shell: pwsh
         run: |

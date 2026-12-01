@@ -441,9 +441,27 @@ void AboutScene::WinterScene::SetCamera(int width, int height) const
 	gluPerspective(fov, aspect, 0.2, 70);
 	glMatrixMode(GL_MODELVIEW);
 	glLoadIdentity();
-	const float horizontal = distance*fit*std::cos(pitch*Radians);
+	const float rise = std::sin(pitch*Radians), run = std::cos(pitch*Radians);
+	float safeDistance = distance*fit;
+	// Swept orbit about the current target. The padded cylinders include the
+	// near plane, the full rotation of the logo and the animated model parts.
+	constexpr float clearance = 0.26f;
+	constexpr float obstacles[][4] = {
+		{TreeX, TreeZ, 1.16f, 3.03f},
+		{SnowmanX, SnowmanZ, 0.72f, 1.82f},
+		{LogoX, LogoZ, 0.79f, LogoY + 0.79f},
+		{GiftX - 0.18f, GiftZ, 1.10f, 1.05f},
+		{0.0f, 0.0f, 3.45f, 1.36f}, // Snow island and surrounding spruces.
+	};
+	for (const auto& obstacle : obstacles)
+	{
+		const float reach = std::hypot(obstacle[0] - targetX, obstacle[1] - targetZ) + obstacle[2];
+		safeDistance = ClearOrbitDistance(safeDistance, targetY, rise, run,
+			reach + clearance, obstacle[3] + clearance);
+	}
+	const float horizontal = safeDistance*run;
 	gluLookAt(targetX + horizontal*std::sin(yaw*Radians),
-		targetY + distance*fit*std::sin(pitch*Radians),
+		targetY + safeDistance*rise,
 		targetZ + horizontal*std::cos(yaw*Radians), targetX, targetY, targetZ, 0, 1, 0);
 }
 
@@ -480,8 +498,27 @@ void AboutScene::WinterScene::DrawBackdrop(int width, int height) const
 	glEnable(GL_DEPTH_TEST);
 }
 
-void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height) const
+struct AboutScene::WinterScene::PickPixel
 {
+	int x, y;
+	GLfloat closest = 1.0f;
+	Object object = None;
+
+	void Sample(Object candidate)
+	{
+		GLfloat depth = 1.0f;
+		glReadPixels(x, y, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
+		if (depth < closest)
+		{
+			closest = depth;
+			object = candidate;
+		}
+	}
+};
+
+void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height, PickPixel* pick) const
+{
+	const auto sample = [pick](Object object) { if (pick) pick->Sample(object); };
 	const GLfloat mainLight[] = {-3, 5, 6, 1};
 	const GLfloat fillLight[] = {4, 3, -5, 1};
 	const GLfloat ambient[] = {0.35f, 0.40f, 0.50f, 1};
@@ -512,18 +549,22 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height) cons
 	glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, black);
 	glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 28);
 	glCallList(landscape);
+	sample(None);
 
-	glDisable(GL_LIGHTING);
-	glEnable(GL_BLEND);
-	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-	glDepthMask(GL_FALSE);
-	ContactShade(TreeX, TreeZ, 0.91f, 0.74f);
-	ContactShade(SnowmanX, SnowmanZ, 0.53f, 0.43f);
-	ContactShade(GiftX, GiftZ, 0.52f, 0.45f);
-	ContactShade(LogoX, LogoZ, 0.69f * 0.70f * 0.80f, 0.44f * 0.70f * 0.80f);
-	glDepthMask(GL_TRUE);
-	glDisable(GL_BLEND);
-	glEnable(GL_LIGHTING);
+	if (!pick)
+	{
+		glDisable(GL_LIGHTING);
+		glEnable(GL_BLEND);
+		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+		glDepthMask(GL_FALSE);
+		ContactShade(TreeX, TreeZ, 0.91f, 0.74f);
+		ContactShade(SnowmanX, SnowmanZ, 0.53f, 0.43f);
+		ContactShade(GiftX, GiftZ, 0.52f, 0.45f);
+		ContactShade(LogoX, LogoZ, 0.69f * 0.70f * 0.80f, 0.44f * 0.70f * 0.80f);
+		glDepthMask(GL_TRUE);
+		glDisable(GL_BLEND);
+		glEnable(GL_LIGHTING);
+	}
 	const float pulse = 0.5f + 0.5f*std::sin((lights == 2 ? 3.7f : 1.9f)*clock);
 	const float festive = season == Season::Winter ? 0.78f : 1.0f;
 	const float intensity = show > 1.2f ? 0.74f + 0.24f*pulse : festive *
@@ -532,8 +573,9 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height) cons
 	glTranslatef(TreeX, Ground, TreeZ);
 	glScalef(TreeScale, TreeScale, TreeScale);
 	tree.Draw(0, intensity);
+	sample(Tree);
 	const unsigned glowMode = show > 1.2f ? 1u : lights;
-	tree.DrawLights(glowMode == 0 ? 0.65f*intensity : 1.0f, clock, glowMode, width, height);
+	if (!pick) tree.DrawLights(glowMode == 0 ? 0.65f*intensity : 1.0f, clock, glowMode, width, height);
 	glPopMatrix();
 
 	const float nod = 7.0f + std::sin(1.8f*clock)*3.3f + std::sin(react*9.0f)*react*11.0f;
@@ -542,12 +584,14 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height) cons
 	glRotatef(-13, 0, 1, 0);
 	snowman.Draw(std::sin(clock*2.7f)*2.1f + react*3.0f, 0.0f, nod,
 		-4.0f*std::sin(page*Pi) - std::sin(react*Pi)*2.0f);
+	sample(Snowman);
 	glTranslatef(0.02f, 0.905f, 0.450f);
 	glRotatef(24, 1, 0, 0);
 	glRotatef(180, 0, 1, 0);
 	glScalef(1.48f, 1.48f, 1.48f);
 	book.Draw();
 	TurningPage(page);
+	sample(Book);
 	glPopMatrix();
 
 	glPushMatrix();
@@ -564,6 +608,7 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height) cons
 	glRotatef(52,0,1,0);
 	glCallList(gift);
 	glPopMatrix();
+	sample(Gift);
 
 	glPushMatrix();
 	glTranslatef(TreeX, StarY, TreeZ);
@@ -572,6 +617,7 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height) cons
 	glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, starlight);
 	glCallList(topper);
 	glPopMatrix();
+	sample(Star);
 
 	glDisable(GL_COLOR_MATERIAL);
 	glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, black);
@@ -585,6 +631,7 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height) cons
 	glRotatef(10,0,0,1);
 	glCallList(logo);
 	glPopMatrix();
+	sample(None);
 }
 
 void AboutScene::WinterScene::DrawSnow() const
@@ -659,7 +706,7 @@ void AboutScene::WinterScene::DrawSnow() const
 	glDepthMask(GL_TRUE);
 }
 
-void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float seconds)
+void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float seconds, int pickX, int pickY)
 {
 	idle += seconds;
 	clock += seconds;
@@ -679,6 +726,22 @@ void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float sec
 
 	glPushAttrib(GL_ALL_ATTRIB_BITS);
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
+	if (pickX >= 0 && pickY >= 0 && pickX < width && pickY < height)
+	{
+		// Render the same opaque and alpha-tested geometry into one depth pixel.
+		// Landscape and logo participate in occlusion. Glows and snow do not.
+		PickPixel pick{pickX, height - 1 - pickY};
+		glPushAttrib(GL_ALL_ATTRIB_BITS);
+		glEnable(GL_SCISSOR_TEST);
+		glScissor(pick.x, pick.y, 1, 1);
+		glDepthMask(GL_TRUE);
+		glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+		glClear(GL_DEPTH_BUFFER_BIT);
+		SetCamera(width, height);
+		DrawWorld(logo, width, height, &pick);
+		glPopAttrib();
+		Click(pick.object);
+	}
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	DrawBackdrop(width, height);
 	SetCamera(width, height);
@@ -687,49 +750,10 @@ void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float sec
 	glPopAttrib();
 }
 
-AboutScene::WinterScene::Object AboutScene::WinterScene::ObjectAt(double x, double y, double z) const
-{
-	const double treeX = x - TreeX, treeZ = z - TreeZ;
-	if (std::abs(treeX) < 0.25 * StarScale && std::abs(treeZ) < 0.16 * StarScale &&
-		std::abs(y - StarY) < 0.24 * StarScale)
-		return Star;
-
-	const double snowX = x - SnowmanX, snowZ = z - SnowmanZ;
-	const double localX = 0.97437*snowX + 0.22495*snowZ;
-	const double localZ = -0.22495*snowX + 0.97437*snowZ;
-	const double localY = y - Ground;
-	if (std::abs(localX - 0.02) < 0.24 && std::abs(localZ - 0.45) < 0.184 &&
-		localY > 0.82 && localY < 1.17)
-		return Book;
-	if (std::abs(localX) < 0.44 && localZ > -0.45 && localZ < 0.60 && localY > 0.005 && localY < 1.64)
-		return Snowman;
-
-	if (x > -1.82 && x < -0.10 && z > 0.62 && z < 1.48 && y > 0.115 && y < 0.98)
-		return Gift;
-	const double treeRadius = 0.93 - 0.29*(y - Ground);
-	if (y > 0.115 && y < 2.66 && treeX*treeX + treeZ*treeZ < treeRadius*treeRadius)
-		return Tree;
-	return None;
-}
-
-void AboutScene::WinterScene::Click(int x, int y, int width, int height)
+void AboutScene::WinterScene::Click(Object object)
 {
 	idle = 0;
-	lastPicked = None;
-	if (x < 0 || y < 0 || x >= width || y >= height) return;
-	// Use the nearest visible fragment, including the alpha cutout in the tree.
-	// Particles and the soft contact shadows do not write depth.
-	const int bottomY = height - 1 - y;
-	GLfloat depth = 1.0f;
-	glReadPixels(x, bottomY, 1, 1, GL_DEPTH_COMPONENT, GL_FLOAT, &depth);
-	if (depth >= 1.0f) return;
-	GLdouble projection[16], view[16], worldX = 0, worldY = 0, worldZ = 0;
-	const GLint viewport[] = {0, 0, width, height};
-	glGetDoublev(GL_PROJECTION_MATRIX, projection);
-	glGetDoublev(GL_MODELVIEW_MATRIX, view);
-	if (!gluUnProject(x + 0.5, bottomY + 0.5, depth, view, projection, viewport,
-		&worldX, &worldY, &worldZ)) return;
-	lastPicked = ObjectAt(worldX, worldY, worldZ);
+	lastPicked = object;
 	switch (lastPicked)
 	{
 	case Tree: lights = (lights + 1) % 3; break;

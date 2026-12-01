@@ -490,7 +490,7 @@ void CGLLogoView::PresentSoftwareFrame(int width, int height, int sceneWidth, in
 
 void CGLLogoView::DrawWinterFrame(int width, int height, float seconds)
 {
-	// Picking reads the default framebuffer's depth, so render that frame directly.
+	// The click pass uses the default framebuffer, including on OpenGL 1.1.
 	if (!m_softwareRenderer && !m_pick && m_winterScene.DrawAntialiased(width, height, logo, seconds)) return;
 	int sceneWidth = width;
 	int sceneHeight = height;
@@ -505,18 +505,18 @@ void CGLLogoView::DrawWinterFrame(int width, int height, float seconds)
 		}
 	}
 	glViewport(0, 0, sceneWidth, sceneHeight);
-	m_winterScene.Draw(sceneWidth, sceneHeight, logo, seconds);
-	if (m_pick)
+	int pickX = -1, pickY = -1;
+	if (m_pick && m_click.x >= 0 && m_click.x < width && m_click.y >= 0 && m_click.y < height)
 	{
-		const bool inside = m_click.x >= 0 && m_click.x < width && m_click.y >= 0 && m_click.y < height;
 		const auto scenePixel = [](int coordinate, int srcSize, int dstSize)
 		{
 			return static_cast<int>((2LL * coordinate + 1) * dstSize / (2LL * srcSize));
 		};
-		m_winterScene.Click(inside ? scenePixel(m_click.x, width, sceneWidth) : -1,
-			inside ? scenePixel(m_click.y, height, sceneHeight) : -1, sceneWidth, sceneHeight);
-		m_pick = false;
+		pickX = scenePixel(m_click.x, width, sceneWidth);
+		pickY = scenePixel(m_click.y, height, sceneHeight);
 	}
+	m_pick = false;
+	m_winterScene.Draw(sceneWidth, sceneHeight, logo, seconds, pickX, pickY);
 	if (sceneWidth != width || sceneHeight != height)
 		PresentSoftwareFrame(width, height, sceneWidth, sceneHeight);
 }
@@ -903,6 +903,7 @@ LRESULT CGLLogoView::OnTimer(UINT, WPARAM id, LPARAM, BOOL& handled)
 	{
 		CancelClick();
 		m_pick = true;
+		RenderFrame();
 	}
 	else if (id == m_Timer && m_Timer) RenderFrame(true);
 	else handled = FALSE;
@@ -919,7 +920,7 @@ LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM, BOOL&)
 	case 2: return m_interval;
 	case 3: return m_winter && m_winterScene.GreetingOpacity() > 0.9f;
 	case 4: return m_winter ? m_winterScene.LastPicked() : 0;
-	case 5: return m_clickTimer != 0;
+	case 5: return m_clickTimer != 0 || m_pick;
 	case 6: return m_softwareRenderer;
 	case 7: return m_frontCopy;
 	default: return 0;
