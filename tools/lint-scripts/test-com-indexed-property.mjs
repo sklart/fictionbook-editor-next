@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { ESLint } from "eslint";
 import path from "node:path";
-import { isNoteCreationPath, normalizeComIndexedProperty } from "./com-indexed-property.mjs";
+import { isNoteCreationPath, needsComIndexedPropertyNormalization, normalizeComIndexedProperty } from "./com-indexed-property.mjs";
 
 const filePath = "runtime/Scripts/02_Примечания/02_Добавить примечание, введя его текст в окошке.js";
 const statement = 'if (addSnoska && strConst3=="") window.external.inflateBlock(newSection.lastChild)=true;';
@@ -27,4 +27,10 @@ for (const invalid of [
     "A similar or malformed statement must not be normalized.");
   assert.ok((await lint(candidate)).fatalErrorCount > 0, "ESLint must still reject the invalid statement.");
 }
+const renumberingPath = "runtime/Scripts/02_Примечания/44_Исправить нумерацию сносок (примечаний).js";
+const renumberingStatement = "  window.external.inflateBlock(emptyP) = true;";
+assert.ok(needsComIndexedPropertyNormalization(renumberingPath));
+assert.equal(normalizeComIndexedProperty(renumberingPath, renumberingStatement), "  window.external.inflateBlock(emptyP);");
+assert.equal(normalizeComIndexedProperty(renumberingPath, statement), statement);
+assert.equal(normalizeComIndexedProperty(filePath, renumberingStatement), renumberingStatement);
 console.log("COM indexed-property lint normalization regression passed.");
