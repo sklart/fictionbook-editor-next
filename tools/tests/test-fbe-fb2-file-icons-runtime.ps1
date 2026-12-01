@@ -17,9 +17,9 @@ foreach($name in 'Merge', 'Split') {
         if($data[$entry] -ne $data[$entry + 1] -or [BitConverter]::ToUInt16($data, $entry + 6) -ne 32) {
             throw "Expected a square, 32-bit frame in $path"
         }
-        $data[$entry]
+        if($data[$entry] -eq 0) { 256 } else { $data[$entry] }
     })
-    foreach($size in 16, 20, 24, 32, 48) {
+    foreach($size in 16, 20, 24, 32, 40, 48, 64, 256) {
         if($size -notin $sizes) { throw "Missing ${size}px frame in $path" }
     }
 }
