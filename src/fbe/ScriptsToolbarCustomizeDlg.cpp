@@ -84,6 +84,7 @@ LRESULT CScriptsToolbarCustomizeDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 {
 	::SetProp(m_hWnd, kSkipSystemDialogLocalizationProperty, reinterpret_cast<HANDLE>(1));
 	if(CMessageLoop* loop = _Module.GetMessageLoop()) { loop->AddMessageFilter(this); m_messageFilterRegistered = true; }
+	m_scriptImages = reinterpret_cast<HIMAGELIST>(::SendMessage(m_toolbar, TB_GETIMAGELIST, 0, 0));
 	UpdateMetrics();
 	FbeApplyRuntimeDialogLocalization(m_hWnd, IDD);
 	if(!m_caption.IsEmpty()) SetWindowText(m_caption);
@@ -93,7 +94,6 @@ LRESULT CScriptsToolbarCustomizeDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	// Apply the same native listbox/scrollbar/client-edge treatment as the
 	// rest of the FBE-owned dialogs.  Light and High Contrast stay system-led.
 	ThemeManager::ApplyToWindow(m_hWnd);
-	m_scriptImages = reinterpret_cast<HIMAGELIST>(::SendMessage(m_toolbar, TB_GETIMAGELIST, 0, 0));
 	for(size_t index = 0; index < m_panels.size(); ++index) m_panelList.AddString(m_panels[index].name);
 	if(m_panelList.GetCount() == 0) m_panelList.AddString(FbeLoadRuntimeStringByKey(L"fbe.scripts_toolbar_customize.main", L"Scripts"));
 	if(!m_showPanelSelector) {
@@ -271,9 +271,17 @@ void CScriptsToolbarCustomizeDlg::PopulateAvailable(const std::vector<DWORD_PTR>
 void CScriptsToolbarCustomizeDlg::UpdateAvailableRowHeights()
 {
 	if(!::IsWindow(m_availableList)) return;
-	const int normal = Scale(m_showPanelSelector ? (std::max)(28, m_settings.GetScriptIconSize() + 8) : 28);
+	const int normal = RowHeight();
 	for(int row = 0; row < m_availableList.GetCount(); ++row)
 		::SendMessage(m_availableList, LB_SETITEMHEIGHT, row, m_availableList.GetItemData(row) == kGroupHeaderItem ? Scale(18) : normal);
+}
+
+int CScriptsToolbarCustomizeDlg::RowHeight() const
+{
+	int iconWidth = 0, iconHeight = 0;
+	if(!m_scriptImages || !::ImageList_GetIconSize(m_scriptImages, &iconWidth, &iconHeight))
+		iconHeight = Scale(m_showPanelSelector ? m_settings.GetScriptIconSize() : m_settings.GetMainToolbarIconSize());
+	return (std::max)(Scale(28), iconHeight + Scale(8));
 }
 
 void CScriptsToolbarCustomizeDlg::ClearHeaderSelection()
@@ -575,11 +583,7 @@ void CScriptsToolbarCustomizeDlg::UpdateMetrics()
 		IDC_SCRIPTS_TOOLBAR_CURRENT_LABEL, IDC_SCRIPTS_TOOLBAR_AVAILABLE, IDC_SCRIPTS_TOOLBAR_CURRENT, IDC_SCRIPTS_TOOLBAR_ADD,
 		IDC_SCRIPTS_TOOLBAR_REMOVE, IDC_SCRIPTS_TOOLBAR_UP, IDC_SCRIPTS_TOOLBAR_DOWN, IDC_SCRIPTS_TOOLBAR_RESET, IDCANCEL };
 	for(int i = 0; i < _countof(controls); ++i) ::SendMessage(GetDlgItem(controls[i]), WM_SETFONT, font, TRUE);
-	if(m_showPanelSelector) {
-		const int rowHeight = Scale((std::max)(28, m_settings.GetScriptIconSize() + 8));
-		::SendMessage(GetDlgItem(IDC_SCRIPTS_TOOLBAR_AVAILABLE), LB_SETITEMHEIGHT, 0, rowHeight);
-		::SendMessage(GetDlgItem(IDC_SCRIPTS_TOOLBAR_CURRENT), LB_SETITEMHEIGHT, 0, rowHeight);
-	}
+	::SendMessage(GetDlgItem(IDC_SCRIPTS_TOOLBAR_CURRENT), LB_SETITEMHEIGHT, 0, RowHeight());
 	UpdateAvailableRowHeights();
 	m_minimumSize = CSize(Scale(560), Scale(330));
 }
@@ -892,7 +896,7 @@ void CScriptsToolbarCustomizeDlg::FocusSearch()
 	::SetFocus(search); ::SendMessage(search, EM_SETSEL, 0, -1);
 }
 LRESULT CScriptsToolbarCustomizeDlg::OnDrawItem(UINT, WPARAM, LPARAM lParam, BOOL&) { DrawListItem(*reinterpret_cast<DRAWITEMSTRUCT*>(lParam)); return TRUE; }
-LRESULT CScriptsToolbarCustomizeDlg::OnMeasureItem(UINT, WPARAM, LPARAM lParam, BOOL&) { reinterpret_cast<MEASUREITEMSTRUCT*>(lParam)->itemHeight = Scale(m_showPanelSelector ? (std::max)(28, m_settings.GetScriptIconSize() + 8) : 28); return TRUE; }
+LRESULT CScriptsToolbarCustomizeDlg::OnMeasureItem(UINT, WPARAM, LPARAM lParam, BOOL&) { reinterpret_cast<MEASUREITEMSTRUCT*>(lParam)->itemHeight = RowHeight(); return TRUE; }
 LRESULT CScriptsToolbarCustomizeDlg::OnWindowClose(UINT, WPARAM, LPARAM, BOOL&) { if(m_ctrlFSmoke) { ::KillTimer(m_hWnd, kCtrlFSmokeTimer); g_ctrlFSmoke.defaultInvoked = m_ctrlFSmokeDefaultInvoked ? 1 : 0; } UnregisterMessageFilter(); if(m_ctrlFSmoke) g_ctrlFSmoke.filterUnregistered = !m_messageFilterRegistered ? 1 : 0; ::RemoveProp(m_hWnd, kSkipSystemDialogLocalizationProperty); SavePlacement(); EndDialog(IDCANCEL); return 0; }
 LRESULT CScriptsToolbarCustomizeDlg::OnDpiChanged(UINT, WPARAM, LPARAM lParam, BOOL&)
 {
@@ -913,11 +917,11 @@ LRESULT CScriptsToolbarCustomizeDlg::OnTimer(UINT, WPARAM timer, LPARAM, BOOL&)
 void CScriptsToolbarCustomizeDlg::RunCtrlFSmokePhase()
 {
 	int width = 0, height = 0;
-	const int rowHeight = Scale(m_showPanelSelector ? (std::max)(28, m_settings.GetScriptIconSize() + 8) : 28);
+	const int rowHeight = RowHeight();
 	if(m_availableList.GetCount() > 0 && m_availableList.GetItemData(0) != kGroupHeaderItem)
 		g_ctrlFSmoke.iconRowsFit = ::ImageList_GetIconSize(m_scriptImages, &width, &height) &&
 			::SendMessage(GetDlgItem(IDC_SCRIPTS_TOOLBAR_AVAILABLE), LB_GETITEMHEIGHT, 0, 0) == rowHeight &&
-			::SendMessage(GetDlgItem(IDC_SCRIPTS_TOOLBAR_CURRENT), LB_GETITEMHEIGHT, 0, 0) == rowHeight && rowHeight >= height + Scale(4);
+			::SendMessage(GetDlgItem(IDC_SCRIPTS_TOOLBAR_CURRENT), LB_GETITEMHEIGHT, 0, 0) == rowHeight && rowHeight >= height + Scale(8);
 	const UINT controls[] = { IDC_SCRIPTS_TOOLBAR_RESET, IDC_SCRIPTS_TOOLBAR_PANEL, IDCANCEL, IDC_SCRIPTS_TOOLBAR_ADD, IDC_SCRIPTS_TOOLBAR_REMOVE };
 	const int controlCount = _countof(controls);
 	if((m_ctrlFSmokePhase & 1) == 0)

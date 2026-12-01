@@ -111,6 +111,7 @@ private:
 
 	void PopulateAvailable(const std::vector<DWORD_PTR>* selection = NULL, bool redraw = true);
 	void UpdateAvailableRowHeights();
+	int RowHeight() const;
 	void ClearHeaderSelection();
 	void PopulateCurrent(const std::vector<DWORD_PTR>* selection = NULL, bool redraw = true, bool eraseBackground = true);
 	void RefreshLists(const std::vector<DWORD_PTR>* availableSelection = NULL, const std::vector<DWORD_PTR>* currentSelection = NULL);

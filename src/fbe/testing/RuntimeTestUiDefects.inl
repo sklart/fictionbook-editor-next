@@ -95,6 +95,26 @@ if(IsFbeTestScenario(L"fb2-file-icons-runtime") || IsFbeTestScenario(L"fb2-file-
         for(int i = 0; i < 12; ++i) rebuilt = graphics(i % 2 ? 96 : 192) && rebuilt;
         const DWORD after = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
         check("gdi_rebuild", rebuilt && before && after && after <= before + 2);
+        _Settings.SetMainToolbarIconSize(32);
+        const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+        const bool largeIcons = RebuildCommandToolbarImages(dpi);
+        ScriptsToolbarTarget target = {};
+        target.toolbar = m_CmdToolbar;
+        target.items = layout;
+        ScriptsToolbarCommand splitCommand = {};
+        splitCommand.command = ID_FILE_SPLIT_FB2;
+        splitCommand.name = GetRuntimeToolbarToolTipText(split);
+        CScriptsToolbarCustomizeDlg customize(m_CmdToolbar, {splitCommand}, defaults, _Settings, {target},
+            [](const CString&, const std::vector<PortableToolbarItem>&) { return true; }, false, CString());
+        bool spacedRows = false;
+        if(largeIcons && customize.Create(m_hWnd)) {
+            const int expected = UiMetrics::ScaleForDpi(32, dpi) +
+                UiMetrics::ScaleForDpi(8, UiMetrics::DpiForWindow(customize));
+            const HWND list = customize.GetDlgItem(IDC_SCRIPTS_TOOLBAR_CURRENT);
+            spacedRows = ::SendMessageW(list, LB_GETITEMHEIGHT, 0, 0) == expected;
+            customize.DestroyWindow();
+        }
+        check("customize_command_icon_spacing", spacedRows);
         _Settings.SetMainToolbarIconSize(oldSize);
         ThemeManager::SetNamedPalette(original);
         check("restore_dpi", graphics(UiMetrics::DpiForWindow(m_hWnd)));
