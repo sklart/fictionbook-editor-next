@@ -146,6 +146,7 @@ using namespace _com_util;
 
 #define  UIS_WM_UPDATE_PROGRESS_UI	(WM_APP + 0x100)
 #define  WM_RESIZE_OPENGL_WINDOW	(WM_APP + 0x101)
+#define  WM_OPENGL_BANNER_FAILED	(WM_APP + 0x102)
 
 // scripting support
 #include <activscp.h>

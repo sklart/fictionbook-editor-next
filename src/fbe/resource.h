@@ -20,6 +20,11 @@
 #define IDS_HOTKEY_GROUP_FILE           109
 #define IDN_ED_TEXT                     110
 #define IDS_HOTKEY_EDIT_ADD_ANNOTATION  110
+#define IDR_ABOUT_WINTER_TREE           4900
+#define IDR_ABOUT_WINTER_SNOWMAN        4901
+#define IDR_ABOUT_WINTER_SACK           4902
+#define IDR_ABOUT_WINTER_BOOK           4903
+#define IDR_ABOUT_WINTER_TREE_LOD1      4904
 #define IDR_EXTRAICONS                  111
 #define IDI_FB2_QUALITY                 299
 #define IDI_SCRIPT_CARD                 16000

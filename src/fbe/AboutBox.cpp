@@ -4,6 +4,7 @@
 #include "AboutContributors.h"
 #include "RuntimeLocalization.h"
 #include "ThemeManager.h"
+#include "UiMetrics.h"
 #include "../common/DeploymentContext.h"
 #include "UpdateArtifact.h"
 #include "UpdateVersion.h"
@@ -303,6 +304,26 @@ namespace
 
 }
 
+LRESULT CTransparentBitmap::OnPaint(UINT, WPARAM, LPARAM, BOOL&)
+{
+	RECT rect{};
+	GetClientRect(&rect);
+	CPaintDC dc(m_hWnd);
+	dc.FillSolidRect(&rect, ThemeManager::WindowColor());
+
+	BITMAP source{};
+	CDC memory;
+	if (!m_bitmap || GetObjectW(m_bitmap, sizeof(source), &source) != sizeof(source) ||
+		!memory.CreateCompatibleDC(dc))
+		return 0;
+	const HBITMAP oldBitmap = memory.SelectBitmap(m_bitmap);
+	if (!oldBitmap) return 0;
+	dc.TransparentBlt(0, 0, rect.right, rect.bottom, memory, 0, 0,
+		source.bmWidth, source.bmHeight, m_transparentColor);
+	memory.SelectBitmap(oldBitmap);
+	return 0;
+}
+
 LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 {
 	// The dialog HWND is valid during WM_INITDIALOG; apply its DWM title bar
@@ -310,7 +331,8 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	ThemeManager::ApplyToWindow(m_hWnd);
 	m_bAllowResize = false;
 	FbeApplyRuntimeDialogLocalization(m_hWnd, IDD_ABOUTBOX);
-	SetWindowText(FbeLoadRuntimeString(IDS_ABOUT_WINDOW_CAPTION));
+	m_AboutCaption = FbeLoadRuntimeString(IDS_ABOUT_WINDOW_CAPTION);
+	SetWindowText(m_AboutCaption);
 	SetDlgItemText(IDC_STATIC_BUILD, FbeLoadRuntimeString(IDS_ABOUT_BUILD_LABEL));
 
 	SetIcon(LoadIcon(_Module.GetResourceInstance(),MAKEINTRESOURCE(IDR_MAINFRAME)));
@@ -331,22 +353,21 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_Contributors.SetWindowText(s);
 
 	// create OpenGL logo window
-	m_glLogo.SubclassWindow(GetDlgItem(IDC_AB_BANNER));
-	if (m_glLogo.OpenGLError())
+	if (!m_glLogo.SubclassWindow(GetDlgItem(IDC_AB_BANNER)) || m_glLogo.OpenGLError())
+		ShowStaticBanner();
+	else
 	{
-		m_glLogo.UnsubclassWindow(TRUE);
-		GetDlgItem(IDC_AB_BANNER).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_AB_STATIC_BANNER).ShowWindow(SW_SHOW);
+		GetDlgItem(IDC_AB_BANNER).ShowWindow(SW_SHOW);
+		SetFpsTracking(true);
 	}
-	else GetDlgItem(IDC_AB_BANNER).ShowWindow(SW_SHOW);
 
 	// setup automatic updates engine
 	m_UpdateButton = GetDlgItem(IDC_UPDATE);
 	m_UpdateButton.SetWindowText(FbeLoadRuntimeString(IDS_ABOUT_UPDATE_NOW));
-	m_UpdateButton.ShowWindow(SW_HIDE);
+	SetUpdateButtonVisible(false);
 	m_WhatsNewButton = GetDlgItem(IDC_WHATS_NEW);
 	m_WhatsNewButton.SetWindowText(FbeLoadRuntimeStringByKey(L"fbe.about.whats_new", L"What's new..."));
-	m_WhatsNewButton.ShowWindow(SW_HIDE);
+	SetWhatsNewButtonVisible(false);
 
 	m_AnimIdx = 0;
 	m_UpdatePict.SubclassWindow(GetDlgItem(IDC_PIC_UPDATE));
@@ -464,7 +485,7 @@ LRESULT CAboutDlg::OnUpdate(WORD, WORD /* unused: wID */, HWND, BOOL&)
 			ShellExecute(m_hWnd, L"open", GetPortableUpdateUrl(m_UpdateURL), NULL, NULL, SW_SHOWNORMAL);
 			return 0L;
 		}
-		m_UpdateButton.ShowWindow(SW_HIDE);
+		SetUpdateButtonVisible(false);
 		DeleteAllDownload();
 
 		SetDlgItemText(IDC_TEXT_STATUS, m_sConnecting);
@@ -803,8 +824,8 @@ void CAboutDlg::OnAfterDownloadFinish (FCHttpDownload* pTask)
 								availableVersion.GetString());
 							SetDlgItemText(IDC_TEXT_STATUS, newVersionStatus);
 							m_UpdatePict.SetBitmap(m_StatusBitmaps[1]);
-							m_UpdateButton.ShowWindow(SW_SHOW);
-							m_WhatsNewButton.ShowWindow(SW_SHOW);
+							SetUpdateButtonVisible(true);
+							SetWhatsNewButtonVisible(true);
 							AppendUpdateTrace(L"updateAvailable=1");
 							manifestHandled = true;
 						}
@@ -922,100 +943,231 @@ LRESULT CAboutDlg::OnGetMinMaxInfo(UINT, WPARAM, LPARAM lParam, BOOL&)
 	return TRUE;
 }
 
-LRESULT CAboutDlg::OnSize(UINT, WPARAM, LPARAM, BOOL&)
+LRESULT CAboutDlg::OnSize(UINT, WPARAM state, LPARAM, BOOL& handled)
 {
-	if (m_bAllowResize)
+	if (m_glLogo.IsWindow())
 	{
-		RECT rect;
-		GetClientRect(&rect);
-		m_glLogo.SetWindowPos(0, &rect, 0);
+		const bool animate = state != SIZE_MINIMIZED && m_glLogo.IsWindowVisible();
+		m_glLogo.SetAnimationVisible(animate);
+		SetFpsTracking(animate);
+		if (m_bAllowResize && state != SIZE_MINIMIZED)
+		{
+			RECT rect{};
+			GetClientRect(&rect);
+			m_glLogo.SetWindowPos(nullptr, &rect, SWP_NOZORDER | SWP_NOACTIVATE);
+		}
 	}
-	return FALSE;
+	handled = FALSE;
+	return 0;
+}
+
+void CAboutDlg::SetFpsTracking(bool active)
+{
+	if (active && !m_glLogo.OpenGLError())
+	{
+		if (m_fpsSampleTime || !SetTimer(SceneFpsTimer, 1000)) return;
+		m_fpsSampleFrames = m_glLogo.FramesPresented();
+		m_fpsSampleTime = GetTickCount64();
+	}
+	else if (m_fpsSampleTime)
+	{
+		KillTimer(SceneFpsTimer);
+		m_fpsSampleTime = 0;
+		m_sceneFps = -1;
+		RefreshSceneCaption();
+	}
+}
+
+void CAboutDlg::RefreshSceneCaption()
+{
+	const CString& base = m_bAllowResize ? m_sLogoCaption : m_AboutCaption;
+	if (m_sceneFps < 0)
+		SetWindowText(base);
+	else
+	{
+		CString title;
+		title.Format(L"%s — %d FPS", base.GetString(), m_sceneFps);
+		SetWindowText(title);
+	}
+}
+
+LRESULT CAboutDlg::OnSceneFpsTimer(UINT, WPARAM timer, LPARAM, BOOL& handled)
+{
+	if (timer != SceneFpsTimer)
+	{
+		handled = FALSE;
+		return 0;
+	}
+	if (!m_fpsSampleTime || !m_glLogo.IsWindow() || m_glLogo.OpenGLError()) return 0;
+	const auto now = GetTickCount64();
+	const auto elapsed = now - m_fpsSampleTime;
+	if (!elapsed) return 0;
+	const auto total = m_glLogo.FramesPresented();
+	const auto frames = total - m_fpsSampleFrames;
+	const auto fps = static_cast<int>((frames * 1000ULL + elapsed/2) / elapsed);
+	m_fpsSampleFrames = total;
+	m_fpsSampleTime = now;
+	if (m_sceneFps != fps)
+	{
+		m_sceneFps = fps;
+		RefreshSceneCaption();
+	}
+	return 0;
+}
+
+void CAboutDlg::SetUpdateButtonVisible(bool visible)
+{
+	m_showUpdate = visible;
+	m_UpdateButton.ShowWindow(visible && !m_bAllowResize ? SW_SHOW : SW_HIDE);
+}
+
+void CAboutDlg::SetWhatsNewButtonVisible(bool visible)
+{
+	m_showWhatsNew = visible;
+	m_WhatsNewButton.ShowWindow(visible && !m_bAllowResize ? SW_SHOW : SW_HIDE);
+}
+
+namespace
+{
+	constexpr int AboutControls[] = {IDOK, IDC_PIC_UPDATE, IDC_TEXT_STATUS, IDC_CONTRIBS,
+		IDC_STATIC_AB_APPICON, IDC_STATIC_AB_APPNAMEVER, IDC_BUILDSTAMP, IDC_SYSLINK_AB_LINKS,
+		IDC_STATIC_BUILD};
 }
 
 LRESULT CAboutDlg::OnResizeOpenGLWindow(UINT, WPARAM, LPARAM, BOOL&)
 {
-	CButton btn(GetDlgItem(IDOK));
-	// switch glLogo to full client area
-	if (btn.IsWindowVisible())
+	if (!m_glLogo.IsWindow() || m_glLogo.OpenGLError()) return 0;
+	if (m_bAllowResize)
 	{
-		// hide controls
-		btn.ShowWindow(SW_HIDE);
-		btn.EnableWindow(FALSE);
-
-		m_SaveUpdateBtnState = GetDlgItem(IDC_UPDATE).IsWindowVisible();
-		m_SaveWhatsNewBtnState = GetDlgItem(IDC_WHATS_NEW).IsWindowVisible();
-		m_SaveUpdateBtnEnabled = GetDlgItem(IDC_UPDATE).IsWindowEnabled();
-		m_SaveWhatsNewBtnEnabled = GetDlgItem(IDC_WHATS_NEW).IsWindowEnabled();
-		GetDlgItem(IDC_UPDATE).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_UPDATE).EnableWindow(FALSE);
-		GetDlgItem(IDC_WHATS_NEW).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_WHATS_NEW).EnableWindow(FALSE);
-
-		GetDlgItem(IDC_PIC_UPDATE).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_TEXT_STATUS).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_CONTRIBS).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_STATIC_AB_APPICON).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_STATIC_AB_APPNAMEVER).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_BUILDSTAMP).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_SYSLINK_AB_LINKS).ShowWindow(SW_HIDE);
-		GetDlgItem(IDC_STATIC_BUILD).ShowWindow(SW_HIDE);
-
-		// save dialog size & position
-		GetWindowRect(&m_SaveRect);
-
-		// save control size & position
-		m_glLogo.GetWindowRect(&m_LogoRect);
-		ScreenToClient(&m_LogoRect);
-
-		RECT rect;
-		GetClientRect(&rect);
-		m_glLogo.SetWindowPos(0, &rect, 0);
-		m_glLogo.SetFocus();
-
-		GetWindowText (m_AboutCaption);
-		SetWindowText (m_sLogoCaption);
-		ModifyStyle(0, WS_MAXIMIZEBOX, SWP_FRAMECHANGED);
-		UpdateWindow();
-
-		m_bAllowResize = true;
+		RestoreAboutLayout();
+		return 0;
 	}
-	else
+
+	GetWindowRect(&m_SaveRect);
+	m_glLogo.GetWindowRect(&m_LogoRect);
+	ScreenToClient(&m_LogoRect);
+	m_savedMonitor = ::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
+	m_savedDpi = UiMetrics::DpiForWindow(m_hWnd);
+	m_bAllowResize = true;
+	for (int control : AboutControls)
+		GetDlgItem(control).ShowWindow(SW_HIDE);
+	SetUpdateButtonVisible(m_showUpdate);
+	SetWhatsNewButtonVisible(m_showWhatsNew);
+	RECT rect{};
+	GetClientRect(&rect);
+	m_glLogo.SetWindowPos(nullptr, &rect, SWP_NOZORDER | SWP_NOACTIVATE);
+	m_glLogo.SetFocus();
+	RefreshSceneCaption();
+	ModifyStyle(0, WS_MAXIMIZEBOX, SWP_FRAMECHANGED);
+	return 0;
+}
+
+void CAboutDlg::RestoreAboutLayout()
+{
+	const HMONITOR currentMonitor = ::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST);
+	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+	const auto scale = [this, dpi](int pixels) { return MulDiv(pixels, dpi, m_savedDpi); };
+	RECT dialog = m_SaveRect;
+	if (currentMonitor != m_savedMonitor || dpi != m_savedDpi)
 	{
-		// restore dialog size and position
-		SetWindowPos(0, &m_SaveRect, 0);
-
-		m_glLogo.SetWindowPos(0, &m_LogoRect, 0);
-
-		btn.ShowWindow(SW_SHOW);
-		btn.EnableWindow(TRUE);
-
-		if (m_SaveUpdateBtnState)
+		const int width = scale(m_SaveRect.right - m_SaveRect.left);
+		const int height = scale(m_SaveRect.bottom - m_SaveRect.top);
+		MONITORINFO monitor{};
+		monitor.cbSize = sizeof(monitor);
+		if (::GetMonitorInfo(currentMonitor, &monitor))
 		{
-			GetDlgItem(IDC_UPDATE).ShowWindow(SW_SHOW);
-			GetDlgItem(IDC_UPDATE).EnableWindow(m_SaveUpdateBtnEnabled);
+			const RECT& work = monitor.rcWork;
+			if (currentMonitor != m_savedMonitor)
+			{
+				dialog.left = work.left + (work.right - work.left - width) / 2;
+				dialog.top = work.top + (work.bottom - work.top - height) / 2;
+			}
+			dialog.left = std::clamp(dialog.left, work.left, (std::max)(work.left, work.right - width));
+			dialog.top = std::clamp(dialog.top, work.top, (std::max)(work.top, work.bottom - height));
 		}
-		if (m_SaveWhatsNewBtnState)
-		{
-			GetDlgItem(IDC_WHATS_NEW).ShowWindow(SW_SHOW);
-			GetDlgItem(IDC_WHATS_NEW).EnableWindow(m_SaveWhatsNewBtnEnabled);
-		}
-
-		GetDlgItem(IDC_PIC_UPDATE).ShowWindow(SW_SHOW);
-		GetDlgItem(IDC_TEXT_STATUS).ShowWindow(SW_SHOW);
-		GetDlgItem(IDC_CONTRIBS).ShowWindow(SW_SHOW);
-		GetDlgItem(IDC_STATIC_AB_APPICON).ShowWindow(SW_SHOW);
-		GetDlgItem(IDC_STATIC_AB_APPNAMEVER).ShowWindow(SW_SHOW);
-		GetDlgItem(IDC_BUILDSTAMP).ShowWindow(SW_SHOW);
-		GetDlgItem(IDC_SYSLINK_AB_LINKS).ShowWindow(SW_SHOW);
-		GetDlgItem(IDC_STATIC_BUILD).ShowWindow(SW_SHOW);
-
-		SetWindowText (m_AboutCaption);
-		ModifyStyle(WS_MAXIMIZEBOX, 0, SWP_FRAMECHANGED);
-
-		m_bAllowResize = false;
+		dialog.right = dialog.left + width;
+		dialog.bottom = dialog.top + height;
 	}
-	return TRUE;
+	const RECT logo{scale(m_LogoRect.left), scale(m_LogoRect.top),
+		scale(m_LogoRect.right), scale(m_LogoRect.bottom)};
+	if (IsZoomed()) ShowWindow(SW_RESTORE);
+	ModifyStyle(WS_MAXIMIZEBOX, 0, SWP_FRAMECHANGED);
+	SetWindowPos(nullptr, &dialog, SWP_NOZORDER | SWP_NOACTIVATE);
+	m_bAllowResize = false;
+	if (m_glLogo.IsWindow())
+		m_glLogo.SetWindowPos(nullptr, &logo, SWP_NOZORDER | SWP_NOACTIVATE);
+	for (int control : AboutControls)
+		GetDlgItem(control).ShowWindow(SW_SHOW);
+	SetUpdateButtonVisible(m_showUpdate);
+	SetWhatsNewButtonVisible(m_showWhatsNew);
+	RefreshSceneCaption();
+}
+
+void CAboutDlg::ShowStaticBanner()
+{
+	if (m_bAllowResize) RestoreAboutLayout();
+	SetFpsTracking(false);
+	m_glLogo.Stop();
+	if (m_glLogo.IsWindow()) m_glLogo.UnsubclassWindow(TRUE);
+	GetDlgItem(IDC_AB_BANNER).ShowWindow(SW_HIDE);
+	GetDlgItem(IDC_AB_STATIC_BANNER).ShowWindow(SW_SHOW);
+}
+
+LRESULT CAboutDlg::OnOpenGLBannerFailed(UINT, WPARAM, LPARAM, BOOL&)
+{
+	ShowStaticBanner();
+	GetDlgItem(IDOK).SetFocus();
+	return 0;
+}
+
+namespace
+{
+	class AboutSceneTestHost : public CWindowImpl<AboutSceneTestHost>
+	{
+	public:
+		DECLARE_WND_CLASS(L"FbeAboutSceneTestHost")
+
+		BEGIN_MSG_MAP(AboutSceneTestHost)
+			COMMAND_ID_HANDLER(ID_APP_ABOUT, OnAbout)
+			MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
+		END_MSG_MAP()
+
+	private:
+		bool dialogOpen = false;
+
+		LRESULT OnAbout(WORD, WORD, HWND, BOOL&)
+		{
+			if (!dialogOpen)
+			{
+				dialogOpen = true;
+				CAboutDlg dialog;
+				dialog.DoModal(m_hWnd);
+				dialogOpen = false;
+			}
+			return 0;
+		}
+
+		LRESULT OnDestroy(UINT, WPARAM, LPARAM, BOOL&)
+		{
+			PostQuitMessage(0);
+			return 0;
+		}
+	};
+}
+
+int RunAboutSceneTestHost()
+{
+	// Drive the production dialog in an isolated runtime without starting MSHTML.
+	CMessageLoop loop;
+	AboutSceneTestHost host;
+	RECT size{80, 80, 440, 290};
+	if (!host.Create(nullptr, &size, L"FBE", WS_OVERLAPPEDWINDOW))
+		return 1;
+	_Module.AddMessageLoop(&loop);
+	host.ShowWindow(SW_SHOW);
+	const int result = loop.Run();
+	_Module.RemoveMessageLoop();
+	return result;
 }
 
 bool CAboutDlg::SaveVerifiedUpdate(const std::string& data, CString& filename)

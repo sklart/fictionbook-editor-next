@@ -395,6 +395,11 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClCompile Include="fb2-operations\Fb2OperationOutput.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="fb2-operations\Fb2OperationsDialog.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="fb2-operations\Fb2OperationsCommand.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
+    <ClCompile Include="AboutSceneOverlay.cpp" />
+    <ClCompile Include="AboutWinterModel.cpp">
+      <AdditionalIncludeDirectories>$(SolutionDir)build\zlib\install\$(Configuration)\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <ClCompile Include="AboutWinterScene.cpp" />
     <ClCompile Include="GLLogo.cpp" />
     <ClCompile Include="ImageImport.cpp" />
     <ClCompile Include="image\ImageDocumentInserter.cpp" />
@@ -569,6 +574,10 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="..\common\fb2\Fb2ShellProperties.h" />
     <ClInclude Include="FBEview.h" />
     <ClInclude Include="FindResultsPane.h" />
+    <ClInclude Include="AboutSceneMath.h" />
+    <ClInclude Include="AboutSceneOverlay.h" />
+    <ClInclude Include="AboutWinterModel.h" />
+    <ClInclude Include="AboutWinterScene.h" />
     <ClInclude Include="GLLogo.h" />
     <ClInclude Include="ImageImport.h" />
     <ClInclude Include="BinaryId.h" />

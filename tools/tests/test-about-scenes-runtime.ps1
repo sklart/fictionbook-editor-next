@@ -1,0 +1,599 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$FbeExe,
+    [string]$Evidence,
+    [ValidateRange(1, 200)][int]$Cycles = 100,
+    [switch]$SkipAnimationCapture,
+    [switch]$FullEditor
+)
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class AboutSceneWindow {
+    public delegate bool Callback(IntPtr window, IntPtr data);
+    [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] public struct Point { public int X, Y; }
+    [DllImport("user32.dll")] static extern bool EnumWindows(Callback callback, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Callback callback, IntPtr data);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int capacity);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int capacity);
+    [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wp, IntPtr lp, uint flags, uint timeout, out IntPtr result);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rect rect);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
+    [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] public static extern IntPtr GetAncestor(IntPtr window, uint flags);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags, uint dx, uint dy, uint data, IntPtr extra);
+    [DllImport("user32.dll")] public static extern uint GetGuiResources(IntPtr process, uint flags);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern IntPtr BeginUpdateResource(string file, bool deleteAll);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool UpdateResource(IntPtr update, IntPtr type, IntPtr name, ushort language, byte[] bytes, uint size);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode, SetLastError=true)] static extern bool EndUpdateResource(IntPtr update, bool discard);
+    public static IntPtr Find(int processId, bool dialog) {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((window, data) => {
+            GetWindowThreadProcessId(window, out uint owner);
+            if (owner != (uint)processId) return true;
+            if (dialog) {
+                if (!IsWindowVisible(window) || GetDlgItem(window, 1062) == IntPtr.Zero) return true;
+            } else {
+                var name = new StringBuilder(128);
+                GetClassName(window, name, name.Capacity);
+                if (name.ToString() != "FictionBookEditorFrame" && name.ToString() != "FbeAboutSceneTestHost") return true;
+            }
+            found = window;
+            return false;
+        }, IntPtr.Zero);
+        return found;
+    }
+    public static int Send(IntPtr window, uint message, int wp = 0, int lp = 0) {
+        if (SendMessageTimeout(window, message, (IntPtr)wp, (IntPtr)lp, 2, 4000, out IntPtr reply) == IntPtr.Zero)
+            throw new InvalidOperationException("Window stopped responding to message " + message);
+        return unchecked((int)reply.ToInt64());
+    }
+    public static IntPtr FindVisibleChild(IntPtr parent, string className) {
+        IntPtr found = IntPtr.Zero;
+        EnumChildWindows(parent, (window, data) => {
+            if (!IsWindowVisible(window)) return true;
+            var name = new StringBuilder(128);
+            GetClassName(window, name, name.Capacity);
+            if (name.ToString() != className) return true;
+            found = window;
+            return false;
+        }, IntPtr.Zero);
+        return found;
+    }
+    public static int XY(int x, int y) { return (x & 65535) | (y << 16); }
+    public static string Caption(IntPtr window) {
+        var text = new StringBuilder(512);
+        GetWindowText(window, text, text.Capacity);
+        return text.ToString();
+    }
+    public static Rect ScreenClient(IntPtr window) {
+        IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        try {
+            var point = new Point();
+            if (!GetClientRect(window, out Rect rect) || !ClientToScreen(window, ref point))
+                throw new InvalidOperationException("Cannot locate scene.");
+            return new Rect { Left = point.X, Top = point.Y, Right = point.X + rect.Right, Bottom = point.Y + rect.Bottom };
+        } finally {
+            if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
+        }
+    }
+    public static bool IsExposed(IntPtr window, Rect bounds) {
+        IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        try {
+            IntPtr root = GetAncestor(window, 2);
+            int[] xs = { bounds.Left + 2, (bounds.Left + bounds.Right)/2, bounds.Right - 3 };
+            int[] ys = { bounds.Top + 2, (bounds.Top + bounds.Bottom)/2, bounds.Bottom - 3 };
+            foreach (int x in xs)
+                foreach (int y in ys)
+                    if (GetAncestor(WindowFromPoint(new Point { X = x, Y = y }), 2) != root)
+                        return false;
+            return root != IntPtr.Zero;
+        } finally {
+            if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
+        }
+    }
+    public static void ClickScreen(IntPtr window, int x, int y) {
+        IntPtr previous = SetThreadDpiAwarenessContext((IntPtr)(-4));
+        IntPtr root = GetAncestor(window, 2);
+        var target = new Point { X = x, Y = y };
+        bool raised = GetAncestor(WindowFromPoint(target), 2) != root;
+        try {
+            if (raised) {
+                SetWindowPos(root, (IntPtr)(-1), 0, 0, 0, 0, 0x13);
+                System.Threading.Thread.Sleep(60);
+            }
+            if (root == IntPtr.Zero || GetAncestor(WindowFromPoint(target), 2) != root)
+                throw new InvalidOperationException("The scene is covered at the click position.");
+            if (!GetCursorPos(out Point origin) || !SetCursorPos(x, y))
+                throw new InvalidOperationException("Cannot position the mouse.");
+            try {
+                mouse_event(2, 0, 0, 0, IntPtr.Zero);
+                mouse_event(4, 0, 0, 0, IntPtr.Zero);
+                System.Threading.Thread.Sleep(60);
+            } finally { SetCursorPos(origin.X, origin.Y); }
+        } finally {
+            if (raised) SetWindowPos(root, (IntPtr)(-2), 0, 0, 0, 0, 0x13);
+            if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
+        }
+    }
+    public static void ChangeBook(string file, bool remove) {
+        IntPtr update = BeginUpdateResource(file, false);
+        if (update == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+        byte[] bytes = remove ? null : new byte[] { 65, 87, 77, 49, 255 };
+        bool ok = UpdateResource(update, (IntPtr)10, (IntPtr)4903, 0x409, bytes, (uint)(bytes?.Length ?? 0));
+        int error = Marshal.GetLastWin32Error();
+        if (!EndUpdateResource(update, !ok)) throw new System.ComponentModel.Win32Exception();
+        if (!ok) throw new System.ComponentModel.Win32Exception(error);
+    }
+}
+'@
+
+function Assert-Scene($Condition, [string]$Message) {
+    if (-not $Condition) { throw $Message }
+}
+function Wait-Scene([scriptblock]$Probe, [string]$Message, [int]$Milliseconds = 7000) {
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        $result = & $Probe
+        if ($result -is [IntPtr]) {
+            if ($result -ne [IntPtr]::Zero) { return $result }
+        } elseif ($result) { return $result }
+        Start-Sleep -Milliseconds 18
+    } while ($timer.ElapsedMilliseconds -lt $Milliseconds)
+    throw $Message
+}
+function Start-SceneEditor([string]$Path, [string]$Date, [string]$Failure) {
+    $startInfo = [Diagnostics.ProcessStartInfo]::new($Path)
+    $startInfo.UseShellExecute = $false
+    $startInfo.WorkingDirectory = Split-Path -Parent $Path
+    $startInfo.Environment['FBE_ABOUT_TEST_METRICS'] = '1'
+    $startInfo.Environment['FBE_ABOUT_TEST_DATE'] = $Date
+    $startInfo.Environment['FBE_ABOUT_TEST_FAILURE'] = $Failure
+    $startInfo.ArgumentList.Add('--portable')
+    $startInfo.Environment['FBE_NEXT_TEST_MODE'] = '1'
+    if ($FullEditor) {
+        [void]$startInfo.Environment.Remove('FBE_NEXT_TEST_SCENARIO')
+        $startInfo.ArgumentList.Add((Join-Path $PSScriptRoot 'fb2-validate-valid-smoke.fb2'))
+    } else {
+        $startInfo.Environment['FBE_NEXT_TEST_SCENARIO'] = 'about-scenes-runtime'
+    }
+    return [Diagnostics.Process]::Start($startInfo)
+}
+function Wait-EditorFrame($Process) {
+    if ($FullEditor) {
+        $frame = Wait-Scene {
+            if ($Process.HasExited) { throw 'FBE exited during document startup.' }
+            $candidate = [AboutSceneWindow]::Find($Process.Id, $false)
+            if ($candidate -ne [IntPtr]::Zero -and [AboutSceneWindow]::IsWindowVisible($candidate) -and
+                [AboutSceneWindow]::Caption($candidate) -like '*fb2-validate-valid-smoke*') { return $candidate }
+        } 'FBE did not open the fixture document before the About test.' 40000
+    } else {
+        $frame = Wait-Scene { [AboutSceneWindow]::Find($Process.Id, $false) } 'FBE test host missing.'
+    }
+    [void][AboutSceneWindow]::ShowWindow($frame, 5)
+    Start-Sleep -Milliseconds 500
+    Assert-Scene (-not $Process.HasExited) 'FBE exited during document startup.'
+    return $frame
+}
+function Open-Scene($Process, [IntPtr]$Frame) {
+    [void][AboutSceneWindow]::PostMessage($Frame, 0x0111, [IntPtr]0xE140, [IntPtr]::Zero)
+    Wait-Scene { [AboutSceneWindow]::Find($Process.Id, $true) } 'About did not open.' 25000
+}
+function Close-Scene([IntPtr]$Window) {
+    [void][AboutSceneWindow]::PostMessage($Window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
+    [void](Wait-Scene { -not [AboutSceneWindow]::IsWindow($Window) } 'About did not close.')
+}
+function Test-SourceUndoAroundAbout($Process, [IntPtr]$Frame) {
+    # Edit two separate undo groups on the fixture in memory. Keep an undo and a redo
+    # available while About is open, then exercise both and return to the save point.
+    [void][AboutSceneWindow]::PostMessage($Frame, 0x0111, [IntPtr]127, [IntPtr]::Zero)
+    $source = Wait-Scene { [AboutSceneWindow]::FindVisibleChild($Frame, 'Scintilla') } 'Source mode did not open.'
+    $sciGetLength, $sciRedo, $sciCanRedo, $sciGotoPos = 2006, 2011, 2016, 2025
+    $sciBeginUndo, $sciEndUndo, $sciCanUndo, $sciUndo = 2078, 2079, 2174, 2176
+    $cleanCaption = Wait-Scene {
+        $caption = [AboutSceneWindow]::Caption($Frame)
+        if ($caption -cmatch ' - FB Editor Next') { return $caption }
+    } 'The source fixture did not reach a clean document title.'
+    $length = [AboutSceneWindow]::Send($source, $sciGetLength)
+    Assert-Scene ($length -gt 0 -and [AboutSceneWindow]::Send($source, $sciCanUndo) -eq 0) 'Source fixture did not start with an empty undo queue.'
+    [void][AboutSceneWindow]::Send($source, $sciGotoPos, $length)
+    foreach ($spaces in (1, 2)) {
+        [void][AboutSceneWindow]::Send($source, $sciBeginUndo)
+        for ($i = 0; $i -lt $spaces; ++$i) {
+            [void][AboutSceneWindow]::Send($source, 0x0102, 32, 1)
+        }
+        [void][AboutSceneWindow]::Send($source, $sciEndUndo)
+    }
+    Assert-Scene ([AboutSceneWindow]::Send($source, $sciGetLength) -eq $length + 3) 'Could not prepare source undo groups.'
+    [void][AboutSceneWindow]::Send($source, $sciUndo)
+    # The editor updates its title in OnIdle after processing the source edits.
+    $dirtyCaption = Wait-Scene {
+        $caption = [AboutSceneWindow]::Caption($Frame)
+        if ($caption -cmatch ' \+ FB Editor Next') { return $caption }
+    } 'The source fixture did not reach a modified document title.'
+    $about = Open-Scene $Process $Frame
+    $scene = [AboutSceneWindow]::GetDlgItem($about, 1062)
+    Send-Key $scene ([int][char]'N')
+    Assert-Scene ((Read-Scene $scene) -eq 2) 'The winter scene did not open during the Undo/Redo check.'
+    Close-Scene $about
+    $captionAfterAbout = [AboutSceneWindow]::Caption($Frame)
+    Assert-Scene ($captionAfterAbout -ceq $dirtyCaption) "About changed the edited document title from '$dirtyCaption' to '$captionAfterAbout'."
+    Assert-Scene ([AboutSceneWindow]::Send($source, $sciGetLength) -eq $length + 1 -and
+        [AboutSceneWindow]::Send($source, $sciCanUndo) -eq 1 -and [AboutSceneWindow]::Send($source, $sciCanRedo) -eq 1) 'About changed source data or undo/redo availability.'
+    [void][AboutSceneWindow]::Send($source, $sciRedo)
+    Assert-Scene ([AboutSceneWindow]::Send($source, $sciGetLength) -eq $length + 3) 'Redo did not recover the second edit after About.'
+    [void][AboutSceneWindow]::Send($source, $sciUndo)
+    Assert-Scene ([AboutSceneWindow]::Send($source, $sciGetLength) -eq $length + 1) 'Undo did not reverse the second edit after About.'
+    [void][AboutSceneWindow]::Send($source, $sciUndo)
+    Assert-Scene ([AboutSceneWindow]::Send($source, $sciGetLength) -eq $length -and
+        [AboutSceneWindow]::Send($source, $sciCanUndo) -eq 0) 'Undo did not return to the original source after About.'
+    [void](Wait-Scene {
+        [AboutSceneWindow]::Caption($Frame) -ceq $cleanCaption
+    } 'Undo did not restore the clean document title after About.')
+}
+function Read-Scene([IntPtr]$Window, [int]$Query = 0) {
+    [AboutSceneWindow]::Send($Window, 0x8103, $Query)
+}
+function Send-Key([IntPtr]$Window, [int]$Key, [int]$Times = 1) {
+    for ($i = 0; $i -lt $Times; ++$i) { [void][AboutSceneWindow]::Send($Window, 0x0100, $Key, 1) }
+}
+function Double-ClickScene([IntPtr]$Window) {
+    [void][AboutSceneWindow]::Send($Window, 0x0203, 1, [AboutSceneWindow]::XY(8, 8))
+}
+function Test-WinterObjectClicks([IntPtr]$Banner) {
+    $rect = [AboutSceneWindow]::ScreenClient($Banner)
+    $width = $rect.Right - $rect.Left
+    $height = $rect.Bottom - $rect.Top
+    foreach ($target in @(
+        @{ object = 1; x = -0.192; y = 0.44 },
+        @{ object = 2; x = 0.185; y = 0.49 },
+        @{ object = 3; x = 0.171; y = 0.59 },
+        @{ object = 4; x = -0.137; y = 0.67 },
+        @{ object = 5; x = -0.192; y = 0.253 }
+    )) {
+        [AboutSceneWindow]::ClickScreen($Banner, ($rect.Left + [int]($width/2 + $height*$target.x)), ($rect.Top + [int]($height*$target.y)))
+        [void](Wait-Scene { (Read-Scene $Banner 4) -eq $target.object } "Object $($target.object) was not selected.")
+    }
+    [void](Wait-Scene { (Read-Scene $Banner 3) -eq 1 } 'Click on the star did not show the greeting.' 15000)
+}
+function Move-SceneCamera([IntPtr]$Window, [int]$X, [int]$Y, [int]$Wheel) {
+    Send-Key $Window 0x24
+    [void][AboutSceneWindow]::Send($Window, 0x0204, 2, [AboutSceneWindow]::XY(230, 170))
+    [void][AboutSceneWindow]::Send($Window, 0x0200, 2, [AboutSceneWindow]::XY((230 + $X), (170 + $Y)))
+    [void][AboutSceneWindow]::Send($Window, 0x0205, 0, [AboutSceneWindow]::XY((230 + $X), (170 + $Y)))
+    [void][AboutSceneWindow]::Send($Window, 0x020A, ($Wheel*120 -shl 16))
+    Start-Sleep -Milliseconds 360
+}
+function Save-Scene([IntPtr]$Window, [string]$Name) {
+    if (-not $Evidence) { return }
+    $rect = [AboutSceneWindow]::ScreenClient($Window)
+    $root = [AboutSceneWindow]::GetAncestor($Window, 2)
+    $raised = -not [AboutSceneWindow]::IsExposed($Window, $rect)
+    try {
+        if ($raised) {
+            [void][AboutSceneWindow]::SetWindowPos($root, [IntPtr](-1), 0, 0, 0, 0, 0x13)
+            [void](Wait-Scene { [AboutSceneWindow]::IsExposed($Window, $rect) } "Scene is occluded during $Name." 2500)
+            Start-Sleep -Milliseconds 80
+        }
+        $bitmap = [Drawing.Bitmap]::new($rect.Right - $rect.Left, $rect.Bottom - $rect.Top)
+        try {
+            $graphics = [Drawing.Graphics]::FromImage($bitmap)
+            try { $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bitmap.Size) }
+            finally { $graphics.Dispose() }
+            Assert-Scene ([AboutSceneWindow]::IsExposed($Window, $rect)) "Scene was covered during $Name."
+            $bitmap.Save((Join-Path $Evidence "$Name.png"), [Drawing.Imaging.ImageFormat]::Png)
+            if ($Name -eq 'winter-front') {
+                # The expanded winter backdrop should reach the far edge of the banner.
+                $matching = 0
+                foreach ($inset in 6, 12, 18, 24, 30) {
+                    $top = $bitmap.GetPixel($bitmap.Width - $inset, 6)
+                    $bottom = $bitmap.GetPixel($bitmap.Width - $inset, $bitmap.Height - 7)
+                    if (($top.B - $top.R) -gt 12 -and ($bottom.B - $bottom.R) -gt 12 -and
+                        ($bottom.B - $top.B) -gt 25) { ++$matching }
+                }
+                Assert-Scene ($matching -ge 3) 'Expanded winter scene did not paint its right edge.'
+            }
+        } finally { $bitmap.Dispose() }
+    } finally {
+        if ($raised) { [void][AboutSceneWindow]::SetWindowPos($root, [IntPtr](-2), 0, 0, 0, 0, 0x13) }
+    }
+}
+function Measure-Scene($Process, [IntPtr]$Window, [string]$Mode) {
+    $Process.Refresh()
+    $cpuStart = $Process.TotalProcessorTime.TotalSeconds
+    $frames = Read-Scene $Window 1
+    $timer = [Diagnostics.Stopwatch]::StartNew()
+    $gpu = $null
+    try {
+        $engine = Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -Filter "Name LIKE 'pid_$($Process.Id)_%'" |
+            Where-Object Name -Match 'engtype_3D'
+        if ($engine) { $gpu = ($engine | Measure-Object -Property UtilizationPercentage -Maximum).Maximum }
+    } catch { }
+    if ($timer.ElapsedMilliseconds -lt 2500) { Start-Sleep -Milliseconds (2500 - $timer.ElapsedMilliseconds) }
+    $elapsed = $timer.Elapsed.TotalSeconds
+    $Process.Refresh()
+    return [ordered]@{
+        mode = $Mode
+        framesPerSecond = [Math]::Round(((Read-Scene $Window 1) - $frames) / $elapsed, 2)
+        cpuPercentOfOneLogicalProcessor = [Math]::Round(100*($Process.TotalProcessorTime.TotalSeconds - $cpuStart)/$elapsed, 2)
+        privateBytes = $Process.PrivateMemorySize64
+        workingSetBytes = $Process.WorkingSet64
+        gpu3dPeakEnginePercent = $gpu
+        timerMs = Read-Scene $Window 2
+        canvas = [AboutSceneWindow]::ScreenClient($Window)
+    }
+}
+
+$isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'about-scenes' -AbandonedRuntimeSweepDone
+$passed = $false
+$process = $null
+$reports = [Collections.Generic.List[object]]::new()
+try {
+    if ($Evidence) {
+        $Evidence = [IO.Path]::GetFullPath($Evidence)
+        New-Item -ItemType Directory -Force -Path $Evidence | Out-Null
+        Add-Type -AssemblyName System.Drawing.Common
+    }
+    $seed = New-IsolatedFbeSettingsSeed $isolation
+    $settings = [IO.File]::ReadAllText($seed).Replace('<Settings ID="0">',
+        ('<Settings ID="0"><ViewDocumentTree>false</ViewDocumentTree><IntefaceLangID>' + 0xFBE002 + '</IntefaceLangID>'))
+    [IO.File]::WriteAllText($seed, $settings)
+    $process = Start-SceneEditor $isolation.Exe '2026-11-30' ''
+    $frame = Wait-EditorFrame $process
+    $documentCaption = if ($FullEditor) { [AboutSceneWindow]::Caption($frame) } else { '' }
+    $fixture = Join-Path $PSScriptRoot 'fb2-validate-valid-smoke.fb2'
+    $documentHash = if ($FullEditor) { (Get-FileHash -LiteralPath $fixture).Hash } else { '' }
+    $about = Open-Scene $process $frame
+    $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
+    $ok = [AboutSceneWindow]::GetDlgItem($about, 1)
+    [void][AboutSceneWindow]::SetForegroundWindow($about)
+    Assert-Scene ((Read-Scene $banner) -eq 1) 'Classic mode expected on November 30.'
+    [void](Wait-Scene { (Read-Scene $banner 1) -gt 3 } 'Classic scene did not present.')
+    $normalTitle = Wait-Scene {
+        $caption = [AboutSceneWindow]::Caption($about)
+        if ($caption -match ' — [1-9]\d* FPS$') { $caption -replace ' — \d+ FPS$', '' }
+    } 'The About title did not show a measured FPS value.'
+    $initialAbout = [AboutSceneWindow]::ScreenClient($about)
+    $initialBanner = [AboutSceneWindow]::ScreenClient($banner)
+    Save-Scene $banner 'classic-normal'
+    Save-Scene $about 'classic-about'
+    Double-ClickScene $banner
+    [void](Wait-Scene { -not [AboutSceneWindow]::IsWindowVisible($ok) } 'About controls stayed visible in expanded mode.')
+    $expandedTitle = Wait-Scene {
+        $caption = [AboutSceneWindow]::Caption($about)
+        if ($caption -match ' — [1-9]\d* FPS$' -and ($caption -replace ' — \d+ FPS$', '') -ne $normalTitle) { $caption }
+    } 'Expanded About lost the FPS suffix or its own title.'
+    Write-Host "Expanded caption: $expandedTitle"
+    [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 810, 605, 0x14)
+    Start-Sleep -Milliseconds 250
+    Save-Scene $banner 'classic-expanded'
+    $reports.Add((Measure-Scene $process $banner 'classic-expanded'))
+    Send-Key $banner ([int][char]'W')
+    Start-Sleep -Milliseconds 120
+    Save-Scene $banner 'classic-wireframe'
+    Send-Key $banner ([int][char]'W')
+    Send-Key $banner ([int][char]'I')
+    Start-Sleep -Milliseconds 650
+    Save-Scene $banner 'classic-help'
+    Send-Key $banner ([int][char]'I')
+    foreach ($key in [char[]]'SRFGC') { Send-Key $banner ([int]$key); Send-Key $banner ([int]$key) }
+
+    Send-Key $banner ([int][char]'N')
+    Assert-Scene ((Read-Scene $banner) -eq 2) 'N did not open the winter scene.'
+    [void][AboutSceneWindow]::Send($banner, 0x0201, 1, [AboutSceneWindow]::XY(35, 40))
+    [void][AboutSceneWindow]::Send($banner, 0x0200, 0x000D, [AboutSceneWindow]::XY(-30, 75))
+    [void][AboutSceneWindow]::Send($banner, 0x0202, 0, [AboutSceneWindow]::XY(-30, 75))
+    Assert-Scene ((Read-Scene $banner 5) -eq 0) 'A drag with modifiers queued a click.'
+    Send-Key $banner 0x24
+    Start-Sleep -Milliseconds 500
+    Save-Scene $banner 'winter-front'
+    $reports.Add((Measure-Scene $process $banner 'winter-expanded'))
+    Send-Key $banner ([int][char]'I')
+    Start-Sleep -Milliseconds 550
+    Save-Scene $banner 'winter-help'
+    Send-Key $banner ([int][char]'I')
+    if ($Evidence) { Start-Sleep -Milliseconds 550 }
+    foreach ($view in @(@('winter-side', 45), @('winter-back', 45))) {
+        Send-Key $banner 0x27 $view[1]
+        Start-Sleep -Milliseconds 100
+        Save-Scene $banner $view[0]
+    }
+    Send-Key $banner 0x26 18
+    Start-Sleep -Milliseconds 100
+    Save-Scene $banner 'winter-top-angle'
+    if ($Evidence) {
+        Move-SceneCamera $banner 155 56 6
+        Save-Scene $banner 'winter-tree-close'
+        Move-SceneCamera $banner -155 -10 6
+        Save-Scene $banner 'winter-snowman-book-close'
+        Move-SceneCamera $banner 28 -21 5
+        Save-Scene $banner 'winter-logo-gifts-close'
+    }
+    Send-Key $banner 0x24
+    Send-Key $banner ([int][char]'H')
+    Send-Key $banner ([int][char]'H')
+    if ($Evidence -and -not $SkipAnimationCapture) {
+        for ($capture = 0; $capture -lt 90; ++$capture) {
+            Send-Key $banner 0x27 2
+            Start-Sleep -Milliseconds 55
+            Save-Scene $banner ('orbit-{0:000}' -f $capture)
+        }
+        Send-Key $banner 0x24
+    }
+
+    Start-Sleep -Milliseconds 100
+    Save-Scene $banner 'winter-before-click'
+    Test-WinterObjectClicks $banner
+    Save-Scene $banner 'winter-greeting'
+    if ($Evidence -and -not $SkipAnimationCapture) {
+        for ($capture = 0; $capture -lt 48; ++$capture) {
+            Save-Scene $banner ('show-{0:000}' -f $capture)
+            Start-Sleep -Milliseconds 95
+        }
+    }
+    [void][AboutSceneWindow]::ShowWindow($about, 3)
+    Assert-Scene ([AboutSceneWindow]::IsZoomed($about)) 'Expanded About did not maximize.'
+    [void][AboutSceneWindow]::ShowWindow($about, 6)
+    Assert-Scene ([AboutSceneWindow]::IsIconic($about)) 'Expanded About did not minimize.'
+    [void](Wait-Scene { [AboutSceneWindow]::Caption($about) -notmatch ' FPS$' } 'Minimized About retained an obsolete FPS value.')
+    $frames = Read-Scene $banner 1
+    Start-Sleep -Milliseconds 180
+    Assert-Scene ((Read-Scene $banner 1) -eq $frames) 'A minimized scene continued presenting.'
+    [void][AboutSceneWindow]::ShowWindow($about, 9)
+    [void](Wait-Scene { (Read-Scene $banner 1) -gt $frames } 'Scene did not resume after restore.')
+    [void](Wait-Scene { [AboutSceneWindow]::Caption($about) -match ' — [1-9]\d* FPS$' } 'FPS did not resume after restore.')
+    Double-ClickScene $banner
+    [void](Wait-Scene { [AboutSceneWindow]::IsWindowVisible($ok) } 'Original About controls did not return.')
+    Start-Sleep -Milliseconds 140
+    $restoredAbout = [AboutSceneWindow]::ScreenClient($about)
+    $restoredBanner = [AboutSceneWindow]::ScreenClient($banner)
+    Assert-Scene ($restoredAbout.Equals($initialAbout) -and $restoredBanner.Equals($initialBanner)) (
+        'Restoring About changed its geometry. Dialog {0} → {1}. Banner {2} → {3}.' -f
+        ($initialAbout | ConvertTo-Json -Compress), ($restoredAbout | ConvertTo-Json -Compress),
+        ($initialBanner | ConvertTo-Json -Compress), ($restoredBanner | ConvertTo-Json -Compress))
+    Save-Scene $banner 'winter-normal'
+    Save-Scene $about 'winter-about'
+    Assert-Scene (([AboutSceneWindow]::Caption($about) -replace ' — \d+ FPS$', '') -ceq $normalTitle) 'About did not restore its original caption.'
+    Send-Key $banner ([int][char]'N')
+    Assert-Scene ((Read-Scene $banner) -eq 1) 'N did not return to classic.'
+    Close-Scene $about
+    Write-Host 'Classic and winter visual controls, star interaction and minimize/restore passed.'
+
+    $resources = [Collections.Generic.List[object]]::new()
+    $gdiBeforeWarmup = [AboutSceneWindow]::GetGuiResources($process.Handle, 0)
+    # Font, WGL and the main editor can allocate lazy caches on early opens.
+    # Record that initial change separately, then measure the requested cycles.
+    $warmupCycles = 10
+    for ($i = -$warmupCycles; $i -lt $Cycles; ++$i) {
+        $about = Open-Scene $process $frame
+        $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
+        Assert-Scene ((Read-Scene $banner) -eq 1) "New About session did not reset the override ($i)."
+        if ($i % 5 -eq 0) {
+            Send-Key $banner ([int][char]'N')
+            Assert-Scene ((Read-Scene $banner) -eq 2) "Winter failed at cycle $i."
+            Double-ClickScene $banner
+            [void](Wait-Scene { -not [AboutSceneWindow]::IsWindowVisible([AboutSceneWindow]::GetDlgItem($about, 1)) } 'Stress cycle did not expand.')
+            Double-ClickScene $banner
+        }
+        Close-Scene $about
+        [void][AboutSceneWindow]::Send($frame, 0)
+        if ($i -ge 0 -and ($i % 10 -eq 0 -or $i -eq $Cycles - 1)) {
+            $process.Refresh()
+            $resources.Add([ordered]@{ cycle = $i + 1; gdi = [AboutSceneWindow]::GetGuiResources($process.Handle, 0);
+                user = [AboutSceneWindow]::GetGuiResources($process.Handle, 1); handles = $process.HandleCount; private = $process.PrivateMemorySize64 })
+        }
+    }
+    $reports.Add([ordered]@{ mode = 'lifecycle'; warmupCycles = $warmupCycles; gdiBeforeWarmup = $gdiBeforeWarmup; samples = $resources })
+    Write-Host "About lifecycle GDI before warmup: $gdiBeforeWarmup."
+    Write-Host "About lifecycle GDI: $($resources[0].gdi) -> $($resources[-1].gdi), USER: $($resources[0].user) -> $($resources[-1].user)."
+    Assert-Scene ($resources[-1].gdi -le $resources[0].gdi + 3) 'GDI objects grew after About stress cycles.'
+    Assert-Scene ($resources[-1].user -le $resources[0].user + 3) 'USER objects grew after About stress cycles.'
+    if ($FullEditor) {
+        Assert-Scene ([AboutSceneWindow]::Caption($frame) -ceq $documentCaption) 'Document identity or dirty state changed after About.'
+        Test-SourceUndoAroundAbout $process $frame
+        $reports.Add([ordered]@{ mode = 'document-source-undo-redo'; passed = $true })
+        Assert-Scene ((Get-FileHash -LiteralPath $fixture).Hash -eq $documentHash) 'About modified the book on disk.'
+    }
+    Write-Host "About lifecycle stress passed: $Cycles cycles."
+    Close-Scene $frame
+    Assert-Scene ($process.WaitForExit(7000) -and $process.ExitCode -eq 0) 'FBE did not close cleanly.'
+    $process.Dispose()
+    $process = $null
+
+    $cases = @(
+        @{ date = '2024-12-01'; fail = ''; expected = 2 },
+        @{ date = '2024-12-31'; fail = ''; expected = 2 },
+        @{ date = '2025-01-01'; fail = ''; expected = 2 },
+        @{ date = '2027-01-15'; fail = ''; expected = 1 },
+        @{ date = '2026-12-01'; fail = 'context'; expected = 0 },
+        @{ date = '2026-12-01'; fail = 'classic'; expected = 0 },
+        @{ date = '2026-12-01'; fail = 'winter'; expected = 1 },
+        @{ date = '2026-12-01'; fail = 'software'; expected = 2 },
+        @{ date = '2026-12-01'; fail = 'front-copy'; expected = 2 },
+        @{ date = '2026-12-01'; fail = ''; expected = 1; resource = 'corrupt' },
+        @{ date = '2026-12-01'; fail = ''; expected = 1; resource = 'missing' },
+        @{ date = '2026-12-20'; fail = ''; expected = 2; theme = 1 },
+        @{ date = '2026-12-20'; fail = ''; expected = 2; theme = 2 }
+    )
+    $resourceFixture = Join-Path $isolation.Runtime 'FBE-resource-fixture.exe'
+    foreach ($case in $cases) {
+        $path = $isolation.Exe
+        if ($case.ContainsKey('resource')) {
+            Copy-Item -LiteralPath $path -Destination $resourceFixture -Force
+            [AboutSceneWindow]::ChangeBook($resourceFixture, $case.resource -eq 'missing')
+            $path = $resourceFixture
+        }
+        if ($case.ContainsKey('theme')) {
+            [IO.File]::WriteAllText($seed, $settings.Replace('<InterfaceTheme>0', "<InterfaceTheme>$($case.theme)"))
+        }
+        $process = Start-SceneEditor $path $case.date $case.fail
+        $frame = Wait-EditorFrame $process
+        $about = Open-Scene $process $frame
+        $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
+        Assert-Scene ((Read-Scene $banner) -eq $case.expected) "Unexpected mode on $($case.date), failure=$($case.fail)."
+        if ($case.expected -eq 0) {
+            $fallback = [AboutSceneWindow]::GetDlgItem($about, 1112)
+            Assert-Scene ([AboutSceneWindow]::IsWindowVisible($fallback)) 'Static fallback banner missing.'
+            Save-Scene $fallback "fallback-$($case.fail)"
+        } else {
+            [void](Wait-Scene { (Read-Scene $banner 1) -gt 1 } 'Fallback scene did not present.')
+            if ($case.fail -eq 'front-copy') {
+                Assert-Scene ((Read-Scene $banner 7) -eq 0) 'Unavailable front-buffer copy did not fall back to buffer swapping.'
+            }
+            if ($case.fail -eq 'software') {
+                Assert-Scene ((Read-Scene $banner 6) -eq 1) 'The software pixel format was not used.'
+                if ($Evidence) { $reports.Add((Measure-Scene $process $banner 'winter-software-normal')) }
+                Double-ClickScene $banner
+                [void](Wait-Scene { -not [AboutSceneWindow]::IsWindowVisible([AboutSceneWindow]::GetDlgItem($about, 1)) } 'Software scene did not expand.')
+                [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 810, 605, 0x14)
+                if ($Evidence) { $reports.Add((Measure-Scene $process $banner 'winter-software-expanded')) }
+                Send-Key $banner 0x24
+                Test-WinterObjectClicks $banner
+                Save-Scene $banner 'winter-software-greeting'
+            }
+            if ($case.ContainsKey('theme')) {
+                [void][AboutSceneWindow]::SetForegroundWindow($about)
+                Save-Scene $about "about-theme-$($case.theme)"
+            }
+        }
+        Close-Scene $about
+        Close-Scene $frame
+        $caseDescription = "date=$($case.date), failure=$($case.fail), resource=$($case['resource']), theme=$($case['theme'])"
+        Assert-Scene ($process.WaitForExit(7000)) "FBE did not exit after closing its frame ($caseDescription)."
+        Assert-Scene ($process.ExitCode -eq 0) "FBE exited with code $($process.ExitCode) ($caseDescription)."
+        $process.Dispose()
+        $process = $null
+        $reports.Add($case)
+    }
+    $passed = $true
+    Write-Host 'About seasonal scene, switching and fallbacks passed.'
+} catch {
+    Write-Host "Scenario error: $($_.Exception.Message)"
+    throw
+} finally {
+    if ($Evidence) { $reports | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath (Join-Path $Evidence 'runtime.json') }
+    if ($process) {
+        if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
+        $process.Dispose()
+    }
+    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
+}

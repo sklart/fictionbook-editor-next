@@ -1,0 +1,59 @@
+#include "AboutSceneMath.h"
+#include <cassert>
+
+int main()
+{
+	using namespace AboutScene;
+	for (unsigned year : {2024u, 2025u, 2026u, 2027u})
+	{
+		// Season selection ignores the year, including leap-year Februaries.
+		assert(ForDate(2, year % 4 == 0 ? 29 : 28) == Season::Classic);
+		assert(ForDate(11, 30) == Season::Classic);
+		assert(ForDate(12, 1) == Season::Winter);
+		assert(ForDate(12, 19) == Season::Winter);
+		assert(ForDate(12, 20) == Season::Holiday);
+		assert(ForDate(12, 30) == Season::Holiday);
+		assert(ForDate(12, 31) == Season::NewYear);
+		assert(ForDate(1, 1) == Season::NewYear);
+		assert(ForDate(1, 2) == Season::Holiday);
+		assert(ForDate(1, 14) == Season::Holiday);
+		assert(ForDate(1, 15) == Season::Classic);
+	}
+
+	const float light[] = {2, 8, -3, 1};
+	const float plane[] = {0, 1, 2, 2.3f};
+	const float point[] = {4, 5, 6, 1};
+	float matrix[16]{}, projected[4]{};
+	ShadowMatrix(matrix, light, plane);
+	for (int row = 0; row < 4; ++row)
+		for (int column = 0; column < 4; ++column)
+			projected[row] += matrix[column*4 + row]*point[column];
+	assert(std::abs(plane[1]*projected[1] + plane[2]*projected[2] +
+		plane[3]*projected[3]) < 0.0001f);
+	assert(std::abs(matrix[0] - 4.3f) < 0.00001f);
+
+	assert(FrameSeconds(-0.2) == 0 && FrameSeconds(3) == 0.1f);
+	assert(FrameSeconds(0.02) == 0.02f);
+	assert(Opacity(0.98f, true, 0.2f) == 1);
+	assert(Opacity(0.02f, false, 0.2f) == 0);
+	assert(ClassicDepth(-8, 200) == -4.5f && ClassicDepth(-8, -200) == -35);
+	assert(WinterDistance(8, 20) == 3.8f && WinterDistance(8, -20) == 16);
+	assert(WinterPitch(-100) == 9 && WinterPitch(160) == 78);
+
+	for (float sign : {-1.0f, 1.0f})
+	{
+		float angle = 0, speed = sign*0.1f;
+		AdvanceRotation(angle, speed, 2.5f, 0.1f);
+		assert(speed == 0 && std::abs(angle - sign*0.002f) < 0.00001f);
+		const float stopped = angle;
+		AdvanceRotation(angle, speed, 2.5f, 0.1f);
+		assert(angle == stopped);
+
+		float angle20 = 0, speed20 = sign*25.0f;
+		float angle50 = 0, speed50 = sign*25.0f;
+		for (int step = 0; step < 20; ++step) AdvanceRotation(angle20, speed20, 2.5f, 0.05f);
+		for (int step = 0; step < 50; ++step) AdvanceRotation(angle50, speed50, 2.5f, 0.02f);
+		assert(std::abs(angle20-angle50) < 0.0001f);
+		assert(std::abs(speed20-speed50) < 0.0001f);
+	}
+}

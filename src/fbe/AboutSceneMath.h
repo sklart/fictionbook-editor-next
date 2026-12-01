@@ -1,0 +1,67 @@
+#pragma once
+
+#include <algorithm>
+#include <cmath>
+
+namespace AboutScene
+{
+	enum class Season { Classic, Winter, Holiday, NewYear };
+
+	constexpr Season ForDate(unsigned month, unsigned day)
+	{
+		if ((month == 12 && day == 31) || (month == 1 && day == 1))
+			return Season::NewYear;
+		if (month == 12 && day >= 1 && day <= 19)
+			return Season::Winter;
+		if ((month == 12 && day >= 20 && day <= 30) ||
+			(month == 1 && day >= 2 && day <= 14))
+			return Season::Holiday;
+		return Season::Classic;
+	}
+
+	inline void ShadowMatrix(float (&matrix)[16], const float (&light)[4],
+		const float (&plane)[4])
+	{
+		const float dot = plane[0]*light[0] + plane[1]*light[1] +
+			plane[2]*light[2] + plane[3]*light[3];
+		for (int column = 0; column < 4; ++column)
+			for (int row = 0; row < 4; ++row)
+				matrix[column*4 + row] = (column == row ? dot : 0.0f) -
+					light[row]*plane[column];
+	}
+
+	inline float FrameSeconds(double elapsed)
+	{
+		return static_cast<float>(std::clamp(elapsed, 0.0, 0.1));
+	}
+
+	inline float Opacity(float alpha, bool visible, float seconds)
+	{
+		return std::clamp(alpha + (visible ? 2.0f : -2.0f)*seconds, 0.0f, 1.0f);
+	}
+
+	inline float ClassicDepth(float depth, float wheelSteps)
+	{
+		return std::clamp(depth + 0.5f*wheelSteps, -35.0f, -4.5f);
+	}
+
+	inline float WinterDistance(float distance, float wheelSteps)
+	{
+		return std::clamp(distance*std::exp(-0.15f*wheelSteps), 3.8f, 16.0f);
+	}
+
+	inline float WinterPitch(float pitch)
+	{
+		return std::clamp(pitch, 9.0f, 78.0f);
+	}
+
+	inline void AdvanceRotation(float& angle, float& speed, float damping, float seconds)
+	{
+		const float magnitude = std::abs(speed);
+		const bool stopping = damping > 0.0f && seconds >= magnitude/damping;
+		const float activeSeconds = stopping ? magnitude/damping : seconds;
+		const float remaining = stopping ? 0.0f : magnitude - damping*activeSeconds;
+		angle = std::fmod(angle + std::copysign((magnitude + remaining)*0.5f*activeSeconds, speed), 360.0f);
+		speed = remaining == 0.0f ? 0.0f : std::copysign(remaining, speed);
+	}
+}

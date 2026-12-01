@@ -30,6 +30,12 @@ is needed to build the project but is not shipped as a separate component.
 | UPX | 5.3.1 | GPL-2.0-or-later with UPX exception | Optional build-time executable packer; disabled for standard builds | <https://github.com/upx/upx> |
 | UAC plugin helper | 0.2.4c (source snapshot; manual review) | zlib/libpng license | Build-time UAC support for the NSIS installer | <https://nsis.sourceforge.io/UAC_plug-in> |
 
+## Bundled 3D assets
+
+The bundled 3D assets by Tevy (`tevy.dev`) are adapted from v1 models and
+distributed under CC0 1.0. The source models and license text are recorded in
+`src/fbe/res/about-winter/source/`. [Tree](https://tevy.dev/models/christmas-tree) · [Snowman](https://tevy.dev/models/snowman) · [Sack](https://tevy.dev/models/sack-of-presents) · [Book](https://tevy.dev/models/open-book) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
 ## Bundled XML source-editor palettes
 
 The 21 JSON palettes in `runtime/Themes` adapt the names and base colours of

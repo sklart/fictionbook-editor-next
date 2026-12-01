@@ -20,6 +20,8 @@ extern "C"
 
 using namespace std;
 
+int RunAboutSceneTestHost();
+
 class CTransparentBitmap : public CWindowImpl <CTransparentBitmap, CStatic>
 {
 public:
@@ -33,25 +35,19 @@ public:
 		return TRUE;
 	}
 
-	LRESULT OnPaint(UINT, WPARAM /* unused: wParam */, LPARAM /* unused: lParam */, BOOL& /* unused: bHandled */)
+	void SetBitmap(HBITMAP bitmap)
 	{
-		RECT rect;
-		GetClientRect(&rect);
-		HBITMAP bmp = GetBitmap(), oldbmp;
-
-		CDC memdc;
-		CPaintDC dc(m_hWnd);
-		memdc.CreateCompatibleDC(dc);
-		oldbmp = memdc.SelectBitmap(bmp);
-
-		dc.FillSolidRect(&rect, ::GetSysColor(COLOR_BTNFACE));
-		dc.TransparentBlt(0, 0, rect.right, rect.bottom, memdc, 0, 0, rect.right, rect.bottom, m_transparentColor);
-
-		memdc.SelectBitmap(oldbmp);
-		return 0;
+		// The About dialog owns the animation frames. Keep only a borrowed handle.
+		m_bitmap = bitmap;
+		Invalidate(FALSE);
 	}
 
-	COLORREF m_transparentColor;
+	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&);
+
+	COLORREF m_transparentColor = RGB(0, 0, 0);
+
+private:
+	HBITMAP m_bitmap = nullptr;
 };
 
 class CDownloadMonitor : public FCTimerNotify
@@ -94,8 +90,10 @@ public:
 		MESSAGE_HANDLER(WM_CTLCOLORSTATIC, OnCtlColor)
 		MESSAGE_HANDLER(WM_GETMINMAXINFO, OnGetMinMaxInfo)
 		MESSAGE_HANDLER(WM_SIZE, OnSize)
+		MESSAGE_HANDLER(WM_TIMER, OnSceneFpsTimer)
 		MESSAGE_HANDLER(UIS_WM_UPDATE_PROGRESS_UI, OnUpdateProgressUI)
 		MESSAGE_HANDLER(WM_RESIZE_OPENGL_WINDOW, OnResizeOpenGLWindow)
+		MESSAGE_HANDLER(WM_OPENGL_BANNER_FAILED, OnOpenGLBannerFailed)
 		COMMAND_ID_HANDLER(IDOK, OnCloseCmd)
 		COMMAND_ID_HANDLER(IDCANCEL, OnCloseCmd)
 		COMMAND_ID_HANDLER(IDC_UPDATE, OnUpdate)
@@ -105,6 +103,8 @@ public:
 
 private:
 	RECT m_SaveRect, m_LogoRect;
+	HMONITOR m_savedMonitor = nullptr;
+	UINT m_savedDpi = 96;
 	CGLLogoView m_glLogo;
 	unique_ptr<CDownloadMonitor> m_monitor;
 	stringstream m_file;
@@ -123,12 +123,13 @@ private:
 	CTransparentBitmap m_UpdatePict;
 	long m_TotalDownloadSize;
 	int m_retCode;
-	BOOL m_SaveUpdateBtnState;
-	BOOL m_SaveWhatsNewBtnState;
-	BOOL m_SaveUpdateBtnEnabled;
-	BOOL m_SaveWhatsNewBtnEnabled;
-	bool m_bAllowResize;
+	bool m_showUpdate = false, m_showWhatsNew = false;
+	bool m_bAllowResize = false;
 	CString m_AboutCaption;
+	static constexpr UINT_PTR SceneFpsTimer = 1;
+	ULONGLONG m_fpsSampleTime = 0;
+	uint32_t m_fpsSampleFrames = 0;
+	int m_sceneFps = -1;
 
 	CString m_sCheckingUpdate, m_sConnecting, m_sCantConnect, m_sDownloadedFrom;
 	CString m_sDownloaded, m_sError404, m_sError403, m_sError407, m_sIncorrectChecksum;
@@ -138,15 +139,23 @@ private:
     void CheckUpdate();
 	bool SaveVerifiedUpdate(const std::string& data, CString& filename);
 	void RunUpdate(const CString& filename);
+	void ShowStaticBanner();
+	void RestoreAboutLayout();
+	void SetFpsTracking(bool active);
+	void RefreshSceneCaption();
+	void SetUpdateButtonVisible(bool visible);
+	void SetWhatsNewButtonVisible(bool visible);
 
 	LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnCloseCmd(WORD, WORD wID, HWND, BOOL&);
 	LRESULT OnGetMinMaxInfo(UINT, WPARAM, LPARAM lParam, BOOL&);
 	LRESULT OnSize(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnSceneFpsTimer(UINT, WPARAM timer, LPARAM, BOOL& handled);
 	LRESULT OnCtlColor(UINT, WPARAM wParam, LPARAM lParam, BOOL& bHandled);
 	LRESULT OnNMClickSyslinkAbLinks(int /*idCtrl*/, LPNMHDR pNMHDR, BOOL&);
     LRESULT OnUpdateProgressUI(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnResizeOpenGLWindow(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnOpenGLBannerFailed(UINT, WPARAM, LPARAM, BOOL&);
 
     LRESULT OnUpdate(WORD, WORD wID, HWND, BOOL&);
 	LRESULT OnWhatsNew(WORD, WORD wID, HWND, BOOL&);

@@ -24,6 +24,8 @@
 #include "CrashHandler.h"
 #include "StartupTrace.h"
 #include "RuntimeLocalization.h"
+#include "AboutBox.h"
+#include "testing/RuntimeTestScenarioMode.h"
 #include "ExternalHelper.h"
 #include "..\\common\\DeploymentContext.h"
 #include "fb2-operations/Fb2OperationsDialog.h"
@@ -510,6 +512,12 @@ static bool IsMainFrameCreateFaultEnabled()
 
 int Run(LPTSTR /*lpstrCmdLine*/ = NULL, int nCmdShow = SW_SHOWDEFAULT)
 {
+	if (RuntimeTests::IsScenario(L"about-scenes-runtime"))
+	{
+		FbePublishRuntimeLocaleName(_Settings.GetInterfaceLocaleName());
+		return RunAboutSceneTestHost();
+	}
+
 	StartupTrace::AppendTestStartupBreadcrumb("run-mainframe-construct-start");
 	StartupTrace::Event(L"startup", L"S170", L"main window setup started");
 	CMessageLoop theLoop;

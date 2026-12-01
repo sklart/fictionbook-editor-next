@@ -1053,6 +1053,186 @@
         "bg-BG": "Компонентите на редактора на XML изходен код (Scintilla/Lexilla) не могат да бъдат заредени."
       }
     },
+    "fbe.about.scene.classic_help": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Drag or arrows: rotate\nWheel: zoom · Home/End: height\nPgUp/PgDn: roll · Space: stop\nC: crystallize · N: scene · I: help\nDouble-click: expand",
+        "ru-RU": "Перетаскивание или стрелки: вращение\nКолёсико: масштаб · Home/End: высота\nPgUp/PgDn: наклон · Пробел: стоп\nC: кристаллизация · N: сцена · I: справка\nДвойной щелчок: развернуть",
+        "uk-UA": "Перетягування або стрілки: обертання\nКоліщатко: масштаб · Home/End: висота\nPgUp/PgDn: нахил · Пробіл: стоп\nC: кристалізація · N: сцена · I: довідка\nПодвійне клацання: розгорнути",
+        "de-DE": "Ziehen oder Pfeile: drehen\nMausrad: Zoom · Pos1/Ende: Höhe\nBild↑/Bild↓: rollen · Leertaste: Stopp\nC: Kristalle · N: Szene · I: Hilfe\nDoppelklick: vergrößern",
+        "fr-FR": "Glisser ou flèches : tourner\nMolette : zoom · Début/Fin : hauteur\nPage ↑/↓ : incliner · Espace : arrêter\nC : cristaux · N : scène · I : aide\nDouble-clic : agrandir",
+        "es-ES": "Arrastrar o flechas: girar\nRueda: zoom · Inicio/Fin: altura\nRePág/AvPág: inclinar · Espacio: parar\nC: cristalizar · N: escena · I: ayuda\nDoble clic: ampliar",
+        "it-IT": "Trascina o usa le frecce: ruota\nRotella: zoom · Home/Fine: altezza\nPagSu/PagGiù: inclina · Spazio: ferma\nC: cristalli · N: scena · I: guida\nDoppio clic: espandi",
+        "pl-PL": "Przeciąganie lub strzałki: obrót\nKółko: zoom · Home/End: wysokość\nPgUp/PgDn: przechył · Spacja: stop\nC: kryształy · N: scena · I: pomoc\nDwuklik: powiększenie",
+        "pt-PT": "Arrastar ou setas: rodar\nRoda: zoom · Home/End: altura\nPgUp/PgDn: inclinar · Espaço: parar\nC: cristais · N: cena · I: ajuda\nDuplo clique: ampliar",
+        "nl-NL": "Slepen of pijlen: draaien\nWiel: zoomen · Home/End: hoogte\nPgUp/PgDn: kantelen · Spatie: stoppen\nC: kristallen · N: scène · I: hulp\nDubbelklik: vergroten",
+        "cs-CZ": "Tažení nebo šipky: otáčení\nKolečko: zoom · Home/End: výška\nPgUp/PgDn: náklon · Mezerník: stop\nC: krystaly · N: scéna · I: nápověda\nDvojklik: zvětšit",
+        "bg-BG": "Влачене или стрелки: въртене\nКолелце: мащаб · Home/End: височина\nPgUp/PgDn: наклон · Интервал: стоп\nC: кристали · N: сцена · I: помощ\nДвойно щракване: разгъване"
+      }
+    },
+    "fbe.about.scene.winter_help": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Drag: orbit\nRight drag: pan\nWheel: zoom\nArrows: orbit · Home: reset\nSpace: auto orbit · H: snow\nN: scene · I: help\nDouble-click: expand",
+        "ru-RU": "Перетаскивание: обзор\nПеретаскивание ПКМ: сдвиг\nКолёсико: масштаб\nСтрелки: обзор · Home: сброс\nПробел: автооблёт · H: снег\nN: сцена · I: справка\nДвойной щелчок: развернуть",
+        "uk-UA": "Перетягування: огляд\nПеретягування ПКМ: зсув\nКоліщатко: масштаб\nСтрілки: огляд · Home: скинути\nПробіл: автообліт · H: сніг\nN: сцена · I: довідка\nПодвійне клацання: розгорнути",
+        "de-DE": "Ziehen: umkreisen\nRechts ziehen: verschieben\nMausrad: Zoom\nPfeile: umkreisen · Pos1: zurücksetzen\nLeertaste: Auto-Umlauf · H: Schnee\nN: Szene · I: Hilfe\nDoppelklick: vergrößern",
+        "fr-FR": "Glisser : orbite\nGlisser à droite : déplacement\nMolette : zoom\nFlèches : orbite · Début : réinitialiser\nEspace : orbite auto · H : neige\nN : scène · I : aide\nDouble-clic : agrandir",
+        "es-ES": "Arrastrar: orbitar\nArrastrar con botón derecho: desplazar\nRueda: zoom\nFlechas: orbitar · Inicio: restablecer\nEspacio: órbita automática · H: nieve\nN: escena · I: ayuda\nDoble clic: ampliar",
+        "it-IT": "Trascina: orbita\nTrascina col tasto destro: sposta\nRotella: zoom\nFrecce: orbita · Home: ripristina\nSpazio: orbita automatica · H: neve\nN: scena · I: guida\nDoppio clic: espandi",
+        "pl-PL": "Przeciąganie: obrót kamery\nPrzeciąganie prawym: przesunięcie\nKółko: zoom\nStrzałki: obrót · Home: reset\nSpacja: autoobrót · H: śnieg\nN: scena · I: pomoc\nDwuklik: powiększenie",
+        "pt-PT": "Arrastar: orbitar\nArrastar com botão direito: mover\nRoda: zoom\nSetas: orbitar · Home: repor\nEspaço: órbita automática · H: neve\nN: cena · I: ajuda\nDuplo clique: ampliar",
+        "nl-NL": "Slepen: rondkijken\nRechts slepen: verschuiven\nWiel: zoomen\nPijlen: rondkijken · Home: herstellen\nSpatie: automatisch draaien · H: sneeuw\nN: scène · I: hulp\nDubbelklik: vergroten",
+        "cs-CZ": "Tažení: oblet\nTažení pravým: posun\nKolečko: zoom\nŠipky: oblet · Home: výchozí pohled\nMezerník: autooblet · H: sníh\nN: scéna · I: nápověda\nDvojklik: zvětšit",
+        "bg-BG": "Влачене: обикаляне\nВлачене с десния бутон: преместване\nКолелце: мащаб\nСтрелки: обикаляне · Home: начален изглед\nИнтервал: автообикаляне · H: сняг\nN: сцена · I: помощ\nДвойно щракване: разгъване"
+      }
+    },
+    "fbe.about.scene.greeting": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Happy New Year!\nMay magic live on every page!",
+        "ru-RU": "С Новым годом!\nПусть волшебство живёт на каждой странице!",
+        "uk-UA": "З Новим роком!\nНехай чари живуть на кожній сторінці!",
+        "de-DE": "Frohes neues Jahr!\nMöge auf jeder Seite ein Zauber wohnen!",
+        "fr-FR": "Bonne année !\nQue la magie vive à chaque page !",
+        "es-ES": "¡Feliz Año Nuevo!\n¡Que la magia viva en cada página!",
+        "it-IT": "Buon anno!\nChe la magia viva in ogni pagina!",
+        "pl-PL": "Szczęśliwego Nowego Roku!\nNiech magia żyje na każdej stronie!",
+        "pt-PT": "Feliz Ano Novo!\nQue a magia viva em cada página!",
+        "nl-NL": "Gelukkig nieuwjaar!\nMoge de magie op elke bladzijde leven!",
+        "cs-CZ": "Šťastný nový rok!\nAť kouzlo žije na každé stránce!",
+        "bg-BG": "Честита Нова година!\nНека магията живее на всяка страница!"
+      }
+    },
+    "fbe.about.scene.on": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "on",
+        "ru-RU": "вкл.",
+        "uk-UA": "увімк.",
+        "de-DE": "an",
+        "fr-FR": "actif",
+        "es-ES": "sí",
+        "it-IT": "attivo",
+        "pl-PL": "wł.",
+        "pt-PT": "ligado",
+        "nl-NL": "aan",
+        "cs-CZ": "zap.",
+        "bg-BG": "вкл."
+      }
+    },
+    "fbe.about.scene.off": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "off",
+        "ru-RU": "выкл.",
+        "uk-UA": "вимк.",
+        "de-DE": "aus",
+        "fr-FR": "inactif",
+        "es-ES": "no",
+        "it-IT": "disattivo",
+        "pl-PL": "wył.",
+        "pt-PT": "desligado",
+        "nl-NL": "uit",
+        "cs-CZ": "vyp.",
+        "bg-BG": "изкл."
+      }
+    },
+    "fbe.about.scene.gravity": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "G: damping",
+        "ru-RU": "G: замедление",
+        "uk-UA": "G: сповільнення",
+        "de-DE": "G: Abbremsen",
+        "fr-FR": "G: freinage",
+        "es-ES": "G: frenado",
+        "it-IT": "G: frenata",
+        "pl-PL": "G: hamowanie",
+        "pt-PT": "G: travagem",
+        "nl-NL": "G: afremmen",
+        "cs-CZ": "G: zpomalení",
+        "bg-BG": "G: забавяне"
+      }
+    },
+    "fbe.about.scene.reflection": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "R: reflection",
+        "ru-RU": "R: отражение",
+        "uk-UA": "R: відбиття",
+        "de-DE": "R: Spiegelung",
+        "fr-FR": "R: reflet",
+        "es-ES": "R: reflejo",
+        "it-IT": "R: riflesso",
+        "pl-PL": "R: odbicie",
+        "pt-PT": "R: reflexo",
+        "nl-NL": "R: reflectie",
+        "cs-CZ": "R: odraz",
+        "bg-BG": "R: отражение"
+      }
+    },
+    "fbe.about.scene.shadow": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "S: shadow",
+        "ru-RU": "S: тень",
+        "uk-UA": "S: тінь",
+        "de-DE": "S: Schatten",
+        "fr-FR": "S: ombre",
+        "es-ES": "S: sombra",
+        "it-IT": "S: ombra",
+        "pl-PL": "S: cień",
+        "pt-PT": "S: sombra",
+        "nl-NL": "S: schaduw",
+        "cs-CZ": "S: stín",
+        "bg-BG": "S: сянка"
+      }
+    },
+    "fbe.about.scene.floor": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "F: floor",
+        "ru-RU": "F: пол",
+        "uk-UA": "F: підлога",
+        "de-DE": "F: Boden",
+        "fr-FR": "F: sol",
+        "es-ES": "F: suelo",
+        "it-IT": "F: pavimento",
+        "pl-PL": "F: podłoga",
+        "pt-PT": "F: chão",
+        "nl-NL": "F: vloer",
+        "cs-CZ": "F: podlaha",
+        "bg-BG": "F: под"
+      }
+    },
+    "fbe.about.scene.wireframe": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "W: wireframe",
+        "ru-RU": "W: каркас",
+        "uk-UA": "W: каркас",
+        "de-DE": "W: Drahtgitter",
+        "fr-FR": "W: fil de fer",
+        "es-ES": "W: malla",
+        "it-IT": "W: reticolo",
+        "pl-PL": "W: siatka",
+        "pt-PT": "W: malha",
+        "nl-NL": "W: draadmodel",
+        "cs-CZ": "W: dráty",
+        "bg-BG": "W: мрежа"
+      }
+    },
     "fbe.about.logo_caption": {
       "resourceId": "IDS_ABOUT_LOGOCAPTION",
       "component": "fbe.core",

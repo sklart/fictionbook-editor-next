@@ -242,6 +242,15 @@
       <Filter>Source Files</Filter>
     </ClCompile>
 	<ClCompile Include="ThemeManager.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="AboutSceneOverlay.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="AboutWinterModel.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="AboutWinterScene.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="GLLogo.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -431,6 +440,18 @@
     <ClInclude Include="fb2-operations\Fb2Operations.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="fb2-operations\Fb2OperationOutput.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="fb2-operations\Fb2OperationsDialog.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="AboutSceneMath.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="AboutSceneOverlay.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="AboutWinterModel.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="AboutWinterScene.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="GLLogo.h">
       <Filter>Header Files</Filter>
     </ClInclude>
