@@ -272,7 +272,6 @@ namespace
             wc.hInstance = _AtlBaseModule.GetModuleInstance();
             wc.lpszClassName = L"FBEImportEPUBOptionsWindow";
             wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-            wc.hIcon = LoadIcon(_AtlBaseModule.GetModuleInstance(), MAKEINTRESOURCE(101));
             wc.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_BTNFACE + 1);
             RegisterClassW(&wc);
 

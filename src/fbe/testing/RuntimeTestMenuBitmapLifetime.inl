@@ -48,15 +48,15 @@
         check("native_menu_plugin_icons_mapped",plugins>=2);
     const UINT actualDpi=UiMetrics::DpiForWindow(m_hWnd);
     RebuildOwnedNativeMenuBitmaps(ATL::_AtlBaseModule.GetModuleInstance(),actualDpi);
-    RegisterCommandBarNativeMenuBitmaps(m_MenuBar,actualDpi);
+    RegisterCommandBarNativeMenuBitmaps(m_MenuBar,actualDpi,m_plugins);
     const DWORD rebuildBefore=::GetGuiResources(::GetCurrentProcess(),GR_GDIOBJECTS);
     for(int cycle=0;cycle<12;++cycle) {
         const UINT dpi=cycle%3==0?96u:(cycle%3==1?144u:192u);
         RebuildOwnedNativeMenuBitmaps(ATL::_AtlBaseModule.GetModuleInstance(),dpi);
-        RegisterCommandBarNativeMenuBitmaps(m_MenuBar,dpi);
+        RegisterCommandBarNativeMenuBitmaps(m_MenuBar,dpi,m_plugins);
     }
     RebuildOwnedNativeMenuBitmaps(ATL::_AtlBaseModule.GetModuleInstance(),actualDpi);
-    RegisterCommandBarNativeMenuBitmaps(m_MenuBar,actualDpi);
+    RegisterCommandBarNativeMenuBitmaps(m_MenuBar,actualDpi,m_plugins);
     const DWORD rebuildAfter=::GetGuiResources(::GetCurrentProcess(),GR_GDIOBJECTS);
     report.AppendFormat("native_menu_rebuild_gdi_before=%lu\nnative_menu_rebuild_gdi_after=%lu\n",rebuildBefore,rebuildAfter);
     check("native_menu_rebuild_gdi_balanced",rebuildBefore==rebuildAfter);

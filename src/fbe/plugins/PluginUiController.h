@@ -14,10 +14,13 @@ public:
 	const CSimpleArray<CLSID>& ExportPlugins() const { return m_exportPlugins; }
 	void SetLastCommand(UINT command) { m_lastCommand = command; }
 	UINT LastCommand() const { return m_lastCommand; }
+	// The caller owns the returned icon.
+	static HICON LoadMenuIcon(const PluginDescriptor& plugin, int width, int height);
+	HICON LoadMenuIcon(UINT command, int size) const;
 	void Initialize(HMENU importMenu, HMENU exportMenu,
 		const std::function<CString(const PluginDescriptor&)>& menuText,
 		const std::function<void(const PluginDescriptor&, UINT, const CString&)>& registerHotkey,
-		const std::function<void(HICON, UINT)>& addMenuIcon);
+		const std::function<void(const PluginDescriptor&, UINT)>& addMenuIcon);
 
 private:
 	PluginManager m_manager;
@@ -27,5 +30,5 @@ private:
 	void InitializeType(HMENU menu, const TCHAR* type, UINT commandBase, CSimpleArray<CLSID>& list,
 		const std::function<CString(const PluginDescriptor&)>& menuText,
 		const std::function<void(const PluginDescriptor&, UINT, const CString&)>& registerHotkey,
-		const std::function<void(HICON, UINT)>& addMenuIcon);
+		const std::function<void(const PluginDescriptor&, UINT)>& addMenuIcon);
 };

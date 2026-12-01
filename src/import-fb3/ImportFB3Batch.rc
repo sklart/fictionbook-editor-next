@@ -1,0 +1,4 @@
+#include <winres.h>
+#include "resource.h"
+
+IDI_MAINICON ICON "res\\ImportFB3.ico"

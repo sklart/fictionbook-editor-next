@@ -233,6 +233,8 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 			rawEvents->Release();
 			if (FAILED(eventHr)) return eventHr;
 			ModernFileDialog::Request request;
+			request.iconModule = _AtlBaseModule.GetModuleInstance();
+			request.iconResource = IDI_MAINICON;
 			request.save = true; request.pathMustExist = true; request.overwritePrompt = true; request.defaultExtension = L"html";
 			request.okButtonLabel = LoadExportHtmlString(IDS_SAVE_BUTTON).GetString();
 			request.initialFileName = filename ? filename : L""; request.filters = filters.data(); request.filterCount = static_cast<UINT>(filters.size()); request.filterIndex = static_cast<UINT>(ExportHtmlFormatMode::Standalone);

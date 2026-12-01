@@ -41,6 +41,8 @@
   <Import Project="$(FbeRepoRoot)\tools\msbuild\FBE.Fb3Export.props" />
   <ItemGroup>
     <ClCompile Include="ExportFB3Batch.cpp" />
+    <ResourceCompile Include="ExportFB3Batch.rc" />
+    <Image Include="res\ExportFB3.ico" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

@@ -307,6 +307,8 @@ namespace
             return SelectEpubFileLegacy(owner, outPath, options, optionsDialogFailed);
 
         ModernFileDialog::Request request;
+        request.iconModule = _AtlBaseModule.GetModuleInstance();
+        request.iconResource = IDI_IMPORT_EPUB;
         request.fileMustExist = true;
         request.pathMustExist = true;
         request.title = LoadPluginString(IDS_IMPORT_PLUGIN_FILEDLG_TITLE, L"Import EPUB").GetString();

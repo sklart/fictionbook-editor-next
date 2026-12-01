@@ -8,6 +8,7 @@
 
 #include "FBE.h"
 #include "../common/ModernFileDialog.h"
+#include "resource.h"
 #include "../common/fb3/Fb3Import.h"
 #include "../common/fb3/Fb3PluginDiagnostics.h"
 #include "../version.h"
@@ -54,6 +55,8 @@ HRESULT SelectSource(IFBEPluginHost* host, std::filesystem::path& source) {
     if (FAILED(hr)) return hr;
     const COMDLG_FILTERSPEC filters[] = {{L"FictionBook 3 (*.fb3)", L"*.fb3"}};
     ModernFileDialog::Request request;
+    request.iconModule = _AtlBaseModule.GetModuleInstance();
+    request.iconResource = IDI_MAINICON;
     request.filters = filters;
     request.filterCount = _countof(filters);
     request.filterIndex = 1;

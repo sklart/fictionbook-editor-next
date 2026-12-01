@@ -2491,6 +2491,8 @@ bool AskOutputFile(HWND owner,
     hr = rawEvents->QueryInterface(IID_PPV_ARGS(&events));
     if (FAILED(hr)) { rawEvents->Release(); return false; }
     ModernFileDialog::Request request;
+    request.iconModule = _AtlBaseModule.GetModuleInstance();
+    request.iconResource = IDI_MAINICON;
     request.save = true; request.pathMustExist = true; request.overwritePrompt = true;
     request.defaultExtension = L"epub"; request.initialFileName = proposed.GetString();
     request.filters = filters.data(); request.filterCount = static_cast<UINT>(filters.size());

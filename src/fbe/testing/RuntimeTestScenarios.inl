@@ -229,6 +229,7 @@ LRESULT CMainFrame::OnSourceMemoryBenchmark(UINT message, WPARAM wparam, LPARAM 
         return RunSettingsDialogRuntime(output);
     }
     if (RuntimeTests::IsScenario(L"ui-defects-runtime") || RuntimeTests::IsScenario(L"quality-icon-theme-runtime") ||
+        RuntimeTests::IsScenario(L"plugin-menu-icons-runtime") ||
         RuntimeTests::IsScenario(L"fb2-file-icons-runtime") || RuntimeTests::IsScenario(L"fb2-file-icons-restored")) {
         PluginOptionsProbe::paletteForWindow = EditorPluginProbePalette;
         CAtlFile output;

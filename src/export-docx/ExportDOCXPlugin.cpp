@@ -3984,6 +3984,8 @@ HRESULT CExportDOCXPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
         rawEvents->Release();
         if (FAILED(dialogHr)) return dialogHr;
         ModernFileDialog::Request request;
+        request.iconModule = _AtlBaseModule.GetModuleInstance();
+        request.iconResource = IDI_MAINICON;
         request.save = true; request.pathMustExist = true; request.overwritePrompt = true;
         request.defaultExtension = L"docx"; request.initialFileName = outName.GetString();
         request.filters = filters; request.filterCount = _countof(filters); request.filterIndex = 1;

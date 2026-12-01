@@ -4,6 +4,7 @@
 #include <shlobj.h>
 #include <atlbase.h>
 #include "DiagnosticLog.h"
+#include "win32/WindowIcons.h"
 #include <functional>
 #include <string>
 #include <string_view>
@@ -86,6 +87,8 @@ struct Request {
     IFileDialogEvents* events = nullptr;
     std::function<HRESULT(IFileDialogCustomize*)> customize;
     std::function<void(IFileDialogCustomize*)> readCustomization;
+    HINSTANCE iconModule = nullptr;
+    UINT iconResource = 0;
 };
 struct Result { Outcome outcome = Outcome::Failed; HRESULT error = E_FAIL; UINT filterIndex = 0; std::vector<std::wstring> paths; };
 
@@ -121,6 +124,48 @@ inline HRESULT CreateShellItemFromPath(LPCWSTR path, IShellItem** item) {
         ? reinterpret_cast<CreateItemFromParsingName>(GetProcAddress(shell32, "SHCreateItemFromParsingName")) : nullptr;
     return createItem ? createItem(path, nullptr, IID_IShellItem, reinterpret_cast<void**>(item)) : E_NOTIMPL;
 }
+
+// The shell initializes its caption inside Show. Wait for the visible
+// IOleWindow before replacing its icons.
+class FileDialogIcons {
+public:
+    FileDialogIcons(IFileDialog* dialog, HINSTANCE module, UINT resource) : m_module(module), m_resource(resource) {
+        if(!module || !resource) return;
+        m_window = dialog;
+        if(!m_window) return;
+        m_timer = ::SetTimer(nullptr, 0, 40, Apply);
+        if(m_timer) {
+            m_previous = s_active;
+            s_active = this;
+        }
+    }
+    ~FileDialogIcons() {
+        if(m_timer) ::KillTimer(nullptr, m_timer);
+        if(s_active == this) s_active = m_previous;
+    }
+    FileDialogIcons(const FileDialogIcons&) = delete;
+    FileDialogIcons& operator=(const FileDialogIcons&) = delete;
+
+private:
+    static inline thread_local FileDialogIcons* s_active = nullptr;
+    FileDialogIcons* m_previous = nullptr;
+    UINT_PTR m_timer = 0;
+    CComQIPtr<IOleWindow> m_window;
+    HINSTANCE m_module;
+    UINT m_resource;
+    FbeWin32::WindowIcons m_icons;
+
+    static void CALLBACK Apply(HWND, UINT, UINT_PTR timer, DWORD) {
+        auto* current = s_active;
+        if(!current || current->m_timer != timer) return;
+        HWND window = nullptr;
+        if(SUCCEEDED(current->m_window->GetWindow(&window)) && ::IsWindowVisible(window) &&
+            current->m_icons.Attach(window, current->m_module, current->m_resource)) {
+            ::KillTimer(nullptr, timer);
+            current->m_timer = 0;
+        }
+    }
+};
 
 inline Result Show(HWND owner, const Request& request) {
     Result result;
@@ -179,7 +224,11 @@ inline Result Show(HWND owner, const Request& request) {
     }
     DWORD cookie = 0;
     if (request.events && FAILED(hr = dialog->Advise(request.events, &cookie))) { result.error = hr; return result; }
-    hr = dialog->Show(owner); if (cookie) dialog->Unadvise(cookie);
+    {
+        FileDialogIcons icons(dialog, request.iconModule, request.iconResource);
+        hr = dialog->Show(owner);
+    }
+    if (cookie) dialog->Unadvise(cookie);
     if (hr == HRESULT_FROM_WIN32(ERROR_CANCELLED)) { result.outcome = Outcome::Cancelled; result.error = hr; return result; }
     if (FAILED(hr)) { result.error = hr; return result; }
     dialog->GetFileTypeIndex(&result.filterIndex);

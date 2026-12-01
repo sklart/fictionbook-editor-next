@@ -5,6 +5,7 @@
 
 #include "FBE.h"
 #include "../common/ModernFileDialog.h"
+#include "resource.h"
 #include "../common/fb3/Fb3Export.h"
 #include "../common/fb3/Fb3PluginDiagnostics.h"
 #include "../version.h"
@@ -50,6 +51,8 @@ HRESULT SelectDestination(IFBEPluginHost* host, BSTR source, fs::path& destinati
     if (FAILED(hr)) return hr;
     const COMDLG_FILTERSPEC filters[] = {{L"FictionBook 3 (*.fb3)", L"*.fb3"}};
     ModernFileDialog::Request request;
+    request.iconModule = _AtlBaseModule.GetModuleInstance();
+    request.iconResource = IDI_MAINICON;
     request.save = request.pathMustExist = request.overwritePrompt = true;
     request.defaultExtension = L"fb3";
     request.filters = filters;

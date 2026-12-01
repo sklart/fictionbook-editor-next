@@ -47,6 +47,8 @@
   <ItemGroup>
     <ClCompile Include="ImportFB3.cpp" />
     <ResourceCompile Include="ImportFB3.rc" />
+    <Image Include="res\ImportFB3.ico" />
+    <ClInclude Include="resource.h" />
     <None Include="ImportFB3.def" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />

@@ -1,6 +1,9 @@
 #pragma code_page(65001)
 #include <windows.h>
 #include "../version.h"
+#include "resource.h"
+
+IDI_MAINICON ICON "res\\ExportFB3.ico"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION FBE_VERSION_NUMBER

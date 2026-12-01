@@ -173,6 +173,144 @@ if (IsFbeTestScenario(L"quality-icon-theme-runtime")) {
     CStringA report; report.Format("result=%s\nlight_unchanged=%d\ndark_brighter_pixels=%u\ndrawn=%u\nlive_toolbar=%d\n", passed ? "PASS" : "FAIL", lightOriginal == lightAdapted && !lightOriginal.empty(), brighter, drawn, liveMatches);
     DWORD written = 0; output.Write(report, report.GetLength(), &written); output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
 }
+if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
+    CStringA report;
+    const HMENU file = ::GetSubMenu(m_MenuBar.GetMenu(), 0);
+    const FilePluginMenus positions = FindFilePluginMenus(file);
+    const HMENU importMenu = positions.importPosition >= 0 ? ::GetSubMenu(file, positions.importPosition) : nullptr;
+    const HMENU exportMenu = positions.exportPosition >= 0 ? ::GetSubMenu(file, positions.exportPosition) : nullptr;
+    bool passed = ::GetMenuItemCount(importMenu) == 2 && ::GetMenuItemCount(exportMenu) == 4;
+    const HINSTANCE module = ATL::_AtlBaseModule.GetModuleInstance();
+    for(UINT dpi : {96U, 120U, 144U, 192U}) {
+        RebuildOwnedNativeMenuBitmaps(module, dpi);
+        RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins);
+        const int size = UiMetrics::ScaleForDpi(16, dpi);
+        std::set<std::vector<DWORD>> images;
+        for(HMENU menu : {importMenu, exportMenu}) {
+            for(int index = 0; index < ::GetMenuItemCount(menu); ++index) {
+                const UINT command = ::GetMenuItemID(menu, index);
+                CIcon icon(m_plugins.LoadMenuIcon(command, size));
+                CBitmap expected(FbeScripts::Detail::CreateMenuBitmap(icon, size));
+                const HBITMAP actual = ThemeManager::NativeMenuBitmap(command);
+                DIBSECTION bitmap = {}, expectedBitmap = {};
+                ::GdiFlush();
+                if(::GetObjectW(actual, sizeof(bitmap), &bitmap) != sizeof(bitmap) ||
+                    ::GetObjectW(expected, sizeof(expectedBitmap), &expectedBitmap) != sizeof(expectedBitmap) ||
+                    bitmap.dsBm.bmWidth != size || abs(bitmap.dsBmih.biHeight) != size ||
+                    bitmap.dsBm.bmBitsPixel != 32 || !bitmap.dsBm.bmBits || !expectedBitmap.dsBm.bmBits) continue;
+                const auto* pixels = static_cast<const DWORD*>(bitmap.dsBm.bmBits);
+                const int count = size * size;
+                if(memcmp(pixels, expectedBitmap.dsBm.bmBits, count * sizeof(DWORD)) == 0 &&
+                    std::any_of(pixels, pixels + count, [](DWORD pixel) { return (pixel >> 24) != 0; }))
+                    images.emplace(pixels, pixels + count);
+            }
+        }
+        report.AppendFormat("dpi=%u size=%d distinct_icons=%u\n", dpi, size, static_cast<unsigned>(images.size()));
+        passed = images.size() == 6 && passed;
+    }
+
+    const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+    RebuildOwnedNativeMenuBitmaps(module, dpi);
+    RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins);
+    wchar_t captures[MAX_PATH] = {};
+    const DWORD captureLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_ARTIFACT_DIR", captures, _countof(captures));
+    if(captureLength > 0 && captureLength < _countof(captures) && importMenu && exportMenu) {
+        ShowWindow(SW_SHOWNORMAL);
+        UpdateWindow();
+        PluginOptionsProbe::captures = captures;
+        struct PopupCapture {
+            static void CALLBACK Tick(HWND, UINT, UINT_PTR timer, DWORD) {
+                ::KillTimer(NULL, timer);
+                ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM) -> BOOL {
+                    wchar_t className[16] = {};
+                    ::GetClassNameW(window, className, _countof(className));
+                    if(wcscmp(className, L"#32768") != 0 || !::IsWindowVisible(window)) return TRUE;
+                    Captured() = PluginOptionsProbe::Capture(window, L"menu");
+                    return FALSE;
+                }, 0);
+                ::EndMenu();
+            }
+            static bool& Captured() { static bool value = false; return value; }
+        };
+        RECT bounds = {};
+        m_MenuBar.GetWindowRect(&bounds);
+        for(InterfaceTheme theme : {INTERFACE_THEME_LIGHT, INTERFACE_THEME_DARK}) {
+            ThemeManager::SetSelectedTheme(theme);
+            ThemeManager::ApplyToWindow(m_hWnd);
+            for(HMENU menu : {importMenu, exportMenu}) {
+                PluginOptionsProbe::prefix = menu == importMenu ? L"import" : L"export";
+                PluginOptionsProbe::prefix += theme == INTERFACE_THEME_LIGHT ? L"-light" : L"-dark";
+                PopupCapture::Captured() = false;
+                ::SetForegroundWindow(m_hWnd);
+                ::SetActiveWindow(m_hWnd);
+                const UINT_PTR timer = ::SetTimer(NULL, 0, 120, PopupCapture::Tick);
+                if(timer) {
+                    ThemeManager::TrackPopupMenu(menu, TPM_NONOTIFY, bounds.left + 32, bounds.bottom, m_hWnd);
+                    ::KillTimer(NULL, timer);
+                }
+                report.AppendFormat("capture=%ls success=%d\n", PluginOptionsProbe::prefix.c_str(), PopupCapture::Captured());
+                passed = PopupCapture::Captured() && passed;
+            }
+        }
+        PluginOptionsProbe::captures.clear();
+    }
+    if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PLUGIN_FILE_ICONS", nullptr, 0) > 0) {
+        struct DialogProbe {
+            HWND owner;
+            bool matched = false;
+            unsigned ticks = 0;
+            HBITMAP expected = nullptr;
+
+            static void CALLBACK Tick(HWND owner, UINT, UINT_PTR timer, DWORD) {
+                auto* probe = reinterpret_cast<DialogProbe*>(::GetPropW(owner, L"FBE.Test.PluginFileIcon"));
+                if(!probe) return;
+                HWND fileDialog = ModernFileDialog::DialogWindowOnThread();
+                ++probe->ticks;
+                if(!fileDialog || !::IsWindowVisible(fileDialog)) return;
+                const int size = UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(fileDialog));
+                const auto icon = reinterpret_cast<HICON>(::SendMessageW(fileDialog, WM_GETICON, ICON_SMALL, 0));
+                CBitmap actual(FbeScripts::Detail::CreateMenuBitmap(icon, size));
+                DIBSECTION left = {}, right = {};
+                ::GdiFlush();
+                if(::GetObjectW(actual, sizeof(left), &left) == sizeof(left) &&
+                    ::GetObjectW(probe->expected, sizeof(right), &right) == sizeof(right) &&
+                    left.dsBm.bmWidth == right.dsBm.bmWidth && left.dsBm.bmHeight == right.dsBm.bmHeight &&
+                    left.dsBm.bmBits && right.dsBm.bmBits)
+                    probe->matched = memcmp(left.dsBm.bmBits, right.dsBm.bmBits, size * size * sizeof(DWORD)) == 0;
+                if(!probe->matched && probe->ticks < 10) return;
+                ::KillTimer(owner, timer);
+                ::PostMessageW(fileDialog, WM_COMMAND, IDCANCEL, 0);
+            }
+        } probe = {m_hWnd};
+        for(HMENU menu : {importMenu, exportMenu}) {
+            for(int index = 0; index < ::GetMenuItemCount(menu); ++index) {
+                const UINT command = ::GetMenuItemID(menu, index);
+                const int size = UiMetrics::ScaleForDpi(16, dpi);
+                CIcon icon(m_plugins.LoadMenuIcon(command, size));
+                CBitmap expected(FbeScripts::Detail::CreateMenuBitmap(icon, size));
+                probe.expected = expected;
+                probe.matched = false;
+                probe.ticks = 0;
+                ::SetPropW(m_hWnd, L"FBE.Test.PluginFileIcon", &probe);
+                const auto timer = ::SetTimer(m_hWnd, 0x4649, 100, DialogProbe::Tick);
+                if(timer) {
+                    SendMessage(WM_COMMAND, command);
+                    ::KillTimer(m_hWnd, timer);
+                }
+                ::RemovePropW(m_hWnd, L"FBE.Test.PluginFileIcon");
+                report.AppendFormat("file_dialog_icon=%u match=%d ticks=%u\n", command, probe.matched, probe.ticks);
+                passed = probe.matched && passed;
+            }
+        }
+    }
+    report.AppendFormat("result=%s\n", passed ? "PASS" : "FAIL");
+    DWORD written = 0;
+    output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
+
 if (IsFbeTestScenario(L"ui-defects-runtime")) {
     bool passed = true; CStringA report;
     auto stage = [&](const char* name, int iteration) { CStringA line; line.Format("stage=%s:%d\n",name,iteration); DWORD written=0; output.Write(line,line.GetLength(),&written); output.Flush(); };
