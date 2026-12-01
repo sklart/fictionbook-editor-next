@@ -382,6 +382,96 @@ Book ReadBook(const Source& source, const Cancel& cancel, bool collectOutline = 
     }
 }
 
+bool CanUnlink(const Link& link);
+
+MergeLinkIssue DescribeMergeLinkIssue(const Book& book, size_t index, MergeLinkProblem problem, std::wstring message)
+{
+    const auto& link = book.links[index];
+    auto section = link.outline == NoSection ? std::wstring{} : book.info.outline[link.outline].title;
+    if (section.empty()) {
+        for (auto node = link.element->parentNode; node; node = node->parentNode) {
+            if (!Is(node, L"section")) continue;
+            section = DisplayText(Child(node, L"title"));
+            if (section.empty()) section = Attribute(node, L"id");
+            break;
+        }
+    }
+    auto excerpt = DisplayText(link.element);
+    if (excerpt.empty() && Is(link.element->parentNode, L"p"))
+        excerpt = DisplayText(link.element->parentNode);
+    if (excerpt.size() > 160) {
+        size_t length = 160;
+        if (excerpt[length - 1] >= 0xD800 && excerpt[length - 1] <= 0xDBFF) --length;
+        excerpt.resize(length);
+        excerpt += L"…";
+    }
+    const auto kind = link.image ? InternalLinkKind::Image : link.note ? InternalLinkKind::Note :
+        Is(link.element, L"a") ? InternalLinkKind::Text : InternalLinkKind::Other;
+    return {index, link.outline, link.target, std::move(section), std::move(excerpt), std::move(message),
+        String(link.element->xml), kind, problem, CanUnlink(link)};
+}
+
+std::vector<MergeLinkIssue> ReviewMergeLinks(Book& book, const MergeBookSelection& selection, const Cancel& cancel)
+{
+    const auto invalid = [] {
+        return Error{EngineText(L"merge_link_repair_stale",
+            L"The link to repair changed or is no longer in the selected sections. Review the links again.")};
+    };
+    std::vector<bool> keep(book.info.outline.size());
+    for (const auto section : selection.sections) {
+        if (section >= keep.size()) throw invalid();
+        keep[section] = true;
+    }
+    const auto retained = [&](size_t section) { return section == NoSection || keep[section]; };
+    std::map<size_t, const MergeLinkRepair*> repairs;
+    for (const auto& repair : selection.linkRepairs)
+        if (!repairs.emplace(repair.index, &repair).second) throw invalid();
+    std::vector<MergeLinkIssue> issues;
+    for (size_t index = 0; index < book.links.size(); ++index) {
+        CheckCancelled(cancel);
+        const auto& link = book.links[index];
+        if (!retained(link.outline)) continue;
+        std::wstring message;
+        auto problem = MergeLinkProblem::InvalidSource;
+        try {
+            if (!retained(book.Target(link).outline)) {
+                problem = MergeLinkProblem::ExcludedTarget;
+                message = EngineText(L"excluded_section_link",
+                    L"A retained link in %s points to an excluded section via #%s.", book.info.title, link.target);
+            }
+        } catch (const Error& error) {
+            message = error.message;
+        }
+        const auto approved = repairs.find(index);
+        if (approved == repairs.end()) {
+            if (!message.empty()) issues.push_back(DescribeMergeLinkIssue(book, index, problem, std::move(message)));
+            continue;
+        }
+        const auto& repair = *approved->second;
+        if (message.empty() || repair.originalXml != String(link.element->xml)) throw invalid();
+        if (repair.target) {
+            Link replacement = link;
+            replacement.target = *repair.target;
+            // Target applies the existing image and note constraints.
+            if (!retained(book.Target(replacement).outline))
+                throw Error{EngineText(L"merge_link_repair_excluded", L"The new ID belongs to an excluded section.")};
+            link.attribute->nodeValue = _variant_t((L"#" + replacement.target).c_str());
+        } else {
+            if (!CanUnlink(link))
+                throw Error{EngineText(L"merge_link_repair_unlink", L"This link cannot safely be converted to text.")};
+            const Node parent = link.element->parentNode;
+            while (const Node child = link.element->firstChild) {
+                CheckCancelled(cancel);
+                Insert(parent, child, link.element);
+            }
+            parent->removeChild(link.element);
+        }
+        repairs.erase(approved);
+    }
+    if (!repairs.empty()) throw invalid();
+    return issues;
+}
+
 void EnsureMainBodyConvertible(const Book& source)
 {
     // Body and section have different header order. Reject unexpected content
@@ -1717,10 +1807,13 @@ BookInfo Analyze(const Source& source, const Cancel& cancel)
 {
     auto book = ReadBook(source, cancel, true);
     book.info.sectionCount = book.sectionCount;
-    for (const auto& link : book.links) {
+    for (size_t index = 0; index < book.links.size(); ++index) {
+        const auto& link = book.links[index];
         CheckCancelled(cancel);
         try {
             const auto& target = book.Target(link);
+            if (target.outline != NoSection && target.outline != link.outline)
+                book.info.mergeSectionLinks.push_back({index, link.outline, target.outline});
             if (link.outline != NoSection) {
                 auto& outline = book.info.outline[link.outline];
                 if (link.note) outline.notes.push_back(link.target);
@@ -1728,6 +1821,8 @@ BookInfo Analyze(const Source& source, const Cancel& cancel)
                 if (target.outline != NoSection) outline.linkedSections.push_back(target.outline);
             }
         } catch (const Error& error) {
+            book.info.linkIssues.push_back(DescribeMergeLinkIssue(book, index, MergeLinkProblem::InvalidSource,
+                error.message));
             book.info.warnings.push_back(error.message);
             if (link.outline != NoSection)
                 book.info.outline[link.outline].warnings.push_back(error.message);
@@ -1756,6 +1851,13 @@ BookInfo Analyze(const Source& source, const Cancel& cancel)
             book.info.size = (static_cast<uint64_t>(data.nFileSizeHigh) << 32) | data.nFileSizeLow;
     }
     return std::move(book.info);
+}
+
+std::vector<MergeLinkIssue> CheckMergeLinks(const Source& source, const MergeBookSelection& selection,
+    const Cancel& cancel)
+{
+    auto book = ReadBook(source, cancel, true);
+    return ReviewMergeLinks(book, selection, cancel);
 }
 
 MetadataValues PreviewMergeMetadata(const std::vector<const BookInfo*>& books, size_t primary, AnnotationMode mode)
@@ -1821,6 +1923,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
     books.reserve(count);
     std::vector<std::vector<GroupPath>> groupedPaths(count);
     std::set<std::wstring> reserved, used;
+    Result result;
     for (size_t index = 0; index < count; ++index) {
         const auto& source = sources[sourceIndex(index)];
         books.push_back(ReadBook(source, cancel, plan != nullptr));
@@ -1829,6 +1932,18 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
             EnsureRootConvertible(book, cancel);
             EnsureMainBodyConvertible(book);
             if (plan) {
+                if (!plan->books[index].linkRepairs.empty()) {
+                    const auto issues = ReviewMergeLinks(book, plan->books[index], cancel);
+                    if (!issues.empty()) throw Error{issues.front().message};
+                    for (const auto& repair : plan->books[index].linkRepairs) {
+                        const auto& original = book.links[repair.index].target;
+                        const auto action = repair.target
+                            ? EngineText(L"merge_link_retargeted", L"Link #%s redirected to #%s.", original, *repair.target)
+                            : EngineText(L"merge_link_unwrapped", L"Link #%s converted to text.", original);
+                        result.warnings.push_back(SourceLabel(source) + L" — " + action);
+                    }
+                    book = Book(book.document, cancel, true);
+                }
                 if (plan->layout == MergeLayout::CustomGroups)
                     groupedPaths[index] = OrderMergeGroups(book, plan->books[index]);
                 ApplyMergeSelection(book, plan->books[index], cancel);
@@ -1842,7 +1957,6 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
         }
     }
     EnterPhase(OperationPhase::Structure, progress, cancel);
-    Result result;
     const auto stylePolicy = plan ? plan->styles.policy : StylesheetPolicy::StopOnConflict;
     size_t styleSource = primaryIndex;
     std::vector<std::wstring> styleLabels;
@@ -2537,6 +2651,23 @@ Result Split(const Source& source, const SplitSelection& selection, const Cancel
     return SplitOperation(source, {selection}, cancel).BuildPart(0, cancel);
 }
 
+SplitLinkInspection InspectSplitLinks(const Source& source, const std::vector<SplitSelection>& parts,
+    const Cancel& cancel)
+{
+    const auto book = ReadBook(source, cancel, true);
+    std::set<size_t> styleUnits;
+    KeepStyledBinaries(book, styleUnits, cancel);
+    SplitLinkInspection inspection;
+    for (size_t index = 0; index < parts.size(); ++index) {
+        const auto& part = parts[index];
+        const auto scope = GetSplitScope(book, part, styleUnits, cancel);
+        if (scope.conflicts.empty()) continue;
+        inspection.conflicts += scope.conflicts.size();
+        inspection.affected.push_back(std::to_wstring(index + 1) + L". " + SplitTitle(book.info, part));
+    }
+    return inspection;
+}
+
 SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSelection> parts,
     SplitLinkAction action, const Cancel& cancel, const OperationProgress& progress)
 {
@@ -2547,10 +2678,15 @@ SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSele
     std::set<size_t> styleUnits;
     KeepStyledBinaries(book, styleUnits, cancel);
     if (action == SplitLinkAction::Exclude) {
+        std::vector<std::wstring> excluded;
+        size_t ordinal = 0;
         parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const SplitSelection& part) {
-            return !GetSplitScope(book, part, styleUnits, cancel).conflicts.empty();
+            ++ordinal;
+            if (GetSplitScope(book, part, styleUnits, cancel).conflicts.empty()) return false;
+            excluded.push_back(std::to_wstring(ordinal) + L". " + SplitTitle(book.info, part));
+            return true;
         }), parts.end());
-        return {std::move(parts), {}};
+        return {std::move(parts), {}, std::move(excluded)};
     }
     if (action == SplitLinkAction::Unlink) {
         std::vector<std::wstring> descriptions;

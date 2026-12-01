@@ -34,10 +34,35 @@ struct SectionInfo {
     std::vector<size_t> linkedSections;
 };
 
+enum class InternalLinkKind { Text, Image, Note, Other };
+enum class MergeLinkProblem { InvalidSource, ExcludedTarget };
+
+struct MergeLinkIssue {
+    size_t index{};
+    size_t origin = NoSection;
+    std::wstring target, section, excerpt, message, originalXml;
+    InternalLinkKind kind{};
+    MergeLinkProblem problem{};
+    bool canUnlink{};
+};
+
+struct MergeSectionLink {
+    size_t index{}, origin{}, target{};
+};
+
+struct MergeLinkRepair {
+    size_t index{};
+    std::wstring originalXml;
+    // No target means the user confirmed unwrapping an ordinary text link.
+    std::optional<std::wstring> target;
+};
+
 struct BookInfo {
     std::wstring title, author, language, series, seriesNumber, error;
     std::vector<std::wstring> sections, warnings;
     std::vector<SectionInfo> outline;
+    std::vector<MergeLinkIssue> linkIssues;
+    std::vector<MergeSectionLink> mergeSectionLinks;
     std::wstring metadataXml;
     size_t sectionCount{}, noteCount{}, imageCount{};
     uint64_t size{};
@@ -49,6 +74,7 @@ struct MergeBookSelection {
     std::wstring wrapperTitle;
     std::vector<size_t> sections;
     std::vector<std::pair<size_t, std::vector<std::wstring>>> groups;
+    std::vector<MergeLinkRepair> linkRepairs{};
 };
 
 enum class MergeLayout { BookSections, DirectSections, CustomGroups };
@@ -121,6 +147,12 @@ enum class SplitLinkAction { Combine, Exclude, Unlink };
 struct SplitLinkAdjustment {
     std::vector<SplitSelection> parts;
     std::vector<std::wstring> removals;
+    std::vector<std::wstring> excluded{};
+};
+
+struct SplitLinkInspection {
+    size_t conflicts{};
+    std::vector<std::wstring> affected;
 };
 
 struct BinaryDeduplication {
@@ -162,6 +194,8 @@ bool IsFb2Zip(const std::wstring& path);
 std::vector<Source> ListZipSources(const std::wstring& path, const Cancel& cancel = {});
 CComPtr<IStream> CancellableStream(IStream* stream, const Cancel& cancel);
 BookInfo Analyze(const Source& source, const Cancel& cancel = {});
+std::vector<MergeLinkIssue> CheckMergeLinks(const Source& source, const MergeBookSelection& selection,
+    const Cancel& cancel = {});
 MetadataValues PreviewMergeMetadata(const std::vector<const BookInfo*>& books, size_t primary, AnnotationMode mode);
 void CheckMetadataEdit(MetadataField field, const std::wstring& value);
 CoverImage LoadCoverImage(const std::wstring& path);
@@ -173,6 +207,8 @@ std::vector<SizedSplitPart> PlanSplitBySize(const Source& source, uint64_t targe
     SplitCoverMode cover = SplitCoverMode::EveryPart, const OperationProgress& progress = {});
 SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSelection> parts,
     SplitLinkAction action, const Cancel& cancel = {}, const OperationProgress& progress = {});
+SplitLinkInspection InspectSplitLinks(const Source& source, const std::vector<SplitSelection>& parts,
+    const Cancel& cancel = {});
 std::wstring SplitTitle(const BookInfo& book, const SplitSelection& selection);
 void Validate(const MSXML2::IXMLDOMDocument2Ptr& document,
     const std::wstring& schemaPath, const Cancel& cancel = {});

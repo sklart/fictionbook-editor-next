@@ -1,3 +1,17 @@
+if (IsFbeTestScenario(L"fb2-operations-split-history-restored")) {
+    const std::wstring prefix = static_cast<const wchar_t*>(AU::_ARGS.source_memory_benchmark_path);
+    const std::wstring restoredReportSuffix = L".history-restored";
+    const bool passed = prefix.size() > restoredReportSuffix.size() &&
+        prefix.compare(prefix.size() - restoredReportSuffix.size(), restoredReportSuffix.size(), restoredReportSuffix) == 0 &&
+        Fb2Operations::TestSplitPatternHistory(m_hWnd,
+            prefix.substr(0, prefix.size() - restoredReportSuffix.size()) + L".profile-settings");
+    const CStringA evidence = passed ? "split-template-history-and-profile-after-restart=1\nresult=PASS\n" :
+        "split-template-history-and-profile-after-restart=0\nresult=FAIL\n";
+    output.Write(evidence, static_cast<DWORD>(evidence.GetLength()));
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
 if (IsFbeTestScenario(L"fb2-operations-runtime")) {
     using namespace Fb2Operations;
     bool passed = true;
@@ -32,6 +46,10 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
     try {
         if (!m_doc) throw _com_error(E_UNEXPECTED);
         check("dialog-helpers", TestDialogHelpers());
+        check("file-filter-labels-show-unchanged-masks",
+            ModernFileDialog::FilterLabel(L"Books", L"*.fb2;*.fbd") == L"Books (*.fb2; *.fbd)" &&
+            ModernFileDialog::FilterLabel(L"Text report (*.txt)", L"*.txt") == L"Text report (*.txt)" &&
+            ModernFileDialog::FilterLabel(L"All files", L"*.*") == L"All files (*.*)");
         const std::wstring sourcePath = static_cast<const wchar_t*>(m_doc->m_filename);
         const std::wstring prefix = static_cast<const wchar_t*>(AU::_ARGS.source_memory_benchmark_path);
         const CString schemaFile = U::GetProgDirFile(L"FictionBook.xsd");
@@ -260,9 +278,12 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             combinedLinkParts.parts[0].title == L"Source part" && combinedLinkParts.parts[1].sections == std::vector<size_t>{0});
         for (const auto& selection : combinedLinkParts.parts) Validate(Split(crossNested, selection).document, schema);
         const auto excludedLinkParts = AdjustSplitLinks(crossNested, linkParts, SplitLinkAction::Exclude);
+        const auto linkInspection = InspectSplitLinks(crossNested, linkParts);
         check("split-link-excludes-only-parts-that-contain-conflicting-links",
             excludedLinkParts.parts.size() == 2 && excludedLinkParts.parts[0].sections == std::vector<size_t>{3} &&
-            excludedLinkParts.parts[1].sections == std::vector<size_t>{0});
+            excludedLinkParts.parts[1].sections == std::vector<size_t>{0} &&
+            linkInspection.conflicts == 1 && linkInspection.affected == excludedLinkParts.excluded &&
+            excludedLinkParts.excluded == std::vector<std::wstring>{L"1. Source part"});
         for (const auto& selection : excludedLinkParts.parts) Validate(Split(crossNested, selection).document, schema);
         const Source unlinkSource{sourcePath, substitute(crossNested.xml, L">Following section</a>",
             L">Follow <strong>this section</strong><!-- keep within link --></a>")};
@@ -338,19 +359,40 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             constexpr char malformed[] = "<broken";
             CheckError(invalidFile.Write(malformed, static_cast<DWORD>(sizeof(malformed) - 1)));
         }
-        check("merge-dialog-source-list-layout-and-metadata", TestSourceListDialog(m_hWnd, sourceList, invalidSource));
         const auto originalPalette = ThemeManager::GetNamedPalette();
-        const auto checkDialogLayout = [&](InterfacePalette palette) {
+        std::vector<wchar_t> artifactDirectory(32768);
+        const DWORD artifactLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_ARTIFACT_DIR",
+            artifactDirectory.data(), static_cast<DWORD>(artifactDirectory.size()));
+        DialogCapture capture;
+        if (artifactLength && artifactLength < artifactDirectory.size()) {
+            PluginOptionsProbe::captures.assign(artifactDirectory.data(), artifactLength);
+            capture = [](HWND hwnd, LPCWSTR name) { return PluginOptionsProbe::Capture(hwnd, name); };
+        }
+        if (!capture)
+            check("merge-dialog-source-list-layout-and-metadata", TestSourceListDialog(m_hWnd, sourceList, invalidSource));
+        const auto checkDialogLayout = [&](InterfacePalette palette, LPCWSTR name) {
             if (!ThemeManager::SetNamedPalette(palette)) return false;
+            if (capture) {
+                PluginOptionsProbe::prefix = name;
+                const CStringA metadataCheck = CStringA("merge-dialog-source-list-layout-and-metadata-") + CStringA(name);
+                check(metadataCheck, TestSourceListDialog(m_hWnd, sourceList, invalidSource, capture));
+            }
             std::wstring mergeFailure, splitFailure;
-            const bool mergeFits = TestDialogLayout(m_hWnd, false, mergeFailure);
-            const bool splitFits = TestDialogLayout(m_hWnd, true, splitFailure);
+            const bool mergeFits = TestDialogLayout(m_hWnd, false, mergeFailure, capture);
+            const bool splitFits = TestDialogLayout(m_hWnd, true, splitFailure, capture);
+            if (capture || palette == INTERFACE_PALETTE_CATPPUCCIN_LATTE) {
+                CStringA checkName("merge-link-review-dialog-blocks-and-revalidates-");
+                checkName += CStringA(name);
+                check(checkName, TestMergeLinkReviewDialog(m_hWnd, prefix + L".broken-link.fb2",
+                    sourcePath, schema, capture));
+            }
             if (!mergeFits) write(CStringA("fb2-merge-layout-detail=") + CStringA(mergeFailure.c_str()) + "\n");
             if (!splitFits) write(CStringA("fb2-split-layout-detail=") + CStringA(splitFailure.c_str()) + "\n");
             return mergeFits && splitFits;
         };
-        check("fb2-dialog-light-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_CATPPUCCIN_LATTE));
-        check("fb2-dialog-dark-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_GRAPHITE));
+        check("fb2-dialog-light-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_CATPPUCCIN_LATTE, L"light"));
+        check("fb2-dialog-dark-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_GRAPHITE, L"dark"));
+        PluginOptionsProbe::captures.clear();
         ThemeManager::SetNamedPalette(originalPalette);
         const auto externalSource = prefix + L".second-source.fb2";
         Load({{}, secondXml})->save(externalSource.c_str());
@@ -590,8 +632,64 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             matches(plannedMerge.document, L"//f:section[@id='chapter2']/comment()[.=' between nested ']") == 1);
         auto linkToExcluded = plannedInputs;
         linkToExcluded[0].xml = substitute(nestedXml, L"link:href=\"#chapter_n_1\">ordinary", L"link:href=\"#one\">ordinary");
+        const auto excludedIssues = CheckMergeLinks(linkToExcluded.front(), selectedSections.books.front());
         check("merge-blocks-link-to-excluded-section",
+            excludedIssues.size() == 1 && excludedIssues.front().problem == MergeLinkProblem::ExcludedTarget &&
             rejected([&] { Merge(linkToExcluded, 0, {}, {}, &selectedSections); }));
+        {
+            const Source brokenLink{prefix + L".broken-link.fb2", {}};
+            const std::vector<Source> repairInputs{brokenLink, inputs.back()};
+            MergePlan repairPlan{{{0, {}, {0, 1}, {}}, {1, {}, {0, 1}, {}}}};
+            const auto issues = Analyze(brokenLink).linkIssues;
+            const auto unresolved = CheckMergeLinks(brokenLink, repairPlan.books.front());
+            check("merge-broken-link-preview-and-refusal", issues.size() == 1 && unresolved.size() == 1 &&
+                issues.front().problem == MergeLinkProblem::InvalidSource &&
+                issues.front().kind == InternalLinkKind::Text && issues.front().target == L"c0_70" &&
+                issues.front().excerpt == L"70" && !issues.front().section.empty() &&
+                issues.front().canUnlink && rejected([&] { Merge(repairInputs, 0, {}, {}, &repairPlan); }));
+            if (issues.size() != 1) throw _com_error(E_UNEXPECTED);
+            const auto& issue = issues.front();
+            auto& repairs = repairPlan.books.front().linkRepairs;
+            repairs.push_back({issue.index, issue.originalXml, std::wstring(L"missing")});
+            check("merge-link-repair-rejects-missing-target",
+                rejected([&] { CheckMergeLinks(brokenLink, repairPlan.books.front()); }));
+            repairs.front().target = L"c5_70";
+            repairPlan.books.front().sections = {0};
+            check("merge-link-repair-rejects-excluded-target",
+                rejected([&] { CheckMergeLinks(brokenLink, repairPlan.books.front()); }));
+            repairPlan.books.front().sections = {0, 1};
+            const auto repaired = Merge(repairInputs, 0, {}, {}, &repairPlan);
+            Validate(repaired.document, schema);
+            check("merge-link-repair-retargets-by-confirmed-id",
+                CheckMergeLinks(brokenLink, repairPlan.books.front()).empty() &&
+                matches(repaired.document, L"//f:a[@l:href='#c5_70'][f:strong='70']") == 1);
+            repairs.front().target.reset();
+            const auto unlinkedMerge = Merge(repairInputs, 0, {}, {}, &repairPlan);
+            Validate(unlinkedMerge.document, schema);
+            check("merge-link-repair-unwraps-with-formatting",
+                matches(unlinkedMerge.document, L"//f:p/f:strong[.='70']") == 1 &&
+                matches(unlinkedMerge.document, L"//f:a[@l:href='#c0_70']") == 0 &&
+                matches(Load(brokenLink), L"//f:a[@l:href='#c0_70']") == 1);
+            const auto brokenXml = xmlText(Load(brokenLink));
+            const Source brokenNote{sourcePath,
+                substitute(brokenXml, L"<a l:href=\"#c0_70\"", L"<a type=\"note\" l:href=\"#c0_70\"")};
+            const Source brokenImage{sourcePath,
+                substitute(brokenXml, L"l:href=\"#fixture.png\"", L"l:href=\"#missing.png\"")};
+            const auto rejectsTypedRepair = [&](const Source& source, InternalLinkKind kind) {
+                const auto findings = Analyze(source).linkIssues;
+                const auto found = std::find_if(findings.begin(), findings.end(),
+                    [kind](const MergeLinkIssue& entry) { return entry.kind == kind; });
+                if (found == findings.end() || found->canUnlink) return false;
+                auto selection = repairPlan.books.front();
+                selection.linkRepairs = {{found->index, found->originalXml, {}}};
+                if (!rejected([&] { CheckMergeLinks(source, selection); })) return false;
+                selection.linkRepairs.front().target = L"c5_70";
+                return rejected([&] { CheckMergeLinks(source, selection); });
+            };
+            check("merge-link-repair-keeps-image-and-note-constraints",
+                rejectsTypedRepair(brokenNote, InternalLinkKind::Note) &&
+                rejectsTypedRepair(brokenImage, InternalLinkKind::Image));
+        }
         auto directInputs = plannedInputs;
         directInputs[0].xml = substitute(nestedXml, L"<body><title><p>Body heading</p></title>",
             L"<body xml:lang='fr'><image link:href='#cover.png'/><!-- header comment -->"

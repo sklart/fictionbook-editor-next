@@ -6,6 +6,7 @@
 #include "DiagnosticLog.h"
 #include <functional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ModernFileDialog {
@@ -88,6 +89,26 @@ struct Request {
 };
 struct Result { Outcome outcome = Outcome::Failed; HRESULT error = E_FAIL; UINT filterIndex = 0; std::vector<std::wstring> paths; };
 
+inline std::wstring FilterLabel(std::wstring_view caption, std::wstring_view pattern) {
+    if (pattern.empty()) return std::wstring(caption);
+    // Some localized descriptions already end in a list of shell masks.
+    const auto suffix = caption.rfind(L"(*");
+    if (suffix != std::wstring_view::npos && caption.back() == L')') {
+        caption = caption.substr(0, suffix);
+        while (!caption.empty() && caption.back() == L' ') caption.remove_suffix(1);
+    }
+    std::wstring label(caption);
+    if (!label.empty()) label += L' ';
+    label += L'(';
+    for (size_t index = 0; index < pattern.size(); ++index) {
+        label += pattern[index];
+        if (pattern[index] == L';' && index + 1 < pattern.size() && pattern[index + 1] != L' ')
+            label += L' ';
+    }
+    label += L')';
+    return label;
+}
+
 inline void AppendPath(IShellItem* item, std::vector<std::wstring>& paths) {
     PWSTR path = nullptr;
     if (item && SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &path)) && path) { paths.push_back(path); CoTaskMemFree(path); }
@@ -127,7 +148,19 @@ inline Result Show(HWND owner, const Request& request) {
     if (!request.fileNameLabel.empty()) dialog->SetFileNameLabel(request.fileNameLabel.c_str());
     if (!request.defaultExtension.empty()) dialog->SetDefaultExtension(request.defaultExtension.c_str());
     if (!request.initialFileName.empty()) dialog->SetFileName(request.initialFileName.c_str());
-    if (request.filters && request.filterCount && FAILED(hr = dialog->SetFileTypes(request.filterCount, request.filters))) { result.error = hr; return result; }
+    if (request.filters && request.filterCount) {
+        std::vector<std::wstring> labels;
+        std::vector<COMDLG_FILTERSPEC> filters;
+        labels.reserve(request.filterCount);
+        filters.reserve(request.filterCount);
+        for (UINT index = 0; index < request.filterCount; ++index) {
+            const auto& original = request.filters[index];
+            labels.push_back(FilterLabel(original.pszName ? original.pszName : L"",
+                original.pszSpec ? original.pszSpec : L""));
+            filters.push_back({labels.back().c_str(), original.pszSpec});
+        }
+        if (FAILED(hr = dialog->SetFileTypes(request.filterCount, filters.data()))) { result.error = hr; return result; }
+    }
     if (request.filterIndex && FAILED(hr = dialog->SetFileTypeIndex(request.filterIndex))) { result.error = hr; return result; }
     if (!request.initialFolder.empty()) {
         IShellItem* rawFolder = nullptr;

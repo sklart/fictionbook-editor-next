@@ -775,7 +775,8 @@ public:
 			return 0;
 		}
 
-		const COMDLG_FILTERSPEC filters[] = { { L"JPEG files (*.jpg)", L"*.jpg" }, { L"PNG files (*.png)", L"*.png" }, { L"All files (*.*)", L"*.*" } };
+		const CString allFiles = FbeLoadRuntimeStringByKey(L"fbe.file_filter.all", L"All files");
+		const COMDLG_FILTERSPEC filters[] = { { L"JPEG", L"*.jpg" }, { L"PNG", L"*.png" }, { allFiles, L"*.*" } };
 		ModernFileDialog::Request request;
 		request.save = true; request.pathMustExist = true; request.overwritePrompt = true;
 		request.defaultExtension = L"jpg"; request.initialFileName = src.GetString();

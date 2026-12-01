@@ -281,7 +281,8 @@ public:
 			CString fname = ATLPath::FindFileName(file_name );
 			CString fpath(file_name);
 			fpath = fpath.Left(file_name.GetLength()-fname.GetLength());
-			const COMDLG_FILTERSPEC filters[] = { { L"JPEG files (*.jpg)", L"*.jpg" }, { L"PNG files (*.png)", L"*.png" }, { L"All files (*.*)", L"*.*" } };
+			const CString allFiles = FbeLoadRuntimeStringByKey(L"fbe.file_filter.all", L"All files");
+			const COMDLG_FILTERSPEC filters[] = { { L"JPEG", L"*.jpg" }, { L"PNG", L"*.png" }, { allFiles, L"*.*" } };
 			ModernFileDialog::Request request;
 			request.save = true; request.pathMustExist = true; request.overwritePrompt = true;
 			request.defaultExtension = L"jpg"; request.initialFileName = fname.GetString(); request.initialFolder = fpath.GetString();

@@ -27,6 +27,12 @@ try {
     $hash = (Get-FileHash -LiteralPath $fixture).Hash
     $zipFixture = Join-Path $isolation.Root 'fixture.fb2.zip'
     $fixtureText = Get-Content -LiteralPath $fixture -Raw
+    $brokenLinkFixture = "$report.broken-link.fb2"
+    $brokenLinkXml = $fixtureText.Replace('</body>',
+        '<section id="c5_70"><p>Correct target.</p></section></body>').Replace(
+        '<p>Original source file.</p>', '<p>See <a l:href="#c0_70"><strong>70</strong></a>.</p>')
+    [IO.File]::WriteAllText($brokenLinkFixture, $brokenLinkXml, [Text.UTF8Encoding]::new($false))
+    $brokenLinkHash = (Get-FileHash -LiteralPath $brokenLinkFixture).Hash
     $zipStream = [IO.File]::Open($zipFixture, [IO.FileMode]::CreateNew)
     try {
         $zip = [IO.Compression.ZipArchive]::new($zipStream, [IO.Compression.ZipArchiveMode]::Create, $true)
@@ -102,6 +108,7 @@ try {
         $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds $TimeoutSeconds
         $evidence = Get-Content -LiteralPath $report -Raw
         if ((Get-FileHash -LiteralPath $fixture).Hash -ne $hash) { throw 'Input bytes changed during the scenario.' }
+        if ((Get-FileHash -LiteralPath $brokenLinkFixture).Hash -ne $brokenLinkHash) { throw 'Link repair changed the source file.' }
         if ((Get-FileHash -LiteralPath $zipFixture).Hash -ne $zipHash) { throw 'The source ZIP archive was modified.' }
         foreach ($inputHash in $corpusHashes) {
             if ((Get-FileHash -LiteralPath $inputHash.Path).Hash -ne $inputHash.Hash) { throw 'A corpus input was modified.' }
@@ -123,6 +130,18 @@ try {
         foreach ($item in Get-ChildItem -LiteralPath $roots -Directory -Force) {
             if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { [IO.Directory]::Delete($item.FullName) }
         }
+    }
+    if (-not $BatchOnly) {
+        $historyReport = "$report.history-restored"
+        $env:FBE_NEXT_TEST_SCENARIO = 'fb2-operations-split-history-restored'
+        $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable', '-b', $historyReport, $fixture) -WindowStyle Hidden -PassThru
+        $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $historyReport -TimeoutSeconds $TimeoutSeconds
+        $historyEvidence = Get-Content -LiteralPath $historyReport -Raw
+        if ($exitCode -ne 0 -or $historyEvidence -notmatch '(?m)^split-template-history-and-profile-after-restart=1\r?$') {
+            throw "Split template history was not restored after restarting FBE: $historyEvidence"
+        }
+        $env:FBE_NEXT_TEST_SCENARIO = 'fb2-operations-runtime'
+        Write-Output $historyEvidence
     }
 
     $batchFolder = Join-Path $isolation.Root 'CLI план'
