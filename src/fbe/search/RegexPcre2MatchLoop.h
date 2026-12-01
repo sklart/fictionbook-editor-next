@@ -17,15 +17,17 @@ namespace RegexPcre2 {
 inline bool CanReuseUtfValidation(pcre2_code* code, std::wstring_view pattern)
 {
 	// NO_UTF_CHECK changes PCRE2's checked prefix. Keep its default
-	// behavior for lookbehind (including word boundaries) and for \X,
-	// whose regional-indicator pairing can inspect preceding characters.
+	// behavior for lookbehind and for \X. A standalone word boundary
+	// inspects only its adjacent characters, including the previous
+	// character already covered by its one-character lookbehind.
+	const bool standaloneBoundary = pattern == L"\\b" || pattern == L"\\B";
 	uint32_t options = 0;
 	uint32_t maxLookbehind = 0;
 	return pattern.find(L"\\X") == std::wstring_view::npos &&
 		pcre2_pattern_info(code, PCRE2_INFO_ALLOPTIONS, &options) == 0 &&
 		(options & (PCRE2_UTF | PCRE2_MATCH_INVALID_UTF)) == PCRE2_UTF &&
 		pcre2_pattern_info(code, PCRE2_INFO_MAXLOOKBEHIND, &maxLookbehind) == 0 &&
-		maxLookbehind == 0;
+		(maxLookbehind == 0 || (standaloneBoundary && maxLookbehind == 1));
 }
 
 inline PCRE2_SIZE AdvanceUtf16CodePoint(

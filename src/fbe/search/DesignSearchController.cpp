@@ -6,7 +6,7 @@ void DesignSearchController::Advance(bool waitForDirtyRange)
 	m_generation.Advance();
 	m_coordinator.Invalidate(waitForDirtyRange);
 	ResetScope();
-	m_hasLastZeroLengthHit = false;
+	ResetZeroLengthHit();
 	ClearReplacePreview();
 }
 
@@ -68,23 +68,37 @@ bool DesignSearchController::ShouldSkipZeroLength(const AU::Search::SearchQuery&
 		selection.Start == m_lastZeroLengthHit;
 }
 
-void DesignSearchController::RecordHit(const AU::Search::SearchQuery& query, const AU::Search::SearchHit& hit)
+void DesignSearchController::RecordHit(const AU::Search::SearchQuery& query, const AU::Search::SearchHit& hit,
+	MSHTML::IHTMLTxtRange* selection)
 {
 	m_hasLastZeroLengthHit = hit.Length == 0;
 	m_lastZeroLengthHit = hit.Start;
 	m_lastZeroLengthGeneration = Generation();
 	m_lastZeroLengthQuery = query;
+	m_lastZeroLengthSelection = hit.Length == 0 ? selection : nullptr;
+}
+
+bool DesignSearchController::TryGetZeroLengthContinuation(const AU::Search::SearchQuery& query,
+	MSHTML::IHTMLTxtRangePtr selection, std::size_t& offset) const
+{
+	if (!m_hasLastZeroLengthHit || m_lastZeroLengthGeneration != Generation() ||
+		!AU::Search::HasSameSearchCriteria(m_lastZeroLengthQuery, query) || !selection || !m_lastZeroLengthSelection ||
+		selection->compareEndPoints(L"StartToStart", m_lastZeroLengthSelection) != 0 ||
+		selection->compareEndPoints(L"EndToEnd", m_lastZeroLengthSelection) != 0)
+		return false;
+	offset = m_lastZeroLengthHit;
+	return true;
 }
 
 void DesignSearchController::ResetZeroLengthHit()
 {
 	m_hasLastZeroLengthHit = false;
+	m_lastZeroLengthSelection = nullptr;
 }
 
 void DesignSearchController::PrepareZeroLengthSearch(const AU::Search::SearchQuery& query)
 {
-	if (!m_hasLastZeroLengthHit || !AU::Search::HasSameSearchCriteria(m_lastZeroLengthQuery, query) ||
-		m_lastZeroLengthQuery.Direction != query.Direction)
+	if (!m_hasLastZeroLengthHit || !AU::Search::HasSameSearchCriteria(m_lastZeroLengthQuery, query))
 		ResetZeroLengthHit();
 }
 

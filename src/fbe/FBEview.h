@@ -507,6 +507,11 @@ protected:
 	// successful operation "stale".
 	CString m_find_results_completion_status;
 	CSearchHighlightOverlay* m_search_highlight_overlay;
+	bool m_search_highlights_active = false;
+	HWND m_source_search_window = nullptr;
+	int m_source_search_position = -1;
+	CString m_source_search_pattern;
+	int m_source_search_flags = 0;
 
 	struct pElAdjacent
 	{
@@ -519,6 +524,7 @@ protected:
 	};
 
 	friend class CFindDlgBase;
+	friend class CMainFrame;
 	friend class FRBase;
 	friend class CViewFindDlg;
 	friend class CReplaceDlgBase;
@@ -530,8 +536,9 @@ protected:
 	int TextOffset(MSHTML::IHTMLTxtRange *rng, AU::ReMatch rm, CString txt = L"", CString htmlTxt = L"");
 
 	void SelMatch(MSHTML::IHTMLTxtRange* tr, AU::ReMatch rm);
-	void PositionFoundRange(MSHTML::IHTMLTxtRange* range);
-	bool DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart = false);
+	void PositionFoundRange(MSHTML::IHTMLTxtRange* range, bool positional = false);
+	bool DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart = false,
+		const MSHTML::IHTMLTxtRangePtr& positionReplacement = {});
 	bool CanReuseDocumentSearch(const AU::Search::SearchQuery& query, std::uint64_t generation) const;
 	bool RebuildDocumentSearch(const AU::Search::SearchQuery& query, MSHTML::IHTMLTxtRangePtr selection, std::wstring* errorText = NULL, bool* expressionError = NULL);
 	void EnsureDesignSearchSnapshot(std::uint64_t generation);
@@ -540,6 +547,7 @@ protected:
 	bool HasSavedSearchScope() const { return m_design_search.HasValidScope(m_fo.scope); }
 	void RefreshSearchHighlights();
 	void ClearSearchHighlights();
+	void RefreshSourceSearchPoint();
 	void UpdateSearchHighlightsForScroll();
 	bool TryGetViewportSearchRange(std::size_t* start, std::size_t* end);
 	bool HasTextSelection();
@@ -862,9 +870,8 @@ public:
 	CString SearchResultStatus();
 	CString FindAllResultStatus();
 	std::size_t FindResultCount() const;
-	CString FindResultPreview(std::size_t index) const;
+	CString FindResultPreview(std::size_t index, std::vector<AU::Search::SearchRange>* highlights = nullptr) const;
 	CString FindResultsQuery() const { return m_fo.pattern; }
-	bool FindResultPreviewMatch(std::size_t index, std::size_t* start, std::size_t* length) const;
 	CString FindResultsCompletionStatus() const { return m_find_results_completion_status; }
 	void SetFindResultsCompletionStatus(const CString& status);
 	bool AreFindResultsCurrent();
@@ -873,7 +880,7 @@ public:
 	void ShowFindResults();
 	bool DoSearchStd(bool fMore=true);
 	bool DoSearchRegexp(bool fMore=true);
-	void DoReplace();
+	void DoReplace(MSHTML::IHTMLTxtRangePtr& positionReplacement);
 	// Returns the committed replacement count; -2 means that preview was
 	// cancelled and -1 means that the native query/mapping failed.
 	int ReplaceAllSearchCore(CString* errorText=NULL);

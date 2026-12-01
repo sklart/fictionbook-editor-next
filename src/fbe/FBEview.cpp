@@ -26,6 +26,7 @@
 #include "ElementDescMnr.h"
 #include "StartupTrace.h"
 #include "RuntimeLocalization.h"
+#include "ThemeManager.h"
 #include "table/TableGrid.h"
 #include "table/TableStructuralEditor.h"
 #include "view/VisualDomNormalizer.h"
@@ -869,6 +870,11 @@ CFBEView::~CFBEView()
 		CloseFindDialog(m_find_dlg);
 		delete m_find_dlg;
 	}
+	if (m_replace_dlg)
+	{
+		CloseFindDialog(m_replace_dlg);
+		delete m_replace_dlg;
+	}
 	::SendMessage(m_frame, AU::WM_DETACH_FIND_RESULTS_PANE, reinterpret_cast<WPARAM>(this), 0);
 }
 
@@ -896,47 +902,47 @@ public:
 		MESSAGE_HANDLER(WM_PAINT, OnPaint)
 	END_MSG_MAP()
 
-	void Update(HWND parent, const std::vector<RECT>& documentRects, long scrollLeft,
-		long scrollTop, std::size_t selected)
+	void Update(HWND parent, const std::vector<RECT>& clientRects, std::size_t selected)
 	{
-		m_documentRects = documentRects;
-		m_scrollLeft = scrollLeft;
-		m_scrollTop = scrollTop;
+		m_clientRects = clientRects;
 		m_selected = selected;
+		m_markerWidth = (std::max)(2, UiMetrics::ScaleForDpi(3, GetSearchWindowDpi(parent)));
 		RECT client = {};
 		::GetClientRect(parent, &client);
 		POINT origin = { client.left, client.top };
 		::ClientToScreen(parent, &origin);
+		const HWND owner = ::GetAncestor(parent, GA_ROOT);
 		if (!m_hWnd)
 		{
 			// Layered *child* windows are unsupported on Windows 7.  An owned
 			// popup is supported there and also remains above the hosted browser.
-			Create(parent, client, NULL, WS_POPUP | WS_DISABLED,
+			Create(owner, client, NULL, WS_POPUP | WS_DISABLED,
 				WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 			if (m_hWnd)
 				::SetLayeredWindowAttributes(m_hWnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
 		}
 		if (m_hWnd)
 		{
-			// Keep the owned popup immediately above the hosted editor, but below
-			// modeless Find/Results windows. HWND_TOP would paint hit rectangles over
-			// those controls when an explicit Find All opens the Results pane.
-			SetWindowPos(parent, origin.x, origin.y, client.right, client.bottom, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+			// The popup and modeless dialogs have the same top-level owner.
+			// Inserting relative to the editor child HWND is not a valid z-order operation.
+			HWND belowDialogs = nullptr;
+			for (HWND window = ::GetWindow(owner, GW_HWNDPREV); window; window = ::GetWindow(window, GW_HWNDPREV))
+			{
+				if (window != m_hWnd && ::GetWindow(window, GW_OWNER) == owner && ::IsWindowVisible(window))
+				{
+					belowDialogs = window;
+					break;
+				}
+			}
+			const UINT flags = SWP_NOACTIVATE | SWP_SHOWWINDOW | (belowDialogs ? 0 : SWP_NOZORDER);
+			SetWindowPos(belowDialogs, origin.x, origin.y, client.right, client.bottom, flags);
 			Invalidate();
 		}
 	}
 
-	void UpdateScroll(long scrollLeft, long scrollTop)
-	{
-		if (m_scrollLeft == scrollLeft && m_scrollTop == scrollTop) return;
-		m_scrollLeft = scrollLeft;
-		m_scrollTop = scrollTop;
-		if (m_hWnd) Invalidate();
-	}
-
 	void Clear()
 	{
-		m_documentRects.clear();
+		m_clientRects.clear();
 		if (m_hWnd) ShowWindow(SW_HIDE);
 	}
 
@@ -948,11 +954,23 @@ public:
 		dc.FillSolidRect(&client, RGB(0, 0, 0)); // colour-keyed transparent
 		HBRUSH selectedBrush = ::CreateSolidBrush(RGB(255, 128, 0));
 		HBRUSH normalBrush = ::CreateSolidBrush(RGB(255, 215, 0));
-		for (std::size_t index = 0; index < m_documentRects.size(); ++index)
+		for (std::size_t index = 0; index < m_clientRects.size(); ++index)
 		{
-			RECT rect = m_documentRects[index];
-			::OffsetRect(&rect, -m_scrollLeft, -m_scrollTop);
-			if (rect.right <= rect.left) rect.right = rect.left + 1;
+			RECT rect = m_clientRects[index];
+			if (rect.right == rect.left)
+			{
+				const bool current = index == m_selected;
+				const int width = current ? m_markerWidth : (std::max)(1, m_markerWidth - 1);
+				rect.left -= width / 2;
+				rect.right = rect.left + width;
+				const COLORREF color = ThemeManager::IsHighContrast()
+					? ::GetSysColor(current ? COLOR_HOTLIGHT : COLOR_WINDOWTEXT)
+					: ThemeManager::IsDark() ? (current ? RGB(255, 201, 88) : RGB(237, 165, 82))
+					: (current ? RGB(140, 59, 0) : RGB(153, 101, 0));
+				// Black is the overlay's transparency key, including in high contrast.
+				dc.FillSolidRect(&rect, color == RGB(0, 0, 0) ? RGB(1, 1, 1) : color);
+				continue;
+			}
 			if (rect.bottom <= rect.top) rect.bottom = rect.top + 1;
 			::FrameRect(dc, &rect, index == m_selected ? selectedBrush : normalBrush);
 		}
@@ -962,14 +980,15 @@ public:
 	}
 
 private:
-	std::vector<RECT> m_documentRects;
-	long m_scrollLeft = 0;
-	long m_scrollTop = 0;
+	std::vector<RECT> m_clientRects;
 	std::size_t m_selected = static_cast<std::size_t>(-1);
+	int m_markerWidth = 3;
 };
 
 static void DestroySearchHighlightOverlay(CSearchHighlightOverlay* overlay)
 {
+	if (overlay && overlay->IsWindow())
+		overlay->DestroyWindow();
 	delete overlay;
 }
 
@@ -3642,17 +3661,11 @@ void CFBEView::SetFindResultsCompletionStatus(const CString& status)
 	::SendMessage(m_frame, AU::WM_REFRESH_FIND_RESULTS_PANE, reinterpret_cast<WPARAM>(this), 0);
 }
 
-CString CFBEView::FindResultPreview(std::size_t index) const
+CString CFBEView::FindResultPreview(std::size_t index, std::vector<AU::Search::SearchRange>* highlights) const
 {
 	std::wstring preview;
-	return m_design_search.Coordinator().GetResultPreview(index, &preview)
+	return m_design_search.Coordinator().GetResultPreview(index, &preview, nullptr, nullptr, highlights)
 		? CString(preview.c_str()) : CString();
-}
-
-bool CFBEView::FindResultPreviewMatch(std::size_t index, std::size_t* start, std::size_t* length) const
-{
-	return start != NULL && length != NULL &&
-		m_design_search.Coordinator().GetResultPreview(index, NULL, start, length);
 }
 
 bool CFBEView::AreFindResultsCurrent()
@@ -3671,9 +3684,18 @@ bool CFBEView::SelectFindResult(std::size_t index)
 	{
 		if (!Document() || !AreFindResultsCurrent())
 			return false;
-		if (m_design_search.Coordinator().SelectResult(Document(), SearchDocumentGeneration(), index) == NULL)
+		auto& coordinator = m_design_search.Coordinator();
+		const auto* result = coordinator.SelectResult(Document(), SearchDocumentGeneration(), index);
+		if (!result)
 			return false;
-		PositionFoundRange(MSHTML::IHTMLTxtRangePtr(Document()->selection->createRange()));
+		const bool positional = result->Hit.Length == 0;
+		MSHTML::IHTMLTxtRangePtr selection(Document()->selection->createRange());
+		m_design_search.RecordHit(coordinator.GetSession().GetQuery(), result->Hit, selection);
+		MSHTML::IHTMLTxtRangePtr range;
+		if (positional) coordinator.CreateResultRange(Document(), SearchDocumentGeneration(), index, range);
+		else range = selection;
+		PositionFoundRange(range, positional);
+		m_search_highlights_active = true;
 		RefreshSearchHighlights();
 		return true;
 	}
@@ -3685,8 +3707,38 @@ bool CFBEView::SelectFindResult(std::size_t index)
 
 void CFBEView::ClearSearchHighlights()
 {
+	m_search_highlights_active = false;
+	m_source_search_window = nullptr;
+	m_source_search_position = -1;
 	if (m_search_highlight_overlay)
 		m_search_highlight_overlay->Clear();
+}
+
+void CFBEView::RefreshSourceSearchPoint()
+{
+	CWindow source(m_source_search_window);
+	if (!source || m_source_search_position < 0) return;
+	if (!source.IsWindow() || source.SendMessage(SCI_GETSELECTIONSTART) != m_source_search_position ||
+		source.SendMessage(SCI_GETSELECTIONEND) != m_source_search_position)
+	{
+		ClearSearchHighlights();
+		return;
+	}
+	RECT client = {};
+	source.GetClientRect(&client);
+	for (int margin = 0, count = static_cast<int>(source.SendMessage(SCI_GETMARGINS)); margin < count; ++margin)
+		client.left += static_cast<long>(source.SendMessage(SCI_GETMARGINWIDTHN, margin));
+	const int x = static_cast<int>(source.SendMessage(SCI_POINTXFROMPOSITION, 0, m_source_search_position));
+	const int y = static_cast<int>(source.SendMessage(SCI_POINTYFROMPOSITION, 0, m_source_search_position));
+	const auto line = source.SendMessage(SCI_LINEFROMPOSITION, m_source_search_position);
+	const int height = static_cast<int>(source.SendMessage(SCI_TEXTHEIGHT, line));
+	if (!source.IsWindowVisible() || x < client.left || x >= client.right || y + height <= client.top || y >= client.bottom)
+	{
+		if (m_search_highlight_overlay) m_search_highlight_overlay->Clear();
+		return;
+	}
+	if (!m_search_highlight_overlay) m_search_highlight_overlay = new CSearchHighlightOverlay();
+	m_search_highlight_overlay->Update(source, { { x, y, x, y + height } }, 0);
 }
 
 void CFBEView::AdvanceSearchDocumentGeneration(bool refreshFindResultsPane, bool waitForDirtyRange)
@@ -3767,15 +3819,59 @@ bool CFBEView::TryGetViewportSearchRange(std::size_t* start, std::size_t* end)
 	return true;
 }
 
+// TextRange geometry is independent of the visible MSHTML caret, which goes
+// away when a modeless dialog owns the focus.
+static bool SearchRangeClientRect(const MSHTML::IHTMLTxtRangePtr& range, bool positional, RECT& bounds)
+{
+	if (!range) return false;
+	const auto measure = [](const MSHTML::IHTMLTxtRangePtr& candidate) {
+		MSHTML::IHTMLTextRangeMetrics2Ptr metrics(candidate);
+		return MSHTML::IHTMLRectPtr(metrics ? metrics->getBoundingClientRect() : MSHTML::IHTMLRectPtr());
+	};
+	MSHTML::IHTMLRectPtr rect = measure(range);
+	if (rect && rect->bottom > rect->top && rect->right >= rect->left)
+	{
+		bounds = { rect->left, rect->top, positional ? rect->left : rect->right, rect->bottom };
+		return true;
+	}
+	if (!positional) return false;
+	MSHTML::IHTMLElementPtr paragraph(range->parentElement());
+	while (paragraph && _wcsicmp(static_cast<LPCWSTR>(_bstr_t(paragraph->tagName)), L"P") != 0)
+		paragraph = paragraph->parentElement;
+	if (!paragraph) return false;
+	MSHTML::IHTMLTxtRangePtr paragraphRange(range->duplicate());
+	paragraphRange->moveToElementText(paragraph);
+	const bool atEnd = range->compareEndPoints(L"StartToEnd", paragraphRange) >= 0;
+	MSHTML::IHTMLTxtRangePtr adjacent(range->duplicate());
+	const long moved = atEnd ? adjacent->moveStart(L"character", -1) : adjacent->moveEnd(L"character", 1);
+	if (moved != 0 && adjacent->compareEndPoints(L"StartToStart", paragraphRange) >= 0 &&
+		adjacent->compareEndPoints(L"EndToEnd", paragraphRange) <= 0)
+	{
+		rect = measure(adjacent);
+		if (rect && rect->bottom > rect->top)
+		{
+			const long x = atEnd ? rect->right : rect->left;
+			bounds = { x, rect->top, x, rect->bottom };
+			return true;
+		}
+	}
+	MSHTML::IHTMLElement2Ptr element(paragraph);
+	rect = element ? element->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
+	if (!rect || rect->bottom <= rect->top) return false;
+	bounds = { rect->left, rect->top, rect->left, rect->bottom };
+	return true;
+}
+
 void CFBEView::RefreshSearchHighlights()
 {
+	if (m_source_search_window) return;
 	try
 	{
 		// Geometry extraction crosses the COM boundary and is particularly costly
 		// for short/common queries.  Keep the Results pane and navigation complete,
 		// but bound the visual overlay so Find All cannot monopolize the UI thread.
 		const std::size_t maxOverlayRects = 128;
-		if (!Document() || !AreFindResultsCurrent() || FindResultCount() == 0)
+		if (!m_search_highlights_active || !Document() || !AreFindResultsCurrent() || FindResultCount() == 0)
 		{
 			ClearSearchHighlights();
 			return;
@@ -3787,40 +3883,55 @@ void CFBEView::RefreshSearchHighlights()
 			return;
 		}
 		std::size_t viewportStart = 0, viewportEnd = 0;
-		if (!TryGetViewportSearchRange(&viewportStart, &viewportEnd))
-		{
-			ClearSearchHighlights();
-			return;
-		}
+		bool hasViewport = false;
+		try { hasViewport = TryGetViewportSearchRange(&viewportStart, &viewportEnd); }
+		catch (const _com_error&) { }
 		const std::uint64_t generation = SearchDocumentGeneration();
 		const AU::Search::SearchResults& results = m_design_search.Coordinator().GetResults();
-		const AU::Search::SearchViewportSubset subset = AU::Search::SelectViewportResults(results, viewportStart, viewportEnd, maxOverlayRects);
-		std::vector<RECT> documentRects;
+		const AU::Search::SearchViewportSubset subset = hasViewport
+			? AU::Search::SelectViewportResults(results, viewportStart, viewportEnd, maxOverlayRects)
+			: AU::Search::SearchViewportSubset{};
+		std::vector<RECT> clientRects;
+		clientRects.reserve(subset.Count + 1);
 		std::size_t selectedRect = static_cast<std::size_t>(-1);
+		const std::size_t selectedIndex = results.GetSelectedIndex();
+		RECT client = {};
+		::GetClientRect(m_hWnd, &client);
+		const long cssWidth = scrollElement->clientWidth, cssHeight = scrollElement->clientHeight;
+		const auto horizontal = [&](long css) { return FBESearchViewport::ScaleToViewport(css, cssWidth, client.right); };
+		const auto vertical = [&](long css) { return FBESearchViewport::ScaleToViewport(css, cssHeight, client.bottom); };
+		const auto append = [&](std::size_t index)
+		{
+			try
+			{
+				const auto* result = results.GetAt(index);
+				MSHTML::IHTMLTxtRangePtr range;
+				RECT rect = {};
+				if (!result || !m_design_search.Coordinator().CreateResultRange(Document(), generation, index, range) ||
+					!SearchRangeClientRect(range, result->Hit.Length == 0, rect)) return;
+				const RECT scaled = { horizontal(rect.left), vertical(rect.top), horizontal(rect.right), vertical(rect.bottom) };
+				if (scaled.right < 0 || scaled.left >= client.right || scaled.bottom <= 0 ||
+					scaled.top >= client.bottom) return;
+				clientRects.push_back(scaled);
+				if (index == selectedIndex)
+					selectedRect = clientRects.size() - 1;
+			}
+			catch (const _com_error&) { }
+		};
+		const auto* selected = results.GetSelected();
+		const bool hasCurrentPoint = selected && selected->Hit.Length == 0;
 		for (std::size_t index = subset.FirstIndex, remaining = subset.Count; remaining > 0; ++index, --remaining)
+			if (!hasCurrentPoint || index != selectedIndex) append(index);
+		if (hasCurrentPoint)
+			append(selectedIndex);
+		if (clientRects.empty())
 		{
-			MSHTML::IHTMLTxtRangePtr range;
-			if (!m_design_search.Coordinator().CreateResultRange(Document(), generation, index, range) || !range)
-				continue;
-			MSHTML::IHTMLTextRangeMetrics2Ptr metrics(range);
-			MSHTML::IHTMLRectPtr rect(metrics ? metrics->getBoundingClientRect() : MSHTML::IHTMLRectPtr());
-			if (!rect || rect->right < rect->left || rect->bottom < rect->top)
-				continue;
-			RECT documentRect = { rect->left + scrollElement->scrollLeft, rect->top + scrollElement->scrollTop,
-				rect->right + scrollElement->scrollLeft, rect->bottom + scrollElement->scrollTop };
-			documentRects.push_back(documentRect);
-			if (index == m_design_search.Coordinator().GetSelectedResultIndex())
-				selectedRect = documentRects.size() - 1;
-		}
-		if (documentRects.empty())
-		{
-			ClearSearchHighlights();
+			if (m_search_highlight_overlay) m_search_highlight_overlay->Clear();
 			return;
 		}
 		if (!m_search_highlight_overlay)
 			m_search_highlight_overlay = new CSearchHighlightOverlay();
-		m_search_highlight_overlay->Update(m_hWnd, documentRects, scrollElement->scrollLeft, scrollElement->scrollTop,
-			selectedRect);
+		m_search_highlight_overlay->Update(m_hWnd, clientRects, selectedRect);
 	}
 	catch (const _com_error&)
 	{
@@ -3833,15 +3944,15 @@ void CFBEView::ShowFindResults()
 	::SendMessage(m_frame, AU::WM_SHOW_FIND_RESULTS_PANE, reinterpret_cast<WPARAM>(this), 0);
 }
 
-void CFBEView::PositionFoundRange(MSHTML::IHTMLTxtRange* range)
+void CFBEView::PositionFoundRange(MSHTML::IHTMLTxtRange* range, bool positional)
 {
 	try
 	{
 		if(!range || !Document()) return;
-		MSHTML::IHTMLTextRangeMetrics2Ptr rangeMetrics(range);
-		MSHTML::IHTMLRectPtr matchRect(rangeMetrics ? rangeMetrics->getBoundingClientRect() : MSHTML::IHTMLRectPtr());
+		RECT matchRect = {};
 		MSHTML::IHTMLElement2Ptr scrollElement(MSHTML::IHTMLDocument3Ptr(Document())->documentElement);
-		if(!matchRect || !scrollElement || scrollElement->clientHeight <= 0) return;
+		if(!SearchRangeClientRect(MSHTML::IHTMLTxtRangePtr(range), positional, matchRect) ||
+			!scrollElement || scrollElement->clientHeight <= 0) return;
 
 		RECT viewportPixels = {};
 		::GetClientRect(m_hWnd, &viewportPixels);
@@ -3867,7 +3978,7 @@ void CFBEView::PositionFoundRange(MSHTML::IHTMLTxtRange* range)
 			obstructions.push_back(obstruction);
 		}
 		const UINT dpi = GetSearchWindowDpi(m_hWnd);
-		FBESearchViewport::Rect match = { matchRect->left, matchRect->top, matchRect->right, matchRect->bottom };
+		FBESearchViewport::Rect match = { matchRect.left, matchRect.top, (std::max)(matchRect.left + 1, matchRect.right), matchRect.bottom };
 		FBESearchViewport::PlacementInput input = {
 			scrollElement->scrollTop, scrollElement->scrollHeight, scrollElement->clientHeight, match,
 			FBESearchViewport::PreferredMatchTop(scrollElement->clientHeight, dpi),
@@ -3947,7 +4058,7 @@ static CString CrossParagraphReplacementError()
 		L"Replacing a regular-expression match across paragraphs is not supported because it could change document structure.");
 }
 
-void  CFBEView::DoReplace() {
+void CFBEView::DoReplace(MSHTML::IHTMLTxtRangePtr& positionReplacement) {
   bool replaced = false;
   std::unique_ptr<FbeDom::MarkupUndoUnitScope> undo;
   _com_error failure(S_OK);
@@ -3955,6 +4066,20 @@ void  CFBEView::DoReplace() {
     MSHTML::IHTMLTxtRangePtr  sel(Document()->selection->createRange());
     if (!(bool)sel)
       return;
+    const bool positional = m_fo.hasMatch && m_fo.match && m_fo.match->Length == 0;
+    if (positional)
+    {
+      auto& coordinator = m_design_search.Coordinator();
+      const auto* result = coordinator.GetResults().GetSelected();
+      std::size_t offset = 0;
+      MSHTML::IHTMLTxtRangePtr exact;
+      if (!result || result->Hit.Length != 0 ||
+          !m_design_search.TryGetZeroLengthContinuation(coordinator.GetSession().GetQuery(), sel, offset) ||
+          result->Hit.Start != offset ||
+          !coordinator.CreateResultRange(Document(), SearchDocumentGeneration(), coordinator.GetSelectedResultIndex(), exact))
+        return;
+      sel = exact;
+    }
 	if (CheckReplacementRange(sel, m_fo.fRegexp) == ReplacementPreflightResult::CrossParagraph)
 	{
 		U::MessageBox(m_hWnd, CrossParagraphReplacementError(),
@@ -3984,6 +4109,7 @@ void  CFBEView::DoReplace() {
 	if (replaced)
 	{
 	  sel->moveStart(L"character",-adv);
+	  if (positional) positionReplacement = sel;
 	  sel->select();
 	}
   }
@@ -4532,12 +4658,34 @@ stop:
 }
 
 class CViewReplaceDlg : public CReplaceDlgBase {
+  MSHTML::IHTMLTxtRangePtr m_pendingPositionReplacement;
+
 public:
   CViewReplaceDlg(CFBEView *view) : CReplaceDlgBase(view) { }
   virtual FbeSearchPresets::SearchUiContext SearchContext() const { return FbeSearchPresets::SearchUiContext::Design; }
 
-  virtual void DoFind() {
-    if (!m_view->DoSearch())
+  void InvalidateSearchSelectionState() override {
+    CReplaceDlgBase::InvalidateSearchSelectionState();
+    m_pendingPositionReplacement = nullptr;
+    if (m_hWnd) KillTimer(kPositionReplacementTimer);
+  }
+
+  void DoFind() override {
+    InvalidateSearchSelectionState();
+    FindNext({});
+  }
+
+  void DoDeferredFind() override {
+    MSHTML::IHTMLTxtRangePtr positionReplacement;
+    positionReplacement.Attach(m_pendingPositionReplacement.Detach());
+    if (positionReplacement) FindNext(positionReplacement);
+  }
+
+  void FindNext(const MSHTML::IHTMLTxtRangePtr& positionReplacement) {
+    const bool found = positionReplacement
+      ? m_view->DoSearchNative(true, AU::Search::SearchMode::Regex, false, positionReplacement)
+      : m_view->DoSearch();
+    if (!found)
 	{
 		U::MessageBox(MB_OK|MB_ICONEXCLAMATION, IDR_MAINFRAME, IDS_SEARCH_END_MSG, static_cast<LPCWSTR>(m_view->m_fo.pattern));
 	}
@@ -4549,14 +4697,25 @@ public:
     }
   }
   virtual void DoReplace() {
+    if (m_pendingPositionReplacement) return;
+    MSHTML::IHTMLTxtRangePtr positionReplacement;
     if (m_selvalid) { // replace
-      m_view->DoReplace();
+      m_view->DoReplace(positionReplacement);
       m_selvalid=false;
     }
 	m_view->m_startMatch = m_view->m_endMatch = 0;
-    DoFind();
+    if (positionReplacement)
+    {
+      // The late MSHTML dirty notification would invalidate a synchronous
+      // next match. Run after the message queue has processed the edit.
+      m_pendingPositionReplacement = positionReplacement;
+      if (!SetTimer(kPositionReplacementTimer, 30))
+        DoDeferredFind();
+    }
+    else FindNext({});
   }
   virtual void DoReplaceAll() {
+    InvalidateSearchSelectionState();
     CString error;
     int nRepl=m_view->ReplaceAllSearchCore(&error);
     if (nRepl>0) {
@@ -5065,7 +5224,8 @@ void CFBEView::OnScroll(IDispatch */* unused: evt */)
 	::SendMessage(m_frame, AU::WM_BODY_SCROLL, 0, 0);
 }
 
-bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart)
+bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart,
+	const MSHTML::IHTMLTxtRangePtr& positionReplacement)
 {
 	try
 	{
@@ -5104,18 +5264,37 @@ bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool from
 			return false;
 		}
 		m_design_search.PrepareZeroLengthSearch(query);
+		std::size_t continuation = 0;
+		const bool continueFromHit = m_design_search.TryGetZeroLengthContinuation(query, selection, continuation);
 		AU::Search::SearchRange selectedRange;
-		const bool skipZeroLengthAtOffset = m_design_search.Coordinator().TryGetSearchRange(generation, selection, &selectedRange) &&
+		const bool skipZeroLengthAtOffset = !continueFromHit && m_design_search.Coordinator().TryGetSearchRange(generation, selection, &selectedRange) &&
 			m_design_search.ShouldSkipZeroLength(query, selectedRange);
 		bool wrapped = false;
-		const AU::Search::SearchHit* hit = fromScopeStart
-			? m_design_search.Coordinator().SelectFromOffset(Document(), generation,
+		AU::Search::SearchRange protectedPositions;
+		const bool fromReplacement = positionReplacement &&
+			m_design_search.Coordinator().TryGetSearchRange(generation, positionReplacement, &protectedPositions);
+		const AU::Search::SearchHit* hit = nullptr;
+		if (fromScopeStart)
+			hit = m_design_search.Coordinator().SelectFromOffset(Document(), generation,
 				m_design_search.Scope(query.Scope) ? m_design_search.Scope(query.Scope)->Start : 0,
-				AU::Search::SearchDirection::Forward, &wrapped)
-			: m_design_search.Coordinator().SelectFromRange(Document(), generation, selection, query.Direction, &wrapped, skipZeroLengthAtOffset);
+				AU::Search::SearchDirection::Forward, &wrapped);
+		else if (fromReplacement)
+		{
+			// A lookaround can still match at either edge of the insertion.
+			// Filter that interval in both the first pass and the wrap pass.
+			const std::size_t offset = query.Direction == AU::Search::SearchDirection::Forward
+				? protectedPositions.Start + protectedPositions.Length : protectedPositions.Start;
+			hit = m_design_search.Coordinator().SelectFromOffset(Document(), generation,
+				offset, query.Direction, &wrapped, false, &protectedPositions);
+		}
+		else if (continueFromHit)
+			hit = m_design_search.Coordinator().SelectFromOffset(Document(), generation, continuation, query.Direction, &wrapped, true);
+		else
+			hit = m_design_search.Coordinator().SelectFromRange(Document(), generation, selection, query.Direction, &wrapped, skipZeroLengthAtOffset);
 		if (hit == NULL)
 			return false;
-		m_design_search.RecordHit(query, *hit);
+		MSHTML::IHTMLTxtRangePtr selectedText(Document()->selection->createRange());
+		m_design_search.RecordHit(query, *hit, selectedText);
 		if (mode != AU::Search::SearchMode::Regex)
 			m_fo.ClearMatch();
 		if (mode == AU::Search::SearchMode::Regex)
@@ -5137,8 +5316,13 @@ bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool from
 			}
 			m_fo.hasMatch = true;
 		}
-		MSHTML::IHTMLTxtRangePtr found(Document()->selection->createRange());
-		PositionFoundRange(found);
+		MSHTML::IHTMLTxtRangePtr found;
+		if (hit->Length == 0)
+			m_design_search.Coordinator().CreateResultRange(Document(), generation,
+				m_design_search.Coordinator().GetSelectedResultIndex(), found);
+		else found = selectedText;
+		PositionFoundRange(found, hit->Length == 0);
+		m_search_highlights_active = true;
 		RefreshSearchHighlights();
 		NotifyWrappedSearch(wrapped);
 		return true;
@@ -5198,7 +5382,10 @@ bool CFBEView::DoFindAll(bool showResults, CString* errorText)
 		// editor for a common one-character query.  Highlighting remains available
 		// through the explicit Find All action.
 		if (showResults)
+		{
+			m_search_highlights_active = true;
 			RefreshSearchHighlights();
+		}
 		else
 			ClearSearchHighlights();
 		return true;
@@ -5263,6 +5450,7 @@ bool CFBEView::RebuildDocumentSearch(const AU::Search::SearchQuery& query, MSHTM
 	else
 	{
 		MSHTML::IHTMLTxtRangePtr scopeSelection(selection);
+		bool mapped = false;
 		if (query.Scope == AU::Search::SearchScope::Selection)
 		{
 			if (m_selection_search_scope)
@@ -5273,6 +5461,7 @@ bool CFBEView::RebuildDocumentSearch(const AU::Search::SearchQuery& query, MSHTM
 				m_design_search.Coordinator().Invalidate();
 				return false;
 			}
+			mapped = m_design_search.Coordinator().TryGetSearchRange(generation, scopeSelection, &range) && range.Length != 0;
 		}
 		else
 		{
@@ -5283,10 +5472,9 @@ bool CFBEView::RebuildDocumentSearch(const AU::Search::SearchQuery& query, MSHTM
 				m_design_search.Coordinator().Invalidate();
 				return false;
 			}
-			scopeSelection = MSHTML::IHTMLBodyElementPtr(Document()->body)->createTextRange();
-			scopeSelection->moveToElementText(section);
+			mapped = m_design_search.Coordinator().TryGetContainerRange(generation, section, range);
 		}
-		if (!m_design_search.Coordinator().TryGetSearchRange(generation, scopeSelection, &range) || range.Length == 0)
+		if (!mapped)
 		{
 			if (errorText != NULL) *errorText = static_cast<LPCWSTR>(FbeLoadRuntimeStringByKey(L"fbe.search.error.scope_mapping_failed", L"The selected search scope could not be mapped to the document."));
 			m_design_search.Coordinator().Invalidate();
@@ -5367,6 +5555,7 @@ bool CFBEView::ReturnToLinkNavigationOrigin()
 
 VARIANT_BOOL  CFBEView::OnClick(IDispatch *evt)
 {
+	m_design_search.ResetZeroLengthHit();
 	MSHTML::IHTMLEventObjPtr oe(evt);
 	if(!oe) return VARIANT_FALSE;
 	MSHTML::IHTMLElementPtr elem(oe->srcElement);
@@ -5898,6 +6087,12 @@ bool CFBEView::ReportScintillaRegexError(HWND src)
 
 bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrentZeroLength,
 	int zeroLengthGuardStart, int zeroLengthGuardEnd) {
+  if (!skipCurrentZeroLength && m_fo.fRegexp && src == m_source_search_window &&
+      m_fo.pattern == m_source_search_pattern && (m_fo.flags & ~FRF_REVERSE) == m_source_search_flags &&
+      ::SendMessage(src, SCI_GETSELECTIONSTART, 0, 0) == m_source_search_position &&
+      ::SendMessage(src, SCI_GETSELECTIONEND, 0, 0) == m_source_search_position)
+    skipCurrentZeroLength = true;
+  ClearSearchHighlights();
   ResetScintillaSearchError(src);
   if (m_fo.pattern.IsEmpty())
     return true;
@@ -6050,6 +6245,14 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
     ::SendMessage(src,SCI_SETSELECTIONSTART,p1,0);
     ::SendMessage(src,SCI_SETSELECTIONEND,p2,0);
     ::SendMessage(src,SCI_SCROLLCARET,0,0);
+    if (p1 == p2)
+    {
+      m_source_search_window = src;
+      m_source_search_position = p1;
+      m_source_search_pattern = m_fo.pattern;
+      m_source_search_flags = m_fo.flags & ~FRF_REVERSE;
+      RefreshSourceSearchPoint();
+    }
     return true;
   } else
   {
@@ -6662,6 +6865,9 @@ bool CFBEView::CloseFindDialog(CReplaceDlgBase* dlg)
 	if(!dlg || !dlg->IsValid())
 		return false;
 
+	ClearSearchHighlights();
+	m_design_search.ResetZeroLengthHit();
+	dlg->InvalidateSearchSelectionState();
 	dlg->DestroyWindow();
 	return true;
 }

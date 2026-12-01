@@ -26,14 +26,15 @@ function Assert-NotContains([string]$text, [string]$pattern, [string]$descriptio
 Assert-Contains $controller 'm_lastZeroLengthQuery' 'zero-length query identity'
 Assert-Contains $source 'PrepareZeroLengthSearch\(query\)' 'zero-length criteria reset delegation'
 Assert-Contains $controller 'HasSameSearchCriteria\(m_lastZeroLengthQuery, query\)' 'zero-length criteria reset'
-Assert-Contains $controller 'm_lastZeroLengthQuery\.Direction != query\.Direction' 'zero-length direction reset'
+Assert-Contains $controller 'TryGetZeroLengthContinuation[\s\S]{0,800}compareEndPoints' 'zero-length continuation validated against the live caret'
 Assert-Contains $source 'CanReuseDocumentSearch\(query, generation\)' 'cached Find Next decision'
 Assert-Contains $source 'GetSession\(\)\.IsValidFor\(generation\)' 'cached session generation validation'
 Assert-Contains $source 'GetResults\(\)\.IsValidFor\(generation\)' 'cached results generation validation'
 Assert-Contains $source 'openingReplace = !m_replace_dlg \|\| !m_replace_dlg->IsValid\(\)' 'Replace reopen detection'
 Assert-Contains $source 'm_design_search\.ClearReplacePreview\(\)' 'Replace preview reset on reopen'
-Assert-NotContains $source 'm_fo\.scope = AU::Search::SearchScope::WholeDocument' 'Replace must not discard Find scope on open'
-Assert-NotContains $source 'm_fo\.unicodeProperties = false' 'Replace must not discard UCP on open'
+$openReplace = [regex]::Match($source, '(?ms)^LRESULT CFBEView::OnReplace\(.*?^}').Value
+Assert-NotContains $openReplace 'm_fo\.scope = AU::Search::SearchScope::WholeDocument' 'Replace must not discard Find scope on open'
+Assert-NotContains $openReplace 'm_fo\.unicodeProperties = false' 'Replace must not discard UCP on open'
 Assert-Contains $source 'return DoSearchNative\(fMore, AU::Search::SearchMode::Regex\);' 'native regex Find Next'
 Assert-NotContains $source 'DoSearchNative\(fMore, AU::Search::SearchMode::Regex\);\s*/\*\s*Legacy implementation' 'unreachable legacy regexp implementation'
 Assert-NotContains $source 'GetReplStr\(' 'replacement parser copy in FBEview'
@@ -90,8 +91,8 @@ Assert-Contains $source 'Coordinator\(\)\.Rebuild\(Document\(\), generation, que
 Assert-Contains $dialog 'DoFindAll\(true, &error\)' 'Find All receives native regexp diagnostic'
 Assert-Contains $dialog 'fbe\.search\.error\.mapping_failed' 'unknown Find All failure has an explicit status error rather than a false regexp diagnosis'
 Assert-Contains $dialog 'm_tooltips\.UpdateText\(FRBase::GetDlgItem\(IDC_FIND_STATUS\), tooltip\)' 'Find status tooltip tracks the exact current diagnostic'
-Assert-Contains $dialog 'OnCancel[\s\S]*?GetData\(\);[\s\S]*?SaveSearchOptions\(\);' 'Cancel persists Find options without history'
-Assert-Contains $dialog 'OnClose[\s\S]*?GetData\(\);[\s\S]*?SaveSearchOptions\(\);' 'close button persists Find options without history'
+Assert-Contains $dialog 'OnCancel[\s\S]*?GetData\(\);\s*SaveString\(\); SaveHistory\(\);' 'Cancel saves current Find options and history'
+Assert-Contains $dialog 'OnClose[\s\S]*?GetData\(\);\s*SaveString\(\); SaveHistory\(\);' 'close button saves current Find options and history'
 Assert-Contains $dialog 'CBN_DROPDOWN, OnScopeDropDown' 'Scope is refreshed when its list opens'
 Assert-Contains $dialog 'HasSavedSearchScope\(\)' 'saved Selection scope stays available while generation is current'
 Assert-Contains $dialog '::EnableWindow\(unicode,[\s\S]*?::IsDlgButtonChecked' 'UCP availability follows RegExp without clearing its state'
@@ -125,7 +126,7 @@ Assert-Contains $source 'AU::Search::SearchDirection::Forward, &wrapped' 'From s
 Assert-Contains $dialog 'SyncSearchOptionsToOpenDialogs\(this\)' 'common options update the shared model immediately'
 Assert-Contains $source 'SyncSearchOptionsToOpenDialogs\(FRBase\* source\)' 'open Find and Replace dialogs synchronize their common controls'
 
-$singleReplace = [regex]::Match($source, 'void\s+CFBEView::DoReplace\(\)\s*\{[\s\S]*?\r?\n}\r?\n\r?\nint\s+CFBEView::ReplaceAllSearchCore').Value
+$singleReplace = [regex]::Match($source, '(?ms)^void\s+CFBEView::DoReplace\([^)]*\)\s*\{.*?^}').Value
 if ([string]::IsNullOrWhiteSpace($singleReplace)) { throw 'Unable to locate native single Replace path.' }
 Assert-Contains $singleReplace 'CheckReplacementRange\(sel, m_fo\.fRegexp\) == ReplacementPreflightResult::CrossParagraph[\s\S]*?CrossParagraphReplacementError\(\)[\s\S]*?return;' 'single Replace production preflight rejection'
 $singleGuard = $singleReplace.IndexOf('CheckReplacementRange(sel, m_fo.fRegexp)')
@@ -133,6 +134,7 @@ $singleUndo = $singleReplace.IndexOf('MarkupUndoUnitScope(m_mk_srv, L"replace")'
 if ($singleGuard -lt 0 -or $singleUndo -lt 0 -or $singleGuard -gt $singleUndo) { throw 'Single Replace must reject a cross-paragraph range before opening Undo.' }
 if ($header -notmatch 'MSHTML::IHTMLTxtRangePtr\s+m_selection_search_scope') { throw 'Selection scope must retain a live MSHTML anchor across a single replacement.' }
 Assert-Contains $singleReplace 'bool replaced = false;' 'single Replace tracks a successful DOM text mutation'
+Assert-Contains $singleReplace 'TryGetZeroLengthContinuation[\s\S]*?CreateResultRange' 'position replacement uses a verified exact document range'
 Assert-Contains $singleReplace 'zeroLengthNoOp = m_fo\.match->Length == 0 && rep\.IsEmpty\(\) && rl\.empty\(\)' 'Design single Replace recognizes zero-length empty no-op'
 Assert-Contains $singleReplace 'if \(!zeroLengthNoOp\)[\s\S]*?MarkupUndoUnitScope\(m_mk_srv, L"replace"\)' 'Design no-op does not open an Undo mutation'
 Assert-Contains $singleReplace 'undo\.reset\(\);[\s\S]*?U::ReportError\(failure\)' 'Single Replace releases its owned Undo before reporting an error'
@@ -162,11 +164,11 @@ Assert-Contains $replaceAll 'if \(!undo\)[\s\S]*?MarkupUndoUnitScope\(m_mk_srv, 
 Assert-Contains $replaceAll '~ControlledMutationScope\(\) \{ search\.SetControlledReplaceAllMutation\(false\); \}' 'Replace All clears controlled mutation on every exit'
 Assert-Contains $replaceAll 'catch \(const std::bad_alloc&\)[\s\S]*?failure = E_OUTOFMEMORY;' 'Replace All reports allocation failure'
 Assert-Contains $replaceAll 'catch \(const ATL::CAtlException& error\)[\s\S]*?failure = error\.m_hr;' 'Replace All reports CString allocation failure'
-Assert-Contains $replaceAll 'try \{ undo->Close\(\); \}[\s\S]*?catch \(const _com_error& error\) \{ failure = error\.Error\(\); \}' 'Replace All handles failure to close Undo'
+Assert-Contains $replaceAll 'try \{[\s\S]*?undo->Close\(\);\s*\}[\s\S]*?catch \(const _com_error& error\) \{ failure = error\.Error\(\); \}' 'Replace All handles failure to close Undo'
 Assert-Contains $replaceAll 'SetReplaceAllCompletion\(replaced\);[\s\S]*?PostMessage\(m_hWnd, AU::WM_FINALIZE_REPLACE_ALL_COMPLETION' 'successful Replace All schedules one protected completion phase'
 
 Assert-Contains $source 'OnFinalizeReplaceAllCompletion[\s\S]*?TakeReplaceAllCompletion\(\);[\s\S]*?AdvanceSearchDocumentGeneration\(false\);[\s\S]*?m_find_results_completion_status = completion;[\s\S]*?WM_REFRESH_FIND_RESULTS_PANE' 'posted completion finalizes one invalidation before publishing the Results-pane status'
-Assert-Contains $source 'case RANGE_SINK:[\s\S]*?if \(!m_design_search\.ControlledReplaceAllMutation\(\) && !m_design_search\.ReplaceAllCompletionPending\(\)\)\s*AdvanceSearchDocumentGeneration\(\);' 'ordinary RANGE_SINK invalidates searches while controlled and pending Replace All notifications are coalesced'
+Assert-Contains $source 'case RANGE_SINK:[\s\S]*?if \(!m_design_search\.ControlledReplaceAllMutation\(\) && !m_design_search\.ReplaceAllCompletionPending\(\)\)\s*AdvanceSearchDocumentGeneration\(true, !m_ignore_changes\);' 'ordinary RANGE_SINK invalidates searches while controlled and pending Replace All notifications are coalesced'
 
 $globalReplace = [regex]::Match($source, 'int\s+CFBEView::GlobalReplace\(MSHTML::IHTMLElementPtr elem, CString cntTag\)[\s\S]*?\r?\n}\r?\n\r?\nint\s+CFBEView::ToolWordsGlobalReplace').Value
 if ([string]::IsNullOrWhiteSpace($globalReplace)) { throw 'Unable to locate Search Core GlobalReplace path.' }

@@ -1,7 +1,7 @@
 if (IsFbeTestScenario(L"replace-one-matrix"))
 {
     CStringA report;
-    bool opened = false, selected = false, changed = false, undo = false, redo = false, saved = false, reopened = false, xmlMatches = false, rejected = false;
+    bool opened = false, selected = false, changed = false, undo = false, redo = false, saved = false, reopened = false, xmlMatches = false, rejected = false, noOp = false;
     int dismissed = 0;
     auto pump = []() {
         const ULONGLONG until = ::GetTickCount64() + 100;
@@ -23,6 +23,17 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
         if (!body) CheckError(E_FAIL);
         const CString beforeHtml(static_cast<LPCWSTR>(body->innerHTML));
         const CString beforeXml(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
+        const bool originalDirty = DocChanged();
+        const auto hasHistory = [&](bool redoHistory) {
+            CComPtr<IOleUndoManager> manager;
+            IServiceProviderPtr provider(document);
+            CheckError(provider->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&manager)));
+            CComPtr<IEnumOleUndoUnits> entries;
+            CheckError(redoHistory ? manager->EnumRedoable(&entries) : manager->EnumUndoable(&entries));
+            CComPtr<IOleUndoUnit> unit;
+            return entries->Next(1, &unit, nullptr) == S_OK;
+        };
+        const bool canUndo = hasHistory(false), canRedo = hasHistory(true);
         {
             CAtlFile file;
             if (SUCCEEDED(file.Create(CString(directory) + L"\\before.html", GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS))) {
@@ -30,10 +41,11 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
                 file.Write(static_cast<LPCSTR>(utf8), utf8.GetLength(), &written);
             }
         }
-        if (wcscmp(mode, L"selection") == 0 || wcscmp(mode, L"section") == 0 || wcscmp(mode, L"up") == 0) {
+        const bool anchorSection = wcscmp(mode, L"anchor-section") == 0;
+        if (anchorSection || wcscmp(mode, L"selection") == 0 || wcscmp(mode, L"section") == 0 || wcscmp(mode, L"up") == 0) {
             MSHTML::IHTMLBodyElementPtr bodyElement(document->body);
             MSHTML::IHTMLTxtRangePtr caret(bodyElement->createTextRange());
-            MSHTML::IHTMLElementPtr target(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"target"));
+            MSHTML::IHTMLElementPtr target(MSHTML::IHTMLDocument3Ptr(document)->getElementById(anchorSection ? L"untouched" : L"target"));
             if (!target || !caret) CheckError(E_FAIL);
             caret->moveToElementText(target);
             if (wcscmp(mode, L"selection") == 0) {
@@ -47,6 +59,7 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
         opened = dialog != NULL;
         static int* dismissedPtr = nullptr; dismissedPtr = &dismissed;
         const UINT_PTR timer = ::SetTimer(NULL, 0, 30, [](HWND, UINT, UINT_PTR, DWORD) {
+            if (!dismissedPtr) return;
             ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM) -> BOOL {
                 wchar_t name[64] = {}; ::GetClassNameW(window, name, _countof(name));
                 if ((wcscmp(name, L"#32770") == 0 || wcscmp(name, L"FBEThemedMessageDialog") == 0) && !::GetDlgItem(window, IDC_TEXT)) {
@@ -63,7 +76,7 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
         ::SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_REGEXP, BN_CLICKED), reinterpret_cast<LPARAM>(::GetDlgItem(dialog, IDC_REGEXP)));
         ::CheckDlgButton(dialog, IDC_FIND_UNICODE_PROPERTIES, BST_CHECKED);
         ::SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_FIND_UNICODE_PROPERTIES, BN_CLICKED), reinterpret_cast<LPARAM>(::GetDlgItem(dialog, IDC_FIND_UNICODE_PROPERTIES)));
-        if (wcscmp(mode, L"selection") == 0 || wcscmp(mode, L"section") == 0) {
+        if (anchorSection || wcscmp(mode, L"selection") == 0 || wcscmp(mode, L"section") == 0) {
             const int index = wcscmp(mode, L"selection") == 0 ? 2 : 1;
             ::SendMessageW(::GetDlgItem(dialog, IDC_FIND_SCOPE), CB_SETCURSEL, index, 0);
             ::SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_FIND_SCOPE, CBN_SELCHANGE), reinterpret_cast<LPARAM>(::GetDlgItem(dialog, IDC_FIND_SCOPE)));
@@ -84,13 +97,29 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
             }
         }
         if (selected) {
-            ::SendMessageW(::GetDlgItem(dialog, IDC_REPLACE_ONE), BM_CLICK, 0, 0); pump();
-            if (wcscmp(mode, L"repeat") == 0) { ::SendMessageW(::GetDlgItem(dialog, IDC_REPLACE_ONE), BM_CLICK, 0, 0); pump(); }
+            const auto replace = [&]() {
+                ::SendMessageW(::GetDlgItem(dialog, IDC_REPLACE_ONE), BM_CLICK, 0, 0);
+                const auto& search = m_doc->m_body.m_design_search;
+                const auto& results = search.Coordinator().GetResults();
+                if (wcscmp(mode, L"repeat") == 0)
+                    report.AppendFormat("immediate-generation=%llu\nnext-index=%zu\n", search.Generation(), results.GetSelectedIndex());
+                pump();
+                if (wcscmp(mode, L"repeat") == 0)
+                    report.AppendFormat("settled-generation=%llu\nsettled-index=%zu\n", search.Generation(), results.GetSelectedIndex());
+            };
+            replace();
+            if (wcscmp(mode, L"repeat") == 0) replace();
         }
         ::KillTimer(NULL, timer); dismissedPtr = nullptr;
         const CString afterHtml(static_cast<LPCWSTR>(body->innerHTML));
         const CString afterXml(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
         changed = beforeXml != afterXml;
+        noOp = wcscmp(mode, L"no-op") == 0 && !changed && beforeHtml == afterHtml && dismissed == 0 &&
+            DocChanged() == originalDirty && hasHistory(false) == canUndo && hasHistory(true) == canRedo;
+        if (wcscmp(mode, L"no-op") == 0) {
+            CStringA status; status.Format("no-op-preserved=%d\n", noOp);
+            DWORD written = 0; output.Write(status, status.GetLength(), &written); output.Flush();
+        }
         rejected = wcscmp(mode, L"cross-paragraph") == 0 && selected && dismissed > 0 && beforeHtml == afterHtml && !changed;
         ::SendMessageW(dialog, WM_CLOSE, 0, 0); pump();
         if (changed) {
@@ -102,6 +131,9 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
             redo = CString(static_cast<LPCWSTR>(body->innerHTML)) == afterHtml && CString(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml)) == afterXml;
         }
         saved = !!m_doc->Save(CString(directory) + L"\\after.fb2");
+        // The next open runs against a different MSHTML document.
+        body = nullptr;
+        document = nullptr;
         reopened = saved && LoadFile(CString(directory) + L"\\after.fb2") == OK; pump();
         const CString reopenedXml(reopened ? static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml) : L"");
         xmlMatches = reopened && reopenedXml == afterXml;
@@ -124,5 +156,5 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
       catch (...) { report += "exception=1\n"; }
     report.AppendFormat("opened=%d\nselected=%d\nchanged=%d\nundo=%d\nredo=%d\nsaved=%d\nreopened=%d\nxml-matches=%d\nrejected=%d\ndismissed=%d\n", opened, selected, changed, undo, redo, saved, reopened, xmlMatches, rejected, dismissed);
     DWORD written = 0; output.Write(report, report.GetLength(), &written); output.Flush(); output.Close();
-    ::PostQuitMessage(opened && selected && (rejected || (changed && undo && redo)) && saved && reopened && xmlMatches ? 0 : 1); return 0;
+    ::PostQuitMessage(opened && selected && (noOp || rejected || (changed && undo && redo)) && saved && reopened && xmlMatches ? 0 : 1); return 0;
 }

@@ -19,6 +19,13 @@ $matrix = @(
     @{name='custom-xsl-spaces'; pattern='X'; replacement='Y'; body='до  после X'; expected='match до  после Y'; customXsl=$true},
     @{name='groups'; pattern='(кот) (дом)'; replacement='$2 $1'; body='кот дом дальше'; expected='дом кот дальше'},
     @{name='lookahead'; pattern='(?=слово)'; replacement='+'; body='до слово после'; expected='до +слово после'},
+    @{name='lookahead-repeat'; pattern='(?=слово)'; replacement='«'; body='слово слово'; expected='«слово «слово'; mode='repeat'},
+    @{name='paragraph-start'; pattern='^'; replacement='— '; body='<strong>слово</strong>'; expected='— слово'; tag='strong'; mode='anchor-section'},
+    @{name='paragraph-end'; pattern='$'; replacement='.'; body='слово'; expected='слово.'; mode='anchor-section'},
+    @{name='lookbehind'; pattern='(?<=слово)'; replacement='»'; body='слово и дальше'; expected='слово» и дальше'},
+    @{name='word-boundary'; pattern='\b'; replacement='|'; body='слово'; expected='|слово'},
+    @{name='empty-paragraph'; pattern='^$'; replacement='Текст'; body=''; expected='Текст'; mode='anchor-section'},
+    @{name='anchor-no-op'; pattern='^'; replacement=''; body='слово'; expected='слово'; mode='no-op'},
     @{name='cyrillic'; pattern='\bкот\b'; replacement='пёс'; body='кот здесь'; expected='пёс здесь'},
     @{name='nbsp'; pattern="`u{00a0}"; replacement='_'; body="один`u{00a0}два"; expected='один_два'},
     @{name='nbsp-escape'; pattern='\x{a0}'; replacement='_'; body="один`u{00a0}два"; expected='один_два'},
@@ -93,7 +100,7 @@ try {
             $settings=[Xml.XmlReaderSettings]::new(); $settings.ValidationType=[Xml.ValidationType]::Schema; $settings.Schemas.XmlResolver=[Xml.XmlUrlResolver]::new()
             [void]$settings.Schemas.Add('http://www.gribuser.ru/xml/fictionbook/2.0',(Join-Path $root 'runtime\FictionBook.xsd'))
             $reader=[Xml.XmlReader]::Create((Join-Path $iso.DataPath 'after.fb2'),$settings); try { while($reader.Read()) {} } finally { $reader.Dispose() }
-            $passed=$true; $history=if($case.name -eq 'cross-paragraph'){'rejected without change'}else{'Undo/Redo'}; Write-Host "PASS $($case.name): button, exact text, $history, Save/Reopen, XSD"
+            $passed=$true; $history=if($case.name -eq 'cross-paragraph'){'rejected without change'}elseif($case.name -eq 'anchor-no-op'){'unchanged dirty state and history'}else{'Undo/Redo'}; Write-Host "PASS $($case.name): button, exact text, $history, Save/Reopen, XSD"
         } catch { $failures += "$($case.name): $_"; Write-Warning "FAIL $($case.name): $_" }
         finally { Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed }
     }

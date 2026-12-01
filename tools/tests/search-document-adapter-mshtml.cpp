@@ -90,6 +90,29 @@ static int VerifyLargeFindAllResultSet(std::size_t matchCount)
 
 	wprintf(L"Find All %Iu: search=%llu ms; SearchResults=%llu ms; coordinator=%llu ms; visible preview=%llu ms; cached=3\n",
 		matchCount, searchElapsed, resultsElapsed, rebuildElapsed, previewElapsed);
+	if (matchCount == 65000)
+	{
+		query.Text = L"\\b";
+		query.Mode = AU::Search::SearchMode::Regex;
+		const ULONGLONG regexStarted = ::GetTickCount64();
+		if (!coordinator.Rebuild(document, 92, query) || coordinator.GetResults().GetCount() != 2 * matchCount)
+			return 163;
+		const ULONGLONG regexElapsed = ::GetTickCount64() - regexStarted;
+		const ULONGLONG tableStarted = ::GetTickCount64();
+		const std::size_t queryRuns = coordinator.GetSearchQueryRunCountForTest();
+		for (std::size_t redraw = 0; redraw < 3; ++redraw)
+			for (std::size_t row = matchCount; row < matchCount + 25; ++row)
+			{
+				std::vector<AU::Search::SearchRange> spans;
+				if (!coordinator.GetResultPreview(row, &preview, nullptr, nullptr, &spans) || spans.size() < 2)
+					return 164;
+			}
+		if (coordinator.GetSearchQueryRunCountForTest() != queryRuns ||
+			coordinator.GetSnapshotBuildCountForTest() != 1 || coordinator.GetCachedPreviewCountForTest() != 25)
+			return 165;
+		wprintf(L"Find All word boundaries: 130000 hits=%llu ms; 25 rows x3=%llu ms; cached=25\n",
+			regexElapsed, ::GetTickCount64() - tableStarted);
+	}
 	return 0;
 }
 
@@ -159,6 +182,15 @@ static int VerifyZeroLengthRegexReplaceSemantics()
 				replaced.Insert(matches[matchIndex].FirstIndex, fixture.replacement);
 		if (replaced != fixture.expectedText) return 145 + static_cast<int>(index);
 	}
+	AU::RegexBackend::Options mixed;
+	mixed.Pattern = L"\x0430*";
+	mixed.Global = VARIANT_TRUE;
+	CSimpleArray<AU::RegexBackend::MatchData> mixedMatches;
+	CString mixedError;
+	if (!AU::RegexBackend::Execute(mixed, L"\x0430\x0430\xd83d\xde00", mixedMatches, mixedError) ||
+		mixedMatches.GetSize() != 3 || mixedMatches[0].Value.GetLength() != 2 ||
+		mixedMatches[1].FirstIndex != 2 || !mixedMatches[1].Value.IsEmpty() ||
+		mixedMatches[2].FirstIndex != 4 || !mixedMatches[2].Value.IsEmpty()) return 170;
 
 	AU::Search::SearchQuery query;
 	query.Text = L"(?=a)";
@@ -196,11 +228,15 @@ static int VerifyEmptyParagraphRegexAnchors()
 	AU::Search::SearchQuery query;
 	query.Mode = AU::Search::SearchMode::Regex;
 	query.Multiline = true;
-	for (const wchar_t* expression : { L"^$", L"^", L"$", L"(?=text)", L"(?<=text)" })
+	for (const wchar_t* expression : {
+		L"^$", L"^", L"$", L"\\b", L"\\B", L"\\A", L"\\z",
+		L"(?=text)", L"(?!text)", L"(?<=text)", L"(?<!text)", L"(?=.)" })
 	{
 		query.Text = expression;
 		if (!coordinator.Rebuild(document, 130, query) || coordinator.GetResults().GetCount() == 0)
 			return 131;
+		if ((query.Text == L"$" || query.Text == L"^") && coordinator.GetResults().GetCount() != 3)
+			return 172;
 		for (std::size_t index = 0; index < coordinator.GetResults().GetCount(); ++index)
 		{
 			const AU::Search::SearchResult* result = coordinator.GetResults().GetAt(index);
@@ -224,6 +260,92 @@ static int VerifyEmptyParagraphRegexAnchors()
 	CString html(static_cast<LPCWSTR>(_bstr_t(MSHTML::IHTMLElementPtr(document->body)->innerHTML)));
 	if (html.Find(L"inserted") < 0 || html.Find(L"text") < 0)
 		return 135;
+	return 0;
+}
+static int VerifyParagraphStartSelection()
+{
+	MSHTML::IHTMLDocument2Ptr document;
+	document.CreateInstance(L"htmlfile");
+	IPersistStreamInitPtr persist(document);
+	if (!document || !persist || FAILED(persist->InitNew()) || !WriteHtml(document,
+		L"<html><body><div id='fbw_body' contenteditable='true'><p id='one'>alpha</p>"
+		L"<p id='two'><strong>beta</strong></p><p id='three'>gamma</p></div></body></html>")) return 156;
+	DocumentSearchCoordinator coordinator;
+	AU::Search::SearchQuery query;
+	query.Mode = AU::Search::SearchMode::Regex;
+	query.Multiline = true;
+	query.Text = L"^";
+	if (!coordinator.Rebuild(document, 156, query) || coordinator.GetResults().GetCount() != 3) return 157;
+	MSHTML::IHTMLTxtRangePtr ranges[3];
+	DesignSearchController controller;
+	for (std::size_t index = 0; index != 3; ++index)
+	{
+		const auto* result = coordinator.GetResults().GetAt(index);
+		AU::Search::SearchRange mapped;
+		if (result == nullptr || !coordinator.CreateResultRange(document, 156, index, ranges[index]) ||
+			!coordinator.TryGetSearchRange(156, ranges[index], &mapped) ||
+			mapped.Start != result->Hit.Start || mapped.Length != 0)
+		{
+			fprintf(stderr, "Paragraph start %zu: expected %zu, got %zu\n", index,
+				result ? result->Hit.Start : std::wstring::npos, mapped.Start);
+			return 158;
+		}
+	}
+	controller.RecordHit(query, coordinator.GetResults().GetAt(1)->Hit, ranges[0]);
+	AU::Search::SearchQuery reverse = query;
+	reverse.Direction = AU::Search::SearchDirection::Backward;
+	std::size_t continuation = 0;
+	if (!controller.TryGetZeroLengthContinuation(reverse, ranges[0], continuation) ||
+		continuation != coordinator.GetResults().GetAt(1)->Hit.Start ||
+		controller.TryGetZeroLengthContinuation(query, ranges[2], continuation)) return 159;
+	query.Text = L"(?=a)|bet|GAMMA";
+	if (!coordinator.Rebuild(document, 156, query) || coordinator.GetResults().GetCount() != 5) return 161;
+	std::wstring preview;
+	std::vector<AU::Search::SearchRange> spans;
+	if (!coordinator.GetResultPreview(2, &preview, nullptr, nullptr, &spans) ||
+		preview != L"alpha beta gamma" || spans.size() != 5 ||
+		spans[0].Start != 0 || spans[0].Length != 0 ||
+		spans[1].Start != 4 || spans[1].Length != 0 ||
+		spans[2].Start != 6 || spans[2].Length != 3 ||
+		spans[3].Start != 9 || spans[3].Length != 0 ||
+		spans[4].Start != 11 || spans[4].Length != 5) return 162;
+	for (std::size_t index = 3; index-- > 0;) ranges[index]->text = L"+";
+	MSHTML::IHTMLDocument3Ptr html(document);
+	if (_bstr_t(html->getElementById(L"one")->innerText) != _bstr_t(L"+alpha") ||
+		_bstr_t(html->getElementById(L"two")->innerText) != _bstr_t(L"+beta") ||
+		_bstr_t(html->getElementById(L"three")->innerText) != _bstr_t(L"+gamma")) return 160;
+	return 0;
+}
+static int VerifyPositionAfterEmptyBlock()
+{
+	MSHTML::IHTMLDocument2Ptr document;
+	document.CreateInstance(L"htmlfile");
+	IPersistStreamInitPtr persist(document);
+	if (!document || !persist || FAILED(persist->InitNew()) || !WriteHtml(document,
+		L"<html><body><div id='fbw_body' contenteditable='true'><div class='history'><p id='blank'>&nbsp;</p></div>"
+		L"<div class='body'><div class='section' id='section'><p id='target'><strong>word</strong> here</p>"
+		L"<p id='neighbor'>next</p></div></div></div></body></html>")) return 166;
+	DocumentSearchCoordinator coordinator;
+	AU::Search::SearchQuery query;
+	query.Mode = AU::Search::SearchMode::Regex;
+	query.Multiline = true;
+	query.Text = L"^";
+	MSHTML::IHTMLDocument3Ptr html(document);
+	AU::Search::SearchRange sectionRange;
+	if (!coordinator.Rebuild(document, 166, query) ||
+		!coordinator.TryGetContainerRange(166, html->getElementById(L"section"), sectionRange) ||
+		coordinator.GetSnapshot().Text.substr(sectionRange.Start, sectionRange.Length) != L"word here\nnext" ||
+		!coordinator.Rebuild(document, 166, query, nullptr, &sectionRange) ||
+		coordinator.GetResults().GetCount() != 2 ||
+		coordinator.GetResults().GetAt(0)->Hit.Start != sectionRange.Start) return 171;
+	query.Text = L"(?=word)";
+	if (!coordinator.Rebuild(document, 166, query) || coordinator.GetResults().GetCount() != 1) return 167;
+	MSHTML::IHTMLTxtRangePtr range;
+	if (!coordinator.CreateResultRange(document, 166, 0, range) || !range) return 168;
+	range->text = L"+";
+	if (_bstr_t(html->getElementById(L"target")->innerText) != _bstr_t(L"+word here") ||
+		_bstr_t(html->getElementById(L"neighbor")->innerText) != _bstr_t(L"next") ||
+		CString(static_cast<LPCWSTR>(_bstr_t(html->getElementById(L"blank")->innerHTML))).Find(L'+') != -1) return 169;
 	return 0;
 }
 static int VerifyDigitReplacementAtParagraphStart()
@@ -267,6 +389,8 @@ static int VerifyDigitReplacementAtParagraphStart()
 int wmain()
 {
 	if (FAILED(CoInitialize(NULL))) { fprintf(stderr, "FAIL: CoInitialize\n"); return 1; }
+	if (const int failure = VerifyParagraphStartSelection()) return failure;
+	if (const int failure = VerifyPositionAfterEmptyBlock()) return failure;
 	MSHTML::IHTMLDocument2Ptr document;
 	document.CreateInstance(L"htmlfile");
 	IPersistStreamInitPtr persist(document);

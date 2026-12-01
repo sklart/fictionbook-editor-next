@@ -5936,10 +5936,8 @@ public:
 		        replacementText,replacementText.GetLength(),
 		        tmp.data(),len,NULL,NULL);
 	  tmp[len]='\0';
-	  if (m_view->m_fo.fRegexp)
-	    m_source.SendMessage(SCI_REPLACETARGETRE,len,(LPARAM)tmp.data());
-	  else
-	    m_source.SendMessage(SCI_REPLACETARGET,len,(LPARAM)tmp.data());
+	  if (matchLength != 0 || len != 0)
+	    m_source.SendMessage(m_view->m_fo.fRegexp ? SCI_REPLACETARGETRE : SCI_REPLACETARGET, len, (LPARAM)tmp.data());
 	  if (matchLength == 0) {
 		// DoFind() advances through SCI_POSITIONAFTER, including for UTF-8/non-BMP
 		// text. Keep the complete source-to-result interval so the wrap pass
@@ -6002,10 +6000,13 @@ public:
       while (pos != -1) {
         const int matchlen = m_source.SendMessage(SCI_GETTARGETEND) - m_source.SendMessage(SCI_GETTARGETSTART);
         int rlen = matchlen;
-        if (m_view->m_fo.fRegexp)
-          rlen = m_source.SendMessage(SCI_REPLACETARGETRE, replen, (LPARAM)replacement.get());
-        else
-          m_source.SendMessage(SCI_REPLACETARGET, replen, (LPARAM)replacement.get());
+        if (matchlen != 0 || replen != 0) {
+          if (m_view->m_fo.fRegexp)
+            rlen = m_source.SendMessage(SCI_REPLACETARGETRE, replen, (LPARAM)replacement.get());
+          else
+            m_source.SendMessage(SCI_REPLACETARGET, replen, (LPARAM)replacement.get());
+          ++num_repl;
+        }
         end += rlen - matchlen;
         last_match = matchlen == 0
           ? ScintillaPositionAfter(m_source, static_cast<int>(m_source.SendMessage(SCI_GETTARGETEND)))
@@ -6023,7 +6024,6 @@ public:
             return;
           }
         }
-        ++num_repl;
       }
       m_source.SendMessage(SCI_ENDUNDOACTION);
     }
@@ -7831,7 +7831,10 @@ void CMainFrame::ShowView(EditorView vt)
 		m_hasDeferredPasteView = false;
 	}
 	StartupTrace::ScopedOperation operation(previous == vt ? StartupTrace::Operation::None : StartupTrace::Operation::ViewSwitch);
-	if(previous != vt) HideCaretMarker();
+	if(previous != vt) {
+		HideCaretMarker();
+		m_doc->m_body.ClearSearchHighlights();
+	}
 	if (!m_editor_view_state.CtrlTabActive() && previous != vt)
 		m_editor_view_state.SetLastCtrlTabView(previous);
 	EditorViewPresentationContext presentationContext = {
@@ -9169,8 +9172,11 @@ LRESULT CMainFrame::OnThemeChanged(UINT, WPARAM, LPARAM, BOOL&)
 		ThemeManager::ApplyToWindow(m_document_tree);
 	// Theme-only updates must not write to the editable BODY style or mark the
 	// document modified; explicit editor settings remain unchanged.
-	if(m_doc)
+	if(m_doc) {
 		m_doc->ApplyThemeAppearance();
+		m_doc->m_body.RefreshSearchHighlights();
+		m_doc->m_body.RefreshSourceSearchPoint();
+	}
 	if(_Settings.GetXmlSrcColorPalette() == XML_SRC_COLOR_PALETTE_SYSTEM)
 		ApplyXmlSourceEditorChanges(false);
 	if(m_document_tree.IsWindow() && m_document_tree.m_tree.m_tree.IsWindow())

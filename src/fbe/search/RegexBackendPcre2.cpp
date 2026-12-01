@@ -72,7 +72,11 @@ uint32_t BuildCompileOptions(const RegexBackend::Options& options)
 	if (options.UnicodeProperties)
 		compileOptions |= PCRE2_UCP;
 	if (options.Multiline)
+	{
 		compileOptions |= PCRE2_MULTILINE;
+		if (options.TerminalEmptyParagraph)
+			compileOptions |= PCRE2_ALT_CIRCUMFLEX;
+	}
 	return compileOptions;
 }
 

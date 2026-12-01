@@ -35,7 +35,10 @@ public:
 	const AU::Search::SearchRange* Scope(AU::Search::SearchScope scope) const;
 
 	bool ShouldSkipZeroLength(const AU::Search::SearchQuery& query, const AU::Search::SearchRange& selection) const;
-	void RecordHit(const AU::Search::SearchQuery& query, const AU::Search::SearchHit& hit);
+	void RecordHit(const AU::Search::SearchQuery& query, const AU::Search::SearchHit& hit,
+		MSHTML::IHTMLTxtRange* selection = nullptr);
+	bool TryGetZeroLengthContinuation(const AU::Search::SearchQuery& query,
+		MSHTML::IHTMLTxtRangePtr selection, std::size_t& offset) const;
 
 	const ReplacePreviewState& ReplacePreview() const { return m_replacePreview; }
 	bool HasCurrentReplacePreview(std::uint64_t generation, std::uint64_t revision,
@@ -66,6 +69,7 @@ private:
 	std::uint64_t m_lastZeroLengthGeneration = 0;
 	AU::Search::SearchQuery m_lastZeroLengthQuery;
 	bool m_hasLastZeroLengthHit = false;
+	MSHTML::IHTMLTxtRangePtr m_lastZeroLengthSelection;
 	ReplacePreviewState m_replacePreview;
 	bool m_controlledReplaceAllMutation = false;
 	bool m_replaceAllCompletionPending = false;

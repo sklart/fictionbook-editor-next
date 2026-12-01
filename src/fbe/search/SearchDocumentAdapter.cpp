@@ -134,6 +134,16 @@ bool TryDirectTextEndpoint(const MSHTML::IHTMLTxtRangePtr& sourceRange,
 	return true;
 }
 
+bool MoveToInsideParagraphEdge(MSHTML::IHTMLElementPtr paragraph,
+	MSHTML::_ELEMENT_ADJACENCY edge, const MSHTML::IHTMLTxtRangePtr& range)
+{
+	MSHTML::IMarkupServicesPtr services(paragraph->document);
+	MSHTML::IMarkupPointerPtr anchor;
+	return services && SUCCEEDED(services->CreateMarkupPointer(&anchor)) && anchor &&
+		SUCCEEDED(anchor->MoveAdjacentToElement(paragraph, edge)) &&
+		SUCCEEDED(services->MoveRangeToPointers(anchor, anchor, range));
+}
+
 bool MoveRangeStartToTextOffset(
 	MSHTML::IHTMLBodyElementPtr body,
 	MSHTML::IHTMLElementPtr source,
@@ -150,7 +160,14 @@ bool MoveRangeStartToTextOffset(
 	if (preferAfterInlineImage && TryMoveRangeAfterInlineImage(body, source, textOffset, range))
 		return true;
 	if (textOffset == 0)
+	{
+		// Collapsing a range at a paragraph boundary can leave the insertion
+		// on the outside of its opening tag, especially after an empty block.
+		// Assign the exact markup boundary inside the paragraph.
+		if (preferAfterInlineImage && IsSearchParagraph(source))
+			return MoveToInsideParagraphEdge(source, MSHTML::ELEM_ADJ_AfterBegin, range);
 		return true;
+	}
 	// MSHTML's character movement counts inline controls (notably IMG), while
 	// IHTMLTxtRange::text omits them. This applies to fbw_body as well as BODY:
 	// find the first DOM position whose text prefix reaches the UTF-16 snapshot
@@ -160,6 +177,8 @@ bool MoveRangeStartToTextOffset(
 		return false;
 	limit->moveToElementText(source);
 	_bstr_t bodyText(limit->text);
+	if (preferAfterInlineImage && textOffset == bodyText.length() && IsSearchParagraph(source))
+		return MoveToInsideParagraphEdge(source, MSHTML::ELEM_ADJ_BeforeEnd, range);
 	// Most text has a direct character endpoint. Accept it only if the
 	// measured prefix reaches the requested offset there for the first time.
 	// Inline controls, surrogate pairs and ambiguous boundaries retain the
@@ -242,7 +261,6 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildSnapshot(
 		return std::move(builder).Build();
 	std::uint64_t nextSourceId = 1;
 	bool hasPreviousParagraph = false;
-	bool lastParagraphWasEmpty = false;
 	const long count = paragraphs->length;
 	for (long index = 0; index < count; ++index)
 	{
@@ -254,7 +272,6 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildSnapshot(
 		if (hasPreviousParagraph)
 			builder.AppendUnmapped(L"\n");
 		hasPreviousParagraph = true;
-		lastParagraphWasEmpty = paragraphText.IsEmpty();
 
 		const std::uint64_t sourceId = nextSourceId++;
 		m_sources.push_back({ sourceId, element, element->sourceIndex });
@@ -265,13 +282,6 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildSnapshot(
 			std::wstring_view(static_cast<LPCWSTR>(paragraphText), paragraphText.GetLength()),
 			{ sourceId, 0 });
 	}
-
-	// A final empty paragraph needs a following text boundary: otherwise its
-	// zero-length source anchor aliases the final separator and ^$ can expose
-	// only the first empty paragraph. The separator is intentionally unmapped;
-	// the anchor immediately before it resolves to that final paragraph.
-	if (lastParagraphWasEmpty)
-		builder.AppendUnmapped(L"\n");
 
 	return std::move(builder).Build();
 }
@@ -308,9 +318,7 @@ bool SearchDocumentAdapter::RefreshParagraph(MSHTML::IHTMLDocument2Ptr document,
 	auto& segment = snapshot.Segments[index];
 	const auto oldLength = segment.Length;
 	const auto newLength = replacement.size();
-	const bool last = index + 1 == snapshot.Segments.size();
-	if (last && replacement.empty()) replacement.push_back(L'\n');
-	snapshot.Text.replace(segment.SearchOffset, oldLength + (last && oldLength == 0 ? 1 : 0), replacement);
+	snapshot.Text.replace(segment.SearchOffset, oldLength, replacement);
 	segment.Length = newLength;
 	for (std::size_t following = index + 1; following < snapshot.Segments.size(); ++following)
 		snapshot.Segments[following].SearchOffset = snapshot.Segments[following].SearchOffset - oldLength + newLength;
@@ -503,6 +511,24 @@ bool SearchDocumentAdapter::TryGetSearchOffset(
 		}
 	}
 	return false;
+}
+
+bool SearchDocumentAdapter::TryGetContainerRange(const AU::Search::SearchTextSnapshot& snapshot,
+	MSHTML::IHTMLElementPtr container, AU::Search::SearchRange& range) const
+{
+	MSHTML::IHTMLElement2Ptr element(container);
+	MSHTML::IHTMLElementCollectionPtr paragraphs(element ? element->getElementsByTagName(L"P") : nullptr);
+	const long count = paragraphs ? paragraphs->length : 0;
+	if (count <= 0) return false;
+	const auto* first = FindSource(MSHTML::IHTMLElementPtr(paragraphs->item(0L)));
+	const auto* last = FindSource(MSHTML::IHTMLElementPtr(paragraphs->item(count - 1)));
+	if (!first || !last || first->Id > last->Id || last->Id > snapshot.Segments.size()) return false;
+	// Paragraph snapshots use contiguous source IDs; synthetic separators
+	// are not segments and therefore do not contribute either boundary.
+	const auto& start = snapshot.Segments[static_cast<std::size_t>(first->Id - 1)];
+	const auto& end = snapshot.Segments[static_cast<std::size_t>(last->Id - 1)];
+	range = AU::Search::SearchRange(start.SearchOffset, end.SearchOffset + end.Length - start.SearchOffset);
+	return true;
 }
 
 const SearchDocumentAdapter::SourceRange* SearchDocumentAdapter::FindSource(std::uint64_t id) const

@@ -111,6 +111,20 @@ int wmain()
 		session.SelectNearestFor(101, 1, SearchDirection::Backward, &wrapped, true)->Start != 0 || wrapped ||
 		session.SelectNearestFor(101, 0, SearchDirection::Backward, &wrapped, true)->Start != 2 || !wrapped)
 		return 45;
+	// With mixed alternatives, skipping the current empty hit must keep a
+	// consuming alternative at the same Unicode boundary eligible.
+	session.SetHits(std::vector<SearchHit>{ SearchHit(0, 0), SearchHit(0, 2), SearchHit(2, 0) }, 101);
+	const SearchHit* consuming = session.SelectNearestFor(101, 0, SearchDirection::Forward, &wrapped, true);
+	if (!consuming || consuming->Start != 0 || consuming->Length != 2 || wrapped)
+		return 56;
+	session.SetHits(std::vector<SearchHit>{ SearchHit(2, 0), SearchHit(3, 0), SearchHit(10, 0) }, 101);
+	const AU::Search::SearchRange insertion(2, 1);
+	const SearchHit* nextAnchor = session.SelectNearestFor(101, 3, SearchDirection::Forward, &wrapped, false, &insertion);
+	if (!nextAnchor || nextAnchor->Start != 10 || wrapped)
+		return 57;
+	const SearchHit* previousAnchor = session.SelectNearestFor(101, 2, SearchDirection::Backward, &wrapped, false, &insertion);
+	if (!previousAnchor || previousAnchor->Start != 10 || !wrapped)
+		return 58;
 	session.Invalidate();
 	if (session.IsValid() || session.HasCurrentHit() || session.GetHitCount() != 0)
 		return 14;

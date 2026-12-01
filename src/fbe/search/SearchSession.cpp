@@ -144,19 +144,25 @@ const SearchHit* SearchSession::SelectNearest(
 	std::size_t offset,
 	SearchDirection direction,
 	bool* wrapped,
-	bool skipZeroLengthAtOffset)
+	bool skipZeroLengthAtOffset,
+	const SearchRange* protectedPositions)
 {
 	if (wrapped != NULL)
 		*wrapped = false;
 	if (m_hits.empty())
 		return NULL;
+	const auto eligible = [&](const SearchHit& hit) {
+		return hit.Length != 0 ||
+			(!(skipZeroLengthAtOffset && hit.Start == offset) &&
+			 !(protectedPositions && hit.Start >= protectedPositions->Start &&
+			   hit.Start - protectedPositions->Start <= protectedPositions->Length));
+	};
 
 	if (direction == SearchDirection::Forward)
 	{
 		for (std::size_t index = 0; index < m_hits.size(); ++index)
 		{
-			if (m_hits[index].Start >= offset &&
-				(!skipZeroLengthAtOffset || m_hits[index].Length != 0 || m_hits[index].Start != offset))
+			if (m_hits[index].Start >= offset && eligible(m_hits[index]))
 			{
 				m_currentIndex = index;
 				return GetCurrentHit();
@@ -164,7 +170,7 @@ const SearchHit* SearchSession::SelectNearest(
 		}
 		for (std::size_t index = 0; index < m_hits.size(); ++index)
 		{
-			if (!skipZeroLengthAtOffset || m_hits[index].Length != 0 || m_hits[index].Start != offset)
+			if (eligible(m_hits[index]))
 			{
 				m_currentIndex = index;
 				if (wrapped != NULL) *wrapped = true;
@@ -177,8 +183,7 @@ const SearchHit* SearchSession::SelectNearest(
 		for (std::size_t index = m_hits.size(); index != 0; --index)
 		{
 			const SearchHit& hit = m_hits[index - 1];
-			if (hit.Start <= offset && hit.Length <= offset - hit.Start &&
-				(!skipZeroLengthAtOffset || hit.Length != 0 || hit.Start != offset))
+			if (hit.Start <= offset && hit.Length <= offset - hit.Start && eligible(hit))
 			{
 				m_currentIndex = index - 1;
 				return GetCurrentHit();
@@ -187,7 +192,7 @@ const SearchHit* SearchSession::SelectNearest(
 		for (std::size_t index = m_hits.size(); index != 0; --index)
 		{
 			const SearchHit& hit = m_hits[index - 1];
-			if (!skipZeroLengthAtOffset || hit.Length != 0 || hit.Start != offset)
+			if (eligible(hit))
 			{
 				m_currentIndex = index - 1;
 				if (wrapped != NULL) *wrapped = true;
@@ -203,7 +208,8 @@ const SearchHit* SearchSession::SelectNearestFor(
 	std::size_t offset,
 	SearchDirection direction,
 	bool* wrapped,
-	bool skipZeroLengthAtOffset)
+	bool skipZeroLengthAtOffset,
+	const SearchRange* protectedPositions)
 {
 	if (!IsValidFor(documentGeneration))
 	{
@@ -211,7 +217,7 @@ const SearchHit* SearchSession::SelectNearestFor(
 			*wrapped = false;
 		return NULL;
 	}
-	return SelectNearest(offset, direction, wrapped, skipZeroLengthAtOffset);
+	return SelectNearest(offset, direction, wrapped, skipZeroLengthAtOffset, protectedPositions);
 }
 
 void SearchSession::RestrictToRange(const SearchRange& range)

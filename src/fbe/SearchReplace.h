@@ -96,6 +96,7 @@ public:
     }
 
     FRBase(CFBEView* view) : m_view(view), m_whole(0), m_case(0), m_regexp(0), m_dir(1), m_unicode(0), m_scope(0), m_templatesExpanded(false), m_presetPinHot(false), m_presetPinPressed(false), m_lastRegexTarget(IDC_TEXT), m_regexSelectionTarget(0), m_regexSelectionStart(0), m_regexSelectionEnd(0), m_compactDialogWidth(0), m_compactDialogHeight(0), m_presetPanelHeight(0) { }
+    virtual ~FRBase() = default;
 
   HWND	GetDlgItem(int id) { return X_GetDlgItem(id); }
   virtual HWND X_GetDlgItem(int id) = 0;
@@ -619,6 +620,7 @@ public:
     {
         const FbeSearchPresets::SearchPreset* preset = SelectedPreset();
         if (!preset) return;
+        m_view->ClearSearchHighlights();
         m_view->m_fo.pattern = preset->findText;
         if (IsReplaceDialog() && preset->hasReplacement) m_view->m_fo.replacement = preset->replacementText;
         m_view->m_fo.fRegexp = preset->regexp;
@@ -930,6 +932,11 @@ public:
 	void GetData()
 	{
 		m_text.SetSelNone();
+		const CString previousPattern(m_view->m_fo.pattern);
+		const int previousFlags = m_view->m_fo.flags & ~CFBEView::FRF_REVERSE;
+		const bool previousRegexp = m_view->m_fo.fRegexp;
+		const bool previousUnicode = m_view->m_fo.unicodeProperties;
+		const auto previousScope = m_view->m_fo.scope;
 
 		DoDataExchange(TRUE);
 
@@ -951,6 +958,13 @@ public:
 			const LRESULT selection = ::SendMessage(scope, CB_GETCURSEL, 0, 0);
 			if (selection != CB_ERR)
 				m_view->m_fo.scope = static_cast<AU::Search::SearchScope>(::SendMessage(scope, CB_GETITEMDATA, selection, 0));
+		}
+		if (previousPattern != m_view->m_fo.pattern || previousFlags != (flags & ~CFBEView::FRF_REVERSE) ||
+			previousRegexp != m_view->m_fo.fRegexp || previousUnicode != m_view->m_fo.unicodeProperties ||
+			previousScope != m_view->m_fo.scope)
+		{
+			m_view->ClearSearchHighlights();
+			m_view->m_design_search.ResetZeroLengthHit();
 		}
 	}
 
@@ -1164,6 +1178,8 @@ public:
 
 	LRESULT OnTextChanged(WORD, WORD /* unused: wID */, HWND, BOOL&)
 	{
+		m_view->ClearSearchHighlights();
+		m_view->m_design_search.ResetZeroLengthHit();
 		CheckInput();
 		UpdatePresetActions();
 		// Find All is debounced so editing a query never synchronously invokes
@@ -1331,12 +1347,14 @@ public:
 
 	LRESULT OnDoFind(WORD, WORD, HWND, BOOL&)
 	{
+		::KillTimer(m_hWnd, 0x4F01);
 		DoFind();
 		return 0;
 	}
 
 	LRESULT OnFindFromStart(WORD, WORD, HWND, BOOL&)
 	{
+		::KillTimer(m_hWnd, 0x4F01);
 		GetData();
 		VBErr = false;
 		if (!m_view->DoSearchFromScopeStart())
@@ -1357,6 +1375,7 @@ public:
 
 	LRESULT OnDoFindAll(WORD, WORD, HWND, BOOL&)
 	{
+		::KillTimer(m_hWnd, 0x4F01);
 		GetData();
 		VBErr = false;
 		CString error;
@@ -1396,12 +1415,13 @@ public:
 		return 0;
 	}
 
-	LRESULT OnSearchOptionChanged(WORD, WORD, HWND, BOOL&)
+	LRESULT OnSearchOptionChanged(WORD, WORD id, HWND, BOOL&)
 	{
 		GetData();
 		UpdateUnicodeControl();
 		m_view->SyncSearchOptionsToOpenDialogs(this);
-		::SetTimer(m_hWnd, 0x4F01, 150, NULL);
+		if (id != IDC_UP && id != IDC_DOWN)
+			::SetTimer(m_hWnd, 0x4F01, 150, NULL);
 		return 0;
 	}
 
@@ -1444,12 +1464,14 @@ class CReplaceDlgBase: public CModelessDialogImpl<CReplaceDlgBase>,
 {
 public:
   enum { IDD = IDD_REPLACE };
+  static constexpr UINT_PTR kPositionReplacementTimer = 0x4F02;
   bool m_selvalid; // true if last search was successful but no replacement was done
 
   CReplaceDlgBase(CFBEView *view) : FRBase(view), m_selvalid(false) { }
 
 	BEGIN_MSG_MAP(CReplaceDlgBase)
 		MESSAGE_HANDLER(WM_CLOSE, OnClose)
+		MESSAGE_HANDLER(WM_TIMER, OnDeferredFindTimer)
     COMMAND_ID_HANDLER(ID_FIND_NEXT, OnDoFind)
     COMMAND_ID_HANDLER(IDC_REPLACE_ONE, OnDoReplace)
     COMMAND_ID_HANDLER(IDC_REPLACE_ALL, OnDoReplaceAll)
@@ -1484,6 +1506,16 @@ public:
 		return 0;
 	}
   virtual void DoFind() = 0;
+  virtual void DoDeferredFind() {}
+  LRESULT OnDeferredFindTimer(UINT, WPARAM timer, LPARAM, BOOL& handled) {
+    if (timer != kPositionReplacementTimer) {
+      handled = FALSE;
+      return 0;
+    }
+    KillTimer(kPositionReplacementTimer);
+    DoDeferredFind();
+    return 0;
+  }
   LRESULT OnDoFind(WORD, WORD, HWND, BOOL&) {
     GetData();
     DoFind();
@@ -1503,7 +1535,7 @@ public:
   }
   LRESULT OnFindFromStart(WORD, WORD, HWND, BOOL&) {
 	GetData();
-	m_selvalid = false;
+	InvalidateSearchSelectionState();
 	if (!m_view->DoSearchFromScopeStart()) {
 		if (!m_view->LastSearchError().IsEmpty() && m_view->LastSearchErrorIsRegexp())
 			U::MessageBox(m_hWnd, m_view->LastSearchError(), FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_replace.caption", L"Replace"), MB_OK | MB_ICONEXCLAMATION);
@@ -1515,7 +1547,7 @@ public:
 	return 0;
   }
   LRESULT OnScopeChanged(WORD, WORD, HWND, BOOL&) {
-	GetData(); m_view->ResetSearchScope(); m_view->SyncSearchOptionsToOpenDialogs(this); m_selvalid = false; return 0;
+	GetData(); m_view->ResetSearchScope(); m_view->SyncSearchOptionsToOpenDialogs(this); InvalidateSearchSelectionState(); return 0;
   }
   LRESULT OnScopeDropDown(WORD, WORD, HWND, BOOL&) {
 	HWND scope = FRBase::GetDlgItem(IDC_FIND_SCOPE);
@@ -1524,12 +1556,14 @@ public:
 	PopulateFindScopes(); return 0;
   }
   LRESULT OnSearchOptionChanged(WORD, WORD, HWND, BOOL&) {
-	GetData(); UpdateUnicodeControl(); m_view->SyncSearchOptionsToOpenDialogs(this); m_selvalid = false; return 0;
+	GetData(); UpdateUnicodeControl(); m_view->SyncSearchOptionsToOpenDialogs(this); InvalidateSearchSelectionState(); return 0;
   }
 
   LRESULT OnTextChanged(WORD, WORD /* unused: wID */, HWND, BOOL& bHandled) {
+	m_view->ClearSearchHighlights();
+	m_view->m_design_search.ResetZeroLengthHit();
     SendMessage(DM_SETDEFID,IDOK);
-	m_selvalid=false;
+	InvalidateSearchSelectionState();
 	UpdatePresetActions();
     bHandled=FALSE;
     return 0;

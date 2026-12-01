@@ -25,14 +25,10 @@ bool SearchTextSnapshot::TryGetDocumentPosition(
 		return false;
 	const SearchTextSegment& left = *(right - 1);
 	const std::size_t offset = searchOffset - left.SearchOffset;
-	// The synthetic separator after a terminal empty paragraph represents the
-	// boundary after that paragraph. PCRE2 can report `$` at its end; resolve
-	// it back to the same explicit zero-length source anchor.
-	const bool terminalEmpty = offset == 1 && left.Length == 0 && searchOffset == Text.size();
-	if (offset <= left.Length || terminalEmpty)
+	if (offset <= left.Length)
 	{
 		position->SourceId = left.DocumentStart.SourceId;
-		position->SourceOffset = left.DocumentStart.SourceOffset + (terminalEmpty ? 0 : offset);
+		position->SourceOffset = left.DocumentStart.SourceOffset + offset;
 		return true;
 	}
 	return false;

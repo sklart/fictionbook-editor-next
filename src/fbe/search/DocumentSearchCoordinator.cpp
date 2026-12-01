@@ -9,19 +9,12 @@
 
 namespace {
 
-struct PreviewData {
-	std::wstring Text;
-	std::size_t MatchStart = 0;
-	std::size_t MatchLength = 0;
-};
-
-std::wstring NormalizePreviewText(const std::wstring& text)
+void AppendPreviewText(std::wstring& normalized, std::wstring_view text, std::size_t* offsets)
 {
-	std::wstring normalized;
-	normalized.reserve(text.size());
 	bool previousWasSpace = false;
 	for (wchar_t character : text)
 	{
+		*offsets++ = normalized.size();
 		if (character == L'\r' || character == L'\n' || character == L'\t')
 			character = L' ';
 		if (character == L' ' && previousWasSpace)
@@ -29,33 +22,50 @@ std::wstring NormalizePreviewText(const std::wstring& text)
 		normalized += character;
 		previousWasSpace = character == L' ';
 	}
-	return normalized;
+	*offsets = normalized.size();
 }
 
-PreviewData BuildPreview(const std::wstring& text, const AU::Search::SearchHit& hit)
+}
+
+DocumentSearchCoordinator::Preview DocumentSearchCoordinator::BuildPreview(const AU::Search::SearchHit& hit) const
 {
+	const std::wstring& text = m_snapshot.Text;
 	const std::size_t context = 40;
-	const std::size_t start = hit.Start > context ? hit.Start - context : 0;
-	const std::size_t end = (std::min)(text.size(), hit.Start + hit.Length + context);
+	const auto avoidSplit = [&](std::size_t offset) {
+		return offset > 0 && offset < text.size() && text[offset] >= 0xDC00 && text[offset] <= 0xDFFF &&
+			text[offset - 1] >= 0xD800 && text[offset - 1] <= 0xDBFF ? offset - 1 : offset;
+	};
+	const std::size_t start = avoidSplit(hit.Start > context ? hit.Start - context : 0);
+	const std::size_t matchEnd = avoidSplit(hit.Start + (std::min)(hit.Length, std::size_t{160}));
+	const std::size_t end = avoidSplit((std::min)(text.size(), matchEnd + (matchEnd == hit.Start + hit.Length ? context : 0)));
 	// Paragraph boundaries are searchable, but a list-view cell cannot render
 	// them. Keep the context readable and make the matched fragment explicit.
-	PreviewData preview;
-	preview.Text = NormalizePreviewText(text.substr(start, hit.Start - start));
+	Preview preview;
+	std::vector<std::size_t> offsets(end - start + 1);
+	const auto append = [&](std::size_t from, std::size_t to) {
+		AppendPreviewText(preview.Text, std::wstring_view(text).substr(from, to - from),
+			offsets.data() + (from - start));
+	};
+	if (start != 0) preview.Text += L'\x2026';
+	append(start, hit.Start);
 	preview.MatchStart = preview.Text.size();
-	const std::wstring match = NormalizePreviewText(text.substr(hit.Start, hit.Length));
-	preview.Text += match;
-	preview.MatchLength = match.size();
-	preview.Text += NormalizePreviewText(text.substr(hit.Start + hit.Length, end - hit.Start - hit.Length));
-	if (start != 0)
+	append(hit.Start, matchEnd);
+	preview.MatchLength = preview.Text.size() - preview.MatchStart;
+	append(matchEnd, end);
+	if (end != text.size()) preview.Text += L'\x2026';
+	std::size_t first = m_results.FindFirstAtOrAfter(start);
+	if (first > 0) --first;
+	for (std::size_t index = first; const auto* candidate = m_results.GetAt(index); ++index)
 	{
-		preview.Text.insert(0, 1, L'\x2026');
-		++preview.MatchStart;
+		const auto& match = candidate->Hit;
+		if (match.Start > end) break;
+		const std::size_t finish = match.Start + match.Length;
+		if (finish < start || (match.Length != 0 && (finish == start || match.Start == end))) continue;
+		const std::size_t low = offsets[(std::max)(match.Start, start) - start];
+		const std::size_t high = offsets[(std::min)(finish, end) - start];
+		if (high > low || match.Length == 0) preview.Highlights.emplace_back(low, high - low);
 	}
-	if (end != text.size())
-		preview.Text += L'\x2026';
 	return preview;
-}
-
 }
 
 bool DocumentSearchCoordinator::Rebuild(
@@ -84,6 +94,9 @@ bool DocumentSearchCoordinator::Rebuild(
 		options.Global = VARIANT_TRUE;
 		options.Multiline = query.Multiline ? VARIANT_TRUE : VARIANT_FALSE;
 		options.UnicodeProperties = query.UnicodeProperties;
+		// The last mapped paragraph can start exactly at subject end. Permit
+		// ^ there without appending a fake newline that also creates a second $.
+		options.TerminalEmptyParagraph = !m_snapshot.Segments.empty() && m_snapshot.Segments.back().Length == 0;
 
 		CSimpleArray<AU::RegexBackend::MatchData> matches;
 		CString regexError;
@@ -92,9 +105,6 @@ bool DocumentSearchCoordinator::Rebuild(
 			m_session.Invalidate();
 			m_results.Invalidate();
 			m_previewCache.clear();
-			m_previewMatchStarts.clear();
-			m_previewMatchLengths.clear();
-			m_previewCached.clear();
 			if (errorText != NULL)
 				*errorText = static_cast<LPCWSTR>(regexError);
 			return false;
@@ -125,11 +135,7 @@ bool DocumentSearchCoordinator::Rebuild(
 	m_results.SetResults(results, documentGeneration);
 	// SearchResults keeps matching/navigation data only.  Preview text is
 	// presentation work and is populated lazily by the owner-data ListView.
-	const std::size_t resultCount = m_results.GetCount();
-	m_previewCache.assign(resultCount, std::wstring());
-	m_previewMatchStarts.assign(resultCount, 0);
-	m_previewMatchLengths.assign(resultCount, 0);
-	m_previewCached.assign(resultCount, false);
+	m_previewCache.clear();
 	return true;
 }
 
@@ -172,35 +178,30 @@ bool DocumentSearchCoordinator::GetResultPreview(
 	std::size_t index,
 	std::wstring* preview,
 	std::size_t* matchStart,
-	std::size_t* matchLength) const
+	std::size_t* matchLength,
+	std::vector<AU::Search::SearchRange>* highlights) const
 {
 	const AU::Search::SearchResult* result = m_results.GetAt(index);
-	if (result == NULL || index >= m_previewCached.size())
+	if (result == NULL)
 		return false;
-	if (!m_previewCached[index])
-	{
-		const PreviewData built = BuildPreview(m_snapshot.Text, result->Hit);
-		m_previewCache[index] = built.Text;
-		m_previewMatchStarts[index] = built.MatchStart;
-		m_previewMatchLengths[index] = built.MatchLength;
-		m_previewCached[index] = true;
-	}
+	auto cached = m_previewCache.find(index);
+	if (cached == m_previewCache.end())
+		cached = m_previewCache.emplace(index, BuildPreview(result->Hit)).first;
+	const Preview& row = cached->second;
 	if (preview != NULL)
-		*preview = m_previewCache[index];
+		*preview = row.Text;
 	if (matchStart != NULL)
-		*matchStart = m_previewMatchStarts[index];
+		*matchStart = row.MatchStart;
 	if (matchLength != NULL)
-		*matchLength = m_previewMatchLengths[index];
+		*matchLength = row.MatchLength;
+	if (highlights != nullptr)
+		*highlights = row.Highlights;
 	return true;
 }
 
 std::size_t DocumentSearchCoordinator::GetCachedPreviewCountForTest() const
 {
-	std::size_t count = 0;
-	for (std::size_t index = 0; index < m_previewCached.size(); ++index)
-		if (m_previewCached[index])
-			++count;
-	return count;
+	return m_previewCache.size();
 }
 
 std::size_t DocumentSearchCoordinator::GetSnapshotBuildCountForTest() const
@@ -224,16 +225,19 @@ const AU::Search::SearchHit* DocumentSearchCoordinator::SelectFromOffset(
 	std::size_t offset,
 	AU::Search::SearchDirection direction,
 	bool* wrapped,
-	bool skipZeroLengthAtOffset)
+	bool skipZeroLengthAtOffset,
+	const AU::Search::SearchRange* protectedPositions)
 {
 	const AU::Search::SearchHit* hit = m_session.SelectNearestFor(
-		documentGeneration, offset, direction, wrapped, skipZeroLengthAtOffset);
+		documentGeneration, offset, direction, wrapped, skipZeroLengthAtOffset, protectedPositions);
 	if (hit == NULL || !m_adapter.SelectHit(document, m_snapshot, *hit))
 		return NULL;
-	for (std::size_t index = 0; index < m_results.GetCount(); ++index)
+	for (std::size_t index = m_results.FindFirstAtOrAfter(hit->Start);
+	     const auto* result = m_results.GetAt(index); ++index)
 	{
-		const AU::Search::SearchResult* result = m_results.GetAt(index);
-		if (result != NULL && result->Hit == *hit)
+		if (result->Hit.Start != hit->Start)
+			break;
+		if (result->Hit == *hit)
 		{
 			m_results.Select(index);
 			break;
@@ -318,9 +322,6 @@ void DocumentSearchCoordinator::Invalidate(bool waitForDirtyRange)
 	m_session.Invalidate();
 	m_results.Invalidate();
 	m_previewCache.clear();
-	m_previewMatchStarts.clear();
-	m_previewMatchLengths.clear();
-	m_previewCached.clear();
 }
 
 bool DocumentSearchCoordinator::TryGetSearchRange(
@@ -337,4 +338,10 @@ bool DocumentSearchCoordinator::TryGetSearchRange(
 		return false;
 	*searchRange = AU::Search::SearchRange(start, end - start);
 	return true;
+}
+
+bool DocumentSearchCoordinator::TryGetContainerRange(std::uint64_t documentGeneration,
+	MSHTML::IHTMLElementPtr container, AU::Search::SearchRange& range) const
+{
+	return m_snapshot.DocumentGeneration == documentGeneration && m_adapter.TryGetContainerRange(m_snapshot, container, range);
 }

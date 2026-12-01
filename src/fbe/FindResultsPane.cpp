@@ -163,31 +163,67 @@ LRESULT CFindResultsPane::OnListCustomDraw(int, LPNMHDR header, BOOL&)
 	RECT cell = {}; if (!m_list.GetSubItemRect(item, 1, LVIR_BOUNDS, &cell)) return CDRF_DODEFAULT;
 	const RECT paintCell = cell;
 	cell.left += Scale(3); HDC dc = draw->nmcd.hdc;
-	HFONT oldFont = m_font != NULL ? static_cast<HFONT>(::SelectObject(dc, m_font)) : NULL;
+	const int savedDc = ::SaveDC(dc);
+	if (savedDc == 0) return CDRF_DODEFAULT;
+	if (m_font != NULL) ::SelectObject(dc, m_font);
 	const bool selected = (m_list.GetItemState(item, LVIS_SELECTED) & LVIS_SELECTED) != 0;
 	// Owner-data ListView can repaint a previous row after the selection has
 	// moved. Query the control's authoritative state and always erase the whole
 	// context cell, so exactly the current selected row stays highlighted.
 	::FillRect(dc, &paintCell, ThemeManager::Brush(selected ? THEME_COLOR_SELECTION_BACKGROUND : THEME_COLOR_WINDOW));
-	const CString text = m_view->FindResultPreview(static_cast<std::size_t>(item));
-	::SetBkMode(dc, TRANSPARENT); ::SetTextColor(dc, selected ? ThemeManager::SelectionTextColor() : ThemeManager::TextColor()); ::DrawText(dc, text, text.GetLength(), &cell, DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX);
-	std::size_t matchStart = 0, matchLength = 0;
-	if (m_view->FindResultPreviewMatch(static_cast<std::size_t>(item), &matchStart, &matchLength) && matchLength != 0 && matchStart < static_cast<std::size_t>(text.GetLength())) {
-		matchLength = (std::min)(matchLength, static_cast<std::size_t>(text.GetLength()) - matchStart);
-		SIZE prefix = {}; ::GetTextExtentPoint32(dc, text, static_cast<int>(matchStart), &prefix); const CString matched = text.Mid(static_cast<int>(matchStart), static_cast<int>(matchLength)); SIZE matchedSize = {}; ::GetTextExtentPoint32(dc, matched, matched.GetLength(), &matchedSize);
-		RECT highlight = cell; highlight.left += prefix.cx; highlight.right = highlight.left + matchedSize.cx;
-		RECT visibleHighlight = {};
-		if (::IntersectRect(&visibleHighlight, &highlight, &paintCell)) {
-			::FillRect(dc, &visibleHighlight, ::GetSysColorBrush(COLOR_INFOBK));
-			const int savedDc = ::SaveDC(dc);
-			if (savedDc != 0) {
-				::IntersectClipRect(dc, visibleHighlight.left, visibleHighlight.top, visibleHighlight.right, visibleHighlight.bottom);
-				::SetTextColor(dc, ::GetSysColor(COLOR_INFOTEXT));
-				::DrawText(dc, matched, matched.GetLength(), &highlight, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_NOCLIP);
-				::RestoreDC(dc, savedDc);
-			}
+	std::vector<AU::Search::SearchRange> highlights;
+	const CString text = m_view->FindResultPreview(static_cast<std::size_t>(item), &highlights);
+	std::vector<int> positions(static_cast<std::size_t>(text.GetLength()));
+	const int width = (std::max)(0L, cell.right - cell.left);
+	SIZE size = {};
+	int visible = 0;
+	if (!text.IsEmpty())
+		::GetTextExtentExPoint(dc, text, text.GetLength(), width, &visible, positions.data(), &size);
+	const bool truncated = visible < text.GetLength();
+	if (truncated)
+	{
+		SIZE ellipsis = {};
+		::GetTextExtentPoint32(dc, L"\x2026", 1, &ellipsis);
+		::GetTextExtentExPoint(dc, text, text.GetLength(), (std::max)(0L, width - ellipsis.cx), &visible, positions.data(), &size);
+		if (visible > 0 && visible < text.GetLength() && text[visible] >= 0xDC00 && text[visible] <= 0xDFFF) --visible;
+	}
+	const CString displayed = truncated ? text.Left(visible) + L'\x2026' : text;
+	TEXTMETRIC metrics = {};
+	::GetTextMetrics(dc, &metrics);
+	const long y = cell.top + (cell.bottom - cell.top - metrics.tmHeight) / 2;
+	::SetBkMode(dc, TRANSPARENT);
+	::SetTextAlign(dc, TA_LEFT | TA_TOP | TA_NOUPDATECP);
+	::SetTextColor(dc, selected ? ThemeManager::SelectionTextColor() : ThemeManager::TextColor());
+	::ExtTextOut(dc, cell.left, y, ETO_CLIPPED, &cell, displayed, displayed.GetLength(), nullptr);
+
+	const bool highContrast = ThemeManager::IsHighContrast();
+	const bool dark = ThemeManager::IsDark();
+	const COLORREF background = highContrast
+		? ::GetSysColor(selected ? COLOR_WINDOW : COLOR_HIGHLIGHT)
+		: dark ? RGB(106, 65, 16) : RGB(255, 222, 130);
+	const COLORREF foreground = highContrast
+		? ::GetSysColor(selected ? COLOR_WINDOWTEXT : COLOR_HIGHLIGHTTEXT)
+		: dark ? RGB(255, 241, 219) : RGB(47, 31, 5);
+	const COLORREF pointColor = highContrast
+		? ::GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT)
+		: dark ? RGB(255, 204, 102) : RGB(140, 59, 0);
+	CDCHandle paint(dc);
+	const auto x = [&](std::size_t offset) { return cell.left + (offset ? positions[offset - 1] : 0); };
+	for (const auto& match : highlights)
+	{
+		const std::size_t end = (std::min)(match.Start + match.Length, static_cast<std::size_t>(visible));
+		if (match.Start > end || (match.Length && match.Start == end)) continue;
+		RECT bounds = { x(match.Start), y, match.Length ? x(end) : x(end) + Scale(3), y + metrics.tmHeight };
+		RECT clipped = {};
+		if (!::IntersectRect(&clipped, &bounds, &cell)) continue;
+		paint.FillSolidRect(&clipped, match.Length ? background : pointColor);
+		if (match.Length)
+		{
+			::SetTextColor(dc, foreground);
+			// Use the original run so kerning and shaping agree with the context.
+			::ExtTextOut(dc, cell.left, y, ETO_CLIPPED, &clipped, displayed, displayed.GetLength(), nullptr);
 		}
 	}
-	if (oldFont != NULL) ::SelectObject(dc, oldFont);
+	::RestoreDC(dc, savedDc);
 	return CDRF_SKIPDEFAULT;
 }

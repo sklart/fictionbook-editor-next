@@ -682,6 +682,7 @@ public:
 		NOTIFY_CODE_HANDLER(SCN_MODIFIED, OnSciModified)
 		NOTIFY_CODE_HANDLER(SCN_MARGINCLICK, OnSciMarginClick)
 		NOTIFY_CODE_HANDLER(SCN_UPDATEUI, OnSciUpdateUI)
+		NOTIFY_CODE_HANDLER(SCN_ZOOM, OnSciUpdateUI)
 		NOTIFY_CODE_HANDLER(SCN_CHARADDED, OnSciCharAdded)
 		NOTIFY_CODE_HANDLER(NM_CLICK, OnStatusBarClick)
 		NOTIFY_CODE_HANDLER(NM_DBLCLK, OnToolbarDoubleClick)
@@ -1177,6 +1178,7 @@ public:
 		m_source.UpdateLineNumberMargin(false);
     if (scn.updated & SC_UPDATE_TEXT)
     {
+		if (m_doc && IsSourceActive()) m_doc->m_body.ClearSearchHighlights();
 		ClearSourceValidationAnnotations();
         ResetValidationStatus();
     }
@@ -1185,6 +1187,7 @@ public:
 		SciUpdateUI(false);
 		InvalidateUi(UiDirtySource | UiDirtyToolbar | UiDirtyStatus);
 	}
+	if (m_doc) m_doc->m_body.RefreshSourceSearchPoint();
 	return 0;
   }
 

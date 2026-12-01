@@ -26,12 +26,14 @@ struct Options {
 	VARIANT_BOOL Global;
 	VARIANT_BOOL Multiline;
 	bool UnicodeProperties;
+	bool TerminalEmptyParagraph;
 
 	Options()
 		: IgnoreCase(VARIANT_FALSE),
 		  Global(VARIANT_FALSE),
 		  Multiline(VARIANT_FALSE),
-		  UnicodeProperties(false) {}
+		  UnicodeProperties(false),
+		  TerminalEmptyParagraph(false) {}
 };
 
 const wchar_t* GetBackendDisplayName();

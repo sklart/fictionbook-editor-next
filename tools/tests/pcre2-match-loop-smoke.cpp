@@ -69,6 +69,14 @@ int wmain()
 		return 11;
 	if (!Collect(L"(?<=a)b", L"abab", true, { 1, 3 }))
 		return 12;
+	if (!Collect(L"\\b", L"aa \xD83D\xDE00 bb", true, { 0, 2, 6, 8 }) ||
+		!Collect(L"\\B", L"aa \xD83D\xDE00 bb", true, { 1, 3, 5, 7 }))
+		return 13;
+	if (!Collect(L"\\b", L"\x043A\x043E\x0442 \xD83D\xDE00 x", true, { 0, 3, 7, 8 }, PCRE2_UTF | PCRE2_UCP) ||
+		!Collect(L"\\B", L"\x043A\x043E\x0442 \xD83D\xDE00 x", true, { 1, 2, 4, 6 }, PCRE2_UTF | PCRE2_UCP))
+		return 14;
+	if (!Collect(L"\\b", L"a\xD800", true, {}, PCRE2_UTF, PCRE2_ERROR_UTF16_ERR1))
+		return 15;
 	printf("PCRE2 matching-loop smoke test passed.\n");
 	return 0;
 }

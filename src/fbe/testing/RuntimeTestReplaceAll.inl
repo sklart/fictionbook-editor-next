@@ -1,4 +1,34 @@
 #include "RuntimeTestReplaceOneMatrix.inl"
+if (IsFbeTestScenario(L"search-position-ui"))
+{
+	ShowWindow(SW_SHOW);
+	const bool source = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_SOURCE", nullptr, 0) != 0;
+	ShowView(source ? SOURCE : BODY);
+	BOOL handled = FALSE;
+	if (source)
+	{
+		::SetActiveWindow(m_hWnd);
+		m_source.SetFocus();
+		SendMessage(WM_COMMAND, ID_EDIT_FIND, 0);
+	}
+	else
+	{
+		m_doc->m_body.SetFocus();
+		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_REPLACE", nullptr, 0) != 0)
+			m_doc->m_body.OnReplace(0, ID_EDIT_REPLACE, m_doc->m_body, handled);
+		else
+			m_doc->m_body.OnFind(0, ID_EDIT_FIND, m_doc->m_body, handled);
+	}
+	const char ready[] = "search-dialog-ready\n";
+	DWORD written = 0;
+	output.Write(ready, sizeof(ready) - 1, &written);
+	output.Close();
+	::SetTimer(nullptr, 0, 90000, [](HWND, UINT, UINT_PTR id, DWORD) {
+		::KillTimer(nullptr, id);
+		::PostQuitMessage(1);
+	});
+	return 0;
+}
 if (IsFbeTestScenario(L"replace-all-runtime"))
 {
 	CStringA report;
@@ -23,6 +53,7 @@ if (IsFbeTestScenario(L"replace-all-runtime"))
 		const bool noMatch = wcscmp(mode, L"no-match") == 0;
 		const bool literal = wcscmp(mode, L"literal") == 0;
 		const bool zeroLength = wcscmp(mode, L"zero-length") == 0;
+		const bool zeroLengthNoOp = wcscmp(mode, L"zero-length-no-op") == 0;
 		const bool stalePreview = wcscmp(mode, L"stale-preview") == 0;
 		const bool scopeSelection = wcscmp(mode, L"scope-selection") == 0;
 		const bool scopeSection = wcscmp(mode, L"scope-section") == 0;
@@ -46,6 +77,8 @@ if (IsFbeTestScenario(L"replace-all-runtime"))
 		if (!body || !m_doc->Save(beforePath)) CheckError(E_FAIL);
 		const CString beforeHtml(static_cast<LPCWSTR>(body->innerHTML));
 		const CString beforeXml(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
+		const bool originalDirty = DocChanged();
+		const int originalUndo = historyCount(false), originalRedo = historyCount(true);
 		if (scopeSelection || scopeSection) {
 			MSHTML::IHTMLTxtRangePtr selected = MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange();
 			if (!selected->findText(scopeSelection ? L"blank.fb2" : L"9", 0, 0)) CheckError(E_FAIL);
@@ -54,7 +87,8 @@ if (IsFbeTestScenario(L"replace-all-runtime"))
 		const bool formatPartial = wcscmp(fault, L"format-partial") == 0;
 		const wchar_t* replacement = formatPartial ? L"\\S\\E+\\Q" : (formatItalic || wcscmp(fault, L"format-italic-command") == 0) ? L"\\E+\\Q" : (formatSuccess || wcscmp(fault, L"format") == 0 || wcscmp(fault, L"format-command") == 0) ? L"\\S+\\Q" : crossInline ? L"xy" : L"+";
 		const wchar_t* pattern = noMatch ? L"THIS_PATTERN_IS_ABSENT_8472" : (formatSuccess || formatPartial) ? L"9" : crossInline ? L"AB" : literal ? L"2" : zeroLength ? L"(?=blank)" : L"\\d";
-		if (!m_doc->m_body.ConfigureReplaceAllRuntimeTest(pattern, replacement, !literal && !crossInline)) CheckError(E_FAIL);
+		if (!m_doc->m_body.ConfigureReplaceAllRuntimeTest(zeroLengthNoOp ? L"^" : pattern,
+			zeroLengthNoOp ? L"" : replacement, !literal && !crossInline)) CheckError(E_FAIL);
 		static MSHTML::IHTMLTxtRangePtr modalMutation;
 		static bool modalChanged = false;
 		static bool cancelPreview;
@@ -88,6 +122,8 @@ if (IsFbeTestScenario(L"replace-all-runtime"))
 		const CString afterXml(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
 		const bool changed = beforeHtml != afterHtml;
 		const int undoAvailable = historyCount(false);
+		const bool noOpPreserved = !changed && beforeXml == afterXml && DocChanged() == originalDirty &&
+			undoAvailable == originalUndo && historyCount(true) == originalRedo;
 		int redoAvailable = 0;
 		bool undo = false, redo = false;
 		if (changed && !stalePreview) {
@@ -145,7 +181,7 @@ if (IsFbeTestScenario(L"replace-all-runtime"))
 			fault, count, error.IsEmpty(), partialWarning, changed, rejectedStale, modalChanged, changed && !stalePreview, undoAvailable, redoAvailable, undo, redo, subsequentEdit, subsequentChanged, subsequentUndo, subsequentRedo, subsequentRestore, saved, reopened, xmlMatches, savedCopyRecovery);
 		const bool operation = expectedFailure ? count == -1 && !error.IsEmpty() && partialWarning == expectedMutation && changed == expectedMutation
 			: cancelPreview ? count == -2 && error.IsEmpty() && !changed && beforeXml == afterXml
-			: stalePreview ? rejectedStale && changed : noMatch ? count == 0 && error.IsEmpty() && !changed && beforeXml == afterXml : count > 0 && error.IsEmpty() && changed;
+			: stalePreview ? rejectedStale && changed : (noMatch || zeroLengthNoOp) ? count == 0 && error.IsEmpty() && noOpPreserved : count > 0 && error.IsEmpty() && changed;
 		passed = operation && (!changed || stalePreview || (undo && redo && undoAvailable > 0 && redoAvailable > 0)) && subsequentEdit && saved && reopened && xmlMatches && savedCopyRecovery;
 		modalMutation = NULL;
 	}

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <unordered_map>
+
 #include <cstdint>
 #include <string>
 
@@ -31,7 +33,8 @@ public:
 		std::size_t index,
 		std::wstring* preview,
 		std::size_t* matchStart = NULL,
-		std::size_t* matchLength = NULL) const;
+		std::size_t* matchLength = NULL,
+		std::vector<AU::Search::SearchRange>* highlights = nullptr) const;
 	// Kept narrow and deterministic for the hosted-MSHTML scale regression.
 	// It verifies that virtual rows do not materialize every preview at once.
 	std::size_t GetCachedPreviewCountForTest() const;
@@ -45,7 +48,8 @@ public:
 		std::size_t offset,
 		AU::Search::SearchDirection direction,
 		bool* wrapped = NULL,
-		bool skipZeroLengthAtOffset = false);
+		bool skipZeroLengthAtOffset = false,
+		const AU::Search::SearchRange* protectedPositions = nullptr);
 
 	const AU::Search::SearchHit* SelectFromRange(
 		MSHTML::IHTMLDocument2Ptr document,
@@ -79,6 +83,9 @@ public:
 		MSHTML::IHTMLTxtRangePtr range,
 		AU::Search::SearchRange* searchRange) const;
 
+	bool TryGetContainerRange(std::uint64_t documentGeneration, MSHTML::IHTMLElementPtr container,
+		AU::Search::SearchRange& range) const;
+
 private:
 	SearchDocumentAdapter m_adapter;
 	AU::Search::SearchTextSnapshot m_snapshot;
@@ -89,9 +96,14 @@ private:
 	std::size_t m_searchQueryRunCount = 0;
 	AU::Search::SearchSession m_session;
 	AU::Search::SearchResults m_results;
-	mutable std::vector<std::wstring> m_previewCache;
-	mutable std::vector<std::size_t> m_previewMatchStarts;
-	mutable std::vector<std::size_t> m_previewMatchLengths;
-	mutable std::vector<bool> m_previewCached;
+	struct Preview
+	{
+		std::wstring Text;
+		std::size_t MatchStart = 0;
+		std::size_t MatchLength = 0;
+		std::vector<AU::Search::SearchRange> Highlights;
+	};
+	mutable std::unordered_map<std::size_t, Preview> m_previewCache;
+	Preview BuildPreview(const AU::Search::SearchHit& hit) const;
 	void ClearSnapshot();
 };

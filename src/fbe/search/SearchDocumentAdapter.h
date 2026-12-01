@@ -48,6 +48,9 @@ public:
 		bool useEnd,
 		std::size_t* searchOffset) const;
 
+	bool TryGetContainerRange(const AU::Search::SearchTextSnapshot& snapshot,
+		MSHTML::IHTMLElementPtr container, AU::Search::SearchRange& range) const;
+
 private:
 	struct SourceRange {
 		std::uint64_t Id;
