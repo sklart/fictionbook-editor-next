@@ -22,11 +22,12 @@ Jurgen
 Алекс Савельев
 Takir
 stokber
+Артем Скляров (sklart)
 
 Ukrainian translation by:
 vitalis, http://chtyvo.org.ua/, chtyvo@gmail.com
 
-Testers:
+Testing and suggestions by:
 MarinaCh, cherstvova@gmail.com
 vitalis, stopchan@gmail.com
 Вадим Могильчак, vadim.mog@gmail.com
@@ -36,6 +37,13 @@ wotty, wotti111@gmail.com
 Zoycha, zoycha@gmail.com
 kontiky, kontiky@gmail.com
 MCat78, MCat78b@gmail.com
+Vitalii Stopchanskyi, stopchan@gmail.com
+Sclex, sclex2@gmail.com
+av661194 https://github.com/av661194
+doelka https://github.com/doelka
+Takir
+stokber
+Lancer
 
 Special thanks to:
 Dmitry Gribov, http://fictionbook.org/, grib@gribuser.ru
