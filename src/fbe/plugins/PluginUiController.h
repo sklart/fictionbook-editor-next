@@ -1,7 +1,28 @@
 #pragma once
 
 #include "PluginManager.h"
+#include "../../common/win32/WindowIcons.h"
 #include <functional>
+#include <memory>
+
+class PluginNoticeIcons
+{
+public:
+	PluginNoticeIcons(HWND owner, const PluginDescriptor* plugin);
+	~PluginNoticeIcons();
+	PluginNoticeIcons(const PluginNoticeIcons&) = delete;
+	PluginNoticeIcons& operator=(const PluginNoticeIcons&) = delete;
+
+private:
+	static thread_local PluginNoticeIcons* s_active;
+	static LRESULT CALLBACK Activate(int code, WPARAM wParam, LPARAM lParam);
+	static HICON Load(const void* plugin, int size);
+	HWND m_owner;
+	const PluginDescriptor* m_plugin;
+	HHOOK m_hook = nullptr;
+	PluginNoticeIcons* m_previous = nullptr;
+	std::vector<std::unique_ptr<FbeWin32::WindowIcons>> m_windows;
+};
 
 class PluginUiController
 {

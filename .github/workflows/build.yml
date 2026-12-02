@@ -863,6 +863,9 @@ jobs:
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
         run: |
           ./tools/tests/test-plugin-settings-runtime.ps1 -FbeExe out/Release/FBE.exe
+      - name: Plugin menu and dialog icons
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        run: ./tools/tests/test-plugin-menu-icons-runtime.ps1 -FbeExe out/Release/FBE.exe
       - name: Script card dialog
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
         run: |

@@ -2864,6 +2864,7 @@ struct ExportOptionsDialogContext {
     ExportPluginSettings* settings = nullptr;
     fbe::epub::EpubVersion version = fbe::epub::EpubVersion::Epub3;
     FbePluginUi::OptionsTabs tabs;
+    FbeWin32::WindowIcons icons;
     UINT initialDpi = 96;
     UINT dpi = 96;
     LOGFONTW initialFont = {};
@@ -3014,6 +3015,7 @@ INT_PTR CALLBACK ExportOptionsDlgProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
             LayoutExportOptions(hwnd, *ctx);
         }
         InstallExportOptionsTooltips(hwnd);
+        if(ctx) ctx->icons.Attach(hwnd, _AtlBaseModule.GetResourceInstance(), IDI_MAINICON);
         FbePluginUi::ReportWindowPlacement(hwnd, L"ExportEPUB", false, LoadExportEpubString(IDS_PLUGIN_WINDOW_SAVE_ERROR));
         return TRUE;
 

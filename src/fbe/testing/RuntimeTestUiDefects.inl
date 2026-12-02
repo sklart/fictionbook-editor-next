@@ -256,52 +256,173 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
     }
     if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PLUGIN_FILE_ICONS", nullptr, 0) > 0) {
         struct DialogProbe {
-            HWND owner;
-            bool matched = false;
-            unsigned ticks = 0;
-            HBITMAP expected = nullptr;
+            HWND file = nullptr;
+            const PluginUiController* plugins = nullptr;
+            UINT command = 0;
+            unsigned ticks = 0, settingsOpened = 0;
+            bool wantsSettings = false, settingsRequested = false;
+            bool fileIcon = false, settingsIcon = true, captured = true;
 
-            static void CALLBACK Tick(HWND owner, UINT, UINT_PTR timer, DWORD) {
+            bool Matches(HWND window, UINT windowDpi) const {
+                if(::GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_DLGMODALFRAME) return false;
+                for(const WPARAM kind : {WPARAM(ICON_SMALL), WPARAM(ICON_BIG)}) {
+                    const int size = UiMetrics::ScaleForDpi(kind == ICON_SMALL ? 16 : 32, windowDpi);
+                    CIcon expectedIcon(plugins->LoadMenuIcon(command, size));
+                    const auto icon = reinterpret_cast<HICON>(::SendMessageW(window, WM_GETICON, kind, 0));
+                    ICONINFO info = {};
+                    if(!icon || !::GetIconInfo(icon, &info)) return false;
+                    CBitmap color(info.hbmColor), mask(info.hbmMask);
+                    BITMAP shape = {};
+                    if(::GetObjectW(color, sizeof(shape), &shape) != sizeof(shape) ||
+                        shape.bmWidth != size || shape.bmHeight != size) return false;
+                    CBitmap actual(FbeScripts::Detail::CreateMenuBitmap(icon, size));
+                    CBitmap expected(FbeScripts::Detail::CreateMenuBitmap(expectedIcon, size));
+                    DIBSECTION left = {}, right = {};
+                    ::GdiFlush();
+                    if(::GetObjectW(actual, sizeof(left), &left) != sizeof(left) ||
+                        ::GetObjectW(expected, sizeof(right), &right) != sizeof(right) ||
+                        !left.dsBm.bmBits || !right.dsBm.bmBits ||
+                        memcmp(left.dsBm.bmBits, right.dsBm.bmBits, size * size * sizeof(DWORD)) != 0)
+                        return false;
+                }
+                return true;
+            }
+
+            bool CheckDpi(HWND window) const {
+                const UINT original = UiMetrics::DpiForWindow(window);
+                if(!Matches(window, original)) return false;
+                RECT bounds = {};
+                ::GetWindowRect(window, &bounds);
+                bool matched = true;
+                for(const UINT target : {96U, 120U, 144U, original}) {
+                    ::SendMessageW(window, WM_DPICHANGED, MAKEWPARAM(target, target), reinterpret_cast<LPARAM>(&bounds));
+                    matched = Matches(window, target) && matched;
+                }
+                return matched;
+            }
+
+            void Capture(HWND window, LPCWSTR suffix) {
+                if(!PluginOptionsProbe::captures.empty())
+                    captured = PluginOptionsProbe::Capture(window, suffix) && captured;
+            }
+
+            static void CALLBACK Tick(HWND owner, UINT, UINT_PTR, DWORD) {
                 auto* probe = reinterpret_cast<DialogProbe*>(::GetPropW(owner, L"FBE.Test.PluginFileIcon"));
                 if(!probe) return;
-                HWND fileDialog = ModernFileDialog::DialogWindowOnThread();
                 ++probe->ticks;
-                if(!fileDialog || !::IsWindowVisible(fileDialog)) return;
-                const int size = UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(fileDialog));
-                const auto icon = reinterpret_cast<HICON>(::SendMessageW(fileDialog, WM_GETICON, ICON_SMALL, 0));
-                CBitmap actual(FbeScripts::Detail::CreateMenuBitmap(icon, size));
-                DIBSECTION left = {}, right = {};
-                ::GdiFlush();
-                if(::GetObjectW(actual, sizeof(left), &left) == sizeof(left) &&
-                    ::GetObjectW(probe->expected, sizeof(right), &right) == sizeof(right) &&
-                    left.dsBm.bmWidth == right.dsBm.bmWidth && left.dsBm.bmHeight == right.dsBm.bmHeight &&
-                    left.dsBm.bmBits && right.dsBm.bmBits)
-                    probe->matched = memcmp(left.dsBm.bmBits, right.dsBm.bmBits, size * size * sizeof(DWORD)) == 0;
-                if(!probe->matched && probe->ticks < 10) return;
-                ::KillTimer(owner, timer);
-                ::PostMessageW(fileDialog, WM_COMMAND, IDCANCEL, 0);
-            }
-        } probe = {m_hWnd};
-        for(HMENU menu : {importMenu, exportMenu}) {
-            for(int index = 0; index < ::GetMenuItemCount(menu); ++index) {
-                const UINT command = ::GetMenuItemID(menu, index);
-                const int size = UiMetrics::ScaleForDpi(16, dpi);
-                CIcon icon(m_plugins.LoadMenuIcon(command, size));
-                CBitmap expected(FbeScripts::Detail::CreateMenuBitmap(icon, size));
-                probe.expected = expected;
-                probe.matched = false;
-                probe.ticks = 0;
-                ::SetPropW(m_hWnd, L"FBE.Test.PluginFileIcon", &probe);
-                const auto timer = ::SetTimer(m_hWnd, 0x4649, 100, DialogProbe::Tick);
-                if(timer) {
-                    SendMessage(WM_COMMAND, command);
-                    ::KillTimer(m_hWnd, timer);
+                const HWND file = ModernFileDialog::DialogWindowOnThread();
+                if(!file || !::IsWindowVisible(file)) {
+                    if(probe->ticks >= 20) {
+                        ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+                            if(window != reinterpret_cast<HWND>(data) && ::IsWindowVisible(window) &&
+                                (::GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION) == WS_CAPTION)
+                                ::PostMessageW(window, WM_CLOSE, 0, 0);
+                            return TRUE;
+                        }, reinterpret_cast<LPARAM>(owner));
+                    }
+                    return;
                 }
-                ::RemovePropW(m_hWnd, L"FBE.Test.PluginFileIcon");
-                report.AppendFormat("file_dialog_icon=%u match=%d ticks=%u\n", command, probe.matched, probe.ticks);
-                passed = probe.matched && passed;
+                if(probe->settingsRequested && !::IsWindowEnabled(file)) {
+                    ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+                        auto& dialog = *reinterpret_cast<DialogProbe*>(data);
+                        if(window == dialog.file || !::GetWindow(window, GW_OWNER) || !::IsWindowVisible(window) ||
+                            (::GetWindowLongPtrW(window, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) return TRUE;
+                        if(dialog.settingsOpened == 0) dialog.Capture(window, L"settings");
+                        dialog.settingsIcon = dialog.CheckDpi(window) && dialog.settingsIcon;
+                        ++dialog.settingsOpened;
+                        dialog.settingsRequested = false;
+                        ::PostMessageW(window, WM_CLOSE, 0, 0);
+                        return FALSE;
+                    }, reinterpret_cast<LPARAM>(probe));
+                    return;
+                }
+                if(!probe->file) {
+                    probe->fileIcon = probe->Matches(file, UiMetrics::DpiForWindow(file));
+                    if(!probe->fileIcon && probe->ticks < 15) return;
+                    probe->file = file;
+                    probe->Capture(file, L"file");
+                }
+                if(probe->wantsSettings && probe->settingsOpened < 2 && probe->ticks < 30) {
+                    if(probe->settingsRequested) return;
+                    HWND button = nullptr;
+                    ::EnumChildWindows(file, [](HWND child, LPARAM data) -> BOOL {
+                        wchar_t type[16] = {}, text[120] = {};
+                        ::GetClassNameW(child, type, _countof(type));
+                        if(_wcsicmp(type, L"Button") != 0) return TRUE;
+                        ::GetWindowTextW(child, text, _countof(text));
+                        CString caption(text);
+                        caption.MakeLower();
+                        if(caption.Find(L"options") < 0 && caption.Find(L"settings") < 0 &&
+                            caption.Find(L"настройки") < 0 && caption.Find(L"параметры") < 0) return TRUE;
+                        *reinterpret_cast<HWND*>(data) = child;
+                        return FALSE;
+                    }, reinterpret_cast<LPARAM>(&button));
+                    if(button) {
+                        probe->settingsRequested = true;
+                        ::SetActiveWindow(file);
+                        ::PostMessageW(button, BM_CLICK, 0, 0);
+                    }
+                    return;
+                }
+                ::KillTimer(owner, 0x4649);
+                ::PostMessageW(file, WM_CLOSE, 0, 0);
+            }
+        };
+        const auto originalTheme = ThemeManager::GetSelectedTheme();
+        if(captureLength > 0 && captureLength < _countof(captures))
+            PluginOptionsProbe::captures = captures;
+        for(const auto theme : {INTERFACE_THEME_LIGHT, INTERFACE_THEME_DARK}) {
+            ThemeManager::SetSelectedTheme(theme);
+            ThemeManager::ApplyToWindow(m_hWnd);
+            DWORD previousGdi = 0, previousUser = 0;
+            for(int cycle = 0; cycle != 2; ++cycle) {
+                for(HMENU menu : {importMenu, exportMenu}) {
+                    for(int index = 0; index < ::GetMenuItemCount(menu); ++index) {
+                        const UINT command = ::GetMenuItemID(menu, index);
+                        const auto& clsids = menu == importMenu ? m_plugins.ImportPlugins() : m_plugins.ExportPlugins();
+                        const PluginDescriptor* plugin = index < clsids.GetSize() ? m_plugins.Manager().FindPlugin(clsids[index]) : nullptr;
+                        if(!plugin) { passed = false; continue; }
+                        const bool settings = plugin->id != L"export-fb3" && plugin->id != L"import-fb3";
+                        PluginOptionsProbe::prefix = static_cast<LPCWSTR>(plugin->id);
+                        PluginOptionsProbe::prefix += theme == INTERFACE_THEME_LIGHT ? L"-light" : L"-dark";
+                        DialogProbe probe;
+                        probe.plugins = &m_plugins;
+                        probe.command = command;
+                        probe.wantsSettings = settings;
+                        CStringA stage;
+                        stage.Format("opening=%ls theme=%d cycle=%d\n", static_cast<LPCWSTR>(plugin->id),
+                            static_cast<int>(theme), cycle);
+                        DWORD stageBytes = 0;
+                        output.Write(stage, static_cast<DWORD>(stage.GetLength()), &stageBytes);
+                        output.Flush();
+                        ::SetPropW(m_hWnd, L"FBE.Test.PluginFileIcon", &probe);
+                        const auto timer = ::SetTimer(m_hWnd, 0x4649, 100, DialogProbe::Tick);
+                        if(timer) {
+                            SendMessage(WM_COMMAND, command);
+                            ::KillTimer(m_hWnd, timer);
+                        }
+                        ::RemovePropW(m_hWnd, L"FBE.Test.PluginFileIcon");
+                        const bool settingsPassed = !settings || (probe.settingsIcon && probe.settingsOpened == 2);
+                        report.AppendFormat("plugin=%ls theme=%d cycle=%d file=%d settings=%d opened=%u capture=%d\n",
+                            static_cast<LPCWSTR>(plugin->id), static_cast<int>(theme), cycle,
+                            probe.fileIcon, settingsPassed, probe.settingsOpened, probe.captured);
+                        passed = probe.fileIcon && settingsPassed && probe.captured && passed;
+                    }
+                }
+                ::GdiFlush();
+                const DWORD gdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+                const DWORD user = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
+                if(cycle != 0) {
+                    report.AppendFormat("theme=%d gdi=%lu->%lu user=%lu->%lu\n",
+                        static_cast<int>(theme), previousGdi, gdi, previousUser, user);
+                    passed = gdi <= previousGdi && user <= previousUser && passed;
+                }
+                previousGdi = gdi;
+                previousUser = user;
             }
         }
+        ThemeManager::SetSelectedTheme(originalTheme);
+        PluginOptionsProbe::captures.clear();
     }
     report.AppendFormat("result=%s\n", passed ? "PASS" : "FAIL");
     DWORD written = 0;

@@ -45,6 +45,7 @@ class CHtmlExportOptionsDialog : public CDialogImpl<CHtmlExportOptionsDialog>
 {
 public:
     enum { IDD = IDD_HTML_EXPORT_OPTIONS };
+    FbeWin32::WindowIcons m_icons;
     HtmlExportSettings m_settings;
     FbePluginSettings::Revision m_revision;
     HtmlExportSettings m_workingSettings;

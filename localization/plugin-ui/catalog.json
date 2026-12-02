@@ -344,7 +344,7 @@
       "component": "export-html.dialog.options",
       "resourceId": "IDS_HTML_EXPORT_OPTIONS_TITLE",
       "translations": {
-        "en-US": "HTML export options", "ru-RU": "Параметры экспорта HTML", "uk-UA": "Параметри експорту HTML",
+        "en-US": "HTML export options", "ru-RU": "Настройки экспорта HTML", "uk-UA": "Параметри експорту HTML",
         "de-DE": "HTML-Exportoptionen", "fr-FR": "Options d’export HTML", "es-ES": "Opciones de exportación HTML",
         "it-IT": "Opzioni di esportazione HTML", "pl-PL": "Opcje eksportu HTML", "pt-PT": "Opções de exportação HTML",
         "nl-NL": "HTML-exportopties", "cs-CZ": "Možnosti exportu HTML", "bg-BG": "Настройки за експортиране на HTML"
@@ -1014,10 +1014,10 @@
       }
     },
     "export_epub.dialog.options.caption": {
-      "source": "Параметры экспорта EPUB",
+      "source": "Настройки экспорта EPUB",
       "translations": {
         "en-US": "EPUB export options",
-        "ru-RU": "Параметры экспорта EPUB",
+        "ru-RU": "Настройки экспорта EPUB",
         "uk-UA": "Параметри експорту EPUB",
         "de-DE": "EPUB-Exportoptionen",
         "fr-FR": "Options d’export EPUB",
@@ -1031,10 +1031,10 @@
       }
     },
     "export_epub.dialog.options.general": {
-      "source": "Общие параметры:",
+      "source": "Общие настройки:",
       "translations": {
         "en-US": "General options:",
-        "ru-RU": "Общие параметры:",
+        "ru-RU": "Общие настройки:",
         "uk-UA": "Загальні параметри:",
         "de-DE": "Allgemeine Optionen:",
         "fr-FR": "Options générales :",
@@ -8023,7 +8023,7 @@
       "comment": "Подпись окна настроек ExportEPUB.",
       "translations": {
         "en-US": "EPUB export options",
-        "ru-RU": "Параметры экспорта EPUB",
+        "ru-RU": "Настройки экспорта EPUB",
         "uk-UA": "Параметри експорту EPUB",
         "de-DE": "EPUB-Exportoptionen",
         "fr-FR": "Options d’export EPUB",
@@ -8043,7 +8043,7 @@
       "comment": "Подпись окна настроек ExportEPUB.",
       "translations": {
         "en-US": "General options:",
-        "ru-RU": "Общие параметры:",
+        "ru-RU": "Общие настройки:",
         "uk-UA": "Загальні параметри:",
         "de-DE": "Allgemeine Optionen:",
         "fr-FR": "Options générales :",

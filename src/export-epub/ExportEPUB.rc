@@ -65,10 +65,10 @@ END
 
 IDD_EXPORT_OPTIONS DIALOGEX 0, 0, 338, 383
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_VSCROLL | WS_HSCROLL
-CAPTION "Параметры экспорта EPUB"
+CAPTION "Настройки экспорта EPUB"
 FONT 8, "MS Shell Dlg"
 BEGIN
-    LTEXT           "Общие параметры:", IDC_STATIC_OPTIONS_GENERAL, 12, 10, 310, 10
+    LTEXT           "Общие настройки:", IDC_STATIC_OPTIONS_GENERAL, 12, 10, 310, 10
     CONTROL         "Добавлять NCX fallback для EPUB 3", IDC_CHECK_NCX_FALLBACK, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 12, 25, 300, 10
     CONTROL         "Создавать отдельную страницу обложки", IDC_CHECK_COVER_PAGE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 12, 40, 300, 10
     CONTROL         "Создавать отдельную страницу аннотации", IDC_CHECK_ANNOTATION_PAGE, "Button", BS_AUTOCHECKBOX | WS_TABSTOP, 12, 55, 300, 10

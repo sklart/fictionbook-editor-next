@@ -2,6 +2,7 @@
 #include "../common/PluginSettingsStore.h"
 #include "../common/PluginOptionsTabs.h"
 #include "../common/PluginWindowPlacement.h"
+#include "../common/win32/WindowIcons.h"
 #include "ImportOptionsDialog.h"
 #include "resource.h"
 #include "RuntimeLocalization.h"
@@ -303,6 +304,7 @@ namespace
             if (!m_hwnd)
                 return ImportOptionsDialogResult::Error;
 
+            m_icons.Attach(m_hwnd, _AtlBaseModule.GetResourceInstance(), IDI_IMPORT_EPUB);
             FbePluginUi::ReportWindowPlacement(m_hwnd, L"ImportEPUB", false, LoadText(IDS_PLUGIN_WINDOW_SAVE_ERROR));
 
             if (m_owner)
@@ -673,6 +675,7 @@ namespace
         }
 
         HWND m_owner;
+        FbeWin32::WindowIcons m_icons;
         EpubImportOptions& m_options;
         EpubImportOptions m_originalOptions;
         FbePluginSettings::Revision m_revision;

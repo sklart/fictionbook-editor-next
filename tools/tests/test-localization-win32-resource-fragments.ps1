@@ -67,7 +67,7 @@ try {
     }
 
     $ruPlugin = [IO.File]::ReadAllText((Join-Path $outputDirectory "plugin-ui.ru-RU.rc2"), [Text.Encoding]::Unicode)
-    if ($ruPlugin -notmatch 'IDS_L10N_PLUGIN_EXPORT_EPUB_DIALOG_OPTIONS_CAPTION\s+L"Параметры экспорта EPUB"') {
+    if ($ruPlugin -notmatch 'IDS_L10N_PLUGIN_EXPORT_EPUB_DIALOG_OPTIONS_CAPTION\s+L"Настройки экспорта EPUB"') {
         throw "Русская строка ExportEPUB не попала в plugin-ui.ru-RU.rc2."
     }
 

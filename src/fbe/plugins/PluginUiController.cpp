@@ -1,6 +1,54 @@
 #include "stdafx.h"
 #include "..\resource.h"
 #include "PluginUiController.h"
+#include "../../common/ModernFileDialog.h"
+
+thread_local PluginNoticeIcons* PluginNoticeIcons::s_active = nullptr;
+
+PluginNoticeIcons::PluginNoticeIcons(HWND owner, const PluginDescriptor* plugin) : m_owner(owner), m_plugin(plugin)
+{
+	if(!plugin) return;
+	m_hook = ::SetWindowsHookExW(WH_CBT, Activate, nullptr, ::GetCurrentThreadId());
+	if(m_hook) {
+		m_previous = s_active;
+		s_active = this;
+	}
+}
+
+PluginNoticeIcons::~PluginNoticeIcons()
+{
+	if(m_hook) {
+		s_active = m_previous;
+		::UnhookWindowsHookEx(m_hook);
+	}
+}
+
+HICON PluginNoticeIcons::Load(const void* plugin, int size)
+{
+	return PluginUiController::LoadMenuIcon(*static_cast<const PluginDescriptor*>(plugin), size, size);
+}
+
+LRESULT CALLBACK PluginNoticeIcons::Activate(int code, WPARAM wParam, LPARAM lParam)
+{
+	const LRESULT next = ::CallNextHookEx(nullptr, code, wParam, lParam);
+	auto* scope = s_active;
+	if(next || !scope || code != HCBT_ACTIVATE) return next;
+	const HWND window = reinterpret_cast<HWND>(wParam);
+	const HWND owner = ::GetWindow(window, GW_OWNER);
+	if(window == scope->m_owner || (owner && ::GetAncestor(window, GA_ROOTOWNER) != scope->m_owner) ||
+		window == ModernFileDialog::DialogWindowOnThread()) return next;
+	wchar_t className[32] = {};
+	::GetClassNameW(window, className, _countof(className));
+	if(wcscmp(className, L"#32770") != 0 && wcscmp(className, L"FBEThemedMessageDialog") != 0) return next;
+	try {
+		auto icons = std::make_unique<FbeWin32::WindowIcons>();
+		if(icons->Attach(window, scope->m_plugin, Load))
+			scope->m_windows.push_back(std::move(icons));
+	} catch(...) {
+		// Optional caption artwork must never interrupt the plugin's dialog.
+	}
+	return next;
+}
 
 void PluginUiController::Initialize(HMENU importMenu, HMENU exportMenu,
 	const std::function<CString(const PluginDescriptor&)>& menuText,

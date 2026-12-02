@@ -108,6 +108,7 @@ LRESULT CHtmlExportOptionsDialog::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
     LayoutChrome();
     LayoutPages();
     SelectPage(0);
+    m_icons.Attach(m_hWnd, _AtlBaseModule.GetResourceInstance(), IDI_MAINICON);
     FbePluginUi::ReportWindowPlacement(m_hWnd, L"ExportHTML", false, LoadExportHtmlString(IDS_PLUGIN_WINDOW_SAVE_ERROR));
     return TRUE;
 }

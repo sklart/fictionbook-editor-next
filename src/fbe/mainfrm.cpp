@@ -6647,6 +6647,7 @@ LRESULT CMainFrame::OnToolsImport(WORD, WORD wID, HWND, BOOL&) {
   wID-=ID_IMPORT_BASE;
   if (wID<m_plugins.ImportPlugins().GetSize()) {
     const CLSID& pluginClsid = m_plugins.ImportPlugins()[wID];
+    PluginNoticeIcons noticeIcons(m_hWnd, m_plugins.Manager().FindPlugin(pluginClsid));
     const PluginImportResult execution = m_plugin_execution.Import(m_plugins.Manager(),
       pluginClsid, m_hWnd, _Settings.GetInterfaceLanguageName());
     if (execution.Cancelled()) return 0;
@@ -6691,6 +6692,7 @@ LRESULT CMainFrame::OnToolsExport(WORD, WORD wID, HWND, BOOL&)
 	if(wID<m_plugins.ExportPlugins().GetSize())
 	{
 		const CLSID& pluginClsid = m_plugins.ExportPlugins()[wID];
+		PluginNoticeIcons noticeIcons(m_hWnd, m_plugins.Manager().FindPlugin(pluginClsid));
 		try
 		{
 			PluginExportRequest request;

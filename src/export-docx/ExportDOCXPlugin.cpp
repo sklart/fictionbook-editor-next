@@ -895,6 +895,7 @@ private:
     DocxExportSettings m_original;
     FbePluginSettings::Revision m_revision;
     HWND m_hToolTip;
+    FbeWin32::WindowIcons m_icons;
     std::vector<CString> m_tooltipText;
     struct DisabledTooltipArea { HWND control; UINT_PTR id; };
     std::vector<DisabledTooltipArea> m_disabledTooltipAreas;
@@ -1168,6 +1169,7 @@ private:
         ConstrainToWorkArea(NULL);
         FbePluginUi::ReportWindowPlacement(m_hWnd, L"ExportDOCX", false, LoadDocxString(IDS_PLUGIN_WINDOW_SAVE_ERROR, L""));
         LayoutControls();
+        m_icons.Attach(m_hWnd, _AtlBaseModule.GetResourceInstance(), IDI_MAINICON);
         return TRUE;
     }
 

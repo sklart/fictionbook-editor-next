@@ -151,7 +151,7 @@ try {
         $saveDialog = [ExportHtmlProbeWin32]::FindTopLevelWithText([uint32]$process.Id, 'Сохранение')
     }
     if ($saveDialog -eq [IntPtr]::Zero) { throw 'HTML Save dialog missing.' }
-    $optionsButton = [ExportHtmlProbeWin32]::FindChildWithText($saveDialog, 'Параметры экспорта HTML')
+    $optionsButton = [ExportHtmlProbeWin32]::FindChildWithText($saveDialog, 'Настройки экспорта HTML')
     if ($optionsButton -eq [IntPtr]::Zero) { throw 'HTML options button missing.' }
     [void][ExportHtmlProbeWin32]::SetForegroundWindow($saveDialog)
     Start-Sleep -Milliseconds 300
