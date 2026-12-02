@@ -25,6 +25,7 @@
 #define IDR_ABOUT_WINTER_SACK           4902
 #define IDR_ABOUT_WINTER_BOOK           4903
 #define IDR_ABOUT_WINTER_TREE_LOD1      4904
+#define IDR_ABOUT_WINTER_CHARACTER      4905
 #define IDR_EXTRAICONS                  111
 #define IDI_FB2_QUALITY                 299
 #define IDI_SCRIPT_CARD                 16000

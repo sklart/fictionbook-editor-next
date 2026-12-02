@@ -919,11 +919,6 @@ IDB_OTHER               BITMAP                  "res\\other.bmp"
 IDB_HTML                BITMAP                  "res\\html.bmp"
 IDB_PRC                 BITMAP                  "res\\prc.bmp"
 IDB_TEXT                BITMAP                  "res\\text.bmp"
-IDR_ABOUT_WINTER_TREE RCDATA "res\\about-winter\\christmas-tree.awm"
-IDR_ABOUT_WINTER_TREE_LOD1 RCDATA "res\\about-winter\\christmas-tree-lod1.awm"
-IDR_ABOUT_WINTER_SNOWMAN RCDATA "res\\about-winter\\snowman.awm"
-IDR_ABOUT_WINTER_SACK RCDATA "res\\about-winter\\sack-of-presents.awm"
-IDR_ABOUT_WINTER_BOOK RCDATA "res\\about-winter\\open-book.awm"
 
 /////////////////////////////////////////////////////////////////////////////
 //

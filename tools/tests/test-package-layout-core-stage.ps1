@@ -13,10 +13,10 @@ $batch = Join-Path $fixtureRoot 'batch'
 $provenance = Join-Path $fixtureRoot 'provenance'
 $stage = Join-Path $fixtureRoot 'stage'
 try {
-    foreach ($path in @($common, $plugins, $editorRuntime, $batch)) {
+    foreach ($path in @($common, $plugins, (Join-Path $common 'Resources'), $editorRuntime, $batch)) {
         New-Item -ItemType Directory -Force -Path $path | Out-Null
     }
-    foreach ($name in @('FBE.exe', 'FBV.exe', 'html.xsl')) { Set-Content -LiteralPath (Join-Path $common $name) -Value $name -Encoding ascii }
+    foreach ($name in @('FBE.exe', 'FBV.exe', 'html.xsl', 'Resources\easter_egg.dll')) { Set-Content -LiteralPath (Join-Path $common $name) -Value $name -Encoding ascii }
     foreach ($name in @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'ImportEPUB.dll', 'ImportEPUBLunaSVG.dll', 'ImportFB3.dll', 'ExportFB3.dll')) { Set-Content -LiteralPath (Join-Path $plugins $name) -Value $name -Encoding ascii }
     foreach ($name in @('Scintilla.dll', 'Lexilla.dll')) { Set-Content -LiteralPath (Join-Path $editorRuntime $name) -Value $name -Encoding ascii }
     foreach ($name in @('ExportDOCXBatch.exe', 'ExportEPUBBatch.exe', 'ImportEPUBBatch.exe', 'ImportFB3Batch.exe', 'ExportFB3Batch.exe')) { Set-Content -LiteralPath (Join-Path $batch $name) -Value $name -Encoding ascii }
@@ -27,7 +27,7 @@ try {
 
     foreach ($relativePath in @('FBE.exe', 'FBV.exe', 'Plugins\ImportEPUB.dll', 'Plugins\ImportFB3.dll', 'Plugins\ExportFB3.dll',
         'ImportFB3Batch.exe', 'ExportFB3Batch.exe', 'FB3Schemas\fb3_body.xsd', 'FB3Schemas\license.txt', 'LICENSE', 'genres.librusec.txt',
-        'Resources\Words.xml', 'THIRD-PARTY-LICENSES\PCRE2.txt', 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt',
+        'Resources\Words.xml', 'Resources\easter_egg.dll', 'THIRD-PARTY-LICENSES\PCRE2.txt', 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt',
         'Utilities\Save Sections As Separate Documents\SaveSectionsAsSeparateDocuments.hta')) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $relativePath) -PathType Leaf)) {
             throw "Layout-driven Core stage omitted: $relativePath"
@@ -36,7 +36,7 @@ try {
     if (Test-Path -LiteralPath (Join-Path $stage 'Utilities\fb2recode')) { throw 'Core stage must not contain retired Utilities\fb2recode.' }
     $portable = Join-Path $fixtureRoot 'portable'
     & (Join-Path $repoRoot 'tools\build\package-portable.ps1') -CoreDirectory $stage -OutputDirectory $portable
-    foreach ($relativePath in @('Utilities\Save Sections As Separate Documents\SaveSectionsAsSeparateDocuments.hta', 'portable.ini', 'Data\Settings\.keep')) {
+    foreach ($relativePath in @('Utilities\Save Sections As Separate Documents\SaveSectionsAsSeparateDocuments.hta', 'Resources\easter_egg.dll', 'portable.ini', 'Data\Settings\.keep')) {
         if (-not (Test-Path -LiteralPath (Join-Path $portable $relativePath))) { throw "Portable layout omitted: $relativePath" }
     }
     $license = 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt'

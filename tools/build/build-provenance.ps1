@@ -34,7 +34,7 @@ function Get-CommonSourcePath([string]$Directory, [string]$Name) {
     return Get-SourcePath $Directory $Name
 }
 
-$commonNames = @('FBE.exe','FBV.exe','ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll','html.xsl')
+$commonNames = @('FBE.exe','FBV.exe','Resources\easter_egg.dll','ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll','html.xsl')
 $pluginNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll')
 $profileNames = @('Scintilla.dll','Lexilla.dll')
 if ($Kind -ne 'CommonCore') { $profileNames += @('ExportDOCXBatch.exe','ExportEPUBBatch.exe','ImportEPUBBatch.exe','ImportFB3Batch.exe','ExportFB3Batch.exe') }
@@ -64,6 +64,9 @@ $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $sanitizerProperty = $manifest.PSObject.Properties['sanitizer']
 $actualSanitizer = if ($null -ne $sanitizerProperty) { [string]$sanitizerProperty.Value } else { 'None' }
 if ($actualSanitizer -ne $Sanitizer) { throw "Provenance sanitizer mismatch: expected $Sanitizer, got $actualSanitizer." }
+if ($Kind -eq 'CommonCore' -and !$manifest.artifacts.PSObject.Properties['Resources\easter_egg.dll']) {
+    throw 'Build provenance is missing Resources\easter_egg.dll. Run the authoritative full build pipeline.'
+}
 foreach ($property in $manifest.artifacts.PSObject.Properties) {
     $name = $property.Name
     $source = if ($Kind -eq 'CommonCore') { Get-CommonSourcePath $CommonDirectory $name }

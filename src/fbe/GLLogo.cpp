@@ -2,6 +2,9 @@
 #include "GLLogo.h"
 #include "AboutSceneMath.h"
 #include "RuntimeLocalization.h"
+#include "../common/DeploymentContext.h"
+#include <memory>
+#include <type_traits>
 #include <windowsx.h>
 #undef SubclassWindow
 
@@ -64,6 +67,35 @@ bool CopyFrameToFront(int width, int height)
 	glPopAttrib();
 	glFlush();
 	return glGetError() == GL_NO_ERROR;
+}
+
+void SaveTestFrame(unsigned frame, int width, int height)
+{
+	wchar_t directory[512]{};
+	const auto length = GetEnvironmentVariableW(L"FBE_ABOUT_TEST_CAPTURE", directory, _countof(directory));
+	if (!length || length >= _countof(directory) || width > 4096 || height > 4096) return;
+	try
+	{
+		const size_t stride = static_cast<size_t>(width)*3;
+		std::vector<GLubyte> rgb(stride*height);
+		glPushAttrib(GL_PIXEL_MODE_BIT);
+		glPushClientAttrib(GL_CLIENT_PIXEL_STORE_BIT);
+		glPixelStorei(GL_PACK_ALIGNMENT, 1);
+		glReadBuffer(GL_BACK);
+		glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, rgb.data());
+		glPopClientAttrib();
+		glPopAttrib();
+		if (glGetError() != GL_NO_ERROR) return;
+		CString path;
+		path.Format(L"%s\\frame-%03u.ppm", directory, frame);
+		FILE* file = nullptr;
+		if (_wfopen_s(&file, path, L"wb") != 0) return;
+		std::fprintf(file, "P6\n%d %d\n255\n", width, height);
+		for (int y = height - 1; y >= 0; --y)
+			std::fwrite(rgb.data() + static_cast<size_t>(y)*stride, 1, stride, file);
+		std::fclose(file);
+	}
+	catch (const std::bad_alloc&) {}
 }
 
 bool DesktopCompositionEnabled()
@@ -411,8 +443,18 @@ void CGLLogoView::SwitchScene()
 	{
 		const CurrentContext context(hDC, hRC);
 		if (!context) return;
-		m_winter = !InjectFailure(L"winter") &&
-			m_winterScene.Load(_Module.GetResourceInstance(), m_softwareRenderer);
+		if (!InjectFailure(L"winter"))
+		{
+			const std::wstring directory = DeploymentContext::ExecutableDirectory();
+			if (!directory.empty())
+			{
+				const std::wstring path = directory + L"Resources\\easter_egg.dll";
+				const std::unique_ptr<std::remove_pointer_t<HMODULE>, decltype(&::FreeLibrary)> assets(
+					::LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE),
+					::FreeLibrary);
+				m_winter = assets && m_winterScene.Load(assets.get(), m_softwareRenderer);
+			}
+		}
 		m_winterUnavailable = !m_winter;
 		if (m_winter) m_winterScene.Enter(m_winterSeason);
 	}
@@ -521,7 +563,7 @@ void CGLLogoView::DrawWinterFrame(int width, int height, float seconds)
 		PresentSoftwareFrame(width, height, sceneWidth, sceneHeight);
 }
 
-void CGLLogoView::RenderFrame(bool paced)
+void CGLLogoView::RenderFrame(bool paced, unsigned testCapture)
 {
 	if (OpenGLError() || !IsWindowVisible() || ::IsIconic(GetAncestor(m_hWnd, GA_ROOT)))
 	{
@@ -566,6 +608,7 @@ void CGLLogoView::RenderFrame(bool paced)
 		m_overlay.Draw(m_hWnd, hDC, width, height, m_greeting, m_winterScene.GreetingOpacity(), true);
 	else
 		m_overlay.Draw(m_hWnd, hDC, width, height, m_help, alpha, false);
+	if (testCapture) SaveTestFrame(testCapture, width, height);
 	if (m_frontCopy)
 		m_frontCopy = CopyFrameToFront(width, height);
 	if (m_frontCopy || SwapBuffers(hDC))
@@ -910,7 +953,7 @@ LRESULT CGLLogoView::OnTimer(UINT, WPARAM id, LPARAM, BOOL& handled)
 	return 0;
 }
 
-LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM, BOOL&)
+LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM value, BOOL&)
 {
 	if (!m_testMetrics) return 0;
 	switch (query)
@@ -923,6 +966,14 @@ LRESULT CGLLogoView::OnTestQuery(UINT, WPARAM query, LPARAM, BOOL&)
 	case 5: return m_clickTimer != 0 || m_pick;
 	case 6: return m_softwareRenderer;
 	case 7: return m_frontCopy;
+	case 8: return m_winter && m_winterScene.HasCharacter();
+	case 9:
+		if (value > 0 && value <= 999) RenderFrame(false, static_cast<unsigned>(value));
+		return 0;
+	case 10: return m_winter && m_winterScene.StaffGlowActive();
+	case 11: return m_winter && m_winterScene.HasPageInk();
+	case 12: return m_winter && m_winterScene.SnowBoostActive();
+	case 13: return m_winter && m_winterScene.HasSettledSnow();
 	default: return 0;
 	}
 }

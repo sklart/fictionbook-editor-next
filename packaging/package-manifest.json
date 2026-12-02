@@ -9,7 +9,7 @@
       "Plugins\\ImportFB3.dll", "Plugins\\ExportFB3.dll", "ImportFB3Batch.exe", "ExportFB3Batch.exe",
       "FB3Schemas\\fb3_body.xsd", "FB3Schemas\\fb3_descr.xsd", "FB3Schemas\\fb3_descr_classes.xsd",
       "FB3Schemas\\fb3_general.xsd", "FB3Schemas\\fb3_links.xsd", "FB3Schemas\\fb3_relations.xsd", "FB3Schemas\\license.txt",
-      "Resources\\Words.xml",
+      "Resources\\Words.xml", "Resources\\easter_egg.dll",
       "Help\\help-common.css",
       "Help\\scripting-api.md",
       "Help\\scripting-api.css",

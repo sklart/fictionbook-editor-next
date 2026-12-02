@@ -5,7 +5,10 @@ param(
     [ValidateRange(1, 200)][int]$Cycles = 100,
     [switch]$SkipAnimationCapture,
     [switch]$Quick,
-    [switch]$FullEditor
+    [switch]$FullEditor,
+    [switch]$Character,
+    [switch]$CaptureOpenGL,
+    [switch]$MeasureQuick
 )
 
 $ErrorActionPreference = 'Stop'
@@ -119,11 +122,11 @@ public static class AboutSceneWindow {
             if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous);
         }
     }
-    public static void ChangeBook(string file, bool remove) {
+    public static void ChangeModel(string file, int resource, bool remove) {
         IntPtr update = BeginUpdateResource(file, false);
         if (update == IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
         byte[] bytes = remove ? null : new byte[] { 65, 87, 77, 49, 255 };
-        bool ok = UpdateResource(update, (IntPtr)10, (IntPtr)4903, 0x409, bytes, (uint)(bytes?.Length ?? 0));
+        bool ok = UpdateResource(update, (IntPtr)10, (IntPtr)resource, 0x409, bytes, (uint)(bytes?.Length ?? 0));
         int error = Marshal.GetLastWin32Error();
         if (!EndUpdateResource(update, !ok)) throw new System.ComponentModel.Win32Exception();
         if (!ok) throw new System.ComponentModel.Win32Exception(error);
@@ -152,6 +155,7 @@ function Start-SceneEditor([string]$Path, [string]$Date, [string]$Failure) {
     $startInfo.Environment['FBE_ABOUT_TEST_METRICS'] = '1'
     $startInfo.Environment['FBE_ABOUT_TEST_DATE'] = $Date
     $startInfo.Environment['FBE_ABOUT_TEST_FAILURE'] = $Failure
+    if ($CaptureOpenGL) { $startInfo.Environment['FBE_ABOUT_TEST_CAPTURE'] = $Evidence }
     $startInfo.ArgumentList.Add('--portable')
     $startInfo.Environment['FBE_NEXT_TEST_MODE'] = '1'
     if ($FullEditor) {
@@ -258,16 +262,27 @@ function Click-ScenePoint([IntPtr]$Banner, [double]$X, [double]$Y, [int]$Expecte
     Assert-Scene ($picked -eq $Expected) "Expected object $Expected at ($X, $Y), got $picked."
 }
 function Test-WinterObjectClicks([IntPtr]$Banner) {
-    foreach ($target in @(
-        @{ object = 1; x = -0.166; y = 0.49 },
-        @{ object = 2; x = 0.185; y = 0.49 },
-        @{ object = 3; x = 0.171; y = 0.59 },
+    $giftTargets = if ($hasCharacter) { @(
+        @{ object = 4; x = 0.015; y = 0.73 },
+        @{ object = 4; x = 0.094; y = 0.735 }
+    ) } else { @(
         @{ object = 4; x = -0.245; y = 0.65 },
         @{ object = 4; x = -0.137; y = 0.67 },
-        @{ object = 4; x = -0.068; y = 0.68 },
-        @{ object = 5; x = -0.192; y = 0.253 }
-    )) {
+        @{ object = 4; x = -0.068; y = 0.68 }
+    ) }
+    foreach ($target in (@(
+        @{ object = 1; x = $(if ($hasCharacter) { -0.268 } else { -0.166 }); y = 0.49 },
+        @{ object = 2; x = 0.185; y = 0.49 },
+        @{ object = 3; x = 0.171; y = 0.59 }
+    ) + $giftTargets + @{ object = 5; x = $(if ($hasCharacter) { -0.266 } else { -0.192 }); y = 0.253 })) {
         Click-ScenePoint $Banner $target.x $target.y $target.object
+        if ($target.object -eq 3 -and $CaptureOpenGL) {
+            $capture = if ((Read-Scene $Banner 6) -eq 1) { 'winter-book-turn-software' } else { 'winter-book-turn' }
+            for ($frame = 1; $frame -le 5; ++$frame) {
+                Start-Sleep -Milliseconds 90
+                Save-Scene $Banner "$capture-$frame"
+            }
+        }
     }
     [void](Wait-Scene { (Read-Scene $Banner 3) -eq 1 } 'Click on the star did not show the greeting.' 15000)
 }
@@ -281,6 +296,16 @@ function Move-SceneCamera([IntPtr]$Window, [int]$X, [int]$Y, [int]$Wheel) {
 }
 function Save-Scene([IntPtr]$Window, [string]$Name) {
     if (-not $Evidence) { return }
+    if ($CaptureOpenGL) {
+        if ([AboutSceneWindow]::GetDlgItem($Window, 1062) -ne [IntPtr]::Zero -or
+            $Name.StartsWith('fallback-')) { return }
+        ++$script:captureNumber
+        $frame = Join-Path $Evidence ('frame-{0:000}.ppm' -f $script:captureNumber)
+        [void][AboutSceneWindow]::Send($Window, 0x8103, 9, $script:captureNumber)
+        Assert-Scene (Test-Path -LiteralPath $frame) "OpenGL capture missing for $Name."
+        Move-Item -LiteralPath $frame -Destination (Join-Path $Evidence "$Name.ppm") -Force
+        return
+    }
     $rect = [AboutSceneWindow]::ScreenClient($Window)
     $root = [AboutSceneWindow]::GetAncestor($Window, 2)
     $raised = -not [AboutSceneWindow]::IsExposed($Window, $rect)
@@ -340,6 +365,8 @@ function Measure-Scene($Process, [IntPtr]$Window, [string]$Mode) {
 }
 
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+if ($CaptureOpenGL -or $MeasureQuick) { Assert-Scene $Evidence 'Set a local evidence directory.' }
+$script:captureNumber = 0
 if ($Evidence) {
     $Evidence = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Evidence)
     $localOutput = (Join-Path $repo 'out') + [IO.Path]::DirectorySeparatorChar
@@ -380,6 +407,11 @@ try {
     Assert-Scene ($normalTitle -notmatch ' FPS$' -and [AboutSceneWindow]::Caption($about) -ceq $normalTitle) 'Normal About displayed FPS.'
     $initialAbout = [AboutSceneWindow]::ScreenClient($about)
     $initialBanner = [AboutSceneWindow]::ScreenClient($banner)
+    $bannerRect = [AboutSceneWindow+Rect]::new()
+    $textRect = [AboutSceneWindow+Rect]::new()
+    Assert-Scene ([AboutSceneWindow]::GetWindowRect($banner, [ref]$bannerRect) -and
+        [AboutSceneWindow]::GetWindowRect([AboutSceneWindow]::GetDlgItem($about, 1070), [ref]$textRect) -and
+        $bannerRect.Bottom -eq $textRect.Bottom) 'The About scene and credits have different bottom edges.'
     Save-Scene $banner 'classic-normal'
     Save-Scene $about 'classic-about'
     Double-ClickScene $banner
@@ -405,6 +437,12 @@ try {
 
     Send-Key $banner ([int][char]'N')
     Assert-Scene ((Read-Scene $banner) -eq 2) 'N did not open the winter scene.'
+    Assert-Scene ((Read-Scene $banner 11) -eq 1) 'The turning page texture did not load.'
+    $hasCharacter = (Read-Scene $banner 8) -eq 1
+    if ($Character) { Assert-Scene $hasCharacter 'The character resource did not load.' }
+    if ($hasCharacter) {
+        Send-Key $banner 0x20
+    }
     [void](Wait-Scene { [AboutSceneWindow]::Caption($about) -match ' — [1-9]\d* FPS$' } 'Expanded winter did not show measured FPS.')
     [void][AboutSceneWindow]::Send($banner, 0x0201, 1, [AboutSceneWindow]::XY(35, 40))
     [void][AboutSceneWindow]::Send($banner, 0x0200, 0x000D, [AboutSceneWindow]::XY(-30, 75))
@@ -413,7 +451,7 @@ try {
     Send-Key $banner 0x24
     Start-Sleep -Milliseconds 500
     Save-Scene $banner 'winter-front'
-    if ($Evidence -and !$Quick) { $reports.Add((Measure-Scene $process $banner 'winter-expanded')) }
+    if ($Evidence -and (!$Quick -or $MeasureQuick)) { $reports.Add((Measure-Scene $process $banner 'winter-expanded')) }
     Send-Key $banner ([int][char]'I')
     Start-Sleep -Milliseconds 550
     Save-Scene $banner 'winter-help'
@@ -423,11 +461,11 @@ try {
         Send-Key $banner 0x27 $view[1]
         Start-Sleep -Milliseconds 100
         Save-Scene $banner $view[0]
-        if ($view[0] -eq 'winter-side') { Click-ScenePoint $banner -0.181 0.578 3 }
+        if ($view[0] -eq 'winter-side' -and !$hasCharacter) { Click-ScenePoint $banner -0.181 0.578 3 }
     }
     # From behind, the book projects onto the snowman. Only the latter is visible.
     Click-ScenePoint $banner -0.162 0.459 2
-    Click-ScenePoint $banner 0.197 0.493 1
+    Click-ScenePoint $banner $(if ($hasCharacter) { 0.266 } else { 0.197 }) 0.493 1
     Send-Key $banner 0x26 18
     Start-Sleep -Milliseconds 100
     Save-Scene $banner 'winter-top-angle'
@@ -438,6 +476,20 @@ try {
         Save-Scene $banner 'winter-snowman-book-close'
         Move-SceneCamera $banner 28 -21 5
         Save-Scene $banner 'winter-logo-gifts-close'
+        if ($hasCharacter) {
+            Move-SceneCamera $banner 80 46 8
+            Send-Key $banner 0x28 7
+            Save-Scene $banner 'character-close'
+            Send-Key $banner 0x27 45
+            Save-Scene $banner 'character-side-close'
+            Send-Key $banner 0x27 45
+            Save-Scene $banner 'character-back-close'
+            Send-Key $banner 0x27 45
+            Save-Scene $banner 'character-other-side-close'
+            Move-SceneCamera $banner 117 67 8
+            Send-Key $banner 0x28 7
+            Save-Scene $banner 'character-staff-close'
+        }
     }
     Move-SceneCamera $banner 160 -90 24
     Send-Key $banner 0x28 20
@@ -446,7 +498,7 @@ try {
         Send-Key $banner 0x27 45
         [void](Wait-Scene { (Read-Scene $banner 1) -gt $beforeTurn } 'Close orbit did not present.')
     }
-    Click-ScenePoint $banner 0.105 0.58 4
+    if (!$hasCharacter) { Click-ScenePoint $banner 0.105 0.58 4 }
     Save-Scene $banner 'winter-low-close'
     Send-Key $banner 0x24
     Send-Key $banner ([int][char]'H')
@@ -463,6 +515,40 @@ try {
     Start-Sleep -Milliseconds 100
     Save-Scene $banner 'winter-before-click'
     Click-ScenePoint $banner 0 0.08 0
+    if ($hasCharacter) {
+        Click-ScenePoint $banner -0.118 0.500 6
+        Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the character did not light the staff.'
+        Assert-Scene ((Read-Scene $banner 12) -eq 1) 'Click on the character did not speed up the snow.'
+        [void](Wait-Scene { (Read-Scene $banner 13) -eq 1 } 'Snow did not settle on the screen.')
+        [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade.')
+        Assert-Scene ((Read-Scene $banner 12) -eq 0) 'Snow speed did not return to normal.'
+        Click-ScenePoint $banner -0.175 0.400 7
+        Assert-Scene ((Read-Scene $banner 10) -eq 1) 'Click on the staff did not light it.'
+        Assert-Scene ((Read-Scene $banner 12) -eq 1) 'Click on the staff did not speed up the snow.'
+        Start-Sleep -Milliseconds 450
+        Save-Scene $banner 'character-staff-active'
+        if ($Evidence -and $CaptureOpenGL) {
+            for ($capture = 1; $capture -le 12; ++$capture) {
+                Start-Sleep -Milliseconds 65
+                Save-Scene $banner ('character-magic-{0:00}' -f $capture)
+                if ($capture -eq 8) {
+                    Move-SceneCamera $banner 0 0 -6
+                    Assert-Scene ((Read-Scene $banner 12) -eq 1) 'The storm ended before the zoomed-out capture.'
+                    Save-Scene $banner 'snow-zoomed-out-storm'
+                }
+            }
+        }
+        [void](Wait-Scene { (Read-Scene $banner 10) -eq 0 } 'The staff glow did not fade after a direct click.')
+        Assert-Scene ((Read-Scene $banner 12) -eq 0) 'Snow speed did not return to normal after a staff click.'
+        [void](Wait-Scene { (Read-Scene $banner 13) -eq 0 } 'Snow deposits did not disappear.')
+        if ($Evidence -and $CaptureOpenGL) {
+            Save-Scene $banner 'snow-zoomed-out-normal'
+            Send-Key $banner 0x24
+            Start-Sleep -Milliseconds 250
+        }
+        Click-ScenePoint $banner -0.053 0.593 8
+        Assert-Scene ((Read-Scene $banner 10) -eq 0) 'Click on the sack lit the staff.'
+    }
     Test-WinterObjectClicks $banner
     Save-Scene $banner 'winter-greeting'
     if ($Evidence -and -not $SkipAnimationCapture) {
@@ -498,6 +584,10 @@ try {
         ($initialBanner | ConvertTo-Json -Compress), ($restoredBanner | ConvertTo-Json -Compress))
     Save-Scene $banner 'winter-normal'
     Save-Scene $about 'winter-about'
+    if ($CaptureOpenGL -and $hasCharacter) {
+        Start-Sleep -Milliseconds 2400
+        Save-Scene $banner 'winter-normal-clear'
+    }
     Assert-Scene ([AboutSceneWindow]::Caption($about) -ceq $normalTitle) 'About did not restore its exact original caption.'
     Send-Key $banner ([int][char]'N')
     Assert-Scene ((Read-Scene $banner) -eq 1) 'N did not return to classic.'
@@ -557,17 +647,29 @@ try {
         @{ date = '2026-12-01'; fail = 'front-copy'; expected = 2 },
         @{ date = '2026-12-01'; fail = ''; expected = 1; resource = 'corrupt' },
         @{ date = '2026-12-01'; fail = ''; expected = 1; resource = 'missing' },
+        @{ date = '2026-12-01'; fail = ''; expected = 1; bundle = 'missing' },
+        @{ date = '2026-12-01'; fail = ''; expected = 1; bundle = 'corrupt' },
         @{ date = '2026-12-20'; fail = ''; expected = 2; theme = 1 },
         @{ date = '2026-12-20'; fail = ''; expected = 2; theme = 2 }
     )
-    if ($Quick) { $cases = @($cases | Where-Object fail -in 'context', 'software') }
-    $resourceFixture = Join-Path $isolation.Runtime 'FBE-resource-fixture.exe'
+    if ($Quick) { $cases = @($cases | Where-Object { $_.fail -in 'context', 'software' -or $_.ContainsKey('bundle') }) }
+    if ($hasCharacter) {
+        $cases += @{ date = '2026-11-30'; fail = ''; expected = 2; resource = 'missing'; character = $true },
+            @{ date = '2026-12-01'; fail = ''; expected = 2; resource = 'corrupt'; character = $true }
+    }
+    $resourceDll = Join-Path $isolation.Runtime 'Resources/easter_egg.dll'
+    $resourceBackup = Join-Path $isolation.Root 'easter-egg-test-backup.dll'
     foreach ($case in $cases) {
         $path = $isolation.Exe
+        $changeResource = $case.ContainsKey('resource') -or $case.ContainsKey('bundle')
+        if ($changeResource) { Move-Item -LiteralPath $resourceDll -Destination $resourceBackup }
         if ($case.ContainsKey('resource')) {
-            Copy-Item -LiteralPath $path -Destination $resourceFixture -Force
-            [AboutSceneWindow]::ChangeBook($resourceFixture, $case.resource -eq 'missing')
-            $path = $resourceFixture
+            Copy-Item -LiteralPath $resourceBackup -Destination $resourceDll
+            $resourceId = if ($case.ContainsKey('character')) { 4905 } else { 4903 }
+            [AboutSceneWindow]::ChangeModel($resourceDll, $resourceId, $case.resource -eq 'missing')
+        }
+        if ($case.ContainsKey('bundle') -and $case.bundle -eq 'corrupt') {
+            [IO.File]::WriteAllText($resourceDll, 'Invalid resource-only module.')
         }
         if ($case.ContainsKey('theme')) {
             [IO.File]::WriteAllText($seed, $settings.Replace('<InterfaceTheme>0', "<InterfaceTheme>$($case.theme)"))
@@ -576,22 +678,45 @@ try {
         $frame = Wait-EditorFrame $process
         $about = Open-Scene $process $frame
         $banner = [AboutSceneWindow]::GetDlgItem($about, 1062)
+        if ($case.ContainsKey('character') -and $case.resource -eq 'missing') {
+            Send-Key $banner ([int][char]'N')
+            Send-Key $banner 0x20
+        }
         Assert-Scene ((Read-Scene $banner) -eq $case.expected) "Unexpected mode on $($case.date), failure=$($case.fail)."
+        if ($case.ContainsKey('bundle')) {
+            Send-Key $banner ([int][char]'N')
+            Assert-Scene ((Read-Scene $banner) -eq 1) "Classic logo was lost with the $($case.bundle) resource DLL."
+            Save-Scene $banner "classic-dll-$($case.bundle)"
+        }
+        if ($case.ContainsKey('character')) {
+            Assert-Scene ((Read-Scene $banner 8) -eq 0) 'Invalid character resource was accepted.'
+        }
         if ($case.expected -eq 0) {
             $fallback = [AboutSceneWindow]::GetDlgItem($about, 1112)
             Assert-Scene ([AboutSceneWindow]::IsWindowVisible($fallback)) 'Static fallback banner missing.'
             Save-Scene $fallback "fallback-$($case.fail)"
         } else {
             [void](Wait-Scene { (Read-Scene $banner 1) -gt 1 } 'Fallback scene did not present.')
+            if ($MeasureQuick -and $case.ContainsKey('character') -and $case.resource -eq 'missing') {
+                Double-ClickScene $banner
+                [void](Wait-Scene { -not [AboutSceneWindow]::IsWindowVisible([AboutSceneWindow]::GetDlgItem($about, 1)) } 'Fallback scene did not expand.')
+                [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 810, 605, 0x14)
+                Send-Key $banner 0x24
+                Start-Sleep -Milliseconds 500
+                $reports.Add((Measure-Scene $process $banner 'winter-without-character-expanded'))
+            }
             if ($case.fail -eq 'front-copy') {
                 Assert-Scene ((Read-Scene $banner 7) -eq 0) 'Unavailable front-buffer copy did not fall back to buffer swapping.'
             }
             if ($case.fail -eq 'software') {
                 Assert-Scene ((Read-Scene $banner 6) -eq 1) 'The software pixel format was not used.'
+                Assert-Scene ((Read-Scene $banner 11) -eq 1) 'The turning page texture did not load on software OpenGL.'
+                if ($hasCharacter) { Assert-Scene ((Read-Scene $banner 8) -eq 1) 'The character did not load on software OpenGL.' }
                 if ($Evidence -and !$Quick) { $reports.Add((Measure-Scene $process $banner 'winter-software-normal')) }
                 Double-ClickScene $banner
                 [void](Wait-Scene { -not [AboutSceneWindow]::IsWindowVisible([AboutSceneWindow]::GetDlgItem($about, 1)) } 'Software scene did not expand.')
                 [void][AboutSceneWindow]::SetWindowPos($about, [IntPtr]::Zero, 36, 36, 810, 605, 0x14)
+                if ($Evidence -and $MeasureQuick) { $reports.Add((Measure-Scene $process $banner 'winter-software-expanded')) }
                 if ($Evidence -and !$Quick) { $reports.Add((Measure-Scene $process $banner 'winter-software-expanded')) }
                 Send-Key $banner 0x24
                 Test-WinterObjectClicks $banner
@@ -609,6 +734,7 @@ try {
         Assert-Scene ($process.ExitCode -eq 0) "FBE exited with code $($process.ExitCode) ($caseDescription)."
         $process.Dispose()
         $process = $null
+        if ($changeResource) { Move-Item -LiteralPath $resourceBackup -Destination $resourceDll -Force }
         $reports.Add($case)
     }
     $passed = $true

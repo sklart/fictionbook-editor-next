@@ -1,4 +1,12 @@
-// Offline conversion of the pinned Tevy v1 GLBs.
+// Offline conversion of the winter scene GLBs.
+if (process.argv[2] === '--character') {
+    const path = require('node:path');
+    const { spawnSync } = require('node:child_process');
+    const result = spawnSync(process.env.PYTHON || 'python',
+        [path.join(__dirname, 'prepare-about-winter-character.py'), ...process.argv.slice(3)], { stdio: 'inherit' });
+    if (result.error) console.error(result.error.message);
+    process.exit(result.status ?? 1);
+}
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

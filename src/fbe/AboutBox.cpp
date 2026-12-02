@@ -353,10 +353,19 @@ LRESULT CAboutDlg::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_Contributors.SetWindowText(s);
 
 	// create OpenGL logo window
-	if (!m_glLogo.SubclassWindow(GetDlgItem(IDC_AB_BANNER)) || m_glLogo.OpenGLError())
+	CWindow banner = GetDlgItem(IDC_AB_BANNER);
+	RECT bannerRect{}, textRect{};
+	if (banner.GetWindowRect(&bannerRect) && m_Contributors.GetWindowRect(&textRect) &&
+		textRect.bottom > bannerRect.top)
+	{
+		bannerRect.bottom = textRect.bottom;
+		ScreenToClient(&bannerRect);
+		banner.SetWindowPos(nullptr, &bannerRect, SWP_NOZORDER | SWP_NOACTIVATE);
+	}
+	if (!m_glLogo.SubclassWindow(banner) || m_glLogo.OpenGLError())
 		ShowStaticBanner();
 	else
-		GetDlgItem(IDC_AB_BANNER).ShowWindow(SW_SHOW);
+		banner.ShowWindow(SW_SHOW);
 
 	// setup automatic updates engine
 	m_UpdateButton = GetDlgItem(IDC_UPDATE);

@@ -91,6 +91,7 @@ $runTables = $RunTableTests -or $FullValidation
 
 $requiredFiles = @(
     "FBE.exe",
+    "Resources\easter_egg.dll",
     "FBV.exe",
     "ExportHTML.dll",
     "ExportDOCX.dll",

@@ -1094,7 +1094,7 @@
       "component": "fbe.core",
       "translations": {
         "en-US": "Happy New Year!\nMay magic live on every page!",
-        "ru-RU": "С Новым годом!\nПусть волшебство живёт на каждой странице!",
+        "ru-RU": "С Новым годом!\nПусть волшебство живёт\nна каждой странице!",
         "uk-UA": "З Новим роком!\nНехай чари живуть на кожній сторінці!",
         "de-DE": "Frohes neues Jahr!\nMöge auf jeder Seite ein Zauber wohnen!",
         "fr-FR": "Bonne année !\nQue la magie vive à chaque page !",

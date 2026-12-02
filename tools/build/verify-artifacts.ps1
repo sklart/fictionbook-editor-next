@@ -98,24 +98,24 @@ try {
         if ($entries -notcontains $name) { throw "Portable archive is missing release component: $name" }
     }
 
-    $helpFiles = @($manifest.core.required | Where-Object { $_ -like 'Help\*' })
+    $sharedPayload = @($manifest.core.required | Where-Object { $_ -like 'Help\*' -or $_ -eq 'Resources\easter_egg.dll' })
     $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
     if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
-    if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to verify the installer help files.' }
+    if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to verify shared installer resources.' }
     $extractPath = Join-Path ([IO.Path]::GetTempPath()) ('fbe-setup-help-' + [guid]::NewGuid().ToString('N'))
     $extracted = New-Item -ItemType Directory -Path $extractPath
     try {
-        & $sevenZip x $setupExe "-o$($extracted.FullName)" @helpFiles -y | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "Could not extract installer help files: $setupExe" }
-        foreach ($name in $helpFiles) {
+        & $sevenZip x $setupExe "-o$($extracted.FullName)" @sharedPayload -y | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not extract shared installer resources: $setupExe" }
+        foreach ($name in $sharedPayload) {
             $installedFile = Join-Path $extracted.FullName $name
-            if (-not (Test-Path -LiteralPath $installedFile -PathType Leaf)) { throw "Installer is missing help file: $name" }
+            if (-not (Test-Path -LiteralPath $installedFile -PathType Leaf)) { throw "Installer is missing shared resource: $name" }
             $entry = $archive.GetEntry($name.Replace('\', '/'))
-            if (-not $entry) { throw "Portable archive is missing help file: $name" }
+            if (-not $entry) { throw "Portable archive is missing shared resource: $name" }
             $stream = $entry.Open()
             try { $zipHash = (Get-FileHash -InputStream $stream).Hash }
             finally { $stream.Dispose() }
-            if ($zipHash -ne (Get-FileHash -LiteralPath $installedFile).Hash) { throw "Help differs between the installer and portable archive: $name" }
+            if ($zipHash -ne (Get-FileHash -LiteralPath $installedFile).Hash) { throw "Resource differs between the installer and portable archive: $name" }
         }
     }
     finally { $extracted.Delete($true) }

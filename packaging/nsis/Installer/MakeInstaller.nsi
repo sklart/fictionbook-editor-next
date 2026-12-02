@@ -1396,6 +1396,7 @@ skip_shell_mui:
 	RMDir "$INSTDIR\defaults"
 	SetOutPath "$INSTDIR\Resources"
 	File "${INPUTDIR}\Resources\Words.xml"
+	File "${INPUTDIR}\Resources\easter_egg.dll"
 	SetOutPath "$INSTDIR"
   ; Bundled plug-ins are discovered from this local manifest. The DLLs are
   ; optional components below, but the catalog itself is part of the editor
@@ -2123,6 +2124,7 @@ fbd_uninstall_done:
   Delete "$INSTDIR\THIRD-PARTY-NOTICES.md"
   RMDir /r "$INSTDIR\THIRD-PARTY-LICENSES"
 	Delete "$INSTDIR\Resources\Words.xml"
+	Delete "$INSTDIR\Resources\easter_egg.dll"
 	RMDir "$INSTDIR\Resources"
 	Delete "$INSTDIR\DescriptionIcons\delete.png"
 	Delete "$INSTDIR\DescriptionIcons\save.png"

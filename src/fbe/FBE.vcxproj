@@ -878,6 +878,19 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
   <Target Name="GenerateScriptingApiHelp" AfterTargets="Build" Condition="'$(Configuration)'=='Debug' Or '$(Configuration)'=='Release'">
     <Exec Command="python &quot;$(MSBuildThisFileDirectory)..\..\tools\docs\generate_scripting_api.py&quot; --output-dir &quot;$(TargetDir)Help&quot;" />
   </Target>
+  <Target Name="BuildEasterEggResources" AfterTargets="Build" DependsOnTargets="PrepareForBuild" Condition="'$(Platform)'=='Win32'">
+    <PropertyGroup>
+      <_EasterEggCharacterDefine Condition="'$(FbeAboutWinterAssets)'!=''">FBE_ABOUT_WINTER_CHARACTER</_EasterEggCharacterDefine>
+    </PropertyGroup>
+    <MakeDir Directories="$(TargetDir)Resources" />
+    <RC Source="EasterEgg.rc" AdditionalIncludeDirectories="$(MSBuildProjectDirectory);$(FbeAboutWinterAssets)"
+        PreprocessorDefinitions="$(_EasterEggCharacterDefine)" ResourceOutputFileName="$(IntDir)easter-egg.res"
+        SuppressStartupBanner="true" TrackFileAccess="false" ToolExe="$(RCToolExe)" ToolPath="$(RCToolPath)" />
+    <Link Sources="$(IntDir)easter-egg.res" OutputFile="$(TargetDir)Resources\easter_egg.dll"
+          AdditionalOptions="/DLL /NOENTRY /NODEFAULTLIB /MACHINE:X86 /MANIFEST:NO /INCREMENTAL:NO /Brepro"
+          TreatLinkerWarningAsErrors="true" SuppressStartupBanner="true" TrackFileAccess="false"
+          ToolExe="$(LinkToolExe)" ToolPath="$(LinkToolPath)" />
+  </Target>
   <Target Name="ExportFbeRuntimeLanguages" AfterTargets="Build" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <Exec Command="pwsh.exe -NoProfile -File &quot;$(MSBuildThisFileDirectory)..\..\tools\localization\export-runtime-lang.ps1&quot; -OutputDirectory &quot;$(TargetDir)Lang&quot;" />
   </Target>

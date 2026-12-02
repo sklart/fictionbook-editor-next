@@ -44,6 +44,17 @@ distributed under CC0 1.0. The source models and license text are recorded in
 | `sack-of-presents.glb` | `f6fda9e7dad348722c77812809b81cbbb17cddd7818c4f6997683e50f4c43cc0` | Converted the mesh and textures to the application resource format. |
 | `open-book.glb` | `aaefe16d32181dc970cd451e6ee0a6ad729c159f1e1a852e3f65907d5b67c32e` | Converted the mesh and textures to the application resource format. |
 
+### Ded Moroz character
+
+“Дед мороз” by `osipova.roel` is licensed under Creative Commons Attribution
+4.0 International. [Original model](https://skfb.ly/pErLr) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Supplied `Ded_Moroz.glb` SHA-256:
+`b2618af5cdff66ef8f9b574af6150801f6dcdebd91a303caaa210b5486e7c91a`.
+The supplied model has revised geometry, textures and materials. The editor
+adapts the materials and texture for its renderer and places the body, sack
+and staff in the scene.
+
 ## Bundled XML source-editor palettes
 
 The 21 JSON palettes in `runtime/Themes` adapt the names and base colours of

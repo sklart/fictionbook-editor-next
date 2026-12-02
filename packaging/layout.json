@@ -15,6 +15,7 @@
       { "sourceRoot": "editorRuntime", "source": "Scintilla.dll", "destination": "Scintilla.dll", "kind": "compiledArtifact", "required": true },
       { "sourceRoot": "editorRuntime", "source": "Lexilla.dll", "destination": "Lexilla.dll", "kind": "compiledArtifact", "required": true },
       { "sourceRoot": "common", "source": "FBE.exe", "destination": "FBE.exe", "kind": "compiledArtifact", "required": true },
+      { "sourceRoot": "common", "source": "Resources/easter_egg.dll", "destination": "Resources/easter_egg.dll", "kind": "compiledArtifact", "required": true },
       { "sourceRoot": "common", "source": "FBV.exe", "destination": "FBV.exe", "kind": "compiledArtifact", "required": true },
       { "sourceRoot": "common", "source": "html.xsl", "destination": "html.xsl", "kind": "compiledArtifact", "required": true },
       { "sourceRoot": "commonPlugins", "source": "ExportHTML.dll", "destination": "Plugins/ExportHTML.dll", "kind": "compiledArtifact", "required": true },

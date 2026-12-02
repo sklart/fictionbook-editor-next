@@ -22,7 +22,11 @@ namespace AboutScene
 		bool DrawAntialiased(int width, int height, GLuint logo, float seconds);
 		float GreetingOpacity() const;
 		unsigned LastPicked() const { return lastPicked; }
-
+		bool HasCharacter() const { return characterLoaded; }
+		bool StaffGlowActive() const { return magic > 0; }
+		bool HasPageInk() const { return pageInk != 0; }
+		bool SnowBoostActive() const { return snowBoost > 0; }
+		bool HasSettledSnow() const { return settledSnow > 0.1f; }
 	private:
 		struct MultisampleFrame
 		{
@@ -45,24 +49,28 @@ namespace AboutScene
 			bool initialized = false, available = false;
 		};
 
-		enum Object : unsigned char { None, Tree, Snowman, Book, Gift, Star };
+		enum Object : unsigned char { None, Tree, Snowman, Book, Gift, Star, Character, Staff, CharacterSack };
 		struct PickPixel;
 		void SetCamera(int width, int height) const;
 		void DrawWorld(GLuint logo, int width, int height, PickPixel* pick = nullptr) const;
 		void DrawSnow() const;
+		void DrawScreenSnow(int width, int height) const;
 		void DrawBackdrop(int width, int height) const;
 		void Click(Object object);
 
-		WinterModel tree, snowman, sack, book;
+		WinterModel tree, snowman, sack, book, character;
 		MultisampleFrame multisampling;
-		GLuint landscape = 0, gift = 0, topper = 0;
+		GLuint landscape = 0, gift = 0, topper = 0, pageInk = 0;
 		Season season = Season::Classic;
 		float yaw = 0, pitch = 0, distance = 0, zoomTarget = 0;
 		float targetX = 0, targetY = 0, targetZ = 0;
 		float idle = 0, clock = 0, logoAngle = 0, show = -1, react = 0, burst = 0, page = 0;
 		float frameAverage = 0.02f;
+		float magic = 0;
+		float snowFallTime = 0, snowBoost = 0;
+		float snowDrift = 0, settledSnow = 0;
 		unsigned lights = 0;
 		Object lastPicked = None;
-		bool orbit = true, snow = true;
+		bool orbit = true, snow = true, characterLoaded = false;
 	};
 }

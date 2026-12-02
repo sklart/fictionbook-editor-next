@@ -33,7 +33,8 @@ namespace
 
 	enum MeshFlags : uint32_t
 	{
-		Mask = 1, DoubleSided = 2, Bulb = 4, Scarf = 8, Head = 16, LeftArm = 32, RightArm = 64
+		Mask = 1, DoubleSided = 2, Bulb = 4, Scarf = 8, Head = 16, LeftArm = 32, RightArm = 64,
+		CharacterObjectMask = 1536, LegacyMotion = 2048
 	};
 
 	struct Bytes
@@ -120,7 +121,9 @@ namespace
 	{
 		if (!reader.Read(part) || part.vertices < 3 || part.vertices > 65535 ||
 			part.indices < 3 || part.indices > 300000 || part.indices % 3 ||
-			part.texture > textures || (part.flags & ~511u) ||
+			part.texture > textures || (part.flags & ~4095u) ||
+			(part.flags & CharacterObjectMask) == CharacterObjectMask ||
+			((part.flags & LegacyMotion) && (part.flags & CharacterObjectMask)) ||
 			!std::isfinite(part.cutoff) || part.cutoff < 0 || part.cutoff > 1)
 			return false;
 		vertices = reader.Take(part.vertices * sizeof(Vertex));
@@ -165,6 +168,23 @@ namespace
 		return gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGBA, width, height, GL_RGBA,
 			GL_UNSIGNED_BYTE, rgba.data()) == 0 && glGetError() == GL_NO_ERROR;
 	}
+
+	void DrawMesh(const std::vector<Vertex>& vertices, const std::vector<uint16_t>& indices)
+	{
+		glPushClientAttrib(GL_CLIENT_VERTEX_ARRAY_BIT);
+		glEnableClientState(GL_VERTEX_ARRAY);
+		glEnableClientState(GL_NORMAL_ARRAY);
+		glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+		glEnableClientState(GL_COLOR_ARRAY);
+		const auto& vertex = vertices.front();
+		glVertexPointer(3, GL_FLOAT, sizeof(Vertex), vertex.position);
+		glNormalPointer(GL_FLOAT, sizeof(Vertex), vertex.normal);
+		glTexCoordPointer(2, GL_FLOAT, sizeof(Vertex), vertex.uv);
+		glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vertex), vertex.rgba);
+		glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_SHORT, indices.data());
+		glPopClientAttrib();
+	}
+
 }
 
 bool AboutScene::WinterModel::Validate(const void* bytes, size_t size)
@@ -246,39 +266,40 @@ bool AboutScene::WinterModel::Load(HINSTANCE instance, int resourceId)
 		std::vector<uint16_t> indices(part.indices);
 		std::memcpy(vertices.data(), vertexBytes.data, vertexBytes.size);
 		std::memcpy(indices.data(), indexBytes.data, indexBytes.size);
+		const GLuint texture = part.texture ? textures[part.texture - 1] : 0;
 		const auto geometry = glGenLists(1);
 		if (!geometry)
 		{
 			success = false;
 			break;
 		}
-		glPushClientAttrib(GL_CLIENT_VERTEX_ARRAY_BIT);
-		glEnableClientState(GL_VERTEX_ARRAY);
-		glEnableClientState(GL_NORMAL_ARRAY);
-		glEnableClientState(GL_TEXTURE_COORD_ARRAY);
-		glEnableClientState(GL_COLOR_ARRAY);
-		const auto& vertex = vertices.front();
-		glVertexPointer(3, GL_FLOAT, sizeof(Vertex), vertex.position);
-		glNormalPointer(GL_FLOAT, sizeof(Vertex), vertex.normal);
-		glTexCoordPointer(2, GL_FLOAT, sizeof(Vertex), vertex.uv);
-		glColorPointer(4, GL_UNSIGNED_BYTE, sizeof(Vertex), vertex.rgba);
 		glNewList(geometry, GL_COMPILE);
-		glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(part.indices), GL_UNSIGNED_SHORT, indices.data());
+		DrawMesh(vertices, indices);
 		glEndList();
-		glPopClientAttrib();
-		parts.push_back({geometry, part.texture ? textures[part.texture - 1] : 0,
-			part.flags, part.cutoff});
+		parts.push_back({geometry, texture, part.flags, part.cutoff});
 	}
 	return success && ReadLights(reader, &lights) && glGetError() == GL_NO_ERROR;
 }
 
 void AboutScene::WinterModel::Draw(float scarfAngle, float bulbGlow, float headAngle, float armAngle) const
 {
+	DrawParts(scarfAngle, bulbGlow, headAngle, armAngle, nullptr);
+}
+
+void AboutScene::WinterModel::DrawCharacter(CharacterPart object, float glow) const
+{
+	DrawParts(0, glow, 0, 0, &object);
+}
+
+void AboutScene::WinterModel::DrawParts(float scarfAngle, float bulbGlow, float headAngle, float armAngle,
+	const CharacterPart* object) const
+{
 	glPushAttrib(GL_ENABLE_BIT | GL_LIGHTING_BIT | GL_TEXTURE_BIT | GL_COLOR_BUFFER_BIT | GL_CURRENT_BIT);
 	glEnable(GL_COLOR_MATERIAL);
 	glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
 	for (const auto& part : parts)
 	{
+		if (object && (part.flags & CharacterObjectMask) != static_cast<uint32_t>(*object)) continue;
 		if (part.texture)
 		{
 			glEnable(GL_TEXTURE_2D);
@@ -298,6 +319,20 @@ void AboutScene::WinterModel::Draw(float scarfAngle, float bulbGlow, float headA
 		const auto& color = BulbColors[(part.flags >> 7) & 3];
 		const GLfloat emission[] = {glow*color[0], glow*color[1], glow*color[2], 1};
 		glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emission);
+		if (object)
+		{
+			// AWM shares the atlas between the body and sack. The staff faces
+			// use the colour slot for the fixed-function metallic and ice finishes.
+			const unsigned finish = (part.flags >> 7) & 3;
+			constexpr GLfloat gloss[] = {0.06f, 0.34f, 0.21f, 0.18f};
+			constexpr GLfloat shininess[] = {12, 46, 58, 25};
+			const GLfloat specular[] = {gloss[finish]*0.79f, gloss[finish]*0.91f, gloss[finish], 1};
+			const float icyGlow = finish == 2 ? bulbGlow : 0.0f;
+			const GLfloat ice[] = {0.28f*icyGlow, 0.60f*icyGlow, icyGlow, 1};
+			glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, specular);
+			glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, ice);
+			glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, shininess[finish]);
+		}
 		const bool moves = (part.flags & (Scarf | Head | RightArm)) != 0;
 		if (moves) glPushMatrix();
 		if (part.flags & Scarf)
@@ -364,7 +399,8 @@ void AboutScene::WinterModel::DrawLights(float brightness, float clock, unsigned
 
 void AboutScene::WinterModel::Release()
 {
-	for (const auto& part : parts) glDeleteLists(part.geometry, 1);
+	for (const auto& part : parts)
+		if (part.geometry) glDeleteLists(part.geometry, 1);
 	glDeleteTextures(static_cast<GLsizei>(textures.size()), textures.data());
 	Forget();
 }

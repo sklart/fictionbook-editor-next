@@ -15,6 +15,12 @@ namespace
 	constexpr float LogoX = 0.52f, LogoY = 0.94f, LogoZ = -0.60f;
 	constexpr float LogoScale = 0.39f * 0.70f * 0.80f;
 	constexpr float Ground = 0.10f;
+	constexpr float CharacterX = -0.82f, CharacterZ = 0.05f, CharacterScale = 0.95f;
+	constexpr float CharacterTreeX = -1.84f;
+	constexpr float CharacterSackX = CharacterX + 0.49f*CharacterScale;
+	constexpr float CharacterSackZ = CharacterZ + 0.049f*CharacterScale;
+	constexpr float CharacterGiftX = 0.36f, CharacterGiftZ = 1.53f;
+	constexpr float StaffTipX = -0.277f, StaffTipY = 1.8778f, StaffTipZ = 0.247f;
 	// Framebuffer declarations beyond the Windows OpenGL 1.1 header.
 	constexpr GLenum Framebuffer = 0x8D40, ReadFramebuffer = 0x8CA8, DrawFramebuffer = 0x8CA9;
 	constexpr GLenum Renderbuffer = 0x8D41, FramebufferComplete = 0x8CD5, MaxSamples = 0x8D57;
@@ -162,26 +168,78 @@ namespace
 		glEnd();
 	}
 
-	void TurningPage(float time)
+	GLuint CreatePageInk()
+	{
+		constexpr int size = 128;
+		std::array<GLubyte, size*size> ink;
+		ink.fill(255);
+		for (int row = 0; row < 14; ++row)
+		{
+			const int baseline = 14 + row*7;
+			int column = row % 5 == 0 ? 21 : 15;
+			for (int word = 0; word < (row % 5 == 4 ? 4 : 7); ++word)
+			{
+				const int letters = 2 + (row*7 + word*3) % 4;
+				for (int letter = 0; letter < letters; ++letter, column += 3)
+				{
+					if (column + 1 >= size - 13) break;
+					ink[baseline*size + column] = 113;
+					ink[baseline*size + column + 1] = 125;
+					ink[(baseline-1)*size + column] = 125;
+					ink[(baseline-1)*size + column + 1] = 157;
+					if ((row + word + letter) % 3 == 0)
+						ink[(baseline-2)*size + column] = 154;
+				}
+				column += 3;
+			}
+		}
+		GLuint texture = 0;
+		glGenTextures(1, &texture);
+		if (!texture) return 0;
+		glPushAttrib(GL_TEXTURE_BIT);
+		glBindTexture(GL_TEXTURE_2D, texture);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+		const int status = gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, size, size,
+			GL_LUMINANCE, GL_UNSIGNED_BYTE, ink.data());
+		glPopAttrib();
+		if (status == 0 && glGetError() == GL_NO_ERROR) return texture;
+		glDeleteTextures(1, &texture);
+		while (glGetError() != GL_NO_ERROR) {}
+		return 0;
+	}
+
+	void TurningPage(float time, GLuint ink)
 	{
 		if (time <= 0.0f || time >= 1.0f) return;
 		const float progress = time*time*(3.0f - 2.0f*time);
 		const float angle = (1.0f - progress)*Pi;
 		const float x = std::cos(angle), y = std::sin(angle);
-		glPushAttrib(GL_ENABLE_BIT | GL_LIGHTING_BIT);
-		glDisable(GL_TEXTURE_2D);
+		const auto pageVertex = [x, y](float t, float z)
+		{
+			const float lift = y*t*(1.0f + 0.13f*t);
+			glTexCoord2f(t, (z + 0.105f)/0.21f);
+			glVertex3f(0.144f*x*t, 0.023f + (0.148f + 0.003f*z/0.105f)*lift, z);
+		};
+		glPushAttrib(GL_ENABLE_BIT | GL_LIGHTING_BIT | GL_TEXTURE_BIT | GL_CURRENT_BIT);
+		if (ink)
+		{
+			glEnable(GL_TEXTURE_2D);
+			glBindTexture(GL_TEXTURE_2D, ink);
+			glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
+		}
+		else glDisable(GL_TEXTURE_2D);
 		glDisable(GL_ALPHA_TEST);
 		glDisable(GL_CULL_FACE);
 		glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE);
 		Color(0.93f, 0.87f, 0.71f);
+		glNormal3f(-y, x, 0);
 		glBegin(GL_TRIANGLE_STRIP);
 		for (int i = 0; i <= 16; ++i)
 		{
 			const float t = i/16.0f;
-			const float lift = y*t*(1.0f + 0.13f*t);
-			glNormal3f(-y, x, 0);
-			glVertex3f(0.144f*x*t, 0.023f + 0.145f*lift, -0.105f);
-			glVertex3f(0.144f*x*t, 0.023f + 0.151f*lift, 0.105f);
+			pageVertex(t, -0.105f);
+			pageVertex(t, 0.105f);
 		}
 		glEnd();
 		glPopAttrib();
@@ -221,6 +279,19 @@ bool AboutScene::WinterScene::Load(HINSTANCE instance, bool softwareRenderer)
 		Release();
 		return false;
 	}
+	try
+	{
+		characterLoaded = character.Load(instance, IDR_ABOUT_WINTER_CHARACTER);
+	}
+	catch (const std::bad_alloc&)
+	{
+		characterLoaded = false;
+	}
+	if (!characterLoaded)
+	{
+		character.Release();
+		while (glGetError() != GL_NO_ERROR) {}
+	}
 
 	landscape = glGenLists(1);
 	gift = glGenLists(1);
@@ -251,7 +322,7 @@ bool AboutScene::WinterScene::Load(HINSTANCE instance, bool softwareRenderer)
 		glPopMatrix();
 	}
 	Color(0.87f, 0.95f, 1.0f);
-	Sphere(quadric, TreeX, 0.07f, TreeZ, 0.40f, 0.12f, 0.36f);
+	Sphere(quadric, characterLoaded ? CharacterTreeX : TreeX, 0.07f, TreeZ, 0.40f, 0.12f, 0.36f);
 	Sphere(quadric, -2.37f, 0.04f, 0.88f, 0.59f, 0.17f, 0.43f);
 	Sphere(quadric, 2.33f, 0.05f, 1.02f, 0.42f, 0.17f, 0.48f);
 	Sphere(quadric, 0.04f, 0.01f, 2.23f, 0.65f, 0.15f, 0.3f);
@@ -272,26 +343,32 @@ bool AboutScene::WinterScene::Load(HINSTANCE instance, bool softwareRenderer)
 	Topper();
 	glEndList();
 	gluDeleteQuadric(quadric);
-	if (glGetError() == GL_NO_ERROR) return true;
-	Release();
-	return false;
+	if (glGetError() != GL_NO_ERROR)
+	{
+		Release();
+		return false;
+	}
+	pageInk = CreatePageInk();
+	return true;
 }
 
 void AboutScene::WinterScene::Release()
 {
 	multisampling.Release();
-	tree.Release(); snowman.Release(); sack.Release(); book.Release();
+	tree.Release(); snowman.Release(); sack.Release(); book.Release(); character.Release();
 	if (landscape) glDeleteLists(landscape, 1);
 	if (gift) glDeleteLists(gift, 1);
 	if (topper) glDeleteLists(topper, 1);
+	if (pageInk) glDeleteTextures(1, &pageInk);
 	Forget();
 }
 
 void AboutScene::WinterScene::Forget()
 {
 	multisampling = {};
-	tree.Forget(); snowman.Forget(); sack.Forget(); book.Forget();
-	landscape = gift = topper = 0;
+	tree.Forget(); snowman.Forget(); sack.Forget(); book.Forget(); character.Forget();
+	landscape = gift = topper = pageInk = 0;
+	characterLoaded = false;
 }
 
 bool AboutScene::WinterScene::MultisampleFrame::Bind(int w, int h)
@@ -389,6 +466,9 @@ void AboutScene::WinterScene::Enter(Season value)
 	season = value;
 	ResetCamera();
 	clock = logoAngle = react = burst = page = 0;
+	magic = 0;
+	snowFallTime = snowBoost = 0;
+	snowDrift = settledSnow = 0;
 	lights = 0;
 	lastPicked = None;
 	show = -1;
@@ -428,7 +508,11 @@ void AboutScene::WinterScene::Zoom(float steps)
 }
 
 void AboutScene::WinterScene::ToggleOrbit() { orbit = !orbit; }
-void AboutScene::WinterScene::ToggleSnow() { snow = !snow; }
+void AboutScene::WinterScene::ToggleSnow()
+{
+	snow = !snow;
+	if (!snow) snowBoost = settledSnow = 0;
+}
 
 void AboutScene::WinterScene::SetCamera(int width, int height) const
 {
@@ -446,8 +530,8 @@ void AboutScene::WinterScene::SetCamera(int width, int height) const
 	// Swept orbit about the current target. The padded cylinders include the
 	// near plane, the full rotation of the logo and the animated model parts.
 	constexpr float clearance = 0.26f;
-	constexpr float obstacles[][4] = {
-		{TreeX, TreeZ, 1.16f, 3.03f},
+	const float obstacles[][4] = {
+		{characterLoaded ? CharacterTreeX : TreeX, TreeZ, 1.16f, 3.03f},
 		{SnowmanX, SnowmanZ, 0.72f, 1.82f},
 		{LogoX, LogoZ, 0.79f, LogoY + 0.79f},
 		{GiftX - 0.18f, GiftZ, 1.10f, 1.05f},
@@ -458,6 +542,12 @@ void AboutScene::WinterScene::SetCamera(int width, int height) const
 		const float reach = std::hypot(obstacle[0] - targetX, obstacle[1] - targetZ) + obstacle[2];
 		safeDistance = ClearOrbitDistance(safeDistance, targetY, rise, run,
 			reach + clearance, obstacle[3] + clearance);
+	}
+	if (characterLoaded)
+	{
+		const float reach = std::hypot(CharacterX - targetX, CharacterZ - targetZ) + 0.80f;
+		safeDistance = ClearOrbitDistance(safeDistance, targetY, rise, run,
+			reach + clearance, Ground + CharacterScale*2.00f + clearance);
 	}
 	const float horizontal = safeDistance*run;
 	gluLookAt(targetX + horizontal*std::sin(yaw*Radians),
@@ -519,6 +609,9 @@ struct AboutScene::WinterScene::PickPixel
 void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height, PickPixel* pick) const
 {
 	const auto sample = [pick](Object object) { if (pick) pick->Sample(object); };
+	const float treeX = characterLoaded ? CharacterTreeX : TreeX;
+	const float giftX = characterLoaded ? CharacterGiftX : GiftX;
+	const float giftZ = characterLoaded ? CharacterGiftZ : GiftZ;
 	const GLfloat mainLight[] = {-3, 5, 6, 1};
 	const GLfloat fillLight[] = {4, 3, -5, 1};
 	const GLfloat ambient[] = {0.35f, 0.40f, 0.50f, 1};
@@ -557,9 +650,14 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height, Pick
 		glEnable(GL_BLEND);
 		glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 		glDepthMask(GL_FALSE);
-		ContactShade(TreeX, TreeZ, 0.91f, 0.74f);
+		ContactShade(treeX, TreeZ, 0.91f, 0.74f);
 		ContactShade(SnowmanX, SnowmanZ, 0.53f, 0.43f);
-		ContactShade(GiftX, GiftZ, 0.52f, 0.45f);
+		ContactShade(giftX, giftZ, 0.52f, 0.45f);
+		if (characterLoaded)
+		{
+			ContactShade(CharacterX, CharacterZ, 0.49f, 0.39f);
+			ContactShade(CharacterSackX, CharacterSackZ, 0.29f, 0.28f);
+		}
 		ContactShade(LogoX, LogoZ, 0.69f * 0.70f * 0.80f, 0.44f * 0.70f * 0.80f);
 		glDepthMask(GL_TRUE);
 		glDisable(GL_BLEND);
@@ -570,7 +668,7 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height, Pick
 	const float intensity = show > 1.2f ? 0.74f + 0.24f*pulse : festive *
 		(lights == 0 ? 0.18f + 0.26f*pulse : (lights == 1 ? 0.82f : 0.10f + 0.84f*pulse));
 	glPushMatrix();
-	glTranslatef(TreeX, Ground, TreeZ);
+	glTranslatef(treeX, Ground, TreeZ);
 	glScalef(TreeScale, TreeScale, TreeScale);
 	tree.Draw(0, intensity);
 	sample(Tree);
@@ -590,17 +688,34 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height, Pick
 	glRotatef(180, 0, 1, 0);
 	glScalef(1.48f, 1.48f, 1.48f);
 	book.Draw();
-	TurningPage(page);
+	TurningPage(page, pick ? 0 : pageInk);
 	sample(Book);
 	glPopMatrix();
 
+	if (characterLoaded)
+	{
+		glPushMatrix();
+		glTranslatef(CharacterX, Ground, CharacterZ);
+		glScalef(CharacterScale, CharacterScale, CharacterScale);
+		character.DrawCharacter(WinterModel::CharacterPart::Body);
+		sample(Character);
+		character.DrawCharacter(WinterModel::CharacterPart::Sack);
+		sample(CharacterSack);
+		character.DrawCharacter(WinterModel::CharacterPart::Staff,
+			0.10f + 0.05f*std::sin(clock*2.1f) + (magic > 0 ? 0.44f*std::sin(magic*Pi) : 0));
+		sample(Staff);
+		glPopMatrix();
+	}
+	else
+	{
+		glPushMatrix();
+		glTranslatef(GiftX - 0.70f, Ground, GiftZ);
+		glRotatef(22,0,1,0);
+		sack.Draw();
+		glPopMatrix();
+	}
 	glPushMatrix();
-	glTranslatef(GiftX - 0.70f, Ground, GiftZ);
-	glRotatef(22,0,1,0);
-	sack.Draw();
-	glPopMatrix();
-	glPushMatrix();
-	glTranslatef(GiftX, Ground, GiftZ);
+	glTranslatef(giftX, Ground, giftZ);
 	glRotatef(-18,0,1,0);
 	glCallList(gift);
 	glTranslatef(0.43f, 0, -0.20f);
@@ -611,7 +726,7 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height, Pick
 	sample(Gift);
 
 	glPushMatrix();
-	glTranslatef(TreeX, StarY, TreeZ);
+	glTranslatef(treeX, StarY, TreeZ);
 	glRotatef(17, 0, 1, 0);
 	const GLfloat starlight[] = {0.17f + intensity*0.42f, 0.09f + intensity*0.23f, 0.025f, 1};
 	glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, starlight);
@@ -645,56 +760,78 @@ void AboutScene::WinterScene::DrawSnow() const
 
 	const float heading = yaw*Radians;
 	const float tilt = pitch*Radians;
+	const float treeX = characterLoaded ? CharacterTreeX : TreeX;
 	const float glowRadius = (show >= 0 ? 0.56f : 0.38f) * StarScale;
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE);
 	glDisable(GL_CULL_FACE);
 	glBegin(GL_TRIANGLE_FAN);
 	glColor4f(0.94f, 0.55f, 0.16f, show >= 0 ? 0.49f : 0.24f);
-	glVertex3f(TreeX, StarY, TreeZ);
+	glVertex3f(treeX, StarY, TreeZ);
 	glColor4f(0.94f, 0.55f, 0.16f, 0);
 	for (int i = 0; i <= 32; ++i)
 	{
 		const float angle = i*(2*Pi/32);
 		const float u = glowRadius*std::cos(angle), v = glowRadius*std::sin(angle);
-		glVertex3f(TreeX + u*std::cos(heading) - v*std::sin(heading)*std::sin(tilt),
+		glVertex3f(treeX + u*std::cos(heading) - v*std::sin(heading)*std::sin(tilt),
 			StarY + v*std::cos(tilt),
 			TreeZ - u*std::sin(heading) - v*std::cos(heading)*std::sin(tilt));
 	}
 	glEnd();
+	if (characterLoaded)
+	{
+		const float x = CharacterX + StaffTipX*CharacterScale;
+		const float y = Ground + StaffTipY*CharacterScale;
+		const float z = CharacterZ + StaffTipZ*CharacterScale;
+		const float power = magic > 0 ? std::sin(magic*Pi) : 0.0f;
+		const float radius = 0.12f + power*0.16f;
+		glBegin(GL_TRIANGLE_FAN);
+		glColor4f(0.35f, 0.72f, 1.0f, 0.14f + 0.35f*power + 0.05f*std::sin(clock*2.1f));
+		glVertex3f(x, y, z);
+		glColor4f(0.35f, 0.72f, 1.0f, 0);
+		for (int i = 0; i <= 24; ++i)
+		{
+			const float a = i*(2*Pi/24);
+			const float u = radius*std::cos(a), v = radius*std::sin(a);
+			glVertex3f(x + u*std::cos(heading) - v*std::sin(heading)*std::sin(tilt),
+				y + v*std::cos(tilt), z - u*std::sin(heading) - v*std::cos(heading)*std::sin(tilt));
+		}
+		glEnd();
+	}
 	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
 	if (snow)
 	{
-		const unsigned count = frameAverage > 0.036f ? 108 : 246;
+		const bool reducedEffects = frameAverage > 0.036f;
+		const unsigned count = reducedEffects ? 62u : 135u;
+		const float extraOpacity = snowBoost > 0 ? std::sin(snowBoost*Pi) : 0.0f;
+		const unsigned extraCount = extraOpacity > 0 ? (reducedEffects ? 54u : 200u) : 0u;
 		for (unsigned group = 0; group < 3; ++group)
 		{
 			glPointSize(1.3f + group*0.92f);
 			glBegin(GL_POINTS);
-			for (unsigned i = group + 1; i < count; i += 3)
+			for (unsigned i = group + 1; i < count + extraCount; i += 3)
 			{
 				const float y = 4.4f - std::fmod(Scatter(i*11)*4.4f +
-					clock*(0.18f + Scatter(i*17)*0.43f), 4.4f);
+					snowFallTime*(0.18f + Scatter(i*17)*0.43f), 4.4f);
 				const float opacity = (0.44f + 0.41f*Scatter(i*31)) *
-					(std::min)(1.0f, (std::min)(y, 4.4f-y)*3.0f);
+					(std::min)(1.0f, (std::min)(y, 4.4f-y)*3.0f) *
+					(i < count ? 1.0f : extraOpacity);
 				glColor4f(0.79f, 0.91f, 1.0f, opacity);
-				glVertex3f((Scatter(i*41) - 0.5f)*8.4f + 0.25f*std::sin(clock*0.62f+i),
+				const float shifted = Scatter(i*41)*8.4f + snowDrift;
+				const float x = shifted - (shifted >= 8.4f ? 12.6f : 4.2f);
+				glVertex3f(x + 0.25f*std::sin(clock*0.62f+i),
 					y, (Scatter(i*71) - 0.5f)*6.8f);
 			}
 			glEnd();
 		}
 	}
-	if (burst > 0 || show >= 0 || season == Season::NewYear)
+	const auto sparkles = [](float x, float y, float z, float age, unsigned count, float spin, bool celebration)
 	{
-		const bool celebration = show >= 0 || season == Season::NewYear;
-		const float x = celebration ? TreeX : GiftX;
-		const float y = celebration ? StarY : 0.45f;
-		const float z = celebration ? TreeZ : GiftZ;
-		const float age = celebration ? std::fmod(clock*0.78f, 1.0f) : 1.0f - burst;
 		glPointSize(3.0f);
 		glBegin(GL_POINTS);
-		for (unsigned i = 1; i < (celebration ? 46u : 26u); ++i)
+		for (unsigned i = 1; i < count; ++i)
 		{
-			const float a = i*2.39996f + clock*0.37f;
+			const float a = i*2.39996f + spin;
 			const float t = std::fmod(age + (celebration ? Scatter(i*8) : 0), 1.0f);
 			const float r = t*(0.44f + 0.55f*Scatter(i*133));
 			glColor4f(1, 0.78f, 0.38f, 0.9f*(1-t));
@@ -702,17 +839,109 @@ void AboutScene::WinterScene::DrawSnow() const
 				z + r*std::sin(a));
 		}
 		glEnd();
-	}
+	};
+	if (show >= 0 || season == Season::NewYear)
+		sparkles(treeX, StarY, TreeZ, std::fmod(clock*0.78f, 1.0f), 46, clock*0.37f, true);
+	else if (burst > 0)
+		sparkles(characterLoaded ? CharacterGiftX : GiftX, 0.45f, characterLoaded ? CharacterGiftZ : GiftZ,
+			1.0f-burst, 26, clock*0.37f, false);
 	glDepthMask(GL_TRUE);
+}
+
+void AboutScene::WinterScene::DrawScreenSnow(int width, int height) const
+{
+	if (!snow && settledSnow <= 0.0f) return;
+	glPushAttrib(GL_ENABLE_BIT | GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_CURRENT_BIT | GL_POINT_BIT);
+	glDisable(GL_DEPTH_TEST);
+	glDisable(GL_LIGHTING);
+	glDisable(GL_TEXTURE_2D);
+	glDisable(GL_CULL_FACE);
+	glEnable(GL_BLEND);
+	glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+	glDepthMask(GL_FALSE);
+	glMatrixMode(GL_PROJECTION);
+	glPushMatrix();
+	glLoadIdentity();
+	glOrtho(0, width, 0, height, -1, 1);
+	glMatrixMode(GL_MODELVIEW);
+	glPushMatrix();
+	glLoadIdentity();
+
+	const float scale = std::clamp(height/450.0f, 0.45f, 2.0f);
+	const bool reducedEffects = frameAverage > 0.036f;
+	if (snow)
+	{
+		// A foreground layer stays in the viewport when the world-space flakes recede.
+		const unsigned count = reducedEffects ? 46u : 111u;
+		const float extraOpacity = snowBoost > 0 ? std::sin(snowBoost*Pi) : 0.0f;
+		const unsigned extraCount = extraOpacity > 0 ? (reducedEffects ? 72u : 310u) : 0u;
+		glEnable(GL_POINT_SMOOTH);
+		for (unsigned group = 0; group < 3; ++group)
+		{
+			glPointSize((1.0f + group*0.68f)*scale);
+			glBegin(GL_POINTS);
+			for (unsigned i = group + 1; i <= count + extraCount; i += 3)
+			{
+				const float y = 1.0f - std::fmod(Scatter(i*269) +
+					snowFallTime*(0.075f + 0.12f*Scatter(i*283)), 1.0f);
+				const float x = std::fmod(Scatter(i*307) + 0.028f*snowFallTime + snowDrift/8.4f, 1.0f);
+				const float edge = (std::min)({x, 1.0f-x, y, 1.0f-y});
+				const float alpha = (0.25f + 0.35f*Scatter(i*313)) *
+					(std::min)(1.0f, 24.0f*edge) * (i <= count ? 1.0f : extraOpacity);
+				glColor4f(0.82f, 0.92f, 1.0f, alpha);
+				glVertex2f(x*width, y*height);
+			}
+			glEnd();
+		}
+	}
+
+	const unsigned count = settledSnow > 0.0f ? (reducedEffects ? 22u : 60u) : 0u;
+	for (unsigned i = 1; i <= count; ++i)
+	{
+		const float age = std::clamp((settledSnow - 0.82f*Scatter(i*271))*4.0f, 0.0f, 1.0f);
+		if (age == 0) continue;
+		float x = Scatter(i*47), y = Scatter(i*79);
+		// Bias most deposits towards the edge and leave a clearer centre.
+		if (i % 3 != 0)
+		{
+			if (i % 2 == 0) x = x < 0.5f ? x*0.43f : 1.0f - (1.0f-x)*0.43f;
+			else y = y < 0.5f ? y*0.43f : 1.0f - (1.0f-y)*0.43f;
+		}
+		x *= width; y *= height;
+		const float radius = (2.1f + 7.5f*Scatter(i*139))*scale;
+		const float alpha = age*(0.30f + 0.30f*Scatter(i*29));
+		glBegin(GL_TRIANGLE_FAN);
+		glColor4f(0.86f, 0.95f, 1.0f, alpha);
+		glVertex2f(x, y);
+		glColor4f(0.86f, 0.95f, 1.0f, 0);
+		for (int edge = 0; edge <= 12; ++edge)
+		{
+			const float angle = edge*(2*Pi/12);
+			const float reach = (edge % 2 ? 0.62f : 1.0f)*radius;
+			glVertex2f(x + reach*std::cos(angle), y + reach*std::sin(angle));
+		}
+		glEnd();
+	}
+	glPopMatrix();
+	glMatrixMode(GL_PROJECTION);
+	glPopMatrix();
+	glMatrixMode(GL_MODELVIEW);
+	glPopAttrib();
 }
 
 void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float seconds, int pickX, int pickY)
 {
 	idle += seconds;
 	clock += seconds;
+	const float wind = snowBoost > 0 ? std::sin(snowBoost*Pi) : 0.0f;
+	snowFallTime += seconds*(1.0f + 2.1f*wind);
+	snowDrift = std::fmod(snowDrift + seconds*4.5f*wind, 8.4f);
+	settledSnow = std::clamp(settledSnow + seconds*(snowBoost > 0 ? 1.0f : -0.95f), 0.0f, 1.0f);
+	snowBoost = (std::max)(0.0f, snowBoost - 0.36f*seconds);
 	react = (std::max)(0.0f, react - 0.8f*seconds);
 	burst = (std::max)(0.0f, burst - 0.65f*seconds);
 	page = (std::max)(0.0f, page - 1.4f*seconds);
+	magic = (std::max)(0.0f, magic - 0.36f*seconds);
 	if (seconds > 0) frameAverage += (seconds - frameAverage)*0.025f;
 	if (show >= 0)
 	{
@@ -747,6 +976,7 @@ void AboutScene::WinterScene::Draw(int width, int height, GLuint logo, float sec
 	SetCamera(width, height);
 	DrawWorld(logo, width, height);
 	DrawSnow();
+	DrawScreenSnow(width, height);
 	glPopAttrib();
 }
 
@@ -761,6 +991,11 @@ void AboutScene::WinterScene::Click(Object object)
 	case Book: page = 1.0f; break;
 	case Gift: burst = 1.0f; break;
 	case Star: show = 0.0f; break;
+	case Character:
+	case Staff:
+		if (snow && snowBoost == 0) snowBoost = 1;
+		if (magic == 0) magic = 1;
+		break;
 	default: break;
 	}
 }

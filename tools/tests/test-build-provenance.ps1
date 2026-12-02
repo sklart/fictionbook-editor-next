@@ -11,8 +11,8 @@ $pluginNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.
 try {
     New-Item -ItemType Directory -Force -Path $common | Out-Null
     $commonPlugins = Join-Path $common 'Plugins'
-    New-Item -ItemType Directory -Force -Path $commonPlugins | Out-Null
-    foreach ($name in @('FBE.exe','FBV.exe','html.xsl') + $pluginNames) {
+    New-Item -ItemType Directory -Force -Path $commonPlugins,(Join-Path $common 'Resources') | Out-Null
+    foreach ($name in @('FBE.exe','FBV.exe','html.xsl','Resources\easter_egg.dll') + $pluginNames) {
         $path = if ($name -in $pluginNames) { Join-Path $commonPlugins $name } else { Join-Path $common $name }
         Set-Content -LiteralPath $path -Value "fixture:$name" -Encoding ASCII
     }
@@ -21,6 +21,14 @@ try {
     & (Join-Path $root 'tools\build\build-provenance.ps1') -Action Validate -Kind CommonCore -CommonDirectory $common -ProvenanceDirectory $provenance
     $manifestPath=Join-Path $provenance 'CommonCore-Release.json'
     $identity=Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
+    $modulePath = Join-Path $common 'Resources\easter_egg.dll'
+    $moduleContents = [IO.File]::ReadAllBytes($modulePath)
+    Add-Content -LiteralPath $modulePath -Value 'tampered' -Encoding ASCII
+    try {
+        & (Join-Path $root 'tools/build/build-provenance.ps1') -Action Validate -Kind CommonCore -CommonDirectory $common -ProvenanceDirectory $provenance
+        throw 'Tampered easter egg resources were accepted.'
+    } catch { if ($_.Exception.Message -notmatch 'Provenance mismatch: Resources\\easter_egg\.dll') { throw } }
+    [IO.File]::WriteAllBytes($modulePath, $moduleContents)
     $identity.sanitizer='Address'
     $identity | ConvertTo-Json -Depth 5 | Set-Content $manifestPath -Encoding utf8
     try {

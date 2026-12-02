@@ -157,7 +157,7 @@ private:
 	void DrawWinterFrame(int width, int height, float seconds);
 	bool PrepareSoftwareFrame();
 	void PresentSoftwareFrame(int width, int height, int sceneWidth, int sceneHeight);
-	void RenderFrame(bool paced = false);
+	void RenderFrame(bool paced = false, unsigned testCapture = 0);
 	void RefreshHelp();
 	void SwitchScene();
 	void CancelClick();
