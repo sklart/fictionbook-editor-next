@@ -2509,7 +2509,7 @@ function apiShowDesc(state)
 	TraceScript("J859", "operation=apiShowDesc completed");
 	return true;
 }
-function apiRunCmd(path, htmlFolder, charset)
+function apiRunCmd(path, htmlFolder, charset, reportFailure)
 {
 	var executionToken=window.external._EnterScriptContext(String(path));
 	try {
@@ -2517,15 +2517,16 @@ function apiRunCmd(path, htmlFolder, charset)
 	var messageTemplate=GetLocalizedStringOrDefault("fbe.script.run_failed", "The script\n\n{path}\n\ncould not be started because it could not be loaded successfully.\n\nThe file may no longer be at its expected path.");
 	var scriptPath=String(path==null ? "" : path);
 	window.msgText=messageTemplate.indexOf("{path}")>=0 ? messageTemplate.replace("{path}", scriptPath) : messageTemplate+"\n\n"+scriptPath;
-	window.Run=function() {
+	var failedRun=function() {
 	  if (window.msgText) alert(window.msgText);
 	};
+	window.Run=failedRun;
 	if(!LoadUserCommandScript(path, charset))
 		return;
-        Run();
-	window.Run=function() {
-	  if (window.msgText) alert(window.msgText);
-	};
+	if (reportFailure && window.Run === failedRun) return false;
+	try { Run(); }
+	finally { window.Run=failedRun; }
+	if (reportFailure) return true;
 
 	} finally { window.external._LeaveScriptContext(executionToken); }
 }

@@ -29,6 +29,8 @@ public:
 	XmlScriptDiagnostic ValidateSourceText(const CString& text) const;
 	XmlScriptDiagnostic ValidateCurrentDocument() const;
 	XmlScriptDiagnostic ApplySourceText(const CString& text, const CString& operationName);
+	bool CanUndoFromSource(bool redo) const;
+	bool UndoFromSource(bool redo);
 private:
 	friend class XmlScriptUndoUnit;
 	XmlScriptDiagnostic ApplySnapshot(const CString& text, bool markDocumentDirty);

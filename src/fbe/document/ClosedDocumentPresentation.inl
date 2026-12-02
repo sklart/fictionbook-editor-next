@@ -111,17 +111,17 @@ LRESULT CMainFrame::OnFileClose(WORD, WORD, HWND, BOOL&)
     try {
         DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
         if (!lifecycle.CloseDocument().Succeeded()) { U::ReportError(E_FAIL); return 0; }
-        m_source.SendMessage(SCI_SETREADONLY, FALSE);
-        m_source.SendMessage(SCI_CLEARALL);
-        m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
-        m_source.SendMessage(SCI_SETSAVEPOINT);
-        ClearSourceValidationAnnotations();
-        m_bad_xml = false; m_bad_filename.Empty();
-        m_recovery.DeleteIfWritten();
-        m_recovery_saved_generation = m_recovery_generation;
-        PresentClosedDocument();
-        m_view.SetFocus();
+        PresentScriptClosedDocument();
     } catch (_com_error& error) { U::ReportError(error); }
     catch (const std::bad_alloc&) { U::ReportError(E_OUTOFMEMORY); }
     return 0;
+}
+
+void CMainFrame::PresentScriptClosedDocument()
+{
+    ResetSourceForNewDocument();
+    m_recovery.DeleteIfWritten();
+    m_recovery_saved_generation = m_recovery_generation;
+    PresentClosedDocument();
+    m_view.SetFocus();
 }

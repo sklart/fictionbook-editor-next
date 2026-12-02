@@ -37,8 +37,13 @@ const wchar_t* const ScriptingMethods[] = {
  L"ShowMessage", L"SelectFromList", L"SelectMultipleFromList", L"ChooseColor",
  L"GetClipboardText", L"SetClipboardText", L"GetClipboardHtml", L"SetClipboardHtml",
  L"PushStatusBarText", L"PopStatusBarText", L"ClearStatusBarText",
- L"SaveCurrentDocument", L"SaveCurrentDocumentAs", L"SaveDocumentCopy", L"SerializeCurrentDocument", L"SaveSerializedDocumentCopy"
+ L"SaveCurrentDocument", L"SaveCurrentDocumentAs", L"SaveDocumentCopy", L"SerializeCurrentDocument", L"SaveSerializedDocumentCopy",
+ L"OpenDocument", L"CloseCurrentDocument", L"NewDocument", L"IsDocumentOpen", L"ExitApplication",
+ L"GetXML", L"GetXMLDocument", L"SetXML", L"SetXMLDocument", L"ValidateXML", L"ValidateXMLDocument",
+ L"ValidateDocument", L"SaveDocument", L"SaveDocumentAs", L"GetDocumentEncoding", L"SetDocumentEncoding",
+ L"RunDocumentScript"
 };
+static_assert(100 + _countof(ScriptingMethods) - 1 == FbeScripts::RunDocumentScript);
 constexpr DISPID RestoreBodySpacesDispid = 1006;
 
 DISPID ScriptingMethodId(LPCWSTR name)
@@ -282,6 +287,7 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 	// A new modal dialog disables the owner and also blocks COM reentry into
 	// document commands, including the immutable legacy dispatch methods.
 	if (FbeScripts::extendedModalActive) return E_UNEXPECTED;
+	if (m_binaryDocumentIdentity != GUID_NULL && !FB::Doc::BinaryOwner(m_binaryDocumentIdentity)) return E_UNEXPECTED;
 	if (riid != IID_NULL)
 		return DISP_E_UNKNOWNINTERFACE;
 	if (argumentError)
@@ -369,12 +375,22 @@ static CString GetCurrentDocumentFilePath(const CString* filename, const bool* n
 	return written > 0 && written < required ? CString(path.data()) : CString();
 }
 
+CString ExternalHelper::DocumentFilePath() const
+{
+	if (m_binaryDocumentIdentity != GUID_NULL && !FB::Doc::BinaryOwner(m_binaryDocumentIdentity)) return CString();
+	if (!m_automationController) return GetCurrentDocumentFilePath(m_document_filename, m_document_namevalid);
+	XmlScriptApiRequest request(XmlScriptApiOperation::AutomationDocumentPath);
+	if (::IsWindow(m_xmlScriptHost))
+		::SendMessage(m_xmlScriptHost, AU::WM_XML_SCRIPT_API, 0, reinterpret_cast<LPARAM>(&request));
+	return request.resultText;
+}
+
 HRESULT ExternalHelper::GetDocumentFilePath(BSTR* path)
 {
 	if (path == NULL)
 		return E_POINTER;
 
-	*path = GetCurrentDocumentFilePath(m_document_filename, m_document_namevalid).AllocSysString();
+	*path = DocumentFilePath().AllocSysString();
 	return S_OK;
 }
 
@@ -383,7 +399,7 @@ HRESULT ExternalHelper::GetDocumentFileName(BSTR* name)
 	if (name == NULL)
 		return E_POINTER;
 
-	const CString path = GetCurrentDocumentFilePath(m_document_filename, m_document_namevalid);
+	const CString path = DocumentFilePath();
 	const int separator = path.ReverseFind(L'\\');
 	const CString result = path.IsEmpty() ? CString() : (separator >= 0 ? path.Mid(separator + 1) : path);
 	*name = result.AllocSysString();
@@ -395,7 +411,7 @@ HRESULT ExternalHelper::GetDocumentDirectory(BSTR* directory)
 	if (directory == NULL)
 		return E_POINTER;
 
-	const CString path = GetCurrentDocumentFilePath(m_document_filename, m_document_namevalid);
+	const CString path = DocumentFilePath();
 	if (path.IsEmpty())
 	{
 		*directory = ::SysAllocString(L"");
@@ -845,3 +861,4 @@ HRESULT ExternalHelper::DescShowMenu(IDispatch */* unused: obj */, LONG x,LONG y
 }
 
 #include "scripts/ScriptingApi.inl"
+#include "scripts/ScriptingDocumentAutomationDispatch.inl"

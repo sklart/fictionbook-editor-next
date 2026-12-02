@@ -8,6 +8,7 @@
 
 #include "mainfrm.h"
 #include "ScriptDiagnostics.h"
+#include "ExternalHelper.h"
 #include "utils.h"
 
 
@@ -357,11 +358,59 @@ public:
 
 static ScriptCB	  *g_CB;
 
+class AutomationWindow : public CComObjectRoot, public IDispatch {
+    HWND m_host = nullptr;
+    CComPtr<IDispatch> m_external;
+public:
+    BEGIN_COM_MAP(AutomationWindow)
+        COM_INTERFACE_ENTRY(IDispatch)
+    END_COM_MAP()
+
+    HRESULT Initialize(HWND host)
+    {
+        CComObject<ExternalHelper>* helper = nullptr;
+        const HRESULT hr = CComObject<ExternalHelper>::CreateInstance(&helper);
+        if (FAILED(hr)) return hr;
+        m_host = host;
+        m_external = static_cast<IDispatch*>(helper);
+        helper->SetXmlScriptHost(host);
+        helper->SetAutomationController();
+        return S_OK;
+    }
+    STDMETHOD(GetTypeInfoCount)(UINT* count) { if (!count) return E_POINTER; *count = 0; return S_OK; }
+    STDMETHOD(GetTypeInfo)(UINT, LCID, ITypeInfo**) { return E_NOTIMPL; }
+    STDMETHOD(GetIDsOfNames)(REFIID iid, LPOLESTR* names, UINT count, LCID, DISPID* ids)
+    {
+        if (iid != IID_NULL) return DISP_E_UNKNOWNINTERFACE;
+        if (count != 1) return DISP_E_UNKNOWNNAME;
+        if (_wcsicmp(names[0], L"external") == 0) *ids = 1;
+        else if (_wcsicmp(names[0], L"document") == 0) *ids = 2;
+        else { *ids = DISPID_UNKNOWN; return DISP_E_UNKNOWNNAME; }
+        return S_OK;
+    }
+    STDMETHOD(Invoke)(DISPID id, REFIID iid, LCID, WORD flags, DISPPARAMS* args,
+        VARIANT* result, EXCEPINFO*, UINT*)
+    {
+        if (iid != IID_NULL) return DISP_E_UNKNOWNINTERFACE;
+        if (!(flags & DISPATCH_PROPERTYGET) || (id != 1 && id != 2)) return DISP_E_MEMBERNOTFOUND;
+        if (args && args->cArgs) return DISP_E_BADPARAMCOUNT;
+        if (id == 1) {
+            CComVariant value(m_external.p);
+            return result ? value.Detach(result) : S_OK;
+        }
+        XmlScriptApiRequest request(XmlScriptApiOperation::AutomationHtmlDocument);
+        ::SendMessageW(m_host, AU::WM_XML_SCRIPT_API, 0, reinterpret_cast<LPARAM>(&request));
+        return result ? request.returnValue.Detach(result) : S_OK;
+    }
+};
+
 class ScriptSite : public IActiveScriptSite {
   ULONG	m_refs;
   CMainFrame* m_frame;
+  CComPtr<IDispatch> m_automationWindow;
 public:
-	ScriptSite(CMainFrame* mainframe) : m_refs(1), m_frame(mainframe) { }
+	ScriptSite(CMainFrame* mainframe, IDispatch* automationWindow = nullptr)
+		: m_refs(1), m_frame(mainframe), m_automationWindow(automationWindow) { }
   ~ScriptSite() = default;
 
   // IUnknown
@@ -393,6 +442,12 @@ public:
     if (ppUnk) {
       *ppUnk = NULL;
       if (mask & SCRIPTINFO_IUNKNOWN) {
+        if (m_automationWindow) {
+          if (wcscmp(name, L"window") != 0) return TYPE_E_ELEMENTNOTFOUND;
+          *ppUnk = m_automationWindow;
+          (*ppUnk)->AddRef();
+          return S_OK;
+        }
 	if (lstrcmpW(name,L"IR")==0 && g_CB!=NULL) {
 	  *ppUnk = g_CB;
 	  g_CB->AddRef();
@@ -610,8 +665,8 @@ static bool IsAbsoluteFilePath(const wchar_t* path)
     return true;
   return path[1] == L':' && (path[2] == L'\\' || path[2] == L'/');
 }
-HRESULT	ScriptLoad(const wchar_t *filename) {
-  if (!g_script)
+static HRESULT LoadScript(IActiveScript* engine, const wchar_t* filename, bool controller) {
+  if (!engine)
     return E_FAIL;
 
   HRESULT   hr;
@@ -671,13 +726,36 @@ HRESULT	ScriptLoad(const wchar_t *filename) {
   }
 
   IActiveScriptParse	*pF;
-  if (FAILED(hr = g_script->QueryInterface(IID_IActiveScriptParse, (void**)&pF))) {
+  if (FAILED(hr = engine->QueryInterface(IID_IActiveScriptParse, (void**)&pF))) {
 	delete[] tmp;
 	return hr;
   }
 
   EXCEPINFO ei;
   ZeroMemory(&ei, sizeof(ei));
+
+  if (controller) {
+    std::unique_ptr<BYTE[]> input(tmp);
+    CComPtr<IActiveScriptParse> parser;
+    parser.Attach(pF);
+    const DWORD bom = length >= 3 && tmp[0] == 0xef && tmp[1] == 0xbb && tmp[2] == 0xbf ? 3 : 0;
+    if (length <= bom || length > INT_MAX || memchr(tmp + bom, 0, length - bom)) return E_INVALIDARG;
+    const int size = static_cast<int>(length - bom);
+    const auto bytes = reinterpret_cast<const char*>(tmp + bom);
+    const int chars = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes, size, nullptr, 0);
+    if (!chars) return HRESULT_FROM_WIN32(::GetLastError());
+    std::wstring source(chars, L'\0');
+    if (!::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes, size, source.data(), chars))
+        return HRESULT_FROM_WIN32(::GetLastError());
+    FbeScriptDiagnostics::SetContext(filename, CString(source.c_str()));
+    hr = parser->ParseScriptText(source.c_str(), nullptr, nullptr, nullptr, 0, 0,
+        SCRIPTTEXT_ISVISIBLE, nullptr, &ei);
+    FbeScriptDiagnostics::FinishLoading();
+    ::SysFreeString(ei.bstrSource);
+    ::SysFreeString(ei.bstrDescription);
+    ::SysFreeString(ei.bstrHelpFile);
+    return hr;
+  }
 
   INT nos = 1;
   DetectEncodingInfo pencode;
@@ -753,4 +831,36 @@ HRESULT	ScriptLoad(const wchar_t *filename) {
   delete[] tmp;
 
   return hr;
+}
+
+HRESULT ScriptLoad(const wchar_t* filename)
+{
+    return LoadScript(g_script, filename, false);
+}
+
+HRESULT RunDocumentController(CMainFrame& frame, const CString& path)
+{
+    CComObject<AutomationWindow>* window = nullptr;
+    HRESULT hr = CComObject<AutomationWindow>::CreateInstance(&window);
+    if (FAILED(hr)) return hr;
+    CComPtr<IDispatch> windowLifetime(window);
+    if (FAILED(hr = window->Initialize(frame))) return hr;
+    CComPtr<IActiveScriptSite> site;
+    site.Attach(new (std::nothrow) ScriptSite(&frame, window));
+    if (!site) return E_OUTOFMEMORY;
+    struct Engine {
+        CComPtr<IActiveScript> script;
+        ~Engine() { if (script) script->Close(); }
+    } engine;
+    if (FAILED(hr = engine.script.CoCreateInstance(CLSID_JScript))) return hr;
+    if (FAILED(hr = engine.script->SetScriptSite(site))) return hr;
+    CComQIPtr<IActiveScriptParse> parser(engine.script);
+    if (!parser) return E_NOINTERFACE;
+    if (FAILED(hr = parser->InitNew())) return hr;
+    if (FAILED(hr = engine.script->AddNamedItem(L"window", SCRIPTITEM_ISVISIBLE))) return hr;
+    if (FAILED(hr = engine.script->SetScriptState(SCRIPTSTATE_STARTED))) return hr;
+    if (FAILED(hr = LoadScript(engine.script, path, true))) return hr;
+    CComPtr<IDispatch> globals;
+    if (FAILED(hr = engine.script->GetScriptDispatch(nullptr, &globals))) return hr;
+    return CComDispatchDriver(globals).Invoke0(L"Run");
 }

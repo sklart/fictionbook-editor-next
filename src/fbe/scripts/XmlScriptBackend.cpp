@@ -9,6 +9,8 @@
 
 namespace
 {
+constexpr GUID XmlHistoryUnitId = {0xbb37fd7d, 0x9cef, 0x4bec, {0xa8, 0x49, 0x32, 0xee, 0xbb, 0x10, 0xe9, 0xc5}};
+
 CComPtr<IOleUndoManager> GetUndoManager(FB::Doc* document)
 {
 	CComPtr<IOleUndoManager> manager;
@@ -16,6 +18,18 @@ CComPtr<IOleUndoManager> GetUndoManager(FB::Doc* document)
 	IServiceProviderPtr provider(document->m_body.Document());
 	if(provider) provider->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&manager));
 	return manager;
+}
+
+CComPtr<IOleUndoUnit> NextXmlHistoryUnit(IOleUndoManager* manager, bool redo)
+{
+	CComPtr<IOleUndoUnit> unit;
+	if (!manager) return unit;
+	CComPtr<IEnumOleUndoUnits> history;
+	const HRESULT listed = redo ? manager->EnumRedoable(&history) : manager->EnumUndoable(&history);
+	if (FAILED(listed) || !history || history->Next(1, &unit, nullptr) != S_OK) return {};
+	GUID clsid = GUID_NULL; LONG id = 0;
+	if (FAILED(unit->GetUnitType(&clsid, &id)) || clsid != XmlHistoryUnitId) return {};
+	return unit;
 }
 
 class XmlRecordingBlock : public CComObjectRootEx<CComSingleThreadModel>, public IOleParentUndoUnit
@@ -162,7 +176,7 @@ public:
 	STDMETHOD(GetUnitType)(CLSID* classId, LONG* id)
 	{
 		if(classId == NULL || id == NULL) return E_POINTER;
-		*classId = CLSID_NULL; *id = 0; return S_OK;
+		*classId = XmlHistoryUnitId; *id = 0; return S_OK;
 	}
 	STDMETHOD(OnNextAdd)() { return m_units.empty() ? S_OK : m_units.back()->OnNextAdd(); }
 	STDMETHOD(Open)(IOleParentUndoUnit* unit) {
@@ -216,6 +230,24 @@ private:
 XmlScriptBackend::XmlScriptBackend(FB::Doc*& document, SourceEditorControl& source,
 	const std::function<bool()>& sourceIsActive, const SynchronizeCallback& synchronize) :
 	m_document(document), m_source(source), m_sourceIsActive(sourceIsActive), m_synchronize(synchronize) {}
+
+bool XmlScriptBackend::CanUndoFromSource(bool redo) const
+{
+	try {
+		return !m_source.SendMessage(SCI_GETMODIFY) &&
+			NextXmlHistoryUnit(GetUndoManager(m_document), redo) != nullptr;
+	} catch (const _com_error&) { return false; }
+}
+
+bool XmlScriptBackend::UndoFromSource(bool redo)
+{
+	if (m_source.SendMessage(SCI_GETMODIFY)) return false;
+	try {
+		const auto manager = GetUndoManager(m_document);
+		const auto unit = NextXmlHistoryUnit(manager, redo);
+		return unit && SUCCEEDED(redo ? manager->RedoTo(unit) : manager->UndoTo(unit));
+	} catch (const _com_error&) { return false; }
+}
 
 bool XmlScriptBackend::GetSourceText(CString& text) const
 {

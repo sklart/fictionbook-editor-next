@@ -9,6 +9,7 @@
 #include "RuntimeTestScriptingStage3B.inl"
 #include "RuntimeTestScriptingStage3C.inl"
 #include "RuntimeTestScriptingStage3D.inl"
+#include "RuntimeTestDocumentAutomation.inl"
 #include "RuntimeTestScriptingExamples.inl"
 #include "RuntimeTestScriptingDialogs.inl"
 #include "RuntimeTestScriptingEnvironment.inl"

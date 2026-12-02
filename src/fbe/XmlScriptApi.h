@@ -13,7 +13,9 @@ enum class XmlScriptApiOperation
 	ApplySourceText,
 	GetScriptingEnvironment,
 	ScriptingDocumentOperation,
-	ValidateCurrentDocument
+	ValidateCurrentDocument,
+	AutomationDocumentPath,
+	AutomationHtmlDocument
 };
 
 struct XmlScriptApiRequest
@@ -29,6 +31,7 @@ struct XmlScriptApiRequest
 	CString message;
 	CString scriptPath, scriptUid, viewMode;
 	bool documentModified = false;
+	bool commitModifiedSourceOnSave = false;
 	DISPID scriptingMethod = 0;
     GUID binaryDocumentIdentity = GUID_NULL;
 	std::vector<CComVariant> arguments;

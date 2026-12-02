@@ -11,6 +11,7 @@
 #include "RuntimeLocalization.h"
 #include "XmlScriptApi.h"
 #include "scripts/BorrowedVariant.h"
+#include "scripts/DocumentAutomation.h"
 #include "source/SourceViewDiagnostics.h"
 #include "..\\common\\ModernFileDialog.h"
 
@@ -54,12 +55,15 @@ class ExternalHelper :
   const bool* m_document_namevalid;
   HWND m_xmlScriptHost;
   GUID m_binaryDocumentIdentity = GUID_NULL;
+  bool m_automationController = false;
   XmlScriptApiRequest m_lastSourceDiagnostic;
   static __declspec(thread) bool s_traceScriptActive;
   static CComAutoCriticalSection s_embeddedTypeInfoLock;
   static CComPtr<ITypeInfo> s_embeddedTypeInfo;
   static HRESULT GetEmbeddedTypeInfo(ITypeInfo** resultTypeInfo);
   HRESULT InvokeScriptingExtension(DISPID dispid, WORD flags, DISPPARAMS* parameters, VARIANT* result, UINT* argumentError);
+  HRESULT InvokeDocumentAutomation(DISPID dispid, WORD flags, DISPPARAMS* parameters, VARIANT* result, UINT* argumentError);
+  CString DocumentFilePath() const;
 
 public:
   static void FlushTraceSummary();
@@ -81,6 +85,7 @@ public:
     m_document_namevalid = namevalid;
   }
   void SetXmlScriptHost(HWND host) { m_xmlScriptHost = host; }
+  void SetAutomationController() { m_automationController = true; }
   void SetBinaryDocumentIdentity(const GUID& identity) { m_binaryDocumentIdentity = identity; }
   STDMETHOD(GetTypeInfoCount)(UINT* typeInfoCount);
   STDMETHOD(GetTypeInfo)(UINT typeInfo, LCID lcid, ITypeInfo** resultTypeInfo);
@@ -128,6 +133,7 @@ public:
     return S_OK;
   }
   STDMETHOD(BeginUndoUnit)(IDispatch *obj,BSTR name) {
+    if (!obj) return E_POINTER;
     MSHTML::IMarkupServices   *srv;
     HRESULT hr=obj->QueryInterface(&srv);
     if (FAILED(hr))
@@ -137,6 +143,7 @@ public:
     return hr;
   }
   STDMETHOD(EndUndoUnit)(IDispatch *obj) {
+    if (!obj) return E_POINTER;
     MSHTML::IMarkupServices   *srv;
     HRESULT hr=obj->QueryInterface(&srv);
     if (FAILED(hr))
@@ -242,6 +249,7 @@ public:
 
 	STDMETHOD(MsgBox)(BSTR message)
 	{
+		if (FbeScripts::silentDocumentOperation) return S_OK;
 		if (IsFbeRuntimeTestScenario(L"failed-open-runtime") || IsFbeRuntimeTestScenario(L"malformed-source-fallback-runtime") || IsFbeRuntimeTestScenario(L"malformed-longline-runtime") ||
 			IsFbeRuntimeTestScenario(L"malformed-source-correction-runtime"))
 		{

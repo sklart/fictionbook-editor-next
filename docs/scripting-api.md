@@ -2,7 +2,7 @@
 
 [English reference](#english-reference) · [Українська](#reference-uk-ua) · [Deutsch](#reference-de-de) · [Français](#reference-fr-fr) · [Español](#reference-es-es) · [Italiano](#reference-it-it) · [Polski](#reference-pl-pl) · [Português](#reference-pt-pt) · [Nederlands](#reference-nl-nl) · [Čeština](#reference-cs-cz) · [Български](#reference-bg-bg)
 
-> **Актуальный публичный контракт: API 1.5.0, 104 метода** (`window.external`, включая индексируемое свойство `inflateBlock`). Классический FBE 2.7.9 предоставлял 25 имён. FBE Next добавил 10 имён в типизированный COM-интерфейс и 69 имён в расширенный диспетчер.
+> **Актуальный публичный контракт: API 1.6.0, 121 метод** (`window.external`, включая индексируемое свойство `inflateBlock`). Классический FBE 2.7.9 предоставлял 25 имён. FBE Next добавил 10 имён в типизированный COM-интерфейс и 86 имён в расширенный диспетчер.
 
 Скрипты выполняются внутри FBE Next под **Microsoft JScript/MSHTML**. `document` здесь — DOM активного представления, а **полный FB2/FBD XML** доступен отдельно через Source API. Расширение API не равно версии самого редактора: используйте `GetScriptingApiVersion()` / `HasScriptingMethod()`.
 
@@ -40,7 +40,7 @@ function Run() {
 
 При использовании новых методов проверяйте их наличие, а вызовы, способные выдавать COM-ошибки, оборачивайте в `try/catch`. В старом MSHTML **глобальный объект `JSON` может отсутствовать**: строки JSON, возвращаемые API, обрабатывайте совместимым JSON-парсером; не применяйте `eval` к XML книги или произвольным внешним данным.
 
-## Оглавление: все 104 метода
+## Оглавление: все 121 метод
 
 Переходы привязаны к явным якорям `api-<имя>`; изменение формулировок заголовков не должно ломать ссылки.
 
@@ -93,6 +93,24 @@ function Run() {
 - [`SaveDocumentCopy`](#api-savedocumentcopy)
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument)
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy)
+
+- [`OpenDocument`](#api-opendocument)
+- [`CloseCurrentDocument`](#api-closecurrentdocument)
+- [`NewDocument`](#api-newdocument)
+- [`IsDocumentOpen`](#api-isdocumentopen)
+- [`ExitApplication`](#api-exitapplication)
+- [`GetXML`](#api-getxml)
+- [`GetXMLDocument`](#api-getxmldocument)
+- [`SetXML`](#api-setxml)
+- [`SetXMLDocument`](#api-setxmldocument)
+- [`ValidateXML`](#api-validatexml)
+- [`ValidateXMLDocument`](#api-validatexmldocument)
+- [`ValidateDocument`](#api-validatedocument)
+- [`SaveDocument`](#api-savedocument)
+- [`SaveDocumentAs`](#api-savedocumentas)
+- [`GetDocumentEncoding`](#api-getdocumentencoding)
+- [`SetDocumentEncoding`](#api-setdocumentencoding)
+- [`RunDocumentScript`](#api-rundocumentscript)
 
 ### Выделение и закладки
 
@@ -201,7 +219,7 @@ function Run() {
 
 ## Общие правила и совместимость
 
-- Заняты DISPIDs **1–35** и **100–168**; диапазон **36–99** не используется и не означает пропущенные методы справочника.
+- Заняты DISPIDs **1–35** и **100–185**; диапазон **36–99** не используется и не означает пропущенные методы справочника.
 - Имена расширенных методов нечувствительны к регистру при поиске через IDispatch. Параметры передаются позиционно, не именованными COM-аргументами.
 - `BSTR` соответствует строкам JScript; `BOOL` — `true`/`false`. Из-за различий COM/JScript не полагайтесь на современный синтаксис JavaScript (`let`, `const`, стрелочные функции и т.п.). Примеры ниже используют `var`, `try/finally` и простые функции.
 - Всплывающие меню принимают **экранные** координаты `x`/`y` в пикселях.
@@ -225,6 +243,7 @@ function Run() {
 | **1.3.0**, **147–152** | Сведения о вложениях, свободный ID, добавление/замена/удаление с Undo и безопасный экспорт. |
 | **1.4.0**, **153–163** | Расширенные диалоги, текстовый/HTML-буфер обмена и стек строки состояния текущего скрипта. |
 | **1.5.0**, **164–168** | Сохранение текущей книги, Save As, независимые копии и сериализация без изменения документа. |
+| **1.6.0**, **169–185** | Жизненный цикл, XML DOM и кодировка. |
 
 > `GetProgramVersion()` сообщает версию приложения; `GetScriptingApiVersion()` — **версию API**. Проверка только номера приложения недостаточна.
 
@@ -246,7 +265,7 @@ DISPID **100** · API 1.0.0.
 
 Параметров нет.
 
-**Возвращаемое значение:** Строка, в актуальной реализации — `"1.5.0"`.
+**Возвращаемое значение:** Строка, в актуальной реализации — `"1.6.0"`.
 
 **Особенности, ограничения и ошибки:** В старых версиях метода может не быть: для совместимости проверяйте вызов через `try/catch`.
 
@@ -260,7 +279,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** Окно **«API скриптов: 1.5.0»** в актуальной реализации. Это не номер версии редактора.
+**Ожидаемый результат:** Окно **«API скриптов: 1.6.0»** в актуальной реализации. Это не номер версии редактора.
 
 <a id="api-hasscriptingmethod"></a>
 
@@ -291,7 +310,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** **«Выделение: true; буфер обмена: true»** для API 1.5.0. Методы не вызываются, проверяется лишь их наличие.
+**Ожидаемый результат:** **«Выделение: true; буфер обмена: true»** для API 1.6.0. Методы не вызываются, проверяется лишь их наличие.
 
 <a id="api-getscriptingcapabilities"></a>
 
@@ -307,7 +326,7 @@ DISPID **102** · API 1.0.0.
 
 **Возвращаемое значение:** JSON-строка с `schemaVersion`, `apiVersion` и `capabilities`.
 
-**Особенности, ограничения и ошибки:** В версии 1.5.0 доступны ключи: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`. Неизвестный ключ не считайте подтверждением возможности.
+**Особенности, ограничения и ошибки:** В версии 1.6.0 доступны ключи: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`, `documentLifecycle`, `documentXml`, `documentEncoding`, `documentController`. Неизвестный ключ не считайте подтверждением возможности.
 
 **Пример → результат**
 
@@ -319,7 +338,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** JSON с `"apiVersion":"1.5.0"` и `"capabilities"`, включая `"selection":true`, `"progress":true`, `"scriptingErrors":true` и возможности этапов 3В–3Г. Содержимое может расширяться в новых версиях.
+**Ожидаемый результат:** JSON с `"apiVersion":"1.6.0"` и `"capabilities"`, включая `"selection":true`, `"progress":true`, `"scriptingErrors":true` и возможности этапов 3В–3Г. Содержимое может расширяться в новых версиях.
 
 <a id="api-getcurrentscriptpath"></a>
 
@@ -3120,7 +3139,7 @@ DISPID **145** · API 1.2.0.
 
 **Возвращаемое значение:** JSON-строка `{"schemaVersion":1,"hasError":false}` либо описание `method`, `hresult`, `code`, `message`.
 
-**Особенности, ограничения и ошибки:** Отслеживает ошибки HRESULT методов DISPID 100–168 и технический отказ `ValidateCurrentDocument`. Старые методы DISPID 1–35 и обычный возврат `false` автоматически сюда не записываются. Успешные вызовы не стирают ошибку.
+**Особенности, ограничения и ошибки:** Отслеживает ошибки HRESULT методов DISPID 100–185 и технический отказ `ValidateCurrentDocument`. Ожидаемые отказы API 1.6.0 записываются при возврате `false` или `null`. Старые методы DISPID 1–35 и обычные логические результаты не записываются. Успешные вызовы не стирают ошибку.
 
 **Пример → результат**
 
@@ -3220,7 +3239,7 @@ function Run() {
 
 `LogMessage` принимает уровни `debug`, `info`, `warning`, `error`. Лимиты — **32 события за 1000 мс** на UI-поток и **256 событий** на контекст. При выключенной трассировке или превышении лимита возвращает `false`. Для приватности произвольный текст записи не сохраняется как есть: журнал хранит структурированные сведения, а не содержимое книги, путь скрипта или персональные данные.
 
-`GetLastScriptingError` отслеживает ошибки HRESULT **новых** методов (DISPID 100–168) в текущем контексте, но не обобщает возвраты `false` или ошибки старого интерфейса. Пример состояния:
+`GetLastScriptingError` отслеживает ошибки HRESULT **новых** методов (DISPID 100–185) в текущем контексте, но не обобщает возвраты `false` или ошибки старого интерфейса. Пример состояния:
 
 ```json
 {"schemaVersion":1,"hasError":true,"method":"WriteTextFileEx","hresult":"0x80070005","code":"access-denied","message":"Отказано в доступе"}
@@ -3246,7 +3265,7 @@ function Run() {
 
 ### Совместимость с исходным COM-контрактом
 
-Исходный `IExternalHelper` сохраняет IID, типы, порядок vtable и DISPID **1–35**; методы API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0 доступны через аддитивный `IDispatch` с DISPID **100–168**. Старый typelib не объявляет новые функции, поэтому для вызовов из скриптов следует обращаться через динамический `window.external`, а не ожидать их наличия в прежнем статически типизированном интерфейсе. Вызовы с неверным числом или типами параметров отвергаются через COM-ошибки (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), вне контекста — где применимо — `E_UNEXPECTED`.
+Исходный `IExternalHelper` сохраняет IID, типы, порядок vtable и DISPID **1–35**; методы API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 доступны через аддитивный `IDispatch` с DISPID **100–185**. Старый typelib не объявляет новые функции, поэтому для вызовов из скриптов следует обращаться через динамический `window.external`, а не ожидать их наличия в прежнем статически типизированном интерфейсе. Вызовы с неверным числом или типами параметров отвергаются через COM-ошибки (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), вне контекста — где применимо — `E_UNEXPECTED`.
 
 Сверяемые реализации: [`src/contracts/fbe.idl`](../src/contracts/fbe.idl), [`src/fbe/ExternalHelper.cpp`](../src/fbe/ExternalHelper.cpp), [`src/fbe/scripts/ScriptingApi.inl`](../src/fbe/scripts/ScriptingApi.inl), [`src/fbe/scripts/ScriptingStage2.inl`](../src/fbe/scripts/ScriptingStage2.inl) и [`src/fbe/scripts/ScriptingDiagnostics.inl`](../src/fbe/scripts/ScriptingDiagnostics.inl), [`src/fbe/scripts/ScriptingBinary.inl`](../src/fbe/scripts/ScriptingBinary.inl), [`src/fbe/scripts/ScriptBinaryDocument.h`](../src/fbe/scripts/ScriptBinaryDocument.h) и [`src/fbe/scripts/ScriptBinaryEdit.h`](../src/fbe/scripts/ScriptBinaryEdit.h).
 
@@ -3631,6 +3650,427 @@ function Run() {
 ```
 
 **Ожидаемый результат:** Временное сообщение исчезает; сообщения родительского скрипта и штатное состояние сохраняются.
+
+## Жизненный цикл, XML и кодировка API 1.6.0
+
+Сохраните управляющий сценарий в UTF-8 с окончанием `.batch.js` в папке Scripts и запустите через меню «Скрипты». Функция `Run()`, её переменные и циклы живут в отдельном сеансе JScript. `window.external` стабилен, а `window.document` возвращает DOM текущей книги или `null` в закрытом состоянии. После смены книги запросите DOM заново. Вызов `RunDocumentScript` запускает обычный скрипт в MSHTML текущей книги со штатными глобальными объектами и диалогами.
+
+Для открытия, закрытия, создания и выхода `abort` используется по умолчанию. При наличии изменений `save` сохраняет по назначенному пути, `discard` продолжает без сохранения, `prompt` показывает штатный диалог, `abort` возвращает отказ. Открытая транзакция или Undo-группа блокирует переход. Ожидаемые отказы дают `false` или `null` для методов чтения. `GetLastScriptingError()` предоставляет код ошибки, `GetLastSourceDiagnostic()` доступные сведения об XML с координатами. Неверное число и типы аргументов приводят к COM-исключениям.
+
+Имена методов XML, `ValidateDocument`, `SaveDocument` и `SaveDocumentAs` облегчают перенос с FBE 2.8.6. Пользуйтесь сигнатурами Next ниже. В Next `SaveDocumentAs` принимает логический флаг перезаписи, методы записи XML принимают необязательное имя Undo-операции, а `ValidateDocument` возвращает логическое значение. `SaveDocumentCopy(path, overwrite)` сохраняет контракт Next.
+
+[Пример пакетной обработки](examples/batch-processing.batch.js) читает папку `D:\Пакетная обработка\Исходники`, обрабатывает книги по алфавиту и пишет копии с суффиксом `_DONE` в «Готовое». Исходники перемещаются после проверки записи и SHA-256. В массиве `userScripts` можно задать абсолютные пути к обычным скриптам без диалогов. При пустом массиве обрабатывается название через XML DOM. Для SHA-256 используется штатный Windows `certutil.exe`. Сначала запустите пример на тестовой папке. В корне пакета появится TXT-отчёт с результатом каждой книги.
+
+<a id="api-opendocument"></a>
+
+### `OpenDocument(path[, mode])`
+
+**Назначение:** Открывает FB2, FBD или архив ZIP/RAR по абсолютному локальному или UNC-пути. При отказе прежняя книга остаётся открытой.
+
+**Сигнатура и параметры:** `window.external.OpenDocument(path[, mode])`.
+
+DISPID **169** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Для вызова нужен файл `.batch.js`. Для архива с несколькими книгами используйте `prompt`: он показывает выбор записи. Остальные режимы возвращают `archive-entry-required`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.OpenDocument("D:\\Books\\Пример.fb2");
+}
+```
+
+**Ожидаемый результат:** Открывает FB2, FBD или архив ZIP/RAR по абсолютному локальному или UNC-пути. При отказе прежняя книга остаётся открытой.
+
+<a id="api-closecurrentdocument"></a>
+
+### `CloseCurrentDocument([mode])`
+
+**Назначение:** Закрывает книгу. Повторный вызов после закрытия допустим.
+
+**Сигнатура и параметры:** `window.external.CloseCurrentDocument([mode])`.
+
+DISPID **170** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Для вызова нужен файл `.batch.js`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.CloseCurrentDocument();
+}
+```
+
+**Ожидаемый результат:** Закрывает книгу. Повторный вызов после закрытия допустим.
+
+<a id="api-newdocument"></a>
+
+### `NewDocument([mode])`
+
+**Назначение:** Создаёт чистый Untitled с начальным шаблоном FB2 и пустым путём.
+
+**Сигнатура и параметры:** `window.external.NewDocument([mode])`.
+
+DISPID **171** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Для вызова нужен файл `.batch.js`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.NewDocument();
+}
+```
+
+**Ожидаемый результат:** Создаёт чистый Untitled с начальным шаблоном FB2 и пустым путём.
+
+<a id="api-isdocumentopen"></a>
+
+### `IsDocumentOpen()`
+
+**Назначение:** Возвращает true для открытой книги, включая чистый Untitled.
+
+**Сигнатура и параметры:** `window.external.IsDocumentOpen()`.
+
+DISPID **172** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.IsDocumentOpen();
+}
+```
+
+**Ожидаемый результат:** Возвращает true для открытой книги, включая чистый Untitled.
+
+<a id="api-exitapplication"></a>
+
+### `ExitApplication([mode])`
+
+**Назначение:** Принимает запрос на штатный выход. Режим повторно проверяется после выполнения Run.
+
+**Сигнатура и параметры:** `window.external.ExitApplication([mode])`.
+
+DISPID **173** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ExitApplication();
+}
+```
+
+**Ожидаемый результат:** Принимает запрос на штатный выход. Режим повторно проверяется после выполнения Run.
+
+<a id="api-getxml"></a>
+
+### `GetXML()`
+
+**Назначение:** Возвращает полный XML. В режиме «Код» возвращает текущий буфер, в том числе повреждённый XML.
+
+**Сигнатура и параметры:** `window.external.GetXML()`.
+
+DISPID **174** · API 1.6.0.
+
+**Возвращаемое значение:** Значение описанного типа или `null` при отказе.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetXML();
+}
+```
+
+**Ожидаемый результат:** Возвращает полный XML. В режиме «Код» возвращает текущий буфер, в том числе повреждённый XML.
+
+<a id="api-getxmldocument"></a>
+
+### `GetXMLDocument()`
+
+**Назначение:** Возвращает независимый XML DOM MSXML 6. DTD и внешние ресурсы запрещены.
+
+**Сигнатура и параметры:** `window.external.GetXMLDocument()`.
+
+DISPID **175** · API 1.6.0.
+
+**Возвращаемое значение:** Значение описанного типа или `null` при отказе.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    var xml = window.external.GetXMLDocument();
+    if (!xml) return null;
+    xml.setProperty("SelectionNamespaces", "xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
+    return xml.selectSingleNode("//fb:book-title");
+}
+```
+
+**Ожидаемый результат:** Возвращает независимый XML DOM MSXML 6. DTD и внешние ресурсы запрещены.
+
+<a id="api-setxml"></a>
+
+### `SetXML(xml[, action])`
+
+**Назначение:** Проверяет и применяет XML к книге. Параметр action задаёт подпись в истории Undo.
+
+**Сигнатура и параметры:** `window.external.SetXML(xml[, action])`.
+
+DISPID **176** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SetXML(window.external.GetXML());
+}
+```
+
+**Ожидаемый результат:** Проверяет и применяет XML к книге. Параметр action задаёт подпись в истории Undo.
+
+<a id="api-setxmldocument"></a>
+
+### `SetXMLDocument(doc[, action])`
+
+**Назначение:** Применяет документ MSXML. Изменения в объекте начинают действовать после вызова.
+
+**Сигнатура и параметры:** `window.external.SetXMLDocument(doc[, action])`.
+
+DISPID **177** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SetXMLDocument(window.external.GetXMLDocument());
+}
+```
+
+**Ожидаемый результат:** Применяет документ MSXML. Изменения в объекте начинают действовать после вызова.
+
+<a id="api-validatexml"></a>
+
+### `ValidateXML(xml)`
+
+**Назначение:** Проверяет внешнюю XML-строку по правилам FB2, в том числе без открытой книги.
+
+**Сигнатура и параметры:** `window.external.ValidateXML(xml)`.
+
+DISPID **178** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ValidateXML("<wrong/>");
+}
+```
+
+**Ожидаемый результат:** Проверяет внешнюю XML-строку по правилам FB2, в том числе без открытой книги.
+
+<a id="api-validatexmldocument"></a>
+
+### `ValidateXMLDocument(doc)`
+
+**Назначение:** Проверяет внешний XML DOM по правилам FB2, в том числе без открытой книги.
+
+**Сигнатура и параметры:** `window.external.ValidateXMLDocument(doc)`.
+
+DISPID **179** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ValidateXMLDocument(window.external.GetXMLDocument());
+}
+```
+
+**Ожидаемый результат:** Проверяет внешний XML DOM по правилам FB2, в том числе без открытой книги.
+
+<a id="api-validatedocument"></a>
+
+### `ValidateDocument()`
+
+**Назначение:** Проверяет открытую книгу. За подробным JSON обращайтесь к ValidateCurrentDocument.
+
+**Сигнатура и параметры:** `window.external.ValidateDocument()`.
+
+DISPID **180** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ValidateDocument();
+}
+```
+
+**Ожидаемый результат:** Проверяет открытую книгу. За подробным JSON обращайтесь к ValidateCurrentDocument.
+
+<a id="api-savedocument"></a>
+
+### `SaveDocument()`
+
+**Назначение:** Сохраняет книгу через SaveCurrentDocument. Для Untitled требуется SaveDocumentAs.
+
+**Сигнатура и параметры:** `window.external.SaveDocument()`.
+
+DISPID **181** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SaveDocument();
+}
+```
+
+**Ожидаемый результат:** Сохраняет книгу через SaveCurrentDocument. Для Untitled требуется SaveDocumentAs.
+
+<a id="api-savedocumentas"></a>
+
+### `SaveDocumentAs(path[, overwrite])`
+
+**Назначение:** Сохраняет книгу через SaveCurrentDocumentAs. Флаг перезаписи по умолчанию false.
+
+**Сигнатура и параметры:** `window.external.SaveDocumentAs(path[, overwrite])`.
+
+DISPID **182** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SaveDocumentAs("D:\\Books\\Новая книга.fb2");
+}
+```
+
+**Ожидаемый результат:** Сохраняет книгу через SaveCurrentDocumentAs. Флаг перезаписи по умолчанию false.
+
+<a id="api-getdocumentencoding"></a>
+
+### `GetDocumentEncoding()`
+
+**Назначение:** Возвращает кодировку сохранения. В режиме «Код» учитывает XML-декларацию.
+
+**Сигнатура и параметры:** `window.external.GetDocumentEncoding()`.
+
+DISPID **183** · API 1.6.0.
+
+**Возвращаемое значение:** Значение описанного типа или `null` при отказе.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentEncoding();
+}
+```
+
+**Ожидаемый результат:** Возвращает кодировку сохранения. В режиме «Код» учитывает XML-декларацию.
+
+<a id="api-setdocumentencoding"></a>
+
+### `SetDocumentEncoding(encoding)`
+
+**Назначение:** Устанавливает кодировку сохранения. Проверяет возможность записи без потери текста.
+
+**Сигнатура и параметры:** `window.external.SetDocumentEncoding(encoding)`.
+
+DISPID **184** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SetDocumentEncoding("windows-1251");
+}
+```
+
+**Ожидаемый результат:** Устанавливает кодировку сохранения. Проверяет возможность записи без потери текста.
+
+<a id="api-rundocumentscript"></a>
+
+### `RunDocumentScript(path)`
+
+**Назначение:** Запускает обычный .js по абсолютному пути в MSHTML текущей книги.
+
+**Сигнатура и параметры:** `window.external.RunDocumentScript(path)`.
+
+DISPID **185** · API 1.6.0.
+
+**Возвращаемое значение:** Логическое значение.
+
+**Особенности, ограничения и ошибки:** Для вызова нужен файл `.batch.js`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.RunDocumentScript("D:\\Scripts\\Правка.js");
+}
+```
+
+**Ожидаемый результат:** Запускает обычный .js по абсолютному пути в MSHTML текущей книги.
 
 ## Сохранение и сериализация API 1.5.0
 
@@ -4468,7 +4908,7 @@ function Run() {
 # FictionBook Editor Next User Script API Reference
 
 
-> **Current public contract: API 1.5.0, 104 members** on `window.external`, including the indexed property `inflateBlock`. Classic FBE 2.7.9 exposed 25 members. FBE Next added 10 members to the typed COM interface and 69 to the extended dispatcher.
+> **Current public contract: API 1.6.0, 121 members** on `window.external`, including the indexed property `inflateBlock`. Classic FBE 2.7.9 exposed 25 members. FBE Next added 10 members to the typed COM interface and 86 to the extended dispatcher.
 
 FBE Next runs scripts in **Microsoft JScript/MSHTML**. The `document` object is the DOM of the active view. Use the Source API to access the **complete FB2/FBD XML**. Check API compatibility with `GetScriptingApiVersion()` and `HasScriptingMethod()`. The editor and the scripting API have separate versions.
 
@@ -4506,7 +4946,7 @@ function Run() {
 
 Check that a newer method is available and wrap calls that can raise COM errors in `try/catch`. Older MSHTML hosts may lack the **global `JSON` object**. Use a compatible JSON parser for strings returned by the API. Never pass book XML or arbitrary external data to `eval`.
 
-## Contents: all 104 methods
+## Contents: all 121 methods
 
 The method links use stable anchors that remain valid when headings change.
 
@@ -4559,6 +4999,24 @@ The method links use stable anchors that remain valid when headings change.
 - [`SaveDocumentCopy`](#en-api-savedocumentcopy)
 - [`SerializeCurrentDocument`](#en-api-serializecurrentdocument)
 - [`SaveSerializedDocumentCopy`](#en-api-saveserializeddocumentcopy)
+
+- [`OpenDocument`](#en-api-opendocument)
+- [`CloseCurrentDocument`](#en-api-closecurrentdocument)
+- [`NewDocument`](#en-api-newdocument)
+- [`IsDocumentOpen`](#en-api-isdocumentopen)
+- [`ExitApplication`](#en-api-exitapplication)
+- [`GetXML`](#en-api-getxml)
+- [`GetXMLDocument`](#en-api-getxmldocument)
+- [`SetXML`](#en-api-setxml)
+- [`SetXMLDocument`](#en-api-setxmldocument)
+- [`ValidateXML`](#en-api-validatexml)
+- [`ValidateXMLDocument`](#en-api-validatexmldocument)
+- [`ValidateDocument`](#en-api-validatedocument)
+- [`SaveDocument`](#en-api-savedocument)
+- [`SaveDocumentAs`](#en-api-savedocumentas)
+- [`GetDocumentEncoding`](#en-api-getdocumentencoding)
+- [`SetDocumentEncoding`](#en-api-setdocumentencoding)
+- [`RunDocumentScript`](#en-api-rundocumentscript)
 
 ### Selection and bookmarks
 
@@ -4667,7 +5125,7 @@ The method links use stable anchors that remain valid when headings change.
 
 ## General rules and compatibility
 
-- The public DISPIDs occupy **1–35** and **100–168**. There are no methods in the **36–99** range.
+- The public DISPIDs occupy **1–35** and **100–185**. There are no methods in the **36–99** range.
 - The extended dispatcher resolves method names case-insensitively through `IDispatch`. Pass arguments by position. Named COM arguments are unsupported.
 - COM `BSTR` values become JScript strings and `BOOL` values become `true` or `false`. Use syntax supported by Microsoft JScript. The examples use `var`, `try/finally`, and ordinary functions so they work without modern JavaScript syntax such as `let`, `const`, or arrow functions.
 - Popup menus take **screen coordinates** `x` and `y` in pixels.
@@ -4691,6 +5149,7 @@ Classic set is tested against [IDL FBE 2.7.9](https://github.com/sklart/fictionb
 | **1.3.0**, **147–152** | Attachment information, free ID, addition/replace/deletion with undo and safe export. |
 | **1.4.0**, **153–163** | Advanced dialogs, text/HTML clipboard and current script status stack. |
 | **1.5.0**, **164–168** | Saving current book, Save As, independent copies and serialization without changing the document. |
+| **1.6.0**, **169–185** | Document lifecycle, XML DOM and save encoding. |
 
 > `GetProgramVersion()` reports the application version; `GetScriptingApiVersion()` — **API version**. Checking only the application number is insufficient.
 
@@ -4712,7 +5171,7 @@ DISPID **100** · FBE Next API 1.0.0.
 
 Takes no parameters.
 
-**Return value:** String, in the current implementation — `"1.5.0"`.
+**Return value:** String, in the current implementation — `"1.6.0"`.
 
 **Behavior, limitations and errors:** Older editors may lack this method. Use `try/catch` when you need to support them.
 
@@ -4726,7 +5185,7 @@ function Run() {
 }
 ```
 
-**Expected result:** The message box shows **“API скриптов: 1.5.0”** (Script API 1.5.0). The number identifies the scripting API.
+**Expected result:** The message box shows **“API скриптов: 1.6.0”** (Script API 1.6.0). The number identifies the scripting API.
 
 <a id="en-api-hasscriptingmethod"></a>
 
@@ -4757,7 +5216,7 @@ function Run() {
 }
 ```
 
-**Expected result:** Both availability checks report `true` on API 1.5.0. The sample checks for the two methods without calling either of them.
+**Expected result:** Both availability checks report `true` on API 1.6.0. The sample checks for the two methods without calling either of them.
 
 <a id="en-api-getscriptingcapabilities"></a>
 
@@ -4773,7 +5232,7 @@ Takes no parameters.
 
 **Return value:** JSON-string with `schemaVersion`, `apiVersion` and `capabilities`.
 
-**Behavior, limitations and errors:** In version 1.5.0, the keys available are: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`. Unknown key should not be considered as confirmation of the capability.
+**Behavior, limitations and errors:** In version 1.6.0, the keys available are: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`, `documentLifecycle`, `documentXml`, `documentEncoding`, `documentController`. Unknown key should not be considered as confirmation of the capability.
 
 **Example and result**
 
@@ -4785,7 +5244,7 @@ function Run() {
 }
 ```
 
-**Expected result:** The JSON includes `"apiVersion":"1.5.0"` and a `"capabilities"` object, including `"selection":true`, `"progress":true`, and `"scriptingErrors":true`. The current response also covers binary editing, extended dialogs, the clipboard, status stacking, and saving. Later versions may add keys.
+**Expected result:** The JSON includes `"apiVersion":"1.6.0"` and a `"capabilities"` object, including `"selection":true`, `"progress":true`, and `"scriptingErrors":true`. The current response also covers binary editing, extended dialogs, the clipboard, status stacking, and saving. Later versions may add keys.
 
 <a id="en-api-getcurrentscriptpath"></a>
 
@@ -7586,7 +8045,7 @@ Takes no parameters.
 
 **Return value:** JSON-string `{"schemaVersion":1,"hasError":false}` or description `method`, `hresult`, `code`, `message`.
 
-**Behavior, limitations and errors:** Tracks errors HRESULT methods DISPID 100–168 and technical failures `ValidateCurrentDocument`. Older methods DISPID 1–35 and regular returns `false` are not automatically logged here. Successful calls do not clear the error.
+**Behavior, limitations and errors:** Tracks errors HRESULT methods DISPID 100–185 and technical failures `ValidateCurrentDocument`. Expected API 1.6.0 failures are recorded when returning `false` or `null`. Methods with DISPID 1–35 and ordinary Boolean results are excluded. Successful calls do not clear the error.
 
 **Example and result**
 
@@ -7686,7 +8145,7 @@ For invalid XML, `status` is still `ok` and `valid` is `false`. The built-in val
 
 `LogMessage` accepts levels `debug`, `info`, `warning`, `error`. Limits are **32 events in 1000 ms on the UI thread** and **256 events** on the context. When tracing is disabled or the limit is exceeded, it returns `false`. For privacy, arbitrary text recordings are not saved as-is: logs store structured information rather than book contents, script paths, or personal data.
 
-`GetLastScriptingError` tracks errors HRESULT **new** methods (DISPID 100–168) in the current context, but does not generalize returns `false` or old interface errors. Example state:
+`GetLastScriptingError` tracks errors HRESULT **new** methods (DISPID 100–185) in the current context, but does not generalize returns `false` or old interface errors. Example state:
 
 ```json
 {"schemaVersion":1,"hasError":true,"method":"WriteTextFileEx","hresult":"0x80070005","code":"access-denied","message":"Отказано в доступе"}
@@ -7712,7 +8171,7 @@ Input files are read without conversion, with prohibition of changing/deleting d
 
 ### Compatibility with original COM contract
 
-Original `IExternalHelper` saves IID, types, order vtable and DISPID **1–35**; API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0 methods are available through additive `IDispatch` with DISPID **100–168**. Old typelib does not declare new functions, so for calls from scripts should be addressed through dynamic `window.external`, not expecting them in previous statically typed interface. Calls with wrong number or types of parameters are rejected through COM-errors (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), out of context — where applicable — `E_UNEXPECTED`.
+Original `IExternalHelper` saves IID, types, order vtable and DISPID **1–35**; API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 methods are available through additive `IDispatch` with DISPID **100–185**. Old typelib does not declare new functions, so for calls from scripts should be addressed through dynamic `window.external`, not expecting them in previous statically typed interface. Calls with wrong number or types of parameters are rejected through COM-errors (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), out of context — where applicable — `E_UNEXPECTED`.
 
 [`src/contracts/fbe.idl`](../src/contracts/fbe.idl), [`src/fbe/ExternalHelper.cpp`](../src/fbe/ExternalHelper.cpp), [`src/fbe/scripts/ScriptingApi.inl`](../src/fbe/scripts/ScriptingApi.inl), [`src/fbe/scripts/ScriptingStage2.inl`](../src/fbe/scripts/ScriptingStage2.inl) and [`src/fbe/scripts/ScriptingDiagnostics.inl`](../src/fbe/scripts/ScriptingDiagnostics.inl), [`src/fbe/scripts/ScriptingBinary.inl`](../src/fbe/scripts/ScriptingBinary.inl), [`src/fbe/scripts/ScriptBinaryDocument.h`](../src/fbe/scripts/ScriptBinaryDocument.h) and [`src/fbe/scripts/ScriptBinaryEdit.h`](../src/fbe/scripts/ScriptBinaryEdit.h) are compatible with the original COM contract.
 
@@ -8097,6 +8556,427 @@ function Run() {
 ```
 
 **Expected result:** The temporary message disappears; parent script messages and the default state are preserved.
+
+## Document lifecycle, XML and encoding in API 1.6.0
+
+Save the controller as UTF-8 with a `.batch.js` suffix in the Scripts folder and run it from the Scripts menu. The controller's `Run()`, variables and loops live in a separate JScript engine. `window.external` stays stable. `window.document` returns the current book's DOM or `null` when no book is open. Fetch it again after switching books. `RunDocumentScript` runs ordinary scripts in the current book's MSHTML with the usual globals and dialogs.
+
+The lifecycle modes are `abort` (default), `save`, `discard` and `prompt`. With unsaved edits, `save` requires an assigned path, `discard` proceeds without saving, `prompt` displays the standard dialog, and `abort` rejects the operation. Open document transactions or Undo groups block the transition. Expected failures return `false` or `null` for getters. Use `GetLastScriptingError()` for error codes and `GetLastSourceDiagnostic()` for available XML information and positions. Invalid argument counts or types raise COM errors.
+
+The XML and validation names, plus `SaveDocument` and `SaveDocumentAs`, match names from FBE 2.8.6. Use the Next signatures below. In Next, `SaveDocumentAs` takes a Boolean overwrite flag, XML setters accept an optional Undo label, and `ValidateDocument` returns a Boolean. `SaveDocumentCopy(path, overwrite)` retains its existing Next contract.
+
+The [batch-processing example](examples/batch-processing.batch.js) processes a fixed alphabetical list of books, validates FB2, writes `_DONE` copies, checks SHA-256 with Windows `certutil.exe`, moves the original files and writes a TXT report. The optional `userScripts` array takes absolute paths to ordinary scripts suitable for unattended execution. Start with test copies.
+
+<a id="en-api-opendocument"></a>
+
+### `OpenDocument(path[, mode])`
+
+**Purpose:** Opens FB2, FBD or a ZIP/RAR archive by absolute local or UNC path. Failure leaves the previous book open.
+
+**Signature and parameters:** `window.external.OpenDocument(path[, mode])`.
+
+DISPID **169** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** Run from a `.batch.js` file. For a multi-book archive, `prompt` shows the entry picker. Other modes return `archive-entry-required`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.OpenDocument("D:\\Books\\Пример.fb2");
+}
+```
+
+**Expected result:** Opens FB2, FBD or a ZIP/RAR archive by absolute local or UNC path. Failure leaves the previous book open.
+
+<a id="en-api-closecurrentdocument"></a>
+
+### `CloseCurrentDocument([mode])`
+
+**Purpose:** Closes the book. Calling again with no open book is allowed.
+
+**Signature and parameters:** `window.external.CloseCurrentDocument([mode])`.
+
+DISPID **170** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** Run from a `.batch.js` file.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.CloseCurrentDocument();
+}
+```
+
+**Expected result:** Closes the book. Calling again with no open book is allowed.
+
+<a id="en-api-newdocument"></a>
+
+### `NewDocument([mode])`
+
+**Purpose:** Creates a clean Untitled book from the initial FB2 template with no path.
+
+**Signature and parameters:** `window.external.NewDocument([mode])`.
+
+DISPID **171** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** Run from a `.batch.js` file.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.NewDocument();
+}
+```
+
+**Expected result:** Creates a clean Untitled book from the initial FB2 template with no path.
+
+<a id="en-api-isdocumentopen"></a>
+
+### `IsDocumentOpen()`
+
+**Purpose:** Returns true for an open book, including a clean Untitled.
+
+**Signature and parameters:** `window.external.IsDocumentOpen()`.
+
+DISPID **172** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.IsDocumentOpen();
+}
+```
+
+**Expected result:** Returns true for an open book, including a clean Untitled.
+
+<a id="en-api-exitapplication"></a>
+
+### `ExitApplication([mode])`
+
+**Purpose:** Schedules a normal shutdown. The mode is rechecked after Run exits.
+
+**Signature and parameters:** `window.external.ExitApplication([mode])`.
+
+DISPID **173** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ExitApplication();
+}
+```
+
+**Expected result:** Schedules a normal shutdown. The mode is rechecked after Run exits.
+
+<a id="en-api-getxml"></a>
+
+### `GetXML()`
+
+**Purpose:** Returns complete XML. Source returns the current buffer, including malformed XML.
+
+**Signature and parameters:** `window.external.GetXML()`.
+
+DISPID **174** · FBE Next API 1.6.0.
+
+**Return value:** The described value or `null` on failure.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetXML();
+}
+```
+
+**Expected result:** Returns complete XML. Source returns the current buffer, including malformed XML.
+
+<a id="en-api-getxmldocument"></a>
+
+### `GetXMLDocument()`
+
+**Purpose:** Returns an independent MSXML 6 XML DOM. DTDs and external resources are disabled.
+
+**Signature and parameters:** `window.external.GetXMLDocument()`.
+
+DISPID **175** · FBE Next API 1.6.0.
+
+**Return value:** The described value or `null` on failure.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var xml = window.external.GetXMLDocument();
+    if (!xml) return null;
+    xml.setProperty("SelectionNamespaces", "xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
+    return xml.selectSingleNode("//fb:book-title");
+}
+```
+
+**Expected result:** Returns an independent MSXML 6 XML DOM. DTDs and external resources are disabled.
+
+<a id="en-api-setxml"></a>
+
+### `SetXML(xml[, action])`
+
+**Purpose:** Validates and applies XML to the book. The optional action names the Undo operation.
+
+**Signature and parameters:** `window.external.SetXML(xml[, action])`.
+
+DISPID **176** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SetXML(window.external.GetXML());
+}
+```
+
+**Expected result:** Validates and applies XML to the book. The optional action names the Undo operation.
+
+<a id="en-api-setxmldocument"></a>
+
+### `SetXMLDocument(doc[, action])`
+
+**Purpose:** Applies an MSXML document. Edits to the object take effect in the book on this call.
+
+**Signature and parameters:** `window.external.SetXMLDocument(doc[, action])`.
+
+DISPID **177** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SetXMLDocument(window.external.GetXMLDocument());
+}
+```
+
+**Expected result:** Applies an MSXML document. Edits to the object take effect in the book on this call.
+
+<a id="en-api-validatexml"></a>
+
+### `ValidateXML(xml)`
+
+**Purpose:** Checks an external XML string against the FB2 rules, including when no book is open.
+
+**Signature and parameters:** `window.external.ValidateXML(xml)`.
+
+DISPID **178** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ValidateXML("<wrong/>");
+}
+```
+
+**Expected result:** Checks an external XML string against the FB2 rules, including when no book is open.
+
+<a id="en-api-validatexmldocument"></a>
+
+### `ValidateXMLDocument(doc)`
+
+**Purpose:** Checks an external XML DOM against the FB2 rules, including when no book is open.
+
+**Signature and parameters:** `window.external.ValidateXMLDocument(doc)`.
+
+DISPID **179** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ValidateXMLDocument(window.external.GetXMLDocument());
+}
+```
+
+**Expected result:** Checks an external XML DOM against the FB2 rules, including when no book is open.
+
+<a id="en-api-validatedocument"></a>
+
+### `ValidateDocument()`
+
+**Purpose:** Validates the current book. Use ValidateCurrentDocument for detailed JSON.
+
+**Signature and parameters:** `window.external.ValidateDocument()`.
+
+DISPID **180** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ValidateDocument();
+}
+```
+
+**Expected result:** Validates the current book. Use ValidateCurrentDocument for detailed JSON.
+
+<a id="en-api-savedocument"></a>
+
+### `SaveDocument()`
+
+**Purpose:** Saves through SaveCurrentDocument. Untitled requires SaveDocumentAs.
+
+**Signature and parameters:** `window.external.SaveDocument()`.
+
+DISPID **181** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SaveDocument();
+}
+```
+
+**Expected result:** Saves through SaveCurrentDocument. Untitled requires SaveDocumentAs.
+
+<a id="en-api-savedocumentas"></a>
+
+### `SaveDocumentAs(path[, overwrite])`
+
+**Purpose:** Saves through SaveCurrentDocumentAs. The overwrite flag defaults to false.
+
+**Signature and parameters:** `window.external.SaveDocumentAs(path[, overwrite])`.
+
+DISPID **182** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SaveDocumentAs("D:\\Books\\Новая книга.fb2");
+}
+```
+
+**Expected result:** Saves through SaveCurrentDocumentAs. The overwrite flag defaults to false.
+
+<a id="en-api-getdocumentencoding"></a>
+
+### `GetDocumentEncoding()`
+
+**Purpose:** Returns the save encoding. In Source, the XML declaration takes precedence.
+
+**Signature and parameters:** `window.external.GetDocumentEncoding()`.
+
+DISPID **183** · FBE Next API 1.6.0.
+
+**Return value:** The described value or `null` on failure.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentEncoding();
+}
+```
+
+**Expected result:** Returns the save encoding. In Source, the XML declaration takes precedence.
+
+<a id="en-api-setdocumentencoding"></a>
+
+### `SetDocumentEncoding(encoding)`
+
+**Purpose:** Sets the save encoding after checking whether the book can be saved without losing text.
+
+**Signature and parameters:** `window.external.SetDocumentEncoding(encoding)`.
+
+DISPID **184** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SetDocumentEncoding("windows-1251");
+}
+```
+
+**Expected result:** Sets the save encoding after checking whether the book can be saved without losing text.
+
+<a id="en-api-rundocumentscript"></a>
+
+### `RunDocumentScript(path)`
+
+**Purpose:** Runs an ordinary .js by absolute path in the current book's MSHTML.
+
+**Signature and parameters:** `window.external.RunDocumentScript(path)`.
+
+DISPID **185** · FBE Next API 1.6.0.
+
+**Return value:** Boolean.
+
+**Behavior, limitations and errors:** Run from a `.batch.js` file.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.RunDocumentScript("D:\\Scripts\\Правка.js");
+}
+```
+
+**Expected result:** Runs an ordinary .js by absolute path in the current book's MSHTML.
 
 ## Saving and serialization in API 1.5.0
 
@@ -8886,13 +9766,13 @@ function Run() {
 
 # Довідник API користувацьких скриптів
 
-API 1.5.0 доступний через `window.external` у Microsoft JScript/MSHTML. Він містить 104 публічні імена: 25 із класичного FBE 2.7.9, 10 додаткових у типізованому COM-інтерфейсі FBE Next і 69 в розширеному диспетчері.
+API 1.6.0 доступний через `window.external` у Microsoft JScript/MSHTML. Він містить 121 публічні імена: 25 із класичного FBE 2.7.9, 10 додаткових у типізованому COM-інтерфейсі FBE Next і 86 в розширеному диспетчері.
 
 Перед викликом розширення перевірте `HasScriptingMethod(name)`. Аргументи передаються за позицією. Кожний приклад із `function Run()` зберігайте в окремому файлі JS.
 
 ## Версія API та середовище скрипту
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Повертає версію API сценаріїв у вигляді рядка, в даний час `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Повертає версію API сценаріїв у вигляді рядка, в даний час `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Приймає ім’я публічного методу як рядок. Повертає `true`, якщо поточний редактор підтримує цей метод, або `false`.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Повертає JSON з `schemaVersion`, `apiVersion` і доступними знаменами можливостей.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Повертає абсолютний шлях активного сценарію, або порожній ряд за межами контексту сценарію.
@@ -9036,19 +9916,39 @@ API 1.5.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Повертає JSON з `schemaVersion` і `hasError`, плюс `method`, `hresult`, `code` і `message`, коли була зареєстрована помилка. Різні результати `false` не встановлюють його.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Вичищує останню помилку API поточного сценарію і повертає `true`.
 
+## API 1.6.0 · Автоматизація документів
+
+- [`OpenDocument`](#api-opendocument) — Синхронно відкриває книгу FB2 або FBD.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Закриває поточну книгу.
+- [`NewDocument`](#api-newdocument) — Створює чистий документ за початковим шаблоном FB2.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Перевіряє, чи відкрито книгу.
+- [`ExitApplication`](#api-exitapplication) — Планує штатне завершення роботи редактора.
+- [`GetXML`](#api-getxml) — Повертає повний поточний XML.
+- [`GetXMLDocument`](#api-getxmldocument) — Повертає незалежний XML DOM MSXML 6.
+- [`SetXML`](#api-setxml) — Застосовує XML-рядок до поточної книги.
+- [`SetXMLDocument`](#api-setxmldocument) — Застосовує XML DOM до поточної книги.
+- [`ValidateXML`](#api-validatexml) — Перевіряє XML-рядок за правилами FB2.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Перевіряє XML DOM за правилами FB2.
+- [`ValidateDocument`](#api-validatedocument) — Перевіряє поточну книгу.
+- [`SaveDocument`](#api-savedocument) — Зберігає поточну книгу.
+- [`SaveDocumentAs`](#api-savedocumentas) — Зберігає книгу за новим шляхом.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Повертає кодування збереження.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Установлює кодування збереження.
+- [`RunDocumentScript`](#api-rundocumentscript) — Запускає звичайний скрипт для поточної книги.
+
 <!-- scripting-api-de-DE -->
 
 <a id="reference-de-de"></a>
 
 # API-Referenz für Benutzerskripte
 
-API 1.5.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es gibt 104 öffentliche Namen: 25 aus dem klassischen FBE 2.7.9, 10 zusätzliche im typisierten COM-Interface von FBE Next und 69 im erweiterten Dispatcher.
+API 1.6.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es gibt 121 öffentliche Namen: 25 aus dem klassischen FBE 2.7.9, 10 zusätzliche im typisierten COM-Interface von FBE Next und 86 im erweiterten Dispatcher.
 
 Prüfen Sie vor einem Erweiterungsaufruf `HasScriptingMethod(name)`. Die Argumente werden nach Position übergeben. Jedes Beispiel mit `function Run()` gehört in eine eigene JS-Datei.
 
 ## API-Version und Skriptumgebung
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Gibt die Scripting API-Version als String zurück, derzeit `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Gibt die Scripting API-Version als String zurück, derzeit `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Erwartet den Namen einer öffentlichen Methode als Zeichenfolge. Gibt `true` zurück, wenn der aktuelle Editor die Methode unterstützt, sonst `false`.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Gibt JSON mit `schemaVersion`, `apiVersion` und den verfügbaren Fähigkeitsflaggen zurück.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Gibt den absoluten Pfad des aktiven Schreibens oder eine leere Zeichenfolge außerhalb eines Schreibkontekts zurück.
@@ -9192,19 +10092,39 @@ Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. D
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Gibt JSON mit `schemaVersion` und `hasError`, plus `method`, `hresult`, `code` und `message` zurück, wenn ein Fehler aufgezeichnet wurde. Die gewöhnlichen `false`-Ergebnisse geben es nicht an.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Es löscht den letzten API-Fehler des aktuellen Skripts und gibt `true` zurück.
 
+## API 1.6.0 · Dokumentautomatisierung
+
+- [`OpenDocument`](#api-opendocument) — Öffnet ein FB2- oder FBD-Buch synchron.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Schließt das aktuelle Buch.
+- [`NewDocument`](#api-newdocument) — Erstellt ein leeres Buch mit der FB2-Vorlage.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Prüft, ob ein Buch geöffnet ist.
+- [`ExitApplication`](#api-exitapplication) — Plant das reguläre Beenden des Editors.
+- [`GetXML`](#api-getxml) — Gibt das vollständige aktuelle XML zurück.
+- [`GetXMLDocument`](#api-getxmldocument) — Gibt ein unabhängiges XML-DOM von MSXML 6 zurück.
+- [`SetXML`](#api-setxml) — Übernimmt eine XML-Zeichenfolge in das aktuelle Buch.
+- [`SetXMLDocument`](#api-setxmldocument) — Übernimmt ein XML-DOM in das aktuelle Buch.
+- [`ValidateXML`](#api-validatexml) — Prüft eine XML-Zeichenfolge nach den FB2-Regeln.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Prüft ein XML-DOM nach den FB2-Regeln.
+- [`ValidateDocument`](#api-validatedocument) — Prüft das aktuelle Buch.
+- [`SaveDocument`](#api-savedocument) — Speichert das aktuelle Buch.
+- [`SaveDocumentAs`](#api-savedocumentas) — Speichert das Buch unter einem neuen Pfad.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Gibt die Kodierung für das Speichern zurück.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Legt die Kodierung für das Speichern fest.
+- [`RunDocumentScript`](#api-rundocumentscript) — Führt ein reguläres Skript für das aktuelle Buch aus.
+
 <!-- scripting-api-fr-FR -->
 
 <a id="reference-fr-fr"></a>
 
 # Référence de l’API des scripts utilisateur
 
-L’API 1.5.0 est accessible via `window.external` dans Microsoft JScript/MSHTML. Elle expose 104 noms publics : 25 du FBE classique 2.7.9, 10 ajouts dans l’interface COM typée de FBE Next et 69 dans son répartiteur étendu.
+L’API 1.6.0 est accessible via `window.external` dans Microsoft JScript/MSHTML. Elle expose 121 noms publics : 25 du FBE classique 2.7.9, 10 ajouts dans l’interface COM typée de FBE Next et 86 dans son répartiteur étendu.
 
 Avant un appel à une extension, vérifiez `HasScriptingMethod(name)`. Les arguments sont positionnels. Enregistrez chaque exemple contenant `function Run()` dans un fichier JS séparé.
 
 ## Version de l’API et environnement du script
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Retourne la version d'API de script en tant que chaîne, actuellement `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Retourne la version d'API de script en tant que chaîne, actuellement `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Attend le nom d’une méthode publique comme chaîne. Renvoie `true` si l’éditeur prend cette méthode en charge, sinon `false`.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Retourne JSON avec `schemaVersion`, `apiVersion` et les drapeaux de capacité disponibles.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Retourne le chemin absolu du script actif, ou une chaîne vide en dehors d'un contexte script.
@@ -9348,19 +10268,39 @@ Les fichiers texte acceptent `utf-8`, `utf-8-bom`, `utf-16le` et `windows-1251`.
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Retour JSON avec `schemaVersion` et `hasError`, plus `method`, `hresult`, `code` et `message` quand une erreur a été enregistrée. Les résultats ordinaires de `false` ne le définissent pas.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Efface la dernière erreur API du script actuel et renvoie `true`.
 
+## API 1.6.0 · Automatisation des documents
+
+- [`OpenDocument`](#api-opendocument) — Ouvre un livre FB2 ou FBD de façon synchrone.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Ferme le livre courant.
+- [`NewDocument`](#api-newdocument) — Crée un livre vierge à partir du modèle FB2 initial.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Indique si un livre est ouvert.
+- [`ExitApplication`](#api-exitapplication) — Planifie la fermeture normale de l’éditeur.
+- [`GetXML`](#api-getxml) — Renvoie le XML courant complet.
+- [`GetXMLDocument`](#api-getxmldocument) — Renvoie un DOM XML MSXML 6 indépendant.
+- [`SetXML`](#api-setxml) — Applique une chaîne XML au livre courant.
+- [`SetXMLDocument`](#api-setxmldocument) — Applique un DOM XML au livre courant.
+- [`ValidateXML`](#api-validatexml) — Valide une chaîne XML selon les règles FB2.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Valide un DOM XML selon les règles FB2.
+- [`ValidateDocument`](#api-validatedocument) — Valide le livre courant.
+- [`SaveDocument`](#api-savedocument) — Enregistre le livre courant.
+- [`SaveDocumentAs`](#api-savedocumentas) — Enregistre le livre à un nouvel emplacement.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Renvoie l’encodage d’enregistrement.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Définit l’encodage d’enregistrement.
+- [`RunDocumentScript`](#api-rundocumentscript) — Exécute un script ordinaire sur le livre courant.
+
 <!-- scripting-api-es-ES -->
 
 <a id="reference-es-es"></a>
 
 # Referencia de la API de scripts de usuario
 
-La API 1.5.0 está disponible como `window.external` en Microsoft JScript/MSHTML. Ofrece 104 nombres públicos: 25 de FBE clásico 2.7.9, 10 añadidos a la interfaz COM tipada de FBE Next y 69 en el despachador ampliado.
+La API 1.6.0 está disponible como `window.external` en Microsoft JScript/MSHTML. Ofrece 121 nombres públicos: 25 de FBE clásico 2.7.9, 10 añadidos a la interfaz COM tipada de FBE Next y 86 en el despachador ampliado.
 
 Antes de llamar a una extensión, comprueba `HasScriptingMethod(name)`. Los argumentos son posicionales. Guarda cada ejemplo con `function Run()` en un archivo JS independiente.
 
 ## Versión de la API y entorno del script
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Retorna la versión de la API de scripting como una cadena, actualmente `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Retorna la versión de la API de scripting como una cadena, actualmente `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Recibe el nombre de un método público como cadena. Devuelve `true` si el editor ofrece el método, o `false` en caso contrario.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Retorna JSON con `schemaVersion`, `apiVersion` y las banderas de capacidad disponibles.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Retorna el camino absoluto del script activo, o una cadena vacía fuera de un contexto de script.
@@ -9504,19 +10444,39 @@ Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`.
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Retorna JSON con `schemaVersion` y `hasError`, más `method`, `hresult`, `code` y `message` cuando se registró un error. Los resultados normales de `false` no lo establecen.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Elimina el último error de API del script actual y devuelve `true`.
 
+## API 1.6.0 · Automatización de documentos
+
+- [`OpenDocument`](#api-opendocument) — Abre de forma síncrona un libro FB2 o FBD.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Cierra el libro actual.
+- [`NewDocument`](#api-newdocument) — Crea un libro vacío a partir de la plantilla FB2 inicial.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Indica si hay un libro abierto.
+- [`ExitApplication`](#api-exitapplication) — Programa el cierre normal del editor.
+- [`GetXML`](#api-getxml) — Devuelve el XML completo actual.
+- [`GetXMLDocument`](#api-getxmldocument) — Devuelve un DOM XML independiente de MSXML 6.
+- [`SetXML`](#api-setxml) — Aplica una cadena XML al libro actual.
+- [`SetXMLDocument`](#api-setxmldocument) — Aplica un DOM XML al libro actual.
+- [`ValidateXML`](#api-validatexml) — Valida una cadena XML según las reglas de FB2.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Valida un DOM XML según las reglas de FB2.
+- [`ValidateDocument`](#api-validatedocument) — Valida el libro actual.
+- [`SaveDocument`](#api-savedocument) — Guarda el libro actual.
+- [`SaveDocumentAs`](#api-savedocumentas) — Guarda el libro en una ruta nueva.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Devuelve la codificación de guardado.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Establece la codificación de guardado.
+- [`RunDocumentScript`](#api-rundocumentscript) — Ejecuta un script ordinario sobre el libro actual.
+
 <!-- scripting-api-it-IT -->
 
 <a id="reference-it-it"></a>
 
 # Riferimento API degli script utente
 
-L’API 1.5.0 è disponibile come `window.external` in Microsoft JScript/MSHTML. Espone 104 nomi pubblici: 25 del FBE classico 2.7.9, 10 aggiunti all’interfaccia COM tipizzata di FBE Next e 69 nel dispatcher esteso.
+L’API 1.6.0 è disponibile come `window.external` in Microsoft JScript/MSHTML. Espone 121 nomi pubblici: 25 del FBE classico 2.7.9, 10 aggiunti all’interfaccia COM tipizzata di FBE Next e 86 nel dispatcher esteso.
 
 Prima di chiamare un’estensione, verifica `HasScriptingMethod(name)`. Gli argomenti sono posizionali. Salva ogni esempio con `function Run()` in un file JS separato.
 
 ## Versione dell’API e ambiente dello script
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Ritorna la versione di scripting API come string, attualmente `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Ritorna la versione di scripting API come string, attualmente `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Richiede il nome di un metodo pubblico come stringa. Restituisce `true` se l’editor supporta il metodo, altrimenti `false`.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Ritorna JSON con `schemaVersion`, `apiVersion` e le bandiere di capacità disponibili.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Ritorna il percorso assoluto della script attiva, o una stringa vuota al di fuori di un contesto di script.
@@ -9660,19 +10620,39 @@ I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Ritorna JSON con `schemaVersion` e `hasError`, più `method`, `hresult`, `code` e `message` quando viene registrato un errore. I risultati ordinari di `false` non lo definiscono.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Elimina l'ultimo errore API dello script corrente e restituisce `true`.
 
+## API 1.6.0 · Automazione dei documenti
+
+- [`OpenDocument`](#api-opendocument) — Apre in modo sincrono un libro FB2 o FBD.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Chiude il libro corrente.
+- [`NewDocument`](#api-newdocument) — Crea un libro vuoto dal modello FB2 iniziale.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Indica se è aperto un libro.
+- [`ExitApplication`](#api-exitapplication) — Pianifica la chiusura normale dell’editor.
+- [`GetXML`](#api-getxml) — Restituisce l’XML corrente completo.
+- [`GetXMLDocument`](#api-getxmldocument) — Restituisce un DOM XML MSXML 6 indipendente.
+- [`SetXML`](#api-setxml) — Applica una stringa XML al libro corrente.
+- [`SetXMLDocument`](#api-setxmldocument) — Applica un DOM XML al libro corrente.
+- [`ValidateXML`](#api-validatexml) — Convalida una stringa XML secondo le regole FB2.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Convalida un DOM XML secondo le regole FB2.
+- [`ValidateDocument`](#api-validatedocument) — Convalida il libro corrente.
+- [`SaveDocument`](#api-savedocument) — Salva il libro corrente.
+- [`SaveDocumentAs`](#api-savedocumentas) — Salva il libro in un nuovo percorso.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Restituisce la codifica di salvataggio.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Imposta la codifica di salvataggio.
+- [`RunDocumentScript`](#api-rundocumentscript) — Esegue uno script ordinario sul libro corrente.
+
 <!-- scripting-api-pl-PL -->
 
 <a id="reference-pl-pl"></a>
 
 # Dokumentacja API skryptów użytkownika
 
-API 1.5.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obejmuje 104 nazwy publiczne: 25 z klasycznego FBE 2.7.9, 10 dodanych do typowanego interfejsu COM FBE Next oraz 69 w rozszerzonym mechanizmie wywołań.
+API 1.6.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obejmuje 121 nazwy publiczne: 25 z klasycznego FBE 2.7.9, 10 dodanych do typowanego interfejsu COM FBE Next oraz 86 w rozszerzonym mechanizmie wywołań.
 
 Przed wywołaniem rozszerzenia sprawdź `HasScriptingMethod(name)`. Argumenty są pozycyjne. Każdy przykład z `function Run()` zapisz w osobnym pliku JS.
 
 ## Wersja API i środowisko skryptu
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Wraca wersję API skryptów jako ciąg, obecnie `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Wraca wersję API skryptów jako ciąg, obecnie `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Przyjmuje nazwę publicznej metody jako ciąg znaków. Zwraca `true`, jeśli edytor udostępnia metodę, w przeciwnym razie `false`.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Zwraca JSON z `schemaVersion`, `apiVersion` i dostępnymi flagami zdolności.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Wraca absolutną ścieżkę aktywnego skryptu lub pusty ciąg poza kontekstem skryptu.
@@ -9816,19 +10796,39 @@ Pliki tekstowe obsługują `utf-8`, `utf-8-bom`, `utf-16le` i `windows-1251`. Li
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Wraca JSON z `schemaVersion` i `hasError`, plus `method`, `hresult`, `code` i `message`, gdy został zarejestrowany błąd. Zwykłe wyniki `false` nie określają go.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Wyczyszcza ostatni błąd API bieżącego skryptu i zwraca `true`.
 
+## API 1.6.0 · Automatyzacja dokumentów
+
+- [`OpenDocument`](#api-opendocument) — Otwiera synchronicznie książkę FB2 lub FBD.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Zamyka bieżącą książkę.
+- [`NewDocument`](#api-newdocument) — Tworzy pustą książkę z początkowego szablonu FB2.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Sprawdza, czy książka jest otwarta.
+- [`ExitApplication`](#api-exitapplication) — Planuje standardowe zamknięcie edytora.
+- [`GetXML`](#api-getxml) — Zwraca pełny bieżący XML.
+- [`GetXMLDocument`](#api-getxmldocument) — Zwraca niezależny DOM XML MSXML 6.
+- [`SetXML`](#api-setxml) — Stosuje ciąg XML do bieżącej książki.
+- [`SetXMLDocument`](#api-setxmldocument) — Stosuje DOM XML do bieżącej książki.
+- [`ValidateXML`](#api-validatexml) — Sprawdza ciąg XML zgodnie z regułami FB2.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Sprawdza DOM XML zgodnie z regułami FB2.
+- [`ValidateDocument`](#api-validatedocument) — Sprawdza poprawność bieżącej książki.
+- [`SaveDocument`](#api-savedocument) — Zapisuje bieżącą książkę.
+- [`SaveDocumentAs`](#api-savedocumentas) — Zapisuje książkę pod nową ścieżką.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Zwraca kodowanie zapisu.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Ustawia kodowanie zapisu.
+- [`RunDocumentScript`](#api-rundocumentscript) — Uruchamia zwykły skrypt dla bieżącej książki.
+
 <!-- scripting-api-pt-PT -->
 
 <a id="reference-pt-pt"></a>
 
 # Referência da API de scripts de utilizador
 
-A API 1.5.0 está disponível como `window.external` no Microsoft JScript/MSHTML. Inclui 104 nomes públicos: 25 do FBE clássico 2.7.9, 10 adicionados à interface COM tipada do FBE Next e 69 no despachante alargado.
+A API 1.6.0 está disponível como `window.external` no Microsoft JScript/MSHTML. Inclui 121 nomes públicos: 25 do FBE clássico 2.7.9, 10 adicionados à interface COM tipada do FBE Next e 86 no despachante alargado.
 
 Antes de chamar uma extensão, verifique `HasScriptingMethod(name)`. Os argumentos são posicionais. Guarde cada exemplo com `function Run()` num ficheiro JS separado.
 
 ## Versão da API e ambiente do script
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Devolve a versão da API de scripting como uma cadeia, atualmente `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Devolve a versão da API de scripting como uma cadeia, atualmente `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Recebe o nome de um método público em texto. Devolve `true` se o editor disponibilizar o método e `false` caso contrário.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Devolve JSON com `schemaVersion`, `apiVersion` e as bandeiras de capacidade disponíveis.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Devolve o caminho absoluto do script ativo, ou uma cadeia vazia fora de um contexto de script.
@@ -9972,19 +10972,39 @@ Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Devolve JSON com `schemaVersion` e `hasError`, mais `method`, `hresult`, `code` e `message` quando um erro foi registrado. Os resultados normais do `false` não o definem.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Limpa o último erro de API do script atual e devolve `true`.
 
+## API 1.6.0 · Automatização de documentos
+
+- [`OpenDocument`](#api-opendocument) — Abre um livro FB2 ou FBD de forma síncrona.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Fecha o livro atual.
+- [`NewDocument`](#api-newdocument) — Cria um livro vazio a partir do modelo FB2 inicial.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Indica se existe um livro aberto.
+- [`ExitApplication`](#api-exitapplication) — Agenda o encerramento normal do editor.
+- [`GetXML`](#api-getxml) — Devolve o XML atual completo.
+- [`GetXMLDocument`](#api-getxmldocument) — Devolve um DOM XML MSXML 6 independente.
+- [`SetXML`](#api-setxml) — Aplica uma cadeia XML ao livro atual.
+- [`SetXMLDocument`](#api-setxmldocument) — Aplica um DOM XML ao livro atual.
+- [`ValidateXML`](#api-validatexml) — Valida uma cadeia XML segundo as regras FB2.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Valida um DOM XML segundo as regras FB2.
+- [`ValidateDocument`](#api-validatedocument) — Valida o livro atual.
+- [`SaveDocument`](#api-savedocument) — Guarda o livro atual.
+- [`SaveDocumentAs`](#api-savedocumentas) — Guarda o livro num novo caminho.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Devolve a codificação de gravação.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Define a codificação de gravação.
+- [`RunDocumentScript`](#api-rundocumentscript) — Executa um script normal sobre o livro atual.
+
 <!-- scripting-api-nl-NL -->
 
 <a id="reference-nl-nl"></a>
 
 # API-naslag voor gebruikersscripts
 
-API 1.5.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er zijn 104 openbare namen: 25 uit klassieke FBE 2.7.9, 10 toevoegingen in de getypeerde COM-interface van FBE Next en 69 in de uitgebreide dispatcher.
+API 1.6.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er zijn 121 openbare namen: 25 uit klassieke FBE 2.7.9, 10 toevoegingen in de getypeerde COM-interface van FBE Next en 86 in de uitgebreide dispatcher.
 
 Controleer vóór een uitbreidingsaanroep `HasScriptingMethod(name)`. Argumenten worden op volgorde doorgegeven. Sla elk voorbeeld met `function Run()` op in een apart JS-bestand.
 
 ## API-versie en scriptomgeving
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Terugbrengt de scripting API-versie als een string, momenteel `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Terugbrengt de scripting API-versie als een string, momenteel `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Verwacht de naam van een openbare methode als tekenreeks. Geeft `true` terug als de editor de methode ondersteunt, anders `false`.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Returneert JSON met `schemaVersion`, `apiVersion` en de beschikbare capaciteitsvlaggen.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Brengt het absolute pad van het actieve script of een lege string buiten een scriptcontext terug.
@@ -10128,19 +11148,39 @@ Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. 
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Returneert JSON met `schemaVersion` en `hasError`, plus `method`, `hresult`, `code` en `message` wanneer een fout is opgenomen. Gewone `false`-resultaten stellen het niet vast.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Verwijdert de laatste API-fout van het huidige script en geeft `true` terug.
 
+## API 1.6.0 · Documentautomatisering
+
+- [`OpenDocument`](#api-opendocument) — Opent synchroon een FB2- of FBD-boek.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Sluit het huidige boek.
+- [`NewDocument`](#api-newdocument) — Maakt een leeg boek op basis van de FB2-sjabloon.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Geeft aan of een boek open is.
+- [`ExitApplication`](#api-exitapplication) — Plant de normale afsluiting van de editor.
+- [`GetXML`](#api-getxml) — Retourneert de volledige huidige XML.
+- [`GetXMLDocument`](#api-getxmldocument) — Retourneert een onafhankelijk MSXML 6 XML-DOM.
+- [`SetXML`](#api-setxml) — Past een XML-tekenreeks toe op het huidige boek.
+- [`SetXMLDocument`](#api-setxmldocument) — Past een XML-DOM toe op het huidige boek.
+- [`ValidateXML`](#api-validatexml) — Valideert een XML-tekenreeks volgens de FB2-regels.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Valideert een XML-DOM volgens de FB2-regels.
+- [`ValidateDocument`](#api-validatedocument) — Valideert het huidige boek.
+- [`SaveDocument`](#api-savedocument) — Slaat het huidige boek op.
+- [`SaveDocumentAs`](#api-savedocumentas) — Slaat het boek op een nieuw pad op.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Geeft de opslagcodering terug.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Stelt de opslagcodering in.
+- [`RunDocumentScript`](#api-rundocumentscript) — Voert een regulier script uit voor het huidige boek.
+
 <!-- scripting-api-cs-CZ -->
 
 <a id="reference-cs-cz"></a>
 
 # Příručka API uživatelských skriptů
 
-API 1.5.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabízí 104 veřejných názvů: 25 z klasického FBE 2.7.9, 10 přidaných v typovaném rozhraní COM FBE Next a 69 v rozšířeném dispečeru.
+API 1.6.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabízí 121 veřejných názvů: 25 z klasického FBE 2.7.9, 10 přidaných v typovaném rozhraní COM FBE Next a 86 v rozšířeném dispečeru.
 
 Před voláním rozšíření ověřte `HasScriptingMethod(name)`. Argumenty jsou poziční. Každý příklad s `function Run()` uložte do samostatného souboru JS.
 
 ## Verze API a prostředí skriptu
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Vrátí verzi API skriptování jako řetězec, v současné době `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Vrátí verzi API skriptování jako řetězec, v současné době `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Přijímá název veřejné metody jako řetězec. Vrací `true`, pokud editor metodu podporuje, jinak `false`.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Vrátí JSON s `schemaVersion`, `apiVersion` a dostupnými funkčními vlajkami.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Vrátí absolutní cestu aktivního skripty nebo prázdný řetězec mimo kontext skripty.
@@ -10284,19 +11324,39 @@ Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. L
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Vrátí JSON s `schemaVersion` a `hasError`, plus `method`, `hresult`, `code` a `message`, když byla zaznamenána chyba. Obvyklé výsledky `false` ji nezakládají.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Zbavte se poslední chyby API aktuálního scénáře a vrátíte `true`.
 
+## API 1.6.0 · Automatizace dokumentů
+
+- [`OpenDocument`](#api-opendocument) — Synchronně otevře knihu FB2 nebo FBD.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Zavře aktuální knihu.
+- [`NewDocument`](#api-newdocument) — Vytvoří prázdnou knihu z výchozí šablony FB2.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Zjistí, zda je otevřená kniha.
+- [`ExitApplication`](#api-exitapplication) — Naplánuje řádné ukončení editoru.
+- [`GetXML`](#api-getxml) — Vrátí úplný aktuální XML.
+- [`GetXMLDocument`](#api-getxmldocument) — Vrátí nezávislý XML DOM MSXML 6.
+- [`SetXML`](#api-setxml) — Použije řetězec XML na aktuální knihu.
+- [`SetXMLDocument`](#api-setxmldocument) — Použije XML DOM na aktuální knihu.
+- [`ValidateXML`](#api-validatexml) — Ověří řetězec XML podle pravidel FB2.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Ověří XML DOM podle pravidel FB2.
+- [`ValidateDocument`](#api-validatedocument) — Ověří aktuální knihu.
+- [`SaveDocument`](#api-savedocument) — Uloží aktuální knihu.
+- [`SaveDocumentAs`](#api-savedocumentas) — Uloží knihu do nové cesty.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Vrátí kódování pro uložení.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Nastaví kódování pro uložení.
+- [`RunDocumentScript`](#api-rundocumentscript) — Spustí běžný skript pro aktuální knihu.
+
 <!-- scripting-api-bg-BG -->
 
 <a id="reference-bg-bg"></a>
 
 # Справочник за API на потребителските скриптове
 
-API 1.5.0 е достъпен като `window.external` в Microsoft JScript/MSHTML. Има 104 публични имена: 25 от класическия FBE 2.7.9, 10 добавени в типизирания COM интерфейс на FBE Next и 69 в разширения диспечер.
+API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MSHTML. Има 121 публични имена: 25 от класическия FBE 2.7.9, 10 добавени в типизирания COM интерфейс на FBE Next и 86 в разширения диспечер.
 
 Преди извикване на разширение проверете `HasScriptingMethod(name)`. Аргументите се предават по позиция. Запишете всеки пример с `function Run()` в отделен JS файл.
 
 ## Версия на API и среда на скрипта
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Връща версията на API за скриптиране като низ, понастоящем `"1.5.0"`.
+- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Връща версията на API за скриптиране като низ, понастоящем `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Приема име на публичен метод като низ. Връща `true`, когато редакторът поддържа този метод, или `false`.
 - [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Връща JSON с `schemaVersion`, `apiVersion` и наличните знамена за възможности.
 - [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Връща абсолютния път на активния сценарий или празна верига извън контекста на сценария.
@@ -10439,3 +11499,23 @@ API 1.5.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`LogMessage`](#api-logmessage) — Предай нивото и съобщението като струни. Връща `true`, ако е приет, или `false`, ако записването е изключено или е достигнато ограничението.
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Връща JSON с `schemaVersion` и `hasError`, плюс `method`, `hresult`, `code` и `message`, когато е регистрирана грешка. Обичайните резултати на `false` не го определят.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Изчиства последната грешка в API на текущия скрипт и връща `true`.
+
+## API 1.6.0 · Автоматизация на документи
+
+- [`OpenDocument`](#api-opendocument) — Отваря синхронно книга във формат FB2 или FBD.
+- [`CloseCurrentDocument`](#api-closecurrentdocument) — Затваря текущата книга.
+- [`NewDocument`](#api-newdocument) — Създава празна книга от началния шаблон FB2.
+- [`IsDocumentOpen`](#api-isdocumentopen) — Проверява дали има отворена книга.
+- [`ExitApplication`](#api-exitapplication) — Планира нормално затваряне на редактора.
+- [`GetXML`](#api-getxml) — Връща пълния текущ XML.
+- [`GetXMLDocument`](#api-getxmldocument) — Връща независим XML DOM на MSXML 6.
+- [`SetXML`](#api-setxml) — Прилага XML низ към текущата книга.
+- [`SetXMLDocument`](#api-setxmldocument) — Прилага XML DOM към текущата книга.
+- [`ValidateXML`](#api-validatexml) — Проверява XML низ според правилата на FB2.
+- [`ValidateXMLDocument`](#api-validatexmldocument) — Проверява XML DOM според правилата на FB2.
+- [`ValidateDocument`](#api-validatedocument) — Проверява текущата книга.
+- [`SaveDocument`](#api-savedocument) — Записва текущата книга.
+- [`SaveDocumentAs`](#api-savedocumentas) — Записва книгата на нов път.
+- [`GetDocumentEncoding`](#api-getdocumentencoding) — Връща кодирането за запис.
+- [`SetDocumentEncoding`](#api-setdocumentencoding) — Задава кодирането за запис.
+- [`RunDocumentScript`](#api-rundocumentscript) — Изпълнява обикновен скрипт за текущата книга.

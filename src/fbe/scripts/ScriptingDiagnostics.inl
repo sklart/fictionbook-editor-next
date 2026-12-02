@@ -18,6 +18,14 @@ inline LPCWSTR ApiErrorCode(HRESULT error)
     if (error == DISP_E_MEMBERNOTFOUND) return L"method-not-supported";
     if (error == E_UNEXPECTED) return L"context-unavailable";
     if (error == E_OUTOFMEMORY) return L"out-of-memory";
+    if (error == HRESULT_FROM_WIN32(ERROR_BUSY)) return L"document-busy";
+    if (error == HRESULT_FROM_WIN32(ERROR_REQUEST_ABORTED)) return L"unsaved-changes";
+    if (error == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return L"cancelled";
+    if (error == HRESULT_FROM_WIN32(ERROR_BAD_FORMAT)) return L"xml-invalid";
+    if (error == HRESULT_FROM_WIN32(ERROR_NO_DATA)) return L"no-document";
+    if (error == HRESULT_FROM_WIN32(ERROR_NO_UNICODE_TRANSLATION)) return L"unsupported-or-lossy-encoding";
+    if (error == HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME)) return L"invalid-path";
+    if (error == HRESULT_FROM_WIN32(ERROR_MORE_DATA)) return L"archive-entry-required";
     if (error == HRESULT_FROM_WIN32(ERROR_INVALID_NAME)) return L"save-as-required";
     if (error == HRESULT_FROM_WIN32(ERROR_INVALID_STATE)) return L"source-changes-must-be-applied";
     if (error == HRESULT_FROM_WIN32(ERROR_FILE_INVALID)) return L"document-modified-externally";

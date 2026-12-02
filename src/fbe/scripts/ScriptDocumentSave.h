@@ -69,14 +69,30 @@ inline bool SameFile(const CString& a, const CString& b)
     if (y != INVALID_HANDLE_VALUE) ::CloseHandle(y);
     return same;
 }
-inline std::vector<unsigned char> Bytes(MSXML2::IXMLDOMDocument2Ptr snapshot)
+inline void VerifyEncodedStream(MSXML2::IXMLDOMDocument2Ptr snapshot, IStream* stream)
+{
+    const auto original = FB::Doc::CreateDetachedScriptingXml();
+    const _bstr_t xml = snapshot->xml;
+    if (original->loadXML(xml) != VARIANT_TRUE) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+    const auto encoded = FB::Doc::CreateDetachedScriptingXml();
+    if (encoded->load(_variant_t(static_cast<IUnknown*>(stream))) != VARIANT_TRUE ||
+        _bstr_t(encoded->xml) != _bstr_t(original->xml))
+        CheckError(HRESULT_FROM_WIN32(ERROR_NO_UNICODE_TRANSLATION));
+}
+
+inline std::vector<unsigned char> Bytes(MSXML2::IXMLDOMDocument2Ptr snapshot, bool verifyEncoding = false)
 {
     IStreamPtr stream;CheckError(::CreateStreamOnHGlobal(NULL, TRUE, &stream));
-    CheckError(snapshot->raw_save(_variant_t(static_cast<IUnknown*>(stream))));
+    const HRESULT saved = snapshot->raw_save(_variant_t(static_cast<IUnknown*>(stream)));
+    CheckError(FAILED(saved) && verifyEncoding ? HRESULT_FROM_WIN32(ERROR_NO_UNICODE_TRANSLATION) : saved);
     STATSTG stat = {};CheckError(stream->Stat(&stat, STATFLAG_NONAME));
     if (stat.cbSize.QuadPart < 0 || stat.cbSize.QuadPart > 512LL * 1024 * 1024) CheckError(E_OUTOFMEMORY);
-    std::vector<unsigned char> bytes(static_cast<size_t>(stat.cbSize.QuadPart));
     LARGE_INTEGER zero = {};CheckError(stream->Seek(zero, STREAM_SEEK_SET, NULL));
+    if (verifyEncoding) {
+        VerifyEncodedStream(snapshot, stream);
+        CheckError(stream->Seek(zero, STREAM_SEEK_SET, nullptr));
+    }
+    std::vector<unsigned char> bytes(static_cast<size_t>(stat.cbSize.QuadPart));
     ULONG read = 0;CheckError(stream->Read(bytes.data(), static_cast<ULONG>(bytes.size()), &read));
     if (read != bytes.size()) CheckError(HRESULT_FROM_WIN32(ERROR_READ_FAULT));
     return bytes;
@@ -98,9 +114,19 @@ inline void ValidateBinaries(MSXML2::IXMLDOMDocument2Ptr snapshot)
         if (href.IsEmpty() || href[0] != L'#' || !ids.count(std::wstring(href.Mid(1)))) CheckError(E_INVALIDARG);
     }
 }
-inline void CheckContext(FB::Doc* doc)
+inline void SetSnapshotEncoding(MSXML2::IXMLDOMDocument2Ptr snapshot, const CString& encoding)
 {
-    if (!doc || !CurrentExecutionContext() || HasDocumentUpdates()) CheckError(E_UNEXPECTED);
+    CString declaration = L"version=\"1.0\" encoding=\"" + encoding + L"\"";
+    const auto first = snapshot->firstChild;
+    if (first && first->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION &&
+        !wcscmp(first->nodeName, L"xml")) snapshot->removeChild(first);
+    snapshot->insertBefore(snapshot->createProcessingInstruction(L"xml", _bstr_t(declaration)),
+        _variant_t(static_cast<IDispatch*>(snapshot->firstChild.GetInterfacePtr())));
+}
+
+inline void CheckContext(FB::Doc* doc, bool requireExecutionContext = true)
+{
+    if (!doc || (requireExecutionContext && !CurrentExecutionContext()) || HasDocumentUpdates()) CheckError(E_UNEXPECTED);
     if (doc->IsSerializationUnsafe()) CheckError(E_FAIL);
     CComPtr<IOleUndoManager> manager;IServiceProviderPtr services(doc->m_body.Document());
     CheckError(services->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&manager)));

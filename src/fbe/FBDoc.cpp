@@ -351,6 +351,7 @@ bool Doc::CaptureDescriptionState(CString& state, bool allowLegacy) {
 }
 
 bool Doc::DocChanged() {
+	if (m_script_encoding_override && m_encoding.CompareNoCase(m_saved_script_encoding) != 0) return true;
 	const bool formChanged = m_editor.IsFormChanged();
 	const long currentVersion = m_editor.GetVersionNumber();
 	if (m_hasNewTemplateBaseline && !m_newTemplateEdited && (formChanged || m_body_ver != currentVersion)) {
@@ -377,6 +378,19 @@ bool Doc::DocChanged() {
 		if (!CaptureDescriptionState(current, true) || current != m_scriptSavedDescription) return true;
 	}
 	return m_body_ver != m_editor.GetVersionNumber() || formChanged || !SavedBinaryMatches();
+}
+
+CString Doc::EffectiveSaveEncoding() const
+{
+	return (m_script_encoding_override || _Settings.KeepEncoding()) ? m_encoding : _Settings.GetDefaultEncoding();
+}
+
+void Doc::SetScriptSaveEncoding(const CString& encoding)
+{
+	if (EffectiveSaveEncoding().CompareNoCase(encoding) == 0) return;
+	if (!m_script_encoding_override) m_saved_script_encoding = EffectiveSaveEncoding();
+	m_encoding = encoding;
+	m_script_encoding_override = true;
 }
 
 bool Doc::SavedBinaryMatches()
@@ -428,6 +442,7 @@ void Doc::ProtectSavedBinaries(RecoveryBinarySnapshot& snapshot) {
 }
 
 void Doc::MarkSavePoint() {
+	m_saved_script_encoding = m_encoding;
 	m_hasNewTemplateBaseline = false;
 	m_newTemplateEdited = false;
 	m_newTemplateXml.Empty();
@@ -819,7 +834,7 @@ void Doc::ShowDescription(bool Show)
 	return;
 }
 
-void Doc::RunScript(LPCOLESTR filePath)
+HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure)
 {
     struct LegacyBinaryScope {
         GUID identity;
@@ -899,12 +914,17 @@ void Doc::RunScript(LPCOLESTR filePath)
 		::CloseHandle(scriptFile);
 	}
 	// InvokeN passes arguments in reverse order.
-	CComVariant params[3];
-	params[2] = filePath;
-	params[1] = htmlFolder;
-	params[0] = scriptCharset;
-	if (SUCCEEDED(InvokeFunc(L"apiRunCmd", params, 3, vtResult))) operation.Succeeded();
+	CComVariant params[4];
+	params[3] = filePath;
+	params[2] = htmlFolder;
+	params[1] = scriptCharset;
+	params[0] = reportFailure;
+	HRESULT result = InvokeFunc(L"apiRunCmd", params, 4, vtResult);
+	if (SUCCEEDED(result) && reportFailure && (vtResult.vt != VT_BOOL || vtResult.boolVal != VARIANT_TRUE))
+		result = E_FAIL;
+	if (SUCCEEDED(result)) operation.Succeeded();
 	TraceDocumentEvent(L"D301", L"script execution completed", CString(filePath));
+	return result;
 }
 VARIANT_BOOL Doc::CheckScript(LPCOLESTR filePath)
 {
@@ -1960,16 +1980,21 @@ static void ConfigureFictionBookSaxReader(MSXML2::ISAXXMLReaderPtr reader,
 	reader->putFeature(L"exhaustive-errors", VARIANT_TRUE);
 }
 
-static MSXML2::IXMLDOMDocument2Ptr ParseEditorSource(BSTR text)
+MSXML2::IXMLDOMDocument2Ptr Doc::CreateDetachedScriptingXml(bool freeThreaded)
 {
-	// The SAX content handler alone does not retain comments. Parse the same
-	// validated source into the editable DOM with DTDs and externals disabled.
-	auto document = U::CreateDocument(true);
+	auto document = U::CreateDocument(freeThreaded);
 	document->async = VARIANT_FALSE;
 	document->validateOnParse = VARIANT_FALSE;
 	document->resolveExternals = VARIANT_FALSE;
 	document->preserveWhiteSpace = VARIANT_TRUE;
 	document->setProperty(L"ProhibitDTD", _variant_t(true));
+	return document;
+}
+
+static MSXML2::IXMLDOMDocument2Ptr ParseEditorSource(BSTR text)
+{
+	// The SAX content handler alone does not retain comments.
+	auto document = Doc::CreateDetachedScriptingXml(true);
 	document->loadXML(text);
 	return document;
 }
@@ -2061,6 +2086,17 @@ static bool ReportFbdStructureValidationFailure(HWND frame, const CString& messa
 HRESULT Doc::ValidateForScripting(BSTR sourceOverride, bool& valid, int& line, int& column, CString& message, FictionBookFileType targetType)
 {
 	const auto fileType = targetType == FictionBookFileType::Unknown ? m_file_type : targetType;
+	return ValidateScriptingDocument(this, fileType, sourceOverride, valid, line, column, message);
+}
+
+HRESULT Doc::ValidateScriptingXml(BSTR source, bool& valid, int& line, int& column, CString& message)
+{
+	return ValidateScriptingDocument(nullptr, FictionBookFileType::Fb2, source, valid, line, column, message);
+}
+
+HRESULT Doc::ValidateScriptingDocument(Doc* owner, FictionBookFileType fileType, BSTR sourceOverride,
+	bool& valid, int& line, int& column, CString& message)
+{
 	valid = false; line = column = 0; message.Empty();
 	try {
 		MSXML2::ISAXXMLReaderPtr reader;
@@ -2085,7 +2121,8 @@ HRESULT Doc::ValidateForScripting(BSTR sourceOverride, bool& valid, int& line, i
 				reader->putContentHandler(MSXML2::ISAXContentHandlerPtr(writer));
 			}
 		} else {
-			snapshot = CreateDOMForAnalysis(&message);
+			if (!owner) return E_INVALIDARG;
+			snapshot = owner->CreateDOMForAnalysis(&message);
 			if (!snapshot) return E_FAIL;
 			IStreamPtr stream(snapshot);
 			if (!stream) return E_NOINTERFACE;
@@ -2613,7 +2650,7 @@ bool  Doc::SaveToFile(const CString& filename,bool fValidateOnly,
 	MSXML2::IXMLDOMDocument2Ptr	ndoc;
 	m_save_transaction_active = true;
 	try {
-		ndoc = CreateDOMImp(_Settings.KeepEncoding() ? m_encoding : _Settings.GetDefaultEncoding(), true, targetType,
+		ndoc = CreateDOMImp(EffectiveSaveEncoding(), true, targetType,
             true, false, NULL, true, false,
             contentChangedAfterSerialization ? &serializedBody : NULL,
             contentChangedAfterSerialization ? &serializedDescription : NULL,
@@ -2738,7 +2775,7 @@ forcesave:
 		::MessageBeep(MB_OK);
 	}
 
-	m_encoding = _Settings.KeepEncoding() ? m_encoding : _Settings.GetDefaultEncoding();
+	m_encoding = EffectiveSaveEncoding();
 	StartupTrace::Event(L"document", L"D222", L"book save completed");
   }
   catch (_com_error& e) {
@@ -2777,7 +2814,7 @@ Doc::RecoveryDocumentSnapshot Doc::CaptureRecoveryDocument(FictionBookFileType t
     snapshot.binaryRevision = m_binaryStore.payloads.Revision();
     snapshot.version = m_editor.GetVersionNumber();
     snapshot.document = CreateDOMImp(
-        _Settings.KeepEncoding() ? m_encoding : _Settings.GetDefaultEncoding(), true,
+        EffectiveSaveEncoding(), true,
         targetType, false, true, nullptr, true, true, nullptr, nullptr, nullptr, freeThreaded);
     if (!snapshot.document || m_editor.GetVersionNumber() != snapshot.version)
         _com_issue_error(E_FAIL);
@@ -3070,7 +3107,7 @@ bool Doc::SerializeToMemory(std::vector<unsigned char>& output, FictionBookFileT
 	try
 	{
 		MSXML2::IXMLDOMDocument2Ptr document(CreateDOMImp(
-			_Settings.KeepEncoding() ? m_encoding : _Settings.GetDefaultEncoding(), true, targetType));
+			EffectiveSaveEncoding(), true, targetType));
 		if (targetType == FictionBookFileType::Fbd)
 		{
 			CString structuralError;
@@ -3658,8 +3695,10 @@ bool  Doc::SetXMLAndValidate(HWND sci,bool fValidateOnly,int& errline,int& errco
 	CComVariant		    args[2];
 	args[1]=dom.GetInterfacePtr();
 	args[0] = _Settings.GetInterfaceLanguageName();
-	CheckError(body.InvokeN(L"LoadFromDOM", args, 2));
-	m_editor.Init();
+	CComVariant applied;
+	CheckError(body.InvokeN(L"LoadFromDOM", args, 2, &applied));
+	if (sourceOverride && (applied.vt != VT_BOOL || applied.boolVal != VARIANT_TRUE)) CheckError(E_FAIL);
+	if (!m_editor.Init() && sourceOverride) CheckError(E_FAIL);
     /*TransformXML(LoadXSL(_T("description.xsl")),dom,m_desc);
 
     // wait until it loads

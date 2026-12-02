@@ -35,7 +35,7 @@ function check3d(ok,message){if(!ok)throw new Error(message);}
 function fails3d(fn){var failed=false;try{fn();}catch(e){failed=true;}check3d(failed,"expected failure");}
 function copies3d(){try{
  var copyStep="metadata";
- check3d(ext.GetScriptingApiVersion()==="1.5.0","API version");
+ check3d(ext.GetScriptingApiVersion()==="1.6.0","API version");
  var caps=ext.GetScriptingCapabilities();check3d(caps.indexOf('"documentSave":true')>=0&&caps.indexOf('"documentCopies":true')>=0&&caps.indexOf('"documentSerialization":true')>=0,"capabilities");
  var probe=document.getElementById("probe");if(probe){var range=document.body.createTextRange();range.moveToElementText(probe);range.select();}
  var before=document.body.outerHTML;

@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/docs"))
 from check_scripting_api import expected_methods
-from generate_scripting_api import EDITION, english_edition, generate, methods, validate_navigation
+from generate_scripting_api import BATCH_EXAMPLE, EDITION, english_edition, generate, methods, validate_navigation
 
 
 class ScriptingApiHelpTests(unittest.TestCase):
@@ -45,6 +45,9 @@ class ScriptingApiHelpTests(unittest.TestCase):
             self.assertIn(f"Help\\{file}", manifest)
         self.assertEqual((ROOT / "docs/scripting-api.md").read_bytes(),
                          (self.output / "scripting-api.md").read_bytes())
+        self.assertIn("Help\\" + BATCH_EXAMPLE.replace("/", "\\"), manifest)
+        self.assertEqual((ROOT / "docs" / BATCH_EXAMPLE).read_bytes(),
+                         (self.output / BATCH_EXAMPLE).read_bytes())
 
     def test_missing_and_stale_fail(self):
         generate(self.output, check=True)

@@ -9,7 +9,7 @@ static bool IsArchiveTestScenario(const wchar_t* expected) { wchar_t mode[4] = {
 typedef FbeArchive::ResolvedDocument ResolvedOpenDocument;
 
 bool FbeArchiveUi::ResolveOpenRequest(const CString& storagePath, FbeArchive::ResolvedDocument& resolved,
-	const DocumentLocation* preferredLocation, FbeArchive::Error* failure)
+	const DocumentLocation* preferredLocation, FbeArchive::Error* failure, bool allowPicker)
 {
 	std::vector<FbeArchive::Entry> entries;
 	FbeArchive::Error error;
@@ -32,6 +32,11 @@ bool FbeArchiveUi::ResolveOpenRequest(const CString& storagePath, FbeArchive::Re
 	}
 	if (!hasPreferredLocation && entries.size() > 1)
 	{
+		if (!allowPicker) {
+			error.code = FbeArchive::ErrorCode::EntryAmbiguous;
+			if (failure) *failure = error;
+			return false;
+		}
 		// The native picker remains the production path.  Runtime integration
 		// tests may select an exact internal name without automating a dialog.
 		wchar_t testMode[4] = {}, requestedEntry[MAX_PATH] = {}, requestedOccurrence[16] = {};

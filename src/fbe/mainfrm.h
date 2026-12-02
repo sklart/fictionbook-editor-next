@@ -44,6 +44,7 @@
 #include "source\\SourceViewSession.h"
 #include "scripts\\XmlScriptBackend.h"
 #include "XmlScriptApi.h"
+#include "scripts/DocumentAutomation.h"
 #include "source\\BodySourceSelectionCoordinator.h"
 #include "view\\EditorViewState.h"
 #include "view\\EditorViewTransition.h"
@@ -189,6 +190,15 @@ public:
   FB::Doc		  *m_doc; // currently open document
   DocumentSession m_document_session;
   bool m_document_close_active = false;
+  long m_automation_controller_token = 0;
+  FbeScripts::SaveMode m_script_exit_mode = FbeScripts::SaveMode::None;
+  void RunScriptCommand(const CString& path);
+  void DispatchAutomationRequest(XmlScriptApiRequest& request);
+  HRESULT CheckAutomationTransition();
+  HRESULT ResolveAutomationSaveMode(FbeScripts::SaveMode mode);
+  void ResetSourceForNewDocument();
+  void PresentNewDocument();
+  void PresentScriptClosedDocument();
   bool m_closed_document_ui = false;
   DWORD			  m_last_tree_update;
 	DWORD			  m_last_external_file_check;
@@ -345,7 +355,7 @@ public:
   CString GetOpenFileName();
   CString GetSaveFileName(CString& encoding);
   bool	  SaveToFile(const CString& filename);
-  bool	  DiscardChanges();
+  bool	  DiscardChanges(HRESULT* reason = nullptr);
 
 	FILE_OP_STATUS	  SaveFile(bool askname);
 	void CommitSuccessfulSave();
@@ -1010,9 +1020,9 @@ public:
 	LRESULT OnLastScript(WORD, WORD, HWND, BOOL&)
 	{
 		const ScriptDescriptor* lastScript = m_scripts.LastScript();
-		if(lastScript != NULL && !IsSourceActive())
+		if(lastScript != NULL && (!IsSourceActive() || FbeScripts::IsDocumentController(lastScript->path)))
 		{
-			m_doc->RunScript(lastScript->path);
+			RunScriptCommand(lastScript->path);
 		}
 		return 0;
 	}
@@ -1340,6 +1350,7 @@ public:
 int	StartScript(CMainFrame* mainframe);
 void	StopScript(void);
 HRESULT	ScriptLoad(const wchar_t *filename);
+HRESULT RunDocumentController(CMainFrame& frame, const CString& path);
 HRESULT	ScriptCall(const wchar_t *func,VARIANT *arg, int argnum, VARIANT *ret);
 bool	ScriptFindFunc(const wchar_t *func);
 

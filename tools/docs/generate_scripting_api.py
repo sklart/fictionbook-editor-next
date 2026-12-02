@@ -16,6 +16,7 @@ from doc_links import mask_code, slug
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "docs/scripting-api.md"
+BATCH_EXAMPLE = "examples/batch-processing.batch.js"
 EDITION = re.compile(r"(?m)^<!-- scripting-api-([a-z]{2}-[A-Z]{2}) -->$")
 REPOSITORY = "https://github.com/sklart/fictionbook-editor-next/blob/master/"
 TICK = chr(96)
@@ -40,6 +41,8 @@ INLINE = re.compile(
 
 
 def link_target(target: str) -> str:
+    if target == BATCH_EXAMPLE:
+        return "../" + BATCH_EXAMPLE
     if target.startswith(("#", "https://", "../ru-RU/scripting-api.html#", "../en-US/scripting-api.html#")):
         return target
     from posixpath import normpath
@@ -324,7 +327,7 @@ class Navigation(HTMLParser):
 def validate_navigation(pages: dict[str, str]) -> None:
     from posixpath import dirname, join, normpath
     navigations = {}
-    assets = {"scripting-api.md", "scripting-api.css", "scripting-api.js", "help-common.css"}
+    assets = {"scripting-api.md", "scripting-api.css", "scripting-api.js", "help-common.css", BATCH_EXAMPLE}
     for path, html in pages.items():
         navigation = Navigation()
         navigation.feed(html)
@@ -379,6 +382,7 @@ def generate(output: Path, check: bool) -> None:
     for name in ("scripting-api.css", "scripting-api.js", "help-common.css"):
         expected[name] = (ROOT / "runtime/Help" / name).read_bytes()
     expected["scripting-api.md"] = source
+    expected[BATCH_EXAMPLE] = (SOURCE.parent / BATCH_EXAMPLE).read_bytes()
     for name, data in expected.items():
         path = output / name
         if path.is_file() and path.read_bytes() == data:

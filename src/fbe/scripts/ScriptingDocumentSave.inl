@@ -21,10 +21,12 @@
                     if (method == 165 && current && !options.overwrite) CheckError(HRESULT_FROM_WIN32(ERROR_FILE_EXISTS));
                     if (method == 165 && !current) options.format = DetectFictionBookFileType(path) == FictionBookFileType::Fbd ? L"fbd" : L"fb2";
                 }
+                const bool modifiedSource = IsSourceActive() && m_source.SendMessage(SCI_GETMODIFY);
                 if (method <= 165) {
                     // Compensation of a Source->Body replacement is not yet
                     // guaranteed. Export stays read-only; Save fails before mutation.
-                    if (IsSourceActive() && m_source.SendMessage(SCI_GETMODIFY)) CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+                    if (modifiedSource && (!request->commitModifiedSourceOnSave || m_bad_xml))
+                        CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
                     if (current) {
                         const auto& location = m_document_session.Location();
                         if (!m_doc->m_namevalid || location.storagePath.IsEmpty()) CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_NAME));
@@ -35,7 +37,8 @@
                 const FictionBookFileType target = options.format == L"current" ? m_doc->GetDocumentFileType() :
                     (options.format == L"fb2" ? FictionBookFileType::Fb2 : FictionBookFileType::Fbd);
                 if (!current && method != 167 && DetectFictionBookFileType(path) != target) CheckError(E_INVALIDARG);
-                CString encoding = options.encoding == L"utf-8" ? L"utf-8" : m_doc->m_encoding;
+                CString encoding = options.encoding == L"utf-8" ? L"utf-8" :
+                    (m_doc->HasScriptSaveEncoding() ? m_doc->EffectiveSaveEncoding() : m_doc->m_encoding);
                 CString message;
                 FB::Doc::RecoveryBinarySnapshot binaryBefore;
                 const bool protectBinaries = !IsSourceActive() && (method == 164 || method == 165);
@@ -58,10 +61,7 @@
                 } else snapshot = m_doc->CreateScriptingSnapshot(encoding, message);
                 if (!snapshot) CheckError(E_FAIL);
                 // Only detached XML is changed, including an explicit declaration.
-                const auto first = snapshot->firstChild;
-                if (first && first->nodeType == MSXML2::NODE_PROCESSING_INSTRUCTION && !wcscmp(first->nodeName, L"xml")) snapshot->removeChild(first);
-                const auto declaration = snapshot->createProcessingInstruction(L"xml", _bstr_t(L"version=\"1.0\" encoding=\"" + encoding + L"\""));
-                snapshot->insertBefore(declaration, _variant_t(static_cast<IDispatch*>(snapshot->firstChild.GetInterfacePtr())));
+                FbeScripts::DocumentSave::SetSnapshotEncoding(snapshot, encoding);
                 if (IsSourceActive()) {
                     if (!SourceDocumentTransfer::IsSupportedXmlEncoding(encoding)) CheckError(E_INVALIDARG);
                     // loadXML accepts Unicode text independently of its declared
@@ -80,11 +80,14 @@
                     if (xml.length() > 4U * 1024 * 1024) CheckError(HRESULT_FROM_WIN32(ERROR_BUFFER_OVERFLOW));
                     request->returnValue = static_cast<LPCWSTR>(xml);
                 } else {
-                    const auto bytes = FbeScripts::DocumentSave::Bytes(snapshot);
+                    const auto bytes = FbeScripts::DocumentSave::Bytes(snapshot, m_doc->HasScriptSaveEncoding());
                     DocumentSaveController controller;
                     if (current) {
                         const auto saved = controller.SaveCurrentSnapshot(m_document_session, bytes);
                         if (!saved.Succeeded()) CheckError(saved.archiveError.systemError ? HRESULT_FROM_WIN32(saved.archiveError.systemError) : E_FAIL);
+                        if (modifiedSource && request->commitModifiedSourceOnSave &&
+                            CommitSourceDocument() != EditorSourceOperationResult::Success)
+                            CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
                         if (protectBinaries) m_doc->ProtectSavedBinaries(binaryBefore);
                         CommitSuccessfulSave();
                         if (protectBinaries) m_doc->ArmScriptDescriptionCheck();

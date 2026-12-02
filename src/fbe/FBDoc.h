@@ -80,9 +80,14 @@ public:
   bool CheckVisualNestingForConversion();
   bool IsSerializationUnsafe() const { return m_serialization_unsafe; }
   bool IsSaveTransactionActive() const { return m_save_transaction_active; }
+  CString EffectiveSaveEncoding() const;
+  void SetScriptSaveEncoding(const CString& encoding);
+  static MSXML2::IXMLDOMDocument2Ptr CreateDetachedScriptingXml(bool freeThreaded = false);
+  static HRESULT ValidateScriptingXml(BSTR source, bool& valid, int& line, int& column, CString& message);
   HRESULT InvokeFunc(LPCOLESTR FuncName, CComVariant *params, int count, CComVariant &vtResult, bool quiet = false);
   void	  ShowDescription(bool Show);
-  void	  RunScript(LPCOLESTR filePath);
+  HRESULT RunScript(LPCOLESTR filePath, bool reportFailure = false);
+  bool HasScriptSaveEncoding() const { return m_script_encoding_override; }
   VARIANT_BOOL Doc::CheckScript(LPCOLESTR filePath);
 
   bool	  Save(const CString& filename);
@@ -242,6 +247,10 @@ private:
   // mutated the visual DOM. Do not allow a later Save to overwrite data.
   bool         m_serialization_unsafe;
   bool         m_save_transaction_active;
+  bool m_script_encoding_override = false;
+  CString m_saved_script_encoding;
+  static HRESULT ValidateScriptingDocument(Doc* owner, FictionBookFileType type, BSTR source,
+      bool& valid, int& line, int& column, CString& message);
   bool         m_postSaveChanges = false;
 
   // saving support

@@ -13,6 +13,7 @@
 #include "../RuntimeLocalization.h"
 #include "../StartupTrace.h"
 #include "../ThemeManager.h"
+#include "../scripts/DocumentAutomation.h"
 
 #include <iostream>
 #include <sstream>
@@ -550,7 +551,7 @@ void  ReportError(HRESULT hr)
 {
   CString   err(Win32ErrMsg(hr));
   StartupTrace::HResult(L"utils", L"U100", hr, L"ReportError(HRESULT)");
-	if (IsUnattendedBatch()) return;
+	if (IsUnattendedBatch() || FbeScripts::silentDocumentOperation) return;
   CString cpt(FbeLoadRuntimeString(IDS_ERRMSGBOX_CAPTION));
 	ThemeManager::MessageBox(::GetActiveWindow(), err, cpt, MB_OK|MB_ICONERROR);
 }
@@ -605,7 +606,7 @@ void  ReportError(_com_error& e) {
   CString cpt(FbeLoadRuntimeString(IDS_COM_ERR_CPT));
   StartupTrace::ComException(L"utils", L"U110", e.Error(), NULL, e.ErrorInfo(),
     L"operation=ReportError(_com_error)");
-	if (IsUnattendedBatch()) { VBErr = true; return; }
+	if (IsUnattendedBatch() || FbeScripts::silentDocumentOperation) { VBErr = true; return; }
 	ThemeManager::MessageBox(::GetActiveWindow(), err, cpt, MB_OK|MB_ICONERROR);
   VBErr = true;
 }

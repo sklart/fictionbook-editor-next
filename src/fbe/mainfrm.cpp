@@ -1697,7 +1697,7 @@ CString	CMainFrame::GetSaveFileName(CString& encoding) {
 		{
 			std::vector<wchar_t> testPath(static_cast<size_t>(length));
 			if (!::GetEnvironmentVariable(L"FBE_NEXT_TEST_SAVE_PATH", testPath.data(), length)) return CString();
-			encoding = RuntimeTests::IsScenario(L"save-as-failure-runtime") ? CString(L"windows-1251") : (_Settings.KeepEncoding() ? m_doc->m_encoding : _Settings.GetDefaultEncoding());
+			encoding = RuntimeTests::IsScenario(L"save-as-failure-runtime") ? CString(L"windows-1251") : (m_doc->EffectiveSaveEncoding());
 			return CString(testPath.data());
 		}
 	}
@@ -1707,7 +1707,7 @@ CString	CMainFrame::GetSaveFileName(CString& encoding) {
 		filename = L"";
 	request.initialFileName = static_cast<const wchar_t*>(filename);
 	request.currentFileName = m_doc->m_filename;
-	request.selectedEncoding = _Settings.KeepEncoding() ? m_doc->m_encoding : _Settings.GetDefaultEncoding();
+	request.selectedEncoding = m_doc->EffectiveSaveEncoding();
 	wchar_t encodingBuffer[1024] = {};
 	FbeLoadString(_Module.GetResourceInstance(), IDS_ENCODINGS, encodingBuffer, _countof(encodingBuffer));
 	request.encodingList = encodingBuffer;
@@ -1721,7 +1721,8 @@ bool	CMainFrame::DocChanged() {
 	return m_document_session.HasDocument() && (m_doc && m_doc->DocChanged() || IsSourceActive() && m_source.SendMessage(SCI_GETMODIFY));
 }
 
-bool	CMainFrame::DiscardChanges() {
+bool	CMainFrame::DiscardChanges(HRESULT* reason) {
+  if (reason) *reason = S_OK;
   if (!m_document_session.HasDocument()) return true;
   U::SaveFileSelectedPos(m_doc->m_filename, m_doc->GetSelectedPos());
 
@@ -1731,7 +1732,12 @@ bool	CMainFrame::DiscardChanges() {
     {
     case IDYES:
 		{
-			bool ret = (SaveFile(false)==OK && !DocChanged());
+			const auto saved = SaveFile(false);
+			const bool ret = saved == OK && !DocChanged();
+			if (reason && !ret) {
+				const HRESULT error = saved == FAIL ? m_doc->GetLastSaveError() : S_OK;
+				*reason = saved == CANCELLED ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : (FAILED(error) ? error : E_FAIL);
+			}
 				if(!ret) _Settings.Load();
 			return ret;
 		}
@@ -1739,11 +1745,13 @@ bool	CMainFrame::DiscardChanges() {
       return true;
     case IDCANCEL:
 		{
+			if (reason) *reason = HRESULT_FROM_WIN32(ERROR_CANCELLED);
 			_Settings.Load();
 			return false;
 		}
     default:
 		// An interrupted dialog is not consent to discard unsaved changes.
+		if (reason) *reason = HRESULT_FROM_WIN32(ERROR_CANCELLED);
 		_Settings.Load();
 		return false;
     }
@@ -1886,7 +1894,7 @@ void CMainFrame::CommitSuccessfulSave()
 
 CMainFrame::FILE_OP_STATUS  CMainFrame::LoadFile(const wchar_t *initfilename, const DocumentLocation* preferredArchiveLocation)
 {
-  if (m_doc && m_doc->RecoverySnapshotInProgress()) return CANCELLED;
+  if (m_automation_controller_token || (m_doc && m_doc->RecoverySnapshotInProgress())) return CANCELLED;
   CString filename(initfilename);
   if (filename.IsEmpty())
     filename = GetOpenFileName();
@@ -1945,10 +1953,31 @@ XmlScriptDiagnostic CMainFrame::ApplyInternalXmlScriptText(const CString& text, 
 	return m_xml_script_backend.ApplySourceText(text, operationName);
 }
 
+#include "scripts/ScriptingDocumentAutomation.inl"
+
 LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 {
 	XmlScriptApiRequest* request = reinterpret_cast<XmlScriptApiRequest*>(data);
 	if(request == NULL) return 0;
+	if (request->operation == XmlScriptApiOperation::AutomationDocumentPath) {
+		if (m_document_session.HasDocument() && m_doc->m_namevalid)
+			request->resultText = FbeScripts::AbsoluteScriptPath(m_doc->m_filename);
+		return 1;
+	}
+	if (request->operation == XmlScriptApiOperation::AutomationHtmlDocument) {
+		if (m_document_session.HasDocument() && m_doc->m_body.HasDoc())
+			request->returnValue = static_cast<IDispatch*>(m_doc->m_body.Document().GetInterfacePtr());
+		else request->returnValue.vt = VT_NULL;
+		return 1;
+	}
+	if (request->operation == XmlScriptApiOperation::ScriptingDocumentOperation &&
+		request->scriptingMethod >= FbeScripts::OpenDocument && request->scriptingMethod <= FbeScripts::RunDocumentScript) {
+		try { DispatchAutomationRequest(*request); }
+		catch (const _com_error& error) { request->error = error.Error(); }
+		catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; }
+		catch (const CAtlException& error) { request->error = error.m_hr; }
+		return 1;
+	}
     // PutBinaries runs before the new document is installed in the session.
     // The helper carries its document GUID, never a borrowed owner pointer.
     if (request->operation == XmlScriptApiOperation::ScriptingDocumentOperation && (request->scriptingMethod == 1002 || request->scriptingMethod == 1003)) {
@@ -2043,6 +2072,7 @@ LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 
 void CMainFrame::SynchronizeAfterXmlScriptApply(const CString& sourceText)
 {
+	m_source_view_session.ResetDocument();
 	const int byteCount = ::WideCharToMultiByte(CP_UTF8, 0, sourceText,
 		sourceText.GetLength(), NULL, 0, NULL, NULL);
 	m_source.SendMessage(SCI_CLEARALL);
@@ -2076,6 +2106,13 @@ void  CMainFrame::GoTo(MSHTML::IHTMLElement *e) {
 // message handlers
 BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 {
+	if (pMsg->message == WM_KEYDOWN && pMsg->hwnd == m_source && IsSourceActive() &&
+		(::GetKeyState(VK_CONTROL) & 0x8000) && !(::GetKeyState(VK_SHIFT) & 0x8000) && !(::GetKeyState(VK_MENU) & 0x8000) &&
+		(pMsg->wParam == 'Z' || pMsg->wParam == 'Y')) {
+		const bool redo = pMsg->wParam == 'Y';
+		if (!m_source.SendMessage(redo ? SCI_CANREDO : SCI_CANUNDO) && m_xml_script_backend.UndoFromSource(redo))
+			return TRUE;
+	}
 	if(m_altRemoveToolbar != NULL &&
 		((pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_ESCAPE) ||
 		 (pMsg->message == WM_SYSKEYUP && pMsg->wParam == VK_MENU))) {
@@ -2141,6 +2178,10 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 LRESULT CMainFrame::OnPreCommand(UINT, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
 	bHandled = FALSE;
+	if (m_automation_controller_token && !lParam && HIWORD(wParam) <= 1) {
+		bHandled = TRUE;
+		return 0;
+	}
 	if (!m_document_session.HasDocument() && RequiresOpenDocument(LOWORD(wParam))) {
 		bHandled = TRUE;
 		return 0;
@@ -2376,7 +2417,7 @@ BOOL CMainFrame::OnIdle()
 
 		UIEnable(ID_GOTO_WRONGTAG, true);
 
-		if(m_source.SendMessage(SCI_CANUNDO))
+		if(m_source.SendMessage(SCI_CANUNDO) || m_xml_script_backend.CanUndoFromSource(false))
 		{
 			UISetText(ID_EDIT_UNDO, FbeLoadRuntimeStringByKey(L"fbe.menu.idr_mainframe.edit.undo", L"&Undo"));
 			UIEnable(ID_EDIT_UNDO, 1);
@@ -2387,7 +2428,7 @@ BOOL CMainFrame::OnIdle()
 			UIEnable(ID_EDIT_UNDO, 0);
 		}
 
-		if(m_source.SendMessage(SCI_CANREDO))
+		if(m_source.SendMessage(SCI_CANREDO) || m_xml_script_backend.CanUndoFromSource(true))
 		{
 			UISetText(ID_EDIT_REDO, FbeLoadRuntimeStringByKey(L"fbe.menu.idr_mainframe.edit.redo", L"&Redo"));
 			UIEnable(ID_EDIT_REDO, 1);
@@ -4102,7 +4143,7 @@ bool CMainFrame::InitializeScriptsFromDefinitions(const std::vector<ScriptToolba
 	if(m_scripts.Initialize(_Settings.GetScriptsFolder(), _Settings.GetScriptCommandIds(), serializedCommandIds, ::GetSubMenu(mainMenu, 6),
 		FbeLoadRuntimeStringByKey(L"fbe.menu.scripts.empty", L"No scripts"),
 		[this](const CString& path) {
-			if(!_Settings.CheckScriptsOnStartup()) return true;
+			if(!_Settings.CheckScriptsOnStartup() || FbeScripts::IsDocumentController(path)) return true;
 			FbeScriptDiagnostics::ScopedDialogSuppression suppressDialogs;
 			ScriptDiscoveryRuntime runtime(this);
 			return runtime.Started() && SUCCEEDED(ScriptLoad(path)) && ScriptFindFunc(L"Run");
@@ -4812,7 +4853,27 @@ LRESULT CMainFrame::OnEndSession(UINT, WPARAM wParam, LPARAM, BOOL&)
 }
 LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
-  if (m_doc && m_doc->RecoverySnapshotInProgress()) return 0;
+  if (m_document_close_active || !FbeScripts::ExecutionContexts().empty() || m_automation_controller_token) return 0;
+  if (m_doc && m_doc->RecoverySnapshotInProgress() && m_script_exit_mode == FbeScripts::SaveMode::None) return 0;
+  const auto scriptMode = m_script_exit_mode;
+  m_script_exit_mode = FbeScripts::SaveMode::None;
+  const bool scriptExit = scriptMode != FbeScripts::SaveMode::None;
+  if (scriptExit) {
+    HRESULT result = CheckAutomationTransition();
+    if (SUCCEEDED(result)) {
+      FbeScripts::ScriptExecutionScope scope(CString{});
+      m_document_close_active = true;
+      struct ExitCheck { bool& active; ~ExitCheck() { active = false; } } check{m_document_close_active};
+      result = ResolveAutomationSaveMode(scriptMode);
+    }
+    if (FAILED(result)) {
+      StartupTrace::HResult(L"script-api", L"SA173", result, L"Deferred ExitApplication cancelled");
+      CString message;
+      message.Format(L"ExitApplication: 0x%08lX", static_cast<unsigned long>(result));
+      SetTransientStatus(message);
+      return 0;
+    }
+  }
     m_ui_watchdog.Pause();
 	HideCaretMarker();
   // Batch jobs have neither an operator nor an interactive close contract.
@@ -4826,7 +4887,7 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
 	const bool unattendedBatch = !AU::_ARGS.source_memory_benchmark_path.IsEmpty() &&
 		!RuntimeTests::IsScenario(L"save-decision-quit-close") &&
         !RuntimeTests::IsScenario(L"save-decision-reentrant-close");
-	if (unattendedTest || unattendedBatch || DiscardChanges())
+	if (scriptExit || unattendedTest || unattendedBatch || DiscardChanges())
   {
     m_ui_watchdog.Stop();
 	m_recovery.DeleteIfWritten();
@@ -6107,6 +6168,14 @@ LRESULT CMainFrame::OnUnhandledCommand(UINT /* unused: uMsg */, WPARAM wParam, L
 	}
 	HWND hFocus = ::GetFocus();
 	UINT idCtl = HIWORD(wParam);
+	if ((idCtl == 0 || idCtl == 1) && IsSourceActive() && hFocus == m_source &&
+		(LOWORD(wParam) == ID_EDIT_UNDO || LOWORD(wParam) == ID_EDIT_REDO)) {
+		const bool redo = LOWORD(wParam) == ID_EDIT_REDO;
+		if (m_source.SendMessage(redo ? SCI_CANREDO : SCI_CANUNDO))
+			m_source.SendMessage(redo ? SCI_REDO : SCI_UNDO);
+		else m_xml_script_backend.UndoFromSource(redo);
+		return 0;
+	}
 
 	// only pass messages to the editors
 	if (idCtl == 0 || idCtl == 1)
@@ -6208,6 +6277,7 @@ LRESULT CMainFrame::OnDropFiles(UINT, WPARAM wParam, LPARAM, BOOL&)
     HDROP handle;
     ~DropFilesScope() { ::DragFinish(handle); }
   } drop = { reinterpret_cast<HDROP>(wParam) };
+  if (m_automation_controller_token) return 0;
   try
   {
     const UINT count = ::DragQueryFileW(drop.handle, 0xFFFFFFFF, nullptr, 0);
@@ -6330,19 +6400,28 @@ LRESULT CMainFrame::OnNavigate(WORD, WORD, HWND, BOOL&)
 #include "document/ClosedDocumentPresentation.inl"
 LRESULT CMainFrame::OnFileNew(WORD, WORD, HWND, BOOL&)
 {
-  if (m_doc && m_doc->RecoverySnapshotInProgress()) return 0;
+  if (m_automation_controller_token || (m_doc && m_doc->RecoverySnapshotInProgress())) return 0;
   if (!DiscardChanges())
     return 0;
 
   DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
-  if (lifecycle.NewDocument().Succeeded())
-  {
+  if (lifecycle.NewDocument().Succeeded()) PresentNewDocument();
+  return 0;
+}
+
+void CMainFrame::ResetSourceForNewDocument()
+{
 	m_source.SendMessage(SCI_SETREADONLY, FALSE);
 	m_source.SendMessage(SCI_CLEARALL);
 	m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
 	m_source.SendMessage(SCI_SETSAVEPOINT);
 	ClearSourceValidationAnnotations();
 	m_bad_xml = false; m_bad_filename.Empty();
+}
+
+void CMainFrame::PresentNewDocument()
+{
+	ResetSourceForNewDocument();
 	AttachDocument(m_doc);
 	ResetStatusForDocument();
 	// Attaching the freshly created template visits Description and Body, whose
@@ -6350,9 +6429,6 @@ LRESULT CMainFrame::OnFileNew(WORD, WORD, HWND, BOOL&)
 	// before returning control to the user; imported documents stay dirty.
 	m_doc->MarkSavePoint();
 	m_doc->CaptureNewTemplateBaseline();
-  }
-
-  return 0;
 }
 
 LRESULT CMainFrame::OnFileOpen(WORD, WORD, HWND, BOOL& /* unused: bHandled */)
@@ -6924,11 +7000,8 @@ LRESULT CMainFrame::OnToolsRefreshScripts(WORD, WORD, HWND, BOOL&)
 
 LRESULT CMainFrame::OnToolsScript(WORD /* unused: wNotifyCode */, WORD wID, HWND /* unused: hWndCtl */, BOOL& /* unused: bHandled */)
 {
-    if (!m_document_session.HasDocument()) return 0;
+    if (m_automation_controller_token || !m_document_session.HasDocument()) return 0;
 	wID -= ID_SCRIPT_BASE;
-
-	if(IsSourceActive())
-		return 0;
 
   // ??????? ?? FBE ? ?? FBW ??????????? ?? ???????. ? FBE ??????? ??????????? ????? Active Scripting
   // ? ???????? ? ???? ??????????? ????? ?????????.
@@ -6939,13 +7012,34 @@ LRESULT CMainFrame::OnToolsScript(WORD /* unused: wNotifyCode */, WORD wID, HWND
 
 		if(!m_scripts.Menu().Item(i).isFolder && m_scripts.Menu().Item(i).commandId == wID)
 		{
-			m_doc->RunScript(m_scripts.Menu().Item(i).path);
+			if (IsSourceActive() && !FbeScripts::IsDocumentController(m_scripts.Menu().Item(i).path)) break;
+			RunScriptCommand(m_scripts.Menu().Item(i).path);
 			m_scripts.SetLastScript(m_scripts.Menu().Item(i));
 			break;
 		}
 	}
 
   return 0;
+}
+
+void CMainFrame::RunScriptCommand(const CString& path)
+{
+	if (m_automation_controller_token || !FbeScripts::ExecutionContexts().empty()) return;
+	// Copy before entering either host. MSHTML may pump messages and refresh the menu.
+	const CString scriptPath(path);
+	if (FbeScripts::IsDocumentController(scriptPath)) {
+		HRESULT result = E_FAIL;
+		try {
+			FbeScripts::ScriptExecutionScope scope(scriptPath);
+			m_automation_controller_token = FbeScripts::CurrentExecutionContext()->token;
+			struct Controller { long& token; ~Controller() { token = 0; } } controller{m_automation_controller_token};
+			result = RunDocumentController(*this, scriptPath);
+		} catch (const _com_error& error) { result = error.Error(); }
+		catch (const std::bad_alloc&) { result = E_OUTOFMEMORY; }
+		catch (const CAtlException& error) { result = error.m_hr; }
+		if (FAILED(result)) StartupTrace::HResult(L"script-api", L"SA185", result, L"Document controller failed");
+	} else if (m_document_session.HasDocument()) m_doc->RunScript(scriptPath);
+	if (m_script_exit_mode != FbeScripts::SaveMode::None) PostMessage(WM_CLOSE);
 }
 
 LRESULT CMainFrame::OnEditInsSymbol(WORD /* unused: wNotifyCode */, WORD wID, HWND /* unused: hWndCtl */, BOOL& /* unused: bHandled */)
@@ -7772,7 +7866,7 @@ EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 		}
 		m_bad_xml = false;
 	}
-	CString sourceEncoding = _Settings.KeepEncoding() ? m_doc->m_encoding : _Settings.GetDefaultEncoding();
+	CString sourceEncoding = m_doc->EffectiveSaveEncoding();
 	if (sourceEncoding.IsEmpty()) sourceEncoding = L"utf-8";
 	m_source_view_session.SetInterfaceLanguage(_Settings.GetInterfaceLanguageName());
 	m_source_view_session.SetSourceEncoding(sourceEncoding);
@@ -7802,7 +7896,7 @@ bool CMainFrame::SourceToHTML()
 EditorSourceOperationResult CMainFrame::PrepareSourceDocument(EditorView previous)
 {
 	if (!m_doc->CheckVisualNestingForConversion()) return EditorSourceOperationResult::Failed;
-	CString sourceEncoding = _Settings.KeepEncoding() ? m_doc->m_encoding : _Settings.GetDefaultEncoding();
+	CString sourceEncoding = m_doc->EffectiveSaveEncoding();
 	if (sourceEncoding.IsEmpty()) sourceEncoding = L"utf-8";
 	m_source_view_session.SetSourceEncoding(sourceEncoding);
 	m_source_view_session.SetMemoryProfilingEnabled(!AU::_ARGS.source_memory_benchmark_path.IsEmpty());
