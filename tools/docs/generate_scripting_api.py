@@ -17,6 +17,7 @@ from doc_links import mask_code, slug
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "docs/scripting-api.md"
 BATCH_EXAMPLE = "examples/batch-processing.batch.js"
+COMPATIBILITY_ANCHOR = "fbe-286-compatibility"
 EDITION = re.compile(r"(?m)^<!-- scripting-api-([a-z]{2}-[A-Z]{2}) -->$")
 REPOSITORY = "https://github.com/sklart/fictionbook-editor-next/blob/master/"
 TICK = chr(96)
@@ -218,6 +219,10 @@ def english_edition(source: str, russian: str, api: dict) -> tuple[str, list[tup
 
 def localized_edition(source: str, api: dict, words: dict[str, str]) -> tuple[str, list[tuple[str, str, str]]]:
     """Translated prose shares the canonical method signatures and code."""
+    for locale, anchor in (("ru-RU", COMPATIBILITY_ANCHOR), ("en-US", "en-" + COMPATIBILITY_ANCHOR)):
+        source = source.replace(f"](#{anchor})", f"](../{locale}/scripting-api.html#{COMPATIBILITY_ANCHOR})")
+    source = re.sub(rf'<a id="[a-z]{{2}}-[a-z]{{2}}-{COMPATIBILITY_ANCHOR}"></a>',
+                    f'<a id="{COMPATIBILITY_ANCHOR}"></a>', source)
     sections = re.split(r"(?m)^(## .+)$", source)
     if len(sections) < 3:
         raise ValueError("Translated categories are missing")
@@ -265,8 +270,10 @@ def page(locale: str, source: str, index: list[tuple[str, str, str]], digest: st
         f'<li><a hreflang="{other}" lang="{other}" href="../{other}/scripting-api.html">{escape(entry["name"])}</a></li>'
         for other, entry in labels.items() if other != locale)
     categories = {}
-    for match in re.finditer(r"^## (.+)$", mask_code(source, inline=False), re.M):
-        categories.setdefault(slug(match[1]), match[1])
+    compatibility_heading = rf'^<a id="{COMPATIBILITY_ANCHOR}"></a>\n+'
+    for match in re.finditer(rf"({compatibility_heading})?^## (.+)$", mask_code(source, inline=False), re.M):
+        key = COMPATIBILITY_ANCHOR if match[1] else slug(match[2])
+        categories.setdefault(key, match[2])
     contents = "\n".join(f'<li><a href="#{escape(key)}">{inline(title)}</a></li>' for key, title in categories.items())
     methods_index = "\n".join(
         f'<li><a href="#api-{key}">{escape(name)}</a><span>{inline(description)}</span></li>'

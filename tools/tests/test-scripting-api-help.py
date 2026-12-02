@@ -9,7 +9,18 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/docs"))
 from check_scripting_api import expected_methods
-from generate_scripting_api import BATCH_EXAMPLE, EDITION, ENGLISH_FIELDS, english_edition, generate, methods, validate_navigation
+from generate_scripting_api import (
+    BATCH_EXAMPLE, COMPATIBILITY_ANCHOR, EDITION, ENGLISH_FIELDS, english_edition,
+    generate, methods, validate_navigation,
+)
+
+
+COMPATIBILITY_METHODS = (
+    "getxmldocument", "getxml", "setxmldocument", "setxml", "savedocument",
+    "savedocumentas", "savedocumentcopy", "opendocument", "newdocument", "validatedocument",
+    "validatexmldocument", "validatexml", "isdocumentmodified", "getdocumentencoding",
+    "setdocumentencoding",
+)
 
 
 class ScriptingApiHelpTests(unittest.TestCase):
@@ -71,6 +82,42 @@ class ScriptingApiHelpTests(unittest.TestCase):
                 with self.subTest(locale=locale, linked=full_locale):
                     self.assertEqual(self.anchors, set(re.findall(
                         rf'href="../{full_locale}/scripting-api.html#(api-[a-z0-9]+)"', html)))
+
+    def test_fbe_286_compatibility_navigation(self):
+        detailed = {"ru-RU", "en-US"}
+        pairs = (
+            ("savedocument", "savecurrentdocument"),
+            ("savedocumentas", "savecurrentdocumentas"),
+            ("getxml", "getsourcetext"),
+            ("setxml", "applysourcetext"),
+            ("setxmldocument", "getxmldocument"),
+            ("validatedocument", "validatecurrentdocument"),
+            ("validatexml", "validatexmldocument"),
+        )
+        for locale in self.locales:
+            with self.subTest(locale=locale):
+                html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+                aside = html.split("<aside>", 1)[1].split("</aside>", 1)[0]
+                self.assertIn(f'href="#{COMPATIBILITY_ANCHOR}"', aside)
+                section = html.split(f'id="{COMPATIBILITY_ANCHOR}" class="anchor"></a>', 1)[1]
+                section = re.split(r"\n<h2", section.lstrip(), maxsplit=1)[0]
+                table = section.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
+                rows = re.findall(r'<tr><td><a href="#api-(\w+)">.*?</td><td>([^<]+)</td><td>(.+?)</td></tr>', table)
+                self.assertEqual(COMPATIBILITY_METHODS, tuple(name for name, _, _ in rows))
+                self.assertEqual([2, 2, 5, 6], sorted(
+                    sum(category == other for _, other, _ in rows) for category in {row[1] for row in rows}
+                ))
+                for left, right in pairs:
+                    for method, target in ((left, right), (right, left)):
+                        article = html.split(f'id="api-{method}" class="anchor"></a>', 1)[1]
+                        article = re.split(r'\n(?:<a id="api-|<h2)', article, maxsplit=1)[0]
+                        self.assertIn(f'href="#api-{target}"', article)
+                if locale in detailed:
+                    self.assertIn('class="code-example"', section)
+                    self.assertIn("GetLastSourceDiagnostic", section)
+                else:
+                    for target in detailed:
+                        self.assertIn(f'href="../{target}/scripting-api.html#{COMPATIBILITY_ANCHOR}"', section)
 
     def test_english_drift_fails(self):
         editions = EDITION.split((ROOT / "docs/scripting-api.md").read_text(encoding="utf-8-sig"))

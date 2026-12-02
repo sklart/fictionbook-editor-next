@@ -42,6 +42,8 @@ function Run() {
 
 ## Оглавление: все 182 метода
 
+[Совместимость с API FBE 2.8.6](#fbe-286-compatibility)
+
 [Управляющие скрипты и пакетная обработка](#document-controller-scripts)
 
 Переходы привязаны к явным якорям `api-<имя>`; изменение формулировок заголовков не должно ломать ссылки.
@@ -615,6 +617,8 @@ DISPID **110** · API 1.0.0.
 **Возвращаемое значение:** `true` или `false`.
 
 **Особенности, ограничения и ошибки:** Учитывает изменения Body, Description и несохранённый текст Source.
+
+См. также · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 **Пример → результат**
 
@@ -1274,6 +1278,8 @@ DISPID **32** · FBE Next, типизированный COM-интерфейс.
 
 **Особенности, ограничения и ошибки:** В Source учитывает даже ещё не применённые изменения, не переключая режим редактора. Большие бинарные вложения увеличивают память и объём строки.
 
+См. также · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 **Пример → результат**
 
 **Условие:** Большие вложения существенно увеличивают возвращаемую строку.
@@ -1306,6 +1312,8 @@ DISPID **33** · FBE Next, типизированный COM-интерфейс.
 **Возвращаемое значение:** `true` для валидного XML, иначе `false`.
 
 **Особенности, ограничения и ошибки:** После отказа детали доступны через `GetLastSourceDiagnostic()`.
+
+См. также · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
 
 **Пример → результат**
 
@@ -1367,6 +1375,8 @@ DISPID **35** · FBE Next, типизированный COM-интерфейс.
 
 **Особенности, ограничения и ошибки:** При невалидном XML документ остаётся неизменным. Не вызывайте внутри открытой группы `BeginDocumentUpdate`.
 
+См. также · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 **Пример → результат**
 
 **Условие:** Это учебная **точная строковая замена**; для реальных структурных изменений предпочтителен XML-aware подход, например [сценарий Г](#complex-title). Не используйте внутри `BeginDocumentUpdate`.
@@ -1407,6 +1417,8 @@ DISPID **143** · API 1.2.0.
 **Возвращаемое значение:** JSON-строка с `schemaVersion`, `status`, `valid`, `diagnosticsComplete`, `errors`, `warnings`.
 
 **Особенности, ограничения и ошибки:** Параметр обязателен и пока должен быть строкой `"{}"` (можно пробелы). В Source проверяется несохранённый текст; в Design/Description — detached DOM/stream. Не меняет Undo/Redo, выделение, режим и dirty-state. Для структурной проверки FBD действует его собственный контракт.
+
+См. также · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 **Пример → результат**
 
@@ -3716,13 +3728,85 @@ function Run() {
 
 <a id="document-controller-scripts"></a>
 
+<a id="fbe-286-compatibility"></a>
+
+## Совместимость с API FBE 2.8.6
+
+Эта таблица сопоставляет 15 опубликованных имён FBE 2.8.6 с реализацией FBE Next. Одинаковое имя помогает перенести вызов. Для переноса скрипта сверяйте сигнатуру, возвращаемые данные, режим редактора и обработку отказов. Поведение FBE 2.8.6 непосредственно не проверялось.
+
+| Метод FBE 2.8.6 | Категория | Механизм FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Совместимый по имени с дополнительной функциональностью | XML-бэкенд получает снимок, из которого создаётся независимый DOM MSXML 6. |
+| [`GetXML()`](#api-getxml) | Совместимый по имени с дополнительной функциональностью | Механизм [`GetSourceText()`](#api-getsourcetext) с подстановкой кодировки сохранения в декларацию в визуальных режимах. |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Совместимый по имени с дополнительной функциональностью | Сериализует переданный DOM, проверяет XML и делегирует применение XML-бэкенду. |
+| [`SetXML(xml)`](#api-setxml) | Совместимый по имени с дополнительной функциональностью | Проверяет XML, декларацию и кодировку перед применением через механизм [`ApplySourceText(xml, action)`](#api-applysourcetext). |
+| [`SaveDocument()`](#api-savedocument) | Обёртка для совместимости | Направляет вызов в обработчик [`SaveCurrentDocument()`](#api-savecurrentdocument). |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Совместимый по имени с дополнительной функциональностью | Использует обработчик [`SaveCurrentDocumentAs(path, overwrite)`](#api-savecurrentdocumentas) и принимает необязательный `overwrite`. |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Ранее существовавший метод FBE Next | Записывает отдельную копию. Действующий контракт принимает необязательный `overwrite`. |
+| [`OpenDocument(path)`](#api-opendocument) | Самостоятельная реализация | Проверяет входной файл или архив и открывает книгу через контроллер жизненного цикла документа. |
+| [`NewDocument()`](#api-newdocument) | Самостоятельная реализация | Создаёт документ из шаблона через контроллер жизненного цикла. |
+| [`ValidateDocument()`](#api-validatedocument) | Обёртка для совместимости | Использует общий с [`ValidateCurrentDocument(optionsJson)`](#api-validatecurrentdocument) валидатор текущей книги и возвращает логическое значение. |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Самостоятельная реализация | Сериализует переданный MSXML DOM и проверяет его штатным валидатором FB2. |
+| [`ValidateXML(xml)`](#api-validatexml) | Самостоятельная реализация | Проверяет переданную XML-строку тем же штатным валидатором FB2. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Ранее существовавший метод FBE Next | Возвращает текущий признак несохранённых изменений редактора. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Самостоятельная реализация | Получает кодировку сохранения с учётом декларации в «Коде». |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Самостоятельная реализация | Проверяет поддержку кодировки и возможность записи книги в ней, затем меняет настройку сохранения или декларацию в буфере «Код». |
+
+### Контракты FBE Next
+
+- **Смена книги.** `OpenDocument(path[, mode])` и `NewDocument([mode])` требуют управляющий сценарий `.batch.js` и возвращают `true` после успешного перехода. `NewDocument()` создаёт чистый Untitled без пути. Режим `abort` по умолчанию отказывает при несохранённых изменениях. `save` сохраняет текущую книгу по назначенному пути, `discard` отбрасывает правки, `prompt` запрашивает решение. Для выбора книги в архиве с несколькими записями используйте `prompt`. Открытая Undo-группа или транзакция блокирует смену книги.
+- **Сохранение.** `SaveDocument()` требует назначенный путь. У `SaveDocumentAs(path[, overwrite])` и `SaveDocumentCopy(path[, overwrite])` значение по умолчанию — `false`. Для существующей цели передавайте логическое `true` явно. Успешный `SaveDocumentAs()` назначает новый текущий путь. `SaveDocumentCopy()` записывает независимую копию в текущем формате и сохраняет путь, признак изменений и Undo/Redo открытой книги. Все три возвращают `true` при успешной записи. В «Коде» `SaveDocument()` и `SaveDocumentAs()` возвращают отказ при несохранённых правках буфера. Сначала примените его переходом в визуальный режим. `SaveDocumentCopy()` проверяет актуальный буфер и пишет копию, сохраняя состояние редактора.
+- **Чтение XML.** `GetXML()` возвращает строку. В «Коде» это текущий буфер, даже если его XML синтаксически повреждён. В «Теле» и «Описании» берётся снимок книги с эффективной кодировкой сохранения в декларации. `GetXMLDocument()` разбирает снимок в отдельный DOM MSXML 6. DTD и внешние ресурсы запрещены. Редактирование этого объекта начнёт действовать в книге после успешного `SetXMLDocument()`. При отказе методы чтения возвращают `null`.
+- **Запись XML.** `SetXML(xml[, action])` и `SetXMLDocument(doc[, action])` возвращают `true` после успешной проверки и применения. В визуальных режимах `action` задаёт название Undo-операции, по умолчанию `XML`. В «Коде» изменения идут в Undo Scintilla, а визуальные режимы получают их при переходе из «Кода» или перед сохранением. Поддерживается XML 1.0. Отсутствие `encoding` сохраняет текущую кодировку. Допустимое новое значение меняет кодировку сохранения. Попытка изменить `standalone` или версию XML отклоняется.
+- **Проверка.** `ValidateDocument()` возвращает `true` для корректной открытой книги и `false` при ошибке проверки или техническом отказе. В «Коде» проверяется текущий буфер, в «Теле» и «Описании» — текущая книга. Для структурированной диагностики используйте [`ValidateCurrentDocument(optionsJson)`](#api-validatecurrentdocument). `ValidateXML()` и `ValidateXMLDocument()` проверяют аргумент как FB2, в том числе при закрытой книге, и возвращают логическое значение.
+- **Кодировка и состояние.** `GetDocumentEncoding()` возвращает строку с именем кодировки либо `null`. `SetDocumentEncoding()` возвращает логическое значение. В «Коде» метод меняет декларацию в буфере, в «Теле» и «Описании» выбирает кодировку последующего сохранения. `IsDocumentModified()` возвращает логический признак изменений, в том числе ручных правок открытого буфера «Код».
+- **Отказы и исключения.** Ожидаемые отказы методов совместимости API 1.6.0 дают `false` или `null`. `SaveDocumentCopy()`, `SaveCurrentDocument()` и `SaveCurrentDocumentAs()` передают ошибки записи через COM. Сразу читайте [`GetLastScriptingError()`](#api-getlastscriptingerror), а после XML-операции или `OpenDocument()` — [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic), где доступны сообщение, строка и столбец. Неверное число или типы позиционных аргументов дают COM-исключение. Обрабатывайте его через `try/catch`. При `file-saved-editor-state-pending` запись уже состоялась, а состояние редактора требует проверки перед повтором.
+
+### Выбор метода для нового скрипта
+
+Выбирайте API по возможностям, формату результата и требованиям переносимости.
+
+| Задача | Совместимый метод | Возможности FBE Next |
+| --- | --- | --- |
+| Сохранить книгу | [`SaveDocument()`](#api-savedocument) | [`SaveCurrentDocument()`](#api-savecurrentdocument) |
+| Сохранить книгу под другим именем | [`SaveDocumentAs()`](#api-savedocumentas) | [`SaveCurrentDocumentAs(path, overwrite)`](#api-savecurrentdocumentas) |
+| Проверить открытую книгу | [`ValidateDocument()`](#api-validatedocument) | [`ValidateCurrentDocument(optionsJson)`](#api-validatecurrentdocument) возвращает структурированный JSON. |
+| Получить XML | [`GetXML()`](#api-getxml) | [`GetSourceText()`](#api-getsourcetext) для исходного текста, [`SerializeCurrentDocument()`](#api-serializecurrentdocument) для полного XML с ограничением размера строки. |
+| Изменить XML | [`SetXML()`](#api-setxml) | [`ApplySourceText(xml, action)`](#api-applysourcetext) применяет проверенный XML через механизм редактора. |
+| Обработать несколько книг | [`OpenDocument()`](#api-opendocument) | [`RunDocumentScriptEx`](#api-rundocumentscriptex), [`CloseCurrentDocument`](#api-closecurrentdocument) и [`ExitApplication`](#api-exitapplication) управляют запуском, закрытием книги и выходом. |
+
+### Перенос в управляющий скрипт
+
+Сохраните пример как `migrate.batch.js` в папке Scripts в UTF-8 с BOM или без него. Управляющий `.batch.js` выполняется в отдельном сеансе JScript и может менять книги. Обычный `.js` работает в MSHTML текущей книги. Для каждой следующей книги получите `window.document` заново, а при работе с XML запросите новый снимок через `GetXMLDocument()`. Существующий `.js` можно запустить через [`RunDocumentScript(path)`](#api-rundocumentscript) или [`RunDocumentScriptEx`](#api-rundocumentscriptex), который возвращает подробный результат. Для запуска дочернего скрипта используйте визуальный режим.
+
+```javascript
+function Run() {
+    var api = window.external;
+    if (!api.OpenDocument("D:\\Books\\Input.fb2"))
+        throw new Error(api.GetLastScriptingError());
+
+    // Обработайте открытую книгу.
+    if (!api.ValidateDocument())
+        throw new Error(api.GetLastSourceDiagnostic());
+    try {
+        api.SaveDocumentCopy("D:\\Books\\Output.fb2");
+    } catch (error) {
+        throw new Error(api.GetLastScriptingError());
+    }
+    if (!api.NewDocument("discard"))
+        throw new Error(api.GetLastScriptingError());
+}
+```
+
+Для следующей книги повторите открытие и обработку с новым путём. Вызывайте `NewDocument("discard")` или `CloseCurrentDocument("discard")` после успешной записи копии, если остаточные правки разрешено отбросить. Для выхода после завершения всех книг вызовите `ExitApplication()` и проверьте результат. При отказе остановите обработку и сохраните диагностику до следующего вызова API.
+
 ## Управляющие скрипты и пакетная обработка
 
 Сохраните управляющий сценарий в UTF-8 (с BOM или без него) с окончанием `.batch.js` в папке Scripts и запустите через меню «Скрипты». Функция `Run()`, её переменные и циклы живут в отдельном сеансе JScript. `window.external` стабилен, а `window.document` возвращает DOM текущей книги или `null` в закрытом состоянии. После смены книги запросите DOM заново. Вызов `RunDocumentScript` запускает обычный скрипт в MSHTML текущей книги со штатными глобальными объектами и диалогами.
 
 Для открытия, закрытия, создания и выхода `abort` используется по умолчанию. При наличии изменений `save` сохраняет по назначенному пути, `discard` продолжает без сохранения, `prompt` показывает штатный диалог, `abort` возвращает отказ. Открытая транзакция или Undo-группа блокирует переход. Ожидаемые отказы дают `false` или `null` для методов чтения. `GetLastScriptingError()` предоставляет код ошибки, `GetLastSourceDiagnostic()` доступные сведения об XML с координатами. Неверное число и типы аргументов приводят к COM-исключениям.
 
-Имена методов XML, `ValidateDocument`, `SaveDocument` и `SaveDocumentAs` облегчают перенос с FBE 2.8.6. Пользуйтесь сигнатурами Next ниже. В Next `SaveDocumentAs` принимает логический флаг перезаписи, методы записи XML принимают необязательное имя Undo-операции, а `ValidateDocument` возвращает логическое значение. `SaveDocumentCopy(path)` создаёт копию без перезаписи, как в вызове с `false`.
+Сигнатуры, результаты вызовов и правила обработки отказов при переносе скриптов собраны в разделе [«Совместимость с API FBE 2.8.6»](#fbe-286-compatibility).
 
 [Пример пакетной обработки](examples/batch-processing.batch.js) читает папку `D:\Пакетная обработка\Исходники`, обрабатывает книги по алфавиту и пишет копии с суффиксом `_DONE` в «Готовое». До открытия первой книги `AreSameDirectory` проверяет физическое равенство исходной, целевой и архивной папок. При рекурсивном режиме сверяются также реальные подкаталоги, а обход пропускает junction и символические ссылки. Исходники перемещаются после проверки записи и SHA-256. В `userScripts` передаются объекты `{id, arguments}` с UID или абсолютным путём и параметрами. При пустом массиве обрабатывается название через XML DOM. После неуспешного дочернего запуска контроллер закрывает изменённую книгу без сохранения. В корне пакета остаётся TXT-отчёт.
 
@@ -3774,6 +3858,8 @@ DISPID **169** · API 1.6.0.
 
 **Особенности, ограничения и ошибки:** Для вызова нужен файл `.batch.js`. Для архива с несколькими книгами используйте `prompt`: он показывает выбор записи. Остальные режимы возвращают `archive-entry-required`.
 
+См. также · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 **Пример → результат**
 
 ```javascript
@@ -3821,6 +3907,8 @@ DISPID **171** · API 1.6.0.
 **Возвращаемое значение:** Логическое значение.
 
 **Особенности, ограничения и ошибки:** Для вызова нужен файл `.batch.js`.
+
+См. также · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
 
 **Пример → результат**
 
@@ -3894,6 +3982,8 @@ DISPID **174** · API 1.6.0.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
 
+См. также · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 **Пример → результат**
 
 ```javascript
@@ -3917,6 +4007,8 @@ DISPID **175** · API 1.6.0.
 **Возвращаемое значение:** Значение описанного типа или `null` при отказе.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+См. также · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
 
 **Пример → результат**
 
@@ -3945,6 +4037,8 @@ DISPID **176** · API 1.6.0.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
 
+См. также · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 **Пример → результат**
 
 ```javascript
@@ -3968,6 +4062,8 @@ DISPID **177** · API 1.6.0.
 **Возвращаемое значение:** Логическое значение.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+См. также · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 **Пример → результат**
 
@@ -3993,6 +4089,8 @@ DISPID **178** · API 1.6.0.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
 
+См. также · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 **Пример → результат**
 
 ```javascript
@@ -4016,6 +4114,8 @@ DISPID **179** · API 1.6.0.
 **Возвращаемое значение:** Логическое значение.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+См. также · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
 
 **Пример → результат**
 
@@ -4041,6 +4141,8 @@ DISPID **180** · API 1.6.0.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
 
+См. также · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 **Пример → результат**
 
 ```javascript
@@ -4055,7 +4157,7 @@ function Run() {
 
 ### `SaveDocument()`
 
-**Назначение:** Сохраняет книгу через SaveCurrentDocument. Для Untitled требуется SaveDocumentAs.
+**Назначение:** Обёртка для совместимости по имени с FBE 2.8.6. Сохраняет книгу через механизм [`SaveCurrentDocument()`](#api-savecurrentdocument). Для Untitled требуется `SaveDocumentAs`.
 
 **Сигнатура и параметры:** `window.external.SaveDocument()`.
 
@@ -4064,6 +4166,8 @@ DISPID **181** · API 1.6.0.
 **Возвращаемое значение:** Логическое значение.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+См. также · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
 
 **Пример → результат**
 
@@ -4089,6 +4193,8 @@ DISPID **182** · API 1.6.0.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
 
+См. также · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 **Пример → результат**
 
 ```javascript
@@ -4113,6 +4219,8 @@ DISPID **183** · API 1.6.0.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
 
+См. также · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 **Пример → результат**
 
 ```javascript
@@ -4136,6 +4244,8 @@ DISPID **184** · API 1.6.0.
 **Возвращаемое значение:** Логическое значение.
 
 **Особенности, ограничения и ошибки:** Подробности об отказе доступны через GetLastScriptingError.
+
+См. также · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
 
 **Пример → результат**
 
@@ -5636,6 +5746,8 @@ DISPID **164** · API 1.5.0.
 occurrence и новый fingerprint. Обратная запись RAR не поддерживается
 (`save-not-supported`); используйте Save As в обычный файл.
 
+См. также · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 **Пример → результат**
 
 ```javascript
@@ -5670,6 +5782,8 @@ DISPID **165** · API 1.5.0.
 без удаления элементов. Для совпадающего с текущим файла действуют проверки Save;
 при `overwrite=false` существующее назначение отклоняется.
 
+См. также · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 **Пример → результат**
 
 ```javascript
@@ -5701,6 +5815,8 @@ DISPID **166** · API 1.5.0.
 Расширение должно совпадать с типом; скрытого преобразования нет. Исходная книга,
 её имя, dirty-state, Undo/Redo и восстановление не меняются. Значение `true`
 не означает, что открытая книга стала сохранённой.
+
+См. также · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
 
 **Пример → результат**
 
@@ -5735,6 +5851,8 @@ DISPID **167** · API 1.5.0.
 результат не передаёт XML в JScript и не ограничен строковым лимитом. Внутренняя
 память Win32 всё равно ограничена; ошибки выделения памяти отклоняют операцию.
 Файловый буфер ограничен 512 МиБ; это отдельный предел защиты памяти процесса.
+
+См. также · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
 
 **Пример → результат**
 
@@ -6580,6 +6698,8 @@ Check that a newer method is available and wrap calls that can raise COM errors 
 
 ## Contents: all 182 methods
 
+[FBE 2.8.6 API compatibility](#en-fbe-286-compatibility)
+
 [Controller scripts and batch processing](#en-document-controller-scripts)
 
 The method links use stable anchors that remain valid when headings change.
@@ -7153,6 +7273,8 @@ Takes no parameters.
 **Return value:** `true` or `false`.
 
 **Behavior, limitations and errors:** Considers changes in the Body, Description, and unsaved Source text.
+
+See also · [`SaveDocument()`](#en-api-savedocument), [`GetDocumentInfo()`](#en-api-getdocumentinfo).
 
 **Example and result**
 
@@ -7812,6 +7934,8 @@ Takes no parameters.
 
 **Behavior, limitations and errors:** In Source, it includes even changes that have not yet been applied, without switching the editor mode. Large binary attachments significantly increase memory and the size of the string.
 
+See also · [`GetXML()`](#en-api-getxml), [`GetXMLDocument()`](#en-api-getxmldocument), [`ApplySourceText()`](#en-api-applysourcetext), [`SerializeCurrentDocument()`](#en-api-serializecurrentdocument).
+
 **Example and result**
 
 **Condition:** Large attachments significantly increase the returned string.
@@ -7844,6 +7968,8 @@ DISPID **33** · FBE Next, typed COM interface.
 **Return value:** `true` for valid XML, otherwise `false`.
 
 **Behavior, limitations and errors:** Details of the validation failure are available through `GetLastSourceDiagnostic()`.
+
+See also · [`ValidateXML()`](#en-api-validatexml), [`ValidateCurrentDocument()`](#en-api-validatecurrentdocument), [`SetXML()`](#en-api-setxml).
 
 **Example and result**
 
@@ -7905,6 +8031,8 @@ DISPID **35** · FBE Next, typed COM interface.
 
 **Behavior, limitations and errors:** Leaves invalid XML document unchanged. Do not call within an open `BeginDocumentUpdate` group.
 
+See also · [`SetXML()`](#en-api-setxml), [`SetXMLDocument()`](#en-api-setxmldocument), [`GetSourceText()`](#en-api-getsourcetext), [`ValidateSourceText()`](#en-api-validatesourcetext).
+
 **Example and result**
 
 **Condition:** This is a **literal string substitution**; for real structural changes, prefer an XML-aware approach such as Scenario G (#complex-title). Do not use within `BeginDocumentUpdate`.
@@ -7945,6 +8073,8 @@ DISPID **143** · FBE Next API 1.2.0.
 **Return value:** JSON string with `schemaVersion`, `status`, `valid`, `diagnosticsComplete`, `errors`, `warnings`.
 
 **Behavior, limitations and errors:** Parameter is required and currently must be a string `"{}"` (can include spaces). In Source, checks unsaved text; in Design/Description, checks detached DOM/stream. Does not change Undo/Redo, selection, mode and dirty-state. For structural validation of FBD, it follows its own contract.
+
+See also · [`ValidateDocument()`](#en-api-validatedocument), [`ValidateXML()`](#en-api-validatexml), [`ValidateXMLDocument()`](#en-api-validatexmldocument).
 
 **Example and result**
 
@@ -10254,13 +10384,85 @@ function Run() {
 
 <a id="en-document-controller-scripts"></a>
 
+<a id="en-fbe-286-compatibility"></a>
+
+## FBE 2.8.6 API compatibility
+
+This table maps the 15 published FBE 2.8.6 names to their implementations in FBE Next. Matching names help with migration. Check the signature, return values, editor mode and failure handling when porting a script. FBE 2.8.6 behavior has not been tested directly.
+
+| FBE 2.8.6 method | Category | FBE Next implementation |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#en-api-getxmldocument) | Same name with additional behavior | The XML backend supplies a snapshot, which is parsed into a detached MSXML 6 DOM. |
+| [`GetXML()`](#en-api-getxml) | Same name with additional behavior | Uses the [`GetSourceText()`](#en-api-getsourcetext) backend and sets the save encoding in the declaration in visual modes. |
+| [`SetXMLDocument(doc)`](#en-api-setxmldocument) | Same name with additional behavior | Serializes the supplied DOM, validates its XML and applies it through the XML backend. |
+| [`SetXML(xml)`](#en-api-setxml) | Same name with additional behavior | Checks XML, its declaration and encoding before applying it through the [`ApplySourceText(xml, action)`](#en-api-applysourcetext) backend. |
+| [`SaveDocument()`](#en-api-savedocument) | Compatibility wrapper | Forwards the call to the [`SaveCurrentDocument()`](#en-api-savecurrentdocument) handler. |
+| [`SaveDocumentAs(path)`](#en-api-savedocumentas) | Same name with additional behavior | Uses the [`SaveCurrentDocumentAs(path, overwrite)`](#en-api-savecurrentdocumentas) handler and accepts optional `overwrite`. |
+| [`SaveDocumentCopy(path)`](#en-api-savedocumentcopy) | Existing FBE Next method | Writes an independent copy. The current contract accepts optional `overwrite`. |
+| [`OpenDocument(path)`](#en-api-opendocument) | Standalone implementation | Checks the input file or archive and opens the book through the document lifecycle controller. |
+| [`NewDocument()`](#en-api-newdocument) | Standalone implementation | Creates a book from the initial template through the document lifecycle controller. |
+| [`ValidateDocument()`](#en-api-validatedocument) | Compatibility wrapper | Shares the current-book validator with [`ValidateCurrentDocument(optionsJson)`](#en-api-validatecurrentdocument) and returns a Boolean. |
+| [`ValidateXMLDocument(doc)`](#en-api-validatexmldocument) | Standalone implementation | Serializes the supplied MSXML DOM and checks it with the FB2 validator. |
+| [`ValidateXML(xml)`](#en-api-validatexml) | Standalone implementation | Checks the supplied XML string with the same FB2 validator. |
+| [`IsDocumentModified()`](#en-api-isdocumentmodified) | Existing FBE Next method | Reports whether the editor has unsaved changes. |
+| [`GetDocumentEncoding()`](#en-api-getdocumentencoding) | Standalone implementation | Reads the save encoding, taking the declaration into account in Source. |
+| [`SetDocumentEncoding(encoding)`](#en-api-setdocumentencoding) | Standalone implementation | Checks encoding support and whether the book can be written in it, then updates the save encoding or the declaration in the Source buffer. |
+
+### FBE Next contracts
+
+- **Switching books.** `OpenDocument(path[, mode])` and `NewDocument([mode])` require a `.batch.js` controller and return `true` after a successful transition. `NewDocument()` creates a clean Untitled book with no file path. The default `abort` mode refuses the transition if there are unsaved changes. `save` saves to the assigned path, `discard` drops the edits and `prompt` asks the user. Use `prompt` to choose a book in a multi-entry archive. An open Undo group or transaction blocks the transition.
+- **Saving.** `SaveDocument()` requires an assigned path. `SaveDocumentAs(path[, overwrite])` and `SaveDocumentCopy(path[, overwrite])` default to `false`. To replace a target, explicitly pass the Boolean `true`. A successful `SaveDocumentAs()` makes the new path current. `SaveDocumentCopy()` writes an independent copy in the current format and preserves the open book's path, modified state and Undo/Redo history. All three return `true` on successful writing. In Source, `SaveDocument()` and `SaveDocumentAs()` refuse to save a modified buffer. First apply the buffer by switching to a visual mode. `SaveDocumentCopy()` validates the current buffer and writes a copy while preserving the editor state.
+- **Reading XML.** `GetXML()` returns a string. In Source, it returns the current buffer even when the XML has syntax errors. Body and Description produce a book snapshot with the effective save encoding in its declaration. `GetXMLDocument()` parses the snapshot into a detached MSXML 6 DOM. DTDs and external resources are prohibited. Edits to that object take effect in the book after a successful `SetXMLDocument()`. Read failures return `null`.
+- **Applying XML.** `SetXML(xml[, action])` and `SetXMLDocument(doc[, action])` return `true` after successful validation and application. In visual modes `action` is the Undo label and defaults to `XML`. In Source the change enters Scintilla's Undo history. The visual views receive it on leaving Source or before saving. XML 1.0 is supported. Omitting `encoding` preserves the current encoding. A supported new encoding becomes the save encoding. Attempts to change `standalone` or the XML version are rejected.
+- **Validation.** `ValidateDocument()` returns `true` for a valid open book and `false` for invalid content or an operational failure. It checks the current buffer in Source and the current book in Body and Description. Use [`ValidateCurrentDocument(optionsJson)`](#en-api-validatecurrentdocument) for structured diagnostics. `ValidateXML()` and `ValidateXMLDocument()` check the supplied input as FB2 even with no book open and return a Boolean.
+- **Encoding and state.** `GetDocumentEncoding()` returns an encoding name or `null`. `SetDocumentEncoding()` returns a Boolean. It changes the buffer declaration in Source and selects the encoding for the next save in Body and Description. `IsDocumentModified()` returns a Boolean and includes pending Source buffer edits.
+- **Failures and exceptions.** Expected failures in the API 1.6.0 compatibility methods return `false` or `null`. `SaveDocumentCopy()`, `SaveCurrentDocument()` and `SaveCurrentDocumentAs()` report write errors through COM. Read [`GetLastScriptingError()`](#en-api-getlastscriptingerror) immediately. After an XML operation or `OpenDocument()`, [`GetLastSourceDiagnostic()`](#en-api-getlastsourcediagnostic) can supply a message, line and column. The wrong number or types of positional arguments raise a COM exception. Handle it with `try/catch`. `file-saved-editor-state-pending` means the write succeeded and the editor state needs checking before a retry.
+
+### Choosing a method for new scripts
+
+Choose an API according to the features, return data and portability your script needs.
+
+| Task | Compatible method | FBE Next facilities |
+| --- | --- | --- |
+| Save the book | [`SaveDocument()`](#en-api-savedocument) | [`SaveCurrentDocument()`](#en-api-savecurrentdocument) |
+| Save under a different name | [`SaveDocumentAs()`](#en-api-savedocumentas) | [`SaveCurrentDocumentAs(path, overwrite)`](#en-api-savecurrentdocumentas) |
+| Validate the open book | [`ValidateDocument()`](#en-api-validatedocument) | [`ValidateCurrentDocument(optionsJson)`](#en-api-validatecurrentdocument) returns structured JSON. |
+| Read XML | [`GetXML()`](#en-api-getxml) | [`GetSourceText()`](#en-api-getsourcetext) for source text, [`SerializeCurrentDocument()`](#en-api-serializecurrentdocument) for the complete current XML, subject to a string size limit. |
+| Update XML | [`SetXML()`](#en-api-setxml) | [`ApplySourceText(xml, action)`](#en-api-applysourcetext) applies validated XML through the editor. |
+| Process several books | [`OpenDocument()`](#en-api-opendocument) | [`RunDocumentScriptEx`](#en-api-rundocumentscriptex), [`CloseCurrentDocument`](#en-api-closecurrentdocument) and [`ExitApplication`](#en-api-exitapplication) control script execution, book closure and application exit. |
+
+### Porting to a controller script
+
+Save the example as `migrate.batch.js` in the Scripts folder as UTF-8 with or without a BOM. A `.batch.js` controller runs in its own JScript engine and can switch books. An ordinary `.js` runs in the current book's MSHTML. After each switch, obtain `window.document` again. When editing XML, request a new snapshot with `GetXMLDocument()`. Run existing `.js` files with [`RunDocumentScript(path)`](#en-api-rundocumentscript) or [`RunDocumentScriptEx`](#en-api-rundocumentscriptex), which returns a more detailed result. Use a visual view to run the child script.
+
+```javascript
+function Run() {
+    var api = window.external;
+    if (!api.OpenDocument("D:\\Books\\Input.fb2"))
+        throw new Error(api.GetLastScriptingError());
+
+    // Process the open book.
+    if (!api.ValidateDocument())
+        throw new Error(api.GetLastSourceDiagnostic());
+    try {
+        api.SaveDocumentCopy("D:\\Books\\Output.fb2");
+    } catch (error) {
+        throw new Error(api.GetLastScriptingError());
+    }
+    if (!api.NewDocument("discard"))
+        throw new Error(api.GetLastScriptingError());
+}
+```
+
+For the next book, repeat the open and processing steps with a new path. Use `NewDocument("discard")` or `CloseCurrentDocument("discard")` after writing the copy successfully if it is safe to discard the remaining edits. To quit after all books have been processed, call `ExitApplication()` and check its result. On failure, stop processing and capture the diagnostics before making another operation call.
+
 ## Controller scripts and batch processing
 
 Save the controller as UTF-8 (with or without a BOM) with a `.batch.js` suffix in the Scripts folder and run it from the Scripts menu. The controller's `Run()`, variables and loops live in a separate JScript engine. `window.external` stays stable. `window.document` returns the current book's DOM or `null` when no book is open. Fetch it again after switching books. `RunDocumentScript` runs ordinary scripts in the current book's MSHTML with the usual globals and dialogs.
 
 The lifecycle modes are `abort` (default), `save`, `discard` and `prompt`. With unsaved edits, `save` requires an assigned path, `discard` proceeds without saving, `prompt` displays the standard dialog, and `abort` rejects the operation. Open document transactions or Undo groups block the transition. Expected failures return `false` or `null` for getters. Use `GetLastScriptingError()` for error codes and `GetLastSourceDiagnostic()` for available XML information and positions. Invalid argument counts or types raise COM errors.
 
-The XML and validation names, plus `SaveDocument` and `SaveDocumentAs`, match names from FBE 2.8.6. Use the Next signatures below. In Next, `SaveDocumentAs` takes a Boolean overwrite flag, XML setters accept an optional Undo label, and `ValidateDocument` returns a Boolean. `SaveDocumentCopy(path)` protects existing files, just like passing `false`.
+See [FBE 2.8.6 API compatibility](#en-fbe-286-compatibility) for the signatures, return values and failure handling used when porting scripts.
 
 The [batch-processing example](examples/batch-processing.batch.js) validates FB2, writes `_DONE` copies, verifies SHA-256, moves the originals and writes a TXT report. Before opening a book it uses `AreSameDirectory` to check physical identities of the input, output and archive directories. Recursive mode also checks the actual subdirectories it can visit and skips junctions and symbolic links. The optional `userScripts` array takes `{id, arguments}` objects with a catalog UID or an absolute path. After an unsuccessful child run the controller closes the book without saving.
 
@@ -10312,6 +10514,8 @@ DISPID **169** · FBE Next API 1.6.0.
 
 **Behavior, limitations and errors:** Run from a `.batch.js` file. For a multi-book archive, `prompt` shows the entry picker. Other modes return `archive-entry-required`.
 
+See also · [`NewDocument()`](#en-api-newdocument), [`CloseCurrentDocument()`](#en-api-closecurrentdocument), [`RunDocumentScript()`](#en-api-rundocumentscript), [`RunDocumentScriptEx()`](#en-api-rundocumentscriptex).
+
 **Example and result**
 
 ```javascript
@@ -10359,6 +10563,8 @@ DISPID **171** · FBE Next API 1.6.0.
 **Return value:** Boolean.
 
 **Behavior, limitations and errors:** Run from a `.batch.js` file.
+
+See also · [`OpenDocument()`](#en-api-opendocument), [`CloseCurrentDocument()`](#en-api-closecurrentdocument), [`ExitApplication()`](#en-api-exitapplication).
 
 **Example and result**
 
@@ -10432,6 +10638,8 @@ DISPID **174** · FBE Next API 1.6.0.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
 
+See also · [`GetXMLDocument()`](#en-api-getxmldocument), [`GetSourceText()`](#en-api-getsourcetext), [`SerializeCurrentDocument()`](#en-api-serializecurrentdocument), [`SetXML()`](#en-api-setxml).
+
 **Example and result**
 
 ```javascript
@@ -10455,6 +10663,8 @@ DISPID **175** · FBE Next API 1.6.0.
 **Return value:** The described value or `null` on failure.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+See also · [`GetXML()`](#en-api-getxml), [`SetXMLDocument()`](#en-api-setxmldocument), [`ValidateXMLDocument()`](#en-api-validatexmldocument), [`GetSourceText()`](#en-api-getsourcetext).
 
 **Example and result**
 
@@ -10483,6 +10693,8 @@ DISPID **176** · FBE Next API 1.6.0.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
 
+See also · [`SetXMLDocument()`](#en-api-setxmldocument), [`ApplySourceText()`](#en-api-applysourcetext), [`ValidateXML()`](#en-api-validatexml), [`GetXML()`](#en-api-getxml).
+
 **Example and result**
 
 ```javascript
@@ -10506,6 +10718,8 @@ DISPID **177** · FBE Next API 1.6.0.
 **Return value:** Boolean.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+See also · [`GetXMLDocument()`](#en-api-getxmldocument), [`SetXML()`](#en-api-setxml), [`ApplySourceText()`](#en-api-applysourcetext), [`ValidateXMLDocument()`](#en-api-validatexmldocument).
 
 **Example and result**
 
@@ -10531,6 +10745,8 @@ DISPID **178** · FBE Next API 1.6.0.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
 
+See also · [`ValidateXMLDocument()`](#en-api-validatexmldocument), [`ValidateDocument()`](#en-api-validatedocument), [`ValidateSourceText()`](#en-api-validatesourcetext), [`SetXML()`](#en-api-setxml).
+
 **Example and result**
 
 ```javascript
@@ -10554,6 +10770,8 @@ DISPID **179** · FBE Next API 1.6.0.
 **Return value:** Boolean.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+See also · [`ValidateXML()`](#en-api-validatexml), [`ValidateDocument()`](#en-api-validatedocument), [`GetXMLDocument()`](#en-api-getxmldocument), [`SetXMLDocument()`](#en-api-setxmldocument).
 
 **Example and result**
 
@@ -10579,6 +10797,8 @@ DISPID **180** · FBE Next API 1.6.0.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
 
+See also · [`ValidateCurrentDocument()`](#en-api-validatecurrentdocument), [`ValidateXML()`](#en-api-validatexml), [`ValidateXMLDocument()`](#en-api-validatexmldocument), [`GetLastSourceDiagnostic()`](#en-api-getlastsourcediagnostic).
+
 **Example and result**
 
 ```javascript
@@ -10593,7 +10813,7 @@ function Run() {
 
 ### `SaveDocument()`
 
-**Purpose:** Saves through SaveCurrentDocument. Untitled requires SaveDocumentAs.
+**Purpose:** Provides a name-compatible wrapper for FBE 2.8.6 scripts. It uses the [`SaveCurrentDocument()`](#en-api-savecurrentdocument) handler. Untitled requires `SaveDocumentAs`.
 
 **Signature and parameters:** `window.external.SaveDocument()`.
 
@@ -10602,6 +10822,8 @@ DISPID **181** · FBE Next API 1.6.0.
 **Return value:** Boolean.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+See also · [`SaveCurrentDocument()`](#en-api-savecurrentdocument), [`SaveDocumentAs()`](#en-api-savedocumentas), [`SaveDocumentCopy()`](#en-api-savedocumentcopy).
 
 **Example and result**
 
@@ -10627,6 +10849,8 @@ DISPID **182** · FBE Next API 1.6.0.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
 
+See also · [`SaveCurrentDocumentAs()`](#en-api-savecurrentdocumentas), [`SaveDocument()`](#en-api-savedocument), [`SaveDocumentCopy()`](#en-api-savedocumentcopy).
+
 **Example and result**
 
 ```javascript
@@ -10651,6 +10875,8 @@ DISPID **183** · FBE Next API 1.6.0.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
 
+See also · [`SetDocumentEncoding()`](#en-api-setdocumentencoding), [`GetXML()`](#en-api-getxml).
+
 **Example and result**
 
 ```javascript
@@ -10674,6 +10900,8 @@ DISPID **184** · FBE Next API 1.6.0.
 **Return value:** Boolean.
 
 **Behavior, limitations and errors:** GetLastScriptingError reports failure details.
+
+See also · [`GetDocumentEncoding()`](#en-api-getdocumentencoding), [`SetXML()`](#en-api-setxml).
 
 **Example and result**
 
@@ -12150,6 +12378,8 @@ Takes no parameters.
 
 **Behavior, limitations and errors:** Saves an already named book via `DocumentSaveController`. For a new book, Save As (`save-as-required`) is required. Checks file availability and fingerprint; external changes give error `document-modified-externally`. For ZIP, uses default update of the selected record, saving other records, path, occurrence, and new fingerprint. Reverse saving to RAR is not supported (`save-not-supported`); use Save As in a regular file.
 
+See also · [`SaveDocument()`](#en-api-savedocument), [`SaveCurrentDocumentAs()`](#en-api-savecurrentdocumentas), [`SaveDocumentCopy()`](#en-api-savedocumentcopy).
+
 **Example and result**
 
 ```javascript
@@ -12180,6 +12410,8 @@ DISPID **165** · FBE Next API 1.5.0.
 
 **Behavior, limitations and errors:** For COM, requires `BSTR` and `VT_BOOL`; the number `1` instead of `true` is not accepted. After recording the usual FB2/FBD, the new file becomes current: the path, type, session, fingerprint, savepoint, MRU, header, and status are updated. Save As from ZIP/RAR saves the original archive. The format is determined by the extension and is checked before recording without removing elements. For a matching current file, save handling applies; if `overwrite=false` exists, the existing assignment is rejected.
 
+See also · [`SaveDocumentAs()`](#en-api-savedocumentas), [`SaveCurrentDocument()`](#en-api-savecurrentdocument), [`SaveDocumentCopy()`](#en-api-savedocumentcopy).
+
 **Example and result**
 
 ```javascript
@@ -12209,6 +12441,8 @@ DISPID **166** · FBE Next API 1.5.0.
 
 **Behavior, limitations and errors:** For COM, requires `BSTR` and `VT_BOOL`; `1` number instead of `true` is not accepted. Saves the current independent copy in the current FB2/FBD type and encoding. The extension must match the type; no implicit conversion. The original book, its name, dirty-state, Undo/Redo, and recovery remain unchanged. `true` value does not mean the open book is saved.
 
+See also · [`SaveDocument()`](#en-api-savedocument), [`SaveDocumentAs()`](#en-api-savedocumentas), [`SaveSerializedDocumentCopy()`](#en-api-saveserializeddocumentcopy).
+
 **Example and result**
 
 ```javascript
@@ -12237,6 +12471,8 @@ Takes no parameters.
 
 The result limit is **8 MiB UTF-16**, which is 4,194,304 code units. Exceeding this limit results in a COM-error `message-too-long`, and XML is not truncated.
 **For large books use file `SaveSerializedDocumentCopy()`**: its result does not pass XML to JScript and is not limited by a string limit. Win32 internal memory is still limited; memory allocation errors reject the operation. File buffer is limited to 512 MiB; this is a separate memory protection process limit.
+
+See also · [`GetXML()`](#en-api-getxml), [`GetSourceText()`](#en-api-getsourcetext), [`SaveSerializedDocumentCopy()`](#en-api-saveserializeddocumentcopy).
 
 **Example and result**
 
@@ -13034,6 +13270,32 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 
 Перед викликом розширення перевірте `HasScriptingMethod(name)`. Аргументи передаються за позицією. Кожний приклад із `function Run()` зберігайте в окремому файлі JS.
 
+<a id="uk-ua-fbe-286-compatibility"></a>
+
+## Сумісність з API FBE 2.8.6
+
+Однакові імена полегшують перенесення скриптів. Звірте аргументи, результати та режим редактора. Поведінку FBE 2.8.6 безпосередньо не перевіряли.
+
+| Метод FBE 2.8.6 | Категорія | Реалізація у FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Те саме ім’я з додатковою поведінкою | Окремий DOM MSXML 6 зі знімка XML. |
+| [`GetXML()`](#api-getxml) | Те саме ім’я з додатковою поведінкою | Вихідний текст з уточненням кодування у декларації. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Те саме ім’я з додатковою поведінкою | Перевіряє DOM і застосовує XML. Назва дії скасування необов’язкова. |
+| [`SetXML(xml)`](#api-setxml) | Те саме ім’я з додатковою поведінкою | Перевіряє й застосовує XML-рядок. Назва дії скасування необов’язкова. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Обгортка для сумісності | Зберігає поточну книгу через загальний обробник. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Те саме ім’я з додатковою поведінкою | Зберігає за новим шляхом. Перезапис треба дозволити явно. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Наявний метод FBE Next | Записує окрему копію. Типовий режим без перезапису. |
+| [`OpenDocument(path)`](#api-opendocument) | Самостійна реалізація | Відкриває книгу з контролера `.batch.js`. Враховує незбережені зміни. |
+| [`NewDocument()`](#api-newdocument) | Самостійна реалізація | Створює чистий документ без шляху з контролера `.batch.js`. |
+| [`ValidateDocument()`](#api-validatedocument) | Обгортка для сумісності | Булевий результат перевірки поточної книги. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Самостійна реалізація | Штатна перевірка FB2 для переданого DOM. |
+| [`ValidateXML(xml)`](#api-validatexml) | Самостійна реалізація | Штатна перевірка FB2 для переданого рядка. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Наявний метод FBE Next | Стан незбережених змін. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Самостійна реалізація | Кодування збереження або декларації в режимі «Код». |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Самостійна реалізація | Перевіряє та встановлює кодування. |
+
+[Докладні контракти та приклад (російською)](#fbe-286-compatibility) · [Докладні контракти та приклад (англійською)](#en-fbe-286-compatibility)
+
 ## Версія API та середовище скрипту
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Повертає версію API сценаріїв у вигляді рядка, в даний час `"1.6.0"`.
@@ -13047,6 +13309,9 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Повертає ефективний локальний інтерфейс, наприклад `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Повертає `design`, `source` або `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Повертає, чи є в відкритому документі незаховані зміни.
+
+Дивіться також · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Шляхи документа та середовище
 
@@ -13071,19 +13336,43 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Передайте етикетку Undo і JSON `{}` або `{"suspendRedraw":true}`. Повертає значок для редагування групи. Це не зменшує зміни, якщо виникає виняток.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Передайте токен, повернутий `BeginDocumentUpdate`. Зачиняє внутрішню групу і повертає `true` на успіх.
 - [`GetSourceText`](#api-getsourcetext) — Повертає повний XML FB2/FBD у вигляді рядка.
+
+Дивіться також · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Продавайте XML-кандидат як штринг. Повертає, чи XML проходить валідацію, з деталями, доступними через `GetLastSourceDiagnostic()`.
+
+Дивіться також · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Повертає JSON з `valid`, `message`, `line` і `column` для останнього підтвердження джерела.
 - [`ApplySourceText`](#api-applysourcetext) — Передайте рядок XML та етикетку Undo. Повертає `true` після застосування XML або `false` при відкиді. Звиніть за межами відкритого оновлення документа.
+
+Дивіться також · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Пропустити ряд варіантів JSON, зазвичай `{}`. Повертає JSON з `status`, `valid`, `diagnosticsComplete`, `errors` і `warnings` без модифікації книги.
+
+Дивіться також · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Збереження й серіалізація
 
 «Зберегти» та «Зберегти як» оновлюють шлях або точку збереження лише після успіху й відхиляють незастосовані зміни в коді. Копії та серіалізація читають актуальний код без зміни документа, історії скасування, виділення чи кодування. Потрібні відкритий документ і активний скрипт. Закрийте відкриті групи скасування перед викликом.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Повертає `true` після збереження книги, яка вже має ім’я файла. Для нової книги скористайтеся «Зберегти як». Зміни файла ззовні спричиняють `document-modified-externally`. Запис у ZIP підтримується, зворотний запис у RAR — ні.
+
+Дивіться також · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Передайте абсолютний шлях до `.fb2` або `.fbd` і логічний параметр `overwrite`. Повертає `true` після запису та зміни поточного шляху. За `overwrite:false` наявний файл залишається без змін.
+
+Дивіться також · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Передайте абсолютний шлях до `.fb2` або `.fbd` і логічний параметр `overwrite`. Повертає `true` після запису окремої копії. Поточний файл, його псевдонім і контейнер архіву не можуть бути ціллю.
+
+Дивіться також · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Повертає повний XML FB2/FBD як рядок JScript у UTF-16. Некоректний вихідний XML або перевищення ліміту спричиняє помилку COM.
+
+Дивіться також · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Передайте абсолютний шлях і рядок із JSON-об’єктом. Ключі `format` і `encoding` задають формат та кодування, а логічний `overwrite` дозволяє заміну. Типові значення — `current`, `current` і `false`. Формат має відповідати розширенню. Після запису копії результат — `true`. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Виділення та закладки
@@ -13183,21 +13472,60 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 ## API 1.6.0 · Автоматизація документів
 
 - [`OpenDocument`](#api-opendocument) — Синхронно відкриває книгу FB2 або FBD.
+
+Дивіться також · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Закриває поточну книгу.
 - [`NewDocument`](#api-newdocument) — Створює чистий документ за початковим шаблоном FB2.
+
+Дивіться також · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Перевіряє, чи відкрито книгу.
 - [`ExitApplication`](#api-exitapplication) — Планує штатне завершення роботи редактора.
 - [`GetXML`](#api-getxml) — Повертає повний поточний XML.
+
+Дивіться також · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Повертає незалежний XML DOM MSXML 6.
+
+Дивіться також · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Застосовує XML-рядок до поточної книги.
+
+Дивіться також · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Застосовує XML DOM до поточної книги.
+
+Дивіться також · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Перевіряє XML-рядок за правилами FB2.
+
+Дивіться також · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Перевіряє XML DOM за правилами FB2.
+
+Дивіться також · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Перевіряє поточну книгу.
+
+Дивіться також · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Зберігає поточну книгу.
+
+Дивіться також · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Зберігає книгу за новим шляхом.
+
+Дивіться також · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Повертає кодування збереження.
+
+Дивіться також · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Установлює кодування збереження.
+
+Дивіться також · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Запускає звичайний скрипт для поточної книги.
 - [`ListFiles`](#api-listfiles) — Повертає список файлів.
 - [`ListDirectories`](#api-listdirectories) — Повертає список каталогів.
@@ -13271,6 +13599,32 @@ API 1.6.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es
 
 Prüfen Sie vor einem Erweiterungsaufruf `HasScriptingMethod(name)`. Die Argumente werden nach Position übergeben. Jedes Beispiel mit `function Run()` gehört in eine eigene JS-Datei.
 
+<a id="de-de-fbe-286-compatibility"></a>
+
+## Kompatibilität mit der API von FBE 2.8.6
+
+Gleiche Namen erleichtern die Portierung. Prüfen Sie Argumente, Rückgabewert und Editormodus. Das Verhalten von FBE 2.8.6 wurde nicht direkt geprüft.
+
+| Methode in FBE 2.8.6 | Kategorie | Implementierung in FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Gleicher Name mit zusätzlichem Verhalten | Eigenständiges MSXML-6-DOM aus einem XML-Snapshot. |
+| [`GetXML()`](#api-getxml) | Gleicher Name mit zusätzlichem Verhalten | Quelltext mit angepasster Kodierungsdeklaration. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Gleicher Name mit zusätzlichem Verhalten | Prüft das DOM und übernimmt das XML. Optionaler Name für Rückgängig. |
+| [`SetXML(xml)`](#api-setxml) | Gleicher Name mit zusätzlichem Verhalten | Prüft und übernimmt den XML-Text. Optionaler Name für Rückgängig. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Kompatibilitäts-Wrapper | Speichert das aktuelle Buch über die gemeinsame Speicherfunktion. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Gleicher Name mit zusätzlichem Verhalten | Speichert unter einem neuen Pfad. Überschreiben erfordert Erlaubnis. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Bestehende Methode in FBE Next | Schreibt eine unabhängige Kopie. Standardmäßig ohne Überschreiben. |
+| [`OpenDocument(path)`](#api-opendocument) | Eigenständige Implementierung | Öffnet ein Buch aus einem `.batch.js`-Controller und berücksichtigt ungespeicherte Änderungen. |
+| [`NewDocument()`](#api-newdocument) | Eigenständige Implementierung | Erstellt ein sauberes Dokument ohne Pfad aus einem `.batch.js`-Controller. |
+| [`ValidateDocument()`](#api-validatedocument) | Kompatibilitäts-Wrapper | Prüft das aktuelle Buch und gibt einen booleschen Wert zurück. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Eigenständige Implementierung | FB2-Prüfung des übergebenen DOM. |
+| [`ValidateXML(xml)`](#api-validatexml) | Eigenständige Implementierung | FB2-Prüfung des übergebenen XML-Texts. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Bestehende Methode in FBE Next | Status ungespeicherter Änderungen. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Eigenständige Implementierung | Speicherkodierung oder Deklaration in der Quelltextansicht. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Eigenständige Implementierung | Prüft und setzt die Kodierung. |
+
+[Verträge und Beispiel auf Russisch](#fbe-286-compatibility) · [Verträge und Beispiel auf Englisch](#en-fbe-286-compatibility)
+
 ## API-Version und Skriptumgebung
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Gibt die Scripting API-Version als String zurück, derzeit `"1.6.0"`.
@@ -13284,6 +13638,9 @@ Prüfen Sie vor einem Erweiterungsaufruf `HasScriptingMethod(name)`. Die Argumen
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Gibt den effektiven Schnittstellenort zurück, z.B. `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Gibt `design`, `source` oder `description` zurück.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Gibt zurück, ob das offene Dokument nicht gespeicherte Änderungen enthält.
+
+Siehe auch · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Dokumentpfade und Umgebung
 
@@ -13308,19 +13665,43 @@ Prüfen Sie vor einem Erweiterungsaufruf `HasScriptingMethod(name)`. Die Argumen
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Übergeben Sie ein Undo-Bezeichnung und JSON `{}` oder `{"suspendRedraw":true}`. Gibt ein Token für Gruppenbearbeitungen zurück. Dies führt bei Ausnahme keine Änderungen zurück.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Übergeben Sie das von `BeginDocumentUpdate` zurückgegebene Token. Schließt die innerste Gruppe und gibt `true` auf Erfolg zurück.
 - [`GetSourceText`](#api-getsourcetext) — Gibt das vollständige FB2/FBD XML als Zeichenfolge zurück.
+
+Siehe auch · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Geben Sie den Kandidaten XML als String. Gibt zurück, ob das XML die Validierung durchlässt, wobei Details über `GetLastSourceDiagnostic()` verfügbar sind.
+
+Siehe auch · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Gibt JSON mit `valid`, `message`, `line` und `column` für die neueste Quellvalidierung zurück.
 - [`ApplySourceText`](#api-applysourcetext) — Geben Sie die XML-String und das Undo-Bezeichnung an. Gibt `true` nach Anwendung des XML oder `false` bei Ablehnung zurück. Rufen Sie außerhalb eines offenen Dokument-Updates an.
+
+Siehe auch · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Geben Sie eine JSON-Option-String, typischerweise `{}`. Gibt JSON mit `status`, `valid`, `diagnosticsComplete`, `errors` und `warnings` zurück, ohne das Buch zu ändern.
+
+Siehe auch · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Speichern und Serialisierung
 
 „Speichern“ und „Speichern unter“ aktualisieren Pfad oder Speicherpunkt nach Erfolg und lehnen nicht angewandte Änderungen am Quelltext ab. Kopien und Serialisierung lesen den aktuellen Quelltext, ohne Buch, Rückgängig-Verlauf, Auswahl oder Kodierung zu ändern. Alle Methoden erfordern ein geöffnetes Buch und einen aktiven Skriptkontext. Schließen Sie eine offene Rückgängig-Gruppe vor dem Aufruf.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Gibt nach dem Speichern des bereits benannten Buchs `true` zurück. Ein neues Buch erfordert „Speichern unter“. Externe Änderungen an der Datei führen zu `document-modified-externally`. ZIP-Einträge lassen sich regulär aktualisieren. RAR-Archive unterstützen kein Zurückschreiben.
+
+Siehe auch · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Erwartet einen absoluten Pfad zu einer `.fb2`- oder `.fbd`-Datei und den booleschen Parameter `overwrite`. Nach Schreiben und Aktualisieren des aktuellen Pfads wird `true` zurückgegeben. Mit `overwrite:false` bleibt eine vorhandene Datei unverändert.
+
+Siehe auch · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Erwartet einen absoluten Pfad zu einer `.fb2`- oder `.fbd`-Datei und den booleschen Parameter `overwrite`. Gibt nach dem Schreiben der unabhängigen Kopie `true` zurück. Die aktuelle Datei, ein Alias darauf und ein Archivcontainer sind als Ziele ausgeschlossen.
+
+Siehe auch · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Gibt das vollständige FB2/FBD-XML als UTF-16-Zeichenfolge in JScript zurück. Ungültiger XML-Quelltext oder das Überschreiten des Größenlimits führt zu einem COM-Fehler.
+
+Siehe auch · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Erwartet einen absoluten Zielpfad und eine Zeichenfolge mit einem JSON-Objekt. `format` und `encoding` legen Format und Kodierung fest. Der boolesche Parameter `overwrite` erlaubt das Ersetzen. Standardwerte sind `current`, `current` und `false`. Das Format muss zur Dateiendung passen. Nach dem Schreiben wird `true` zurückgegeben. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Auswahl und Lesezeichen
@@ -13420,21 +13801,60 @@ Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. D
 ## API 1.6.0 · Dokumentautomatisierung
 
 - [`OpenDocument`](#api-opendocument) — Öffnet ein FB2- oder FBD-Buch synchron.
+
+Siehe auch · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Schließt das aktuelle Buch.
 - [`NewDocument`](#api-newdocument) — Erstellt ein leeres Buch mit der FB2-Vorlage.
+
+Siehe auch · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Prüft, ob ein Buch geöffnet ist.
 - [`ExitApplication`](#api-exitapplication) — Plant das reguläre Beenden des Editors.
 - [`GetXML`](#api-getxml) — Gibt das vollständige aktuelle XML zurück.
+
+Siehe auch · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Gibt ein unabhängiges XML-DOM von MSXML 6 zurück.
+
+Siehe auch · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Übernimmt eine XML-Zeichenfolge in das aktuelle Buch.
+
+Siehe auch · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Übernimmt ein XML-DOM in das aktuelle Buch.
+
+Siehe auch · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Prüft eine XML-Zeichenfolge nach den FB2-Regeln.
+
+Siehe auch · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Prüft ein XML-DOM nach den FB2-Regeln.
+
+Siehe auch · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Prüft das aktuelle Buch.
+
+Siehe auch · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Speichert das aktuelle Buch.
+
+Siehe auch · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Speichert das Buch unter einem neuen Pfad.
+
+Siehe auch · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Gibt die Kodierung für das Speichern zurück.
+
+Siehe auch · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Legt die Kodierung für das Speichern fest.
+
+Siehe auch · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Führt ein reguläres Skript für das aktuelle Buch aus.
 - [`ListFiles`](#api-listfiles) — Listet Dateien auf.
 - [`ListDirectories`](#api-listdirectories) — Listet Verzeichnisse auf.
@@ -13508,6 +13928,32 @@ L’API 1.6.0 est accessible via `window.external` dans Microsoft JScript/MSHTML
 
 Avant un appel à une extension, vérifiez `HasScriptingMethod(name)`. Les arguments sont positionnels. Enregistrez chaque exemple contenant `function Run()` dans un fichier JS séparé.
 
+<a id="fr-fr-fbe-286-compatibility"></a>
+
+## Compatibilité avec l’API de FBE 2.8.6
+
+Les noms communs facilitent le portage. Vérifiez les arguments, les résultats et le mode de l’éditeur. Le comportement de FBE 2.8.6 n’a pas été vérifié directement.
+
+| Méthode de FBE 2.8.6 | Catégorie | Implémentation dans FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Même nom avec un comportement supplémentaire | DOM MSXML 6 indépendant issu d’un instantané XML. |
+| [`GetXML()`](#api-getxml) | Même nom avec un comportement supplémentaire | Texte source avec ajustement de l’encodage dans la déclaration. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Même nom avec un comportement supplémentaire | Valide le DOM et applique le XML avec un libellé d’annulation facultatif. |
+| [`SetXML(xml)`](#api-setxml) | Même nom avec un comportement supplémentaire | Valide et applique la chaîne XML avec un libellé d’annulation facultatif. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Adaptateur de compatibilité | Enregistre le livre courant via le mécanisme commun. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Même nom avec un comportement supplémentaire | Enregistre sous un nouveau chemin, avec autorisation explicite pour écraser. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Méthode existante de FBE Next | Écrit une copie indépendante. L’écrasement est désactivé par défaut. |
+| [`OpenDocument(path)`](#api-opendocument) | Implémentation autonome | Ouvre un livre depuis un contrôleur `.batch.js` et traite les modifications non enregistrées. |
+| [`NewDocument()`](#api-newdocument) | Implémentation autonome | Crée un document vierge sans chemin depuis un contrôleur `.batch.js`. |
+| [`ValidateDocument()`](#api-validatedocument) | Adaptateur de compatibilité | Renvoie le résultat booléen de la validation du livre courant. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Implémentation autonome | Valide le DOM fourni avec le validateur FB2. |
+| [`ValidateXML(xml)`](#api-validatexml) | Implémentation autonome | Valide la chaîne fournie avec le validateur FB2. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Méthode existante de FBE Next | Indique si des modifications restent à enregistrer. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Implémentation autonome | Encodage d’enregistrement ou déclaration en mode Source. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Implémentation autonome | Vérifie et définit l’encodage. |
+
+[Contrats et exemple en russe](#fbe-286-compatibility) · [Contrats et exemple en anglais](#en-fbe-286-compatibility)
+
 ## Version de l’API et environnement du script
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Retourne la version d'API de script en tant que chaîne, actuellement `"1.6.0"`.
@@ -13521,6 +13967,9 @@ Avant un appel à une extension, vérifiez `HasScriptingMethod(name)`. Les argum
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Retourne le local d'interface efficace, par exemple `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Retourne `design`, `source` ou `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Retourne si le document ouvert a des modifications non enregistrées.
+
+Voir aussi · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Chemins du document et environnement
 
@@ -13545,19 +13994,43 @@ Avant un appel à une extension, vérifiez `HasScriptingMethod(name)`. Les argum
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Passer une étiquette Undo et JSON `{}` ou `{"suspendRedraw":true}`. Retourne un jeton pour les modifications de groupe. Cela n'annule pas les changements en cas d'exception.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Passez le jeton retourné par `BeginDocumentUpdate`. Ferme le groupe le plus profond et retourne `true` sur succès.
 - [`GetSourceText`](#api-getsourcetext) — Retourne le XML complet FB2/FBD en tant que chaîne.
+
+Voir aussi · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Passer le candidat XML comme une chaîne. Retourne si le XML passe la validation, avec des détails disponibles via `GetLastSourceDiagnostic()`.
+
+Voir aussi · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Retour JSON avec `valid`, `message`, `line` et `column` pour la dernière validation source.
 - [`ApplySourceText`](#api-applysourcetext) — Passez la chaîne XML et l'étiquette Undo. Retourne `true` après avoir appliqué le XML ou `false` lors du rejet. Appelez à l'extérieur d'une mise à jour de document ouverte.
+
+Voir aussi · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Passer une chaîne d'options JSON, généralement `{}`. Retourne JSON avec `status`, `valid`, `diagnosticsComplete`, `errors` et `warnings` sans modifier le livre.
+
+Voir aussi · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Enregistrement et sérialisation
 
 « Enregistrer » et « Enregistrer sous » actualisent le chemin ou le point de sauvegarde après réussite et refusent les modifications non appliquées du XML source. Les copies et la sérialisation lisent le XML actuel en préservant le livre, l’historique d’annulation, la sélection et l’encodage. Un livre et un script actifs sont requis. Fermez les groupes d’annulation avant l’appel.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Renvoie `true` après l’enregistrement du livre déjà nommé. Pour un nouveau livre, utilisez « Enregistrer sous ». Une modification externe provoque l’erreur `document-modified-externally`. Les entrées ZIP peuvent être mises à jour. La réécriture d’une archive RAR est exclue.
+
+Voir aussi · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Attend un chemin absolu `.fb2` ou `.fbd` et le booléen `overwrite`. Renvoie `true` après l’écriture et la mise à jour du chemin courant. Avec `overwrite:false`, un fichier existant reste intact.
+
+Voir aussi · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Attend un chemin absolu `.fb2` ou `.fbd` et le booléen `overwrite`. Renvoie `true` après l’écriture d’une copie indépendante. Le fichier courant, un alias de ce fichier et un conteneur d’archive ne peuvent pas servir de destination.
+
+Voir aussi · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Renvoie le XML complet FB2/FBD sous forme de chaîne JScript UTF-16. Un XML source invalide ou un résultat dépassant la limite de taille provoque une erreur COM.
+
+Voir aussi · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Attend un chemin absolu et une chaîne contenant un objet JSON. `format` et `encoding` spécifient le format et l’encodage. Le booléen `overwrite` permet le remplacement. Les valeurs par défaut sont `current`, `current` et `false`. Le format doit correspondre à l’extension. Renvoie `true` après l’écriture de la copie. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Sélection et signets
@@ -13657,21 +14130,60 @@ Les fichiers texte acceptent `utf-8`, `utf-8-bom`, `utf-16le` et `windows-1251`.
 ## API 1.6.0 · Automatisation des documents
 
 - [`OpenDocument`](#api-opendocument) — Ouvre un livre FB2 ou FBD de façon synchrone.
+
+Voir aussi · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Ferme le livre courant.
 - [`NewDocument`](#api-newdocument) — Crée un livre vierge à partir du modèle FB2 initial.
+
+Voir aussi · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Indique si un livre est ouvert.
 - [`ExitApplication`](#api-exitapplication) — Planifie la fermeture normale de l’éditeur.
 - [`GetXML`](#api-getxml) — Renvoie le XML courant complet.
+
+Voir aussi · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Renvoie un DOM XML MSXML 6 indépendant.
+
+Voir aussi · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Applique une chaîne XML au livre courant.
+
+Voir aussi · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Applique un DOM XML au livre courant.
+
+Voir aussi · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Valide une chaîne XML selon les règles FB2.
+
+Voir aussi · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Valide un DOM XML selon les règles FB2.
+
+Voir aussi · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Valide le livre courant.
+
+Voir aussi · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Enregistre le livre courant.
+
+Voir aussi · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Enregistre le livre à un nouvel emplacement.
+
+Voir aussi · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Renvoie l’encodage d’enregistrement.
+
+Voir aussi · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Définit l’encodage d’enregistrement.
+
+Voir aussi · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Exécute un script ordinaire sur le livre courant.
 - [`ListFiles`](#api-listfiles) — Liste les fichiers.
 - [`ListDirectories`](#api-listdirectories) — Liste les dossiers.
@@ -13745,6 +14257,32 @@ La API 1.6.0 está disponible como `window.external` en Microsoft JScript/MSHTML
 
 Antes de llamar a una extensión, comprueba `HasScriptingMethod(name)`. Los argumentos son posicionales. Guarda cada ejemplo con `function Run()` en un archivo JS independiente.
 
+<a id="es-es-fbe-286-compatibility"></a>
+
+## Compatibilidad con la API de FBE 2.8.6
+
+Los nombres comunes facilitan la migración. Compruebe los argumentos, el resultado y el modo del editor. El comportamiento de FBE 2.8.6 no se ha verificado directamente.
+
+| Método de FBE 2.8.6 | Categoría | Implementación en FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Mismo nombre con comportamiento adicional | DOM de MSXML 6 independiente a partir de una instantánea XML. |
+| [`GetXML()`](#api-getxml) | Mismo nombre con comportamiento adicional | Texto fuente con ajuste de la codificación en la declaración. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Mismo nombre con comportamiento adicional | Valida el DOM y aplica el XML con un nombre de deshacer opcional. |
+| [`SetXML(xml)`](#api-setxml) | Mismo nombre con comportamiento adicional | Valida y aplica la cadena XML con un nombre de deshacer opcional. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Envoltorio de compatibilidad | Guarda el libro actual mediante el mecanismo común. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Mismo nombre con comportamiento adicional | Guarda en una ruta nueva. Sobrescribir requiere permiso explícito. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Método existente de FBE Next | Escribe una copia independiente, sin sobrescribir de forma predeterminada. |
+| [`OpenDocument(path)`](#api-opendocument) | Implementación independiente | Abre un libro desde un controlador `.batch.js` y gestiona los cambios sin guardar. |
+| [`NewDocument()`](#api-newdocument) | Implementación independiente | Crea un documento limpio sin ruta desde un controlador `.batch.js`. |
+| [`ValidateDocument()`](#api-validatedocument) | Envoltorio de compatibilidad | Devuelve un booleano al validar el libro actual. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Implementación independiente | Valida el DOM suministrado con el validador de FB2. |
+| [`ValidateXML(xml)`](#api-validatexml) | Implementación independiente | Valida la cadena suministrada con el validador de FB2. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Método existente de FBE Next | Indica si hay cambios sin guardar. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Implementación independiente | Codificación de guardado o declaración en el modo Código. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Implementación independiente | Comprueba y establece la codificación. |
+
+[Contratos y ejemplo en ruso](#fbe-286-compatibility) · [Contratos y ejemplo en inglés](#en-fbe-286-compatibility)
+
 ## Versión de la API y entorno del script
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Retorna la versión de la API de scripting como una cadena, actualmente `"1.6.0"`.
@@ -13758,6 +14296,9 @@ Antes de llamar a una extensión, comprueba `HasScriptingMethod(name)`. Los argu
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Retorna la ubicación de interfaz efectiva, por ejemplo `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Retorna `design`, `source` o `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Retorna si el documento abierto tiene cambios no guardados.
+
+Véase también · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Rutas del documento y entorno
 
@@ -13782,19 +14323,43 @@ Antes de llamar a una extensión, comprueba `HasScriptingMethod(name)`. Los argu
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Pasar una etiqueta Undo y JSON `{}` o `{"suspendRedraw":true}`. Retorna un token para la edición de grupos. Esto no revertirá los cambios si se produce una excepción.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Pasa el token devuelto por `BeginDocumentUpdate`. Cierra el grupo más íntimo y devuelve `true` al éxito.
 - [`GetSourceText`](#api-getsourcetext) — Retorna el XML completo FB2/FBD como una cadena.
+
+Véase también · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Pasar el candidato XML como una cadena. Retorna si el XML pasa la validación, con detalles disponibles a través de `GetLastSourceDiagnostic()`.
+
+Véase también · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Retorna JSON con `valid`, `message`, `line` y `column` para la última validación de la fuente.
 - [`ApplySourceText`](#api-applysourcetext) — Pasa la cadena XML y la etiqueta Undo. Retorna `true` después de aplicar el XML o `false` al rechazo. Llame fuera de una actualización de documento abierto.
+
+Véase también · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Pasar una cadena de opciones JSON, típicamente `{}`. Retorna JSON con `status`, `valid`, `diagnosticsComplete`, `errors` y `warnings` sin modificar el libro.
+
+Véase también · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Guardado y serialización
 
 «Guardar» y «Guardar como» actualizan la ruta o el punto de guardado tras completarse y rechazan cambios de código no aplicados. Las copias y la serialización leen el código actual sin cambiar el libro, el historial, la selección ni la codificación. Hace falta un documento y un script activos. Cierra los grupos de deshacer antes de llamar.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Devuelve `true` después de guardar un libro que ya tiene nombre de archivo. Para un libro nuevo se requiere «Guardar como». Un cambio externo provoca `document-modified-externally`. Se pueden actualizar entradas ZIP. No se puede volver a escribir en archivos RAR.
+
+Véase también · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Recibe una ruta absoluta `.fb2` o `.fbd` y el booleano `overwrite`. Devuelve `true` después de escribir y actualizar la ruta actual. Con `overwrite:false` se conserva el archivo existente.
+
+Véase también · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Recibe una ruta absoluta `.fb2` o `.fbd` y el booleano `overwrite`. Devuelve `true` después de escribir la copia independiente. El archivo actual, sus alias y los contenedores de archivos comprimidos quedan excluidos como destino.
+
+Véase también · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Devuelve el XML completo FB2/FBD como cadena JScript en UTF-16. Un XML de origen inválido o un resultado que supere el límite de tamaño provoca un error COM.
+
+Véase también · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Recibe una ruta absoluta y una cadena con un objeto JSON. `format` y `encoding` eligen el formato y la codificación. El booleano `overwrite` permite sustituir el archivo. Los valores predeterminados son `current`, `current` y `false`. El formato debe coincidir con la extensión. Devuelve `true` al escribir la copia. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Selección y marcadores
@@ -13894,21 +14459,60 @@ Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`.
 ## API 1.6.0 · Automatización de documentos
 
 - [`OpenDocument`](#api-opendocument) — Abre de forma síncrona un libro FB2 o FBD.
+
+Véase también · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Cierra el libro actual.
 - [`NewDocument`](#api-newdocument) — Crea un libro vacío a partir de la plantilla FB2 inicial.
+
+Véase también · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Indica si hay un libro abierto.
 - [`ExitApplication`](#api-exitapplication) — Programa el cierre normal del editor.
 - [`GetXML`](#api-getxml) — Devuelve el XML completo actual.
+
+Véase también · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Devuelve un DOM XML independiente de MSXML 6.
+
+Véase también · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Aplica una cadena XML al libro actual.
+
+Véase también · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Aplica un DOM XML al libro actual.
+
+Véase también · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Valida una cadena XML según las reglas de FB2.
+
+Véase también · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Valida un DOM XML según las reglas de FB2.
+
+Véase también · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Valida el libro actual.
+
+Véase también · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Guarda el libro actual.
+
+Véase también · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Guarda el libro en una ruta nueva.
+
+Véase también · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Devuelve la codificación de guardado.
+
+Véase también · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Establece la codificación de guardado.
+
+Véase también · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Ejecuta un script ordinario sobre el libro actual.
 - [`ListFiles`](#api-listfiles) — Enumera los archivos.
 - [`ListDirectories`](#api-listdirectories) — Enumera las carpetas.
@@ -13982,6 +14586,32 @@ L’API 1.6.0 è disponibile come `window.external` in Microsoft JScript/MSHTML.
 
 Prima di chiamare un’estensione, verifica `HasScriptingMethod(name)`. Gli argomenti sono posizionali. Salva ogni esempio con `function Run()` in un file JS separato.
 
+<a id="it-it-fbe-286-compatibility"></a>
+
+## Compatibilità con l’API di FBE 2.8.6
+
+I nomi in comune facilitano la migrazione. Verificare argomenti, risultati e modalità dell’editor. Il comportamento di FBE 2.8.6 non è stato verificato direttamente.
+
+| Metodo di FBE 2.8.6 | Categoria | Implementazione in FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Stesso nome con comportamento aggiuntivo | DOM MSXML 6 indipendente ricavato da un’istantanea XML. |
+| [`GetXML()`](#api-getxml) | Stesso nome con comportamento aggiuntivo | Testo sorgente con adeguamento della codifica nella dichiarazione. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Stesso nome con comportamento aggiuntivo | Convalida il DOM e applica l’XML con un’etichetta Annulla facoltativa. |
+| [`SetXML(xml)`](#api-setxml) | Stesso nome con comportamento aggiuntivo | Convalida e applica la stringa XML con un’etichetta Annulla facoltativa. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Wrapper di compatibilità | Salva il libro corrente tramite il meccanismo comune. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Stesso nome con comportamento aggiuntivo | Salva su un nuovo percorso. La sovrascrittura richiede un’autorizzazione esplicita. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Metodo esistente di FBE Next | Scrive una copia indipendente, senza sovrascrivere per impostazione predefinita. |
+| [`OpenDocument(path)`](#api-opendocument) | Implementazione autonoma | Apre un libro da un controller `.batch.js` e gestisce le modifiche non salvate. |
+| [`NewDocument()`](#api-newdocument) | Implementazione autonoma | Crea un documento pulito senza percorso da un controller `.batch.js`. |
+| [`ValidateDocument()`](#api-validatedocument) | Wrapper di compatibilità | Restituisce un booleano dalla convalida del libro corrente. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Implementazione autonoma | Convalida il DOM fornito con il validatore FB2. |
+| [`ValidateXML(xml)`](#api-validatexml) | Implementazione autonoma | Convalida la stringa fornita con il validatore FB2. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Metodo esistente di FBE Next | Indica la presenza di modifiche non salvate. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Implementazione autonoma | Codifica di salvataggio o dichiarazione in modalità Sorgente. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Implementazione autonoma | Verifica e imposta la codifica. |
+
+[Contratti ed esempio in russo](#fbe-286-compatibility) · [Contratti ed esempio in inglese](#en-fbe-286-compatibility)
+
 ## Versione dell’API e ambiente dello script
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Ritorna la versione di scripting API come string, attualmente `"1.6.0"`.
@@ -13995,6 +14625,9 @@ Prima di chiamare un’estensione, verifica `HasScriptingMethod(name)`. Gli argo
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Ritorna l'interfaccia locale efficace, ad esempio `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Ritorna `design`, `source` o `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Ritorna se il documento aperto ha modifiche non salvate.
+
+Vedere anche · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Percorsi del documento e ambiente
 
@@ -14019,19 +14652,43 @@ Prima di chiamare un’estensione, verifica `HasScriptingMethod(name)`. Gli argo
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Passare un'etichetta Undo e JSON `{}` o `{"suspendRedraw":true}`. Ritorna un token per le modifiche di gruppo. Ciò non riduce i cambiamenti se si verifica un'eccezione.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Passate il token restituito da `BeginDocumentUpdate`. Chiude il gruppo più interno e restituisce `true` al successo.
 - [`GetSourceText`](#api-getsourcetext) — Ritorna l'intero XML FB2/FBD come stringhe.
+
+Vedere anche · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Passare il candidato XML come stringhe. Ritorna se l'XML passa la convalida, con i dettagli disponibili tramite `GetLastSourceDiagnostic()`.
+
+Vedere anche · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Ritorna JSON con `valid`, `message`, `line` e `column` per l'ultima convalida della fonte.
 - [`ApplySourceText`](#api-applysourcetext) — Passare la stringa XML e l'etichetta Undo. Ritorna `true` dopo aver applicato l'XML o `false` al rifiuto. Chiama fuori da un documento aperto.
+
+Vedere anche · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Passare una stringa di opzioni JSON, tipicamente `{}`. Ritorna JSON con `status`, `valid`, `diagnosticsComplete`, `errors` e `warnings` senza modificare il libro.
+
+Vedere anche · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Salvataggio e serializzazione
 
 «Salva» e «Salva con nome» aggiornano percorso o punto di salvataggio dopo l’esito positivo e rifiutano modifiche al sorgente ancora da applicare. Copia e serializzazione leggono il sorgente corrente mantenendo libro, cronologia, selezione e codifica. Occorrono un documento e uno script attivi. Chiudi i gruppi di annullamento prima della chiamata.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Restituisce `true` dopo aver salvato un libro già associato a un file. Per un libro nuovo serve «Salva con nome». Le modifiche esterne causano `document-modified-externally`. Si possono aggiornare le voci ZIP. La riscrittura di un archivio RAR non è supportata.
+
+Vedere anche · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Richiede un percorso assoluto `.fb2` o `.fbd` e il booleano `overwrite`. Restituisce `true` dopo la scrittura e l’aggiornamento del percorso corrente. Con `overwrite:false` il file esistente rimane intatto.
+
+Vedere anche · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Richiede un percorso assoluto `.fb2` o `.fbd` e il booleano `overwrite`. Restituisce `true` dopo aver scritto la copia indipendente. Il file corrente, i suoi alias e i contenitori di archivio non possono essere destinazioni.
+
+Vedere anche · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Restituisce l’intero XML FB2/FBD come stringa JScript UTF-16. Un sorgente XML non valido o un risultato oltre il limite di dimensione causa un errore COM.
+
+Vedere anche · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Richiede un percorso assoluto e una stringa contenente un oggetto JSON. `format` ed `encoding` impostano formato e codifica. Il booleano `overwrite` consente di sostituire il file. I valori predefiniti sono `current`, `current` e `false`. Il formato deve corrispondere all’estensione. Restituisce `true` dopo la scrittura. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Selezione e segnalibri
@@ -14131,21 +14788,60 @@ I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il
 ## API 1.6.0 · Automazione dei documenti
 
 - [`OpenDocument`](#api-opendocument) — Apre in modo sincrono un libro FB2 o FBD.
+
+Vedere anche · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Chiude il libro corrente.
 - [`NewDocument`](#api-newdocument) — Crea un libro vuoto dal modello FB2 iniziale.
+
+Vedere anche · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Indica se è aperto un libro.
 - [`ExitApplication`](#api-exitapplication) — Pianifica la chiusura normale dell’editor.
 - [`GetXML`](#api-getxml) — Restituisce l’XML corrente completo.
+
+Vedere anche · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Restituisce un DOM XML MSXML 6 indipendente.
+
+Vedere anche · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Applica una stringa XML al libro corrente.
+
+Vedere anche · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Applica un DOM XML al libro corrente.
+
+Vedere anche · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Convalida una stringa XML secondo le regole FB2.
+
+Vedere anche · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Convalida un DOM XML secondo le regole FB2.
+
+Vedere anche · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Convalida il libro corrente.
+
+Vedere anche · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Salva il libro corrente.
+
+Vedere anche · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Salva il libro in un nuovo percorso.
+
+Vedere anche · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Restituisce la codifica di salvataggio.
+
+Vedere anche · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Imposta la codifica di salvataggio.
+
+Vedere anche · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Esegue uno script ordinario sul libro corrente.
 - [`ListFiles`](#api-listfiles) — Elenca i file.
 - [`ListDirectories`](#api-listdirectories) — Elenca le cartelle.
@@ -14219,6 +14915,32 @@ API 1.6.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obej
 
 Przed wywołaniem rozszerzenia sprawdź `HasScriptingMethod(name)`. Argumenty są pozycyjne. Każdy przykład z `function Run()` zapisz w osobnym pliku JS.
 
+<a id="pl-pl-fbe-286-compatibility"></a>
+
+## Zgodność z API FBE 2.8.6
+
+Wspólne nazwy ułatwiają przenoszenie skryptów. Sprawdź argumenty, wyniki i tryb edytora. Nie weryfikowano bezpośrednio zachowania FBE 2.8.6.
+
+| Metoda FBE 2.8.6 | Kategoria | Implementacja w FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Ta sama nazwa z dodatkowym działaniem | Niezależny DOM MSXML 6 z migawki XML. |
+| [`GetXML()`](#api-getxml) | Ta sama nazwa z dodatkowym działaniem | Tekst źródłowy z uzupełnionym kodowaniem w deklaracji. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Ta sama nazwa z dodatkowym działaniem | Sprawdza DOM i stosuje XML. Nazwa operacji cofania jest opcjonalna. |
+| [`SetXML(xml)`](#api-setxml) | Ta sama nazwa z dodatkowym działaniem | Sprawdza i stosuje ciąg XML. Nazwa operacji cofania jest opcjonalna. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Funkcja pośrednicząca dla zgodności | Zapisuje bieżącą książkę wspólnym mechanizmem. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Ta sama nazwa z dodatkowym działaniem | Zapisuje pod nową ścieżką. Nadpisanie wymaga jawnej zgody. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Istniejąca metoda FBE Next | Zapisuje niezależną kopię, domyślnie bez nadpisywania. |
+| [`OpenDocument(path)`](#api-opendocument) | Samodzielna implementacja | Otwiera książkę ze sterownika `.batch.js` i obsługuje niezapisane zmiany. |
+| [`NewDocument()`](#api-newdocument) | Samodzielna implementacja | Tworzy czysty dokument bez ścieżki ze sterownika `.batch.js`. |
+| [`ValidateDocument()`](#api-validatedocument) | Funkcja pośrednicząca dla zgodności | Zwraca wynik logiczny sprawdzenia bieżącej książki. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Samodzielna implementacja | Sprawdza przekazany DOM walidatorem FB2. |
+| [`ValidateXML(xml)`](#api-validatexml) | Samodzielna implementacja | Sprawdza przekazany ciąg walidatorem FB2. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Istniejąca metoda FBE Next | Wskazuje niezapisane zmiany. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Samodzielna implementacja | Kodowanie zapisu lub deklaracja w trybie źródła. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Samodzielna implementacja | Sprawdza i ustawia kodowanie. |
+
+[Kontrakty i przykład po rosyjsku](#fbe-286-compatibility) · [Kontrakty i przykład po angielsku](#en-fbe-286-compatibility)
+
 ## Wersja API i środowisko skryptu
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Wraca wersję API skryptów jako ciąg, obecnie `"1.6.0"`.
@@ -14232,6 +14954,9 @@ Przed wywołaniem rozszerzenia sprawdź `HasScriptingMethod(name)`. Argumenty s�
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Wraca efektywną lokalizację interfejsu, na przykład `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Zwraca `design`, `source` lub `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Zwraca, czy otwarty dokument nie zawiera zapisywanych zmian.
+
+Zobacz też · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Ścieżki dokumentu i środowisko
 
@@ -14256,19 +14981,43 @@ Przed wywołaniem rozszerzenia sprawdź `HasScriptingMethod(name)`. Argumenty s�
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Prześlij etykietę Undo i JSON `{}` lub `{"suspendRedraw":true}`. Wraca znak dla edycji grupy. W przypadku wystąpienia wyjątku zmiany nie są odwrócone.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Przekaż token zwrócony przez `BeginDocumentUpdate`. Zamyka najgłębszą grupę i zwraca `true` na sukces.
 - [`GetSourceText`](#api-getsourcetext) — Powraca pełny XML FB2/FBD jako ciąg.
+
+Zobacz też · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Przekaż kandydat XML jako ciąg. Powraca, czy XML przeszedł weryfikację, z informacjami dostępnymi za pośrednictwem `GetLastSourceDiagnostic()`.
+
+Zobacz też · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Zwraca JSON z `valid`, `message`, `line` i `column` do najnowszej walidacji źródła.
 - [`ApplySourceText`](#api-applysourcetext) — Przekaż ciąg znaków XML i etykietę Undo. Zwraca `true` po zastosowaniu XML lub `false` w przypadku odrzucenia. Zadzwoń do otwartego aktualizacji dokumentu.
+
+Zobacz też · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Prześlij ciąg znaków opcji JSON, zazwyczaj `{}`. Wraca JSON z `status`, `valid`, `diagnosticsComplete`, `errors` i `warnings` bez modyfikacji książki.
+
+Zobacz też · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Zapisywanie i serializacja
 
 „Zapisz” i „Zapisz jako” aktualizują ścieżkę lub punkt zapisu po powodzeniu i odrzucają niezastosowane zmiany źródła. Kopia i serializacja odczytują aktualne źródło bez zmian książki, historii cofania, zaznaczenia ani kodowania. Skrót wymaga otwartego dokumentu i aktywnego skryptu. Przed wywołaniem zamknij grupy cofania.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Zwraca `true` po zapisaniu książki, która ma już nazwę pliku. Dla nowej książki użyj polecenia „Zapisz jako”. Zewnętrzna zmiana pliku powoduje `document-modified-externally`. Można aktualizować wpisy ZIP. Zapis z powrotem do RAR nie jest obsługiwany.
+
+Zobacz też · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Przyjmuje bezwzględną ścieżkę `.fb2` lub `.fbd` oraz parametr logiczny `overwrite`. Zwraca `true` po zapisaniu i uaktualnieniu bieżącej ścieżki. Przy `overwrite:false` istniejący plik pozostaje bez zmian.
+
+Zobacz też · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Przyjmuje bezwzględną ścieżkę `.fb2` lub `.fbd` oraz parametr logiczny `overwrite`. Zwraca `true` po zapisaniu niezależnej kopii. Bieżący plik, jego alias i kontener archiwum nie mogą być celem.
+
+Zobacz też · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Zwraca pełny XML FB2/FBD jako ciąg JScript w UTF-16. Nieprawidłowy źródłowy XML lub przekroczenie limitu rozmiaru powoduje błąd COM.
+
+Zobacz też · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Przyjmuje bezwzględną ścieżkę docelową i ciąg zawierający obiekt JSON. `format` i `encoding` określają format i kodowanie, a logiczny `overwrite` zezwala na zastąpienie pliku. Wartości domyślne to `current`, `current` i `false`. Format musi odpowiadać rozszerzeniu. Po zapisaniu kopii zwraca `true`. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Zaznaczenie i zakładki
@@ -14368,21 +15117,60 @@ Pliki tekstowe obsługują `utf-8`, `utf-8-bom`, `utf-16le` i `windows-1251`. Li
 ## API 1.6.0 · Automatyzacja dokumentów
 
 - [`OpenDocument`](#api-opendocument) — Otwiera synchronicznie książkę FB2 lub FBD.
+
+Zobacz też · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Zamyka bieżącą książkę.
 - [`NewDocument`](#api-newdocument) — Tworzy pustą książkę z początkowego szablonu FB2.
+
+Zobacz też · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Sprawdza, czy książka jest otwarta.
 - [`ExitApplication`](#api-exitapplication) — Planuje standardowe zamknięcie edytora.
 - [`GetXML`](#api-getxml) — Zwraca pełny bieżący XML.
+
+Zobacz też · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Zwraca niezależny DOM XML MSXML 6.
+
+Zobacz też · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Stosuje ciąg XML do bieżącej książki.
+
+Zobacz też · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Stosuje DOM XML do bieżącej książki.
+
+Zobacz też · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Sprawdza ciąg XML zgodnie z regułami FB2.
+
+Zobacz też · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Sprawdza DOM XML zgodnie z regułami FB2.
+
+Zobacz też · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Sprawdza poprawność bieżącej książki.
+
+Zobacz też · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Zapisuje bieżącą książkę.
+
+Zobacz też · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Zapisuje książkę pod nową ścieżką.
+
+Zobacz też · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Zwraca kodowanie zapisu.
+
+Zobacz też · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Ustawia kodowanie zapisu.
+
+Zobacz też · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Uruchamia zwykły skrypt dla bieżącej książki.
 - [`ListFiles`](#api-listfiles) — Wyświetla listę plików.
 - [`ListDirectories`](#api-listdirectories) — Wyświetla listę katalogów.
@@ -14456,6 +15244,32 @@ A API 1.6.0 está disponível como `window.external` no Microsoft JScript/MSHTML
 
 Antes de chamar uma extensão, verifique `HasScriptingMethod(name)`. Os argumentos são posicionais. Guarde cada exemplo com `function Run()` num ficheiro JS separado.
 
+<a id="pt-pt-fbe-286-compatibility"></a>
+
+## Compatibilidade com a API do FBE 2.8.6
+
+Os nomes comuns facilitam a migração de scripts. Verifique os argumentos, os resultados e o modo do editor. O comportamento do FBE 2.8.6 não foi verificado diretamente.
+
+| Método do FBE 2.8.6 | Categoria | Implementação no FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Mesmo nome com comportamento adicional | DOM MSXML 6 independente a partir de um instantâneo de XML. |
+| [`GetXML()`](#api-getxml) | Mesmo nome com comportamento adicional | Texto fonte com ajuste da codificação na declaração. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Mesmo nome com comportamento adicional | Valida o DOM e aplica o XML com um nome de anulação opcional. |
+| [`SetXML(xml)`](#api-setxml) | Mesmo nome com comportamento adicional | Valida e aplica a cadeia XML com um nome de anulação opcional. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Invólucro de compatibilidade | Guarda o livro atual através do mecanismo comum. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Mesmo nome com comportamento adicional | Guarda num novo caminho. A substituição exige autorização explícita. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Método existente do FBE Next | Escreve uma cópia independente. Por predefinição, não substitui ficheiros. |
+| [`OpenDocument(path)`](#api-opendocument) | Implementação autónoma | Abre um livro a partir de um controlador `.batch.js` e trata as alterações por guardar. |
+| [`NewDocument()`](#api-newdocument) | Implementação autónoma | Cria um documento limpo sem caminho a partir de um controlador `.batch.js`. |
+| [`ValidateDocument()`](#api-validatedocument) | Invólucro de compatibilidade | Devolve um booleano da validação do livro atual. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Implementação autónoma | Valida o DOM fornecido com o validador FB2. |
+| [`ValidateXML(xml)`](#api-validatexml) | Implementação autónoma | Valida a cadeia fornecida com o validador FB2. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Método existente do FBE Next | Indica se há alterações por guardar. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Implementação autónoma | Codificação de gravação ou declaração no modo Código. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Implementação autónoma | Verifica e define a codificação. |
+
+[Contratos e exemplo em russo](#fbe-286-compatibility) · [Contratos e exemplo em inglês](#en-fbe-286-compatibility)
+
 ## Versão da API e ambiente do script
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Devolve a versão da API de scripting como uma cadeia, atualmente `"1.6.0"`.
@@ -14469,6 +15283,9 @@ Antes de chamar uma extensão, verifique `HasScriptingMethod(name)`. Os argument
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Devolve o local da interface efetiva, por exemplo `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Devolve `design`, `source` ou `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Devolve se o documento aberto tem alterações não salvas.
+
+Consulte também · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Caminhos do documento e ambiente
 
@@ -14493,19 +15310,43 @@ Antes de chamar uma extensão, verifique `HasScriptingMethod(name)`. Os argument
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Passe um rótulo Undo e JSON `{}` ou `{"suspendRedraw":true}`. Devolve um token para edições de agrupamento. Isto não revoga as alterações se ocorrer uma exceção.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Passe o token devolvido pelo `BeginDocumentUpdate`. Fecha o grupo mais íntimo e devolve `true` em sucesso.
 - [`GetSourceText`](#api-getsourcetext) — Devolve o XML completo FB2/FBD como uma cadeia.
+
+Consulte também · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Passe o candidato XML como uma cadeia. Devolve se o XML aprova a validação, com os detalhes disponíveis através do `GetLastSourceDiagnostic()`.
+
+Consulte também · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Devolve JSON com `valid`, `message`, `line` e `column` para a validação da fonte mais recente.
 - [`ApplySourceText`](#api-applysourcetext) — Passe a cadeia XML e o rótulo Undo. Devolve `true` após a aplicação do XML ou `false` na rejeição. Ligue para fora de um documento aberto.
+
+Consulte também · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Passe uma cadeia de opções JSON, tipicamente `{}`. Devolve JSON com `status`, `valid`, `diagnosticsComplete`, `errors` e `warnings` sem modificar o livro.
+
+Consulte também · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Gravação e serialização
 
 «Guardar» e «Guardar como» atualizam o caminho ou o ponto de gravação depois de concluídos e rejeitam alterações de código ainda não aplicadas. As cópias e a serialização leem o código atual sem alterar livro, histórico, seleção ou codificação. É necessário um documento aberto e um script ativo. Feche os grupos de anulação antes da chamada.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Devolve `true` depois de guardar um livro que já tem nome de ficheiro. Para um livro novo, utilize «Guardar como». Alterações externas provocam `document-modified-externally`. É possível atualizar entradas ZIP. A escrita no arquivo RAR original não é suportada.
+
+Consulte também · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Recebe um caminho absoluto `.fb2` ou `.fbd` e o parâmetro booleano `overwrite`. Devolve `true` depois de gravar e atualizar o caminho atual. Com `overwrite:false`, um ficheiro existente fica intacto.
+
+Consulte também · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Recebe um caminho absoluto `.fb2` ou `.fbd` e o parâmetro booleano `overwrite`. Devolve `true` depois de gravar uma cópia independente. O ficheiro atual, um alias do mesmo e um arquivo comprimido não podem ser o destino.
+
+Consulte também · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Devolve todo o XML FB2/FBD como texto JScript em UTF-16. XML de origem inválido ou um resultado acima do limite de tamanho provoca um erro COM.
+
+Consulte também · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Recebe um caminho absoluto e texto com um objeto JSON. `format` e `encoding` definem o formato e a codificação, e `overwrite` permite substituir o destino. Os valores predefinidos são `current`, `current` e `false`. O formato tem de corresponder à extensão. Devolve `true` após gravar a cópia. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Seleção e marcadores
@@ -14605,21 +15446,60 @@ Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`
 ## API 1.6.0 · Automatização de documentos
 
 - [`OpenDocument`](#api-opendocument) — Abre um livro FB2 ou FBD de forma síncrona.
+
+Consulte também · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Fecha o livro atual.
 - [`NewDocument`](#api-newdocument) — Cria um livro vazio a partir do modelo FB2 inicial.
+
+Consulte também · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Indica se existe um livro aberto.
 - [`ExitApplication`](#api-exitapplication) — Agenda o encerramento normal do editor.
 - [`GetXML`](#api-getxml) — Devolve o XML atual completo.
+
+Consulte também · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Devolve um DOM XML MSXML 6 independente.
+
+Consulte também · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Aplica uma cadeia XML ao livro atual.
+
+Consulte também · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Aplica um DOM XML ao livro atual.
+
+Consulte também · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Valida uma cadeia XML segundo as regras FB2.
+
+Consulte também · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Valida um DOM XML segundo as regras FB2.
+
+Consulte também · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Valida o livro atual.
+
+Consulte também · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Guarda o livro atual.
+
+Consulte também · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Guarda o livro num novo caminho.
+
+Consulte também · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Devolve a codificação de gravação.
+
+Consulte também · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Define a codificação de gravação.
+
+Consulte também · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Executa um script normal sobre o livro atual.
 - [`ListFiles`](#api-listfiles) — Lista os ficheiros.
 - [`ListDirectories`](#api-listdirectories) — Lista as pastas.
@@ -14693,6 +15573,32 @@ API 1.6.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er z
 
 Controleer vóór een uitbreidingsaanroep `HasScriptingMethod(name)`. Argumenten worden op volgorde doorgegeven. Sla elk voorbeeld met `function Run()` op in een apart JS-bestand.
 
+<a id="nl-nl-fbe-286-compatibility"></a>
+
+## Compatibiliteit met de API van FBE 2.8.6
+
+Dezelfde namen vereenvoudigen het overzetten van scripts. Controleer argumenten, resultaten en editormodus. Het gedrag van FBE 2.8.6 is niet rechtstreeks gecontroleerd.
+
+| Methode van FBE 2.8.6 | Categorie | Implementatie in FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Dezelfde naam met extra gedrag | Onafhankelijke MSXML 6-DOM uit een XML-momentopname. |
+| [`GetXML()`](#api-getxml) | Dezelfde naam met extra gedrag | Brontekst met aangepaste codering in de declaratie. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Dezelfde naam met extra gedrag | Valideert de DOM en past de XML toe, met optioneel label voor Ongedaan maken. |
+| [`SetXML(xml)`](#api-setxml) | Dezelfde naam met extra gedrag | Valideert de XML-tekst en past die toe, met optioneel label voor Ongedaan maken. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Compatibiliteitswrapper | Slaat het huidige boek via de gedeelde opslagfunctie op. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Dezelfde naam met extra gedrag | Slaat op onder een nieuw pad. Overschrijven vereist expliciete toestemming. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Bestaande methode van FBE Next | Schrijft een onafhankelijke kopie en overschrijft standaard niets. |
+| [`OpenDocument(path)`](#api-opendocument) | Zelfstandige implementatie | Opent een boek vanuit een `.batch.js`-controller en verwerkt niet-opgeslagen wijzigingen. |
+| [`NewDocument()`](#api-newdocument) | Zelfstandige implementatie | Maakt vanuit een `.batch.js`-controller een schoon document zonder pad. |
+| [`ValidateDocument()`](#api-validatedocument) | Compatibiliteitswrapper | Geeft de validatie van het huidige boek als booleaanse waarde terug. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Zelfstandige implementatie | Controleert de opgegeven DOM met de FB2-validator. |
+| [`ValidateXML(xml)`](#api-validatexml) | Zelfstandige implementatie | Controleert de opgegeven tekst met de FB2-validator. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Bestaande methode van FBE Next | Geeft aan of er niet-opgeslagen wijzigingen zijn. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Zelfstandige implementatie | Opslagcodering of de declaratie in de bronmodus. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Zelfstandige implementatie | Controleert de codering en stelt die in. |
+
+[Contracten en voorbeeld in het Russisch](#fbe-286-compatibility) · [Contracten en voorbeeld in het Engels](#en-fbe-286-compatibility)
+
 ## API-versie en scriptomgeving
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Terugbrengt de scripting API-versie als een string, momenteel `"1.6.0"`.
@@ -14706,6 +15612,9 @@ Controleer vóór een uitbreidingsaanroep `HasScriptingMethod(name)`. Argumenten
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Terugkeert de effectieve interface locatie, bijvoorbeeld `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Terugbrengt `design`, `source` of `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Herstelt of het open document niet is opgeslagen.
+
+Zie ook · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Documentpaden en omgeving
 
@@ -14730,19 +15639,43 @@ Controleer vóór een uitbreidingsaanroep `HasScriptingMethod(name)`. Argumenten
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Geef een Undo-etiket en JSON `{}` of `{"suspendRedraw":true}` door. Brengt een token terug voor groeperingsbewerkingen. Dit doet geen verandering terug als er een uitzondering optreedt.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Geef de door `BeginDocumentUpdate` geretourneerde token. Sluit de innerste groep en retourneert `true` op succes.
 - [`GetSourceText`](#api-getsourcetext) — Terugbrengt de volledige FB2/FBD XML als een string.
+
+Zie ook · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Geef de kandidaat XML door als een string. Het geeft terug of de XML de validatie slaat, met gegevens beschikbaar via `GetLastSourceDiagnostic()`.
+
+Zie ook · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Returneert JSON met `valid`, `message`, `line` en `column` voor de laatste bron validatie.
 - [`ApplySourceText`](#api-applysourcetext) — Geef de XML-string en het Undo-label door. `true` retourneert na toepassing van de XML of `false` bij afwijzing. Bel buiten een open document update.
+
+Zie ook · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Geef een JSON-opties string door, meestal `{}`. Returneert JSON met `status`, `valid`, `diagnosticsComplete`, `errors` en `warnings` zonder het boek te wijzigen.
+
+Zie ook · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Opslaan en serialiseren
 
 ‘Opslaan’ en ‘Opslaan als’ werken pad of opslagpunt bij na succes en weigeren niet-toegepaste bronwijzigingen. Kopiëren en serialiseren lezen de huidige bron en behouden boek, geschiedenis, selectie en codering. Een geopend document en een actief script zijn vereist. Sluit groepen voor ongedaan maken vóór de aanroep.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Geeft `true` terug nadat het boek met een bestaande bestandsnaam is opgeslagen. Gebruik voor een nieuw boek ‘Opslaan als’. Externe bestandswijzigingen leiden tot `document-modified-externally`. ZIP-items kunnen worden bijgewerkt. Terugschrijven naar een RAR-archief wordt niet ondersteund.
+
+Zie ook · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Verwacht een absoluut `.fb2`- of `.fbd`-pad en de booleaanse optie `overwrite`. Geeft `true` terug na schrijven en bijwerken van het huidige pad. Met `overwrite:false` blijft een bestaand bestand ongewijzigd.
+
+Zie ook · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Verwacht een absoluut `.fb2`- of `.fbd`-pad en de booleaanse optie `overwrite`. Geeft `true` terug nadat de onafhankelijke kopie is geschreven. Het huidige bestand, een alias daarvan en een archiefbestand zijn geen geldige doelen.
+
+Zie ook · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Geeft de volledige FB2/FBD-XML terug als UTF-16-tekenreeks in JScript. Ongeldige XML-bron of overschrijding van de groottelimiet leidt tot een COM-fout.
+
+Zie ook · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Verwacht een absoluut doelpad en een tekenreeks met een JSON-object. `format` en `encoding` stellen formaat en codering in. De booleaanse `overwrite` staat vervangen toe. De standaardwaarden zijn `current`, `current` en `false`. Formaat en extensie moeten overeenkomen. Geeft `true` terug zodra de kopie is geschreven. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Selectie en bladwijzers
@@ -14842,21 +15775,60 @@ Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. 
 ## API 1.6.0 · Documentautomatisering
 
 - [`OpenDocument`](#api-opendocument) — Opent synchroon een FB2- of FBD-boek.
+
+Zie ook · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Sluit het huidige boek.
 - [`NewDocument`](#api-newdocument) — Maakt een leeg boek op basis van de FB2-sjabloon.
+
+Zie ook · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Geeft aan of een boek open is.
 - [`ExitApplication`](#api-exitapplication) — Plant de normale afsluiting van de editor.
 - [`GetXML`](#api-getxml) — Retourneert de volledige huidige XML.
+
+Zie ook · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Retourneert een onafhankelijk MSXML 6 XML-DOM.
+
+Zie ook · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Past een XML-tekenreeks toe op het huidige boek.
+
+Zie ook · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Past een XML-DOM toe op het huidige boek.
+
+Zie ook · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Valideert een XML-tekenreeks volgens de FB2-regels.
+
+Zie ook · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Valideert een XML-DOM volgens de FB2-regels.
+
+Zie ook · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Valideert het huidige boek.
+
+Zie ook · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Slaat het huidige boek op.
+
+Zie ook · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Slaat het boek op een nieuw pad op.
+
+Zie ook · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Geeft de opslagcodering terug.
+
+Zie ook · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Stelt de opslagcodering in.
+
+Zie ook · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Voert een regulier script uit voor het huidige boek.
 - [`ListFiles`](#api-listfiles) — Geeft een lijst van bestanden.
 - [`ListDirectories`](#api-listdirectories) — Geeft een lijst van mappen.
@@ -14930,6 +15902,32 @@ API 1.6.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabíz
 
 Před voláním rozšíření ověřte `HasScriptingMethod(name)`. Argumenty jsou poziční. Každý příklad s `function Run()` uložte do samostatného souboru JS.
 
+<a id="cs-cz-fbe-286-compatibility"></a>
+
+## Kompatibilita s API FBE 2.8.6
+
+Shodné názvy usnadňují přenos skriptů. Ověřte argumenty, výsledky a režim editoru. Chování FBE 2.8.6 nebylo přímo ověřeno.
+
+| Metoda FBE 2.8.6 | Kategorie | Implementace ve FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Stejný název s rozšířeným chováním | Nezávislý DOM MSXML 6 ze snímku XML. |
+| [`GetXML()`](#api-getxml) | Stejný název s rozšířeným chováním | Zdrojový text s upraveným kódováním v deklaraci. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Stejný název s rozšířeným chováním | Ověří DOM a použije XML. Název operace Zpět je volitelný. |
+| [`SetXML(xml)`](#api-setxml) | Stejný název s rozšířeným chováním | Ověří a použije řetězec XML. Název operace Zpět je volitelný. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Obal pro kompatibilitu | Uloží aktuální knihu pomocí sdíleného mechanismu. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Stejný název s rozšířeným chováním | Uloží knihu na novou cestu. Přepsání vyžaduje výslovný souhlas. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Existující metoda FBE Next | Zapíše nezávislou kopii, ve výchozím stavu bez přepsání. |
+| [`OpenDocument(path)`](#api-opendocument) | Samostatná implementace | Otevře knihu z řídicího skriptu `.batch.js` a zohlední neuložené změny. |
+| [`NewDocument()`](#api-newdocument) | Samostatná implementace | Vytvoří čistý dokument bez cesty z řídicího skriptu `.batch.js`. |
+| [`ValidateDocument()`](#api-validatedocument) | Obal pro kompatibilitu | Vrátí logický výsledek kontroly aktuální knihy. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Samostatná implementace | Ověří předaný DOM validátorem FB2. |
+| [`ValidateXML(xml)`](#api-validatexml) | Samostatná implementace | Ověří předaný řetězec validátorem FB2. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Existující metoda FBE Next | Oznamuje neuložené změny. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Samostatná implementace | Kódování pro uložení nebo deklarace v režimu zdrojového kódu. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Samostatná implementace | Ověří a nastaví kódování. |
+
+[Kontrakty a příklad v ruštině](#fbe-286-compatibility) · [Kontrakty a příklad v angličtině](#en-fbe-286-compatibility)
+
 ## Verze API a prostředí skriptu
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Vrátí verzi API skriptování jako řetězec, v současné době `"1.6.0"`.
@@ -14943,6 +15941,9 @@ Před voláním rozšíření ověřte `HasScriptingMethod(name)`. Argumenty jso
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Vrátí efektivní lokalitu rozhraní, například `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Vrátí `design`, `source` nebo `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Vrátí, zda otevřený dokument nemá uložené změny.
+
+Viz také · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Cesty dokumentu a prostředí
 
@@ -14967,19 +15968,43 @@ Před voláním rozšíření ověřte `HasScriptingMethod(name)`. Argumenty jso
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Přejít označení Undo a JSON `{}` nebo `{"suspendRedraw":true}`. Vrátí token pro úpravy skupin. V případě výjimky se tyto změny neodrážejí.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Předávejte token, který vrátil `BeginDocumentUpdate`. Zavře nejvnitřnější skupinu a vrátí `true` na úspěch.
 - [`GetSourceText`](#api-getsourcetext) — Vrátí kompletní XML FB2/FBD jako řetězec.
+
+Viz také · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Přejít kandidát XML jako řetězec. Vrátí, zda XML projde validací, s podrobnostmi dostupnými prostřednictvím `GetLastSourceDiagnostic()`.
+
+Viz také · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Vrátí JSON s `valid`, `message`, `line` a `column` pro nejnovější ověření zdroje.
 - [`ApplySourceText`](#api-applysourcetext) — Přejdi řetězec XML a etiketu Undo. Vrátí `true` po použití XML nebo `false` při odmítnutí. Zavolejte mimo otevřenou aktualizaci dokumentu.
+
+Viz také · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Přepínáme řetězec možností JSON, obvykle `{}`. Vrací JSON s `status`, `valid`, `diagnosticsComplete`, `errors` a `warnings` bez změny knihy.
+
+Viz také · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Ukládání a serializace
 
 „Uložit“ a „Uložit jako“ po úspěchu aktualizují cestu nebo bod uložení a odmítnou nepoužité změny zdrojového kódu. Kopie a serializace čtou aktuální zdroj bez změny knihy, historie, výběru a kódování. Je nutný otevřený dokument a aktivní skript. Před voláním uzavřete otevřené skupiny pro vrácení změn.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Po uložení knihy, která již má název souboru, vrací `true`. U nové knihy použijte „Uložit jako“. Změna souboru mimo editor vyvolá `document-modified-externally`. Položky ZIP lze aktualizovat. Zápis zpět do RAR není podporován.
+
+Viz také · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Přijímá absolutní cestu `.fb2` nebo `.fbd` a logickou hodnotu `overwrite`. Vrací `true` po zápisu a aktualizaci aktuální cesty. Při `overwrite:false` se existující soubor nezmění.
+
+Viz také · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Přijímá absolutní cestu `.fb2` nebo `.fbd` a logickou hodnotu `overwrite`. Po zapsání samostatné kopie vrací `true`. Cílem nemůže být aktuální soubor, jeho alias ani archivní kontejner.
+
+Viz také · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Vrací úplné XML FB2/FBD jako řetězec JScript v UTF-16. Neplatný zdrojový XML nebo překročení limitu velikosti vyvolá chybu COM.
+
+Viz také · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Přijímá absolutní cílovou cestu a řetězec s objektem JSON. `format` a `encoding` určují formát a kódování. Logický parametr `overwrite` povoluje nahrazení souboru. Výchozí hodnoty jsou `current`, `current` a `false`. Formát musí odpovídat příponě. Po zápisu vrací `true`. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Výběr a záložky
@@ -15079,21 +16104,60 @@ Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. L
 ## API 1.6.0 · Automatizace dokumentů
 
 - [`OpenDocument`](#api-opendocument) — Synchronně otevře knihu FB2 nebo FBD.
+
+Viz také · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Zavře aktuální knihu.
 - [`NewDocument`](#api-newdocument) — Vytvoří prázdnou knihu z výchozí šablony FB2.
+
+Viz také · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Zjistí, zda je otevřená kniha.
 - [`ExitApplication`](#api-exitapplication) — Naplánuje řádné ukončení editoru.
 - [`GetXML`](#api-getxml) — Vrátí úplný aktuální XML.
+
+Viz také · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Vrátí nezávislý XML DOM MSXML 6.
+
+Viz také · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Použije řetězec XML na aktuální knihu.
+
+Viz také · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Použije XML DOM na aktuální knihu.
+
+Viz také · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Ověří řetězec XML podle pravidel FB2.
+
+Viz také · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Ověří XML DOM podle pravidel FB2.
+
+Viz také · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Ověří aktuální knihu.
+
+Viz také · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Uloží aktuální knihu.
+
+Viz také · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Uloží knihu do nové cesty.
+
+Viz také · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Vrátí kódování pro uložení.
+
+Viz také · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Nastaví kódování pro uložení.
+
+Viz také · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Spustí běžný skript pro aktuální knihu.
 - [`ListFiles`](#api-listfiles) — Vypíše soubory.
 - [`ListDirectories`](#api-listdirectories) — Vypíše složky.
@@ -15167,6 +16231,32 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 
 Преди извикване на разширение проверете `HasScriptingMethod(name)`. Аргументите се предават по позиция. Запишете всеки пример с `function Run()` в отделен JS файл.
 
+<a id="bg-bg-fbe-286-compatibility"></a>
+
+## Съвместимост с API на FBE 2.8.6
+
+Еднаквите имена улесняват пренасянето на скриптове. Проверете аргументите, резултата и режима на редактора. Поведението на FBE 2.8.6 не е проверено пряко.
+
+| Метод във FBE 2.8.6 | Категория | Реализация във FBE Next |
+| --- | --- | --- |
+| [`GetXMLDocument()`](#api-getxmldocument) | Същото име с допълнително поведение | Независим DOM на MSXML 6 от снимка на XML. |
+| [`GetXML()`](#api-getxml) | Същото име с допълнително поведение | Изходен текст с коригирано кодиране в декларацията. ([`GetSourceText`](#api-getsourcetext)) |
+| [`SetXMLDocument(doc)`](#api-setxmldocument) | Същото име с допълнително поведение | Проверява DOM и прилага XML с незадължително име на операцията за отмяна. |
+| [`SetXML(xml)`](#api-setxml) | Същото име с допълнително поведение | Проверява и прилага XML низ с незадължително име на операцията за отмяна. ([`ApplySourceText`](#api-applysourcetext)) |
+| [`SaveDocument()`](#api-savedocument) | Обвивка за съвместимост | Запазва текущата книга чрез общия механизъм. ([`SaveCurrentDocument`](#api-savecurrentdocument)) |
+| [`SaveDocumentAs(path)`](#api-savedocumentas) | Същото име с допълнително поведение | Запазва по нов път. Презаписването изисква изрично разрешение. ([`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)) |
+| [`SaveDocumentCopy(path)`](#api-savedocumentcopy) | Съществуващ метод на FBE Next | Записва независимо копие, по подразбиране без презаписване. |
+| [`OpenDocument(path)`](#api-opendocument) | Самостоятелна реализация | Отваря книга от управляващ `.batch.js` и обработва незаписаните промени. |
+| [`NewDocument()`](#api-newdocument) | Самостоятелна реализация | Създава чист документ без път от управляващ `.batch.js`. |
+| [`ValidateDocument()`](#api-validatedocument) | Обвивка за съвместимост | Връща булев резултат от проверката на текущата книга. ([`ValidateCurrentDocument`](#api-validatecurrentdocument)) |
+| [`ValidateXMLDocument(doc)`](#api-validatexmldocument) | Самостоятелна реализация | Проверява подадения DOM с валидатора на FB2. |
+| [`ValidateXML(xml)`](#api-validatexml) | Самостоятелна реализация | Проверява подадения низ с валидатора на FB2. |
+| [`IsDocumentModified()`](#api-isdocumentmodified) | Съществуващ метод на FBE Next | Показва дали има незаписани промени. |
+| [`GetDocumentEncoding()`](#api-getdocumentencoding) | Самостоятелна реализация | Кодиране при запис или декларация в режим „Код“. |
+| [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Самостоятелна реализация | Проверява и задава кодирането. |
+
+[Договори и пример на руски](#fbe-286-compatibility) · [Договори и пример на английски](#en-fbe-286-compatibility)
+
 ## Версия на API и среда на скрипта
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Връща версията на API за скриптиране като низ, понастоящем `"1.6.0"`.
@@ -15180,6 +16270,9 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Връща ефективната локална интерфейс, например `en-US`.
 - [`GetCurrentViewMode`](#api-getcurrentviewmode) — Връща `design`, `source` или `description`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Връща дали откритият документ има неспасени промени.
+
+Вижте също · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
+
 
 ## Пътища на документа и среда
 
@@ -15204,19 +16297,43 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`BeginDocumentUpdate`](#api-begindocumentupdate) — Прехвърлете етикета Undo и JSON `{}` или `{"suspendRedraw":true}`. Връща знак за редактиране на групи. Това не отменя промените, ако се появи изключение.
 - [`EndDocumentUpdate`](#api-enddocumentupdate) — Предавайте върната от `BeginDocumentUpdate` токен. Затваря най-вътрешната група и връща `true` на успех.
 - [`GetSourceText`](#api-getsourcetext) — Връща цялостния XML FB2/FBD като редок.
+
+Вижте също · [`GetXML()`](#api-getxml), [`GetXMLDocument()`](#api-getxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument).
+
 - [`ValidateSourceText`](#api-validatesourcetext) — Прехвърлете кандидата XML като низ. Връща дали XML преминава валидацията, с подробности, достъпни чрез `GetLastSourceDiagnostic()`.
+
+Вижте също · [`ValidateXML()`](#api-validatexml), [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Връща JSON с `valid`, `message`, `line` и `column` за последното утвърждаване на източника.
 - [`ApplySourceText`](#api-applysourcetext) — Изпратете си репликата XML и етикета Undo. Връща `true` след прилагане на XML или `false` при отхвърляне. Обади се отвън за актуализиране на открития документ.
+
+Вижте също · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument), [`GetSourceText()`](#api-getsourcetext), [`ValidateSourceText()`](#api-validatesourcetext).
+
 - [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Прехвърляне на верига от опции JSON, обикновено `{}`. Връща JSON с `status`, `valid`, `diagnosticsComplete`, `errors` и `warnings`, без да се променя книгата.
+
+Вижте също · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 
 ## Записване и сериализация
 
 „Запиши“ и „Запиши като“ обновяват пътя или точката на запис след успех и отхвърлят неприложени промени на кода. Копията и сериализацията четат текущия код и пазят книгата, историята, маркирането и кодирането. Нужни са отворен документ и активен скрипт. Затворете групите за отмяна преди извикването.
 
 - [`SaveCurrentDocument`](#api-savecurrentdocument) — Връща `true` след запис на книга, която вече има име на файл. За нова книга използвайте „Запиши като“. Външна промяна на файла води до `document-modified-externally`. Записи в ZIP могат да се обновяват. Обратен запис в RAR не се поддържа.
+
+Вижте също · [`SaveDocument()`](#api-savedocument), [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Приема абсолютен път до `.fb2` или `.fbd` и булев параметър `overwrite`. Връща `true` след запис и обновяване на текущия път. При `overwrite:false` съществуващият файл остава непроменен.
+
+Вижте също · [`SaveDocumentAs()`](#api-savedocumentas), [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentCopy`](#api-savedocumentcopy) — Приема абсолютен път до `.fb2` или `.fbd` и булев параметър `overwrite`. Връща `true` след запис на независимо копие. Текущият файл, негов псевдоним или архивен контейнер не могат да бъдат цел.
+
+Вижте също · [`SaveDocument()`](#api-savedocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Връща пълния XML на FB2/FBD като низ на JScript в UTF-16. Невалиден изходен XML или превишен лимит за размера води до грешка COM.
+
+Вижте също · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [`SaveSerializedDocumentCopy()`](#api-saveserializeddocumentcopy).
+
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Приема абсолютен целеви път и низ с обект JSON. `format` и `encoding` задават формата и кодирането. Булевият `overwrite` позволява замяна. Стойностите по подразбиране са `current`, `current` и `false`. Форматът трябва да съответства на разширението. Връща `true` след записа. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
 ## Маркиране и отметки
@@ -15316,21 +16433,60 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 ## API 1.6.0 · Автоматизация на документи
 
 - [`OpenDocument`](#api-opendocument) — Отваря синхронно книга във формат FB2 или FBD.
+
+Вижте също · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
+
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Затваря текущата книга.
 - [`NewDocument`](#api-newdocument) — Създава празна книга от началния шаблон FB2.
+
+Вижте също · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
+
 - [`IsDocumentOpen`](#api-isdocumentopen) — Проверява дали има отворена книга.
 - [`ExitApplication`](#api-exitapplication) — Планира нормално затваряне на редактора.
 - [`GetXML`](#api-getxml) — Връща пълния текущ XML.
+
+Вижте също · [`GetXMLDocument()`](#api-getxmldocument), [`GetSourceText()`](#api-getsourcetext), [`SerializeCurrentDocument()`](#api-serializecurrentdocument), [`SetXML()`](#api-setxml).
+
 - [`GetXMLDocument`](#api-getxmldocument) — Връща независим XML DOM на MSXML 6.
+
+Вижте също · [`GetXML()`](#api-getxml), [`SetXMLDocument()`](#api-setxmldocument), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetSourceText()`](#api-getsourcetext).
+
 - [`SetXML`](#api-setxml) — Прилага XML низ към текущата книга.
+
+Вижте също · [`SetXMLDocument()`](#api-setxmldocument), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXML()`](#api-validatexml), [`GetXML()`](#api-getxml).
+
 - [`SetXMLDocument`](#api-setxmldocument) — Прилага XML DOM към текущата книга.
+
+Вижте също · [`GetXMLDocument()`](#api-getxmldocument), [`SetXML()`](#api-setxml), [`ApplySourceText()`](#api-applysourcetext), [`ValidateXMLDocument()`](#api-validatexmldocument).
+
 - [`ValidateXML`](#api-validatexml) — Проверява XML низ според правилата на FB2.
+
+Вижте също · [`ValidateXMLDocument()`](#api-validatexmldocument), [`ValidateDocument()`](#api-validatedocument), [`ValidateSourceText()`](#api-validatesourcetext), [`SetXML()`](#api-setxml).
+
 - [`ValidateXMLDocument`](#api-validatexmldocument) — Проверява XML DOM според правилата на FB2.
+
+Вижте също · [`ValidateXML()`](#api-validatexml), [`ValidateDocument()`](#api-validatedocument), [`GetXMLDocument()`](#api-getxmldocument), [`SetXMLDocument()`](#api-setxmldocument).
+
 - [`ValidateDocument`](#api-validatedocument) — Проверява текущата книга.
+
+Вижте също · [`ValidateCurrentDocument()`](#api-validatecurrentdocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument), [`GetLastSourceDiagnostic()`](#api-getlastsourcediagnostic).
+
 - [`SaveDocument`](#api-savedocument) — Записва текущата книга.
+
+Вижте също · [`SaveCurrentDocument()`](#api-savecurrentdocument), [`SaveDocumentAs()`](#api-savedocumentas), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`SaveDocumentAs`](#api-savedocumentas) — Записва книгата на нов път.
+
+Вижте също · [`SaveCurrentDocumentAs()`](#api-savecurrentdocumentas), [`SaveDocument()`](#api-savedocument), [`SaveDocumentCopy()`](#api-savedocumentcopy).
+
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Връща кодирането за запис.
+
+Вижте също · [`SetDocumentEncoding()`](#api-setdocumentencoding), [`GetXML()`](#api-getxml).
+
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Задава кодирането за запис.
+
+Вижте също · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#api-setxml).
+
 - [`RunDocumentScript`](#api-rundocumentscript) — Изпълнява обикновен скрипт за текущата книга.
 - [`ListFiles`](#api-listfiles) — Връща списък с файлове.
 - [`ListDirectories`](#api-listdirectories) — Връща списък с папки.
