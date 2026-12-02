@@ -7,6 +7,7 @@
 #include "../../common/fb2/Fb2CoverThumbnail.h"
 
 #include <algorithm>
+#include <cwctype>
 #include <iterator>
 #include <map>
 #include <set>
@@ -218,6 +219,7 @@ struct Unit {
 
 struct Identity {
     const Node attribute;
+    Node element;
     std::wstring id;
     size_t unit;
     bool section;
@@ -329,7 +331,7 @@ struct Book {
                 if (id.empty()) throw Error{EngineText(L"empty_id", L"An element has an empty ID.")};
                 if (!idIndex.emplace(id, ids.size()).second)
                     throw Error{EngineText(L"duplicate_id", L"Duplicate ID in one source: %s.", id)};
-                ids.push_back({attr, std::move(id), unit, section, outline});
+                ids.push_back({attr, node, std::move(id), unit, section, outline});
             }
             const auto href = AttributeNode(node, L"href", LinkNamespace);
             const auto value = Text(href);
@@ -363,6 +365,111 @@ struct Book {
         return target;
     }
 };
+
+struct NoteLabelEdit {
+    Node text;
+    std::wstring value;
+};
+
+NoteLabelEdit PlanNoteLabel(const Node& container, size_t number, const std::wstring& target)
+{
+    const auto unsupported = [&]() {
+        return Error{EngineText(L"note_number_unsupported",
+            L"Cannot renumber note #%s because its marker or title is not a safely editable number.", target)};
+    };
+    std::wstring text;
+    std::vector<std::pair<Node, size_t>> pieces;
+    std::vector<Node> pending{container};
+    while (!pending.empty()) {
+        const Node node = pending.back();
+        pending.pop_back();
+        if (Is(node, L"image")) throw unsupported();
+        if (node->nodeType == MSXML2::NODE_TEXT || node->nodeType == MSXML2::NODE_CDATA_SECTION) {
+            pieces.emplace_back(node, text.size());
+            text += String(_bstr_t(node->nodeValue));
+        }
+        for (Node child = node->lastChild; child; child = child->previousSibling) pending.push_back(child);
+    }
+    constexpr wchar_t space[] = L" \r\n\t\u00a0";
+    size_t first = text.find_first_not_of(space);
+    if (first == std::wstring::npos) throw unsupported();
+    size_t last = text.find_last_not_of(space) + 1;
+    const auto left = text[first], right = text[last - 1];
+    if ((left == L'[' && right == L']') || (left == L'(' && right == L')') ||
+        (left == L'{' && right == L'}')) {
+        ++first;
+        --last;
+    } else if (right == L'.') --last;
+    while (first < last && wcschr(space, text[first])) ++first;
+    while (first < last && wcschr(space, text[last - 1])) --last;
+    if (first >= last || !std::all_of(text.begin() + first, text.begin() + last,
+        [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; })) throw unsupported();
+    for (const auto& [node, offset] : pieces) {
+        auto value = String(_bstr_t(node->nodeValue));
+        if (offset > first || last > offset + value.size()) continue;
+        value.replace(first - offset, last - first, std::to_wstring(number));
+        return {node, std::move(value)};
+    }
+    throw unsupported();
+}
+
+NoteNumbering NumberMergedNotes(const Book& output, const Cancel& cancel)
+{
+    NoteNumbering stats;
+    std::map<std::wstring, size_t> numbers;
+    std::set<std::wstring> original;
+    std::vector<size_t> readingOrder;
+    std::vector<bool> visited(output.links.size());
+    std::vector<bool> scannedUnits(output.units.size());
+    std::vector<NoteLabelEdit> edits;
+    for (const auto& id : output.ids) {
+        const auto& unit = output.units[id.unit];
+        if (id.section && unit.kind == Unit::AuxiliarySection &&
+            Fb2Quality::IsNoteBody(false, Attribute(output.units[unit.parent].root, L"name")))
+            original.insert(id.id);
+    }
+    const auto visit = [&](size_t index) {
+        CheckCancelled(cancel);
+        const auto& link = output.links[index];
+        if (visited[index] || !link.note) return;
+        visited[index] = true;
+        const auto& target = output.Target(link);
+        const auto [position, added] = numbers.try_emplace(link.target, numbers.size() + 1);
+        ++stats.references;
+        if (added) {
+            readingOrder.push_back(target.unit);
+            if (const auto title = Child(target.element, L"title"))
+                edits.push_back(PlanNoteLabel(title, position->second, link.target));
+        } else ++stats.repeated;
+        edits.push_back(PlanNoteLabel(link.element, position->second, link.target));
+    };
+    for (size_t index = 0; index < output.links.size(); ++index) {
+        const auto& link = output.links[index];
+        if (!link.note) continue;
+        if (output.units[link.unit].kind == Unit::MainSection) visit(index);
+        else if (link.unit == 0) {
+            for (Node parent = link.element->parentNode; parent; parent = parent->parentNode)
+                if (parent == output.main) { visit(index); break; }
+        }
+    }
+    for (size_t index = 0; index < readingOrder.size(); ++index) {
+        const auto unit = readingOrder[index];
+        if (scannedUnits[unit]) continue;
+        scannedUnits[unit] = true;
+        for (const auto link : output.units[unit].links) visit(link);
+    }
+    for (size_t index = 0; index < output.links.size(); ++index) visit(index);
+    stats.original = original.size();
+    stats.numbered = numbers.size();
+    stats.unreferenced = stats.original - stats.numbered;
+    // Targets retain the unique IDs assigned by the merge engine, including any
+    // ID used by an ordinary (untyped) link. Only the numeric labels change.
+    for (const auto& edit : edits) {
+        CheckCancelled(cancel);
+        edit.text->nodeValue = _variant_t(edit.value.c_str());
+    }
+    return stats;
+}
 
 std::wstring SourceLabel(const Source& source)
 {
@@ -609,6 +716,180 @@ struct MetadataSource {
     long transferredCoverComments{};
 };
 
+constexpr wchar_t SourceRecordType[] = L"FBE Next source book (v1)";
+
+bool ContainsLocalPath(const std::wstring& value)
+{
+    for (size_t i = 0; i < value.size(); ++i) {
+        const auto ch = value[i];
+        if (ch == L'\\' && i + 1 < value.size() && value[i + 1] == L'\\') return true;
+        if ((ch == L'f' || ch == L'F') && _wcsnicmp(value.c_str() + i, L"file:", 5) == 0) return true;
+        if (i + 2 < value.size() && (i == 0 || !std::iswalnum(value[i - 1])) &&
+            ((ch >= L'a' && ch <= L'z') || (ch >= L'A' && ch <= L'Z')) &&
+            value[i + 1] == L':' && (value[i + 2] == L'\\' || value[i + 2] == L'/')) return true;
+        if (ch == L'/' && (i == 0 || wcschr(L" \t\r\n=\"'(", value[i - 1])) &&
+            i + 1 < value.size() && !wcschr(L" \t\r\n", value[i + 1])) return true;
+    }
+    return false;
+}
+
+void AddBibliographicValue(std::wstring& record, const std::wstring& key, const std::wstring& value,
+    std::set<std::wstring>& omitted)
+{
+    if (value.empty()) return;
+    if (ContainsLocalPath(value)) {
+        omitted.insert(key);
+        return;
+    }
+    record += key + L": ";
+    for (const auto ch : value) {
+        if (ch == L'\\') record += L"\\\\";
+        else if (ch == L'\r') record += L"\\r";
+        else if (ch == L'\n') record += L"\\n";
+        else record += ch;
+    }
+    record += L'\n';
+}
+
+void AppendBibliographicField(std::wstring& record, const Node& field, const std::wstring& path,
+    std::set<std::wstring>& omitted)
+{
+    if (Is(field, L"coverpage")) {
+        omitted.insert(path);
+        return;
+    }
+    for (const auto name : {L"name", L"number", L"value", L"match"})
+        AddBibliographicValue(record, path + L"/@" + name, Attribute(field, name), omitted);
+    AddBibliographicValue(record, path + L"/@xml:lang", Attribute(field, L"lang", XmlNamespace), omitted);
+    if (Is(field, L"annotation") || Is(field, L"history")) {
+        AddBibliographicValue(record, path, Text(field), omitted);
+        if (field->selectSingleNode(L"./*")) omitted.insert(path);
+        return;
+    }
+    std::map<std::wstring, size_t> children;
+    for (Node node = field->firstChild; node; node = node->nextSibling) {
+        if (node->nodeType != MSXML2::NODE_ELEMENT) continue;
+        const auto name = String(node->baseName);
+        AppendBibliographicField(record, node, path + L"/" + name + L"[" + std::to_wstring(++children[name]) + L"]", omitted);
+    }
+    if (children.empty()) AddBibliographicValue(record, path, Text(field), omitted);
+}
+
+std::pair<std::wstring, std::wstring> SourceBibliography(const Node& description, bool detailed,
+    std::set<std::wstring>& omitted)
+{
+    std::pair<std::wstring, std::wstring> record;
+    for (const auto groupName : {L"title-info", L"src-title-info", L"publish-info", L"document-info"}) {
+        const auto group = Child(description, groupName);
+        if (!group) continue;
+        std::map<std::wstring, size_t> occurrences;
+        for (Node field = group->firstChild; field; field = field->nextSibling) {
+            if (field->nodeType != MSXML2::NODE_ELEMENT) continue;
+            const auto tag = String(field->baseName);
+            const bool brief = Is(group, L"title-info")
+                ? (tag == L"book-title" || tag == L"author" || tag == L"translator" || tag == L"sequence" ||
+                    tag == L"date")
+                : Is(group, L"src-title-info") ? (tag == L"author" || tag == L"translator" || tag == L"sequence")
+                : (Is(group, L"publish-info") && (tag == L"year" || tag == L"sequence")) ||
+                    (Is(group, L"document-info") && tag == L"id");
+            if (!brief && !detailed) continue;
+            const auto path = std::wstring(groupName) + L"/" + tag + L"[" + std::to_wstring(++occurrences[tag]) + L"]";
+            if (Is(group, L"document-info") && (tag == L"program-used" || tag == L"history")) {
+                omitted.insert(path);
+                continue;
+            }
+            AppendBibliographicField(brief ? record.first : record.second, field, path, omitted);
+        }
+    }
+    return record;
+}
+
+struct SourceBibliographies {
+    SourceMetadataSummary summary;
+    std::map<std::wstring, std::wstring> works;
+    std::vector<std::wstring> order;
+};
+
+SourceBibliographies CollectSourceBibliographies(const std::vector<MetadataSource>& books, SourceMetadataMode mode)
+{
+    SourceBibliographies result;
+    result.summary.mode = mode;
+    result.summary.books = books.size();
+    const bool detailed = mode == SourceMetadataMode::Detailed;
+    std::set<std::vector<std::wstring>> authors, translators;
+    const auto add = [&](std::wstring key, std::wstring extra) {
+        if (key.empty()) return;
+        const auto [position, inserted] = result.works.try_emplace(key, extra);
+        if (inserted) result.order.push_back(std::move(key));
+        else if (position->second.empty()) position->second = std::move(extra);
+        else if (!extra.empty() && position->second != extra) {
+            // Same bibliographic identity with differing records. Keep both versions.
+            const auto full = key + L"\n" + extra;
+            if (result.works.try_emplace(full, L"").second) result.order.push_back(std::move(full));
+        }
+    };
+    for (const auto& book : books) {
+        for (const auto& info : {book.titleInfo, Child(book.description, L"src-title-info")}) {
+            for (const auto& author : Children(info, L"author")) authors.insert(MetadataKey(author));
+            for (const auto& translator : Children(info, L"translator")) translators.insert(MetadataKey(translator));
+        }
+        if (mode == SourceMetadataMode::None) continue;
+        bool inherited = false;
+        for (const auto& field : Children(book.description, L"custom-info")) {
+            if (Attribute(field, L"info-type") != SourceRecordType) continue;
+            auto value = Text(field);
+            value.erase(std::remove(value.begin(), value.end(), L'\r'), value.end());
+            if (value.empty()) continue;
+            inherited = true;
+            if (ContainsLocalPath(value)) {
+                result.summary.warnings.push_back(EngineText(L"source_metadata_omissions",
+                    L"Some source metadata was omitted or kept as plain text (%s).", book.title));
+                continue;
+            }
+            const auto boundary = value.find(L"\n\n");
+            auto extra = boundary == std::wstring::npos ? std::wstring{} : value.substr(boundary + 2);
+            if (boundary != std::wstring::npos) value.resize(boundary + 1);
+            if (value.back() != L'\n') value += L'\n';
+            if (!extra.empty() && extra.back() != L'\n') extra += L'\n';
+            if (detailed && extra.empty())
+                result.summary.warnings.push_back(EngineText(L"source_metadata_existing_brief",
+                    L"Only brief source information is available from the earlier merge (%s).", book.title));
+            add(std::move(value), std::move(extra));
+        }
+        if (inherited) continue;
+        std::set<std::wstring> omitted;
+        auto [key, extra] = SourceBibliography(book.description, detailed, omitted);
+        if (!omitted.empty()) {
+            std::wstring fields;
+            for (const auto& field : omitted) fields += (fields.empty() ? L"" : L", ") + field;
+            result.summary.warnings.push_back(EngineText(L"source_metadata_omissions",
+                L"Some source metadata was omitted or kept as plain text (%s).", book.title + L": " + fields));
+        }
+        add(std::move(key), std::move(extra));
+    }
+    result.summary.authors = authors.size();
+    result.summary.translators = translators.size();
+    return result;
+}
+
+void AddSourceBibliographies(const Doc& document, const Node& description,
+    const std::vector<MetadataSource>& books, SourceMetadataMode mode, Result& result)
+{
+    auto records = CollectSourceBibliographies(books, mode);
+    result.sourceMetadata = std::move(records.summary);
+    if (mode == SourceMetadataMode::None) return;
+    for (const auto& field : Children(description, L"custom-info"))
+        if (Attribute(field, L"info-type") == SourceRecordType) description->removeChild(field);
+    const auto before = Child(description, L"output");
+    for (const auto& key : records.order) {
+        const auto field = Insert(description, Element(document, L"custom-info"), before);
+        SetAttribute(document, field, L"info-type", SourceRecordType);
+        const auto& extra = records.works.at(key);
+        SetContent(document, field, extra.empty() ? key : key + L"\n" + extra);
+    }
+    result.warnings.insert(result.warnings.end(), result.sourceMetadata->warnings.begin(), result.sourceMetadata->warnings.end());
+}
+
 void MergeMetadataFields(const Doc& document, const Node& description,
     const std::vector<MetadataSource>& books, size_t metadataSource, AnnotationMode annotation, Result* result)
 {
@@ -689,17 +970,20 @@ void MergeMetadataFields(const Doc& document, const Node& description,
 }
 
 constexpr std::array<LPCWSTR, MetadataFieldCount> MetadataTags{
-    L"book-title", L"author", L"genre", L"lang", L"keywords", L"sequence", L"annotation", L"coverpage", L"publish-info"
+    L"book-title", L"author", L"genre", L"lang", L"keywords", L"sequence", L"annotation", L"coverpage", L"publish-info",
+    L"author", L"src-url", L"src-ocr", L"program-used"
 };
 
 bool ScalarMetadata(MetadataField field)
 {
-    return field == MetadataField::Title || field == MetadataField::Language || field == MetadataField::Keywords;
+    return field == MetadataField::Title || field == MetadataField::Language || field == MetadataField::Keywords ||
+        field == MetadataField::SourceOcr || field == MetadataField::ProgramUsed;
 }
 
 Node MetadataParent(const Node& description, MetadataField field)
 {
-    return field == MetadataField::Publication ? description : Child(description, L"title-info");
+    if (field == MetadataField::Publication) return description;
+    return Child(description, field >= MetadataField::DocumentAuthors ? L"document-info" : L"title-info");
 }
 
 size_t MetadataRank(const Node& parent, std::wstring_view tag)
@@ -711,9 +995,15 @@ size_t MetadataRank(const Node& parent, std::wstring_view tag)
         L"genre", L"author", L"book-title", L"annotation", L"keywords", L"date", L"coverpage",
         L"lang", L"src-lang", L"translator", L"sequence"
     };
-    const auto* begin = Is(parent, L"description") ? std::begin(descriptionOrder) : std::begin(titleOrder);
-    const auto* end = Is(parent, L"description") ? std::end(descriptionOrder) : std::end(titleOrder);
-    return static_cast<size_t>(std::find(begin, end, tag) - begin);
+    static constexpr std::wstring_view documentOrder[] = {
+        L"author", L"program-used", L"date", L"src-url", L"src-ocr", L"id", L"version", L"history", L"publisher"
+    };
+    const auto order = [&](const auto& values) {
+        return static_cast<size_t>(std::find(std::begin(values), std::end(values), tag) - std::begin(values));
+    };
+    if (Is(parent, L"description")) return order(descriptionOrder);
+    if (Is(parent, L"document-info")) return order(documentOrder);
+    return order(titleOrder);
 }
 
 void ReplaceMetadata(const Node& parent, LPCWSTR tag, const std::vector<Node>& replacements)
@@ -743,13 +1033,38 @@ std::vector<Node> ReadMetadataEdit(MetadataField field, const std::wstring& valu
     };
     if (ScalarMetadata(field)) {
         if ((field == MetadataField::Title || field == MetadataField::Language) && Trim(value).empty()) throw invalid();
+        if ((field == MetadataField::SourceOcr || field == MetadataField::ProgramUsed) && ContainsLocalPath(value))
+            throw invalid();
         return {};
     }
     if (Trim(value).empty()) {
-        if (field == MetadataField::Authors || field == MetadataField::Genres) throw invalid();
+        if (field == MetadataField::Authors || field == MetadataField::Genres || field == MetadataField::DocumentAuthors)
+            throw invalid();
         return {};
     }
     const auto document = NewDocument();
+    if (field == MetadataField::SourceUrls) {
+        std::vector<Node> urls;
+        size_t start = 0;
+        while (start < value.size()) {
+            const auto next = value.find(L'\n', start);
+            const auto url = Trim(value.substr(start, next == std::wstring::npos ? next : next - start));
+            if (ContainsLocalPath(url)) throw invalid();
+            if (!url.empty()) {
+                const auto node = Element(document, MetadataTags[index]);
+                SetContent(document, node, url);
+                urls.push_back(node);
+            }
+            if (next == std::wstring::npos) break;
+            start = next + 1;
+        }
+        return urls;
+    }
+    if (field == MetadataField::DocumentAuthors && Trim(value).front() != L'<') {
+        const auto author = Element(document, MetadataTags[index]);
+        SetContent(document, AppendElement(document, author, L"nickname"), Trim(value));
+        return {author};
+    }
     const std::wstring xml = L"<edit xmlns=\"" + std::wstring(BookNamespace) + L"\" xmlns:xlink=\"" +
         LinkNamespace + L"\" xmlns:l=\"" + LinkNamespace + L"\" xmlns:link=\"" + LinkNamespace + L"\">" +
         value + L"</edit>";
@@ -761,7 +1076,9 @@ std::vector<Node> ReadMetadataEdit(MetadataField field, const std::wstring& valu
         if (!Is(node, MetadataTags[index])) throw invalid();
         nodes.push_back(node);
     }
-    if (nodes.empty() || (field >= MetadataField::Annotation && nodes.size() > 1)) throw invalid();
+    const bool multiple = field == MetadataField::Authors || field == MetadataField::Genres ||
+        field == MetadataField::Series || field == MetadataField::DocumentAuthors || field == MetadataField::SourceUrls;
+    if (nodes.empty() || (!multiple && nodes.size() > 1)) throw invalid();
     return nodes;
 }
 
@@ -795,6 +1112,10 @@ void ApplyMetadataEdits(const Doc& document, const Node& description, const Merg
         const auto parent = MetadataParent(description, field);
         const auto parsed = ReadMetadataEdit(field, value);
         if (ScalarMetadata(field)) {
+            if (value.empty() && (field == MetadataField::SourceOcr || field == MetadataField::ProgramUsed)) {
+                ReplaceMetadata(parent, tag, {});
+                continue;
+            }
             auto existing = Child(parent, tag);
             if (!existing && value.empty()) continue;
             if (!existing) {
@@ -1882,6 +2203,10 @@ MetadataValues PreviewMergeMetadata(const std::vector<const BookInfo*>& books, s
         const auto field = static_cast<MetadataField>(index);
         for (const auto& node : Children(MetadataParent(description, field), MetadataTags[index])) {
             if (ScalarMetadata(field)) values[index] = Text(node);
+            else if (field == MetadataField::SourceUrls) {
+                if (!values[index].empty()) values[index] += L"\r\n";
+                values[index] += Text(node);
+            }
             else {
                 const auto fragment = NewDocument();
                 fragment->appendChild(Import(fragment, node));
@@ -1896,6 +2221,19 @@ MetadataValues PreviewMergeMetadata(const std::vector<const BookInfo*>& books, s
 void CheckMetadataEdit(MetadataField field, const std::wstring& value)
 {
     ReadMetadataEdit(field, value);
+}
+
+SourceMetadataSummary PreviewSourceMetadata(const std::vector<const BookInfo*>& books, SourceMetadataMode mode)
+{
+    std::vector<MetadataSource> sources;
+    for (const auto* book : books) {
+        auto document = NewDocument();
+        if (document->loadXML(book->metadataXml.c_str()) != VARIANT_TRUE)
+            throw Error{EngineText(L"invalid_xml", L"Invalid FB2 XML") + ParseMessage(document->parseError)};
+        const auto description = Child(document->documentElement, L"description");
+        sources.push_back({description, Child(description, L"title-info"), book->title, book->author});
+    }
+    return CollectSourceBibliographies(sources, mode).summary;
 }
 
 Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel,
@@ -2038,10 +2376,19 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
     }
     const auto mode = plan ? plan->metadata.annotation : AnnotationMode::Primary;
     MergeMetadataFields(document, description, metadataSources, primaryIndex, mode, &result);
+    if (plan) AddSourceBibliographies(document, description, metadataSources, plan->metadata.sourceBooks, result);
     ApplyAnnotation(document, description, metadataSources, primaryIndex, mode);
     if (plan) ApplyMetadataEdits(document, description, plan->metadata, primaryIds, coverOptions.mode == CoverMode::Primary);
     Node externalCover;
     const auto titleInfo = Child(description, L"title-info");
+    if (plan && plan->metadata.sourceBooks != SourceMetadataMode::None) {
+        ReplaceMetadata(titleInfo, L"translator", {});
+        if (const auto original = Child(description, L"src-title-info")) ReplaceMetadata(original, L"translator", {});
+        const auto info = Child(description, L"document-info");
+        for (const auto tag : {L"src-url", L"src-ocr", L"program-used"})
+            for (const auto& field : Children(info, tag))
+                if (ContainsLocalPath(Text(field))) info->removeChild(field);
+    }
     if (coverOptions.mode == CoverMode::OtherBook) {
         ReplaceMetadata(titleInfo, L"coverpage", {Import(document, Child(books[mainCover].titleInfo, L"coverpage"))});
     } else if (coverOptions.mode == CoverMode::None) {
@@ -2127,6 +2474,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
     if (externalCover) root->appendChild(externalCover);
     CopyPrimaryRootComments(document, root, primary, primaryNodes, cancel);
     const Book output(document, cancel);
+    if (plan && plan->renumberNotes) result.noteNumbering = NumberMergedNotes(output, cancel);
     std::set<std::wstring> keepCovers;
     if (coverOptions.otherCovers == OtherCoverMode::KeepBinary)
         keepCovers = std::move(otherCoverIds);

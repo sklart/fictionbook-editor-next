@@ -80,13 +80,24 @@ struct MergeBookSelection {
 enum class MergeLayout { BookSections, DirectSections, CustomGroups };
 
 enum class AnnotationMode { Primary, Combined, Contents, Empty };
-enum class MetadataField : size_t { Title, Authors, Genres, Language, Keywords, Series, Annotation, Cover, Publication, Count };
+enum class SourceMetadataMode { None, Brief, Detailed };
+enum class MetadataField : size_t {
+    Title, Authors, Genres, Language, Keywords, Series, Annotation, Cover, Publication,
+    DocumentAuthors, SourceUrls, SourceOcr, ProgramUsed, Count
+};
 inline constexpr size_t MetadataFieldCount = static_cast<size_t>(MetadataField::Count);
 using MetadataValues = std::array<std::wstring, MetadataFieldCount>;
 
 struct MergeMetadataOptions {
     AnnotationMode annotation = AnnotationMode::Primary;
     std::array<std::optional<std::wstring>, MetadataFieldCount> edits;
+    SourceMetadataMode sourceBooks = SourceMetadataMode::None;
+};
+
+struct SourceMetadataSummary {
+    size_t books{}, authors{}, translators{};
+    std::vector<std::wstring> warnings;
+    SourceMetadataMode mode = SourceMetadataMode::None;
 };
 
 enum class CoverMode { Primary, OtherBook, None, External };
@@ -118,6 +129,7 @@ struct MergePlan {
     MergeCoverOptions cover;
     MergeStylesheetOptions styles;
     bool deduplicateBinaries = false;
+    bool renumberNotes = false;
 };
 
 enum class SplitContext { Parents, Shells, NamesOnly, Standalone };
@@ -162,6 +174,10 @@ struct BinaryDeduplication {
     std::vector<std::pair<std::wstring, std::wstring>> aliases;
 };
 
+struct NoteNumbering {
+    size_t original{}, numbered{}, references{}, repeated{}, unreferenced{};
+};
+
 struct Result {
     MSXML2::IXMLDOMDocument2Ptr document;
     size_t sectionCount{}, noteCount{}, imageCount{}, renamedIds{}, auxiliaryBodyCount{};
@@ -169,6 +185,8 @@ struct Result {
     std::vector<std::wstring> warnings;
     std::wstring externalCoverPath;
     BinaryDeduplication deduplication;
+    std::optional<NoteNumbering> noteNumbering;
+    std::optional<SourceMetadataSummary> sourceMetadata;
 };
 
 using Cancel = std::function<bool()>;
@@ -197,6 +215,7 @@ BookInfo Analyze(const Source& source, const Cancel& cancel = {});
 std::vector<MergeLinkIssue> CheckMergeLinks(const Source& source, const MergeBookSelection& selection,
     const Cancel& cancel = {});
 MetadataValues PreviewMergeMetadata(const std::vector<const BookInfo*>& books, size_t primary, AnnotationMode mode);
+SourceMetadataSummary PreviewSourceMetadata(const std::vector<const BookInfo*>& books, SourceMetadataMode mode);
 void CheckMetadataEdit(MetadataField field, const std::wstring& value);
 CoverImage LoadCoverImage(const std::wstring& path);
 Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel = {},

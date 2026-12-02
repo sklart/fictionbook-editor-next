@@ -132,6 +132,30 @@ try {
         }
     }
     if (-not $BatchOnly) {
+        $quickRoot = "$report.quick-folder"
+        foreach ($name in 'Book 2.fb2', 'Book 10.fb2', 'nested\Book 1.fb2') {
+            if ((Get-FileHash -LiteralPath (Join-Path "$quickRoot\Collection" $name)).Hash -ne $hash) {
+                throw "Quick merge changed a source book: $name"
+            }
+        }
+        if ((Get-FileHash -LiteralPath "$quickRoot\Collection\Book 3.fb2.zip").Hash -ne $zipHash -or
+            (Get-FileHash -LiteralPath "$quickRoot\Repair\Book 10.fb2").Hash -ne $brokenLinkHash) {
+            throw 'Quick merge changed the source ZIP or the book with a broken link.'
+        }
+        Write-Output 'quick_inputs_sha256=PASS'
+        $quickOpenReport = "$report.quick-open"
+        $oldOpenPath = $env:FBE_NEXT_TEST_SUCCESSFUL_OPEN_PATH
+        try {
+            $env:FBE_NEXT_TEST_SUCCESSFUL_OPEN_PATH = "$quickRoot\Collection.fb2"
+            $env:FBE_NEXT_TEST_SCENARIO = 'successful-open-runtime'
+            $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable', '-b', $quickOpenReport, $fixture) -WindowStyle Hidden -PassThru
+            $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $quickOpenReport -TimeoutSeconds $TimeoutSeconds
+            $quickOpenEvidence = Get-Content -LiteralPath $quickOpenReport -Raw
+            if ($exitCode -ne 0 -or $quickOpenEvidence -notmatch '(?m)^valid=1\r?$') {
+                throw "The editor could not open the quick merge result: $quickOpenEvidence"
+            }
+            Write-Output 'quick_result_reopened_in_editor=PASS'
+        } finally { $env:FBE_NEXT_TEST_SUCCESSFUL_OPEN_PATH = $oldOpenPath }
         $historyReport = "$report.history-restored"
         $env:FBE_NEXT_TEST_SCENARIO = 'fb2-operations-split-history-restored'
         $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable', '-b', $historyReport, $fixture) -WindowStyle Hidden -PassThru
@@ -219,6 +243,42 @@ try {
         if ((Get-FileHash -LiteralPath $expectedHash.Path).Hash -ne $expectedHash.Hash) {
             throw "The CLI changed an existing file. $($expectedHash.Path)"
         }
+    }
+
+    if (-not $BatchOnly) {
+        $notesSource = Join-Path $batchFolder 'notes-sources'
+        $notesResult = Join-Path $batchFolder 'notes-result'
+        $null = New-Item -ItemType Directory -Path $notesSource, $notesResult
+        foreach ($index in 1, 2) {
+            $withNote = $fixtureText.Replace('Fixture</book-title>', "Work $index</book-title>").Replace(
+                'test-fixture</id>', "work-$index</id>").Replace('</title-info>',
+                "<translator><nickname>Translator $index</nickname></translator></title-info>").Replace(
+                'Original source file.</p>', 'Text <a type="note" l:href="#note">[1]</a>.</p>').Replace('</body>',
+                '</body><body name="notes"><section id="note"><title><p>1</p></title><p>Note text.</p></section></body>')
+            Set-Content -LiteralPath (Join-Path $notesSource "$index.fb2") -Value $withNote -Encoding UTF8
+        }
+        $noteHashes = Get-ChildItem -LiteralPath $notesSource -File | Get-FileHash -Algorithm SHA256
+        $version2 = Join-Path $batchFolder 'options-v2.json'
+        '{"schemaVersion":2,"profiles":[{"name":"Notes and bibliography","mode":"merge","folder":"","pattern":"","titlePattern":"","sort":1,"mergeLayout":0,"annotation":0,"mergeCover":0,"otherCovers":0,"styles":0,"deduplicate":0,"splitMode":0,"splitContext":0,"splitCover":0,"depth":1,"sizeMiB":1,"links":0,"confirmOverwrite":1,"sourceBooks":2,"renumberNotes":1}]}' |
+            Set-Content -LiteralPath $version2 -Encoding UTF8
+        $noteReport = & $cli -FbeExe $isolation.Exe -ProfilesFile $version2 -Profile 'Notes and bibliography' -Grouping folders -SourceFolder $notesSource -Destination $notesResult -Run
+        $noteOutputs = @(Get-ChildItem -LiteralPath $notesResult -File -Filter '*.fb2')
+        if ($LASTEXITCODE -ne 0 -or $noteOutputs.Count -ne 1) { throw "The CLI v2 profile failed: $noteReport" }
+        [xml]$noteBook = Get-Content -LiteralPath $noteOutputs[0].FullName -Raw -Encoding UTF8
+        $ns = [Xml.XmlNamespaceManager]::new($noteBook.NameTable)
+        $ns.AddNamespace('f', $noteBook.DocumentElement.NamespaceURI)
+        $labels = @($noteBook.SelectNodes('//f:a[@type="note"]', $ns) | ForEach-Object InnerText)
+        $records = @($noteBook.SelectNodes('//f:custom-info[@info-type="FBE Next source book (v1)"]', $ns) | ForEach-Object InnerText)
+        if (($labels -join ',') -ne '[1],[2]' -or $records.Count -ne 2 -or
+            $records[0] -notmatch 'Translator 1' -or $records[1] -notmatch 'Translator 2') {
+            throw 'The v2 profile did not preserve source bibliography or renumber notes.'
+        }
+        foreach ($original in $noteHashes) {
+            if ((Get-FileHash -LiteralPath $original.Path -Algorithm SHA256).Hash -ne $original.Hash) {
+                throw "The v2 batch profile changed a source book: $($original.Path)"
+            }
+        }
+        Write-Output 'batch_cli_profile_v2_bibliography_and_notes=PASS'
     }
 
     $nestedOutput = Join-Path $batchSource 'Results'

@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <atomic>
 #include <climits>
+#include <exception>
 #include <filesystem>
 #include <initializer_list>
 #include <iterator>
@@ -24,6 +25,7 @@
 #include <numeric>
 #include <set>
 #include <shellapi.h>
+#include <shlwapi.h>
 #include <string_view>
 #include <thread>
 #include <type_traits>
@@ -41,7 +43,7 @@ enum Control : int
     ProfileName, LoadProfile, SaveProfile, AddFolder, Recursive, ClearBooks, SortField, SortBooks,
     ToggleOutline, OutlineUp, OutlineDown, RenameWrapper, MergeLayoutField, EditMetadata,
     SplitModeField, SplitDepthField, SplitContextField, CheckParts, SplitSizeLabel, SplitSizeField, SplitLinks,
-    SplitTitlePattern, SplitCoverField, ManageProfiles, MergeLinks
+    SplitTitlePattern, SplitCoverField, ManageProfiles, MergeLinks, RenumberNotes, QuickFolder
 };
 
 using Phase = OperationPhase;
@@ -506,7 +508,7 @@ struct Profile
     CoverMode mergeCover = CoverMode::Primary;
     OtherCoverMode otherCovers = OtherCoverMode::Insert;
     StylesheetPolicy styles = StylesheetPolicy::StopOnConflict;
-    bool deduplicate = false;
+    bool deduplicate = false, renumberNotes = false;
     SplitPickMode splitMode = SplitPickMode::Top;
     SplitContext splitContext = SplitContext::Parents;
     SplitCoverMode splitCover = SplitCoverMode::EveryPart;
@@ -517,7 +519,8 @@ struct Profile
 
 constexpr size_t kProfileStoreLimit = 256 * 1024;
 constexpr std::array<LPCWSTR, MetadataFieldCount> kProfileMetadataKeys = {
-    L"title", L"authors", L"genres", L"language", L"keywords", L"series", nullptr, nullptr, L"publication"
+    L"title", L"authors", L"genres", L"language", L"keywords", L"series", nullptr, nullptr, L"publication",
+    L"documentAuthors", L"sourceUrls", L"sourceOcr", L"programUsed"
 };
 
 bool Take(const std::wstring& json, size_t& start, wchar_t token)
@@ -615,6 +618,8 @@ bool DecodeProfile(const ProfileFields& fields, unsigned version, Profile& profi
         !option(L"sizeMiB", profile.sizeMiB, 999999) || !profile.sizeMiB ||
         !option(L"links", profile.links, 3) || !option(L"confirmOverwrite", profile.confirmOverwrite, 1)) return false;
     if (sort) profile.sort = static_cast<BookSort>(sort - 1);
+    if (fields.count(L"sourceBooks") && !option(L"sourceBooks", profile.metadata.sourceBooks, 2)) return false;
+    if (fields.count(L"renumberNotes") && !option(L"renumberNotes", profile.renumberNotes, 1)) return false;
     for (size_t index = 0; index < kProfileMetadataKeys.size(); ++index) {
         const auto key = kProfileMetadataKeys[index];
         if (!key || !fields.count(key)) continue;
@@ -690,10 +695,12 @@ std::wstring SerializeProfiles(const std::vector<Profile>& profiles)
         option(L"sort", profile.sort ? static_cast<unsigned>(*profile.sort) + 1 : 0);
         option(L"mergeLayout", profile.mergeLayout);
         option(L"annotation", profile.metadata.annotation);
+        option(L"sourceBooks", profile.metadata.sourceBooks);
         option(L"mergeCover", profile.mergeCover);
         option(L"otherCovers", profile.otherCovers);
         option(L"styles", profile.styles);
         option(L"deduplicate", profile.deduplicate);
+        option(L"renumberNotes", profile.renumberNotes);
         option(L"splitMode", profile.splitMode);
         option(L"splitContext", profile.splitContext);
         option(L"splitCover", profile.splitCover);
@@ -1036,6 +1043,7 @@ std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wst
                 plan.cover.otherCovers = profile.otherCovers;
                 plan.styles.policy = profile.styles;
                 plan.deduplicateBinaries = profile.deduplicate;
+                plan.renumberNotes = profile.renumberNotes;
                 for (size_t index = 0; index < members.size(); ++index) {
                     MergeBookSelection selected{index, {}, {}, {}};
                     selected.sections.resize(members[index].book.outline.size());
@@ -1063,6 +1071,33 @@ std::vector<BatchJob> PlanBatch(const std::wstring& sourceFolder, const std::wst
         jobs.push_back(std::move(job));
     }
     return jobs;
+}
+
+std::wstring NoteNumberingText(const NoteNumbering& counts)
+{
+    const auto entry = [](LPCWSTR label, size_t count) { return std::wstring(label) + L": " + std::to_wstring(count); };
+    return entry(Tr(L"number_notes_original", L"Original notes").c_str(), counts.original) + L" · " +
+        entry(Tr(L"number_notes_applied", L"Renumbered").c_str(), counts.numbered) + L" · " +
+        entry(Tr(L"number_notes_refs", L"Note links").c_str(), counts.references) + L" · " +
+        entry(Tr(L"number_notes_repeat", L"Repeated links").c_str(), counts.repeated) + L" · " +
+        entry(Tr(L"number_notes_unreferenced", L"Unreferenced notes left intact").c_str(), counts.unreferenced);
+}
+
+std::wstring SourceMetadataModeText(SourceMetadataMode mode)
+{
+    switch (mode) {
+    case SourceMetadataMode::Brief: return Tr(L"metadata_source_brief", L"Brief bibliography");
+    case SourceMetadataMode::Detailed: return Tr(L"metadata_source_detailed", L"Detailed bibliography");
+    default: return Tr(L"metadata_source_none", L"Do not add extra information");
+    }
+}
+
+std::wstring SourceMetadataText(const SourceMetadataSummary& summary)
+{
+    return Tr(L"metadata_source_books", L"Source book information") + L" — " + SourceMetadataModeText(summary.mode) +
+        L" · " + Tr(L"metadata_books", L"Works") + L": " + std::to_wstring(summary.books) +
+        L" · " + Tr(L"metadata_authors", L"Authors") + L": " + std::to_wstring(summary.authors) +
+        L" · " + Tr(L"metadata_translators", L"Translators") + L": " + std::to_wstring(summary.translators);
 }
 
 void ExecuteBatchJob(BatchJob& job, const std::wstring& schema, bool split, const Cancel& cancel,
@@ -1094,6 +1129,8 @@ void ExecuteBatchJob(BatchJob& job, const std::wstring& schema, bool split, cons
             ValidateSemantics(part.document, cancel, warnings, &cancelled);
             continue;
         }
+        if (part.noteNumbering) job.warnings.push_back(NoteNumberingText(*part.noteNumbering));
+        if (part.sourceMetadata) job.warnings.push_back(SourceMetadataText(*part.sourceMetadata));
         job.warnings.insert(job.warnings.end(), part.warnings.begin(), part.warnings.end());
         if (output.exceedsTarget)
             job.warnings.push_back(Leaf(output.path) + L" — " + Tr(L"split_size_exceeded", L"This part exceeds the target size. Its sections and dependencies must stay together."));
@@ -1395,7 +1432,7 @@ struct MergeEditorOptions
 class MetadataEditor
 {
     enum : int { Field = 100, Annotation, Value, Hint, ResetField, MainCover, OtherCovers, CoverFile, CoverStatus,
-        Deduplicate, StylePolicy, StyleWarning, Introduction, FieldCaption };
+        Deduplicate, StylePolicy, StyleWarning, Introduction, FieldCaption, SourceBooks, SourceSummary };
     HWND window = nullptr;
     HFONT font = nullptr;
     size_t selected = 0;
@@ -1407,6 +1444,7 @@ class MetadataEditor
     std::vector<std::pair<size_t, std::wstring>> coverBooks;
     std::vector<std::pair<size_t, std::wstring>> styleBooks;
     std::function<MetadataValues(AnnotationMode)> preview;
+    std::function<SourceMetadataSummary(SourceMetadataMode)> sourcePreview;
     std::function<void(MetadataEditor&)> testProbe;
     std::map<int, std::wstring> tooltipText;
 
@@ -1414,7 +1452,7 @@ class MetadataEditor
 
     void Add(LPCWSTR type, const std::wstring& text, DWORD style, int id, RECT rect, DWORD extended = 0)
     {
-        if (id != Introduction) ::OffsetRect(&rect, 0, rect.top >= 156 ? 45 : 32);
+        if (id != Introduction) ::OffsetRect(&rect, 0, 32);
         ::MapDialogRect(window, &rect);
         const auto child = ::CreateWindowExW(extended, type, text.c_str(), style | WS_CHILD | WS_VISIBLE,
             rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, window,
@@ -1544,9 +1582,30 @@ class MetadataEditor
         std::wstring hint;
         if (readonly && field == MetadataField::Annotation)
             hint = Tr(L"metadata_generated", L"This annotation is generated by the selected mode.");
-        else if (field != MetadataField::Title && field != MetadataField::Language && field != MetadataField::Keywords)
+        else if (field == MetadataField::DocumentAuthors)
+            hint = Tr(L"metadata_creator_hint", L"Enter a creator name or FB2 author elements.");
+        else if (field == MetadataField::SourceUrls)
+            hint = Tr(L"metadata_url_hint", L"Enter one source URL per line.");
+        else if (field != MetadataField::Title && field != MetadataField::Language && field != MetadataField::Keywords &&
+            field != MetadataField::SourceOcr && field != MetadataField::ProgramUsed)
             hint = Tr(L"metadata_xml_hint", L"Edit FB2 XML elements. Use empty content to remove an optional field.");
         ::SetDlgItemTextW(window, Hint, hint.c_str());
+    }
+
+    void ShowSourceSummary(SourceMetadataMode mode)
+    {
+        const auto summary = sourcePreview(mode);
+        auto text = Tr(L"metadata_books", L"Works") + L": " + std::to_wstring(summary.books) + L" · " +
+            Tr(L"metadata_authors", L"Authors") + L": " + std::to_wstring(summary.authors) + L" · " +
+            Tr(L"metadata_translators", L"Translators") + L": " + std::to_wstring(summary.translators);
+        if (mode == SourceMetadataMode::Brief)
+            text += L"\r\n" + Tr(L"metadata_source_brief_fields",
+                L"Saved: titles, authors, translators, series, year and source ID.");
+        else if (mode == SourceMetadataMode::Detailed)
+            text += L"\r\n" + Tr(L"metadata_source_detailed_fields",
+                L"Saved: book and original metadata, publication details and shareable document metadata.");
+        for (const auto& warning : summary.warnings) text += L"\r\n" + warning;
+        ::SetDlgItemTextW(window, SourceSummary, text.c_str());
     }
 
     void SaveField()
@@ -1574,7 +1633,9 @@ class MetadataEditor
         AddChoices(Field, {Tr(L"sort_title", L"Book title"), Tr(L"metadata_authors", L"Authors"),
             Tr(L"metadata_genres", L"Genres"), Tr(L"language", L"Language"), Tr(L"metadata_keywords", L"Keywords"),
             Tr(L"metadata_series", L"Series and number"), Tr(L"metadata_annotation", L"Annotation"),
-            Tr(L"metadata_cover", L"Cover"), Tr(L"metadata_publication", L"Publication")}, selected);
+            Tr(L"metadata_cover", L"Cover"), Tr(L"metadata_publication", L"Publication"),
+            Tr(L"metadata_creator", L"E-book creator"), Tr(L"metadata_source_urls", L"Source URLs"),
+            Tr(L"metadata_source_ocr", L"OCR source"), Tr(L"metadata_program_used", L"Program used")}, selected);
         AddChoices(Annotation, {Tr(L"annotation_primary", L"Primary annotation"),
             Tr(L"annotation_combined", L"Combine annotations"), Tr(L"annotation_contents", L"List included works"),
             Tr(L"annotation_empty", L"Empty annotation")}, static_cast<size_t>(options.annotation));
@@ -1616,15 +1677,22 @@ class MetadataEditor
         if (styles.policy == StylesheetPolicy::OtherBook && styleRow == 0) styles.policy = StylesheetPolicy::StopOnConflict;
         ::SendDlgItemMessageW(window, StylePolicy, CB_SETCURSEL, styleRow, 0);
         Add(L"STATIC", L"", SS_NOPREFIX, StyleWarning, {8, 117, 347, 133});
-        Add(L"STATIC", L"", SS_NOPREFIX, Hint, {8, 133, 347, 153});
-        Add(L"STATIC", L"", SS_NOPREFIX | SS_ENDELLIPSIS, FieldCaption, {8, 154, 347, 167});
+        Add(L"STATIC", Tr(L"metadata_source_books", L"Source book information"), SS_NOPREFIX, 0, {8, 136, 145, 153});
+        Add(L"COMBOBOX", L"", choice, SourceBooks, {150, 135, 347, 204});
+        AddChoices(SourceBooks, {SourceMetadataModeText(SourceMetadataMode::None),
+            SourceMetadataModeText(SourceMetadataMode::Brief), SourceMetadataModeText(SourceMetadataMode::Detailed)},
+            static_cast<size_t>(options.sourceBooks));
+        Add(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL, SourceSummary,
+            {8, 155, 347, 183}, WS_EX_CLIENTEDGE);
+        Add(L"STATIC", L"", SS_NOPREFIX | SS_ENDELLIPSIS, FieldCaption, {8, 185, 347, 198});
+        Add(L"STATIC", L"", SS_NOPREFIX, Hint, {8, 199, 347, 218});
         Add(L"EDIT", L"", WS_TABSTOP | WS_HSCROLL | WS_VSCROLL | ES_AUTOHSCROLL | ES_AUTOVSCROLL |
-            ES_MULTILINE | ES_WANTRETURN, Value, {8, 156, 347, 263}, WS_EX_CLIENTEDGE);
+            ES_MULTILINE | ES_WANTRETURN, Value, {8, 220, 347, 276}, WS_EX_CLIENTEDGE);
         ::SendDlgItemMessageW(window, Value, EM_LIMITTEXT, 0x7ffffff0, 0);
-        Add(L"BUTTON", Tr(L"metadata_reset_field", L"Reset field"), WS_TABSTOP | BS_PUSHBUTTON, ResetField, {8, 269, 106, 285});
+        Add(L"BUTTON", Tr(L"metadata_reset_field", L"Reset field"), WS_TABSTOP | BS_PUSHBUTTON, ResetField, {8, 282, 106, 298});
         Add(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.messagebox.ok", L"OK").GetString(),
-            WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, {211, 269, 277, 285});
-        Add(L"BUTTON", Tr(L"cancel", L"Cancel"), WS_TABSTOP | BS_PUSHBUTTON, IDCANCEL, {281, 269, 347, 285});
+            WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, {211, 282, 277, 298});
+        Add(L"BUTTON", Tr(L"cancel", L"Cancel"), WS_TABSTOP | BS_PUSHBUTTON, IDCANCEL, {281, 282, 347, 298});
         std::wstring warning;
         try { defaults = preview(options.annotation); }
         catch (const Error& error)
@@ -1635,6 +1703,7 @@ class MetadataEditor
             options.annotation = AnnotationMode::Primary;
             ::SendDlgItemMessageW(window, Annotation, CB_SETCURSEL, 0, 0);
         }
+        ShowSourceSummary(options.sourceBooks);
         ShowField();
         if (!warning.empty()) ::SetDlgItemTextW(window, Hint, warning.c_str());
         ThemeManager::ApplyToWindow(window);
@@ -1658,13 +1727,19 @@ class MetadataEditor
         if (id == CoverFile) { ChooseCover(); return; }
         if (id == ResetField) { options.edits[selected].reset(); ShowField(); return; }
         if (HIWORD(wParam) != CBN_SELCHANGE ||
-            (id != Field && id != Annotation && id != MainCover && id != OtherCovers && id != StylePolicy)) return;
+            (id != Field && id != Annotation && id != MainCover && id != OtherCovers && id != StylePolicy &&
+                id != SourceBooks)) return;
         const auto value = ::SendDlgItemMessageW(window, id, CB_GETCURSEL, 0, 0);
         if (value < 0) return;
         try
         {
             SaveField();
             if (id == Field) selected = static_cast<size_t>(value);
+            else if (id == SourceBooks) {
+                const auto mode = static_cast<SourceMetadataMode>(value);
+                ShowSourceSummary(mode);
+                options.sourceBooks = mode;
+            }
             else if (id == Annotation)
             {
                 const auto mode = static_cast<AnnotationMode>(value);
@@ -1697,6 +1772,7 @@ class MetadataEditor
             ::SendDlgItemMessageW(window, MainCover, CB_SETCURSEL, CoverRow(), 0);
             ::SendDlgItemMessageW(window, OtherCovers, CB_SETCURSEL, static_cast<WPARAM>(cover.otherCovers), 0);
             ::SendDlgItemMessageW(window, StylePolicy, CB_SETCURSEL, StyleRow(), 0);
+            ::SendDlgItemMessageW(window, SourceBooks, CB_SETCURSEL, static_cast<WPARAM>(options.sourceBooks), 0);
             throw;
         }
     }
@@ -1732,10 +1808,11 @@ class MetadataEditor
 
 public:
     MetadataEditor(MergeEditorOptions initial, std::vector<std::pair<size_t, std::wstring>> covers,
-        std::vector<std::pair<size_t, std::wstring>> styleSources, std::function<MetadataValues(AnnotationMode)> getPreview)
+        std::vector<std::pair<size_t, std::wstring>> styleSources, std::function<MetadataValues(AnnotationMode)> getPreview,
+        std::function<SourceMetadataSummary(SourceMetadataMode)> getSourcePreview)
         : options(std::move(initial.metadata)), cover(std::move(initial.cover)), styles(initial.styles),
           deduplicate(initial.deduplicate), coverBooks(std::move(covers)), styleBooks(std::move(styleSources)),
-          preview(std::move(getPreview)) {}
+          preview(std::move(getPreview)), sourcePreview(std::move(getSourcePreview)) {}
 
     ~MetadataEditor() { if (font) ::DeleteObject(font); }
 
@@ -1766,9 +1843,13 @@ public:
     {
         MetadataEditor editor({}, {{1, L"Other book"}}, {{1, L"Other book"}}, [&](AnnotationMode mode) {
             return PreviewMergeMetadata(included, 0, mode);
+        }, [&](SourceMetadataMode mode) {
+            return PreviewSourceMetadata(included, mode);
         });
         bool readOnly = false, deduplicationDefaultOff = false, styleWarningShown = false, captured = !capture;
         editor.testProbe = [&](MetadataEditor& probe) {
+            ::SendDlgItemMessageW(probe.window, SourceBooks, CB_SETCURSEL, static_cast<WPARAM>(SourceMetadataMode::Detailed), 0);
+            probe.Command(MAKEWPARAM(SourceBooks, CBN_SELCHANGE));
             if (capture) {
                 ::ShowWindow(probe.window, SW_SHOWNORMAL);
                 captured = capture(probe.window, L"metadata");
@@ -1795,7 +1876,7 @@ public:
         MergeEditorOptions saved;
         return editor.Show(owner, saved) && captured && deduplicationDefaultOff && saved.deduplicate && styleWarningShown &&
             saved.styles.policy == StylesheetPolicy::OtherBook && saved.styles.source == 1 &&
-            readOnly && saved.metadata.annotation == AnnotationMode::Contents &&
+            readOnly && saved.metadata.annotation == AnnotationMode::Contents && saved.metadata.sourceBooks == SourceMetadataMode::Detailed &&
             saved.cover.mode == CoverMode::OtherBook && saved.cover.source == 1 && saved.cover.otherCovers == OtherCoverMode::KeepBinary &&
             saved.metadata.edits[static_cast<size_t>(MetadataField::Title)] == L"Dialog result";
     }
@@ -1807,6 +1888,8 @@ struct Summary
     std::vector<std::pair<std::wstring, std::wstring>> idChanges;
     std::wstring error;
     BinaryDeduplication deduplication;
+    std::optional<NoteNumbering> noteNumbering;
+    std::optional<SourceMetadataSummary> sourceMetadata;
     size_t sections = 0, notes = 0, images = 0, renamed = 0, auxiliaryBodies = 0;
     size_t prepared = 0, preparedSections = 0, preparedNotes = 0, preparedImages = 0;
 
@@ -1820,6 +1903,8 @@ struct Summary
         auxiliaryBodies += result.auxiliaryBodyCount;
         if (!result.idChanges.empty()) idChanges = std::move(result.idChanges);
         if (result.deduplication.requested) deduplication = std::move(result.deduplication);
+        if (result.noteNumbering) noteNumbering = result.noteNumbering;
+        if (result.sourceMetadata) sourceMetadata = std::move(result.sourceMetadata);
     }
 };
 
@@ -1882,11 +1967,14 @@ class Dialog
     UINT dpi = 0;
     UINT layoutDpi = 0;
     std::function<void(Dialog&)> sourceListProbe;
+    mutable std::wstring probeError;
     DialogCapture captureMergeLinkReview;
     MergeMetadataOptions metadataOptions;
     MergeCoverOptions coverOptions;
     MergeStylesheetOptions stylesheetOptions;
     bool deduplicateBinaries = false;
+    bool quickMode = false;
+    std::wstring pendingQuickFolder;
     std::pair<std::wstring, bool> coverSource;
     std::pair<std::wstring, bool> stylesheetSource;
     std::map<std::pair<std::wstring, bool>, MetadataLinks> metadataLinks;
@@ -1969,6 +2057,10 @@ class Dialog
     void Enable(int id, bool enabled) const { ::EnableWindow(ControlWindow(id), enabled); }
     void Notify(const std::wstring& message, UINT style = MB_OK | MB_ICONWARNING) const
     {
+        if (sourceListProbe) {
+            probeError = message;
+            return;
+        }
         ThemeManager::MessageBox(window, message.c_str(), Tr(L"caption", L"FB2 operations").c_str(), style);
     }
 
@@ -2025,8 +2117,9 @@ class Dialog
     void UpdateButtons();
     void ResetAnalysis(int selection);
     void AddSources(bool fromCurrent);
-    bool AddPaths(const std::vector<std::wstring>& paths);
-    void ChooseSourceFolder();
+    bool AddPaths(const std::vector<std::wstring>& paths, bool includeAllArchiveBooks = false);
+    void ChooseSourceFolder(bool quick = false);
+    bool ApplyQuickFolder(const std::wstring& folder);
     void ScanSourceFolder(const std::wstring& root, bool recursive);
     void AddDroppedFiles(HDROP drop);
     void MoveBook(int delta);
@@ -2151,6 +2244,10 @@ public:
         }
         catch (const Error& error) { self->Notify(error.message); }
         catch (const _com_error& error) { self->Notify(ComError(error)); }
+        catch (const std::exception& error) {
+            self->Notify(Tr(L"failed", L"The operation could not be completed.") + L"\r\n" +
+                static_cast<LPCWSTR>(CA2W(error.what(), CP_UTF8)));
+        }
         catch (...) { self->Notify(Tr(L"failed", L"The operation could not be completed.")); }
         if (message == WM_INITDIALOG)
         {
@@ -2162,6 +2259,9 @@ public:
 
     std::wstring Show(HWND owner);
     static bool TestSourceList(HWND owner, const std::wstring& folder, const std::wstring& invalid, const DialogCapture& capture);
+    static bool TestQuickFolder(HWND owner, const std::wstring& root, const std::wstring& valid,
+        const std::wstring& invalid, const std::wstring& brokenLink, const std::wstring& archive,
+        const std::wstring& schemaPath, const DialogCapture& capture);
     static bool TestLayout(HWND owner, bool split, std::wstring& failure, const DialogCapture& capture);
     static bool TestMergeLinkReview(HWND owner, const std::wstring& broken, const std::wstring& valid,
         const std::wstring& schema, const DialogCapture& capture);
@@ -2218,7 +2318,13 @@ void Dialog::Initialize()
     }
     CreateControl(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP,
         Details, 8, 106, split ? 442 : 321, 40 + kDetailsExtra, WS_EX_CLIENTEDGE);
-    if (!split) Button(L"merge_link_check", L"Check links…", MergeLinks, 334, 106, 116);
+    if (!split) {
+        Button(L"merge_link_check", L"Check links…", MergeLinks, 334, 106, 116);
+        CreateControl(L"BUTTON", Tr(L"renumber_notes", L"Renumber notes throughout the book"),
+            WS_TABSTOP | BS_AUTOCHECKBOX | BS_MULTILINE, RenumberNotes, 334, 123, 116, 23);
+        CreateControl(L"BUTTON", Tr(L"quick_folder", L"Quick merge from folder…"),
+            WS_TABSTOP | BS_PUSHBUTTON | BS_MULTILINE, QuickFolder, 334, 148, 116, 23);
+    }
     Label(split ? L"parts" : L"merge_outline", split ? L"Sections to export" : L"Merge structure",
         8, 152, 218);
     Label(L"preview", L"Output preview / report", 230, 152, 220);
@@ -2275,12 +2381,12 @@ void Dialog::Initialize()
         Button(L"metadata_button", L"Metadata…", EditMetadata, 351, 241, 99);
     }
     Label(split ? L"directory" : L"output_file", split ? L"Destination folder" : L"Output file", 8, 260, 107);
-    CreateControl(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, Destination, 112, 257, 255, 14, WS_EX_CLIENTEDGE);
+    CreateControl(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, Destination, 118, 257, 249, 14, WS_EX_CLIENTEDGE);
     ::SendDlgItemMessageW(window, Destination, EM_LIMITTEXT, MAX_PATH - 1, 0);
     Button(L"browse", L"Browse…", Browse, 373, 257, 77);
     Label(L"profile", L"Profile name", 8, 280, 107);
     CreateControl(L"COMBOBOX", L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL, ProfileName,
-        112, 277, 132, 85);
+        118, 277, 126, 85);
     ::SendDlgItemMessageW(window, ProfileName, CB_LIMITTEXT, 80, 0);
     Button(L"load_profile", L"Apply profile", LoadProfile, 248, 277, 65);
     Button(L"save_profile", L"Save profile", SaveProfile, 317, 277, 65);
@@ -3221,6 +3327,8 @@ void Dialog::EditResultMetadata()
     else initial.metadata.edits[titleField].reset();
     MetadataEditor editor(std::move(initial), std::move(coverBooks), std::move(styleBooks), [&](AnnotationMode mode) {
         return PreviewMergeMetadata(included, primary, mode);
+    }, [&](SourceMetadataMode mode) {
+        return PreviewSourceMetadata(included, mode);
     });
     MergeEditorOptions saved;
     if (!editor.Show(window, saved)) return;
@@ -3456,26 +3564,31 @@ void Dialog::UpdateButtons()
 {
     const bool available = job == Job::None;
     const bool idle = available && !batchActive;
-    ::DragAcceptFiles(window, idle);
+    const bool full = idle && !quickMode;
+    ::DragAcceptFiles(window, full);
     const int selected = SelectedBook();
     const bool haveSelection = selected >= 0;
-    Enable(AddFiles, idle);
-    Enable(AddFolder, idle);
+    Enable(AddFiles, full);
+    Enable(AddFolder, full);
+    Enable(RenumberNotes, full);
+    Enable(QuickFolder, idle);
+    if (!split) Text(QuickFolder, quickMode ? Tr(L"quick_full_settings", L"Full merge settings…") :
+        Tr(L"quick_folder", L"Quick merge from folder…"));
     Enable(Recursive, idle);
-    Enable(ClearBooks, idle && !sources.empty());
-    Enable(SortField, idle && sources.size() > 1);
-    Enable(SortBooks, idle && sources.size() > 1 &&
+    Enable(ClearBooks, full && !sources.empty());
+    Enable(SortField, full && sources.size() > 1);
+    Enable(SortBooks, full && sources.size() > 1 &&
         (ready || ::SendDlgItemMessageW(window, SortField, CB_GETCURSEL, 0, 0) == 0));
-    Enable(AddCurrent, idle && !current.xml.empty());
+    Enable(AddCurrent, full && !current.xml.empty());
     Enable(Books, idle && !sources.empty());
-    Enable(Remove, idle && haveSelection);
-    Enable(Up, idle && selected > 0);
-    Enable(Down, idle && haveSelection && static_cast<size_t>(selected + 1) < sources.size());
-    Enable(UseMetadata, idle && haveSelection && static_cast<size_t>(selected) != metadata &&
+    Enable(Remove, full && haveSelection);
+    Enable(Up, full && selected > 0);
+    Enable(Down, full && haveSelection && static_cast<size_t>(selected + 1) < sources.size());
+    Enable(UseMetadata, full && haveSelection && static_cast<size_t>(selected) != metadata &&
         (!ready || (!split && Draft(static_cast<size_t>(selected)).included && books[static_cast<size_t>(selected)].error.empty())));
-    Enable(Sections, idle && ready);
+    Enable(Sections, full && ready);
     const auto outline = SelectedOutline();
-    const bool haveOutline = idle && outline.book != NoSection;
+    const bool haveOutline = full && outline.book != NoSection;
     const auto splitMode = CurrentSplitMode();
     if (split)
     {
@@ -3499,7 +3612,7 @@ void Dialog::UpdateButtons()
     else Enable(ToggleOutline, haveOutline);
     Enable(OutlineUp, haveOutline && !split);
     Enable(OutlineDown, haveOutline && !split);
-    Enable(MergeLayoutField, idle && !split);
+    Enable(MergeLayoutField, full && !split);
     const auto layout = CurrentMergeLayout();
     const bool custom = layout == MergeLayout::CustomGroups;
     if (!split) Text(RenameWrapper, custom ? Tr(L"group_chapters", L"Group…") : Tr(L"rename_wrapper", L"Rename…"));
@@ -3511,16 +3624,17 @@ void Dialog::UpdateButtons()
     Enable(SplitCoverField, idle);
     Enable(Destination, idle);
     Enable(ResultTitle, idle && !split);
-    Enable(EditMetadata, idle && CanEditMetadata());
+    Enable(EditMetadata, full && CanEditMetadata());
     Enable(Browse, idle);
-    Enable(ProfileName, available && profilesValid);
-    Enable(LoadProfile, idle && profilesValid);
-    Enable(SaveProfile, idle && profilesValid);
-    Enable(ManageProfiles, available);
+    Enable(ProfileName, available && !quickMode && profilesValid);
+    Enable(LoadProfile, full && profilesValid);
+    Enable(SaveProfile, full && profilesValid);
+    Enable(ManageProfiles, available && !quickMode);
     Enable(AnalyzeButton, idle && !sources.empty());
     const bool mergeLinksPending = !split && ready && HasPendingMergeLinks();
     const bool haveSplitParts = split && !BuildSplitSelections().empty();
-    const bool canExport = split ? haveSplitParts && adjustedLinks.excluded.empty() : CanMerge() && !mergeLinksPending;
+    const bool canExport = split ? haveSplitParts && adjustedLinks.excluded.empty() :
+        CanMerge() && !mergeLinksPending && (!quickMode || sourceScanWarnings.empty());
     const bool bySize = split && splitMode == SplitPickMode::BySize;
     if (split) Text(CheckParts, bySize ? Tr(L"split_calculate", L"Calculate parts") : Tr(L"split_check_parts", L"Check parts"));
     Enable(CheckParts, split && idle && (bySize ? ready && !HaveSourceErrors() && SplitTargetBytes() != 0 : canExport));
@@ -3596,8 +3710,16 @@ void Dialog::UpdatePreview()
         return;
     }
     std::wstring preview;
+    if (quickMode) {
+        preview = Tr(L"quick_review", L"Review the book order, title and output path before creating the collection.") + L"\r\n" +
+            Tr(L"sort_title", L"Book title") + L": " + Text(ResultTitle) + L"\r\n" +
+            Tr(L"output_file", L"Output file") + L": " + Text(Destination) + L"\r\n";
+        for (size_t index = 0; index < sources.size(); ++index)
+            preview += std::to_wstring(index + 1) + L". " + SourceName(sources[index]) + L"\r\n";
+        preview += L"\r\n";
+    }
     if (!split && ready && HasPendingMergeLinks())
-        preview = Tr(L"merge_links_blocked",
+        preview += Tr(L"merge_links_blocked",
             L"Fix the unresolved links or change the selection before creating the merged book. Open Check links to review them.") + L"\r\n\r\n";
     std::wstring pathIssue;
     const auto outputs = Plan(&pathIssue);
@@ -3711,13 +3833,17 @@ void Dialog::AddSources(bool fromCurrent)
     StartAnalysis();
 }
 
-bool Dialog::AddPaths(const std::vector<std::wstring>& paths)
+bool Dialog::AddPaths(const std::vector<std::wstring>& paths, bool includeAllArchiveBooks)
 {
     std::map<std::wstring, std::set<size_t>, FileNameLess> known;
     if (!split)
         for (const auto& source : sources)
             if (source.xml.empty()) known[source.path].insert(source.archiveEntry ? source.archiveEntry->occurrence : NoSection);
     std::vector<Source> incoming;
+    const auto add = [&](Source source) {
+        if (known[source.path].insert(source.archiveEntry ? source.archiveEntry->occurrence : NoSection).second)
+            incoming.push_back(std::move(source));
+    };
     for (const auto& path : paths)
     {
         if (!IsFb2Path(path)) continue;
@@ -3728,6 +3854,13 @@ bool Dialog::AddPaths(const std::vector<std::wstring>& paths)
             std::vector<Source> candidates;
             try { candidates = ListZipSources(path); }
             catch (const Error&) {} // Leave invalid archive in the source list for analysis.
+            if (includeAllArchiveBooks && !candidates.empty()) {
+                std::stable_sort(candidates.begin(), candidates.end(), [](const Source& left, const Source& right) {
+                    return ::StrCmpLogicalW(left.archiveEntry->path.GetString(), right.archiveEntry->path.GetString()) < 0;
+                });
+                for (auto& candidate : candidates) add(std::move(candidate));
+                continue;
+            }
             if (candidates.size() == 1) source = std::move(candidates.front());
             else if (candidates.size() > 1) {
                 std::vector<FbeArchive::Entry> entries;
@@ -3738,8 +3871,7 @@ bool Dialog::AddPaths(const std::vector<std::wstring>& paths)
                 source = std::move(candidates[static_cast<size_t>(picker.SelectedIndex())]);
             }
         }
-        if (known[path].insert(source.archiveEntry ? source.archiveEntry->occurrence : NoSection).second)
-            incoming.push_back(std::move(source));
+        add(std::move(source));
         if (split && !incoming.empty()) break;
     }
     if (incoming.empty()) return false;
@@ -3751,7 +3883,7 @@ bool Dialog::AddPaths(const std::vector<std::wstring>& paths)
     return true;
 }
 
-void Dialog::ChooseSourceFolder()
+void Dialog::ChooseSourceFolder(bool quick)
 {
     ModernFileDialog::Request request;
     request.pathMustExist = true;
@@ -3759,7 +3891,41 @@ void Dialog::ChooseSourceFolder()
     const auto selected = ModernFileDialog::Show(window, request);
     if (selected.outcome == ModernFileDialog::Outcome::Failed) throw _com_error(selected.error);
     if (selected.outcome != ModernFileDialog::Outcome::Accepted) return;
+    if (quick && !sources.empty() && ThemeManager::MessageBox(window,
+        Tr(L"quick_replace_selection", L"Replace the current selection with the books in this folder?").c_str(),
+        Tr(L"quick_folder", L"Quick merge from folder…").c_str(), MB_YESNO | MB_DEFBUTTON2) != IDYES) return;
+    if (quick) pendingQuickFolder = selected.paths.front();
     ScanSourceFolder(selected.paths.front(), ::IsDlgButtonChecked(window, Recursive) == BST_CHECKED);
+}
+
+bool Dialog::ApplyQuickFolder(const std::wstring& folder)
+{
+    if (discovered.empty()) return false;
+    std::stable_sort(discovered.begin(), discovered.end(), [](const auto& left, const auto& right) {
+        return ::StrCmpLogicalW(Leaf(left).c_str(), Leaf(right).c_str()) < 0;
+    });
+    const auto path = std::filesystem::path(folder);
+    auto title = path.filename().native();
+    if (title.empty()) title = Tr(L"merged_book", L"Merged book");
+    mergeFolder = path.has_parent_path() ? path.parent_path().native() : folder;
+    metadata = 0;
+    sources.clear();
+    drafts.clear();
+    metadataLinks.clear();
+    profileSort.reset();
+    metadataOptions = {};
+    coverOptions = {};
+    stylesheetOptions = {};
+    deduplicateBinaries = false;
+    confirmOverwrite = true;
+    mergeZip = false;
+    quickMode = true;
+    ResetAnalysis(-1);
+    ::CheckDlgButton(window, RenumberNotes, BST_UNCHECKED);
+    ::SendDlgItemMessageW(window, MergeLayoutField, CB_SETCURSEL, static_cast<WPARAM>(MergeLayout::BookSections), 0);
+    Text(ResultTitle, title);
+    Text(Destination, Join(mergeFolder, WithFb2Extension(FileStem(title), false)));
+    return AddPaths(discovered, true);
 }
 
 void Dialog::ScanSourceFolder(const std::wstring& root, bool recursive)
@@ -3932,6 +4098,9 @@ void Dialog::StartJob(Job type, std::function<void(const Cancel&)> task)
         catch (const Error& error) { summary.error = error.message; }
         catch (const _com_error& error) {
             if (!cancelled || error.Error() != HRESULT_FROM_WIN32(ERROR_CANCELLED)) summary.error = ComError(error);
+        }
+        catch (const std::exception& error) {
+            summary.error = failed + L"\r\n" + static_cast<LPCWSTR>(CA2W(error.what(), CP_UTF8));
         }
         catch (...) { summary.error = failed; }
         if (SUCCEEDED(initialized)) ::CoUninitialize();
@@ -4283,6 +4452,7 @@ void Dialog::StartExport()
     }
     if (ApplyPendingProfileLinks()) return;
     if (split && !adjustedLinks.excluded.empty()) return;
+    if (quickMode && (!CanMerge() || !sourceScanWarnings.empty())) return;
     if (!split && HasPendingMergeLinks()) {
         Text(Status, Tr(L"merge_links_blocked", L"Fix the unresolved links or change the selection before creating the merged book. Open Check links to review them."));
         return;
@@ -4366,6 +4536,7 @@ void Dialog::ConfirmExport()
         mergePlan.cover = ResultCoverOptions();
         mergePlan.styles = ResultStylesheetOptions();
         mergePlan.deduplicateBinaries = deduplicateBinaries;
+        mergePlan.renumberNotes = ::IsDlgButtonChecked(window, RenumberNotes) == BST_CHECKED;
         mergePlan.metadata.edits[static_cast<size_t>(MetadataField::Title)].reset();
     }
     phase = Phase::Analyze;
@@ -4487,6 +4658,8 @@ std::wstring Dialog::MakeReport() const
     if (!summary.files.empty()) result += stats(summary.sections, summary.notes, summary.images);
     result += line(Tr(L"auxiliary_body_count", L"Additional bodies"), summary.auxiliaryBodies);
     result += line(Tr(L"renamed", L"Renamed IDs"), summary.renamed);
+    if (summary.noteNumbering) result += NoteNumberingText(*summary.noteNumbering) + L"\r\n";
+    if (summary.sourceMetadata) result += SourceMetadataText(*summary.sourceMetadata) + L"\r\n";
     for (const auto& [before, after] : summary.idChanges) result += before + L" → " + after + L"\r\n";
     if (summary.deduplication.requested)
     {
@@ -4600,12 +4773,14 @@ void Dialog::Poll()
     }
     if (finished == Job::FolderScan)
     {
+        auto quickFolder = std::move(pendingQuickFolder);
+        pendingQuickFolder.clear();
         if (success)
         {
             const auto message = Tr(L"source_unreadable", L"Could not read");
             sourceScanWarnings.clear();
             for (const auto& path : unreadable) sourceScanWarnings.push_back(message + L" — " + path);
-            if (AddPaths(discovered)) return;
+            if (quickFolder.empty() ? AddPaths(discovered) : ApplyQuickFolder(quickFolder)) return;
         }
         Text(Status, cancelled ? Tr(L"cancelled", L"Operation cancelled.") :
             !success ? summary.error : Tr(L"no_new_sources", L"No new FB2 files were found."));
@@ -4862,6 +5037,7 @@ void Dialog::ApplyProfile(const Profile& profile)
             Text(Destination, Join(mergeFolder, WithFb2Extension(FileStem(books[metadata].title), mergeZip)));
         ::SendDlgItemMessageW(window, MergeLayoutField, CB_SETCURSEL, static_cast<WPARAM>(profile.mergeLayout), 0);
         metadataOptions = profile.metadata;
+        ::CheckDlgButton(window, RenumberNotes, profile.renumberNotes ? BST_CHECKED : BST_UNCHECKED);
         metadataLinks.clear();
         Text(ResultTitle, metadataOptions.edits[static_cast<size_t>(MetadataField::Title)].value_or(L""));
         coverOptions = {};
@@ -4931,6 +5107,7 @@ Profile Dialog::CaptureProfile(const std::wstring& name) const
         profile.sort = profileSort;
         profile.mergeLayout = CurrentMergeLayout();
         profile.metadata = metadataOptions;
+        profile.renumberNotes = ::IsDlgButtonChecked(window, RenumberNotes) == BST_CHECKED;
         const auto title = Text(ResultTitle);
         auto& titleEdit = profile.metadata.edits[static_cast<size_t>(MetadataField::Title)];
         if (title.empty()) titleEdit.reset();
@@ -5158,6 +5335,12 @@ void Dialog::OnCommand(WPARAM wParam)
     {
     case AddFiles: AddSources(false); break;
     case AddFolder: ChooseSourceFolder(); break;
+    case QuickFolder:
+        if (quickMode) {
+            quickMode = false;
+            UpdatePreview();
+        } else ChooseSourceFolder(true);
+        break;
     case AddCurrent: AddSources(true); break;
     case ClearBooks:
         sources.clear();
@@ -5228,7 +5411,7 @@ void Dialog::OnCommand(WPARAM wParam)
             UpdatePreview();
         }
         break;
-    case Destination:
+    case ResultTitle: case Destination:
         if (notification == EN_CHANGE) UpdatePreview();
         break;
     case Template: case SplitTitlePattern:
@@ -5446,13 +5629,48 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
             ::GetWindowRect(handle, &rect);
             return rect;
         };
+        const auto verifyGeometry = [&](UINT testDpi, LPCWSTR scenario) {
+            std::vector<std::pair<HWND, RECT>> visible;
+            RECT client{};
+            ::GetClientRect(probe.window, &client);
+            const auto context = L" at " + std::to_wstring(testDpi) + L" DPI (" + scenario + L")";
+            const auto describe = [](HWND control, const RECT& rect) {
+                wchar_t title[128]{}, className[32]{};
+                ::GetWindowTextW(control, title, _countof(title));
+                ::GetClassNameW(control, className, _countof(className));
+                return std::to_wstring(::GetDlgCtrlID(control)) + L" " + className + L" [" + title +
+                    L"] (" + std::to_wstring(rect.left) + L"," + std::to_wstring(rect.top) +
+                    L")–(" + std::to_wstring(rect.right) + L"," + std::to_wstring(rect.bottom) + L")";
+            };
+            for (const auto& widget : probe.widgets) {
+                const auto control = widget.handle;
+                if (!(::GetWindowLongPtrW(control, GWL_STYLE) & WS_VISIBLE)) continue;
+                auto rect = bounds(control);
+                ::MapWindowPoints(HWND_DESKTOP, probe.window, reinterpret_cast<POINT*>(&rect), 2);
+                if (::IsRectEmpty(&rect) || rect.left < client.left || rect.top < client.top ||
+                    rect.right > client.right || rect.bottom > client.bottom) {
+                    failure += L" Control outside the client area: " + describe(control, rect) + context;
+                    return false;
+                }
+                for (const auto& other : visible) {
+                    RECT intersection{};
+                    if (::IntersectRect(&intersection, &rect, &other.second)) {
+                        failure += L" Controls intersect: " + describe(other.first, other.second) +
+                            L" and " + describe(control, rect) + context;
+                        return false;
+                    }
+                }
+                visible.emplace_back(control, rect);
+            }
+            return true;
+        };
         const std::vector<int> tabOrder = splitMode
             ? std::vector<int>{Books, AddFiles, AddCurrent, Template, Details, Sections, Preview, SplitModeField,
                 SplitDepthField, ToggleOutline, SplitSizeField, SplitContextField, SplitLinks, CheckParts, Destination,
                 Browse, ProfileName, LoadProfile, SaveProfile, ManageProfiles, SplitTitlePattern, SplitCoverField,
                 AnalyzeButton, RunButton, ReportButton, OpenButton, IDCANCEL}
             : std::vector<int>{Books, AddFiles, AddFolder, AddCurrent, Remove, ClearBooks, Recursive, Up, Down,
-                UseMetadata, SortField, SortBooks, Details, MergeLinks, Sections, Preview, ToggleOutline, OutlineUp, OutlineDown,
+                UseMetadata, SortField, SortBooks, Details, MergeLinks, RenumberNotes, QuickFolder, Sections, Preview, ToggleOutline, OutlineUp, OutlineDown,
                 RenameWrapper, MergeLayoutField, ResultTitle, EditMetadata, Destination, Browse, ProfileName,
                 LoadProfile, SaveProfile, ManageProfiles, AnalyzeButton, RunButton, ReportButton, OpenButton, IDCANCEL};
         const auto verifyTabs = [&](bool canRun) {
@@ -5502,6 +5720,7 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
             }
             RECT requested{center.left, center.top, center.left + width, center.top + height};
             probe.LayoutForDpi(MAKEWPARAM(testDpi, testDpi), reinterpret_cast<LPARAM>(&requested));
+            if (!verifyGeometry(testDpi, L"minimum")) return;
             const auto frame = bounds(probe.window);
             const auto footer = bounds(close);
             const auto outline = bounds(tree);
@@ -5526,12 +5745,15 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
                     failure = L"GetDC at " + std::to_wstring(testDpi) + L" DPI: " + title;
                     return;
                 }
-                const auto previous = ::SelectObject(dc, probe.font);
-                ::DrawTextW(dc, title, -1, &textRect, DT_CALCRECT | DT_SINGLELINE | (button ? 0 : DT_NOPREFIX));
-                if (previous) ::SelectObject(dc, previous);
-                ::ReleaseDC(control.handle, dc);
                 const auto type = style & BS_TYPEMASK;
                 const int reservedWidth = button && type == BS_AUTOCHECKBOX ? ::MulDiv(17, testDpi, 96) : 0;
+                const bool multiline = button && (style & BS_MULTILINE);
+                if (multiline) textRect.right = area.right - reservedWidth;
+                const auto previous = ::SelectObject(dc, probe.font);
+                ::DrawTextW(dc, title, -1, &textRect, DT_CALCRECT | (multiline ? DT_WORDBREAK : DT_SINGLELINE) |
+                    (button ? 0 : DT_NOPREFIX));
+                if (previous) ::SelectObject(dc, previous);
+                ::ReleaseDC(control.handle, dc);
                 if (textRect.right > area.right - reservedWidth || textRect.bottom > area.bottom) {
                     if (!failure.empty()) failure += L" | ";
                     failure += std::wstring(title) + L" at " + std::to_wstring(testDpi) + L" DPI";
@@ -5550,6 +5772,18 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
                 failure += L" resize, tree or Tab after expansion at " + std::to_wstring(testDpi) + L" DPI";
                 return;
             }
+            if (!verifyGeometry(testDpi, L"expanded")) return;
+            if (splitMode) {
+                ::SendDlgItemMessageW(probe.window, SplitModeField, CB_SETCURSEL,
+                    static_cast<WPARAM>(SplitPickMode::BySize), 0);
+                probe.UpdateButtons();
+                if (!verifyGeometry(testDpi, L"split by size")) return;
+                ::SendDlgItemMessageW(probe.window, SplitModeField, CB_SETCURSEL, 0, 0);
+                probe.UpdateButtons();
+            }
+            if (!::SetWindowPos(probe.window, nullptr, 0, 0, display.workWidth, display.workHeight,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING) ||
+                !verifyGeometry(testDpi, L"full work area")) return;
         }
         passed = failure.empty();
     };
@@ -5596,6 +5830,96 @@ bool Dialog::TestMergeLinkReview(HWND owner, const std::wstring& broken, const s
             probe.Plan().size() == 1 && probe.BuildMergePlan().books.front().linkRepairs.size() == 1;
     };
     dialog.Show(owner);
+    return passed;
+}
+
+bool Dialog::TestQuickFolder(HWND owner, const std::wstring& root, const std::wstring& valid,
+    const std::wstring& invalid, const std::wstring& brokenLink, const std::wstring& archive,
+    const std::wstring& schemaPath, const DialogCapture& capture)
+{
+    const auto booksFolder = Join(root, L"Collection");
+    const auto damagedFolder = Join(root, L"Damaged");
+    const auto repairFolder = Join(root, L"Repair");
+    const auto emptyFolder = Join(root, L"Empty");
+    std::filesystem::create_directories(Join(booksFolder, L"nested"));
+    std::filesystem::create_directories(damagedFolder);
+    std::filesystem::create_directories(repairFolder);
+    std::filesystem::create_directories(emptyFolder);
+    const auto first = Join(booksFolder, L"Book 2.fb2"), second = Join(booksFolder, L"Book 10.fb2");
+    const auto archivePath = Join(booksFolder, L"Book 3.fb2.zip");
+    const auto brokenInFolder = Join(repairFolder, L"Book 10.fb2");
+    if (!::CopyFileW(valid.c_str(), first.c_str(), TRUE) || !::CopyFileW(valid.c_str(), second.c_str(), TRUE) ||
+        !::CopyFileW(archive.c_str(), archivePath.c_str(), TRUE) ||
+        !::CopyFileW(valid.c_str(), Join(booksFolder, L"nested\\Book 1.fb2").c_str(), TRUE) ||
+        !::CopyFileW(valid.c_str(), Join(damagedFolder, L"Book 2.fb2").c_str(), TRUE) ||
+        !::CopyFileW(invalid.c_str(), Join(damagedFolder, L"Book 7.fb2").c_str(), TRUE) ||
+        !::CopyFileW(invalid.c_str(), Join(damagedFolder, L"Book 10.fb2.zip").c_str(), TRUE) ||
+        !::CopyFileW(valid.c_str(), Join(repairFolder, L"Book 2.fb2").c_str(), TRUE) ||
+        !::CopyFileW(brokenLink.c_str(), brokenInFolder.c_str(), TRUE)) return false;
+    const auto firstRevision = SourceGuard({first, {}}).revision;
+    const auto secondRevision = SourceGuard({second, {}}).revision;
+    const auto destination = Join(root, L"Collection.fb2");
+    bool passed = false;
+    Dialog dialog(false, {}, schemaPath, {});
+    dialog.sourceListProbe = [&](Dialog& probe) {
+        const auto settle = [&] {
+            const auto deadline = ::GetTickCount64() + 15000;
+            while (probe.job != Job::None && ::GetTickCount64() < deadline) {
+                probe.Poll();
+                ::Sleep(10);
+            }
+            return probe.job == Job::None;
+        };
+        const auto start = [&](const std::wstring& folder) {
+            probe.pendingQuickFolder = folder;
+            probe.ScanSourceFolder(folder, false);
+            return settle();
+        };
+        if (!start(emptyFolder) || probe.quickMode || !probe.sources.empty()) return;
+        if (!start(damagedFolder) || !probe.quickMode || !probe.HaveSourceErrors() ||
+            probe.books.size() != 3 || probe.books[1].error.empty() || probe.books[2].error.empty() ||
+            ::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
+        if (!start(repairFolder) || !probe.quickMode || !probe.HasPendingMergeLinks() ||
+            ::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
+        probe.OnCommand(QuickFolder);
+        if (probe.quickMode || probe.sources.size() != 2 || probe.sources.back().path != brokenInFolder ||
+            !::IsWindowEnabled(probe.ControlWindow(MergeLinks))) return;
+        if (!start(booksFolder) || !probe.quickMode || probe.sources.size() != 5 ||
+            probe.sources.front().path != first || probe.sources.back().path != second ||
+            probe.sources[1].path != archivePath || probe.sources[2].path != archivePath || probe.sources[3].path != archivePath ||
+            probe.books[1].title != L"Archive first" || probe.books[2].title != L"Archive duplicate" ||
+            probe.books[3].title != L"Archive second" ||
+            probe.Text(Destination) != destination || probe.Text(ResultTitle) != L"Collection" ||
+            !::IsWindowEnabled(probe.ControlWindow(RunButton)) ||
+            ::GetFileAttributesW(destination.c_str()) != INVALID_FILE_ATTRIBUTES) return;
+        if (capture) {
+            ::ShowWindow(probe.window, SW_SHOWNORMAL);
+            if (!capture(probe.window, L"quick-merge")) return;
+        }
+        probe.OnCommand(QuickFolder);
+        if (probe.quickMode || probe.sources.size() != 5 || !::IsWindowEnabled(probe.ControlWindow(EditMetadata))) return;
+        if (!start(booksFolder) || !::CopyFileW(invalid.c_str(), destination.c_str(), TRUE)) return;
+        bool existingBlocked = false, originalBlocked = false;
+        try { CheckOutputTarget(destination, probe.sources, false); } catch (const Error&) { existingBlocked = true; }
+        try { CheckOutputTarget(first, probe.sources, true); } catch (const Error&) { originalBlocked = true; }
+        if (!existingBlocked || !originalBlocked || !::DeleteFileW(destination.c_str())) return;
+        // Cancel before publication. The selected folder and proposed path stay available.
+        probe.pendingQuickFolder = booksFolder;
+        probe.ScanSourceFolder(booksFolder, false);
+        probe.cancelled = true;
+        if (!settle() || ::GetFileAttributesW(destination.c_str()) != INVALID_FILE_ATTRIBUTES ||
+            probe.sources.size() != 5) return;
+        probe.OnCommand(RunButton);
+        if (!settle() || probe.published.size() != 1 || probe.published.front() != destination) return;
+        const auto merged = Load({destination, {}});
+        Validate(merged, schemaPath);
+        std::vector<std::wstring> warnings;
+        ValidateSemantics(merged, {}, warnings);
+        passed = Analyze({destination, {}}).title == L"Collection" &&
+            SourceGuard({first, {}}).revision == firstRevision && SourceGuard({second, {}}).revision == secondRevision;
+    };
+    dialog.Show(owner);
+    if (!dialog.probeError.empty()) throw Error{L"Quick merge runtime probe: " + dialog.probeError};
     return passed;
 }
 
@@ -6194,15 +6518,23 @@ bool TestDialogHelpers()
     mergeProfile.sort = BookSort::SeriesNumber;
     mergeProfile.mergeLayout = MergeLayout::DirectSections;
     mergeProfile.metadata.annotation = AnnotationMode::Contents;
+    mergeProfile.metadata.sourceBooks = SourceMetadataMode::Detailed;
     mergeProfile.metadata.edits[static_cast<size_t>(MetadataField::Title)] = title;
     mergeProfile.metadata.edits[static_cast<size_t>(MetadataField::Keywords)] = L"";
+    mergeProfile.metadata.edits[static_cast<size_t>(MetadataField::DocumentAuthors)] = L"Collection editor";
     mergeProfile.mergeCover = CoverMode::External;
     mergeProfile.otherCovers = OtherCoverMode::KeepBinary;
     mergeProfile.styles = StylesheetPolicy::Compatible;
     mergeProfile.deduplicate = true;
+    mergeProfile.renumberNotes = true;
     const std::vector<Profile> input{splitProfile, mergeProfile};
     const std::wstring json = SerializeProfiles(input);
     std::vector<Profile> output;
+    auto legacy = SerializeProfiles({mergeProfile});
+    for (const std::wstring field : {L",\"sourceBooks\":2", L",\"renumberNotes\":1"})
+        legacy.erase(legacy.find(field), field.size());
+    if (!ParseProfiles(legacy, output) || output.size() != 1 ||
+        output.front().metadata.sourceBooks != SourceMetadataMode::None || output.front().renumberNotes) return false;
     return ParseProfiles(json, output) && output.size() == input.size() &&
         SerializeProfiles(output) == json && !ParseProfiles(json + L"x", output) &&
         !ParseProfiles(L"{\"schemaVersion\":3,\"profiles\":[]}", output) &&
@@ -6212,6 +6544,13 @@ bool TestDialogHelpers()
 bool TestSourceListDialog(HWND owner, const std::wstring& folder, const std::wstring& invalid, const DialogCapture& capture)
 {
     return Dialog::TestSourceList(owner, folder, invalid, capture);
+}
+
+bool TestQuickFolderDialog(HWND owner, const std::wstring& root, const std::wstring& valid,
+    const std::wstring& invalid, const std::wstring& brokenLink, const std::wstring& archive,
+    const std::wstring& schema, const DialogCapture& capture)
+{
+    return Dialog::TestQuickFolder(owner, root, valid, invalid, brokenLink, archive, schema, capture);
 }
 
 bool TestBatchDialog(HWND owner, const std::wstring& folder, const std::wstring& schemaPath,

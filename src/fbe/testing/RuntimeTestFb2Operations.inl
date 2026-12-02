@@ -343,6 +343,108 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             sharedLinkParts.size() == 1 && sharedLinkParts[0].selection.sections == std::vector<size_t>{0, 1, 2});
         for (const auto& entry : sharedLinkParts) Validate(Split(sharedLinkSource, entry.selection).document, schema);
         check("split-size-can-cancel", rejected([&] { PlanSplitBySize(sizedSource, 12000, [] { return true; }); }));
+        {
+            const auto bibliographic = [&](const std::wstring& title, const std::wstring& author,
+                const std::wstring& translator, const std::wstring& language, const std::wstring& id) {
+                return start + L"<description><title-info><genre>prose</genre><author><first-name>" + author +
+                    L"</first-name><last-name>Smith</last-name></author><book-title>" + title + L"</book-title><lang>" +
+                    language + L"</lang><src-lang>en</src-lang><translator><nickname>" + translator +
+                    L"</nickname></translator><sequence name='Series " + id + L"' number='7'/></title-info>"
+                    L"<src-title-info><genre>prose</genre><author><nickname>Source</nickname></author>"
+                    L"<book-title>Original " + title + L"</book-title><lang>en</lang><translator><nickname>Original " +
+                    translator + L"</nickname></translator></src-title-info>"
+                    L"<document-info><author><nickname>Producer</nickname></author><date>2026-01-01</date>"
+                    L"<src-url>https://example.test/" + id + L"</src-url><src-ocr>C:\\Users\\Private\\input.txt</src-ocr><id>" +
+                    id + L"</id><version>2.0</version></document-info>"
+                    L"<publish-info><publisher>Press " + id + L"</publisher><city>City</city>"
+                    L"<year>1998</year><isbn>123</isbn></publish-info></description>"
+                    L"<body><section><p>Book text.</p></section></body>" + close;
+            };
+            const std::vector<Source> fixtures{{{}, bibliographic(L"Alpha", L"Alice", L"Translator A", L"fr", L"alpha")},
+                {{}, bibliographic(L"Beta", L"Bob", L"Translator B", L"de", L"beta")}};
+            MergePlan plan{{{0, {}, {0}, {}}, {1, {}, {0}, {}}}};
+            plan.metadata.edits[static_cast<size_t>(MetadataField::DocumentAuthors)] = L"Collection editor";
+            plan.metadata.edits[static_cast<size_t>(MetadataField::SourceUrls)] = L"https://example.test/one\r\nhttps://example.test/two";
+            plan.metadata.edits[static_cast<size_t>(MetadataField::SourceOcr)] = L"Collection OCR";
+            plan.metadata.edits[static_cast<size_t>(MetadataField::ProgramUsed)] = L"Collection program";
+            const auto entry = std::wstring(L"//f:custom-info[@info-type='FBE Next source book (v1)']");
+            const auto defaults = Merge(fixtures, 0, {}, {}, &plan);
+            Validate(defaults.document, schema);
+            check("merge-source-bibliography-disabled-by-default", defaults.sourceMetadata &&
+                defaults.sourceMetadata->mode == SourceMetadataMode::None && matches(defaults.document, entry) == 0 &&
+                matches(defaults.document, L"//f:title-info/f:translator/f:nickname[.='Translator A']") == 1);
+            auto a = Analyze(fixtures[0]), b = Analyze(fixtures[1]);
+            const auto briefSummary = PreviewSourceMetadata({&a, &b}, SourceMetadataMode::Brief);
+            plan.metadata.sourceBooks = SourceMetadataMode::Brief;
+            const auto brief = Merge(fixtures, 0, {}, {}, &plan);
+            Validate(brief.document, schema);
+            check("merge-source-bibliography-brief-and-creator", briefSummary.books == 2 &&
+                briefSummary.authors == 3 && briefSummary.translators == 4 && briefSummary.mode == SourceMetadataMode::Brief &&
+                matches(brief.document, entry) == 2 &&
+                matches(brief.document, entry + L"[contains(.,'Translator B')][contains(.,'Series beta')][contains(.,'1998')][not(contains(.,'Translator A'))]") == 1 &&
+                matches(brief.document, entry + L"[contains(.,'Press beta') or contains(.,'Original Beta') or contains(.,'/version[') or contains(.,'/lang[')]") == 0 &&
+                matches(brief.document, L"//f:title-info/f:author[f:last-name='Smith']") == 2 &&
+                matches(brief.document, L"//f:document-info[f:author/f:nickname='Collection editor'][f:src-ocr='Collection OCR']"
+                    L"[f:program-used='Collection program'][f:date/@value][f:history/f:p][f:id != 'alpha' and f:id != 'beta']/f:src-url") == 2);
+            plan.metadata.sourceBooks = SourceMetadataMode::Detailed;
+            const auto detailed = Merge(fixtures, 0, {}, {}, &plan);
+            Validate(detailed.document, schema);
+            check("merge-source-bibliography-detail-and-local-path-redaction", matches(detailed.document, entry) == 2 &&
+                matches(detailed.document, entry + L"[contains(.,'Press beta')][contains(.,'Original Beta')][contains(.,'https://example.test/beta')]"
+                    L"[contains(.,'/version[1]: 2.0')][contains(.,'/lang[1]: de')][contains(.,'/isbn[1]: 123')]") == 1 &&
+                matches(detailed.document, entry + L"[contains(.,'Private')]") == 0 && !detailed.warnings.empty() &&
+                matches(detailed.document, L"//f:title-info/f:translator | //f:src-title-info/f:translator") == 0);
+            const std::vector<Source> anthology{{{}, xmlText(detailed.document)}, fixtures.back()};
+            plan.books[0].sections.clear();
+            for (size_t section = 0, count = Analyze(anthology.front()).outline.size(); section < count; ++section)
+                plan.books[0].sections.push_back(section);
+            const auto again = Merge(anthology, 0, {}, {}, &plan);
+            Validate(again.document, schema);
+            check("merge-source-bibliography-remains-flat-on-repeat", matches(again.document, entry) == 2);
+        }
+        {
+            const auto a = substitute(firstXml, L"<section id=\"n1\"><p>First note",
+                L"<section id=\"n1\"><title><p><strong>1</strong><!-- label comment --></p></title><p>First note");
+            const auto b = start + styles + titleInfo +
+                L"<body><section><p><a type='note' link:href='#n1'>[<emphasis>1</emphasis>]</a> "
+                L"<a type='note' link:href='#n3'>[39]</a></p></section></body>"
+                L"<body name='notes'><section id='n1'><title><p>1</p></title><p>Other note.</p></section>"
+                L"<section id='n3'><title><p>39</p></title><p>Moved note.</p></section></body>" +
+                binary(L"cover.png", png) + close;
+            const std::vector<Source> fixtures{{{}, a}, {{}, b}};
+            MergePlan plan{{{0, {}, {0, 1}, {}}, {1, {}, {0}, {}}}};
+            const auto preserved = Merge(fixtures, 0, {}, {}, &plan);
+            Validate(preserved.document, schema);
+            check("note-numbering-disabled-by-default", !preserved.noteNumbering &&
+                matches(preserved.document, L"//f:a/f:emphasis[.='1']") == 1 &&
+                matches(preserved.document, L"//f:a[@l:href='#n3'][.='[39]']") == 1);
+            plan.renumberNotes = true;
+            const auto numbered = Merge(fixtures, 0, {}, {}, &plan);
+            Validate(numbered.document, schema);
+            std::vector<std::wstring> warnings;
+            ValidateSemantics(numbered.document, {}, warnings);
+            check("note-numbering-keeps-repeat-nesting-formatting-comments-and-ordinary-links", numbered.noteNumbering &&
+                numbered.noteNumbering->original == 5 && numbered.noteNumbering->numbered == 4 &&
+                numbered.noteNumbering->references == 6 && numbered.noteNumbering->repeated == 2 &&
+                numbered.noteNumbering->unreferenced == 1 &&
+                matches(numbered.document, L"//f:a[@type='note'][@l:href='#n1'][.='[1]']") == 3 &&
+                matches(numbered.document, L"//f:a[@type='note'][@l:href='#n2'][.='[4]']") == 1 &&
+                matches(numbered.document, L"//f:a[@type='note'][@l:href='#n3'][.='[3]'] | //f:section[@id='n3']/f:title/f:p[.='3']") == 2 &&
+                matches(numbered.document, L"//f:a/f:emphasis[.='2']") == 1 &&
+                matches(numbered.document, L"//f:section[@id='n1']/f:title/f:p[f:strong='1']/comment()[.=' label comment ']") == 1 &&
+                matches(numbered.document, L"//f:a[@l:href='#chapter_n_1'][.='ordinary']") == 1);
+            auto unsupported = fixtures;
+            unsupported[1].xml = substitute(b, L"[<emphasis>1</emphasis>]", L"<emphasis>see note</emphasis>");
+            check("note-numbering-rejects-nonnumeric-label", rejected([&] { Merge(unsupported, 0, {}, {}, &plan); }));
+            const std::vector<Source> anthology{{{}, xmlText(numbered.document)}, fixtures.back()};
+            plan.books[0].sections.clear();
+            for (size_t section = 0, count = Analyze(anthology.front()).outline.size(); section < count; ++section)
+                plan.books[0].sections.push_back(section);
+            const auto renumberedAgain = Merge(anthology, 0, {}, {}, &plan);
+            Validate(renumberedAgain.document, schema);
+            check("note-numbering-remerge-stays-valid",
+                renumberedAgain.noteNumbering && renumberedAgain.noteNumbering->numbered == 6);
+        }
         const auto sourceList = prefix + L".source-list";
         const auto subfolder = sourceList + L"\\nested";
         const auto invalidSource = prefix + L".invalid-source.fb2";
@@ -392,6 +494,9 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         };
         check("fb2-dialog-light-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_CATPPUCCIN_LATTE, L"light"));
         check("fb2-dialog-dark-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_GRAPHITE, L"dark"));
+        check("quick-folder-natural-order-safety-and-publication",
+            TestQuickFolderDialog(m_hWnd, prefix + L".quick-folder", sourcePath, invalidSource,
+                prefix + L".broken-link.fb2", zipInputPath, schema, capture));
         PluginOptionsProbe::captures.clear();
         ThemeManager::SetNamedPalette(originalPalette);
         const auto externalSource = prefix + L".second-source.fb2";
@@ -604,7 +709,9 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         edits[metadataIndex(MetadataField::Annotation)] = L"<annotation><p>Manual annotation</p></annotation>";
         edits[metadataIndex(MetadataField::Cover)] = L"<coverpage><image xlink:href='#note.png'/></coverpage>";
         edits[metadataIndex(MetadataField::Publication)] = L"<publish-info><book-name>Edited edition</book-name><year>2026</year></publish-info>";
-        for (size_t index = 0; index < edits.size(); ++index) CheckMetadataEdit(static_cast<MetadataField>(index), *edits[index]);
+        for (size_t index = 0; index < edits.size(); ++index) {
+            if (edits[index]) CheckMetadataEdit(static_cast<MetadataField>(index), *edits[index]);
+        }
         check("merge-metadata-fragment-blocks-wrong-field",
             rejected([&] { CheckMetadataEdit(MetadataField::Authors, L"<genre>sf</genre>"); }) &&
             rejected([&] { CheckMetadataEdit(MetadataField::Annotation, L"<!DOCTYPE annotation><annotation/>"); }));
