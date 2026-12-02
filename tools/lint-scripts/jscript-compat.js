@@ -5,7 +5,9 @@
 
     function ignored(path) {
         var lower = path.toLowerCase();
-        return lower.indexOf("\\generated\\") >= 0 || lower.indexOf("\\vendor\\") >= 0 ||
+        // The API reference runs in the system browser.
+        return lower === root.toLowerCase() + "\\help\\scripting-api.js" ||
+            lower.indexOf("\\generated\\") >= 0 || lower.indexOf("\\vendor\\") >= 0 ||
             /\\jquery[^\\]*\.js$/.test(lower) || /\\jszip[^\\]*\.js$/.test(lower);
     }
 

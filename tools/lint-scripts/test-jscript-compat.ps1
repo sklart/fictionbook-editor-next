@@ -13,11 +13,18 @@ try {
     [System.IO.File]::WriteAllText((Join-Path $temporary 'utf16.js'), 'var unicodeValue = 1;', [System.Text.Encoding]::Unicode)
     & cscript.exe //nologo $parser $temporary
     if($LASTEXITCODE -ne 0) { throw 'The compatible ES3 fixture was rejected by Microsoft JScript.' }
-    Copy-Item -LiteralPath (Join-Path $fixtures 'jscript-modern-syntax.js') -Destination (Join-Path $temporary 'modern.js')
+    $help = Join-Path $temporary 'Help'
+    New-Item -ItemType Directory -Path $help | Out-Null
+    $modern = Join-Path $fixtures 'jscript-modern-syntax.js'
+    Copy-Item -LiteralPath $modern -Destination (Join-Path $help 'scripting-api.js')
+    & cscript.exe //nologo $parser $temporary
+    if($LASTEXITCODE -ne 0) { throw 'The system-browser help script was checked as Microsoft JScript.' }
+    Copy-Item -LiteralPath $modern -Destination (Join-Path $temporary 'scripting-api.js')
     $modernResult = & cscript.exe //nologo $parser $temporary --list
     if($LASTEXITCODE -ne 0) { throw 'The JScript checker failed before analyzing the modern-syntax fixture.' }
-    if(-not ($modernResult | Where-Object { $_ -match '^FAIL ' })) {
-        throw 'Microsoft JScript must reject the modern-syntax fixture.'
+    $failures = @($modernResult | Where-Object { $_ -match '^FAIL ' })
+    if($failures.Count -ne 1 -or $failures[0] -notmatch '^FAIL runtime%2Fscripting-api\.js\|') {
+        throw 'Microsoft JScript must reject the same filename outside Help.'
     }
 } finally {
     Remove-Item -LiteralPath $temporary -Recurse -Force -ErrorAction SilentlyContinue

@@ -1,5 +1,16 @@
-// FBE user scripts execute in the legacy Microsoft JScript host.  Keep this
-// profile separate from any future Node.js tooling that may be added under tools/.
+const browserHelpScript = "runtime/Help/scripting-api.js";
+const scriptRules = {
+  "no-dupe-args": "error",
+  "no-dupe-keys": "error",
+  "no-self-assign": "error",
+  "no-unreachable": "error",
+  "no-unexpected-multiline": "error",
+  "no-redeclare": ["error", { builtinGlobals: false }],
+  "no-undef": "error",
+  "use-isnan": "error",
+  "valid-typeof": "error"
+};
+
 export default [
   {
     ignores: [
@@ -16,6 +27,7 @@ export default [
   },
   {
     files: ["runtime/**/*.js", "runtime/**/*.html", "runtime/**/*.htm"],
+    ignores: [browserHelpScript],
     languageOptions: {
       ecmaVersion: 3,
       sourceType: "script",
@@ -64,16 +76,23 @@ export default [
         window: "readonly"
       }
     },
-    rules: {
-      "no-dupe-args": "error",
-      "no-dupe-keys": "error",
-      "no-self-assign": "error",
-      "no-unreachable": "error",
-      "no-unexpected-multiline": "error",
-      "no-redeclare": ["error", { builtinGlobals: false }],
-      "no-undef": "error",
-      "use-isnan": "error",
-      "valid-typeof": "error"
-    }
+    rules: scriptRules
+  },
+  {
+    files: [browserHelpScript],
+    languageOptions: {
+      ecmaVersion: 2017,
+      sourceType: "script",
+      globals: {
+        clearTimeout: "readonly",
+        document: "readonly",
+        localStorage: "readonly",
+        location: "readonly",
+        navigator: "readonly",
+        setTimeout: "readonly",
+        window: "readonly"
+      }
+    },
+    rules: scriptRules
   }
 ];

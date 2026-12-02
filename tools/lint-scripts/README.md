@@ -1,8 +1,9 @@
 # Проверка встроенных JavaScript-скриптов
 
-Встроенные скрипты FictionBook Editor запускаются старым Microsoft JScript.
-Поэтому ESLint проверяет все поддерживаемые файлы в `runtime/` как обычные
-скрипты ECMAScript 3, а не как современные Node.js-модули.
+Встроенные скрипты FictionBook Editor запускаются в Microsoft JScript,
+поэтому ESLint проверяет их как ECMAScript 3. Скрипт справочника
+`runtime/Help/scripting-api.js` запускается в системном браузере.
+Для него ESLint использует ECMAScript 2017 и браузерные глобалы.
 
 ## Запуск
 
@@ -55,8 +56,9 @@ Baseline фиксирует legacy-состояние `runtime/Scripts/**` и `r
 
 ESLint не запускает Microsoft JScript и не заменяет проверку в реальном FBE:
 между ES3 и JScript возможны отличия. В CI Windows выполняется
-`npm run test:lint-scripts:jscript`: он компилирует штатные `.js` и inline-блоки
-HTML реальным `cscript.exe`, не исполняя код. Исторические несовместимости
+`npm run test:lint-scripts:jscript`: он компилирует `.js` и inline-блоки HTML
+для редактора через `cscript.exe`, без исполнения кода. Скрипт браузерного
+справочника проверяет ESLint. Исторические несовместимости
 зафиксированы адресно в `jscript-baseline.json`; новые и устаревшие записи
 блокируют CI. Исключения для внешних библиотек, `vendor/` и `generated/`
 совпадают с ESLint и остаются адресными.
