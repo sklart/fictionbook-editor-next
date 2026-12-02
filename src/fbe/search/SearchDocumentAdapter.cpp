@@ -15,66 +15,6 @@ CComPtr<IUnknown> ElementIdentity(IUnknown* element)
 	return identity;
 }
 
-// TextRange may return U+0020 for other whitespace. Restore the logical character
-// without shifting any UTF-16 offsets.
-bool RestoreAlignedSpaces(MSHTML::IHTMLElementPtr element, CString& rangeText)
-{
-	const MSHTML::IHTMLDOMNodePtr root(element);
-	if (!root) return false;
-	std::vector<MSHTML::IHTMLDOMNodePtr> pending;
-	for (MSHTML::IHTMLDOMNodePtr child(root->lastChild); child; child = child->previousSibling)
-		pending.push_back(child);
-	const std::wstring_view range(rangeText.GetString(), rangeText.GetLength());
-	const bool hasLineBreak = range.find(L'\n') != std::wstring_view::npos;
-	CString restored = rangeText;
-	std::size_t offset = 0;
-	while (!pending.empty())
-	{
-		auto node = std::move(pending.back());
-		pending.pop_back();
-		const long type = node->nodeType;
-		if (type == 3)
-		{
-			const _variant_t value(node->nodeValue);
-			if (value.vt != VT_BSTR || !value.bstrVal) continue;
-			const std::wstring_view raw(value.bstrVal, ::SysStringLen(value.bstrVal));
-			if (raw.size() > range.size() - offset) return false;
-			const auto segment = range.substr(offset, raw.size());
-			if (raw == segment) {
-				offset += raw.size();
-				continue;
-			}
-			for (std::size_t index = 0; index < raw.size(); ++index)
-			{
-				const wchar_t character = raw[index];
-				if (character != segment[index])
-				{
-					if (segment[index] != L' ' || (character != L'\u00A0' && character != L'\u202F' &&
-						character != L'\t' && character != L'\n' && character != L'\r' && character != L'\f')) return false;
-					restored.SetAt(static_cast<int>(offset + index), character);
-				}
-			}
-			offset += raw.size();
-		}
-		else if (type == 1)
-		{
-			// A line break contributes a native range separator, with no text
-			// node to advance the aligned DOM cursor.
-			if (hasLineBreak && wcscmp(static_cast<LPCWSTR>(_bstr_t(node->nodeName)), L"BR") == 0)
-			{
-				if (range.substr(offset, 2) == L"\r\n") offset += 2;
-				else if (offset < range.size() && range[offset] == L'\n') ++offset;
-				continue;
-			}
-			for (MSHTML::IHTMLDOMNodePtr child(node->lastChild); child; child = child->previousSibling)
-				pending.push_back(child);
-		}
-	}
-	if (offset != range.size()) return false;
-	rangeText = std::move(restored);
-	return true;
-}
-
 bool IsSearchBlock(MSHTML::IHTMLElementPtr element)
 {
 	if (!element)
@@ -93,17 +33,24 @@ bool IsProjectedWhitespace(wchar_t character)
 CString ReadLogicalBlock(MSHTML::IHTMLElementPtr element)
 {
 	CString text;
-	std::vector<MSHTML::IHTMLDOMNodePtr> pending{ MSHTML::IHTMLDOMNodePtr(element) };
+	const MSHTML::IHTMLDOMNodePtr root(element);
+	if (!root) return text;
+
+	std::vector<MSHTML::IHTMLDOMNodePtr> pending;
+	for (MSHTML::IHTMLDOMNodePtr child(root->lastChild); child; child = child->previousSibling)
+		pending.push_back(child);
 	while (!pending.empty()) {
-		const auto node = pending.back();
+		auto node = std::move(pending.back());
 		pending.pop_back();
-		if (node->nodeType == 3) {
+		const long type = node->nodeType;
+		if (type == 3) {
 			const _variant_t value(node->nodeValue);
 			if (value.vt == VT_BSTR && value.bstrVal) text.Append(value.bstrVal, ::SysStringLen(value.bstrVal));
-		} else if (node->nodeType == 1) {
-			const _bstr_t name(node->nodeName);
-			if (wcscmp(static_cast<LPCWSTR>(name), L"BR") == 0) text += L"\r\n";
-			for (MSHTML::IHTMLDOMNodePtr child(node->lastChild); child; child = child->previousSibling)
+		} else if (type == 1) {
+			MSHTML::IHTMLDOMNodePtr child(node->lastChild);
+			if (!child && wcscmp(static_cast<LPCWSTR>(_bstr_t(node->nodeName)), L"BR") == 0)
+				text += L"\r\n";
+			for (; child; child = child->previousSibling)
 				pending.push_back(child);
 		}
 	}
@@ -140,12 +87,19 @@ std::vector<int> AlignWhitespaceRuns(const CString& logical, const CString& nati
 CString ReadParagraph(MSHTML::IHTMLTxtRangePtr range, MSHTML::IHTMLElementPtr element, std::vector<int>& offsets)
 {
 	range->moveToElementText(element);
-	_bstr_t rangeText(range->text);
-	CString text(static_cast<LPCWSTR>(rangeText));
-	offsets.clear();
-	if (RestoreAlignedSpaces(element, text)) return text;
+	const _bstr_t rangeText(range->text);
+	const CString native(static_cast<LPCWSTR>(rangeText));
 	auto logical = ReadLogicalBlock(element);
-	offsets = AlignWhitespaceRuns(logical, text);
+	offsets.clear();
+	// MSHTML may collapse or normalize whitespace. Keep the logical text in
+	// either case, traversing the DOM only once for this paragraph.
+	const std::wstring_view raw(logical.GetString(), logical.GetLength());
+	const std::wstring_view rendered(native.GetString(), native.GetLength());
+	const bool aligned = std::equal(raw.begin(), raw.end(), rendered.begin(), rendered.end(),
+		[](wchar_t left, wchar_t right) {
+			return left == right || (IsProjectedWhitespace(left) && IsProjectedWhitespace(right));
+		});
+	if (!aligned) offsets = AlignWhitespaceRuns(logical, native);
 	return logical;
 }
 
