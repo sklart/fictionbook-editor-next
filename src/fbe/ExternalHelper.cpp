@@ -60,6 +60,29 @@ const wchar_t* const ScriptingMethods[] = {
 static_assert(100 + _countof(ScriptingMethods) - 1 == FbeScripts::ShowPreview);
 constexpr DISPID RestoreBodySpacesDispid = 1006;
 constexpr DISPID BinaryMetadataDispid = 1007;
+constexpr DISPID ReportBatchDialogDispid = 1008;
+constexpr DISPID ScriptBooleanArgumentDispid = 1009;
+
+const wchar_t* BatchRestrictedMethod(DISPID id)
+{
+ using namespace FbeScripts;
+ switch (id) {
+ case 4: return L"GenrePopup";
+ case 9: return L"MsgBox";
+ case 10: return L"AskYesNo";
+ case 11: return L"SaveBinary";
+ case 14: return L"DescShowMenu";
+ case 23: return L"InputBox";
+ case 1004: return L"AddAttachment";
+ default: break;
+ }
+ if ((id >= 115 && id <= 118) || id == 127 || (id >= 152 && id <= 156) ||
+     (id >= 164 && id <= 168 && id != 167) || id == SaveDocument || id == SaveDocumentAs ||
+     id == RunDocumentScript || id == RunDocumentScriptEx || id == ImportDocument || id == ExportDocument ||
+     (id >= OpenDocument && id <= ExitApplication && id != IsDocumentOpen) ||
+     (id >= ShowForm && id <= ShowPreview)) return ScriptingMethods[id - 100];
+ return nullptr;
+}
 
 DISPID ScriptingMethodId(LPCWSTR name)
 {
@@ -74,6 +97,8 @@ DISPID ScriptingMethodId(LPCWSTR name)
  if (_wcsicmp(name, L"_SetGeneratedDocumentId") == 0) return 1005;
  if (_wcsicmp(name, L"_RestoreBodySpaces") == 0) return RestoreBodySpacesDispid;
  if (_wcsicmp(name, L"_GetBinaryMetadata") == 0) return BinaryMetadataDispid;
+ if (_wcsicmp(name, L"_ReportBatchDialog") == 0) return ReportBatchDialogDispid;
+ if (_wcsicmp(name, L"_GetScriptBooleanArgument") == 0) return ScriptBooleanArgumentDispid;
  return DISPID_UNKNOWN;
 }
 }
@@ -308,6 +333,22 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 		return DISP_E_UNKNOWNINTERFACE;
 	if (argumentError)
 		*argumentError = UINT_MAX;
+	if (auto* invocation = FbeScripts::NoninteractiveInvocation()) {
+		if (dispid == ReportBatchDialogDispid) {
+			if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
+			if (!parameters || parameters->cArgs != 1 || parameters->cNamedArgs) return DISP_E_BADPARAMCOUNT;
+			if (!parameters->rgvarg) return E_POINTER;
+			const auto& argument = parameters->rgvarg[0];
+			if (argument.vt != VT_BSTR || !argument.bstrVal) return DISP_E_TYPEMISMATCH;
+			if (invocation->interaction.IsEmpty())
+				invocation->interaction.SetString(argument.bstrVal, static_cast<int>((std::min)(::SysStringLen(argument.bstrVal), 64u)));
+			return S_OK;
+		}
+		if (const auto* restricted = BatchRestrictedMethod(dispid)) {
+			if (invocation->interaction.IsEmpty()) invocation->interaction = restricted;
+			return E_ACCESSDENIED;
+		}
+	}
 	if (dispid == RestoreBodySpacesDispid)
 		return InvokeRestoreBodySpaces(flags, parameters);
 	if (dispid == BinaryMetadataDispid) {
@@ -339,7 +380,8 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 		if (!::IsWindow(m_xmlScriptHost)) return E_UNEXPECTED;
 		return ::PostMessageW(m_xmlScriptHost, WM_COMMAND, ID_EDIT_ADDBINARY, 0) ? S_OK : E_FAIL;
 	}
-	if ((dispid >= 100 && dispid < 100 + static_cast<DISPID>(_countof(ScriptingMethods))) || (dispid >= 1000 && dispid <= 1003)) {
+	if ((dispid >= 100 && dispid < 100 + static_cast<DISPID>(_countof(ScriptingMethods))) ||
+		(dispid >= 1000 && dispid <= 1003) || dispid == ScriptBooleanArgumentDispid) {
 		HRESULT result;
 		try { result = InvokeScriptingExtension(dispid, flags, parameters, resultValue, argumentError); }
 		catch (const _com_error& error) { result = error.Error(); }

@@ -892,8 +892,14 @@ public:
 	int ReplaceAllSearchCore(CString* errorText=NULL);
 	CString RunScriptingSearch(const AU::Search::SearchQuery& query, const CString& replacement,
 		bool select, bool replace, bool dryRun, size_t limit, bool includeMatches);
+	struct ReplacementAssessment {
+		size_t replaceable = 0, crossParagraph = 0, invalidRange = 0, invalidCapture = 0;
+		size_t unavailableFormatting = 0, zeroLengthNoOp = 0;
+		bool CanApply() const { return !(crossParagraph || invalidRange || invalidCapture || unavailableFormatting); }
+	};
 	int ApplySearchReplacements(DocumentSearchCoordinator& coordinator, std::uint64_t generation, size_t first,
-		size_t count, const CString& replacement, bool regex, CString* errorText);
+		size_t count, const CString& replacement, bool regex, CString* errorText,
+		ReplacementAssessment* assessment = nullptr, bool dryRun = false);
 	// Internal runtime regression setup; refuses use outside its named test.
 	bool ConfigureReplaceAllRuntimeTest(const CString& pattern, const CString& replacement, bool regexp);
 	bool PasteCapturedTextRuntimeTest(const CString& text);

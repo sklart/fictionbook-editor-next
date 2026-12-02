@@ -7035,7 +7035,7 @@ LRESULT CMainFrame::OnToolsScript(WORD /* unused: wNotifyCode */, WORD wID, HWND
   return 0;
 }
 
-void CMainFrame::RunScriptCommand(const CString& path)
+void CMainFrame::RunScriptCommand(const CString& path, std::shared_ptr<FbeScripts::ScriptResourceLifetime> initialProgress)
 {
 	if (m_automation_controller_token || !FbeScripts::ExecutionContexts().empty()) return;
 	// Copy before entering either host. MSHTML may pump messages and refresh the menu.
@@ -7044,6 +7044,7 @@ void CMainFrame::RunScriptCommand(const CString& path)
 		HRESULT result = E_FAIL;
 		try {
 			FbeScripts::ScriptExecutionScope scope(scriptPath, nullptr, true);
+			FbeScripts::ExecutionContexts().back().progressResources = std::move(initialProgress);
 			m_automation_controller_token = FbeScripts::CurrentExecutionContext()->token;
 			struct Controller { long& token; ~Controller() { token = 0; } } controller{m_automation_controller_token};
 			result = RunDocumentController(*this, scriptPath);

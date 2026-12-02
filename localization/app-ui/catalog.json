@@ -4113,6 +4113,7 @@
       }
     },
     "fbe.scripting.invalid_field": {
+      "runtimeOnly": true,
       "component": "fbe.core",
       "translations": {
         "en-US": "Check the field", "ru-RU": "Проверьте поле", "uk-UA": "Перевірте поле",
@@ -4122,12 +4123,69 @@
       }
     },
     "fbe.scripting.preview.title": {
+      "runtimeOnly": true,
       "component": "fbe.core",
       "translations": {
         "en-US": "Preview changes", "ru-RU": "Просмотр изменений", "uk-UA": "Перегляд змін",
         "de-DE": "Änderungsvorschau", "fr-FR": "Aperçu des modifications", "es-ES": "Vista previa de los cambios",
         "it-IT": "Anteprima delle modifiche", "pl-PL": "Podgląd zmian", "pt-PT": "Pré-visualizar alterações",
         "nl-NL": "Voorbeeld van wijzigingen", "cs-CZ": "Náhled změn", "bg-BG": "Преглед на промените"
+      }
+    },
+    "fbe.scripting.preview.statistics": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Added: %Iu   Removed: %Iu   Unchanged: %Iu", "ru-RU": "Добавлено: %Iu   Удалено: %Iu   Без изменений: %Iu",
+        "uk-UA": "Додано: %Iu   Вилучено: %Iu   Без змін: %Iu", "de-DE": "Hinzugefügt: %Iu   Entfernt: %Iu   Unverändert: %Iu",
+        "fr-FR": "Ajoutées : %Iu   Supprimées : %Iu   Inchangées : %Iu", "es-ES": "Añadidas: %Iu   Eliminadas: %Iu   Sin cambios: %Iu",
+        "it-IT": "Aggiunte: %Iu   Rimosse: %Iu   Invariate: %Iu", "pl-PL": "Dodane: %Iu   Usunięte: %Iu   Bez zmian: %Iu",
+        "pt-PT": "Adicionadas: %Iu   Removidas: %Iu   Sem alterações: %Iu", "nl-NL": "Toegevoegd: %Iu   Verwijderd: %Iu   Ongewijzigd: %Iu",
+        "cs-CZ": "Přidáno: %Iu   Odebráno: %Iu   Beze změny: %Iu", "bg-BG": "Добавени: %Iu   Премахнати: %Iu   Непроменени: %Iu"
+      }
+    },
+    "fbe.scripting.preview.simplified": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Simplified comparison: the change limit was reached.", "ru-RU": "Упрощённое сравнение: достигнут предел вычислений.",
+        "uk-UA": "Спрощене порівняння: досягнуто межі обчислень.", "de-DE": "Vereinfachter Vergleich: Die Berechnungsgrenze wurde erreicht.",
+        "fr-FR": "Comparaison simplifiée : la limite de calcul a été atteinte.", "es-ES": "Comparación simplificada: se alcanzó el límite de cálculo.",
+        "it-IT": "Confronto semplificato: raggiunto il limite di calcolo.", "pl-PL": "Uproszczone porównanie: osiągnięto limit obliczeń.",
+        "pt-PT": "Comparação simplificada: foi atingido o limite de cálculo.", "nl-NL": "Vereenvoudigde vergelijking: de berekeningslimiet is bereikt.",
+        "cs-CZ": "Zjednodušené porovnání: byl dosažen limit výpočtu.", "bg-BG": "Опростено сравнение: достигнато е ограничението за изчисления."
+      }
+    },
+    "fbe.scripting.preview.hidden_lines": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "… %Iu unchanged lines …", "ru-RU": "… строк без изменений: %Iu …", "uk-UA": "… рядків без змін: %Iu …",
+        "de-DE": "… %Iu unveränderte Zeilen …", "fr-FR": "… %Iu lignes inchangées …", "es-ES": "… %Iu líneas sin cambios …",
+        "it-IT": "… %Iu righe invariate …", "pl-PL": "… wiersze bez zmian: %Iu …", "pt-PT": "… %Iu linhas sem alterações …",
+        "nl-NL": "… %Iu ongewijzigde regels …", "cs-CZ": "… řádky beze změny: %Iu …", "bg-BG": "… непроменени редове: %Iu …"
+      }
+    },
+    "fbe.scripting.preview.fold": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Hide long unchanged blocks", "ru-RU": "Скрыть длинные блоки без изменений", "uk-UA": "Приховати довгі блоки без змін",
+        "de-DE": "Lange unveränderte Blöcke ausblenden", "fr-FR": "Masquer les longs blocs inchangés", "es-ES": "Ocultar bloques largos sin cambios",
+        "it-IT": "Nascondi i blocchi lunghi invariati", "pl-PL": "Ukryj długie bloki bez zmian", "pt-PT": "Ocultar blocos longos sem alterações",
+        "nl-NL": "Lange ongewijzigde blokken verbergen", "cs-CZ": "Skrýt dlouhé bloky beze změny", "bg-BG": "Скриване на дългите непроменени блокове"
+      }
+    },
+    "fbe.scripting.preview.truncated": {
+      "runtimeOnly": true,
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "The report ends here because it reached the text limit.", "ru-RU": "Отчёт завершён здесь из-за ограничения объёма текста.",
+        "uk-UA": "Звіт обривається тут, бо досягнуто межі обсягу тексту.", "de-DE": "Der Bericht endet hier, da die maximale Textlänge erreicht ist.",
+        "fr-FR": "Le rapport s’arrête ici, car la limite de texte a été atteinte.", "es-ES": "El informe termina aquí porque se alcanzó el límite de texto.",
+        "it-IT": "Il rapporto termina qui perché è stato raggiunto il limite del testo.", "pl-PL": "Raport kończy się tutaj z powodu limitu długości tekstu.",
+        "pt-PT": "O relatório termina aqui porque foi atingido o limite de texto.", "nl-NL": "Het verslag stopt hier omdat de maximale tekstlengte is bereikt.",
+        "cs-CZ": "Sestava zde končí, protože dosáhla limitu délky textu.", "bg-BG": "Отчетът завършва тук, тъй като е достигнато ограничението за текста."
       }
     },
     "fbe.script.copy_details": {

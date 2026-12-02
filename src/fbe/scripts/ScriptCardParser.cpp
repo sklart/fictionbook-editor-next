@@ -143,6 +143,26 @@ bool Authors(const std::wstring& json, size_t object, std::vector<Author>& resul
 	}
 }
 
+bool BatchArgumentObject(const std::wstring& json, size_t& cursor)
+{
+	++cursor; // The caller checked the opening brace.
+	for (;;)
+	{
+		std::wstring key;
+		if (!FbeRuntimeLocalization::JsonParseString(json, cursor, key) || key.empty() ||
+			key.find(L'\0') != std::wstring::npos) return false;
+		FbeRuntimeLocalization::JsonSkipWhitespace(json, cursor);
+		if (cursor >= json.size() || json[cursor++] != L':') return false;
+		FbeRuntimeLocalization::JsonSkipWhitespace(json, cursor);
+		if (cursor >= json.size() || json[cursor] == L'{' || json[cursor] == L'[' ||
+			!FbeRuntimeLocalization::JsonSkipValue(json, cursor)) return false;
+		FbeRuntimeLocalization::JsonSkipWhitespace(json, cursor);
+		if (cursor >= json.size()) return false;
+		if (json[cursor] == L'}') { ++cursor; return true; }
+		if (json[cursor++] != L',') return false;
+	}
+}
+
 CString ValueText(const std::wstring& json, size_t cursor)
 {
 	std::wstring parsed;
@@ -435,6 +455,22 @@ static Card ParseJsonDocument(const std::wstring& json, const BYTE* bytes, size_
 	if(Member(json, 0, L"minFbeVersion", complete) &&
 		!StringMember(json, 0, L"minFbeVersion", card.minFbeVersion))
 		{ card.error = L"Minimum FBE version is invalid"; return card; }
+	size_t batch = 0, conditions = 0;
+	if(Member(json, 0, L"batchCompatibility", batch) &&
+		(!StringMember(json, 0, L"batchCompatibility", card.batchCompatibility) ||
+		(card.batchCompatibility != L"safe" && card.batchCompatibility != L"conditional" &&
+		 card.batchCompatibility != L"interactive" && card.batchCompatibility != L"unknown")))
+		{ card.error = L"Batch compatibility is invalid"; return card; }
+	if(Member(json, 0, L"batchArguments", conditions))
+	{
+		size_t end = conditions;
+		if(card.batchCompatibility != L"conditional" || json[conditions] != L'{' ||
+			!BatchArgumentObject(json, end))
+			{ card.error = L"Batch arguments are invalid"; return card; }
+		card.batchArguments = json.substr(conditions, end - conditions).c_str();
+	}
+	else if(card.batchCompatibility == L"conditional")
+		{ card.error = L"Conditional batch arguments are missing"; return card; }
 	if(Member(json, 0, L"undo", complete))
 	{
 		if(json[complete] != L'{') { card.error = L"Undo description is invalid"; return card; }

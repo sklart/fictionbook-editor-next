@@ -16,7 +16,70 @@ void SetAttribute(const Node& node, LPCWSTR name, const CString& value)
     element->setAttribute(name, _variant_t(value.GetString()));
 }
 
-void UpdateMetadata(const Doc& document, BSTR raw)
+Node AnnotationFragment(const Doc& document, const CString& xml)
+{
+    Doc fragment;
+    CheckError(fragment.CreateInstance(__uuidof(MSXML2::DOMDocument60)));
+    fragment->async = VARIANT_FALSE;
+    fragment->validateOnParse = VARIANT_FALSE;
+    fragment->resolveExternals = VARIANT_FALSE;
+    fragment->preserveWhiteSpace = VARIANT_TRUE;
+    fragment->setProperty(L"ProhibitDTD", _variant_t(true));
+    if (fragment->loadXML(xml.GetString()) != VARIANT_TRUE) CheckError(E_INVALIDARG);
+    const Node root = fragment->documentElement;
+    if (!root || Kind(root) != L"annotation" || _bstr_t(root->namespaceURI) != _bstr_t(Ns))
+        CheckError(E_INVALIDARG);
+    const MSXML2::IXMLDOMDocument3Ptr importer(document);
+    return importer->importNode(root, VARIANT_TRUE);
+}
+
+Node BuildSeries(const Doc& document, const std::map<std::wstring, std::wstring>& series, bool root)
+{
+    using namespace FbeScripts;
+    const auto name = series.find(L"name"), number = series.find(L"number"), where = series.find(L"source");
+    const auto children = series.find(L"children"), language = series.find(L"language");
+    if (name == series.end() || (!root && where != series.end()) ||
+        series.size() != 1 + static_cast<size_t>(number != series.end()) + static_cast<size_t>(where != series.end()) +
+        static_cast<size_t>(children != series.end()) + static_cast<size_t>(language != series.end())) CheckError(E_INVALIDARG);
+    const Node node = Element(document, L"sequence");
+    SetAttribute(node, L"name", ReadJsonText(name->second));
+    if (number != series.end()) {
+        const auto text = ReadJsonText(number->second);
+        if (!text.IsEmpty()) SetAttribute(node, L"number", text);
+    }
+    if (language != series.end()) {
+        const auto text = ReadJsonText(language->second);
+        const auto attribute = document->createNode(_variant_t(static_cast<long>(MSXML2::NODE_ATTRIBUTE)),
+            L"xml:lang", L"http://www.w3.org/XML/1998/namespace");
+        attribute->nodeValue = _variant_t(text.GetString());
+        node->attributes->setNamedItem(attribute);
+    }
+    if (children != series.end())
+        for (const auto& child : ReadJsonArray(children->second))
+            node->appendChild(BuildSeries(document, ReadJsonObject(child), false));
+    return node;
+}
+
+bool SameMetadataValue(const std::wstring& left, const std::wstring& right)
+{
+    using namespace FbeScripts;
+    if (left == right) return true;
+    if (left.front() != right.front()) return false;
+    if (left.front() == L'"') return ReadJsonText(left) == ReadJsonText(right);
+    if (left.front() == L'[') {
+        const auto a = ReadJsonArray(left), b = ReadJsonArray(right);
+        return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), SameMetadataValue);
+    }
+    if (left.front() == L'{') {
+        const auto a = ReadJsonObject(left), b = ReadJsonObject(right);
+        return a.size() == b.size() && std::equal(a.begin(), a.end(), b.begin(), [](const auto& x, const auto& y) {
+            return x.first == y.first && SameMetadataValue(x.second, y.second);
+        });
+    }
+    return false;
+}
+
+bool UpdateMetadata(const Doc& document, BSTR raw)
 {
     using namespace FbeScripts;
     struct Field { LPCWSTR name, section, tag; };
@@ -27,12 +90,26 @@ void UpdateMetadata(const Doc& document, BSTR raw)
         {L"publisher", L"publish-info", L"publisher"}, {L"year", L"publish-info", L"year"},
         {L"documentVersion", L"document-info", L"version"}, {L"id", L"document-info", L"id"}
     };
-    for (const auto& entry : ReadJsonObject(BatchJson(raw))) {
+    // A series level is represented by both an object and its children array.
+    const auto update = ReadJsonObject(BatchJson(raw, 512, 16 * 1024 * 1024));
+    const auto book = Node(document->documentElement);
+    const auto description = book->selectSingleNode(L"fb:description");
+    if (!description) CheckError(E_INVALIDARG);
+    const auto previous = _bstr_t(description->xml);
+    const auto current = ReadJsonObject(std::wstring(Metadata(book).GetString()));
+    for (const auto& entry : update) {
         const auto& key = entry.first;
         const auto& value = entry.second;
+        if ((key == L"annotation" && update.count(L"annotationXml")) || (key == L"series" && update.count(L"seriesTree")))
+            continue;
+        const auto before = current.find(key);
+        if (before != current.end() && SameMetadataValue(value, before->second)) continue;
         const auto field = std::find_if(std::begin(fields), std::end(fields), [&](const Field& item) { return item.name == key; });
         std::vector<Node> nodes;
-        if (field != std::end(fields)) {
+        if (key == L"annotationXml") {
+            if (value != L"null") nodes.push_back(AnnotationFragment(document, ReadJsonText(value)));
+            Fb2Operations::ReplaceBookMetadataField(document, L"title-info", L"annotation", nodes);
+        } else if (field != std::end(fields)) {
             if (value != L"null") {
                 const CString text = ReadJsonText(value);
                 const Node node = Element(document, field->tag, key == L"annotation" ? CString() : text);
@@ -89,38 +166,20 @@ void UpdateMetadata(const Doc& document, BSTR raw)
                 nodes.push_back(node);
             }
             Fb2Operations::ReplaceBookMetadataField(document, L"title-info", L"author", nodes);
-        } else if (key == L"series") {
+        } else if (key == L"series" || key == L"seriesTree") {
             std::vector<Node> publication;
             for (const auto& item : ReadJsonArray(value)) {
                 const auto series = ReadJsonObject(item);
-                const auto name = series.find(L"name"), number = series.find(L"number"), where = series.find(L"source");
-                if (name == series.end() || series.size() != 1 + static_cast<size_t>(number != series.end()) +
-                    static_cast<size_t>(where != series.end())) CheckError(E_INVALIDARG);
+                const auto where = series.find(L"source");
                 const CString source = where == series.end() ? CString(L"title-info") : ReadJsonText(where->second);
                 if (source != L"title-info" && source != L"publish-info") CheckError(E_INVALIDARG);
-                const Node node = Element(document, L"sequence");
-                SetAttribute(node, L"name", ReadJsonText(name->second));
-                if (number != series.end()) {
-                    const auto valueText = ReadJsonText(number->second);
-                    if (!valueText.IsEmpty()) SetAttribute(node, L"number", valueText);
-                }
-                (source == L"title-info" ? nodes : publication).push_back(node);
+                (source == L"title-info" ? nodes : publication).push_back(BuildSeries(document, series, true));
             }
             Fb2Operations::ReplaceBookMetadataField(document, L"title-info", L"sequence", nodes);
             Fb2Operations::ReplaceBookMetadataField(document, L"publish-info", L"sequence", publication);
         } else CheckError(E_INVALIDARG);
     }
-}
-
-std::map<CString, std::vector<Node>> IdIndex(const Doc& document)
-{
-    std::map<CString, std::vector<Node>> index;
-    const auto ids = document->selectNodes(L"//*[@id]");
-    for (long i = 0, count = ids->length; i < count; ++i) {
-        const Node node = ids->item[i];
-        index[Attribute(node, L"id")].push_back(node);
-    }
-    return index;
+    return previous != _bstr_t(description->xml);
 }
 
 CString UniqueId(const std::map<CString, std::vector<Node>>& index, const CString& prefix)

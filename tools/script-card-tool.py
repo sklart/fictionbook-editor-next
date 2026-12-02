@@ -168,6 +168,18 @@ def validate_schema(card: dict) -> list[str]:
                 problems.append("dependency.sha256 must be lowercase SHA-256 or null")
     if "dependenciesComplete" in card and not isinstance(card["dependenciesComplete"], bool):
         problems.append("dependenciesComplete must be boolean")
+    compatibility = card.get("batchCompatibility", "unknown")
+    if compatibility not in ("safe", "conditional", "interactive", "unknown"):
+        problems.append("invalid batchCompatibility")
+    if compatibility == "conditional":
+        conditions = card.get("batchArguments")
+        if not isinstance(conditions, dict) or not conditions or any(
+            not isinstance(name, str) or not name or "\x00" in name or type(value) not in (str, int, float, bool, type(None))
+            for name, value in conditions.items()
+        ):
+            problems.append("batchArguments must be a non-empty object of scalar values")
+    elif "batchArguments" in card:
+        problems.append("batchArguments requires conditional compatibility")
     revision = card.get("sourceRevision")
     if not isinstance(revision, dict):
         problems.append("sourceRevision must be an object")
@@ -340,7 +352,12 @@ def main() -> int:
                 raise CardError("stamp requires --accept-revision after reviewing the description")
             if document.card is None or result["problems"]:
                 raise CardError("stamp requires a valid embedded card")
-            document.card["sourceRevision"]["sha256"] = result['codeSha256']
+            revision = document.card["sourceRevision"]
+            if revision.get("sha256") != result["codeSha256"] and document.card.get("batchCompatibility", "unknown") != "unknown":
+                document.card["batchCompatibility"] = "unknown"
+                document.card.pop("batchArguments", None)
+                revision["reviewStatus"] = "unknown"
+            revision["sha256"] = result["codeSha256"]
             if result.get('cardPath'):
                 card_path = Path(result['cardPath'])
                 _atomic_write(card_path, (json.dumps(document.card, ensure_ascii=False, indent=2) + '\n').encode('utf-8'))

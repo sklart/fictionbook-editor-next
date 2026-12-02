@@ -96,8 +96,15 @@
   <xsl:template match="/" mode="body">
 	<!-- book annotation -->
 	  <div class="annotation">
+	    <xsl:for-each select="/f:FictionBook/f:description/f:title-info/f:annotation">
+	      <xsl:attribute name="data-fbe-annotation-present">1</xsl:attribute>
+	      <xsl:call-template name="id"/>
+	      <xsl:if test="@xml:lang">
+	        <xsl:attribute name="xml:lang"><xsl:value-of select="@xml:lang"/></xsl:attribute>
+	      </xsl:if>
+	    </xsl:for-each>
 	    <xsl:apply-templates select="/f:FictionBook/f:description/f:title-info/f:annotation/*"/>
-	    <xsl:if test="not(/f:FictionBook/f:description/f:title-info/f:annotation/*)">
+	    <xsl:if test="not(/f:FictionBook/f:description/f:title-info/f:annotation)">
 	      <p/>
 	    </xsl:if>
 	  </div>
@@ -187,12 +194,14 @@
   <xsl:template match="f:text-author | f:subtitle">
     <p class="{local-name()}">
       <xsl:call-template name="id"/>
+      <xsl:call-template name="style"/>
       <xsl:apply-templates/>
     </p>
   </xsl:template>
   <xsl:template match="f:date">
-    <p class="text-author">
-      <xsl:call-template name="id"/>
+    <p class="text-author" data-fbe-fb2-date="1">
+      <xsl:if test="@value"><xsl:attribute name="data-fbe-fb2-date-value"><xsl:value-of select="@value"/></xsl:attribute></xsl:if>
+      <xsl:if test="@xml:lang"><xsl:attribute name="xml:lang"><xsl:value-of select="@xml:lang"/></xsl:attribute></xsl:if>
       <xsl:apply-templates/>
     </p>
   </xsl:template>
@@ -221,7 +230,10 @@
     <span class="{@name}"><xsl:apply-templates/></span>
   </xsl:template>
   <xsl:template match="f:a">
-    <a class="{@type}" href="{@l:href}"><xsl:apply-templates/></a>
+    <a class="{@type}" href="{@l:href}">
+      <xsl:call-template name="xlink_type"/>
+      <xsl:apply-templates/>
+    </a>
   </xsl:template>
   <xsl:template match="f:strikethrough">
     <STRIKE><xsl:apply-templates/></STRIKE>
@@ -271,8 +283,18 @@
   </xsl:template>
 
   <xsl:template name="image_title">
+    <xsl:call-template name="xlink_type"/>
+    <xsl:if test="@alt">
+      <xsl:attribute name="data-fbe-fb2-alt"><xsl:value-of select="@alt"/></xsl:attribute>
+    </xsl:if>
     <xsl:if test="@title">
       <xsl:attribute name="title"><xsl:value-of select="@title"/></xsl:attribute>
+    </xsl:if>
+  </xsl:template>
+
+  <xsl:template name="xlink_type">
+    <xsl:if test="@l:type">
+      <xsl:attribute name="data-fbe-xlink-type"><xsl:value-of select="@l:type"/></xsl:attribute>
     </xsl:if>
   </xsl:template>
   
@@ -760,6 +782,9 @@
     <xsl:param name="item"/>
 
     <div unselectable="on" style="margin-left:2em;">
+      <xsl:if test="$item/@xml:lang">
+        <xsl:attribute name="data-fbe-sequence-language"><xsl:value-of select="$item/@xml:lang"/></xsl:attribute>
+      </xsl:if>
       <button id="del" onclick="Remove(this.parentNode)" unselectable="on">&#x72;</button>
       <button onclick="Clone(this.parentNode)" unselectable="on">&#x32;</button>
       <button onclick="ChildClone(this.parentNode)" unselectable="on">&#x34;</button>

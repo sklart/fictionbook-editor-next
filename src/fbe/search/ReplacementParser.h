@@ -37,7 +37,7 @@ struct ReplacementMatch
 CString ExpandRegexReplacement(
 	const CString& replacementTemplate,
 	const ReplacementMatch& match,
-	std::vector<ReplacementFormattingRun>& formatting);
+	std::vector<ReplacementFormattingRun>& formatting, bool* capturesValid = nullptr);
 
 }
 }

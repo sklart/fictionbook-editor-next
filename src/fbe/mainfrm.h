@@ -64,6 +64,8 @@
 #include "ThemeManager.h"
 #include "view/ui/EditorViewPresentationHost.h"
 
+namespace FbeScripts { struct ScriptResourceLifetime; }
+
 #if _MSC_VER >= 1000
 #pragma once
 #pragma warning(disable : 4996)
@@ -192,7 +194,7 @@ public:
   bool m_document_close_active = false;
   long m_automation_controller_token = 0;
   FbeScripts::SaveMode m_script_exit_mode = FbeScripts::SaveMode::None;
-  void RunScriptCommand(const CString& path);
+  void RunScriptCommand(const CString& path, std::shared_ptr<FbeScripts::ScriptResourceLifetime> initialProgress = {});
   void DispatchAutomationRequest(XmlScriptApiRequest& request);
   HRESULT CheckAutomationTransition();
   HRESULT ResolveAutomationSaveMode(FbeScripts::SaveMode mode, bool* fileCommitted = nullptr);

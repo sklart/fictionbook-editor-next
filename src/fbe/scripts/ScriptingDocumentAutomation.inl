@@ -161,11 +161,40 @@ CString ScriptListType(const std::vector<CComVariant>& args)
     return type;
 }
 
+CString EffectiveBatchCompatibility(const ScriptCards::Card& card)
+{
+    if (card.state != ScriptCards::State::Current) return L"unknown";
+    if (card.batchCompatibility == L"interactive") return card.batchCompatibility;
+    if (card.reviewStatus != L"reviewed" || !card.dependenciesComplete || !card.dependencies.empty()) return L"unknown";
+    return card.batchCompatibility;
+}
+
+bool BatchArgumentsMatch(const ScriptCards::Card& card, const CString& arguments)
+{
+    using namespace FbeScripts;
+    const auto required = ReadJsonObject(std::wstring(card.batchArguments.GetString()));
+    const auto supplied = ReadJsonObject(std::wstring(arguments.GetString()));
+    if (required.empty()) return false;
+    for (const auto& requirement : required) {
+        const auto candidate = supplied.find(requirement.first);
+        const auto& expected = requirement.second;
+        if (candidate == supplied.end() || expected.front() == L'[' || expected.front() == L'{') return false;
+        if (expected.front() == L'"') {
+            if (candidate->second.front() != L'"' || ReadJsonText(candidate->second) != ReadJsonText(expected)) return false;
+        } else if (candidate->second != expected) return false;
+    }
+    return true;
+}
+
 CString ScriptInfoJson(const ScriptDescriptor& script, const std::map<CString, CString>& categories)
 {
     const auto card = ScriptCards::LoadFile(script.path);
     CString json = CString(L"{\"id\":") + JsonString(script.uid) + L",\"name\":" + JsonString(script.name) +
         L",\"path\":" + JsonString(FbeScripts::AbsoluteScriptPath(script.path)) + L",\"type\":" + JsonString(CatalogScriptType(script));
+    const auto compatibility = EffectiveBatchCompatibility(card);
+    AppendJsonField(json, L"batchCompatibility", compatibility);
+    if (compatibility == L"conditional") json += L",\"batchArguments\":" + card.batchArguments;
+    if (compatibility != L"unknown") AppendJsonField(json, L"batchRevision", card.currentSha256);
     const auto category = categories.find(script.parentId);
     if (category != categories.end()) AppendJsonField(json, L"category", category->second);
     if (FbeScripts::IsDocumentController(script.path)) json += L",\"batchController\":true";
@@ -448,8 +477,8 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
         };
         try {
             if (method == SetBookMetadata) {
-                UpdateMetadata(snapshot, args[0].bstrVal);
-                apply(L"Book metadata");
+                if (UpdateMetadata(snapshot, args[0].bstrVal)) apply(L"Book metadata");
+                request.valid = true;
                 request.returnValue = true;
             } else if (method == RenameElementId || method == GenerateUniqueElementId) {
                 const CString id(args[0].bstrVal, ::SysStringLen(args[0].bstrVal));
@@ -586,10 +615,8 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
         } else if (method == GetBookMetadata) output = L"\"metadata\":" + Metadata(root);
         else if (method == GetDocumentOutline) output = L"\"sections\":" + Outline(root, L"all");
         else if (method == GetDocumentLinks) output = L"\"links\":" + Links(root);
-        else if (method == GetNotes) {
-            const CString scope = Scope(args.empty() ? nullptr : &args.front(), true);
-            output = L"\"notes\":" + Outline(root, scope == L"all" ? CString(L"notesAndComments") : scope);
-        } else {
+        else if (method == GetNotes) output = Notes(snapshot, root, args.empty() ? nullptr : &args.front());
+        else {
             ULONGLONG count = 0, total = 0;
             Binaries(root, count, total, false);
             output = L"\"statistics\":" + Statistics(root, Scope(args.empty() ? nullptr : &args.front(), false), count, total);
@@ -673,6 +700,7 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
             if (ScriptCancellationRequested()) CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
             const bool interactive = ParseScriptInvocation(args, invocation);
+            invocation.noninteractive = !interactive;
             const CString requested(args[0].bstrVal, ::SysStringLen(args[0].bstrVal));
             CString scriptPath;
             if (requested.FindOneOf(L"\\/:") >= 0) scriptPath = AutomationFilePath(args[0].bstrVal);
@@ -686,11 +714,26 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             const DWORD attrs = ::GetFileAttributesW(scriptPath);
             if (attrs == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
             if (attrs & FILE_ATTRIBUTE_DIRECTORY) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
+            CHandle revision;
+            bool permitted = interactive;
             if (!interactive) {
-                status = L"needs-interaction";
-                error = E_NOTIMPL;
-                message = L"The MSHTML host cannot run an arbitrary document script with user interaction disabled.";
-            } else {
+                // Deny writes/removal to the checked script until MSHTML returns from invoking it.
+                const HANDLE handle = ::CreateFileW(scriptPath, GENERIC_READ, FILE_SHARE_READ,
+                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+                if (handle == INVALID_HANDLE_VALUE) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
+                revision.Attach(handle);
+                const auto card = ScriptCards::LoadFile(scriptPath);
+                const auto compatibility = EffectiveBatchCompatibility(card);
+                permitted = compatibility == L"safe" ||
+                    (compatibility == L"conditional" && BatchArgumentsMatch(card, invocation.arguments));
+                if (!permitted) {
+                    status = L"needs-interaction";
+                    error = E_ACCESSDENIED;
+                    message = compatibility == L"conditional" ? L"Required batch arguments were not supplied." :
+                        L"The current script revision is not approved for noninteractive execution.";
+                }
+            }
+            if (permitted) {
                 if (IsSourceActive() || m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
                 CheckError(CheckAutomationTransition());
                 if (ExecutionContexts().size() >= 240) CheckError(HRESULT_FROM_WIN32(ERROR_STACK_OVERFLOW));
@@ -707,7 +750,12 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 if (!m_document_session.HasDocument() || !::IsEqualGUID(identity, m_doc->ClipboardIdentity()) ||
                     encoding != m_doc->EffectiveSaveEncoding() || dirty != DocChanged()) changed = L"true";
                 else if (beforeRead && m_xml_script_backend.GetSourceText(after)) changed = before == after ? L"false" : L"true";
-                CheckError(error);
+                if (!invocation.interaction.IsEmpty()) {
+                    status = L"needs-interaction";
+                    error = E_ACCESSDENIED;
+                    message = L"User interaction required: " + invocation.interaction;
+                    invocation.result = L"null";
+                } else CheckError(error);
                 if (invocation.cancelled || ScriptCancellationRequested()) CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
             }
         } catch (const _com_error& failure) {

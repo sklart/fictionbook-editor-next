@@ -4281,27 +4281,93 @@ int CFBEView::ReplaceAllSearchCore(CString* errorText)
 		m_fo.fRegexp, errorText);
 }
 
+static CString ExpandSearchHit(const AU::Search::SearchTextSnapshot& snapshot, const AU::Search::SearchHit& hit,
+	const CString& replacementTemplate, bool regex, std::vector<AU::Search::ReplacementFormattingRun>& formatting,
+	bool* capturesValid = nullptr)
+{
+	CString replacement = replacementTemplate;
+	if (regex)
+	{
+		AU::Search::ReplacementMatch match;
+		match.Value = CString(snapshot.Text.data() + hit.Start, static_cast<int>(hit.Length));
+		for (const auto& capture : hit.Captures)
+			match.SubMatches.emplace_back(capture.Matched
+				? CString(snapshot.Text.data() + capture.Start, static_cast<int>(capture.Length)) : CString());
+		replacement = AU::Search::ExpandRegexReplacement(replacementTemplate, match, formatting, capturesValid);
+	}
+	NormalizeReplacementNbsp(replacement);
+	return replacement;
+}
+
 int CFBEView::ApplySearchReplacements(DocumentSearchCoordinator& coordinator, std::uint64_t generation,
-	size_t first, size_t count, const CString& replacementTemplate, bool regex, CString* errorText)
+	size_t first, size_t count, const CString& replacementTemplate, bool regex, CString* errorText,
+	ReplacementAssessment* assessment, bool dryRun)
 {
 	// Validate every source coordinate while the document is unchanged. The
 	// reverse pass below then preserves all earlier offsets in this snapshot.
-	std::vector<MSHTML::IHTMLTxtRangePtr> ranges(count);
+	std::vector<MSHTML::IHTMLTxtRangePtr> ranges(dryRun ? 0 : count);
+	const auto& snapshot = coordinator.GetSnapshot();
+	const bool checkParagraphs = regex || (assessment &&
+		coordinator.GetSession().GetQuery().Text.find_first_of(L"\r\n") != std::wstring::npos);
 	for (std::size_t index = 0; index < count; ++index)
 	{
-		if (!coordinator.CreateResultRange(Document(), generation, first + index, ranges[index]) || !ranges[index])
+		const auto* result = coordinator.GetResults().GetAt(first + index);
+		if (!result) {
+			if (assessment) { ++assessment->invalidRange; continue; }
+			if (errorText)
+				*errorText = FbeLoadRuntimeStringByKey(L"fbe.replace.preview.changed", L"The document changed before Replace All could be applied.");
+			return -1;
+		}
+		const auto& hit = result->Hit;
+		AU::Search::SearchDocumentPosition start{}, end{};
+		const bool crossesSnapshotBoundary = checkParagraphs && hit.Length &&
+			snapshot.TryGetDocumentPosition(hit.Start, &start) &&
+			snapshot.TryGetDocumentPosition(hit.Start + hit.Length, &end) &&
+			start.SourceId != end.SourceId;
+		if (crossesSnapshotBoundary)
 		{
+			if (assessment) { ++assessment->crossParagraph; continue; }
+			if (errorText) *errorText = CrossParagraphReplacementError();
+			return -1;
+		}
+		MSHTML::IHTMLTxtRangePtr range;
+		if (!coordinator.CreateResultRange(Document(), generation, first + index, range) || !range)
+		{
+			if (assessment) { ++assessment->invalidRange; continue; }
 			if (errorText != NULL)
 				*errorText = FbeLoadRuntimeStringByKey(L"fbe.replace.preview.changed", L"The document changed before Replace All could be applied.");
 			return -1;
 		}
-		if (CheckReplacementRange(ranges[index], regex) == ReplacementPreflightResult::CrossParagraph)
+		if (CheckReplacementRange(range, checkParagraphs) == ReplacementPreflightResult::CrossParagraph)
 		{
+			if (assessment) { ++assessment->crossParagraph; continue; }
 			if (errorText != NULL)
 				*errorText = CrossParagraphReplacementError();
 			return -1;
 		}
+		if (assessment)
+		{
+			std::vector<AU::Search::ReplacementFormattingRun> formatting;
+			bool capturesValid = true;
+			const auto replacement = ExpandSearchHit(snapshot, hit, replacementTemplate, regex, formatting, &capturesValid);
+			if (!capturesValid) { ++assessment->invalidCapture; continue; }
+			int flags = 0;
+			for (const auto& run : formatting) flags |= run.Flags;
+			if (((flags & AU::Search::ReplacementFormatStrong) && range->queryCommandSupported(L"Bold") != VARIANT_TRUE) ||
+				((flags & AU::Search::ReplacementFormatEmphasis) && range->queryCommandSupported(L"Italic") != VARIANT_TRUE))
+			{
+				++assessment->unavailableFormatting;
+				continue;
+			}
+			if (hit.Length == 0 && replacement.IsEmpty() && formatting.empty())
+				++assessment->zeroLengthNoOp;
+			else
+				++assessment->replaceable;
+		}
+		if (!dryRun) ranges[index] = range;
 	}
+	if (assessment && !assessment->CanApply()) return -1;
+	if (dryRun) return 0;
 
 	int replaced = 0;
 	bool mutationAttempted = false;
@@ -4325,34 +4391,14 @@ int CFBEView::ApplySearchReplacements(DocumentSearchCoordinator& coordinator, st
 	m_design_search.SetControlledReplaceAllMutation(true);
 	try
 	{
-		const AU::Search::SearchTextSnapshot& snapshot = coordinator.GetSnapshot();
 		if (faultBefore) throw _com_error(E_FAIL);
 		for (std::size_t index = count; index-- > 0;)
 		{
 			const AU::Search::SearchResult* result = coordinator.GetResults().GetAt(first + index);
 			if (result == NULL)
 				throw _com_error(E_FAIL);
-			CString replacement;
 			std::vector<AU::Search::ReplacementFormattingRun> formatting;
-			if (regex)
-			{
-				const AU::Search::SearchHit& hit = result->Hit;
-				AU::IMatch2 match(CString(snapshot.Text.data() + hit.Start, static_cast<int>(hit.Length)),
-					static_cast<int>(hit.Start));
-				for (std::size_t capture = 0; capture < hit.Captures.size(); ++capture)
-				{
-					const AU::Search::SearchCapture& value = hit.Captures[capture];
-					match.AddSubMatch(value.Matched
-						? CString(snapshot.Text.data() + value.Start, static_cast<int>(value.Length))
-						: CString());
-				}
-				replacement = PrepareRegexReplacementText(replacementTemplate, &match, formatting);
-			}
-			else
-			{
-				replacement = replacementTemplate;
-				NormalizeReplacementNbsp(replacement);
-			}
+			const auto replacement = ExpandSearchHit(snapshot, result->Hit, replacementTemplate, regex, formatting);
 			const bool zeroLengthNoOp = result->Hit.Length == 0 && replacement.IsEmpty() && formatting.empty();
 			if (zeroLengthNoOp)
 				continue;
@@ -4449,7 +4495,12 @@ CString CFBEView::RunScriptingSearch(const AU::Search::SearchQuery& query, const
 		const bool mapped = query.Scope == SearchScope::Selection
 			? selection && coordinator.TryGetSearchRange(generation, selection, &scope) && scope.Length
 			: coordinator.TryGetContainerRange(generation, SelectionStructSection(), scope);
-		if (!mapped) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+		if (!mapped) {
+			if (replace && dryRun)
+				return L"{\"schemaVersion\":1,\"count\":0,\"matched\":0,\"replaceable\":0,\"skipped\":0,\"replaced\":0,"
+					L"\"dryRun\":true,\"canApply\":false,\"diagnostics\":[{\"code\":\"invalid-scope\",\"count\":1}]}";
+			CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+		}
 	}
 	if (countOnly) {
 		size_t count = 0;
@@ -4462,7 +4513,12 @@ CString CFBEView::RunScriptingSearch(const AU::Search::SearchQuery& query, const
 	}
 	std::wstring diagnostics;
 	if (!coordinator.Rebuild(document, generation, query, &diagnostics,
-		query.Scope == SearchScope::WholeDocument ? nullptr : &scope)) CheckError(E_INVALIDARG);
+		query.Scope == SearchScope::WholeDocument ? nullptr : &scope)) {
+		if (replace && dryRun && query.Mode == SearchMode::Regex && !diagnostics.empty())
+			return L"{\"schemaVersion\":1,\"count\":0,\"matched\":0,\"replaceable\":0,\"skipped\":0,\"replaced\":0,"
+				L"\"dryRun\":true,\"canApply\":false,\"diagnostics\":[{\"code\":\"invalid-regex\",\"count\":1}]}";
+		CheckError(E_INVALIDARG);
+	}
 	const auto& results = coordinator.GetResults();
 	const size_t total = results.GetCount();
 	size_t first = forward ? 0 : total - (std::min)(total, limit);
@@ -4507,16 +4563,34 @@ CString CFBEView::RunScriptingSearch(const AU::Search::SearchQuery& query, const
 		json += L']';
 	}
 	if (replace) {
+		ReplacementAssessment assessment;
 		int changed = 0;
-		if (count && !dryRun) {
+		if (count) {
 			if (generation != SearchDocumentGeneration()) CheckError(HRESULT_FROM_WIN32(ERROR_RETRY));
 			CString error;
-			changed = ApplySearchReplacements(coordinator, generation, first, count, replacement, query.Mode == SearchMode::Regex, &error);
-			if (changed < 0) CheckError(E_FAIL);
+			changed = ApplySearchReplacements(coordinator, generation, first, count, replacement,
+				query.Mode == SearchMode::Regex, &error, &assessment, dryRun);
+			if (changed < 0 && !dryRun) CheckError(E_FAIL);
 		}
 		CString field;
-		field.Format(L",\"replaced\":%d", changed);
+		field.Format(L",\"replaced\":%d,\"replaceable\":%zu,\"skipped\":%zu,\"canApply\":%s,\"diagnostics\":[",
+			dryRun ? 0 : changed, assessment.replaceable, count - assessment.replaceable,
+			assessment.CanApply() ? L"true" : L"false");
 		json += field;
+		bool firstDiagnostic = true;
+		const auto append = [&](LPCWSTR code, size_t quantity) {
+			if (!quantity) return;
+			field.Format(L"%s{\"code\":\"%s\",\"count\":%zu}", firstDiagnostic ? L"" : L",", code, quantity);
+			json += field;
+			firstDiagnostic = false;
+		};
+		append(L"cross-paragraph", assessment.crossParagraph);
+		append(L"invalid-range", assessment.invalidRange);
+		append(L"invalid-capture", assessment.invalidCapture);
+		append(L"formatting-unavailable", assessment.unavailableFormatting);
+		append(L"zero-length-no-op", assessment.zeroLengthNoOp);
+		if (!single) append(L"max-results", total - count);
+		json += L']';
 	}
 	return json + L"}";
 }

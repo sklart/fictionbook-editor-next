@@ -3,7 +3,8 @@ param(
     [string]$FbeExe=(Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
     [ValidateSet('portable','installed')][string]$Mode='portable',
     [ValidateSet('fb2','fbd')][string]$Kind='fb2',
-    [int]$TimeoutSeconds=90
+    [int]$TimeoutSeconds=90,
+    [switch]$Trace
 )
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
@@ -12,8 +13,8 @@ $passed=$false
 $names=@('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_SCRIPT_API_ROOT','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_TRACE')
 $old=@{}; foreach($name in $names){$old[$name]=[Environment]::GetEnvironmentVariable($name,'Process')}
 try {
-    $null=New-IsolatedFbeSettingsSeed $iso
-    $scripts=Join-Path $iso.Root 'api3b'; New-Item -ItemType Directory $scripts | Out-Null
+    $scripts=Join-Path $iso.Root 'api3b'
+    $null=New-IsolatedFbeSettingsSeed -Isolation $iso -StartupScriptsDirectory $scripts
     $export=Join-Path $scripts 'export'; New-Item -ItemType Directory $export | Out-Null
     Add-Type -AssemblyName System.Drawing
     $payloads=New-Object 'Collections.Generic.Dictionary[string,byte[]]' ([StringComparer]::Ordinal)
@@ -132,7 +133,8 @@ function lockedInputBinary(){try{rejectB(function(){e.AddBinaryFromFile(@@INPUT@
     foreach($id in $payloads.Keys){$mime=if($id -eq 'png'){'image/png'}elseif($id -eq 'jpeg'){'image/jpeg'}else{'application/octet-stream'};$binaries+='<binary id="'+$id+'" content-type="'+$mime+'">'+[Convert]::ToBase64String($payloads[$id])+'</binary>'}
     ('<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>API3B</book-title><coverpage><image l:href="#png"/></coverpage><lang>en</lang></title-info><document-info><id>api3b</id><version>1</version></document-info></description>'+$body+$binaries+'</FictionBook>') | Set-Content $fixture -Encoding utf8
     $env:FBE_NEXT_TEST_MODE='1'; $env:FBE_NEXT_TEST_SCENARIO='scripting-stage3b'; $env:FBE_NEXT_SCRIPT_API_ROOT=$scripts
-    $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=Join-Path $iso.DataPath 'Settings'; $env:FBE_NEXT_TRACE='0'
+    $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=Join-Path $iso.DataPath 'Settings'
+    $env:FBE_NEXT_TRACE=if ($Trace) { '1' } else { '0' }
     $process=Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @("--$Mode",'-b',$report,$fixture) -WindowStyle Hidden -PassThru
     $code=Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'scripting-stage3b' -Report $report -TimeoutSeconds $TimeoutSeconds
     $text=if(Test-Path $report){Get-Content $report -Raw}else{'missing report'}
@@ -152,5 +154,9 @@ function lockedInputBinary(){try{rejectB(function(){e.AddBinaryFromFile(@@INPUT@
     $passed=$true; Write-Host "Scripting stage 3B binaries, Undo/Redo, save/reopen ($Mode/$Kind): PASS."
 } finally {
     foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$old[$name],'Process')}
-    Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
+    try { Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed }
+    catch {
+        if ($passed) { throw }
+        Write-Warning "Stage 3B evidence cleanup: $_"
+    }
 }

@@ -14,6 +14,8 @@
 
 ## Утилиты
 
+Для пакетного выполнения предусмотрены дополнительные поля `batchCompatibility` и `batchArguments`. Последнее поле обязательно для `conditional` и содержит непустой объект со скалярными значениями. `safe` и `conditional` действуют для текущего SHA‑256 с `sourceRevision.reviewStatus:"reviewed"` и полным пустым списком внешних зависимостей. При расхождении хеша эффективный статус становится `unknown`. Команда `stamp --accept-revision` сбрасывает предыдущую пакетную оценку при смене SHA‑256. [Порядок проверки пакетной совместимости](scripting-api.md#как-проверить-совместимость-script-card-с-пакетным-запуском)
+
 ```powershell
 py -3 tools/script-card-tool.py inspect runtime/Scripts/example.js
 py -3 tools/script-card-tool.py validate runtime/Scripts/example.js

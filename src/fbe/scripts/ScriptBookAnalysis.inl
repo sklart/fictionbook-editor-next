@@ -21,7 +21,11 @@ CString Text(const Node& node)
 
 CString Attribute(const Node& node, const wchar_t* name)
 {
-    return Text(node->attributes->getNamedItem(name));
+    const auto attributes = node->attributes;
+    const Node plain = attributes->getQualifiedItem(name, L"");
+    // The visual serializer can still attach unprefixed FB2 attributes to
+    // the FB2 namespace in its detached DOM. Parsed Source XML has no such namespace.
+    return Text(plain ? plain : Node(attributes->getQualifiedItem(name, Ns)));
 }
 
 CString Href(const Node& node)
@@ -51,6 +55,27 @@ CString Array(const Node& root, LPCWSTR query, Write write)
     return json + L"]";
 }
 
+CString SeriesEntry(const Node& node, LPCWSTR source)
+{
+    CString json = CString(L"{\"name\":") + JsonString(Attribute(node, L"name")) +
+        L",\"number\":" + JsonString(Attribute(node, L"number"));
+    if (source) json += L",\"source\":" + JsonString(source);
+    const Node language = node->attributes->getQualifiedItem(L"lang", L"http://www.w3.org/XML/1998/namespace");
+    if (language) json += L",\"language\":" + JsonString(Text(language));
+    const CString children = Array(node, L"fb:sequence", [](const Node& child) { return SeriesEntry(child, nullptr); });
+    if (children != L"[]") json += L",\"children\":" + children;
+    return json + L"}";
+}
+
+CString StandaloneXml(const Node& node)
+{
+    Doc fragment;
+    CheckError(fragment.CreateInstance(__uuidof(MSXML2::DOMDocument60)));
+    const MSXML2::IXMLDOMDocument3Ptr importer(fragment);
+    fragment->appendChild(importer->importNode(node, VARIANT_TRUE));
+    return CString(static_cast<LPCWSTR>(_bstr_t(fragment->xml)));
+}
+
 CString Metadata(const Node& book)
 {
     CString json(L"{");
@@ -64,6 +89,9 @@ CString Metadata(const Node& book)
     field(L"sourceLanguage", L"fb:description/fb:title-info/fb:src-lang");
     field(L"keywords", L"fb:description/fb:title-info/fb:keywords");
     field(L"annotation", L"fb:description/fb:title-info/fb:annotation");
+    const auto annotation = book->selectSingleNode(L"fb:description/fb:title-info/fb:annotation");
+    json += L",\"annotationXml\":";
+    json += annotation ? JsonString(StandaloneXml(annotation)) : CString(L"null");
     field(L"isbn", L"fb:description/fb:publish-info/fb:isbn");
     field(L"publisher", L"fb:description/fb:publish-info/fb:publisher");
     field(L"year", L"fb:description/fb:publish-info/fb:year");
@@ -91,6 +119,10 @@ CString Metadata(const Node& book)
         return CString(L"{\"name\":") + JsonString(Attribute(series, L"name")) +
             L",\"number\":" + JsonString(Attribute(series, L"number")) +
             L",\"source\":" + JsonString(series->selectSingleNode(L"ancestor::fb:publish-info") ? L"publish-info" : L"title-info") + L"}";
+    });
+    json += L",\"seriesTree\":" + Array(book,
+        L"fb:description/fb:title-info/fb:sequence | fb:description/fb:publish-info/fb:sequence", [](const Node& series) {
+        return SeriesEntry(series, Kind(series->parentNode) == L"publish-info" ? L"publish-info" : L"title-info");
     });
     return json + L"}";
 }
@@ -158,8 +190,8 @@ CString Statistics(const Node& book, const CString& scope, ULONGLONG binaries, U
 {
     const wchar_t* bodies = L"fb:body | fb:description/fb:title-info/fb:annotation";
     if (scope == L"main") bodies = L"fb:body[1]";
-    else if (scope == L"notes") bodies = L"fb:body[@name='notes']";
-    else if (scope == L"comments") bodies = L"fb:body[@name='comments']";
+    else if (scope == L"notes") bodies = L"fb:body[@name='notes' or @fb:name='notes']";
+    else if (scope == L"comments") bodies = L"fb:body[@name='comments' or @fb:name='comments']";
     else if (scope == L"annotation") bodies = L"fb:description/fb:title-info/fb:annotation";
     const auto roots = book->selectNodes(bodies);
     TextCount text;
@@ -213,9 +245,8 @@ CString ElementPath(Node element)
 CString Outline(const Node& root, const CString& scope)
 {
     const wchar_t* query = L"fb:body//fb:section";
-    if (scope == L"notes") query = L"fb:body[@name='notes']//fb:section";
-    else if (scope == L"comments") query = L"fb:body[@name='comments']//fb:section";
-    else if (scope == L"notesAndComments") query = L"fb:body[@name='notes' or @name='comments']//fb:section";
+    if (scope == L"notes") query = L"fb:body[@name='notes' or @fb:name='notes']//fb:section";
+    else if (scope == L"comments") query = L"fb:body[@name='comments' or @fb:name='comments']//fb:section";
     return Array(root, query, [](const Node& node) {
         const auto body = node->selectSingleNode(L"ancestor::fb:body[1]");
         return CString(L"{\"id\":") + JsonString(Attribute(node, L"id")) + L",\"title\":" +
@@ -224,15 +255,106 @@ CString Outline(const Node& root, const CString& scope)
     });
 }
 
+CString LinkEntry(const Node& node)
+{
+    const CString target = Href(node);
+    return CString(L"{\"element\":") + JsonString(Kind(node)) + L",\"id\":" + JsonString(Attribute(node, L"id")) +
+        L",\"path\":" + JsonString(ElementPath(node)) + L",\"href\":" + JsonString(target) +
+        L",\"type\":" + JsonString(Attribute(node, L"type")) + L",\"internal\":" +
+        (target.Left(1) == L"#" ? L"true}" : L"false}");
+}
+
 CString Links(const Node& root)
 {
-    return Array(root, L".//fb:a[@l:href] | .//fb:image[@l:href]", [](const Node& node) {
-        const CString target = Href(node);
-        return CString(L"{\"element\":") + JsonString(Kind(node)) + L",\"id\":" + JsonString(Attribute(node, L"id")) +
-            L",\"path\":" + JsonString(ElementPath(node)) + L",\"href\":" + JsonString(target) +
-            L",\"type\":" + JsonString(Attribute(node, L"type")) + L",\"internal\":" +
-            (target.Left(1) == L"#" ? L"true}" : L"false}");
-    });
+    return Array(root, L".//fb:a[@l:href] | .//fb:image[@l:href]", LinkEntry);
+}
+
+std::map<CString, std::vector<Node>> IdIndex(const Doc& document)
+{
+    std::map<CString, std::vector<Node>> index;
+    const auto ids = document->selectNodes(L"//*[@id or @fb:id]");
+    for (long i = 0, count = ids->length; i < count; ++i) {
+        const Node node = ids->item[i];
+        index[Attribute(node, L"id")].push_back(node);
+    }
+    return index;
+}
+
+CString Notes(const Doc& document, const Node& root, const CComVariant* argument)
+{
+    CString scope(L"all");
+    bool includeText = false, includeReferences = false;
+    if (argument) {
+        using namespace FbeScripts;
+        for (const auto& option : ReadJsonObject(BatchJson(argument->bstrVal))) {
+            if (option.first == L"scope") {
+                scope = ReadJsonText(option.second);
+                if (scope != L"all" && scope != L"notes" && scope != L"comments") CheckError(E_INVALIDARG);
+            } else {
+                if (option.second != L"true" && option.second != L"false") CheckError(E_INVALIDARG);
+                if (option.first == L"includeText") includeText = option.second == L"true";
+                else if (option.first == L"includeReferences") includeReferences = option.second == L"true";
+                else CheckError(E_INVALIDARG);
+            }
+        }
+    }
+    const auto ids = IdIndex(document);
+    const auto sections = root->selectNodes(
+        L"fb:body[@name='notes' or @name='comments' or @fb:name='notes' or @fb:name='comments']//fb:section");
+    std::set<CString> noteIds;
+    for (long i = 0, count = sections->length; i < count; ++i) {
+        const CString id = Attribute(sections->item[i], L"id");
+        if (!id.IsEmpty()) noteIds.insert(id);
+    }
+    std::map<CString, std::vector<Node>> references;
+    CString diagnostics(L"[");
+    const auto links = root->selectNodes(L".//fb:a[@l:href]");
+    for (long i = 0, count = links->length; i < count; ++i) {
+        const Node link = links->item[i];
+        const CString href = Href(link);
+        if (href.Left(1) != L"#") continue;
+        const CString id = href.Mid(1);
+        const bool noteTarget = noteIds.count(id) != 0;
+        if (!noteTarget && Attribute(link, L"type") != L"note") continue;
+        const auto target = ids.find(id);
+        const auto candidates = target == ids.end() ? 0 : target->second.size();
+        if (noteTarget && candidates == 1) references[id].push_back(link);
+        else {
+            if (diagnostics.GetLength() > 1) diagnostics += L',';
+            const auto code = candidates > 1 ? L"ambiguous-note-reference" :
+                (candidates == 1 ? L"wrong-note-target" : L"missing-note");
+            diagnostics += CString(L"{\"code\":") + JsonString(code) + L",\"id\":" + JsonString(id) +
+                L",\"candidateCount\":" + Number(candidates) + L",\"reference\":" + LinkEntry(link) + L"}";
+        }
+    }
+    CString output(L"\"notes\":[");
+    bool first = true;
+    for (long i = 0, count = sections->length; i < count; ++i) {
+        const Node note = sections->item[i];
+        const CString body = Attribute(note->selectSingleNode(L"ancestor::fb:body[1]"), L"name");
+        if (scope != L"all" && scope != body) continue;
+        if (!first) output += L',';
+        first = false;
+        const CString id = Attribute(note, L"id");
+        const auto found = references.find(id);
+        const auto countReferences = found == references.end() ? 0 : found->second.size();
+        output += CString(L"{\"id\":") + JsonString(id) + L",\"type\":" + JsonString(body == L"notes" ? L"note" : L"comment") +
+            L",\"title\":" + JsonString(Text(note->selectSingleNode(L"fb:title"))) +
+            L",\"body\":" + JsonString(body) + L",\"path\":" + JsonString(ElementPath(note)) +
+            L",\"referenceCount\":" + Number(countReferences) + L",\"unreferenced\":" +
+            (countReferences ? L"false" : L"true");
+        if (includeText) output += L",\"text\":" + JsonString(Text(note));
+        if (includeReferences) {
+            output += L",\"references\":[";
+            if (countReferences) for (size_t j = 0; j < countReferences; ++j) {
+                if (j) output += L',';
+                output += LinkEntry(found->second[j]);
+            }
+            output += L']';
+        }
+        output += L'}';
+    }
+    return output + L"],\"diagnostics\":" + diagnostics + L"]";
 }
 
 CString Issues(const Fb2Quality::Report& report, DISPID method)

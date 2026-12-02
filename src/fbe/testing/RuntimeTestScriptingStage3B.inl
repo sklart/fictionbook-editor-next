@@ -17,7 +17,17 @@ if (IsFbeTestScenario(L"scripting-stage3b"))
     };
     try {
         FbeScriptDiagnostics::ScopedDialogSuppression suppressDialogs;
-        m_doc->RunScript(script); invoke(L"resultBinary");
+        FbeScripts::SilentDocumentOperation suppressLegacyMessages;
+        const auto loadScript = [&]() {
+            FbeScripts::BatchScriptInvocation invocation;
+            const auto code = m_doc->RunScript(script, true, &invocation);
+            if (FAILED(code)) {
+                details = "stage3b.js: ";
+                details += CW2A(invocation.errorMessage, CP_UTF8);
+                CheckError(code);
+            }
+        };
+        loadScript(); invoke(L"resultBinary");
         {
             CComPtr<IDispatch> external; CheckError(m_doc->m_body.Document()->parentWindow->get_external(&external));
             const wchar_t* names[] = {L"GetBinaryInfo", L"GenerateUniqueBinaryId", L"AddBinaryFromFile", L"ReplaceBinaryFromFile", L"RemoveBinary", L"SaveAllBinaries"};
@@ -230,7 +240,7 @@ if (IsFbeTestScenario(L"scripting-stage3b"))
             FbeScripts::Binary::Bytes first(object.data.parray), second(found->data.parray);
             if (memcmp(first.data, second.data, object.size)) { details = "binary bytes after reopening"; CheckError(E_FAIL); }
         }
-        m_doc->RunScript(script); invoke(L"resultBinary");
+        loadScript(); invoke(L"resultBinary");
         { FbeScripts::ScriptExecutionScope context(script); invoke(L"exportedMutations"); }
         passed = true;
     } catch (const _com_error& error) {

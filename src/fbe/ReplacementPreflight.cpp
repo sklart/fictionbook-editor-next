@@ -11,7 +11,11 @@ ReplacementPreflightResult CheckReplacementRange(MSHTML::IHTMLTxtRangePtr range,
 	{
 		CString html(static_cast<LPCWSTR>(_bstr_t(range->htmlText)));
 		html.MakeUpper();
-		return html.Find(L"</P") >= 0 && html.Find(L"<P") >= 0
+		const int closedParagraph = html.Find(L"</P>");
+		// MSHTML can wrap a hit covering exactly one paragraph in a full
+		// <P>...</P> pair. A subsequent paragraph opener crosses a boundary.
+		return closedParagraph >= 0 &&
+			(html.Find(L"<P>", closedParagraph + 4) >= 0 || html.Find(L"<P ", closedParagraph + 4) >= 0)
 			? ReplacementPreflightResult::CrossParagraph
 			: ReplacementPreflightResult::Allowed;
 	}

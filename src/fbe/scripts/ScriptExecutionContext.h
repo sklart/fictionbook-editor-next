@@ -21,6 +21,8 @@ struct ScriptResourceLifetime {
 struct BatchScriptInvocation {
     CString arguments = L"{}", result = L"null", errorMessage;
     bool cancelled = false;
+    bool noninteractive = false;
+    CString interaction;
 };
 struct ScriptExecutionContext {
     CString path, uid; long token;
@@ -69,6 +71,14 @@ inline bool ScriptCancellationRequested()
     for (const auto& context : ExecutionContexts())
         if (context.progressResources && context.progressResources->IsCancelled()) return true;
     return false;
+}
+inline BatchScriptInvocation* NoninteractiveInvocation()
+{
+    const auto& stack = ExecutionContexts();
+    for (auto context = stack.rbegin(); context != stack.rend(); ++context)
+        if (context->batchInvocation && context->batchInvocation->noninteractive)
+            return context->batchInvocation;
+    return nullptr;
 }
 class ScriptExecutionScope
 {

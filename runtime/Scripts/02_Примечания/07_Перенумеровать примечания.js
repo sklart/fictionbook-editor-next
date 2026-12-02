@@ -1,8 +1,18 @@
 // добавление сноски между уже имеющимися
 // написал Sclex
-// версия 3.0
+// версия 3.1
 
 function Run () {
+ var batch=false;
+ try {
+  batch=window.external._GetScriptBooleanArgument("renumberNotes");
+ } catch (ignore) {}
+ if (batch) {
+  var numbered=window.external.RenumberNotes('{"scope":"notes"}');
+  if (!numbered) throw new Error(window.external.GetLastScriptingError());
+  window.external.SetScriptResult(numbered);
+  return;
+ }
  var Ts=new Date().getTime();
  var commentRegExp=new RegExp("^c_",""); 
  //НАСТРОЙКИ - начало

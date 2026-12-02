@@ -44,20 +44,22 @@ inline HRESULT Invoke(HWND owner, DISPID method, WORD flags, DISPPARAMS* paramet
             if (!ExtendedDialogs::ValidText(value, limit)) CheckError(E_INVALIDARG);
             return value;
         };
-        CString title, body;
         if (method == ShowTextReport) {
-            title = text(args[0].bstrVal, 512);
-            body = text(args[1].bstrVal, 512 * 1024);
+            json = ReportDialog(nullptr, text(args[0].bstrVal, 512), text(args[1].bstrVal, 512 * 1024)).Show(owner);
         } else {
-            title = FbeLoadRuntimeStringByKey(L"fbe.scripting.preview.title", L"Preview changes");
+            auto title = FbeLoadRuntimeStringByKey(L"fbe.scripting.preview.title", L"Preview changes");
+            bool fold = false;
             if (args[2].vt == VT_BSTR) for (const auto& member : ReadJsonObject(BatchJson(args[2].bstrVal))) {
-                if (member.first != L"title") CheckError(E_INVALIDARG);
-                title = ReadJsonText(member.second);
-                if (!ExtendedDialogs::ValidText(title, 512)) CheckError(E_INVALIDARG);
+                if (member.first == L"title") {
+                    title = ReadJsonText(member.second);
+                    if (!ExtendedDialogs::ValidText(title, 512)) CheckError(E_INVALIDARG);
+                } else if (member.first == L"collapseUnchanged" && (member.second == L"true" || member.second == L"false"))
+                    fold = member.second == L"true";
+                else CheckError(E_INVALIDARG);
             }
-            body = Diff(text(args[0].bstrVal, 256 * 1024), text(args[1].bstrVal, 256 * 1024));
+            const auto diff = Diff(text(args[0].bstrVal, 256 * 1024), text(args[1].bstrVal, 256 * 1024));
+            json = ReportDialog(nullptr, title, CString(), &diff, fold).Show(owner);
         }
-        json = ReportDialog(nullptr, title, body).Show(owner);
     }
     CComVariant value(json);
     return result ? value.Detach(result) : S_OK;
@@ -97,7 +99,7 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
     const UINT count = parameters ? parameters->cArgs : 0;
     const UINT expected = dispid == 111 || dispid == 112 ? 2 :
         (dispid == 101 || dispid == 113 || (dispid >= 115 && dispid <= 118) ||
-            dispid == FbeScripts::SetScriptResult || dispid == 1000 || dispid == 1001 ? 1 : 0);
+            dispid == FbeScripts::SetScriptResult || dispid == ScriptBooleanArgumentDispid || dispid == 1000 || dispid == 1001 ? 1 : 0);
     if (count != expected) return DISP_E_BADPARAMCOUNT;
     if (count && (!parameters || !parameters->rgvarg)) return E_POINTER;
     if (dispid >= 111 && dispid <= 114) {
@@ -161,6 +163,16 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
         if (!context || !context->batchInvocation) { value = false; break; }
         context->batchInvocation->result = json.c_str();
         value = true;
+        break;
+    }
+    case ScriptBooleanArgumentDispid: {
+        value = false;
+        if (context && context->batchInvocation) {
+            const std::wstring name(argument.bstrVal ? argument.bstrVal : L"", ::SysStringLen(argument.bstrVal));
+            const auto arguments = FbeScripts::ReadJsonObject(std::wstring(context->batchInvocation->arguments.GetString()));
+            const auto found = arguments.find(name);
+            value = found != arguments.end() && found->second == L"true";
+        }
         break;
     }
     case 1000: {

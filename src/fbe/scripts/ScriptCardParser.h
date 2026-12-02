@@ -48,6 +48,8 @@ struct Card {
 	CString reviewStatus;
 	CString authorshipStatus;
 	CString minFbeVersion;
+	CString batchCompatibility = L"unknown";
+	CString batchArguments;
 	CString undo;
 	CString undoStatus;
 	int modifiesDocument = -1;

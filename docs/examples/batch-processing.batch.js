@@ -6,7 +6,8 @@ function Run() {
     var input = api.CombinePath(root, "Исходники");
     var output = api.CombinePath(root, "Готовое");
     var archive = api.CombinePath(root, "Исходники после обработки");
-    var userScripts = []; // Полные пути к обычным .js, пригодным для запуска без диалогов.
+    var userScripts = []; // { id: "UID или полный путь к .js", arguments: {} } для проверенных скриптов.
+    var recursive = false;
     var started = new Date();
     var files = [], lines = [];
     var completed = 0, skipped = 0, errors = 0;
@@ -23,13 +24,40 @@ function Run() {
         return api.FileExists(path) || api.DirectoryExists(path);
     }
 
+    function sameDirectory(first, second) {
+        api.ClearLastScriptingError();
+        var same = api.AreSameDirectory(first, second);
+        var error = JSON.parse(api.GetLastScriptingError());
+        if (error.hasError) throw new Error("Проверка каталогов: " + error.message);
+        return same;
+    }
+
+    function checkDirectories() {
+        if (sameDirectory(input, output) || sameDirectory(input, archive) || sameDirectory(output, archive)) {
+            throw new Error("Каталоги исходников, результатов и архива физически совпадают.");
+        }
+        if (recursive) {
+            // Сопоставляем реальные каталоги обхода, даже если результат или архив задан через junction.
+            var dirs = JSON.parse(api.ListDirectories(input,
+                '{"recursive":true,"includeHidden":true,"includeSystem":true,"followReparsePoints":false}')).entries;
+            for (var j = 0; j < dirs.length; ++j) {
+                if (sameDirectory(dirs[j].path, output) || sameDirectory(dirs[j].path, archive)) {
+                    throw new Error("Каталог результатов или архива находится внутри каталога исходников: " + dirs[j].path);
+                }
+            }
+        }
+    }
+
     try {
         if (api.IsDocumentOpen() && api.IsDocumentModified()) {
             throw new Error("Текущая книга содержит несохранённые изменения.");
         }
         if (!api.DirectoryExists(output)) check(api.CreateDirectory(output), "Каталог результата");
         if (!api.DirectoryExists(archive)) check(api.CreateDirectory(archive), "Каталог исходников после обработки");
-        files = JSON.parse(api.ListFiles(input, '{"filter":"*.fb2"}')).entries;
+        checkDirectories();
+        files = JSON.parse(api.ListFiles(input, JSON.stringify({
+            filter: "*.fb2", recursive: recursive, followReparsePoints: false
+        }))).entries;
         for (var i = 0; i < files.length; ++i) {
             var name = files[i].name;
             var source = files[i].path;
@@ -48,7 +76,16 @@ function Run() {
                 opened = true;
                 if (userScripts.length) {
                     for (var step = 0; step < userScripts.length; ++step) {
-                        check(api.RunDocumentScript(userScripts[step]), "Скрипт " + userScripts[step]);
+                        var script = userScripts[step];
+                        var result = JSON.parse(api.RunDocumentScriptEx(script.id, JSON.stringify({
+                            interactive: false, arguments: script.arguments || {}
+                        })));
+                        if (result.status !== "ok") {
+                            var failure = new Error("Скрипт " + script.id + ": " + result.status + " " +
+                                String(result.errors && result.errors.length ? result.errors[0].message : ""));
+                            failure.cancelled = result.status === "cancelled";
+                            throw failure;
+                        }
                     }
                 } else {
                     var xml = api.GetXMLDocument();
@@ -85,6 +122,7 @@ function Run() {
                 }
                 lines.push((written ? "Копия сохранена, обработка не завершена" : "Ошибка") +
                     "\t" + name + "\t" + detail);
+                if (problem.cancelled) break;
             }
         }
         allowExit = api.NewDocument();

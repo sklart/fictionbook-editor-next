@@ -130,9 +130,10 @@ class FormDialog : public CDialogImpl<FormDialog> {
     std::vector<Controls> widgets;
     CFont font;
     int start = 0;
+    UINT layoutDpi = 96;
     HRESULT error = S_OK;
     HWND status = nullptr;
-    int Scale(int value) const { return UiMetrics::ScaleForDpi(value, UiMetrics::DpiForWindow(m_hWnd)); }
+    int Scale(int value) const { return UiMetrics::ScaleForDpi(value, layoutDpi); }
     int RowHeight(const Field& field) const
     {
         if (field.kind == FieldKind::Multiline || field.kind == FieldKind::MultiSelect) return Scale(78);
@@ -149,23 +150,40 @@ class FormDialog : public CDialogImpl<FormDialog> {
         ::MoveWindow(status, gap, bottom, max(1, area.right - 2 * buttonWidth - 4 * gap), height, TRUE);
         const int labelWidth = (std::min)(static_cast<int>(area.right) / 3, Scale(182)), controlLeft = labelWidth + 2 * gap;
         const int controlWidth = max(1, area.right - controlLeft - gap);
+        CClientDC dc(m_hWnd);
+        const auto oldFont = dc.SelectFont(font);
+        std::array<int, 64> heights = {};
+        for (size_t i = 0; i < form.fields.size(); ++i) {
+            const auto& field = form.fields[i];
+            const bool onlyLabel = field.kind == FieldKind::Group || field.kind == FieldKind::Label;
+            RECT labelSize = {0, 0, max(1, onlyLabel ? area.right - 2 * gap : labelWidth), 0};
+            ::DrawTextW(dc, field.label, field.label.GetLength(), &labelSize, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+            heights[i] = max(RowHeight(field), static_cast<int>(labelSize.bottom) + Scale(13));
+        }
+        dc.SelectFont(oldFont);
+        int lastPage = static_cast<int>(form.fields.size()) - 1;
+        int lastPageHeight = heights[static_cast<size_t>(lastPage)];
+        while (lastPage > 0 && lastPageHeight + heights[lastPage - 1] <= bottom - gap)
+            lastPageHeight += heights[static_cast<size_t>(--lastPage)];
+        start = (std::min)(start, lastPage);
         int top = gap, visible = 0;
         for (size_t i = 0; i < widgets.size(); ++i) {
             const auto& input = widgets[i];
             const auto& field = form.fields[i];
-            const int row = RowHeight(field);
+            const bool onlyLabel = field.kind == FieldKind::Group || field.kind == FieldKind::Label;
+            const int textWidth = max(1, onlyLabel ? area.right - 2 * gap : labelWidth);
+            const int row = heights[i];
             const bool show = static_cast<int>(i) >= start && top + row <= bottom;
             const auto position = [&](HWND hwnd, int x, int y, int width, int h) {
                 if (!hwnd) return;
                 if (show) ::MoveWindow(hwnd, x, y, width, h, TRUE);
                 ::ShowWindow(hwnd, show ? SW_SHOWNA : SW_HIDE);
             };
-            const bool onlyLabel = field.kind == FieldKind::Group || field.kind == FieldKind::Label;
-            position(input.label, gap, top + Scale(3), onlyLabel ? area.right - 2 * gap : labelWidth, row - gap);
+            position(input.label, gap, top + Scale(3), textWidth, row - gap);
             const int pickerWidth = input.pick ? Scale(35) : 0;
             position(input.value, controlLeft, top, max(1, controlWidth - pickerWidth),
-                field.kind == FieldKind::Select ? Scale(156) : row - gap);
-            position(input.pick, area.right - gap - pickerWidth, top, pickerWidth, row - gap);
+                field.kind == FieldKind::Select ? Scale(156) : RowHeight(field) - gap);
+            position(input.pick, area.right - gap - pickerWidth, top, pickerWidth, Scale(25));
             for (size_t radio = 0; radio < input.radio.size(); ++radio)
                 position(input.radio[radio], controlLeft, top + Scale(23 * static_cast<int>(radio)), controlWidth, Scale(23));
             if (show) { top += row; ++visible; }
@@ -180,9 +198,8 @@ class FormDialog : public CDialogImpl<FormDialog> {
     Controls CreateField(const Field& field, size_t index)
     {
         Controls controls;
-        controls.label = NewControl(m_hWnd, L"STATIC", field.label, field.kind == FieldKind::Group ? SS_ETCHEDHORZ : 0, 0);
+        controls.label = NewControl(m_hWnd, L"STATIC", field.label, SS_LEFT | SS_NOPREFIX, 0);
         if (field.kind == FieldKind::Group) {
-            ::SetWindowLongPtrW(controls.label, GWL_STYLE, WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX);
             return controls;
         }
         if (field.kind == FieldKind::Label) return controls;
@@ -239,6 +256,7 @@ public:
     LRESULT Init(UINT, WPARAM, LPARAM, BOOL&)
     {
         try {
+            layoutDpi = UiMetrics::DpiForWindow(m_hWnd);
             SetWindowText(form.title);
             ModifyStyle(0, WS_VSCROLL);
             ::ShowWindow(GetDlgItem(IDC_ARCHIVE_ENTRY_MESSAGE), SW_HIDE);
@@ -247,7 +265,7 @@ public:
             SetDlgItemText(IDCANCEL, FbeLoadRuntimeStringByKey(L"fbe.common.cancel", L"Cancel"));
             status = NewControl(m_hWnd, L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 0);
             for (size_t i = 0; i < form.fields.size(); ++i) widgets.push_back(CreateField(form.fields[i], i));
-            Fonts(m_hWnd, font);
+            Fonts(m_hWnd, font, layoutDpi);
             CenterWindow(GetParent());
             Layout();
             ThemeManager::ApplyToWindow(m_hWnd);
@@ -258,11 +276,13 @@ public:
     }
     LRESULT Size(UINT, WPARAM, LPARAM, BOOL&) { Layout(); return 0; }
     LRESULT Theme(UINT, WPARAM, LPARAM, BOOL&) { ThemeManager::ApplyToWindow(m_hWnd); return 0; }
-    LRESULT Limits(UINT, WPARAM, LPARAM value, BOOL&) { SetDialogLimits(m_hWnd, *reinterpret_cast<MINMAXINFO*>(value)); return 0; }
-    LRESULT Dpi(UINT, WPARAM, LPARAM value, BOOL&) {
+    LRESULT Limits(UINT, WPARAM, LPARAM value, BOOL&) { SetDialogLimits(m_hWnd, *reinterpret_cast<MINMAXINFO*>(value), layoutDpi); return 0; }
+    LRESULT Dpi(UINT, WPARAM dpi, LPARAM value, BOOL&) {
         const auto& r = *reinterpret_cast<const RECT*>(value);
+        layoutDpi = LOWORD(dpi);
+        Fonts(m_hWnd, font, layoutDpi);
         SetWindowPos(nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
-        Fonts(m_hWnd, font); Layout(); return 0;
+        Layout(); return 0;
     }
     LRESULT Scroll(UINT, WPARAM instruction, LPARAM child, BOOL&)
     {

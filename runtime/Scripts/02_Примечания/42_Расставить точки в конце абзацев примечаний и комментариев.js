@@ -1,5 +1,5 @@
 // Скрипт "Расставить точки в конце абзацев примечаний и комментариев" для редактора FBE
-// version 1.8
+// version 1.9
 // Идея - TaKir
 // Реализация - DeepSeek, TaKir
 
@@ -16,6 +16,10 @@
 //======================================
 
 function Run() {
+    var batch = false;
+    try {
+        batch = window.external._GetScriptBooleanArgument("punctuateNotes");
+    } catch (ignore) {}
     // НАСТРОЙКА ФОРМАТИРОВАНИЯ ТОЧКИ
     // 0 - точка добавляется без форматирования (после всех тегов)
     // 1 - точка добавляется с форматированием последнего текстового фрагмента
@@ -208,8 +212,12 @@ function Run() {
         var endTime = new Date().getTime();
         var elapsed = (endTime - startTime) / 1000;
         
+        if (batch) {
+            window.external.SetScriptResult('{"added":0,"notes":0,"comments":0}');
+            return;
+        }
         MsgBox("\"Расставить точки в конце абзацев примечаний и комментариев\"\n" +
-               "ver. 1.8\n" +
+               "ver. 1.9\n" +
                "---------------------------------------\n\n" +
                "В документе не найдено разделов примечаний (fbname=\"notes\") и комментариев (fbname=\"comments\").\n\n" +
                "Время выполнения: " + elapsed.toFixed(2) + " сек.");
@@ -398,7 +406,7 @@ function Run() {
     var elapsed = (endTime - startTime) / 1000;
     
     var message = "\"Расставить точки в конце абзацев примечаний и комментариев\"\n" +
-                  "ver. 1.8\n" +
+                  "ver. 1.9\n" +
                   "---------------------------------------\n\n";
     
     // Формируем информацию о найденных разделах
@@ -550,5 +558,10 @@ function Run() {
     
     message += "Время выполнения: " + elapsed.toFixed(2) + " сек.";
     
-    MsgBox(message);
+    if (batch) {
+        window.external.SetScriptResult('{"added":' + totalPointsAdded + ',"notes":' + notesPointsAdded +
+            ',"comments":' + commentsPointsAdded + '}');
+    } else {
+        MsgBox(message);
+    }
 }

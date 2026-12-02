@@ -3724,7 +3724,18 @@ function Run() {
 
 Имена методов XML, `ValidateDocument`, `SaveDocument` и `SaveDocumentAs` облегчают перенос с FBE 2.8.6. Пользуйтесь сигнатурами Next ниже. В Next `SaveDocumentAs` принимает логический флаг перезаписи, методы записи XML принимают необязательное имя Undo-операции, а `ValidateDocument` возвращает логическое значение. `SaveDocumentCopy(path)` создаёт копию без перезаписи, как в вызове с `false`.
 
-[Пример пакетной обработки](examples/batch-processing.batch.js) читает папку `D:\Пакетная обработка\Исходники`, обрабатывает книги по алфавиту и пишет копии с суффиксом `_DONE` в «Готовое». Исходники перемещаются после проверки записи и SHA-256. В массиве `userScripts` можно задать абсолютные пути к обычным скриптам без диалогов. При пустом массиве обрабатывается название через XML DOM. Для списка исходников, проверки SHA-256 и перемещения используются `ListFiles`, `GetFileHash` и `MoveFile`. Сначала запустите пример на тестовой папке. В корне пакета появится TXT-отчёт с результатом каждой книги.
+[Пример пакетной обработки](examples/batch-processing.batch.js) читает папку `D:\Пакетная обработка\Исходники`, обрабатывает книги по алфавиту и пишет копии с суффиксом `_DONE` в «Готовое». До открытия первой книги `AreSameDirectory` проверяет физическое равенство исходной, целевой и архивной папок. При рекурсивном режиме сверяются также реальные подкаталоги, а обход пропускает junction и символические ссылки. Исходники перемещаются после проверки записи и SHA-256. В `userScripts` передаются объекты `{id, arguments}` с UID или абсолютным путём и параметрами. При пустом массиве обрабатывается название через XML DOM. После неуспешного дочернего запуска контроллер закрывает изменённую книгу без сохранения. В корне пакета остаётся TXT-отчёт.
+
+### Как проверить совместимость Script Card с пакетным запуском
+
+- `unknown` — исходное состояние. Изменённый хеш, отсутствующая карточка и неподтверждённая положительная оценка возвращают это состояние.
+- `interactive` — в проверяемой ревизии требуется пользовательский ввод, например подтверждение каждой правки.
+- `safe` — для текущего SHA-256 пройдены адресные сценарии штатного завершения и ошибок без диалогов.
+- `conditional` — проверен режим с явно перечисленными в `batchArguments` скалярными значениями, например `{"renumberNotes":true}`. Дополнительные аргументы допустимы, если их обрабатывает сама проверенная ревизия.
+
+Положительная оценка требует `sourceRevision.reviewStatus:"reviewed"`, совпадающего SHA-256 и полного пустого списка внешних зависимостей. В зависимости от формата карточки хеш покрывает файл целиком либо байты за вычетом встроенного комментария карточки. В проверку включайте загрузку и запуск, отсутствие нужных данных, отказы и отмену. Вызовы могут быть скрыты в вспомогательных функциях и внешних компонентах. Для испытания откройте копию книги, вызовите `RunDocumentScriptEx(id, '{"interactive":false,"arguments":{"renumberNotes":true}}')` и проверьте `status`, `result`, `errors`, `documentChanged` и содержимое книги.
+
+MSHTML по-прежнему запускает скрипт в контексте редактора. Редактор перехватывает штатные API диалогов и доступные вызовы текущего окна MSHTML, включая `alert`, `confirm`, `prompt`, `showModalDialog`, `showModelessDialog`, `open` и `print`. При отказе редактор не подставляет ответ пользователя. Любая попытка обращения к заблокированному методу сохраняется в результате, даже если скрипт поймал исключение. Сохранение и экспорт книги, смена документа и вложенный запуск отключены в неинтерактивном дочернем скрипте. Произвольные диалоги ActiveX, отдельные окна и вызовы через сохранённые ссылки на объекты не изолируются. При статусе, отличном от `ok`, сохранение остаётся решением контроллера.
 
 В обычном .js глобальные объекты MSHTML принадлежат текущей книге. В контроллере используйте явные `window.document` и `window.external`. Методы OpenDocument, NewDocument, CloseCurrentDocument и RunDocumentScript требуют контроллера. Из обычного скрипта они возвращают false и document-controller-required.
 
@@ -4357,7 +4368,7 @@ DISPID **194** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с массивом `scripts`. Структурированный результат содержит `schemaVersion: 1`.
 
-**Особенности, ограничения и ошибки:** Доступно во всех режимах и без книги. Элемент содержит `id`, `name`, `path`, `type`, категорию (если есть), а при наличии в Script Card — `title`, `version`, `description` и `authors`. Типы `batch` и `document`. Для `.batch.js` выставляется `batchController`. Совместимость обычного скрипта с запуском без диалогов в реестре не хранится. Необязательный ключ `type` фильтрует результат; `{}` выбирает все типы.
+**Особенности, ограничения и ошибки:** Доступно во всех режимах и без книги. Элемент содержит `id`, `name`, `path`, `type`, категорию (если есть), а при наличии в Script Card — `title`, `version`, `description` и `authors`. Типы `batch` и `document`. Для `.batch.js` выставляется `batchController`. Совместимость обычного скрипта с запуском без диалогов в реестре не хранится. Необязательный ключ `type` фильтрует результат; `{}` выбирает все типы. Каждая запись содержит эффективный `batchCompatibility`. Для проверенной ревизии возвращается `batchRevision` (SHA-256), а для `conditional` — также `batchArguments`. Остальные поля каталога сохраняются.
 
 **Пример → результат**
 
@@ -4380,7 +4391,7 @@ DISPID **195** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с объектом `script` или `null` при ошибке. Структурированный результат содержит `schemaVersion: 1`.
 
-**Особенности, ограничения и ошибки:** Доступно во всех режимах и без книги. Элемент содержит `id`, `name`, `path`, `type`, категорию (если есть), а при наличии в Script Card — `title`, `version`, `description` и `authors`. Типы `batch` и `document`. Для `.batch.js` выставляется `batchController`. Совместимость обычного скрипта с запуском без диалогов в реестре не хранится. Передайте постоянный `id`, полученный от `ListScripts` или `GetCurrentScriptId`.
+**Особенности, ограничения и ошибки:** Доступно во всех режимах и без книги. Элемент содержит `id`, `name`, `path`, `type`, категорию (если есть), а при наличии в Script Card — `title`, `version`, `description` и `authors`. Типы `batch` и `document`. Для `.batch.js` выставляется `batchController`. Совместимость обычного скрипта с запуском без диалогов в реестре не хранится. Передайте постоянный `id`, полученный от `ListScripts` или `GetCurrentScriptId`. Поле `script` содержит `batchCompatibility`. Для проверенной ревизии возвращается `batchRevision` (SHA-256), а для `conditional` — также `batchArguments`.
 
 **Пример → результат**
 
@@ -4564,7 +4575,7 @@ DISPID **203** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с `status`, `durationMs`, `documentChanged` (`null`, если сравнение недоступно), `errors` и `result`. Структурированный результат содержит `schemaVersion: 1`.
 
-**Особенности, ограничения и ошибки:** Вызов из контроллера или его расширенного дочернего скрипта. Первый аргумент — ID каталога или абсолютный путь к обычному .js. `arguments` — объект, `interactive` — boolean (по умолчанию `true`). Статусы — `ok`, `error`, `cancelled`, `needs-interaction`. Для `interactive:false` текущий хост возвращает `needs-interaction` до запуска. В «Коде» запуск недоступен.
+**Особенности, ограничения и ошибки:** Первый аргумент — ID каталога или абсолютный путь к обычному `.js`. `arguments` — объект, `interactive` по умолчанию `true`. Интерактивный вызов доступен контроллеру и его расширенным дочерним скриптам. Для `interactive:false` запускается текущая проверенная ревизия с `batchCompatibility:safe` либо `conditional` при наличии всех объявленных скалярных аргументов с указанными значениями. `interactive`, `unknown` и отсутствие нужных аргументов дают `needs-interaction` до старта. Перехваченный диалог даёт тот же статус после старта. Проверяйте `documentChanged` и сохраняйте книгу только после `ok`. `cancelled` означает отмену, `error` — ошибку скрипта. В режиме «Код» запуск недоступен. Контракт проверки ревизий описан в разделе пакетной обработки.
 
 **Пример → результат**
 
@@ -4681,7 +4692,7 @@ DISPID **208** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `metadata`.
 
-**Особенности, ограничения и ошибки:** Включает название, язык, язык оригинала, ключевые слова, текст аннотации, ISBN, издателя, год, версию, ID и массивы авторов, жанров и серий. Отсутствующие скалярные поля равны `null`. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+**Особенности, ограничения и ошибки:** `metadata` включает прежние поля `annotation` (текст) и `series` (плоский список). `annotationXml` содержит самостоятельный элемент FB2 `<annotation>` или `null`. `seriesTree` содержит корневые серии с `source` (`title-info` или `publish-info`), `name`, `number`, необязательными `language` (`xml:lang`) и вложенными `children`. Доступно в «Теле», «Описании» и «Коде».
 
 **Пример → результат**
 
@@ -4842,7 +4853,7 @@ DISPID **215** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `notes`.
 
-**Особенности, ограничения и ошибки:** `scope`: `all` по умолчанию, `notes` или `comments`. Выбирает тела с соответствующими именами. Поля совпадают с `GetDocumentOutline()`. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+**Особенности, ограничения и ошибки:** `scope` принимает `all` (по умолчанию), `notes` или `comments`. Старые поля `id`, `title`, `body`, `path` сохраняются. Новые поля `type`, `referenceCount` и `unreferenced` есть всегда. `includeText` включает `text`, `includeReferences` — массив `references` с расположением и адресом ссылок. Оба флага по умолчанию `false`. Только однозначные ссылки входят в счётчик. `diagnostics` по всей книге сообщает о пропущенных, неоднозначных или неверных целях ссылок. Доступно в «Теле», «Описании» и «Коде» без изменения книги.
 
 **Пример → результат**
 
@@ -5028,7 +5039,7 @@ DISPID **223** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с `schemaVersion:1`.
 
-**Особенности, ограничения и ошибки:** Режим «Тело». Ключи `regex`, `caseSensitive` и `wholeWord` по умолчанию равны `false`. Синтаксис регулярных выражений — PCRE2 редактора. `scope`: `document` (по умолчанию), `section`, `selection`. `direction`: `forward` (по умолчанию) или `backward`. `maxResults` от 1 до 10000. Для оценки передайте `dryRun:true`. Ответ содержит `count`, `matched`, `replaced` и `dryRun`. Изменения образуют одну операцию Undo. Замена через границу абзаца может быть отклонена. При ошибке читайте `GetLastScriptingError()`.
+**Особенности, ограничения и ошибки:** Режим «Тело». Доступны `regex` (PCRE2), `caseSensitive`, `wholeWord`, `scope` (`document`, `section`, `selection`), `direction` (`forward`, `backward`) и `maxResults` (1–10000). `dryRun:true` проверяет тот же набор совпадений, что рабочий вызов. `count` — объём поиска, `matched` — совпадения, выбранные для замены, `replaceable` и `skipped` — результат проверки выбранных совпадений. `canApply` относится ко всей выбранной операции. `diagnostics` различает границы абзацев, ошибки regex и групп, недоступное форматирование, пустую замену нулевой длины и ограничение `maxResults`. Предпросмотр сохраняет выделение, документ и историю. Рабочий вызов при ошибке предварительной проверки отклоняется целиком. Изменения образуют одну операцию Undo.
 
 **Пример → результат**
 
@@ -5051,7 +5062,7 @@ DISPID **224** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с `schemaVersion:1`.
 
-**Особенности, ограничения и ошибки:** Режим «Тело». Ключи `regex`, `caseSensitive` и `wholeWord` по умолчанию равны `false`. Синтаксис регулярных выражений — PCRE2 редактора. `scope`: `document` (по умолчанию), `section`, `selection`. `direction`: `forward` (по умолчанию) или `backward`. `maxResults` от 1 до 10000. Для оценки передайте `dryRun:true`. Ответ содержит `count`, `matched`, `replaced` и `dryRun`. Изменения образуют одну операцию Undo. Замена через границу абзаца может быть отклонена. Без `maxResults` обрабатываются все совпадения. При ошибке читайте `GetLastScriptingError()`.
+**Особенности, ограничения и ошибки:** Режим «Тело». Доступны `regex` (PCRE2), `caseSensitive`, `wholeWord`, `scope` (`document`, `section`, `selection`), `direction` (`forward`, `backward`) и `maxResults` (1–10000). `dryRun:true` проверяет тот же набор совпадений, что рабочий вызов. `count` — объём поиска, `matched` — совпадения, выбранные для замены, `replaceable` и `skipped` — результат проверки выбранных совпадений. `canApply` относится ко всей выбранной операции. `diagnostics` различает границы абзацев, ошибки regex и групп, недоступное форматирование, пустую замену нулевой длины и ограничение `maxResults`. Предпросмотр сохраняет выделение, документ и историю. Рабочий вызов при ошибке предварительной проверки отклоняется целиком. Изменения образуют одну операцию Undo.
 
 **Пример → результат**
 
@@ -5166,7 +5177,7 @@ DISPID **229** · API 1.6.0.
 
 **Возвращаемое значение:** `true` после выполнения.
 
-**Особенности, ограничения и ошибки:** Схема соответствует `GetBookMetadata().metadata`. `null` удаляет необязательные скалярные поля. Аннотация — текст с переносами строк. Массивы `authors`, `genres`, `series` заменяют поля целиком; жанр можно задать строкой. Поля вне запроса сохраняются. Доступно в «Теле», «Описании» и «Коде». Перед применением XML проверяется штатным валидатором. Изменение добавляется одной операцией Undo. При ошибке читайте `GetLastScriptingError()`.
+**Особенности, ограничения и ошибки:** Схема соответствует `GetBookMetadata().metadata`. `annotationXml` имеет приоритет над `annotation`, а `seriesTree` — над `series`. Укажите только `annotation` для записи обычного текста с переносами строк. `null` удаляет необязательные скалярные поля и аннотацию. Дерево и плоский список серий заменяют обе области серий, включая `publish-info`. При частичном обновлении остальные поля сохраняются. Обратная запись исходных данных сохраняет dirty-state и историю. Фактическое изменение валидируется как FB2 и создаёт одну операцию Undo. Доступно в «Теле», «Описании» и «Коде».
 
 **Пример → результат**
 
@@ -5557,7 +5568,7 @@ DISPID **246** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с `schemaVersion:1`.
 
-**Особенности, ограничения и ошибки:** Показывает общий контекст и заменённый блок. Удалённые строки отмечаются минусом, добавленные — плюсом. Допустим ключ `title`. Книга остаётся без изменений. Доступно во всех режимах и без книги. Требуется интерактивный сеанс. При ошибке читайте `GetLastScriptingError()`.
+**Особенности, ограничения и ошибки:** Сравнивает строки, отмечает добавления и удаления цветом и знаками `+` и `−`. Параметры `title` и `collapseUnchanged` задают заголовок и начальное состояние сворачивания. Отчёт можно копировать и сохранять в TXT. Результат закрытия содержит `added`, `removed`, `unchanged`, `simplified` и `truncated`. Лимит каждого текста — 262 144 кодовых единицы UTF‑16. При превышении лимита вычислений показывается помеченное упрощённое сравнение. Полный текст отчёта ограничен 921 600 кодовыми единицами для строк сравнения. Усечение помечается в отчёте. Доступно в интерактивном сеансе, книга остаётся без изменений.
 
 **Пример → результат**
 
@@ -10251,7 +10262,18 @@ The lifecycle modes are `abort` (default), `save`, `discard` and `prompt`. With 
 
 The XML and validation names, plus `SaveDocument` and `SaveDocumentAs`, match names from FBE 2.8.6. Use the Next signatures below. In Next, `SaveDocumentAs` takes a Boolean overwrite flag, XML setters accept an optional Undo label, and `ValidateDocument` returns a Boolean. `SaveDocumentCopy(path)` protects existing files, just like passing `false`.
 
-The [batch-processing example](examples/batch-processing.batch.js) processes a fixed alphabetical list of books, validates FB2, writes `_DONE` copies, checks SHA-256 with `GetFileHash`, moves the original files and writes a TXT report. The optional `userScripts` array takes absolute paths to ordinary scripts suitable for unattended execution. Start with test copies.
+The [batch-processing example](examples/batch-processing.batch.js) validates FB2, writes `_DONE` copies, verifies SHA-256, moves the originals and writes a TXT report. Before opening a book it uses `AreSameDirectory` to check physical identities of the input, output and archive directories. Recursive mode also checks the actual subdirectories it can visit and skips junctions and symbolic links. The optional `userScripts` array takes `{id, arguments}` objects with a catalog UID or an absolute path. After an unsuccessful child run the controller closes the book without saving.
+
+### Checking Script Card batch compatibility
+
+- `unknown` is the default for missing, changed, or unverified revisions.
+- `interactive` identifies a revision that requires user input.
+- `safe` identifies a current SHA-256 revision tested for unattended completion and failure paths.
+- `conditional` requires the scalar values listed in `batchArguments`, such as `{"renumberNotes":true}`.
+
+Positive compatibility requires `sourceRevision.reviewStatus:"reviewed"`, a matching SHA-256 digest, and a complete, empty external dependency list. A digest covers either the raw file or its bytes excluding the embedded card comment, according to the card format. Review the load and execution paths, missing input, errors and cancellation. Test on a copy by calling `RunDocumentScriptEx(id, '{"interactive":false,"arguments":{"renumberNotes":true}}')`, then check `status`, `result`, `errors`, `documentChanged`, and the contents of the book.
+
+Scripts execute in the MSHTML editor context. FBE intercepts its dialog APIs and available calls in the current MSHTML window, including `alert`, `confirm`, `prompt`, `showModalDialog`, `showModelessDialog`, `open`, and `print`. FBE records blocked calls even if a script catches the exception. An unattended child is prohibited from saving or exporting the book, changing the active document, or launching another child. Isolation does not extend to arbitrary ActiveX dialogs, other windows, or retained object references. The controller decides what to do with the document after any non-`ok` result.
 
 An ordinary .js script uses the current book’s MSHTML globals. In a controller, access `window.document` and `window.external` explicitly. OpenDocument, NewDocument, CloseCurrentDocument and RunDocumentScript require a controller. In an ordinary script they return false and document-controller-required.
 
@@ -10884,7 +10906,7 @@ DISPID **194** · FBE Next API 1.6.0.
 
 **Return value:** JSON with a `scripts` array. The structured result has `schemaVersion: 1`.
 
-**Behavior, limitations and errors:** Available in every view and without a book. Each item has `id`, `name`, `path`, `type`, a category if present, plus `title`, `version`, `description` and `authors` when supplied by its Script Card. Types are `batch` and `document`. A `.batch.js` item has `batchController`. The registry does not track unattended compatibility for ordinary scripts. The optional `type` key filters results. An empty object selects all types.
+**Behavior, limitations and errors:** Available in every view and without a book. Each item has `id`, `name`, `path`, `type`, a category if present, plus `title`, `version`, `description` and `authors` when supplied by its Script Card. Types are `batch` and `document`. A `.batch.js` item has `batchController`. The registry does not track unattended compatibility for ordinary scripts. The optional `type` key filters results. An empty object selects all types. Each entry includes the effective `batchCompatibility`. A verified revision includes `batchRevision` (SHA-256), and a `conditional` entry also includes `batchArguments`. Existing catalog fields are retained.
 
 **Example and result**
 
@@ -10907,7 +10929,7 @@ DISPID **195** · FBE Next API 1.6.0.
 
 **Return value:** JSON with a `script` object, or `null` on error. The structured result has `schemaVersion: 1`.
 
-**Behavior, limitations and errors:** Available in every view and without a book. Each item has `id`, `name`, `path`, `type`, a category if present, plus `title`, `version`, `description` and `authors` when supplied by its Script Card. Types are `batch` and `document`. A `.batch.js` item has `batchController`. The registry does not track unattended compatibility for ordinary scripts. Supply a persistent `id` from `ListScripts` or `GetCurrentScriptId`.
+**Behavior, limitations and errors:** Available in every view and without a book. Each item has `id`, `name`, `path`, `type`, a category if present, plus `title`, `version`, `description` and `authors` when supplied by its Script Card. Types are `batch` and `document`. A `.batch.js` item has `batchController`. The registry does not track unattended compatibility for ordinary scripts. Supply a persistent `id` from `ListScripts` or `GetCurrentScriptId`. The `script` object includes `batchCompatibility`. A verified revision includes `batchRevision` (SHA-256), and a `conditional` entry also includes `batchArguments`.
 
 **Example and result**
 
@@ -11091,7 +11113,7 @@ DISPID **203** · FBE Next API 1.6.0.
 
 **Return value:** JSON with `status`, `durationMs`, `documentChanged` (`null` when comparison is unavailable), `errors` and `result`. The structured result has `schemaVersion: 1`.
 
-**Behavior, limitations and errors:** Call from a controller or its extended child script. Supply a catalog ID or an absolute path to an ordinary .js file. `arguments` is an object and `interactive` is a boolean (default `true`). Statuses are `ok`, `error`, `cancelled` and `needs-interaction`. For `interactive:false` the current host returns `needs-interaction` before execution. Running from the source view is unavailable.
+**Behavior, limitations and errors:** Supply a catalog ID or an absolute path to a regular `.js` file. `arguments` is an object and `interactive` defaults to `true`. Interactive calls are available to the controller and its extended child scripts. With `interactive:false`, the verified current revision runs when `batchCompatibility` is `safe`, or when it is `conditional` and the required scalar arguments match. `interactive`, `unknown`, and missing required arguments give `needs-interaction` before the script starts. An intercepted dialog gives the same status after startup. Check `documentChanged` and save only after `ok`. `cancelled` indicates cancellation and `error` indicates script failure. Source view is unavailable for execution. See the batch processing section for the revision policy.
 
 **Example and result**
 
@@ -11208,7 +11230,7 @@ DISPID **208** · FBE Next API 1.6.0.
 
 **Return value:** JSON with `schemaVersion:1`. The result field is `metadata`.
 
-**Behavior, limitations and errors:** Includes title, language, source language, keywords, annotation text, ISBN, publisher, year, version, ID and arrays of authors, genres and series. Absent scalar fields are `null`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+**Behavior, limitations and errors:** `metadata` includes the existing `annotation` (text) and `series` (flattened list). `annotationXml` contains a standalone FB2 `<annotation>` element or `null`. `seriesTree` contains top-level series with `source` (`title-info` or `publish-info`), `name`, `number`, optional `language` (`xml:lang`), and nested `children`. Available in Body, Description, and Source.
 
 **Example and result**
 
@@ -11369,7 +11391,7 @@ DISPID **215** · FBE Next API 1.6.0.
 
 **Return value:** JSON with `schemaVersion:1`. The result field is `notes`.
 
-**Behavior, limitations and errors:** `scope` accepts `all` (default), `notes` or `comments` and selects bodies by those names. Entry fields are shared with `GetDocumentOutline()`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+**Behavior, limitations and errors:** `scope` accepts `all` (default), `notes`, or `comments`. Existing `id`, `title`, `body`, and `path` fields remain. New `type`, `referenceCount`, and `unreferenced` fields are always present. Set `includeText` for `text` and `includeReferences` for `references` with paths and link targets. Both flags default to `false`. Only unambiguous links contribute to the count. Book-wide `diagnostics` reports missing, ambiguous, and invalid link targets. Available in Body, Description, and Source without changing the book.
 
 **Example and result**
 
@@ -11555,7 +11577,7 @@ DISPID **223** · FBE Next API 1.6.0.
 
 **Return value:** JSON with `schemaVersion:1`.
 
-**Behavior, limitations and errors:** Design view. Boolean flags `regex`, `caseSensitive` and `wholeWord` default to false. Regex uses the editor’s PCRE2 engine. `scope` accepts `document` (default), `section` or `selection`. `direction` accepts `forward` (default) or `backward`. `maxResults` accepts 1 through 10000. Set `dryRun:true` to estimate changes. The result has `count`, `matched`, `replaced` and `dryRun`. Changes form one Undo operation. Replacements across paragraph boundaries can be rejected. See `GetLastScriptingError()` on failure.
+**Behavior, limitations and errors:** Requires Body view. Options include `regex` (PCRE2), `caseSensitive`, `wholeWord`, `scope` (`document`, `section`, `selection`), `direction` (`forward`, `backward`), and `maxResults` (1–10000). `dryRun:true` checks the same set of matches as an actual call. `count` is the full match count, `matched` is the number chosen for replacement, and `replaceable` and `skipped` describe that chosen set. `canApply` covers the entire chosen operation. `diagnostics` distinguishes paragraph boundaries, regex and capture errors, unavailable formatting, zero-length no-ops, and the `maxResults` limit. A dry run preserves selection, content, and history. A preflight failure rejects the entire actual call; successful changes form one undo unit.
 
 **Example and result**
 
@@ -11578,7 +11600,7 @@ DISPID **224** · FBE Next API 1.6.0.
 
 **Return value:** JSON with `schemaVersion:1`.
 
-**Behavior, limitations and errors:** Design view. Boolean flags `regex`, `caseSensitive` and `wholeWord` default to false. Regex uses the editor’s PCRE2 engine. `scope` accepts `document` (default), `section` or `selection`. `direction` accepts `forward` (default) or `backward`. `maxResults` accepts 1 through 10000. Set `dryRun:true` to estimate changes. The result has `count`, `matched`, `replaced` and `dryRun`. Changes form one Undo operation. Replacements across paragraph boundaries can be rejected. With no `maxResults`, all matches are processed. See `GetLastScriptingError()` on failure.
+**Behavior, limitations and errors:** Requires Body view. Options include `regex` (PCRE2), `caseSensitive`, `wholeWord`, `scope` (`document`, `section`, `selection`), `direction` (`forward`, `backward`), and `maxResults` (1–10000). `dryRun:true` checks the same set of matches as an actual call. `count` is the full match count, `matched` is the number chosen for replacement, and `replaceable` and `skipped` describe that chosen set. `canApply` covers the entire chosen operation. `diagnostics` distinguishes paragraph boundaries, regex and capture errors, unavailable formatting, zero-length no-ops, and the `maxResults` limit. A dry run preserves selection, content, and history. A preflight failure rejects the entire actual call; successful changes form one undo unit.
 
 **Example and result**
 
@@ -11693,7 +11715,7 @@ DISPID **229** · FBE Next API 1.6.0.
 
 **Return value:** `true` after completion.
 
-**Behavior, limitations and errors:** Uses the `GetBookMetadata().metadata` shape. `null` removes an optional scalar field. Annotation is plain text with line breaks. Arrays `authors`, `genres` and `series` replace their fields. A genre can be a string. Fields omitted from the request are retained. Available in design, description and source views. The built-in validator checks XML before applying changes. A change adds one Undo operation. See `GetLastScriptingError()` on failure.
+**Behavior, limitations and errors:** Use the schema of `GetBookMetadata().metadata`. `annotationXml` takes precedence over `annotation`, and `seriesTree` over `series`. Supply only `annotation` to write plain text with line breaks. `null` removes optional scalars or the annotation. Either series input replaces series for both metadata sections, including `publish-info`. A partial update preserves other fields. Writing back the original data preserves the dirty state and history. Actual edits are validated as FB2 and create one undo unit. Available in Body, Description, and Source.
 
 **Example and result**
 
@@ -12084,7 +12106,7 @@ DISPID **246** · FBE Next API 1.6.0.
 
 **Return value:** JSON with `schemaVersion:1`.
 
-**Behavior, limitations and errors:** Shows surrounding common lines and the changed block. Removed lines use a minus prefix and additions a plus prefix. Optional key `title`. The open book stays unchanged. Available in all views and without a book. Requires an interactive session. See `GetLastScriptingError()` on failure.
+**Behavior, limitations and errors:** Compares lines and marks additions and removals with colors and `+` or `−`. Use `title` and `collapseUnchanged` to choose the caption and initial folding state. You can copy the report and save it as TXT. The close result includes `added`, `removed`, `unchanged`, `simplified`, and `truncated`. Each input is limited to 262,144 UTF‑16 code units. The dialog labels a simplified comparison when the computation budget is exceeded. The full report has a budget of 921,600 UTF‑16 code units for comparison lines and indicates truncation. Requires an interactive session and leaves the book unchanged.
 
 **Example and result**
 
@@ -13177,67 +13199,67 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Повертає кодування збереження.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Установлює кодування збереження.
 - [`RunDocumentScript`](#api-rundocumentscript) — Запускає звичайний скрипт для поточної книги.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Повертає список файлів.
+- [`ListDirectories`](#api-listdirectories) — Повертає список каталогів.
+- [`CopyFile`](#api-copyfile) — Копіює файл.
+- [`MoveFile`](#api-movefile) — Переміщує або перейменовує файл.
+- [`GetFileInfo`](#api-getfileinfo) — Читає відомості про файл.
+- [`GetFileHash`](#api-getfilehash) — Обчислює контрольну суму вмісту файлу.
+- [`AreSameFile`](#api-aresamefile) — Перевіряє, чи два шляхи вказують на той самий файл.
+- [`AreSameDirectory`](#api-aresamedirectory) — Перевіряє, чи два шляхи вказують на той самий каталог.
+- [`ListScripts`](#api-listscripts) — Повертає список зареєстрованих сценаріїв і відомості про пакетну сумісність.
+- [`GetScriptInfo`](#api-getscriptinfo) — Читає відомості про сценарій і перевірену ревізію для пакетного запуску.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Змінює режим відображення редактора.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Читає стан поточної книги.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Читає розташування поточної книги.
+- [`CanUndo`](#api-canundo) — Перевіряє, чи можна скасувати дію.
+- [`CanRedo`](#api-canredo) — Перевіряє, чи можна повторити скасовану дію.
+- [`Undo`](#api-undo) — Скасовує дію в редакторі.
+- [`Redo`](#api-redo) — Повторює скасовану дію в редакторі.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Запускає сценарій документа з аргументами й перевіряє умови запуску без діалогів.
+- [`IsBatchMode`](#api-isbatchmode) — Перевіряє, чи сценарій виконується в пакетному контексті.
+- [`GetScriptArguments`](#api-getscriptarguments) — Читає аргументи поточного запуску.
+- [`SetScriptResult`](#api-setscriptresult) — Передає результат сценарію, який викликав поточний запуск.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Підраховує слова, символи, абзаци, глави, розділи, зображення, примітки, коментарі, посилання та вкладення.
+- [`GetBookMetadata`](#api-getbookmetadata) — Читає метадані книги, зокрема вкладені серії та XML анотації.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Аналізує файл FB2 або FBD без відкриття в редакторі.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Повертає розділи в порядку появи в документі.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Повертає посилання й адреси зображень.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Знаходить пошкоджені посилання.
+- [`FindDuplicateIds`](#api-findduplicateids) — Знаходить повторювані ідентифікатори.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Знаходить вкладення без внутрішніх посилань.
+- [`GetNotes`](#api-getnotes) — Повертає примітки й коментарі, кількість посилань і дані про помилки.
+- [`ListBinaries`](#api-listbinaries) — Повертає список двійкових вкладень.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Знаходить місця використання вкладення.
+- [`GetBinaryHash`](#api-getbinaryhash) — Обчислює SHA-256 вкладення.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Групує вкладення з однаковим двійковим вмістом.
+- [`GetCoverImage`](#api-getcoverimage) — Повертає всі зображення, призначені обкладинками.
+- [`FindText`](#api-findtext) — Виділяє найближчий збіг.
+- [`FindAllText`](#api-findalltext) — Повертає текст знайдених збігів.
+- [`ReplaceText`](#api-replacetext) — Замінює найближчий збіг або попередньо перевіряє заміну.
+- [`ReplaceAllText`](#api-replacealltext) — Замінює збіги в заданій області або оцінює допустимість усієї операції.
+- [`CountMatches`](#api-countmatches) — Підраховує збіги.
+- [`GoToElement`](#api-gotoelement) — Переходить до елемента FB2 за ідентифікатором.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Переміщує курсор до заданої позиції в XML.
+- [`SelectElement`](#api-selectelement) — Виділяє текст елемента DOM.
+- [`SetBookMetadata`](#api-setbookmetadata) — Оновлює задані метадані зі збереженням вкладених серій і XML анотації.
+- [`RenameElementId`](#api-renameelementid) — Змінює унікальний ідентифікатор та оновлює внутрішні посилання.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Добирає невикористаний ідентифікатор XML.
+- [`RenumberNotes`](#api-renumbernotes) — Перенумеровує числові позначки приміток або коментарів.
+- [`GetImportFormats`](#api-getimportformats) — Показує доступні формати імпорту.
+- [`GetExportFormats`](#api-getexportformats) — Показує доступні формати експорту.
+- [`ImportDocument`](#api-importdocument) — Імпортує книгу в редактор.
+- [`ExportDocument`](#api-exportdocument) — Експортує знімок поточної книги.
+- [`ConvertFile`](#api-convertfile) — Перетворює файл без відкриття в редакторі.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Знаходить або видаляє порожні розділи.
+- [`MergeSections`](#api-mergesections) — Об’єднує сусідні розділи зі спільним батьківським елементом.
+- [`RenameBinary`](#api-renamebinary) — Перейменовує вкладення та оновлює посилання на нього.
+- [`SetCoverImage`](#api-setcoverimage) — Призначає зображення обкладинкою.
+- [`RemoveCoverImage`](#api-removecoverimage) — Скасовує призначення зображень обкладинками.
+- [`ShowForm`](#api-showform) — Показує форму та повертає введені значення.
+- [`ShowTable`](#api-showtable) — Показує табличний звіт із сортуванням.
+- [`ShowTextReport`](#api-showtextreport) — Показує текстовий звіт із пошуком.
+- [`ShowPreview`](#api-showpreview) — Показує построкові зміни зі статистикою та згортанням незмінених рядків.
 
 <!-- scripting-api-de-DE -->
 
@@ -13414,67 +13436,67 @@ Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. D
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Gibt die Kodierung für das Speichern zurück.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Legt die Kodierung für das Speichern fest.
 - [`RunDocumentScript`](#api-rundocumentscript) — Führt ein reguläres Skript für das aktuelle Buch aus.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Listet Dateien auf.
+- [`ListDirectories`](#api-listdirectories) — Listet Verzeichnisse auf.
+- [`CopyFile`](#api-copyfile) — Kopiert eine Datei.
+- [`MoveFile`](#api-movefile) — Verschiebt eine Datei oder benennt sie um.
+- [`GetFileInfo`](#api-getfileinfo) — Liest Informationen zu einer Datei.
+- [`GetFileHash`](#api-getfilehash) — Berechnet die Prüfsumme des Dateiinhalts.
+- [`AreSameFile`](#api-aresamefile) — Prüft, ob zwei Pfade auf dieselbe physische Datei zeigen.
+- [`AreSameDirectory`](#api-aresamedirectory) — Prüft, ob zwei Pfade auf dasselbe physische Verzeichnis zeigen.
+- [`ListScripts`](#api-listscripts) — Listet registrierte Skripte und ihre Eignung für die Stapelverarbeitung auf.
+- [`GetScriptInfo`](#api-getscriptinfo) — Liest Informationen zu einem Skript und seine geprüfte Revision für die Stapelverarbeitung.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Wechselt die Editoransicht.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Liest den Zustand des aktuellen Buchs.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Liest den Speicherort des aktuellen Buchs.
+- [`CanUndo`](#api-canundo) — Prüft, ob eine Aktion rückgängig gemacht werden kann.
+- [`CanRedo`](#api-canredo) — Prüft, ob eine rückgängig gemachte Aktion wiederholt werden kann.
+- [`Undo`](#api-undo) — Macht eine Aktion im Editor rückgängig.
+- [`Redo`](#api-redo) — Wiederholt eine rückgängig gemachte Aktion.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Führt ein Dokumentskript mit Argumenten aus und prüft die Voraussetzungen für einen Start ohne Dialoge.
+- [`IsBatchMode`](#api-isbatchmode) — Prüft, ob ein Skript im Kontext der Stapelverarbeitung läuft.
+- [`GetScriptArguments`](#api-getscriptarguments) — Liest die Argumente des aktuellen Aufrufs.
+- [`SetScriptResult`](#api-setscriptresult) — Gibt ein Ergebnis an das aufrufende Skript zurück.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Zählt Wörter, Zeichen, Absätze, Kapitel, Abschnitte, Bilder, Anmerkungen, Kommentare, Verweise und Anhänge.
+- [`GetBookMetadata`](#api-getbookmetadata) — Liest die Metadaten des Buchs einschließlich verschachtelter Reihen und der Anmerkung als XML.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Analysiert eine FB2- oder FBD-Datei, ohne sie im Editor zu öffnen.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Listet Abschnitte in Dokumentreihenfolge auf.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Listet Verweise und Bildreferenzen auf.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Findet fehlerhafte Verweise.
+- [`FindDuplicateIds`](#api-findduplicateids) — Findet doppelte Kennungen.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Findet Anhänge, auf die im Dokument nicht verwiesen wird.
+- [`GetNotes`](#api-getnotes) — Gibt Anmerkungen und Kommentare, die Anzahl der Verweise und Diagnosen zurück.
+- [`ListBinaries`](#api-listbinaries) — Listet binäre Anhänge auf.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Findet die Stellen, an denen ein Anhang verwendet wird.
+- [`GetBinaryHash`](#api-getbinaryhash) — Berechnet den SHA-256-Wert eines Anhangs.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Gruppiert Anhänge mit identischem Binärinhalt.
+- [`GetCoverImage`](#api-getcoverimage) — Listet die als Buchumschläge zugewiesenen Bilder auf.
+- [`FindText`](#api-findtext) — Markiert den nächstgelegenen Treffer.
+- [`FindAllText`](#api-findalltext) — Gibt den Text der Treffer zurück.
+- [`ReplaceText`](#api-replacetext) — Ersetzt den nächstgelegenen Treffer oder prüft die Ersetzung vorab.
+- [`ReplaceAllText`](#api-replacealltext) — Ersetzt Treffer im angegebenen Bereich oder prüft, ob der gesamte Vorgang möglich ist.
+- [`CountMatches`](#api-countmatches) — Zählt Treffer.
+- [`GoToElement`](#api-gotoelement) — Springt anhand der Kennung zu einem FB2-Element.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Setzt die Einfügemarke an eine Position im XML.
+- [`SelectElement`](#api-selectelement) — Markiert den Text eines DOM-Elements.
+- [`SetBookMetadata`](#api-setbookmetadata) — Aktualisiert angegebene Metadaten und erhält verschachtelte Reihen und die XML-Anmerkung.
+- [`RenameElementId`](#api-renameelementid) — Ändert eine eindeutige Kennung und aktualisiert interne Verweise.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Ermittelt eine unbenutzte XML-Kennung.
+- [`RenumberNotes`](#api-renumbernotes) — Nummeriert die numerischen Markierungen von Anmerkungen oder Kommentaren neu.
+- [`GetImportFormats`](#api-getimportformats) — Listet verfügbare Importformate auf.
+- [`GetExportFormats`](#api-getexportformats) — Listet verfügbare Exportformate auf.
+- [`ImportDocument`](#api-importdocument) — Importiert ein Buch in den Editor.
+- [`ExportDocument`](#api-exportdocument) — Exportiert eine Momentaufnahme des aktuellen Buchs.
+- [`ConvertFile`](#api-convertfile) — Konvertiert eine Datei, ohne sie im Editor zu öffnen.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Prüft auf leere Abschnitte oder entfernt sie.
+- [`MergeSections`](#api-mergesections) — Fügt benachbarte Abschnitte mit demselben übergeordneten Element zusammen.
+- [`RenameBinary`](#api-renamebinary) — Benennt einen Anhang um und aktualisiert seine Verweise.
+- [`SetCoverImage`](#api-setcoverimage) — Weist ein Bild als Buchumschlag zu.
+- [`RemoveCoverImage`](#api-removecoverimage) — Entfernt die Zuweisung eines Bildes als Buchumschlag.
+- [`ShowForm`](#api-showform) — Zeigt ein Formular und gibt die eingegebenen Werte zurück.
+- [`ShowTable`](#api-showtable) — Zeigt einen Bericht als sortierbare Tabelle an.
+- [`ShowTextReport`](#api-showtextreport) — Zeigt einen durchsuchbaren Textbericht an.
+- [`ShowPreview`](#api-showpreview) — Vergleicht Zeilen, zeigt die Änderungsstatistik an und kann unveränderte Blöcke einklappen.
 
 <!-- scripting-api-fr-FR -->
 
@@ -13651,67 +13673,67 @@ Les fichiers texte acceptent `utf-8`, `utf-8-bom`, `utf-16le` et `windows-1251`.
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Renvoie l’encodage d’enregistrement.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Définit l’encodage d’enregistrement.
 - [`RunDocumentScript`](#api-rundocumentscript) — Exécute un script ordinaire sur le livre courant.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Liste les fichiers.
+- [`ListDirectories`](#api-listdirectories) — Liste les dossiers.
+- [`CopyFile`](#api-copyfile) — Copie un fichier.
+- [`MoveFile`](#api-movefile) — Déplace ou renomme un fichier.
+- [`GetFileInfo`](#api-getfileinfo) — Lit les informations sur un fichier.
+- [`GetFileHash`](#api-getfilehash) — Calcule l’empreinte du contenu d’un fichier.
+- [`AreSameFile`](#api-aresamefile) — Vérifie si deux chemins désignent le même fichier physique.
+- [`AreSameDirectory`](#api-aresamedirectory) — Vérifie si deux chemins désignent le même dossier physique.
+- [`ListScripts`](#api-listscripts) — Liste les scripts enregistrés et leur compatibilité avec le traitement par lots.
+- [`GetScriptInfo`](#api-getscriptinfo) — Lit les informations d’un script et sa révision vérifiée pour le traitement par lots.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Change le mode d’affichage de l’éditeur.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Lit l’état du livre courant.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Lit l’emplacement du livre courant.
+- [`CanUndo`](#api-canundo) — Vérifie si une action peut être annulée.
+- [`CanRedo`](#api-canredo) — Vérifie si une action annulée peut être rétablie.
+- [`Undo`](#api-undo) — Annule une action dans l’éditeur.
+- [`Redo`](#api-redo) — Rétablit une action annulée dans l’éditeur.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Exécute un script de document avec des arguments et vérifie les conditions d’exécution sans dialogue.
+- [`IsBatchMode`](#api-isbatchmode) — Vérifie si le contexte d’exécution est celui d’un traitement par lots.
+- [`GetScriptArguments`](#api-getscriptarguments) — Lit les arguments de l’exécution en cours.
+- [`SetScriptResult`](#api-setscriptresult) — Renvoie un résultat au script appelant.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Compte les mots, caractères, paragraphes, chapitres, sections, images, notes, commentaires, liens et éléments joints.
+- [`GetBookMetadata`](#api-getbookmetadata) — Lit les métadonnées du livre, y compris les séries imbriquées et le XML de l’annotation.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Analyse un fichier FB2 ou FBD sans l’ouvrir dans l’éditeur.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Liste les sections dans l’ordre du document.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Liste les liens et les références aux images.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Repère les liens rompus.
+- [`FindDuplicateIds`](#api-findduplicateids) — Repère les identifiants en double.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Repère les éléments joints dépourvus de références internes.
+- [`GetNotes`](#api-getnotes) — Renvoie les notes et commentaires, le nombre de références et les diagnostics.
+- [`ListBinaries`](#api-listbinaries) — Liste les pièces jointes binaires.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Repère les endroits où une pièce jointe est utilisée.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calcule le SHA-256 d’une pièce jointe.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Regroupe les pièces jointes dont les octets sont identiques.
+- [`GetCoverImage`](#api-getcoverimage) — Liste les images désignées comme couvertures.
+- [`FindText`](#api-findtext) — Sélectionne la correspondance la plus proche.
+- [`FindAllText`](#api-findalltext) — Renvoie le texte des correspondances.
+- [`ReplaceText`](#api-replacetext) — Remplace la correspondance la plus proche ou vérifie le remplacement au préalable.
+- [`ReplaceAllText`](#api-replacealltext) — Remplace les correspondances dans la zone demandée ou vérifie la faisabilité de l’opération entière.
+- [`CountMatches`](#api-countmatches) — Compte les correspondances.
+- [`GoToElement`](#api-gotoelement) — Accède à un élément FB2 par son identifiant.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Place le curseur à une position dans le XML.
+- [`SelectElement`](#api-selectelement) — Sélectionne le texte d’un élément du DOM.
+- [`SetBookMetadata`](#api-setbookmetadata) — Met à jour les champs fournis en conservant les séries imbriquées et le XML de l’annotation.
+- [`RenameElementId`](#api-renameelementid) — Renomme un identifiant unique et met à jour les références internes.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Trouve un identifiant XML inutilisé.
+- [`RenumberNotes`](#api-renumbernotes) — Renumérote les repères numériques des notes ou des commentaires.
+- [`GetImportFormats`](#api-getimportformats) — Liste les formats d’importation disponibles.
+- [`GetExportFormats`](#api-getexportformats) — Liste les formats d’exportation disponibles.
+- [`ImportDocument`](#api-importdocument) — Importe un livre dans l’éditeur.
+- [`ExportDocument`](#api-exportdocument) — Exporte un instantané du livre courant.
+- [`ConvertFile`](#api-convertfile) — Convertit un fichier sans l’ouvrir dans l’éditeur.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Repère ou supprime les sections vides.
+- [`MergeSections`](#api-mergesections) — Fusionne des sections voisines ayant le même parent.
+- [`RenameBinary`](#api-renamebinary) — Renomme une pièce jointe et met à jour ses références.
+- [`SetCoverImage`](#api-setcoverimage) — Attribue une image à la couverture.
+- [`RemoveCoverImage`](#api-removecoverimage) — Retire les attributions d’images de couverture.
+- [`ShowForm`](#api-showform) — Affiche un formulaire et renvoie les valeurs saisies.
+- [`ShowTable`](#api-showtable) — Affiche un rapport sous forme de tableau triable.
+- [`ShowTextReport`](#api-showtextreport) — Affiche un rapport textuel avec recherche.
+- [`ShowPreview`](#api-showpreview) — Compare les lignes, compte les changements et permet de replier les passages inchangés.
 
 <!-- scripting-api-es-ES -->
 
@@ -13888,67 +13910,67 @@ Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`.
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Devuelve la codificación de guardado.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Establece la codificación de guardado.
 - [`RunDocumentScript`](#api-rundocumentscript) — Ejecuta un script ordinario sobre el libro actual.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Enumera los archivos.
+- [`ListDirectories`](#api-listdirectories) — Enumera las carpetas.
+- [`CopyFile`](#api-copyfile) — Copia un archivo.
+- [`MoveFile`](#api-movefile) — Mueve o cambia el nombre de un archivo.
+- [`GetFileInfo`](#api-getfileinfo) — Lee los datos de un archivo.
+- [`GetFileHash`](#api-getfilehash) — Calcula la suma de comprobación del contenido de un archivo.
+- [`AreSameFile`](#api-aresamefile) — Comprueba si dos rutas apuntan al mismo archivo físico.
+- [`AreSameDirectory`](#api-aresamedirectory) — Comprueba si dos rutas apuntan a la misma carpeta física.
+- [`ListScripts`](#api-listscripts) — Enumera los scripts registrados y su compatibilidad con el procesamiento por lotes.
+- [`GetScriptInfo`](#api-getscriptinfo) — Lee los datos de un script y la revisión comprobada para su ejecución por lotes.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Cambia la vista del editor.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Lee el estado del libro actual.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Lee la ubicación del libro actual.
+- [`CanUndo`](#api-canundo) — Comprueba si se puede deshacer una acción.
+- [`CanRedo`](#api-canredo) — Comprueba si se puede rehacer una acción.
+- [`Undo`](#api-undo) — Deshace una acción en el editor.
+- [`Redo`](#api-redo) — Rehace una acción en el editor.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Ejecuta un script de documento con argumentos y comprueba las condiciones de ejecución sin diálogos.
+- [`IsBatchMode`](#api-isbatchmode) — Comprueba si la ejecución se encuentra en un contexto de procesamiento por lotes.
+- [`GetScriptArguments`](#api-getscriptarguments) — Lee los argumentos de la ejecución actual.
+- [`SetScriptResult`](#api-setscriptresult) — Devuelve un resultado al script que hizo la llamada.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Cuenta palabras, caracteres, párrafos, capítulos, secciones, imágenes, notas, comentarios, enlaces y adjuntos.
+- [`GetBookMetadata`](#api-getbookmetadata) — Lee los metadatos del libro, incluidas las series anidadas y el XML de la anotación.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Analiza un archivo FB2 o FBD sin abrirlo en el editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Enumera las secciones en el orden del documento.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Enumera los enlaces y las referencias a imágenes.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Encuentra enlaces rotos.
+- [`FindDuplicateIds`](#api-findduplicateids) — Encuentra identificadores duplicados.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Encuentra adjuntos sin referencias internas.
+- [`GetNotes`](#api-getnotes) — Devuelve las notas y comentarios, el número de referencias y los diagnósticos.
+- [`ListBinaries`](#api-listbinaries) — Enumera los archivos binarios adjuntos.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Localiza los lugares en que se utiliza un adjunto.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calcula el SHA-256 de un adjunto.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Agrupa adjuntos con contenido binario idéntico.
+- [`GetCoverImage`](#api-getcoverimage) — Enumera las imágenes asignadas como portadas.
+- [`FindText`](#api-findtext) — Selecciona la coincidencia más cercana.
+- [`FindAllText`](#api-findalltext) — Devuelve el texto de las coincidencias.
+- [`ReplaceText`](#api-replacetext) — Reemplaza la coincidencia más cercana o comprueba el reemplazo de antemano.
+- [`ReplaceAllText`](#api-replacealltext) — Reemplaza las coincidencias del ámbito indicado o comprueba si se puede aplicar la operación completa.
+- [`CountMatches`](#api-countmatches) — Cuenta las coincidencias.
+- [`GoToElement`](#api-gotoelement) — Va a un elemento FB2 por su identificador.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Sitúa el cursor en una posición del XML.
+- [`SelectElement`](#api-selectelement) — Selecciona el texto de un elemento del DOM.
+- [`SetBookMetadata`](#api-setbookmetadata) — Actualiza los campos indicados y conserva las series anidadas y el XML de la anotación.
+- [`RenameElementId`](#api-renameelementid) — Cambia un identificador único y actualiza las referencias internas.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Busca un identificador XML que no esté en uso.
+- [`RenumberNotes`](#api-renumbernotes) — Renumera las etiquetas numéricas de las notas o los comentarios.
+- [`GetImportFormats`](#api-getimportformats) — Enumera los formatos disponibles para importar.
+- [`GetExportFormats`](#api-getexportformats) — Enumera los formatos disponibles para exportar.
+- [`ImportDocument`](#api-importdocument) — Importa un libro en el editor.
+- [`ExportDocument`](#api-exportdocument) — Exporta una copia del estado actual del libro.
+- [`ConvertFile`](#api-convertfile) — Convierte un archivo sin abrirlo en el editor.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Detecta o elimina secciones vacías.
+- [`MergeSections`](#api-mergesections) — Combina secciones contiguas con el mismo elemento padre.
+- [`RenameBinary`](#api-renamebinary) — Cambia el nombre de un adjunto y actualiza sus referencias.
+- [`SetCoverImage`](#api-setcoverimage) — Asigna una imagen como portada.
+- [`RemoveCoverImage`](#api-removecoverimage) — Quita las asignaciones de imágenes de portada.
+- [`ShowForm`](#api-showform) — Muestra un formulario y devuelve los valores introducidos.
+- [`ShowTable`](#api-showtable) — Muestra un informe en forma de tabla que puede ordenarse.
+- [`ShowTextReport`](#api-showtextreport) — Muestra un informe de texto con búsqueda.
+- [`ShowPreview`](#api-showpreview) — Compara el texto línea por línea, muestra estadísticas y permite plegar los bloques sin cambios.
 
 <!-- scripting-api-it-IT -->
 
@@ -14125,67 +14147,67 @@ I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Restituisce la codifica di salvataggio.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Imposta la codifica di salvataggio.
 - [`RunDocumentScript`](#api-rundocumentscript) — Esegue uno script ordinario sul libro corrente.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Elenca i file.
+- [`ListDirectories`](#api-listdirectories) — Elenca le cartelle.
+- [`CopyFile`](#api-copyfile) — Copia un file.
+- [`MoveFile`](#api-movefile) — Sposta o rinomina un file.
+- [`GetFileInfo`](#api-getfileinfo) — Legge le informazioni su un file.
+- [`GetFileHash`](#api-getfilehash) — Calcola l’impronta del contenuto di un file.
+- [`AreSameFile`](#api-aresamefile) — Verifica se due percorsi indicano lo stesso file fisico.
+- [`AreSameDirectory`](#api-aresamedirectory) — Verifica se due percorsi indicano la stessa cartella fisica.
+- [`ListScripts`](#api-listscripts) — Elenca gli script registrati e la loro compatibilità con l’elaborazione in batch.
+- [`GetScriptInfo`](#api-getscriptinfo) — Legge le informazioni su uno script e la revisione verificata per l’elaborazione in batch.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Cambia la vista dell’editor.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Legge lo stato del libro corrente.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Legge la posizione del libro corrente.
+- [`CanUndo`](#api-canundo) — Verifica se un’azione può essere annullata.
+- [`CanRedo`](#api-canredo) — Verifica se un’azione annullata può essere ripristinata.
+- [`Undo`](#api-undo) — Annulla un’azione nell’editor.
+- [`Redo`](#api-redo) — Ripristina un’azione annullata nell’editor.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Esegue uno script del documento con argomenti e controlla le condizioni per l’esecuzione senza finestre di dialogo.
+- [`IsBatchMode`](#api-isbatchmode) — Verifica se lo script viene eseguito in un contesto di elaborazione in batch.
+- [`GetScriptArguments`](#api-getscriptarguments) — Legge gli argomenti dell’esecuzione corrente.
+- [`SetScriptResult`](#api-setscriptresult) — Restituisce un risultato allo script chiamante.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Conta parole, caratteri, paragrafi, capitoli, sezioni, immagini, note, commenti, collegamenti e allegati.
+- [`GetBookMetadata`](#api-getbookmetadata) — Legge i metadati del libro, comprese le serie annidate e l’XML dell’annotazione.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Analizza un file FB2 o FBD senza aprirlo nell’editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Elenca le sezioni nell’ordine del documento.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Elenca i collegamenti e i riferimenti alle immagini.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Trova i collegamenti interrotti.
+- [`FindDuplicateIds`](#api-findduplicateids) — Trova gli identificatori duplicati.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Trova gli allegati privi di riferimenti interni.
+- [`GetNotes`](#api-getnotes) — Restituisce note e commenti, il numero di riferimenti e la diagnostica.
+- [`ListBinaries`](#api-listbinaries) — Elenca gli allegati binari.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Individua i punti in cui è usato un allegato.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calcola lo SHA-256 di un allegato.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Raggruppa gli allegati con contenuto binario identico.
+- [`GetCoverImage`](#api-getcoverimage) — Elenca le immagini assegnate come copertine.
+- [`FindText`](#api-findtext) — Seleziona la corrispondenza più vicina.
+- [`FindAllText`](#api-findalltext) — Restituisce il testo delle corrispondenze.
+- [`ReplaceText`](#api-replacetext) — Sostituisce la corrispondenza più vicina o verifica prima la sostituzione.
+- [`ReplaceAllText`](#api-replacealltext) — Sostituisce le corrispondenze nell’area indicata o verifica se si può applicare l’intera operazione.
+- [`CountMatches`](#api-countmatches) — Conta le corrispondenze.
+- [`GoToElement`](#api-gotoelement) — Va a un elemento FB2 tramite il suo identificatore.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Sposta il cursore in una posizione del codice XML.
+- [`SelectElement`](#api-selectelement) — Seleziona il testo di un elemento del DOM.
+- [`SetBookMetadata`](#api-setbookmetadata) — Aggiorna i campi indicati conservando le serie annidate e l’XML dell’annotazione.
+- [`RenameElementId`](#api-renameelementid) — Rinomina un identificatore univoco e aggiorna i riferimenti interni.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Trova un identificatore XML inutilizzato.
+- [`RenumberNotes`](#api-renumbernotes) — Rinumera le etichette numeriche delle note o dei commenti.
+- [`GetImportFormats`](#api-getimportformats) — Elenca i formati di importazione disponibili.
+- [`GetExportFormats`](#api-getexportformats) — Elenca i formati di esportazione disponibili.
+- [`ImportDocument`](#api-importdocument) — Importa un libro nell’editor.
+- [`ExportDocument`](#api-exportdocument) — Esporta una copia dello stato attuale del libro.
+- [`ConvertFile`](#api-convertfile) — Converte un file senza aprirlo nell’editor.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Individua o rimuove le sezioni vuote.
+- [`MergeSections`](#api-mergesections) — Unisce sezioni adiacenti con lo stesso elemento padre.
+- [`RenameBinary`](#api-renamebinary) — Rinomina un allegato e aggiorna i relativi riferimenti.
+- [`SetCoverImage`](#api-setcoverimage) — Assegna un’immagine alla copertina.
+- [`RemoveCoverImage`](#api-removecoverimage) — Rimuove le assegnazioni di immagini alle copertine.
+- [`ShowForm`](#api-showform) — Mostra un modulo e restituisce i valori immessi.
+- [`ShowTable`](#api-showtable) — Mostra un rapporto in formato tabellare ordinabile.
+- [`ShowTextReport`](#api-showtextreport) — Mostra un rapporto testuale con ricerca.
+- [`ShowPreview`](#api-showpreview) — Confronta il testo riga per riga, mostra le statistiche e permette di nascondere le righe invariate.
 
 <!-- scripting-api-pl-PL -->
 
@@ -14362,67 +14384,67 @@ Pliki tekstowe obsługują `utf-8`, `utf-8-bom`, `utf-16le` i `windows-1251`. Li
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Zwraca kodowanie zapisu.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Ustawia kodowanie zapisu.
 - [`RunDocumentScript`](#api-rundocumentscript) — Uruchamia zwykły skrypt dla bieżącej książki.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Wyświetla listę plików.
+- [`ListDirectories`](#api-listdirectories) — Wyświetla listę katalogów.
+- [`CopyFile`](#api-copyfile) — Kopiuje plik.
+- [`MoveFile`](#api-movefile) — Przenosi plik lub zmienia jego nazwę.
+- [`GetFileInfo`](#api-getfileinfo) — Odczytuje informacje o pliku.
+- [`GetFileHash`](#api-getfilehash) — Oblicza sumę kontrolną zawartości pliku.
+- [`AreSameFile`](#api-aresamefile) — Sprawdza, czy dwie ścieżki wskazują ten sam fizyczny plik.
+- [`AreSameDirectory`](#api-aresamedirectory) — Sprawdza, czy dwie ścieżki wskazują ten sam fizyczny katalog.
+- [`ListScripts`](#api-listscripts) — Wyświetla zarejestrowane skrypty i ich zgodność z przetwarzaniem wsadowym.
+- [`GetScriptInfo`](#api-getscriptinfo) — Odczytuje informacje o skrypcie i jego sprawdzonej wersji do przetwarzania wsadowego.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Przełącza widok edytora.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Odczytuje stan bieżącej książki.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Odczytuje położenie bieżącej książki.
+- [`CanUndo`](#api-canundo) — Sprawdza, czy można cofnąć operację.
+- [`CanRedo`](#api-canredo) — Sprawdza, czy można ponowić cofniętą operację.
+- [`Undo`](#api-undo) — Cofa operację w edytorze.
+- [`Redo`](#api-redo) — Ponawia cofniętą operację.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Uruchamia skrypt dokumentu z argumentami i sprawdza warunki wykonania bez okien dialogowych.
+- [`IsBatchMode`](#api-isbatchmode) — Sprawdza, czy skrypt działa w kontekście przetwarzania wsadowego.
+- [`GetScriptArguments`](#api-getscriptarguments) — Odczytuje argumenty bieżącego uruchomienia.
+- [`SetScriptResult`](#api-setscriptresult) — Zwraca wynik skryptowi wywołującemu.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Zlicza słowa, znaki, akapity, rozdziały, sekcje, obrazy, przypisy, komentarze, odsyłacze i załączniki.
+- [`GetBookMetadata`](#api-getbookmetadata) — Odczytuje metadane książki, w tym zagnieżdżone serie i XML adnotacji.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Analizuje plik FB2 lub FBD bez otwierania go w edytorze.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Wyświetla sekcje w kolejności występowania w dokumencie.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Wyświetla odsyłacze i odwołania do obrazów.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Wykrywa niedziałające odsyłacze.
+- [`FindDuplicateIds`](#api-findduplicateids) — Wykrywa powtarzające się identyfikatory.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Wykrywa załączniki bez odwołań wewnętrznych.
+- [`GetNotes`](#api-getnotes) — Zwraca przypisy i komentarze, liczbę odwołań oraz informacje diagnostyczne.
+- [`ListBinaries`](#api-listbinaries) — Wyświetla listę załączników binarnych.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Wskazuje miejsca użycia załącznika.
+- [`GetBinaryHash`](#api-getbinaryhash) — Oblicza SHA-256 załącznika.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Grupuje załączniki o identycznej zawartości binarnej.
+- [`GetCoverImage`](#api-getcoverimage) — Wyświetla obrazy przypisane jako okładki.
+- [`FindText`](#api-findtext) — Zaznacza najbliższe dopasowanie.
+- [`FindAllText`](#api-findalltext) — Zwraca tekst znalezionych dopasowań.
+- [`ReplaceText`](#api-replacetext) — Zastępuje najbliższe dopasowanie lub przed zmianą sprawdza możliwość zastąpienia.
+- [`ReplaceAllText`](#api-replacealltext) — Zastępuje dopasowania w wybranym zakresie lub ocenia wykonalność całej operacji.
+- [`CountMatches`](#api-countmatches) — Zlicza dopasowania.
+- [`GoToElement`](#api-gotoelement) — Przechodzi do elementu FB2 według identyfikatora.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Ustawia kursor w określonym miejscu w kodzie XML.
+- [`SelectElement`](#api-selectelement) — Zaznacza tekst elementu DOM.
+- [`SetBookMetadata`](#api-setbookmetadata) — Aktualizuje wskazane pola i zachowuje zagnieżdżone serie oraz XML adnotacji.
+- [`RenameElementId`](#api-renameelementid) — Zmienia unikatowy identyfikator i aktualizuje odwołania wewnętrzne.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Wyszukuje nieużywany identyfikator XML.
+- [`RenumberNotes`](#api-renumbernotes) — Zmienia numerację liczbowych oznaczeń przypisów lub komentarzy.
+- [`GetImportFormats`](#api-getimportformats) — Wyświetla dostępne formaty importu.
+- [`GetExportFormats`](#api-getexportformats) — Wyświetla dostępne formaty eksportu.
+- [`ImportDocument`](#api-importdocument) — Importuje książkę do edytora.
+- [`ExportDocument`](#api-exportdocument) — Eksportuje kopię bieżącego stanu książki.
+- [`ConvertFile`](#api-convertfile) — Konwertuje plik bez otwierania go w edytorze.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Wyszukuje lub usuwa puste sekcje.
+- [`MergeSections`](#api-mergesections) — Łączy sąsiadujące sekcje o wspólnym elemencie nadrzędnym.
+- [`RenameBinary`](#api-renamebinary) — Zmienia nazwę załącznika i aktualizuje jego odwołania.
+- [`SetCoverImage`](#api-setcoverimage) — Przypisuje obraz jako okładkę.
+- [`RemoveCoverImage`](#api-removecoverimage) — Usuwa przypisania obrazów jako okładek.
+- [`ShowForm`](#api-showform) — Wyświetla formularz i zwraca wprowadzone wartości.
+- [`ShowTable`](#api-showtable) — Wyświetla raport w postaci tabeli z możliwością sortowania.
+- [`ShowTextReport`](#api-showtextreport) — Wyświetla raport tekstowy z wyszukiwaniem.
+- [`ShowPreview`](#api-showpreview) — Porównuje wiersze, pokazuje statystyki zmian i umożliwia zwijanie niezmienionych fragmentów.
 
 <!-- scripting-api-pt-PT -->
 
@@ -14599,67 +14621,67 @@ Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Devolve a codificação de gravação.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Define a codificação de gravação.
 - [`RunDocumentScript`](#api-rundocumentscript) — Executa um script normal sobre o livro atual.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Lista os ficheiros.
+- [`ListDirectories`](#api-listdirectories) — Lista as pastas.
+- [`CopyFile`](#api-copyfile) — Copia um ficheiro.
+- [`MoveFile`](#api-movefile) — Move ou muda o nome de um ficheiro.
+- [`GetFileInfo`](#api-getfileinfo) — Lê informações sobre um ficheiro.
+- [`GetFileHash`](#api-getfilehash) — Calcula a soma de verificação do conteúdo de um ficheiro.
+- [`AreSameFile`](#api-aresamefile) — Verifica se dois caminhos apontam para o mesmo ficheiro físico.
+- [`AreSameDirectory`](#api-aresamedirectory) — Verifica se dois caminhos apontam para a mesma pasta física.
+- [`ListScripts`](#api-listscripts) — Lista os scripts registados e a sua compatibilidade com o processamento em lote.
+- [`GetScriptInfo`](#api-getscriptinfo) — Lê informações sobre um script e a revisão verificada para processamento em lote.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Altera a vista do editor.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Lê o estado do livro atual.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Lê a localização do livro atual.
+- [`CanUndo`](#api-canundo) — Verifica se uma ação pode ser anulada.
+- [`CanRedo`](#api-canredo) — Verifica se uma ação anulada pode ser refeita.
+- [`Undo`](#api-undo) — Anula uma ação no editor.
+- [`Redo`](#api-redo) — Refaz uma ação no editor.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Executa um script de documento com argumentos e verifica as condições de execução sem diálogos.
+- [`IsBatchMode`](#api-isbatchmode) — Verifica se a execução decorre num contexto de processamento em lote.
+- [`GetScriptArguments`](#api-getscriptarguments) — Lê os argumentos da execução atual.
+- [`SetScriptResult`](#api-setscriptresult) — Devolve um resultado ao script que efetuou a chamada.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Conta palavras, caracteres, parágrafos, capítulos, secções, imagens, notas, comentários, ligações e anexos.
+- [`GetBookMetadata`](#api-getbookmetadata) — Lê os metadados do livro, incluindo as séries aninhadas e o XML da anotação.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Analisa um ficheiro FB2 ou FBD sem o abrir no editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lista as secções pela ordem do documento.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lista as ligações e as referências a imagens.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Deteta ligações quebradas.
+- [`FindDuplicateIds`](#api-findduplicateids) — Deteta identificadores duplicados.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Deteta anexos sem referências internas.
+- [`GetNotes`](#api-getnotes) — Devolve notas e comentários, a contagem de referências e os diagnósticos.
+- [`ListBinaries`](#api-listbinaries) — Lista os anexos binários.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Localiza os pontos em que um anexo é utilizado.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calcula o SHA-256 de um anexo.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Agrupa anexos com conteúdo binário idêntico.
+- [`GetCoverImage`](#api-getcoverimage) — Lista as imagens atribuídas como capas.
+- [`FindText`](#api-findtext) — Seleciona a correspondência mais próxima.
+- [`FindAllText`](#api-findalltext) — Devolve o texto das correspondências.
+- [`ReplaceText`](#api-replacetext) — Substitui a correspondência mais próxima ou verifica previamente a substituição.
+- [`ReplaceAllText`](#api-replacealltext) — Substitui as correspondências na área indicada ou verifica se toda a operação pode ser aplicada.
+- [`CountMatches`](#api-countmatches) — Conta as correspondências.
+- [`GoToElement`](#api-gotoelement) — Vai para um elemento FB2 pelo respetivo identificador.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Move o cursor para uma posição no XML.
+- [`SelectElement`](#api-selectelement) — Seleciona o texto de um elemento do DOM.
+- [`SetBookMetadata`](#api-setbookmetadata) — Atualiza os campos indicados, preservando as séries aninhadas e o XML da anotação.
+- [`RenameElementId`](#api-renameelementid) — Altera um identificador único e atualiza as referências internas.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Procura um identificador XML que não esteja em uso.
+- [`RenumberNotes`](#api-renumbernotes) — Renumera os rótulos numéricos de notas ou comentários.
+- [`GetImportFormats`](#api-getimportformats) — Lista os formatos disponíveis para importação.
+- [`GetExportFormats`](#api-getexportformats) — Lista os formatos disponíveis para exportação.
+- [`ImportDocument`](#api-importdocument) — Importa um livro para o editor.
+- [`ExportDocument`](#api-exportdocument) — Exporta uma cópia do estado atual do livro.
+- [`ConvertFile`](#api-convertfile) — Converte um ficheiro sem o abrir no editor.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Deteta ou remove secções vazias.
+- [`MergeSections`](#api-mergesections) — Junta secções adjacentes com o mesmo elemento principal.
+- [`RenameBinary`](#api-renamebinary) — Muda o nome de um anexo e atualiza as respetivas referências.
+- [`SetCoverImage`](#api-setcoverimage) — Atribui uma imagem à capa.
+- [`RemoveCoverImage`](#api-removecoverimage) — Remove as atribuições de imagens de capa.
+- [`ShowForm`](#api-showform) — Apresenta um formulário e devolve os valores introduzidos.
+- [`ShowTable`](#api-showtable) — Apresenta um relatório numa tabela que pode ser ordenada.
+- [`ShowTextReport`](#api-showtextreport) — Apresenta um relatório de texto com pesquisa.
+- [`ShowPreview`](#api-showpreview) — Compara o texto linha a linha, apresenta estatísticas e permite recolher os blocos sem alterações.
 
 <!-- scripting-api-nl-NL -->
 
@@ -14836,67 +14858,67 @@ Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. 
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Geeft de opslagcodering terug.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Stelt de opslagcodering in.
 - [`RunDocumentScript`](#api-rundocumentscript) — Voert een regulier script uit voor het huidige boek.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Geeft een lijst van bestanden.
+- [`ListDirectories`](#api-listdirectories) — Geeft een lijst van mappen.
+- [`CopyFile`](#api-copyfile) — Kopieert een bestand.
+- [`MoveFile`](#api-movefile) — Verplaatst of hernoemt een bestand.
+- [`GetFileInfo`](#api-getfileinfo) — Leest informatie over een bestand.
+- [`GetFileHash`](#api-getfilehash) — Berekent een controlesom van de bestandsinhoud.
+- [`AreSameFile`](#api-aresamefile) — Controleert of twee paden naar hetzelfde fysieke bestand verwijzen.
+- [`AreSameDirectory`](#api-aresamedirectory) — Controleert of twee paden naar dezelfde fysieke map verwijzen.
+- [`ListScripts`](#api-listscripts) — Geeft geregistreerde scripts en hun geschiktheid voor batchverwerking weer.
+- [`GetScriptInfo`](#api-getscriptinfo) — Leest informatie over een script en de voor batchverwerking gecontroleerde revisie.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Wisselt de editorweergave.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Leest de toestand van het huidige boek.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Leest de locatie van het huidige boek.
+- [`CanUndo`](#api-canundo) — Controleert of een handeling ongedaan kan worden gemaakt.
+- [`CanRedo`](#api-canredo) — Controleert of een ongedaan gemaakte handeling opnieuw kan worden uitgevoerd.
+- [`Undo`](#api-undo) — Maakt een handeling in de editor ongedaan.
+- [`Redo`](#api-redo) — Voert een ongedaan gemaakte handeling opnieuw uit.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Voert een documentscript met argumenten uit en controleert de voorwaarden voor uitvoering zonder dialoogvensters.
+- [`IsBatchMode`](#api-isbatchmode) — Controleert of het script wordt uitgevoerd in een batchcontext.
+- [`GetScriptArguments`](#api-getscriptarguments) — Leest de argumenten van de huidige uitvoering.
+- [`SetScriptResult`](#api-setscriptresult) — Geeft een resultaat terug aan het aanroepende script.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Telt woorden, tekens, alinea’s, hoofdstukken, secties, afbeeldingen, noten, opmerkingen, koppelingen en bijlagen.
+- [`GetBookMetadata`](#api-getbookmetadata) — Leest boekmetadata, waaronder geneste reeksen en de annotatie in XML.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Analyseert een FB2- of FBD-bestand zonder het in de editor te openen.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Geeft secties in documentvolgorde weer.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Geeft koppelingen en verwijzingen naar afbeeldingen weer.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Zoekt ongeldige koppelingen.
+- [`FindDuplicateIds`](#api-findduplicateids) — Zoekt dubbele identificaties.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Zoekt bijlagen zonder interne verwijzingen.
+- [`GetNotes`](#api-getnotes) — Geeft noten en opmerkingen, het aantal verwijzingen en diagnostische gegevens terug.
+- [`ListBinaries`](#api-listbinaries) — Geeft een lijst van binaire bijlagen.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Zoekt waar een bijlage wordt gebruikt.
+- [`GetBinaryHash`](#api-getbinaryhash) — Berekent de SHA-256 van een bijlage.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groepeert bijlagen met identieke binaire inhoud.
+- [`GetCoverImage`](#api-getcoverimage) — Geeft afbeeldingen weer die als boekomslag zijn ingesteld.
+- [`FindText`](#api-findtext) — Selecteert de dichtstbijzijnde overeenkomst.
+- [`FindAllText`](#api-findalltext) — Geeft de tekst van de gevonden overeenkomsten terug.
+- [`ReplaceText`](#api-replacetext) — Vervangt de dichtstbijzijnde overeenkomst of controleert de vervanging vooraf.
+- [`ReplaceAllText`](#api-replacealltext) — Vervangt overeenkomsten binnen het opgegeven bereik of controleert of de hele bewerking mogelijk is.
+- [`CountMatches`](#api-countmatches) — Telt de overeenkomsten.
+- [`GoToElement`](#api-gotoelement) — Gaat naar een FB2-element op basis van de identificatie.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Verplaatst de cursor naar een positie in de XML.
+- [`SelectElement`](#api-selectelement) — Selecteert de tekst van een DOM-element.
+- [`SetBookMetadata`](#api-setbookmetadata) — Werkt opgegeven metadatavelden bij en behoudt geneste reeksen en de XML-annotatie.
+- [`RenameElementId`](#api-renameelementid) — Wijzigt een unieke identificatie en werkt interne verwijzingen bij.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Zoekt een ongebruikte XML-identificatie.
+- [`RenumberNotes`](#api-renumbernotes) — Hernummert de numerieke markeringen van noten of opmerkingen.
+- [`GetImportFormats`](#api-getimportformats) — Geeft de beschikbare importindelingen weer.
+- [`GetExportFormats`](#api-getexportformats) — Geeft de beschikbare exportindelingen weer.
+- [`ImportDocument`](#api-importdocument) — Importeert een boek in de editor.
+- [`ExportDocument`](#api-exportdocument) — Exporteert een momentopname van het huidige boek.
+- [`ConvertFile`](#api-convertfile) — Converteert een bestand zonder het in de editor te openen.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Vindt of verwijdert lege secties.
+- [`MergeSections`](#api-mergesections) — Voegt aangrenzende secties met hetzelfde bovenliggende element samen.
+- [`RenameBinary`](#api-renamebinary) — Hernoemt een bijlage en werkt verwijzingen ernaar bij.
+- [`SetCoverImage`](#api-setcoverimage) — Wijst een afbeelding toe als boekomslag.
+- [`RemoveCoverImage`](#api-removecoverimage) — Verwijdert toewijzingen van afbeeldingen als boekomslag.
+- [`ShowForm`](#api-showform) — Toont een formulier en geeft de ingevoerde waarden terug.
+- [`ShowTable`](#api-showtable) — Toont een rapport als sorteerbare tabel.
+- [`ShowTextReport`](#api-showtextreport) — Toont een tekstverslag waarin u kunt zoeken.
+- [`ShowPreview`](#api-showpreview) — Vergelijkt regels, toont wijzigingsstatistieken en kan ongewijzigde blokken inklappen.
 
 <!-- scripting-api-cs-CZ -->
 
@@ -15073,67 +15095,67 @@ Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. L
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Vrátí kódování pro uložení.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Nastaví kódování pro uložení.
 - [`RunDocumentScript`](#api-rundocumentscript) — Spustí běžný skript pro aktuální knihu.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Vypíše soubory.
+- [`ListDirectories`](#api-listdirectories) — Vypíše složky.
+- [`CopyFile`](#api-copyfile) — Zkopíruje soubor.
+- [`MoveFile`](#api-movefile) — Přesune nebo přejmenuje soubor.
+- [`GetFileInfo`](#api-getfileinfo) — Načte údaje o souboru.
+- [`GetFileHash`](#api-getfilehash) — Vypočítá kontrolní součet obsahu souboru.
+- [`AreSameFile`](#api-aresamefile) — Ověří, zda dvě cesty odkazují na tentýž fyzický soubor.
+- [`AreSameDirectory`](#api-aresamedirectory) — Ověří, zda dvě cesty odkazují na tutéž fyzickou složku.
+- [`ListScripts`](#api-listscripts) — Vypíše registrované skripty a jejich kompatibilitu s dávkovým zpracováním.
+- [`GetScriptInfo`](#api-getscriptinfo) — Načte údaje o skriptu a jeho ověřenou revizi pro dávkové zpracování.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Přepne zobrazení editoru.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Načte stav aktuální knihy.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Načte umístění aktuální knihy.
+- [`CanUndo`](#api-canundo) — Ověří, zda lze akci vrátit zpět.
+- [`CanRedo`](#api-canredo) — Ověří, zda lze vrácenou akci zopakovat.
+- [`Undo`](#api-undo) — Vrátí akci v editoru zpět.
+- [`Redo`](#api-redo) — Zopakuje vrácenou akci v editoru.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Spustí skript dokumentu s argumenty a ověří podmínky spuštění bez dialogů.
+- [`IsBatchMode`](#api-isbatchmode) — Ověří, zda skript běží v kontextu dávkového zpracování.
+- [`GetScriptArguments`](#api-getscriptarguments) — Načte argumenty aktuálního spuštění.
+- [`SetScriptResult`](#api-setscriptresult) — Vrátí výsledek volajícímu skriptu.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Spočítá slova, znaky, odstavce, kapitoly, oddíly, obrázky, poznámky, komentáře, odkazy a přílohy.
+- [`GetBookMetadata`](#api-getbookmetadata) — Načte metadata knihy včetně vnořených edic a anotace ve formátu XML.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Analyzuje soubor FB2 nebo FBD bez otevření v editoru.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Vypíše oddíly v pořadí, v jakém jsou v dokumentu.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Vypíše odkazy a odkazy na obrázky.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Najde neplatné odkazy.
+- [`FindDuplicateIds`](#api-findduplicateids) — Najde duplicitní identifikátory.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Najde přílohy bez interních odkazů.
+- [`GetNotes`](#api-getnotes) — Vrátí poznámky a komentáře, počty odkazů a diagnostické údaje.
+- [`ListBinaries`](#api-listbinaries) — Vypíše binární přílohy.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Najde místa použití přílohy.
+- [`GetBinaryHash`](#api-getbinaryhash) — Vypočítá hodnotu SHA-256 přílohy.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Seskupí přílohy se shodným binárním obsahem.
+- [`GetCoverImage`](#api-getcoverimage) — Vypíše obrázky přiřazené jako obálky.
+- [`FindText`](#api-findtext) — Vybere nejbližší výskyt hledaného výrazu.
+- [`FindAllText`](#api-findalltext) — Vrátí text nalezených výskytů.
+- [`ReplaceText`](#api-replacetext) — Nahradí nejbližší výskyt nebo nahrazení předem ověří.
+- [`ReplaceAllText`](#api-replacealltext) — Nahradí výskyty v určeném rozsahu nebo ověří proveditelnost celé operace.
+- [`CountMatches`](#api-countmatches) — Spočítá výskyty hledaného výrazu.
+- [`GoToElement`](#api-gotoelement) — Přejde na prvek FB2 podle identifikátoru.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Přesune kurzor na dané místo v XML.
+- [`SelectElement`](#api-selectelement) — Vybere text prvku DOM.
+- [`SetBookMetadata`](#api-setbookmetadata) — Aktualizuje zadaná pole a zachová vnořené edice i anotaci ve formátu XML.
+- [`RenameElementId`](#api-renameelementid) — Změní jedinečný identifikátor a aktualizuje interní odkazy.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Najde nepoužitý identifikátor XML.
+- [`RenumberNotes`](#api-renumbernotes) — Přečísluje číselné značky poznámek nebo komentářů.
+- [`GetImportFormats`](#api-getimportformats) — Vypíše dostupné formáty pro import.
+- [`GetExportFormats`](#api-getexportformats) — Vypíše dostupné formáty pro export.
+- [`ImportDocument`](#api-importdocument) — Importuje knihu do editoru.
+- [`ExportDocument`](#api-exportdocument) — Exportuje kopii aktuálního stavu knihy.
+- [`ConvertFile`](#api-convertfile) — Převede soubor bez otevření v editoru.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Najde nebo odstraní prázdné oddíly.
+- [`MergeSections`](#api-mergesections) — Sloučí sousední oddíly se stejným nadřazeným prvkem.
+- [`RenameBinary`](#api-renamebinary) — Přejmenuje přílohu a aktualizuje odkazy na ni.
+- [`SetCoverImage`](#api-setcoverimage) — Přiřadí obrázek jako obálku.
+- [`RemoveCoverImage`](#api-removecoverimage) — Zruší přiřazení obrázků jako obálek.
+- [`ShowForm`](#api-showform) — Zobrazí formulář a vrátí zadané hodnoty.
+- [`ShowTable`](#api-showtable) — Zobrazí sestavu v tabulce s možností řazení.
+- [`ShowTextReport`](#api-showtextreport) — Zobrazí textovou sestavu s vyhledáváním.
+- [`ShowPreview`](#api-showpreview) — Porovná řádky, zobrazí statistiku změn a umožní sbalit nezměněné úseky.
 
 <!-- scripting-api-bg-BG -->
 
@@ -15310,64 +15332,64 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Връща кодирането за запис.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Задава кодирането за запис.
 - [`RunDocumentScript`](#api-rundocumentscript) — Изпълнява обикновен скрипт за текущата книга.
-- [`ListFiles`](#api-listfiles) — Lists files.
-- [`ListDirectories`](#api-listdirectories) — Lists directories.
-- [`CopyFile`](#api-copyfile) — Copies a file.
-- [`MoveFile`](#api-movefile) — Moves or renames a file.
-- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
-- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
-- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
-- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
-- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
-- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
-- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
-- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
-- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
-- [`CanUndo`](#api-canundo) — Checks whether undo is available.
-- [`CanRedo`](#api-canredo) — Checks whether redo is available.
-- [`Undo`](#api-undo) — Performs the editor’s undo operation.
-- [`Redo`](#api-redo) — Performs the editor’s redo operation.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
-- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
-- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
-- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
-- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
-- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
-- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
-- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
-- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
-- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
-- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
-- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
-- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
-- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
-- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
-- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
-- [`FindText`](#api-findtext) — Selects the nearest match.
-- [`FindAllText`](#api-findalltext) — Returns matching text.
-- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
-- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
-- [`CountMatches`](#api-countmatches) — Counts matches.
-- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
-- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
-- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
-- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
-- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
-- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
-- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
-- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
-- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
-- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
-- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
-- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
-- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
-- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
-- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
-- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
-- [`ShowTable`](#api-showtable) — Shows a sortable table report.
-- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
-- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
+- [`ListFiles`](#api-listfiles) — Връща списък с файлове.
+- [`ListDirectories`](#api-listdirectories) — Връща списък с папки.
+- [`CopyFile`](#api-copyfile) — Копира файл.
+- [`MoveFile`](#api-movefile) — Премества или преименува файл.
+- [`GetFileInfo`](#api-getfileinfo) — Прочита данни за файл.
+- [`GetFileHash`](#api-getfilehash) — Изчислява контролна сума на съдържанието на файла.
+- [`AreSameFile`](#api-aresamefile) — Проверява дали два пътя сочат към един и същ файл.
+- [`AreSameDirectory`](#api-aresamedirectory) — Проверява дали два пътя сочат към една и съща папка.
+- [`ListScripts`](#api-listscripts) — Изброява регистрираните скриптове и съвместимостта им с пакетна обработка.
+- [`GetScriptInfo`](#api-getscriptinfo) — Прочита данни за скрипт и за проверената му версия за пакетна обработка.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Превключва изгледа на редактора.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Прочита състоянието на текущата книга.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Прочита местоположението на текущата книга.
+- [`CanUndo`](#api-canundo) — Проверява дали може да се отмени действие.
+- [`CanRedo`](#api-canredo) — Проверява дали може да се повтори отменено действие.
+- [`Undo`](#api-undo) — Отменя действие в редактора.
+- [`Redo`](#api-redo) — Повтаря отменено действие в редактора.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Изпълнява скрипт за документа с аргументи и проверява условията за работа без диалози.
+- [`IsBatchMode`](#api-isbatchmode) — Проверява дали скриптът работи в контекст на пакетна обработка.
+- [`GetScriptArguments`](#api-getscriptarguments) — Прочита аргументите на текущото изпълнение.
+- [`SetScriptResult`](#api-setscriptresult) — Връща резултат на извикващия скрипт.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Брои думи, знаци, абзаци, глави, раздели, изображения, бележки, коментари, връзки и прикачени файлове.
+- [`GetBookMetadata`](#api-getbookmetadata) — Прочита метаданните на книгата, включително вложените поредици и XML на анотацията.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Анализира файл FB2 или FBD, без да го отваря в редактора.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Изброява разделите по реда им в документа.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Изброява връзките и препратките към изображения.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Открива невалидни връзки.
+- [`FindDuplicateIds`](#api-findduplicateids) — Открива повтарящи се идентификатори.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Открива прикачени файлове без вътрешни препратки.
+- [`GetNotes`](#api-getnotes) — Връща бележките и коментарите, броя на препратките и данни за грешките.
+- [`ListBinaries`](#api-listbinaries) — Изброява двоичните прикачени файлове.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Открива местата, където се използва прикачен файл.
+- [`GetBinaryHash`](#api-getbinaryhash) — Изчислява SHA-256 на прикачен файл.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Групира прикачени файлове с еднакво двоично съдържание.
+- [`GetCoverImage`](#api-getcoverimage) — Изброява изображенията, зададени като корици.
+- [`FindText`](#api-findtext) — Избира най-близкото съвпадение.
+- [`FindAllText`](#api-findalltext) — Връща текста на съвпаденията.
+- [`ReplaceText`](#api-replacetext) — Заменя най-близкото съвпадение или проверява замяната предварително.
+- [`ReplaceAllText`](#api-replacealltext) — Заменя съвпаденията в зададения обхват или проверява дали цялата операция е допустима.
+- [`CountMatches`](#api-countmatches) — Брои съвпаденията.
+- [`GoToElement`](#api-gotoelement) — Преминава към елемент на FB2 по неговия идентификатор.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Премества курсора до посочената позиция в XML.
+- [`SelectElement`](#api-selectelement) — Избира текста на елемент от DOM.
+- [`SetBookMetadata`](#api-setbookmetadata) — Обновява избраните метаданни със запазване на вложените поредици и XML на анотацията.
+- [`RenameElementId`](#api-renameelementid) — Преименува уникален идентификатор и обновява вътрешните препратки.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Намира свободен идентификатор за XML.
+- [`RenumberNotes`](#api-renumbernotes) — Преномерира числовите означения на бележките или коментарите.
+- [`GetImportFormats`](#api-getimportformats) — Изброява наличните формати за импортиране.
+- [`GetExportFormats`](#api-getexportformats) — Изброява наличните формати за експортиране.
+- [`ImportDocument`](#api-importdocument) — Импортира книга в редактора.
+- [`ExportDocument`](#api-exportdocument) — Експортира моментно копие на текущата книга.
+- [`ConvertFile`](#api-convertfile) — Преобразува файл, без да го отваря в редактора.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Проверява за празни раздели или ги премахва.
+- [`MergeSections`](#api-mergesections) — Обединява съседни раздели с общ родителски елемент.
+- [`RenameBinary`](#api-renamebinary) — Преименува прикачен файл и обновява препратките към него.
+- [`SetCoverImage`](#api-setcoverimage) — Задава изображение като корица.
+- [`RemoveCoverImage`](#api-removecoverimage) — Премахва назначенията на изображения като корици.
+- [`ShowForm`](#api-showform) — Показва формуляр и връща въведените стойности.
+- [`ShowTable`](#api-showtable) — Показва табличен отчет с възможност за сортиране.
+- [`ShowTextReport`](#api-showtextreport) — Показва текстов отчет с търсене.
+- [`ShowPreview`](#api-showpreview) — Показва измененията по редове със статистика и скриване на непроменени блокове.

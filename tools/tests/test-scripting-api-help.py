@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/docs"))
 from check_scripting_api import expected_methods
-from generate_scripting_api import BATCH_EXAMPLE, EDITION, english_edition, generate, methods, validate_navigation
+from generate_scripting_api import BATCH_EXAMPLE, EDITION, ENGLISH_FIELDS, english_edition, generate, methods, validate_navigation
 
 
 class ScriptingApiHelpTests(unittest.TestCase):
@@ -21,6 +21,7 @@ class ScriptingApiHelpTests(unittest.TestCase):
         cls.locales = tuple(json.loads(read("localization/regex-help-html.json")))
         methods = expected_methods(read("src/contracts/fbe.idl"), read("src/fbe/ExternalHelper.cpp"))
         cls.anchors = {f"api-{name.lower()}" for name in methods}
+        cls.new_methods = {name.lower() for name, dispid in methods.items() if 186 <= dispid <= 246}
         cls.manifest = json.loads(read("packaging/package-manifest.json"))
         cls.temp = tempfile.TemporaryDirectory()
         cls.output = Path(cls.temp.name) / "Help"
@@ -86,6 +87,19 @@ class ScriptingApiHelpTests(unittest.TestCase):
                 self.assertIn(original, english)
                 with self.assertRaisesRegex(ValueError, message):
                     english_edition(english.replace(original, changed, 1), russian, api)
+
+    def test_expanded_methods_have_translated_compact_descriptions(self):
+        editions = EDITION.split((ROOT / "docs/scripting-api.md").read_text(encoding="utf-8-sig"))
+        localized = dict(zip(editions[1::2], editions[2::2], strict=True))
+        english_source, _ = english_edition(localized["en-US"], editions[0], methods(editions[0]))
+        english = methods(english_source, "Purpose:", ENGLISH_FIELDS)
+        self.assertEqual(len(self.new_methods), 61)
+        for locale in set(self.locales) - {"ru-RU", "en-US"}:
+            compact = dict(re.findall(r"(?m)^- \[\x60\w+\x60\]\(#api-(\w+)\) — (.+)$", localized[locale]))
+            with self.subTest(locale=locale):
+                self.assertTrue(self.new_methods <= compact.keys())
+                for key in self.new_methods:
+                    self.assertNotEqual(compact[key].casefold(), english[key][2].casefold(), key)
 
     def test_broken_navigation_fails(self):
         with self.assertRaisesRegex(ValueError, "missing anchor"):

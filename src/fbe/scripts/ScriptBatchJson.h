@@ -5,10 +5,10 @@
 #include <vector>
 
 namespace FbeScripts {
-inline std::wstring BatchJson(BSTR source)
+inline std::wstring BatchJson(BSTR source, unsigned maxDepth = 64, unsigned maxLength = 1024 * 1024)
 {
     const auto length = ::SysStringLen(source);
-    if (!length || length > 1024 * 1024) CheckError(E_INVALIDARG);
+    if (!length || length > maxLength) CheckError(E_INVALIDARG);
     std::wstring json(source, length);
     unsigned depth = 0;
     bool quoted = false, escaped = false;
@@ -19,7 +19,7 @@ inline std::wstring BatchJson(BSTR source)
             else if (ch == L'"') quoted = false;
         } else if (ch == L'"') quoted = true;
         else if (ch == L'{' || ch == L'[') {
-            if (++depth > 64) CheckError(E_INVALIDARG);
+            if (++depth > maxDepth) CheckError(E_INVALIDARG);
         } else if (ch == L'}' || ch == L']') {
             if (!depth) CheckError(E_INVALIDARG);
             --depth;

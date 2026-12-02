@@ -1,9 +1,70 @@
 #include "ScriptBatchJson.h"
 #include "ScriptClipboard.h"
+#include "ScriptLineDiff.h"
+#include <richedit.h>
 #include <numeric>
 
 namespace FbeScripts::ReportDialogs {
-enum : UINT { CopyId = 5810, SaveId, SearchId, SearchTextId };
+enum : UINT { CopyId = 5810, SaveId, SearchId, SearchTextId, FoldId };
+
+struct DiffColorRun {
+    DiffKind kind;
+    LONG start, end;
+};
+
+inline CString DiffText(const LineDiff& diff, bool fold, std::vector<DiffColorRun>& colors)
+{
+    CString output;
+    output.Format(FbeLoadRuntimeStringByKey(L"fbe.scripting.preview.statistics",
+        L"Added: %Iu   Removed: %Iu   Unchanged: %Iu"), diff.added, diff.removed, diff.equal);
+    output += L"\r\n";
+    if (diff.simplified) output += FbeLoadRuntimeStringByKey(L"fbe.scripting.preview.simplified",
+        L"Simplified comparison: the change limit was reached.") + L"\r\n";
+    output += L"\r\n";
+    if (!fold)
+        output.Preallocate(output.GetLength() + static_cast<int>((std::min)(diff.reportCharacters, DiffReportCharacterBudget)) + 128);
+    LONG position = output.GetLength() - (diff.simplified ? 3 : 2);
+    size_t characters = 0;
+    bool truncated = false;
+    const auto append = [&](const CString& value, DiffKind kind) {
+        const auto length = static_cast<size_t>(value.GetLength()) + 2;
+        if (truncated || characters + length > DiffReportCharacterBudget) {
+            truncated = true;
+            return;
+        }
+        characters += length;
+        const auto start = position;
+        output += value + L"\r\n";
+        position += value.GetLength() + 1; // RichEdit uses a single character per line break.
+        if (kind == DiffKind::Equal) return;
+        if (!colors.empty() && colors.back().end == start && colors.back().kind == kind)
+            colors.back().end = position;
+        else colors.push_back({kind, start, position});
+    };
+    for (size_t i = 0; i < diff.lines.size() && !truncated;) {
+        const auto& line = diff.lines[i];
+        if (fold && line.kind == DiffKind::Equal) {
+            size_t end = i + 1;
+            while (end < diff.lines.size() && diff.lines[end].kind == DiffKind::Equal) ++end;
+            if (end - i > 8) {
+                for (int n = 0; n < 3; ++n) append(L"  " + diff.lines[i++].text, DiffKind::Equal);
+                CString hidden;
+                hidden.Format(FbeLoadRuntimeStringByKey(L"fbe.scripting.preview.hidden_lines",
+                    L"… %Iu unchanged lines …"), end - i - 3);
+                append(hidden, DiffKind::Omitted);
+                i = end - 3;
+            }
+            while (i < end && !truncated) append(L"  " + diff.lines[i++].text, DiffKind::Equal);
+            continue;
+        }
+        append((line.kind == DiffKind::Added ? L"+ " : (line.kind == DiffKind::Removed ? L"− " : L"  ")) +
+            line.text, line.kind);
+        ++i;
+    }
+    if (truncated) output += FbeLoadRuntimeStringByKey(L"fbe.scripting.preview.truncated",
+        L"The report ends here because it reached the text limit.") + L"\r\n";
+    return output;
+}
 
 struct Table {
     CString title;
@@ -69,10 +130,10 @@ inline HWND NewControl(HWND parent, LPCWSTR name, LPCWSTR text, DWORD style, UIN
     return window;
 }
 
-inline void Fonts(HWND window, CFont& font)
+inline void Fonts(HWND window, CFont& font, UINT dpi)
 {
     CFont replacement;
-    replacement.Attach(UiMetrics::CreateDialogFontForDpi(UiMetrics::DpiForWindow(window)));
+    replacement.Attach(UiMetrics::CreateDialogFontForDpi(dpi));
     if (!replacement) return;
     for (HWND child = ::GetWindow(window, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT))
         ::SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(replacement.m_hFont), TRUE);
@@ -80,11 +141,10 @@ inline void Fonts(HWND window, CFont& font)
     font.Attach(replacement.Detach());
 }
 
-inline void SetDialogLimits(HWND window, MINMAXINFO& limits)
+inline void SetDialogLimits(HWND window, MINMAXINFO& limits, UINT dpi)
 {
     MONITORINFO area = {sizeof(area)};
     if (!::GetMonitorInfoW(::MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &area)) return;
-    const auto dpi = UiMetrics::DpiForWindow(window);
     limits.ptMaxTrackSize.x = area.rcWork.right - area.rcWork.left;
     limits.ptMaxTrackSize.y = area.rcWork.bottom - area.rcWork.top;
     limits.ptMinTrackSize.x = (std::min)(limits.ptMaxTrackSize.x, static_cast<LONG>(UiMetrics::ScaleForDpi(410, dpi)));
@@ -93,16 +153,20 @@ inline void SetDialogLimits(HWND window, MINMAXINFO& limits)
 
 class ReportDialog : public CDialogImpl<ReportDialog> {
     const Table* report;
+    const LineDiff* preview;
     const CString title, text;
     std::vector<size_t> order;
+    std::vector<DiffColorRun> diffColors;
     int sortColumn = -1;
-    bool descending = false;
+    bool descending = false, foldUnchanged;
+    UINT layoutDpi = 96;
     CListViewCtrl list;
     HWND edit = nullptr, searchText = nullptr;
     CFont font;
+    HMODULE richEdit = nullptr;
     HRESULT error = S_OK;
     bool tableMode() const { return report != nullptr; }
-    int Scale(int n) const { return UiMetrics::ScaleForDpi(n, UiMetrics::DpiForWindow(m_hWnd)); }
+    int Scale(int n) const { return UiMetrics::ScaleForDpi(n, layoutDpi); }
     void Refresh(const std::vector<size_t>& selection)
     {
         list.SetRedraw(FALSE);
@@ -127,22 +191,68 @@ class ReportDialog : public CDialogImpl<ReportDialog> {
     }
     CString Contents(wchar_t delimiter, bool selectedOnly) const
     {
+        if (preview) {
+            std::vector<DiffColorRun> ignored;
+            return DiffText(*preview, false, ignored);
+        }
         if (!tableMode()) return text;
         const auto selected = selectedOnly ? Selection() : std::vector<size_t>();
         CString out = JoinRow(report->columns, delimiter);
         for (auto index : selected.empty() ? order : selected) out += JoinRow(report->rows[index], delimiter);
         return out;
     }
+    void ColorDiff()
+    {
+        if (!preview || !edit) return;
+        CHARRANGE selection = {};
+        POINT scroll = {};
+        ::SendMessageW(edit, EM_EXGETSEL, 0, reinterpret_cast<LPARAM>(&selection));
+        ::SendMessageW(edit, EM_GETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&scroll));
+        ::SendMessageW(edit, WM_SETREDRAW, FALSE, 0);
+        ::SendMessageW(edit, EM_SETREADONLY, FALSE, 0);
+        const bool contrast = ThemeManager::IsHighContrast();
+        const COLORREF normal = contrast ? ::GetSysColor(COLOR_WINDOWTEXT) : ThemeManager::TextColor();
+        ::SendMessageW(edit, EM_SETBKGNDCOLOR, 0, contrast ? ::GetSysColor(COLOR_WINDOW) : ThemeManager::WindowColor());
+        CHARFORMAT2W format = {};
+        format.cbSize = sizeof(format);
+        format.dwMask = CFM_COLOR;
+        format.crTextColor = normal;
+        ::SendMessageW(edit, EM_SETCHARFORMAT, SCF_DEFAULT, reinterpret_cast<LPARAM>(&format));
+        ::SendMessageW(edit, EM_SETCHARFORMAT, SCF_ALL, reinterpret_cast<LPARAM>(&format));
+        if (!contrast) for (const auto& run : diffColors) {
+            const CHARRANGE range{run.start, run.end};
+            ::SendMessageW(edit, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&range));
+            format.crTextColor = run.kind == DiffKind::Added ? ThemeManager::SuccessColor() :
+                (run.kind == DiffKind::Removed ? ThemeManager::ErrorColor() : ThemeManager::SecondaryTextColor());
+            ::SendMessageW(edit, EM_SETCHARFORMAT, SCF_SELECTION, reinterpret_cast<LPARAM>(&format));
+        }
+        ::SendMessageW(edit, EM_EXSETSEL, 0, reinterpret_cast<LPARAM>(&selection));
+        ::SendMessageW(edit, EM_SETSCROLLPOS, 0, reinterpret_cast<LPARAM>(&scroll));
+        ::SendMessageW(edit, EM_SETREADONLY, TRUE, 0);
+        ::SendMessageW(edit, WM_SETREDRAW, TRUE, 0);
+        ::InvalidateRect(edit, nullptr, TRUE);
+    }
+    void RenderDiff()
+    {
+        diffColors.clear();
+        const auto body = DiffText(*preview, foldUnchanged, diffColors);
+        ::SetWindowTextW(edit, body);
+        ColorDiff();
+    }
     void Layout()
     {
         if (!edit && !list.IsWindow()) return;
         RECT area = {}; GetClientRect(&area);
-        const int gap = Scale(8), buttonWidth = Scale(94), height = Scale(25);
+        const int gap = Scale(8), buttonWidth = Scale(114), height = Scale(32);
         const int bottom = area.bottom - height - gap;
         int top = gap;
         if (!tableMode()) {
             ::MoveWindow(searchText, gap, top, max(1, area.right - buttonWidth - 3 * gap), height, TRUE);
             ::MoveWindow(GetDlgItem(SearchId), area.right - buttonWidth - gap, top, buttonWidth, height, TRUE);
+            top += height + gap;
+        }
+        if (preview) {
+            ::MoveWindow(GetDlgItem(FoldId), gap, top, max(1, area.right - 2 * gap), height, TRUE);
             top += height + gap;
         }
         ::MoveWindow(tableMode() ? list.m_hWnd : edit, gap, top, max(1, area.right - 2 * gap), max(1, bottom - gap - top), TRUE);
@@ -153,8 +263,10 @@ class ReportDialog : public CDialogImpl<ReportDialog> {
 public:
     enum { IDD = IDD_ARCHIVE_ENTRY };
     CString result = L"{\"schemaVersion\":1,\"status\":\"cancelled\"}";
-    ReportDialog(const Table* data, const CString& caption, const CString& content)
-        : report(data), title(caption), text(content) {}
+    ReportDialog(const Table* data, const CString& caption, const CString& content,
+        const LineDiff* comparison = nullptr, bool fold = false)
+        : report(data), preview(comparison), title(caption), text(content), foldUnchanged(fold) {}
+    ~ReportDialog() { if (richEdit) ::FreeLibrary(richEdit); }
     BEGIN_MSG_MAP(ReportDialog)
         MESSAGE_HANDLER(WM_INITDIALOG, Init)
         MESSAGE_HANDLER(WM_SIZE, Size)
@@ -165,18 +277,20 @@ public:
         COMMAND_ID_HANDLER(CopyId, Copy)
         COMMAND_ID_HANDLER(SaveId, Save)
         COMMAND_ID_HANDLER(SearchId, Search)
+        COMMAND_ID_HANDLER(FoldId, Fold)
         COMMAND_ID_HANDLER(IDOK, Close)
         COMMAND_ID_HANDLER(IDCANCEL, Close)
     END_MSG_MAP()
     LRESULT Init(UINT, WPARAM, LPARAM, BOOL&)
     {
         try {
+            layoutDpi = UiMetrics::DpiForWindow(m_hWnd);
             SetWindowText(title);
             ::ShowWindow(GetDlgItem(IDC_ARCHIVE_ENTRY_MESSAGE), SW_HIDE);
             ::ShowWindow(GetDlgItem(IDCANCEL), SW_HIDE);
             SetDlgItemText(IDOK, FbeLoadRuntimeStringByKey(L"fbe.quality.close", L"Close"));
-            NewControl(m_hWnd, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.quality.copy", L"Copy"), WS_TABSTOP, CopyId);
-            NewControl(m_hWnd, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.quality.save", L"Save report"), WS_TABSTOP, SaveId);
+            NewControl(m_hWnd, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.quality.copy", L"Copy"), WS_TABSTOP | BS_MULTILINE, CopyId);
+            NewControl(m_hWnd, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.quality.save", L"Save report"), WS_TABSTOP | BS_MULTILINE, SaveId);
             if (tableMode()) {
                 list.Attach(GetDlgItem(IDC_ARCHIVE_ENTRY_LIST));
                 list.ModifyStyle(LVS_SINGLESEL, LVS_SHOWSELALWAYS);
@@ -188,27 +302,47 @@ public:
                 Refresh({});
             } else {
                 ::ShowWindow(GetDlgItem(IDC_ARCHIVE_ENTRY_LIST), SW_HIDE);
-                edit = NewControl(m_hWnd, L"EDIT", text, WS_TABSTOP | ES_READONLY | ES_MULTILINE |
+                if (preview) {
+                    richEdit = ::LoadLibraryExW(L"Msftedit.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+                    if (!richEdit) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
+                    NewControl(m_hWnd, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.scripting.preview.fold",
+                        L"Hide long unchanged blocks"), WS_TABSTOP | BS_AUTOCHECKBOX, FoldId);
+                    CheckDlgButton(FoldId, foldUnchanged ? BST_CHECKED : BST_UNCHECKED);
+                }
+                edit = NewControl(m_hWnd, preview ? L"RICHEDIT50W" : L"EDIT", text, WS_TABSTOP | ES_READONLY | ES_MULTILINE |
                     ES_AUTOVSCROLL | ES_AUTOHSCROLL | WS_VSCROLL | WS_HSCROLL, 0, WS_EX_CLIENTEDGE);
+                if (preview) ::SendMessageW(edit, EM_EXLIMITTEXT, 0, DiffReportCharacterBudget + 4096);
                 searchText = NewControl(m_hWnd, L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, SearchTextId, WS_EX_CLIENTEDGE);
-                NewControl(m_hWnd, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_find.find_next", L"Find next"), WS_TABSTOP, SearchId);
+                NewControl(m_hWnd, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_find.find_next", L"Find next"),
+                    WS_TABSTOP | BS_MULTILINE, SearchId);
             }
-            Fonts(m_hWnd, font);
+            Fonts(m_hWnd, font, layoutDpi);
             CenterWindow(GetParent());
             Layout();
             ThemeManager::ApplyToWindow(m_hWnd);
+            if (preview) RenderDiff();
         } catch (const _com_error& e) { error = e.Error(); EndDialog(-1); }
         catch (const std::bad_alloc&) { error = E_OUTOFMEMORY; EndDialog(-1); }
         catch (const CAtlException& e) { error = e.m_hr; EndDialog(-1); }
         return TRUE;
     }
     LRESULT Size(UINT, WPARAM, LPARAM, BOOL&) { Layout(); return 0; }
-    LRESULT Theme(UINT, WPARAM, LPARAM, BOOL&) { ThemeManager::ApplyToWindow(m_hWnd); return 0; }
-    LRESULT Limits(UINT, WPARAM, LPARAM value, BOOL&) { SetDialogLimits(m_hWnd, *reinterpret_cast<MINMAXINFO*>(value)); return 0; }
-    LRESULT Dpi(UINT, WPARAM, LPARAM value, BOOL&) {
+    LRESULT Theme(UINT, WPARAM, LPARAM, BOOL&) { ThemeManager::ApplyToWindow(m_hWnd); ColorDiff(); return 0; }
+    LRESULT Limits(UINT, WPARAM, LPARAM value, BOOL&) { SetDialogLimits(m_hWnd, *reinterpret_cast<MINMAXINFO*>(value), layoutDpi); return 0; }
+    LRESULT Dpi(UINT, WPARAM dpi, LPARAM value, BOOL&) {
         const auto& r = *reinterpret_cast<const RECT*>(value);
+        const UINT formerDpi = layoutDpi;
+        layoutDpi = LOWORD(dpi);
+        if (list.IsWindow() && formerDpi != layoutDpi)
+            for (size_t i = 0; i < report->columns.size(); ++i) {
+                const int column = static_cast<int>(i);
+                list.SetColumnWidth(column, ::MulDiv(list.GetColumnWidth(column), layoutDpi, formerDpi));
+            }
+        Fonts(m_hWnd, font, layoutDpi);
         SetWindowPos(nullptr, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER);
-        Fonts(m_hWnd, font); Layout(); return 0;
+        Layout();
+        ColorDiff();
+        return 0;
     }
     LRESULT Sort(int, NMHDR* header, BOOL&)
     {
@@ -233,7 +367,12 @@ public:
             if (!tableMode()) {
                 DWORD first = 0, last = 0;
                 ::SendMessageW(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&first), reinterpret_cast<LPARAM>(&last));
-                if (first < last) contents = WindowText(edit).Mid(static_cast<int>(first), static_cast<int>(last - first));
+                if (first < last) {
+                    contents = WindowText(edit);
+                    if (preview) contents.Replace(L"\r\n", L"\r");
+                    contents = contents.Mid(static_cast<int>(first), static_cast<int>(last - first));
+                    if (preview) contents.Replace(L"\r", L"\r\n");
+                }
             }
             Clipboard::Operation(m_hWnd, 158, {CComVariant(contents)});
         } catch (...) { error = E_FAIL; EndDialog(-1); }
@@ -265,6 +404,7 @@ public:
     {
         try {
             CString needle = WindowText(searchText), haystack = WindowText(edit);
+            if (preview) haystack.Replace(L"\r\n", L"\r");
             needle.MakeLower(); haystack.MakeLower();
             if (needle.IsEmpty()) return 0;
             DWORD end = 0;
@@ -276,6 +416,14 @@ public:
                 ::SendMessageW(edit, EM_SETSEL, hit, hit + needle.GetLength());
                 ::SendMessageW(edit, EM_SCROLLCARET, 0, 0);
             }
+        } catch (...) { error = E_FAIL; EndDialog(-1); }
+        return 0;
+    }
+    LRESULT Fold(WORD, WORD, HWND, BOOL&)
+    {
+        try {
+            foldUnchanged = IsDlgButtonChecked(FoldId) == BST_CHECKED;
+            RenderDiff();
         } catch (...) { error = E_FAIL; EndDialog(-1); }
         return 0;
     }
@@ -294,6 +442,13 @@ public:
                     }
                     result += L']';
                 }
+                if (preview) {
+                    CString fields;
+                    fields.Format(L",\"added\":%zu,\"removed\":%zu,\"unchanged\":%zu,\"simplified\":%s,\"truncated\":%s",
+                        preview->added, preview->removed, preview->equal, preview->simplified ? L"true" : L"false",
+                        preview->reportCharacters > DiffReportCharacterBudget ? L"true" : L"false");
+                    result += fields;
+                }
                 result += L'}';
             }
             EndDialog(id);
@@ -310,30 +465,4 @@ public:
     }
 };
 
-inline CString Diff(const CString& before, const CString& after)
-{
-    // Keep the common prefix and suffix, and show both sides of the changed
-    // block. This runs in linear time even when every input line changed.
-    const auto split = [](CString text) {
-        text.Replace(L"\r\n", L"\n"); text.Replace(L'\r', L'\n');
-        std::vector<CString> lines;
-        for (int position = 0; ;) {
-            const int next = text.Find(L'\n', position);
-            lines.push_back(next < 0 ? text.Mid(position) : text.Mid(position, next - position));
-            if (next < 0) break;
-            position = next + 1;
-        }
-        return lines;
-    };
-    const auto a = split(before), b = split(after);
-    size_t first = 0, endA = a.size(), endB = b.size();
-    while (first < endA && first < endB && a[first] == b[first]) ++first;
-    while (first < endA && first < endB && a[endA - 1] == b[endB - 1]) { --endA; --endB; }
-    CString output;
-    for (size_t i = 0; i < first; ++i) output += L"  " + a[i] + L"\r\n";
-    for (size_t i = first; i < endA; ++i) output += L"− " + a[i] + L"\r\n";
-    for (size_t i = first; i < endB; ++i) output += L"+ " + b[i] + L"\r\n";
-    for (size_t i = endA; i < a.size(); ++i) output += L"  " + a[i] + L"\r\n";
-    return output;
-}
 }

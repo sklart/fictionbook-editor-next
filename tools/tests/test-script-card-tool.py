@@ -124,6 +124,24 @@ class ScriptCardToolTests(unittest.TestCase):
             card.pop("dependenciesComplete")
             self.assertEqual(cards.dependency_status(card, root)[0], "unverified")
 
+    def test_revision_stamp_drops_batch_approval_when_code_changes(self):
+        source = b"function Run() {}\n"
+        card = sample_card()
+        card["sourceRevision"].update(sha256=cards.hashlib.sha256(source).hexdigest(), reviewStatus="reviewed")
+        card.update(batchCompatibility="conditional", batchArguments={"renumberNotes": True}, dependenciesComplete=True)
+        with tempfile.TemporaryDirectory(dir=TEST_OUTPUT) as directory:
+            path = Path(directory) / "checked.js"
+            command = [sys.executable, str(TOOL), "stamp", str(path), "--accept-revision"]
+            path.write_bytes(cards.insert_card(source, card))
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            self.assertEqual(cards.read_document(path.read_bytes()).card["batchCompatibility"], "conditional")
+            path.write_bytes(path.read_bytes() + b"// changed\n")
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            updated = cards.read_document(path.read_bytes()).card
+            self.assertEqual(updated["batchCompatibility"], "unknown")
+            self.assertEqual(updated["sourceRevision"]["reviewStatus"], "unknown")
+            self.assertNotIn("batchArguments", updated)
+
 
 if __name__ == "__main__":
     unittest.main()

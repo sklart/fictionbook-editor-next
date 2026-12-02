@@ -2548,13 +2548,40 @@ function apiShowDesc(state)
 	return true;
 }
 var capturedScriptError = null;
-function apiRunCmd(path, htmlFolder, charset, reportFailure, captureFailure)
+function installBatchDialogGuards(guards)
+{
+	function block(name) {
+		return function() {
+			window.external._ReportBatchDialog(name);
+			throw new Error("User interaction required: " + name);
+		};
+	}
+	var names = ["alert", "confirm", "prompt", "showModalDialog", "showModelessDialog", "open", "print"];
+	for (var i = 0; i < names.length; ++i) {
+		var name = names[i];
+		var original = window[name];
+		if (typeof original == "undefined") continue;
+		var replacement = block(name);
+		try {
+			window[name] = replacement;
+			if (window[name] !== replacement) throw new Error("Dialog guard could not be installed");
+		} catch (error) {
+			window.external._ReportBatchDialog(name);
+			throw error;
+		}
+		guards.push({ name: name, original: original });
+	}
+}
+
+function apiRunCmd(path, htmlFolder, charset, reportFailure, captureFailure, noninteractive)
 {
 	var executionToken=window.external._EnterScriptContext(String(path));
 	var previousCapture = capturedScriptError;
 	var previousRun = captureFailure ? window.Run : null;
+	var dialogGuards = [];
 	if (captureFailure) capturedScriptError = { message: "" };
 	try {
+	if (noninteractive) installBatchDialogGuards(dialogGuards);
 
 	var messageTemplate=GetLocalizedStringOrDefault("fbe.script.run_failed", "The script\n\n{path}\n\ncould not be started because it could not be loaded successfully.\n\nThe file may no longer be at its expected path.");
 	var scriptPath=String(path==null ? "" : path);
@@ -2577,11 +2604,18 @@ function apiRunCmd(path, htmlFolder, charset, reportFailure, captureFailure)
 		DiagError("J900", "apiRunCmd", error);
 		return String(error && (error.description || error.message) || error);
 	} finally {
-		if (captureFailure) {
-			capturedScriptError = previousCapture;
-			window.Run = previousRun;
+		try {
+			for (var i = dialogGuards.length - 1; i >= 0; --i) {
+				var guard = dialogGuards[i];
+				window[guard.name] = guard.original;
+			}
+		} finally {
+			if (captureFailure) {
+				capturedScriptError = previousCapture;
+				window.Run = previousRun;
+			}
+			window.external._LeaveScriptContext(executionToken);
 		}
-		window.external._LeaveScriptContext(executionToken);
 	}
 }
 
@@ -3204,6 +3238,12 @@ function MakeSeq2(xn,hn,indent)
  var num=hn.all("number",0).value;
  SetAttr(newxn,"name",name);
  if(num.length > 0) SetAttr(newxn,"number",num);
+ var language=hn.getAttribute("data-fbe-sequence-language",2);
+ if(language) {
+   var attr=xn.ownerDocument.createNode(2,"xml:lang","http://www.w3.org/XML/1998/namespace");
+   attr.nodeValue=language;
+   newxn.setAttributeNode(attr);
+ }
 
  for(var cn=hn.firstChild;cn;cn=cn.nextSibling)
    if(cn.nodeName=="DIV")  added=MakeSeq2(newxn,cn,indent+1) || added;
@@ -3267,7 +3307,7 @@ function ReadLanguageValue(id)
  return select ? select.value : "";
 }
 
-function MakeTitleInfo(doc,desc,ann,indent)
+function MakeTitleInfo(doc,desc,ann,indent,annotationPresent)
 {
  var ti=doc.createNode(1,"title-info",fbNS);
  Indent(desc,indent);
@@ -3299,7 +3339,7 @@ function MakeTitleInfo(doc,desc,ann,indent)
  MakeText(ti,"book-title",DescriptionControls().all.tiTitle.value,true,indent+1);
 
  // annotation, will be filled by body.xsl
- if(!IsEmpty(ann)){ Indent(ti,indent+1); ti.appendChild(ann); }
+ if(ann && (annotationPresent || !IsEmpty(ann))){ Indent(ti,indent+1); ti.appendChild(ann); }
 
  MakeText(ti,"keywords",DescriptionControls().all.tiKwd.value,false,indent+1);
  MakeDate(ti,DescriptionControls().all.tiDate.value,DescriptionControls().all.tiDateVal.value,indent+1,DescriptionDateWasPresent("tiDate"));
@@ -3611,13 +3651,13 @@ function MakeStylesheets(doc,indent)
  }
 }
 
-function GetDesc(doc,ann,hist)
+function GetDesc(doc,ann,hist,annotationPresent)
 {
  MakeStylesheets(doc,1);
  var desc=doc.createNode(1,"description",fbNS);
  Indent(doc.documentElement,1);
  doc.documentElement.appendChild(desc);
- MakeTitleInfo(doc,desc,ann,2);
+ MakeTitleInfo(doc,desc,ann,2,annotationPresent);
  MakeSourceTitleInfo(doc,desc,ann,2);
  MakeDocInfo(doc,desc,hist,2);
  MakePubInfo(doc,desc,2);
@@ -3625,14 +3665,14 @@ function GetDesc(doc,ann,hist)
  Indent(desc,1);
 }
 
-function GetDescForAnalysis(doc,ann,hist)
+function GetDescForAnalysis(doc,ann,hist,annotationPresent)
 {
  fbeAnalysisSnapshot=true;
  try {
   fbeAnalysisMarkup=document.getElementById("fbw_desc").outerHTML;
   fbeAnalysisDescription=document.createElement("DIV");
   fbeAnalysisDescription.innerHTML=fbeAnalysisMarkup;
-  GetDesc(doc,ann,hist);
+  GetDesc(doc,ann,hist,annotationPresent);
  }
  finally { fbeAnalysisDescription=null; fbeAnalysisMarkup=null; fbeAnalysisSnapshot=false; }
 }

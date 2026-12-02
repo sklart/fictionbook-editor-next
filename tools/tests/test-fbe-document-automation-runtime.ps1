@@ -58,6 +58,35 @@ function Run() {
 '@ | Set-Content -LiteralPath (Join-Path $root 'child-outer.js') -Encoding utf8
     'function Run() { throw new Error("test child failure"); }' |
         Set-Content -LiteralPath (Join-Path $root 'child-error.js') -Encoding utf8
+    function Write-ReviewedBatchScript([string]$name, [string]$code, [string]$compatibility) {
+        $utf8 = [Text.UTF8Encoding]::new($false)
+        $hash = [Security.Cryptography.SHA256]::Create()
+        try { $revision = [BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes($code))).Replace('-', '').ToLowerInvariant() }
+        finally { $hash.Dispose() }
+        $card = [ordered]@{
+            schema = 1; title = $name; version = '1.0'; summary = $name
+            description = $name; scope = 'book'; modifiesDocument = $true; requiresSelection = $false
+            usage = @(); warnings = @(); authors = @(@{ name = 'Runtime test'; role = 'author' })
+            dependencies = @(); dependenciesComplete = $true
+            batchCompatibility = $compatibility
+            sourceRevision = @{ algorithm = 'sha256-exclude-fbe-card-v1'; sha256 = $revision; reviewStatus = 'reviewed' }
+        }
+        $block = "/*<FBE-SCRIPT-CARD version=`"1`">`r`n" + ($card | ConvertTo-Json -Compress -Depth 6) +
+            "`r`n</FBE-SCRIPT-CARD>*/`r`n"
+        [IO.File]::WriteAllText((Join-Path $root $name), $block + $code, $utf8)
+    }
+    Write-ReviewedBatchScript 'child-safe.js' 'function Run() { window.external.SetScriptResult("42"); }' 'safe'
+    Write-ReviewedBatchScript 'child-interactive.js' 'function Run() { window.external.SetScriptResult("false"); }' 'interactive'
+    Write-ReviewedBatchScript 'child-prompt.js' @'
+function Run() {
+    var api = window.external;
+    document.getElementById("test").firstChild.innerText = "Изменение перед диалогом";
+    try { window.prompt("Forbidden"); } catch (denied) {}
+    try { api.SaveDocumentCopy(api.CombinePath(api.GetCurrentScriptDirectory(), "dialog-result.fb2")); }
+    catch (denied) {}
+}
+'@ 'safe'
+    Write-ReviewedBatchScript 'child-dialog.js' 'function Run() { window.external.ShowMessage("Forbidden", "Probe"); }' 'safe'
     $filesRoot = Join-Path $root 'Проверка файлов'
     $nestedDirectory = New-Item -ItemType Directory -Force -Path (Join-Path $filesRoot 'Вложение')
     [IO.File]::WriteAllText((Join-Path $filesRoot 'А б.txt'), 'abc', [Text.UTF8Encoding]::new($false))
@@ -79,10 +108,19 @@ function Run() {
     $structure = $convert.Replace('<body><section id="test"><p>Текст книги</p></section></body>',
         '<body><section id="one"><p>Начало <a xmlns:l="http://www.w3.org/1999/xlink" l:href="#two">переход</a> <a xmlns:l="http://www.w3.org/1999/xlink" l:href="#note-a" type="note">[9]</a></p></section><section id="two"><p>Конец</p></section><section/></body><body name="notes"><section id="note-a"><title><p>9</p></title><p>Сноска</p></section></body>')
     $structure | Set-Content -LiteralPath (Join-Path $root 'structure.fb2') -Encoding utf8
+    $notesFixture = $structure.Replace('>[9]</a>', '>[9]</a> <a xmlns:l="http://www.w3.org/1999/xlink" l:href="#note-a" type="note">[9]</a> <a xmlns:l="http://www.w3.org/1999/xlink" l:href="#comment-a">комментарий</a>').
+        Replace('</FictionBook>', '<body name="comments"><section id="comment-a"><title><p>Комм. 1</p></title><p>Текст</p></section><section id="comment-unused"><p>Свободный</p></section></body></FictionBook>')
+    [IO.File]::WriteAllText((Join-Path $root 'notes-diagnostics.fb2'), $notesFixture, [Text.UTF8Encoding]::new($false))
+    $annotation = '<annotation id="summary" xml:lang="ru"><p>Текст <emphasis>курсив</emphasis> <strong>жирный</strong> <a l:href="#test">ссылка</a></p><empty-line/><p><image l:href="#picture.png" alt="Рисунок"/></p></annotation>'
+    $metadataBook = $convert.Replace('<FictionBook xmlns=', '<FictionBook xmlns:l="http://www.w3.org/1999/xlink" xmlns=').
+        Replace('</book-title><lang>ru</lang>', '</book-title>' + $annotation + '<lang>ru</lang><sequence name="Мир книг"><sequence name="Цикл" number="3" xml:lang="ru"><sequence name="Трилогия"/></sequence></sequence>').
+        Replace('</document-info></description>', '</document-info><publish-info><city>Город</city><sequence name="Серия издательства"><sequence name="Подсерия" number="5"/></sequence></publish-info><custom-info info-type="custom">Сохранить</custom-info></description>').
+        Replace('</FictionBook>', '<binary id="picture.png" content-type="image/png">' + $png + '</binary></FictionBook>')
+    [IO.File]::WriteAllText((Join-Path $root 'metadata.fb2'), $metadataBook, [Text.UTF8Encoding]::new($false))
     $script = Join-Path $root 'controller.batch.js'
     $source = @'
 function Run() {
-    var api = window.external, root = @@ROOT@@;
+    var api = window.external, root = @@ROOT@@, runtime = @@RUNTIME@@;
     function check(ok, phase) {
         if (!ok) throw new Error(phase + " | " + api.GetLastScriptingError() + " | " + api.GetLastSourceDiagnostic());
     }
@@ -187,8 +225,24 @@ function Run() {
                       JSON.parse(api.FindAllText("Т[е]кст", '{"regex":true}')).count === 1 &&
                       JSON.parse(api.CountMatches("книги")).count === 1, "design navigation and search");
                 var previousSearchXml = api.GetXML();
+                var previousSelection = api.GetSelectionText(), previousUndo = api.CanUndo(), previousRedo = api.CanRedo();
+                var previousDirty = api.IsDocumentModified();
                 var planned = JSON.parse(api.ReplaceAllText("Текст", "Рассказ", '{"dryRun":true}'));
-                check(planned.matched === 1 && planned.replaced === 0 && api.GetXML() === previousSearchXml, "dry run");
+                check(planned.matched === 1 && planned.replaceable === 1 && planned.canApply &&
+                      planned.replaced === 0 && api.GetXML() === previousSearchXml, "dry run");
+                var invalidGroup = JSON.parse(api.ReplaceAllText("Т(екст)", "$2", '{"dryRun":true,"regex":true}'));
+                check(!invalidGroup.canApply && invalidGroup.skipped === 1 &&
+                      invalidGroup.diagnostics[0].code === "invalid-capture" && api.GetXML() === previousSearchXml,
+                      "invalid group preflight " + JSON.stringify(invalidGroup));
+                var invalidRegex = JSON.parse(api.ReplaceAllText("(", "", '{"dryRun":true,"regex":true}'));
+                var zero = JSON.parse(api.ReplaceText("(?=Текст)", "", '{"dryRun":true,"regex":true}'));
+                var formatting = JSON.parse(api.ReplaceText("Т(екст)", "\\S$1\\Q", '{"dryRun":true,"regex":true}'));
+                check(!invalidRegex.canApply && invalidRegex.diagnostics[0].code === "invalid-regex" &&
+                      zero.canApply && zero.replaceable === 0 && zero.diagnostics[0].code === "zero-length-no-op" &&
+                      formatting.canApply && formatting.replaceable === 1 && api.GetXML() === previousSearchXml &&
+                      api.GetSelectionText() === previousSelection && api.CanUndo() === previousUndo &&
+                      api.CanRedo() === previousRedo && api.IsDocumentModified() === previousDirty,
+                      "regex preflight without changes " + JSON.stringify([invalidRegex, zero, formatting]));
                 var replaced = JSON.parse(api.ReplaceAllText("Т(екст)", "Другой $1", '{"regex":true}'));
                 check(replaced.replaced === 1 && api.GetXML().indexOf("Другой екст") >= 0 &&
                       JSON.parse(api.CountMatches("Текст")).count === 0 &&
@@ -255,6 +309,29 @@ function Run() {
                 check(JSON.parse(api.RunDocumentScriptEx(file("child-error.js"))).status === "error" &&
                       JSON.parse(api.RunDocumentScriptEx(file("child-error.js"), '{"interactive":false}')).status === "needs-interaction",
                       "batch failure and interaction");
+                var safeId = "", interactiveId = "";
+                for (s = 0; s < scripts.length; ++s) {
+                    if (scripts[s].path === file("child-safe.js")) safeId = scripts[s].id;
+                    if (scripts[s].path === file("child-interactive.js")) interactiveId = scripts[s].id;
+                }
+                var unattended = '{"interactive":false}';
+                check(safeId && JSON.parse(api.GetScriptInfo(safeId)).script.batchCompatibility === "safe" &&
+                      interactiveId && JSON.parse(api.GetScriptInfo(interactiveId)).script.batchCompatibility === "interactive" &&
+                      JSON.parse(api.RunDocumentScriptEx(interactiveId, unattended)).status === "needs-interaction", "card batch compatibility");
+                managed = JSON.parse(api.RunDocumentScriptEx(safeId, unattended));
+                check(managed.status === "ok" && managed.result === 42 && managed.documentChanged === false,
+                      "checked batch script " + JSON.stringify(managed));
+                managed = JSON.parse(api.RunDocumentScriptEx(file("child-dialog.js"), unattended));
+                check(managed.status === "needs-interaction" && managed.errors[0].message.indexOf("ShowMessage") >= 0,
+                      "blocked native dialog " + JSON.stringify(managed));
+                var beforeDialog = api.GetXML();
+                managed = JSON.parse(api.RunDocumentScriptEx(file("child-prompt.js"), unattended));
+                check(managed.status === "needs-interaction" && managed.errors[0].message.indexOf("prompt") >= 0 &&
+                      managed.documentChanged && !api.FileExists(file("dialog-result.fb2")) && api.SetXML(beforeDialog),
+                      "blocked MSHTML dialog after partial edit " + JSON.stringify(managed));
+                check(api.WriteTextFileEx(file("child-safe.js"), 'function Run() {}', true, "utf-8") &&
+                      JSON.parse(api.GetScriptInfo(safeId)).script.batchCompatibility === "unknown" &&
+                      JSON.parse(api.RunDocumentScriptEx(safeId, unattended)).status === "needs-interaction", "changed batch revision");
                 check(api.SetCurrentViewMode("description") && api.GetCurrentViewMode() === "description" &&
                       api.SetCurrentViewMode("source") && JSON.parse(api.GetDocumentInfo()).viewMode === "source" &&
                       api.GoToSourcePosition(2, 1),
@@ -277,9 +354,48 @@ function Run() {
         check(!api.OpenDocument(file("multiple.zip")) && api.IsDocumentOpen() &&
             api.GetLastScriptingError().indexOf("archive-entry-required") >= 0, "ambiguous archive");
         check(api.CloseCurrentDocument(), "close archive");
+        check(api.OpenDocument(file("metadata.fb2")), "open formatted metadata fixture");
+        var metadata = JSON.parse(api.GetBookMetadata()).metadata;
+        function checkMetadata(m) {
+            check(m.series.length === 5 && m.seriesTree.length === 2 &&
+                  m.seriesTree[0].children[0].number === "3" && m.seriesTree[0].children[0].language === "ru" &&
+                  m.seriesTree[0].children[0].children[0].name === "Трилогия" &&
+                  m.seriesTree[1].source === "publish-info" && m.seriesTree[1].children[0].number === "5" &&
+                  /<emphasis>курсив<\/emphasis>/.test(m.annotationXml) &&
+                  /<strong>жирный<\/strong>/.test(m.annotationXml) &&
+                  /empty-line/.test(m.annotationXml) && m.annotationXml.indexOf("#picture.png") >= 0 &&
+                  m.annotationXml.indexOf("Рисунок") >= 0 && m.annotationXml.indexOf("#test") >= 0,
+                  "formatted metadata " + JSON.stringify(m));
+        }
+        checkMetadata(metadata);
+        var beforeMetadata = api.GetXML(), canUndoMetadata = api.CanUndo();
+        check(api.SetBookMetadata(JSON.stringify(metadata)) && api.GetXML() === beforeMetadata &&
+              !api.IsDocumentModified() && api.CanUndo() === canUndoMetadata, "metadata read-write no-op");
+        check(api.SetBookMetadata('{"title":"Новый заголовок"}'), "partial metadata edit");
+        var patchedMetadata = JSON.parse(api.GetBookMetadata()).metadata;
+        checkMetadata(patchedMetadata);
+        check(patchedMetadata.title === "Новый заголовок" && api.GetXML().indexOf("Сохранить") >= 0 &&
+              api.GetXML().indexOf("<city>Город</city>") >= 0 && api.Undo(), "preserve unrelated metadata");
+        metadata.seriesTree[0].children[0].number = "4";
+        metadata.annotationXml = metadata.annotationXml.replace("курсив", "новый курсив");
+        check(api.SetBookMetadata(JSON.stringify(metadata)), "write nested series and structured annotation");
+        patchedMetadata = JSON.parse(api.GetBookMetadata()).metadata;
+        check(patchedMetadata.seriesTree[0].children[0].number === "4" && patchedMetadata.series.length === 5 &&
+              patchedMetadata.annotationXml.indexOf("новый курсив") >= 0 && api.ValidateDocument() &&
+              api.CloseCurrentDocument("discard"), "structured metadata validation");
         check(api.OpenDocument(file("structure.fb2")) && api.SetCurrentViewMode("source") &&
               api.SetXML(api.ReadTextFile(file("structure.fb2"))), "open structural fixture without visual placeholders");
         var originalStructure = api.GetXML(), notePlan = JSON.parse(api.RenumberNotes('{"dryRun":true}'));
+        var noteUsage = JSON.parse(api.GetNotes('{"scope":"notes","includeText":true,"includeReferences":true}'));
+        check(noteUsage.notes.length === 1 && noteUsage.notes[0].type === "note" && !noteUsage.notes[0].unreferenced &&
+              noteUsage.notes[0].referenceCount === 1 && noteUsage.notes[0].references[0].href === "#note-a" &&
+              noteUsage.notes[0].text.indexOf("Сноска") >= 0 && !noteUsage.diagnostics.length &&
+              api.GetXML() === originalStructure, "note usage " + JSON.stringify(noteUsage));
+        check(api.SetXML(originalStructure.replace("#two", "#missing\" type=\"note")),
+              "install fixture with missing note");
+        var invalidNotes = JSON.parse(api.GetNotes()).diagnostics;
+        check(invalidNotes.length === 1 && invalidNotes[0].code === "missing-note" &&
+              invalidNotes[0].id === "missing" && api.SetXML(originalStructure), "missing note diagnostics");
         check(notePlan.numbered === 1 && api.GetXML() === originalStructure &&
               JSON.parse(api.RenumberNotes()).numbered === 1 && api.GetXML().indexOf("[1]") >= 0, "renumber notes");
         check(api.GenerateUniqueElementId("one") !== "one" && api.RenameElementId("two", "renamed") &&
@@ -290,6 +406,45 @@ function Run() {
         check(api.MergeSections("one", "renamed") && api.GetXML().indexOf("#one") >= 0 &&
               api.GetXML().indexOf("Конец") >= 0 && api.ValidateDocument(), "merge and validate");
         check(api.CloseCurrentDocument("discard"), "close structural fixture");
+        check(api.OpenDocument(file("notes-diagnostics.fb2")), "open notes diagnostics");
+        var allNotes = JSON.parse(api.GetNotes('{"includeReferences":true}'));
+        var comments = JSON.parse(api.GetNotes('{"scope":"comments"}'));
+        check(allNotes.notes.length === 3 && allNotes.notes[0].referenceCount === 2 && allNotes.notes[0].references.length === 2 &&
+              comments.notes.length === 2 && comments.notes[0].type === "comment" &&
+              comments.notes[0].referenceCount === 1 && comments.notes[1].unreferenced &&
+              !api.IsDocumentModified(), "repeated references and comments " + JSON.stringify(allNotes));
+        window.document.getElementById("two").setAttribute("id", "note-a");
+        var duplicates = JSON.parse(api.GetNotes());
+        check(duplicates.diagnostics.length === 2 && duplicates.diagnostics[0].code === "ambiguous-note-reference" &&
+              duplicates.diagnostics[0].candidateCount === 2 && duplicates.notes[0].referenceCount === 0 &&
+              api.CloseCurrentDocument("discard"), "ambiguous references " + JSON.stringify(duplicates));
+        check(api.OpenDocument(file("structure.fb2")), "open notes for bundled batch scripts");
+        var crossPattern = "Начало[\\s\\S]*?Конец|Сноска";
+        var beforeCross = api.GetXML(), crossOptions = '{"regex":true,"dryRun":true}';
+        var crossPlan = JSON.parse(api.ReplaceAllText(crossPattern, "замена", crossOptions));
+        var rejected = false;
+        try { rejected = !api.ReplaceAllText(crossPattern, "замена", '{"regex":true}'); }
+        catch (refused) { rejected = true; }
+        check(crossPlan.count === 2 && crossPlan.replaceable === 1 && !crossPlan.canApply &&
+              crossPlan.diagnostics[0].code === "cross-paragraph" && rejected && api.GetXML() === beforeCross &&
+              !api.IsDocumentModified(), "atomic cross-paragraph refusal " + JSON.stringify(crossPlan));
+        var paragraphBreak = JSON.parse(api.ReplaceAllText("\\n", "_", '{"regex":true,"dryRun":true,"maxResults":1}'));
+        check(paragraphBreak.matched === 1 && !paragraphBreak.canApply &&
+              paragraphBreak.diagnostics[0].code === "cross-paragraph" &&
+              paragraphBreak.diagnostics[1].code === "max-results", "synthetic paragraph separator " + JSON.stringify(paragraphBreak));
+        var notesDir = api.CombinePath(runtime, "Scripts\\02_Примечания");
+        var numbering = api.CombinePath(notesDir, "07_Перенумеровать примечания.js");
+        var punctuating = api.CombinePath(notesDir, "42_Расставить точки в конце абзацев примечаний и комментариев.js");
+        var interactiveNote = api.CombinePath(notesDir, "45_Уменьшить номера сносок в ссылках на 1.js");
+        check(JSON.parse(api.RunDocumentScriptEx(numbering, '{"interactive":false}')).status === "needs-interaction" &&
+              JSON.parse(api.RunDocumentScriptEx(interactiveNote, '{"interactive":false}')).status === "needs-interaction",
+              "bundled conditional and interactive refusals");
+        var numbered = JSON.parse(api.RunDocumentScriptEx(numbering, '{"interactive":false,"arguments":{"renumberNotes":true}}'));
+        check(numbered.status === "ok" && numbered.result.numbered === 1 && api.GetXML().indexOf("[1]") >= 0,
+              "bundled renumber " + JSON.stringify(numbered));
+        var punctuated = JSON.parse(api.RunDocumentScriptEx(punctuating, '{"interactive":false,"arguments":{"punctuateNotes":true}}'));
+        check(punctuated.status === "ok" && punctuated.result.notes === 1 && api.GetXML().indexOf("Сноска.") >= 0 &&
+              api.CloseCurrentDocument("discard"), "bundled punctuation " + JSON.stringify(punctuated));
         var importer = JSON.parse(api.GetImportFormats()).formats.join(",");
         var exporter = JSON.parse(api.GetExportFormats()).formats.join(",");
         check(importer.indexOf("fb3") >= 0 && importer.indexOf("epub") >= 0 &&
@@ -328,7 +483,8 @@ function Run() {
 }
 '@
     $quotedRoot = ConvertTo-Json -Compress -InputObject $root
-    $source.Replace('@@ROOT@@', $quotedRoot).Replace('@@CROSS@@', (ConvertTo-Json -Compress -InputObject $crossVolume)) |
+    $source.Replace('@@ROOT@@', $quotedRoot).Replace('@@RUNTIME@@', (ConvertTo-Json -Compress -InputObject $iso.Root)).
+        Replace('@@CROSS@@', (ConvertTo-Json -Compress -InputObject $crossVolume)) |
         Set-Content -LiteralPath $script -Encoding utf8
     $env:FBE_NEXT_TEST_MODE = '1'
     $env:FBE_NEXT_TEST_SCENARIO = 'document-automation-runtime'
@@ -518,6 +674,57 @@ function Run() {
         throw 'Batch lost the output after a failed move'
     }
 
+    $probeName = '06 guard.fb2'
+    $probeBook = Join-Path $input $probeName
+    [IO.File]::WriteAllText($probeBook, $fixture.Replace('@@TITLE@@', 'Batch guard'), [Text.UTF8Encoding]::new($false))
+    $probeHash = (Get-FileHash -LiteralPath $probeBook).Hash
+    $configured = $example.Replace('"D:\\Пакетная обработка"', (ConvertTo-Json -Compress -InputObject $exampleRoot))
+    function Invoke-BatchExampleProbe([string]$name, [string]$configuredExample) {
+        $controller = Join-Path $root "example-$name.batch.js"
+        $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = $controller
+        $report = Join-Path $iso.Root "$name-native-result.txt"
+        [IO.File]::WriteAllText($controller, $configuredExample, [Text.UTF8Encoding]::new($true))
+        $previousReports = @(Get-ChildItem -LiteralPath $exampleRoot -Filter '*.txt' | Select-Object -ExpandProperty FullName)
+        $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+        $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $name -Report $report -TimeoutSeconds 75
+        $logs = @(Get-ChildItem -LiteralPath $exampleRoot -Filter '*.txt' | Where-Object FullName -NotIn $previousReports)
+        if ($logs.Count -ne 1 -or $code -notin 0,1) { throw "Batch probe $name produced no report (exit=$code)" }
+        if (!(Test-Path -LiteralPath $probeBook) -or (Get-FileHash -LiteralPath $probeBook).Hash -cne $probeHash -or
+            (Test-Path -LiteralPath (Join-Path $destination '06 guard_DONE.fb2'))) {
+            throw "Batch probe $name changed the original or published a partial result"
+        }
+        Get-Content -LiteralPath $logs[0].FullName -Raw -Encoding utf8
+    }
+    $same = $configured.Replace('var output = api.CombinePath(root, "Готовое");', 'var output = input;')
+    if ((Invoke-BatchExampleProbe 'same' $same) -notmatch '(?s)Найдено: 0.*Каталоги .* физически совпадают') {
+        throw 'Same-directory preflight failed'
+    }
+    $aliasPath = Join-Path $exampleRoot 'junction-probe'
+    $null = New-Item -ItemType Junction -Path $aliasPath -Target $input
+    try {
+        $alias = $configured.Replace('"Готовое"', '"junction-probe"')
+        if ((Invoke-BatchExampleProbe 'alias' $alias) -notmatch '(?s)Найдено: 0.*Каталоги .* физически совпадают') {
+            throw 'Junction identity preflight failed'
+        }
+    } finally { [IO.Directory]::Delete($aliasPath, $false) }
+    $nestedOutput = New-Item -ItemType Directory -Path (Join-Path $input 'nested-results')
+    $null = New-Item -ItemType Junction -Path $aliasPath -Target $nestedOutput.FullName
+    try {
+        $nested = $configured.Replace('"Готовое"', '"junction-probe"').Replace('recursive = false;', 'recursive = true;')
+        if ((Invoke-BatchExampleProbe 'recursive' $nested) -notmatch '(?s)Найдено: 0.*находится внутри каталога исходников') {
+            throw 'Recursive output preflight failed'
+        }
+    } finally { [IO.Directory]::Delete($aliasPath, $false) }
+    Write-ReviewedBatchScript 'child-batch-failure.js' 'function Run() { throw new Error("reviewed batch failure"); }' 'safe'
+    $steps = ConvertTo-Json -Compress -InputObject @(@{ id = Join-Path $root 'child-batch-failure.js' })
+    $failing = $configured.Replace('var userScripts = [];', "var userScripts = $steps;")
+    if ((Invoke-BatchExampleProbe 'child-failure' $failing) -notmatch 'child-batch-failure\.js: error .*reviewed batch failure') {
+        throw 'Batch child failure was not diagnosed'
+    }
+    if ((Invoke-BatchExampleProbe 'cancel' $failing) -notmatch 'child-batch-failure\.js: cancelled') {
+        throw 'Batch cancellation was not diagnosed'
+    }
+
     $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'api-dialogs.batch.js'
     @'
 function Run() {
@@ -548,8 +755,15 @@ function Run() {
         check(table.status === "ok" && table.selectedRows[0] === 1, "table sort and stable selected index");
         check(JSON.parse(api.ShowTextReport("Scripting report probe","Line 1\r\nLine 2")).status === "ok",
               "text report");
-        check(JSON.parse(api.ShowPreview("old","new",'{"title":"Scripting preview probe"}')).status === "ok",
-              "diff preview");
+        var preview = JSON.parse(api.ShowPreview("header\nold title\nsame\nold text\nend",
+            "header\nnew title\nsame\nnew text\nend",'{"title":"Scripting preview probe"}'));
+        check(preview.status === "ok" && preview.added === 2 && preview.removed === 2 &&
+              preview.unchanged === 3 && !preview.simplified && !preview.truncated, "diff preview " + JSON.stringify(preview));
+        var manyLines = new Array(262145).join("\n");
+        var limitedPreview = JSON.parse(api.ShowPreview(manyLines, manyLines,
+            '{"title":"Scripting preview limit","collapseUnchanged":true}'));
+        check(limitedPreview.status === "ok" && limitedPreview.unchanged === 262145 &&
+              limitedPreview.truncated && !limitedPreview.simplified, "bounded preview export " + JSON.stringify(limitedPreview));
         check(api.ExitApplication(), "exit");
         api.WriteTextFile(api.CombinePath(@@ROOT@@,"api-dialogs-result.txt"), "PASS");
     } catch (error) {

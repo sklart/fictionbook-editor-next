@@ -249,6 +249,10 @@ public:
 
 	STDMETHOD(MsgBox)(BSTR message)
 	{
+		if (IsFbeRuntimeTestScenario(L"scripting-stage3b")) {
+			StartupTrace::Event(L"script", L"XH370", CString(message).Left(512));
+			return S_OK;
+		}
 		if (FbeScripts::silentDocumentOperation) return S_OK;
 		if (IsFbeRuntimeTestScenario(L"failed-open-runtime") || IsFbeRuntimeTestScenario(L"malformed-source-fallback-runtime") || IsFbeRuntimeTestScenario(L"malformed-longline-runtime") ||
 			IsFbeRuntimeTestScenario(L"malformed-source-correction-runtime"))

@@ -63,6 +63,28 @@ if (IsFbeTestScenario(L"document-automation-runtime")) {
         }
         std::atomic<bool> stopDriver(false);
         std::thread driver;
+        bool dialogProbePassed = true;
+        CStringA dialogChecks;
+        FbeScripts::Clipboard::TestStorage dialogClipboard;
+        struct RestoreDialogClipboard {
+            FbeScripts::Clipboard::TestStorage* previous = FbeScripts::Clipboard::testStorage;
+            ~RestoreDialogClipboard() { FbeScripts::Clipboard::testStorage = previous; }
+        } restoreDialogClipboard;
+        std::shared_ptr<FbeScripts::ScriptResourceLifetime> cancellation;
+        if (leaf == L"example-cancel.batch.js") {
+            // Model a controller progress resource cancelled after the target
+            // book opens, independently of the shell progress window timing.
+            struct CancelWhenBookOpens : FbeScripts::ScriptResourceLifetime {
+                std::function<bool()> bookIsOpen;
+                bool IsCancelled() const override { return bookIsOpen(); }
+            };
+            const auto progress = std::make_shared<CancelWhenBookOpens>();
+            progress->bookIsOpen = [&]() {
+                return m_document_session.HasDocument() && m_doc->m_namevalid &&
+                    wcscmp(::PathFindFileNameW(m_doc->m_filename), L"06 guard.fb2") == 0;
+            };
+            cancellation = progress;
+        }
         if (leaf == L"controller.batch.js") {
             const DWORD editorThread = ::GetCurrentThreadId();
             driver = std::thread([&stopDriver, editorThread]() {
@@ -85,25 +107,56 @@ if (IsFbeTestScenario(L"document-automation-runtime")) {
             });
         } else if (leaf == L"api-dialogs.batch.js") {
             const DWORD editorThread = ::GetCurrentThreadId();
-            driver = std::thread([&stopDriver, editorThread]() {
-                for (int step = 0; step < 5 && !stopDriver;) {
-                    HWND window = nullptr;
+            wchar_t folder[MAX_PATH] = {}, points[12] = {};
+            const DWORD count = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_AUTOMATION_VISUAL", folder, _countof(folder));
+            const CString captures(count && count < _countof(folder) ? folder : L"");
+            ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_AUTOMATION_DPI", points, _countof(points));
+            const UINT dpi = wcstoul(points, nullptr, 10);
+            if (!captures.IsEmpty()) FbeScripts::Clipboard::testStorage = &dialogClipboard;
+            driver = std::thread([&stopDriver, &dialogProbePassed, &dialogChecks, editorThread, captures, dpi]() {
+                for (int step = 0; step < (captures.IsEmpty() ? 6 : 5) && !stopDriver;) {
                     const wchar_t* names[] = {L"Scripting form probe", L"Scripting form cancel", L"Scripting table probe",
-                        L"Scripting report probe", L"Scripting preview probe"};
-                    struct Probe { LPCWSTR caption; HWND& window; } probe{names[step], window};
-                    ::EnumThreadWindows(editorThread, [](HWND candidate, LPARAM data) -> BOOL {
-                        const auto& probe = *reinterpret_cast<const Probe*>(data);
-                        if (!::IsWindowVisible(candidate)) return TRUE;
-                        wchar_t type[16] = {};
-                        if (!::GetClassNameW(candidate, type, _countof(type)) || wcscmp(type, L"#32770") != 0) return TRUE;
-                        wchar_t title[100] = {};
-                        DWORD_PTR length = 0;
-                        if (!::SendMessageTimeoutW(candidate, WM_GETTEXT, _countof(title), reinterpret_cast<LPARAM>(title),
-                            SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &length) || wcscmp(title, probe.caption) != 0) return TRUE;
-                        probe.window = candidate;
-                        return FALSE;
-                    }, reinterpret_cast<LPARAM>(&probe));
+                        L"Scripting report probe", L"Scripting preview probe", L"Scripting preview limit"};
+                    const HWND window = ScriptDialogProbe::FindDialog(editorThread, names[step]);
                     if (!window) { ::Sleep(20); continue; }
+                    if (!captures.IsEmpty()) {
+                        const wchar_t* files[] = {L"form.png", L"form-cancel.png", L"table.png", L"report.png", L"preview.png"};
+                        const bool shot = ScriptDialogProbe::ResizeAndCapture(window, dpi, captures + L"\\" + files[step]);
+                        const bool keyboard = ScriptDialogProbe::NavigateFromDefault(window, editorThread);
+                        dialogChecks.AppendFormat("dialog-%d-capture=%d keyboard=%d\r\n", step, shot, keyboard);
+                        dialogProbePassed = dialogProbePassed && shot && keyboard;
+                        if (step == 0) {
+                            ::SendMessageW(window, WM_VSCROLL, SB_BOTTOM, 0);
+                            const auto last = ::GetDlgItem(window, 6230);
+                            const bool scrolled = last && ::IsWindowVisible(last) &&
+                                ScriptDialogProbe::Capture(window, captures + L"\\form-scrolled.png");
+                            dialogProbePassed = dialogProbePassed && scrolled;
+                            ::SendMessageW(window, WM_VSCROLL, SB_TOP, 0);
+                        } else if (step >= 2) {
+                            constexpr UINT copyReport = 5810;
+                            ::SendMessageW(window, WM_COMMAND, MAKEWPARAM(copyReport, BN_CLICKED), 0);
+                            if (step == 2) {
+                                const HWND list = ::GetDlgItem(window, IDC_ARCHIVE_ENTRY_LIST);
+                                ::SendMessageW(list, LVM_ENSUREVISIBLE, 81, FALSE);
+                                const bool scrolled = ::SendMessageW(list, LVM_GETTOPINDEX, 0, 0) > 0;
+                                ::SendMessageW(list, LVM_ENSUREVISIBLE, 0, FALSE);
+                                const bool csv = ScriptDialogProbe::SaveThroughDialog(window, editorThread, captures + L"\\table.csv");
+                                const bool tsv = ScriptDialogProbe::SaveThroughDialog(window, editorThread, captures + L"\\table.tsv");
+                                dialogProbePassed = dialogProbePassed && scrolled && csv && tsv;
+                                dialogChecks.AppendFormat("table-scroll=%d csv=%d tsv=%d\r\n", scrolled, csv, tsv);
+                            } else if (step == 3) {
+                                const bool found = ScriptDialogProbe::FindReportText(window);
+                                const bool txt = ScriptDialogProbe::SaveThroughDialog(window, editorThread, captures + L"\\report.txt");
+                                dialogProbePassed = dialogProbePassed && found && txt;
+                                dialogChecks.AppendFormat("report-search=%d txt=%d\r\n", found, txt);
+                            } else {
+                                const bool fold = ScriptDialogProbe::TogglePreviewFold(window);
+                                const bool txt = ScriptDialogProbe::SaveThroughDialog(window, editorThread, captures + L"\\preview.txt");
+                                dialogProbePassed = dialogProbePassed && fold && txt;
+                                dialogChecks.AppendFormat("preview-fold=%d txt=%d\r\n", fold, txt);
+                            }
+                        }
+                    }
                     if (step == 0) {
                         const HWND number = ::GetDlgItem(window, 6010);
                         if (!number) break;
@@ -130,7 +183,8 @@ if (IsFbeTestScenario(L"document-automation-runtime")) {
         }
         for (const auto& script : m_scripts.Menu().Items()) {
             if (!script.isFolder && script.commandId > 0 && script.path.CompareNoCase(filename) == 0) {
-                SendMessage(WM_COMMAND, MAKEWPARAM(ID_SCRIPT_BASE + script.commandId, 0), 0);
+                if (cancellation) RunScriptCommand(script.path, cancellation);
+                else SendMessage(WM_COMMAND, MAKEWPARAM(ID_SCRIPT_BASE + script.commandId, 0), 0);
                 break;
             }
         }
@@ -152,7 +206,11 @@ if (IsFbeTestScenario(L"document-automation-runtime")) {
             BOOL handled = FALSE;
             OnClose(WM_CLOSE, 0, 0, handled);
             passed = IsWindow() && m_script_exit_mode == FbeScripts::SaveMode::None && DocChanged();
-        } else passed = !saveFault && !recheck && sourceHistory && queued && !DocChanged();
+        } else passed = !saveFault && !recheck && sourceHistory && queued && !DocChanged() && dialogProbePassed;
+        if (!dialogChecks.IsEmpty()) {
+            DWORD written = 0;
+            output.Write(dialogChecks, static_cast<DWORD>(dialogChecks.GetLength()), &written);
+        }
     }
     const CStringA report = passed ? "result=PASS\r\n" : "result=FAIL\r\n";
     DWORD written = 0;

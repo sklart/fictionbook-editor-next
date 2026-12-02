@@ -55,9 +55,10 @@ void AppendText(CString& result, const CString& text, int flags,
 
 CString ExpandRegexReplacement(const CString& replacementTemplate,
 	const ReplacementMatch& match,
-	std::vector<ReplacementFormattingRun>& formatting)
+	std::vector<ReplacementFormattingRun>& formatting, bool* capturesValid)
 {
 	formatting.clear();
+	if (capturesValid) *capturesValid = true;
 	CString result;
 	int flags = 0;
 	int activeFlags = 0;
@@ -74,12 +75,16 @@ CString ExpandRegexReplacement(const CString& replacementTemplate,
 			switch (marker)
 			{
 			case L'0': expansion = match.Value; break;
-			case L'+': if (!match.SubMatches.empty()) expansion = match.SubMatches.back(); break;
+			case L'+':
+				if (!match.SubMatches.empty()) expansion = match.SubMatches.back();
+				else if (capturesValid) *capturesValid = false;
+				break;
 			case L'1': case L'2': case L'3': case L'4': case L'5':
 			case L'6': case L'7': case L'8': case L'9':
 			{
 				const std::size_t capture = static_cast<std::size_t>(marker - L'1');
 				if (capture < match.SubMatches.size()) expansion = match.SubMatches[capture];
+				else if (capturesValid) *capturesValid = false;
 				break;
 			}
 			case L'T': flags |= ReplacementFormatTitle; SetFlags(result, flags, activeFlags, activeStart, formatting); continue;

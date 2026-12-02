@@ -31,6 +31,7 @@
   ],
   "dependencies": [],
   "dependenciesComplete": true,
+  "batchCompatibility": "interactive",
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
     "sha256": "24353ae85179348e6a829939e30e0a97d139be4ebe0e04880342f24c32acf510",

@@ -30,7 +30,11 @@ def main() -> None:
             assert dependency["status"] != "changed", (path, dependency)
             if dependency["status"] == "missing":
                 missing_resources.append((path.name, dependency["path"]))
-        assert document.card["sourceRevision"]["reviewStatus"] == "generated", path
+        if document.card.get("batchCompatibility") in ("safe", "conditional"):
+            assert document.card["sourceRevision"]["reviewStatus"] == "reviewed", path
+            assert document.card["dependenciesComplete"] and not document.card["dependencies"], path
+        else:
+            assert document.card["sourceRevision"]["reviewStatus"] == "generated", path
         assert document.card["authors"], path
         # Git normalizes tracked JS to LF and the checkout applies .gitattributes.
         # Confirm that a fresh Windows checkout retains the expected raw code SHA.

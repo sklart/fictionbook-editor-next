@@ -916,12 +916,13 @@ HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure, FbeScripts::Batch
 		::CloseHandle(scriptFile);
 	}
 	// InvokeN passes arguments in reverse order.
-	CComVariant params[5];
-	params[4] = filePath;
-	params[3] = htmlFolder;
-	params[2] = scriptCharset;
-	params[1] = reportFailure;
-	params[0] = invocation != nullptr;
+	CComVariant params[6];
+	params[5] = filePath;
+	params[4] = htmlFolder;
+	params[3] = scriptCharset;
+	params[2] = reportFailure;
+	params[1] = invocation != nullptr;
+	params[0] = invocation && invocation->noninteractive;
 	HRESULT result = InvokeFunc(L"apiRunCmd", params, _countof(params), vtResult);
 	if (invocation && vtResult.vt == VT_BSTR && vtResult.bstrVal)
 		invocation->errorMessage.SetString(vtResult.bstrVal, static_cast<int>((std::min)(::SysStringLen(vtResult.bstrVal), 2048u)));
@@ -1440,6 +1441,18 @@ static void SetTitle(MSXML2::IXMLDOMElementPtr xe,MSXML2::IXMLDOMDocument2 *xml,
 	SetAttr(xe,L"title",FB::FBNS,title,xml);
 }
 
+static void SetLinkType(MSHTML::IHTMLElement* element, MSXML2::IXMLDOMElement* output, MSXML2::IXMLDOMDocument2* xml)
+{
+  const _bstr_t type(AU::GetAttrB(element, L"data-fbe-xlink-type"));
+  if (type.length()) SetAttr(output, L"l:type", XLINKNS, type, xml);
+}
+
+static void SetImageAlt(MSHTML::IHTMLElement* element, MSXML2::IXMLDOMElement* output, MSXML2::IXMLDOMDocument2* xml)
+{
+  const _variant_t alt(element->getAttribute(L"data-fbe-fb2-alt", 2));
+  if (alt.vt == VT_BSTR) SetAttr(output, L"alt", FBNS, _bstr_t(alt.bstrVal), xml);
+}
+
 static MSXML2::IXMLDOMNodePtr SerializeBodyComment(MSHTML::IHTMLDOMNode* node,
     MSXML2::IXMLDOMDocument2* document)
 {
@@ -1509,8 +1522,11 @@ static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
   if (!xname || !*xname) CheckError(E_INVALIDARG);
   MSXML2::IXMLDOMElementPtr   xinl(doc->createNode(1L,xname,FBNS));
 
-  if (fImg)
-	SetHref(xinl,doc,AU::GetAttrB(einl,L"href"));
+  if (fImg) {
+    SetHref(xinl,doc,AU::GetAttrB(einl,L"href"));
+    SetLinkType(einl,xinl,doc);
+    SetImageAlt(einl,xinl,doc);
+  }
 
   if (fA) {
     const _bstr_t rawHref(AU::GetAttrB(einl,L"href"));
@@ -1523,8 +1539,9 @@ static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
       if (fragment >= 0) href = href.Mid(fragment);
     }
     SetHref(xinl,doc,_bstr_t(href));
-    if (U::scmp(cls,L"note")==0)
+    if (cls.length())
       SetAttr(xinl,L"type",FBNS,cls,doc);
+    SetLinkType(einl,xinl,doc);
   }
   if (fStyle)
     SetAttr(xinl,L"name",FBNS,cls,doc);
@@ -1578,7 +1595,10 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
 					   const wchar_t *baseName, bool forceEmptyLine = false)
 {
   _bstr_t cls(p->className);
-  if (U::scmp(cls,L"text-author")==0)
+  const bool date = U::scmp(cls,L"text-author")==0 && U::scmp(AU::GetAttrB(p, L"data-fbe-fb2-date"), L"1")==0;
+  if (date)
+    baseName=L"date";
+  else if (U::scmp(cls,L"text-author")==0)
     baseName=L"text-author";
   else if (U::scmp(cls,L"subtitle")==0)
     baseName=L"subtitle";
@@ -1594,7 +1614,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
   // An empty paragraph can be the target of an FB2 link. Converting it to
   // empty-line (which has no id in the schema) or dropping it loses that
   // target on Save/Reopen, so keep it as a paragraph when it has an id.
-  if(U::scmp(cls, L"td") && U::scmp(cls, L"th") && _bstr_t(p->id).length() == 0)
+  if(!date && U::scmp(cls, L"td") && U::scmp(cls, L"th") && _bstr_t(p->id).length() == 0)
   {
 	if	(hp->hasChildNodes()==VARIANT_FALSE ||
 		(!(bool)hp->firstChild->nextSibling && hp->firstChild->nodeType==3 &&
@@ -1619,6 +1639,11 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
   MSXML2::IXMLDOMElementPtr xp(doc->createNode(1L,baseName,FBNS));
 
   SetID(p,xp,doc);
+  if (date) {
+    const _bstr_t value(AU::GetAttrB(p,L"data-fbe-fb2-date-value")), language(AU::GetAttrB(p,L"xml:lang"));
+    if (value.length()) SetAttr(xp,L"value",FBNS,value,doc);
+    if (language.length()) SetAttr(xp,L"xml:lang",L"http://www.w3.org/XML/1998/namespace",language,doc);
+  }
 
   _bstr_t	style(AU::GetAttrB(p,L"fbstyle"));
   if (style.length()>0)
@@ -1673,6 +1698,8 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
   if (U::scmp(cls,L"image")==0) {
     SetID(div,xdiv,doc);
     SetHref(xdiv,doc,AU::GetAttrB(div,L"href"));
+    SetLinkType(div,xdiv,doc);
+    SetImageAlt(div,xdiv,doc);
 	SetTitle(xdiv,doc,AU::GetAttrB(div,L"title"));
     return xdiv;
   }
@@ -1763,7 +1790,7 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
 static MSXML2::IXMLDOMNodePtr  GetDiv(MSHTML::IHTMLElementPtr body,
 				      MSXML2::IXMLDOMDocument2 *xml,
 				      const wchar_t *name,
-				      int indent, bool readOnly = false)
+				      int indent, bool readOnly = false, bool* annotationPresent = nullptr)
 {
   MSHTML::IHTMLElementCollectionPtr children(body->children);
   long				    c_len=children->length;
@@ -1772,8 +1799,10 @@ static MSXML2::IXMLDOMNodePtr  GetDiv(MSHTML::IHTMLElementPtr body,
     MSHTML::IHTMLElementPtr div(children->item(i));
     if (!(bool)div)
       continue;
-    if (U::scmp(div->tagName,L"DIV")==0 && U::scmp(div->className,name)==0)
+    if (U::scmp(div->tagName,L"DIV")==0 && U::scmp(div->className,name)==0) {
+      if (annotationPresent) *annotationPresent = U::scmp(AU::GetAttrB(div, L"data-fbe-annotation-present"), L"1") == 0;
       return ProcessDiv(div,xml,indent,readOnly);
+    }
   }
 
   return MSXML2::IXMLDOMNodePtr();
@@ -2387,21 +2416,24 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   }
 
   if (normalizeDetached) fbw_body = visualRoot;
-  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,analysisSnapshot && !normalizeDetached));
+  bool annotationPresent = false;
+  MSXML2::IXMLDOMNodePtr  ann(GetDiv(fbw_body,ndoc,L"annotation",3,analysisSnapshot && !normalizeDetached,&annotationPresent));
 
   // fetch history
   MSXML2::IXMLDOMNodePtr  hist(GetDiv(fbw_body,ndoc,L"history",3,analysisSnapshot && !normalizeDetached));
 
   // fetch description
   CComDispatchDriver	body(m_editor.Script());
-  CComVariant		    args[3];
+  CComVariant xmlDocument(ndoc.GetInterfacePtr());
+  CComVariant		    args[4];
+  args[0]=annotationPresent;
   if (hist)
-    args[0]=hist.GetInterfacePtr();
+    args[1]=hist.GetInterfacePtr();
   if (ann)
-    args[1]=ann.GetInterfacePtr();
-  args[2]=ndoc.GetInterfacePtr();
+    args[2]=ann.GetInterfacePtr();
+  args[3]=xmlDocument;
 
-  CheckError(body.InvokeN(analysisSnapshot ? L"GetDescForAnalysis" : L"GetDesc",&args[0],3));
+  CheckError(body.InvokeN(analysisSnapshot ? L"GetDescForAnalysis" : L"GetDesc",args,_countof(args)));
   // These local snapshots correspond to the portions already serialized.
   // Later script callbacks must not turn newer live data into a savepoint.
   const bool capturedDescription = serializedDescription && CaptureDescriptionState(*serializedDescription, true);
@@ -2436,7 +2468,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   // Bytes remain authoritative in MSHTML. A metadata reconciliation failure
   // must not prevent the established production serialization fallback.
   try { ReconcileBinaryStore(); } catch (...) { m_binaryStore.Invalidate(); }
-  CheckError(body.Invoke1(L"GetBinaries",&args[2]));
+  CheckError(body.Invoke1(L"GetBinaries",&xmlDocument));
   markTableSerializationPhase(L"get-binaries-complete");
 
 	if (compactBinaries)
@@ -2458,7 +2490,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     }
   }
   CComVariant commentError;
-  CheckError(body.Invoke1(L"RestoreEditorXmlComments", &args[2], &commentError));
+  CheckError(body.Invoke1(L"RestoreEditorXmlComments", &xmlDocument, &commentError));
   if (commentError.vt == VT_BSTR && ::SysStringLen(commentError.bstrVal) != 0)
   {
     CString message = FbeLoadRuntimeStringByKey(L"fbe.error.xml_comment_anchor",
