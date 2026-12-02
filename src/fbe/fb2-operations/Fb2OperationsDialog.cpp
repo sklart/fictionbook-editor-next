@@ -2495,6 +2495,8 @@ void Dialog::CreateTooltips()
         add(EditMetadata, L"tip_edit_metadata", L"Edit metadata, cover and CSS for the merged result.");
         add(MergeLinks, L"tip_merge_links", L"Review damaged links and links to excluded sections. Repairs affect the result only.");
         add(MergeLayoutField, L"tip_merge_layout", L"Wrap each book in its own section, place chapters directly in the body, or arrange them in custom groups.");
+        add(RenumberNotes, L"tip_renumber_notes", L"Change the displayed note numbers in the merged book. Source books are unchanged.");
+        add(QuickFolder, L"tip_quick_folder", L"Find, sort and check FB2 books in a folder automatically. Open full settings to adjust the merge.");
     }
 }
 
@@ -3713,7 +3715,19 @@ void Dialog::UpdatePreview()
     if (quickMode) {
         preview = Tr(L"quick_review", L"Review the book order, title and output path before creating the collection.") + L"\r\n" +
             Tr(L"sort_title", L"Book title") + L": " + Text(ResultTitle) + L"\r\n" +
-            Tr(L"output_file", L"Output file") + L": " + Text(Destination) + L"\r\n";
+            Tr(L"output_file", L"Output file") + L": " + Text(Destination) + L"\r\n\r\n";
+    }
+    if (!split && ready) {
+        std::vector<const BookInfo*> included;
+        for (size_t index = 0; index < books.size(); ++index)
+            if (books[index].error.empty() && Draft(index).included) included.push_back(&books[index]);
+        const auto bibliography = PreviewSourceMetadata(included, metadataOptions.sourceBooks);
+        preview += SourceMetadataText(bibliography) + L"\r\n";
+        for (const auto& warning : bibliography.warnings)
+            preview += Tr(L"warning", L"Warning") + L" — " + warning + L"\r\n";
+        preview += L"\r\n";
+    }
+    if (quickMode) {
         for (size_t index = 0; index < sources.size(); ++index)
             preview += std::to_wstring(index + 1) + L". " + SourceName(sources[index]) + L"\r\n";
         preview += L"\r\n";
@@ -5612,7 +5626,10 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
             failure = L"caption icons";
             return;
         }
-        for (const int id : {AddCurrent, Sections, Preview, AnalyzeButton, splitMode ? SplitModeField : MergeLayoutField}) {
+        std::vector<int> tooltipControls{AddCurrent, Sections, Preview, AnalyzeButton};
+        if (splitMode) tooltipControls.push_back(SplitModeField);
+        else tooltipControls.insert(tooltipControls.end(), {MergeLayoutField, RenumberNotes, QuickFolder});
+        for (const int id : tooltipControls) {
             wchar_t text[256]{};
             TOOLINFOW info{};
             info.cbSize = sizeof(info);
@@ -5928,6 +5945,13 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
     bool passed = false;
     Dialog dialog(false, {}, {}, {});
     dialog.sourceListProbe = [&](Dialog& probe) {
+        const auto showsBibliography = [&](SourceMetadataMode mode, size_t works, size_t authors) {
+            SourceMetadataSummary expected;
+            expected.mode = mode;
+            expected.books = works;
+            expected.authors = authors;
+            return probe.Text(Preview).find(SourceMetadataText(expected)) != std::wstring::npos;
+        };
         const auto settle = [&] {
             const auto deadline = ::GetTickCount64() + 15000;
             while (probe.job != Job::None && ::GetTickCount64() < deadline)
@@ -5938,10 +5962,12 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
             return probe.job == Job::None && probe.ready;
         };
         probe.ScanSourceFolder(folder, false);
-        if (!settle() || probe.books.size() != 1 || probe.books.front().title != L"Second") return;
+        if (!settle() || probe.books.size() != 1 || probe.books.front().title != L"Second" ||
+            !showsBibliography(SourceMetadataMode::None, 1, 1)) return;
         probe.ScanSourceFolder(folder, true);
         if (!settle() || probe.books.size() != 2 || probe.books.back().title != L"First" ||
-            probe.books.back().series != L"Example" || probe.books.back().seriesNumber != L"2") return;
+            probe.books.back().series != L"Example" || probe.books.back().seriesNumber != L"2" ||
+            !showsBibliography(SourceMetadataMode::None, 2, 2)) return;
 
         ::SendDlgItemMessageW(probe.window, SortField, CB_SETCURSEL, static_cast<WPARAM>(BookSort::SeriesNumber), 0);
         if (probe.books.front().title != L"Second") return;
@@ -6041,6 +6067,7 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
         Profile portable;
         portable.mergeLayout = MergeLayout::DirectSections;
         portable.metadata.annotation = AnnotationMode::Combined;
+        portable.metadata.sourceBooks = SourceMetadataMode::Detailed;
         portable.metadata.edits[static_cast<size_t>(MetadataField::Title)] = L"Profile title";
         portable.mergeCover = CoverMode::OtherBook;
         portable.otherCovers = OtherCoverMode::DropUnused;
@@ -6055,7 +6082,14 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
             restored.metadata.annotation != AnnotationMode::Combined || probe.Text(ResultTitle) != L"Profile title" ||
             cover.mode != CoverMode::OtherBook || cover.otherCovers != OtherCoverMode::DropUnused ||
             style.policy != StylesheetPolicy::OtherBook || style.source == NoSection || style.source == probe.metadata ||
-            !restored.deduplicate) return;
+            !restored.deduplicate || !showsBibliography(SourceMetadataMode::Detailed, 2, 2)) return;
+        const auto bibliography = PreviewSourceMetadata({&probe.books[0], &probe.books[1]}, SourceMetadataMode::Detailed);
+        if (bibliography.warnings.empty() || probe.Text(Preview).find(bibliography.warnings.front()) == std::wstring::npos) return;
+        TreeView_SelectItem(tree, probe.outlineBooks[1]);
+        probe.OnCommand(ToggleOutline);
+        if (!showsBibliography(SourceMetadataMode::Detailed, 1, 1)) return;
+        probe.OnCommand(ToggleOutline);
+        if (!showsBibliography(SourceMetadataMode::Detailed, 2, 2)) return;
         probe.OnCommand(ClearBooks);
         passed = probe.sources.empty() && probe.books.empty() &&
             ::SendDlgItemMessageW(probe.window, Books, LB_GETCOUNT, 0, 0) == 0;

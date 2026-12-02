@@ -12,6 +12,7 @@
 #include <map>
 #include <set>
 #include <shlwapi.h>
+#include <sstream>
 #include <string_view>
 #include <wincrypt.h>
 
@@ -727,7 +728,8 @@ bool ContainsLocalPath(const std::wstring& value)
         if (i + 2 < value.size() && (i == 0 || !std::iswalnum(value[i - 1])) &&
             ((ch >= L'a' && ch <= L'z') || (ch >= L'A' && ch <= L'Z')) &&
             value[i + 1] == L':' && (value[i + 2] == L'\\' || value[i + 2] == L'/')) return true;
-        if (ch == L'/' && (i == 0 || wcschr(L" \t\r\n=\"'(", value[i - 1])) &&
+        if ((ch == L'/' || ch == L'\\') && (i == 0 || wcschr(L" \t\r\n=\"'([{", value[i - 1]) ||
+            (ch == L'\\' && value[i - 1] == L':')) &&
             i + 1 < value.size() && !wcschr(L" \t\r\n", value[i + 1])) return true;
     }
     return false;
@@ -810,13 +812,75 @@ struct SourceBibliographies {
     std::vector<std::wstring> order;
 };
 
+std::wstring ReadSourceBibliography(const Node& field, bool& omitted)
+{
+    std::wstring value = Text(field);
+    value.erase(std::remove(value.begin(), value.end(), L'\r'), value.end());
+    std::wstring safe;
+    bool separator = false;
+    std::wistringstream lines(value);
+    for (std::wstring line; std::getline(lines, line);) {
+        if (line.empty()) {
+            separator = !safe.empty();
+            continue;
+        }
+        const auto delimiter = line.find(L": ");
+        const auto encoded = delimiter == std::wstring::npos ? line : line.substr(delimiter + 2);
+        std::wstring decoded;
+        for (size_t i = 0; i < encoded.size(); ++i) {
+            const auto ch = encoded[i];
+            if (ch == L'\\' && i + 1 < encoded.size()) {
+                switch (encoded[i + 1]) {
+                case L'\\': decoded += L'\\'; ++i; continue;
+                case L'r': decoded += L'\r'; ++i; continue;
+                case L'n': decoded += L'\n'; ++i; continue;
+                }
+            }
+            decoded += ch;
+        }
+        if (ContainsLocalPath(decoded)) {
+            omitted = true;
+            continue;
+        }
+        if (separator) safe += L'\n';
+        separator = false;
+        safe += line + L'\n';
+    }
+    return safe;
+}
+
+using SourcePeople = std::set<std::vector<std::wstring>>;
+
+void CollectSourcePeople(const std::wstring& record, SourcePeople& authors, SourcePeople& translators)
+{
+    std::map<std::wstring, std::vector<std::wstring>> people;
+    std::wistringstream lines(record);
+    for (std::wstring line; std::getline(lines, line);) {
+        const auto group = line.find(L'/');
+        const auto delimiter = line.find(L": ");
+        if (group == std::wstring::npos || delimiter == std::wstring::npos || group >= delimiter) continue;
+        const auto name = line.substr(0, group);
+        if (name != L"title-info" && name != L"src-title-info") continue;
+        const auto position = line.find(L'[', group + 1);
+        if (position == std::wstring::npos || position >= delimiter) continue;
+        const auto role = line.substr(group + 1, position - group - 1);
+        if (role != L"author" && role != L"translator") continue;
+        const auto close = line.find(L']', position + 1);
+        if (close == std::wstring::npos || close >= delimiter) continue;
+        people[line.substr(0, close + 1)].push_back(line.substr(close + 1));
+    }
+    for (auto& [person, fields] : people) {
+        std::sort(fields.begin(), fields.end());
+        auto& role = person.find(L"/author[") == std::wstring::npos ? translators : authors;
+        role.insert(std::move(fields));
+    }
+}
+
 SourceBibliographies CollectSourceBibliographies(const std::vector<MetadataSource>& books, SourceMetadataMode mode)
 {
     SourceBibliographies result;
     result.summary.mode = mode;
-    result.summary.books = books.size();
     const bool detailed = mode == SourceMetadataMode::Detailed;
-    std::set<std::vector<std::wstring>> authors, translators;
     const auto add = [&](std::wstring key, std::wstring extra) {
         if (key.empty()) return;
         const auto [position, inserted] = result.works.try_emplace(key, extra);
@@ -829,23 +893,17 @@ SourceBibliographies CollectSourceBibliographies(const std::vector<MetadataSourc
         }
     };
     for (const auto& book : books) {
-        for (const auto& info : {book.titleInfo, Child(book.description, L"src-title-info")}) {
-            for (const auto& author : Children(info, L"author")) authors.insert(MetadataKey(author));
-            for (const auto& translator : Children(info, L"translator")) translators.insert(MetadataKey(translator));
-        }
-        if (mode == SourceMetadataMode::None) continue;
         bool inherited = false;
         for (const auto& field : Children(book.description, L"custom-info")) {
             if (Attribute(field, L"info-type") != SourceRecordType) continue;
-            auto value = Text(field);
-            value.erase(std::remove(value.begin(), value.end(), L'\r'), value.end());
-            if (value.empty()) continue;
-            inherited = true;
-            if (ContainsLocalPath(value)) {
+            bool omitted = false;
+            auto value = ReadSourceBibliography(field, omitted);
+            if (omitted) {
                 result.summary.warnings.push_back(EngineText(L"source_metadata_omissions",
                     L"Some source metadata was omitted or kept as plain text (%s).", book.title));
-                continue;
             }
+            if (value.empty()) continue;
+            inherited = true;
             const auto boundary = value.find(L"\n\n");
             auto extra = boundary == std::wstring::npos ? std::wstring{} : value.substr(boundary + 2);
             if (boundary != std::wstring::npos) value.resize(boundary + 1);
@@ -859,7 +917,7 @@ SourceBibliographies CollectSourceBibliographies(const std::vector<MetadataSourc
         if (inherited) continue;
         std::set<std::wstring> omitted;
         auto [key, extra] = SourceBibliography(book.description, detailed, omitted);
-        if (!omitted.empty()) {
+        if (mode != SourceMetadataMode::None && !omitted.empty()) {
             std::wstring fields;
             for (const auto& field : omitted) fields += (fields.empty() ? L"" : L", ") + field;
             result.summary.warnings.push_back(EngineText(L"source_metadata_omissions",
@@ -867,6 +925,12 @@ SourceBibliographies CollectSourceBibliographies(const std::vector<MetadataSourc
         }
         add(std::move(key), std::move(extra));
     }
+    SourcePeople authors, translators;
+    for (const auto& key : result.order) {
+        const auto& extra = result.works.at(key);
+        CollectSourcePeople(extra.empty() ? key : key + L"\n" + extra, authors, translators);
+    }
+    result.summary.books = result.order.size();
     result.summary.authors = authors.size();
     result.summary.translators = translators.size();
     return result;
@@ -877,9 +941,21 @@ void AddSourceBibliographies(const Doc& document, const Node& description,
 {
     auto records = CollectSourceBibliographies(books, mode);
     result.sourceMetadata = std::move(records.summary);
+    for (const auto& field : Children(description, L"custom-info")) {
+        if (Attribute(field, L"info-type") != SourceRecordType) continue;
+        if (mode == SourceMetadataMode::None) {
+            bool omitted = false;
+            const auto safe = ReadSourceBibliography(field, omitted);
+            if (!omitted) continue;
+            if (!safe.empty()) {
+                SetContent(document, field, safe);
+                continue;
+            }
+        }
+        description->removeChild(field);
+    }
+    result.warnings.insert(result.warnings.end(), result.sourceMetadata->warnings.begin(), result.sourceMetadata->warnings.end());
     if (mode == SourceMetadataMode::None) return;
-    for (const auto& field : Children(description, L"custom-info"))
-        if (Attribute(field, L"info-type") == SourceRecordType) description->removeChild(field);
     const auto before = Child(description, L"output");
     for (const auto& key : records.order) {
         const auto field = Insert(description, Element(document, L"custom-info"), before);
@@ -887,7 +963,6 @@ void AddSourceBibliographies(const Doc& document, const Node& description,
         const auto& extra = records.works.at(key);
         SetContent(document, field, extra.empty() ? key : key + L"\n" + extra);
     }
-    result.warnings.insert(result.warnings.end(), result.sourceMetadata->warnings.begin(), result.sourceMetadata->warnings.end());
 }
 
 void MergeMetadataFields(const Doc& document, const Node& description,
@@ -2376,7 +2451,8 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
     }
     const auto mode = plan ? plan->metadata.annotation : AnnotationMode::Primary;
     MergeMetadataFields(document, description, metadataSources, primaryIndex, mode, &result);
-    if (plan) AddSourceBibliographies(document, description, metadataSources, plan->metadata.sourceBooks, result);
+    AddSourceBibliographies(document, description, metadataSources,
+        plan ? plan->metadata.sourceBooks : SourceMetadataMode::None, result);
     ApplyAnnotation(document, description, metadataSources, primaryIndex, mode);
     if (plan) ApplyMetadataEdits(document, description, plan->metadata, primaryIds, coverOptions.mode == CoverMode::Primary);
     Node externalCover;

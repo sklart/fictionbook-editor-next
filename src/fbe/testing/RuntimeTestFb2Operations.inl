@@ -354,7 +354,9 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
                     L"<book-title>Original " + title + L"</book-title><lang>en</lang><translator><nickname>Original " +
                     translator + L"</nickname></translator></src-title-info>"
                     L"<document-info><author><nickname>Producer</nickname></author><date>2026-01-01</date>"
-                    L"<src-url>https://example.test/" + id + L"</src-url><src-ocr>C:\\Users\\Private\\input.txt</src-ocr><id>" +
+                    L"<src-url>https://example.test/" + id + L"</src-url>"
+                    LR"(<src-url>\Users\Private\book.fb2</src-url><src-url>\\server\Private\book.fb2</src-url><src-url>file:///C:/Private/book.fb2</src-url>)"
+                    L"<src-ocr>C:\\Users\\Private\\input.txt</src-ocr><id>" +
                     id + L"</id><version>2.0</version></document-info>"
                     L"<publish-info><publisher>Press " + id + L"</publisher><city>City</city>"
                     L"<year>1998</year><isbn>123</isbn></publish-info></description>"
@@ -394,13 +396,54 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
                     L"[contains(.,'/version[1]: 2.0')][contains(.,'/lang[1]: de')][contains(.,'/isbn[1]: 123')]") == 1 &&
                 matches(detailed.document, entry + L"[contains(.,'Private')]") == 0 && !detailed.warnings.empty() &&
                 matches(detailed.document, L"//f:title-info/f:translator | //f:src-title-info/f:translator") == 0);
+            const auto priorRecord = detailed.document->selectSingleNode((entry + L"[contains(.,'Press alpha')]").c_str());
+            if (!priorRecord) throw _com_error(E_UNEXPECTED);
+            const _bstr_t priorText = priorRecord->text;
+            const auto withLegacyPath = std::wstring(static_cast<const wchar_t*>(priorText)) +
+                LR"(document-info/src-url[9]: \\Users\\Private\\legacy.fb2)" L"\n"
+                LR"(title-info/annotation[1]: Kept literal backslash \\ and a line break\nnext line)" L"\n";
+            priorRecord->text = _bstr_t(withLegacyPath.c_str());
             const std::vector<Source> anthology{{{}, xmlText(detailed.document)}, fixtures.back()};
-            plan.books[0].sections.clear();
-            for (size_t section = 0, count = Analyze(anthology.front()).outline.size(); section < count; ++section)
-                plan.books[0].sections.push_back(section);
+            const auto selectAll = [&](const std::vector<Source>& sources) {
+                for (size_t index = 0; index < sources.size(); ++index) {
+                    auto& sections = plan.books[index].sections;
+                    sections.clear();
+                    for (size_t section = 0, count = Analyze(sources[index]).outline.size(); section < count; ++section)
+                        sections.push_back(section);
+                }
+            };
+            selectAll(anthology);
             const auto again = Merge(anthology, 0, {}, {}, &plan);
             Validate(again.document, schema);
-            check("merge-source-bibliography-remains-flat-on-repeat", matches(again.document, entry) == 2);
+            check("merge-source-bibliography-remains-flat-on-repeat", matches(again.document, entry) == 2 &&
+                again.sourceMetadata && again.sourceMetadata->books == 2 && again.sourceMetadata->translators == 4);
+            check("merge-source-bibliography-redacts-legacy-root-path-without-losing-record",
+                matches(again.document, entry + L"[contains(.,'Private')]") == 0 &&
+                matches(again.document, entry + L"[contains(.,'Press alpha')][contains(.,'Kept literal backslash')]") == 1 &&
+                !again.warnings.empty());
+            const Source third{{}, bibliographic(L"Gamma", L"Carla", L"Translator C", L"it", L"gamma")};
+            const std::vector<Source> otherWorks{fixtures.back(), third};
+            selectAll(otherWorks);
+            const auto otherCollection = Merge(otherWorks, 0, {}, {}, &plan);
+            const std::vector<Source> collections{anthology.front(), {{}, xmlText(otherCollection.document)}};
+            selectAll(collections);
+            const auto firstCollectionInfo = Analyze(collections.front());
+            const auto secondCollectionInfo = Analyze(collections.back());
+            for (const auto mode : {SourceMetadataMode::None, SourceMetadataMode::Brief, SourceMetadataMode::Detailed}) {
+                const auto summary = PreviewSourceMetadata({&firstCollectionInfo, &secondCollectionInfo}, mode);
+                check("merge-source-bibliography-counts-unique-works-and-inherited-people",
+                    summary.books == 3 && summary.authors == 4 && summary.translators == 6);
+            }
+            const auto consolidated = Merge(collections, 0, {}, {}, &plan);
+            Validate(consolidated.document, schema);
+            check("merge-source-bibliography-report-agrees-with-unique-records", matches(consolidated.document, entry) == 3 &&
+                consolidated.sourceMetadata && consolidated.sourceMetadata->books == 3 &&
+                consolidated.sourceMetadata->authors == 4 && consolidated.sourceMetadata->translators == 6);
+            plan.metadata.sourceBooks = SourceMetadataMode::None;
+            const auto unchangedMode = Merge(collections, 0, {}, {}, &plan);
+            Validate(unchangedMode.document, schema);
+            check("merge-source-bibliography-disabled-mode-keeps-safe-primary-records",
+                matches(unchangedMode.document, entry) == 2 && matches(unchangedMode.document, entry + L"[contains(.,'Private')]") == 0);
         }
         {
             const auto a = substitute(firstXml, L"<section id=\"n1\"><p>First note",
