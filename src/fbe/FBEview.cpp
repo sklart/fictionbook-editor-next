@@ -19,6 +19,7 @@
 
 #include "FBEView.h"
 #include "FBDoc.h"
+#include "scripts/ScriptJson.h"
 #include "SearchReplace.h"
 #include "search\\SearchViewportPosition.h"
 #include "search\\SearchViewportResults.h"
@@ -1280,6 +1281,11 @@ MSHTML::IHTMLDOMNodePtr CFBEView::GetChangedNode()
 void CFBEView::EnsureDesignSearchSnapshot(std::uint64_t generation)
 {
 	auto& search = m_design_search.Coordinator();
+	const long markup = GetVersionNumber();
+	// Script edits and their immediate search can run in one UI turn, before
+	// the normal dirty-range notification invalidates the search snapshot.
+	if (search.GetSnapshot().DocumentGeneration == generation && m_searchSnapshotMarkupVersion != markup)
+		search.Invalidate();
 	if (m_searchDirtyRangeCookie && search.GetSnapshot().DocumentGeneration != generation)
 	{
 		// A dedicated cookie avoids consuming the range used by tree/idle. Drain
@@ -1288,6 +1294,7 @@ void CFBEView::EnsureDesignSearchSnapshot(std::uint64_t generation)
 		catch (const _com_error&) { search.NoteDirtyScope(nullptr); }
 	}
 	search.EnsureSnapshot(Document(), generation);
+	m_searchSnapshotMarkupVersion = markup;
 }
 
 static bool IsEmptyNode(MSHTML::IHTMLDOMNode *node) {
@@ -4270,18 +4277,25 @@ int CFBEView::ReplaceAllSearchCore(CString* errorText)
 		return -1;
 	}
 
+	return ApplySearchReplacements(m_design_search.Coordinator(), generation, 0, count, m_fo.replacement,
+		m_fo.fRegexp, errorText);
+}
+
+int CFBEView::ApplySearchReplacements(DocumentSearchCoordinator& coordinator, std::uint64_t generation,
+	size_t first, size_t count, const CString& replacementTemplate, bool regex, CString* errorText)
+{
 	// Validate every source coordinate while the document is unchanged. The
 	// reverse pass below then preserves all earlier offsets in this snapshot.
 	std::vector<MSHTML::IHTMLTxtRangePtr> ranges(count);
 	for (std::size_t index = 0; index < count; ++index)
 	{
-		if (!m_design_search.Coordinator().CreateResultRange(Document(), generation, index, ranges[index]) || !ranges[index])
+		if (!coordinator.CreateResultRange(Document(), generation, first + index, ranges[index]) || !ranges[index])
 		{
 			if (errorText != NULL)
 				*errorText = FbeLoadRuntimeStringByKey(L"fbe.replace.preview.changed", L"The document changed before Replace All could be applied.");
 			return -1;
 		}
-		if (CheckReplacementRange(ranges[index], m_fo.fRegexp) == ReplacementPreflightResult::CrossParagraph)
+		if (CheckReplacementRange(ranges[index], regex) == ReplacementPreflightResult::CrossParagraph)
 		{
 			if (errorText != NULL)
 				*errorText = CrossParagraphReplacementError();
@@ -4311,16 +4325,16 @@ int CFBEView::ReplaceAllSearchCore(CString* errorText)
 	m_design_search.SetControlledReplaceAllMutation(true);
 	try
 	{
-		const AU::Search::SearchTextSnapshot& snapshot = m_design_search.Coordinator().GetSnapshot();
+		const AU::Search::SearchTextSnapshot& snapshot = coordinator.GetSnapshot();
 		if (faultBefore) throw _com_error(E_FAIL);
 		for (std::size_t index = count; index-- > 0;)
 		{
-			const AU::Search::SearchResult* result = m_design_search.Coordinator().GetResults().GetAt(index);
+			const AU::Search::SearchResult* result = coordinator.GetResults().GetAt(first + index);
 			if (result == NULL)
 				throw _com_error(E_FAIL);
 			CString replacement;
 			std::vector<AU::Search::ReplacementFormattingRun> formatting;
-			if (m_fo.fRegexp)
+			if (regex)
 			{
 				const AU::Search::SearchHit& hit = result->Hit;
 				AU::IMatch2 match(CString(snapshot.Text.data() + hit.Start, static_cast<int>(hit.Length)),
@@ -4332,11 +4346,11 @@ int CFBEView::ReplaceAllSearchCore(CString* errorText)
 						? CString(snapshot.Text.data() + value.Start, static_cast<int>(value.Length))
 						: CString());
 				}
-				replacement = PrepareRegexReplacementText(m_fo.replacement, &match, formatting);
+				replacement = PrepareRegexReplacementText(replacementTemplate, &match, formatting);
 			}
 			else
 			{
-				replacement = m_fo.replacement;
+				replacement = replacementTemplate;
 				NormalizeReplacementNbsp(replacement);
 			}
 			const bool zeroLengthNoOp = result->Hit.Length == 0 && replacement.IsEmpty() && formatting.empty();
@@ -4350,7 +4364,7 @@ int CFBEView::ReplaceAllSearchCore(CString* errorText)
 			// first assignment as potentially partial, not as a clean failure.
 			mutationAttempted = true;
 			ranges[index]->text = static_cast<LPCWSTR>(replacement);
-			if (m_fo.fRegexp)
+			if (regex)
 			{
 				ApplyReplacementFormatting(ranges[index], replacement, formatting, faultFormatting, faultFormattingCommand, true, faultFormattingPartial);
 			}
@@ -4415,6 +4429,96 @@ int CFBEView::ReplaceAllSearchCore(CString* errorText)
 	}
 	m_design_search.SetControlledReplaceAllMutation(false);
 	return replaced;
+}
+
+CString CFBEView::RunScriptingSearch(const AU::Search::SearchQuery& query, const CString& replacement,
+	bool single, bool replace, bool dryRun, size_t limit, bool includeMatches)
+{
+	using namespace AU::Search;
+	const auto document = Document();
+	const auto generation = SearchDocumentGeneration();
+	const bool countOnly = !includeMatches && !replace;
+	DocumentSearchCoordinator local;
+	auto& coordinator = countOnly ? m_design_search.Coordinator() : local;
+	if (countOnly) EnsureDesignSearchSnapshot(generation);
+	SearchRange scope, caret;
+	const bool forward = query.Direction == SearchDirection::Forward;
+	const MSHTML::IHTMLTxtRangePtr selection(document->selection->createRange());
+	if (query.Scope != SearchScope::WholeDocument) {
+		coordinator.EnsureSnapshot(document, generation);
+		const bool mapped = query.Scope == SearchScope::Selection
+			? selection && coordinator.TryGetSearchRange(generation, selection, &scope) && scope.Length
+			: coordinator.TryGetContainerRange(generation, SelectionStructSection(), scope);
+		if (!mapped) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+	}
+	if (countOnly) {
+		size_t count = 0;
+		if (!coordinator.CountMatches(query, count, query.Scope == SearchScope::WholeDocument ? nullptr : &scope))
+			CheckError(E_INVALIDARG);
+		CString json;
+		json.Format(L"{\"schemaVersion\":1,\"count\":%zu,\"matched\":%zu,\"dryRun\":false}",
+			count, (std::min)(count, limit));
+		return json;
+	}
+	std::wstring diagnostics;
+	if (!coordinator.Rebuild(document, generation, query, &diagnostics,
+		query.Scope == SearchScope::WholeDocument ? nullptr : &scope)) CheckError(E_INVALIDARG);
+	const auto& results = coordinator.GetResults();
+	const size_t total = results.GetCount();
+	size_t first = forward ? 0 : total - (std::min)(total, limit);
+	size_t count = (std::min)(total, limit);
+	if (single && total) {
+		size_t offset = forward ? 0 : coordinator.GetSnapshot().Text.size();
+		if (selection && coordinator.TryGetSearchRange(generation, selection, &caret))
+			offset = forward ? caret.Start + caret.Length : caret.Start;
+		if (forward) {
+			first = results.FindFirstAtOrAfter(offset);
+			if (first == total) first = 0;
+		} else {
+			first = total;
+			while (first && results.GetAt(first - 1)->Hit.Start + results.GetAt(first - 1)->Hit.Length > offset)
+				--first;
+			first = first ? first - 1 : total - 1;
+		}
+		count = 1;
+	}
+	if (single && !replace && count) {
+		const auto* found = coordinator.SelectResult(document, generation, first);
+		if (!found) CheckError(E_FAIL);
+		MSHTML::IHTMLTxtRangePtr range;
+		if (coordinator.CreateResultRange(document, generation, first, range))
+			PositionFoundRange(range, found->Hit.Length == 0);
+	}
+	CString json;
+	json.Format(L"{\"schemaVersion\":1,\"count\":%zu,\"matched\":%zu,\"dryRun\":%s",
+		total, count, dryRun ? L"true" : L"false");
+	if (includeMatches) {
+		json += L",\"matches\":[";
+		const auto& text = coordinator.GetSnapshot().Text;
+		for (size_t i = 0; i < count; ++i) {
+			const size_t index = forward ? first + i : first + count - 1 - i;
+			const auto& hit = results.GetAt(index)->Hit;
+			if (i) json += L',';
+			CString entry;
+			entry.Format(L"{\"start\":%zu,\"length\":%zu,\"text\":\"%s\"}", hit.Start, hit.Length,
+				FbeScripts::JsonEscape(CString(text.data() + hit.Start, static_cast<int>(hit.Length))).GetString());
+			json += entry;
+		}
+		json += L']';
+	}
+	if (replace) {
+		int changed = 0;
+		if (count && !dryRun) {
+			if (generation != SearchDocumentGeneration()) CheckError(HRESULT_FROM_WIN32(ERROR_RETRY));
+			CString error;
+			changed = ApplySearchReplacements(coordinator, generation, first, count, replacement, query.Mode == SearchMode::Regex, &error);
+			if (changed < 0) CheckError(E_FAIL);
+		}
+		CString field;
+		field.Format(L",\"replaced\":%d", changed);
+		json += field;
+	}
+	return json + L"}";
 }
 
 int CFBEView::GlobalReplace(MSHTML::IHTMLElementPtr elem, CString cntTag)

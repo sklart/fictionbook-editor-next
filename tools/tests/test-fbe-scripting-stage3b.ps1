@@ -65,7 +65,7 @@ function readBinary(){try{
  aB(e.HasScriptingMethod("AddBinaryFromFile")&&e.HasScriptingMethod("ReplaceBinaryFromFile")&&e.HasScriptingMethod("RemoveBinary"),"mutation methods");
  var p=jB(e.GetBinaryInfo("png"));aB(p.id==="png"&&p.mimeType==="image/png"&&p.width===3&&p.height===2&&p.size>20,"PNG info");
  p=jB(e.GetBinaryInfo("jpeg"));aB(p.mimeType==="image/jpeg"&&p.width===3&&p.height===2&&p.size>20,"JPEG info");
- p=jB(e.GetBinaryInfo("CON"));aB(p.size===6&&p.width===null&&p.height===null&&p.referenceCount===null,"nonimage info");
+ p=jB(e.GetBinaryInfo("CON"));aB(p.size===6&&p.width===null&&p.height===null&&p.referenceCount===0,"nonimage info");
  rejectB(function(){e.GetBinaryInfo("missing");});aB(jB(e.GetLastScriptingError()).method==="GetBinaryInfo","error context");
  rejectB(function(){e.GetBinaryInfo(1);});rejectB(function(){e.GetBinaryInfo();});
  aB(e.GenerateUniqueBinaryId("кириллица")==="кириллица_0","Unicode conflict");

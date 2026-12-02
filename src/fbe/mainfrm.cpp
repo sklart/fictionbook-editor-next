@@ -1975,7 +1975,7 @@ LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 		return 1;
 	}
 	if (request->operation == XmlScriptApiOperation::ScriptingDocumentOperation &&
-		request->scriptingMethod >= FbeScripts::OpenDocument && request->scriptingMethod <= FbeScripts::RunDocumentScript) {
+		FbeScripts::UsesDocumentAutomation(request->scriptingMethod)) {
 		try { DispatchAutomationRequest(*request); }
 		catch (const _com_error& error) { request->error = error.Error(); }
 		catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; }
@@ -6760,16 +6760,7 @@ LRESULT CMainFrame::OnToolsImport(WORD, WORD wID, HWND, BOOL&) {
       } else if (DiscardChanges()) {
         DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
         if (lifecycle.Import(execution.document, execution.suggestedFilename).Succeeded()) {
-          m_source.SendMessage(SCI_SETREADONLY, FALSE);
-          m_source.SendMessage(SCI_CLEARALL);
-          m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
-          m_source.SendMessage(SCI_SETSAVEPOINT);
-          ClearSourceValidationAnnotations();
-          m_bad_xml = false; m_bad_filename.Empty();
-          m_recovery.DeleteIfWritten();
-          m_recovery_saved_generation = m_recovery_generation;
-          AttachDocument(m_doc);
-          ResetStatusForDocument();
+          PresentImportedDocument();
           if (!execution.suggestedFilename.IsEmpty()) U::SetCurrentDirectoryToFile(execution.suggestedFilename);
           m_plugins.SetLastCommand(wID + ID_IMPORT_BASE);
           ShowFb3PluginMessage(m_hWnd, execution.warning, MB_ICONWARNING);
@@ -6779,6 +6770,20 @@ LRESULT CMainFrame::OnToolsImport(WORD, WORD wID, HWND, BOOL&) {
     catch (const std::bad_alloc&) { U::ReportError(E_OUTOFMEMORY); }
   }
   return 0;
+}
+
+void CMainFrame::PresentImportedDocument()
+{
+    m_source.SendMessage(SCI_SETREADONLY, FALSE);
+    m_source.SendMessage(SCI_CLEARALL);
+    m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
+    m_source.SendMessage(SCI_SETSAVEPOINT);
+    ClearSourceValidationAnnotations();
+    m_bad_xml = false; m_bad_filename.Empty();
+    m_recovery.DeleteIfWritten();
+    m_recovery_saved_generation = m_recovery_generation;
+    AttachDocument(m_doc);
+    ResetStatusForDocument();
 }
 
 LRESULT CMainFrame::OnToolsExport(WORD, WORD wID, HWND, BOOL&)
@@ -7038,7 +7043,7 @@ void CMainFrame::RunScriptCommand(const CString& path)
 	if (FbeScripts::IsDocumentController(scriptPath)) {
 		HRESULT result = E_FAIL;
 		try {
-			FbeScripts::ScriptExecutionScope scope(scriptPath);
+			FbeScripts::ScriptExecutionScope scope(scriptPath, nullptr, true);
 			m_automation_controller_token = FbeScripts::CurrentExecutionContext()->token;
 			struct Controller { long& token; ~Controller() { token = 0; } } controller{m_automation_controller_token};
 			result = RunDocumentController(*this, scriptPath);

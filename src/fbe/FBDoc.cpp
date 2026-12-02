@@ -23,6 +23,8 @@
 #include "ElementDescMnr.h"
 #include "StartupTrace.h"
 #include "scripts/ScriptBinaryDocument.h"
+#include "scripts/ScriptDocumentResources.h"
+#include "scripts/ScriptBinaryEdit.h"
 #include "binary/BinaryDocumentStore.inl"
 #include "BackupFileCommit.h"
 #include "testing/RuntimeTestScenarioMode.h"
@@ -350,11 +352,11 @@ bool Doc::CaptureDescriptionState(CString& state, bool allowLegacy) {
 	catch (const std::bad_alloc&) { state.Empty(); return false; }
 }
 
-bool Doc::DocChanged() {
+bool Doc::DocChanged(bool reconcileTemplate) {
 	if (m_script_encoding_override && m_encoding.CompareNoCase(m_saved_script_encoding) != 0) return true;
 	const bool formChanged = m_editor.IsFormChanged();
 	const long currentVersion = m_editor.GetVersionNumber();
-	if (m_hasNewTemplateBaseline && !m_newTemplateEdited && (formChanged || m_body_ver != currentVersion)) {
+	if (reconcileTemplate && m_hasNewTemplateBaseline && !m_newTemplateEdited && (formChanged || m_body_ver != currentVersion)) {
 		// A delayed MSHTML initialization can change the version after New.
 		// Compare the complete detached FB2, including metadata and binaries,
 		// before accepting a new savepoint; never hide a real edit.
@@ -834,7 +836,7 @@ void Doc::ShowDescription(bool Show)
 	return;
 }
 
-HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure)
+HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure, FbeScripts::BatchScriptInvocation* invocation)
 {
     struct LegacyBinaryScope {
         GUID identity;
@@ -861,7 +863,7 @@ HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure)
             }
         }
     } binaryScope(*this);
-	FbeScripts::ScriptExecutionScope executionContext(filePath);
+	FbeScripts::ScriptExecutionScope executionContext(filePath, invocation);
 	StartupTrace::ScopedOperation operation(StartupTrace::Operation::Script);
 	TraceDocumentEvent(L"D300", L"script execution started", CString(filePath));
 	CComVariant vtResult;
@@ -914,12 +916,15 @@ HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure)
 		::CloseHandle(scriptFile);
 	}
 	// InvokeN passes arguments in reverse order.
-	CComVariant params[4];
-	params[3] = filePath;
-	params[2] = htmlFolder;
-	params[1] = scriptCharset;
-	params[0] = reportFailure;
-	HRESULT result = InvokeFunc(L"apiRunCmd", params, 4, vtResult);
+	CComVariant params[5];
+	params[4] = filePath;
+	params[3] = htmlFolder;
+	params[2] = scriptCharset;
+	params[1] = reportFailure;
+	params[0] = invocation != nullptr;
+	HRESULT result = InvokeFunc(L"apiRunCmd", params, _countof(params), vtResult);
+	if (invocation && vtResult.vt == VT_BSTR && vtResult.bstrVal)
+		invocation->errorMessage.SetString(vtResult.bstrVal, static_cast<int>((std::min)(::SysStringLen(vtResult.bstrVal), 2048u)));
 	if (SUCCEEDED(result) && reportFailure && (vtResult.vt != VT_BOOL || vtResult.boolVal != VARIANT_TRUE))
 		result = E_FAIL;
 	if (SUCCEEDED(result)) operation.Succeeded();

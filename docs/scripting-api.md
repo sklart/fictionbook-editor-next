@@ -2,7 +2,7 @@
 
 [English reference](#english-reference) · [Українська](#reference-uk-ua) · [Deutsch](#reference-de-de) · [Français](#reference-fr-fr) · [Español](#reference-es-es) · [Italiano](#reference-it-it) · [Polski](#reference-pl-pl) · [Português](#reference-pt-pt) · [Nederlands](#reference-nl-nl) · [Čeština](#reference-cs-cz) · [Български](#reference-bg-bg)
 
-> **Актуальный публичный контракт: API 1.6.0, 121 метод** (`window.external`, включая индексируемое свойство `inflateBlock`). Классический FBE 2.7.9 предоставлял 25 имён. FBE Next добавил 10 имён в типизированный COM-интерфейс и 86 имён в расширенный диспетчер.
+> **Актуальный публичный контракт: API 1.6.0, 182 метода** (`window.external`, включая индексируемое свойство `inflateBlock`). Классический FBE 2.7.9 предоставлял 25 имён. FBE Next добавил 10 имён в типизированный COM-интерфейс и 147 имён в расширенный диспетчер.
 
 Скрипты выполняются внутри FBE Next под **Microsoft JScript/MSHTML**. `document` здесь — DOM активного представления, а **полный FB2/FBD XML** доступен отдельно через Source API. Расширение API не равно версии самого редактора: используйте `GetScriptingApiVersion()` / `HasScriptingMethod()`.
 
@@ -40,7 +40,7 @@ function Run() {
 
 При использовании новых методов проверяйте их наличие, а вызовы, способные выдавать COM-ошибки, оборачивайте в `try/catch`. В старом MSHTML **глобальный объект `JSON` может отсутствовать**: строки JSON, возвращаемые API, обрабатывайте совместимым JSON-парсером; не применяйте `eval` к XML книги или произвольным внешним данным.
 
-## Оглавление: все 121 метод
+## Оглавление: все 182 метода
 
 [Управляющие скрипты и пакетная обработка](#document-controller-scripts)
 
@@ -113,6 +113,67 @@ function Run() {
 - [`GetDocumentEncoding`](#api-getdocumentencoding)
 - [`SetDocumentEncoding`](#api-setdocumentencoding)
 - [`RunDocumentScript`](#api-rundocumentscript)
+- [`ListFiles`](#api-listfiles)
+- [`ListDirectories`](#api-listdirectories)
+- [`CopyFile`](#api-copyfile)
+- [`MoveFile`](#api-movefile)
+- [`GetFileInfo`](#api-getfileinfo)
+- [`GetFileHash`](#api-getfilehash)
+- [`AreSameFile`](#api-aresamefile)
+- [`AreSameDirectory`](#api-aresamedirectory)
+- [`ListScripts`](#api-listscripts)
+- [`GetScriptInfo`](#api-getscriptinfo)
+- [`SetCurrentViewMode`](#api-setcurrentviewmode)
+- [`GetDocumentInfo`](#api-getdocumentinfo)
+- [`GetDocumentLocation`](#api-getdocumentlocation)
+- [`CanUndo`](#api-canundo)
+- [`CanRedo`](#api-canredo)
+- [`Undo`](#api-undo)
+- [`Redo`](#api-redo)
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex)
+- [`IsBatchMode`](#api-isbatchmode)
+- [`GetScriptArguments`](#api-getscriptarguments)
+- [`SetScriptResult`](#api-setscriptresult)
+- [`GetDocumentStatistics`](#api-getdocumentstatistics)
+- [`GetBookMetadata`](#api-getbookmetadata)
+- [`InspectDocumentFile`](#api-inspectdocumentfile)
+- [`GetDocumentOutline`](#api-getdocumentoutline)
+- [`GetDocumentLinks`](#api-getdocumentlinks)
+- [`FindBrokenLinks`](#api-findbrokenlinks)
+- [`FindDuplicateIds`](#api-findduplicateids)
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries)
+- [`GetNotes`](#api-getnotes)
+- [`ListBinaries`](#api-listbinaries)
+- [`GetBinaryReferences`](#api-getbinaryreferences)
+- [`GetBinaryHash`](#api-getbinaryhash)
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries)
+- [`GetCoverImage`](#api-getcoverimage)
+- [`FindText`](#api-findtext)
+- [`FindAllText`](#api-findalltext)
+- [`ReplaceText`](#api-replacetext)
+- [`ReplaceAllText`](#api-replacealltext)
+- [`CountMatches`](#api-countmatches)
+- [`GoToElement`](#api-gotoelement)
+- [`GoToSourcePosition`](#api-gotosourceposition)
+- [`SelectElement`](#api-selectelement)
+- [`SetBookMetadata`](#api-setbookmetadata)
+- [`RenameElementId`](#api-renameelementid)
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid)
+- [`RenumberNotes`](#api-renumbernotes)
+- [`GetImportFormats`](#api-getimportformats)
+- [`GetExportFormats`](#api-getexportformats)
+- [`ImportDocument`](#api-importdocument)
+- [`ExportDocument`](#api-exportdocument)
+- [`ConvertFile`](#api-convertfile)
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure)
+- [`MergeSections`](#api-mergesections)
+- [`RenameBinary`](#api-renamebinary)
+- [`SetCoverImage`](#api-setcoverimage)
+- [`RemoveCoverImage`](#api-removecoverimage)
+- [`ShowForm`](#api-showform)
+- [`ShowTable`](#api-showtable)
+- [`ShowTextReport`](#api-showtextreport)
+- [`ShowPreview`](#api-showpreview)
 
 ### Выделение и закладки
 
@@ -328,7 +389,7 @@ DISPID **102** · API 1.0.0.
 
 **Возвращаемое значение:** JSON-строка с `schemaVersion`, `apiVersion` и `capabilities`.
 
-**Особенности, ограничения и ошибки:** В версии 1.6.0 доступны ключи: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`, `documentLifecycle`, `documentXml`, `documentEncoding`, `documentController`. Неизвестный ключ не считайте подтверждением возможности.
+**Особенности, ограничения и ошибки:** В версии 1.6.0 доступны ключи: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`, `documentLifecycle`, `documentXml`, `documentEncoding`, `documentController`, `fileOperations`, `scriptCatalog`, `batchScriptContext`, `editorControl`, `bookAnalysis`, `binaryAnalysis`, `textSearch`, `editorNavigation`, `bookMetadataEdit`, `structureEdit`, `conversion`, `binaryManagement`, `scriptFormsAndReports`. Неизвестный ключ не считайте подтверждением возможности.
 
 **Пример → результат**
 
@@ -2283,7 +2344,7 @@ DISPID **147** · API 1.3.0.
 
 **Возвращаемое значение:** JSON-строка с `schemaVersion:1`, `id`, `mimeType`, размером `size` в байтах, `width`, `height` и `referenceCount`.
 
-**Особенности, ограничения и ошибки:** Размер берётся из исходных бинарных данных. Для неподдерживаемого изображения и не-изображения размеры равны `null`; `referenceCount:null` означает, что достоверный подсчёт ссылок пока не предоставляется. Отсутствующий ID вызывает COM-ошибку `0x80070490`. В Source метод явно отклоняется, чтобы не читать устаревший Body. Выделение, dirty-state и Undo/Redo не меняются.
+**Особенности, ограничения и ошибки:** Размер берётся из исходных бинарных данных. Для неподдерживаемого изображения и не-изображения размеры равны `null`; `referenceCount` считает ссылки в теле и описании, включая назначения обложек. `null` означает, что старый хост обнаружил ссылку без определяемого местоположения. Отсутствующий ID вызывает COM-ошибку `0x80070490`. В Source метод явно отклоняется, чтобы не читать устаревший Body. Выделение, dirty-state и Undo/Redo не меняются.
 
 **Пример → результат**
 
@@ -2300,7 +2361,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** Например, `{"schemaVersion":1,"id":"обложка.png","mimeType":"image/png","size":15342,"width":600,"height":800,"referenceCount":null}`. Значения зависят от исходного вложения; байты не передаются строкой в JScript.
+**Ожидаемый результат:** Например, `{"schemaVersion":1,"id":"обложка.png","mimeType":"image/png","size":15342,"width":600,"height":800,"referenceCount":1}`. Значения зависят от исходного вложения; байты не передаются строкой в JScript.
 
 <a id="api-generateuniquebinaryid"></a>
 
@@ -3663,7 +3724,7 @@ function Run() {
 
 Имена методов XML, `ValidateDocument`, `SaveDocument` и `SaveDocumentAs` облегчают перенос с FBE 2.8.6. Пользуйтесь сигнатурами Next ниже. В Next `SaveDocumentAs` принимает логический флаг перезаписи, методы записи XML принимают необязательное имя Undo-операции, а `ValidateDocument` возвращает логическое значение. `SaveDocumentCopy(path)` создаёт копию без перезаписи, как в вызове с `false`.
 
-[Пример пакетной обработки](examples/batch-processing.batch.js) читает папку `D:\Пакетная обработка\Исходники`, обрабатывает книги по алфавиту и пишет копии с суффиксом `_DONE` в «Готовое». Исходники перемещаются после проверки записи и SHA-256. В массиве `userScripts` можно задать абсолютные пути к обычным скриптам без диалогов. При пустом массиве обрабатывается название через XML DOM. Для SHA-256 используется штатный Windows `certutil.exe`. Сначала запустите пример на тестовой папке. В корне пакета появится TXT-отчёт с результатом каждой книги.
+[Пример пакетной обработки](examples/batch-processing.batch.js) читает папку `D:\Пакетная обработка\Исходники`, обрабатывает книги по алфавиту и пишет копии с суффиксом `_DONE` в «Готовое». Исходники перемещаются после проверки записи и SHA-256. В массиве `userScripts` можно задать абсолютные пути к обычным скриптам без диалогов. При пустом массиве обрабатывается название через XML DOM. Для списка исходников, проверки SHA-256 и перемещения используются `ListFiles`, `GetFileHash` и `MoveFile`. Сначала запустите пример на тестовой папке. В корне пакета появится TXT-отчёт с результатом каждой книги.
 
 В обычном .js глобальные объекты MSHTML принадлежат текущей книге. В контроллере используйте явные `window.document` и `window.external`. Методы OpenDocument, NewDocument, CloseCurrentDocument и RunDocumentScript требуют контроллера. Из обычного скрипта они возвращают false и document-controller-required.
 
@@ -4098,6 +4159,1415 @@ function Run() {
 ```
 
 **Ожидаемый результат:** Запускает обычный .js по абсолютному пути в MSHTML текущей книги.
+
+## Файлы, скрипты и управление редактором
+
+<a id="api-listfiles"></a>
+
+### `ListFiles(directory[, optionsJson])`
+
+**Назначение:** Перечисляет файлы.
+
+**Сигнатура и параметры:** `window.external.ListFiles(directory[, optionsJson])`.
+DISPID **186** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с массивом `entries`. Каждый элемент содержит `path`, `name`, `size`, `createdUtc`, `modifiedUtc`, `accessedUtc`, `attributes` и `isDirectory`. Структурированный результат содержит `schemaVersion: 1`.
+
+**Особенности, ограничения и ошибки:** `filter` — маска имени (по умолчанию `*`), `sort` — `name` (по умолчанию), `size` или `date` (дата изменения). Ключи `recursive`, `descending`, `includeHidden`, `includeSystem`, `followReparsePoints` имеют тип boolean и по умолчанию равны `false`. Маска не ограничивает обход подкаталогов. Идентификаторы файловой системы исключают повторы и циклы. Даты в UTC; неизвестные даты представлены `null`. Доступно во всех режимах и без книги. Пути Win32 поддерживают Unicode и UNC в пределах MAX_PATH. Ошибка COM доступна через `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ListFiles("D:\\Books", '{"filter":"*.fb2","recursive":true}');
+}
+```
+
+**Ожидаемый результат:** Перечисляет файлы.
+
+<a id="api-listdirectories"></a>
+
+### `ListDirectories(directory[, optionsJson])`
+
+**Назначение:** Перечисляет каталоги.
+
+**Сигнатура и параметры:** `window.external.ListDirectories(directory[, optionsJson])`.
+DISPID **187** · API 1.6.0.
+
+**Возвращаемое значение:** JSON в том же формате, что и у `ListFiles`. Структурированный результат содержит `schemaVersion: 1`.
+
+**Особенности, ограничения и ошибки:** `filter` — маска имени (по умолчанию `*`), `sort` — `name` (по умолчанию), `size` или `date` (дата изменения). Ключи `recursive`, `descending`, `includeHidden`, `includeSystem`, `followReparsePoints` имеют тип boolean и по умолчанию равны `false`. Маска не ограничивает обход подкаталогов. Идентификаторы файловой системы исключают повторы и циклы. Даты в UTC; неизвестные даты представлены `null`. Доступно во всех режимах и без книги. Пути Win32 поддерживают Unicode и UNC в пределах MAX_PATH. Ошибка COM доступна через `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ListDirectories("D:\\Books", '{"recursive":true}');
+}
+```
+
+**Ожидаемый результат:** Перечисляет каталоги.
+
+<a id="api-copyfile"></a>
+
+### `CopyFile(source, destination[, overwrite])`
+
+**Назначение:** Копирует файл.
+
+**Сигнатура и параметры:** `window.external.CopyFile(source, destination[, overwrite])`.
+DISPID **188** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после записи.
+
+**Особенности, ограничения и ошибки:** `overwrite` — логическое значение, по умолчанию `false`. Каталог назначения должен существовать. Ссылки и каталоги в позиции цели отклоняются. Источник и цель должны быть разными физическими файлами. Доступно во всех режимах и без книги. Пути Win32 поддерживают Unicode и UNC в пределах MAX_PATH. Ошибка COM доступна через `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.CopyFile("D:\\Books\\a.fb2", "D:\\Output\\a.fb2");
+}
+```
+
+**Ожидаемый результат:** Копирует файл.
+
+<a id="api-movefile"></a>
+
+### `MoveFile(source, destination[, overwrite])`
+
+**Назначение:** Перемещает или переименовывает файл.
+
+**Сигнатура и параметры:** `window.external.MoveFile(source, destination[, overwrite])`.
+DISPID **189** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после перемещения.
+
+**Особенности, ограничения и ошибки:** `overwrite` — логическое значение, по умолчанию `false`. Каталог назначения должен существовать. Ссылки и каталоги в позиции цели отклоняются. Источник и цель должны быть разными физическими файлами. Между томами редактор проверяет SHA-256 копии перед удалением исходника. Перемещение символической ссылки или другого reparse-объекта отклоняется. Доступно во всех режимах и без книги. Пути Win32 поддерживают Unicode и UNC в пределах MAX_PATH. Ошибка COM доступна через `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.MoveFile("D:\\Books\\a.fb2", "D:\\Output\\a.fb2");
+}
+```
+
+**Ожидаемый результат:** Перемещает или переименовывает файл.
+
+<a id="api-getfileinfo"></a>
+
+### `GetFileInfo(path)`
+
+**Назначение:** Читает сведения о файле.
+
+**Сигнатура и параметры:** `window.external.GetFileInfo(path)`.
+DISPID **190** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с объектом `file` в формате строки `ListFiles`. Структурированный результат содержит `schemaVersion: 1`.
+
+**Особенности, ограничения и ошибки:** Для каталога используйте `ListDirectories` в родительской папке. Доступно во всех режимах и без книги. Пути Win32 поддерживают Unicode и UNC в пределах MAX_PATH. Ошибка COM доступна через `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetFileInfo("D:\\Books\\a.fb2");
+}
+```
+
+**Ожидаемый результат:** Читает сведения о файле.
+
+<a id="api-getfilehash"></a>
+
+### `GetFileHash(path[, algorithm])`
+
+**Назначение:** Вычисляет хеш содержимого файла.
+
+**Сигнатура и параметры:** `window.external.GetFileHash(path[, algorithm])`.
+DISPID **191** · API 1.6.0.
+
+**Возвращаемое значение:** Строка из шестнадцатеричных цифр нижнего регистра.
+
+**Особенности, ограничения и ошибки:** Поддерживаются `SHA-256` (по умолчанию), `SHA-512`, `SHA-1` и `MD5`. Допустимы написания без дефиса. Файл читается блоками через Windows CNG. Доступно во всех режимах и без книги. Пути Win32 поддерживают Unicode и UNC в пределах MAX_PATH. Ошибка COM доступна через `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetFileHash("D:\\Books\\a.fb2", "SHA-256");
+}
+```
+
+**Ожидаемый результат:** Вычисляет хеш содержимого файла.
+
+<a id="api-aresamefile"></a>
+
+### `AreSameFile(path1, path2)`
+
+**Назначение:** Сравнивает физические идентификаторы двух файлов.
+
+**Сигнатура и параметры:** `window.external.AreSameFile(path1, path2)`.
+DISPID **192** · API 1.6.0.
+
+**Возвращаемое значение:** `true`, если пути ведут к одному файлу.
+
+**Особенности, ограничения и ошибки:** Разные жёсткие ссылки на один файл равны. Оба пути должны существовать. Доступно во всех режимах и без книги. Пути Win32 поддерживают Unicode и UNC в пределах MAX_PATH. Ошибка COM доступна через `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.AreSameFile("D:\\Books\\a.fb2", "D:\\Books\\.\\a.fb2");
+}
+```
+
+**Ожидаемый результат:** Сравнивает физические идентификаторы двух файлов.
+
+<a id="api-aresamedirectory"></a>
+
+### `AreSameDirectory(path1, path2)`
+
+**Назначение:** Сравнивает физические идентификаторы двух каталогов.
+
+**Сигнатура и параметры:** `window.external.AreSameDirectory(path1, path2)`.
+DISPID **193** · API 1.6.0.
+
+**Возвращаемое значение:** `true`, если пути ведут к одному каталогу.
+
+**Особенности, ограничения и ошибки:** Символические ссылки и junction сравниваются по их цели. Оба пути должны существовать. Доступно во всех режимах и без книги. Пути Win32 поддерживают Unicode и UNC в пределах MAX_PATH. Ошибка COM доступна через `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.AreSameDirectory("D:\\Books", "D:\\Books\\.");
+}
+```
+
+**Ожидаемый результат:** Сравнивает физические идентификаторы двух каталогов.
+
+<a id="api-listscripts"></a>
+
+### `ListScripts([optionsJson])`
+
+**Назначение:** Читает зарегистрированные в редакторе скрипты.
+
+**Сигнатура и параметры:** `window.external.ListScripts([optionsJson])`.
+DISPID **194** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с массивом `scripts`. Структурированный результат содержит `schemaVersion: 1`.
+
+**Особенности, ограничения и ошибки:** Доступно во всех режимах и без книги. Элемент содержит `id`, `name`, `path`, `type`, категорию (если есть), а при наличии в Script Card — `title`, `version`, `description` и `authors`. Типы `batch` и `document`. Для `.batch.js` выставляется `batchController`. Совместимость обычного скрипта с запуском без диалогов в реестре не хранится. Необязательный ключ `type` фильтрует результат; `{}` выбирает все типы.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ListScripts('{"type":"document"}');
+}
+```
+
+**Ожидаемый результат:** Читает зарегистрированные в редакторе скрипты.
+
+<a id="api-getscriptinfo"></a>
+
+### `GetScriptInfo(id)`
+
+**Назначение:** Читает сведения о зарегистрированном скрипте.
+
+**Сигнатура и параметры:** `window.external.GetScriptInfo(id)`.
+DISPID **195** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с объектом `script` или `null` при ошибке. Структурированный результат содержит `schemaVersion: 1`.
+
+**Особенности, ограничения и ошибки:** Доступно во всех режимах и без книги. Элемент содержит `id`, `name`, `path`, `type`, категорию (если есть), а при наличии в Script Card — `title`, `version`, `description` и `authors`. Типы `batch` и `document`. Для `.batch.js` выставляется `batchController`. Совместимость обычного скрипта с запуском без диалогов в реестре не хранится. Передайте постоянный `id`, полученный от `ListScripts` или `GetCurrentScriptId`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetScriptInfo(window.external.GetCurrentScriptId());
+}
+```
+
+**Ожидаемый результат:** Читает сведения о зарегистрированном скрипте.
+
+<a id="api-setcurrentviewmode"></a>
+
+### `SetCurrentViewMode(mode)`
+
+**Назначение:** Переключает представление редактора.
+
+**Сигнатура и параметры:** `window.external.SetCurrentViewMode(mode)`.
+DISPID **196** · API 1.6.0.
+
+**Возвращаемое значение:** `true`, если нужное представление активно.
+
+**Особенности, ограничения и ошибки:** Режимы — `design`, `description`, `source`. При недопустимом переходе возвращает `false` и сохраняет активное представление и буфер. Доступно в «Теле», «Описании» и «Коде». При ошибке смотрите `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SetCurrentViewMode("source");
+}
+```
+
+**Ожидаемый результат:** Переключает представление редактора.
+
+<a id="api-getdocumentinfo"></a>
+
+### `GetDocumentInfo()`
+
+**Назначение:** Читает состояние текущей книги.
+
+**Сигнатура и параметры:** `window.external.GetDocumentInfo()`.
+DISPID **197** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `open`, `name`, `path`, `format`, `encoding`, `viewMode`, `modified`, `archive` и `canSaveToPath`. Структурированный результат содержит `schemaVersion: 1`.
+
+**Особенности, ограничения и ошибки:** Доступно без книги. `canSaveToPath` описывает выбор команды «Сохранить»; права и доступность файла проверяются при записи. Доступно в «Теле», «Описании» и «Коде». При ошибке смотрите `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentInfo();
+}
+```
+
+**Ожидаемый результат:** Читает состояние текущей книги.
+
+<a id="api-getdocumentlocation"></a>
+
+### `GetDocumentLocation()`
+
+**Назначение:** Читает расположение текущей книги.
+
+**Сигнатура и параметры:** `window.external.GetDocumentLocation()`.
+DISPID **198** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `open`, `storagePath`, `container` (`none`, `zip`, `rar`), `entryPath` и `entryOccurrence`. Структурированный результат содержит `schemaVersion: 1`.
+
+**Особенности, ограничения и ошибки:** Доступно без книги. У несохранённой книги `storagePath` пуст. Доступно в «Теле», «Описании» и «Коде». При ошибке смотрите `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentLocation();
+}
+```
+
+**Ожидаемый результат:** Читает расположение текущей книги.
+
+<a id="api-canundo"></a>
+
+### `CanUndo()`
+
+**Назначение:** Проверяет доступность отмены.
+
+**Сигнатура и параметры:** `window.external.CanUndo()`.
+DISPID **199** · API 1.6.0.
+
+**Возвращаемое значение:** `true`, если отмена доступна.
+
+**Особенности, ограничения и ошибки:** Без книги возвращает `false`. Доступно в «Теле», «Описании» и «Коде». При ошибке смотрите `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.CanUndo();
+}
+```
+
+**Ожидаемый результат:** Проверяет доступность отмены.
+
+<a id="api-canredo"></a>
+
+### `CanRedo()`
+
+**Назначение:** Проверяет доступность повтора.
+
+**Сигнатура и параметры:** `window.external.CanRedo()`.
+DISPID **200** · API 1.6.0.
+
+**Возвращаемое значение:** `true`, если повтор доступен.
+
+**Особенности, ограничения и ошибки:** Без книги возвращает `false`. Доступно в «Теле», «Описании» и «Коде». При ошибке смотрите `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.CanRedo();
+}
+```
+
+**Ожидаемый результат:** Проверяет доступность повтора.
+
+<a id="api-undo"></a>
+
+### `Undo()`
+
+**Назначение:** Выполняет штатную отмену.
+
+**Сигнатура и параметры:** `window.external.Undo()`.
+DISPID **201** · API 1.6.0.
+
+**Возвращаемое значение:** `true`, если операция выполнена.
+
+**Особенности, ограничения и ошибки:** Открытая группа редактирования блокирует команду. При пустой истории возвращает `false`. Доступно в «Теле», «Описании» и «Коде». При ошибке смотрите `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.Undo();
+}
+```
+
+**Ожидаемый результат:** Выполняет штатную отмену.
+
+<a id="api-redo"></a>
+
+### `Redo()`
+
+**Назначение:** Выполняет штатный повтор.
+
+**Сигнатура и параметры:** `window.external.Redo()`.
+DISPID **202** · API 1.6.0.
+
+**Возвращаемое значение:** `true`, если операция выполнена.
+
+**Особенности, ограничения и ошибки:** Открытая группа редактирования блокирует команду. При пустой истории возвращает `false`. Доступно в «Теле», «Описании» и «Коде». При ошибке смотрите `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.Redo();
+}
+```
+
+**Ожидаемый результат:** Выполняет штатный повтор.
+
+<a id="api-rundocumentscriptex"></a>
+
+### `RunDocumentScriptEx(idOrPath[, optionsJson])`
+
+**Назначение:** Запускает обычный скрипт с параметрами.
+
+**Сигнатура и параметры:** `window.external.RunDocumentScriptEx(idOrPath[, optionsJson])`.
+DISPID **203** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `status`, `durationMs`, `documentChanged` (`null`, если сравнение недоступно), `errors` и `result`. Структурированный результат содержит `schemaVersion: 1`.
+
+**Особенности, ограничения и ошибки:** Вызов из контроллера или его расширенного дочернего скрипта. Первый аргумент — ID каталога или абсолютный путь к обычному .js. `arguments` — объект, `interactive` — boolean (по умолчанию `true`). Статусы — `ok`, `error`, `cancelled`, `needs-interaction`. Для `interactive:false` текущий хост возвращает `needs-interaction` до запуска. В «Коде» запуск недоступен.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.RunDocumentScriptEx("D:\\Scripts\\child.js", '{"arguments":{"enabled":true},"interactive":true}');
+}
+```
+
+**Ожидаемый результат:** Запускает обычный скрипт с параметрами.
+
+<a id="api-isbatchmode"></a>
+
+### `IsBatchMode()`
+
+**Назначение:** Проверяет пакетный контекст запуска.
+
+**Сигнатура и параметры:** `window.external.IsBatchMode()`.
+DISPID **204** · API 1.6.0.
+
+**Возвращаемое значение:** `true` внутри контроллера и его вложенных запусков.
+
+**Особенности, ограничения и ошибки:** Доступно во всех режимах.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.IsBatchMode();
+}
+```
+
+**Ожидаемый результат:** Проверяет пакетный контекст запуска.
+
+<a id="api-getscriptarguments"></a>
+
+### `GetScriptArguments()`
+
+**Назначение:** Читает аргументы текущего запуска.
+
+**Сигнатура и параметры:** `window.external.GetScriptArguments()`.
+DISPID **205** · API 1.6.0.
+
+**Возвращаемое значение:** Переданный JSON-объект или строка `{}`.
+
+**Особенности, ограничения и ошибки:** Вложенный запуск получает собственные аргументы. Для старого режима MSHTML, где нет глобального `JSON`, используйте совместимый JSON-парсер.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetScriptArguments();
+}
+```
+
+**Ожидаемый результат:** Читает аргументы текущего запуска.
+
+<a id="api-setscriptresult"></a>
+
+### `SetScriptResult(resultJson)`
+
+**Назначение:** Передаёт результат текущего запуска.
+
+**Сигнатура и параметры:** `window.external.SetScriptResult(resultJson)`.
+DISPID **206** · API 1.6.0.
+
+**Возвращаемое значение:** `true` при записи результата, `false` вне расширенного запуска.
+
+**Особенности, ограничения и ошибки:** Принимает одно JSON-значение объёмом до 1 Ми символов и вложенностью до 64. Невалидный JSON вызывает ошибку COM.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SetScriptResult('{"processed":1}');
+}
+```
+
+**Ожидаемый результат:** Передаёт результат текущего запуска.
+
+## Анализ книги и вложений
+
+<a id="api-getdocumentstatistics"></a>
+
+### `GetDocumentStatistics([optionsJson])`
+
+**Назначение:** Подсчитывает слова, символы, абзацы, главы, секции, изображения, примечания, комментарии, ссылки и вложения.
+
+**Сигнатура и параметры:** `window.external.GetDocumentStatistics([optionsJson])`.
+DISPID **207** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `statistics`.
+
+**Особенности, ограничения и ошибки:** `scope`: `all` по умолчанию, `main`, `notes`, `comments`, `annotation`. Объём вложений берётся по всей книге. Для слов учитываются последовательности букв и цифр. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentStatistics('{"scope":"main"}');
+}
+```
+
+**Ожидаемый результат:** Подсчитывает слова, символы, абзацы, главы, секции, изображения, примечания, комментарии, ссылки и вложения.
+
+<a id="api-getbookmetadata"></a>
+
+### `GetBookMetadata()`
+
+**Назначение:** Читает описание книги.
+
+**Сигнатура и параметры:** `window.external.GetBookMetadata()`.
+DISPID **208** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `metadata`.
+
+**Особенности, ограничения и ошибки:** Включает название, язык, язык оригинала, ключевые слова, текст аннотации, ISBN, издателя, год, версию, ID и массивы авторов, жанров и серий. Отсутствующие скалярные поля равны `null`. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetBookMetadata();
+}
+```
+
+**Ожидаемый результат:** Читает описание книги.
+
+<a id="api-inspectdocumentfile"></a>
+
+### `InspectDocumentFile(path[, optionsJson])`
+
+**Назначение:** Анализирует FB2/FBD без открытия в редакторе.
+
+**Сигнатура и параметры:** `window.external.InspectDocumentFile(path[, optionsJson])`.
+DISPID **209** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Принимает абсолютный путь к FB2, FBD или ZIP/RAR с одной книгой. Ключи `metadata`, `statistics`, `diagnostics` по умолчанию включены, `structure` и `binaries` выключены. JSON содержит `status`, расположение и запрошенные данные. `structure` добавляет оглавление и для FB2 результат проверки схемы. При невалидном XML `status` = `error`. Доступно без книги. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.InspectDocumentFile("D:\\Books\\book.fb2", '{"structure":true}');
+}
+```
+
+**Ожидаемый результат:** Анализирует FB2/FBD без открытия в редакторе.
+
+<a id="api-getdocumentoutline"></a>
+
+### `GetDocumentOutline()`
+
+**Назначение:** Возвращает секции в порядке документа.
+
+**Сигнатура и параметры:** `window.external.GetDocumentOutline()`.
+DISPID **210** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `sections`.
+
+**Особенности, ограничения и ошибки:** Каждая запись содержит `id`, `title`, `body` и позиционный `path` в XML. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentOutline();
+}
+```
+
+**Ожидаемый результат:** Возвращает секции в порядке документа.
+
+<a id="api-getdocumentlinks"></a>
+
+### `GetDocumentLinks()`
+
+**Назначение:** Перечисляет ссылки и ссылки на изображения.
+
+**Сигнатура и параметры:** `window.external.GetDocumentLinks()`.
+DISPID **211** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `links`.
+
+**Особенности, ограничения и ошибки:** Каждая запись содержит `href`, `element`, `id`, `path`, `type` и `internal`. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentLinks();
+}
+```
+
+**Ожидаемый результат:** Перечисляет ссылки и ссылки на изображения.
+
+<a id="api-findbrokenlinks"></a>
+
+### `FindBrokenLinks()`
+
+**Назначение:** Находит сломанные ссылки.
+
+**Сигнатура и параметры:** `window.external.FindBrokenLinks()`.
+DISPID **212** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `issues`. Записи содержат код проверки, значение атрибута, путь и, при наличии, строку и столбец.
+
+**Особенности, ограничения и ошибки:** Проверяются внутренние ссылки, цели примечаний и ссылки на вложения изображений. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.FindBrokenLinks();
+}
+```
+
+**Ожидаемый результат:** Находит сломанные ссылки.
+
+<a id="api-findduplicateids"></a>
+
+### `FindDuplicateIds()`
+
+**Назначение:** Находит повторяющиеся ID.
+
+**Сигнатура и параметры:** `window.external.FindDuplicateIds()`.
+DISPID **213** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `issues`. Записи содержат код проверки, значение атрибута, путь и, при наличии, строку и столбец.
+
+**Особенности, ограничения и ошибки:** Записи описывают повторные вхождения ID, включая ID вложений. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.FindDuplicateIds();
+}
+```
+
+**Ожидаемый результат:** Находит повторяющиеся ID.
+
+<a id="api-findunreferencedbinaries"></a>
+
+### `FindUnreferencedBinaries()`
+
+**Назначение:** Находит вложения без внутренних ссылок.
+
+**Сигнатура и параметры:** `window.external.FindUnreferencedBinaries()`.
+DISPID **214** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `issues`. Записи содержат код проверки, значение атрибута, путь и, при наличии, строку и столбец.
+
+**Особенности, ограничения и ошибки:** Проверяются ссылки на изображения в тексте и описании, а также обычные ссылки на ID вложений. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.FindUnreferencedBinaries();
+}
+```
+
+**Ожидаемый результат:** Находит вложения без внутренних ссылок.
+
+<a id="api-getnotes"></a>
+
+### `GetNotes([optionsJson])`
+
+**Назначение:** Перечисляет секции примечаний и комментариев.
+
+**Сигнатура и параметры:** `window.external.GetNotes([optionsJson])`.
+DISPID **215** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `notes`.
+
+**Особенности, ограничения и ошибки:** `scope`: `all` по умолчанию, `notes` или `comments`. Выбирает тела с соответствующими именами. Поля совпадают с `GetDocumentOutline()`. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetNotes('{"scope":"comments"}');
+}
+```
+
+**Ожидаемый результат:** Перечисляет секции примечаний и комментариев.
+
+<a id="api-listbinaries"></a>
+
+### `ListBinaries([optionsJson])`
+
+**Назначение:** Перечисляет вложения.
+
+**Сигнатура и параметры:** `window.external.ListBinaries([optionsJson])`.
+DISPID **216** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `binaries`.
+
+**Особенности, ограничения и ошибки:** Каждая запись содержит `id`, `contentType` и размер `size` в байтах. Необязательный логический `imagesOnly` ограничивает список типом `image/*`. Доступно в «Теле» и «Описании». Вложения читаются из Binary Payload Store. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ListBinaries('{"imagesOnly":true}');
+}
+```
+
+**Ожидаемый результат:** Перечисляет вложения.
+
+<a id="api-getbinaryreferences"></a>
+
+### `GetBinaryReferences(id)`
+
+**Назначение:** Показывает места использования вложения.
+
+**Сигнатура и параметры:** `window.external.GetBinaryReferences(id)`.
+DISPID **217** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `references`.
+
+**Особенности, ограничения и ошибки:** Записи содержат тег, HTML ID, класс, индекс узла MSHTML и для обложки подраздел описания. `unknown:true` указывает на ссылку вне типовой структуры редактора. Доступно в «Теле» и «Описании». Вложения читаются из Binary Payload Store. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetBinaryReferences("cover.jpg");
+}
+```
+
+**Ожидаемый результат:** Показывает места использования вложения.
+
+<a id="api-getbinaryhash"></a>
+
+### `GetBinaryHash(id)`
+
+**Назначение:** Вычисляет SHA-256 вложения.
+
+**Сигнатура и параметры:** `window.external.GetBinaryHash(id)`.
+DISPID **218** · API 1.6.0.
+
+**Возвращаемое значение:** Строка SHA-256.
+
+**Особенности, ограничения и ошибки:** Передайте точный ID. Результат — 64 шестнадцатеричные цифры в нижнем регистре. Доступно в «Теле» и «Описании». Вложения читаются из Binary Payload Store. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetBinaryHash("cover.jpg");
+}
+```
+
+**Ожидаемый результат:** Вычисляет SHA-256 вложения.
+
+<a id="api-findduplicatebinaries"></a>
+
+### `FindDuplicateBinaries()`
+
+**Назначение:** Группирует побайтово одинаковые вложения.
+
+**Сигнатура и параметры:** `window.external.FindDuplicateBinaries()`.
+DISPID **219** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `groups`.
+
+**Особенности, ограничения и ошибки:** Группы содержат `sha256` и массив `ids`. После совпадения хеша сравниваются исходные байты. Доступно в «Теле» и «Описании». Вложения читаются из Binary Payload Store. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.FindDuplicateBinaries();
+}
+```
+
+**Ожидаемый результат:** Группирует побайтово одинаковые вложения.
+
+<a id="api-getcoverimage"></a>
+
+### `GetCoverImage()`
+
+**Назначение:** Перечисляет все назначения обложек.
+
+**Сигнатура и параметры:** `window.external.GetCoverImage()`.
+DISPID **220** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`. Поле результата — `covers`.
+
+**Особенности, ограничения и ошибки:** Возвращает порядок выбора, ID вложения и `source` (`title-info` или `src-title-info`). Доступно в «Теле» и «Описании». Вложения читаются из Binary Payload Store. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetCoverImage();
+}
+```
+
+**Ожидаемый результат:** Перечисляет все назначения обложек.
+
+## Поиск, изменение структуры, конвертация и диалоги
+
+<a id="api-findtext"></a>
+
+### `FindText(pattern[, optionsJson])`
+
+**Назначение:** Выбирает ближайшее совпадение.
+
+**Сигнатура и параметры:** `window.external.FindText(pattern[, optionsJson])`.
+DISPID **221** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Режим «Тело». Ключи `regex`, `caseSensitive` и `wholeWord` по умолчанию равны `false`. Синтаксис регулярных выражений — PCRE2 редактора. `scope`: `document` (по умолчанию), `section`, `selection`. `direction`: `forward` (по умолчанию) или `backward`. `maxResults` от 1 до 10000. Отсчёт от края выделения. Ответ `matches` содержит до одной записи с `start`, `length` и `text`. Смещения в UTF-16. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.FindText("слово", '{"wholeWord":true}');
+}
+```
+
+**Ожидаемый результат:** Выбирает ближайшее совпадение.
+
+<a id="api-findalltext"></a>
+
+### `FindAllText(pattern[, optionsJson])`
+
+**Назначение:** Возвращает найденные совпадения.
+
+**Сигнатура и параметры:** `window.external.FindAllText(pattern[, optionsJson])`.
+DISPID **222** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Режим «Тело». Ключи `regex`, `caseSensitive` и `wholeWord` по умолчанию равны `false`. Синтаксис регулярных выражений — PCRE2 редактора. `scope`: `document` (по умолчанию), `section`, `selection`. `direction`: `forward` (по умолчанию) или `backward`. `maxResults` от 1 до 10000. `count` содержит полный счётчик. `matches` по умолчанию ограничен 1000 записями. Выделение сохраняется. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.FindAllText("[А-Я]+", '{"regex":true,"maxResults":25}');
+}
+```
+
+**Ожидаемый результат:** Возвращает найденные совпадения.
+
+<a id="api-replacetext"></a>
+
+### `ReplaceText(pattern, replacement[, optionsJson])`
+
+**Назначение:** Заменяет ближайшее совпадение.
+
+**Сигнатура и параметры:** `window.external.ReplaceText(pattern, replacement[, optionsJson])`.
+DISPID **223** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Режим «Тело». Ключи `regex`, `caseSensitive` и `wholeWord` по умолчанию равны `false`. Синтаксис регулярных выражений — PCRE2 редактора. `scope`: `document` (по умолчанию), `section`, `selection`. `direction`: `forward` (по умолчанию) или `backward`. `maxResults` от 1 до 10000. Для оценки передайте `dryRun:true`. Ответ содержит `count`, `matched`, `replaced` и `dryRun`. Изменения образуют одну операцию Undo. Замена через границу абзаца может быть отклонена. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ReplaceText("старое", "новое", '{"dryRun":true}');
+}
+```
+
+**Ожидаемый результат:** Заменяет ближайшее совпадение.
+
+<a id="api-replacealltext"></a>
+
+### `ReplaceAllText(pattern, replacement[, optionsJson])`
+
+**Назначение:** Заменяет все совпадения в области.
+
+**Сигнатура и параметры:** `window.external.ReplaceAllText(pattern, replacement[, optionsJson])`.
+DISPID **224** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Режим «Тело». Ключи `regex`, `caseSensitive` и `wholeWord` по умолчанию равны `false`. Синтаксис регулярных выражений — PCRE2 редактора. `scope`: `document` (по умолчанию), `section`, `selection`. `direction`: `forward` (по умолчанию) или `backward`. `maxResults` от 1 до 10000. Для оценки передайте `dryRun:true`. Ответ содержит `count`, `matched`, `replaced` и `dryRun`. Изменения образуют одну операцию Undo. Замена через границу абзаца может быть отклонена. Без `maxResults` обрабатываются все совпадения. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ReplaceAllText("старое", "новое", '{"dryRun":true}');
+}
+```
+
+**Ожидаемый результат:** Заменяет все совпадения в области.
+
+<a id="api-countmatches"></a>
+
+### `CountMatches(pattern[, optionsJson])`
+
+**Назначение:** Подсчитывает совпадения.
+
+**Сигнатура и параметры:** `window.external.CountMatches(pattern[, optionsJson])`.
+DISPID **225** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Режим «Тело». Ключи `regex`, `caseSensitive` и `wholeWord` по умолчанию равны `false`. Синтаксис регулярных выражений — PCRE2 редактора. `scope`: `document` (по умолчанию), `section`, `selection`. `direction`: `forward` (по умолчанию) или `backward`. `maxResults` от 1 до 10000. Полный счётчик `count`; выделение сохраняется. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.CountMatches("слово");
+}
+```
+
+**Ожидаемый результат:** Подсчитывает совпадения.
+
+<a id="api-gotoelement"></a>
+
+### `GoToElement(id)`
+
+**Назначение:** Переходит к элементу по FB2 ID.
+
+**Сигнатура и параметры:** `window.external.GoToElement(id)`.
+DISPID **226** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Режим «Тело». Передайте ID без начального `#`. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GoToElement("chapter1");
+}
+```
+
+**Ожидаемый результат:** Переходит к элементу по FB2 ID.
+
+<a id="api-gotosourceposition"></a>
+
+### `GoToSourcePosition(line, column)`
+
+**Назначение:** Ставит каретку в позицию XML.
+
+**Сигнатура и параметры:** `window.external.GoToSourcePosition(line, column)`.
+DISPID **227** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Режим «Код». Строка и столбец нумеруются с единицы. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GoToSourcePosition(2, 1);
+}
+```
+
+**Ожидаемый результат:** Ставит каретку в позицию XML.
+
+<a id="api-selectelement"></a>
+
+### `SelectElement(element)`
+
+**Назначение:** Выделяет текст элемента.
+
+**Сигнатура и параметры:** `window.external.SelectElement(element)`.
+DISPID **228** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Передайте элемент текущего DOM в «Теле» или «Описании». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SelectElement(window.document.getElementById("chapter1"));
+}
+```
+
+**Ожидаемый результат:** Выделяет текст элемента.
+
+<a id="api-setbookmetadata"></a>
+
+### `SetBookMetadata(metadataJson)`
+
+**Назначение:** Обновляет переданные поля описания.
+
+**Сигнатура и параметры:** `window.external.SetBookMetadata(metadataJson)`.
+DISPID **229** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Схема соответствует `GetBookMetadata().metadata`. `null` удаляет необязательные скалярные поля. Аннотация — текст с переносами строк. Массивы `authors`, `genres`, `series` заменяют поля целиком; жанр можно задать строкой. Поля вне запроса сохраняются. Доступно в «Теле», «Описании» и «Коде». Перед применением XML проверяется штатным валидатором. Изменение добавляется одной операцией Undo. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SetBookMetadata('{"title":"Новое название","keywords":"история"}');
+}
+```
+
+**Ожидаемый результат:** Обновляет переданные поля описания.
+
+<a id="api-renameelementid"></a>
+
+### `RenameElementId(oldId, newId)`
+
+**Назначение:** Переименовывает уникальный ID с обновлением внутренних ссылок.
+
+**Сигнатура и параметры:** `window.external.RenameElementId(oldId, newId)`.
+DISPID **230** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Для вложений используйте `RenameBinary`. Новый ID должен быть допустимым XML NCName и свободным. Доступно в «Теле», «Описании» и «Коде». Перед применением XML проверяется штатным валидатором. Изменение добавляется одной операцией Undo. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.RenameElementId("chapter1", "chapter2");
+}
+```
+
+**Ожидаемый результат:** Переименовывает уникальный ID с обновлением внутренних ссылок.
+
+<a id="api-generateuniqueelementid"></a>
+
+### `GenerateUniqueElementId(prefix)`
+
+**Назначение:** Подбирает свободный XML ID.
+
+**Сигнатура и параметры:** `window.external.GenerateUniqueElementId(prefix)`.
+DISPID **231** · API 1.6.0.
+
+**Возвращаемое значение:** Строка с подобранным ID.
+
+**Особенности, ограничения и ошибки:** Учитывает ID элементов и вложений. ID возвращается без резервирования. Доступно в «Теле», «Описании» и «Коде». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GenerateUniqueElementId("chapter");
+}
+```
+
+**Ожидаемый результат:** Подбирает свободный XML ID.
+
+<a id="api-renumbernotes"></a>
+
+### `RenumberNotes([optionsJson])`
+
+**Назначение:** Перенумеровывает числовые подписи сносок или комментариев.
+
+**Сигнатура и параметры:** `window.external.RenumberNotes([optionsJson])`.
+DISPID **232** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** `scope`: `notes` (по умолчанию) или `comments`. `dryRun:true` даёт счётчики без применения. ID и цели сохраняются. Нечисловые или неразрешимые подписи отклоняются. Доступно в «Теле», «Описании» и «Коде». Перед применением XML проверяется штатным валидатором. Изменение добавляется одной операцией Undo. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.RenumberNotes('{"scope":"notes","dryRun":true}');
+}
+```
+
+**Ожидаемый результат:** Перенумеровывает числовые подписи сносок или комментариев.
+
+<a id="api-getimportformats"></a>
+
+### `GetImportFormats()`
+
+**Назначение:** Перечисляет форматы импорта текущей сборки.
+
+**Сигнатура и параметры:** `window.external.GetImportFormats()`.
+DISPID **233** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Массив `formats` содержит расширения без точки. Доступно в любом режиме и без книги. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetImportFormats();
+}
+```
+
+**Ожидаемый результат:** Перечисляет форматы импорта текущей сборки.
+
+<a id="api-getexportformats"></a>
+
+### `GetExportFormats()`
+
+**Назначение:** Перечисляет форматы экспорта текущей сборки.
+
+**Сигнатура и параметры:** `window.external.GetExportFormats()`.
+DISPID **234** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Массив `formats` содержит расширения без точки. FB3 и EPUB зависят от пакетных конвертеров и ресурсов установленной сборки. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.GetExportFormats();
+}
+```
+
+**Ожидаемый результат:** Перечисляет форматы экспорта текущей сборки.
+
+<a id="api-importdocument"></a>
+
+### `ImportDocument(path[, optionsJson])`
+
+**Назначение:** Импортирует книгу и открывает её в редакторе.
+
+**Сигнатура и параметры:** `window.external.ImportDocument(path[, optionsJson])`.
+DISPID **235** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Из `.batch.js` передайте абсолютный путь и `mode`: `abort` (по умолчанию), `discard`, `save` или `prompt`. `epubProfile`: `full`, `text` или `minimal`. Для FB2, FBD и архивов действует `OpenDocument`. Преобразованная книга предлагает «Сохранить как». При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ImportDocument("D:\\Books\\book.epub", '{"mode":"abort","epubProfile":"full"}');
+}
+```
+
+**Ожидаемый результат:** Импортирует книгу и открывает её в редакторе.
+
+<a id="api-exportdocument"></a>
+
+### `ExportDocument(path[, optionsJson])`
+
+**Назначение:** Экспортирует снимок текущей книги.
+
+**Сигнатура и параметры:** `window.external.ExportDocument(path[, optionsJson])`.
+DISPID **236** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Абсолютный путь с расширением формата. `overwrite` по умолчанию `false`. `epubVersion`: строка `2` или `3`. Доступно и в «Коде» для валидного XML. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ExportDocument("D:\\Output\\book.epub", '{"epubVersion":"3"}');
+}
+```
+
+**Ожидаемый результат:** Экспортирует снимок текущей книги.
+
+<a id="api-convertfile"></a>
+
+### `ConvertFile(source, destination[, optionsJson])`
+
+**Назначение:** Преобразует файл без открытия книги.
+
+**Сигнатура и параметры:** `window.external.ConvertFile(source, destination[, optionsJson])`.
+DISPID **237** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Абсолютные исходный и целевой пути. Поддерживаются FB2↔FB3 и FB2↔EPUB, а также переход между FB3 и EPUB через FB2. Ключи `overwrite`, `epubVersion`, `epubProfile` как у импорта и экспорта. Доступно без книги. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ConvertFile("D:\\Books\\book.fb3", "D:\\Output\\book.fb2");
+}
+```
+
+**Ожидаемый результат:** Преобразует файл без открытия книги.
+
+<a id="api-normalizedocumentstructure"></a>
+
+### `NormalizeDocumentStructure([optionsJson])`
+
+**Назначение:** Проверяет или удаляет пустые секции.
+
+**Сигнатура и параметры:** `window.external.NormalizeDocumentStructure([optionsJson])`.
+DISPID **238** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** `removeEmptySections` по умолчанию `true`. Удаляются только секции без атрибутов, содержимого и комментариев, когда у родителя остаётся непустая секция. `dryRun:true` возвращает `emptySections` без изменений. Доступно в «Теле», «Описании» и «Коде». Перед применением XML проверяется штатным валидатором. Изменение добавляется одной операцией Undo. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.NormalizeDocumentStructure('{"dryRun":true}');
+}
+```
+
+**Ожидаемый результат:** Проверяет или удаляет пустые секции.
+
+<a id="api-mergesections"></a>
+
+### `MergeSections(first, second)`
+
+**Назначение:** Объединяет смежные секции одного родителя.
+
+**Сигнатура и параметры:** `window.external.MergeSections(first, second)`.
+DISPID **239** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Передайте уникальные ID или элементы MSHTML текущей книги с ID. У второй секции может быть только атрибут ID, без заголовка, эпиграфа или аннотации. Ссылки второй секции переводятся на первую. Если объединённое содержимое не соответствует FB2, операция отклоняется. Доступно в «Теле», «Описании» и «Коде». Перед применением XML проверяется штатным валидатором. Изменение добавляется одной операцией Undo. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.MergeSections("chapter1", "chapter2");
+}
+```
+
+**Ожидаемый результат:** Объединяет смежные секции одного родителя.
+
+<a id="api-renamebinary"></a>
+
+### `RenameBinary(oldId, newId)`
+
+**Назначение:** Меняет ID вложения и связанные ссылки.
+
+**Сигнатура и параметры:** `window.external.RenameBinary(oldId, newId)`.
+DISPID **240** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Режимы «Тело» и «Описание». Новый ID должен быть свободным NCName. Исходные байты остаются у того же объекта хранилища. Одна операция Undo. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.RenameBinary("old.jpg", "new.jpg");
+}
+```
+
+**Ожидаемый результат:** Меняет ID вложения и связанные ссылки.
+
+<a id="api-setcoverimage"></a>
+
+### `SetCoverImage(id)`
+
+**Назначение:** Добавляет назначение обложки по ID изображения.
+
+**Сигнатура и параметры:** `window.external.SetCoverImage(id)`.
+DISPID **241** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Назначение добавляется в `title-info`. Существующие назначения сохраняются. Доступно в «Теле» и «Описании». Одна операция Undo. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SetCoverImage("cover.jpg");
+}
+```
+
+**Ожидаемый результат:** Добавляет назначение обложки по ID изображения.
+
+<a id="api-removecoverimage"></a>
+
+### `RemoveCoverImage([id])`
+
+**Назначение:** Удаляет назначения обложек.
+
+**Сигнатура и параметры:** `window.external.RemoveCoverImage([id])`.
+DISPID **242** · API 1.6.0.
+
+**Возвращаемое значение:** `true` после выполнения.
+
+**Особенности, ограничения и ошибки:** Без ID очищает назначения из обоих подразделов. Вложения сохраняются. Доступно в «Теле» и «Описании». Одна операция Undo. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.RemoveCoverImage("cover.jpg");
+}
+```
+
+**Ожидаемый результат:** Удаляет назначения обложек.
+
+<a id="api-showform"></a>
+
+### `ShowForm(optionsJson)`
+
+**Назначение:** Показывает форму параметров и возвращает заполненные значения.
+
+**Сигнатура и параметры:** `window.external.ShowForm(optionsJson)`.
+DISPID **243** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** JSON с `title` и массивом `fields`. Виды `text`, `number`, `multiline`, `checkbox`, `radio`, `select`, `multiselect`, `file`, `folder`, `group`, `label`. Поле имеет `id`, `label`, `type`, необязательные `default` и `required`; выбор использует `items`, а число — `min`/`max`. `group` и `label` требуют только вид и подпись. Ответ `status:ok` содержит `values`; при отмене `status:cancelled`. Доступно во всех режимах и без книги. Требуется интерактивный сеанс. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ShowForm('{"title":"Параметры","fields":[{"id":"suffix","label":"Суффикс","type":"text","default":"_DONE","required":true}]}');
+}
+```
+
+**Ожидаемый результат:** Показывает форму параметров и возвращает заполненные значения.
+
+<a id="api-showtable"></a>
+
+### `ShowTable(optionsJson)`
+
+**Назначение:** Показывает сортируемый табличный отчёт.
+
+**Сигнатура и параметры:** `window.external.ShowTable(optionsJson)`.
+DISPID **244** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** JSON с `title`, названиями `columns` и массивом строк `rows`. Выделение копируется в TSV, полная таблица сохраняется в CSV или TSV. `selectedRows` — исходные индексы с нуля. Доступно во всех режимах и без книги. Требуется интерактивный сеанс. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ShowTable('{"title":"Отчёт","columns":["Файл","Ошибок"],"rows":[["book.fb2",0]]}');
+}
+```
+
+**Ожидаемый результат:** Показывает сортируемый табличный отчёт.
+
+<a id="api-showtextreport"></a>
+
+### `ShowTextReport(title, text)`
+
+**Назначение:** Показывает текстовый отчёт с поиском.
+
+**Сигнатура и параметры:** `window.external.ShowTextReport(title, text)`.
+DISPID **245** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Поддерживает поиск без учёта регистра, копирование и сохранение в UTF-8. До 512 Ки символов. Доступно во всех режимах и без книги. Требуется интерактивный сеанс. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ShowTextReport("Отчёт", "Проверено 10 книг");
+}
+```
+
+**Ожидаемый результат:** Показывает текстовый отчёт с поиском.
+
+<a id="api-showpreview"></a>
+
+### `ShowPreview(before, after[, optionsJson])`
+
+**Назначение:** Показывает построчное представление изменений.
+
+**Сигнатура и параметры:** `window.external.ShowPreview(before, after[, optionsJson])`.
+DISPID **246** · API 1.6.0.
+
+**Возвращаемое значение:** JSON с `schemaVersion:1`.
+
+**Особенности, ограничения и ошибки:** Показывает общий контекст и заменённый блок. Удалённые строки отмечаются минусом, добавленные — плюсом. Допустим ключ `title`. Книга остаётся без изменений. Доступно во всех режимах и без книги. Требуется интерактивный сеанс. При ошибке читайте `GetLastScriptingError()`.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.ShowPreview("Строка 1", "Обновлённая строка 1");
+}
+```
+
+**Ожидаемый результат:** Показывает построчное представление изменений.
 
 ## Сохранение и сериализация API 1.5.0
 
@@ -4927,6 +6397,130 @@ function Run() {
 
 **Что проверять при адаптации:** наличие `HasScriptingMethod`, контекст запуска, режим редактора, отмену диалога, права на каталог, результат `false` и исключения COM. Методы группы Undo не обеспечивают автоматический транзакционный откат уже внесённых изменений; бинарный API используется в сценарии З, сохранение этапа 3Г — в Е и Ж. Отмена Undo не удаляет созданные файлы и не отменяет запись настроек или Clipboard.
 
+## Готовые сценарии для контроллера
+
+### Аудит библиотеки
+
+Контроллер перечисляет FB2 в папке, читает описание и статистику без открытия книги и показывает, что не удалось разобрать.
+
+```javascript
+function Run() {
+    var api = window.external;
+    var files = JSON.parse(api.ListFiles("D:\\Library", '{"filter":"*.fb2","recursive":true}')).entries;
+    var rows = [];
+    for (var i = 0; i < files.length; ++i) {
+        var book = JSON.parse(api.InspectDocumentFile(files[i].path, '{"diagnostics":false}'));
+        if (book && book.status === "ok") {
+            rows.push([files[i].name, book.metadata.title, book.statistics.words]);
+        } else {
+            rows.push([files[i].name, "Не удалось прочитать", null]);
+        }
+    }
+    return api.ShowTable(JSON.stringify({title:"Аудит", columns:["Файл", "Книга", "Слов"], rows:rows}));
+}
+```
+
+### Аудит вложений
+
+Контроллер открывает одну книгу. Отчёт показывает побайтовые дубликаты и вложения без ссылок. Содержимое книги сохраняется.
+
+```javascript
+function Run() {
+    var api = window.external;
+    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
+    var groups = JSON.parse(api.FindDuplicateBinaries()).groups;
+    var unused = JSON.parse(api.FindUnreferencedBinaries()).issues;
+    var rows = [];
+    var i;
+    for (i = 0; i < groups.length; ++i) rows.push(["Дубликаты", groups[i].ids.join(", ")]);
+    for (i = 0; i < unused.length; ++i) rows.push(["Без ссылок", unused[i].value]);
+    return api.ShowTable(JSON.stringify({title:"Вложения", columns:["Проверка", "ID"], rows:rows}));
+}
+```
+
+### Проверка структуры и сносок
+
+Контроллер собирает повреждённые ссылки, повторные ID и счётчики предполагаемой перенумерации. Некорректная сноска может остановить анализ нумерации, поэтому диагностируется отдельно.
+
+```javascript
+function Run() {
+    var api = window.external;
+    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
+    var links = JSON.parse(api.FindBrokenLinks()).issues;
+    var duplicate = JSON.parse(api.FindDuplicateIds()).issues;
+    var notes = JSON.parse(api.GetNotes()).notes;
+    var plan = api.RenumberNotes('{"scope":"notes","dryRun":true}');
+    var rows = [];
+    var findings = links.concat(duplicate);
+    for (var i = 0; i < findings.length; ++i) {
+        rows.push([findings[i].code, findings[i].value + " @ " + findings[i].line]);
+    }
+    rows.push(["Секции сносок", notes.length]);
+    rows.push(["Нумерация", plan ? JSON.parse(plan).numbered : api.GetLastSourceDiagnostic()]);
+    return api.ShowTable(JSON.stringify({title:"Структура", columns:["Проверка","Результат"], rows:rows}));
+}
+```
+
+### Массовая замена с предварительной оценкой
+
+Контроллер предлагает подтвердить объём замены. Кнопка отмены оставляет книгу без изменений. После применения в редакторе доступно одно Undo.
+
+```javascript
+function Run() {
+    var api = window.external;
+    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
+    var options = {wholeWord:true, dryRun:true};
+    var plan = JSON.parse(api.ReplaceAllText("старое", "новое", JSON.stringify(options)));
+    if (!plan || !plan.matched) return plan;
+    var response = JSON.parse(api.ShowMessage("Замена", "Совпадений: " + plan.matched, "yesno", "question"));
+    if (response.button !== "yes") return plan;
+    options.dryRun = false;
+    return api.ReplaceAllText("старое", "новое", JSON.stringify(options));
+}
+```
+
+### Конвертация папки
+
+Контроллер проверяет доступность EPUB, преобразует книги без открытия редакторских документов и сохраняет исходники.
+
+```javascript
+function Run() {
+    var api = window.external;
+    var formats = JSON.parse(api.GetExportFormats()).formats;
+    if (("," + formats.join(",") + ",").indexOf(",epub,") < 0) return "EPUB converter unavailable";
+    var source = "D:\\Library", target = "D:\\EPUB";
+    if (!api.DirectoryExists(target) && !api.CreateDirectory(target)) return api.GetLastScriptingError();
+    var files = JSON.parse(api.ListFiles(source, '{"filter":"*.fb2"}')).entries;
+    var rows = [];
+    for (var i = 0; i < files.length; ++i) {
+        var output = api.CombinePath(target, files[i].name.replace(/\.fb2$/i, ".epub"));
+        var ok = api.ConvertFile(files[i].path, output, '{"epubVersion":"3"}');
+        rows.push([files[i].name, ok ? output : api.GetLastScriptingError()]);
+    }
+    return api.ShowTable(JSON.stringify({title:"EPUB", columns:["Исходник","Результат"], rows:rows}));
+}
+```
+
+### Форма параметров и отчёт
+
+Контроллер получает папку и режим обхода, затем показывает краткую сводку. Начните со скрипта с суффиксом `.batch.js`.
+
+```javascript
+function Run() {
+    var api = window.external;
+    var form = {title:"Настройки", fields:[
+        {type:"group", label:"Входные данные"},
+        {type:"folder", id:"input", label:"Каталог", required:true},
+        {type:"checkbox", id:"recursive", label:"Включить подкаталоги", "default":false}
+    ]};
+    var request = JSON.parse(api.ShowForm(JSON.stringify(form)));
+    if (request.status !== "ok") return request;
+    var options = {filter:"*.fb2", recursive:request.values.recursive};
+    var files = JSON.parse(api.ListFiles(request.values.input, JSON.stringify(options))).entries;
+    return api.ShowTextReport("Итог", "Найдено книг: " + files.length);
+}
+```
+
 <!-- scripting-api-en-US -->
 
 <a id="english-reference"></a>
@@ -4935,7 +6529,7 @@ function Run() {
 # FictionBook Editor Next User Script API Reference
 
 
-> **Current public contract: API 1.6.0, 121 members** on `window.external`, including the indexed property `inflateBlock`. Classic FBE 2.7.9 exposed 25 members. FBE Next added 10 members to the typed COM interface and 86 to the extended dispatcher.
+> **Current public contract: API 1.6.0, 182 members** on `window.external`, including the indexed property `inflateBlock`. Classic FBE 2.7.9 exposed 25 members. FBE Next added 10 members to the typed COM interface and 147 to the extended dispatcher.
 
 FBE Next runs scripts in **Microsoft JScript/MSHTML**. The `document` object is the DOM of the active view. Use the Source API to access the **complete FB2/FBD XML**. Check API compatibility with `GetScriptingApiVersion()` and `HasScriptingMethod()`. The editor and the scripting API have separate versions.
 
@@ -4973,7 +6567,7 @@ function Run() {
 
 Check that a newer method is available and wrap calls that can raise COM errors in `try/catch`. Older MSHTML hosts may lack the **global `JSON` object**. Use a compatible JSON parser for strings returned by the API. Never pass book XML or arbitrary external data to `eval`.
 
-## Contents: all 121 methods
+## Contents: all 182 methods
 
 [Controller scripts and batch processing](#en-document-controller-scripts)
 
@@ -5046,6 +6640,67 @@ The method links use stable anchors that remain valid when headings change.
 - [`GetDocumentEncoding`](#en-api-getdocumentencoding)
 - [`SetDocumentEncoding`](#en-api-setdocumentencoding)
 - [`RunDocumentScript`](#en-api-rundocumentscript)
+- [`ListFiles`](#en-api-listfiles)
+- [`ListDirectories`](#en-api-listdirectories)
+- [`CopyFile`](#en-api-copyfile)
+- [`MoveFile`](#en-api-movefile)
+- [`GetFileInfo`](#en-api-getfileinfo)
+- [`GetFileHash`](#en-api-getfilehash)
+- [`AreSameFile`](#en-api-aresamefile)
+- [`AreSameDirectory`](#en-api-aresamedirectory)
+- [`ListScripts`](#en-api-listscripts)
+- [`GetScriptInfo`](#en-api-getscriptinfo)
+- [`SetCurrentViewMode`](#en-api-setcurrentviewmode)
+- [`GetDocumentInfo`](#en-api-getdocumentinfo)
+- [`GetDocumentLocation`](#en-api-getdocumentlocation)
+- [`CanUndo`](#en-api-canundo)
+- [`CanRedo`](#en-api-canredo)
+- [`Undo`](#en-api-undo)
+- [`Redo`](#en-api-redo)
+- [`RunDocumentScriptEx`](#en-api-rundocumentscriptex)
+- [`IsBatchMode`](#en-api-isbatchmode)
+- [`GetScriptArguments`](#en-api-getscriptarguments)
+- [`SetScriptResult`](#en-api-setscriptresult)
+- [`GetDocumentStatistics`](#en-api-getdocumentstatistics)
+- [`GetBookMetadata`](#en-api-getbookmetadata)
+- [`InspectDocumentFile`](#en-api-inspectdocumentfile)
+- [`GetDocumentOutline`](#en-api-getdocumentoutline)
+- [`GetDocumentLinks`](#en-api-getdocumentlinks)
+- [`FindBrokenLinks`](#en-api-findbrokenlinks)
+- [`FindDuplicateIds`](#en-api-findduplicateids)
+- [`FindUnreferencedBinaries`](#en-api-findunreferencedbinaries)
+- [`GetNotes`](#en-api-getnotes)
+- [`ListBinaries`](#en-api-listbinaries)
+- [`GetBinaryReferences`](#en-api-getbinaryreferences)
+- [`GetBinaryHash`](#en-api-getbinaryhash)
+- [`FindDuplicateBinaries`](#en-api-findduplicatebinaries)
+- [`GetCoverImage`](#en-api-getcoverimage)
+- [`FindText`](#en-api-findtext)
+- [`FindAllText`](#en-api-findalltext)
+- [`ReplaceText`](#en-api-replacetext)
+- [`ReplaceAllText`](#en-api-replacealltext)
+- [`CountMatches`](#en-api-countmatches)
+- [`GoToElement`](#en-api-gotoelement)
+- [`GoToSourcePosition`](#en-api-gotosourceposition)
+- [`SelectElement`](#en-api-selectelement)
+- [`SetBookMetadata`](#en-api-setbookmetadata)
+- [`RenameElementId`](#en-api-renameelementid)
+- [`GenerateUniqueElementId`](#en-api-generateuniqueelementid)
+- [`RenumberNotes`](#en-api-renumbernotes)
+- [`GetImportFormats`](#en-api-getimportformats)
+- [`GetExportFormats`](#en-api-getexportformats)
+- [`ImportDocument`](#en-api-importdocument)
+- [`ExportDocument`](#en-api-exportdocument)
+- [`ConvertFile`](#en-api-convertfile)
+- [`NormalizeDocumentStructure`](#en-api-normalizedocumentstructure)
+- [`MergeSections`](#en-api-mergesections)
+- [`RenameBinary`](#en-api-renamebinary)
+- [`SetCoverImage`](#en-api-setcoverimage)
+- [`RemoveCoverImage`](#en-api-removecoverimage)
+- [`ShowForm`](#en-api-showform)
+- [`ShowTable`](#en-api-showtable)
+- [`ShowTextReport`](#en-api-showtextreport)
+- [`ShowPreview`](#en-api-showpreview)
 
 ### Selection and bookmarks
 
@@ -5261,7 +6916,7 @@ Takes no parameters.
 
 **Return value:** JSON-string with `schemaVersion`, `apiVersion` and `capabilities`.
 
-**Behavior, limitations and errors:** In version 1.6.0, the keys available are: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`, `documentLifecycle`, `documentXml`, `documentEncoding`, `documentController`. Unknown key should not be considered as confirmation of the capability.
+**Behavior, limitations and errors:** In version 1.6.0, the keys available are: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`, `documentLifecycle`, `documentXml`, `documentEncoding`, `documentController`, `fileOperations`, `scriptCatalog`, `batchScriptContext`, `editorControl`, `bookAnalysis`, `binaryAnalysis`, `textSearch`, `editorNavigation`, `bookMetadataEdit`, `structureEdit`, `conversion`, `binaryManagement`, `scriptFormsAndReports`. Unknown key should not be considered as confirmation of the capability.
 
 **Example and result**
 
@@ -7216,7 +8871,7 @@ DISPID **147** · FBE Next API 1.3.0.
 
 **Return value:** JSON string with `schemaVersion:1`, `id`, `mimeType`, size in `size` bytes, `width`, `height` and `referenceCount`.
 
-**Behavior, limitations and errors:** Size is taken from the original binary data. For unsupported image and non-image, sizes are `null`; `referenceCount:null` means that reliable reference counting is not yet provided. An absent ID triggers COM error `0x80070490`. In Source mode, the method is explicitly rejected to not read outdated Body. Selection, dirty-state and Undo/Redo do not change.
+**Behavior, limitations and errors:** Size is taken from the original binary data. For unsupported image and non-image, sizes are `null`; `referenceCount` counts references in the body and description, including cover assignments. `null` indicates a legacy reference without a locatable node. An absent ID triggers COM error `0x80070490`. In Source mode, the method is explicitly rejected to not read outdated Body. Selection, dirty-state and Undo/Redo do not change.
 
 **Example and result**
 
@@ -7233,7 +8888,7 @@ function Run() {
 }
 ```
 
-**Expected result:** For example, `{"schemaVersion":1,"id":"обложка.png","mimeType":"image/png","size":15342,"width":600,"height":800,"referenceCount":null}`. Values depend on the original attachment; bytes are not passed as a string in JScript.
+**Expected result:** For example, `{"schemaVersion":1,"id":"обложка.png","mimeType":"image/png","size":15342,"width":600,"height":800,"referenceCount":1}`. Values depend on the original attachment; bytes are not passed as a string in JScript.
 
 <a id="en-api-generateuniquebinaryid"></a>
 
@@ -8596,7 +10251,7 @@ The lifecycle modes are `abort` (default), `save`, `discard` and `prompt`. With 
 
 The XML and validation names, plus `SaveDocument` and `SaveDocumentAs`, match names from FBE 2.8.6. Use the Next signatures below. In Next, `SaveDocumentAs` takes a Boolean overwrite flag, XML setters accept an optional Undo label, and `ValidateDocument` returns a Boolean. `SaveDocumentCopy(path)` protects existing files, just like passing `false`.
 
-The [batch-processing example](examples/batch-processing.batch.js) processes a fixed alphabetical list of books, validates FB2, writes `_DONE` copies, checks SHA-256 with Windows `certutil.exe`, moves the original files and writes a TXT report. The optional `userScripts` array takes absolute paths to ordinary scripts suitable for unattended execution. Start with test copies.
+The [batch-processing example](examples/batch-processing.batch.js) processes a fixed alphabetical list of books, validates FB2, writes `_DONE` copies, checks SHA-256 with `GetFileHash`, moves the original files and writes a TXT report. The optional `userScripts` array takes absolute paths to ordinary scripts suitable for unattended execution. Start with test copies.
 
 An ordinary .js script uses the current book’s MSHTML globals. In a controller, access `window.document` and `window.external` explicitly. OpenDocument, NewDocument, CloseCurrentDocument and RunDocumentScript require a controller. In an ordinary script they return false and document-controller-required.
 
@@ -9031,6 +10686,1415 @@ function Run() {
 ```
 
 **Expected result:** Runs an ordinary .js by absolute path in the current book's MSHTML.
+
+## Files, scripts and editor control
+
+<a id="en-api-listfiles"></a>
+
+### `ListFiles(directory[, optionsJson])`
+
+**Purpose:** Lists files.
+
+**Signature and parameters:** `window.external.ListFiles(directory[, optionsJson])`.
+DISPID **186** · FBE Next API 1.6.0.
+
+**Return value:** JSON with an `entries` array. Each entry contains `path`, `name`, `size`, `createdUtc`, `modifiedUtc`, `accessedUtc`, `attributes` and `isDirectory`. The structured result has `schemaVersion: 1`.
+
+**Behavior, limitations and errors:** `filter` matches names (default `*`). `sort` accepts `name` (default), `size` or `date` (modification time). The boolean flags `recursive`, `descending`, `includeHidden`, `includeSystem` and `followReparsePoints` default to `false`. The filter does not prune traversal. Filesystem IDs prevent duplicates and cycles. Dates use UTC, with `null` for unavailable timestamps. Available in every view and without a book. Win32 paths support Unicode and UNC within MAX_PATH. See `GetLastScriptingError()` for COM errors.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ListFiles("D:\\Books", '{"filter":"*.fb2","recursive":true}');
+}
+```
+
+**Expected result:** Lists files.
+
+<a id="en-api-listdirectories"></a>
+
+### `ListDirectories(directory[, optionsJson])`
+
+**Purpose:** Lists directories.
+
+**Signature and parameters:** `window.external.ListDirectories(directory[, optionsJson])`.
+DISPID **187** · FBE Next API 1.6.0.
+
+**Return value:** JSON in the same format as `ListFiles`. The structured result has `schemaVersion: 1`.
+
+**Behavior, limitations and errors:** `filter` matches names (default `*`). `sort` accepts `name` (default), `size` or `date` (modification time). The boolean flags `recursive`, `descending`, `includeHidden`, `includeSystem` and `followReparsePoints` default to `false`. The filter does not prune traversal. Filesystem IDs prevent duplicates and cycles. Dates use UTC, with `null` for unavailable timestamps. Available in every view and without a book. Win32 paths support Unicode and UNC within MAX_PATH. See `GetLastScriptingError()` for COM errors.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ListDirectories("D:\\Books", '{"recursive":true}');
+}
+```
+
+**Expected result:** Lists directories.
+
+<a id="en-api-copyfile"></a>
+
+### `CopyFile(source, destination[, overwrite])`
+
+**Purpose:** Copies a file.
+
+**Signature and parameters:** `window.external.CopyFile(source, destination[, overwrite])`.
+DISPID **188** · FBE Next API 1.6.0.
+
+**Return value:** `true` after the file is written.
+
+**Behavior, limitations and errors:** `overwrite` is a boolean and defaults to `false`. The destination directory must exist. Destination links and directories are rejected. Source and destination must be different physical files. Available in every view and without a book. Win32 paths support Unicode and UNC within MAX_PATH. See `GetLastScriptingError()` for COM errors.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.CopyFile("D:\\Books\\a.fb2", "D:\\Output\\a.fb2");
+}
+```
+
+**Expected result:** Copies a file.
+
+<a id="en-api-movefile"></a>
+
+### `MoveFile(source, destination[, overwrite])`
+
+**Purpose:** Moves or renames a file.
+
+**Signature and parameters:** `window.external.MoveFile(source, destination[, overwrite])`.
+DISPID **189** · FBE Next API 1.6.0.
+
+**Return value:** `true` after the move.
+
+**Behavior, limitations and errors:** `overwrite` is a boolean and defaults to `false`. The destination directory must exist. Destination links and directories are rejected. Source and destination must be different physical files. For a cross-volume move the editor verifies the staged copy with SHA-256 before deleting the source. Moving a reparse point is rejected. Available in every view and without a book. Win32 paths support Unicode and UNC within MAX_PATH. See `GetLastScriptingError()` for COM errors.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.MoveFile("D:\\Books\\a.fb2", "D:\\Output\\a.fb2");
+}
+```
+
+**Expected result:** Moves or renames a file.
+
+<a id="en-api-getfileinfo"></a>
+
+### `GetFileInfo(path)`
+
+**Purpose:** Reads file information.
+
+**Signature and parameters:** `window.external.GetFileInfo(path)`.
+DISPID **190** · FBE Next API 1.6.0.
+
+**Return value:** JSON with a `file` object using the `ListFiles` entry format. The structured result has `schemaVersion: 1`.
+
+**Behavior, limitations and errors:** For a directory use `ListDirectories` in its parent directory. Available in every view and without a book. Win32 paths support Unicode and UNC within MAX_PATH. See `GetLastScriptingError()` for COM errors.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetFileInfo("D:\\Books\\a.fb2");
+}
+```
+
+**Expected result:** Reads file information.
+
+<a id="en-api-getfilehash"></a>
+
+### `GetFileHash(path[, algorithm])`
+
+**Purpose:** Hashes file contents.
+
+**Signature and parameters:** `window.external.GetFileHash(path[, algorithm])`.
+DISPID **191** · FBE Next API 1.6.0.
+
+**Return value:** A lowercase hexadecimal string.
+
+**Behavior, limitations and errors:** Supports `SHA-256` (default), `SHA-512`, `SHA-1` and `MD5`. The hyphen is optional. The file is read in chunks using Windows CNG. Available in every view and without a book. Win32 paths support Unicode and UNC within MAX_PATH. See `GetLastScriptingError()` for COM errors.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetFileHash("D:\\Books\\a.fb2", "SHA-256");
+}
+```
+
+**Expected result:** Hashes file contents.
+
+<a id="en-api-aresamefile"></a>
+
+### `AreSameFile(path1, path2)`
+
+**Purpose:** Compares the physical identities of two files.
+
+**Signature and parameters:** `window.external.AreSameFile(path1, path2)`.
+DISPID **192** · FBE Next API 1.6.0.
+
+**Return value:** `true` if both paths refer to the same file.
+
+**Behavior, limitations and errors:** Two hard links to the same file compare equal. Both paths must exist. Available in every view and without a book. Win32 paths support Unicode and UNC within MAX_PATH. See `GetLastScriptingError()` for COM errors.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.AreSameFile("D:\\Books\\a.fb2", "D:\\Books\\.\\a.fb2");
+}
+```
+
+**Expected result:** Compares the physical identities of two files.
+
+<a id="en-api-aresamedirectory"></a>
+
+### `AreSameDirectory(path1, path2)`
+
+**Purpose:** Compares the physical identities of two directories.
+
+**Signature and parameters:** `window.external.AreSameDirectory(path1, path2)`.
+DISPID **193** · FBE Next API 1.6.0.
+
+**Return value:** `true` if both paths refer to the same directory.
+
+**Behavior, limitations and errors:** Symbolic links and junctions are compared by their targets. Both paths must exist. Available in every view and without a book. Win32 paths support Unicode and UNC within MAX_PATH. See `GetLastScriptingError()` for COM errors.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.AreSameDirectory("D:\\Books", "D:\\Books\\.");
+}
+```
+
+**Expected result:** Compares the physical identities of two directories.
+
+<a id="en-api-listscripts"></a>
+
+### `ListScripts([optionsJson])`
+
+**Purpose:** Lists scripts registered in the editor.
+
+**Signature and parameters:** `window.external.ListScripts([optionsJson])`.
+DISPID **194** · FBE Next API 1.6.0.
+
+**Return value:** JSON with a `scripts` array. The structured result has `schemaVersion: 1`.
+
+**Behavior, limitations and errors:** Available in every view and without a book. Each item has `id`, `name`, `path`, `type`, a category if present, plus `title`, `version`, `description` and `authors` when supplied by its Script Card. Types are `batch` and `document`. A `.batch.js` item has `batchController`. The registry does not track unattended compatibility for ordinary scripts. The optional `type` key filters results. An empty object selects all types.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ListScripts('{"type":"document"}');
+}
+```
+
+**Expected result:** Lists scripts registered in the editor.
+
+<a id="en-api-getscriptinfo"></a>
+
+### `GetScriptInfo(id)`
+
+**Purpose:** Reads information about a registered script.
+
+**Signature and parameters:** `window.external.GetScriptInfo(id)`.
+DISPID **195** · FBE Next API 1.6.0.
+
+**Return value:** JSON with a `script` object, or `null` on error. The structured result has `schemaVersion: 1`.
+
+**Behavior, limitations and errors:** Available in every view and without a book. Each item has `id`, `name`, `path`, `type`, a category if present, plus `title`, `version`, `description` and `authors` when supplied by its Script Card. Types are `batch` and `document`. A `.batch.js` item has `batchController`. The registry does not track unattended compatibility for ordinary scripts. Supply a persistent `id` from `ListScripts` or `GetCurrentScriptId`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetScriptInfo(window.external.GetCurrentScriptId());
+}
+```
+
+**Expected result:** Reads information about a registered script.
+
+<a id="en-api-setcurrentviewmode"></a>
+
+### `SetCurrentViewMode(mode)`
+
+**Purpose:** Switches the editor view.
+
+**Signature and parameters:** `window.external.SetCurrentViewMode(mode)`.
+DISPID **196** · FBE Next API 1.6.0.
+
+**Return value:** `true` if the requested view is active.
+
+**Behavior, limitations and errors:** Modes are `design`, `description` and `source`. A rejected transition returns `false` and preserves the active view and buffer. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SetCurrentViewMode("source");
+}
+```
+
+**Expected result:** Switches the editor view.
+
+<a id="en-api-getdocumentinfo"></a>
+
+### `GetDocumentInfo()`
+
+**Purpose:** Reads the state of the current book.
+
+**Signature and parameters:** `window.external.GetDocumentInfo()`.
+DISPID **197** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `open`, `name`, `path`, `format`, `encoding`, `viewMode`, `modified`, `archive` and `canSaveToPath`. The structured result has `schemaVersion: 1`.
+
+**Behavior, limitations and errors:** Available without a book. `canSaveToPath` describes the editor’s Save target. Actual write access is checked during saving. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentInfo();
+}
+```
+
+**Expected result:** Reads the state of the current book.
+
+<a id="en-api-getdocumentlocation"></a>
+
+### `GetDocumentLocation()`
+
+**Purpose:** Reads the location of the current book.
+
+**Signature and parameters:** `window.external.GetDocumentLocation()`.
+DISPID **198** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `open`, `storagePath`, `container` (`none`, `zip`, `rar`), `entryPath` and `entryOccurrence`. The structured result has `schemaVersion: 1`.
+
+**Behavior, limitations and errors:** Available without a book. An unsaved book has an empty `storagePath`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentLocation();
+}
+```
+
+**Expected result:** Reads the location of the current book.
+
+<a id="en-api-canundo"></a>
+
+### `CanUndo()`
+
+**Purpose:** Checks whether undo is available.
+
+**Signature and parameters:** `window.external.CanUndo()`.
+DISPID **199** · FBE Next API 1.6.0.
+
+**Return value:** `true` if undo is available.
+
+**Behavior, limitations and errors:** Returns `false` when no book is open. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.CanUndo();
+}
+```
+
+**Expected result:** Checks whether undo is available.
+
+<a id="en-api-canredo"></a>
+
+### `CanRedo()`
+
+**Purpose:** Checks whether redo is available.
+
+**Signature and parameters:** `window.external.CanRedo()`.
+DISPID **200** · FBE Next API 1.6.0.
+
+**Return value:** `true` if redo is available.
+
+**Behavior, limitations and errors:** Returns `false` when no book is open. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.CanRedo();
+}
+```
+
+**Expected result:** Checks whether redo is available.
+
+<a id="en-api-undo"></a>
+
+### `Undo()`
+
+**Purpose:** Performs the editor’s undo operation.
+
+**Signature and parameters:** `window.external.Undo()`.
+DISPID **201** · FBE Next API 1.6.0.
+
+**Return value:** `true` if the operation completed.
+
+**Behavior, limitations and errors:** An open editing group blocks the command. An empty history returns `false`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.Undo();
+}
+```
+
+**Expected result:** Performs the editor’s undo operation.
+
+<a id="en-api-redo"></a>
+
+### `Redo()`
+
+**Purpose:** Performs the editor’s redo operation.
+
+**Signature and parameters:** `window.external.Redo()`.
+DISPID **202** · FBE Next API 1.6.0.
+
+**Return value:** `true` if the operation completed.
+
+**Behavior, limitations and errors:** An open editing group blocks the command. An empty history returns `false`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.Redo();
+}
+```
+
+**Expected result:** Performs the editor’s redo operation.
+
+<a id="en-api-rundocumentscriptex"></a>
+
+### `RunDocumentScriptEx(idOrPath[, optionsJson])`
+
+**Purpose:** Runs a document script with arguments.
+
+**Signature and parameters:** `window.external.RunDocumentScriptEx(idOrPath[, optionsJson])`.
+DISPID **203** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `status`, `durationMs`, `documentChanged` (`null` when comparison is unavailable), `errors` and `result`. The structured result has `schemaVersion: 1`.
+
+**Behavior, limitations and errors:** Call from a controller or its extended child script. Supply a catalog ID or an absolute path to an ordinary .js file. `arguments` is an object and `interactive` is a boolean (default `true`). Statuses are `ok`, `error`, `cancelled` and `needs-interaction`. For `interactive:false` the current host returns `needs-interaction` before execution. Running from the source view is unavailable.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.RunDocumentScriptEx("D:\\Scripts\\child.js", '{"arguments":{"enabled":true},"interactive":true}');
+}
+```
+
+**Expected result:** Runs a document script with arguments.
+
+<a id="en-api-isbatchmode"></a>
+
+### `IsBatchMode()`
+
+**Purpose:** Checks for a batch execution context.
+
+**Signature and parameters:** `window.external.IsBatchMode()`.
+DISPID **204** · FBE Next API 1.6.0.
+
+**Return value:** `true` in a controller and its nested runs.
+
+**Behavior, limitations and errors:** Available in every view.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.IsBatchMode();
+}
+```
+
+**Expected result:** Checks for a batch execution context.
+
+<a id="en-api-getscriptarguments"></a>
+
+### `GetScriptArguments()`
+
+**Purpose:** Reads the current run’s arguments.
+
+**Signature and parameters:** `window.external.GetScriptArguments()`.
+DISPID **205** · FBE Next API 1.6.0.
+
+**Return value:** The supplied JSON object or the string `{}`.
+
+**Behavior, limitations and errors:** Each nested run receives its own arguments. In a legacy MSHTML mode without the global `JSON` object, use a compatible JSON parser.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetScriptArguments();
+}
+```
+
+**Expected result:** Reads the current run’s arguments.
+
+<a id="en-api-setscriptresult"></a>
+
+### `SetScriptResult(resultJson)`
+
+**Purpose:** Returns a result to the caller of the current run.
+
+**Signature and parameters:** `window.external.SetScriptResult(resultJson)`.
+DISPID **206** · FBE Next API 1.6.0.
+
+**Return value:** `true` when stored, `false` outside an extended run.
+
+**Behavior, limitations and errors:** Accepts a single JSON value of up to 1 Mi characters and 64 levels of nesting. Invalid JSON raises a COM error.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SetScriptResult('{"processed":1}');
+}
+```
+
+**Expected result:** Returns a result to the caller of the current run.
+
+## Book and attachment analysis
+
+<a id="en-api-getdocumentstatistics"></a>
+
+### `GetDocumentStatistics([optionsJson])`
+
+**Purpose:** Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+
+**Signature and parameters:** `window.external.GetDocumentStatistics([optionsJson])`.
+DISPID **207** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `statistics`.
+
+**Behavior, limitations and errors:** `scope` accepts `all` (default), `main`, `notes`, `comments` or `annotation`. Binary totals cover the whole book. Words are sequences of letters and digits. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentStatistics('{"scope":"main"}');
+}
+```
+
+**Expected result:** Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+
+<a id="en-api-getbookmetadata"></a>
+
+### `GetBookMetadata()`
+
+**Purpose:** Reads book metadata.
+
+**Signature and parameters:** `window.external.GetBookMetadata()`.
+DISPID **208** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `metadata`.
+
+**Behavior, limitations and errors:** Includes title, language, source language, keywords, annotation text, ISBN, publisher, year, version, ID and arrays of authors, genres and series. Absent scalar fields are `null`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetBookMetadata();
+}
+```
+
+**Expected result:** Reads book metadata.
+
+<a id="en-api-inspectdocumentfile"></a>
+
+### `InspectDocumentFile(path[, optionsJson])`
+
+**Purpose:** Inspects an FB2/FBD file without opening it in the editor.
+
+**Signature and parameters:** `window.external.InspectDocumentFile(path[, optionsJson])`.
+DISPID **209** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** Supply an absolute path to FB2, FBD or a ZIP/RAR containing one book. Boolean keys `metadata`, `statistics` and `diagnostics` default to true, with `structure` and `binaries` false. JSON includes `status`, location and requested fields. `structure` adds the outline and, for FB2, schema validation. Invalid XML gives `status` = `error`. Available without a book. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.InspectDocumentFile("D:\\Books\\book.fb2", '{"structure":true}');
+}
+```
+
+**Expected result:** Inspects an FB2/FBD file without opening it in the editor.
+
+<a id="en-api-getdocumentoutline"></a>
+
+### `GetDocumentOutline()`
+
+**Purpose:** Lists sections in document order.
+
+**Signature and parameters:** `window.external.GetDocumentOutline()`.
+DISPID **210** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `sections`.
+
+**Behavior, limitations and errors:** Each entry includes `id`, `title`, `body` and a positional XML `path`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentOutline();
+}
+```
+
+**Expected result:** Lists sections in document order.
+
+<a id="en-api-getdocumentlinks"></a>
+
+### `GetDocumentLinks()`
+
+**Purpose:** Lists links and image references.
+
+**Signature and parameters:** `window.external.GetDocumentLinks()`.
+DISPID **211** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `links`.
+
+**Behavior, limitations and errors:** Each row includes `href`, `element`, `id`, `path`, `type` and `internal`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetDocumentLinks();
+}
+```
+
+**Expected result:** Lists links and image references.
+
+<a id="en-api-findbrokenlinks"></a>
+
+### `FindBrokenLinks()`
+
+**Purpose:** Finds broken links.
+
+**Signature and parameters:** `window.external.FindBrokenLinks()`.
+DISPID **212** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `issues`. Rows give the rule code, attribute value, element path and line and column when available.
+
+**Behavior, limitations and errors:** Checks internal links, note targets and image binary references. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.FindBrokenLinks();
+}
+```
+
+**Expected result:** Finds broken links.
+
+<a id="en-api-findduplicateids"></a>
+
+### `FindDuplicateIds()`
+
+**Purpose:** Finds duplicate IDs.
+
+**Signature and parameters:** `window.external.FindDuplicateIds()`.
+DISPID **213** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `issues`. Rows give the rule code, attribute value, element path and line and column when available.
+
+**Behavior, limitations and errors:** Rows describe subsequent occurrences, including binary IDs. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.FindDuplicateIds();
+}
+```
+
+**Expected result:** Finds duplicate IDs.
+
+<a id="en-api-findunreferencedbinaries"></a>
+
+### `FindUnreferencedBinaries()`
+
+**Purpose:** Finds binaries without internal references.
+
+**Signature and parameters:** `window.external.FindUnreferencedBinaries()`.
+DISPID **214** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `issues`. Rows give the rule code, attribute value, element path and line and column when available.
+
+**Behavior, limitations and errors:** Checks image references in the text and description, plus ordinary links to binary IDs. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.FindUnreferencedBinaries();
+}
+```
+
+**Expected result:** Finds binaries without internal references.
+
+<a id="en-api-getnotes"></a>
+
+### `GetNotes([optionsJson])`
+
+**Purpose:** Lists note and comment sections.
+
+**Signature and parameters:** `window.external.GetNotes([optionsJson])`.
+DISPID **215** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `notes`.
+
+**Behavior, limitations and errors:** `scope` accepts `all` (default), `notes` or `comments` and selects bodies by those names. Entry fields are shared with `GetDocumentOutline()`. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetNotes('{"scope":"comments"}');
+}
+```
+
+**Expected result:** Lists note and comment sections.
+
+<a id="en-api-listbinaries"></a>
+
+### `ListBinaries([optionsJson])`
+
+**Purpose:** Lists binary attachments.
+
+**Signature and parameters:** `window.external.ListBinaries([optionsJson])`.
+DISPID **216** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `binaries`.
+
+**Behavior, limitations and errors:** Rows contain `id`, `contentType` and `size` in bytes. Optional boolean `imagesOnly` restricts results to `image/*`. Available in design and description views. Reads the Binary Payload Store. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ListBinaries('{"imagesOnly":true}');
+}
+```
+
+**Expected result:** Lists binary attachments.
+
+<a id="en-api-getbinaryreferences"></a>
+
+### `GetBinaryReferences(id)`
+
+**Purpose:** Locates occurrences of an attachment.
+
+**Signature and parameters:** `window.external.GetBinaryReferences(id)`.
+DISPID **217** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `references`.
+
+**Behavior, limitations and errors:** Rows include the tag, HTML ID, class, MSHTML node index and the description subsection for covers. `unknown:true` indicates a reference outside the normal editor structure. Available in design and description views. Reads the Binary Payload Store. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetBinaryReferences("cover.jpg");
+}
+```
+
+**Expected result:** Locates occurrences of an attachment.
+
+<a id="en-api-getbinaryhash"></a>
+
+### `GetBinaryHash(id)`
+
+**Purpose:** Calculates an attachment’s SHA-256.
+
+**Signature and parameters:** `window.external.GetBinaryHash(id)`.
+DISPID **218** · FBE Next API 1.6.0.
+
+**Return value:** A SHA-256 string.
+
+**Behavior, limitations and errors:** Supply the exact ID. Returns 64 lowercase hexadecimal digits. Available in design and description views. Reads the Binary Payload Store. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetBinaryHash("cover.jpg");
+}
+```
+
+**Expected result:** Calculates an attachment’s SHA-256.
+
+<a id="en-api-findduplicatebinaries"></a>
+
+### `FindDuplicateBinaries()`
+
+**Purpose:** Groups byte-identical attachments.
+
+**Signature and parameters:** `window.external.FindDuplicateBinaries()`.
+DISPID **219** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `groups`.
+
+**Behavior, limitations and errors:** Groups contain `sha256` and an `ids` array. The original bytes are compared after a hash match. Available in design and description views. Reads the Binary Payload Store. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.FindDuplicateBinaries();
+}
+```
+
+**Expected result:** Groups byte-identical attachments.
+
+<a id="en-api-getcoverimage"></a>
+
+### `GetCoverImage()`
+
+**Purpose:** Lists all cover assignments.
+
+**Signature and parameters:** `window.external.GetCoverImage()`.
+DISPID **220** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`. The result field is `covers`.
+
+**Behavior, limitations and errors:** Returns assignments in document order with attachment ID and `source` (`title-info` or `src-title-info`). Available in design and description views. Reads the Binary Payload Store. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetCoverImage();
+}
+```
+
+**Expected result:** Lists all cover assignments.
+
+## Search, structural editing, conversion and dialogs
+
+<a id="en-api-findtext"></a>
+
+### `FindText(pattern[, optionsJson])`
+
+**Purpose:** Selects the nearest match.
+
+**Signature and parameters:** `window.external.FindText(pattern[, optionsJson])`.
+DISPID **221** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** Design view. Boolean flags `regex`, `caseSensitive` and `wholeWord` default to false. Regex uses the editor’s PCRE2 engine. `scope` accepts `document` (default), `section` or `selection`. `direction` accepts `forward` (default) or `backward`. `maxResults` accepts 1 through 10000. Starts at a selection endpoint. `matches` contains at most one row with UTF-16 `start`, `length` and the matched `text`. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.FindText("слово", '{"wholeWord":true}');
+}
+```
+
+**Expected result:** Selects the nearest match.
+
+<a id="en-api-findalltext"></a>
+
+### `FindAllText(pattern[, optionsJson])`
+
+**Purpose:** Returns matching text.
+
+**Signature and parameters:** `window.external.FindAllText(pattern[, optionsJson])`.
+DISPID **222** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** Design view. Boolean flags `regex`, `caseSensitive` and `wholeWord` default to false. Regex uses the editor’s PCRE2 engine. `scope` accepts `document` (default), `section` or `selection`. `direction` accepts `forward` (default) or `backward`. `maxResults` accepts 1 through 10000. `count` is the full total. `matches` defaults to at most 1000 rows. The selection stays in place. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.FindAllText("[А-Я]+", '{"regex":true,"maxResults":25}');
+}
+```
+
+**Expected result:** Returns matching text.
+
+<a id="en-api-replacetext"></a>
+
+### `ReplaceText(pattern, replacement[, optionsJson])`
+
+**Purpose:** Replaces the nearest match.
+
+**Signature and parameters:** `window.external.ReplaceText(pattern, replacement[, optionsJson])`.
+DISPID **223** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** Design view. Boolean flags `regex`, `caseSensitive` and `wholeWord` default to false. Regex uses the editor’s PCRE2 engine. `scope` accepts `document` (default), `section` or `selection`. `direction` accepts `forward` (default) or `backward`. `maxResults` accepts 1 through 10000. Set `dryRun:true` to estimate changes. The result has `count`, `matched`, `replaced` and `dryRun`. Changes form one Undo operation. Replacements across paragraph boundaries can be rejected. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ReplaceText("старое", "новое", '{"dryRun":true}');
+}
+```
+
+**Expected result:** Replaces the nearest match.
+
+<a id="en-api-replacealltext"></a>
+
+### `ReplaceAllText(pattern, replacement[, optionsJson])`
+
+**Purpose:** Replaces matches in the requested scope.
+
+**Signature and parameters:** `window.external.ReplaceAllText(pattern, replacement[, optionsJson])`.
+DISPID **224** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** Design view. Boolean flags `regex`, `caseSensitive` and `wholeWord` default to false. Regex uses the editor’s PCRE2 engine. `scope` accepts `document` (default), `section` or `selection`. `direction` accepts `forward` (default) or `backward`. `maxResults` accepts 1 through 10000. Set `dryRun:true` to estimate changes. The result has `count`, `matched`, `replaced` and `dryRun`. Changes form one Undo operation. Replacements across paragraph boundaries can be rejected. With no `maxResults`, all matches are processed. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ReplaceAllText("старое", "новое", '{"dryRun":true}');
+}
+```
+
+**Expected result:** Replaces matches in the requested scope.
+
+<a id="en-api-countmatches"></a>
+
+### `CountMatches(pattern[, optionsJson])`
+
+**Purpose:** Counts matches.
+
+**Signature and parameters:** `window.external.CountMatches(pattern[, optionsJson])`.
+DISPID **225** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** Design view. Boolean flags `regex`, `caseSensitive` and `wholeWord` default to false. Regex uses the editor’s PCRE2 engine. `scope` accepts `document` (default), `section` or `selection`. `direction` accepts `forward` (default) or `backward`. `maxResults` accepts 1 through 10000. `count` is the total. Selection stays in place. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.CountMatches("слово");
+}
+```
+
+**Expected result:** Counts matches.
+
+<a id="en-api-gotoelement"></a>
+
+### `GoToElement(id)`
+
+**Purpose:** Navigates to an FB2 element by ID.
+
+**Signature and parameters:** `window.external.GoToElement(id)`.
+DISPID **226** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Design view. Supply the ID without a leading `#`. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GoToElement("chapter1");
+}
+```
+
+**Expected result:** Navigates to an FB2 element by ID.
+
+<a id="en-api-gotosourceposition"></a>
+
+### `GoToSourcePosition(line, column)`
+
+**Purpose:** Moves the caret to an XML position.
+
+**Signature and parameters:** `window.external.GoToSourcePosition(line, column)`.
+DISPID **227** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Source view. Line and column numbers are one-based. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GoToSourcePosition(2, 1);
+}
+```
+
+**Expected result:** Moves the caret to an XML position.
+
+<a id="en-api-selectelement"></a>
+
+### `SelectElement(element)`
+
+**Purpose:** Selects a DOM element’s text.
+
+**Signature and parameters:** `window.external.SelectElement(element)`.
+DISPID **228** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Supply an element from the current design or description DOM. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SelectElement(window.document.getElementById("chapter1"));
+}
+```
+
+**Expected result:** Selects a DOM element’s text.
+
+<a id="en-api-setbookmetadata"></a>
+
+### `SetBookMetadata(metadataJson)`
+
+**Purpose:** Updates the supplied metadata fields.
+
+**Signature and parameters:** `window.external.SetBookMetadata(metadataJson)`.
+DISPID **229** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Uses the `GetBookMetadata().metadata` shape. `null` removes an optional scalar field. Annotation is plain text with line breaks. Arrays `authors`, `genres` and `series` replace their fields. A genre can be a string. Fields omitted from the request are retained. Available in design, description and source views. The built-in validator checks XML before applying changes. A change adds one Undo operation. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SetBookMetadata('{"title":"Новое название","keywords":"история"}');
+}
+```
+
+**Expected result:** Updates the supplied metadata fields.
+
+<a id="en-api-renameelementid"></a>
+
+### `RenameElementId(oldId, newId)`
+
+**Purpose:** Renames a unique ID and updates internal references.
+
+**Signature and parameters:** `window.external.RenameElementId(oldId, newId)`.
+DISPID **230** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Use `RenameBinary` for attachments. The new ID must be an unused XML NCName. Available in design, description and source views. The built-in validator checks XML before applying changes. A change adds one Undo operation. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.RenameElementId("chapter1", "chapter2");
+}
+```
+
+**Expected result:** Renames a unique ID and updates internal references.
+
+<a id="en-api-generateuniqueelementid"></a>
+
+### `GenerateUniqueElementId(prefix)`
+
+**Purpose:** Finds an unused XML ID.
+
+**Signature and parameters:** `window.external.GenerateUniqueElementId(prefix)`.
+DISPID **231** · FBE Next API 1.6.0.
+
+**Return value:** A string with the generated ID.
+
+**Behavior, limitations and errors:** Checks element and attachment IDs. The returned ID is not reserved. Available in design, description and source views. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GenerateUniqueElementId("chapter");
+}
+```
+
+**Expected result:** Finds an unused XML ID.
+
+<a id="en-api-renumbernotes"></a>
+
+### `RenumberNotes([optionsJson])`
+
+**Purpose:** Renumbers numeric note or comment labels.
+
+**Signature and parameters:** `window.external.RenumberNotes([optionsJson])`.
+DISPID **232** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** `scope`: `notes` (default) or `comments`. `dryRun:true` reports counts without editing. IDs and destinations are kept. Unsupported labels and unresolved targets are rejected. Available in design, description and source views. The built-in validator checks XML before applying changes. A change adds one Undo operation. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.RenumberNotes('{"scope":"notes","dryRun":true}');
+}
+```
+
+**Expected result:** Renumbers numeric note or comment labels.
+
+<a id="en-api-getimportformats"></a>
+
+### `GetImportFormats()`
+
+**Purpose:** Lists import formats available in this build.
+
+**Signature and parameters:** `window.external.GetImportFormats()`.
+DISPID **233** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** The `formats` array contains extensions without dots. Available in any view and without a book. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetImportFormats();
+}
+```
+
+**Expected result:** Lists import formats available in this build.
+
+<a id="en-api-getexportformats"></a>
+
+### `GetExportFormats()`
+
+**Purpose:** Lists export formats available in this build.
+
+**Signature and parameters:** `window.external.GetExportFormats()`.
+DISPID **234** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** The `formats` array contains extensions without dots. FB3 and EPUB depend on the batch converters and installed resources. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.GetExportFormats();
+}
+```
+
+**Expected result:** Lists export formats available in this build.
+
+<a id="en-api-importdocument"></a>
+
+### `ImportDocument(path[, optionsJson])`
+
+**Purpose:** Imports a book into the editor.
+
+**Signature and parameters:** `window.external.ImportDocument(path[, optionsJson])`.
+DISPID **235** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** From `.batch.js`, supply an absolute path and `mode`: `abort` (default), `discard`, `save` or `prompt`. `epubProfile` accepts `full`, `text` or `minimal`. FB2, FBD and archives follow `OpenDocument`. A converted book uses Save As. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ImportDocument("D:\\Books\\book.epub", '{"mode":"abort","epubProfile":"full"}');
+}
+```
+
+**Expected result:** Imports a book into the editor.
+
+<a id="en-api-exportdocument"></a>
+
+### `ExportDocument(path[, optionsJson])`
+
+**Purpose:** Exports a snapshot of the current book.
+
+**Signature and parameters:** `window.external.ExportDocument(path[, optionsJson])`.
+DISPID **236** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Supply an absolute path with the target extension. `overwrite` defaults to false. `epubVersion` is the string `2` or `3`. Also works in source when the XML is valid. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ExportDocument("D:\\Output\\book.epub", '{"epubVersion":"3"}');
+}
+```
+
+**Expected result:** Exports a snapshot of the current book.
+
+<a id="en-api-convertfile"></a>
+
+### `ConvertFile(source, destination[, optionsJson])`
+
+**Purpose:** Converts a file without opening it.
+
+**Signature and parameters:** `window.external.ConvertFile(source, destination[, optionsJson])`.
+DISPID **237** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Supply absolute source and destination paths. Supports FB2↔FB3 and FB2↔EPUB, plus FB3↔EPUB through FB2. Options `overwrite`, `epubVersion` and `epubProfile` match import/export. Available without a book. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ConvertFile("D:\\Books\\book.fb3", "D:\\Output\\book.fb2");
+}
+```
+
+**Expected result:** Converts a file without opening it.
+
+<a id="en-api-normalizedocumentstructure"></a>
+
+### `NormalizeDocumentStructure([optionsJson])`
+
+**Purpose:** Checks for or removes empty sections.
+
+**Signature and parameters:** `window.external.NormalizeDocumentStructure([optionsJson])`.
+DISPID **238** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** `removeEmptySections` defaults to true. Removes sections without attributes, content or comments only when a nonempty sibling is retained. `dryRun:true` reports `emptySections` without changes. Available in design, description and source views. The built-in validator checks XML before applying changes. A change adds one Undo operation. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.NormalizeDocumentStructure('{"dryRun":true}');
+}
+```
+
+**Expected result:** Checks for or removes empty sections.
+
+<a id="en-api-mergesections"></a>
+
+### `MergeSections(first, second)`
+
+**Purpose:** Merges adjacent sections of the same parent.
+
+**Signature and parameters:** `window.external.MergeSections(first, second)`.
+DISPID **239** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Supply unique IDs or current MSHTML elements with IDs. The second section may only carry its ID attribute and must have no title, epigraph or annotation. Its links are redirected to the first section. Invalid merged FB2 is rejected. Available in design, description and source views. The built-in validator checks XML before applying changes. A change adds one Undo operation. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.MergeSections("chapter1", "chapter2");
+}
+```
+
+**Expected result:** Merges adjacent sections of the same parent.
+
+<a id="en-api-renamebinary"></a>
+
+### `RenameBinary(oldId, newId)`
+
+**Purpose:** Renames an attachment and updates its references.
+
+**Signature and parameters:** `window.external.RenameBinary(oldId, newId)`.
+DISPID **240** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Design and description views. The new ID must be an unused NCName. The original bytes stay in the same store object. Adds one Undo operation. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.RenameBinary("old.jpg", "new.jpg");
+}
+```
+
+**Expected result:** Renames an attachment and updates its references.
+
+<a id="en-api-setcoverimage"></a>
+
+### `SetCoverImage(id)`
+
+**Purpose:** Adds an image as a cover.
+
+**Signature and parameters:** `window.external.SetCoverImage(id)`.
+DISPID **241** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** Adds an assignment to `title-info`. Existing covers are retained. Design and description views. Adds one Undo operation. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SetCoverImage("cover.jpg");
+}
+```
+
+**Expected result:** Adds an image as a cover.
+
+<a id="en-api-removecoverimage"></a>
+
+### `RemoveCoverImage([id])`
+
+**Purpose:** Removes cover assignments.
+
+**Signature and parameters:** `window.external.RemoveCoverImage([id])`.
+DISPID **242** · FBE Next API 1.6.0.
+
+**Return value:** `true` after completion.
+
+**Behavior, limitations and errors:** With no ID, clears both description subsections. Leaves attachment bytes in place. Design and description views. Adds one Undo operation. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.RemoveCoverImage("cover.jpg");
+}
+```
+
+**Expected result:** Removes cover assignments.
+
+<a id="en-api-showform"></a>
+
+### `ShowForm(optionsJson)`
+
+**Purpose:** Shows a form and returns its input values.
+
+**Signature and parameters:** `window.external.ShowForm(optionsJson)`.
+DISPID **243** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** JSON with `title` and `fields`. Types: `text`, `number`, `multiline`, `checkbox`, `radio`, `select`, `multiselect`, `file`, `folder`, `group`, `label`. A field has `id`, `label`, `type`, optional `default` and `required`. Choices use `items`; numbers use `min` and `max`. A `group` or `label` only needs its type and caption. `status:ok` includes `values`. Cancellation returns `status:cancelled`. Available in all views and without a book. Requires an interactive session. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ShowForm('{"title":"Параметры","fields":[{"id":"suffix","label":"Суффикс","type":"text","default":"_DONE","required":true}]}');
+}
+```
+
+**Expected result:** Shows a form and returns its input values.
+
+<a id="en-api-showtable"></a>
+
+### `ShowTable(optionsJson)`
+
+**Purpose:** Shows a sortable table report.
+
+**Signature and parameters:** `window.external.ShowTable(optionsJson)`.
+DISPID **244** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** JSON with `title`, `columns` and `rows`. Copy the selection as TSV and save the complete table as CSV or TSV. `selectedRows` holds zero-based input indices. Available in all views and without a book. Requires an interactive session. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ShowTable('{"title":"Отчёт","columns":["Файл","Ошибок"],"rows":[["book.fb2",0]]}');
+}
+```
+
+**Expected result:** Shows a sortable table report.
+
+<a id="en-api-showtextreport"></a>
+
+### `ShowTextReport(title, text)`
+
+**Purpose:** Shows a text report with search.
+
+**Signature and parameters:** `window.external.ShowTextReport(title, text)`.
+DISPID **245** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** Supports case-insensitive search, copying and saving as UTF-8. Up to 512 Ki characters. Available in all views and without a book. Requires an interactive session. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ShowTextReport("Отчёт", "Проверено 10 книг");
+}
+```
+
+**Expected result:** Shows a text report with search.
+
+<a id="en-api-showpreview"></a>
+
+### `ShowPreview(before, after[, optionsJson])`
+
+**Purpose:** Shows a line-based preview of changes.
+
+**Signature and parameters:** `window.external.ShowPreview(before, after[, optionsJson])`.
+DISPID **246** · FBE Next API 1.6.0.
+
+**Return value:** JSON with `schemaVersion:1`.
+
+**Behavior, limitations and errors:** Shows surrounding common lines and the changed block. Removed lines use a minus prefix and additions a plus prefix. Optional key `title`. The open book stays unchanged. Available in all views and without a book. Requires an interactive session. See `GetLastScriptingError()` on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.ShowPreview("Строка 1", "Обновлённая строка 1");
+}
+```
+
+**Expected result:** Shows a line-based preview of changes.
 
 ## Saving and serialization in API 1.5.0
 
@@ -9814,13 +12878,137 @@ function Run() {
 
 **What to check during adaptation:** Check for `HasScriptingMethod`, confirm the script context and editor view, and handle canceled dialogs, directory permissions, `false` results, and COM exceptions. Closing an Undo group does not automatically roll back changes. The attachment report uses the binary API. The copy and Source export examples use the save API. Undo leaves created files, written settings, and clipboard contents intact.
 
+## Controller examples
+
+### Audit a library
+
+The controller lists FB2 files, reads metadata and statistics without opening books, and shows parse failures.
+
+```javascript
+function Run() {
+    var api = window.external;
+    var files = JSON.parse(api.ListFiles("D:\\Library", '{"filter":"*.fb2","recursive":true}')).entries;
+    var rows = [];
+    for (var i = 0; i < files.length; ++i) {
+        var book = JSON.parse(api.InspectDocumentFile(files[i].path, '{"diagnostics":false}'));
+        if (book && book.status === "ok") {
+            rows.push([files[i].name, book.metadata.title, book.statistics.words]);
+        } else {
+            rows.push([files[i].name, "Не удалось прочитать", null]);
+        }
+    }
+    return api.ShowTable(JSON.stringify({title:"Аудит", columns:["Файл", "Книга", "Слов"], rows:rows}));
+}
+```
+
+### Audit attachments
+
+The controller opens one book and reports byte-identical groups and unreferenced attachments. The book stays unchanged.
+
+```javascript
+function Run() {
+    var api = window.external;
+    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
+    var groups = JSON.parse(api.FindDuplicateBinaries()).groups;
+    var unused = JSON.parse(api.FindUnreferencedBinaries()).issues;
+    var rows = [];
+    var i;
+    for (i = 0; i < groups.length; ++i) rows.push(["Дубликаты", groups[i].ids.join(", ")]);
+    for (i = 0; i < unused.length; ++i) rows.push(["Без ссылок", unused[i].value]);
+    return api.ShowTable(JSON.stringify({title:"Вложения", columns:["Проверка", "ID"], rows:rows}));
+}
+```
+
+### Check structure and notes
+
+The controller gathers broken links and duplicate IDs, then previews note numbering. An unsupported note can prevent numbering and is reported separately.
+
+```javascript
+function Run() {
+    var api = window.external;
+    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
+    var links = JSON.parse(api.FindBrokenLinks()).issues;
+    var duplicate = JSON.parse(api.FindDuplicateIds()).issues;
+    var notes = JSON.parse(api.GetNotes()).notes;
+    var plan = api.RenumberNotes('{"scope":"notes","dryRun":true}');
+    var rows = [];
+    var findings = links.concat(duplicate);
+    for (var i = 0; i < findings.length; ++i) {
+        rows.push([findings[i].code, findings[i].value + " @ " + findings[i].line]);
+    }
+    rows.push(["Секции сносок", notes.length]);
+    rows.push(["Нумерация", plan ? JSON.parse(plan).numbered : api.GetLastSourceDiagnostic()]);
+    return api.ShowTable(JSON.stringify({title:"Структура", columns:["Проверка","Результат"], rows:rows}));
+}
+```
+
+### Preview a bulk replacement
+
+The controller requests confirmation after estimating the replacement count. Cancellation leaves the book untouched. The applied replacement uses one Undo step.
+
+```javascript
+function Run() {
+    var api = window.external;
+    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
+    var options = {wholeWord:true, dryRun:true};
+    var plan = JSON.parse(api.ReplaceAllText("старое", "новое", JSON.stringify(options)));
+    if (!plan || !plan.matched) return plan;
+    var response = JSON.parse(api.ShowMessage("Замена", "Совпадений: " + plan.matched, "yesno", "question"));
+    if (response.button !== "yes") return plan;
+    options.dryRun = false;
+    return api.ReplaceAllText("старое", "новое", JSON.stringify(options));
+}
+```
+
+### Convert a folder
+
+The controller checks for EPUB support, converts each file without opening it in the editor, and preserves the originals.
+
+```javascript
+function Run() {
+    var api = window.external;
+    var formats = JSON.parse(api.GetExportFormats()).formats;
+    if (("," + formats.join(",") + ",").indexOf(",epub,") < 0) return "EPUB converter unavailable";
+    var source = "D:\\Library", target = "D:\\EPUB";
+    if (!api.DirectoryExists(target) && !api.CreateDirectory(target)) return api.GetLastScriptingError();
+    var files = JSON.parse(api.ListFiles(source, '{"filter":"*.fb2"}')).entries;
+    var rows = [];
+    for (var i = 0; i < files.length; ++i) {
+        var output = api.CombinePath(target, files[i].name.replace(/\.fb2$/i, ".epub"));
+        var ok = api.ConvertFile(files[i].path, output, '{"epubVersion":"3"}');
+        rows.push([files[i].name, ok ? output : api.GetLastScriptingError()]);
+    }
+    return api.ShowTable(JSON.stringify({title:"EPUB", columns:["Исходник","Результат"], rows:rows}));
+}
+```
+
+### Configure a report with a form
+
+The controller asks for a folder and traversal mode, then shows a summary. Save the script with the `.batch.js` suffix.
+
+```javascript
+function Run() {
+    var api = window.external;
+    var form = {title:"Настройки", fields:[
+        {type:"group", label:"Входные данные"},
+        {type:"folder", id:"input", label:"Каталог", required:true},
+        {type:"checkbox", id:"recursive", label:"Включить подкаталоги", "default":false}
+    ]};
+    var request = JSON.parse(api.ShowForm(JSON.stringify(form)));
+    if (request.status !== "ok") return request;
+    var options = {filter:"*.fb2", recursive:request.values.recursive};
+    var files = JSON.parse(api.ListFiles(request.values.input, JSON.stringify(options))).entries;
+    return api.ShowTextReport("Итог", "Найдено книг: " + files.length);
+}
+```
+
 <!-- scripting-api-uk-UA -->
 
 <a id="reference-uk-ua"></a>
 
 # Довідник API користувацьких скриптів
 
-API 1.6.0 доступний через `window.external` у Microsoft JScript/MSHTML. Він містить 121 публічні імена: 25 із класичного FBE 2.7.9, 10 додаткових у типізованому COM-інтерфейсі FBE Next і 86 в розширеному диспетчері.
+API 1.6.0 доступний через `window.external` у Microsoft JScript/MSHTML. Він містить 182 публічні імена: 25 із класичного FBE 2.7.9, 10 додаткових у типізованому COM-інтерфейсі FBE Next і 147 в розширеному диспетчері.
 
 Перед викликом розширення перевірте `HasScriptingMethod(name)`. Аргументи передаються за позицією. Кожний приклад із `function Run()` зберігайте в окремому файлі JS.
 
@@ -9989,6 +13177,67 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Повертає кодування збереження.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Установлює кодування збереження.
 - [`RunDocumentScript`](#api-rundocumentscript) — Запускає звичайний скрипт для поточної книги.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-de-DE -->
 
@@ -9996,7 +13245,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 
 # API-Referenz für Benutzerskripte
 
-API 1.6.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es gibt 121 öffentliche Namen: 25 aus dem klassischen FBE 2.7.9, 10 zusätzliche im typisierten COM-Interface von FBE Next und 86 im erweiterten Dispatcher.
+API 1.6.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es gibt 182 öffentliche Namen: 25 aus dem klassischen FBE 2.7.9, 10 zusätzliche im typisierten COM-Interface von FBE Next und 147 im erweiterten Dispatcher.
 
 Prüfen Sie vor einem Erweiterungsaufruf `HasScriptingMethod(name)`. Die Argumente werden nach Position übergeben. Jedes Beispiel mit `function Run()` gehört in eine eigene JS-Datei.
 
@@ -10165,6 +13414,67 @@ Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. D
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Gibt die Kodierung für das Speichern zurück.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Legt die Kodierung für das Speichern fest.
 - [`RunDocumentScript`](#api-rundocumentscript) — Führt ein reguläres Skript für das aktuelle Buch aus.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-fr-FR -->
 
@@ -10172,7 +13482,7 @@ Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. D
 
 # Référence de l’API des scripts utilisateur
 
-L’API 1.6.0 est accessible via `window.external` dans Microsoft JScript/MSHTML. Elle expose 121 noms publics : 25 du FBE classique 2.7.9, 10 ajouts dans l’interface COM typée de FBE Next et 86 dans son répartiteur étendu.
+L’API 1.6.0 est accessible via `window.external` dans Microsoft JScript/MSHTML. Elle expose 182 noms publics : 25 du FBE classique 2.7.9, 10 ajouts dans l’interface COM typée de FBE Next et 147 dans son répartiteur étendu.
 
 Avant un appel à une extension, vérifiez `HasScriptingMethod(name)`. Les arguments sont positionnels. Enregistrez chaque exemple contenant `function Run()` dans un fichier JS séparé.
 
@@ -10341,6 +13651,67 @@ Les fichiers texte acceptent `utf-8`, `utf-8-bom`, `utf-16le` et `windows-1251`.
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Renvoie l’encodage d’enregistrement.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Définit l’encodage d’enregistrement.
 - [`RunDocumentScript`](#api-rundocumentscript) — Exécute un script ordinaire sur le livre courant.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-es-ES -->
 
@@ -10517,6 +13888,67 @@ Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`.
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Devuelve la codificación de guardado.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Establece la codificación de guardado.
 - [`RunDocumentScript`](#api-rundocumentscript) — Ejecuta un script ordinario sobre el libro actual.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-it-IT -->
 
@@ -10524,7 +13956,7 @@ Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`.
 
 # Riferimento API degli script utente
 
-L’API 1.6.0 è disponibile come `window.external` in Microsoft JScript/MSHTML. Espone 121 nomi pubblici: 25 del FBE classico 2.7.9, 10 aggiunti all’interfaccia COM tipizzata di FBE Next e 86 nel dispatcher esteso.
+L’API 1.6.0 è disponibile come `window.external` in Microsoft JScript/MSHTML. Espone 182 nomi pubblici: 25 del FBE classico 2.7.9, 10 aggiunti all’interfaccia COM tipizzata di FBE Next e 147 nel dispatcher esteso.
 
 Prima di chiamare un’estensione, verifica `HasScriptingMethod(name)`. Gli argomenti sono posizionali. Salva ogni esempio con `function Run()` in un file JS separato.
 
@@ -10693,6 +14125,67 @@ I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Restituisce la codifica di salvataggio.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Imposta la codifica di salvataggio.
 - [`RunDocumentScript`](#api-rundocumentscript) — Esegue uno script ordinario sul libro corrente.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-pl-PL -->
 
@@ -10700,7 +14193,7 @@ I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il
 
 # Dokumentacja API skryptów użytkownika
 
-API 1.6.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obejmuje 121 nazwy publiczne: 25 z klasycznego FBE 2.7.9, 10 dodanych do typowanego interfejsu COM FBE Next oraz 86 w rozszerzonym mechanizmie wywołań.
+API 1.6.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obejmuje 182 nazwy publiczne: 25 z klasycznego FBE 2.7.9, 10 dodanych do typowanego interfejsu COM FBE Next oraz 147 w rozszerzonym mechanizmie wywołań.
 
 Przed wywołaniem rozszerzenia sprawdź `HasScriptingMethod(name)`. Argumenty są pozycyjne. Każdy przykład z `function Run()` zapisz w osobnym pliku JS.
 
@@ -10869,6 +14362,67 @@ Pliki tekstowe obsługują `utf-8`, `utf-8-bom`, `utf-16le` i `windows-1251`. Li
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Zwraca kodowanie zapisu.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Ustawia kodowanie zapisu.
 - [`RunDocumentScript`](#api-rundocumentscript) — Uruchamia zwykły skrypt dla bieżącej książki.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-pt-PT -->
 
@@ -11045,6 +14599,67 @@ Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Devolve a codificação de gravação.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Define a codificação de gravação.
 - [`RunDocumentScript`](#api-rundocumentscript) — Executa um script normal sobre o livro atual.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-nl-NL -->
 
@@ -11052,7 +14667,7 @@ Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`
 
 # API-naslag voor gebruikersscripts
 
-API 1.6.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er zijn 121 openbare namen: 25 uit klassieke FBE 2.7.9, 10 toevoegingen in de getypeerde COM-interface van FBE Next en 86 in de uitgebreide dispatcher.
+API 1.6.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er zijn 182 openbare namen: 25 uit klassieke FBE 2.7.9, 10 toevoegingen in de getypeerde COM-interface van FBE Next en 147 in de uitgebreide dispatcher.
 
 Controleer vóór een uitbreidingsaanroep `HasScriptingMethod(name)`. Argumenten worden op volgorde doorgegeven. Sla elk voorbeeld met `function Run()` op in een apart JS-bestand.
 
@@ -11221,6 +14836,67 @@ Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. 
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Geeft de opslagcodering terug.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Stelt de opslagcodering in.
 - [`RunDocumentScript`](#api-rundocumentscript) — Voert een regulier script uit voor het huidige boek.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-cs-CZ -->
 
@@ -11228,7 +14904,7 @@ Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. 
 
 # Příručka API uživatelských skriptů
 
-API 1.6.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabízí 121 veřejných názvů: 25 z klasického FBE 2.7.9, 10 přidaných v typovaném rozhraní COM FBE Next a 86 v rozšířeném dispečeru.
+API 1.6.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabízí 182 veřejných názvů: 25 z klasického FBE 2.7.9, 10 přidaných v typovaném rozhraní COM FBE Next a 147 v rozšířeném dispečeru.
 
 Před voláním rozšíření ověřte `HasScriptingMethod(name)`. Argumenty jsou poziční. Každý příklad s `function Run()` uložte do samostatného souboru JS.
 
@@ -11397,6 +15073,67 @@ Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. L
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Vrátí kódování pro uložení.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Nastaví kódování pro uložení.
 - [`RunDocumentScript`](#api-rundocumentscript) — Spustí běžný skript pro aktuální knihu.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.
 
 <!-- scripting-api-bg-BG -->
 
@@ -11404,7 +15141,7 @@ Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. L
 
 # Справочник за API на потребителските скриптове
 
-API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MSHTML. Има 121 публични имена: 25 от класическия FBE 2.7.9, 10 добавени в типизирания COM интерфейс на FBE Next и 86 в разширения диспечер.
+API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MSHTML. Има 182 публични имена: 25 от класическия FBE 2.7.9, 10 добавени в типизирания COM интерфейс на FBE Next и 147 в разширения диспечер.
 
 Преди извикване на разширение проверете `HasScriptingMethod(name)`. Аргументите се предават по позиция. Запишете всеки пример с `function Run()` в отделен JS файл.
 
@@ -11573,3 +15310,64 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetDocumentEncoding`](#api-getdocumentencoding) — Връща кодирането за запис.
 - [`SetDocumentEncoding`](#api-setdocumentencoding) — Задава кодирането за запис.
 - [`RunDocumentScript`](#api-rundocumentscript) — Изпълнява обикновен скрипт за текущата книга.
+- [`ListFiles`](#api-listfiles) — Lists files.
+- [`ListDirectories`](#api-listdirectories) — Lists directories.
+- [`CopyFile`](#api-copyfile) — Copies a file.
+- [`MoveFile`](#api-movefile) — Moves or renames a file.
+- [`GetFileInfo`](#api-getfileinfo) — Reads file information.
+- [`GetFileHash`](#api-getfilehash) — Hashes file contents.
+- [`AreSameFile`](#api-aresamefile) — Compares the physical identities of two files.
+- [`AreSameDirectory`](#api-aresamedirectory) — Compares the physical identities of two directories.
+- [`ListScripts`](#api-listscripts) — Lists scripts registered in the editor.
+- [`GetScriptInfo`](#api-getscriptinfo) — Reads information about a registered script.
+- [`SetCurrentViewMode`](#api-setcurrentviewmode) — Switches the editor view.
+- [`GetDocumentInfo`](#api-getdocumentinfo) — Reads the state of the current book.
+- [`GetDocumentLocation`](#api-getdocumentlocation) — Reads the location of the current book.
+- [`CanUndo`](#api-canundo) — Checks whether undo is available.
+- [`CanRedo`](#api-canredo) — Checks whether redo is available.
+- [`Undo`](#api-undo) — Performs the editor’s undo operation.
+- [`Redo`](#api-redo) — Performs the editor’s redo operation.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Runs a document script with arguments.
+- [`IsBatchMode`](#api-isbatchmode) — Checks for a batch execution context.
+- [`GetScriptArguments`](#api-getscriptarguments) — Reads the current run’s arguments.
+- [`SetScriptResult`](#api-setscriptresult) — Returns a result to the caller of the current run.
+- [`GetDocumentStatistics`](#api-getdocumentstatistics) — Counts words, characters, paragraphs, chapters, sections, images, notes, comments, links and binaries.
+- [`GetBookMetadata`](#api-getbookmetadata) — Reads book metadata.
+- [`InspectDocumentFile`](#api-inspectdocumentfile) — Inspects an FB2/FBD file without opening it in the editor.
+- [`GetDocumentOutline`](#api-getdocumentoutline) — Lists sections in document order.
+- [`GetDocumentLinks`](#api-getdocumentlinks) — Lists links and image references.
+- [`FindBrokenLinks`](#api-findbrokenlinks) — Finds broken links.
+- [`FindDuplicateIds`](#api-findduplicateids) — Finds duplicate IDs.
+- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries) — Finds binaries without internal references.
+- [`GetNotes`](#api-getnotes) — Lists note and comment sections.
+- [`ListBinaries`](#api-listbinaries) — Lists binary attachments.
+- [`GetBinaryReferences`](#api-getbinaryreferences) — Locates occurrences of an attachment.
+- [`GetBinaryHash`](#api-getbinaryhash) — Calculates an attachment’s SHA-256.
+- [`FindDuplicateBinaries`](#api-findduplicatebinaries) — Groups byte-identical attachments.
+- [`GetCoverImage`](#api-getcoverimage) — Lists all cover assignments.
+- [`FindText`](#api-findtext) — Selects the nearest match.
+- [`FindAllText`](#api-findalltext) — Returns matching text.
+- [`ReplaceText`](#api-replacetext) — Replaces the nearest match.
+- [`ReplaceAllText`](#api-replacealltext) — Replaces matches in the requested scope.
+- [`CountMatches`](#api-countmatches) — Counts matches.
+- [`GoToElement`](#api-gotoelement) — Navigates to an FB2 element by ID.
+- [`GoToSourcePosition`](#api-gotosourceposition) — Moves the caret to an XML position.
+- [`SelectElement`](#api-selectelement) — Selects a DOM element’s text.
+- [`SetBookMetadata`](#api-setbookmetadata) — Updates the supplied metadata fields.
+- [`RenameElementId`](#api-renameelementid) — Renames a unique ID and updates internal references.
+- [`GenerateUniqueElementId`](#api-generateuniqueelementid) — Finds an unused XML ID.
+- [`RenumberNotes`](#api-renumbernotes) — Renumbers numeric note or comment labels.
+- [`GetImportFormats`](#api-getimportformats) — Lists import formats available in this build.
+- [`GetExportFormats`](#api-getexportformats) — Lists export formats available in this build.
+- [`ImportDocument`](#api-importdocument) — Imports a book into the editor.
+- [`ExportDocument`](#api-exportdocument) — Exports a snapshot of the current book.
+- [`ConvertFile`](#api-convertfile) — Converts a file without opening it.
+- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Checks for or removes empty sections.
+- [`MergeSections`](#api-mergesections) — Merges adjacent sections of the same parent.
+- [`RenameBinary`](#api-renamebinary) — Renames an attachment and updates its references.
+- [`SetCoverImage`](#api-setcoverimage) — Adds an image as a cover.
+- [`RemoveCoverImage`](#api-removecoverimage) — Removes cover assignments.
+- [`ShowForm`](#api-showform) — Shows a form and returns its input values.
+- [`ShowTable`](#api-showtable) — Shows a sortable table report.
+- [`ShowTextReport`](#api-showtextreport) — Shows a text report with search.
+- [`ShowPreview`](#api-showpreview) — Shows a line-based preview of changes.

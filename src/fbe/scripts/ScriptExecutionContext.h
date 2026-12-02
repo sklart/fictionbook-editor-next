@@ -14,25 +14,43 @@ inline CString AbsoluteScriptPath(const CString& input)
     if (!written || written >= size) return CString();
     CString path(buffer.data()); path.Replace(L'/', L'\\'); return path;
 }
-struct ScriptResourceLifetime { virtual ~ScriptResourceLifetime() = default; };
+struct ScriptResourceLifetime {
+    virtual ~ScriptResourceLifetime() = default;
+    virtual bool IsCancelled() const { return false; }
+};
+struct BatchScriptInvocation {
+    CString arguments = L"{}", result = L"null", errorMessage;
+    bool cancelled = false;
+};
 struct ScriptExecutionContext {
     CString path, uid; long token;
     std::shared_ptr<ScriptResourceLifetime> documentResources, progressResources;
     CString lastScriptingError;
     unsigned loggedMessages = 0;
     std::shared_ptr<ScriptResourceLifetime> statusResources;
+    BatchScriptInvocation* batchInvocation = nullptr;
+    bool enterBatchChild = false;
+    bool batchMode = false;
 };
 inline std::vector<ScriptExecutionContext>& ExecutionContexts()
 {
     static thread_local std::vector<ScriptExecutionContext> contexts;
     return contexts;
 }
-inline long PushExecutionContext(const CString& path, const CString& uid)
+inline long PushExecutionContext(const CString& path, const CString& uid, bool inheritNativeInvocation = false)
 {
     static thread_local long nextToken = 0;
     if (nextToken == LONG_MAX) nextToken = 0;
     const long token = ++nextToken;
-    ExecutionContexts().push_back({ path, uid, token, {}, {}, {}, 0, {} });
+    auto& stack = ExecutionContexts();
+    ScriptExecutionContext context{ path, uid, token, {}, {}, {}, 0, {} };
+    if (inheritNativeInvocation && !stack.empty() && stack.back().enterBatchChild &&
+        path.CompareNoCase(stack.back().path) == 0) {
+        context.batchInvocation = stack.back().batchInvocation;
+        stack.back().enterBatchChild = false;
+    }
+    if (!stack.empty()) context.batchMode = stack.back().batchMode;
+    stack.push_back(std::move(context));
     return token;
 }
 inline bool PopExecutionContext(long token)
@@ -46,12 +64,25 @@ inline const ScriptExecutionContext* CurrentExecutionContext()
     const auto& stack = ExecutionContexts();
     return stack.empty() ? NULL : &stack.back();
 }
+inline bool ScriptCancellationRequested()
+{
+    for (const auto& context : ExecutionContexts())
+        if (context.progressResources && context.progressResources->IsCancelled()) return true;
+    return false;
+}
 class ScriptExecutionScope
 {
     size_t m_depth;
 public:
-    explicit ScriptExecutionScope(const CString& path) : m_depth(ExecutionContexts().size())
-    { PushExecutionContext(AbsoluteScriptPath(path), CString()); }
+    explicit ScriptExecutionScope(const CString& path, BatchScriptInvocation* invocation = nullptr, bool batch = false)
+        : m_depth(ExecutionContexts().size())
+    {
+        PushExecutionContext(AbsoluteScriptPath(path), CString());
+        auto& context = ExecutionContexts().back();
+        context.batchInvocation = invocation;
+        context.enterBatchChild = invocation != nullptr;
+        context.batchMode = context.batchMode || batch || invocation != nullptr;
+    }
     ~ScriptExecutionScope() { ExecutionContexts().resize(m_depth); }
     ScriptExecutionScope(const ScriptExecutionScope&) = delete;
     ScriptExecutionScope& operator=(const ScriptExecutionScope&) = delete;

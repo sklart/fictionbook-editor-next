@@ -41,10 +41,25 @@ const wchar_t* const ScriptingMethods[] = {
  L"OpenDocument", L"CloseCurrentDocument", L"NewDocument", L"IsDocumentOpen", L"ExitApplication",
  L"GetXML", L"GetXMLDocument", L"SetXML", L"SetXMLDocument", L"ValidateXML", L"ValidateXMLDocument",
  L"ValidateDocument", L"SaveDocument", L"SaveDocumentAs", L"GetDocumentEncoding", L"SetDocumentEncoding",
- L"RunDocumentScript"
+ L"RunDocumentScript",
+ L"ListFiles", L"ListDirectories", L"CopyFile", L"MoveFile", L"GetFileInfo", L"GetFileHash",
+ L"AreSameFile", L"AreSameDirectory",
+ L"ListScripts", L"GetScriptInfo", L"SetCurrentViewMode", L"GetDocumentInfo", L"GetDocumentLocation",
+ L"CanUndo", L"CanRedo", L"Undo", L"Redo",
+ L"RunDocumentScriptEx", L"IsBatchMode", L"GetScriptArguments", L"SetScriptResult",
+ L"GetDocumentStatistics", L"GetBookMetadata", L"InspectDocumentFile", L"GetDocumentOutline", L"GetDocumentLinks",
+ L"FindBrokenLinks", L"FindDuplicateIds", L"FindUnreferencedBinaries", L"GetNotes",
+ L"ListBinaries", L"GetBinaryReferences", L"GetBinaryHash", L"FindDuplicateBinaries", L"GetCoverImage",
+ L"FindText", L"FindAllText", L"ReplaceText", L"ReplaceAllText", L"CountMatches", L"GoToElement",
+ L"GoToSourcePosition", L"SelectElement",
+ L"SetBookMetadata", L"RenameElementId", L"GenerateUniqueElementId", L"RenumberNotes",
+ L"GetImportFormats", L"GetExportFormats", L"ImportDocument", L"ExportDocument", L"ConvertFile",
+ L"NormalizeDocumentStructure", L"MergeSections", L"RenameBinary", L"SetCoverImage", L"RemoveCoverImage",
+ L"ShowForm", L"ShowTable", L"ShowTextReport", L"ShowPreview"
 };
-static_assert(100 + _countof(ScriptingMethods) - 1 == FbeScripts::RunDocumentScript);
+static_assert(100 + _countof(ScriptingMethods) - 1 == FbeScripts::ShowPreview);
 constexpr DISPID RestoreBodySpacesDispid = 1006;
+constexpr DISPID BinaryMetadataDispid = 1007;
 
 DISPID ScriptingMethodId(LPCWSTR name)
 {
@@ -58,6 +73,7 @@ DISPID ScriptingMethodId(LPCWSTR name)
  if (_wcsicmp(name, L"_DescriptionAddAttachment") == 0) return 1004;
  if (_wcsicmp(name, L"_SetGeneratedDocumentId") == 0) return 1005;
  if (_wcsicmp(name, L"_RestoreBodySpaces") == 0) return RestoreBodySpacesDispid;
+ if (_wcsicmp(name, L"_GetBinaryMetadata") == 0) return BinaryMetadataDispid;
  return DISPID_UNKNOWN;
 }
 }
@@ -294,6 +310,21 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 		*argumentError = UINT_MAX;
 	if (dispid == RestoreBodySpacesDispid)
 		return InvokeRestoreBodySpaces(flags, parameters);
+	if (dispid == BinaryMetadataDispid) {
+		if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
+		if (!parameters || parameters->cArgs != 1 || parameters->cNamedArgs) return DISP_E_BADPARAMCOUNT;
+		if (!parameters->rgvarg) return E_POINTER;
+		const auto& argument = parameters->rgvarg[0];
+		if (argument.vt != VT_BSTR || !argument.bstrVal) return DISP_E_TYPEMISMATCH;
+		auto* owner = FB::Doc::BinaryOwner(m_binaryDocumentIdentity);
+		if (!owner) return E_UNEXPECTED;
+		try {
+			CComVariant value(owner->BinaryInfo(CString(argument.bstrVal, ::SysStringLen(argument.bstrVal))));
+			return resultValue ? value.Detach(resultValue) : S_OK;
+		} catch (const _com_error& error) { return error.Error(); }
+		catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+		catch (const CAtlException& error) { return error.m_hr; }
+	}
 	if (dispid == 1005) {
 		if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
 		if (!parameters || parameters->cArgs != 1) return DISP_E_BADPARAMCOUNT;

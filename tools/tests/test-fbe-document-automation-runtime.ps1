@@ -5,6 +5,8 @@ $ErrorActionPreference = 'Stop'
 # This targeted test only owns the launches below and their fixtures.
 $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'document-automation' -AbandonedRuntimeSweepDone
 $passed = $false
+$cycle = $null
+$crossVolume = ''
 $variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_AUTOMATION_SCRIPT', 'FBE_NEXT_TEST_AUTOMATION_SAVE_FAULT', 'FBE_NEXT_TEST_SETTINGS_DIRECTORY', 'FBE_NEXT_TRACE')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -34,6 +36,49 @@ try {
     Compress-Archive -LiteralPath $archiveSources -DestinationPath (Join-Path $root 'multiple.zip')
     'function Run() { var e=window.external; if(e.OpenDocument(e.GetDocumentFilePath()) || e.GetLastScriptingError().indexOf("document-controller-required")<0) throw new Error("context diagnostic"); document.getElementById("test").setAttribute("title", "subscript"); }' |
         Set-Content -LiteralPath (Join-Path $root 'child.js') -Encoding utf8
+    @'
+function Run() {
+    var api = window.external;
+    if (!api.IsBatchMode() || api.GetScriptArguments() !== '{"step":2}') throw new Error("nested arguments");
+    api.SetScriptResult('["inner",2]');
+}
+'@ | Set-Content -LiteralPath (Join-Path $root 'child-inner.js') -Encoding utf8
+    @'
+function Run() {
+    var api = window.external;
+    var args = api.GetScriptArguments();
+    if (!api.IsBatchMode() || (args !== '{"step":1}' && args !== '{}')) throw new Error("outer arguments");
+    if (args !== '{}') {
+        var nested = api.RunDocumentScriptEx(api.CombinePath(api.GetCurrentScriptDirectory(), "child-inner.js"), '{"arguments":{"step":2}}');
+        if (nested.indexOf('"status":"ok"') < 0 || nested.indexOf('"result":["inner",2]') < 0 ||
+            api.GetScriptArguments() !== args) throw new Error("nested result");
+    }
+    if (!api.SetScriptResult(args)) throw new Error("outer result");
+}
+'@ | Set-Content -LiteralPath (Join-Path $root 'child-outer.js') -Encoding utf8
+    'function Run() { throw new Error("test child failure"); }' |
+        Set-Content -LiteralPath (Join-Path $root 'child-error.js') -Encoding utf8
+    $filesRoot = Join-Path $root 'Проверка файлов'
+    $nestedDirectory = New-Item -ItemType Directory -Force -Path (Join-Path $filesRoot 'Вложение')
+    [IO.File]::WriteAllText((Join-Path $filesRoot 'А б.txt'), 'abc', [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $nestedDirectory.FullName 'Я.txt'), 'longer', [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $filesRoot 'hidden.txt'), 'a')
+    [IO.File]::SetAttributes((Join-Path $filesRoot 'hidden.txt'), [IO.FileAttributes]::Hidden)
+    $null = New-Item -ItemType HardLink -Path (Join-Path $filesRoot 'А дубль.txt') -Target (Join-Path $filesRoot 'А б.txt')
+    $cycle = Join-Path $nestedDirectory.FullName 'Цикл'
+    $null = New-Item -ItemType Junction -Path $cycle -Target $filesRoot
+    $build = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../build'))
+    if ([IO.Path]::GetPathRoot($build) -ne [IO.Path]::GetPathRoot($root)) {
+        $crossVolume = Join-Path $build ('scripting-cross-volume-' + [guid]::NewGuid().ToString('N'))
+        $null = [IO.Directory]::CreateDirectory($crossVolume)
+    }
+    $png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg=='
+    [IO.File]::WriteAllBytes((Join-Path $root 'cover.png'), [Convert]::FromBase64String($png))
+    $convert = $fixture.Replace('@@TITLE@@', 'Книга конвертации').Replace('<binary id="fixture.bin" content-type="application/octet-stream">AQIDBA==</binary>', '')
+    $convert | Set-Content -LiteralPath (Join-Path $root 'convert.fb2') -Encoding utf8
+    $structure = $convert.Replace('<body><section id="test"><p>Текст книги</p></section></body>',
+        '<body><section id="one"><p>Начало <a xmlns:l="http://www.w3.org/1999/xlink" l:href="#two">переход</a> <a xmlns:l="http://www.w3.org/1999/xlink" l:href="#note-a" type="note">[9]</a></p></section><section id="two"><p>Конец</p></section><section/></body><body name="notes"><section id="note-a"><title><p>9</p></title><p>Сноска</p></section></body>')
+    $structure | Set-Content -LiteralPath (Join-Path $root 'structure.fb2') -Encoding utf8
     $script = Join-Path $root 'controller.batch.js'
     $source = @'
 function Run() {
@@ -46,9 +91,66 @@ function Run() {
         doc.setProperty("SelectionNamespaces", "xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
         return doc.selectSingleNode("//fb:book-title");
     }
+    function checksFileOperations() {
+        var folder = file("Проверка файлов");
+        function local(name) { return api.CombinePath(folder, name); }
+        var a = local("А б.txt"), hardlink = local("А дубль.txt"), b = local("Копия.txt"), moved = local("Смена.txt");
+        var files = JSON.parse(api.ListFiles(folder, '{"filter":"*.txt","recursive":true,"sort":"size","descending":true}'));
+        check(files.schemaVersion === 1 && files.entries.length === 2 && files.entries[0].name === "Я.txt",
+              "unicode hierarchical enumeration");
+        files = JSON.parse(api.ListFiles(folder, '{"filter":"*.txt","recursive":true,"includeHidden":true,"followReparsePoints":true}'));
+        check(files.entries.length === 3 && JSON.parse(api.ListDirectories(folder, '{"recursive":true,"followReparsePoints":true}')).entries.length === 1,
+              "hidden, directory and cycle policy");
+        check(api.AreSameFile(a, hardlink) && !api.AreSameFile(a, local("hidden.txt")) &&
+              api.AreSameDirectory(folder, folder + "\\") &&
+              api.AreSameDirectory(folder, local("Вложение\\Цикл")), "physical identity");
+        var sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        check(api.GetFileHash(a) === sha && api.GetFileHash(a, "MD5") === "900150983cd24fb0d6963f7d28e17f72" &&
+              api.GetFileHash(a, "sha-1") === "a9993e364706816aba3e25717850c26c9cd0d89d" &&
+              api.GetFileHash(a, "SHA-512") === "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f",
+              "Windows CNG known answers");
+        check(JSON.parse(api.GetFileInfo(a)).file.size === 3 && api.CopyFile(a, b) &&
+              api.GetFileHash(b) === sha && !api.AreSameFile(a, b), "copy and metadata");
+        var rejected = false;
+        try { api.CopyFile(local("hidden.txt"), b); }
+        catch (error) { rejected = api.GetLastScriptingError().indexOf("already-exists") >= 0; }
+        check(rejected && api.GetFileHash(b) === sha, "copy no overwrite");
+        rejected = false;
+        try { api.MoveFile(a, b); }
+        catch (error) { rejected = api.GetLastScriptingError().indexOf("already-exists") >= 0; }
+        check(rejected && api.FileExists(a) && api.GetFileHash(b) === sha, "move no overwrite");
+        rejected = false;
+        try { api.CopyFile(a, hardlink, true); } catch (error) { rejected = true; }
+        check(rejected && api.FileExists(a) && api.GetFileHash(hardlink) === sha, "same-file protection");
+        check(api.CopyFile(local("Вложение\\Я.txt"), b, true) && api.GetFileHash(b) !== sha &&
+              api.MoveFile(b, moved) && !api.FileExists(b), "copy overwrite and move");
+        rejected = false;
+        try { api.ListFiles(folder, '{"recursive":"true"}'); } catch (error) { rejected = true; }
+        check(rejected, "list types");
+        var cross = @@CROSS@@;
+        if (cross) {
+            var origin = local("cross-source.txt"), target = api.CombinePath(cross, "cross.txt");
+            check(api.CopyFile(a, origin) && api.WriteTextFile(target, "previous") &&
+                  api.MoveFile(origin, target, true) && !api.FileExists(origin) &&
+                  api.GetFileHash(target) === sha, "cross-volume verified overwrite");
+        }
+    }
     try {
         check(api.GetScriptingApiVersion() === "1.6.0" && api.HasScriptingMethod("OpenDocument"), "version");
+        check(api.HasScriptingMethod("GetFileHash") && JSON.parse(api.GetScriptingCapabilities()).capabilities.fileOperations,
+              "file capabilities");
+        checksFileOperations();
         check(api.NewDocument() && !api.IsDocumentModified(), "clean Untitled");
+        check(JSON.parse(api.GetDocumentInfo()).open && !JSON.parse(api.GetDocumentInfo()).canSaveToPath &&
+              JSON.parse(api.GetDocumentLocation()).storagePath === "", "untitled document info");
+        var inspected = JSON.parse(api.InspectDocumentFile(file("Книга 01.fb2"), '{"structure":true,"binaries":true}'));
+        check(inspected.status === "ok" && inspected.metadata.title === "Книга 1" &&
+              inspected.metadata.authors[0].nickname === "Test" && inspected.statistics.words === 2 &&
+              inspected.statistics.binaryBytes === 4 && inspected.binaries[0].id === "fixture.bin" &&
+              inspected.outline[0].id === "test" && inspected.schema.valid &&
+              JSON.parse(api.InspectDocumentFile(file("повреждена.fb2"))).status === "error" &&
+              JSON.parse(api.InspectDocumentFile(file("single.zip"), '{"diagnostics":false}')).container === "zip" &&
+              !api.IsDocumentModified(), "offline file inspection");
         var oldDocument = window.document;
         var counter = 0;
         for (var i = 1; i <= 10; ++i) {
@@ -61,6 +163,56 @@ function Run() {
             check(api.GetXML().indexOf("AQIDBA==") >= 0, "binary " + i);
             check(api.SetXMLDocument(xml) && !api.IsDocumentModified(), "unchanged XML " + i);
             if (i === 1) {
+                var stats = JSON.parse(api.GetDocumentStatistics('{"scope":"main"}')).statistics;
+                check(stats.words === 2 && stats.characters === 11 && stats.paragraphs === 1 &&
+                      stats.sections === 1 && stats.binaryBytes === 4 && JSON.parse(api.GetBookMetadata()).metadata.title === "Книга 1" &&
+                      JSON.parse(api.GetDocumentOutline()).sections[0].id === "test" &&
+                      JSON.parse(api.GetDocumentLinks()).links.length === 0 &&
+                      JSON.parse(api.FindBrokenLinks()).issues.length === 0 &&
+                      JSON.parse(api.FindDuplicateIds()).issues.length === 0 &&
+                      JSON.parse(api.FindUnreferencedBinaries()).issues[0].value === "fixture.bin" &&
+                      JSON.parse(api.GetNotes()).notes.length === 0, "live book analysis " + JSON.stringify(stats) +
+                      " " + api.GetBookMetadata() + " " + api.GetDocumentOutline() + " " + api.GetDocumentLinks() +
+                      " " + api.FindBrokenLinks() + " " + api.FindDuplicateIds() + " " + api.FindUnreferencedBinaries());
+                var expectedBinaryHash = "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a";
+                check(JSON.parse(api.ListBinaries()).binaries[0].size === 4 &&
+                      JSON.parse(api.ListBinaries('{"imagesOnly":true}')).binaries.length === 0 &&
+                      api.GetBinaryHash("fixture.bin") === expectedBinaryHash &&
+                      JSON.parse(api.FindDuplicateBinaries()).groups.length === 0 &&
+                      JSON.parse(api.GetCoverImage()).covers.length === 0 &&
+                      JSON.parse(api.GetBinaryReferences("fixture.bin")).references.length === 0,
+                      "payload store reads");
+                check(api.GoToElement("test") && api.SelectElement(window.document.getElementById("test")) &&
+                      JSON.parse(api.FindText("Текст", '{"wholeWord":true}')).matches[0].text === "Текст" &&
+                      JSON.parse(api.FindAllText("Т[е]кст", '{"regex":true}')).count === 1 &&
+                      JSON.parse(api.CountMatches("книги")).count === 1, "design navigation and search");
+                var previousSearchXml = api.GetXML();
+                var planned = JSON.parse(api.ReplaceAllText("Текст", "Рассказ", '{"dryRun":true}'));
+                check(planned.matched === 1 && planned.replaced === 0 && api.GetXML() === previousSearchXml, "dry run");
+                var replaced = JSON.parse(api.ReplaceAllText("Т(екст)", "Другой $1", '{"regex":true}'));
+                check(replaced.replaced === 1 && api.GetXML().indexOf("Другой екст") >= 0 &&
+                      JSON.parse(api.CountMatches("Текст")).count === 0 &&
+                      api.CanUndo() && api.Undo() && api.GetXML() === previousSearchXml &&
+                      JSON.parse(api.CountMatches("Текст")).count === 1, "native replacement, search cache and single undo");
+                check(api.SetBookMetadata('{"title":"Временное","authors":[{"nickname":"Первый"},{"nickname":"Второй"}],"isbn":"1234"}') &&
+                      JSON.parse(api.GetBookMetadata()).metadata.authors.length === 2 &&
+                      JSON.parse(api.GetBookMetadata()).metadata.isbn === "1234" &&
+                      api.Undo() && JSON.parse(api.GetBookMetadata()).metadata.title === "Книга 1", "metadata patch and undo");
+                var art = api.AddBinaryFromFile(file("cover.png"), "art.png", "image/png");
+                var artHash = api.GetBinaryHash(art);
+                check(api.SetCoverImage(art) && JSON.parse(api.GetCoverImage()).covers[0].id === art &&
+                      JSON.parse(api.GetBinaryInfo(art)).referenceCount === 1, "cover assignment and reference count");
+                var other = api.AddBinaryFromFile(file("cover.png"), "other.png", "image/png");
+                check(JSON.parse(api.FindDuplicateBinaries()).groups[0].ids.length === 2 &&
+                      api.SetCoverImage(other) && JSON.parse(api.GetCoverImage()).covers.length === 2,
+                      "byte-identical group and second cover");
+                check(api.RenameBinary(art, "new.png") && api.GetBinaryHash("new.png") === artHash &&
+                      JSON.parse(api.GetCoverImage()).covers[0].id === "new.png" && api.Undo() &&
+                      JSON.parse(api.GetCoverImage()).covers[0].id === art && api.Redo() &&
+                      api.RemoveCoverImage("new.png") && JSON.parse(api.GetCoverImage()).covers[0].id === other &&
+                      api.GetBinaryHash("new.png") === artHash, "rename with cover reference, undo and remove cover");
+                for (var edit = 0; edit < 6; ++edit) check(api.Undo(), "binary undo " + edit);
+                check(!api.IsDocumentModified(), "binary edits undo to savepoint");
                 var differentSpelling = api.GetXML().replace(/encoding="([^"]+)"/i, function(_, encoding) {
                     return "encoding='" + encoding.toUpperCase() + "'";
                 });
@@ -89,6 +241,28 @@ function Run() {
                 check(!api.SetXML(api.GetXML().replace("?>", ' standalone="yes"?>')) &&
                     api.GetLastScriptingError().indexOf("unsupported-xml-declaration") >= 0, "standalone rejection");
                 check(api.RunDocumentScript(file("child.js")) && window.document.getElementById("test").getAttribute("title") === "subscript", "child script");
+                var scripts = JSON.parse(api.ListScripts('{"type":"document"}')).scripts;
+                var childId = "";
+                for (var s = 0; s < scripts.length; ++s) {
+                    if (scripts[s].path === file("child-outer.js")) childId = scripts[s].id;
+                }
+                check(childId && JSON.parse(api.GetScriptInfo(childId)).script.path === file("child-outer.js"), "script catalog");
+                var managed = JSON.parse(api.RunDocumentScriptEx(childId, '{"arguments":{"step":1}}'));
+                check(managed.status === "ok" && managed.result.step === 1 && managed.documentChanged === false, "nested batch result");
+                managed = JSON.parse(api.RunDocumentScriptEx(childId));
+                check(managed.status === "ok" && typeof managed.result.step === "undefined" &&
+                      api.IsBatchMode() && api.GetScriptArguments() === '{}', "batch context isolation");
+                check(JSON.parse(api.RunDocumentScriptEx(file("child-error.js"))).status === "error" &&
+                      JSON.parse(api.RunDocumentScriptEx(file("child-error.js"), '{"interactive":false}')).status === "needs-interaction",
+                      "batch failure and interaction");
+                check(api.SetCurrentViewMode("description") && api.GetCurrentViewMode() === "description" &&
+                      api.SetCurrentViewMode("source") && JSON.parse(api.GetDocumentInfo()).viewMode === "source" &&
+                      api.GoToSourcePosition(2, 1),
+                      "view API");
+                var beforeUndo = api.GetXML(), candidate = beforeUndo.replace("Готово 1", "Проверка истории");
+                check(candidate !== beforeUndo && api.SetXML(candidate) && api.CanUndo() && api.Undo() && api.GetXML() === beforeUndo &&
+                      api.CanRedo() && api.Redo() && api.GetXML().indexOf("Проверка истории") >= 0 && api.Undo() &&
+                      api.SetCurrentViewMode("design"), "editor undo and redo");
             }
             check(api.ValidateDocument() && api.SaveDocumentCopy(file("done" + i + ".fb2")), "save copy " + i);
             check(api.CloseCurrentDocument("discard") && !api.IsDocumentOpen() && window.document === null, "close " + i);
@@ -97,9 +271,37 @@ function Run() {
         }
         check(counter === 10 && oldDocument !== window.document, "loop state");
         check(api.OpenDocument(file("single.zip")) && api.ValidateDocument(), "single archive");
+        var location = JSON.parse(api.GetDocumentLocation());
+        check(location.storagePath === file("single.zip") && location.container === "zip" &&
+              location.entryPath.indexOf(".fb2") >= 0, "archive location");
         check(!api.OpenDocument(file("multiple.zip")) && api.IsDocumentOpen() &&
             api.GetLastScriptingError().indexOf("archive-entry-required") >= 0, "ambiguous archive");
         check(api.CloseCurrentDocument(), "close archive");
+        check(api.OpenDocument(file("structure.fb2")) && api.SetCurrentViewMode("source") &&
+              api.SetXML(api.ReadTextFile(file("structure.fb2"))), "open structural fixture without visual placeholders");
+        var originalStructure = api.GetXML(), notePlan = JSON.parse(api.RenumberNotes('{"dryRun":true}'));
+        check(notePlan.numbered === 1 && api.GetXML() === originalStructure &&
+              JSON.parse(api.RenumberNotes()).numbered === 1 && api.GetXML().indexOf("[1]") >= 0, "renumber notes");
+        check(api.GenerateUniqueElementId("one") !== "one" && api.RenameElementId("two", "renamed") &&
+              api.GetXML().indexOf("#renamed") >= 0, "rename ID and links");
+        var emptyPlan = JSON.parse(api.NormalizeDocumentStructure('{"dryRun":true}'));
+        check(emptyPlan.emptySections === 1 && JSON.parse(api.NormalizeDocumentStructure()).emptySections === 1,
+              "normalize empty section " + JSON.stringify(emptyPlan));
+        check(api.MergeSections("one", "renamed") && api.GetXML().indexOf("#one") >= 0 &&
+              api.GetXML().indexOf("Конец") >= 0 && api.ValidateDocument(), "merge and validate");
+        check(api.CloseCurrentDocument("discard"), "close structural fixture");
+        var importer = JSON.parse(api.GetImportFormats()).formats.join(",");
+        var exporter = JSON.parse(api.GetExportFormats()).formats.join(",");
+        check(importer.indexOf("fb3") >= 0 && importer.indexOf("epub") >= 0 &&
+              exporter.indexOf("fb3") >= 0 && exporter.indexOf("epub") >= 0, "converter discovery");
+        var fb3 = file("conversion.fb3"), epub = file("conversion.epub");
+        var originalHash = api.GetFileHash(file("convert.fb2"));
+        check(api.ConvertFile(file("convert.fb2"), fb3) && api.ConvertFile(fb3, file("roundtrip.fb2")) &&
+              !api.ConvertFile(file("convert.fb2"), fb3) && api.GetFileHash(file("convert.fb2")) === originalHash &&
+              !api.IsDocumentOpen(), "detached FB3 converter");
+        check(api.ImportDocument(fb3) && api.IsDocumentOpen() && api.IsDocumentModified() &&
+              api.ExportDocument(epub) && api.IsDocumentModified() && api.CloseCurrentDocument("discard") &&
+              api.ImportDocument(epub) && api.ValidateDocument() && api.CloseCurrentDocument("discard"), "editor import and EPUB roundtrip");
         check(api.OpenDocument(file("done2.fb2")), "open saved copy");
         var saved = api.GetXMLDocument();
         title(saved).text = "Saved by mode";
@@ -126,7 +328,8 @@ function Run() {
 }
 '@
     $quotedRoot = ConvertTo-Json -Compress -InputObject $root
-    $source.Replace('@@ROOT@@', $quotedRoot) | Set-Content -LiteralPath $script -Encoding utf8
+    $source.Replace('@@ROOT@@', $quotedRoot).Replace('@@CROSS@@', (ConvertTo-Json -Compress -InputObject $crossVolume)) |
+        Set-Content -LiteralPath $script -Encoding utf8
     $env:FBE_NEXT_TEST_MODE = '1'
     $env:FBE_NEXT_TEST_SCENARIO = 'document-automation-runtime'
     $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = $script
@@ -314,9 +517,113 @@ function Run() {
     if (-not (Test-Path -LiteralPath (Join-Path $destination '05 locked_DONE.fb2'))) {
         throw 'Batch lost the output after a failed move'
     }
+
+    $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'api-dialogs.batch.js'
+    @'
+function Run() {
+    var api = window.external;
+    function check(ok, phase) { if (!ok) throw new Error(phase + " | " + api.GetLastScriptingError()); }
+    try {
+        var fields = [
+            {id:"title",label:"Title",type:"text","default":"Книга",required:true},
+            {id:"count",label:"Count",type:"number",min:1,max:10,"default":3},
+            {id:"enabled",label:"Enabled",type:"checkbox","default":true},
+            {id:"mode",label:"Mode",type:"select",items:["a","b"],"default":"b"},
+            {id:"choices",label:"Choices",type:"multiselect",items:["a","b"],"default":["a","b"]},
+            {id:"variant",label:"Variant",type:"radio",items:["a","b"],"default":"b"},
+            {type:"group",label:"Other fields"},
+            {id:"notes",type:"multiline",label:"Notes","default":"Line 1\r\nLine 2"},
+            {id:"folder",type:"folder",label:"Folder","default":@@ROOT@@},
+            {id:"file",type:"file",label:"File","default":api.CombinePath(@@ROOT@@,"convert.fb2")},
+            {type:"label",label:"Information"}
+        ];
+        var form = JSON.parse(api.ShowForm(JSON.stringify({title:"Scripting form probe",fields:fields})));
+        check(form.status === "ok" && form.values.count === 7 && form.values.enabled &&
+              form.values.title === "Книга" && form.values.mode === "b" && form.values.variant === "b" &&
+              form.values.choices.join(",") === "a,b" && form.values.notes.indexOf("Line 2") >= 0 &&
+              form.values.file.indexOf("convert.fb2") >= 0, "form validation and values");
+        check(JSON.parse(api.ShowForm(JSON.stringify({title:"Scripting form cancel",fields:fields}))).status === "cancelled",
+              "cancel");
+        var table = JSON.parse(api.ShowTable('{"title":"Scripting table probe","columns":["File","Errors"],"rows":[["z",0],["a",1]]}'));
+        check(table.status === "ok" && table.selectedRows[0] === 1, "table sort and stable selected index");
+        check(JSON.parse(api.ShowTextReport("Scripting report probe","Line 1\r\nLine 2")).status === "ok",
+              "text report");
+        check(JSON.parse(api.ShowPreview("old","new",'{"title":"Scripting preview probe"}')).status === "ok",
+              "diff preview");
+        check(api.ExitApplication(), "exit");
+        api.WriteTextFile(api.CombinePath(@@ROOT@@,"api-dialogs-result.txt"), "PASS");
+    } catch (error) {
+        api.WriteTextFile(api.CombinePath(@@ROOT@@,"api-dialogs-result.txt"), String(error.message || error));
+    }
+}
+'@.Replace('@@ROOT@@', $quotedRoot) | Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
+    $report = Join-Path $iso.Root 'api-dialogs-native-result.txt'
+    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-dialogs' -Report $report -TimeoutSeconds 75
+    $dialogResult = Get-Content -Raw -LiteralPath (Join-Path $root 'api-dialogs-result.txt')
+    if ($code -ne 0 -or $dialogResult -cne 'PASS') { throw "Scripting dialogs failed: $dialogResult" }
+
+    $paragraphCount = 10000
+    $paragraphs = '<p>needle Example body paragraph for the native and JScript search benchmark.</p>' * $paragraphCount
+    $large = $convert.Replace('<p>Текст книги</p>', $paragraphs)
+    $large | Set-Content -LiteralPath (Join-Path $root 'search-scale.fb2') -Encoding utf8
+    $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'search-scale.batch.js'
+    @'
+function Run() {
+    var api = window.external, root = @@ROOT@@;
+    function local(name) { return api.CombinePath(root, name); }
+    function check(ok, phase) { if (!ok) throw new Error(phase + " | " + api.GetLastScriptingError()); }
+    function nativeCount() { return JSON.parse(api.CountMatches("needle", '{"caseSensitive":true}')).count; }
+    function jscriptCount() {
+        var list = window.document.getElementById("fbw_body").getElementsByTagName("P");
+        var size = list.length, count = 0;
+        for (var index = 0; index < size; ++index) {
+            var value = String(list.item(index).innerText);
+            for (var at = value.indexOf("needle"); at >= 0; at = value.indexOf("needle", at + 6)) ++count;
+        }
+        return count;
+    }
+    try {
+        check(api.OpenDocument(local("search-scale.fb2")), "open large fixture");
+        var first = new Date();
+        check(nativeCount() === @@COUNT@@, "cold native match count");
+        var coldNative = new Date() - first;
+        first = new Date();
+        check(jscriptCount() === @@COUNT@@, "cold JScript match count");
+        var coldJs = new Date() - first;
+        var nativeMs = [], jsMs = [];
+        for (var i = 0; i < 3; ++i) {
+            var start = new Date();
+            for (var pass = 0; pass < 10; ++pass) check(nativeCount() === @@COUNT@@, "native match count");
+            nativeMs.push((new Date() - start) / 10);
+            start = new Date();
+            check(jscriptCount() === @@COUNT@@, "JScript match count");
+            jsMs.push(new Date() - start);
+        }
+        check(!api.IsDocumentModified() && api.NewDocument() && api.ExitApplication(), "preserve large fixture");
+        api.WriteTextFile(local("search-scale-result.txt"), JSON.stringify({
+            matches:@@COUNT@@, coldNativeMs:coldNative, coldJscriptMs:coldJs, nativeMs:nativeMs, jscriptMs:jsMs
+        }));
+    } catch (error) {
+        api.WriteTextFile(local("search-scale-result.txt"), String(error.message || error));
+    }
+}
+'@.Replace('@@ROOT@@', $quotedRoot).Replace('@@COUNT@@', [string]$paragraphCount) |
+        Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
+    $report = Join-Path $iso.Root 'search-scale-native-result.txt'
+    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-search-scale' -Report $report -TimeoutSeconds 75
+    $scale = Get-Content -Raw -LiteralPath (Join-Path $root 'search-scale-result.txt')
+    if ($code -ne 0) { throw "Search comparison failed: $scale" }
+    Write-Host "SEARCH SCALE: $scale"
     $passed = $true
     Write-Host 'PASS: 10 books, synchronous MSHTML replacement, XML DOM, atomic failure, dirty-state, Windows-1251, deferred exit, batch report and original SHA-256'
 } finally {
     foreach ($name in $variables) { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
+    if ($cycle -and (Test-Path -LiteralPath $cycle)) { [IO.Directory]::Delete($cycle, $false) }
+    if ($crossVolume -and (Test-Path -LiteralPath $crossVolume)) {
+        [IO.File]::Delete((Join-Path $crossVolume 'cross.txt'))
+        [IO.Directory]::Delete($crossVolume, $false)
+    }
     Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
 }

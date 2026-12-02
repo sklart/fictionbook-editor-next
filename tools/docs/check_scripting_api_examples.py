@@ -68,6 +68,20 @@ def argument_limits(root: Path, methods: dict[str, int]) -> dict[str, tuple[int,
         elif number <= 185:
             minimum = int(number in (169, 176, 177, 178, 179, 182, 184, 185))
             maximum = minimum + int(number in (169, 170, 171, 173, 176, 177, 182))
+        elif number <= 206:
+            minimum = 2 if number in (188, 189, 192, 193) else int(number in
+                (186, 187, 190, 191, 195, 196, 203, 206))
+            maximum = minimum + int(number in (186, 187, 188, 189, 191, 194, 203))
+        elif number <= 220:
+            minimum = int(number in (209, 217, 218))
+            maximum = minimum + int(number in (207, 209, 215, 216))
+        elif number <= 228:
+            minimum = 2 if number in (223, 224, 227) else 1
+            maximum = minimum + int(number <= 225)
+        elif number <= 246:
+            minimum = 2 if number in (230, 237, 239, 240, 245, 246) else int(number in
+                (229, 231, 235, 236, 241, 243, 244))
+            maximum = minimum + int(number in (232, 235, 236, 237, 238, 242, 246))
         else:
             raise ValueError(f'Unknown method ID: {number}')
         limits[name] = (minimum, maximum)
@@ -126,7 +140,7 @@ def check_examples(root: Path, document: str, methods: dict[str, int]) -> list[s
         version = ('классический FBE' if number <= 25 else
                    'FBE Next, типизированный COM-интерфейс' if number < 100 else 'API ' +
                    next(v for upper, v in ((118, '1.0.0'), (142, '1.1.0'), (146, '1.2.0'),
-                                           (152, '1.3.0'), (163, '1.4.0'), (168, '1.5.0'), (185, '1.6.0')) if number <= upper))
+                                           (152, '1.3.0'), (163, '1.4.0'), (168, '1.5.0'), (246, '1.6.0')) if number <= upper))
         if f'DISPID **{number}** · {version}.' not in body:
             errors.append(f'{name}: incorrect introduction version')
         signature = re.search(r'### `\w+\(([^`]*)\)`', body)

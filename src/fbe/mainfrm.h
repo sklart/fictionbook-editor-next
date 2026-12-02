@@ -198,6 +198,7 @@ public:
   HRESULT ResolveAutomationSaveMode(FbeScripts::SaveMode mode, bool* fileCommitted = nullptr);
   void ResetSourceForNewDocument();
   void PresentNewDocument();
+  void PresentImportedDocument();
   void PresentScriptClosedDocument();
   bool m_closed_document_ui = false;
   DWORD			  m_last_tree_update;

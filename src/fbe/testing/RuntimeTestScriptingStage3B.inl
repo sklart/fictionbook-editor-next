@@ -6,7 +6,12 @@ if (IsFbeTestScenario(L"scripting-stage3b"))
     bool passed = false; CStringA details = "start", action;
     auto invoke = [&](LPCWSTR name) {
         CComVariant result;
-        CheckError(m_doc->InvokeFunc(name, nullptr, 0, result, true));
+        const HRESULT invoked = m_doc->InvokeFunc(name, nullptr, 0, result, true);
+        if (FAILED(invoked)) {
+            details = CW2A(name, CP_UTF8);
+            details += ": invocation failed";
+            CheckError(invoked);
+        }
         if (result.vt == VT_BSTR) details = CW2A(result.bstrVal, CP_UTF8);
         if (result.vt != VT_BSTR || wcscmp(result.bstrVal, L"PASS")) { details = action + ": " + details; CheckError(E_FAIL); }
     };

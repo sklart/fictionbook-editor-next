@@ -154,7 +154,7 @@ inline CString Export(const std::vector<Object>& objects, CString directory, con
 inline CComVariant Read(FB::Doc* owner, DISPID method, const std::vector<CComVariant>& args)
 {
     if (method == 148) return CComVariant(owner->UniqueBinaryId(args[0].bstrVal));
-    if (method == 147) return CComVariant(owner->BinaryInfo(args[0].bstrVal));
+    if (method == 147) return CComVariant(owner->BinaryInfo(args[0].bstrVal, true));
     owner->ReconcileBinaryStore();
     const auto objects = Objects(owner->m_body.Document());
     if (method == 152) return CComVariant(Export(objects, args[0].bstrVal, args.size() == 2 ? CString(args[1].bstrVal) : CString(L"skip")));

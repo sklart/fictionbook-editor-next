@@ -41,6 +41,8 @@ struct Report {
 	int InfoCount() const;
 };
 Report Check(const CString& xml, const std::atomic_bool* cancelRequested = nullptr);
+// Computes the decoded length with the same bounded Base64 scan as Check.
+bool BinarySize(const MSXML2::IXMLDOMNodePtr& binary, ULONGLONG& size);
 bool AnalyzeWithProgress(HWND parent, const CString& xml, Report& report);
 bool ProbeAnalysisCancellation(HWND parent, const CString& xml);
 CString FormatReport(const Report& report);

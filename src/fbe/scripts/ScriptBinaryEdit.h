@@ -19,6 +19,7 @@ struct Position {
 struct Cover {
     MSHTML::IHTMLSelectElementPtr select;
     CString value;
+    bool source;
 };
 inline bool Reference(const _variant_t& value, const CString& id)
 { return value.vt == VT_BSTR && (CString(value.bstrVal) == L"#" + id || CString(value.bstrVal) == L"fbw-internal:#" + id); }
@@ -62,7 +63,7 @@ inline std::vector<Cover> Covers(MSHTML::IHTMLDocument2Ptr document)
         MSHTML::IHTMLElementCollectionPtr selects(MSHTML::IHTMLElement2Ptr(container)->getElementsByTagName(L"SELECT"));
         for (long index = 0; index < selects->length; ++index) {
             MSHTML::IHTMLSelectElementPtr select(selects->item(index));
-            result.push_back({select, CString(static_cast<LPCWSTR>(select->value))});
+            result.push_back({select, CString(static_cast<LPCWSTR>(select->value)), wcscmp(name, L"stiCover") == 0});
         }
     }
     return result;
@@ -71,7 +72,8 @@ struct References {
     std::vector<Position> images;
     bool any = false, unknown = false, image = false;
 };
-inline References FindReferences(MSHTML::IHTMLDocument2Ptr document, const CString& id, const std::vector<Cover>& covers)
+inline References FindReferences(MSHTML::IHTMLDocument2Ptr document, const CString& id, const std::vector<Cover>& covers,
+    std::vector<MSHTML::IHTMLElementPtr>* locations = nullptr)
 {
     References result;
     auto elements = document->all;
@@ -81,12 +83,18 @@ inline References FindReferences(MSHTML::IHTMLDocument2Ptr document, const CStri
         if (!element) continue;
         if (IsDescriptionPreview(document, element)) continue;
         MSHTML::IHTMLSelectElementPtr select(element);
-        if (select && CString(static_cast<LPCWSTR>(select->value)) == L"#" + id) {
+        const bool selected = select && CString(static_cast<LPCWSTR>(select->value)) == L"#" + id;
+        if (selected) {
             result.any = true;
             if (std::none_of(covers.begin(), covers.end(), [&](const auto& cover) { return cover.select == select; })) result.unknown = true;
             else result.image = true;
         }
         const bool href = Reference(element->getAttribute(L"href", 2), id), src = Reference(element->getAttribute(L"src", 2), id);
+        if (locations && (selected || href || src)) {
+            const auto parent = src && !href && U::scmp(element->tagName, L"IMG") == 0 ? element->parentElement : nullptr;
+            if (!parent || U::scmp(parent->className, L"image") || !Reference(parent->getAttribute(L"href", 2), id))
+                locations->push_back(element);
+        }
         if (!href && !src) continue;
         result.any = true;
         const CString tag(static_cast<LPCWSTR>(element->tagName)), css(static_cast<LPCWSTR>(element->className));

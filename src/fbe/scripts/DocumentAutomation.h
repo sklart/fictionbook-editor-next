@@ -5,8 +5,27 @@ enum DocumentAutomationMethod : DISPID {
     OpenDocument = 169, CloseCurrentDocument, NewDocument, IsDocumentOpen, ExitApplication,
     GetXML, GetXMLDocument, SetXML, SetXMLDocument, ValidateXML, ValidateXMLDocument,
     ValidateDocument, SaveDocument, SaveDocumentAs, GetDocumentEncoding, SetDocumentEncoding,
-    RunDocumentScript
+    RunDocumentScript,
+    ListFiles, ListDirectories, ScriptCopyFile, ScriptMoveFile, GetFileInfo, GetFileHash, AreSameFile, AreSameDirectory,
+    ListScripts, GetScriptInfo, SetCurrentViewMode, GetDocumentInfo, GetDocumentLocation,
+    CanUndo, CanRedo, ScriptUndo, ScriptRedo,
+    RunDocumentScriptEx, IsBatchMode, GetScriptArguments, SetScriptResult,
+    GetDocumentStatistics, GetBookMetadata, InspectDocumentFile, GetDocumentOutline, GetDocumentLinks,
+    FindBrokenLinks, FindDuplicateIds, FindUnreferencedBinaries, GetNotes,
+    ListBinaries, GetBinaryReferences, GetBinaryHash, FindDuplicateBinaries, GetCoverImage,
+    ScriptFindText, FindAllText, ScriptReplaceText, ReplaceAllText, CountMatches, GoToElement, GoToSourcePosition, SelectElement,
+    SetBookMetadata, RenameElementId, GenerateUniqueElementId, RenumberNotes,
+    GetImportFormats, GetExportFormats, ImportDocument, ExportDocument, ConvertFile,
+    NormalizeDocumentStructure, MergeSections, RenameBinary, SetCoverImage, RemoveCoverImage,
+    ShowForm, ShowTable, ShowTextReport, ShowPreview
 };
+
+inline bool UsesDocumentAutomation(DISPID method)
+{
+    return (method >= OpenDocument && method <= RunDocumentScript) ||
+        (method >= ListScripts && method <= RunDocumentScriptEx) ||
+        (method >= GetDocumentStatistics && method <= RemoveCoverImage);
+}
 
 enum class SaveMode { None, Abort, Save, Discard, Prompt };
 inline constexpr HRESULT ControllerRequired = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x601);

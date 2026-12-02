@@ -78,7 +78,7 @@ CString Doc::UniqueBinaryId(const CString& preferred)
     }
 }
 
-CString Doc::BinaryInfo(const CString& id)
+CString Doc::BinaryInfo(const CString& id, bool countReferences)
 {
     FBE_BINARY_DIAG_SCOPE(Metadata);
     ReconcileBinaryStore();
@@ -112,10 +112,18 @@ CString Doc::BinaryInfo(const CString& id)
     CString dimensions = L"\"width\":null,\"height\":null";
     if (metadata->dimensionsKnown) dimensions.Format(L"\"width\":%d,\"height\":%d", metadata->width, metadata->height);
     CString json;
-    json.Format(L"{\"schemaVersion\":1,\"id\":\"%s\",\"mimeType\":\"%s\",\"size\":%llu,%s,\"referenceCount\":null}",
+    json.Format(L"{\"schemaVersion\":1,\"id\":\"%s\",\"mimeType\":\"%s\",\"size\":%llu,%s,\"referenceCount\":",
         FbeScripts::JsonEscape(id).GetString(), FbeScripts::JsonEscape(metadata->contentType).GetString(),
         static_cast<unsigned long long>(metadata->byteSize), dimensions.GetString());
-    return json;
+    CString count = L"null";
+    if (countReferences) {
+        const auto document = m_body.Document();
+        std::vector<MSHTML::IHTMLElementPtr> items;
+        const auto references = FbeScripts::Binary::FindReferences(document, id,
+            FbeScripts::Binary::Covers(document), &items);
+        if (!references.any || !items.empty()) count.Format(L"%zu", items.size());
+    }
+    return json + count + L"}";
 }
 
 void Doc::BinaryStoreNotification(const CString& action, IDispatch* dispatch)

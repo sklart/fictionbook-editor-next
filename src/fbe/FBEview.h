@@ -545,6 +545,7 @@ protected:
 	void EnsureDesignSearchSnapshot(std::uint64_t generation);
 	void AdvanceSearchDocumentGeneration(bool refreshFindResultsPane = true, bool waitForDirtyRange = false);
 	std::uint64_t SearchDocumentGeneration() const { return m_design_search.Generation(); }
+	long m_searchSnapshotMarkupVersion = -1;
 	bool HasSavedSearchScope() const { return m_design_search.HasValidScope(m_fo.scope); }
 	void RefreshSearchHighlights();
 	void ClearSearchHighlights();
@@ -889,6 +890,10 @@ public:
 	// Returns the committed replacement count; -2 means that preview was
 	// cancelled and -1 means that the native query/mapping failed.
 	int ReplaceAllSearchCore(CString* errorText=NULL);
+	CString RunScriptingSearch(const AU::Search::SearchQuery& query, const CString& replacement,
+		bool select, bool replace, bool dryRun, size_t limit, bool includeMatches);
+	int ApplySearchReplacements(DocumentSearchCoordinator& coordinator, std::uint64_t generation, size_t first,
+		size_t count, const CString& replacement, bool regex, CString* errorText);
 	// Internal runtime regression setup; refuses use outside its named test.
 	bool ConfigureReplaceAllRuntimeTest(const CString& pattern, const CString& replacement, bool regexp);
 	bool PasteCapturedTextRuntimeTest(const CString& text);

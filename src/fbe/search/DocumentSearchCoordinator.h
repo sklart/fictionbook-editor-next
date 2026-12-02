@@ -23,6 +23,8 @@ public:
 		std::wstring* errorText = NULL,
 		const AU::Search::SearchRange* scopeRange = NULL);
 	void EnsureSnapshot(MSHTML::IHTMLDocument2Ptr document, std::uint64_t documentGeneration);
+	bool CountMatches(const AU::Search::SearchQuery& query, std::size_t& count,
+		const AU::Search::SearchRange* scopeRange = nullptr) const;
 
 	const AU::Search::SearchTextSnapshot& GetSnapshot() const;
 	const AU::Search::SearchSession& GetSession() const;
@@ -104,6 +106,8 @@ private:
 		std::vector<AU::Search::SearchRange> Highlights;
 	};
 	mutable std::unordered_map<std::size_t, Preview> m_previewCache;
+	bool CollectHits(const AU::Search::SearchQuery& query, std::vector<AU::Search::SearchHit>& hits,
+		std::wstring* errorText, const AU::Search::SearchRange* scopeRange) const;
 	Preview BuildPreview(const AU::Search::SearchHit& hit) const;
 	void ClearSnapshot();
 };

@@ -15,6 +15,8 @@
 #include <vector>
 #include "binary/BinaryStore.h"
 
+namespace FbeScripts { struct BatchScriptInvocation; }
+
 namespace FB // put all FB2 related stuff into its own namespace
 {
 // an fb2 document in-memory representation
@@ -30,7 +32,7 @@ public:
   static bool SameRecoveryBinaries(const RecoveryBinarySnapshot& left, const RecoveryBinarySnapshot& right);
   FbeBinary::BinaryStore m_binaryStore;
   void ReconcileBinaryStore();
-  CString BinaryInfo(const CString& id);
+  CString BinaryInfo(const CString& id, bool countReferences = false);
   CString UniqueBinaryId(const CString& preferred);
   void BinaryStoreNotification(const CString& action, IDispatch* element);
   void TraceBinaryStore() const;
@@ -88,7 +90,7 @@ public:
   static HRESULT ValidateScriptingXml(BSTR source, bool& valid, int& line, int& column, CString& message);
   HRESULT InvokeFunc(LPCOLESTR FuncName, CComVariant *params, int count, CComVariant &vtResult, bool quiet = false);
   void	  ShowDescription(bool Show);
-  HRESULT RunScript(LPCOLESTR filePath, bool reportFailure = false);
+  HRESULT RunScript(LPCOLESTR filePath, bool reportFailure = false, FbeScripts::BatchScriptInvocation* invocation = nullptr);
   bool HasScriptSaveEncoding() const { return m_script_encoding_override; }
   VARIANT_BOOL Doc::CheckScript(LPCOLESTR filePath);
 
@@ -122,7 +124,7 @@ public:
   bool	  Save();
 
   // changes
-  bool    DocChanged();
+  bool    DocChanged(bool reconcileTemplate = true);
 
   // added by SeNS
   void	  AdvanceDocVersion (int delta) {

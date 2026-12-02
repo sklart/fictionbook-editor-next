@@ -1,5 +1,6 @@
 #pragma once
 #include <windows.h>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -57,7 +58,7 @@ public:
         try { files.push_back(file); } catch (...) { ::DeleteFileW(file.temporary.c_str()); throw; }
         return S_OK;
     }
-    HRESULT Commit(bool allowReplacement = true) {
+    HRESULT Commit(bool allowReplacement = true, const std::function<HRESULT()>& finalize = {}) {
         // Flush and validate the complete staging set before replacing anything.
         for (auto& file : files) {
             HANDLE handle = ::CreateFileW(file.temporary.c_str(), GENERIC_WRITE, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -98,6 +99,10 @@ public:
                 Rollback(); return HRESULT_FROM_WIN32(error ? error : ERROR_WRITE_FAULT);
             }
             file.applied = true;
+        }
+        if (finalize) {
+            const HRESULT finalized = finalize();
+            if (FAILED(finalized)) { Rollback(); return finalized; }
         }
         for (auto& file : files) { if (!file.backup.empty()) ::DeleteFileW(file.backup.c_str()); file.applied = false; }
         files.clear(); return S_OK;

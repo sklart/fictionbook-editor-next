@@ -853,6 +853,11 @@ HRESULT RunDocumentController(CMainFrame& frame, const CString& path)
         ~Engine() { if (script) script->Close(); }
     } engine;
     if (FAILED(hr = engine.script.CoCreateInstance(CLSID_JScript))) return hr;
+    CComQIPtr<IActiveScriptProperty> properties(engine.script);
+    if (properties) {
+        CComVariant language(static_cast<long>(SCRIPTLANGUAGEVERSION_5_8));
+        properties->SetProperty(SCRIPTPROP_INVOKEVERSIONING, nullptr, &language);
+    }
     if (FAILED(hr = engine.script->SetScriptSite(site))) return hr;
     CComQIPtr<IActiveScriptParse> parser(engine.script);
     if (!parser) return E_NOINTERFACE;

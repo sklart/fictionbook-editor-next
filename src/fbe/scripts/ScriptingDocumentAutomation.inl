@@ -1,3 +1,6 @@
+#include "ScriptBatchJson.h"
+#include "ScriptSearchOptions.h"
+
 namespace {
 bool AutomationSaveFault(const wchar_t* phase)
 {
@@ -115,7 +118,176 @@ CString AutomationFilePath(BSTR raw)
     if (full.IsEmpty() || full.GetLength() >= MAX_PATH) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
     return full;
 }
+
+CString JsonString(const CString& value)
+{
+    return CString(L"\"") + FbeScripts::JsonEscape(value) + L"\"";
 }
+
+CString AutomationViewName(EditorView view)
+{
+    return view == EditorView::Source ? L"source" :
+        (view == EditorView::Description ? L"description" : L"design");
+}
+
+void AppendJsonField(CString& json, const wchar_t* key, const CString& value)
+{
+    if (!value.IsEmpty()) json += CString(L",\"") + key + L"\":" + JsonString(value);
+}
+
+CString CatalogScriptType(const ScriptDescriptor& script)
+{
+    return FbeScripts::IsDocumentController(script.path) ? L"batch" : L"document";
+}
+
+CString ScriptListType(const std::vector<CComVariant>& args)
+{
+    if (args.empty()) return CString();
+    using FbeScripts::ExtendedDialogs::Take;
+    using FbeScripts::ExtendedDialogs::Text;
+    const auto length = ::SysStringLen(args[0].bstrVal);
+    if (!length || length > 1024) CheckError(E_INVALIDARG);
+    const std::wstring json(args[0].bstrVal, length);
+    size_t cursor = 0;
+    CString field, type;
+    if (!Take(json, cursor, L'{')) CheckError(E_INVALIDARG);
+    if (!Take(json, cursor, L'}')) {
+        if (!Text(json, cursor, field, 8) || field != L"type" || !Take(json, cursor, L':') ||
+            !Text(json, cursor, type, 8) || (type != L"batch" && type != L"document") ||
+            !Take(json, cursor, L'}')) CheckError(E_INVALIDARG);
+    }
+    FbeRuntimeLocalization::JsonSkipWhitespace(json, cursor);
+    if (cursor != json.size()) CheckError(E_INVALIDARG);
+    return type;
+}
+
+CString ScriptInfoJson(const ScriptDescriptor& script, const std::map<CString, CString>& categories)
+{
+    const auto card = ScriptCards::LoadFile(script.path);
+    CString json = CString(L"{\"id\":") + JsonString(script.uid) + L",\"name\":" + JsonString(script.name) +
+        L",\"path\":" + JsonString(FbeScripts::AbsoluteScriptPath(script.path)) + L",\"type\":" + JsonString(CatalogScriptType(script));
+    const auto category = categories.find(script.parentId);
+    if (category != categories.end()) AppendJsonField(json, L"category", category->second);
+    if (FbeScripts::IsDocumentController(script.path)) json += L",\"batchController\":true";
+    if (card.state != ScriptCards::State::Missing && card.state != ScriptCards::State::Invalid) {
+        AppendJsonField(json, L"title", card.title);
+        AppendJsonField(json, L"version", card.version);
+        AppendJsonField(json, L"description", card.description.IsEmpty() ? card.summary : card.description);
+        if (!card.authors.empty()) {
+            json += L",\"authors\":[";
+            bool first = true;
+            for (const auto& author : card.authors) {
+                if (!first) json += L',';
+                first = false;
+                json += CString(L"{\"name\":") + JsonString(author.name);
+                AppendJsonField(json, L"role", author.role);
+                json += L'}';
+            }
+            json += L']';
+        }
+    }
+    return json + L"}";
+}
+
+CString ReadScriptCatalog(const FbeScripts::MenuBuilder& menu, DISPID method, const std::vector<CComVariant>& args)
+{
+    std::map<CString, CString> categories;
+    for (const auto& item : menu.Items()) {
+        if (!item.isFolder) continue;
+        const auto parent = categories.find(item.parentId);
+        categories.emplace(item.id, parent == categories.end() ? item.name : parent->second + L" / " + item.name);
+    }
+    if (method == FbeScripts::GetScriptInfo) {
+        const CString id(args[0].bstrVal, ::SysStringLen(args[0].bstrVal));
+        if (id.IsEmpty() || !FbeScripts::ExtendedDialogs::ValidText(id, 128)) CheckError(E_INVALIDARG);
+        for (const auto& item : menu.Items())
+            if (!item.isFolder && item.uid.CompareNoCase(id) == 0)
+                return CString(L"{\"schemaVersion\":1,\"script\":") + ScriptInfoJson(item, categories) + L"}";
+        CheckError(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
+    }
+    const CString type = ScriptListType(args);
+    CString json = L"{\"schemaVersion\":1,\"scripts\":[";
+    bool first = true;
+    for (const auto& item : menu.Items()) {
+        if (item.isFolder || (!type.IsEmpty() && type != CatalogScriptType(item))) continue;
+        if (!first) json += L',';
+        first = false;
+        json += ScriptInfoJson(item, categories);
+    }
+    return json + L"]}";
+}
+
+CString DocumentLocationJson(const DocumentLocation& location)
+{
+    const wchar_t* container = location.containerKind == DocumentContainerKind::Zip ? L"zip" :
+        (location.containerKind == DocumentContainerKind::Rar ? L"rar" : L"none");
+    CString occurrence;
+    occurrence.Format(L"%u", location.entryOccurrence);
+    return CString(L",\"storagePath\":") + JsonString(location.storagePath) + L",\"container\":" + JsonString(container) +
+        L",\"entryPath\":" + JsonString(location.entryPath) + L",\"entryOccurrence\":" + occurrence;
+}
+
+CString AutomationSourcePrefix(HWND source)
+{
+    char buffer[4097] = {};
+    const auto length = ::SendMessageW(source, SCI_GETLENGTH, 0, 0);
+    const auto prefixLength = static_cast<Sci_PositionCR>((std::min)(length, static_cast<LRESULT>(sizeof(buffer) - 1)));
+    if (prefixLength <= 0) return CString();
+    Sci_TextRange range = {{0, prefixLength}, buffer};
+    ::SendMessageW(source, SCI_GETTEXTRANGE, 0, reinterpret_cast<LPARAM>(&range));
+    return CString(CA2W(buffer, CP_UTF8));
+}
+
+bool ParseScriptInvocation(const std::vector<CComVariant>& args, FbeScripts::BatchScriptInvocation& invocation)
+{
+    bool interactive = true;
+    if (args.size() == 1) return interactive;
+    const auto json = FbeScripts::BatchJson(args[1].bstrVal);
+    using FbeScripts::ExtendedDialogs::Take;
+    using FbeScripts::ExtendedDialogs::Text;
+    using FbeRuntimeLocalization::JsonSkipValue;
+    using FbeRuntimeLocalization::JsonSkipWhitespace;
+    size_t cursor = 0;
+    std::set<std::wstring> keys;
+    if (!Take(json, cursor, L'{')) CheckError(E_INVALIDARG);
+    if (!Take(json, cursor, L'}')) for (;;) {
+        CString key;
+        if (!Text(json, cursor, key, 16) || !keys.emplace(std::wstring(key)).second ||
+            !Take(json, cursor, L':')) CheckError(E_INVALIDARG);
+        JsonSkipWhitespace(json, cursor);
+        const size_t start = cursor;
+        if (!JsonSkipValue(json, cursor)) CheckError(E_INVALIDARG);
+        const auto text = json.substr(start, cursor - start);
+        if (key == L"arguments" && text.front() == L'{') invocation.arguments = text.c_str();
+        else if (key == L"interactive" && (text == L"true" || text == L"false")) interactive = text == L"true";
+        else CheckError(E_INVALIDARG);
+        if (Take(json, cursor, L'}')) break;
+        if (!Take(json, cursor, L',')) CheckError(E_INVALIDARG);
+    }
+    return interactive;
+}
+
+CString ScriptRunJson(const wchar_t* status, ULONGLONG duration, const wchar_t* changed,
+    const CString& result, HRESULT error, const CString& message)
+{
+    CString json;
+    json.Format(L"{\"schemaVersion\":1,\"status\":\"%s\",\"durationMs\":%llu,\"documentChanged\":%s,\"result\":",
+        status, duration, changed);
+    json += result;
+    json += L",\"errors\":[";
+    if (!message.IsEmpty()) {
+        CString code;
+        code.Format(L"0x%08lX", static_cast<unsigned long>(error));
+        json += CString(L"{\"hresult\":") + JsonString(code) + L",\"message\":" + JsonString(message) + L"}";
+    }
+    return json + L"]}";
+}
+}
+
+#include "ScriptBookAnalysis.inl"
+#include "ScriptBookEdits.inl"
+#include "ScriptBinaryAnalysis.inl"
+#include "ScriptConversion.inl"
 
 HRESULT CMainFrame::CheckAutomationTransition()
 {
@@ -159,7 +331,393 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
     const bool open = m_document_session.HasDocument();
     const auto* context = CurrentExecutionContext();
     const bool controller = context && m_automation_controller_token == context->token;
-    if (method == IsDocumentOpen) {
+    if (method >= RenameBinary && method <= RemoveCoverImage) {
+        if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+        if (IsSourceActive()) CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+        CheckError(CheckAutomationTransition());
+        if (method == RenameBinary) ScriptBinaries::Rename(*m_doc, args);
+        else ScriptBinaries::ChangeCover(*m_doc, method == SetCoverImage, args);
+        InvalidateUi(UiDirtyDocument | UiDirtyStatus | UiDirtyToolbar);
+        request.returnValue = true;
+    } else if (method == GetImportFormats || method == GetExportFormats) {
+        request.returnValue = ScriptConversion::Formats(method == GetImportFormats);
+    } else if (method >= ImportDocument && method <= ConvertFile) {
+        using namespace ScriptConversion;
+        const auto baseArgs = method == ConvertFile ? 2u : 1u;
+        const auto options = Parse(args.size() > baseArgs ? &args[baseArgs] : nullptr, method == ImportDocument);
+        const CString path = AutomationFilePath(args[0].bstrVal);
+        const CString extension = Extension(path);
+        const auto saveCopy = [&](const CString& destination, const CString& format) {
+            XmlScriptApiRequest save(XmlScriptApiOperation::ScriptingDocumentOperation);
+            save.scriptingMethod = 168;
+            save.arguments.emplace_back(destination.GetString());
+            const CString json = L"{\"format\":" + JsonString(format) + L",\"overwrite\":" +
+                (options.overwrite ? L"true}" : L"false}");
+            save.arguments.emplace_back(json.GetString());
+            BOOL handled = FALSE;
+            OnXmlScriptApi(AU::WM_XML_SCRIPT_API, 0, reinterpret_cast<LPARAM>(&save), handled);
+            CheckError(save.error);
+            if (!save.succeeded) CheckError(E_FAIL);
+        };
+        if (method == ExportDocument && (extension == L".fb2" || extension == L".fbd")) {
+            if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+            saveCopy(path, extension.Mid(1));
+        } else if (method == ImportDocument && (extension == L".fb2" || extension == L".fbd" ||
+            DetectDocumentContainerKind(path) != DocumentContainerKind::None)) {
+            XmlScriptApiRequest openRequest(XmlScriptApiOperation::ScriptingDocumentOperation);
+            openRequest.scriptingMethod = OpenDocument;
+            openRequest.arguments.emplace_back(path.GetString());
+            openRequest.arguments.emplace_back(options.saveMode.GetString());
+            try { DispatchAutomationRequest(openRequest); }
+            catch (...) {
+                request.line = openRequest.line; request.column = openRequest.column;
+                request.message = openRequest.message; request.fileCommitted = openRequest.fileCommitted;
+                throw;
+            }
+        } else if (method == ImportDocument) {
+            if (!controller) CheckError(ControllerRequired);
+            if (m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
+            CheckError(CheckAutomationTransition());
+            m_document_close_active = true;
+            struct Transition { bool& active; ~Transition() { active = false; } } transition{m_document_close_active};
+            Workspace work;
+            const CString converted = Convert(path, L".fb2", options, work, request.message);
+            CComPtr<IStream> input;
+            CheckError(::SHCreateStreamOnFileEx(converted, STGM_READ | STGM_SHARE_DENY_WRITE, 0, FALSE, nullptr, &input));
+            const auto doc = FB::Doc::CreateDetachedScriptingXml();
+            if (doc->load(_variant_t(static_cast<IUnknown*>(input.p))) != VARIANT_TRUE) {
+                ReadXmlDiagnostic(doc, request);
+                CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+            }
+            if (!ScriptBook::Configure(doc)) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+            CheckError(ResolveAutomationSaveMode(AutomationSaveMode({CComVariant(options.saveMode.GetString())}, 0), &request.fileCommitted));
+            SilentDocumentOperation silent;
+            FbeScriptDiagnostics::ScopedDialogSuppression quiet;
+            DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
+            const CString name = path.Left(path.GetLength() - extension.GetLength()) + L".fb2";
+            if (!lifecycle.Import(doc, name).Succeeded()) CheckError(E_FAIL);
+            PresentImportedDocument();
+        } else {
+            Workspace work;
+            CString source = path, destination;
+            if (method == ConvertFile) {
+                destination = AutomationFilePath(args[1].bstrVal);
+                CheckOutput(source, destination, options.overwrite);
+            } else {
+                if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+                destination = path;
+                CheckOutput(m_document_session.Location().storagePath, destination, options.overwrite);
+                source = work.File(L"snapshot.fb2");
+                saveCopy(source, L"fb2");
+            }
+            const CString target = Extension(destination);
+            if ((Extension(source) == L".epub" && target == L".fb3") ||
+                (Extension(source) == L".fb3" && target == L".epub"))
+                source = Convert(source, L".fb2", options, work, request.message);
+            const CString converted = Convert(source, target, options, work, request.message);
+            if (ScriptCancellationRequested()) CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+            Publish(converted, destination, options.overwrite);
+        }
+        request.valid = true;
+        request.returnValue = true;
+    } else if ((method >= SetBookMetadata && method <= RenumberNotes) || method == NormalizeDocumentStructure ||
+        method == MergeSections) {
+        if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+        using namespace ScriptBook;
+        if (method != GenerateUniqueElementId && method != NormalizeDocumentStructure && method != RenumberNotes)
+            CheckError(CheckAutomationTransition());
+        Doc snapshot;
+        if (IsSourceActive()) {
+            CString xml;
+            if (!m_xml_script_backend.GetSourceText(xml)) CheckError(E_FAIL);
+            snapshot = ParseAutomationXml(_bstr_t(xml), request);
+        } else snapshot = m_doc->CreateDOMForAnalysis();
+        if (!Configure(snapshot)) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+        const auto apply = [&](LPCWSTR label) {
+            CheckError(CheckAutomationTransition());
+            XmlScriptApiRequest edit(XmlScriptApiOperation::ScriptingDocumentOperation);
+            edit.scriptingMethod = SetXMLDocument;
+            edit.arguments.emplace_back(static_cast<IDispatch*>(snapshot.GetInterfacePtr()));
+            edit.arguments.emplace_back(label);
+            try { DispatchAutomationRequest(edit); }
+            catch (...) {
+                request.line = edit.line; request.column = edit.column; request.message = edit.message;
+                throw;
+            }
+            request.valid = true;
+        };
+        try {
+            if (method == SetBookMetadata) {
+                UpdateMetadata(snapshot, args[0].bstrVal);
+                apply(L"Book metadata");
+                request.returnValue = true;
+            } else if (method == RenameElementId || method == GenerateUniqueElementId) {
+                const CString id(args[0].bstrVal, ::SysStringLen(args[0].bstrVal));
+                if (!ExtendedDialogs::ValidText(id, 4096) || id.IsEmpty()) CheckError(E_INVALIDARG);
+                const auto index = IdIndex(snapshot);
+                if (method == GenerateUniqueElementId) request.returnValue = UniqueId(index, id);
+                else {
+                    const CString replacement(args[1].bstrVal, ::SysStringLen(args[1].bstrVal));
+                    if (!ExtendedDialogs::ValidText(replacement, 4096)) CheckError(E_INVALIDARG);
+                    RenameId(snapshot, index, id, replacement);
+                    apply(L"Rename FB2 identifier");
+                    request.returnValue = true;
+                }
+            } else if (method == MergeSections) {
+                const auto id = [&](const CComVariant& arg) {
+                    if (arg.vt == VT_BSTR) {
+                        const CString value(arg.bstrVal, ::SysStringLen(arg.bstrVal));
+                        if (!ExtendedDialogs::ValidText(value, 4096) || value.IsEmpty()) CheckError(E_INVALIDARG);
+                        return value;
+                    }
+                    if (IsSourceActive() || !arg.pdispVal) CheckError(E_INVALIDARG);
+                    const MSHTML::IHTMLElementPtr element(arg.pdispVal);
+                    if (!element || U::scmp(element->className, L"section") != 0) CheckError(E_INVALIDARG);
+                    const CString value(static_cast<LPCWSTR>(_bstr_t(element->id)));
+                    if (value.IsEmpty() || FBELinkNavigation::FindTargetElement(m_doc->m_body.Document(), value) != element)
+                        CheckError(E_INVALIDARG);
+                    return value;
+                };
+                MergeAdjacentSections(snapshot, id(args[0]), id(args[1]));
+                apply(L"Merge sections");
+                request.returnValue = true;
+            } else if (method == NormalizeDocumentStructure) {
+                bool dryRun = false, removeEmpty = true;
+                if (!args.empty()) for (const auto& option : ReadJsonObject(BatchJson(args[0].bstrVal))) {
+                    if (option.second != L"true" && option.second != L"false") CheckError(E_INVALIDARG);
+                    if (option.first == L"dryRun") dryRun = option.second == L"true";
+                    else if (option.first == L"removeEmptySections") removeEmpty = option.second == L"true";
+                    else CheckError(E_INVALIDARG);
+                }
+                const auto count = removeEmpty ? DropEmptySections(snapshot, dryRun) : 0;
+                if (count && !dryRun) apply(L"Normalize FB2 structure");
+                request.valid = true;
+                request.returnValue = CString(L"{\"schemaVersion\":1,\"dryRun\":") + (dryRun ? L"true" : L"false") +
+                    L",\"emptySections\":" + Number(count) + L"}";
+            } else {
+                std::wstring body = L"notes";
+                bool dryRun = false;
+                if (!args.empty()) for (const auto& option : ReadJsonObject(BatchJson(args[0].bstrVal))) {
+                    if (option.first == L"scope") {
+                        body = ReadJsonText(option.second).GetString();
+                        if (body != L"notes" && body != L"comments") CheckError(E_INVALIDARG);
+                    } else if (option.first == L"dryRun" && (option.second == L"true" || option.second == L"false")) {
+                        dryRun = option.second == L"true";
+                    } else CheckError(E_INVALIDARG);
+                }
+                const auto stats = Fb2Operations::RenumberBookNotes(snapshot, body);
+                if (!dryRun && stats.numbered) apply(L"Renumber notes");
+                request.valid = true;
+                CString result;
+                result.Format(L"{\"schemaVersion\":1,\"dryRun\":%s,\"scope\":\"%s\",\"original\":%zu,\"numbered\":%zu,"
+                    L"\"references\":%zu,\"repeated\":%zu,\"unreferenced\":%zu}",
+                    dryRun ? L"true" : L"false", body.c_str(), stats.original, stats.numbered, stats.references, stats.repeated, stats.unreferenced);
+                request.returnValue = result;
+            }
+        } catch (const Fb2Operations::Error& problem) {
+            request.message = problem.message.c_str();
+            CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+        }
+    } else if (method >= ScriptFindText && method <= SelectElement) {
+        if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+        if (method == GoToSourcePosition) {
+            if (!IsSourceActive()) CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+            const int line = ScriptingCoordinate(args[0]), column = ScriptingCoordinate(args[1]);
+            if (line > m_source.SendMessage(SCI_GETLINECOUNT)) CheckError(E_INVALIDARG);
+            const auto start = m_source.SendMessage(SCI_POSITIONFROMLINE, line - 1);
+            const auto end = m_source.SendMessage(SCI_GETLINEENDPOSITION, line - 1);
+            if (column - 1 > m_source.SendMessage(SCI_COUNTCHARACTERS, start, end)) CheckError(E_INVALIDARG);
+            SourceGoTo(line, column - 1);
+            request.returnValue = true;
+        } else if (method == GoToElement || method == SelectElement) {
+            if (IsSourceActive() || (method == GoToElement && m_editor_view_state.Current() != BODY))
+                CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+            const auto document = m_doc->m_body.Document();
+            if (method == GoToElement) {
+                const CString id(args[0].bstrVal, ::SysStringLen(args[0].bstrVal));
+                if (id.IsEmpty() || !ExtendedDialogs::ValidText(id, 4096)) CheckError(E_INVALIDARG);
+                const auto element = FBELinkNavigation::FindTargetElement(document, id);
+                if (!element) CheckError(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
+                m_doc->m_body.GoTo(element);
+            } else {
+                const MSHTML::IHTMLElementPtr element(args[0].pdispVal);
+                MSHTML::IHTMLDocument3Ptr html(document);
+                const MSHTML::IHTMLElementPtr root(html->getElementById(m_editor_view_state.Current() == DESC ? L"fbw_desc" : L"fbw_body"));
+                bool belongs = false;
+                for (auto current = element; current; current = current->parentElement)
+                    if (current == root) { belongs = true; break; }
+                if (!belongs) CheckError(E_INVALIDARG);
+                const auto range = MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange();
+                range->moveToElementText(element);
+                range->select();
+            }
+            request.returnValue = true;
+        } else {
+            if (m_editor_view_state.Current() != BODY) CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+            const bool replace = method == ScriptReplaceText || method == ReplaceAllText;
+            const auto options = ParseSearchOptions(args, replace);
+            const CString replacement = replace ? CString(args[1].bstrVal, ::SysStringLen(args[1].bstrVal)) : CString();
+            if (replace && !ExtendedDialogs::ValidText(replacement, 65536)) CheckError(E_INVALIDARG);
+            if (replace && !options.dryRun) CheckError(CheckAutomationTransition());
+            request.returnValue = m_doc->m_body.RunScriptingSearch(options.query, replacement,
+                method == ScriptFindText || method == ScriptReplaceText, replace, options.dryRun, options.limit,
+                method == ScriptFindText || method == FindAllText);
+        }
+    } else if (method >= ListBinaries && method <= GetCoverImage) {
+        if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+        if (IsSourceActive()) CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+        request.returnValue = ScriptBinaries::Analyze(*m_doc, method, args);
+    } else if (method == InspectDocumentFile) {
+        request.returnValue = ScriptBook::Inspect(args);
+    } else if (method >= GetDocumentStatistics && method <= GetNotes) {
+        if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+        using namespace ScriptBook;
+        CString source, output;
+        const bool issueReport = method >= FindBrokenLinks && method <= FindUnreferencedBinaries;
+        Doc snapshot;
+        if (IsSourceActive() || issueReport) {
+            if (!m_xml_script_backend.GetSourceText(source)) CheckError(E_FAIL);
+            snapshot = ParseAutomationXml(_bstr_t(source), request);
+        } else snapshot = m_doc->CreateDOMForAnalysis();
+        if (!Configure(snapshot)) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+        const Node root = snapshot->documentElement;
+        if (issueReport) {
+            output = L"\"issues\":" + Issues(Fb2Quality::Check(source), method);
+        } else if (method == GetBookMetadata) output = L"\"metadata\":" + Metadata(root);
+        else if (method == GetDocumentOutline) output = L"\"sections\":" + Outline(root, L"all");
+        else if (method == GetDocumentLinks) output = L"\"links\":" + Links(root);
+        else if (method == GetNotes) {
+            const CString scope = Scope(args.empty() ? nullptr : &args.front(), true);
+            output = L"\"notes\":" + Outline(root, scope == L"all" ? CString(L"notesAndComments") : scope);
+        } else {
+            ULONGLONG count = 0, total = 0;
+            Binaries(root, count, total, false);
+            output = L"\"statistics\":" + Statistics(root, Scope(args.empty() ? nullptr : &args.front(), false), count, total);
+        }
+        request.returnValue = CString(L"{\"schemaVersion\":1,") + output + L"}";
+    } else if (method == ListScripts || method == GetScriptInfo) {
+        request.returnValue = ReadScriptCatalog(m_scripts.Menu(), method, args);
+    } else if (method == GetDocumentInfo || method == GetDocumentLocation) {
+        const auto& location = m_document_session.Location();
+        CString json = open ? L"{\"schemaVersion\":1,\"open\":true" : L"{\"schemaVersion\":1,\"open\":false";
+        if (method == GetDocumentLocation) json += DocumentLocationJson(location);
+        else {
+            const CString path = open && m_doc->m_namevalid ? m_doc->m_filename : CString();
+            const CString name = path.IsEmpty() ? CString() :
+                CString(::PathFindFileNameW(location.IsArchive() ? location.entryPath : path));
+            const wchar_t* format = !open ? L"" : (location.documentType == FictionBookFileType::Fbd ? L"fbd" : L"fb2");
+            const CString encoding = open ? CurrentAutomationEncoding(*m_doc,
+                IsSourceActive() ? AutomationSourcePrefix(m_source) : CString()) : CString();
+            const bool canSave = open &&
+                DocumentSavePlan::Create(false, m_doc->m_namevalid, location).target != DocumentSaveTarget::SaveAs;
+            const bool modified = open && (IsSourceActive() ? m_source_view_session.IsModified() : m_doc->DocChanged(false));
+            json += CString(L",\"name\":") + JsonString(name) + L",\"path\":" + JsonString(path) +
+                L",\"format\":" + JsonString(format) + L",\"encoding\":" + JsonString(encoding) +
+                L",\"viewMode\":" + JsonString(open ? AutomationViewName(m_editor_view_state.Current()) : CString()) +
+                L",\"modified\":" + (modified ? L"true" : L"false") +
+                L",\"archive\":" + (location.IsArchive() ? L"true" : L"false") + L",\"canSaveToPath\":" + (canSave ? L"true" : L"false");
+        }
+        request.returnValue = json + L"}";
+    } else if (method == SetCurrentViewMode) {
+        if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+        const CString mode(args[0].bstrVal, ::SysStringLen(args[0].bstrVal));
+        if (!ExtendedDialogs::ValidText(mode, 16)) CheckError(E_INVALIDARG);
+        EditorView view;
+        if (mode == L"design") view = BODY;
+        else if (mode == L"description") view = DESC;
+        else if (mode == L"source") view = SOURCE;
+        else { CheckError(E_INVALIDARG); return; }
+        if (m_editor_view_state.Current() != view) {
+            CheckError(CheckAutomationTransition());
+            SilentDocumentOperation silent;
+            FbeScriptDiagnostics::ScopedDialogSuppression quiet;
+            ShowView(view);
+            if (m_editor_view_state.Current() != view) {
+                m_hasDeferredPasteView = false;
+                CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+            }
+        }
+        request.returnValue = true;
+    } else if (method >= CanUndo && method <= ScriptRedo) {
+        const bool redo = method == CanRedo || method == ScriptRedo;
+        const bool invoke = method == ScriptUndo || method == ScriptRedo;
+        bool available = false;
+        if (invoke) CheckError(CheckAutomationTransition());
+        if (open && IsSourceActive()) {
+            const bool native = m_source.SendMessage(redo ? SCI_CANREDO : SCI_CANUNDO) != 0;
+            available = native || m_xml_script_backend.CanUndoFromSource(redo);
+            if (available && invoke) {
+                if (native) m_source.SendMessage(redo ? SCI_REDO : SCI_UNDO);
+                else available = m_xml_script_backend.UndoFromSource(redo);
+            }
+        } else if (open) {
+            OLECMD command = {static_cast<ULONG>(redo ? IDM_REDO : IDM_UNDO), 0};
+            ActiveView().QueryStatus(&command, 1);
+            available = (command.cmdf & OLECMDF_ENABLED) != 0;
+            if (available && invoke) {
+                BOOL handled = FALSE;
+                CheckError(static_cast<HRESULT>(redo ? ActiveView().OnRedo(0, 0, nullptr, handled) :
+                    ActiveView().OnUndo(0, 0, nullptr, handled)));
+            }
+        }
+        request.returnValue = available;
+    } else if (method == RunDocumentScriptEx) {
+        const ULONGLONG start = ::GetTickCount64();
+        BatchScriptInvocation invocation;
+        const wchar_t* changed = L"false";
+        HRESULT error = S_OK;
+        CString message;
+        const wchar_t* status = L"ok";
+        try {
+            if (!controller && (!context || !context->batchInvocation)) CheckError(ControllerRequired);
+            if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+            if (ScriptCancellationRequested()) CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+            const bool interactive = ParseScriptInvocation(args, invocation);
+            const CString requested(args[0].bstrVal, ::SysStringLen(args[0].bstrVal));
+            CString scriptPath;
+            if (requested.FindOneOf(L"\\/:") >= 0) scriptPath = AutomationFilePath(args[0].bstrVal);
+            else {
+                if (requested.IsEmpty() || !ExtendedDialogs::ValidText(requested, 128)) CheckError(E_INVALIDARG);
+                for (const auto& script : m_scripts.Menu().Items())
+                    if (!script.isFolder && script.uid.CompareNoCase(requested) == 0) { scriptPath = script.path; break; }
+                if (scriptPath.IsEmpty()) CheckError(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+            }
+            if (scriptPath.Right(3).CompareNoCase(L".js") || IsDocumentController(scriptPath)) CheckError(E_INVALIDARG);
+            const DWORD attrs = ::GetFileAttributesW(scriptPath);
+            if (attrs == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
+            if (attrs & FILE_ATTRIBUTE_DIRECTORY) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
+            if (!interactive) {
+                status = L"needs-interaction";
+                error = E_NOTIMPL;
+                message = L"The MSHTML host cannot run an arbitrary document script with user interaction disabled.";
+            } else {
+                if (IsSourceActive() || m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
+                CheckError(CheckAutomationTransition());
+                if (ExecutionContexts().size() >= 240) CheckError(HRESULT_FROM_WIN32(ERROR_STACK_OVERFLOW));
+                CString before, after;
+                const bool beforeRead = m_xml_script_backend.GetSourceText(before);
+                const GUID identity = m_doc->ClipboardIdentity();
+                const CString encoding = m_doc->EffectiveSaveEncoding();
+                const bool dirty = DocChanged();
+                changed = L"null";
+                {
+                    FbeScriptDiagnostics::ScopedDialogSuppression quiet;
+                    error = m_doc->RunScript(scriptPath, true, &invocation);
+                }
+                if (!m_document_session.HasDocument() || !::IsEqualGUID(identity, m_doc->ClipboardIdentity()) ||
+                    encoding != m_doc->EffectiveSaveEncoding() || dirty != DocChanged()) changed = L"true";
+                else if (beforeRead && m_xml_script_backend.GetSourceText(after)) changed = before == after ? L"false" : L"true";
+                CheckError(error);
+                if (invocation.cancelled || ScriptCancellationRequested()) CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+            }
+        } catch (const _com_error& failure) {
+            error = failure.Error();
+            status = invocation.cancelled || error == E_ABORT || error == HRESULT_FROM_WIN32(ERROR_CANCELLED) ?
+                L"cancelled" : L"error";
+            message = invocation.errorMessage.IsEmpty() ? CString(failure.ErrorMessage()) : invocation.errorMessage;
+        }
+        request.returnValue = ScriptRunJson(status, ::GetTickCount64() - start, changed, invocation.result, error, message);
+    } else if (method == IsDocumentOpen) {
         request.returnValue = open;
     } else if (method == ExitApplication) {
         if (!context || m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));

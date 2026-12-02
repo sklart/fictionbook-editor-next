@@ -694,13 +694,13 @@ function SetBinaryReference(element, name, value)
  // the subsequent property assignment would be valid.
  try { element[name]=value; } catch(e) {}
 }
-function UpdateBinaryReferences(oldId, newId)
+function CollectBinaryReferenceEdits(oldId)
 {
  // document.all is the compatible MSHTML collection in the document mode used
  // by the editor. getElementsByTagName("*") reports "Operation is not
  // supported" there, which previously stopped a binary-ID rename at line 212.
  var elements=document.all;
- var selectedReferences=[];
+ var edits=[];
  for(var i=0; elements && i<elements.length; ++i)
  {
   var element=elements[i];
@@ -708,21 +708,57 @@ function UpdateBinaryReferences(oldId, newId)
   var href=element.getAttribute ? element.getAttribute("href") : null;
   if(href == null && element.href) href=element.href;
   if(IsBinaryReferenceValue(href, oldId))
-  {
-   SetBinaryReference(element, "href", "#"+newId);
-  }
+   edits.push({element:element, key:"href", value:href});
 
   var src=element.getAttribute ? element.getAttribute("src") : null;
   if(src == null && element.src) src=element.src;
   if(IsBinaryReferenceValue(src, oldId))
-  {
-   SetBinaryReference(element, "src", "fbw-internal:#"+newId);
-  }
+   edits.push({element:element, key:"src", value:src});
 
   if(String(element.tagName).toUpperCase()=="SELECT" && element.value == "#"+oldId)
-   selectedReferences.push({list:element, value:"#"+newId});
+   edits.push({element:element, key:"value", value:"#"+oldId});
+ }
+ return edits;
+}
+function ApplyBinaryReferenceEdits(edits, newId, restoring, strict)
+{
+ var selectedReferences=[];
+ for(var i=0; i<edits.length; ++i)
+ {
+  var edit=edits[i], element=edit.element, key=edit.key;
+  var value=restoring ? edit.value : (key=="src" ? "fbw-internal:#" : "#")+newId;
+  if(key=="value") selectedReferences.push({list:element, value:value});
+  else {
+   SetBinaryReference(element, key, value);
+   if(strict && !IsBinaryReferenceValue(element.getAttribute(key), newId) &&
+      !IsBinaryReferenceValue(element[key], newId)) throw new Error("Binary reference change failed.");
+  }
  }
  return selectedReferences;
+}
+function UpdateBinaryReferences(oldId, newId)
+{
+ return ApplyBinaryReferenceEdits(CollectBinaryReferenceEdits(oldId), newId, false, false);
+}
+function apiRenameBinary(binary, id, edits, restoring)
+{
+ try {
+  var input=GetBinaryInput(binary, "id");
+  input.value=id;
+  var selections=ApplyBinaryReferenceEdits(edits, id, restoring, true);
+  BinaryStoreChanged("rename", binary);
+  input.setAttribute("oldId", id);
+  RebuildImagesInfo();
+  FillLists();
+  RestoreBinaryReferenceSelects(selections);
+  for(var i=0; i<selections.length; ++i)
+   if(selections[i].list.value!=selections[i].value) return false;
+  DescriptionUpdateCover();
+  return input.value==id;
+ } catch(error) {
+  DiagError("J900", "apiRenameBinary", error);
+  return false;
+ }
 }
 function RestoreBinaryReferenceSelects(selectedReferences)
 {
@@ -833,7 +869,9 @@ function BinaryStoreChanged(action, element)
 
 function CachedBinaryInfo(id)
 {
- try { return eval("("+window.external.GetBinaryInfo(id)+")"); } catch(e) { return null; }
+ try { return eval("("+window.external._GetBinaryMetadata(id)+")"); } catch(e) {
+  try { return eval("("+window.external.GetBinaryInfo(id)+")"); } catch(ignore) { return null; }
+ }
 }
 
 function BuildBinaryControls(div, fullpath, id, type, data)
@@ -2509,9 +2547,13 @@ function apiShowDesc(state)
 	TraceScript("J859", "operation=apiShowDesc completed");
 	return true;
 }
-function apiRunCmd(path, htmlFolder, charset, reportFailure)
+var capturedScriptError = null;
+function apiRunCmd(path, htmlFolder, charset, reportFailure, captureFailure)
 {
 	var executionToken=window.external._EnterScriptContext(String(path));
+	var previousCapture = capturedScriptError;
+	var previousRun = captureFailure ? window.Run : null;
+	if (captureFailure) capturedScriptError = { message: "" };
 	try {
 
 	var messageTemplate=GetLocalizedStringOrDefault("fbe.script.run_failed", "The script\n\n{path}\n\ncould not be started because it could not be loaded successfully.\n\nThe file may no longer be at its expected path.");
@@ -2522,13 +2564,25 @@ function apiRunCmd(path, htmlFolder, charset, reportFailure)
 	};
 	window.Run=failedRun;
 	if(!LoadUserCommandScript(path, charset))
-		return;
-	if (reportFailure && window.Run === failedRun) return false;
+		return captureFailure ? window.msgText : undefined;
+	if (captureFailure && capturedScriptError.message) return capturedScriptError.message;
+	if (reportFailure && window.Run === failedRun) return captureFailure ? window.msgText : false;
 	try { Run(); }
 	finally { window.Run=failedRun; }
+	if (captureFailure && capturedScriptError.message) return capturedScriptError.message;
 	if (reportFailure) return true;
 
-	} finally { window.external._LeaveScriptContext(executionToken); }
+	} catch (error) {
+		if (!captureFailure) throw error;
+		DiagError("J900", "apiRunCmd", error);
+		return String(error && (error.description || error.message) || error);
+	} finally {
+		if (captureFailure) {
+			capturedScriptError = previousCapture;
+			window.Run = previousRun;
+		}
+		window.external._LeaveScriptContext(executionToken);
+	}
 }
 
 // Keep the host script node outside the editable history. Replacing it in
@@ -2677,7 +2731,8 @@ function errorHandler(msg,url,lno)
 	var compatMode = "";
 	try { documentMode = document.documentMode; compatMode = document.compatMode; } catch(ignore) {}
 	TraceDiagnosticEvent("J901", "operation=window.onerror; file-present=" + (fileName ? 1 : 0) + "; file-name=" + fileName + "; line=" + line + "; document-mode=" + documentMode + "; compat-mode=" + compatMode + "; trace-bridge-state=" + diagnosticTraceBridgeState);
-	if(!IsDiagnosticFaultInjectionActive()) try { MsgBox("Error at line "+lno+":\n"+msg+" "); } catch(ignore) {}
+	if(capturedScriptError) capturedScriptError.message = "Error at line " + lno + ": " + msg;
+	else if(!IsDiagnosticFaultInjectionActive()) try { MsgBox("Error at line "+lno+":\n"+msg+" "); } catch(ignore) {}
 	return true;
 }
 
@@ -3045,6 +3100,10 @@ function Clone(obj)
  obj.insertAdjacentElement("afterEnd",dClone(obj)); PutSpacers(obj.parentNode);
 
  if(obj.id=='href') FillLists(); // this is the Cover field
+}
+function apiCreateCoverRow(row)
+{
+ return dClone(row);
 }
 //-------------------
 

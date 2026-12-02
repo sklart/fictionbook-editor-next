@@ -22,6 +22,7 @@ inline DWORD Stage2Number(const CComVariant& value)
 struct ScriptProgress : ScriptResourceLifetime {
     CComPtr<IProgressDialog> dialog; CString token; DWORD maximum = 0;
     ~ScriptProgress() { if (dialog) dialog->StopProgressDialog(); }
+    bool IsCancelled() const override { return dialog && dialog->HasUserCancelled() != FALSE; }
 };
 inline std::weak_ptr<ScriptProgress>& ActiveScriptProgress()
 { static thread_local std::weak_ptr<ScriptProgress> active; return active; }
@@ -43,7 +44,11 @@ inline CComVariant ProgressOperation(HWND owner, DISPID method, const std::vecto
     auto* progress = static_cast<ScriptProgress*>(resource.get());
     if (!progress || progress->token != token) CheckError(E_INVALIDARG);
     if (method == 130) { resource.reset(); return CComVariant(true); }
-    if (method == 129) return CComVariant(progress->dialog->HasUserCancelled() != FALSE);
+    if (method == 129) {
+        const bool cancelled = progress->IsCancelled();
+        if (cancelled && contexts.back().batchInvocation) contexts.back().batchInvocation->cancelled = true;
+        return CComVariant(cancelled);
+    }
     const DWORD value = Stage2Number(args[1]); const CString message = Stage2String(args[2]);
     if (value > progress->maximum) CheckError(E_INVALIDARG);
     CheckError(progress->dialog->SetLine(1, message, FALSE, NULL));

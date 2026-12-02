@@ -83,6 +83,45 @@ bool DocumentSearchCoordinator::Rebuild(
 	EnsureSnapshot(document, documentGeneration);
 
 	std::vector<AU::Search::SearchHit> hits;
+	if (!CollectHits(query, hits, errorText, scopeRange))
+	{
+		m_session.Invalidate();
+		m_results.Invalidate();
+		m_previewCache.clear();
+		return false;
+	}
+	m_session.SetHits(hits, documentGeneration);
+	std::vector<AU::Search::SearchResult> results;
+	results.reserve(hits.size());
+	for (std::size_t index = 0; index < hits.size(); ++index)
+	{
+		AU::Search::SearchResult result = {};
+		result.Hit = hits[index];
+		// Section is optional Results-pane presentation metadata. Matching,
+		// navigation and replacement must remain independent of DOM ancestry.
+		result.Section.clear();
+		results.push_back(result);
+	}
+	m_results.SetResults(results, documentGeneration);
+	// SearchResults keeps matching/navigation data only.  Preview text is
+	// presentation work and is populated lazily by the owner-data ListView.
+	m_previewCache.clear();
+	return true;
+}
+
+bool DocumentSearchCoordinator::CountMatches(const AU::Search::SearchQuery& query, std::size_t& count,
+	const AU::Search::SearchRange* scopeRange) const
+{
+	std::vector<AU::Search::SearchHit> hits;
+	if (!CollectHits(query, hits, nullptr, scopeRange)) return false;
+	count = hits.size();
+	return true;
+}
+
+bool DocumentSearchCoordinator::CollectHits(const AU::Search::SearchQuery& query,
+	std::vector<AU::Search::SearchHit>& hits, std::wstring* errorText,
+	const AU::Search::SearchRange* scopeRange) const
+{
 	if (query.Mode == AU::Search::SearchMode::Literal)
 	{
 		hits = AU::Search::FindLiteralMatches(m_snapshot.Text, query);
@@ -103,9 +142,6 @@ bool DocumentSearchCoordinator::Rebuild(
 		CString regexError;
 		if (!AU::RegexBackend::ExecuteText(options, m_snapshot.Text, matches, regexError))
 		{
-			m_session.Invalidate();
-			m_results.Invalidate();
-			m_previewCache.clear();
 			if (errorText != NULL)
 				*errorText = static_cast<LPCWSTR>(regexError);
 			return false;
@@ -115,28 +151,10 @@ bool DocumentSearchCoordinator::Rebuild(
 
 	if (scopeRange != NULL)
 	{
-		std::vector<AU::Search::SearchHit> filtered;
-		for (std::size_t index = 0; index < hits.size(); ++index)
-			if (AU::Search::IsHitInsideRange(hits[index], *scopeRange))
-				filtered.push_back(hits[index]);
-		hits.swap(filtered);
+		hits.erase(std::remove_if(hits.begin(), hits.end(), [&](const AU::Search::SearchHit& hit) {
+			return !AU::Search::IsHitInsideRange(hit, *scopeRange);
+		}), hits.end());
 	}
-	m_session.SetHits(hits, documentGeneration);
-	std::vector<AU::Search::SearchResult> results;
-	results.reserve(hits.size());
-	for (std::size_t index = 0; index < hits.size(); ++index)
-	{
-		AU::Search::SearchResult result = {};
-		result.Hit = hits[index];
-		// Section is optional Results-pane presentation metadata. Matching,
-		// navigation and replacement must remain independent of DOM ancestry.
-		result.Section.clear();
-		results.push_back(result);
-	}
-	m_results.SetResults(results, documentGeneration);
-	// SearchResults keeps matching/navigation data only.  Preview text is
-	// presentation work and is populated lazily by the owner-data ListView.
-	m_previewCache.clear();
 	return true;
 }
 

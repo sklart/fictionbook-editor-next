@@ -133,6 +133,7 @@ struct Base64Result {
 	bool valid = true;
 	unsigned char prefix[16] = {};
 	int prefixLength = 0;
+	ULONGLONG size = 0;
 };
 
 void AppendDecodedPrefix(Base64Result& result, const int sextets[4], int padding)
@@ -197,7 +198,8 @@ Base64Result CheckBase64(const Node& binary, const std::atomic_bool* cancelReque
 						c >= L'0' && c <= L'9' ? c - L'0' + 52 : c == L'+' ? 62 : 63;
 				}
 				if (++quartet == 4) {
-				AppendDecodedPrefix(result, sextets, padding);
+					AppendDecodedPrefix(result, sextets, padding);
+					result.size += 3 - static_cast<unsigned>(padding);
 					finished = padding != 0;
 					quartet = 0;
 					padding = 0;
@@ -643,6 +645,7 @@ struct Scan {
 		for (const Link& link : links) {
 			CheckCancellation(cancelRequested);
 			const std::wstring target(link.href.GetString());
+			if (binaries.find(target) != binaries.end()) usedBinaries.insert(target);
 			if (link.note && noteIds.find(target) == noteIds.end()) {
 				const bool missing = ids.find(target) == ids.end();
 				CString message;
@@ -1239,6 +1242,13 @@ bool ProbeAnalysisCancellation(HWND parent, const CString& xml)
 {
 	Report report;
 	return !AnalyzeWithProgressImpl(parent, xml, report, true) && report.cancelled && report.issues.empty();
+}
+
+bool BinarySize(const MSXML2::IXMLDOMNodePtr& binary, ULONGLONG& size)
+{
+	const Base64Result result = CheckBase64(binary, nullptr);
+	size = result.valid ? result.size : 0;
+	return result.valid;
 }
 
 Report Check(const CString& xml, const std::atomic_bool* cancelRequested)

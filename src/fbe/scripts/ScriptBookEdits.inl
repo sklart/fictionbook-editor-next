@@ -1,0 +1,207 @@
+#include "../fb2-operations/Fb2Operations.h"
+#include "../BinaryId.h"
+
+namespace {
+namespace ScriptBook {
+Node Element(const Doc& document, LPCWSTR tag, const CString& value = CString())
+{
+    const Node node = document->createNode(_variant_t(static_cast<long>(MSXML2::NODE_ELEMENT)), tag, Ns);
+    if (!value.IsEmpty()) node->appendChild(document->createTextNode(value.GetString()));
+    return node;
+}
+
+void SetAttribute(const Node& node, LPCWSTR name, const CString& value)
+{
+    MSXML2::IXMLDOMElementPtr element(node);
+    element->setAttribute(name, _variant_t(value.GetString()));
+}
+
+void UpdateMetadata(const Doc& document, BSTR raw)
+{
+    using namespace FbeScripts;
+    struct Field { LPCWSTR name, section, tag; };
+    static constexpr Field fields[] = {
+        {L"title", L"title-info", L"book-title"}, {L"language", L"title-info", L"lang"},
+        {L"sourceLanguage", L"title-info", L"src-lang"}, {L"keywords", L"title-info", L"keywords"},
+        {L"annotation", L"title-info", L"annotation"}, {L"isbn", L"publish-info", L"isbn"},
+        {L"publisher", L"publish-info", L"publisher"}, {L"year", L"publish-info", L"year"},
+        {L"documentVersion", L"document-info", L"version"}, {L"id", L"document-info", L"id"}
+    };
+    for (const auto& entry : ReadJsonObject(BatchJson(raw))) {
+        const auto& key = entry.first;
+        const auto& value = entry.second;
+        const auto field = std::find_if(std::begin(fields), std::end(fields), [&](const Field& item) { return item.name == key; });
+        std::vector<Node> nodes;
+        if (field != std::end(fields)) {
+            if (value != L"null") {
+                const CString text = ReadJsonText(value);
+                const Node node = Element(document, field->tag, key == L"annotation" ? CString() : text);
+                if (key == L"annotation" && !text.IsEmpty()) {
+                    CString lines(text);
+                    lines.Replace(L"\r\n", L"\n");
+                    lines.Replace(L"\r", L"\n");
+                    int start = 0;
+                    while (start <= lines.GetLength()) {
+                        const int end = lines.Find(L'\n', start);
+                        const CString line = end < 0 ? lines.Mid(start) : lines.Mid(start, end - start);
+                        node->appendChild(Element(document, line.IsEmpty() ? L"empty-line" : L"p", line));
+                        if (end < 0) break;
+                        start = end + 1;
+                    }
+                }
+                if (key != L"annotation" || !text.IsEmpty()) nodes.push_back(node);
+            }
+            Fb2Operations::ReplaceBookMetadataField(document, field->section, field->tag, nodes);
+        } else if (key == L"genres") {
+            for (const auto& item : ReadJsonArray(value)) {
+                Node node;
+                if (!item.empty() && item.front() == L'"') node = Element(document, L"genre", ReadJsonText(item));
+                else {
+                    const auto genre = ReadJsonObject(item);
+                    const auto name = genre.find(L"name"), match = genre.find(L"match");
+                    if (name == genre.end() || genre.size() != 1 + static_cast<size_t>(match != genre.end()))
+                        CheckError(E_INVALIDARG);
+                    node = Element(document, L"genre", ReadJsonText(name->second));
+                    if (match != genre.end()) {
+                        const auto weight = ReadJsonText(match->second);
+                        if (!weight.IsEmpty()) SetAttribute(node, L"match", weight);
+                    }
+                }
+                nodes.push_back(node);
+            }
+            Fb2Operations::ReplaceBookMetadataField(document, L"title-info", L"genre", nodes);
+        } else if (key == L"authors") {
+            static constexpr LPCWSTR order[] = {L"first-name", L"middle-name", L"last-name", L"nickname", L"home-page", L"email", L"id"};
+            for (const auto& item : ReadJsonArray(value)) {
+                const auto author = ReadJsonObject(item);
+                const Node node = Element(document, L"author");
+                size_t used = 0;
+                for (const auto* tag : order) {
+                    const auto supplied = author.find(tag);
+                    if (supplied == author.end()) continue;
+                    ++used;
+                    if (!wcscmp(tag, L"home-page") || !wcscmp(tag, L"email")) {
+                        for (const auto& part : ReadJsonArray(supplied->second))
+                            node->appendChild(Element(document, tag, ReadJsonText(part)));
+                    } else node->appendChild(Element(document, tag, ReadJsonText(supplied->second)));
+                }
+                if (used != author.size()) CheckError(E_INVALIDARG);
+                nodes.push_back(node);
+            }
+            Fb2Operations::ReplaceBookMetadataField(document, L"title-info", L"author", nodes);
+        } else if (key == L"series") {
+            std::vector<Node> publication;
+            for (const auto& item : ReadJsonArray(value)) {
+                const auto series = ReadJsonObject(item);
+                const auto name = series.find(L"name"), number = series.find(L"number"), where = series.find(L"source");
+                if (name == series.end() || series.size() != 1 + static_cast<size_t>(number != series.end()) +
+                    static_cast<size_t>(where != series.end())) CheckError(E_INVALIDARG);
+                const CString source = where == series.end() ? CString(L"title-info") : ReadJsonText(where->second);
+                if (source != L"title-info" && source != L"publish-info") CheckError(E_INVALIDARG);
+                const Node node = Element(document, L"sequence");
+                SetAttribute(node, L"name", ReadJsonText(name->second));
+                if (number != series.end()) {
+                    const auto valueText = ReadJsonText(number->second);
+                    if (!valueText.IsEmpty()) SetAttribute(node, L"number", valueText);
+                }
+                (source == L"title-info" ? nodes : publication).push_back(node);
+            }
+            Fb2Operations::ReplaceBookMetadataField(document, L"title-info", L"sequence", nodes);
+            Fb2Operations::ReplaceBookMetadataField(document, L"publish-info", L"sequence", publication);
+        } else CheckError(E_INVALIDARG);
+    }
+}
+
+std::map<CString, std::vector<Node>> IdIndex(const Doc& document)
+{
+    std::map<CString, std::vector<Node>> index;
+    const auto ids = document->selectNodes(L"//*[@id]");
+    for (long i = 0, count = ids->length; i < count; ++i) {
+        const Node node = ids->item[i];
+        index[Attribute(node, L"id")].push_back(node);
+    }
+    return index;
+}
+
+CString UniqueId(const std::map<CString, std::vector<Node>>& index, const CString& prefix)
+{
+    const CString base = FbeBinary::NormalizeXmlId(prefix);
+    if (!index.count(base)) return base;
+    for (unsigned suffix = 2; suffix; ++suffix) {
+        const CString candidate = base + L"_" + Number(suffix);
+        if (!index.count(candidate)) return candidate;
+    }
+    CheckError(E_OUTOFMEMORY);
+    return CString();
+}
+
+void RewriteIdLinks(const Doc& document, const CString& oldId, const CString& newId)
+{
+    const auto links = document->selectNodes(L"//@l:href");
+    const CString from = L"#" + oldId;
+    const CString to = L"#" + newId;
+    for (long i = 0, count = links->length; i < count; ++i) {
+        const Node target = links->item[i];
+        if (Text(target) == from) target->nodeValue = _variant_t(to.GetString());
+    }
+}
+
+void RenameId(const Doc& document, const std::map<CString, std::vector<Node>>& index, const CString& oldId, const CString& newId)
+{
+    if (!FbeBinary::IsValidXmlId(newId)) CheckError(E_INVALIDARG);
+    const auto old = index.find(oldId);
+    if (old == index.end()) CheckError(HRESULT_FROM_WIN32(ERROR_NOT_FOUND));
+    if (old->second.size() != 1 || (oldId != newId && index.count(newId))) CheckError(E_INVALIDARG);
+    if (oldId == newId) return;
+    const Node node = old->second.front();
+    if (Kind(node) == L"binary") CheckError(E_INVALIDARG);
+    SetAttribute(node, L"id", newId);
+    RewriteIdLinks(document, oldId, newId);
+}
+
+CString MergeAdjacentSections(const Doc& document, const CString& first, const CString& second)
+{
+    const auto ids = IdIndex(document);
+    const auto from = ids.find(first), to = ids.find(second);
+    if (from == ids.end() || to == ids.end() || from->second.size() != 1 || to->second.size() != 1)
+        CheckError(E_INVALIDARG);
+    const Node a = from->second.front(), b = to->second.front();
+    if (a == b || Kind(a) != L"section" || Kind(b) != L"section" ||
+        _bstr_t(a->namespaceURI) != _bstr_t(Ns) || _bstr_t(b->namespaceURI) != _bstr_t(Ns) ||
+        a->parentNode != b->parentNode)
+        CheckError(E_INVALIDARG);
+    auto adjacent = a->nextSibling;
+    while (adjacent && adjacent->nodeType == MSXML2::NODE_TEXT) {
+        CString text = Text(adjacent);
+        text.Trim();
+        if (!text.IsEmpty()) break;
+        adjacent = adjacent->nextSibling;
+    }
+    if (adjacent != b || b->attributes->length != 1 ||
+        b->selectSingleNode(L"fb:title | fb:annotation | fb:epigraph"))
+        CheckError(E_INVALIDARG);
+    for (Node child = b->firstChild; child; child = b->firstChild) {
+        b->removeChild(child);
+        a->appendChild(child);
+    }
+    b->parentNode->removeChild(b);
+    RewriteIdLinks(document, second, first);
+    return first;
+}
+
+size_t DropEmptySections(const Doc& document, bool dryRun)
+{
+    const auto candidates = document->selectNodes(
+        L"//fb:section[not(@*) and not(*) and not(comment()) and not(processing-instruction()) and normalize-space(.)='']");
+    std::vector<Node> removable;
+    for (long i = 0, count = candidates->length; i < count; ++i) {
+        const Node node = candidates->item[i];
+        // Retain the shape of the parent if all of its sections are empty.
+        if (node->parentNode->selectSingleNode(L"fb:section[@* or * or comment() or processing-instruction() or normalize-space(.)!='']"))
+            removable.push_back(node);
+    }
+    if (!dryRun) for (const auto& node : removable) node->parentNode->removeChild(node);
+    return removable.size();
+}
+}
+}

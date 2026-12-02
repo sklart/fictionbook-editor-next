@@ -4112,6 +4112,24 @@
         "bg-BG": "Type: file loading error\\nStage: loading custom script\\n\\nFile:\\n%s\\n\\nPath:\\n%s\\n\\nOriginal message:\\n%s\\n\\nError code: 0x%08X"
       }
     },
+    "fbe.scripting.invalid_field": {
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Check the field", "ru-RU": "Проверьте поле", "uk-UA": "Перевірте поле",
+        "de-DE": "Feld prüfen", "fr-FR": "Vérifiez le champ", "es-ES": "Revise el campo",
+        "it-IT": "Controlla il campo", "pl-PL": "Sprawdź pole", "pt-PT": "Verifique o campo",
+        "nl-NL": "Controleer het veld", "cs-CZ": "Zkontrolujte pole", "bg-BG": "Проверете полето"
+      }
+    },
+    "fbe.scripting.preview.title": {
+      "component": "fbe.core",
+      "translations": {
+        "en-US": "Preview changes", "ru-RU": "Просмотр изменений", "uk-UA": "Перегляд змін",
+        "de-DE": "Änderungsvorschau", "fr-FR": "Aperçu des modifications", "es-ES": "Vista previa de los cambios",
+        "it-IT": "Anteprima delle modifiche", "pl-PL": "Podgląd zmian", "pt-PT": "Pré-visualizar alterações",
+        "nl-NL": "Voorbeeld van wijzigingen", "cs-CZ": "Náhled změn", "bg-BG": "Преглед на промените"
+      }
+    },
     "fbe.script.copy_details": {
       "resourceId": "IDS_SCRIPT_COPY_DETAILS",
       "component": "fbe.core",

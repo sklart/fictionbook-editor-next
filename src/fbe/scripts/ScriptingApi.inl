@@ -5,9 +5,71 @@
 #include "ScriptingBinary.inl"
 #include "ScriptingStage3C.inl"
 #include "ScriptingStage3D.inl"
+#include "ScriptingFileOperations.inl"
+#include "ScriptBatchJson.h"
+#include "ScriptReportDialogs.inl"
+#include "ScriptFormDialog.inl"
+
+namespace FbeScripts::ReportDialogs {
+inline HRESULT Invoke(HWND owner, DISPID method, WORD flags, DISPPARAMS* parameters,
+    VARIANT* result, UINT* argumentError)
+{
+    if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
+    if (parameters && parameters->cNamedArgs) return DISP_E_NONAMEDARGS;
+    const UINT count = parameters ? parameters->cArgs : 0;
+    const UINT required = method == ShowForm || method == ShowTable ? 1u : 2u;
+    if (count < required || count > required + static_cast<UINT>(method == ShowPreview)) return DISP_E_BADPARAMCOUNT;
+    if (!parameters->rgvarg) return E_POINTER;
+    if (!::IsWindow(owner)) return E_UNEXPECTED;
+    CComVariant args[3];
+    for (UINT i = 0; i < count; ++i) {
+        CheckError(::VariantCopyInd(&args[i], &parameters->rgvarg[count - i - 1]));
+        if (i == required && (args[i].vt == VT_EMPTY ||
+            (args[i].vt == VT_ERROR && args[i].scode == DISP_E_PARAMNOTFOUND))) continue;
+        if (args[i].vt != VT_BSTR) {
+            if (argumentError) *argumentError = count - i - 1;
+            return DISP_E_TYPEMISMATCH;
+        }
+    }
+    CString json;
+    if (method == ShowForm) {
+        const auto form = ParseForm(args[0].bstrVal);
+        json = FormDialog(form).Show(owner);
+    } else if (method == ShowTable) {
+        const auto table = ParseTable(args[0].bstrVal);
+        json = ReportDialog(&table, table.title, CString()).Show(owner);
+    } else {
+        const auto text = [](BSTR raw, int limit) {
+            CString value(raw, ::SysStringLen(raw));
+            if (!ExtendedDialogs::ValidText(value, limit)) CheckError(E_INVALIDARG);
+            return value;
+        };
+        CString title, body;
+        if (method == ShowTextReport) {
+            title = text(args[0].bstrVal, 512);
+            body = text(args[1].bstrVal, 512 * 1024);
+        } else {
+            title = FbeLoadRuntimeStringByKey(L"fbe.scripting.preview.title", L"Preview changes");
+            if (args[2].vt == VT_BSTR) for (const auto& member : ReadJsonObject(BatchJson(args[2].bstrVal))) {
+                if (member.first != L"title") CheckError(E_INVALIDARG);
+                title = ReadJsonText(member.second);
+                if (!ExtendedDialogs::ValidText(title, 512)) CheckError(E_INVALIDARG);
+            }
+            body = Diff(text(args[0].bstrVal, 256 * 1024), text(args[1].bstrVal, 256 * 1024));
+        }
+        json = ReportDialog(nullptr, title, body).Show(owner);
+    }
+    CComVariant value(json);
+    return result ? value.Detach(result) : S_OK;
+}
+}
 HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISPPARAMS* parameters,
     VARIANT* result, UINT* argumentError)
 {
+    if (dispid >= FbeScripts::ShowForm && dispid <= FbeScripts::ShowPreview)
+        return FbeScripts::ReportDialogs::Invoke(m_xmlScriptHost, dispid, flags, parameters, result, argumentError);
+    if (dispid >= FbeScripts::ListFiles && dispid <= FbeScripts::AreSameDirectory)
+        return FbeScripts::FileOperations::Invoke(dispid, flags, parameters, result, argumentError);
     if (dispid == 1002 || dispid == 1003) {
         if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
         if (!parameters || parameters->cArgs != 2 || parameters->cNamedArgs) return DISP_E_BADPARAMCOUNT;
@@ -23,7 +85,7 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
         if (FAILED(request.error)) return request.error;
         return result ? request.returnValue.Detach(result) : S_OK;
     }
-    if (dispid >= FbeScripts::OpenDocument && dispid <= FbeScripts::RunDocumentScript)
+    if (FbeScripts::UsesDocumentAutomation(dispid))
         return InvokeDocumentAutomation(dispid, flags, parameters, result, argumentError);
     if (dispid >= 164 && dispid <= 168) return FbeScripts::InvokeStage3D(m_xmlScriptHost, dispid, flags, parameters, result, argumentError);
     if (dispid >= 153 && dispid <= 163) return FbeScripts::InvokeStage3C(m_xmlScriptHost, dispid, flags, parameters, result, argumentError);
@@ -34,7 +96,8 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
     if (parameters && parameters->cNamedArgs) return DISP_E_NONAMEDARGS;
     const UINT count = parameters ? parameters->cArgs : 0;
     const UINT expected = dispid == 111 || dispid == 112 ? 2 :
-        (dispid == 101 || dispid == 113 || (dispid >= 115 && dispid <= 118) || dispid == 1000 || dispid == 1001 ? 1 : 0);
+        (dispid == 101 || dispid == 113 || (dispid >= 115 && dispid <= 118) ||
+            dispid == FbeScripts::SetScriptResult || dispid == 1000 || dispid == 1001 ? 1 : 0);
     if (count != expected) return DISP_E_BADPARAMCOUNT;
     if (count && (!parameters || !parameters->rgvarg)) return E_POINTER;
     if (dispid >= 111 && dispid <= 114) {
@@ -72,7 +135,7 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
             SUCCEEDED(GetIDsOfNames(IID_NULL, &name, 1, LOCALE_USER_DEFAULT, &id));
         value = exists; break;
     }
-    case 102: value = L"{\"schemaVersion\":1,\"apiVersion\":\"1.6.0\",\"capabilities\":{\"scriptContext\":true,\"environment\":true,\"scriptSettings\":true,\"fileDialogs\":true,\"inputBoxEx\":true,\"selection\":true,\"documentUpdate\":true,\"progress\":true,\"textFiles\":true,\"paths\":true,\"documentValidation\":true,\"logging\":true,\"scriptingErrors\":true,\"binaryReadExport\":true,\"binaryObjects\":true,\"extendedDialogs\":true,\"clipboardText\":true,\"clipboardHtml\":true,\"statusStack\":true,\"documentSave\":true,\"documentCopies\":true,\"documentSerialization\":true,\"documentLifecycle\":true,\"documentXml\":true,\"documentEncoding\":true,\"documentController\":true}}"; break;
+    case 102: value = L"{\"schemaVersion\":1,\"apiVersion\":\"1.6.0\",\"capabilities\":{\"scriptContext\":true,\"environment\":true,\"scriptSettings\":true,\"fileDialogs\":true,\"inputBoxEx\":true,\"selection\":true,\"documentUpdate\":true,\"progress\":true,\"textFiles\":true,\"paths\":true,\"documentValidation\":true,\"logging\":true,\"scriptingErrors\":true,\"binaryReadExport\":true,\"binaryObjects\":true,\"extendedDialogs\":true,\"clipboardText\":true,\"clipboardHtml\":true,\"statusStack\":true,\"documentSave\":true,\"documentCopies\":true,\"documentSerialization\":true,\"documentLifecycle\":true,\"documentXml\":true,\"documentEncoding\":true,\"documentController\":true,\"fileOperations\":true,\"scriptCatalog\":true,\"batchScriptContext\":true,\"editorControl\":true,\"bookAnalysis\":true,\"binaryAnalysis\":true,\"textSearch\":true,\"editorNavigation\":true,\"bookMetadataEdit\":true,\"structureEdit\":true,\"conversion\":true,\"binaryManagement\":true,\"scriptFormsAndReports\":true}}"; break;
     case 103: value = context ? context->path : CString(); break;
     case 104:
         if (context) { const int slash = context->path.ReverseFind(L'\\'); if (slash >= 0) text = context->path.Left(slash + 1); }
@@ -89,12 +152,23 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
         if (dispid == 109) value = request.viewMode; else value = request.documentModified;
         break;
     }
+    case FbeScripts::IsBatchMode: value = context && context->batchMode; break;
+    case FbeScripts::GetScriptArguments:
+        value = context && context->batchInvocation ? context->batchInvocation->arguments : CString(L"{}");
+        break;
+    case FbeScripts::SetScriptResult: {
+        const auto json = FbeScripts::BatchJson(argument.bstrVal);
+        if (!context || !context->batchInvocation) { value = false; break; }
+        context->batchInvocation->result = json.c_str();
+        value = true;
+        break;
+    }
     case 1000: {
         const CString path = FbeScripts::AbsoluteScriptPath(CString(argument.bstrVal, ::SysStringLen(argument.bstrVal)));
         if (path.IsEmpty() || FbeScripts::ExecutionContexts().size() >= 256) return E_INVALIDARG;
         XmlScriptApiRequest request(XmlScriptApiOperation::GetScriptingEnvironment); request.scriptPath = path;
         if (!SendXmlScriptRequest(m_xmlScriptHost, request)) return E_UNEXPECTED;
-        value = FbeScripts::PushExecutionContext(path, request.scriptUid); break;
+        value = FbeScripts::PushExecutionContext(path, request.scriptUid, true); break;
     }
     case 1001: if (!FbeScripts::PopExecutionContext(argument.lVal)) return E_INVALIDARG; break;
     default: return DISP_E_MEMBERNOTFOUND;

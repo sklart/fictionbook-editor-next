@@ -83,6 +83,50 @@ if (IsFbeTestScenario(L"document-automation-runtime")) {
                     if (!button) ::Sleep(20);
                 }
             });
+        } else if (leaf == L"api-dialogs.batch.js") {
+            const DWORD editorThread = ::GetCurrentThreadId();
+            driver = std::thread([&stopDriver, editorThread]() {
+                for (int step = 0; step < 5 && !stopDriver;) {
+                    HWND window = nullptr;
+                    const wchar_t* names[] = {L"Scripting form probe", L"Scripting form cancel", L"Scripting table probe",
+                        L"Scripting report probe", L"Scripting preview probe"};
+                    struct Probe { LPCWSTR caption; HWND& window; } probe{names[step], window};
+                    ::EnumThreadWindows(editorThread, [](HWND candidate, LPARAM data) -> BOOL {
+                        const auto& probe = *reinterpret_cast<const Probe*>(data);
+                        if (!::IsWindowVisible(candidate)) return TRUE;
+                        wchar_t type[16] = {};
+                        if (!::GetClassNameW(candidate, type, _countof(type)) || wcscmp(type, L"#32770") != 0) return TRUE;
+                        wchar_t title[100] = {};
+                        DWORD_PTR length = 0;
+                        if (!::SendMessageTimeoutW(candidate, WM_GETTEXT, _countof(title), reinterpret_cast<LPARAM>(title),
+                            SMTO_ABORTIFHUNG | SMTO_BLOCK, 200, &length) || wcscmp(title, probe.caption) != 0) return TRUE;
+                        probe.window = candidate;
+                        return FALSE;
+                    }, reinterpret_cast<LPARAM>(&probe));
+                    if (!window) { ::Sleep(20); continue; }
+                    if (step == 0) {
+                        const HWND number = ::GetDlgItem(window, 6010);
+                        if (!number) break;
+                        ::SendMessageW(number, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"99"));
+                        ::SendMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
+                        if (!::IsWindow(window)) break;
+                        ::SendMessageW(number, WM_SETTEXT, 0, reinterpret_cast<LPARAM>(L"7"));
+                    } else if (step == 2) {
+                        const HWND list = ::GetDlgItem(window, IDC_ARCHIVE_ENTRY_LIST);
+                        NMLISTVIEW sort = {};
+                        sort.hdr.hwndFrom = list;
+                        sort.hdr.idFrom = IDC_ARCHIVE_ENTRY_LIST;
+                        sort.hdr.code = LVN_COLUMNCLICK;
+                        ::SendMessageW(window, WM_NOTIFY, IDC_ARCHIVE_ENTRY_LIST, reinterpret_cast<LPARAM>(&sort));
+                        LVITEM state = {};
+                        state.state = state.stateMask = LVIS_SELECTED;
+                        ::SendMessageW(list, LVM_SETITEMSTATE, 0, reinterpret_cast<LPARAM>(&state));
+                    }
+                    const WORD command = step == 1 ? IDCANCEL : IDOK;
+                    ::PostMessageW(window, WM_COMMAND, MAKEWPARAM(command, BN_CLICKED), 0);
+                    ++step;
+                }
+            });
         }
         for (const auto& script : m_scripts.Menu().Items()) {
             if (!script.isFolder && script.commandId > 0 && script.path.CompareNoCase(filename) == 0) {

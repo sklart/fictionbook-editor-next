@@ -7,11 +7,18 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     const UINT count = parameters ? parameters->cArgs : 0;
     UINT required = 0, optional = 0;
     switch (method) {
-    case OpenDocument: case SetXML: case SetXMLDocument: case SaveDocumentAs:
+    case OpenDocument: case SetXML: case SetXMLDocument: case SaveDocumentAs: case RunDocumentScriptEx: case InspectDocumentFile:
+    case ScriptFindText: case FindAllText: case CountMatches: case ImportDocument: case ExportDocument:
         required = optional = 1; break;
+    case ScriptReplaceText: case ReplaceAllText: case ConvertFile: required = 2; optional = 1; break;
+    case GoToSourcePosition: case RenameElementId: case MergeSections: case RenameBinary: required = 2; break;
     case CloseCurrentDocument: case NewDocument: case ExitApplication:
+    case ListScripts: case GetDocumentStatistics: case GetNotes: case ListBinaries: case RenumberNotes:
+    case NormalizeDocumentStructure: case RemoveCoverImage:
         optional = 1; break;
     case ValidateXML: case ValidateXMLDocument: case SetDocumentEncoding: case RunDocumentScript:
+    case GetScriptInfo: case SetCurrentViewMode: case GetBinaryReferences: case GetBinaryHash:
+    case GoToElement: case SelectElement: case SetBookMetadata: case GenerateUniqueElementId: case SetCoverImage:
         required = 1; break;
     }
     if (count < required || count > required + optional) return DISP_E_BADPARAMCOUNT;
@@ -29,8 +36,10 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
         }
         VARTYPE type = VT_BSTR;
         if (index == 1 && method == SaveDocumentAs) type = VT_BOOL;
-        if (index == 0 && (method == SetXMLDocument || method == ValidateXMLDocument)) type = VT_DISPATCH;
-        if (argument.vt != type) {
+        if (index == 0 && (method == SetXMLDocument || method == ValidateXMLDocument || method == SelectElement)) type = VT_DISPATCH;
+        if (method == GoToSourcePosition) type = VT_I4;
+        if (argument.vt != type && !(method == GoToSourcePosition && (argument.vt == VT_I2 || argument.vt == VT_R8)) &&
+            !(method == MergeSections && argument.vt == VT_DISPATCH)) {
             if (argumentError) *argumentError = count - 1 - index;
             return DISP_E_TYPEMISMATCH;
         }
@@ -42,7 +51,9 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     }
     if (!SendXmlScriptRequest(m_xmlScriptHost, request)) request.error = E_UNEXPECTED;
     if (SUCCEEDED(request.error) && !request.succeeded) request.error = E_FAIL;
-    if ((method >= GetXML && method <= ValidateDocument) || method == OpenDocument) {
+    if ((method >= GetXML && method <= ValidateDocument) || method == OpenDocument ||
+        method == SetBookMetadata || method == RenameElementId || method == RenumberNotes ||
+        (method >= ImportDocument && method <= ConvertFile) || method == NormalizeDocumentStructure || method == MergeSections) {
         m_lastSourceDiagnostic.valid = request.valid || (method == OpenDocument && request.succeeded);
         m_lastSourceDiagnostic.message = request.message;
         m_lastSourceDiagnostic.line = request.line;
@@ -50,7 +61,11 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     }
     if (FAILED(request.error)) {
         RecordApiFailure(ScriptingMethods[method - 100], request.error);
-        if (method == GetXML || method == GetXMLDocument || method == GetDocumentEncoding) {
+        if (method == GetXML || method == GetXMLDocument || method == GetDocumentEncoding ||
+            method == ListScripts || method == GetScriptInfo || method == GetDocumentInfo || method == GetDocumentLocation ||
+            method == RunDocumentScriptEx || (method >= GetDocumentStatistics && method <= CountMatches) ||
+            method == GenerateUniqueElementId || method == RenumberNotes || method == NormalizeDocumentStructure ||
+            method == GetImportFormats || method == GetExportFormats) {
             request.returnValue.Clear();
             request.returnValue.vt = VT_NULL;
         } else request.returnValue = false;

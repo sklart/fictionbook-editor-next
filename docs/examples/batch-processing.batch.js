@@ -2,8 +2,6 @@
 // Пример перемещает успешно обработанные исходники. Сначала используйте копии.
 function Run() {
     var api = window.external;
-    var fso = new ActiveXObject("Scripting.FileSystemObject");
-    var shell = new ActiveXObject("WScript.Shell");
     var root = "D:\\Пакетная обработка";
     var input = api.CombinePath(root, "Исходники");
     var output = api.CombinePath(root, "Готовое");
@@ -21,18 +19,6 @@ function Run() {
         }
     }
 
-    function sha256(path) {
-        var executable = shell.ExpandEnvironmentStrings("%SystemRoot%") + "\\System32\\certutil.exe";
-        var process = shell.Exec('"' + executable + '" -hashfile "' + path + '" SHA256');
-        var result = process.StdOut.ReadAll().split(/\r?\n/);
-        if (process.ExitCode !== 0) throw new Error("Сбой SHA-256: " + path);
-        for (var j = 0; j < result.length; ++j) {
-            var hex = result[j].replace(/\s/g, "");
-            if (/^[0-9a-f]{64}$/i.test(hex)) return hex.toLowerCase();
-        }
-        throw new Error("В выводе certutil нет SHA-256: " + path);
-    }
-
     function exists(path) {
         return api.FileExists(path) || api.DirectoryExists(path);
     }
@@ -43,14 +29,10 @@ function Run() {
         }
         if (!api.DirectoryExists(output)) check(api.CreateDirectory(output), "Каталог результата");
         if (!api.DirectoryExists(archive)) check(api.CreateDirectory(archive), "Каталог исходников после обработки");
-        for (var entries = new Enumerator(fso.GetFolder(input).Files); !entries.atEnd(); entries.moveNext()) {
-            var file = entries.item();
-            if (/\.fb2$/i.test(file.Name)) files.push(String(file.Name));
-        }
-        files.sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()) || a.localeCompare(b); });
+        files = JSON.parse(api.ListFiles(input, '{"filter":"*.fb2"}')).entries;
         for (var i = 0; i < files.length; ++i) {
-            var name = files[i];
-            var source = api.CombinePath(input, name);
+            var name = files[i].name;
+            var source = files[i].path;
             var destination = api.CombinePath(output, name.replace(/\.fb2$/i, "_DONE.fb2"));
             var moved = api.CombinePath(archive, name);
             var written = false, opened = false, movedByThisRun = false;
@@ -61,7 +43,7 @@ function Run() {
                     lines.push("Пропуск\t" + name + "\tФайл назначения уже существует");
                     continue;
                 }
-                var before = sha256(source);
+                var before = api.GetFileHash(source);
                 check(api.OpenDocument(source), "Открытие");
                 opened = true;
                 if (userScripts.length) {
@@ -79,15 +61,15 @@ function Run() {
                 check(api.ValidateDocument(), "Валидация FB2");
                 check(api.SaveDocumentCopy(destination, false), "Сохранение копии");
                 written = true;
-                if (!api.FileExists(destination) || fso.GetFile(destination).Size <= 0) {
+                if (JSON.parse(api.GetFileInfo(destination)).file.size <= 0) {
                     throw new Error("Выходной файл отсутствует или пуст.");
                 }
                 check(api.CloseCurrentDocument("discard"), "Закрытие");
                 opened = false;
-                if (sha256(source) !== before) throw new Error("Исходник изменился до перемещения.");
-                fso.MoveFile(source, moved);
+                if (api.GetFileHash(source) !== before) throw new Error("Исходник изменился до перемещения.");
+                check(api.MoveFile(source, moved), "Перемещение");
                 movedByThisRun = true;
-                var after = sha256(moved);
+                var after = api.GetFileHash(moved);
                 if (after !== before) throw new Error("SHA-256 после перемещения отличается.");
                 ++completed;
                 lines.push("Успех\t" + name + "\tSHA-256 " + after);
@@ -98,7 +80,7 @@ function Run() {
                     detail += " | Сбой закрытия: " + api.GetLastScriptingError();
                 }
                 if (movedByThisRun) {
-                    try { fso.MoveFile(moved, source); }
+                    try { check(api.MoveFile(moved, source), "Возврат исходника"); }
                     catch (rollback) { detail += " | Сбой возврата исходника: " + rollback.message; }
                 }
                 lines.push((written ? "Копия сохранена, обработка не завершена" : "Ошибка") +
