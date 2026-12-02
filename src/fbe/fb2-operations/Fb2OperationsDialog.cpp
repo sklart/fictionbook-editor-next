@@ -3,6 +3,7 @@
 #include "Fb2Operations.h"
 #include "Fb2OperationOutput.h"
 #include "../ArchiveEntryPicker.h"
+#include "../extras/SHA256.h"
 #include "BackupFileCommit.h"
 #include "RuntimeLocalization.h"
 #include "ThemeManager.h"
@@ -5177,6 +5178,10 @@ void Dialog::ConfirmSplitLinkChange()
     std::vector<std::pair<size_t, Output>> skipped;
     for (const auto& entry : entries) details += entry + L"\r\n";
     if (!removing) {
+        if (outputs.empty()) {
+            Notify(Tr(L"destination_path", L"The destination path is invalid or too long."));
+            return;
+        }
         for (size_t i = 0; i < outputs.size(); ++i) {
             auto& output = outputs[i];
             const auto retained = std::any_of(adjustedLinks.parts.begin(), adjustedLinks.parts.end(), [&](const auto& part) {
@@ -5184,6 +5189,7 @@ void Dialog::ConfirmSplitLinkChange()
             });
             if (retained) continue;
             details += Leaf(output.path) + L"\r\n";
+            output.path = Leaf(output.path);
             skipped.emplace_back(i, std::move(output));
         }
     }
@@ -5487,16 +5493,30 @@ std::wstring Dialog::MakeReport() const
         inputNotes += book.noteCount;
         inputImages += book.imageCount;
     }
+    const auto fullPath = [](const std::wstring& path) {
+        if (path.empty()) return std::wstring{};
+        try { return AbsolutePath(path); }
+        catch (const Error&) { return std::wstring{}; }
+    };
+    std::set<std::wstring, FileNameLess> publishedPaths;
+    for (const auto& file : summary.files) {
+        auto path = fullPath(file);
+        if (!path.empty()) publishedPaths.insert(std::move(path));
+    }
+    const auto wasPublished = [&](const Output& output) {
+        return publishedPaths.count(fullPath(output.path)) != 0;
+    };
+    const auto created = static_cast<size_t>(std::count_if(reportOutputs.begin(), reportOutputs.end(), wasPublished));
     const size_t planned = reportOutputs.size();
-    const auto outcome = summary.files.size() == planned && !cancelled && summary.error.empty() ?
-        Tr(L"report_success", L"Successful") : !summary.files.empty() ? Tr(L"report_partial", L"Partially completed") :
+    const auto outcome = created == planned && !cancelled && summary.error.empty() ?
+        Tr(L"report_success", L"Successful") : created ? Tr(L"report_partial", L"Partially completed") :
         cancelled ? Tr(L"report_cancelled", L"Cancelled") : Tr(L"error", L"Error");
     std::wstring result = (split ? Tr(L"split_window", L"Split FB2") : Tr(L"merge_window", L"Merge FB2")) + L"\r\n";
     result += Tr(L"report_started", L"Started (local time)") + L": " + reportStarted + L"\r\n";
     result += Tr(L"report_outcome", L"Outcome") + L": " + outcome + L"\r\n";
     result += line(Tr(L"source_count", L"Source books"), sources.size());
     result += line(Tr(L"report_analyzed_sources", L"Analyzed source books"), analyzedBooks);
-    result += line(Tr(L"result_count", L"Created files"), summary.files.size());
+    result += line(Tr(L"result_count", L"Created files"), created);
     const auto profileName = selectedProfile.empty() ? Tr(L"profile_standard_name", L"Standard") : selectedProfile;
     CString profileLabel;
     profileLabel.Format(Tr(L"profile_selected", L"Profile: %s").c_str(), profileName.c_str());
@@ -5535,24 +5555,30 @@ std::wstring Dialog::MakeReport() const
             for (const auto section : output.splitSelection.sections)
                 result += L"    • " + books.front().outline[section].title + L"\r\n";
     };
-    for (size_t i = 0; i < planned; ++i) {
-        const auto status = i < summary.files.size() ? Tr(L"report_created", L"Created") :
-            i == failedOutput ? Tr(L"error", L"Error") + L" · " + Tr(L"report_not_created", L"Not created") :
+    const auto destination = Text(Destination);
+    const size_t originalPlanSize = planned + excludedOutputs.size();
+    size_t workIndex = 0, skipIndex = 0;
+    for (size_t ordinal = 0; ordinal < originalPlanSize; ++ordinal) {
+        if (skipIndex < excludedOutputs.size() && (excludedOutputs[skipIndex].first <= ordinal || workIndex == planned)) {
+            auto skipped = excludedOutputs[skipIndex++].second;
+            skipped.path = Join(destination, skipped.path);
+            if (auto path = fullPath(skipped.path); !path.empty()) skipped.path = std::move(path);
+            describe(ordinal, skipped, Tr(L"report_skipped", L"Skipped"),
+                Tr(L"split_links_exclude", L"Exclude parts with conflicting links"));
+            continue;
+        }
+        const auto& output = reportOutputs[workIndex];
+        const bool failed = workIndex == failedOutput;
+        const auto status = wasPublished(output) ? Tr(L"report_created", L"Created") :
+            failed ? Tr(L"error", L"Error") + L" · " + Tr(L"report_not_created", L"Not created") :
                 Tr(L"report_not_created", L"Not created");
-        describe(i, reportOutputs[i], status, i == failedOutput ? summary.error : std::wstring{});
+        describe(ordinal, output, status, failed ? summary.error : std::wstring{});
+        ++workIndex;
     }
-    for (const auto& [ordinal, excluded] : excludedOutputs) {
-        auto output = excluded;
-        if (Parent(output.path).empty()) output.path = Join(Text(Destination), output.path);
-        try { output.path = AbsolutePath(output.path); }
-        catch (const Error&) {}
-        describe(ordinal, output, Tr(L"report_skipped", L"Skipped"),
-            Tr(L"split_links_exclude", L"Exclude parts with conflicting links"));
-    }
-    result += L"\r\n" + line(Tr(L"planned_count", L"Planned files"), planned);
+    result += L"\r\n" + line(Tr(L"planned_count", L"Planned files"), originalPlanSize);
     result += line(Tr(L"report_validated_files", L"Validated files in the plan"), summary.prepared);
     if (summary.prepared) result += stats(summary.preparedSections, summary.preparedNotes, summary.preparedImages);
-    result += line(Tr(L"report_files_not_published", L"Files not published"), planned - (std::min)(planned, summary.files.size()));
+    result += line(Tr(L"report_files_not_published", L"Files not published"), originalPlanSize - created);
     if (!summary.files.empty()) result += stats(summary.sections, summary.notes, summary.images);
     result += line(Tr(L"auxiliary_body_count", L"Additional bodies"), summary.auxiliaryBodies);
     result += line(Tr(L"renamed", L"Renamed IDs"), summary.renamed);
@@ -5897,7 +5923,7 @@ void Dialog::RevealPublishedResult()
 
 bool Dialog::ViewDiagnosticText(const std::wstring& details, const std::wstring& caption, const std::wstring& question) const
 {
-    if (sourceListProbe || details.empty()) return false;
+    if (details.empty()) return false;
     struct Content { const std::wstring& text; const std::wstring& caption; const std::wstring& question; };
 #pragma pack(push, 2)
     struct TemplateData {
@@ -6666,6 +6692,67 @@ bool Dialog::TestBatch(HWND owner, const std::wstring& folder, const std::wstrin
     return passed;
 }
 
+// Use the real modal window so both accepting and denying exercise the dialog command.
+bool AnswerProbeDialog(HWND owner, int answer, const std::function<void()>& command)
+{
+    struct Response {
+        HWND owner;
+        int button;
+        ULONGLONG deadline;
+        bool answered = false;
+    };
+    constexpr LPCWSTR property = L"FBE.Fb2Operations.TestModalResponse";
+    struct Driver {
+        static void CALLBACK Tick(HWND owner, UINT, UINT_PTR, DWORD)
+        {
+            auto* response = reinterpret_cast<Response*>(::GetPropW(owner, L"FBE.Fb2Operations.TestModalResponse"));
+            if (!response || response->answered) return;
+            ::EnumThreadWindows(::GetCurrentThreadId(), &FindDialog, reinterpret_cast<LPARAM>(response));
+        }
+        static BOOL CALLBACK FindDialog(HWND dialog, LPARAM parameter)
+        {
+            auto& response = *reinterpret_cast<Response*>(parameter);
+            if (::GetWindow(dialog, GW_OWNER) != response.owner || !::IsWindowVisible(dialog)) return TRUE;
+            if (const auto button = ::GetDlgItem(dialog, response.button)) {
+                response.answered = ::PostMessageW(dialog, WM_COMMAND, MAKEWPARAM(response.button, BN_CLICKED),
+                    reinterpret_cast<LPARAM>(button)) != FALSE;
+                return FALSE;
+            }
+            if (::GetTickCount64() >= response.deadline) ::PostMessageW(dialog, WM_CLOSE, 0, 0);
+            return TRUE;
+        }
+    };
+    constexpr UINT_PTR timer = 0xFB56;
+    Response response{owner, answer, ::GetTickCount64() + 2000};
+    if (!::SetPropW(owner, property, reinterpret_cast<HANDLE>(&response))) return false;
+    struct TimerScope {
+        HWND owner;
+        LPCWSTR property;
+        UINT_PTR timer;
+        ~TimerScope() {
+            if (timer) ::KillTimer(owner, timer);
+            ::RemovePropW(owner, property);
+        }
+    } scope{owner, property, ::SetTimer(owner, timer, 20, &Driver::Tick)};
+    if (!scope.timer) return false;
+    ::ShowWindow(owner, SW_SHOWNOACTIVATE);
+    command();
+    return response.answered;
+}
+
+CString ProbeFileSha256(const std::wstring& path)
+{
+    CAtlFile file;
+    CheckError(file.Create(path.c_str(), GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING));
+    ULONGLONG size = 0;
+    CheckError(file.GetSize(size));
+    if (!size || size > INT_MAX) return {};
+    std::vector<BYTE> bytes(static_cast<size_t>(size));
+    DWORD read = 0;
+    CheckError(file.Read(bytes.data(), static_cast<DWORD>(size), read));
+    return read == size ? FCCrypt::Get_SHA256(bytes.data(), static_cast<int>(size)) : CString{};
+}
+
 void SaveProbeReport(LPCWSTR name, const std::wstring& report)
 {
     wchar_t directory[MAX_PATH]{};
@@ -7105,7 +7192,7 @@ bool Dialog::TestFolder(HWND owner, const std::wstring& root, const std::wstring
             !(SourceGuard({first, {}}).revision == firstRevision && SourceGuard({second, {}}).revision == secondRevision)) return;
 
         const std::wstring xml(static_cast<LPCWSTR>(_bstr_t(Load({valid, {}})->xml)));
-        const auto writeNotes = [&](const std::wstring& path, LPCWSTR marker) {
+        const auto writeNotes = [&](const std::wstring& path, LPCWSTR marker, LPCWSTR title, LPCWSTR language) {
             auto fixture = xml;
             const auto body = fixture.find(L"</body>");
             const auto paragraph = fixture.find(L"<p>Original source file.</p>");
@@ -7114,29 +7201,74 @@ bool Dialog::TestFolder(HWND owner, const std::wstring& root, const std::wstring
             fixture.replace(paragraph, std::wstring_view(L"<p>Original source file.</p>").size(),
                 std::wstring(L"<p>Note <a type='note' xmlns:ln='http://www.w3.org/1999/xlink' ln:href='#n_2'>") +
                 marker + L"</a>.</p>");
+            const auto titleAt = fixture.find(L"<book-title>Fixture</book-title>");
+            const auto languageAt = fixture.find(L"<lang>en</lang>");
+            if (titleAt == std::wstring::npos || languageAt == std::wstring::npos) return false;
+            fixture.replace(languageAt, std::wstring_view(L"<lang>en</lang>").size(), std::wstring(L"<lang>") + language + L"</lang>");
+            fixture.replace(titleAt, std::wstring_view(L"<book-title>Fixture</book-title>").size(),
+                std::wstring(L"<book-title>") + title + L"</book-title>");
             WriteText(path, fixture, false);
             return true;
         };
         const auto firstNote = Join(root, L"Notes-one.fb2"), secondNote = Join(root, L"Notes-two.fb2");
         const auto failedPath = Join(root, L"Notes-collection.fb2");
-        if (!writeNotes(firstNote, L"[2]") || !writeNotes(secondNote, L"editorial note")) return;
+        if (!writeNotes(firstNote, L"[2]", L"First source", L"en") ||
+            !writeNotes(secondNote, L"editorial note", L"Second source", L"de")) return;
+        const auto firstHash = ProbeFileSha256(firstNote), secondHash = ProbeFileSha256(secondNote);
+        if (firstHash.IsEmpty() || secondHash.IsEmpty()) return;
         probe.sources = {{firstNote, {}}, {secondNote, {}}};
         probe.ResetAnalysis(0);
         probe.StartAnalysis();
         if (!settle() || !probe.CanMerge()) return;
+        probe.SelectBook(1);
+        probe.UpdateButtons();
+        probe.OnCommand(UseMetadata);
+        if (probe.metadata != 1) return;
+        probe.Text(ResultTitle, L"Retry collection");
         probe.Text(Destination, failedPath);
         ::CheckDlgButton(probe.window, RenumberNotes, BST_CHECKED);
         probe.OnCommand(RunButton);
         if (!settle() || !probe.noteRetryAvailable || !probe.published.empty() ||
             probe.report.find(L"#fb2_2_n_2") == std::wstring::npos ||
             probe.report.find(Tr(L"report_error_source", L"Source of the error") + L": " + secondNote) == std::wstring::npos ||
-            probe.report.find(failedPath) == std::wstring::npos ||
+            probe.report.find(L"1. Retry collection — " + Tr(L"error", L"Error") + L" · " +
+                Tr(L"report_not_created", L"Not created") + L"\r\n    " + failedPath) == std::wstring::npos ||
             ::GetFileAttributesW(failedPath.c_str()) != INVALID_FILE_ATTRIBUTES ||
             !(::GetWindowLongPtrW(probe.ControlWindow(SaveResultReport), GWL_STYLE) & WS_VISIBLE) ||
             !(::GetWindowLongPtrW(probe.ControlWindow(ShowDiagnostics), GWL_STYLE) & WS_VISIBLE) ||
             (::GetWindowLongPtrW(probe.ControlWindow(OpenResultBook), GWL_STYLE) & WS_VISIBLE)) return;
         SaveProbeReport(L"merge-note-error.txt", probe.report);
-        passed = !capture || capture(probe.window, L"merge-error");
+        if (capture && !capture(probe.window, L"merge-error")) return;
+
+        const auto retry = [&] {
+            ::SendMessageW(probe.window, WM_COMMAND, MAKEWPARAM(RetryNotes, BN_CLICKED),
+                reinterpret_cast<LPARAM>(probe.ControlWindow(RetryNotes)));
+        };
+        const auto failureReport = probe.report;
+        if (!AnswerProbeDialog(probe.window, IDNO, retry) || probe.job != Job::None ||
+            !probe.noteRetryAvailable || ::IsDlgButtonChecked(probe.window, RenumberNotes) != BST_CHECKED ||
+            probe.report != failureReport || !probe.published.empty() ||
+            ::GetFileAttributesW(failedPath.c_str()) != INVALID_FILE_ATTRIBUTES) return;
+        if (!AnswerProbeDialog(probe.window, IDYES, retry) || !settle() ||
+            probe.published != std::vector<std::wstring>{failedPath} || probe.Text(Destination) != failedPath ||
+            probe.noteRetryAvailable || ::IsDlgButtonChecked(probe.window, RenumberNotes) != BST_UNCHECKED ||
+            probe.metadata != 1 || probe.report.find(Tr(L"report_success", L"Successful")) == std::wstring::npos) return;
+
+        const auto retryBook = Load({failedPath, {}});
+        Validate(retryBook, schemaPath);
+        warnings.clear();
+        ValidateSemantics(retryBook, {}, warnings);
+        retryBook->setProperty(L"SelectionNamespaces",
+            L"xmlns:f='http://www.gribuser.ru/xml/fictionbook/2.0' xmlns:l='http://www.w3.org/1999/xlink'");
+        const auto has = [&](LPCWSTR xpath) { return retryBook->selectNodes(xpath)->length == 1; };
+        if (!has(L"/f:FictionBook/f:description/f:title-info[f:book-title='Retry collection'][f:lang='de']") ||
+            !has(L"/f:FictionBook/f:body[1]/f:section[1][f:title='First source']//f:a[@l:href='#n_2'][.='[2]']") ||
+            !has(L"/f:FictionBook/f:body[1]/f:section[2][f:title='Second source']//f:a[@l:href='#fb2_2_n_2'][.='editorial note']") ||
+            !has(L"/f:FictionBook/f:body[@name='notes']/f:section[@id='n_2'][f:title='2']") ||
+            !has(L"/f:FictionBook/f:body[@name='notes']/f:section[@id='fb2_2_n_2'][f:title='2']") ||
+            ProbeFileSha256(firstNote) != firstHash || ProbeFileSha256(secondNote) != secondHash) return;
+        SaveProbeReport(L"merge-note-retry-success.txt", probe.report);
+        passed = !capture || capture(probe.window, L"merge-retry-complete");
     };
     dialog.Show(owner);
     if (!dialog.probeError.empty()) throw Error{L"Folder merge runtime probe: " + dialog.probeError};
@@ -7353,8 +7485,22 @@ bool Dialog::TestSplitSelection(HWND owner, const std::wstring& sourceXml, const
             probe.SplitDiagnostics().find(probe.adjustedLinks.excluded.front()) == std::wstring::npos ||
             probe.Text(Preview).find(probe.adjustedLinks.excluded.front()) != std::wstring::npos ||
             ::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
-        probe.OnCommand(LinkConfirm);
-        if (probe.adjustedLinks.excluded.size() != 1 || probe.Plan().size() != 2) return;
+        const auto confirmLinks = [&] { probe.OnCommand(LinkConfirm); };
+        if (!AnswerProbeDialog(probe.window, IDCANCEL, confirmLinks) ||
+            probe.adjustedLinks.excluded.size() != 1 || probe.Plan().size() != 2) return;
+        if (!AnswerProbeDialog(probe.window, IDYES, confirmLinks) ||
+            probe.excludedOutputs.size() != 1 || probe.excludedOutputs.front().first != 1 || probe.Plan().size() != 1) return;
+        const auto exclusionFolder = Join(testSettings, L"exclusion");
+        std::filesystem::create_directory(exclusionFolder);
+        probe.Text(Destination, exclusionFolder);
+        probe.OnCommand(RunButton);
+        if (!wait() || probe.published.size() != 1 || probe.report.find(Tr(L"report_success", L"Successful")) == std::wstring::npos ||
+            probe.report.find(L"1. " + probe.reportOutputs.front().splitSelection.title + L" — " + Tr(L"report_created", L"Created")) == std::wstring::npos ||
+            probe.report.find(L"2. " + byDepth.back().splitSelection.title + L" — " + Tr(L"report_skipped", L"Skipped")) == std::wstring::npos ||
+            probe.report.find(Join(exclusionFolder, Leaf(byDepth.back().path))) == std::wstring::npos ||
+            probe.report.find(Tr(L"split_links_exclude", L"Exclude parts with conflicting links"), probe.report.find(L"2. ")) == std::wstring::npos) return;
+        SaveProbeReport(L"split-exclusion.txt", probe.report);
+        probe.splitGroups.clear();
         probe.SelectSplitLinkPolicy(ProfileLinks::Strict);
 
         choose(SplitModeField, static_cast<WPARAM>(SplitPickMode::Manual));
@@ -7404,9 +7550,9 @@ bool Dialog::TestSplitSelection(HWND owner, const std::wstring& sourceXml, const
         if (!wait() || probe.adjustedLinks.removals.size() != 1 ||
             !probe.Plan()[1].splitSelection.unlink.empty() ||
             ::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
-        probe.OnCommand(LinkConfirm);
-        if (probe.adjustedLinks.removals.size() != 1 || !probe.Plan()[1].splitSelection.unlink.empty()) return;
-        probe.AcceptUnlinks();
+        if (!AnswerProbeDialog(probe.window, IDCANCEL, confirmLinks) ||
+            probe.adjustedLinks.removals.size() != 1 || !probe.Plan()[1].splitSelection.unlink.empty()) return;
+        if (!AnswerProbeDialog(probe.window, IDYES, confirmLinks)) return;
         if (probe.Plan()[1].splitSelection.unlink.size() != 1) return;
         probe.OnCommand(CheckParts);
         if (!wait() || probe.checkedParts.size() != 2 || !probe.checkedParts[1].error.empty() ||
@@ -7500,41 +7646,52 @@ bool Dialog::TestSplitSelection(HWND owner, const std::wstring& sourceXml, const
             probe.report.find(probe.published[1]) == std::wstring::npos) return;
         SaveProbeReport(L"split-success.txt", probe.report);
 
-        // Drive the normal completion UI after cancellation between two publication steps.
+        // Only the second active output was published. An exclusion occupied the middle slot.
         const auto original = Join(testSettings, L"snapshot-original.fb2");
-        const auto firstOutput = Join(testSettings, L"partial-first.fb2");
+        const auto actualOutput = Join(testSettings, L"partial-second.fb2");
         const auto pendingOutput = Join(testSettings, L"pending-test.fb2");
         WriteText(original, sourceXml, false);
         probe.sources.front().path = original;
         probe.sources.front().unsavedSnapshot = true;
-        probe.reportOutputs[0].path = firstOutput;
-        probe.reportOutputs[1].path = pendingOutput;
-        probe.progressNames = {Leaf(firstOutput), Leaf(pendingOutput)};
+        probe.reportOutputs[0].path = pendingOutput;
+        probe.reportOutputs[1].path = actualOutput;
+        auto skipped = probe.reportOutputs.front();
+        skipped.path = L"skipped-middle.fb2";
+        skipped.splitSelection.title = L"Skipped middle";
+        probe.excludedOutputs = {{1, std::move(skipped)}};
+        probe.progressNames = {Leaf(pendingOutput), Leaf(actualOutput)};
         probe.StartJob(Job::Export, [&](const Cancel& cancel) {
-            auto part = Split(probe.sources.front(), probe.reportOutputs.front().splitSelection, cancel);
-            WriteOutput(part, firstOutput, probe.sources, schemaPath, false, cancel);
+            auto part = Split(probe.sources.front(), probe.reportOutputs.back().splitSelection, cancel);
+            WriteOutput(part, actualOutput, probe.sources, schemaPath, false, cancel);
             probe.summary.prepared = 1;
             probe.summary.preparedSections = part.sectionCount;
             probe.summary.preparedNotes = part.noteCount;
             probe.summary.preparedImages = part.imageCount;
-            probe.summary.Saved(part, firstOutput);
+            probe.summary.Saved(part, Join(testSettings, L".\\PARTIAL-SECOND.FB2"));
             probe.cancelled = true;
         });
         if (!wait()) return;
-        const auto firstFile = probe.report.find(firstOutput);
-        const auto secondFile = probe.report.find(pendingOutput);
-        passed = probe.published.size() == 1 && firstFile < secondFile &&
+        const auto row = [&](LPCWSTR prefix, const std::wstring& title, const std::wstring& status, const std::wstring& path) {
+            return probe.report.find(std::wstring(prefix) + title + L" — " + status + L"\r\n    " + path + L"\r\n");
+        };
+        const auto pendingRow = row(L"1. ", probe.reportOutputs.front().splitSelection.title,
+            Tr(L"report_not_created", L"Not created"), pendingOutput);
+        const auto skippedRow = row(L"2. ", L"Skipped middle", Tr(L"report_skipped", L"Skipped"),
+            Join(testSettings, L"skipped-middle.fb2"));
+        const auto createdRow = row(L"3. ", probe.reportOutputs.back().splitSelection.title,
+            Tr(L"report_created", L"Created"), actualOutput);
+        passed = probe.ExistingResults().size() == 1 && pendingRow < skippedRow && skippedRow < createdRow &&
             probe.report.find(original) != std::wstring::npos &&
             probe.report.find(Tr(L"snapshot_unsaved", L"Unsaved editor snapshot")) != std::wstring::npos &&
             probe.report.find(Tr(L"report_partial", L"Partially completed")) != std::wstring::npos &&
-            probe.report.find(Tr(L"report_not_created", L"Not created")) < secondFile &&
-            secondFile < probe.report.find(Tr(L"cancelled", L"Operation cancelled.")) &&
+            createdRow < probe.report.find(Tr(L"cancelled", L"Operation cancelled.")) &&
             (::GetWindowLongPtrW(probe.ControlWindow(OpenResultBook), GWL_STYLE) & WS_VISIBLE) &&
             (::GetWindowLongPtrW(probe.ControlWindow(SaveResultReport), GWL_STYLE) & WS_VISIBLE);
         if (!passed) return;
         SaveProbeReport(L"split-partial-cancelled.txt", probe.report);
-        probe.reportOutputs.erase(probe.reportOutputs.begin());
-        probe.progressNames.erase(probe.progressNames.begin());
+        probe.excludedOutputs.clear();
+        probe.reportOutputs.pop_back();
+        probe.progressNames.pop_back();
         probe.StartJob(Job::Export, [&](const Cancel&) { probe.cancelled = true; });
         if (!wait()) { passed = false; return; }
         passed = probe.published.empty() && probe.report.find(Tr(L"report_cancelled", L"Cancelled")) != std::wstring::npos &&
