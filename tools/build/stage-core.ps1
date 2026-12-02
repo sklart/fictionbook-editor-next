@@ -51,6 +51,8 @@ foreach ($relativePath in @($layout.core.remove)) {
     if ($relativePath -like '*/*') { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction SilentlyContinue }
     else { Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue }
 }
+& python (Join-Path $repoRoot 'tools\docs\generate_scripting_api.py') --output-dir (Join-Path $stage 'Help')
+if ($LASTEXITCODE -ne 0) { throw 'Не удалось сформировать справочник API скриптов для пакета.' }
 & (Join-Path $repoRoot 'tools\localization\export-runtime-lang.ps1') -RepositoryRoot $repoRoot -OutputDirectory (Join-Path $stage 'Lang') -Clean
 & (Join-Path $PSScriptRoot 'verify-package-stage.ps1') -Kind Core -StageDirectory $stage
 Write-Host "Core stage prepared: $stage"

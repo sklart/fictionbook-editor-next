@@ -35,4 +35,8 @@ if ($Kind -eq 'Portable') {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $name) -PathType Leaf)) { throw "Portable stage misses Core file: $name" }
     }
 }
+if ($Kind -in @('Core', 'Portable')) {
+    & python (Join-Path $repoRoot 'tools\docs\generate_scripting_api.py') --check --output-dir (Join-Path $stage 'Help')
+    if ($LASTEXITCODE -ne 0) { throw "Справочник API скриптов отсутствует или устарел в $Kind." }
+}
 Write-Host "$Kind stage verification passed: $stage"

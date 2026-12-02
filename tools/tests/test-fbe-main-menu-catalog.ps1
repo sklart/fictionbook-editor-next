@@ -113,6 +113,14 @@ foreach ($requiredKey in @(
 $resourceText = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\FBE.rc')
 $resourceIds = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\resource.h')
 $frameSource = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\mainfrm.cpp')
+if ($resourceText -notmatch 'POPUP "&Help"\s+BEGIN\s+MENUITEM "[^"]+",\s*ID_APP_ABOUT\s+MENUITEM "[^"]+",\s*ID_HELP_SCRIPTING_API') {
+    throw 'Первыми пунктами меню «Справка» должны быть «О программе» и справочник API.'
+}
+$helpEntry = $catalog.strings.'fbe.menu.idr_mainframe.help.scripting_api'
+if ($helpEntry.targetId -ne 'ID_HELP_SCRIPTING_API' -or
+    $frameSource -notmatch '\{ ID_HELP_SCRIPTING_API, L"fbe.menu.idr_mainframe.help.scripting_api" \}') {
+    throw 'Пункт справочника API должен иметь привязку к каталогу главного меню.'
+}
 foreach($placeholder in @(
     @{ Key = 'fbe.menu.idr_mainframe.plugins.none.import'; Id = 'ID_FILE_IMPORT_PLACEHOLDER' },
     @{ Key = 'fbe.menu.idr_mainframe.plugins.none.export'; Id = 'ID_FILE_EXPORT_PLACEHOLDER' }

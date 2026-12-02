@@ -118,7 +118,8 @@ def check_examples(root: Path, document: str, methods: dict[str, int]) -> list[s
             errors.append(f'{name}: missing or unordered handbook fields')
         if not re.search(r'DISPID \*\*' + str(number) + r'\*\*', body):
             errors.append(f'{name}: wrong or absent DISPID')
-        version = ('исходный интерфейс' if number < 100 else 'API ' +
+        version = ('классический FBE' if number <= 25 else
+                   'FBE Next, типизированный COM-интерфейс' if number < 100 else 'API ' +
                    next(v for upper, v in ((118, '1.0.0'), (142, '1.1.0'), (146, '1.2.0'),
                                            (152, '1.3.0'), (163, '1.4.0'), (168, '1.5.0')) if number <= upper))
         if f'DISPID **{number}** · {version}.' not in body:

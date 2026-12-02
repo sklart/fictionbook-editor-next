@@ -1,22 +1,42 @@
 [CmdletBinding()]
-param([string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'), [int]$TimeoutSeconds = 60)
+param(
+    [string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'),
+    [int]$TimeoutSeconds = 60,
+    [switch]$ScriptingApi,
+    [string]$Locale = 'en-US'
+)
 $ErrorActionPreference = 'Stop'
 $FbeExe = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($FbeExe)
 if(-not (Test-Path -LiteralPath $FbeExe)) { throw "FBE not found: $FbeExe" }
-$root = Join-Path ([IO.Path]::GetTempPath()) ('fbe-regex-help-launcher-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $root | Out-Null
+. (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+$isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'html-help' -AbandonedRuntimeSweepDone
+$root = $isolation.Root
+$passed = $false
 try {
-    $fixture = Join-Path $root 'help.fb2'; $report = Join-Path $root 'report.txt'
-    '<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>Help</book-title><lang>en</lang></title-info><document-info><id>regex-help-launcher</id><version>1.0</version></document-info></description><body><section><p>Help launcher smoke.</p></section></body></FictionBook>' | Set-Content -LiteralPath $fixture -Encoding utf8
-    $oldMode,$oldScenario = $env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO
+    New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.DataPath 'EmptyScripts') | Out-Null
+    $fixture = Join-Path $PSScriptRoot 'fb2-validate-valid-smoke.fb2'
+    $report = Join-Path $root 'report.txt'
+    $oldMode,$oldScenario,$oldLocale = $env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO,$env:FBE_NEXT_UI_LOCALE
     try {
-        $env:FBE_NEXT_TEST_MODE='1'; $env:FBE_NEXT_TEST_SCENARIO='regex-help-launcher-runtime'
-        $process = Start-Process -FilePath $FbeExe -ArgumentList '--portable','-b',("`"$report`""),("`"$fixture`"") -PassThru
-        if(-not $process.WaitForExit($TimeoutSeconds * 1000)) { Stop-Process -Id $process.Id -Force; throw 'Regex Help launcher runtime timed out.' }
-        if($process.ExitCode -ne 0) { throw "Regex Help launcher exit code $($process.ExitCode): $(Get-Content $report -Raw)" }
-    } finally { $env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO=$oldMode,$oldScenario }
+        $env:FBE_NEXT_TEST_MODE='1'
+        $env:FBE_NEXT_TEST_SCENARIO=if($ScriptingApi) { 'scripting-api-help-runtime' } else { 'regex-help-launcher-runtime' }
+        if($ScriptingApi) { $env:FBE_NEXT_UI_LOCALE=$Locale }
+        $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList '--portable','-b',("`"$report`""),("`"$fixture`"") -WindowStyle Hidden -PassThru
+        if(-not $process.WaitForExit($TimeoutSeconds * 1000) -and -not $process.HasExited) {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+            throw "HTML Help launcher runtime timed out after $TimeoutSeconds seconds."
+        }
+        if($process.ExitCode -ne 0) {
+            $details = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw }
+            throw "HTML Help launcher exit code $($process.ExitCode): $details"
+        }
+    } finally { $env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO,$env:FBE_NEXT_UI_LOCALE=$oldMode,$oldScenario,$oldLocale }
     $rows=@{}; Get-Content -LiteralPath $report | ForEach-Object { $pair=$_ -split '=',2; if($pair.Count -eq 2){$rows[$pair[0]]=$pair[1]} }
-    foreach($key in 'ru_design','ru_source','other_locale','fallback','unicode','missing','portable_layout','installed_layout') { if($rows[$key] -ne '1') { throw "Regex Help launcher failed: $key=$($rows[$key]); report=$(Get-Content $report -Raw)" } }
-    if($rows.result -ne 'pass') { throw "Regex Help launcher result: $(Get-Content $report -Raw)" }
-    Write-Host 'Regex Help HTML launcher runtime passed.'
-} finally { Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue }
+    $expected=if($ScriptingApi) { 'api_menu_command','api_fallback','api_missing','help_menu_order' }
+        else { 'ru_design','ru_source','other_locale','fallback','unicode','missing','portable_layout','installed_layout' }
+    foreach($key in $expected) { if($rows[$key] -ne '1') { throw "HTML Help launcher failed: $key=$($rows[$key]); report=$(Get-Content $report -Raw)" } }
+    if($rows.result -ne 'pass') { throw "HTML Help launcher result: $(Get-Content $report -Raw)" }
+    $passed = $true
+    if($ScriptingApi) { Write-Host "Scripting API Help menu launcher passed ($Locale)." }
+    else { Write-Host 'Regex Help HTML launcher runtime passed.' }
+} finally { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed }

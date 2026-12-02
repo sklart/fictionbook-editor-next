@@ -77,6 +77,7 @@ if ((Get-Item -LiteralPath (Join-Path $ArtifactsDirectory $expected[0])).Length 
 Add-Type -AssemblyName System.IO.Compression
 $portableZip = Join-Path $ArtifactsDirectory "FictionBookEditorNext-$assetVersion-$architecture-portable.zip"
 $symbolsZip = Join-Path $ArtifactsDirectory "FictionBookEditorNext-$assetVersion-$architecture-symbols.zip"
+$setupExe = Join-Path $ArtifactsDirectory $expected[0]
 $archive = [IO.Compression.ZipFile]::OpenRead($portableZip)
 try {
     $entries = @($archive.Entries | ForEach-Object { $_.FullName.Replace('/', '\').TrimEnd('\') })
@@ -96,6 +97,28 @@ try {
     foreach ($name in @('Scintilla.dll', 'Lexilla.dll', 'ExportDOCXBatch.exe', 'ExportEPUBBatch.exe', 'ImportEPUBBatch.exe', 'ImportFB3Batch.exe', 'ExportFB3Batch.exe', 'portable.ini')) {
         if ($entries -notcontains $name) { throw "Portable archive is missing release component: $name" }
     }
+
+    $helpFiles = @($manifest.core.required | Where-Object { $_ -like 'Help\*scripting-api.*' -or $_ -eq 'Help\regex-help.css' })
+    $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+    if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
+    if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to verify the installer help files.' }
+    $extractPath = Join-Path ([IO.Path]::GetTempPath()) ('fbe-setup-help-' + [guid]::NewGuid().ToString('N'))
+    $extracted = New-Item -ItemType Directory -Path $extractPath
+    try {
+        & $sevenZip x $setupExe "-o$($extracted.FullName)" @helpFiles -y | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "Could not extract installer help files: $setupExe" }
+        foreach ($name in $helpFiles) {
+            $installedFile = Join-Path $extracted.FullName $name
+            if (-not (Test-Path -LiteralPath $installedFile -PathType Leaf)) { throw "Installer is missing help file: $name" }
+            $entry = $archive.GetEntry($name.Replace('\', '/'))
+            if (-not $entry) { throw "Portable archive is missing help file: $name" }
+            $stream = $entry.Open()
+            try { $zipHash = (Get-FileHash -InputStream $stream).Hash }
+            finally { $stream.Dispose() }
+            if ($zipHash -ne (Get-FileHash -LiteralPath $installedFile).Hash) { throw "Help differs between the installer and portable archive: $name" }
+        }
+    }
+    finally { $extracted.Delete($true) }
 }
 finally { $archive.Dispose() }
 $symbolArchive = [IO.Compression.ZipFile]::OpenRead($symbolsZip)

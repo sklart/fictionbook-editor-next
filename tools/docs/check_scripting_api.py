@@ -91,6 +91,8 @@ def check(idl: str, helper: str, documentation: str, implementation: str) -> dic
         'status': 'FAIL' if any(problems.values()) else 'PASS',
         'api_version': version[1], 'method_count': len(methods),
         'legacy_count': sum(i < 100 for i in methods.values()),
+        'classic_count': sum(i <= 25 for i in methods.values()),
+        'next_com_count': sum(25 < i < 100 for i in methods.values()),
         'extension_count': sum(i >= 100 for i in methods.values()),
         **problems,
         'scope': 'Static names, counts, version, capabilities and navigation; no runtime/ABI/example execution.',

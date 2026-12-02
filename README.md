@@ -4,7 +4,7 @@
 
 **Актуальный стабильный выпуск: [3.0.12](https://github.com/sklart/fictionbook-editor-next/releases/tag/v3.0.12) (28 ноября 2026 года).**
 
-[**Скачать**](https://github.com/sklart/fictionbook-editor-next/releases/latest) · [Что нового в 3.0.12](https://github.com/sklart/fictionbook-editor-next/releases/tag/v3.0.12) · [Все выпуски](https://github.com/sklart/fictionbook-editor-next/releases) · [Сообщить об ошибке](https://github.com/sklart/fictionbook-editor-next/issues) · [Документация](docs/README.md)
+[**Скачать**](https://github.com/sklart/fictionbook-editor-next/releases/latest) · [Что нового в 3.0.12](https://github.com/sklart/fictionbook-editor-next/releases/tag/v3.0.12) · [Все выпуски](https://github.com/sklart/fictionbook-editor-next/releases) · [Сообщить об ошибке](https://github.com/sklart/fictionbook-editor-next/issues) · [Документация](docs/README.md) · [**Справочник API пользовательских скриптов**](docs/scripting-api.md)
 
 <img src="https://github.com/user-attachments/assets/90e20705-7b6f-4a3e-a2d3-6b9f91ddf94d" alt="Светлая и тёмная темы FictionBook Editor Next" width="1000">
 
@@ -495,7 +495,7 @@ FBE Next — продолжение, а не переписывание ориг
 
 ## Сборка из исходников
 
-Для сборки требуются Windows, **Visual Studio 2022** с компонентами разработки на C++ (v143, VC Tools 14.44), Windows SDK и **PowerShell 7**. Для сборки установщика нужен NSIS. Windows 7 — целевая среда запуска готового приложения, а не среда разработки.
+Для сборки требуются Windows, **Visual Studio 2022** с компонентами разработки на C++ (v143, VC Tools 14.44), Windows SDK, **PowerShell 7** и **Python 3.10+** (команда `python`). Для сборки установщика нужен NSIS, для проверки его содержимого — 7-Zip. Готовое приложение поддерживает запуск на Windows 7.
 
 ```powershell
 git clone --recurse-submodules https://github.com/sklart/fictionbook-editor-next.git

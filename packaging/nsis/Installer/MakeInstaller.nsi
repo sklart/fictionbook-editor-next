@@ -1730,7 +1730,8 @@ Section !$(Scripts) Scripts_id
 	SetOutPath "$INSTDIR\HTML"
 	File /r ${INPUTDIR}\HTML\*.*
         SetOutPath "$INSTDIR\Help"
-	File /r ${INPUTDIR}\Help\*.*
+        SetOverwrite on
+	File /r "${INPUTDIR}\Help\*.*"
 	SetOutPath "$INSTDIR\Utilities"
 	File /r ${INPUTDIR}\Utilities\*.*
 	SetOutPath "$INSTDIR\Themes"

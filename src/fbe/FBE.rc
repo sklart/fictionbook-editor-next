@@ -1106,6 +1106,7 @@ BEGIN
     POPUP "&Help"
     BEGIN
         MENUITEM "&About FBE...",               ID_APP_ABOUT
+        MENUITEM "User Script &API Reference",  ID_HELP_SCRIPTING_API
         MENUITEM "FBE Next &diagnostics...",        ID_TOOLS_DIAGNOSTIC_TRACE
         POPUP "Diagnostic tools"
         BEGIN

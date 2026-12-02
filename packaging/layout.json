@@ -3,6 +3,7 @@
   "core": {
     "copy": [
       { "sourceRoot": "runtime", "source": "", "destination": "", "contents": true, "kind": "maintainedResource", "required": true },
+      { "sourceRoot": "repository", "source": "docs/scripting-api.md", "destination": "Help/scripting-api.md", "kind": "maintainedResource", "required": true },
       { "sourceRoot": "runtime", "source": "Resources/Words.xml", "destination": "Resources/Words.xml", "kind": "maintainedResource", "required": true },
       { "sourceRoot": "runtime", "source": "FB3Schemas/fb3_body.xsd", "destination": "FB3Schemas/fb3_body.xsd", "kind": "maintainedResource", "required": true },
       { "sourceRoot": "runtime", "source": "FB3Schemas/fb3_descr.xsd", "destination": "FB3Schemas/fb3_descr.xsd", "kind": "maintainedResource", "required": true },

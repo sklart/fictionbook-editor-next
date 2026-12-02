@@ -1,0 +1,72 @@
+"""Regression checks for the generated offline API reference and its package."""
+import json
+from pathlib import Path
+import re
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/docs"))
+from check_scripting_api import expected_methods
+from generate_scripting_api import generate, validate_navigation
+
+
+class ScriptingApiHelpTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        def read(name):
+            return (ROOT / name).read_text(encoding="utf-8-sig")
+
+        cls.locales = tuple(json.loads(read("localization/regex-help-html.json")))
+        methods = expected_methods(read("src/contracts/fbe.idl"), read("src/fbe/ExternalHelper.cpp"))
+        cls.anchors = {f"api-{name.lower()}" for name in methods}
+        cls.manifest = json.loads(read("packaging/package-manifest.json"))
+        cls.temp = tempfile.TemporaryDirectory()
+        cls.output = Path(cls.temp.name) / "Help"
+        generate(cls.output, check=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.temp.cleanup()
+
+    def test_every_locale_has_every_method(self):
+        manifest = set(self.manifest["core"]["required"])
+        for locale in self.locales:
+            with self.subTest(locale=locale):
+                html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+                self.assertEqual(self.anchors, set(re.findall(r'<a id="(api-[a-z0-9]+)" class="anchor">', html)))
+                self.assertIn(f'<html lang="{locale}">', html)
+                self.assertIn(f"Help\\{locale}\\scripting-api.html", manifest)
+                self.assertIn('class="js-keyword"', html)
+                self.assertEqual(len(self.locales) - 1, html.count("hreflang="))
+        for file in ("scripting-api.css", "scripting-api.js", "scripting-api.md"):
+            self.assertIn(f"Help\\{file}", manifest)
+        self.assertEqual((ROOT / "docs/scripting-api.md").read_bytes(),
+                         (self.output / "scripting-api.md").read_bytes())
+
+    def test_missing_and_stale_fail(self):
+        generate(self.output, check=True)
+        page = self.output / "ru-RU/scripting-api.html"
+        content = page.read_bytes()
+        try:
+            page.write_bytes(content + b"\n")
+            with self.assertRaisesRegex(ValueError, "stale"):
+                generate(self.output, check=True)
+            page.unlink()
+            with self.assertRaisesRegex(ValueError, "Missing"):
+                generate(self.output, check=True)
+        finally:
+            page.write_bytes(content)
+
+    def test_broken_navigation_fails(self):
+        with self.assertRaisesRegex(ValueError, "missing anchor"):
+            validate_navigation({"a.html": '<a href="#missing">Link</a>'})
+        with self.assertRaisesRegex(ValueError, "duplicate anchors"):
+            validate_navigation({"a.html": '<h2 id="x"></h2><h3 id="x"></h3>'})
+        with self.assertRaisesRegex(ValueError, "missing target"):
+            validate_navigation({"a.html": '<script src="bad.js"></script>'})
+
+
+if __name__ == "__main__":
+    unittest.main()

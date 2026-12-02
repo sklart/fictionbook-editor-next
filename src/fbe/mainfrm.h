@@ -646,6 +646,7 @@ public:
 		COMMAND_ID_HANDLER(ID_TOOLS_SPELLCHECK_HIGHLIGHT, OnToggleHighlight);
 
 		// help menu
+		COMMAND_ID_HANDLER(ID_HELP_SCRIPTING_API, OnHelpScriptingApi)
 		COMMAND_ID_HANDLER(ID_APP_ABOUT, OnAppAbout)
 
 		// navigation commands
@@ -1015,6 +1016,7 @@ public:
 		return 0;
 	}
 
+  LRESULT OnHelpScriptingApi(WORD, WORD, HWND, BOOL&);
   LRESULT OnAppAbout(WORD, WORD, HWND, BOOL&);
 
   LRESULT OnSelectCtl(WORD, WORD, HWND, BOOL&);

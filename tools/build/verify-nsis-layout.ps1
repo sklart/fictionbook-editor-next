@@ -76,6 +76,10 @@ if ($nsiText -notmatch [regex]::Escape('SetOutPath "$INSTDIR\Themes"') -or
     throw "MakeInstaller.nsi должен устанавливать поставляемые темы в Themes."
 }
 
+if ($nsiText -notmatch '(?m)^\s*SetOutPath "\$INSTDIR\\Help"\s*\r?\n\s*SetOverwrite on\s*\r?\n\s*File /r "\$\{INPUTDIR\}\\Help\\\*\.\*"') {
+    throw 'Установщик должен обновлять все локальные файлы справки.'
+}
+
 foreach ($language in @("English", "Russian", "Ukrainian", "German", "French", "Spanish", "Italian", "Polish", "Portuguese", "Dutch", "Czech", "Bulgarian")) {
     if ($nsiText -notmatch [regex]::Escape('!insertmacro MUI_LANGUAGE "' + $language + '"')) {
         throw "MakeInstaller.nsi должен подключать язык мастера установки: $language."

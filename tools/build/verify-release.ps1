@@ -177,10 +177,15 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-fbe-source-helpers-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-search-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-regex-help-markdown.ps1")
+& python (Join-Path $repoRoot 'tools\docs\check_scripting_api.py')
+if ($LASTEXITCODE -ne 0) { throw 'Проверка документации API скриптов не пройдена.' }
+& python (Join-Path $repoRoot 'tools\docs\generate_scripting_api.py') --check --output-dir (Join-Path $outputDir 'Help')
+if ($LASTEXITCODE -ne 0) { throw 'Локальный справочник API скриптов отсутствует или устарел.' }
 & (Join-Path $repoRoot "tools\tests\test-regex-help-html.ps1")
 & (Join-Path $repoRoot "tools\tests\test-regex-help-formatting.ps1")
 & (Join-Path $repoRoot "tools\tests\test-regex-help-upload-policy.ps1")
 & (Join-Path $repoRoot "tools\tests\test-regex-help-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
+& (Join-Path $repoRoot 'tools\tests\test-regex-help-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -ScriptingApi -Locale 'ru-RU'
 & (Join-Path $repoRoot "tools\tests\test-fbe-find-results-pane-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-settings-background-boundary.ps1")
 & (Join-Path $repoRoot "tools\tests\test-package-layout.ps1")

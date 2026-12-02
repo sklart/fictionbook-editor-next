@@ -1,0 +1,363 @@
+"""Build the offline HTML editions from docs/scripting-api.md."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import hashlib
+import json
+from html import escape
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+from urllib.parse import quote, unquote, urlsplit
+
+from doc_links import mask_code, slug
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "docs/scripting-api.md"
+EDITION = re.compile(r"(?m)^<!-- scripting-api-([a-z]{2}-[A-Z]{2}) -->$")
+REPOSITORY = "https://github.com/sklart/fictionbook-editor-next/blob/master/"
+TICK = chr(96)
+FENCE = TICK * 3
+ANCHOR = re.compile(r'<a id="([^"]+)"></a>')
+HEADING = re.compile(r"^(#{1,6}) (.+)$")
+SIGNATURE = re.compile(r"^### " + TICK + r"(\w+\(.*\))" + TICK + r"$", re.M)
+TOKEN = re.compile(
+    r"(?P<comment>//[^\n]*|/\*[\s\S]*?\*/)|"
+    r"""(?P<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|"""
+    r"(?P<keyword>\b(?:var|function|return|if|else|for|while|try|catch|finally|throw|new|typeof|"
+    r"break|continue|true|false|null|undefined|in|instanceof|switch|case|default|delete)\b)|"
+    r"(?P<number>\b(?:0x[0-9a-fA-F]+|[0-9]+(?:\.[0-9]+)?)\b)"
+)
+INLINE = re.compile(
+    r"(" + TICK + r"+)(.+?)\1|\[([^\]]+)\]\(([^ )]+)\)|"
+    r"\*\*(.+?)\*\*|(?<!\w)\*([^*\n]+)\*(?!\w)"
+)
+
+
+def link_target(target: str) -> str:
+    if target.startswith(("#", "https://", "../ru-RU/scripting-api.html#")):
+        return target
+    from posixpath import normpath
+    url = urlsplit(target)
+    return REPOSITORY + quote(normpath("docs/" + unquote(url.path)), safe="/") + (
+        "#" + quote(unquote(url.fragment)) if url.fragment else "")
+
+
+def inline(text: str) -> str:
+    result = []
+    end = 0
+    for match in INLINE.finditer(text):
+        result.append(escape(text[end:match.start()]))
+        if match[1]:
+            result.append("<code>" + escape(match[2]) + "</code>")
+        elif match[3]:
+            result.append(f'<a href="{escape(link_target(match[4]), quote=True)}">{inline(match[3])}</a>')
+        else:
+            tag, value = ("strong", match[5]) if match[5] else ("em", match[6])
+            result.append(f"<{tag}>{inline(value)}</{tag}>")
+        end = match.end()
+    result.append(escape(text[end:]))
+    return "".join(result)
+
+
+def highlight(code: str) -> str:
+    result = []
+    end = 0
+    for token in TOKEN.finditer(code):
+        result.append(escape(code[end:token.start()]))
+        result.append(f'<span class="js-{token.lastgroup}">{escape(token[0])}</span>')
+        end = token.end()
+    result.append(escape(code[end:]))
+    return "".join(result)
+
+
+def render(markdown: str, words: dict[str, str]) -> str:
+    """Render the block syntax used by the reference with escaped HTML."""
+    lines = markdown.splitlines()
+    out = []
+    headings = Counter()
+    explicit = set(re.findall(ANCHOR, mask_code(markdown, inline=False)))
+    method_anchor = ""
+    i = 0
+
+    def starts_block(line: str) -> bool:
+        return bool(HEADING.match(line) or ANCHOR.fullmatch(line) or
+                    line.startswith((FENCE, "|", "- ", "> ")) or line == "---")
+
+    def cells(line: str) -> list[str]:
+        return [inline(cell.strip()) for cell in re.split(r"(?<!\\)\|", line.strip("|"))]
+
+    while i < len(lines):
+        line = lines[i]
+        i += 1
+        if not line.strip():
+            continue
+        if match := ANCHOR.fullmatch(line):
+            anchor = escape(match[1], quote=True)
+            out.append(f'<a id="{anchor}" class="anchor"></a>')
+            method_anchor = anchor if anchor.startswith("api-") else ""
+        elif match := HEADING.match(line):
+            level, title = len(match[1]), match[2]
+            key = slug(title)
+            count = headings[key]
+            headings[key] += 1
+            if count:
+                key = f"{key}-{count}"
+            identifier = f' id="{escape(key, quote=True)}"' if key not in explicit else ""
+            caption = inline(title)
+            if level == 3 and method_anchor:
+                caption = f'<a class="method-link" href="#{method_anchor}">{caption}</a>'
+            method_anchor = ""
+            out.append(f'<h{level}{identifier}>{caption}</h{level}>')
+        elif line.startswith(FENCE):
+            code = []
+            while i < len(lines) and lines[i].strip() != FENCE:
+                code.append(lines[i])
+                i += 1
+            if i == len(lines):
+                raise ValueError("Unclosed code fence in the scripting reference")
+            i += 1
+            code_text = "\n".join(code)
+            rendered = highlight(code_text) if line[len(FENCE):] in ("javascript", "js", "jscript") else escape(code_text)
+            out.append(f'<figure class="code-example"><button type="button" class="copy" hidden>{words["copy"]}</button>'
+                       f'<pre><code>{rendered}</code></pre></figure>')
+        elif line == "---":
+            out.append("<hr>")
+        elif line.startswith("|") and i < len(lines) and re.fullmatch(r"[|:\- ]+", lines[i]):
+            out.append('<div class="table-wrap"><table><thead><tr>' +
+                       "".join(f"<th scope=\"col\">{cell}</th>" for cell in cells(line)) + "</tr></thead><tbody>")
+            i += 1
+            while i < len(lines) and lines[i].startswith("|"):
+                out.append("<tr>" + "".join(f"<td>{cell}</td>" for cell in cells(lines[i])) + "</tr>")
+                i += 1
+            out.append("</tbody></table></div>")
+        elif line.startswith("- "):
+            out.append("<ul>")
+            while True:
+                out.append("<li>" + inline(line[2:]) + "</li>")
+                if i == len(lines) or not lines[i].startswith("- "):
+                    break
+                line = lines[i]
+                i += 1
+            out.append("</ul>")
+        elif line.startswith("> "):
+            parts = [line[2:]]
+            while i < len(lines) and lines[i].startswith("> "):
+                parts.append(lines[i][2:])
+                i += 1
+            out.append("<blockquote><p>" + inline(" ".join(parts)) + "</p></blockquote>")
+        else:
+            parts = [line]
+            while i < len(lines) and lines[i].strip() and not starts_block(lines[i]):
+                parts.append(lines[i])
+                i += 1
+            out.append("<p>" + inline(" ".join(parts)) + "</p>")
+    return "\n".join(out)
+
+
+def methods(russian: str) -> dict[str, tuple[str, tuple[int, str], str, str]]:
+    positions = list(re.finditer(r'^<a id="api-([a-z0-9]+)"></a>$', mask_code(russian, inline=False), re.M))
+    result = {}
+    for index, anchor in enumerate(positions):
+        end = positions[index + 1].start() if index + 1 < len(positions) else len(russian)
+        section = russian[anchor.end():end]
+        if boundary := re.search(r"^## ", mask_code(section), re.M):
+            section = section[:boundary.start()]
+        signature = SIGNATURE.search(section)
+        dispatch = re.search(r"^DISPID \*\*(\d+)\*\*[^\n]*", section, re.M)
+        purpose = re.search(r"^\*\*Назначение:\*\* (.+)$", section, re.M)
+        if not signature or not dispatch or not purpose:
+            raise ValueError(f"Incomplete method: {anchor[1]}")
+        number = int(dispatch[1])
+        version = re.search(r"API (\d+\.\d+\.\d+)", dispatch[0])
+        examples = re.findall(r"^" + FENCE + r"javascript\n[\s\S]*?^" + FENCE + r"$", section, re.M)
+        if number >= 100 and not version:
+            raise ValueError(f"No API version for {anchor[1]}")
+        result[anchor[1]] = signature[1], (number, version[1] if version else ""), purpose[1], "\n\n".join(examples)
+    return result
+
+
+def localized_edition(source: str, api: dict, words: dict[str, str]) -> tuple[str, list[tuple[str, str, str]]]:
+    """Translated prose shares the canonical method signatures and code."""
+    sections = re.split(r"(?m)^(## .+)$", source)
+    if len(sections) < 3:
+        raise ValueError("Translated categories are missing")
+    result = [sections[0]]
+    index = []
+    seen = set()
+    for title, body in zip(sections[1::2], sections[2::2], strict=True):
+        result.append(title)
+        for line in body.splitlines():
+            match = re.fullmatch(r"- \[" + TICK + r"(\w+)" + TICK + r"\]\(#api-(\w+)\) — (.+)", line)
+            if not match:
+                result.append(line)
+                continue
+            name, key, description = match.groups()
+            signature, (number, version), _, examples = api[key]
+            if not description.strip() or key in seen or name != signature.split("(")[0]:
+                raise ValueError(f"Incorrect translated method entry: {name}")
+            seen.add(key)
+            index.append((key, name, description))
+            origin = words["classic"] if number <= 25 else words["next_com"] if number <= 35 else f"FBE Next API {version}"
+            result.extend([
+                f'<a id="api-{key}"></a>',
+                f"### {TICK}{signature}{TICK}",
+                "",
+                f"DISPID {number} · {origin}",
+                "",
+                description,
+                "",
+                f"[{words['details']}](../ru-RU/scripting-api.html#api-{key})",
+                "",
+                examples,
+                "",
+            ])
+    missing = api.keys() - seen
+    if missing:
+        raise ValueError(f"Translated reference omits: {', '.join(sorted(missing))}")
+    return "\n".join(result), index
+
+
+def page(locale: str, source: str, index: list[tuple[str, str, str]], digest: str,
+         labels: dict[str, dict[str, str]]) -> str:
+    words = {key: escape(value, quote=True) for key, value in labels[locale].items()}
+    language_links = "".join(
+        f'<li><a hreflang="{other}" lang="{other}" href="../{other}/scripting-api.html">{escape(entry["name"])}</a></li>'
+        for other, entry in labels.items() if other != locale)
+    categories = {}
+    for match in re.finditer(r"^## (.+)$", mask_code(source, inline=False), re.M):
+        categories.setdefault(slug(match[1]), match[1])
+    contents = "\n".join(f'<li><a href="#{escape(key)}">{inline(title)}</a></li>' for key, title in categories.items())
+    methods_index = "\n".join(
+        f'<li><a href="#api-{key}">{escape(name)}</a><span>{inline(description)}</span></li>'
+        for key, name, description in index)
+    return f"""<!doctype html>
+<!-- Generated from docs/scripting-api.md. Source SHA-256: {digest} -->
+<html lang="{locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{words['title']} · FBE Next</title>
+<link rel="stylesheet" href="../regex-help.css">
+<link rel="stylesheet" href="../scripting-api.css">
+<script defer src="../scripting-api.js"></script>
+</head>
+<body data-copied="{words['copied']}" data-copy-failed="{words['failed']}">
+<nav class="topbar"><strong>FictionBook Editor Next</strong>
+<details id="language"><summary>{words['language']} · {words['name']}</summary><ul>{language_links}</ul></details>
+<a href="../scripting-api.md">{words['source']}</a>
+<label id="theme-control" hidden>{words['theme']}
+<select id="theme"><option value="">{words['auto']}</option><option value="light">{words['light']}</option><option value="dark">{words['dark']}</option></select></label>
+</nav>
+<div class="reference">
+<aside>
+<details open><summary>{words['contents']}</summary><ul>{contents}</ul></details>
+</aside>
+<main>
+<section id="search-panel" aria-label="{words['search']}" hidden>
+<label for="query">{words['search']}</label>
+<input id="query" type="search" placeholder="{words['placeholder']}" autocomplete="off">
+<p id="no-results" role="status" hidden>{words['empty']}</p>
+<ul id="results" hidden>{methods_index}</ul>
+</section>
+{render(source, words)}
+</main>
+</div>
+<output id="copy-status" role="status"></output>
+</body>
+</html>
+"""
+
+
+class Navigation(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.ids = Counter()
+        self.targets = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = dict(attrs)
+        if attributes.get("id"):
+            self.ids[attributes["id"]] += 1
+        target = attributes.get("href") or attributes.get("src")
+        if target:
+            self.targets.append(target)
+
+
+def validate_navigation(pages: dict[str, str]) -> None:
+    from posixpath import dirname, join, normpath
+    navigations = {}
+    assets = {"scripting-api.md", "scripting-api.css", "scripting-api.js", "regex-help.css"}
+    for path, html in pages.items():
+        navigation = Navigation()
+        navigation.feed(html)
+        duplicate = [anchor for anchor, count in navigation.ids.items() if count > 1]
+        if duplicate:
+            raise ValueError(f"{path}: duplicate anchors: {', '.join(duplicate)}")
+        navigations[path] = navigation
+    for path, navigation in navigations.items():
+        for target in navigation.targets:
+            url = urlsplit(target)
+            if url.scheme:
+                continue
+            destination = normpath(join(dirname(path), url.path)) if url.path else path
+            if destination not in navigations and destination not in assets:
+                raise ValueError(f"{path}: missing target {target}")
+            if url.fragment and (destination not in navigations or
+                                 unquote(url.fragment) not in navigations[destination].ids):
+                raise ValueError(f"{path}: missing anchor {target}")
+
+
+def generate(output: Path, check: bool) -> None:
+    source = SOURCE.read_bytes()
+    text = source.decode("utf-8-sig").replace("\r\n", "\n")
+    russian, *editions = EDITION.split(text)
+    if len(editions[::2]) != len(set(editions[::2])):
+        raise ValueError("Duplicate translation editions")
+    translations = dict(zip(editions[::2], editions[1::2], strict=True))
+    labels = json.loads((ROOT / "localization/scripting-api-html.json").read_text(encoding="utf-8"))
+    regex_labels = json.loads((ROOT / "localization/regex-help-html.json").read_text(encoding="utf-8-sig"))
+    menu = json.loads((ROOT / "localization/app-ui/fbe-idr-mainframe-menu.json").read_text(encoding="utf-8-sig"))
+    titles = menu["strings"]["fbe.menu.idr_mainframe.help.scripting_api"]["translations"]
+    if set(labels) != set(regex_labels) or set(titles) != set(regex_labels):
+        raise ValueError("Scripting API locales differ from the regular expression help")
+    missing = (set(labels) - {"ru-RU"}) ^ set(translations)
+    if missing:
+        raise ValueError(f"Unexpected or missing translations: {', '.join(sorted(missing))}")
+    for locale, words in labels.items():
+        words["title"] = titles[locale].replace("&", "")
+    russian = re.sub(r"(?m)^\[English reference\]\(#english-reference\)[^\n]*\n\n", "", russian)
+    api = methods(russian)
+    russian_index = [(key, signature.split("(")[0], purpose) for key, (signature, _, purpose, _) in api.items()]
+    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    pages = {"ru-RU/scripting-api.html": page("ru-RU", russian, russian_index, digest, labels)}
+    for locale, translation in translations.items():
+        localized, index = localized_edition(translation.strip(), api, labels[locale])
+        pages[f"{locale}/scripting-api.html"] = page(locale, localized, index, digest, labels)
+    validate_navigation(pages)
+    expected = {path: html.encode("utf-8") for path, html in pages.items()}
+    for name in ("scripting-api.css", "scripting-api.js", "regex-help.css"):
+        expected[name] = (ROOT / "runtime/Help" / name).read_bytes()
+    expected["scripting-api.md"] = source
+    for name, data in expected.items():
+        path = output / name
+        if path.is_file() and path.read_bytes() == data:
+            continue
+        if check:
+            raise ValueError(f"Missing or stale scripting API help: {path}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+    print(f"Scripting API help: {len(api)} methods in {len(pages)} editions ({output})")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output-dir", required=True, type=Path)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    try:
+        generate(args.output_dir, args.check)
+    except (OSError, ValueError, KeyError) as error:
+        parser.exit(1, f"{error}\n")

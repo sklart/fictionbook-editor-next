@@ -53,6 +53,7 @@
 #include "FictionBookFileType.h"
 #include "Fb2QualityChecker.h"
 #include "SearchReplace.h"
+#include "search/ui/RegexHelpLauncher.h"
 #include "search/SearchViewportPosition.h"
 #include "document\\ArchiveRecentDocuments.h"
 #include "document\\recent\\RecentDocumentsStore.h"
@@ -778,6 +779,7 @@ static const RuntimeMenuCommandBinding kMainFrameMenuCommandBindings[] = {
 	{ ID_TOOLS_COPY_DIAGNOSTIC_LOG_PATH, L"fbe.menu.idr_mainframe.tools.copy_diagnostic_log_path" },
 	{ ID_TOOLS_CLEAR_DIAGNOSTIC_LOGS, L"fbe.menu.idr_mainframe.tools.clear_diagnostic_logs" },
 	{ ID_TOOLS_CREATE_DIAGNOSTIC_PACKAGE, L"fbe.menu.idr_mainframe.tools.create_diagnostic_package" },
+	{ ID_HELP_SCRIPTING_API, L"fbe.menu.idr_mainframe.help.scripting_api" },
 	{ ID_APP_ABOUT, L"fbe.menu.idr_mainframe.help.about" },
 };
 
@@ -6984,6 +6986,12 @@ LRESULT CMainFrame::OnEditInsSymbol(WORD /* unused: wNotifyCode */, WORD wID, HW
 		}*/
 	}
 
+	return 0;
+}
+
+LRESULT CMainFrame::OnHelpScriptingApi(WORD, WORD, HWND, BOOL&)
+{
+	OpenScriptingApiHelp(m_hWnd);
 	return 0;
 }
 

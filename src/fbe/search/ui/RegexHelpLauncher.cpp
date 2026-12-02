@@ -8,13 +8,16 @@
 
 namespace
 {
-CString HtmlPath(const CString& root, LPCWSTR locale, FbeSearchPresets::SearchUiContext context)
+thread_local CString* scriptingApiHelpTargetProbe = nullptr;
+
+CString HtmlPath(const CString& root, LPCWSTR locale, LPCWSTR file)
 {
     CString path(root);
     if (!path.IsEmpty() && path.Right(1) != L"\\") path += L"\\";
     path += L"Help\\";
     path += locale;
-    path += context == FbeSearchPresets::SearchUiContext::Source ? L"\\regex-source.html" : L"\\regex-design.html";
+    path += L"\\";
+    path += file;
     return path;
 }
 
@@ -24,31 +27,49 @@ bool FileExists(const CString& path)
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
-bool ResolveHtmlPath(const CString& root, LPCWSTR locale, FbeSearchPresets::SearchUiContext context, CString& target)
+bool ResolveHtmlPath(const CString& root, LPCWSTR locale, LPCWSTR file, CString& target)
 {
-    target = HtmlPath(root, FbeRuntimeLocalization::IsKnownRuntimeLocaleName(locale) ? locale : L"en-US", context);
+    target = HtmlPath(root, FbeRuntimeLocalization::IsKnownRuntimeLocaleName(locale) ? locale : L"en-US", file);
     if (FileExists(target)) return true;
-    target = HtmlPath(root, L"en-US", context);
+    target = HtmlPath(root, L"en-US", file);
     if (FileExists(target)) return true;
     target.Empty();
     return false;
+}
+
+bool OpenHelpTarget(HWND owner, LPCWSTR target)
+{
+    SHELLEXECUTEINFOW info = {}; info.cbSize = sizeof(info);
+    info.fMask = SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI;
+    info.hwnd = owner; info.lpVerb = L"open"; info.lpFile = target;
+    info.nShow = SW_SHOWNORMAL;
+    return ::ShellExecuteExW(&info) != FALSE;
+}
+
+CString ScriptingApiOnlineTarget(LPCWSTR locale)
+{
+    CString target(L"https://github.com/sklart/fictionbook-editor-next/blob/master/docs/scripting-api.md");
+    CString anchor(FbeRuntimeLocalization::IsKnownRuntimeLocaleName(locale) ? locale : L"en-US");
+    if (anchor.CompareNoCase(L"ru-RU") != 0) {
+        anchor.MakeLower();
+        target += L"#reference-";
+        target += anchor;
+    }
+    return target;
 }
 
 bool LaunchHtml(HWND owner, const CString& root, LPCWSTR locale, FbeSearchPresets::SearchUiContext context,
     bool testOnly, CString& target, ULONGLONG& resolveMs, ULONGLONG& executeMs)
 {
     const ULONGLONG start = ::GetTickCount64();
-    const bool found = ResolveHtmlPath(root, locale, context, target);
+    const wchar_t* file = context == FbeSearchPresets::SearchUiContext::Source ? L"regex-source.html" : L"regex-design.html";
+    const bool found = ResolveHtmlPath(root, locale, file, target);
     resolveMs = ::GetTickCount64() - start;
     executeMs = 0;
     if (!found) return false;
     if (testOnly) return true;
-    SHELLEXECUTEINFOW info = {}; info.cbSize = sizeof(info);
-    info.fMask = SEE_MASK_ASYNCOK | SEE_MASK_FLAG_NO_UI;
-    info.hwnd = owner; info.lpVerb = L"open"; info.lpFile = target;
-    info.nShow = SW_SHOWNORMAL;
     const ULONGLONG shellStart = ::GetTickCount64();
-    const bool opened = ::ShellExecuteExW(&info) != FALSE;
+    const bool opened = OpenHelpTarget(owner, target);
     executeMs = ::GetTickCount64() - shellStart;
     return opened;
 }
@@ -85,6 +106,49 @@ void OpenFullRegexHelp(HWND owner, FbeSearchPresets::SearchUiContext context)
             FbeLoadRuntimeStringByKey(L"fbe.regex_help.title", L"Regular expression help"), MB_OK | MB_ICONERROR);
 }
 
+void OpenScriptingApiHelp(HWND owner)
+{
+    const CString root(DeploymentContext::ExecutableDirectory().c_str());
+    const CString locale(FbeRuntimeLocalization::GetPreferredRuntimeLocaleName());
+    CString target;
+    const bool found = ResolveHtmlPath(root, locale, L"scripting-api.html", target);
+    if (scriptingApiHelpTargetProbe) {
+        *scriptingApiHelpTargetProbe = target;
+        return;
+    }
+    if (found && OpenHelpTarget(owner, target)) return;
+
+    CString caption = FbeLoadRuntimeStringByKey(L"fbe.menu.idr_mainframe.help.scripting_api", L"User Script API Reference");
+    caption.Remove(L'&');
+    const CString message = FbeLoadRuntimeStringByKey(L"fbe.scripting_help.open_failed",
+        L"The local user script API reference is missing or could not be opened. Open the online reference?");
+    if (::MessageBoxW(owner, message, caption, MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES)
+        OpenHelpTarget(owner, ScriptingApiOnlineTarget(locale));
+}
+
+bool RunScriptingApiHelpMenuSmoke(HWND owner, UINT command, CStringA& report)
+{
+    const CString root(DeploymentContext::ExecutableDirectory().c_str());
+    const CString locale(FbeRuntimeLocalization::GetPreferredRuntimeLocaleName());
+    CString actual;
+    {
+        struct Probe {
+            explicit Probe(CString& target) { scriptingApiHelpTargetProbe = &target; }
+            ~Probe() { scriptingApiHelpTargetProbe = nullptr; }
+        } probe(actual);
+        ::SendMessageW(owner, WM_COMMAND, MAKEWPARAM(command, 0), 0);
+    }
+    const bool commandRouted = !actual.IsEmpty() && actual == HtmlPath(root, locale, L"scripting-api.html");
+    CString fallback;
+    const bool fallbackRouted = ResolveHtmlPath(root, L"zz-ZZ", L"scripting-api.html", fallback) &&
+        fallback == HtmlPath(root, L"en-US", L"scripting-api.html");
+    const bool missingHandled = !ResolveHtmlPath(root, locale, L"missing-scripting-api.html", fallback) &&
+        fallback.IsEmpty() && ScriptingApiOnlineTarget(L"pl-PL").Find(L"#reference-pl-pl") >= 0;
+    report.AppendFormat("api_menu_command=%d\r\napi_fallback=%d\r\napi_missing=%d\r\n",
+        commandRouted, fallbackRouted, missingHandled);
+    return commandRouted && fallbackRouted && missingHandled;
+}
+
 bool RunRegexHelpLauncherRuntimeSmoke(CStringA& report)
 {
     wchar_t temporary[MAX_PATH] = {};
@@ -117,14 +181,14 @@ bool RunRegexHelpLauncherRuntimeSmoke(CStringA& report)
     const bool installedLayout = ::CreateDirectoryW(installed, NULL) && WriteFixture(installed, L"en-US", L"regex-design.html") &&
         LaunchHtml(NULL, installed, L"en-US", FbeSearchPresets::SearchUiContext::Design, true, target, resolveMs, executeMs) &&
         target.Find(L"Program Files FBE Next\\Help\\en-US\\regex-design.html") >= 0;
-    ::DeleteFileW(HtmlPath(installed, L"en-US", FbeSearchPresets::SearchUiContext::Design));
+    ::DeleteFileW(HtmlPath(installed, L"en-US", L"regex-design.html"));
     CString installedLocale(installed); installedLocale += L"\\Help\\en-US"; ::RemoveDirectoryW(installedLocale);
     CString installedHelp(installed); installedHelp += L"\\Help"; ::RemoveDirectoryW(installedHelp);
     ::RemoveDirectoryW(installed);
     for(LPCWSTR locale : { L"ru-RU", L"de-DE", L"en-US" })
     {
-        for(LPCWSTR file : { L"regex-design.html", L"regex-source.html" }) ::DeleteFileW(HtmlPath(root, locale,
-            wcscmp(file, L"regex-source.html") == 0 ? FbeSearchPresets::SearchUiContext::Source : FbeSearchPresets::SearchUiContext::Design));
+        for(LPCWSTR file : { L"regex-design.html", L"regex-source.html" })
+            ::DeleteFileW(HtmlPath(root, locale, file));
         CString folder(root); folder += L"\\Help\\"; folder += locale; ::RemoveDirectoryW(folder);
     }
     CString help(root); help += L"\\Help"; ::RemoveDirectoryW(help);

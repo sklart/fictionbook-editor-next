@@ -1880,6 +1880,20 @@
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Flush(); output.Close();
 		::PostQuitMessage(passed && written == static_cast<DWORD>(report.GetLength()) ? 0 : 1); return 0;
 	}
+	if (IsFbeTestScenario(L"scripting-api-help-runtime"))
+	{
+		CStringA report;
+		const HMENU menu = m_MenuBar.GetMenu();
+		const int position = FindTopLevelMenuPositionByCommand(menu, ID_APP_ABOUT);
+		const HMENU help = position >= 0 ? ::GetSubMenu(menu, position) : nullptr;
+		const bool order = help && ::GetMenuItemID(help, 0) == ID_APP_ABOUT &&
+			::GetMenuItemID(help, 1) == ID_HELP_SCRIPTING_API;
+		const bool routed = RunScriptingApiHelpMenuSmoke(m_hWnd, ID_HELP_SCRIPTING_API, report);
+		const bool passed = order && routed;
+		report.AppendFormat("help_menu_order=%d\r\nresult=%s\r\n", order, passed ? "pass" : "fail");
+		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Flush(); output.Close();
+		::PostQuitMessage(passed && written == static_cast<DWORD>(report.GetLength()) ? 0 : 1); return 0;
+	}
 	if (IsFbeTestScenario(L"search-templates-open-runtime"))
 	{
 		wchar_t artifactDirectoryBuffer[MAX_PATH] = {};

@@ -859,6 +859,7 @@
 #define ID_FILE_EXPORT_PLACEHOLDER            58002
 #define ID_FILE_MERGE_FB2                     58003
 #define ID_FILE_SPLIT_FB2                     58004
+#define ID_HELP_SCRIPTING_API                 58005
 #define IDC_STATIC_WORDS_NEW_WORD       1626
 #define IDC_ARCHIVE_ENTRY_LIST           1638
 #define IDC_ARCHIVE_ENTRY_MESSAGE        1639
@@ -874,7 +875,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        300
-#define _APS_NEXT_COMMAND_VALUE         58005
+#define _APS_NEXT_COMMAND_VALUE         58006
 #define _APS_NEXT_CONTROL_VALUE         1901
 #define _APS_NEXT_SYMED_VALUE           133
 #endif

@@ -1712,6 +1712,42 @@
         "bg-BG": "&Помощ"
       }
     },
+    "fbe.menu.idr_mainframe.help.scripting_api": {
+      "kind": "MENUITEM",
+      "targetId": "ID_HELP_SCRIPTING_API",
+      "translations": {
+        "en-US": "User Script &API Reference",
+        "ru-RU": "Справочник &API пользовательских скриптов",
+        "uk-UA": "Довідник &API користувацьких скриптів",
+        "de-DE": "&API-Referenz für Benutzerskripte",
+        "fr-FR": "Référence de l’&API des scripts utilisateur",
+        "es-ES": "Referencia de la &API de scripts de usuario",
+        "it-IT": "Riferimento &API degli script utente",
+        "pl-PL": "Dokumentacja &API skryptów użytkownika",
+        "pt-PT": "Referência da &API de scripts de utilizador",
+        "nl-NL": "&API-naslag voor gebruikersscripts",
+        "cs-CZ": "Příručka &API uživatelských skriptů",
+        "bg-BG": "Справочник за &API на потребителските скриптове"
+      }
+    },
+    "fbe.scripting_help.open_failed": {
+      "kind": "MESSAGE",
+      "targetId": "",
+      "translations": {
+        "en-US": "The local user script API reference is missing or could not be opened. Open the online reference?",
+        "ru-RU": "Локальный справочник API пользовательских скриптов отсутствует или не открывается. Открыть справочник в интернете?",
+        "uk-UA": "Локальний довідник API користувацьких скриптів відсутній або не відкривається. Відкрити довідник в інтернеті?",
+        "de-DE": "Die lokale API-Referenz für Benutzerskripte fehlt oder lässt sich nicht öffnen. Online-Referenz öffnen?",
+        "fr-FR": "La référence locale de l’API des scripts utilisateur est introuvable ou ne peut pas être ouverte. Ouvrir la référence en ligne ?",
+        "es-ES": "La referencia local de la API de scripts de usuario no está disponible o no se puede abrir. ¿Abrir la referencia en línea?",
+        "it-IT": "Il riferimento API locale degli script utente è assente o non si apre. Aprire il riferimento online?",
+        "pl-PL": "Brak lokalnej dokumentacji API skryptów użytkownika lub nie można jej otworzyć. Otworzyć dokumentację online?",
+        "pt-PT": "A referência local da API de scripts de utilizador está em falta ou não pode ser aberta. Abrir a referência online?",
+        "nl-NL": "De lokale API-naslag voor gebruikersscripts ontbreekt of kan niet worden geopend. De online naslag openen?",
+        "cs-CZ": "Místní příručka API uživatelských skriptů chybí nebo ji nelze otevřít. Otevřít příručku online?",
+        "bg-BG": "Локалният справочник за API на потребителските скриптове липсва или не може да се отвори. Да се отвори ли онлайн справочникът?"
+      }
+    },
     "fbe.menu.idr_mainframe.help.about": {
       "kind": "MENUITEM",
       "targetId": "ID_APP_ABOUT",

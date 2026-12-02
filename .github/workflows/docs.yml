@@ -9,6 +9,12 @@ on:
       - 'tools/audit-script-cards.py'
       - 'tools/tests/test-docs-tools.py'
       - 'tools/tests/test-scripting-api-examples.py'
+      - 'tools/tests/test-scripting-api-help.py'
+      - 'runtime/Help/**'
+      - 'localization/scripting-api-html.json'
+      - 'localization/regex-help-html.json'
+      - 'localization/app-ui/fbe-idr-mainframe-menu.json'
+      - 'packaging/package-manifest.json'
       - 'src/contracts/fbe.idl'
       - 'src/fbe/ExternalHelper.cpp'
       - 'src/fbe/scripts/**'
@@ -23,6 +29,12 @@ on:
       - 'tools/audit-script-cards.py'
       - 'tools/tests/test-docs-tools.py'
       - 'tools/tests/test-scripting-api-examples.py'
+      - 'tools/tests/test-scripting-api-help.py'
+      - 'runtime/Help/**'
+      - 'localization/scripting-api-html.json'
+      - 'localization/regex-help-html.json'
+      - 'localization/app-ui/fbe-idr-mainframe-menu.json'
+      - 'packaging/package-manifest.json'
       - 'src/contracts/fbe.idl'
       - 'src/fbe/ExternalHelper.cpp'
       - 'src/fbe/scripts/**'
@@ -43,6 +55,7 @@ jobs:
         run: |
           python3 tools/tests/test-docs-tools.py
           python3 tools/tests/test-scripting-api-examples.py
+          python3 tools/tests/test-scripting-api-help.py
       - name: Check local documentation links and anchors
         run: python3 tools/docs/doc_links.py --root .
       - name: Check current public scripting API and navigation
