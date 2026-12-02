@@ -76,8 +76,15 @@ if ($nsiText -notmatch [regex]::Escape('SetOutPath "$INSTDIR\Themes"') -or
     throw "MakeInstaller.nsi должен устанавливать поставляемые темы в Themes."
 }
 
-if ($nsiText -notmatch '(?m)^\s*SetOutPath "\$INSTDIR\\Help"\s*\r?\n\s*SetOverwrite on\s*\r?\n\s*File /r "\$\{INPUTDIR\}\\Help\\\*\.\*"') {
-    throw 'Установщик должен обновлять все локальные файлы справки.'
+$mainSection = [regex]::Match($nsiText, '(?ms)^Section\s+[^\r\n]+\s+MainSection_id\s*$\r?\n(?<body>.*?)^SectionEnd\b').Groups['body'].Value
+$helpInstall = '(?m)^\s*SetOutPath "\$INSTDIR\\Help"[^\S\r\n]*\r?\n\s*SetOverwrite on[^\S\r\n]*\r?\n\s*File /r "\$\{INPUTDIR\}\\Help\\\*\.\*"'
+if ($mainSection -notmatch '(?m)^\s*SectionIn RO\b' -or $mainSection -notmatch $helpInstall -or
+    [regex]::Matches($nsiText, '(?im)^\s*File\b[^\r\n]*\$\{INPUTDIR\}\\Help(?:\\|")').Count -ne 1) {
+    throw 'Обязательная секция MainSection_id должна обновлять все файлы справки одним набором инструкций.'
+}
+$uninstallSection = [regex]::Match($nsiText, '(?ims)^Section\s+"?Uninstall"?[^\r\n]*\r?\n(?<body>.*?)^SectionEnd\b').Groups['body'].Value
+if ($uninstallSection -notmatch '(?m)^\s*RMDir /r "\$INSTDIR\\Help"\s*$') {
+    throw 'Деинсталлятор должен удалять установленный каталог Help.'
 }
 
 foreach ($language in @("English", "Russian", "Ukrainian", "German", "French", "Spanish", "Italian", "Polish", "Portuguese", "Dutch", "Czech", "Bulgarian")) {

@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/docs"))
 from check_scripting_api import expected_methods
-from generate_scripting_api import generate, validate_navigation
+from generate_scripting_api import EDITION, english_edition, generate, methods, validate_navigation
 
 
 class ScriptingApiHelpTests(unittest.TestCase):
@@ -58,6 +58,30 @@ class ScriptingApiHelpTests(unittest.TestCase):
                 generate(self.output, check=True)
         finally:
             page.write_bytes(content)
+
+    def test_short_editions_link_to_both_detailed_editions(self):
+        for locale in set(self.locales) - {"ru-RU", "en-US"}:
+            html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+            for full_locale in ("ru-RU", "en-US"):
+                with self.subTest(locale=locale, linked=full_locale):
+                    self.assertEqual(self.anchors, set(re.findall(
+                        rf'href="../{full_locale}/scripting-api.html#(api-[a-z0-9]+)"', html)))
+
+    def test_english_drift_fails(self):
+        editions = EDITION.split((ROOT / "docs/scripting-api.md").read_text(encoding="utf-8-sig"))
+        russian, english = editions[0], editions[editions.index("en-US") + 1]
+        api = methods(russian)
+        mutations = [
+            ("### `HasScriptingMethod(name)`", "### `HasScriptingMethod()`", "signature or version"),
+            ("**Return value:**", "**Unavailable:**", "Incomplete English entry"),
+            ("ext.HasScriptingMethod('GetSelectionText')", "ext.HasScriptingMethod('GetDocumentFileName')",
+             "Executable examples differ"),
+        ]
+        for original, changed, message in mutations:
+            with self.subTest(message=message):
+                self.assertIn(original, english)
+                with self.assertRaisesRegex(ValueError, message):
+                    english_edition(english.replace(original, changed, 1), russian, api)
 
     def test_broken_navigation_fails(self):
         with self.assertRaisesRegex(ValueError, "missing anchor"):

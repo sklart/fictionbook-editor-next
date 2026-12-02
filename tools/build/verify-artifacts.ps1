@@ -98,7 +98,7 @@ try {
         if ($entries -notcontains $name) { throw "Portable archive is missing release component: $name" }
     }
 
-    $helpFiles = @($manifest.core.required | Where-Object { $_ -like 'Help\*scripting-api.*' -or $_ -eq 'Help\regex-help.css' })
+    $helpFiles = @($manifest.core.required | Where-Object { $_ -like 'Help\*' })
     $sevenZip = Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
     if (-not $sevenZip) { $sevenZip = Join-Path $env:ProgramFiles '7-Zip\7z.exe' }
     if (-not (Test-Path -LiteralPath $sevenZip -PathType Leaf)) { throw '7-Zip is required to verify the installer help files.' }

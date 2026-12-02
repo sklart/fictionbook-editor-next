@@ -23,6 +23,9 @@ FENCE = TICK * 3
 ANCHOR = re.compile(r'<a id="([^"]+)"></a>')
 HEADING = re.compile(r"^(#{1,6}) (.+)$")
 SIGNATURE = re.compile(r"^### " + TICK + r"(\w+\(.*\))" + TICK + r"$", re.M)
+JAVASCRIPT = re.compile(r"^" + FENCE + r"javascript\n([\s\S]*?)^" + FENCE + r"$", re.M)
+ENGLISH_FIELDS = ("Purpose:", "Signature and parameters:", "Return value:",
+                  "Behavior, limitations and errors:", "Example and result", "Expected result:")
 TOKEN = re.compile(
     r"(?P<comment>//[^\n]*|/\*[\s\S]*?\*/)|"
     r"""(?P<string>"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|"""
@@ -37,7 +40,7 @@ INLINE = re.compile(
 
 
 def link_target(target: str) -> str:
-    if target.startswith(("#", "https://", "../ru-RU/scripting-api.html#")):
+    if target.startswith(("#", "https://", "../ru-RU/scripting-api.html#", "../en-US/scripting-api.html#")):
         return target
     from posixpath import normpath
     url = urlsplit(target)
@@ -157,26 +160,57 @@ def render(markdown: str, words: dict[str, str]) -> str:
     return "\n".join(out)
 
 
-def methods(russian: str) -> dict[str, tuple[str, tuple[int, str], str, str]]:
-    positions = list(re.finditer(r'^<a id="api-([a-z0-9]+)"></a>$', mask_code(russian, inline=False), re.M))
+def methods(source: str, purpose_label: str = "Назначение:",
+            required_fields: tuple[str, ...] = ()) -> dict[str, tuple[str, tuple[int, str], str, str]]:
+    positions = list(re.finditer(r'^<a id="api-([a-z0-9]+)"></a>$', mask_code(source, inline=False), re.M))
     result = {}
     for index, anchor in enumerate(positions):
-        end = positions[index + 1].start() if index + 1 < len(positions) else len(russian)
-        section = russian[anchor.end():end]
+        end = positions[index + 1].start() if index + 1 < len(positions) else len(source)
+        section = source[anchor.end():end]
         if boundary := re.search(r"^## ", mask_code(section), re.M):
             section = section[:boundary.start()]
         signature = SIGNATURE.search(section)
         dispatch = re.search(r"^DISPID \*\*(\d+)\*\*[^\n]*", section, re.M)
-        purpose = re.search(r"^\*\*Назначение:\*\* (.+)$", section, re.M)
-        if not signature or not dispatch or not purpose:
+        purpose = re.search(r"^\*\*" + re.escape(purpose_label) + r"\*\* (.+)$", section, re.M)
+        if not signature or not dispatch or not purpose or anchor[1] in result:
             raise ValueError(f"Incomplete method: {anchor[1]}")
         number = int(dispatch[1])
         version = re.search(r"API (\d+\.\d+\.\d+)", dispatch[0])
-        examples = re.findall(r"^" + FENCE + r"javascript\n[\s\S]*?^" + FENCE + r"$", section, re.M)
+        examples = [block[0] for block in JAVASCRIPT.finditer(section)]
+        if required_fields:
+            fields = re.findall(r"^\*\*(.+?)\*\*(?: |$)", section, re.M)
+            if not all(label in fields for label in required_fields) or not examples:
+                raise ValueError(f"Incomplete English entry: {anchor[1]}")
+            origin = "Classic FBE (2.7.9)" if number <= 25 else (
+                "FBE Next, typed COM interface" if number < 100 else f"FBE Next API {version[1]}" if version else "")
+            if dispatch[0] != f"DISPID **{number}** · {origin}.":
+                raise ValueError(f"Incorrect English method origin: {anchor[1]}")
         if number >= 100 and not version:
             raise ValueError(f"No API version for {anchor[1]}")
         result[anchor[1]] = signature[1], (number, version[1] if version else ""), purpose[1], "\n\n".join(examples)
     return result
+
+
+def english_edition(source: str, russian: str, api: dict) -> tuple[str, list[tuple[str, str, str]]]:
+    # The combined Markdown uses distinct anchors. Offline pages retain the same
+    # cross-language method anchors so the language picker can preserve location.
+    identifiers = {anchor for anchor in ANCHOR.findall(source) if anchor.startswith("en-")}
+    source = ANCHOR.sub(lambda match: f'<a id="{match[1][3:]}"></a>' if match[1] in identifiers else match[0], source)
+    source = re.sub(r"\]\(#(en-[\w-]+)\)", lambda match:
+                    f"](#{match[1][3:]})" if match[1] in identifiers else match[0], source)
+    english_api = methods(source, "Purpose:", ENGLISH_FIELDS)
+    if list(english_api) != list(api):
+        raise ValueError("English method list or order differs from the canonical reference")
+    for key, (signature, metadata, _, _) in english_api.items():
+        if (signature, metadata) != api[key][:2]:
+            raise ValueError(f"English method signature or version differs: {key}")
+    def programs(markdown: str) -> list[str]:
+        return [TOKEN.sub(lambda token: " " if token.lastgroup == "comment" else token[0], code)
+                for code in JAVASCRIPT.findall(markdown)]
+    if programs(source) != programs(russian):
+        raise ValueError("Executable examples differ between the Russian and English references")
+    return source, [(key, signature.split("(")[0], purpose)
+                    for key, (signature, _, purpose, _) in english_api.items()]
 
 
 def localized_edition(source: str, api: dict, words: dict[str, str]) -> tuple[str, list[tuple[str, str, str]]]:
@@ -209,7 +243,8 @@ def localized_edition(source: str, api: dict, words: dict[str, str]) -> tuple[st
                 "",
                 description,
                 "",
-                f"[{words['details']}](../ru-RU/scripting-api.html#api-{key})",
+                f"[{words['details']}](../ru-RU/scripting-api.html#api-{key}) · "
+                f"[{words['details_en']}](../en-US/scripting-api.html#api-{key})",
                 "",
                 examples,
                 "",
@@ -334,7 +369,10 @@ def generate(output: Path, check: bool) -> None:
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     pages = {"ru-RU/scripting-api.html": page("ru-RU", russian, russian_index, digest, labels)}
     for locale, translation in translations.items():
-        localized, index = localized_edition(translation.strip(), api, labels[locale])
+        if locale == "en-US":
+            localized, index = english_edition(translation.strip(), russian, api)
+        else:
+            localized, index = localized_edition(translation.strip(), api, labels[locale])
         pages[f"{locale}/scripting-api.html"] = page(locale, localized, index, digest, labels)
     validate_navigation(pages)
     expected = {path: html.encode("utf-8") for path, html in pages.items()}

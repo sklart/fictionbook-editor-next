@@ -1327,6 +1327,9 @@ nthere:
   File "${INPUTDIR}\html.xsl"
   File "${INPUTDIR}\FBE.exe"
   File "${INPUTDIR}\FictionBook.xsd"
+  SetOutPath "$INSTDIR\Help"
+  SetOverwrite on
+  File /r "${INPUTDIR}\Help\*.*"
   SetOutPath "$INSTDIR\FB3Schemas"
   File "${INPUTDIR}\FB3Schemas\fb3_body.xsd"
   File "${INPUTDIR}\FB3Schemas\fb3_descr.xsd"
@@ -1729,9 +1732,6 @@ Section !$(Scripts) Scripts_id
 	File /r ${INPUTDIR}\TreeCmd\*.*
 	SetOutPath "$INSTDIR\HTML"
 	File /r ${INPUTDIR}\HTML\*.*
-        SetOutPath "$INSTDIR\Help"
-        SetOverwrite on
-	File /r "${INPUTDIR}\Help\*.*"
 	SetOutPath "$INSTDIR\Utilities"
 	File /r ${INPUTDIR}\Utilities\*.*
 	SetOutPath "$INSTDIR\Themes"

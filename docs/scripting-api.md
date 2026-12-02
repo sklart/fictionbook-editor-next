@@ -4465,157 +4465,4420 @@ function Run() {
 <a id="english-reference"></a>
 <a id="reference-en-us"></a>
 
-# User Script API Reference
+# FictionBook Editor Next User Script API Reference
 
-The scripting interface is available as `window.external` in Microsoft JScript/MSHTML. The current API is **1.5.0** and exposes **104 public names**, including one indexed property. FBE 2.7.9 provided DISPID 1–25. FBE Next added DISPID 26–35 to the typed COM interface and DISPID 100–168 to the dynamic dispatcher.
 
-Use `HasScriptingMethod(name)` before calling an FBE Next extension on older installations. The name lookup is case-insensitive, but arguments are positional. In the interactive HTML reference each entry includes the shared signature, DISPID and runnable JScript example. Save each example with its own `function Run()` in a separate JavaScript file. A successful call does not clear the previous diagnostic. In older MSHTML hosts use a compatible JSON parser when the global `JSON` object is unavailable.
+> **Current public contract: API 1.5.0, 104 members** on `window.external`, including the indexed property `inflateBlock`. Classic FBE 2.7.9 exposed 25 members. FBE Next added 10 members to the typed COM interface and 69 to the extended dispatcher.
 
-## API version and script environment
+FBE Next runs scripts in **Microsoft JScript/MSHTML**. The `document` object is the DOM of the active view. Use the Source API to access the **complete FB2/FBD XML**. Check API compatibility with `GetScriptingApiVersion()` and `HasScriptingMethod()`. The editor and the scripting API have separate versions.
 
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Returns the scripting API version as a string, currently `"1.5.0"`.
-- [`HasScriptingMethod`](#api-hasscriptingmethod) — Pass a public member name as a string. Returns a Boolean indicating whether the current host exposes it.
-- [`GetScriptingCapabilities`](#api-getscriptingcapabilities) — Returns JSON with `schemaVersion`, `apiVersion` and the available capability flags.
-- [`GetCurrentScriptPath`](#api-getcurrentscriptpath) — Returns the absolute path of the active script, or an empty string outside a script context.
-- [`GetCurrentScriptDirectory`](#api-getcurrentscriptdirectory) — Returns the active script directory with a trailing separator, or an empty string outside a script context.
-- [`GetCurrentScriptName`](#api-getcurrentscriptname) — Returns the active script display name, or an empty string outside a script context.
-- [`GetCurrentScriptId`](#api-getcurrentscriptid) — Returns the registered script UID, or an empty string for an unregistered script or absent context.
-- [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Returns the absolute root under which the editor discovers scripts.
-- [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Returns the effective interface locale, for example `en-US`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Returns `design`, `source` or `description`.
-- [`IsDocumentModified`](#api-isdocumentmodified) — Returns whether the open document has unsaved changes.
+The table of contents groups all public methods by task and links directly to their entries. The examples share the same executable code across editions, including the original sample text shown by some scripts.
 
-## Document paths and environment
+## Quick start
 
-- [`GetDocumentFilePath`](#api-getdocumentfilepath) — Returns the normalized current document path. Unsaved documents or a path that cannot be normalized yield an empty string.
-- [`GetDocumentFileName`](#api-getdocumentfilename) — Returns the file name of the current document, or an empty string before the first save.
-- [`GetDocumentDirectory`](#api-getdocumentdirectory) — Returns the current document directory with no trailing separator except for a root, or an empty string before the first save.
-- [`GetStylePath`](#api-getstylepath) — Returns the absolute path to the editor styles directory.
-- [`GetProgramVersion`](#api-getprogramversion) — Returns the application version as a string. Use `GetScriptingApiVersion()` separately for the scripting contract.
-- [`GetUUID`](#api-getuuid) — Creates an uppercase UUID without braces and returns it as a string.
-- [`GetNBSP`](#api-getnbsp) — Returns the configured nonbreaking-space character.
-- [`IsFastMode`](#api-isfastmode) — Returns whether the editor is in fast mode.
-- [`GetViewWidth`](#api-getviewwidth) — Returns the view width in pixels.
-- [`GetViewHeight`](#api-getviewheight) — Returns the view height in pixels.
+Check for a newer method before using it on multiple versions of the editor:
 
-## DOM editing, Undo and XML source
+```javascript
+function HasApi(name) {
+    try { return window.external.HasScriptingMethod(name); }
+    catch (e) { return false; }
+}
 
-- [`BeginUndoUnit`](#api-beginundounit) — Pass the Body MSHTML document and a string label to open a classic Undo group. There is no return value.
-- [`EndUndoUnit`](#api-endundounit) — Pass the same document to close the Undo group, usually in `finally`. There is no return value.
-- [`inflateBlock`](#api-inflateblock) — Read or set the Boolean indexed property for a paragraph element. For example, assign `window.external.inflateBlock(element) = true` in Microsoft JScript.
-- [`InflateParagraphs`](#api-inflateparagraphs) — Pass an MSHTML element to inflate its empty paragraphs. There is no return value.
-- [`SetStyleEx`](#api-setstyleex) — Pass the MSHTML document, the target element and the style name to apply the editor's extended style. There is no return value.
-- [`BeginDocumentUpdate`](#api-begindocumentupdate) — Pass an Undo label and JSON `{}` or `{"suspendRedraw":true}`. Returns a token for grouping edits. This does not roll back changes if an exception occurs.
-- [`EndDocumentUpdate`](#api-enddocumentupdate) — Pass the token returned by `BeginDocumentUpdate`. Closes the innermost group and returns `true` on success.
-- [`GetSourceText`](#api-getsourcetext) — Returns the complete FB2/FBD XML as a string.
-- [`ValidateSourceText`](#api-validatesourcetext) — Pass the candidate XML as a string. Returns whether the XML passes validation, with details available through `GetLastSourceDiagnostic()`.
-- [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic) — Returns JSON with `valid`, `message`, `line` and `column` for the latest source validation.
-- [`ApplySourceText`](#api-applysourcetext) — Pass the XML string and Undo label. Returns `true` after applying the XML or `false` on rejection. Call outside an open document update.
-- [`ValidateCurrentDocument`](#api-validatecurrentdocument) — Pass a JSON options string, typically `{}`. Returns JSON with `status`, `valid`, `diagnosticsComplete`, `errors` and `warnings` without modifying the book.
+function Run() {
+    if (HasApi("GetSelectionText")) {
+        window.external.MsgBox(window.external.GetSelectionText());
+    }
+}
+```
 
-## Saving and serialization
+Group changes made through the classic DOM API into one Undo operation:
 
-Save and Save As update the current path or savepoint after a successful write and reject pending Source edits. Copies and serialization read the current Source text, including unapplied edits, without changing the open book, savepoint, Undo/Redo, selection or encoding. All five methods require an open document in an active script context, with no Undo group or document update in progress. These methods do not display dialogs.
+```javascript
+function Run() {
+    window.external.BeginUndoUnit(document, "Нормализация разметки");
+    try {
+        // Make the document DOM changes here.
+    } finally {
+        window.external.EndUndoUnit(document);
+    }
+}
+```
 
-- [`SaveCurrentDocument`](#api-savecurrentdocument) — Returns `true` after writing the named book. A new book requires Save As. Unexpected changes on disk cause `document-modified-externally`. ZIP entries can be updated via the normal save route. RAR write-back is unsupported.
-- [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas) — Pass an absolute `.fb2` or `.fbd` path and an explicit Boolean `overwrite`. Returns `true` after the save and path update. An existing destination is rejected when `overwrite` is false.
-- [`SaveDocumentCopy`](#api-savedocumentcopy) — Pass an absolute `.fb2` or `.fbd` path and a Boolean `overwrite`. Returns `true` after writing a separate copy. The current file, an alias of it, and an archive container cannot be the destination.
-- [`SerializeCurrentDocument`](#api-serializecurrentdocument) — Returns the complete FB2/FBD XML as a UTF-16 JScript string. Invalid Source or a result above the limit causes a COM error.
-- [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Pass an absolute destination and a JSON object string. Options are `format` (`current`, `fb2`, `fbd`), `encoding` (`current`, `utf-8`) and `overwrite` (Boolean). Defaults are `current`, `current` and `false`. The chosen format must match the extension. Returns `true` after writing the copy.
+Check that a newer method is available and wrap calls that can raise COM errors in `try/catch`. Older MSHTML hosts may lack the **global `JSON` object**. Use a compatible JSON parser for strings returned by the API. Never pass book XML or arbitrary external data to `eval`.
+
+## Contents: all 104 methods
+
+The method links use stable anchors that remain valid when headings change.
+
+### API version, script context, and environment
+
+- [`GetScriptingApiVersion`](#en-api-getscriptingapiversion)
+- [`HasScriptingMethod`](#en-api-hasscriptingmethod)
+- [`GetScriptingCapabilities`](#en-api-getscriptingcapabilities)
+- [`GetCurrentScriptPath`](#en-api-getcurrentscriptpath)
+- [`GetCurrentScriptDirectory`](#en-api-getcurrentscriptdirectory)
+- [`GetCurrentScriptName`](#en-api-getcurrentscriptname)
+- [`GetCurrentScriptId`](#en-api-getcurrentscriptid)
+- [`GetScriptsRootDirectory`](#en-api-getscriptsrootdirectory)
+- [`GetInterfaceLanguage`](#en-api-getinterfacelanguage)
+- [`GetCurrentViewMode`](#en-api-getcurrentviewmode)
+- [`IsDocumentModified`](#en-api-isdocumentmodified)
+
+### Document file and general information
+
+- [`GetDocumentFilePath`](#en-api-getdocumentfilepath)
+- [`GetDocumentFileName`](#en-api-getdocumentfilename)
+- [`GetDocumentDirectory`](#en-api-getdocumentdirectory)
+- [`GetStylePath`](#en-api-getstylepath)
+- [`GetProgramVersion`](#en-api-getprogramversion)
+- [`GetUUID`](#en-api-getuuid)
+- [`GetNBSP`](#en-api-getnbsp)
+- [`IsFastMode`](#en-api-isfastmode)
+- [`GetViewWidth`](#en-api-getviewwidth)
+- [`GetViewHeight`](#en-api-getviewheight)
+
+### DOM editing, Undo, and XML source
+
+- [`BeginUndoUnit`](#en-api-beginundounit)
+- [`EndUndoUnit`](#en-api-endundounit)
+- [`inflateBlock`](#en-api-inflateblock)
+- [`InflateParagraphs`](#en-api-inflateparagraphs)
+- [`SetStyleEx`](#en-api-setstyleex)
+- [`BeginDocumentUpdate`](#en-api-begindocumentupdate)
+- [`EndDocumentUpdate`](#en-api-enddocumentupdate)
+- [`GetSourceText`](#en-api-getsourcetext)
+- [`ValidateSourceText`](#en-api-validatesourcetext)
+- [`GetLastSourceDiagnostic`](#en-api-getlastsourcediagnostic)
+- [`ApplySourceText`](#en-api-applysourcetext)
+- [`ValidateCurrentDocument`](#en-api-validatecurrentdocument)
+
+### Saving and serialization
+
+- [`SaveCurrentDocument`](#en-api-savecurrentdocument)
+- [`SaveCurrentDocumentAs`](#en-api-savecurrentdocumentas)
+- [`SaveDocumentCopy`](#en-api-savedocumentcopy)
+- [`SerializeCurrentDocument`](#en-api-serializecurrentdocument)
+- [`SaveSerializedDocumentCopy`](#en-api-saveserializeddocumentcopy)
+
+### Selection and bookmarks
+
+- [`CreateSelectionBookmark`](#en-api-createselectionbookmark)
+- [`RestoreSelectionBookmark`](#en-api-restoreselectionbookmark)
+- [`ReleaseSelectionBookmark`](#en-api-releaseselectionbookmark)
+- [`GetSelectionText`](#en-api-getselectiontext)
+- [`GetSelectionHtml`](#en-api-getselectionhtml)
+- [`GetSelectionInfo`](#en-api-getselectioninfo)
+
+### Dialogs and user input
+
+- [`MsgBox`](#en-api-msgbox)
+- [`AskYesNo`](#en-api-askyesno)
+- [`InputBox`](#en-api-inputbox)
+- [`GetModalResult`](#en-api-getmodalresult)
+- [`SelectOpenFile`](#en-api-selectopenfile)
+- [`SelectSaveFile`](#en-api-selectsavefile)
+- [`SelectFolder`](#en-api-selectfolder)
+- [`InputBoxEx`](#en-api-inputboxex)
+- [`ShowMessage`](#en-api-showmessage)
+- [`SelectFromList`](#en-api-selectfromlist)
+- [`SelectMultipleFromList`](#en-api-selectmultiplefromlist)
+- [`ChooseColor`](#en-api-choosecolor)
+
+### Clipboard
+
+- [`GetClipboardText`](#en-api-getclipboardtext)
+- [`SetClipboardText`](#en-api-setclipboardtext)
+- [`GetClipboardHtml`](#en-api-getclipboardhtml)
+- [`SetClipboardHtml`](#en-api-setclipboardhtml)
+
+### Book metadata and genres
+
+- [`GenrePopup`](#en-api-genrepopup)
+- [`GetExtendedStyle`](#en-api-getextendedstyle)
+- [`DescShowElement`](#en-api-descshowelement)
+- [`DescShowMenu`](#en-api-descshowmenu)
+
+### Status bar, progress, and cancellation
+
+- [`SetStatusBarText`](#en-api-setstatusbartext)
+- [`PushStatusBarText`](#en-api-pushstatusbartext)
+- [`PopStatusBarText`](#en-api-popstatusbartext)
+- [`ClearStatusBarText`](#en-api-clearstatusbartext)
+- [`BeginProgress`](#en-api-beginprogress)
+- [`SetProgress`](#en-api-setprogress)
+- [`IsProgressCancelled`](#en-api-isprogresscancelled)
+- [`EndProgress`](#en-api-endprogress)
+
+### Binary attachments, text files, and paths
+
+- [`GetBinarySize`](#en-api-getbinarysize)
+- [`SaveBinary`](#en-api-savebinary)
+- [`GetImageDimsByPath`](#en-api-getimagedimsbypath)
+- [`GetImageDimsByData`](#en-api-getimagedimsbydata)
+- [`GetBinaryInfo`](#en-api-getbinaryinfo)
+- [`GenerateUniqueBinaryId`](#en-api-generateuniquebinaryid)
+- [`AddBinaryFromFile`](#en-api-addbinaryfromfile)
+- [`ReplaceBinaryFromFile`](#en-api-replacebinaryfromfile)
+- [`RemoveBinary`](#en-api-removebinary)
+- [`SaveAllBinaries`](#en-api-saveallbinaries)
+- [`ReadTextFile`](#en-api-readtextfile)
+- [`WriteTextFile`](#en-api-writetextfile)
+- [`WriteTextFileEx`](#en-api-writetextfileex)
+- [`FileExists`](#en-api-fileexists)
+- [`DirectoryExists`](#en-api-directoryexists)
+- [`CreateDirectory`](#en-api-createdirectory)
+- [`CombinePath`](#en-api-combinepath)
+- [`GetFileName`](#en-api-getfilename)
+- [`GetDirectoryName`](#en-api-getdirectoryname)
+- [`GetExtension`](#en-api-getextension)
+- [`GetTempDirectory`](#en-api-gettempdirectory)
+- [`GetTempFileName`](#en-api-gettempfilename)
+
+### Script settings
+
+- [`GetScriptSetting`](#en-api-getscriptsetting)
+- [`SetScriptSetting`](#en-api-setscriptsetting)
+- [`RemoveScriptSetting`](#en-api-removescriptsetting)
+- [`ClearScriptSettings`](#en-api-clearscriptsettings)
+
+### Diagnostics, logging, and localization
+
+- [`IsDiagnosticTraceEnabled`](#en-api-isdiagnostictraceenabled)
+- [`TraceScript`](#en-api-tracescript)
+- [`GetLocalizedString`](#en-api-getlocalizedstring)
+- [`LogMessage`](#en-api-logmessage)
+- [`GetLastScriptingError`](#en-api-getlastscriptingerror)
+- [`ClearLastScriptingError`](#en-api-clearlastscriptingerror)
+
+[General Rules](#general-rules-and-compatibility) · [Practical Scenarios](#practical-tasks-and-recipes) · [Limitations](#limitations-contracts-and-errors)
+
+### Complete examples
+
+- [A. Audit Book with Report](#en-complex-report)
+- [B. Non-breaking Spaces, Batch Undo and Progress](#en-complex-nbsp)
+- [C. Inventory of Images with TSV Export](#en-complex-images)
+- [D. Changing Book Name via XML/MSXML6](#en-complex-title)
+- [E. Exporting Selected Quote](#en-complex-selection)
+- [F. Backup Before Edit](#en-complex-backup)
+- [G. Checking and Exporting Source](#en-complex-source-export)
+- [H. Report on Selected Attachment](#en-complex-binary-report)
+- [I. Safe HTML in Clipboard](#en-complex-safe-clipboard)
+- [J. Processing with Preferences Saved](#en-complex-preferences)
+
+## General rules and compatibility
+
+- The public DISPIDs occupy **1–35** and **100–168**. There are no methods in the **36–99** range.
+- The extended dispatcher resolves method names case-insensitively through `IDispatch`. Pass arguments by position. Named COM arguments are unsupported.
+- COM `BSTR` values become JScript strings and `BOOL` values become `true` or `false`. Use syntax supported by Microsoft JScript. The examples use `var`, `try/finally`, and ordinary functions so they work without modern JavaScript syntax such as `let`, `const`, or arrow functions.
+- Popup menus take **screen coordinates** `x` and `y` in pixels.
+- The editor retains `IExternalHelper` and DISPIDs 1–35 for compatibility. Additional methods are exposed through `IDispatch` on the same `window.external` object. They require no separate COM registration.
+- Use `BeginUndoUnit`/`EndUndoUnit` or `BeginDocumentUpdate`/`EndDocumentUpdate` to group changes into **one Undo operation**. An exception can leave earlier DOM changes applied. Always close an open group in `finally`.
+- To edit the complete book XML, read it with `GetSourceText`, check the modified XML with `ValidateSourceText`, and apply it with `ApplySourceText`. Close any open `BeginDocumentUpdate` group before applying it.
+- Some methods for settings, bookmarks, batch editing, progress, and diagnostics require an active script context. A call outside that context can fail with `E_UNEXPECTED`. A nested script run gets its own context, resources, and last-error state.
+- The text-file API resolves relative paths against the working directory of FBE. To reach a file next to the script, use `CombinePath(GetCurrentScriptDirectory(), name)`.
+
+### API version history
+
+Classic set is tested against [IDL FBE 2.7.9](https://github.com/sklart/fictionbook-editor-next/blob/v2.7.9/fbe.idl).
+
+| Version / DISPID | Available features |
+| --- | --- |
+| Classic FBE 2.7.9, **1–25** | Undo, formatting, basic dialogs, images and status bar. |
+| FBE Next, typed COM interface, **26–35** | Current book path, tracing, localization and Source XML. |
+| **1.0.0**, **100–118** | Version and capabilities check, script context, script settings, modern dialogs. |
+| **1.1.0**, **119–142** | Selection and bookmarks, batch undo, progress, text files and path handling. |
+| **1.2.0**, **143–146** | Current document check, logging, last API error. |
+| **1.3.0**, **147–152** | Attachment information, free ID, addition/replace/deletion with undo and safe export. |
+| **1.4.0**, **153–163** | Advanced dialogs, text/HTML clipboard and current script status stack. |
+| **1.5.0**, **164–168** | Saving current book, Save As, independent copies and serialization without changing the document. |
+
+> `GetProgramVersion()` reports the application version; `GetScriptingApiVersion()` — **API version**. Checking only the application number is insufficient.
+
+> **How to run examples:** each 'Example → result' block is a standalone JS script with `function Run()`; save it in a separate `.js` and run it within FBE Next. Do not paste all functions `Run()` into one file. Examples that modify the book or create files are accompanied by warnings. Specified paths, sizes, and values are samples: real ones depend on the book and environment.
+
+## Method reference
+
+## API version, script context, and environment
+
+<a id="en-api-getscriptingapiversion"></a>
+
+### `GetScriptingApiVersion()`
+
+**Purpose:** Reports the version of the extended scripting interface independently of the editor release.
+
+**Signature and parameters:** `window.external.GetScriptingApiVersion()`.
+
+DISPID **100** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** String, in the current implementation — `"1.5.0"`.
+
+**Behavior, limitations and errors:** Older editors may lack this method. Use `try/catch` when you need to support them.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var v = ext.GetScriptingApiVersion();
+    ext.MsgBox('API скриптов: ' + v);
+}
+```
+
+**Expected result:** The message box shows **“API скриптов: 1.5.0”** (Script API 1.5.0). The number identifies the scripting API.
+
+<a id="en-api-hasscriptingmethod"></a>
+
+### `HasScriptingMethod(name)`
+
+**Purpose:** Checks whether a public member is available by name without invoking it.
+
+**Signature and parameters:** `window.external.HasScriptingMethod(name)`.
+
+DISPID **101** · FBE Next API 1.0.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `name` | Yes | String: name of the public method to check for availability. |
+
+**Return value:** `true` or `false`.
+
+**Behavior, limitations and errors:** Checks both the source interface and the extension. Name is case-insensitive. When working with the old FBE, if the `HasScriptingMethod` is not available, catch through `try/catch`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var available = ext.HasScriptingMethod('GetSelectionText');
+    var planned = ext.HasScriptingMethod('GetClipboardText');
+    ext.MsgBox('Выделение: ' + available + '; буфер обмена: ' + planned);
+}
+```
+
+**Expected result:** Both availability checks report `true` on API 1.5.0. The sample checks for the two methods without calling either of them.
+
+<a id="en-api-getscriptingcapabilities"></a>
+
+### `GetScriptingCapabilities()`
+
+**Purpose:** Gets information about supported capability groups.
+
+**Signature and parameters:** `window.external.GetScriptingCapabilities()`.
+
+DISPID **102** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** JSON-string with `schemaVersion`, `apiVersion` and `capabilities`.
+
+**Behavior, limitations and errors:** In version 1.5.0, the keys available are: `scriptContext`, `environment`, `scriptSettings`, `fileDialogs`, `inputBoxEx`, `selection`, `documentUpdate`, `progress`, `textFiles`, `paths`, `documentValidation`, `logging`, `scriptingErrors`, `binaryReadExport`, `binaryObjects`, `extendedDialogs`, `clipboardText`, `clipboardHtml`, `statusStack`, `documentSave`, `documentCopies`, `documentSerialization`. Unknown key should not be considered as confirmation of the capability.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var caps = ext.GetScriptingCapabilities();
+    ext.MsgBox(caps);
+}
+```
+
+**Expected result:** The JSON includes `"apiVersion":"1.5.0"` and a `"capabilities"` object, including `"selection":true`, `"progress":true`, and `"scriptingErrors":true`. The current response also covers binary editing, extended dialogs, the clipboard, status stacking, and saving. Later versions may add keys.
+
+<a id="en-api-getcurrentscriptpath"></a>
+
+### `GetCurrentScriptPath()`
+
+**Purpose:** Returns absolute path of the executing JS file.
+
+**Signature and parameters:** `window.external.GetCurrentScriptPath()`.
+
+DISPID **103** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** Path string or `""` if no active context.
+
+**Behavior, limitations and errors:** Nested launch `apiRunCmd` temporarily switches path to nested script.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var path = ext.GetCurrentScriptPath();
+    ext.MsgBox(path || 'Контекст файла не определён');
+}
+```
+
+**Expected result:** For example, `C:\FBE\Scripts\Check.js`. When a registered script is launched normally, its path is shown.
+
+<a id="en-api-getcurrentscriptdirectory"></a>
+
+### `GetCurrentScriptDirectory()`
+
+**Purpose:** Finds the directory where the executing script resides.
+
+**Signature and parameters:** `window.external.GetCurrentScriptDirectory()`.
+
+DISPID **104** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** Absolute path **with trailing `\`** or `""` without context.
+
+**Behavior, limitations and errors:** Suitable for storing related resources. Do not confuse with the working directory in FBE.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var dir = ext.GetCurrentScriptDirectory();
+    ext.MsgBox('Каталог: ' + dir);
+}
+```
+
+**Expected result:** For example, `C:\FBE\Scripts\` — **with trailing backslash**.
+
+<a id="en-api-getcurrentscriptname"></a>
+
+### `GetCurrentScriptName()`
+
+**Purpose:** Gets the name of the executing JS file with extension but without directory.
+
+**Signature and parameters:** `window.external.GetCurrentScriptName()`.
+
+DISPID **105** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** String or `""` out of context.
+
+**Behavior, limitations and errors:** Depends on the active scripting context; name of a nested script temporarily differs from the caller.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var name = ext.GetCurrentScriptName();
+    ext.MsgBox(name || '(без имени)');
+}
+```
+
+**Expected result:** For the file `C:\FBE\Scripts\Check.js`, output **`Check.js`**.
+
+<a id="en-api-getcurrentscriptid"></a>
+
+### `GetCurrentScriptId()`
+
+**Purpose:** Retrieves the UID of an existing script from the script registry.
+
+**Signature and parameters:** `window.external.GetCurrentScriptId()`.
+
+DISPID **106** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** UID string; empty string for an unregistered script or out of context.
+
+**Behavior, limitations and errors:** Does not create a new UID or scan the entire library.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var uid = ext.GetCurrentScriptId();
+    ext.MsgBox(uid ? 'UID: ' + uid : 'Скрипт не зарегистрирован');
+}
+```
+
+**Expected result:** UID from the script registry; for an unregistered file, «Script not registered». New UID is not created.
+
+<a id="en-api-getscriptsrootdirectory"></a>
+
+### `GetScriptsRootDirectory()`
+
+**Purpose:** Returns the configured root directory for user scripts.
+
+**Signature and parameters:** `window.external.GetScriptsRootDirectory()`.
+
+DISPID **107** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** Absolute path.
+
+**Behavior, limitations and errors:** Terminating separator may be present; use `CombinePath` for concatenating paths.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var root = ext.GetScriptsRootDirectory();
+    ext.MsgBox('Библиотека скриптов: ' + root);
+}
+```
+
+**Expected result:** Absolute path to the configured Scripts directory; it may differ across installations.
+
+<a id="en-api-getinterfacelanguage"></a>
+
+### `GetInterfaceLanguage()`
+
+**Purpose:** Gets the active effective interface language.
+
+**Signature and parameters:** `window.external.GetInterfaceLanguage()`.
+
+DISPID **108** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** String, for example `"ru-RU"` or `"en-US"`.
+
+**Behavior, limitations and errors:** Interface locale does not determine the book language and does not change `<lang>`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var lang = ext.GetInterfaceLanguage();
+    ext.MsgBox('Язык интерфейса: ' + lang);
+}
+```
+
+**Expected result:** For example, `ru-RU` when the Russian interface is active or `en-US` when the English interface is active.
+
+<a id="en-api-getcurrentviewmode"></a>
+
+### `GetCurrentViewMode()`
+
+**Purpose:** Determines the current document display mode.
+
+**Signature and parameters:** `window.external.GetCurrentViewMode()`.
+
+DISPID **109** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** One of the strings `"design"`, `"source"`, `"description"`.
+
+**Behavior, limitations and errors:** Allows avoiding access to the MSHTML Body when the Source view is active.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var mode = ext.GetCurrentViewMode();
+    if (mode == 'source') ext.MsgBox('Открыт исходный XML');
+    else ext.MsgBox('Текущий режим: ' + mode);
+}
+```
+
+**Expected result:** In Source mode — «Open source XML»; otherwise returns `design` or `description`.
+
+<a id="en-api-isdocumentmodified"></a>
+
+### `IsDocumentModified()`
+
+**Purpose:** Checks for unsaved changes in the current document.
+
+**Signature and parameters:** `window.external.IsDocumentModified()`.
+
+DISPID **110** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** `true` or `false`.
+
+**Behavior, limitations and errors:** Considers changes in the Body, Description, and unsaved Source text.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var modified = ext.IsDocumentModified();
+    ext.MsgBox(modified ? 'Есть несохранённые изменения' : 'Изменений нет');
+}
+```
+
+**Expected result:** After saving the book — «No changes»; after editing without saving — «Unsaved changes exist».
+
+## Document file and general information
+
+<a id="en-getdocumentfilepath"></a>
+
+<a id="en-api-getdocumentfilepath"></a>
+
+### `GetDocumentFilePath()`
+
+**Purpose:** Returns the absolute normalized path to the file of the current book.
+
+**Signature and parameters:** `window.external.GetDocumentFilePath()`.
+
+DISPID **26** · FBE Next, typed COM interface.
+
+Takes no parameters.
+
+**Return value:** Path string or `""` for a book that has not been saved yet or where normalization is impossible.
+
+**Behavior, limitations and errors:** Reading the path does not save the book. For a new book, a blank string may be possible; archive paths are interpreted with respect to the current container.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var path = ext.GetDocumentFilePath();
+    ext.MsgBox(path || 'Книга ещё не сохранена');
+}
+```
+
+**Expected result:** For example, `D:\Книги\Повесть.fb2`; for a new book — «The book has not yet been saved».
+
+<a id="en-getdocumentfilename"></a>
+
+<a id="en-api-getdocumentfilename"></a>
+
+### `GetDocumentFileName()`
+
+**Purpose:** Returns the name of the current file with the extension, without the directory path.
+
+**Signature and parameters:** `window.external.GetDocumentFileName()`.
+
+DISPID **27** · FBE Next, typed COM interface.
+
+Takes no parameters.
+
+**Return value:** The file name string is `""` until the first save.
+
+**Behavior, limitations and errors:** Returns the name without the directory path. For choosing the FB2/FBD type within ZIP/RAR containers, the container extensions are insufficient.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var file = ext.GetDocumentFileName();
+    ext.MsgBox(file || '(имени пока нет)');
+}
+```
+
+**Expected result:** If opened `D:\Книги\Повесть.fb2`, the output is **`Повесть.fb2`**.
+
+<a id="en-getdocumentdirectory"></a>
+
+<a id="en-api-getdocumentdirectory"></a>
+
+### `GetDocumentDirectory()`
+
+**Purpose:** Gets the directory of the current document.
+
+**Signature and parameters:** `window.external.GetDocumentDirectory()`.
+
+DISPID **28** · FBE Next, typed COM interface.
+
+Takes no parameters.
+
+**Return value:** The directory path string is `\` until the first save; `""` does not include a trailing slash; for a new document, save is required.
+
+**Behavior, limitations and errors:** Use for creating reports next to the book, ensuring the book is saved first.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var dir = ext.GetDocumentDirectory();
+    ext.MsgBox(dir || 'Сначала сохраните книгу');
+}
+```
+
+**Expected result:** For example, `D:\Книги` without a trailing slash; for a new document, save is required.
+
+<a id="en-getstylepath"></a>
+
+<a id="en-api-getstylepath"></a>
+
+### `GetStylePath()`
+
+**Purpose:** Returns the path to the installed FBE application.
+
+**Signature and parameters:** `window.external.GetStylePath()`.
+
+DISPID **5** · Classic FBE (2.7.9).
+
+Takes no parameters.
+
+**Return value:** An absolute path string, usually without a trailing `\`.
+
+**Behavior, limitations and errors:** This is the application location, not the directory of the current script.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var dir = ext.GetStylePath();
+    ext.MsgBox('Каталог FBE: ' + dir);
+}
+```
+
+**Expected result:** For example, `C:\Program Files (x86)\FictionBook Editor Next`; this is not the path to the opened document.
+
+<a id="en-getprogramversion"></a>
+
+<a id="en-api-getprogramversion"></a>
+
+### `GetProgramVersion()`
+
+**Purpose:** Determines the version of the running editor.
+
+**Signature and parameters:** `window.external.GetProgramVersion()`.
+
+DISPID **22** · Classic FBE (2.7.9).
+
+Takes no parameters.
+
+**Return value:** A version string, such as `"3.0.12"`, for the installed editor release.
+
+**Behavior, limitations and errors:** Do not use `GetScriptingApiVersion` instead to check for new method availability.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    ext.MsgBox('Версия приложения: ' + ext.GetProgramVersion());
+}
+```
+
+**Expected result:** The message shows the editor version, for example `3.0.9`. The number depends on the installed release.
+
+<a id="en-getuuid"></a>
+
+<a id="en-api-getuuid"></a>
+
+### `GetUUID()`
+
+**Purpose:** Generates a new UUID.
+
+**Signature and parameters:** `window.external.GetUUID()`.
+
+DISPID **8** · Classic FBE (2.7.9).
+
+Takes no parameters.
+
+**Return value:** UUID in uppercase without curly braces.
+
+**Behavior, limitations and errors:** Generating a UUID neither creates nor reserves a file. To prevent overwriting an existing file, pass `false` to the file-writing method.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var id = ext.GetUUID();
+    ext.MsgBox('UUID: ' + id);
+}
+```
+
+**Expected result:** For example, `E89CE0E8-38D7-4FA4-9052-1CD9650C6D2F`; a new value is created with each call.
+
+<a id="en-getnbsp"></a>
+
+<a id="en-api-getnbsp"></a>
+
+### `GetNBSP()`
+
+**Purpose:** Gets the non-breaking space character used in the settings editor.
+
+**Signature and parameters:** `window.external.GetNBSP()`.
+
+DISPID **19** · Classic FBE (2.7.9).
+
+Takes no parameters.
+
+**Return value:** Single-line string.
+
+**Behavior, limitations and errors:** For normalizing spaces, it's better to use this method rather than hard-coded character code.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var nbsp = ext.GetNBSP();
+    ext.MsgBox('Иван' + nbsp + 'Иванов; код символа: ' + nbsp.charCodeAt(0));
+}
+```
+
+**Expected result:** A non-breaking space is displayed between words; the code corresponds to the selected FBE setting (often **160**).
+
+<a id="en-isfastmode"></a>
+
+<a id="en-api-isfastmode"></a>
+
+### `IsFastMode()`
+
+**Purpose:** Determines whether the fast mode is enabled.
+
+**Signature and parameters:** `window.external.IsFastMode()`.
+
+DISPID **15** · Classic FBE (2.7.9).
+
+Takes no parameters.
+
+**Return value:** `true` or `false`.
+
+**Behavior, limitations and errors:** Reads the current mode but does not switch it or launch the book processing.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    ext.MsgBox(ext.IsFastMode() ? 'Быстрый режим включён' : 'Обычный режим');
+}
+```
+
+**Expected result:** One of the two specified strings depending on the current setting.
+
+<a id="en-getviewwidth"></a>
+
+<a id="en-api-getviewwidth"></a>
+
+### `GetViewWidth()`
+
+**Purpose:** Returns the last known width of the editor's view in pixels.
+
+**Signature and parameters:** `window.external.GetViewWidth()`.
+
+DISPID **20** · Classic FBE (2.7.9).
+
+Takes no parameters.
+
+**Return value:** Integer number of pixels.
+
+**Behavior, limitations and errors:** Returns the saved width of the scrollable area by the editor in pixels; the call does not measure the DOM or process the UI queue.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var pixels = ext.GetViewWidth();
+    ext.MsgBox('Ширина рабочей области: ' + pixels + ' px');
+}
+```
+
+**Expected result:** Number of pixels, for example **`980 px`**; changes when the editor's size changes.
+
+<a id="en-getviewheight"></a>
+
+<a id="en-api-getviewheight"></a>
+
+### `GetViewHeight()`
+
+**Purpose:** Returns the last known height of the editor's view in pixels.
+
+**Signature and parameters:** `window.external.GetViewHeight()`.
+
+DISPID **21** · Classic FBE (2.7.9).
+
+Takes no parameters.
+
+**Return value:** Integer number of pixels.
+
+**Behavior, limitations and errors:** Returns the saved height of the scrollable area by the editor in pixels; the value is updated when UI changes are processed.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var pixels = ext.GetViewHeight();
+    ext.MsgBox('Высота рабочей области: ' + pixels + ' px');
+}
+```
+
+**Expected result:** Number of pixels, for example **`640 px`**; depends on the window size and panels.
+
+## DOM editing, Undo, and XML source
+
+<a id="en-beginundounit"></a>
+
+<a id="en-api-beginundounit"></a>
+
+### `BeginUndoUnit(document, action)`
+
+**Purpose:** Begins a named group of Undo for DOM visual changes in the editor.
+
+**Signature and parameters:** `window.external.BeginUndoUnit(document, action)`.
+
+DISPID **1** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `document` | Yes | MSHTML DOM document of the current representation. |
+| `action` | Yes | String: operation name in the Undo history. |
+
+**Return value:** The result is not used.
+
+**Behavior, limitations and errors:** `document` — DOM of the current view; `action` — text action in the undo history. Ensure to close the group in `finally`.
+
+**Example and result**
+
+**Condition:** Only Design/Editable DOM; the example **changes** the open document.
+
+```javascript
+function FirstTextParagraph(root) {
+    if (!root) return null;
+    var paragraphs = root.getElementsByTagName('P');
+    for (var i = 0; i < paragraphs.length; i++) {
+        if (paragraphs[i].parentNode.className == 'section' &&
+            /\S/.test(paragraphs[i].innerText)) return paragraphs[i];
+    }
+    return null;
+}
+function Run() {
+    var ext = window.external;
+    var root = document.getElementById('fbw_body');
+    if (!root) { ext.MsgBox('Переключитесь в режим редактирования'); return; }
+    var p = FirstTextParagraph(root);
+    if (!p) { ext.MsgBox('Абзацев нет'); return; }
+    ext.BeginUndoUnit(document, 'Пометить первый абзац');
+    try { ext.SetStyleEx(document, p, 'subtitle'); }
+    finally { ext.EndUndoUnit(document); }
+    ext.MsgBox('Пометка поставлена. При необходимости нажмите Ctrl+Z.');
+}
+```
+
+**Expected result:** The first paragraph receives the class `subtitle`; edits are grouped into **one Undo**. Do not run on the working book without necessity.
+
+<a id="en-endundounit"></a>
+
+<a id="en-api-endundounit"></a>
+
+### `EndUndoUnit(document)`
+
+**Purpose:** Closes the previously started undo group.
+
+**Signature and parameters:** `window.external.EndUndoUnit(document)`.
+
+DISPID **2** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `document` | Yes | MSHTML DOM document of the current representation. |
+
+**Return value:** The result is not used.
+
+**Behavior, limitations and errors:** Pass the same object `document` as in `BeginUndoUnit`.
+
+**Example and result**
+
+**Condition:** Modifies the DOM; run in a test book.
+
+```javascript
+function FirstTextParagraph(root) {
+    if (!root) return null;
+    var paragraphs = root.getElementsByTagName('P');
+    for (var i = 0; i < paragraphs.length; i++) {
+        if (paragraphs[i].parentNode.className == 'section' &&
+            /\S/.test(paragraphs[i].innerText)) return paragraphs[i];
+    }
+    return null;
+}
+function Run() {
+    var ext = window.external;
+    var root = document.getElementById('fbw_body');
+    if (!root) return;
+    var p = FirstTextParagraph(root);
+    if (!p) return;
+    ext.BeginUndoUnit(document, 'Поставить пометку');
+    try { p.appendChild(document.createTextNode(' [демо]')); }
+    finally { ext.EndUndoUnit(document); }
+    ext.MsgBox('Группа закрыта, Ctrl+Z отменит пометку.');
+}
+```
+
+**Expected result:** At the end of the first paragraph, the text **` [демо]`** appears; the undo group is closed even on exception, and the change can be undone.
+
+<a id="en-inflateblock"></a>
+
+<a id="en-api-inflateblock"></a>
+
+### `inflateBlock(element)`
+
+**Purpose:** Indexed COM-property of the block element display.
+
+**Signature and parameters:** `window.external.inflateBlock(element)`.
+
+DISPID **3** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `element` | Yes | DOM element MSHTML to which the operation is applied. |
+
+**Return value:** When reading — `true`/`false`; also supports property writing.
+
+**Behavior, limitations and errors:** Used for compatibility with classic FBE. The syntax of indexed COM-property recording depends on JScript/COM; for bulk inclusion use `InflateParagraphs`.
+
+**Example and result**
+
+**Condition:** In the editor, there should be at least one paragraph; for bulk work, prefer `InflateParagraphs`.
+
+```javascript
+function FirstTextParagraph(root) {
+    if (!root) return null;
+    var paragraphs = root.getElementsByTagName('P');
+    for (var i = 0; i < paragraphs.length; i++) {
+        if (paragraphs[i].parentNode.className == 'section' &&
+            /\S/.test(paragraphs[i].innerText)) return paragraphs[i];
+    }
+    return null;
+}
+function Run() {
+    var ext = window.external;
+    var root = document.getElementById('fbw_body');
+    if (!root) return;
+    var p = FirstTextParagraph(root);
+    if (!p) return;
+    var before = ext.inflateBlock(p);
+    ext.inflateBlock(p) = true; // Only Microsoft JScript + COM, not Node.js!
+    var after = ext.inflateBlock(p);
+    ext.MsgBox('До: ' + before + '; после: ' + after);
+}
+```
+
+**Expected result:** After assignment, the value becomes **`true`**. Recording `ext.inflateBlock(p) = true` is a valid special syntax for indexed COM-property in Microsoft JScript; ordinary JS parser rejects it.
+
+<a id="en-inflateparagraphs"></a>
+
+<a id="en-api-inflateparagraphs"></a>
+
+### `InflateParagraphs(element)`
+
+**Purpose:** Includes `inflateBlock` for nested elements `P` within the specified container.
+
+**Signature and parameters:** `window.external.InflateParagraphs(element)`.
+
+DISPID **7** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `element` | Yes | DOM element MSHTML to which the operation is applied. |
+
+**Return value:** The result is not used.
+
+**Behavior, limitations and errors:** Works with live DOM; for a single undoable operation, wrap the edit with `BeginUndoUnit` / `EndUndoUnit`.
+
+**Example and result**
+
+```javascript
+function FirstTextParagraph(root) {
+    if (!root) return null;
+    var paragraphs = root.getElementsByTagName('P');
+    for (var i = 0; i < paragraphs.length; i++) {
+        if (paragraphs[i].parentNode.className == 'section' &&
+            /\S/.test(paragraphs[i].innerText)) return paragraphs[i];
+    }
+    return null;
+}
+function Run() {
+    var ext = window.external;
+    var root = document.getElementById('fbw_body');
+    if (!root) return;
+    var p = FirstTextParagraph(root);
+    if (!p) return;
+    ext.InflateParagraphs(root);
+    ext.MsgBox('Первый P развёрнут: ' + ext.inflateBlock(p));
+}
+```
+
+**Expected result:** Upon successful operation, the output is **«First P inflated: true»**. The method is applied to all `P` within the passed container.
+
+<a id="en-setstyleex"></a>
+
+<a id="en-api-setstyleex"></a>
+
+### `SetStyleEx(document, element, style)`
+
+**Purpose:** Sets a CSS class to the element (attribute `class`).
+
+**Signature and parameters:** `window.external.SetStyleEx(document, element, style)`.
+
+DISPID **16** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `document` | Yes | MSHTML DOM document of the current representation. |
+| `element` | Yes | DOM element MSHTML to which the operation is applied. |
+| `style` | Yes | String: name of the CSS class FBE. |
+
+**Return value:** The result is not used.
+
+**Behavior, limitations and errors:** First argument retained for compatibility with historical contract.
+
+**Example and result**
+
+**Condition:** Changes the formatting of the book; try in a copy first.
+
+```javascript
+function FirstTextParagraph(root) {
+    if (!root) return null;
+    var paragraphs = root.getElementsByTagName('P');
+    for (var i = 0; i < paragraphs.length; i++) {
+        if (paragraphs[i].parentNode.className == 'section' &&
+            /\S/.test(paragraphs[i].innerText)) return paragraphs[i];
+    }
+    return null;
+}
+function Run() {
+    var ext = window.external;
+    var root = document.getElementById('fbw_body');
+    if (!root) return;
+    var p = FirstTextParagraph(root);
+    if (!p) return;
+    ext.BeginUndoUnit(document, 'Сделать подзаголовком');
+    try { ext.SetStyleEx(document, p, 'subtitle'); }
+    finally { ext.EndUndoUnit(document); }
+    ext.MsgBox('Новый class: ' + p.className);
+}
+```
+
+**Expected result:** First paragraph receives the class **`subtitle`**. Reparenting can be undone with standard Undo.
+
+<a id="en-api-begindocumentupdate"></a>
+
+### `BeginDocumentUpdate(action, optionsJson)`
+
+**Purpose:** Starts batch editing, returning an undo token.
+
+**Signature and parameters:** `window.external.BeginDocumentUpdate(action, optionsJson)`.
+
+DISPID **125** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `action` | Yes | String: operation name in the Undo history. |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** String-token.
+
+**Behavior, limitations and errors:** `optionsJson`: `"{}"` or `"{\"suspendRedraw\":true}"`. The latter temporarily suspends redrawing. Nested groups can be closed in reverse order. **This is not a transactional rollback of changes**.
+
+**Example and result**
+
+**Condition:** For old FBE, requires API 1.1+. Modifies DOM.
+
+```javascript
+function FirstTextParagraph(root) {
+    if (!root) return null;
+    var paragraphs = root.getElementsByTagName('P');
+    for (var i = 0; i < paragraphs.length; i++) {
+        if (paragraphs[i].parentNode.className == 'section' &&
+            /\S/.test(paragraphs[i].innerText)) return paragraphs[i];
+    }
+    return null;
+}
+function Run() {
+    var ext = window.external;
+    var root = document.getElementById('fbw_body');
+    if (!root) return;
+    var p = FirstTextParagraph(root);
+    if (!p) return;
+    var token = ext.BeginDocumentUpdate('Отметить абзац', '{"suspendRedraw":true}');
+    try { ext.SetStyleEx(document, p, 'subtitle'); }
+    finally { ext.EndDocumentUpdate(token); }
+    ext.MsgBox('Пакет завершён; история Undo сохранена');
+}
+```
+
+**Expected result:** The first paragraph gets the `subtitle` class. The operation creates **one Undo unit**, and redraw is restored afterward.
+
+<a id="en-api-enddocumentupdate"></a>
+
+### `EndDocumentUpdate(token)`
+
+**Purpose:** Ends the current script's last open batch operation.
+
+**Signature and parameters:** `window.external.EndDocumentUpdate(token)`.
+
+DISPID **126** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `token` | Yes | String: opaque token obtained by the corresponding method in this context. |
+
+**Return value:** `true` on success.
+
+**Behavior, limitations and errors:** On incorrect closure order, foreign, or outdated token, an error occurs. Redrawing is restored and the context is terminated on failure.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var token = ext.BeginDocumentUpdate('Пустой демонстрационный пакет', '{}');
+    try { ext.SetStatusBarText('Пакет открыт'); }
+    finally {
+        var closed = ext.EndDocumentUpdate(token);
+        ext.MsgBox('EndDocumentUpdate: ' + closed);
+    }
+}
+```
+
+**Expected result:** Shows **EndDocumentUpdate: true**; group is closed. Since the DOM did not change, no useful Undo is created.
+
+<a id="en-работа-с-исходным-xml-документа"></a>
+
+<a id="en-api-getsourcetext"></a>
+
+### `GetSourceText()`
+
+**Purpose:** Reads the **complete current XML** of the FB2/FBD book, including `description` and every `body` and `binary` element.
+
+**Signature and parameters:** `window.external.GetSourceText()`.
+
+DISPID **32** · FBE Next, typed COM interface.
+
+Takes no parameters.
+
+**Return value:** string XML.
+
+**Behavior, limitations and errors:** In Source, it includes even changes that have not yet been applied, without switching the editor mode. Large binary attachments significantly increase memory and the size of the string.
+
+**Example and result**
+
+**Condition:** Large attachments significantly increase the returned string.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var xml = ext.GetSourceText();
+    ext.MsgBox('Символов в XML: ' + xml.length +
+               '; есть description: ' + (xml.indexOf('<description') >= 0));
+}
+```
+
+**Expected result:** Outputs the full XML length and the presence of `description` (usually **`true`**). The book remains unchanged.
+
+<a id="en-api-validatesourcetext"></a>
+
+### `ValidateSourceText(xml)`
+
+**Purpose:** Validates the full XML FB2/FBD using the editor's built-in validation mechanism before changing the book.
+
+**Signature and parameters:** `window.external.ValidateSourceText(xml)`.
+
+DISPID **33** · FBE Next, typed COM interface.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `xml` | Yes | String: full XML FB2/FBD. |
+
+**Return value:** `true` for valid XML, otherwise `false`.
+
+**Behavior, limitations and errors:** Details of the validation failure are available through `GetLastSourceDiagnostic()`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var valid = ext.ValidateSourceText('Это не XML');
+    ext.MsgBox('Проверка: ' + valid);
+}
+```
+
+**Expected result:** Guaranteed negative example: **"Validation: false"**. The open book remains unchanged.
+
+<a id="en-api-getlastsourcediagnostic"></a>
+
+### `GetLastSourceDiagnostic()`
+
+**Purpose:** Gets details of the last Source XML operation.
+
+**Signature and parameters:** `window.external.GetLastSourceDiagnostic()`.
+
+DISPID **34** · FBE Next, typed COM interface.
+
+Takes no parameters.
+
+**Return value:** JSON string with fields `valid`, `message`, `line`, `column`.
+
+**Behavior, limitations and errors:** This is a separate Source API diagnostic, not to be confused with `GetLastScriptingError()`. Global `JSON` is not available in all MSHTML modes.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    ext.ValidateSourceText('Это не XML');
+    var json = ext.GetLastSourceDiagnostic();
+    ext.MsgBox(json);
+}
+```
+
+**Expected result:** JSON with **`"valid":false`**, error message and `line`/`column` coordinates. Message depends on the default parser.
+
+<a id="en-api-applysourcetext"></a>
+
+### `ApplySourceText(xml, action)`
+
+**Purpose:** Revalidates and applies the entire XML, creating one Undo/Redo operation named `action`.
+
+**Signature and parameters:** `window.external.ApplySourceText(xml, action)`.
+
+DISPID **35** · FBE Next, typed COM interface.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `xml` | Yes | String: full XML FB2/FBD. |
+| `action` | Yes | String: operation name in the Undo history. |
+
+**Return value:** Returns `true` on success, `false` on failure.
+
+**Behavior, limitations and errors:** Leaves invalid XML document unchanged. Do not call within an open `BeginDocumentUpdate` group.
+
+**Example and result**
+
+**Condition:** This is a **literal string substitution**; for real structural changes, prefer an XML-aware approach such as Scenario G (#complex-title). Do not use within `BeginDocumentUpdate`.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var xml = ext.GetSourceText();
+    var from = '<book-title>Черновик</book-title>';
+    var to = '<book-title>Готово</book-title>';
+    if (xml.indexOf(from) < 0) { ext.MsgBox('Нет точного совпадения'); return; }
+    var changed = xml.replace(from, to);
+    if (!ext.AskYesNo('Заменить название Черновик на Готово?')) return;
+    if (!ext.ValidateSourceText(changed)) {
+        ext.MsgBox(ext.GetLastSourceDiagnostic()); return;
+    }
+    var ok = ext.ApplySourceText(changed, 'Переименовать книгу');
+    ext.MsgBox('Применение XML: ' + ok);
+}
+```
+
+**Expected result:** For a book with precisely specified markup, changes the title to **"Ready"** and adds **one Undo**. Does nothing if there is no match or if the undo is cancelled.
+
+<a id="en-api-validatecurrentdocument"></a>
+
+### `ValidateCurrentDocument(optionsJson)`
+
+**Purpose:** Performs a default validation of the current FB2/FBD document **without passing the entire XML to JScript**.
+
+**Signature and parameters:** `window.external.ValidateCurrentDocument(optionsJson)`.
+
+DISPID **143** · FBE Next API 1.2.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** JSON string with `schemaVersion`, `status`, `valid`, `diagnosticsComplete`, `errors`, `warnings`.
+
+**Behavior, limitations and errors:** Parameter is required and currently must be a string `"{}"` (can include spaces). In Source, checks unsaved text; in Design/Description, checks detached DOM/stream. Does not change Undo/Redo, selection, mode and dirty-state. For structural validation of FBD, it follows its own contract.
+
+**Example and result**
+
+**Condition:** Does not affect dirty-state, selection, and Undo; in Source, considers unsaved changes.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var json = ext.ValidateCurrentDocument('{}');
+    ext.MsgBox(json);
+}
+```
+
+**Expected result:** For a correct FB2, for example: `{"schemaVersion":1,"status":"ok","valid":true,"diagnosticsComplete":true,"errors":[],"warnings":[]}`. On error, `valid:false` and details about the first error.
 
 ## Selection and bookmarks
 
-- [`CreateSelectionBookmark`](#api-createselectionbookmark) — Returns an opaque token for the current selection. The token belongs to this script invocation.
-- [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Pass the token. Returns `true` when restored, or `false` if the selection can no longer be restored.
-- [`ReleaseSelectionBookmark`](#api-releaseselectionbookmark) — Pass the token. Returns `true` when released or `false` for an unknown or already released token.
-- [`GetSelectionText`](#api-getselectiontext) — Returns the selected plain text, or an empty string when no text is selected.
-- [`GetSelectionHtml`](#api-getselectionhtml) — Returns the HTML representation of the current selection where supported.
-- [`GetSelectionInfo`](#api-getselectioninfo) — Returns JSON with `schemaVersion`, `view`, `type`, `textLength` and `controlCount`.
+<a id="en-api-createselectionbookmark"></a>
+
+### `CreateSelectionBookmark()`
+
+**Purpose:** Saves the state of the current selection or cursor.
+
+**Signature and parameters:** `window.external.CreateSelectionBookmark()`.
+
+DISPID **119** · FBE Next API 1.1.0.
+
+Takes no parameters.
+
+**Return value:** Opaque string token.
+
+**Behavior, limitations and errors:** Up to 128 bookmarks per context. The bookmark lives only during the current script; do not save it in settings.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var mark = ext.CreateSelectionBookmark();
+    ext.MsgBox('Закладка создана: ' + (mark.length > 0));
+    ext.ReleaseSelectionBookmark(mark);
+}
+```
+
+**Expected result:** Outputs **`true`**; the token has no useful user-readable text representation and lives until the end of the script run.
+
+<a id="en-api-restoreselectionbookmark"></a>
+
+### `RestoreSelectionBookmark(token)`
+
+**Purpose:** Restores caret/selection to saved state, if still valid.
+
+**Signature and parameters:** `window.external.RestoreSelectionBookmark(token)`.
+
+DISPID **120** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `token` | Yes | String: opaque token obtained by the corresponding method in this context. |
+
+**Return value:** `true` on successful restoration, otherwise `false`.
+
+**Behavior, limitations and errors:** The method leaves the active view unchanged. Switching documents, a change to the MSHTML revision, editing Source, or changing the relevant Description field values can invalidate the bookmark.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var mark = ext.CreateSelectionBookmark();
+    try {
+        var restored = ext.RestoreSelectionBookmark(mark);
+        ext.MsgBox('Восстановлено: ' + restored);
+    } finally { ext.ReleaseSelectionBookmark(mark); }
+}
+```
+
+**Expected result:** If the document and view remain the same between calls, the sample shows **“Восстановлено: true”** (restored). An invalidated bookmark returns `false`.
+
+<a id="en-api-releaseselectionbookmark"></a>
+
+### `ReleaseSelectionBookmark(token)`
+
+**Purpose:** Explicitly releases a saved selection bookmark.
+
+**Signature and parameters:** `window.external.ReleaseSelectionBookmark(token)`.
+
+DISPID **121** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `token` | Yes | String: opaque token obtained by the corresponding method in this context. |
+
+**Return value:** `true` if released, or `false` if the bookmark is unknown or has already been released.
+
+**Behavior, limitations and errors:** Any remaining bookmarks are released when the script context ends.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var mark = ext.CreateSelectionBookmark();
+    var first = ext.ReleaseSelectionBookmark(mark);
+    var second = ext.ReleaseSelectionBookmark(mark);
+    ext.MsgBox('Первый вызов: ' + first + '; повторный: ' + second);
+}
+```
+
+**Expected result:** **"First call: true; subsequent: false"**. This allows checking the release of a temporary resource.
+
+<a id="en-api-getselectiontext"></a>
+
+### `GetSelectionText()`
+
+**Purpose:** Gets the plain text selection.
+
+**Signature and parameters:** `window.external.GetSelectionText()`.
+
+DISPID **122** · FBE Next API 1.1.0.
+
+Takes no parameters.
+
+**Return value:** Line, `""` when there is no text selection.
+
+**Behavior, limitations and errors:** Works with Body, Source and Description field selections. In Source view, it reads only the selected range in Scintilla, not the full XML.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var selected = ext.GetSelectionText();
+    ext.MsgBox(selected ? 'Выделено: ' + selected : 'Текст не выделен');
+}
+```
+
+**Expected result:** If the word "Moscow" is selected, the output is **"Selected: Moscow"**; if there is no text selection, the corresponding message is displayed.
+
+<a id="en-api-getselectionhtml"></a>
+
+### `GetSelectionHtml()`
+
+**Purpose:** Gets the HTML representation of the selection.
+
+**Signature and parameters:** `window.external.GetSelectionHtml()`.
+
+DISPID **123** · FBE Next API 1.1.0.
+
+Takes no parameters.
+
+**Return value:** HTML string.
+
+**Behavior, limitations and errors:** For Source view, the result contains HTML-escaped selected source text. Also supports control-selection.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var html = ext.GetSelectionHtml();
+    ext.MsgBox(html || '(нет HTML-выделения)');
+}
+```
+
+**Expected result:** For the selected formatted fragment, the HTML output is displayed, for example with tags `<EM>`/`<STRONG>`; in Source view — XML-escaped text.
+
+<a id="en-api-getselectioninfo"></a>
+
+### `GetSelectionInfo()`
+
+**Purpose:** Describes the type and amount of the current selection without transferring its content.
+
+**Signature and parameters:** `window.external.GetSelectionInfo()`.
+
+DISPID **124** · FBE Next API 1.1.0.
+
+Takes no parameters.
+
+**Return value:** JSON string with `schemaVersion`, `view`, `type`, `textLength`, `controlCount`.
+
+**Behavior, limitations and errors:** `view`: `design`, `description`, `source`; `type`: `text`, `control`, `none`, length measured in UTF-16 units, including pairs for supplementary characters.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var json = ext.GetSelectionInfo();
+    ext.MsgBox(json);
+}
+```
+
+**Expected result:** For six selected letters in Design view — JSON similar to `{"schemaVersion":1,"view":"design","type":"text","textLength":6,"controlCount":0}`. The book remains unchanged.
 
 ## Dialogs and user input
 
-File pickers accept JSON as a string. Optional fields as applicable are `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` and up to 32 filter objects with string `name` and `pattern`. A successful picker returns `status:"ok"`; cancel returns `status:"cancelled"`; failure returns `status:"error"` plus `code`, `hresult` and `message`. The pickers only select paths.
+<a id="en-msgbox"></a>
 
-- [`MsgBox`](#api-msgbox) — Pass a message string to display a classic message box. There is no return value.
-- [`AskYesNo`](#api-askyesno) — Pass a question string. Returns `true` only if the user chooses Yes.
-- [`InputBox`](#api-inputbox) — Pass prompt, title and initial value strings. Returns the entered text or an empty string on cancel. Check `GetModalResult()` to distinguish empty input from cancel.
-- [`GetModalResult`](#api-getmodalresult) — Returns the numeric result of the legacy input dialog, normally `6` for confirmation and `2` for cancel.
-- [`SelectOpenFile`](#api-selectopenfile) — Pass a JSON options string. Returns `path` for a single existing file or `paths` with `multiSelect:true`.
-- [`SelectSaveFile`](#api-selectsavefile) — Pass a JSON options string. Returns the requested output `path`; Windows prompts for replacement when it exists. Multi-selection is unavailable and the call writes no data.
-- [`SelectFolder`](#api-selectfolder) — Pass a JSON options string without file filters. Returns `path` or `paths` for existing directories.
-- [`InputBoxEx`](#api-inputboxex) — Pass a JSON string containing optional string fields `title`, `prompt` and `value`. Returns JSON with `accepted` and `value` on normal completion, or an error object. The legacy modal result is unchanged.
-- [`ShowMessage`](#api-showmessage) — Pass message, title, button layout and icon strings. Returns JSON with `status` and the selected `button`.
-- [`SelectFromList`](#api-selectfromlist) — Pass a JSON options object string with items and their IDs. Returns a JSON result with `selectedId` on success.
-- [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Pass a JSON options object string with items and their IDs. Returns a JSON result with a possibly empty `selectedIds` array on success.
-- [`ChooseColor`](#api-choosecolor) — Pass the starting color as a string. Returns JSON with an uppercase `#RRGGBB` color on success, or a cancel/error status.
+<a id="en-api-msgbox"></a>
 
-## Clipboard
+### `MsgBox(message)`
 
-- [`GetClipboardText`](#api-getclipboardtext) — Returns Unicode plain text, or an empty string when no plain text format is available.
-- [`SetClipboardText`](#api-setclipboardtext) — Pass the Unicode text to publish. Returns `true` on success and raises a COM error on failure.
-- [`GetClipboardHtml`](#api-getclipboardhtml) — Returns a sanitized HTML fragment as a string, or an empty string when no usable HTML is available.
-- [`SetClipboardHtml`](#api-setclipboardhtml) — Pass an HTML fragment and its plain-text representation. Sanitizes the HTML and returns `true` after publishing both clipboard formats.
+**Purpose:** Displays an informational window with one 'OK' button.
+
+**Signature and parameters:** `window.external.MsgBox(message)`.
+
+DISPID **9** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `message` | Yes | message string. |
+
+**Return value:** The result is not used.
+
+**Behavior, limitations and errors:** Modal message pauses execution until closed. Use `ShowMessage` for selecting multiple options and explicit cancellation status.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    ext.MsgBox('Проверка выполнена: найдено 3 совпадения.');
+}
+```
+
+**Expected result:** Will display a modal information window with the provided text and OK button.
+
+<a id="en-askyesno"></a>
+
+<a id="en-api-askyesno"></a>
+
+### `AskYesNo(message)`
+
+**Purpose:** Asks the user for a Yes or No response.
+
+**Signature and parameters:** `window.external.AskYesNo(message)`.
+
+DISPID **10** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `message` | Yes | message string. |
+
+**Return value:** `true` will only be performed on Yes selection.
+
+**Behavior, limitations and errors:** Perform action only if the result of `true`. Use `ShowMessage` with `yesnocancel` for separate cancellation status.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var accepted = ext.AskYesNo('Создать отчёт?');
+    ext.MsgBox(accepted ? 'Пользователь согласился' : 'Пользователь отказался');
+}
+```
+
+**Expected result:** Pressing **Yes** returns `true`, **No** — `false`; second dialog will show.
+
+<a id="en-inputbox"></a>
+
+<a id="en-api-inputbox"></a>
+
+### `InputBox(prompt, title, value)`
+
+**Purpose:** Displays the old input text window.
+
+**Signature and parameters:** `window.external.InputBox(prompt, title, value)`.
+
+DISPID **23** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `prompt` | Yes | Prompt string. |
+| `title` | Yes | Title string. |
+| `value` | Yes | Value string: initial text or new value. |
+
+**Return value:** Entered string after confirmation; on cancel — `""`.
+
+**Behavior, limitations and errors:** To distinguish between cancel and empty string confirmation, immediately call `GetModalResult()`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var text = ext.InputBox('Введите автора', 'Метаданные', 'А. Пушкин');
+    var ok = (ext.GetModalResult() == 6);
+    ext.MsgBox(ok ? 'Введено: ' + text : 'Ввод отменён');
+}
+```
+
+**Expected result:** If the confirmation is pressed without changing the field: **«Input: A. Pushkin»**. On cancel: **«Input cancelled»**.
+
+<a id="en-getmodalresult"></a>
+
+<a id="en-api-getmodalresult"></a>
+
+### `GetModalResult()`
+
+**Purpose:** Returns the code of the last dialog `InputBox`.
+
+**Signature and parameters:** `window.external.GetModalResult()`.
+
+DISPID **24** · Classic FBE (2.7.9).
+
+Takes no parameters.
+
+**Return value:** Numerical code: `6` (`IDYES`) for confirmation, usually `2` (`IDCANCEL`) for cancellation.
+
+**Behavior, limitations and errors:** This is the state of the old InputBox; the new `InputBoxEx` does not affect it.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var answer = ext.InputBox('Введите число', 'Проверка', '10');
+    var code = ext.GetModalResult();
+    ext.MsgBox('Код диалога: ' + code);
+}
+```
+
+**Expected result:** For confirmation — `6` (`IDYES`), for cancellation usually `2` (`IDCANCEL`).
+
+<a id="en-api-selectopenfile"></a>
+
+### `SelectOpenFile(optionsJson)`
+
+**Purpose:** Opens a system file selection dialog for choosing an existing file or multiple files.
+
+**Signature and parameters:** `window.external.SelectOpenFile(optionsJson)`.
+
+DISPID **115** · FBE Next API 1.0.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** JSON-string `{"status":"ok","path":"..."}` or with `paths`, on cancel `{"status":"cancelled"}`.
+
+**Behavior, limitations and errors:** Options: `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect`, `filters`. Selection does not open a book in the editor.
+
+**Example and result**
+
+**Condition:** Method only selects the path, **does not open a book** in FBE.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var json = ext.SelectOpenFile(
+        '{"title":"Открыть FB2","filters":[{"name":"Книги FB2","pattern":"*.fb2"}]}');
+    ext.MsgBox(json);
+}
+```
+
+**Expected result:** After selecting a book — JSON similar to `{"status":"ok","path":"D:\\Books\\Book.fb2"}`; on closing the window — `{"status":"cancelled"}`.
+
+<a id="en-api-selectsavefile"></a>
+
+### `SelectSaveFile(optionsJson)`
+
+**Purpose:** Prompts the user to select a path for saving a file.
+
+**Signature and parameters:** `window.external.SelectSaveFile(optionsJson)`.
+
+DISPID **116** · FBE Next API 1.0.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** JSON-string with `status` and `path` (or `status:"cancelled"`).
+
+**Behavior, limitations and errors:** Does not save the file itself. When there is an existing file, the user must confirm overwriting. `multiSelect:true` is not supported.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var json = ext.SelectSaveFile(
+        '{"title":"Куда сохранить отчёт","defaultExtension":"txt"}');
+    ext.MsgBox(json);
+}
+```
+
+**Expected result:** After choosing the path — `status:"ok"` and `path`; on cancel — `status:"cancelled"`. No file is created yet.
+
+<a id="en-api-selectfolder"></a>
+
+### `SelectFolder(optionsJson)`
+
+**Purpose:** Chooses an existing directory or multiple directories.
+
+**Signature and parameters:** `window.external.SelectFolder(optionsJson)`.
+
+DISPID **117** · FBE Next API 1.0.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** JSON-string with `status` and `path`/`paths`.
+
+**Behavior, limitations and errors:** Supports `multiSelect`. Field `filters` is not allowed for directories.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var json = ext.SelectFolder('{"title":"Каталог для отчётов"}');
+    ext.MsgBox(json);
+}
+```
+
+**Expected result:** When choosing a folder — JSON with `status:"ok"` and field `path`, on cancel — `{"status":"cancelled"}`.
+
+<a id="en-api-inputboxex"></a>
+
+### `InputBoxEx(optionsJson)`
+
+**Purpose:** Opens a text input dialog that reports confirmation and cancellation separately.
+
+**Signature and parameters:** `window.external.InputBoxEx(optionsJson)`.
+
+DISPID **118** · FBE Next API 1.0.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** JSON-string: `{"accepted":true,"value":"..."}` or `{"accepted":false,"value":""}`.
+
+**Behavior, limitations and errors:** String fields `title`, `prompt`, `value` are optional. On error, returns `status:"error"`, `code`, `hresult`, `message`. Old `GetModalResult()` remains unchanged.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var json = ext.InputBoxEx(
+        '{"title":"Подпись","prompt":"Введите имя","value":"Михаил"}');
+    ext.MsgBox(json);
+}
+```
+
+**Expected result:** On OK without changes — `{"accepted":true,"value":"Михаил"}`; on cancel — `{"accepted":false,"value":""}`. State of old `GetModalResult()` remains unchanged.
 
 ## Book metadata and genres
 
-- [`GenrePopup`](#api-genrepopup) — Pass the MSHTML element and screen coordinates in pixels. Returns the chosen genre ID, or `null` on cancel.
-- [`GetExtendedStyle`](#api-getextendedstyle) — Pass the element ID as a string. Returns whether its extended style is enabled.
-- [`DescShowElement`](#api-descshowelement) — Pass the Description element ID and whether it should be shown. There is no return value.
-- [`DescShowMenu`](#api-descshowmenu) — Pass the menu button element and screen coordinates in pixels. Returns the chosen element ID or an empty result.
+<a id="en-genrepopup"></a>
 
-## Status, progress and cancellation
+<a id="en-api-genrepopup"></a>
 
-- [`SetStatusBarText`](#api-setstatusbartext) — Pass a string to set the classic status-bar message. There is no return value.
-- [`BeginProgress`](#api-beginprogress) — Pass a title and numeric maximum to open a progress window. Returns an opaque token.
-- [`SetProgress`](#api-setprogress) — Pass the progress token, numeric value and message string. Returns `true` on success.
-- [`IsProgressCancelled`](#api-isprogresscancelled) — Pass the progress token. Returns whether the user has asked the running operation to stop.
-- [`EndProgress`](#api-endprogress) — Pass the progress token to close the window. Returns `true` on success.
-- [`PushStatusBarText`](#api-pushstatusbartext) — Pass a string to show it on the active script's status stack. Returns a token for popping it.
-- [`PopStatusBarText`](#api-popstatusbartext) — Pass the token for the top entry. Returns `true`; an invalid or out-of-order token raises a COM error.
-- [`ClearStatusBarText`](#api-clearstatusbartext) — Clears the current script's status stack and returns `true` even if already empty.
+### `GenrePopup(element, x, y)`
 
-## Attachments, text files and paths
+**Purpose:** Opens a genre popup menu at the specified screen point.
 
-Text-file operations support `utf-8`, `utf-8-bom`, `utf-16le` and `windows-1251`. The file/result limit is 8 MiB. Relative paths are resolved from the editor's working directory. Use `GetCurrentScriptDirectory()` explicitly for script-relative paths.
+**Signature and parameters:** `window.external.GenrePopup(element, x, y)`.
 
-- [`GetBinarySize`](#api-getbinarysize) — Pass Base64 data as a string. Returns the decoded size in bytes.
-- [`SaveBinary`](#api-savebinary) — Pass the destination, Base64 data and Boolean prompt option. Returns `true` after a complete write or `false` on cancel or failure.
-- [`GetImageDimsByPath`](#api-getimagedimsbypath) — Pass an image path. Returns a dimension string such as `640x480`, or an empty string on error.
-- [`GetImageDimsByData`](#api-getimagedimsbydata) — Pass the image data accepted by the COM method. Returns dimensions such as `640x480`, or an empty string on error.
-- [`GetBinaryInfo`](#api-getbinaryinfo) — Pass the attachment ID. Returns JSON with `schemaVersion`, `id`, `mimeType`, byte `size`, `width`, `height` and `referenceCount`.
-- [`GenerateUniqueBinaryId`](#api-generateuniquebinaryid) — Pass a preferred name. Returns a normalized available ID, adding a suffix such as `_0` on conflict.
-- [`AddBinaryFromFile`](#api-addbinaryfromfile) — Pass a file path, a preferred ID and optionally a MIME type. Returns the actual attachment ID and records one Undo action.
-- [`ReplaceBinaryFromFile`](#api-replacebinaryfromfile) — Pass an existing ID, a path and optionally a MIME type. Returns `true` after replacing the data and recording one Undo action.
-- [`RemoveBinary`](#api-removebinary) — Pass the attachment ID and optionally Boolean `removeReferences` (default false). Returns `true` on success. A missing ID or unsafe references raises a COM error.
-- [`SaveAllBinaries`](#api-saveallbinaries) — Pass an output directory and optionally the overwrite policy. Returns JSON with counts `saved`, `skipped`, `errors` and per-object results.
-- [`ReadTextFile`](#api-readtextfile) — Pass a file path and optionally the encoding. Returns the text. If omitted, BOM detection is used and files without a BOM are read as UTF-8.
-- [`WriteTextFile`](#api-writetextfile) — Pass the path, text and optional encoding. Replaces an existing file and returns `true` on success. The parent directory must exist.
-- [`WriteTextFileEx`](#api-writetextfileex) — Pass the path, text, Boolean `overwrite` and optional encoding. Returns `true` on success. With `overwrite:false`, an existing or concurrently created destination raises a COM error.
-- [`FileExists`](#api-fileexists) — Pass a path. Returns whether it is an accessible existing file.
-- [`DirectoryExists`](#api-directoryexists) — Pass a path. Returns whether it is an accessible existing directory.
-- [`CreateDirectory`](#api-createdirectory) — Pass the requested directory path. Creates missing directories and returns `true` if the directory exists or is successfully created.
-- [`CombinePath`](#api-combinepath) — Pass a directory and a file name or relative path. Returns the resulting path string.
-- [`GetFileName`](#api-getfilename) — Pass a path string. Returns the final file name.
-- [`GetDirectoryName`](#api-getdirectoryname) — Pass a path string. Returns the directory portion, or an empty string if none.
-- [`GetExtension`](#api-getextension) — Pass a path string. Returns the extension including its dot, or an empty string if absent.
-- [`GetTempDirectory`](#api-gettempdirectory) — Returns the Windows temporary directory with a trailing separator.
-- [`GetTempFileName`](#api-gettempfilename) — Optionally pass a prefix and an extension. Returns the absolute name of a newly created unique file. The script is responsible for deleting it.
+DISPID **4** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `element` | Yes | DOM element MSHTML to which the operation is applied. |
+| `x` | Yes | Number: horizontal coordinate of the menu in pixels. |
+| `y` | Yes | Number: vertical coordinate of the menu in pixels. |
+
+**Return value:** Identifier: genre string ID or `null` if cancelled.
+
+**Behavior, limitations and errors:** Coordinates `x`/`y` — screen pixels, e.g. from `event.screenX/screenY`; the first argument is kept for compatibility.
+
+**Example and result**
+
+**Condition:** For real mouse click handler use `event.screenX`/`event.screenY`; center screen here is only for demonstration.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var x = Math.floor(window.screen.width / 2);
+    var y = Math.floor(window.screen.height / 2);
+    var genre = ext.GenrePopup(document.body, x, y);
+    ext.MsgBox(genre == null ? 'Жанр не выбран' : 'Код жанра: ' + genre);
+}
+```
+
+**Expected result:** Genre menu appears. After selection, e.g. 'Fantasy', returns genre code (often `sf_fantasy`); if cancelled — `null`.
+
+<a id="en-getextendedstyle"></a>
+
+<a id="en-api-getextendedstyle"></a>
+
+### `GetExtendedStyle(elementId)`
+
+**Purpose:** Reads the state of the expanded display element by its ID.
+
+**Signature and parameters:** `window.external.GetExtendedStyle(elementId)`.
+
+DISPID **12** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `elementId` | Yes | String: ID of the Description element. |
+
+**Return value:** `true` or `false`.
+
+**Behavior, limitations and errors:** Reads the setting for displaying the additional field Description; does not return the CSS style of a random paragraph.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var shown = ext.GetExtendedStyle('annotation');
+    ext.MsgBox('Расширенный показ annotation: ' + shown);
+}
+```
+
+**Expected result:** `true` or `false` depending on the saved display setting.
+
+<a id="en-descshowelement"></a>
+
+<a id="en-api-descshowelement"></a>
+
+### `DescShowElement(elementId, show)`
+
+**Purpose:** Includes or excludes the extended display of the description element, saving the setting.
+
+**Signature and parameters:** `window.external.DescShowElement(elementId, show)`.
+
+DISPID **13** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `elementId` | Yes | String: ID of the Description element. |
+| `show` | Yes | Logical value: show (`true`) or hide (`false`). |
+
+**Return value:** The result is not used.
+
+**Behavior, limitations and errors:** Works with known field identifier strings for Description. This is form control, not random XML element addition.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var before = ext.GetExtendedStyle('annotation');
+    try {
+        ext.DescShowElement('annotation', !before);
+        ext.MsgBox('Новая настройка: ' + ext.GetExtendedStyle('annotation'));
+    } finally { ext.DescShowElement('annotation', before); }
+}
+```
+
+**Expected result:** The value is displayed in bold, opposite to the original. Then the setting returns to the original state.
+
+<a id="en-descshowmenu"></a>
+
+<a id="en-api-descshowmenu"></a>
+
+### `DescShowMenu(button, x, y)`
+
+**Purpose:** Displays the Description element menu items at the button screen point.
+
+**Signature and parameters:** `window.external.DescShowMenu(button, x, y)`.
+
+DISPID **14** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `button` | Yes | Description button DOM element. |
+| `x` | Yes | Number: horizontal coordinate of the menu in pixels. |
+| `y` | Yes | Number: vertical coordinate of the menu in pixels. |
+
+**Return value:** ID element string or empty value if no selection.
+
+**Behavior, limitations and errors:** For coordinates, also use `event.screenX/screenY`.
+
+**Example and result**
+
+**Condition:** Mouse event coordinates are used in the handler; here the center of the primary screen is selected.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var x = Math.floor(window.screen.width / 2);
+    var y = Math.floor(window.screen.height / 2);
+    var chosen = ext.DescShowMenu(document.body, x, y);
+    ext.MsgBox(chosen ? 'Выбран элемент: ' + chosen : 'Элемент не выбран');
+}
+```
+
+**Expected result:** Opens the Description element menu. If an item is selected, returns the element ID; if closed without selection, returns an empty value.
+
+## Status bar, progress, and cancellation
+
+<a id="en-setstatusbartext"></a>
+
+<a id="en-api-setstatusbartext"></a>
+
+### `SetStatusBarText(text)`
+
+**Purpose:** Sets arbitrary text in the editor status bar.
+
+**Signature and parameters:** `window.external.SetStatusBarText(text)`.
+
+DISPID **25** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `text` | Yes | Text string. |
+
+**Return value:** The result is not used.
+
+**Behavior, limitations and errors:** Default temporary message may be replaced by context text of the editor. For nested work with restoration of the current status, use the status stack API 1.4.0.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    ext.SetStatusBarText('Скрипт: обработано 10 из 20 абзацев');
+}
+```
+
+**Expected result:** The label **«Script: processed 10 out of 20 paragraphs»** appears in the FBE status bar; the text may later be replaced by a default message.
+
+<a id="en-api-beginprogress"></a>
+
+### `BeginProgress(title, maximum)`
+
+**Purpose:** Creates a system progress window with the ability to cancel.
+
+**Signature and parameters:** `window.external.BeginProgress(title, maximum)`.
+
+DISPID **127** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `title` | Yes | Title string. |
+| `maximum` | Yes | Number: integer from 1 to 4294967295, total work volume. |
+
+**Return value:** Opaque token.
+
+**Behavior, limitations and errors:** `maximum` is an integer from 1 to 4,294,967,295. Only one progress window can be active per UI thread. The calls require an active script context.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var token = ext.BeginProgress('Проверка примера', 3);
+    try { ext.SetProgress(token, 1, 'Первый шаг'); }
+    finally { ext.EndProgress(token); }
+}
+```
+
+**Expected result:** Opens a standard progress window with a maximum of **3**, after completion, the window closes. `token` — internal identifier, not a numeric percentage.
+
+<a id="en-api-setprogress"></a>
+
+### `SetProgress(token, value, message)`
+
+**Purpose:** Updates the number of processed elements and the signature in the progress window.
+
+**Signature and parameters:** `window.external.SetProgress(token, value, message)`.
+
+DISPID **128** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `token` | Yes | String: opaque token obtained by the corresponding method in this context. |
+| `value` | Yes | Number: integer from 0 to specified `maximum`. |
+| `message` | Yes | message string. |
+
+**Return value:** `true` on success.
+
+**Behavior, limitations and errors:** `value` — integer in the range from 0 to `maximum`; method does not lead to arbitrary UI queue execution.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var token = ext.BeginProgress('Обработка страниц', 4);
+    try {
+        var ok = ext.SetProgress(token, 2, 'Страница 2 из 4');
+        ext.MsgBox('Обновление прогресса: ' + ok);
+    } finally { ext.EndProgress(token); }
+}
+```
+
+**Expected result:** Progress shows **2 out of 4**, signature «Page 2 out of 4», call returns **`true`**.
+
+<a id="en-api-isprogresscancelled"></a>
+
+### `IsProgressCancelled(token)`
+
+**Purpose:** Checks if the user pressed the cancel button.
+
+**Signature and parameters:** `window.external.IsProgressCancelled(token)`.
+
+DISPID **129** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `token` | Yes | String: opaque token obtained by the corresponding method in this context. |
+
+**Return value:** `true` or `false`.
+
+**Behavior, limitations and errors:** Cancel is **cooperative**: the script must stop; already made changes are automatically not rolled back.
+
+**Example and result**
+
+**Condition:** This is not an event handler and not a universal 'responsive pause': call the check in natural points of a long algorithm.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var token = ext.BeginProgress('Отмена', 100);
+    try {
+        var cancelled = ext.IsProgressCancelled(token);
+        ext.SetStatusBarText(cancelled ? 'Запрошена отмена' : 'Отмена не запрошена');
+    } finally { ext.EndProgress(token); }
+}
+```
+
+**Expected result:** Immediately after opening usually **`false`**. If the user manages to press 'Cancel' and the event is delivered to the dialog, the subsequent check will yield `true`.
+
+<a id="en-api-endprogress"></a>
+
+### `EndProgress(token)`
+
+**Purpose:** Closes the progress window and releases associated resources.
+
+**Signature and parameters:** `window.external.EndProgress(token)`.
+
+DISPID **130** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `token` | Yes | String: opaque token obtained by the corresponding method in this context. |
+
+**Return value:** `true` on success.
+
+**Behavior, limitations and errors:** Call in `finally`; the progress window is also closed automatically upon completion.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var token = ext.BeginProgress('Завершение', 1);
+    try { ext.SetProgress(token, 1, 'Готово'); }
+    finally { ext.MsgBox('EndProgress: ' + ext.EndProgress(token)); }
+}
+```
+
+**Expected result:** **`EndProgress: true`**; the progress window is closed, resources are released.
+
+## Binary attachments, text files, and paths
+
+<a id="en-getbinarysize"></a>
+
+<a id="en-api-getbinarysize"></a>
+
+### `GetBinarySize(data)`
+
+**Purpose:** Returns the size of the binary content of the attachment in bytes.
+
+**Signature and parameters:** `window.external.GetBinarySize(data)`.
+
+DISPID **6** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `data` | Yes | The original COM value `binary.base64data` from DOM FBE, not text Base64, path or `String(data)`. |
+
+**Return value:** Integer.
+
+**Behavior, limitations and errors:** Pass `binary.base64data` — **binary string**, not text encoding base64.
+
+**Example and result**
+
+**Condition:** Open FB2 with at least one binary attachment.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var binbox = document.all.binobj;
+    if (!binbox) { ext.MsgBox('Контейнер binary отсутствует'); return; }
+    var nodes = binbox.getElementsByTagName('DIV');
+    if (!nodes.length) { ext.MsgBox('У книги нет вложений'); return; }
+    var data = nodes[0].base64data;
+    ext.MsgBox('Размер первого вложения: ' + ext.GetBinarySize(data) + ' Б');
+}
+```
+
+**Expected result:** If the first attachment occupies **15342 bytes**, it will appear as 'First attachment size: 15342 B'. The decoded binary data are read, not text base64.
+
+<a id="en-savebinary"></a>
+
+<a id="en-api-savebinary"></a>
+
+### `SaveBinary(path, data, prompt)`
+
+**Purpose:** Saves binary data to a separate file.
+
+**Signature and parameters:** `window.external.SaveBinary(path, data, prompt)`.
+
+DISPID **11** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `data` | Yes | The original COM value `binary.base64data` from DOM FBE, not text Base64, path or `String(data)`. |
+| `prompt` | Yes | Logical value: allow file selection dialog. |
+
+**Return value:** `true` after the complete recording or `false` if the recording is canceled or an error occurs.
+
+**Behavior, limitations and errors:** When `prompt = true`, a standard Save As dialog box and confirmation prompt are opened. When `prompt = false`, the file is created at `path` without displaying the dialog box. If the file already exists, the method does not overwrite it and returns `false`.
+
+**Example and result**
+
+**Condition:** Choose truly necessary attachment; extension and file format should match its MIME type. When `prompt:true`, overwriting confirmation may be shown.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var binbox = document.all.binobj;
+    if (!binbox) return;
+    var nodes = binbox.getElementsByTagName('DIV');
+    if (!nodes.length) { ext.MsgBox('Вложений нет'); return; }
+    var suggestedName = String(nodes[0].all.id.value);
+    var ok = ext.SaveBinary(suggestedName, nodes[0].base64data, true);
+    ext.MsgBox(ok ? 'Сохранено выбранное вложение' : 'Отменено или ошибка записи');
+}
+```
+
+**Expected result:** Will open Save As dialog; after confirmed write, or `true`; on cancel, `false`.
+
+<a id="en-getimagedimsbypath"></a>
+
+<a id="en-api-getimagedimsbypath"></a>
+
+### `GetImageDimsByPath(path)`
+
+**Purpose:** Reads image dimensions by path.
+
+**Signature and parameters:** `window.external.GetImageDimsByPath(path)`.
+
+DISPID **17** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+
+**Return value:** String in the form `"640x480"`, or `""` on error.
+
+**Behavior, limitations and errors:** Reads an image from the disk without adding it to the book; before calling, ensure the path and availability of the file; the format of the result preserves the historical contract.
+
+**Example and result**
+
+**Condition:** Replace the path with the actual path to a PNG/JPEG or other supported image.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var path = 'C:\\Pictures\\cover.jpg';
+    var dims = ext.GetImageDimsByPath(path);
+    ext.MsgBox(dims ? 'Размер: ' + dims : 'Нет файла / неподдерживаемый формат');
+}
+```
+
+**Expected result:** For existing image **600×900** — **`600x900`**. If the specified file does not exist — an empty string and a message indicating that the size cannot be determined.
+
+<a id="en-getimagedimsbydata"></a>
+
+<a id="en-api-getimagedimsbydata"></a>
+
+### `GetImageDimsByData(data)`
+
+**Purpose:** Determines image sizes by binary content.
+
+**Signature and parameters:** `window.external.GetImageDimsByData(data)`.
+
+DISPID **18** · Classic FBE (2.7.9).
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `data` | Yes | The original COM value `binary.base64data` from DOM FBE, not text Base64, path or `String(data)`. |
+
+**Return value:** String format `"640x480"`, or `""`.
+
+**Behavior, limitations and errors:** Pass `base64data`, not random JS text.
+
+**Example and result**
+
+**Condition:** Open the book containing the image in `binary`.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var binbox = document.all.binobj;
+    if (!binbox) return;
+    var nodes = binbox.getElementsByTagName('DIV');
+    for (var i = 0; i < nodes.length; i++) {
+        var type = nodes[i].all.type.value;
+        if (type.indexOf('image/') !== 0) continue;
+        ext.MsgBox('Первое изображение: ' + ext.GetImageDimsByData(nodes[i].base64data));
+        return;
+    }
+    ext.MsgBox('Изображений среди вложений нет');
+}
+```
+
+**Expected result:** For example, **«First image: 600x900»**; if attachments are not images, a separate message.
+
+<a id="en-api-getbinaryinfo"></a>
+
+### `GetBinaryInfo(id)`
+
+**Purpose:** Gets actual information about the current book's binary attachment without changing the document.
+
+**Signature and parameters:** `window.external.GetBinaryInfo(id)`.
+
+DISPID **147** · FBE Next API 1.3.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `id` | Yes | String: ID of the attachment without `#`. |
+
+**Return value:** JSON string with `schemaVersion:1`, `id`, `mimeType`, size in `size` bytes, `width`, `height` and `referenceCount`.
+
+**Behavior, limitations and errors:** Size is taken from the original binary data. For unsupported image and non-image, sizes are `null`; `referenceCount:null` means that reliable reference counting is not yet provided. An absent ID triggers COM error `0x80070490`. In Source mode, the method is explicitly rejected to not read outdated Body. Selection, dirty-state and Undo/Redo do not change.
+
+**Example and result**
+
+**Condition:** API 1.3.0, Design/Description mode, attachment `обложка.png` exists.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    try {
+        ext.MsgBox(ext.GetBinaryInfo('обложка.png'));
+    } catch (e) {
+        ext.MsgBox('Не удалось получить сведения: ' + e.description);
+    }
+}
+```
+
+**Expected result:** For example, `{"schemaVersion":1,"id":"обложка.png","mimeType":"image/png","size":15342,"width":600,"height":800,"referenceCount":null}`. Values depend on the original attachment; bytes are not passed as a string in JScript.
+
+<a id="en-api-generateuniquebinaryid"></a>
+
+### `GenerateUniqueBinaryId(preferredName)`
+
+**Purpose:** Chooses a valid free XML ID for future attachment.
+
+**Signature and parameters:** `window.external.GenerateUniqueBinaryId(preferredName)`.
+
+DISPID **148** · FBE Next API 1.3.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `preferredName` | Yes | String: desired name of new ID. |
+
+**Return value:** String with normalized name and, on conflict, suffix `_0`, `_1` etc.
+
+**Behavior, limitations and errors:** Saves Cyrillic and valid Unicode, replaces invalid characters and incorrect surrogate pairs. Path is converted to a file name. An empty name is normalized to `image`. The method does not create or reserve an object; actual addition will still check for conflicts. In Source view returns `E_NOTIMPL`.
+
+**Example and result**
+
+**Condition:** API 1.3.0, Design/Description; a binary attachment `обложка.png` already exists, and `обложка.png_0` is free.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    try {
+        ext.MsgBox(ext.GenerateUniqueBinaryId('обложка.png'));
+    } catch (e) {
+        ext.MsgBox('Не удалось подобрать ID: ' + e.description);
+    }
+}
+```
+
+**Expected result:** **`обложка.png_0`**. The book remains unchanged; if the original name is free, the result will be the name itself.
+
+<a id="en-api-addbinaryfromfile"></a>
+
+### `AddBinaryFromFile(path, preferredId[, mimeType])`
+
+**Purpose:** Reads a file and adds its original bytes to the current book.
+
+**Signature and parameters:** `window.external.AddBinaryFromFile(path, preferredId[, mimeType])`.
+
+DISPID **149** · FBE Next API 1.3.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `preferredId` | Yes | String: desired ID; an empty string uses the file name. |
+| `mimeType` | No | String MIME type; defaults to content-type if not specified. |
+
+**Return value:** Actual ID of added object string.
+
+**Behavior, limitations and errors:** Empty `preferredId` uses the file name; conflict gets a free suffix. MIME type for supported image is defined by content, for ambiguous non-image it needs to be specified explicitly. No re-encoding. Success creates one standard Undo operation and updates attachments, image sizes and cover lists. In Source view and within an open Undo group, the call is rejected until changes. General limits are listed in [binary API limitations](#en-binary-api-limits).
+
+**Example and result**
+
+**Condition:** API 1.3.0, Design/Description; file `D:\Images\обложка.png` exists. Method changes the book; first test with FB2/FBD.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    try {
+        var id = ext.AddBinaryFromFile('D:\\Images\\обложка.png', 'обложка.png');
+        ext.MsgBox('Добавлено вложение: ' + id);
+    } catch (e) {
+        ext.MsgBox('Добавление не выполнено: ' + e.description);
+    }
+}
+```
+
+**Expected result:** **Added attachment: cover.png**, or ID with suffix on conflict. Book becomes modified, Undo removes the added object, Redo restores it. Saving the book to disk is automatically not triggered.
+
+<a id="en-api-replacebinaryfromfile"></a>
+
+### `ReplaceBinaryFromFile(id, path[, mimeType])`
+
+**Purpose:** Replaces data of existing attachment, preserving its ID and links in the book.
+
+**Signature and parameters:** `window.external.ReplaceBinaryFromFile(id, path[, mimeType])`.
+
+DISPID **150** · FBE Next API 1.3.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `id` | Yes | String: ID of the attachment without `#`. |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `mimeType` | No | String MIME type; defaults to content-type if not specified. |
+
+**Return value:** `true` after successful substitution; errors are reported through COM.
+
+**Behavior, limitations and errors:** Checks the file, MIME, and content as `AddBinaryFromFile`. The used image cannot be replaced with something that is not an image. Updates the sizes, ImagesInfo, cover lists, and image display. Matching bytes and MIME do not create extra Undo. Undo restores the previous bytes and metadata; Source and open Undo groups are not supported.
+
+**Example and result**
+
+**Condition:** API 1.3.0, Design/Description; the object `обложка.png` and file `D:\Images\новая.png` exist. The method changes the book; use a test copy.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    try {
+        var ok = ext.ReplaceBinaryFromFile('обложка.png', 'D:\\Images\\новая.png');
+        ext.MsgBox('Вложение заменено: ' + ok);
+    } catch (e) {
+        ext.MsgBox('Замена не выполнена: ' + e.description);
+    }
+}
+```
+
+**Expected result:** **“Attachment Replaced: true”**. Links still point to `#обложка.png`, but display new data. One Undo returns the previous attachment; identical files do not add a cancel operation.
+
+<a id="en-api-removebinary"></a>
+
+### `RemoveBinary(id[, removeReferences])`
+
+**Purpose:** Removes the attachment with explicit control over references to it.
+
+**Signature and parameters:** `window.external.RemoveBinary(id[, removeReferences])`.
+
+DISPID **151** · FBE Next API 1.3.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `id` | Yes | String: ID of the attachment without `#`. |
+| `removeReferences` | No | Boolean value; defaults to `false`. Setting `true` allows deleting supported references. |
+
+**Return value:** Returns `true` on successful removal; absence of ID and unsafe references cause a COM error.
+
+**Behavior, limitations and errors:** The default `removeReferences:false` prevents deletion when the attachment is in use. With `true`, the method can also remove supported block and inline images and clear cover selections. Unsupported links or image wrappers with extra content cause an error before any changes. See the [binary API limitations](#en-binary-api-limits) for details. One Undo restores the object, references, covers, and selection. Redo repeats the removal. The method is unavailable in Source view or while an Undo group is open.
+
+**Example and result**
+
+**Condition:** API 1.3.0, Design/Description; object `unused.png` exists. Method changes the book; use test copy.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    try {
+        var ok = ext.RemoveBinary('unused.png');
+        ext.MsgBox('Вложение удалено: ' + ok);
+    } catch (e) {
+        ext.MsgBox('Удаление не выполнено: ' + e.description);
+    }
+}
+```
+
+**Expected result:** The message confirms deletion (`true`) if there are no references. If the attachment is in use, the call raises an error and leaves the book intact. Passing `true` as the second argument explicitly permits removal of supported images and clearing of cover selections along with deletion of the attachment.
+
+<a id="en-api-saveallbinaries"></a>
+
+### `SaveAllBinaries(directory[, overwritePolicy])`
+
+**Purpose:** Exports all attachments, including non-images, without changing the book.
+
+**Signature and parameters:** `window.external.SaveAllBinaries(directory[, overwritePolicy])`.
+
+DISPID **152** · FBE Next API 1.3.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `directory` | Yes | Path string to directory. |
+| `overwritePolicy` | No | String: `skip` (default), `fail` or `replace`. |
+
+**Return value:** JSON-string with `schemaVersion:1`, `status`, counters `saved`, `skipped`, `errors` and array `objects`. For each object, returns `id`, `fileName`, `status` and `hresult`.
+
+**Behavior, limitations and errors:** Directory must exist. Policy `skip` default allows existing files; `fail` treats conflicts as an error; `replace` allows atomic replacement. Bytes are saved without reencoding. Names are protected from exceeding the directory, invalid characters, DOS device names and case insensitivity collisions. Partial export has `status:"error"`; already exported files are not deleted due to the following error. In Source returns `E_NOTIMPL`.
+
+**Example and result**
+
+**Condition:** API 1.3.0, Design/Description; directory `D:\Export` exists. Example creates files but does not overwrite existing ones and does not change the book.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    try {
+        ext.MsgBox(ext.SaveAllBinaries('D:\\Export', 'skip'));
+    } catch (e) {
+        ext.MsgBox('Экспорт не выполнен: ' + e.description);
+    }
+}
+```
+
+**Expected result:** For example, `{"schemaVersion":1,"status":"ok","saved":1,"skipped":0,"errors":0,"objects":[{"id":"обложка.png","fileName":"_обложка.png","status":"saved","hresult":"0x00000000"}]}`. Repeated call with `skip` will skip this file. On partial error, need to check `status`, `errors` and object results rather than consider the fact of getting a string as an indicator of full success.
+
+<a id="en-api-readtextfile"></a>
+
+### `ReadTextFile(path[, encoding])`
+
+**Purpose:** Reads small text file from disk.
+
+**Signature and parameters:** `window.external.ReadTextFile(path[, encoding])`.
+
+DISPID **131** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `encoding` | No | String of encoding name; available values and default are listed below. |
+
+**Return value:** line contents
+
+**Behavior, limitations and errors:** Unencoded BOM UTF-8/UTF-16LE are recognized; otherwise, UTF-8 is read. If the encoding, paths, or access are incorrect, a COM error occurs.
+
+**Example and result**
+
+**Condition:** Do not run reading large files without considering the 8 MiB limit.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var dir = ext.GetCurrentScriptDirectory();
+    var path = ext.CombinePath(dir, 'example.txt');
+    if (!ext.FileExists(path)) {
+        ext.MsgBox('Положите example.txt рядом со скриптом'); return;
+    }
+    try { ext.MsgBox(ext.ReadTextFile(path, 'utf-8')); }
+    catch (e) { ext.MsgBox('Не удалось прочитать UTF-8 файл'); }
+}
+```
+
+**Expected result:** If near the `example.txt` with text **"Hello, FBE!"** in UTF-8, a window with this line appears.
+
+<a id="en-api-writetextfile"></a>
+
+### `WriteTextFile(path, text[, encoding])`
+
+**Purpose:** Writes a text file with atomic replacement of an existing file.
+
+**Signature and parameters:** `window.external.WriteTextFile(path, text[, encoding])`.
+
+DISPID **132** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `text` | Yes | Text string. |
+| `encoding` | No | String of encoding name; available values and default are listed below. |
+
+**Return value:** `true` on success.
+
+**Behavior, limitations and errors:** Defaults to UTF-8 without BOM. Method **can overwrite the file**; safer `WriteTextFileEx` with `overwrite:false`.
+
+**Example and result**
+
+**Condition:** The method can **replace an existing file**. In the example, the name is unique to avoid touching other files; the sample file remains in `%TEMP%`.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var filename = 'fbe-example-' + ext.GetUUID() + '.txt';
+    var path = ext.CombinePath(ext.GetTempDirectory(), filename);
+    var ok = ext.WriteTextFile(path, 'Строка 1\r\nСтрока 2', 'utf-8');
+    ext.MsgBox(ok ? 'Создан файл: ' + path : 'Запись не выполнена');
+}
+```
+
+**Expected result:** In a temporary directory, a unique UTF-8 file from two lines appears; the call returns **`true`**.
+
+<a id="en-api-writetextfileex"></a>
+
+### `WriteTextFileEx(path, text, overwrite[, encoding])`
+
+**Purpose:** Writes text with an explicit overwrite or no-overwrite option.
+
+**Signature and parameters:** `window.external.WriteTextFileEx(path, text, overwrite[, encoding])`.
+
+DISPID **142** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `text` | Yes | Text string. |
+| `overwrite` | Yes | Logical value: explicit overwrite. `false` prevents replacing an existing file. |
+| `encoding` | No | String of encoding name; available values and default are listed below. |
+
+**Return value:** `true` on success. If the file exists and `overwrite:false`, the method raises a COM error.
+
+**Behavior, limitations and errors:** `overwrite:false` creates the file only if no file already exists at the destination. `true` replaces the file atomically. Relative paths resolve against the working directory of FBE.
+
+**Example and result**
+
+**Condition:** The file remains in a temporary directory; `overwrite:false` — safe option for new scripts.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var path = ext.CombinePath(ext.GetTempDirectory(),
+                               'fbe-api-' + ext.GetUUID() + '.txt');
+    try {
+        var ok = ext.WriteTextFileEx(path, 'Новый отчёт', false, 'utf-8');
+        ext.MsgBox(ok ? 'Создано без перезаписи: ' + path : 'Ошибка');
+    } catch (e) { ext.MsgBox('Не удалось создать файл'); }
+}
+```
+
+**Expected result:** Creates a new file with the text **“New Report”**, returns `true`. On repeated creation with `overwrite:false`, a COM-error will occur, leaving the old file intact.
+
+<a id="en-api-fileexists"></a>
+
+### `FileExists(path)`
+
+**Purpose:** Checks for the presence of a regular file (not a directory).
+
+**Signature and parameters:** `window.external.FileExists(path)`.
+
+DISPID **133** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+
+**Return value:** Returns `true` or `false`; lack of access also gives `false`.
+
+**Behavior, limitations and errors:** Does not reserve the file and does not guarantee the absence of a race condition after the check. For no-overwrite use the atomic file method with `overwrite:false`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var path = ext.CombinePath(ext.GetCurrentScriptDirectory(), 'example.txt');
+    ext.MsgBox('example.txt существует: ' + ext.FileExists(path));
+}
+```
+
+**Expected result:** Returns `true` for the presence of a regular available file `example.txt` near the script and `false` for its absence.
+
+<a id="en-api-directoryexists"></a>
+
+### `DirectoryExists(path)`
+
+**Purpose:** Checks for an available directory.
+
+**Signature and parameters:** `window.external.DirectoryExists(path)`.
+
+DISPID **134** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+
+**Return value:** `true` or `false`.
+
+**Behavior, limitations and errors:** Checks for the existence of a directory; does not create it or confirm write permissions.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var dir = ext.GetCurrentScriptDirectory();
+    ext.MsgBox('Каталог скрипта существует: ' + ext.DirectoryExists(dir));
+}
+```
+
+**Expected result:** When the script runs normally from an existing directory — **`true`**.
+
+<a id="en-api-createdirectory"></a>
+
+### `CreateDirectory(path)`
+
+**Purpose:** Creates the specified directory and any missing parent directories.
+
+**Signature and parameters:** `window.external.CreateDirectory(path)`.
+
+DISPID **135** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+
+**Return value:** Returns `true` if the directory already exists as well.
+
+**Behavior, limitations and errors:** Path limitations depend on the used Shell/Windows API, including MAX_PATH in this operation.
+
+**Example and result**
+
+**Condition:** The created tutorial directory is not automatically deleted; remove it after the check.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var path = ext.CombinePath(ext.GetTempDirectory(), 'FBE-API-Demo-' + ext.GetUUID());
+    var created = ext.CreateDirectory(path);
+    ext.MsgBox('Каталог создан: ' + created + '\n' + path);
+}
+```
+
+**Expected result:** Creates a new folder in `%TEMP%`; outputs **`true`** and its path.
+
+<a id="en-api-combinepath"></a>
+
+### `CombinePath(directory, name)`
+
+**Purpose:** Joins a directory and a file name into a normalized absolute Windows path.
+
+**Signature and parameters:** `window.external.CombinePath(directory, name)`.
+
+DISPID **136** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `directory` | Yes | Path string to directory. |
+| `name` | Yes | string: directory name to join with the file name. |
+
+**Return value:** string path.
+
+**Behavior, limitations and errors:** If the second argument is already absolute, it replaces the first.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var p = ext.CombinePath('C:\\Books', 'reports\\list.txt');
+    ext.MsgBox(p);
+}
+```
+
+**Expected result:** Result: **`C:\Books\reports\list.txt`** (paths are normalized; the file itself is not created).
+
+<a id="en-api-getfilename"></a>
+
+### `GetFileName(path)`
+
+**Purpose:** Returns the last component of the path, without accessing the disk.
+
+**Signature and parameters:** `window.external.GetFileName(path)`.
+
+DISPID **137** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+
+**Return value:** Path string for a file name.
+
+**Behavior, limitations and errors:** Operation on a path string; the file is not opened and its existence is not verified.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var name = ext.GetFileName('C:\\Books\\Novel.fb2');
+    ext.MsgBox(name);
+}
+```
+
+**Expected result:** String **`Novel.fb2`**; the existence of the file on disk is not verified.
+
+<a id="en-api-getdirectoryname"></a>
+
+### `GetDirectoryName(path)`
+
+**Purpose:** Returns the directory from the full path.
+
+**Signature and parameters:** `window.external.GetDirectoryName(path)`.
+
+DISPID **138** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+
+**Return value:** String without a trailing separator, except for the root, or **`""`** for a directory name without a directory; the existence of the directory is not checked.
+
+**Behavior, limitations and errors:** Does not check the existence of the directory. Use `CombinePath` for path component concatenation.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var dir = ext.GetDirectoryName('C:\\Books\\Novel.fb2');
+    ext.MsgBox(dir);
+}
+```
+
+**Expected result:** String **`C:\Books`**; the file may not exist.
+
+<a id="en-api-getextension"></a>
+
+### `GetExtension(path)`
+
+**Purpose:** Extracts the extension of the last component of the path.
+
+**Signature and parameters:** `window.external.GetExtension(path)`.
+
+DISPID **139** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+
+**Return value:** String with a dot (`".fb2"`) or `""`.
+
+**Behavior, limitations and errors:** Extension does not prove the type or correctness of the file content; when comparing, ensure the string is in lowercase.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var extName = ext.GetExtension('C:\\Books\\Novel.fb2');
+    ext.MsgBox(extName);
+}
+```
+
+**Expected result:** Returns the extension **`.fb2`** (with a dot). For a name without an extension, it will return `""`.
+
+<a id="en-api-gettempdirectory"></a>
+
+### `GetTempDirectory()`
+
+**Purpose:** Returns the system temporary directory.
+
+**Signature and parameters:** `window.external.GetTempDirectory()`.
+
+DISPID **140** · FBE Next API 1.1.0.
+
+Takes no parameters.
+
+**Return value:** Returns the string directory with a trailing separator.
+
+**Behavior, limitations and errors:** Reading the path does not create a file. A temporary file or report needs to be created separately and may need to be deleted after use.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var dir = ext.GetTempDirectory();
+    ext.MsgBox('Временный каталог: ' + dir);
+}
+```
+
+**Expected result:** The actual path like **`C:\Users\User\AppData\Local\Temp\`** with a trailing separator.
+
+<a id="en-api-gettempfilename"></a>
+
+### `GetTempFileName([prefix[, extension]])`
+
+**Purpose:** Creates a unique empty file in the temporary directory.
+
+**Signature and parameters:** `window.external.GetTempFileName([prefix[, extension]])`.
+
+DISPID **141** · FBE Next API 1.1.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `prefix` | No | String: prefix name; defaults to `fbe-`. |
+| `extension` | No | String: extension; defaults to `.tmp`. |
+
+**Return value:** Absolute path of an already created file.
+
+**Behavior, limitations and errors:** Defaults to `prefix="fbe-"`, `extension=".tmp"`; the file needs to be deleted by the script itself. Prefix and extension should not contain invalid path characters, each limited to 64 UTF-16 units.
+
+**Example and result**
+
+**Condition:** Method **creates a file**, not just generates its name. Deleting the temporary file remains the responsibility of the calling script.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var path = ext.GetTempFileName('fbe-api-', '.txt');
+    ext.MsgBox('Уже создан пустой временный файл: ' + path);
+}
+```
+
+**Expected result:** Returns the path of a unique **already existing empty** file `fbe-api-<GUID>.txt` in `%TEMP%`.
 
 ## Script settings
 
-- [`GetScriptSetting`](#api-getscriptsetting) — Pass a string key and a default value of a supported type. Returns the stored value or the supplied default.
-- [`SetScriptSetting`](#api-setscriptsetting) — Pass a string key and a supported value. Returns `true` after the atomic write or `false` on an access or size-limit failure.
-- [`RemoveScriptSetting`](#api-removescriptsetting) — Pass a string key. Returns a Boolean indicating success; the key may already be absent.
-- [`ClearScriptSettings`](#api-clearscriptsettings) — Removes the settings belonging to this script and returns a Boolean indicating success.
+<a id="en-api-getscriptsetting"></a>
 
-## Diagnostics, logging and localization
+### `GetScriptSetting(name, defaultValue)`
 
-- [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Returns the Boolean state of diagnostic tracing.
-- [`TraceScript`](#api-tracescript) — Pass a diagnostic code and message. Writes to tracing when enabled. There is no return value.
-- [`GetLocalizedString`](#api-getlocalizedstring) — Pass a string key. Returns the corresponding localized string.
-- [`LogMessage`](#api-logmessage) — Pass a level and message as strings. Returns `true` if accepted, or `false` if logging is disabled or the limit has been reached.
-- [`GetLastScriptingError`](#api-getlastscriptingerror) — Returns JSON with `schemaVersion` and `hasError`, plus `method`, `hresult`, `code` and `message` when an error was recorded. Ordinary `false` results do not set it.
-- [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Clears the current script's last API error and returns `true`.
+**Purpose:** Reads the personal setting of the executing script.
+
+**Signature and parameters:** `window.external.GetScriptSetting(name, defaultValue)`.
+
+DISPID **111** · FBE Next API 1.0.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `name` | Yes | String: key of the current script's setting. |
+| `defaultValue` | Yes | String, number or boolean value: result if the key does not exist or type does not match. |
+
+**Return value:** Saved value of compatible type or `defaultValue`.
+
+**Behavior, limitations and errors:** Supports string, boolean and final number. Value should not be an object/array or `null`. Returns defaultValue if the file is damaged/unavailable.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var limit = ext.GetScriptSetting('docs.demo.limit', 25);
+    ext.MsgBox('Лимит: ' + limit);
+}
+```
+
+**Expected result:** If the key was not written, returns the default value **`25`**; otherwise, the saved numeric value.
+
+<a id="en-api-setscriptsetting"></a>
+
+### `SetScriptSetting(name, value)`
+
+**Purpose:** Saves the setting of the current script in a separate storage.
+
+**Signature and parameters:** `window.external.SetScriptSetting(name, value)`.
+
+DISPID **112** · FBE Next API 1.0.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `name` | Yes | String: key of the current script's setting. |
+| `value` | Yes | String, number or boolean value; type is saved along with the value. |
+
+**Return value:** Success returns `true`, failure returns `false`.
+
+**Behavior, limitations and errors:** Name — non-empty string up to 256 UTF-16 units; values: string up to 32768 units, final number or boolean. Requires script context.
+
+**Example and result**
+
+**Condition:** Setting is saved between script launches until it is deleted.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var ok = ext.SetScriptSetting('docs.demo.enabled', true);
+    ext.MsgBox('Настройка сохранена: ' + ok);
+}
+```
+
+**Expected result:** On successful write — `true`. On subsequent launch of the same script, `GetScriptSetting` will see `true`.
+
+<a id="en-api-removescriptsetting"></a>
+
+### `RemoveScriptSetting(name)`
+
+**Purpose:** Removes one setting key from the current script.
+
+**Signature and parameters:** `window.external.RemoveScriptSetting(name)`.
+
+DISPID **113** · FBE Next API 1.0.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `name` | Yes | String: key of the current script's setting. |
+
+**Return value:** Boolean success; absence of key is not considered an error.
+
+**Behavior, limitations and errors:** Removes only the key of the current script. If in context or on save error, check the returned logical value.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    ext.SetScriptSetting('docs.demo.enabled', true);
+    var removed = ext.RemoveScriptSetting('docs.demo.enabled');
+    var value = ext.GetScriptSetting('docs.demo.enabled', false);
+    ext.MsgBox('Удалено: ' + removed + '; значение по умолчанию: ' + value);
+}
+```
+
+**Expected result:** If operation successful — **"Deleted: true; default value: false"**.
+
+<a id="en-api-clearscriptsettings"></a>
+
+### `ClearScriptSettings()`
+
+**Purpose:** Clear all settings of only the current script.
+
+**Signature and parameters:** `window.external.ClearScriptSettings()`.
+
+DISPID **114** · FBE Next API 1.0.0.
+
+Takes no parameters.
+
+**Return value:** Boolean success.
+
+**Behavior, limitations and errors:** Does not affect settings of other scripts and variables of original JS files.
+
+**Example and result**
+
+**Condition:** Potentially destructive operation for user settings of this `.js`. Ensure this is a test script before proceeding.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    if (!ext.AskYesNo('Удалить ВСЕ сохранённые настройки этого скрипта?')) return;
+    var ok = ext.ClearScriptSettings();
+    ext.MsgBox('Настройки скрипта очищены: ' + ok);
+}
+```
+
+**Expected result:** Only after confirmation are all keys of the current script removed. On success, outputs **`true`**.
+
+## Diagnostics, logging, and localization
+
+<a id="en-api-isdiagnostictraceenabled"></a>
+
+### `IsDiagnosticTraceEnabled()`
+
+**Purpose:** Checks if the built-in diagnostic trace is enabled.
+
+**Signature and parameters:** `window.external.IsDiagnosticTraceEnabled()`.
+
+DISPID **29** · FBE Next, typed COM interface.
+
+Takes no parameters.
+
+**Return value:** `true` or `false`.
+
+**Behavior, limitations and errors:** Checks the tracing state but does not enable it. Do not output book contents or Clipboard contents in diagnostic messages.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var enabled = ext.IsDiagnosticTraceEnabled();
+    ext.MsgBox(enabled ? 'Трассировка включена' : 'Трассировка выключена');
+}
+```
+
+**Expected result:** One of two lines depending on the state of FBE built-in tracing.
+
+<a id="en-api-tracescript"></a>
+
+### `TraceScript(code, message)`
+
+**Purpose:** Sends a diagnostic event to the existing tracing.
+
+**Signature and parameters:** `window.external.TraceScript(code, message)`.
+
+DISPID **30** · FBE Next, typed COM interface.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `code` | Yes | String containing the diagnostic event code. |
+| `message` | Yes | message string. |
+
+**Return value:** The result is not used.
+
+**Behavior, limitations and errors:** Code up to 32 characters; message is privacy-compliant and limited to 512 characters. Not intended for storing source book text.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    ext.TraceScript('API-DEMO', 'Шаг проверки завершён');
+    ext.MsgBox('Событие передано подсистеме трассировки');
+}
+```
+
+**Expected result:** When tracing is enabled, a diagnostic event with code `API-DEMO` is created; this is **not** a record of arbitrary book text.
+
+<a id="en-api-getlocalizedstring"></a>
+
+### `GetLocalizedString(key)`
+
+**Purpose:** Fetches a localized string from the existing interface catalog.
+
+**Signature and parameters:** `window.external.GetLocalizedString(key)`.
+
+DISPID **31** · FBE Next, typed COM interface.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `key` | Yes | Key string for localization. |
+
+**Return value:** Localized string by key.
+
+**Behavior, limitations and errors:** Works with known keys for the editor; does not add translations to a random script.
+
+**Example and result**
+
+**Condition:** Content of localized resources depends on the current language and catalog composition.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var value = ext.GetLocalizedString('fbe.script.run_failed');
+    ext.MsgBox(value ? value.substring(0, 160) : '(нет строки по ключу)');
+}
+```
+
+**Expected result:** For known editor keys, outputs a localized template for a script launch error message (possibly with `{path}`); for unknown keys, returns an empty string.
+
+<a id="en-api-logmessage"></a>
+
+### `LogMessage(level, message)`
+
+**Purpose:** Sends a message to the standard diagnostic log.
+
+**Signature and parameters:** `window.external.LogMessage(level, message)`.
+
+DISPID **144** · FBE Next API 1.2.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `level` | Yes | String: `debug`, `info`, `warning`, or `error`. |
+| `message` | Yes | message string. |
+
+**Return value:** `true` if the event is accepted, or `false` if logging is disabled or the limit has been reached.
+
+**Behavior, limitations and errors:** Levels: `debug`, `info`, `warning`, `error` (case-sensitive). Message content is limited to 512 UTF-16 units. **Content is filtered by privacy policy**: the log may contain only the context token, fact of the message, and length, not the actual text.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    var accepted = ext.LogMessage('info', 'Проверка API выполнена');
+    ext.MsgBox('Сообщение принято журналом: ' + accepted);
+}
+```
+
+**Expected result:** When the log is enabled and limits are observed — **`true`**; otherwise **`false`**. The actual text of the event may not be saved due to privacy filtering.
+
+<a id="en-api-getlastscriptingerror"></a>
+
+### `GetLastScriptingError()`
+
+**Purpose:** Gets the last technical error of new API methods in the current context.
+
+**Signature and parameters:** `window.external.GetLastScriptingError()`.
+
+DISPID **145** · FBE Next API 1.2.0.
+
+Takes no parameters.
+
+**Return value:** JSON-string `{"schemaVersion":1,"hasError":false}` or description `method`, `hresult`, `code`, `message`.
+
+**Behavior, limitations and errors:** Tracks errors HRESULT methods DISPID 100–168 and technical failures `ValidateCurrentDocument`. Older methods DISPID 1–35 and regular returns `false` are not automatically logged here. Successful calls do not clear the error.
+
+**Example and result**
+
+**Condition:** This demonstrates the last COM error of **new** methods; diagnostic call is intentionally incorrect.
+
+```javascript
+function Run() {
+    var ext = window.external;
+    try { ext.GetTempFileName('bad/name', '.tmp'); }
+    catch (e) { /* Intentionally calls an argument error. */ }
+    var json = ext.GetLastScriptingError();
+    ext.MsgBox(json);
+}
+```
+
+**Expected result:** JSON with **`"hasError":true`**, `"method":"GetTempFileName"` and code `invalid-argument` (text in the Windows language).
+
+<a id="en-api-clearlastscriptingerror"></a>
+
+### `ClearLastScriptingError()`
+
+**Purpose:** Explicitly clears the saved error of new methods in the current script.
+
+**Signature and parameters:** `window.external.ClearLastScriptingError()`.
+
+DISPID **146** · FBE Next API 1.2.0.
+
+Takes no parameters.
+
+**Return value:** `true` Clear last scripting error.
+
+**Behavior, limitations and errors:** Nested script has its own state and does not clear the parent's error.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var ext = window.external;
+    try { ext.GetTempFileName('bad/name', '.tmp'); } catch (e) {}
+    var cleared = ext.ClearLastScriptingError();
+    var json = ext.GetLastScriptingError();
+    ext.MsgBox('Очищено: ' + cleared + '\n' + json);
+}
+```
+
+**Expected result:** After cleaning: **`true`** and JSON **`{"schemaVersion":1,"hasError":false}`**.
+
+## Practical tasks and recipes
+
+Small calls to individual methods are **directly in their descriptions**. Below is a selection of tasks that require multiple API methods. Full code and example result are [in the final section of the document](#complete-scripts-that-combine-api-methods).
+
+| Practical task | Key methods | Full script |
+| --- | --- | --- |
+| Check the book and save the report without overwriting | `ValidateCurrentDocument`, `GetDocumentFileName`, `WriteTextFileEx` | [Audit book A](#en-complex-report) |
+| Mass replace spaces, preserving Undo | `GetNBSP`, `BeginDocumentUpdate`, `BeginProgress`, `EndDocumentUpdate` | [No Break Space B](#en-complex-nbsp) |
+| Analyze the size and resolution of embedded images | `GetBinarySize`, `GetImageDimsByData`, `SelectFolder` | [Image Table C](#en-complex-images) |
+| Change the name in XML with validation | `InputBoxEx`, `GetSourceText`, `ValidateSourceText`, `ApplySourceText` | Chapter Title (#complex-title) |
+| Save selected text with error diagnostics | `GetSelectionText`, `SelectSaveFile`, `WriteTextFileEx` | Export citations (#complex-selection) |
+
+## Limitations, contracts, and errors
+
+### File dialogs and InputBoxEx
+
+Dialogs accept a JSON options object as a string of up to **65,536 UTF-16 code units**. Where applicable, they support the string fields `title`, `initialDirectory`, `initialFileName`, and `defaultExtension`, the Boolean `multiSelect`, and `filters` with up to 32 objects of the form `{"name":"...","pattern":"*.fb2;*.zip"}`. Unknown or duplicate fields, incorrect types, and NUL characters in strings are rejected. `SelectSaveFile` rejects `multiSelect:true`, and `SelectFolder` rejects `filters`.
+
+On success the result contains `status:"ok"` and either `path` or `paths`. Cancellation returns `status:"cancelled"`. Errors contain `status:"error"`, `code`, `hresult`, and `message`. Codes include `invalid-options`, `owner-unavailable`, and `dialog-failed`. Windows supplies the localized `message`. Branch on the code or HRESULT. These dialogs only select paths. They leave the open document, modified flag, and disk contents intact.
+
+`InputBoxEx` returns `accepted:true` when the user confirms an input, including an empty one, and `accepted:false` when the user cancels. It preserves the legacy `GetModalResult()` value.
+
+### Settings for scripts
+
+Four settings methods work only with an active context. Storage is in file `ScriptSettings.xml` (directory for settings is set or portable version). For registered scripts, the scope is bound to their UID; otherwise, it is bound to the normalized absolute path, and renaming may create another scope. Maximum: **1024 settings for all scripts**, **1 MiB serialized file**. Changes are saved through a temporary file and atomic renaming; writing errors return `false` without rewriting the original file. User JS variables and card settings are not changed.
+
+### Bookmarks, batch Undo, and progress
+
+Selection bookmarks belong to the current script context, with up to **128** live bookmarks. Changing view or document, editing the DOM, or editing Source can invalidate them. Source bookmarks use Scintilla positions with UTF-8/UTF-16 conversion. Source snapshots have a 64 MiB budget per context, and Description snapshots have a separate 64 MiB budget. Use bookmark tokens only within the current script run.
+
+`BeginDocumentUpdate` accepts an empty options object or `{"suspendRedraw":true}`. Close groups in last-in, first-out order. Suspending redraw leaves spellchecking and tree updates active. The group creates an Undo unit and does not roll back changes automatically. Only one progress window can be active per UI thread. Call `IsProgressCancelled` explicitly to detect cancellation.
+
+### Text files
+
+Supported encodings are `utf-8`, `utf-8-bom`, `utf-16le` (written with a BOM), and `windows-1251`. A read without an explicit encoding detects a UTF-8 or UTF-16LE BOM and defaults to UTF-8 when there is no BOM. Invalid UTF and characters outside Windows-1251 are rejected instead of being replaced.
+
+Input and output files are limited to **8 MiB**, and input text to **8 Mi UTF-16 code units**. The destination directory must exist. Writes use a temporary file, flush it to disk, and rename it atomically. `WriteTextFile` replaces an existing file. `WriteTextFileEx` takes an explicit `overwrite` argument. Transient sharing failures are retried. A persistent failure raises a COM error.
+
+For `GetTempFileName`, the prefix and extension are each limited to 64 UTF-16 code units. Invalid Windows filename characters and path segments are rejected. The method immediately creates a file with a unique GUID in its name. The script must delete the file when it is finished.
+
+### Text files API 1.2.0
+
+`ValidateCurrentDocument("{}")` does not change the book state. Typical successful response:
+
+```json
+{"schemaVersion":1,"status":"ok","valid":true,"diagnosticsComplete":true,"errors":[],"warnings":[]}
+```
+
+For invalid XML, `status` is still `ok` and `valid` is `false`. The built-in validator reports only the first error (`diagnosticsComplete:false`), and `warnings` is currently empty. A technical failure returns `status:"error"`, `valid:null`, and either `no-document` or `validation-unavailable`. For FBD, `valid:true` confirms the FBD structure. The `optionsJson` argument is limited to 1,024 UTF-16 code units and accepts only an empty object. The call preserves the diagnostic reported by `GetLastSourceDiagnostic`.
+
+`LogMessage` accepts levels `debug`, `info`, `warning`, `error`. Limits are **32 events in 1000 ms on the UI thread** and **256 events** on the context. When tracing is disabled or the limit is exceeded, it returns `false`. For privacy, arbitrary text recordings are not saved as-is: logs store structured information rather than book contents, script paths, or personal data.
+
+`GetLastScriptingError` tracks errors HRESULT **new** methods (DISPID 100–168) in the current context, but does not generalize returns `false` or old interface errors. Example state:
+
+```json
+{"schemaVersion":1,"hasError":true,"method":"WriteTextFileEx","hresult":"0x80070005","code":"access-denied","message":"Отказано в доступе"}
+```
+
+A successful call preserves the previous error. Clear it explicitly with `ClearLastScriptingError()`. Windows localizes `message`, so use `code` or `hresult` in control flow. A nested script has separate error state. Error state is discarded when the script ends.
+
+<a id="en-binary-api-limits"></a>
+
+### Binary objects API 1.3.0
+
+All six methods work in Design/Description. In Source they return `E_NOTIMPL` (`0x80004001`), without switching views, reading old Body or losing unsaved XML. Add/Replace/Remove also reject when open BeginDocumentUpdate (including nested calls), old BeginUndoUnit or another open group of IOleUndoManager: `E_UNEXPECTED`, until changes. First finish the group. unsaved changes in Source mode remain untouched.
+
+Input files are read without conversion, with prohibition of changing/deleting during reading. Allowed sizes **1 byte — 64 MiB**; empty and larger files are rejected with `ERROR_FILE_TOO_LARGE`. PNG, JPEG, GIF, BMP and TIFF are recognized by signature and checked by CImage. Image limits are 16384 per axis and 32 million pixels; explicitly specified MIME image must match content. PDF is defined by header. For other non-images, ambiguous MIME is set explicitly, e.g. `application/octet-stream`; random formats are not decoded. Original bytes are saved without recoding. These methods do not change previous import with custom transformation settings.
+
+**Errors:** no file — `0x80070002`; no ID — `0x80070490`; wrong MIME/format — `E_INVALIDARG`; memory — `E_OUTOFMEMORY`. Access and lock errors save Win32/COM HRESULT. GetLastScriptingError registers call errors, successful calls do not overwrite previous error.
+
+**Deletion of references:** `removeReferences:false` raises `E_ACCESSDENIED` if the attachment is in use. With `true`, the recognized references are `DIV.image` and `SPAN.image` wrappers in Body with `href="#id"` and containing only the matching `IMG` with `src="fbw-internal:#id"` and whitespace nodes, plus the selected `tiCover` and `stiCover` covers. The method removes recognized wrappers and clears those cover selections. It aborts before changing the document if it encounters arbitrary anchor links, unknown `SELECT` controls, wrappers with extra nodes, or other unsupported references. The existing conservative `BinaryIsReferenced` check still applies.
+
+**Undo/Redo:** Each successful changing operation creates one unit of IOleUndoManager. Saves original SAFEARRAY, metadata, nodes, image positions, covers and selection. Previous history remains available; new successful change normally replaces the Redo branch. On error, compensation is performed and temporary groups are closed. Saving between operation and Undo sets a new point: Undo makes the book dirty, Redo to saved state — clean. GetBinaryInfo, GenerateUniqueBinaryId and SaveAllBinaries do not change the book, dirty-state or history.
+
+**Export:** Files are written to a temporary file in the same directory, flushed to disk and atomically renamed. Names start with `_`; invalid Windows-characters are replaced, long IDs are truncated to 100 UTF-16 units without breaking pair, matches get suffix. This protects also DOS device names and escape from selected directory. Too long path is explicitly rejected with `ERROR_FILENAME_EXCED_RANGE`, directory is not truncated. Existing directory instead of target file is an error. `status:"error"` and per-object HRESULT indicate partial error; successful files are saved. StartupTrace does not get original bytes and user file names.
+
+### Compatibility with original COM contract
+
+Original `IExternalHelper` saves IID, types, order vtable and DISPID **1–35**; API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0 methods are available through additive `IDispatch` with DISPID **100–168**. Old typelib does not declare new functions, so for calls from scripts should be addressed through dynamic `window.external`, not expecting them in previous statically typed interface. Calls with wrong number or types of parameters are rejected through COM-errors (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), out of context — where applicable — `E_UNEXPECTED`.
+
+[`src/contracts/fbe.idl`](../src/contracts/fbe.idl), [`src/fbe/ExternalHelper.cpp`](../src/fbe/ExternalHelper.cpp), [`src/fbe/scripts/ScriptingApi.inl`](../src/fbe/scripts/ScriptingApi.inl), [`src/fbe/scripts/ScriptingStage2.inl`](../src/fbe/scripts/ScriptingStage2.inl) and [`src/fbe/scripts/ScriptingDiagnostics.inl`](../src/fbe/scripts/ScriptingDiagnostics.inl), [`src/fbe/scripts/ScriptingBinary.inl`](../src/fbe/scripts/ScriptingBinary.inl), [`src/fbe/scripts/ScriptBinaryDocument.h`](../src/fbe/scripts/ScriptBinaryDocument.h) and [`src/fbe/scripts/ScriptBinaryEdit.h`](../src/fbe/scripts/ScriptBinaryEdit.h) are compatible with the original COM contract.
+
+## Dialogs, clipboard, and status stack in API 1.4.0
+
+Relevant implementation files include [`ScriptExtendedDialogs.h`](../src/fbe/scripts/ScriptExtendedDialogs.h), [`ScriptClipboard.h`](../src/fbe/scripts/ScriptClipboard.h), [`ScriptStatus.h`](../src/fbe/scripts/ScriptStatus.h), and [`ScriptingStage3C.inl`](../src/fbe/scripts/ScriptingStage3C.inl). The editor retains its existing HTML paste and book-saving workflows.
+
+All methods in this section are available starting with **API 1.4.0** in Design, Description, and Source views. They do not insert data into the book or create undo operations. Parameters are positional strings `BSTR`; incorrect types/number of arguments result in a COM error. Strings should contain valid UTF-16 without embedded NUL.
+
+Dialogs belong to the main window, return focus after closing and block re-entry through COM until closed. Parameter errors are returned as JSON `{"status":"error","code":"invalid-options","hresult":"0x80070057","message":"..."}` without opening a blank window; failure to create dialog is `dialog-failed`, unavailable owner is `owner-unavailable`. Cancel is a typical result.
+
+<a id="en-api-showmessage"></a>
+
+### `ShowMessage(message, title, buttons, icon)`
+
+**Purpose:** `ShowMessage(message, title, buttons, icon)` displays a message with specified buttons and icon.
+
+**Signature and parameters:** `window.external.ShowMessage(message, title, buttons, icon)`.
+
+DISPID **153** · FBE Next API 1.4.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `message` | Yes | message string. |
+| `title` | Yes | Title string. |
+| `buttons` | Yes | String: `ok`, `okcancel`, `yesno` or `yesnocancel`. |
+| `icon` | Yes | String: `none`, `info`, `warning`, `error` or `question`. |
+
+**Return value:** JSON-string with `status` and `button`; cancellation has `status:"cancelled"`.
+
+**Behavior, limitations and errors:** Message and title — up to 32767 UTF-16 units each.
+
+`buttons` accepts `ok`, `okcancel`, `yesno`, and `yesnocancel`. `icon` accepts `none`, `info`, `warning`, `error`, and `question`. The dialog uses the standard FBE message box and theme infrastructure.
+
+Confirmation returns `button: "ok"` or `"yes"`; «No» is not considered a cancellation. Old `MsgBox`, `AskYesNo` and `GetModalResult` maintain their contract.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        var result = window.external.ShowMessage("Продолжить?", "Проверка", "yesnocancel", "question");
+        // No: {"status":"ok","button":"no"}
+        // Cancel: {"status":"cancelled","button":"cancel"}
+        window.external.MsgBox(result);
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** After choosing «No», `{"status":"ok","button":"no"}`; Esc or «Cancel» return to `{"status":"cancelled","button":"cancel"}`.
+
+<a id="en-api-selectfromlist"></a>
+
+### `SelectFromList(optionsJson)`
+
+**Purpose:** Allows selecting one element by stable ID.
+
+**Signature and parameters:** `window.external.SelectFromList(optionsJson)`.
+
+DISPID **154** · FBE Next API 1.4.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** JSON-string: `{"status":"ok","selectedId":"..."}`, cancel or error.
+
+**Behavior, limitations and errors:** Selection of one standard Win32 list line with Enter/Esc, keyboard navigation, resizing and scrolling of long captions.
+
+`items` is required and not empty. Each element contains only `id` and `label`; `id` is non-empty, unique, up to 256 UTF-16 units. Signature, header and invitation — up to 4096 units; JSON — up to 1 MiB units, list — up to 2048 elements. `title`, `prompt`, `selectedId` are optional. Unknown pre-ID, duplicate keys/ID, invalid Unicode and unknown fields give `invalid-options`. Without pre-selection, the first element is selected. Returns stable ID, not text or index. Cancel: `{"status":"cancelled"}`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        var result = window.external.SelectFromList(
+            '{"title":"Жанр","prompt":"Выберите жанр","items":[' +
+            '{"id":"sf","label":"Фантастика"},{"id":"prose","label":"Проза"}],' +
+            '"selectedId":"sf"}');
+        // For example: {"status":"ok","selectedId":"prose"}
+        window.external.MsgBox(result);
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** When choosing 'Prose', returns `{"status":"ok","selectedId":"prose"}`; when cancelled, returns `{"status":"cancelled"}`.
+
+<a id="en-api-selectmultiplefromlist"></a>
+
+### `SelectMultipleFromList(optionsJson)`
+
+**Purpose:** Offers to select multiple elements by stable IDs.
+
+**Signature and parameters:** `window.external.SelectMultipleFromList(optionsJson)`.
+
+DISPID **155** · FBE Next API 1.4.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** JSON-string with `status` and array `selectedIds`; allows for empty selection.
+
+**Behavior, limitations and errors:** Limits and structure of elements match `SelectFromList`; instead of `selectedId`, an optional array `selectedIds` is used. Allows for empty selection; array `items` must contain at least one element.
+
+Standard list supports Ctrl/Shift and keyboard navigation. IDs are returned in the original list order. Confirmation of empty selection: `{"status":"ok","selectedIds":[]}`; cancellation: `{"status":"cancelled"}`. Missing and repeated provisional IDs are not allowed.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        var result = window.external.SelectMultipleFromList(
+            '{"title":"Жанры","items":[{"id":"sf","label":"Фантастика"},' +
+            '{"id":"prose","label":"Проза"}],"selectedIds":["prose","sf"]}');
+        // {"status":"ok","selectedIds":["sf","prose"]}
+        window.external.MsgBox(result);
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** If both genres are confirmed, returns `{"status":"ok","selectedIds":["sf","prose"]}` in the order of the original list.
+
+<a id="en-api-choosecolor"></a>
+
+### `ChooseColor(initialColor)`
+
+**Purpose:** Opens a system color selection dialog.
+
+**Signature and parameters:** `window.external.ChooseColor(initialColor)`.
+
+DISPID **156** · FBE Next API 1.4.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `initialColor` | Yes | Color string in format `#RRGGBB`. |
+
+**Return value:** JSON-string with `color` in uppercase or status of cancellation/error.
+
+**Behavior, limitations and errors:** The input hexadecimal digits register is arbitrary; the result is normalized to the upper case.
+
+Uses a system dialog compatible with Windows 7. Its appearance remains system-dependent; this method does not change the color of text or the appearance of the book. An invalid color line gives `invalid-options`.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        var result = window.external.ChooseColor("#3366cc");
+        // Confirmed: {"status":"ok","color":"#3366CC"}
+        // Cancel: {"status":"cancelled"}
+        window.external.MsgBox(result);
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** Confirmation of the original color returns `{"status":"ok","color":"#3366CC"}`. The book does not change.
+
+<a id="en-api-getclipboardtext"></a>
+
+### `GetClipboardText()`
+
+**Purpose:** Reads Unicode-text from the system clipboard.
+
+**Signature and parameters:** `window.external.GetClipboardText()`.
+
+DISPID **157** · FBE Next API 1.4.0.
+
+Takes no parameters.
+
+**Return value:** string `BSTR`; `""`, if there is no text format.
+
+**Behavior, limitations and errors:** Reads `CF_UNICODETEXT`.
+
+If there is no text format, it returns `""`. A busy buffer, a broken/unfinished line, invalid Unicode, or exceeding size limit gives a COM-error. The method does not modify the buffer. There is no dialog for cancellation.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        var text = window.external.GetClipboardText();
+        // For example: "First line\r\nSecond line 😀"
+        window.external.MsgBox(text);
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** If the buffer is "First line\r\nSecond line 😀", this text is displayed with a line break. The buffer and book remain unchanged.
+
+<a id="en-api-setclipboardtext"></a>
+
+### `SetClipboardText(text)`
+
+**Purpose:** Publishes Unicode-text to the system clipboard.
+
+**Signature and parameters:** `window.external.SetClipboardText(text)`.
+
+DISPID **158** · FBE Next API 1.4.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `text` | Yes | Text string. |
+
+**Return value:** Returns `true` after successful publication; failure to publish causes a COM-error.
+
+**Behavior, limitations and errors:** Publishes `CF_UNICODETEXT`. An empty string is allowed: `SetClipboardText("")` publishes a valid empty text.
+
+Limit is 1 MiB of UTF-16 units; memory includes the terminating NUL. Validation and preparation are done before the buffer is replaced, so invalid text retains the previous content. Access/distribution errors give a COM-error. Formats of the previous content are replaced, no insertion into the book.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        window.external.SetClipboardText("Привет, мир!\r\n😀");
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** The buffer contains «Hello, world!» and 😀 on the next line. The previous content is replaced; the book remains unchanged.
+
+<a id="en-api-getclipboardhtml"></a>
+
+### `GetClipboardHtml()`
+
+**Purpose:** Reads an HTML fragment from the system clipboard and sanitizes the returned HTML.
+
+**Signature and parameters:** `window.external.GetClipboardHtml()`.
+
+DISPID **159** · FBE Next API 1.4.0.
+
+Takes no parameters.
+
+**Return value:** The sanitized HTML string, or `""` if the clipboard contains no HTML.
+
+**Behavior, limitations and errors:** Reads the format `HTML Format`.
+
+Uses common `ReadClipboardFragment`/`HtmlPasteSanitizer`: checks byte ranges CF_HTML, UTF-8, size up to 2 MiB and supported markup. Absence of HTML returns `""`; corruption, busy and unsupported unsafe fragment give COM-error. `Legacy` does not imply safety. Reading does not create DOM, does not execute scripts and does not load external resources.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        var html = window.external.GetClipboardHtml();
+        // For example: "<p><strong>Цитата 😀</strong></p>".
+        window.external.MsgBox(html);
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** To display a safe quote, for example, `<p><strong>Цитата 😀</strong></p>` is shown. Reading does not insert it into the book.
+
+<a id="en-api-setclipboardhtml"></a>
+
+### `SetClipboardHtml(html, plainText)`
+
+**Purpose:** Publishes safe HTML together with its plain text representation.
+
+**Signature and parameters:** `window.external.SetClipboardHtml(html, plainText)`.
+
+DISPID **160** · FBE Next API 1.4.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `html` | Yes | HTML string to sanitize and publish. |
+| `plainText` | Yes | String: explicitly specified plain text representation of HTML. |
+
+**Return value:** `true` after both formats have been successfully published.
+
+**Behavior, limitations and errors:** Publishes normalized `HTML Format` and explicitly passed `CF_UNICODETEXT` as one OLE `IDataObject`.
+
+Both arguments are required. The plain text is limited to 1 MiB of UTF-16 code units, and the complete CF_HTML payload including its header is limited to 2 MiB. Offsets count UTF-8 bytes. Empty HTML is allowed. The built-in sanitizer removes active content when it can produce a safe normalized fragment. It rejects unsafe URLs, unsupported complex or internal fragments, and `Legacy`. Validation or preparation errors leave the clipboard intact. Failure to publish raises a COM error. The call leaves the internal FBE copy marker unset. Ctrl+V and its Undo still use the standard editor behavior. Clipboard contents are excluded from logs and diagnostic files.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        window.external.SetClipboardHtml("<p><b>Цитата 😀</b></p>", "Цитата 😀"); // true
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** In the buffer are the normalized HTML `<p><strong>Цитата 😀</strong></p>` and the text «Quote 😀». The book and Undo remain unchanged.
+
+<a id="en-api-pushstatusbartext"></a>
+
+### `PushStatusBarText(text)`
+
+**Purpose:** Temporarily overrides the status bar text with a script token.
+
+**Signature and parameters:** `window.external.PushStatusBarText(text)`.
+
+DISPID **161** · FBE Next API 1.4.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `text` | Yes | Text string. |
+
+**Return value:** String token required for `PopStatusBarText`.
+
+**Behavior, limitations and errors:** PushStatusBarText(text) — displays a message up to 4096 UTF-16 units, including empty; depth — up to 64 messages per context and up to 256 active contexts in the thread. Outside of context — `E_UNEXPECTED`, exceeding limit — COM-error. Neighboring fields of the status bar do not change. Priority: incremental search → top-level script message → current temporary message → document context. Queue of general UI messages is not manually processed.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        var token = window.external.PushStatusBarText("Обработка книги...");
+        try {
+            // Run the script operation here.
+        } finally {
+            window.external.PopStatusBarText(token);
+        }
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** PushStatusBarText(text) — during operation shows 'Processing book...', after `finally` returns to the current editor state.
+
+<a id="en-api-popstatusbartext"></a>
+
+### `PopStatusBarText(token)`
+
+**Purpose:** PopStatusBarText(token) — removes the top message from the current script's status bar stack.
+
+**Signature and parameters:** `window.external.PopStatusBarText(token)`.
+
+DISPID **162** · FBE Next API 1.4.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `token` | Yes | String: opaque token obtained by the corresponding method in this context. |
+
+**Return value:** PopStatusBarText(token) — `true`; invalid or not top token causes COM-error.
+
+**Behavior, limitations and errors:** PopStatusBarText(token) — LIFO order is used. Foreign, repeated, cleared or not top token causes COM-error without changing the stack. Script termination, including JScript/COM exception, automatically removes remaining messages. Nested script owns its own stack and cannot remove messages from parent. Closing or replacing a document clears related window messages.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        var first = window.external.PushStatusBarText("Первое");
+        var second = window.external.PushStatusBarText("Второе");
+        window.external.PopStatusBarText(second); // PopStatusBarText(token) (JScript comment) — true; back to 'First'
+        window.external.PopStatusBarText(first);  // PopStatusBarText(token) (JScript comment) — true; current editor state
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** PopStatusBarText(token) — after removing the second message shows 'First' again, after removing the first shows the current editor state.
+
+<a id="en-api-clearstatusbartext"></a>
+
+### `ClearStatusBarText()`
+
+**Purpose:** ClearStatusBarText() — clears all current script's status messages.
+
+**Signature and parameters:** `window.external.ClearStatusBarText()`.
+
+DISPID **163** · FBE Next API 1.4.0.
+
+Takes no parameters.
+
+**Return value:** ClearStatusBarText() — `true`, including empty stack.
+
+**Behavior, limitations and errors:** ClearStatusBarText() — parent script messages and system state are not cleared; empty stack is allowed. Outside of context — COM-error. After clearing, the current state is displayed, not the saved copy of the old label. Previous `SetStatusBarText` retains its action; its temporary message becomes visible after script scope removal.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try {
+        window.external.PushStatusBarText("Временное сообщение");
+        window.external.ClearStatusBarText(); // true
+    } catch (e) { window.external.MsgBox("Ошибка: " + (e.description || e.message)); }
+}
+```
+
+**Expected result:** The temporary message disappears; parent script messages and the default state are preserved.
+
+## Saving and serialization in API 1.5.0
+
+All five methods require a running script and an open document. They reject calls during a `BeginDocumentUpdate` batch, an open Undo group, or another save operation already in progress. To ask for a filename, call `SelectSaveFile()` separately. A failure raises a COM HRESULT and remains available through `GetLastScriptingError()`. A successful call preserves the previous error.
+
+| Operation | Current path and save point | Undo/Redo | Modified Source |
+| --- | --- | --- | --- |
+| Save / Save As | Updated after a successful write | Preserved | Fails before writing. Apply Source through the normal editor view switch first. |
+| Copy / file export | Unchanged | Preserved | Reads the current Scintilla buffer without applying it to Body |
+| Serialization to string | Unchanged | Preserved | Reads the current Scintilla buffer |
+
+Snapshot uses the default FBE serializer and MSXML6/SAX, including table, FBD, and binary data validation. Invalid Source is rejected; the old Body is not substituted. Snapshot does not normalize live DOM, does not change selection, view, encoding, and restore points. Copy does not update MRU and working directory. Recording prepares in a temporary file in the target directory, is verified by size, and is flushed to disk before creation or replacement.
+
+`overwrite=false` prevents replacements, including when creating a file concurrently. After a safe failure, including name conflict during `overwrite:false`, the temporary `fbs` is deleted. In case of an ambiguous replacement error, such as 1176/1177, the completed temporary result is saved for recovery: Win32 `ReplaceFileW` does not guarantee a full rollback of all failed states. Do not consider an exception as proof that the file is guaranteed not to be affected if the system reported a partial result of the replacement.
+
+Paths must be absolute, without embedded NUL or alternative stream, with extension `.fb2`/`.fbd`. At this stage, the restriction of ordinary Win32 paths `MAX_PATH` applies. ZIP/RAR are not valid assignments for a copy. The match with the original file/container is also checked by the Windows file identity, including hard links and paths through junctions. Independent copy of the original file is prohibited even with `overwrite=true`.
+
+<a id="en-api-savecurrentdocument"></a>
+
+### `SaveCurrentDocument()`
+
+**Purpose:** `SaveCurrentDocument()` saves the open named book at the current path.
+
+**Signature and parameters:** `window.external.SaveCurrentDocument()`.
+
+DISPID **164** · FBE Next API 1.5.0.
+
+Takes no parameters.
+
+**Return value:** `true` after successful recording; errors are passed through COM.
+
+**Behavior, limitations and errors:** Saves an already named book via `DocumentSaveController`. For a new book, Save As (`save-as-required`) is required. Checks file availability and fingerprint; external changes give error `document-modified-externally`. For ZIP, uses default update of the selected record, saving other records, path, occurrence, and new fingerprint. Reverse saving to RAR is not supported (`save-not-supported`); use Save As in a regular file.
+
+**Example and result**
+
+```javascript
+function Run() {
+    try { window.external.SaveCurrentDocument(); }
+    catch (e) { window.external.MsgBox(window.external.GetLastScriptingError()); }
+}
+```
+
+**Expected result:** A valid named book is saved, dirty-state is cleared, Undo/Redo history remains. On failure, shows diagnostic.
+
+<a id="en-api-savecurrentdocumentas"></a>
+
+### `SaveCurrentDocumentAs(path, overwrite)`
+
+**Purpose:** Saves the book in the usual FB2/FBD and makes the new path current.
+
+**Signature and parameters:** `window.external.SaveCurrentDocumentAs(path, overwrite)`.
+
+DISPID **165** · FBE Next API 1.5.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `overwrite` | Yes | Logical value: explicit overwrite. `false` prevents replacing an existing file. |
+
+**Return value:** `true` after successful saving and updating the document state.
+
+**Behavior, limitations and errors:** For COM, requires `BSTR` and `VT_BOOL`; the number `1` instead of `true` is not accepted. After recording the usual FB2/FBD, the new file becomes current: the path, type, session, fingerprint, savepoint, MRU, header, and status are updated. Save As from ZIP/RAR saves the original archive. The format is determined by the extension and is checked before recording without removing elements. For a matching current file, save handling applies; if `overwrite=false` exists, the existing assignment is rejected.
+
+**Example and result**
+
+```javascript
+function Run() {
+    window.external.SaveCurrentDocumentAs("D:\\Books\\Новое имя.fb2", false);
+}
+```
+
+**Expected result:** When the existing directory `D:\Books` and a new name are provided, a file «New Name.fb2» is created; it becomes the current file. The existing file is not overwritten.
+
+<a id="en-api-savedocumentcopy"></a>
+
+### `SaveDocumentCopy(path, overwrite)`
+
+**Purpose:** Creates an independent copy of the current book without modifying the open document.
+
+**Signature and parameters:** `window.external.SaveDocumentCopy(path, overwrite)`.
+
+DISPID **166** · FBE Next API 1.5.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `overwrite` | Yes | Logical value: explicit overwrite. `false` prevents replacing an existing file. |
+
+**Return value:** `true` after successful recording; does not mean clearing the dirty-state of an open book.
+
+**Behavior, limitations and errors:** For COM, requires `BSTR` and `VT_BOOL`; `1` number instead of `true` is not accepted. Saves the current independent copy in the current FB2/FBD type and encoding. The extension must match the type; no implicit conversion. The original book, its name, dirty-state, Undo/Redo, and recovery remain unchanged. `true` value does not mean the open book is saved.
+
+**Example and result**
+
+```javascript
+function Run() {
+    window.external.SaveDocumentCopy("D:\\Books\\Копия.fb2", false);
+}
+```
+
+**Expected result:** For an open FB2 and a new name, a copy is created as «Copy.fb2». The current path, changes, selection, and Undo/Redo are preserved.
+
+<a id="en-api-serializecurrentdocument"></a>
+
+### `SerializeCurrentDocument()`
+
+**Purpose:** Serializes the current document into a full XML book without saving the file.
+
+**Signature and parameters:** `window.external.SerializeCurrentDocument()`.
+
+DISPID **167** · FBE Next API 1.5.0.
+
+Takes no parameters.
+
+**Return value:** The complete XML as a `BSTR`. If it exceeds the limit, the method raises a COM error without truncating it.
+
+**Behavior, limitations and errors:** XML includes the declaration, description, all body, namespaces, links, and binary attachment.
+
+The result limit is **8 MiB UTF-16**, which is 4,194,304 code units. Exceeding this limit results in a COM-error `message-too-long`, and XML is not truncated.
+**For large books use file `SaveSerializedDocumentCopy()`**: its result does not pass XML to JScript and is not limited by a string limit. Win32 internal memory is still limited; memory allocation errors reject the operation. File buffer is limited to 512 MiB; this is a separate memory protection process limit.
+
+**Example and result**
+
+```javascript
+function Run() {
+    var xml = window.external.SerializeCurrentDocument();
+    window.external.MsgBox("Символов XML: " + xml.length);
+}
+```
+
+**Expected result:** The message box shows the character count of the complete XML. The script creates no file and leaves the open book and its history intact.
+
+<a id="en-api-saveserializeddocumentcopy"></a>
+
+### `SaveSerializedDocumentCopy(path, optionsJson)`
+
+**Purpose:** Exports the current book using an explicit file format and encoding.
+
+**Signature and parameters:** `window.external.SaveSerializedDocumentCopy(path, optionsJson)`.
+
+DISPID **168** · FBE Next API 1.5.0.
+
+| Parameter | Required | Type and purpose |
+| --- | --- | --- |
+| `path` | Yes | File path string. See the behavior section for path requirements. |
+| `optionsJson` | Yes | JSON string with operation parameters; fields, default values, and limitations are described below. |
+
+**Return value:** `true` after a successful independent copy is saved.
+
+**Behavior, limitations and errors:** Both parameters are strict strings (`BSTR`).
+
+| JSON key | Allowed values | @SaveSerializedDocumentCopy(path, optionsJson)@ |
+| --- | --- | --- |
+| `format` | `current`, `fb2`, `fbd` | `current` |
+| `encoding` | `current`, `utf-8` | `current` |
+| `overwrite` | JSON boolean | `false` |
+
+The default is an empty object. Unknown/repeated keys, other values, and incorrect types are rejected. The format must match the extension. Existing structural rules of FBD are applied: FBD-compatible export from FB2→FBD retains body and does not delete them; FBD description without required FB2 body cannot be exported to FB2 by pretending content exists. The encoding of the original book is not changed.
+
+In Source `encoding:"current"` uses the current XML declaration encoding of the editable text; without a declaration, the encoding of the open book is applied. An invalid declaration or unsupported MSXML encoding is rejected before writing the file. `SerializeCurrentDocument()` reflects the same current declaration in `BSTR`; itself `BSTR` remains as a UTF-16 string. `encoding:"utf-8"` explicitly sets the declaration to UTF-8 and writes the bytes as UTF-8. These operations do not apply Source to the document and do not change its encoding, text, selection, dirty state, or Undo/Redo.
+
+**Example and result**
+
+```javascript
+function Run() {
+    window.external.SaveSerializedDocumentCopy(
+        "D:\\Books\\Экспорт.fb2",
+        '{"format":"fb2","encoding":"utf-8","overwrite":false}'
+    );
+}
+```
+
+**Expected result:** If the existing directory `D:\Books` and a compatible FB2 are created, a new 'Export.fb2' in UTF-8 is created; the original book and its encoding remain unchanged.
+
+## Complete scripts that combine API methods
+
+Here are **full scripts**, not fragments: each block can be saved as a separate `.js` in the Scripts folder of FBE Next. Scripts are written for **Microsoft JScript**, without `let`, arrow functions, and `async/await`. Run them one at a time. Examples that change a book, first test on a test FB2; saving a book to disk is not automatically performed.
+
+> **Reading JSON.** Several methods return a JSON string. Use `JSON.parse` where available. The examples fall back to `eval` only for JSON returned directly by `window.external` in the same call. Never pass FB2/XML, external files, or arbitrary user text to that fallback. For a script you distribute, include a tested JSON parser that works without `eval`.
+
+<a id="en-complex-report"></a>
+### Scenario A. Validate the current book and write a report
+
+**Task:** Run the command to get information about the open book, check its validity, and save a text report with a unique name. The original FB2 file remains unchanged. Combination: `HasScriptingMethod`, `GetDocumentFileName`, `GetCurrentViewMode`, `IsDocumentModified`, `ValidateCurrentDocument`, `GetSelectionInfo`, `GetDocumentDirectory`, `GetCurrentScriptDirectory`, `CombinePath`, `GetUUID`, `WriteTextFileEx`, `SetStatusBarText`, `GetLastScriptingError`.
+
+```javascript
+function HasApi(name) {
+    try { return window.external.HasScriptingMethod(name); }
+    catch (e) { return false; }
+}
+
+function Run() {
+    var ext = window.external;
+    if (!HasApi('ValidateCurrentDocument') ||
+        !HasApi('WriteTextFileEx') || !HasApi('GetSelectionInfo')) {
+        ext.MsgBox('Нужен FBE Next с API 1.2.0.');
+        return;
+    }
+    if (!ext.AskYesNo('Проверить книгу и сохранить отчёт?')) return;
+
+    var name = ext.GetDocumentFileName() || '(новая книга)';
+    var mode = ext.GetCurrentViewMode();
+    var dirty = ext.IsDocumentModified();
+    var validation = ext.ValidateCurrentDocument('{}');
+    var selection = ext.GetSelectionInfo();
+
+    var report = 'Отчёт FBE Next\r\n' +
+        'Книга: ' + name + '\r\n' +
+        'Режим: ' + mode + '\r\n' +
+        'Несохранённые изменения: ' + dirty + '\r\n' +
+        'Валидация: ' + validation + '\r\n' +
+        'Информация о выделении: ' + selection + '\r\n';
+
+    // Write the report next to the saved book, or next to the script if the book is unsaved.
+    var dir = ext.GetDocumentDirectory() || ext.GetCurrentScriptDirectory();
+    if (!dir) { ext.MsgBox('Не удалось определить каталог отчёта.'); return; }
+    var file = 'fbe-audit-' + ext.GetUUID() + '.txt';
+    var path = ext.CombinePath(dir, file);
+
+    try {
+        ext.WriteTextFileEx(path, report, false, 'utf-8');
+        ext.SetStatusBarText('Аудит завершён: ' + name);
+        ext.MsgBox('Отчёт сохранён:\n' + path);
+    } catch (e) {
+        ext.MsgBox('Сбой записи. Диагностика:\n' +
+                   ext.GetLastScriptingError());
+    }
+}
+```
+
+**Example and result:** If an `Повесть.fb2` is open in Design view and there are unsaved changes, a file `fbe-audit-<UUID>.txt` will appear. In it will be `Книга: Повесть.fb2`, `Режим: design`, `Несохранённые изменения: true` and JSON for the result of the standard check. **The text of the book itself is not exported.** If permission is denied, no report is created and the book remains unchanged.
+
+<a id="en-complex-nbsp"></a>
+### Scenario B. Insert non-breaking spaces in one Undo operation
+
+**Task:** Replace a regular space in a strictly defined text sequence with a non-breaking space in FBE, **without destroying embedded formatting tags**. Combination: `GetCurrentViewMode`, `GetNBSP`, `GetScriptSetting`, `AskYesNo`, `BeginDocumentUpdate`, `BeginProgress`, `SetProgress`, `IsProgressCancelled`, `EndProgress`, `EndDocumentUpdate`, `SetStatusBarText`.
+
+```javascript
+function ReplaceInTextNodes(node, nbsp) {
+    var changed = 0;
+    var children = node.childNodes;
+    for (var i = 0; i < children.length; i++) {
+        var item = children[i];
+        if (item.nodeType == 3) { // Text node, without changing HTML tags.
+            var oldText = String(item.nodeValue);
+            var matches = oldText.match(/г\. Москва/g);
+            if (matches) {
+                item.nodeValue = oldText.replace(/г\. Москва/g, 'г.' + nbsp + 'Москва');
+                changed += matches.length;
+            }
+        } else if (item.nodeType == 1) {
+            changed += ReplaceInTextNodes(item, nbsp);
+        }
+    }
+    return changed;
+}
+
+function Run() {
+    var ext = window.external;
+    try {
+        if (!ext.HasScriptingMethod('BeginDocumentUpdate') ||
+            !ext.HasScriptingMethod('BeginProgress')) {
+            ext.MsgBox('Требуется API 1.1.0 или новее.');
+            return;
+        }
+    } catch (e) { ext.MsgBox('Новый API недоступен.'); return; }
+
+    if (ext.GetCurrentViewMode() != 'design') {
+        ext.MsgBox('Откройте книгу в режиме Design.'); return;
+    }
+    var enabled = ext.GetScriptSetting('docs.example.fixMoscow', true);
+    if (!enabled) { ext.MsgBox('Сценарий отключён в настройках скрипта.'); return; }
+    var root = document.getElementById('fbw_body');
+    if (!root) return;
+    var paragraphs = root.getElementsByTagName('P');
+    if (!paragraphs.length) { ext.MsgBox('Нет абзацев.'); return; }
+    if (!ext.AskYesNo('Исправить «г. Москва» во всех абзацах книги?')) return;
+
+    var nbsp = ext.GetNBSP();
+    var changes = 0;
+    var cancelled = false;
+    var token = ext.BeginDocumentUpdate('Неразрывный пробел после г.',
+                                        '{"suspendRedraw":true}');
+    try {
+        var progress = null;
+        try {
+            progress = ext.BeginProgress('Нормализация текста', paragraphs.length);
+            for (var i = 0; i < paragraphs.length; i++) {
+                if (ext.IsProgressCancelled(progress)) { cancelled = true; break; }
+                changes += ReplaceInTextNodes(paragraphs[i], nbsp);
+                if (i % 20 == 0 || i + 1 == paragraphs.length) {
+                    ext.SetProgress(progress, i + 1, 'Абзац ' + (i + 1));
+                }
+            }
+        } finally {
+            if (progress !== null) ext.EndProgress(progress);
+        }
+    } finally {
+        ext.EndDocumentUpdate(token);
+    }
+    ext.SetStatusBarText('Замен пробела: ' + changes);
+    ext.MsgBox('Заменено: ' + changes +
+               (cancelled ? '\nОтменено пользователем (частичная правка).' : '') +
+               '\nПравку можно отменить одним Ctrl+Z.');
+}
+```
+
+**Example and result:** With three matches, **`г. Москва`** becomes **`г. Москва`** with a non-breaking space, and the message shows **“Заменено: 3”** (three replacements). `Ctrl+Z` undoes every change in the batch. If the user cancels, completed edits remain applied until undone. `IsProgressCancelled` does not pump arbitrary Windows messages, so a busy loop can delay the response to the Cancel button.
+
+<a id="en-complex-images"></a>
+### Scenario C. Inventory embedded FB2 images and export a TSV report
+
+**Task:** Scenario C. Inventory of FB2 images with TSV export; collect a table of ID, MIME, size in bytes, and resolution of embedded images, choose a folder and save TSV for opening in Excel/Calc. Combination: `GetBinarySize`, `GetImageDimsByData`, `GetDocumentFileName`, `SelectFolder`, `CombinePath`, `GetUUID`, `WriteTextFileEx`, `GetLastScriptingError`.
+
+```javascript
+function ParseHostJson(value) {
+    if (typeof JSON != 'undefined' && JSON && typeof JSON.parse == 'function')
+        return JSON.parse(value);
+    // Use only a trusted JSON string returned directly by the FBE API.
+    return eval('(' + value + ')');
+}
+function TsvCell(value) {
+    return String(value).replace(/[\t\r\n]/g, ' ');
+}
+
+function Run() {
+    var ext = window.external;
+    try {
+        if (!ext.HasScriptingMethod('SelectFolder') ||
+            !ext.HasScriptingMethod('WriteTextFileEx')) {
+            ext.MsgBox('Нужен API 1.1.0 или новее.'); return;
+        }
+    } catch (e) { ext.MsgBox('Новый API недоступен.'); return; }
+
+    if (!document.all || !document.all.binobj) {
+        ext.MsgBox('Контейнер вложений недоступен в этом представлении.'); return;
+    }
+    var nodes = document.all.binobj.getElementsByTagName('DIV');
+    var output = 'ID\tMIME\tРазмер (Б)\tШирина x высота\r\n';
+    var images = 0;
+    for (var i = 0; i < nodes.length; i++) {
+        var binary = nodes[i];
+        var mime = String(binary.all.type.value);
+        if (mime.toLowerCase().indexOf('image/') != 0) continue;
+        var id = String(binary.all.id.value);
+        var bytes = ext.GetBinarySize(binary.base64data);
+        var dims = ext.GetImageDimsByData(binary.base64data);
+        output += TsvCell(id) + '\t' + TsvCell(mime) + '\t' +
+                  bytes + '\t' + TsvCell(dims || 'не определено') + '\r\n';
+        images++;
+    }
+    if (!images) { ext.MsgBox('Встроенных изображений нет.'); return; }
+
+    var chosen = ParseHostJson(ext.SelectFolder('{"title":"Куда сохранить список изображений"}'));
+    if (chosen.status != 'ok' || !chosen.path) return;
+    var path = ext.CombinePath(chosen.path,
+                               'fbe-images-' + ext.GetUUID() + '.tsv');
+    try {
+        ext.WriteTextFileEx(path, output, false, 'utf-8-bom');
+        ext.MsgBox('Книга: ' + (ext.GetDocumentFileName() || '(новая)') +
+                   '\nИзображений: ' + images + '\nОтчёт: ' + path);
+    } catch (e) {
+        ext.MsgBox('Не удалось создать отчёт.\n' + ext.GetLastScriptingError());
+    }
+}
+```
+
+**Example and result:** For a book with `cover.jpg` (`image/jpeg`, 600×900, 15342 bytes) and `illustration.png`, the program will create a TSV with two rows of data. UTF-8 with BOM encoding is convenient for opening Cyrillic tables with spreadsheet editors. Embedded images and the FB2 itself do not change; if the folder selection is canceled, the report is not saved.
+
+<a id="en-complex-title"></a>
+### Scenario D. Change the book title with MSXML6, validation, and Undo
+
+**Task:** request new title, modify exactly element `description/title-info/book-title`, validate ready XML with built-in validator and apply one Undo operation. Used `GetSourceText`, `InputBoxEx`, `ValidateSourceText`, `GetLastSourceDiagnostic`, `ApplySourceText`, `AskYesNo`, `GetCurrentViewMode` and COM MSXML6 (as in internal JS FBE).
+
+```javascript
+function ParseHostJson(value) {
+    if (typeof JSON != 'undefined' && JSON && typeof JSON.parse == 'function')
+        return JSON.parse(value);
+    // Parse only JSON produced by the FBE API. Never pass user input or XML here.
+    return eval('(' + value + ')');
+}
+
+function Run() {
+    var ext = window.external;
+    try {
+        if (!ext.HasScriptingMethod('InputBoxEx')) {
+            ext.MsgBox('Нужен API 1.0.0 или новее.'); return;
+        }
+    } catch (e) { ext.MsgBox('Новый API недоступен.'); return; }
+
+    var xml = ext.GetSourceText();
+    var dom;
+    try { dom = new ActiveXObject('Msxml2.DOMDocument.6.0'); }
+    catch (e) { ext.MsgBox('MSXML6 недоступен на этом ПК.'); return; }
+    dom.async = false;
+    dom.validateOnParse = false;
+    dom.resolveExternals = false;
+    if (!dom.loadXML(xml)) {
+        ext.MsgBox('Исходный XML некорректен: ' + dom.parseError.reason);
+        return;
+    }
+    var title = dom.selectSingleNode(
+        "/*[local-name()='FictionBook']" +
+        "/*[local-name()='description']" +
+        "/*[local-name()='title-info']" +
+        "/*[local-name()='book-title']");
+    if (!title) {
+        ext.MsgBox('Тег book-title в title-info не найден (это FB2?).'); return;
+    }
+    var oldTitle = String(title.text);
+    var opts = '{"title":"Название книги","prompt":"Новое название","value":""}';
+    var result = ParseHostJson(ext.InputBoxEx(opts));
+    if (!result.accepted) return;
+    var newTitle = String(result.value).replace(/^\s+|\s+$/g, '');
+    if (!newTitle || newTitle == oldTitle) {
+        ext.MsgBox('Новое название пустое или не отличается.'); return;
+    }
+    if (!ext.AskYesNo('Изменить название «' + oldTitle + '» на «' +
+                      newTitle + '»?')) return;
+
+    title.text = newTitle; // MSXML escapes special XML characters itself.
+    var updated = dom.xml;
+    if (!ext.ValidateSourceText(updated)) {
+        ext.MsgBox('Не прошло проверку: ' + ext.GetLastSourceDiagnostic());
+        return;
+    }
+    if (!ext.ApplySourceText(updated, 'Изменить название книги')) {
+        ext.MsgBox('Применить XML не удалось: ' + ext.GetLastSourceDiagnostic());
+        return;
+    }
+    ext.MsgBox('Название изменено. Доступен Ctrl+Z; книгу ещё нужно сохранить.');
+}
+```
+
+**Example and result:** for a book titled «Draft», user inputs «Ready» and confirms; text `<book-title>` changes, operation goes into Undo history, but **file on disk is not saved**. MSXML6 during serialization `dom.xml` may normalize spaces/formatting of XML and way representations of attachments. Therefore, this approach is suitable when you consciously allow re-serialization of **the entire book**. For precise editing without rewriting the rest of the XML, a more complex solution is required.
+
+<a id="en-complex-selection"></a>
+### Scenario E. Export selected text to a new TXT file
+
+**Task:** take only highlighted text from Design/Source/Description, request author name through `InputBoxEx`, suggest save path, write UTF-8-file without overwriting existing and show diagnostic error. Combination: `GetSelectionText`, `GetSelectionInfo`, `InputBoxEx`, `SelectSaveFile`, `WriteTextFileEx`, `GetDocumentFileName`, `GetLastScriptingError`, `ClearLastScriptingError`.
+
+```javascript
+function ParseHostJson(value) {
+    if (typeof JSON != 'undefined' && JSON && typeof JSON.parse == 'function')
+        return JSON.parse(value);
+    // Use only JSON returned directly by FBE here.
+    return eval('(' + value + ')');
+}
+
+function Run() {
+    var ext = window.external;
+    try {
+        if (!ext.HasScriptingMethod('GetSelectionText') ||
+            !ext.HasScriptingMethod('SelectSaveFile') ||
+            !ext.HasScriptingMethod('WriteTextFileEx')) {
+            ext.MsgBox('Нужен API 1.1.0 или новее.'); return;
+        }
+    } catch (e) { ext.MsgBox('Новый API недоступен.'); return; }
+
+    var selected = ext.GetSelectionText();
+    if (!selected) { ext.MsgBox('Сначала выделите текст.'); return; }
+    var selectionInfo = ext.GetSelectionInfo();
+
+    var author = ParseHostJson(ext.InputBoxEx(
+        '{"title":"Цитата","prompt":"Укажите автора цитаты","value":""}'));
+    if (!author.accepted) return;
+
+    var target = ParseHostJson(ext.SelectSaveFile(
+        '{"title":"Сохранить выделенную цитату","defaultExtension":"txt",' +
+        '"filters":[{"name":"Текстовый файл","pattern":"*.txt"}]}'));
+    if (target.status != 'ok' || !target.path) return;
+
+    var text = 'Книга: ' + (ext.GetDocumentFileName() || '(новая)') + '\r\n' +
+               'Автор: ' + author.value + '\r\n' +
+               'Сведения о выделении: ' + selectionInfo + '\r\n' +
+               '----\r\n' + selected + '\r\n';
+    ext.ClearLastScriptingError();
+    try {
+        ext.WriteTextFileEx(target.path, text, false, 'utf-8');
+        ext.MsgBox('Цитата сохранена:\n' + target.path);
+    } catch (e) {
+        ext.MsgBox('Файл не записан и не перезаписан.\n' +
+                   ext.GetLastScriptingError());
+    }
+}
+```
+
+**Example and result:** if highlight «At the beginning was the word», indicate author «Author of the book» and choose **new** `citation.txt`, a file with source, author, highlighting details and quote itself will be created. If in the dialog existing file is selected, `WriteTextFileEx(..., false)` refuses with a COM-error and **does not replace** it, even if there was confirmation of existing name in system dialog earlier. Original book remains unchanged.
+
+<a id="en-complex-backup"></a>
+### Scenario F. Back up the book before editing
+
+**Task and methods:** before formatting the first non-empty paragraph of the section as a subheading, create independent copy: `SaveDocumentCopy`, `GetUUID`, `BeginDocumentUpdate`, `EndDocumentUpdate`, `ShowMessage`, `PushStatusBarText` / `PopStatusBarText`.
+
+**Conditions and limitations:** API 1.5.0, Design view, non-empty paragraph section, named ordinary FB2/FBD and available for writing book directory. For new book and ZIP/RAR first select ordinary file through Save As. Copy gets current unsaved changes. If copy creation fails, editing does not start. `overwrite:false` protects even in case of unique name conflict.
+
+**Example and result**
+
+```javascript
+function FirstTextParagraph(root) {
+    if (!root) return null;
+    var paragraphs = root.getElementsByTagName('P');
+    for (var i = 0; i < paragraphs.length; i++) {
+        if (paragraphs[i].parentNode.className == 'section' &&
+            /\S/.test(paragraphs[i].innerText)) return paragraphs[i];
+    }
+    return null;
+}
+function HostJson(value) {
+    // Use only JSON returned directly by FBE. Never pass arbitrary data here.
+    return eval('(' + value + ')');
+}
+function Run() {
+    var ext = window.external, update = null, status = null;
+    try {
+        try {
+            ext.ClearLastScriptingError();
+            if (ext.GetCurrentViewMode() != 'design') {
+                ext.MsgBox('Переключитесь в Design.'); return;
+            }
+            var extension = ext.GetExtension(ext.GetDocumentFileName()).toLowerCase();
+            var directory = ext.GetDocumentDirectory();
+            if (!directory || (extension != '.fb2' && extension != '.fbd')) {
+                ext.MsgBox('Нужна именованная обычная книга FB2/FBD.'); return;
+            }
+            var body = document.getElementById('fbw_body');
+            var p = FirstTextParagraph(body);
+            if (!p || p.className == 'subtitle') {
+                ext.MsgBox('Нет подходящего абзаца для изменения.'); return;
+            }
+            var answer = HostJson(ext.ShowMessage(
+                'Создать копию и сделать первый абзац подзаголовком?',
+                'Резервная копия', 'yesnocancel', 'question'));
+            if (answer.status == 'cancelled' || answer.button == 'no') return;
+            if (answer.status != 'ok' || answer.button != 'yes')
+                throw new Error('Подтверждение недоступно: ' + answer.code);
+            status = ext.PushStatusBarText('Создание резервной копии...');
+            var backup = ext.CombinePath(directory, 'fbe-backup-' + ext.GetUUID() + extension);
+            ext.SaveDocumentCopy(backup, false); // Before opening the Undo-group
+            update = ext.BeginDocumentUpdate('Первый абзац — подзаголовок', '{}');
+            ext.SetStyleEx(document, p, 'subtitle');
+            ext.MsgBox('Копия: ' + backup + '\nПравка доступна через одно Undo.');
+        } finally {
+            try { if (update !== null) ext.EndDocumentUpdate(update); }
+            finally { if (status !== null) ext.PopStatusBarText(status); }
+        }
+    } catch (e) {
+        ext.MsgBox('Операция остановлена: ' + (e.description || e.message) +
+                   '\n' + ext.GetLastScriptingError());
+    }
+}
+```
+
+**Inputs and expected result:** book `D:\Books\Черновик.fb2`, first paragraph "Introduction", normal class. After "Yes" appears `fbe-backup-<UUID>.fb2` with previous formatting, open paragraph receives `subtitle`. **Changes the book and creates a file.** One Undo undoes the formatting but does not delete the backup. Undo before confirmation does not create a file. If an error occurs after writing, the copy remains; batch Undo does not promise an automatic rollback for partial edits.
+
+<a id="en-complex-source-export"></a>
+### Scenario G. Validate unsaved Source and export it as FB2 or FBD
+
+**Task and methods:** check current editable XML and export independent copy: `ValidateCurrentDocument`, `SaveSerializedDocumentCopy`, `GetLastScriptingError`, `SelectSaveFile`, `PushStatusBarText` / `PopStatusBarText`.
+
+**Conditions and limitations:** API 1.5.0, active Source. Validator should return simultaneously `status:"ok"` and `valid:true`. The selected extension defines the format; FB2→FBD saves body, FBD without body→FB2 rejected. In the example, UTF-8 is explicitly chosen; `encoding:"current"` instead considers the Source declaration. The target directory must exist. Confirmation of overwrite in system dialog does not allow replacement in API.
+
+**Example and result**
+
+```javascript
+function HostJson(value) { return eval('(' + value + ')'); } // Only FBE response.
+function Run() {
+    var ext = window.external, status = null;
+    try {
+        try {
+            ext.ClearLastScriptingError();
+            if (ext.GetCurrentViewMode() != 'source') {
+                ext.MsgBox('Сначала откройте Source и внесите правки.'); return;
+            }
+            status = ext.PushStatusBarText('Проверка XML Source...');
+            var validation = HostJson(ext.ValidateCurrentDocument('{}'));
+            if (validation.status != 'ok' || validation.valid !== true) {
+                ext.MsgBox('Экспорт отменён: ' +
+                    (validation.errors.length ? validation.errors[0].message : 'XML не подтверждён'));
+                return;
+            }
+            var target = HostJson(ext.SelectSaveFile(
+                '{"title":"Экспорт Source без перезаписи","defaultExtension":"fb2",' +
+                '"filters":[{"name":"FB2 / FBD","pattern":"*.fb2;*.fbd"}]}'));
+            if (target.status == 'cancelled') return;
+            if (target.status != 'ok' || !target.path) throw new Error('Не выбран путь экспорта');
+            var extension = ext.GetExtension(target.path).toLowerCase();
+            if (extension != '.fb2' && extension != '.fbd')
+                throw new Error('Выберите расширение .fb2 или .fbd');
+            var format = extension.substr(1);
+            ext.SaveSerializedDocumentCopy(target.path,
+                '{"format":"' + format + '","encoding":"utf-8","overwrite":false}');
+            ext.MsgBox('Экспорт создан: ' + target.path + '\nSource не применён к Body.');
+        } finally { if (status !== null) ext.PopStatusBarText(status); }
+    } catch (e) {
+        ext.MsgBox('Экспорт не выполнен: ' + (e.description || e.message) +
+                   '\n' + ext.GetLastScriptingError());
+    }
+}
+```
+
+**Inputs and expected result:** In uncommitted Source, the name is changed from "Draft" to "Edit". Choosing a new `D:\Export\Правка.fbd` creates a UTF-8 FBD with the name "Edit" and all body. Invalid XML, incompatible format, original path or existing file gives refusal. **Does not change the book, only creates a new file; Undo not added.** Source, cursor, selection and dirty-state preserved; cancel dialog does not create a file.
+
+<a id="en-complex-binary-report"></a>
+### Scenario H. Write a report for a selected attachment
+
+**Task and methods:** select attachment by ID, get actual information and write new report: `SelectFromList`, `GetBinaryInfo`, `WriteTextFileEx`, `GetUUID`, `PushStatusBarText` / `PopStatusBarText`.
+
+**Conditions and limitations:** API 1.4.0+, Design/Description, the book contains attachments. The list is taken from the current `binobj`, information is through binary API; content is not decoded in the script. More than 2048 objects require separate search interface. IDs/signatures are escaped as JSON. Value `referenceCount:null` means no reliable count, not zero references. The report is saved to a temporary directory and remains there.
+
+**Example and result**
+
+```javascript
+function HostJson(value) { return eval('(' + value + ')'); } // Only FBE response.
+function JsonString(value) {
+    return '"' + String(value).replace(/[\\"\x00-\x1f]/g, function (c) {
+        var hex = c.charCodeAt(0).toString(16);
+        return '\\u' + ('0000' + hex).slice(-4);
+    }) + '"';
+}
+function Run() {
+    var ext = window.external, status = null;
+    try {
+        try {
+            ext.ClearLastScriptingError();
+            if (ext.GetCurrentViewMode() == 'source') {
+                ext.MsgBox('Переключитесь в Design или Description.'); return;
+            }
+            var container = document.getElementById('binobj');
+            var nodes = container ? container.getElementsByTagName('DIV') : [];
+            if (!nodes.length) { ext.MsgBox('Вложений нет.'); return; }
+            if (nodes.length > 2048) throw new Error('Слишком много вложений для этого списка');
+            var items = [];
+            for (var i = 0; i < nodes.length; i++) {
+                var id = String(nodes[i].all.id.value);
+                items.push('{"id":' + JsonString(id) + ',"label":' + JsonString(id) + '}');
+            }
+            var choice = HostJson(ext.SelectFromList(
+                '{"title":"Отчёт о вложении","items":[' + items.join(',') + ']}'));
+            if (choice.status == 'cancelled') return;
+            if (choice.status != 'ok') throw new Error('Выбор не выполнен: ' + choice.code);
+            status = ext.PushStatusBarText('Получение сведений о вложении...');
+            var info = HostJson(ext.GetBinaryInfo(choice.selectedId));
+            var report = 'ID: ' + info.id + '\r\nMIME: ' + info.mimeType +
+                '\r\nРазмер: ' + info.size + ' байт\r\nРазмеры: ' +
+                (info.width === null ? 'не определены' : info.width + ' x ' + info.height) +
+                '\r\nСсылки: ' + (info.referenceCount === null ? 'не подсчитаны' : info.referenceCount) + '\r\n';
+            var path = ext.CombinePath(ext.GetTempDirectory(), 'fbe-binary-' + ext.GetUUID() + '.txt');
+            ext.WriteTextFileEx(path, report, false, 'utf-8-bom');
+            ext.MsgBox('Отчёт создан: ' + path);
+        } finally { if (status !== null) ext.PopStatusBarText(status); }
+    } catch (e) {
+        ext.MsgBox('Отчёт не создан: ' + (e.description || e.message) +
+                   '\n' + ext.GetLastScriptingError());
+    }
+}
+```
+
+**Inputs and expected result:** selected `cover.png`, `image/png`, 15342 bytes, 600×800. New `%TEMP%\fbe-binary-<UUID>.txt` contains these fields; `referenceCount:null` is recorded as 'not counted'. **The book does not change, creates a new TXT with BOM, Undo is not added.** Undo is not added until selection is cancelled; error is not treated as successful empty report.
+
+<a id="en-complex-safe-clipboard"></a>
+### Scenario I. Copy selected text and safe HTML
+
+**Task and methods:** copy the selected text with line breaks into two formats: `GetSelectionText`, `SetClipboardHtml`, `ShowMessage`, `PushStatusBarText` / `PopStatusBarText`.
+
+**Conditions and limitations:** API 1.4.0+, non-empty selection. Previous content of the system Clipboard is replaced only after confirmation. Example intentionally copies text and line breaks, not complex HTML markup. Special characters are escaped before passing to the sanitizing function. Clipboard API limits apply; on error, the buffer is saved. OLE publication failure is treated as an error.
+
+**Example and result**
+
+```javascript
+function HostJson(value) { return eval('(' + value + ')'); } // Only FBE response.
+function HtmlText(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function Run() {
+    var ext = window.external, status = null;
+    try {
+        try {
+            var text = ext.GetSelectionText();
+            if (!text) { ext.ShowMessage('Сначала выделите текст.', 'Копирование', 'ok', 'info'); return; }
+            var answer = HostJson(ext.ShowMessage('Заменить буфер обмена выделенным текстом?',
+                'Копирование', 'yesnocancel', 'question'));
+            if (answer.status == 'cancelled' || answer.button == 'no') return;
+            if (answer.status != 'ok' || answer.button != 'yes') throw new Error('Нет подтверждения');
+            status = ext.PushStatusBarText('Подготовка безопасного HTML...');
+            var html = '<p>' + HtmlText(text).replace(/\r\n|\r|\n/g, '<br>') + '</p>';
+            ext.SetClipboardHtml(html, text);
+            ext.ShowMessage('Текст и безопасный HTML скопированы.', 'Копирование', 'ok', 'info');
+        } finally { if (status !== null) ext.PopStatusBarText(status); }
+    } catch (e) {
+        ext.ShowMessage('Копирование не выполнено: ' + (e.description || e.message),
+            'Копирование', 'ok', 'error');
+    }
+}
+```
+
+**Inputs and expected result:** selected `A < B & C` and the next line 'Quote'. After 'Yes', the text format contains the original selection, HTML is a paragraph with `A &lt; B &amp; C` and line break. Text `<script>` within the selection remains text and is not executed. **The book does not change, no files are created, Undo is not added; replaces the Clipboard.** 'No'/'Cancel' leaves the buffer unchanged. Local automatic checks use isolated `TestStorage`, not the real user buffer.
+
+<a id="en-complex-preferences"></a>
+### Scenario J. Apply text normalization and remember the selected rules
+
+**Task and methods:** select the space normalization rules, remember the selection and apply it with a single Undo: `GetScriptSetting`, `SetScriptSetting`, `SelectMultipleFromList`, `BeginDocumentUpdate`, `EndDocumentUpdate`, `GetNBSP` and status stack.
+
+**Conditions and limitations:** API 1.4.0+, Design mode. The rules are applied to individual text nodes `fbw_body`, preserving nested markup; matching, separated by a tag, is not changed. Check for U+00A0 by `nodeValue` or XML: MSHTML may normalize `innerText`. Support for collapsing consecutive ordinary spaces and non-breaking space in "e.g. Moscow". The file script identity defines the scope of settings; save the example as a permanent separate JS file. Settings are recorded before the edit, their recording does not include Undo and is not a general transaction with the document.
+
+**Example and result**
+
+```javascript
+function HostJson(value) { return eval('(' + value + ')'); } // Only FBE response.
+function Run() {
+    var ext = window.external, update = null, status = null;
+    try {
+        try {
+            ext.ClearLastScriptingError();
+            if (ext.GetCurrentViewMode() != 'design') { ext.MsgBox('Нужен Design.'); return; }
+            var selected = [];
+            if (ext.GetScriptSetting('cleanup.spaces', false)) selected.push('spaces');
+            if (ext.GetScriptSetting('cleanup.nbsp', true)) selected.push('nbsp');
+            var answer = HostJson(ext.SelectMultipleFromList(
+                '{"title":"Нормализация пробелов","items":[' +
+                '{"id":"spaces","label":"Схлопнуть повторные обычные пробелы"},' +
+                '{"id":"nbsp","label":"Неразрывный пробел после г."}],' +
+                '"selectedIds":[' + (selected.length ? '"' + selected.join('","') + '"' : '') + ']}'));
+            if (answer.status == 'cancelled') return;
+            if (answer.status != 'ok') throw new Error('Выбор не выполнен: ' + answer.code);
+            var spaces = false, nbsp = false;
+            for (var i = 0; i < answer.selectedIds.length; i++) {
+                if (answer.selectedIds[i] == 'spaces') spaces = true;
+                if (answer.selectedIds[i] == 'nbsp') nbsp = true;
+            }
+            if (!ext.SetScriptSetting('cleanup.spaces', spaces) ||
+                !ext.SetScriptSetting('cleanup.nbsp', nbsp))
+                throw new Error('Не удалось сохранить предпочтения; книга не изменена');
+            var body = document.getElementById('fbw_body');
+            if (!body) return;
+            var stack = [body], edits = [], nonbreaking = ext.GetNBSP();
+            while (stack.length) {
+                var node = stack.pop();
+                if (node.nodeType == 3) {
+                    var before = node.nodeValue, after = before;
+                    if (spaces) after = after.replace(/ {2,}/g, ' ');
+                    if (nbsp) after = after.replace(/г\. (?=[А-ЯЁ])/g, 'г.' + nonbreaking);
+                    if (after != before) edits.push({node:node, value:after});
+                } else {
+                    for (var child = node.lastChild; child; child = child.previousSibling) stack.push(child);
+                }
+            }
+            if (!edits.length) { ext.MsgBox('Настройки сохранены; изменений текста нет.'); return; }
+            status = ext.PushStatusBarText('Нормализация пробелов...');
+            update = ext.BeginDocumentUpdate('Настраиваемая нормализация пробелов', '{"suspendRedraw":true}');
+            for (var j = 0; j < edits.length; j++) edits[j].node.nodeValue = edits[j].value;
+            ext.MsgBox('Изменено текстовых узлов: ' + edits.length + '. Доступно одно Undo.');
+        } finally {
+            try { if (update !== null) ext.EndDocumentUpdate(update); }
+            finally { if (status !== null) ext.PopStatusBarText(status); }
+        }
+    } catch (e) {
+        ext.MsgBox('Обработка остановлена: ' + (e.description || e.message) +
+                   '\n' + ext.GetLastScriptingError());
+    }
+}
+```
+
+**Inputs and expected result:** paragraph `г. Москва  — столица`, both rules are selected. Result — `г. Москва — столица`: after `г.` character from `GetNBSP()` (with standard setting U+00A0), one ordinary space before the hyphen. The next run preselects both rules. **Changes the book, records only settings, no separate report files are created.** One Undo returns the text but not the preferences. Unselecting does not change the text or settings; confirmed empty selection saves disabled rules and does not create Undo. If an error occurs during editing, the batch is closed, what has been done is available for Undo; automatic rollback is not guaranteed.
+
+### Brief table of composite scenario checks
+
+| Scenario | Changes the book | Creates a file | Example of expected result |
+| --- | --- | --- | --- |
+| A. Book audit | No | Yes, new TXT | `fbe-audit-<UUID>.txt` with validation status |
+| B. Non-breaking spaces | Yes, one Undo | No | 3 changes, Ctrl+Z undoes the result |
+| C. Attachments | No | Yes, new TSV | ID, MIME, bytes, image resolution |
+| D. FB2 title | Yes, one Undo | No | `<book-title>Готово</book-title>` |
+| E. Selected quote | No | Yes, only new TXT | Text selection and metadata |
+| F. Backup before editing | Yes, one Undo | Yes, new FB2/FBD | Copy previous state, then `subtitle` |
+| G. Source export | No | Yes, new FB2/FBD | Current XML in UTF-8 without applying it to Body |
+| H. Selected attachment | No | Yes, new TXT | ID, MIME, bytes and sizes |
+| I. Safe clipboard | No, but replaces the clipboard contents | No | Escaped HTML and source text |
+| J. Preferences | Yes, one Undo | Settings storage only | `г. Москва — столица`, selection saved |
+
+**What to check during adaptation:** Check for `HasScriptingMethod`, confirm the script context and editor view, and handle canceled dialogs, directory permissions, `false` results, and COM exceptions. Closing an Undo group does not automatically roll back changes. The attachment report uses the binary API. The copy and Source export examples use the save API. Undo leaves created files, written settings, and clipboard contents intact.
 
 <!-- scripting-api-uk-UA -->
 

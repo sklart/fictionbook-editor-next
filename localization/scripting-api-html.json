@@ -53,6 +53,7 @@
     "dark": "Темна",
     "source": "Вихідний Markdown",
     "details": "Докладний довідник російською",
+    "details_en": "Докладний довідник англійською",
     "classic": "Класичний FBE",
     "next_com": "FBE Next, типізований COM"
   },
@@ -72,6 +73,7 @@
     "dark": "Dunkel",
     "source": "Markdown-Quelle",
     "details": "Ausführliche russische Referenz",
+    "details_en": "Ausführliche englische Referenz",
     "classic": "Klassisches FBE",
     "next_com": "FBE Next, typisiertes COM"
   },
@@ -91,6 +93,7 @@
     "dark": "Sombre",
     "source": "Source Markdown",
     "details": "Référence détaillée en russe",
+    "details_en": "Référence détaillée en anglais",
     "classic": "FBE classique",
     "next_com": "FBE Next, COM typé"
   },
@@ -110,6 +113,7 @@
     "dark": "Oscuro",
     "source": "Fuente Markdown",
     "details": "Referencia detallada en ruso",
+    "details_en": "Referencia detallada en inglés",
     "classic": "FBE clásico",
     "next_com": "FBE Next, COM tipado"
   },
@@ -129,6 +133,7 @@
     "dark": "Scuro",
     "source": "Sorgente Markdown",
     "details": "Riferimento dettagliato in russo",
+    "details_en": "Riferimento dettagliato in inglese",
     "classic": "FBE classico",
     "next_com": "FBE Next, COM tipizzato"
   },
@@ -148,6 +153,7 @@
     "dark": "Ciemny",
     "source": "Źródło Markdown",
     "details": "Szczegółowa dokumentacja po rosyjsku",
+    "details_en": "Szczegółowa dokumentacja po angielsku",
     "classic": "Klasyczny FBE",
     "next_com": "FBE Next, typowany COM"
   },
@@ -167,6 +173,7 @@
     "dark": "Escuro",
     "source": "Fonte Markdown",
     "details": "Referência detalhada em russo",
+    "details_en": "Referência detalhada em inglês",
     "classic": "FBE clássico",
     "next_com": "FBE Next, COM tipado"
   },
@@ -186,6 +193,7 @@
     "dark": "Donker",
     "source": "Markdown-bron",
     "details": "Uitgebreide Russische naslag",
+    "details_en": "Uitgebreide Engelse naslag",
     "classic": "Klassieke FBE",
     "next_com": "FBE Next, getypeerde COM"
   },
@@ -205,6 +213,7 @@
     "dark": "Tmavý",
     "source": "Zdroj Markdown",
     "details": "Podrobná příručka v ruštině",
+    "details_en": "Podrobná příručka v angličtině",
     "classic": "Klasický FBE",
     "next_com": "FBE Next, typované COM"
   },
@@ -224,6 +233,7 @@
     "dark": "Тъмна",
     "source": "Изходен Markdown",
     "details": "Подробен справочник на руски",
+    "details_en": "Подробен справочник на английски",
     "classic": "Класически FBE",
     "next_com": "FBE Next, типизиран COM"
   }
