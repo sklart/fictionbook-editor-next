@@ -327,7 +327,7 @@ jobs:
         run: |
           $privateLog = Join-Path $env:RUNNER_TEMP 'about-dialog-runtime.log'
           try {
-            ./tools/tests/test-about-scenes-runtime.ps1 -FbeExe out/Release/FBE.exe -Quick -Cycles 3 -SkipAnimationCapture *> $privateLog
+            ./tools/tests/test-about-scenes-runtime.ps1 -FbeExe out/Release/FBE.exe -Quick -Cycles 3 -SkipAnimationCapture -Character *> $privateLog
           } catch {
             throw 'About dialog runtime check failed.'
           }

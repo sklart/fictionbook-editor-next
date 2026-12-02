@@ -11,7 +11,11 @@ namespace
 	constexpr float TreeX = -1.32f, TreeZ = -0.22f, TreeScale = 1.02f;
 	constexpr float SnowmanX = 1.30f, SnowmanZ = 0.42f;
 	constexpr float GiftX = -0.73f, GiftZ = 1.09f;
+	constexpr float GiftYaw = -18.0f;
+	constexpr float SmallGiftX = 0.43f, SmallGiftZ = -0.20f, SmallGiftScale = 0.66f;
+	constexpr float SackX = GiftX - 0.70f, SackZ = GiftZ;
 	constexpr float StarY = 2.64f, StarScale = 0.70f;
+	constexpr float StarRadius = 0.23f * StarScale;
 	constexpr float LogoX = 0.52f, LogoY = 0.94f, LogoZ = -0.60f;
 	constexpr float LogoScale = 0.39f * 0.70f * 0.80f;
 	constexpr float Ground = 0.10f;
@@ -20,7 +24,9 @@ namespace
 	constexpr float CharacterSackX = CharacterX + 0.49f*CharacterScale;
 	constexpr float CharacterSackZ = CharacterZ + 0.049f*CharacterScale;
 	constexpr float CharacterGiftX = 0.36f, CharacterGiftZ = 1.53f;
-	constexpr float StaffTipX = -0.277f, StaffTipY = 1.8778f, StaffTipZ = 0.247f;
+	constexpr float StaffTipX = CharacterX - 0.277f*CharacterScale;
+	constexpr float StaffTipY = Ground + 1.8778f*CharacterScale;
+	constexpr float StaffTipZ = CharacterZ + 0.247f*CharacterScale;
 	// Framebuffer declarations beyond the Windows OpenGL 1.1 header.
 	constexpr GLenum Framebuffer = 0x8D40, ReadFramebuffer = 0x8CA8, DrawFramebuffer = 0x8CA9;
 	constexpr GLenum Renderbuffer = 0x8D41, FramebufferComplete = 0x8CD5, MaxSamples = 0x8D57;
@@ -144,7 +150,7 @@ namespace
 		for (int i = 0; i < 10; ++i)
 		{
 			const float angle = Pi/2 + i*(Pi/5);
-			const float radius = (i % 2 ? 0.105f : 0.23f) * StarScale;
+			const float radius = i % 2 ? 0.105f * StarScale : StarRadius;
 			points[i][0] = radius*std::cos(angle);
 			points[i][1] = radius*std::sin(angle);
 		}
@@ -527,27 +533,40 @@ void AboutScene::WinterScene::SetCamera(int width, int height) const
 	glLoadIdentity();
 	const float rise = std::sin(pitch*Radians), run = std::cos(pitch*Radians);
 	float safeDistance = distance*fit;
-	// Swept orbit about the current target. The padded cylinders include the
-	// near plane, the full rotation of the logo and the animated model parts.
+	// Pad each cylinder for the near plane and use its far extent for the full orbit.
 	constexpr float clearance = 0.26f;
-	const float obstacles[][4] = {
-		{characterLoaded ? CharacterTreeX : TreeX, TreeZ, 1.16f, 3.03f},
-		{SnowmanX, SnowmanZ, 0.72f, 1.82f},
-		{LogoX, LogoZ, 0.79f, LogoY + 0.79f},
-		{GiftX - 0.18f, GiftZ, 1.10f, 1.05f},
-		{0.0f, 0.0f, 3.45f, 1.36f}, // Snow island and surrounding spruces.
-	};
-	for (const auto& obstacle : obstacles)
+	const auto avoid = [&](float x, float z, float radius, float top)
 	{
-		const float reach = std::hypot(obstacle[0] - targetX, obstacle[1] - targetZ) + obstacle[2];
+		const float reach = std::hypot(x - targetX, z - targetZ) + radius;
 		safeDistance = ClearOrbitDistance(safeDistance, targetY, rise, run,
-			reach + clearance, obstacle[3] + clearance);
-	}
+			reach + clearance, top + clearance);
+	};
+	// Round up the mesh bounds, including the wider software-rendered tree.
+	const float treeX = characterLoaded ? CharacterTreeX : TreeX;
+	avoid(treeX, TreeZ, 0.94f*TreeScale, Ground + 2.48f*TreeScale);
+	avoid(treeX, TreeZ, StarRadius + 0.025f*StarScale, StarY + StarRadius);
+	avoid(SnowmanX, SnowmanZ, 0.72f, 1.82f);
+	avoid(LogoX, LogoZ, 0.79f, LogoY + 0.79f);
+	avoid(0.0f, 0.0f, 3.45f, 1.36f); // Snow island and surrounding spruces.
+
+	const float giftX = characterLoaded ? CharacterGiftX : GiftX;
+	const float giftZ = characterLoaded ? CharacterGiftZ : GiftZ;
+	const float giftCos = std::cos(GiftYaw*Radians), giftSin = std::sin(GiftYaw*Radians);
+	constexpr float giftRadius = 0.31f, giftHeight = 0.39f;
+	avoid(giftX, giftZ, giftRadius, Ground + giftHeight);
+	avoid(giftX + giftCos*SmallGiftX + giftSin*SmallGiftZ,
+		giftZ - giftSin*SmallGiftX + giftCos*SmallGiftZ,
+		giftRadius*SmallGiftScale, Ground + giftHeight*SmallGiftScale);
+
 	if (characterLoaded)
 	{
-		const float reach = std::hypot(CharacterX - targetX, CharacterZ - targetZ) + 0.80f;
-		safeDistance = ClearOrbitDistance(safeDistance, targetY, rise, run,
-			reach + clearance, Ground + CharacterScale*2.00f + clearance);
+		avoid(CharacterX, CharacterZ, 0.45f*CharacterScale, Ground + 1.86f*CharacterScale);
+		avoid(CharacterSackX, CharacterSackZ, 0.29f*CharacterScale, Ground + 0.58f*CharacterScale);
+		avoid(StaffTipX, StaffTipZ, 0.10f*CharacterScale, Ground + 1.93f*CharacterScale);
+	}
+	else
+	{
+		avoid(SackX, SackZ, 0.35f, Ground + 0.84f);
 	}
 	const float horizontal = safeDistance*run;
 	gluLookAt(targetX + horizontal*std::sin(yaw*Radians),
@@ -709,17 +728,17 @@ void AboutScene::WinterScene::DrawWorld(GLuint logo, int width, int height, Pick
 	else
 	{
 		glPushMatrix();
-		glTranslatef(GiftX - 0.70f, Ground, GiftZ);
+		glTranslatef(SackX, Ground, SackZ);
 		glRotatef(22,0,1,0);
 		sack.Draw();
 		glPopMatrix();
 	}
 	glPushMatrix();
 	glTranslatef(giftX, Ground, giftZ);
-	glRotatef(-18,0,1,0);
+	glRotatef(GiftYaw,0,1,0);
 	glCallList(gift);
-	glTranslatef(0.43f, 0, -0.20f);
-	glScalef(0.66f,0.66f,0.66f);
+	glTranslatef(SmallGiftX, 0, SmallGiftZ);
+	glScalef(SmallGiftScale,SmallGiftScale,SmallGiftScale);
 	glRotatef(52,0,1,0);
 	glCallList(gift);
 	glPopMatrix();
@@ -779,9 +798,7 @@ void AboutScene::WinterScene::DrawSnow() const
 	glEnd();
 	if (characterLoaded)
 	{
-		const float x = CharacterX + StaffTipX*CharacterScale;
-		const float y = Ground + StaffTipY*CharacterScale;
-		const float z = CharacterZ + StaffTipZ*CharacterScale;
+		const float x = StaffTipX, y = StaffTipY, z = StaffTipZ;
 		const float power = magic > 0 ? std::sin(magic*Pi) : 0.0f;
 		const float radius = 0.12f + power*0.16f;
 		glBegin(GL_TRIANGLE_FAN);
