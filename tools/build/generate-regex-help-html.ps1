@@ -164,7 +164,7 @@ function Render-Page([string]$locale, [string]$mode, [string]$source, $strings) 
     $other = if($mode -eq 'design') { 'source' } else { 'design' }
     $title = if($mode -eq 'design') { $strings.design } else { $strings.source }
     $otherTitle = if($other -eq 'design') { $strings.design } else { $strings.source }
-    return "<!doctype html>`n<html lang=`"$locale`">`n<head><meta charset=`"utf-8`"><meta name=`"viewport`" content=`"width=device-width, initial-scale=1`"><title>$(Encode $pageTitle)</title><link rel=`"stylesheet`" href=`"../regex-help.css`"></head>`n<body><nav aria-label=`"$(Encode $strings.switch)`"><strong>$(Encode $title)</strong><a href=`"regex-$other.html`">$(Encode $otherTitle)</a></nav><main>`n$($body.ToString())</main></body></html>`n"
+    return "<!doctype html>`n<html lang=`"$locale`">`n<head><meta charset=`"utf-8`"><meta name=`"viewport`" content=`"width=device-width, initial-scale=1`"><title>$(Encode $pageTitle)</title><link rel=`"stylesheet`" href=`"../help-common.css`"></head>`n<body><nav aria-label=`"$(Encode $strings.switch)`"><strong>$(Encode $title)</strong><a href=`"regex-$other.html`">$(Encode $otherTitle)</a></nav><main>`n$($body.ToString())</main></body></html>`n"
 }
 
 foreach($locale in $languages) {

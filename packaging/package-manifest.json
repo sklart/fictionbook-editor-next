@@ -10,7 +10,7 @@
       "FB3Schemas\\fb3_body.xsd", "FB3Schemas\\fb3_descr.xsd", "FB3Schemas\\fb3_descr_classes.xsd",
       "FB3Schemas\\fb3_general.xsd", "FB3Schemas\\fb3_links.xsd", "FB3Schemas\\fb3_relations.xsd", "FB3Schemas\\license.txt",
       "Resources\\Words.xml",
-      "Help\\regex-help.css",
+      "Help\\help-common.css",
       "Help\\scripting-api.md",
       "Help\\scripting-api.css",
       "Help\\scripting-api.js",

@@ -8,7 +8,7 @@ $catalog = Get-Content -LiteralPath (Join-Path $root 'localization\regex-help-ht
 $locales = @($catalog.PSObject.Properties.Name)
 if($locales.Count -ne 12) { throw "Expected 12 HTML locales, got $($locales.Count)." }
 $help = Join-Path $root 'runtime\Help'
-$css = Get-Content -LiteralPath (Join-Path $help 'regex-help.css') -Raw -Encoding UTF8
+$css = Get-Content -LiteralPath (Join-Path $help 'help-common.css') -Raw -Encoding UTF8
 foreach($token in @('max-width: 1050px','prefers-color-scheme: dark','@media print','focus-visible','Cascadia Mono','table-wrap')) {
     if(-not $css.Contains($token)) { throw "HTML CSS missing $token" }
 }
@@ -69,7 +69,7 @@ foreach($locale in $locales) {
 }
 $manifest = Get-Content -LiteralPath (Join-Path $root 'packaging\package-manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $required = @($manifest.core.required)
-if($required -cnotcontains 'Help\regex-help.css') { throw 'Package manifest lacks regex-help.css' }
+if($required -cnotcontains 'Help\help-common.css') { throw 'Package manifest lacks help-common.css' }
 foreach($locale in $locales) { foreach($mode in 'design','source') {
     if($required -cnotcontains "Help\$locale\regex-$mode.html") { throw "Package manifest lacks $locale/$mode HTML" }
 } }

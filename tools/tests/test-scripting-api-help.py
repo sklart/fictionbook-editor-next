@@ -37,10 +37,11 @@ class ScriptingApiHelpTests(unittest.TestCase):
                 html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
                 self.assertEqual(self.anchors, set(re.findall(r'<a id="(api-[a-z0-9]+)" class="anchor">', html)))
                 self.assertIn(f'<html lang="{locale}">', html)
+                self.assertIn('href="../help-common.css"', html)
                 self.assertIn(f"Help\\{locale}\\scripting-api.html", manifest)
                 self.assertIn('class="js-keyword"', html)
                 self.assertEqual(len(self.locales) - 1, html.count("hreflang="))
-        for file in ("scripting-api.css", "scripting-api.js", "scripting-api.md"):
+        for file in ("help-common.css", "scripting-api.css", "scripting-api.js", "scripting-api.md"):
             self.assertIn(f"Help\\{file}", manifest)
         self.assertEqual((ROOT / "docs/scripting-api.md").read_bytes(),
                          (self.output / "scripting-api.md").read_bytes())

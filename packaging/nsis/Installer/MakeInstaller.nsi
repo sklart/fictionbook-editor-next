@@ -1327,6 +1327,7 @@ nthere:
   File "${INPUTDIR}\html.xsl"
   File "${INPUTDIR}\FBE.exe"
   File "${INPUTDIR}\FictionBook.xsd"
+  Delete "$INSTDIR\Help\regex-help.css"
   SetOutPath "$INSTDIR\Help"
   SetOverwrite on
   File /r "${INPUTDIR}\Help\*.*"

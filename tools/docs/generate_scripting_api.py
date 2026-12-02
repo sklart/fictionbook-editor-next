@@ -275,7 +275,7 @@ def page(locale: str, source: str, index: list[tuple[str, str, str]], digest: st
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{words['title']} · FBE Next</title>
-<link rel="stylesheet" href="../regex-help.css">
+<link rel="stylesheet" href="../help-common.css">
 <link rel="stylesheet" href="../scripting-api.css">
 <script defer src="../scripting-api.js"></script>
 </head>
@@ -324,7 +324,7 @@ class Navigation(HTMLParser):
 def validate_navigation(pages: dict[str, str]) -> None:
     from posixpath import dirname, join, normpath
     navigations = {}
-    assets = {"scripting-api.md", "scripting-api.css", "scripting-api.js", "regex-help.css"}
+    assets = {"scripting-api.md", "scripting-api.css", "scripting-api.js", "help-common.css"}
     for path, html in pages.items():
         navigation = Navigation()
         navigation.feed(html)
@@ -376,7 +376,7 @@ def generate(output: Path, check: bool) -> None:
         pages[f"{locale}/scripting-api.html"] = page(locale, localized, index, digest, labels)
     validate_navigation(pages)
     expected = {path: html.encode("utf-8") for path, html in pages.items()}
-    for name in ("scripting-api.css", "scripting-api.js", "regex-help.css"):
+    for name in ("scripting-api.css", "scripting-api.js", "help-common.css"):
         expected[name] = (ROOT / "runtime/Help" / name).read_bytes()
     expected["scripting-api.md"] = source
     for name, data in expected.items():

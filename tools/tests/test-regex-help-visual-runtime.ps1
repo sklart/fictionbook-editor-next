@@ -35,8 +35,8 @@ foreach($case in $cases) {
     $profile = Join-Path ([IO.Path]::GetTempPath()) ('fbe-regex-help-edge-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $profile | Out-Null
     $view = Join-Path $profile 'view.html'
-    $css = ([Uri](Join-Path $repoRoot 'runtime\Help\regex-help.css')).AbsoluteUri
-    $captureSource = $source.Replace('../regex-help.css', $css)
+    $css = ([Uri](Join-Path $repoRoot 'runtime\Help\help-common.css')).AbsoluteUri
+    $captureSource = $source.Replace('../help-common.css', $css)
     if($case.Anchor -ne 'top') {
         $anchorIndex = $captureSource.IndexOf('id="' + $case.Anchor + '"', [StringComparison]::Ordinal)
         $blockStart = $captureSource.LastIndexOf('<', $anchorIndex)
