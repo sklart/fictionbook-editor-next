@@ -43,7 +43,9 @@ enum Control : int
     ProfileName, LoadProfile, SaveProfile, AddFolder, Recursive, ClearBooks, SortField, SortBooks,
     ToggleOutline, OutlineUp, OutlineDown, RenameWrapper, MergeLayoutField, EditMetadata,
     SplitModeField, SplitDepthField, SplitContextField, CheckParts, SplitSizeLabel, SplitSizeField, SplitLinks,
-    SplitTitlePattern, SplitCoverField, ManageProfiles, MergeLinks, RenumberNotes, QuickFolder
+    SplitTitlePattern, SplitCoverField, ManageProfiles, MergeLinks, RenumberNotes,
+    Advanced, AdvancedTabs, BooksLabel, SelectionSummary, ResultTitleLabel, DestinationLabel,
+    OutlineLabel, PreviewLabel, SplitModeLabel, FixIssues, ResultActions, FilePatternLabel, BookPatternLabel, DeduplicateBooks
 };
 
 using Phase = OperationPhase;
@@ -57,7 +59,8 @@ constexpr UINT_PTR kDragScroll = 2;
 constexpr size_t kMaxProfiles = 64;
 constexpr size_t kMaxPattern = 200;
 constexpr wchar_t kDefaultPattern[] = L"{n} - {title}";
-constexpr int kDetailsExtra = 22;
+constexpr int kDialogWidth = 458;
+constexpr int kDialogHeight = 380;
 
 std::wstring Tr(LPCWSTR suffix, LPCWSTR english)
 {
@@ -1432,7 +1435,7 @@ struct MergeEditorOptions
 class MetadataEditor
 {
     enum : int { Field = 100, Annotation, Value, Hint, ResetField, MainCover, OtherCovers, CoverFile, CoverStatus,
-        Deduplicate, StylePolicy, StyleWarning, Introduction, FieldCaption, SourceBooks, SourceSummary };
+        StylePolicy, StyleWarning, Introduction, FieldCaption, SourceBooks, SourceSummary };
     HWND window = nullptr;
     HFONT font = nullptr;
     size_t selected = 0;
@@ -1480,7 +1483,6 @@ class MetadataEditor
         add(Annotation, L"tip_annotation", L"Use the primary annotation, combine annotations, generate contents, or omit it.");
         add(MainCover, L"tip_merge_cover", L"Choose a source cover, an external image, or no cover.");
         add(OtherCovers, L"tip_other_covers", L"Insert other covers before each book, keep them as attachments, or omit unreferenced covers.");
-        add(Deduplicate, L"tip_deduplicate", L"Store byte-identical attachments with the same media type once and update their references.");
         add(StylePolicy, L"tip_styles", L"Choose what to do when CSS differs. Applying one book’s CSS may change the appearance of other books.");
         add(ResetField, L"tip_reset_field", L"Restore the generated value of the selected field only.");
     }
@@ -1661,9 +1663,6 @@ class MetadataEditor
         Add(L"STATIC", L"", SS_NOPREFIX | SS_PATHELLIPSIS, CoverStatus, {8, 62, 247, 75});
         Add(L"BUTTON", Tr(L"cover_choose_file", L"Choose image…"), WS_TABSTOP | BS_PUSHBUTTON,
             CoverFile, {252, 59, 347, 76});
-        Add(L"BUTTON", Tr(L"deduplicate_binary", L"Merge identical attachments"), WS_TABSTOP | BS_AUTOCHECKBOX,
-            Deduplicate, {8, 81, 347, 94});
-        ::CheckDlgButton(window, Deduplicate, deduplicate ? BST_CHECKED : BST_UNCHECKED);
         Add(L"STATIC", Tr(L"style_policy", L"Styles"), SS_NOPREFIX, 0, {8, 99, 118, 112});
         Add(L"COMBOBOX", L"", choice, StylePolicy, {124, 96, 347, 190});
         AddChoices(StylePolicy, {Tr(L"style_policy_stop", L"Stop on conflict"), Tr(L"style_policy_primary", L"Use primary book styles"),
@@ -1720,7 +1719,6 @@ class MetadataEditor
             if (cover.mode == CoverMode::External && !cover.external)
                 throw Error{Tr(L"engine_cover_external_missing", L"Choose an external cover image.")};
             SaveField();
-            deduplicate = ::IsDlgButtonChecked(window, Deduplicate) == BST_CHECKED;
             ::EndDialog(window, IDOK);
             return;
         }
@@ -1846,7 +1844,7 @@ public:
         }, [&](SourceMetadataMode mode) {
             return PreviewSourceMetadata(included, mode);
         });
-        bool readOnly = false, deduplicationDefaultOff = false, styleWarningShown = false, captured = !capture;
+        bool readOnly = false, styleWarningShown = false, captured = !capture;
         editor.testProbe = [&](MetadataEditor& probe) {
             ::SendDlgItemMessageW(probe.window, SourceBooks, CB_SETCURSEL, static_cast<WPARAM>(SourceMetadataMode::Detailed), 0);
             probe.Command(MAKEWPARAM(SourceBooks, CBN_SELCHANGE));
@@ -1866,15 +1864,13 @@ public:
             probe.Command(MAKEWPARAM(MainCover, CBN_SELCHANGE));
             ::SendDlgItemMessageW(probe.window, OtherCovers, CB_SETCURSEL, 1, 0);
             probe.Command(MAKEWPARAM(OtherCovers, CBN_SELCHANGE));
-            deduplicationDefaultOff = ::IsDlgButtonChecked(probe.window, Deduplicate) == BST_UNCHECKED;
-            ::CheckDlgButton(probe.window, Deduplicate, BST_CHECKED);
             ::SendDlgItemMessageW(probe.window, StylePolicy, CB_SETCURSEL, 3, 0);
             probe.Command(MAKEWPARAM(StylePolicy, CBN_SELCHANGE));
             styleWarningShown = ::GetWindowTextLengthW(probe.Control(StyleWarning)) > 0;
             probe.Command(IDOK);
         };
         MergeEditorOptions saved;
-        return editor.Show(owner, saved) && captured && deduplicationDefaultOff && saved.deduplicate && styleWarningShown &&
+        return editor.Show(owner, saved) && captured && !saved.deduplicate && styleWarningShown &&
             saved.styles.policy == StylesheetPolicy::OtherBook && saved.styles.source == 1 &&
             readOnly && saved.metadata.annotation == AnnotationMode::Contents && saved.metadata.sourceBooks == SourceMetadataMode::Detailed &&
             saved.cover.mode == CoverMode::OtherBook && saved.cover.source == 1 && saved.cover.otherCovers == OtherCoverMode::KeepBinary &&
@@ -1961,7 +1957,7 @@ class Dialog
     SplitPatternHistory recentPatterns, enteredPatterns;
     std::array<bool, 2> editedPatterns{};
     Summary summary;
-    struct PositionedControl { HWND handle; RECT bounds; int row; };
+    struct PositionedControl { HWND handle; };
     std::vector<PositionedControl> widgets;
     RECT baseClient{}, baseWindow{};
     UINT dpi = 0;
@@ -1973,8 +1969,10 @@ class Dialog
     MergeCoverOptions coverOptions;
     MergeStylesheetOptions stylesheetOptions;
     bool deduplicateBinaries = false;
-    bool quickMode = false;
-    std::wstring pendingQuickFolder;
+    bool advanced = false, rebuildingBooks = false;
+    bool folderReplace = false;
+    std::wstring pendingFolder, selectedProfile;
+    std::vector<int> visualOrder;
     std::pair<std::wstring, bool> coverSource;
     std::pair<std::wstring, bool> stylesheetSource;
     std::map<std::pair<std::wstring, bool>, MetadataLinks> metadataLinks;
@@ -1989,14 +1987,13 @@ class Dialog
     void CreateControl(LPCWSTR type, const std::wstring& title, DWORD style,
         int id, int x, int y, int width, int height, DWORD extended = 0)
     {
-        const int top = y >= 152 ? y + kDetailsExtra : y;
-        RECT rect = {x, top, x + width, top + height};
+        RECT rect = {x, y, x + width, y + height};
         ::MapDialogRect(window, &rect);
         HWND control = ::CreateWindowExW(extended, type, title.c_str(), style | WS_CHILD | WS_VISIBLE,
             rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, window,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetResourceInstance(), nullptr);
         if (!control) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
-        widgets.push_back({control, rect, y});
+        widgets.push_back({control});
         if (font) ::SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
     }
 
@@ -2027,6 +2024,7 @@ class Dialog
 
     std::wstring Text(int id) const
     {
+        if (id == ProfileName) return selectedProfile;
         const HWND control = ControlWindow(id);
         const int length = ::GetWindowTextLengthW(control);
         std::wstring value(static_cast<size_t>(length) + 1, L'\0');
@@ -2048,8 +2046,18 @@ class Dialog
         return value;
     }
 
-    void Text(int id, const std::wstring& text) const { ::SetDlgItemTextW(window, id, text.c_str()); }
-    void SetSplitPattern(int id, const std::wstring& text) const
+    void Text(int id, const std::wstring& text) {
+        if (id == ProfileName) {
+            selectedProfile = text;
+            CString caption;
+            const auto format = Tr(L"profile_selected", L"Profile: %s");
+            const auto displayed = text.empty() ? Tr(L"profile_standard_name", L"Standard") : text;
+            caption.Format(format.c_str(), displayed.c_str());
+            caption.Replace(L"&", L"&&");
+            ::SetDlgItemTextW(window, id, caption);
+        } else ::SetDlgItemTextW(window, id, text.c_str());
+    }
+    void SetSplitPattern(int id, const std::wstring& text)
     {
         ::SendDlgItemMessageW(window, id, CB_SETCURSEL, static_cast<WPARAM>(-1), 0);
         Text(id, text);
@@ -2070,6 +2078,12 @@ class Dialog
     void LayoutForDpi(WPARAM wParam, LPARAM lParam);
     void LayoutControls();
     void PopulateBooks(int selection);
+    void SelectBook(int index);
+    void BooksNotify(const NMHDR& notification);
+    void BookMenu(POINT point);
+    void ShowResultActions();
+    void UpdateOverview();
+    void RepairIssues();
     void PopulateSections();
     void PopulateSplitOutline(OutlineRef preferred = {});
     void EditSplitOutline();
@@ -2109,7 +2123,8 @@ class Dialog
     MergeLayout CurrentMergeLayout() const;
     MergePlan BuildMergePlan() const;
     std::wstring ChapterLayoutPreview() const;
-    std::pair<std::wstring, bool> DraftKey(size_t index) const;
+    static std::pair<std::wstring, bool> DraftKey(const Source& source);
+    std::pair<std::wstring, bool> DraftKey(size_t index) const { return DraftKey(sources[index]); }
     MergeDraft& Draft(size_t index) { return drafts.at(DraftKey(index)); }
     const MergeDraft& Draft(size_t index) const { return drafts.at(DraftKey(index)); }
     void UpdateDetails();
@@ -2117,9 +2132,10 @@ class Dialog
     void UpdateButtons();
     void ResetAnalysis(int selection);
     void AddSources(bool fromCurrent);
-    bool AddPaths(const std::vector<std::wstring>& paths, bool includeAllArchiveBooks = false);
-    void ChooseSourceFolder(bool quick = false);
-    bool ApplyQuickFolder(const std::wstring& folder);
+    bool AddPaths(const std::vector<std::wstring>& paths, bool includeAllArchiveBooks = false, bool replace = false,
+        const std::wstring& folder = {});
+    void ChooseSourceFolder();
+    bool ApplyFolder(const std::wstring& folder, bool replace);
     void ScanSourceFolder(const std::wstring& root, bool recursive);
     void AddDroppedFiles(HDROP drop);
     void MoveBook(int delta);
@@ -2165,7 +2181,8 @@ class Dialog
 
     int SelectedBook() const
     {
-        return static_cast<int>(::SendDlgItemMessageW(window, Books, LB_GETCURSEL, 0, 0));
+        return split ? static_cast<int>(::SendDlgItemMessageW(window, Books, LB_GETCURSEL, 0, 0)) :
+            ListView_GetNextItem(ControlWindow(Books), -1, LVNI_SELECTED);
     }
 
     std::wstring SourceName(const Source& source) const
@@ -2219,7 +2236,23 @@ public:
                 }
                 return TRUE;
             case WM_NOTIFY:
-                if (lParam) self->OutlineNotify(*reinterpret_cast<const NMHDR*>(lParam));
+                if (lParam) {
+                    const auto& notification = *reinterpret_cast<const NMHDR*>(lParam);
+                    if (notification.idFrom == Books && !self->split) self->BooksNotify(notification);
+                    else if (notification.idFrom == AdvancedTabs && notification.code == TCN_SELCHANGE) {
+                        if (!self->split && self->ready && TabCtrl_GetCurSel(notification.hwndFrom) == 0)
+                            self->PopulateSections();
+                        self->LayoutControls();
+                    }
+                    else self->OutlineNotify(notification);
+                }
+                break;
+            case WM_CONTEXTMENU:
+                if (!self->split && reinterpret_cast<HWND>(wParam) == self->ControlWindow(Books)) {
+                    const auto point = MAKEPOINTS(lParam);
+                    self->BookMenu({point.x, point.y});
+                    return TRUE;
+                }
                 break;
             case WM_MOUSEMOVE:
             case WM_LBUTTONUP:
@@ -2259,10 +2292,10 @@ public:
 
     std::wstring Show(HWND owner);
     static bool TestSourceList(HWND owner, const std::wstring& folder, const std::wstring& invalid, const DialogCapture& capture);
-    static bool TestQuickFolder(HWND owner, const std::wstring& root, const std::wstring& valid,
+    static bool TestFolder(HWND owner, const std::wstring& root, const std::wstring& valid,
         const std::wstring& invalid, const std::wstring& brokenLink, const std::wstring& archive,
         const std::wstring& schemaPath, const DialogCapture& capture);
-    static bool TestLayout(HWND owner, bool split, std::wstring& failure, const DialogCapture& capture);
+    static bool TestLayout(HWND owner, bool split, std::wstring& failure, const DialogCapture& capture, const std::wstring& splitXml);
     static bool TestMergeLinkReview(HWND owner, const std::wstring& broken, const std::wstring& valid,
         const std::wstring& schema, const DialogCapture& capture);
     static bool TestBatch(HWND owner, const std::wstring& folder, const std::wstring& schemaPath,
@@ -2287,11 +2320,27 @@ void Dialog::Initialize()
         if (!ReadSplitPatterns(Join(settings, L"Fb2OperationsSplitPatterns.json"), recentPatterns, existing))
             recentPatterns = {};
     }
-    Label(L"sources", L"Source books", 8, 7, 325);
-    CreateControl(L"LISTBOX", L"", WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
-        Books, 8, 20, 332, 64, WS_EX_CLIENTEDGE);
+    Label(L"sources", L"Source books", 8, 7, 325, BooksLabel);
+    if (split) {
+        CreateControl(L"LISTBOX", L"", WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
+            Books, 8, 20, 332, 64, WS_EX_CLIENTEDGE);
+    } else {
+        CreateControl(WC_LISTVIEWW, L"", WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL | LVS_SHOWSELALWAYS | LVS_NOSORTHEADER,
+            Books, 8, 20, 332, 64, WS_EX_CLIENTEDGE);
+        const HWND list = ControlWindow(Books);
+        ListView_SetExtendedListViewStyle(list, LVS_EX_CHECKBOXES | LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
+        const std::wstring titles[] = {Tr(L"sort_title", L"Book title"), Tr(L"sort_author", L"Author"),
+            Tr(L"book_size", L"Size"), Tr(L"book_status", L"Check")};
+        for (int i = 0; i < static_cast<int>(_countof(titles)); ++i) {
+            LVCOLUMNW column{};
+            column.mask = LVCF_TEXT;
+            column.pszText = const_cast<LPWSTR>(titles[i].c_str());
+            ListView_InsertColumn(list, i, &column);
+        }
+        CreateControl(L"STATIC", L"", SS_NOPREFIX, SelectionSummary, 8, 7, 325, 13);
+    }
     Button(L"add", L"Browse FB2…", AddFiles, 345, 20, split ? 105 : 54);
-    if (!split) Button(L"add_folder", L"Folder…", AddFolder, 401, 20, 49);
+    if (!split) Button(L"choose_source_folder", L"Choose a folder…", AddFolder, 401, 20, 49);
     Button(L"add_current", L"Use current book", AddCurrent, 345, 37, 105);
     if (!split)
     {
@@ -2312,22 +2361,22 @@ void Dialog::Initialize()
     }
     else
     {
-        Label(L"pattern", L"File name pattern ({n}, {title})", 8, 89, 162);
+        Label(L"pattern", L"File name pattern ({n}, {title})", 8, 89, 162, FilePatternLabel);
         SplitPatternControl(Template, 173, 86, 277, {kDefaultPattern, L"{number:02}_{title}.fb2", L"{author}_{title}.fb2",
             L"{series}_{series-number}_{title}.fb2", L"{number:02}_{title}.fb2.zip"});
     }
     CreateControl(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP,
-        Details, 8, 106, split ? 442 : 321, 40 + kDetailsExtra, WS_EX_CLIENTEDGE);
+        Details, 8, 106, split ? 442 : 321, 40, WS_EX_CLIENTEDGE);
     if (!split) {
         Button(L"merge_link_check", L"Check links…", MergeLinks, 334, 106, 116);
+        CreateControl(L"BUTTON", Tr(L"deduplicate_binary", L"Merge identical attachments"),
+            WS_TABSTOP | BS_AUTOCHECKBOX | BS_MULTILINE, DeduplicateBooks, 8, 177, 220, 23);
         CreateControl(L"BUTTON", Tr(L"renumber_notes", L"Renumber notes throughout the book"),
             WS_TABSTOP | BS_AUTOCHECKBOX | BS_MULTILINE, RenumberNotes, 334, 123, 116, 23);
-        CreateControl(L"BUTTON", Tr(L"quick_folder", L"Quick merge from folder…"),
-            WS_TABSTOP | BS_PUSHBUTTON | BS_MULTILINE, QuickFolder, 334, 148, 116, 23);
     }
     Label(split ? L"parts" : L"merge_outline", split ? L"Sections to export" : L"Merge structure",
-        8, 152, 218);
-    Label(L"preview", L"Output preview / report", 230, 152, 220);
+        8, 152, 218, OutlineLabel);
+    Label(L"preview", L"Output preview / report", 230, 152, 220, PreviewLabel);
     CreateControl(WC_TREEVIEWW, L"", WS_TABSTOP | TVS_HASBUTTONS | TVS_HASLINES | TVS_LINESATROOT | TVS_SHOWSELALWAYS,
         Sections, 8, 165, 215, 57, WS_EX_CLIENTEDGE);
     CreateControl(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP,
@@ -2335,6 +2384,7 @@ void Dialog::Initialize()
     if (split)
     {
         constexpr DWORD choice = WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST;
+        Label(L"split_method", L"Split method", 8, 225, 100, SplitModeLabel);
         CreateControl(L"COMBOBOX", L"", choice, SplitModeField, 8, 225, 105, 88);
         for (const auto& label : {Tr(L"split_top", L"Top-level sections"), Tr(L"split_depth", L"By depth"),
             Tr(L"split_manual", L"Selected sections"), Tr(L"split_groups", L"Groups"),
@@ -2375,25 +2425,35 @@ void Dialog::Initialize()
     }
     else
     {
-        Label(L"result_title", L"Result title (optional)", 8, 244, 155);
+        Label(L"collection_title", L"Collection title", 8, 244, 155, ResultTitleLabel);
         CreateControl(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, ResultTitle, 167, 242, 180, 14, WS_EX_CLIENTEDGE);
         ::SendDlgItemMessageW(window, ResultTitle, EM_LIMITTEXT, 512, 0);
         Button(L"metadata_button", L"Metadata…", EditMetadata, 351, 241, 99);
     }
-    Label(split ? L"directory" : L"output_file", split ? L"Destination folder" : L"Output file", 8, 260, 107);
+    Label(split ? L"directory" : L"output_file", split ? L"Destination folder" : L"Output file", 8, 260, 107, DestinationLabel);
     CreateControl(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, Destination, 118, 257, 249, 14, WS_EX_CLIENTEDGE);
     ::SendDlgItemMessageW(window, Destination, EM_LIMITTEXT, MAX_PATH - 1, 0);
     Button(L"browse", L"Browse…", Browse, 373, 257, 77);
-    Label(L"profile", L"Profile name", 8, 280, 107);
-    CreateControl(L"COMBOBOX", L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWN | CBS_AUTOHSCROLL, ProfileName,
-        118, 277, 126, 85);
-    ::SendDlgItemMessageW(window, ProfileName, CB_LIMITTEXT, 80, 0);
-    Button(L"load_profile", L"Apply profile", LoadProfile, 248, 277, 65);
-    Button(L"save_profile", L"Save profile", SaveProfile, 317, 277, 65);
-    Button(L"manage_profiles", L"Profiles…", ManageProfiles, 386, 277, 64);
+    Button(L"profile", L"Profile", ProfileName, 118, 277, 170);
+    Button(L"advanced_settings", L"Advanced settings…", Advanced, 8, 277, 190);
+    CreateControl(WC_TABCONTROLW, L"", WS_TABSTOP | TCS_BUTTONS | TCS_SINGLELINE,
+        AdvancedTabs, 8, 277, 442, 20);
+    const std::pair<LPCWSTR, LPCWSTR> pages[] = {{L"structure_tab", L"Structure"},
+        {L"metadata_tab", L"Metadata and appearance"}, {L"processing_tab", L"Processing and automation"}};
+    for (const auto& page : pages) {
+        auto label = Tr(page.first, page.second);
+        TCITEMW item{};
+        item.mask = TCIF_TEXT;
+        item.pszText = label.data();
+        TabCtrl_InsertItem(ControlWindow(AdvancedTabs), TabCtrl_GetItemCount(ControlWindow(AdvancedTabs)), &item);
+    }
+    ::SetPropW(ControlWindow(AdvancedTabs), L"FBE.PluginOptionsTabs", reinterpret_cast<HANDLE>(1));
+    TabCtrl_SetCurSel(ControlWindow(AdvancedTabs), 0);
+    Button(L"review_issues", L"Review and fix…", FixIssues, 8, 300, 180);
+    Button(L"result_actions", L"Result actions…", ResultActions, 8, 300, 180);
     if (split)
     {
-        Label(L"split_title_pattern", L"Book title pattern", 8, 300, 103);
+        Label(L"split_title_pattern", L"Book title pattern", 8, 300, 103, BookPatternLabel);
         SplitPatternControl(SplitTitlePattern, 112, 297, 190,
             {L"{section-title}", Tr(L"split_title_part_pattern", L"{book-title}. Part {part}"), L"{book-title} — {section-title}"});
         CreateControl(L"COMBOBOX", L"", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST,
@@ -2403,12 +2463,11 @@ void Dialog::Initialize()
         ::SendDlgItemMessageW(window, SplitCoverField, CB_SETCURSEL, 0, 0);
     }
     const int footerOffset = split ? 20 : 0;
-    Label(L"ready", L"Choose FB2 books to begin.", 8, 300 + footerOffset, 442, Status);
+    CreateControl(L"STATIC", Tr(L"ready", L"Choose FB2 books to begin."),
+        SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, Status, 8, 300 + footerOffset, 442, 19);
     CreateControl(PROGRESS_CLASSW, L"", 0, Progress, 8, 314 + footerOffset, 442, 7);
     Button(L"analyze", L"Analyze", AnalyzeButton, 8, 329 + footerOffset, 66);
-    Button(L"create", L"Create FB2", RunButton, 79, 329 + footerOffset, 81);
-    Button(L"save_report", L"Save report…", ReportButton, 165, 329 + footerOffset, 84);
-    Button(L"open_result", L"Open result", OpenButton, 254, 329 + footerOffset, 105);
+    Button(split ? L"split_run" : L"merge_run", split ? L"Split book" : L"Merge books", RunButton, 79, 329 + footerOffset, 81);
     Button(L"close", L"Close", IDCANCEL, 365, 329 + footerOffset, 85);
     profilesValid = !settings.empty() && ReadProfiles(Join(settings, L"Fb2OperationsProfiles.json"), profiles, profileRevision);
     RefillProfiles();
@@ -2420,9 +2479,11 @@ void Dialog::Initialize()
     CreateTooltips();
     ThemeManager::ApplyToWindow(window);
     layoutDpi = dpi;
-    ::SendMessageW(window, DM_SETDEFID, AddFiles, 0);
+    ::SendMessageW(window, DM_SETDEFID, RunButton, 0);
     initializing = false;
+    UpdateOverview();
     UpdateButtons();
+    LayoutControls();
     if (split && !sources.empty())
         StartAnalysis();
     if (sourceListProbe)
@@ -2468,15 +2529,19 @@ void Dialog::CreateTooltips()
     add(AddCurrent, L"tip_current", L"Use the book open in the editor, including unsaved edits.");
     add(AddFiles, L"tip_add_files", L"Select FB2 books or FB2 ZIP archives.");
     add(AddFolder, L"tip_add_folder", L"Add the FB2 books found in a folder.");
+    add(Books, L"tip_book_checklist", L"Use Space to include a book. Press Shift+F10 for list actions.");
+    add(Advanced, L"tip_advanced", L"Show structure, metadata and processing options.");
+    add(FixIssues, L"review_issues", L"Review and fix…");
+    add(ResultActions, L"result_actions", L"Result actions…");
     add(Recursive, L"tip_recursive", L"Include books from subfolders when adding a folder.");
     add(Details, L"tip_details", L"Scroll or select text to read the full details for the selected book.");
     add(Sections, L"tip_sections", L"Select a section to work with it in the outline.");
     add(Preview, L"tip_preview", L"Shows planned output files, warnings and results.");
     add(AnalyzeButton, L"tip_analyze", L"Check the source books and preview the result without writing files.");
-    add(ProfileName, L"tip_profile_name", L"Select a named profile or enter a name to save the current settings.");
     add(LoadProfile, L"tip_profile_apply", L"Replace the current options with the selected profile’s saved values.");
     add(SaveProfile, L"tip_profile_save", L"Save the current options under the specified name.");
-    add(ManageProfiles, L"tip_profile_manage", L"Manage named profiles and start batch operations.");
+    add(ProfileName, L"tip_profile_manage", L"Manage named profiles and start batch operations.");
+    add(DeduplicateBooks, L"tip_deduplicate", L"Store byte-identical attachments with the same media type once and update their references.");
     add(Destination, L"tip_destination", L"Choose a location for the new files. Source books are protected.");
     add(RunButton, L"tip_create", L"Validate and create the result shown in the preview.");
     add(ReportButton, L"tip_save_report", L"Save the complete report, including warnings and errors.");
@@ -2496,7 +2561,7 @@ void Dialog::CreateTooltips()
         add(MergeLinks, L"tip_merge_links", L"Review damaged links and links to excluded sections. Repairs affect the result only.");
         add(MergeLayoutField, L"tip_merge_layout", L"Wrap each book in its own section, place chapters directly in the body, or arrange them in custom groups.");
         add(RenumberNotes, L"tip_renumber_notes", L"Change the displayed note numbers in the merged book. Source books are unchanged.");
-        add(QuickFolder, L"tip_quick_folder", L"Find, sort and check FB2 books in a folder automatically. Open full settings to adjust the merge.");
+
     }
 }
 
@@ -2526,48 +2591,350 @@ void Dialog::LayoutControls()
     if (!layoutDpi) return;
     RECT client{};
     ::GetClientRect(window, &client);
-    const auto y = [this](int pixel) { return ::MulDiv(pixel, dpi, layoutDpi); };
-    const int height = (std::max)(0, static_cast<int>(client.bottom) - y(baseClient.bottom));
-    const int sourcesHeight = split ? 0 : height / 4;
-    const int detailHeight = height / 4;
-    const int outlineHeight = height - sourcesHeight - detailHeight;
-    const int width = (std::max)(static_cast<int>(client.right), y(baseClient.right));
-    for (const auto& control : widgets) {
-        const auto& base = control.bounds;
-        const int id = ::GetDlgCtrlID(control.handle);
-        const int left = ::MulDiv(base.left, width, baseClient.right);
-        const int right = ::MulDiv(base.right, width, baseClient.right);
-        const int top = y(base.top) + (control.row >= 86 ? sourcesHeight : 0) +
-            (control.row >= 152 ? detailHeight : 0) + (control.row >= 225 ? outlineHeight : 0);
-        int controlHeight = y(base.bottom - base.top);
-        if (id == Books) controlHeight += sourcesHeight;
-        if (id == Details) controlHeight += detailHeight;
-        if (id == Sections || id == Preview) controlHeight += outlineHeight;
-        ::SetWindowPos(control.handle, nullptr, left, top, right - left, controlHeight,
-            SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
+    const int baseHeight = ::MulDiv(baseClient.bottom, dpi, layoutDpi);
+    const int extra = ::MulDiv((std::max)(0, static_cast<int>(client.bottom) - baseHeight), kDialogHeight, baseHeight);
+    const auto x = [&](int units) { return ::MulDiv(units, client.right, kDialogWidth); };
+    const auto y = [&](int units) { return ::MulDiv(units, baseHeight, kDialogHeight); };
+    struct Placement { int id, x, y, width, height; };
+    std::vector<Placement> layout;
+    const auto place = [&](int id, int left, int top, int width, int height = 18) {
+        layout.push_back({id, left, top, width, height});
+    };
+
+    const bool running = job != Job::None;
+    const auto mode = CurrentSplitMode();
+    const int mainExtra = advanced ? extra / 2 : extra;
+    const int panelExtra = extra - mainExtra;
+    const int statusY = (advanced ? 180 : 309) + mainExtra;
+    const int toggleY = (advanced ? 203 : 354) + mainExtra;
+    const int footerY = 354 + extra;
+    const int panelY = 250 + mainExtra;
+    const int page = TabCtrl_GetCurSel(ControlWindow(AdvancedTabs));
+    const bool showReport = !published.empty() || !report.empty();
+    const bool review = ready && (HaveSourceErrors() ||
+        (!split && HasPendingMergeLinks()) ||
+        (split && std::any_of(checkedParts.begin(), checkedParts.end(), [](const auto& part) { return !part.error.empty(); })));
+
+    if (!split) {
+        place(AddFiles, 8, 8, 120);
+        place(AddFolder, 134, 8, 144);
+        place(AddCurrent, 284, 8, 166);
+        place(BooksLabel, 8, 34, 442, 11);
+        const int summaryY = (advanced ? 112 : 241) + mainExtra;
+        place(Books, 8, 48, 442, summaryY - 52);
+        place(SelectionSummary, 8, summaryY, 442, 13);
+        place(ResultTitleLabel, 8, summaryY + 19, 135, 14);
+        place(ResultTitle, 146, summaryY + 16, 304, 17);
+    } else {
+        place(BooksLabel, 8, 8, 442, 11);
+        place(Books, 8, 22, 234, 21);
+        place(AddFiles, 248, 22, 92);
+        place(AddCurrent, 346, 22, 104);
+        place(SplitModeLabel, 8, 52, 124, 13);
+        place(SplitModeField, 136, 49, 166, 100);
+        if (mode == SplitPickMode::Depth) place(SplitDepthField, 308, 49, 49, 90);
+        if (mode == SplitPickMode::Manual || mode == SplitPickMode::Groups)
+            place(ToggleOutline, 308, 49, 142);
+        if (mode == SplitPickMode::BySize) {
+            place(SplitSizeLabel, 308, 51, 65, 14);
+            place(SplitSizeField, 378, 49, 72, 17);
+        }
+    }
+
+    const int destinationY = (advanced ? 153 : 282) + mainExtra;
+    if (split) {
+        place(OutlineLabel, 8, 76, 214, 11);
+        place(PreviewLabel, 230, 76, 220, 11);
+        const int bottom = destinationY - (mode == SplitPickMode::BySize ? 25 : 7);
+        place(Sections, 8, 90, 214, bottom - 90);
+        place(Preview, 230, 90, 220, bottom - 90);
+        if (mode == SplitPickMode::BySize) place(CheckParts, 268, bottom + 3, 182);
+    }
+    place(DestinationLabel, 8, destinationY + 3, 135, 14);
+    place(Destination, 146, destinationY, 213, 17);
+    place(Browse, 365, destinationY, 85);
+    place(Status, 8, statusY, review || showReport ? 289 : 442, 19);
+    if (review && !running && !batchActive) place(FixIssues, 302, statusY, 148);
+    if (running) place(Progress, 8, statusY + 19, 442, 5);
+    place(Advanced, 8, toggleY, 200);
+    if (showReport && !running) place(ResultActions, 302, review ? statusY + 22 : statusY, 148);
+    if (advanced) {
+        place(AdvancedTabs, 8, 226 + mainExtra, 442, 20);
+        if (page == 0) {
+            if (!split) {
+                place(OutlineLabel, 8, panelY, 214, 11);
+                place(PreviewLabel, 230, panelY, 220, 11);
+                place(Sections, 8, panelY + 13, 214, 63 + panelExtra);
+                place(Preview, 230, panelY + 13, 220, 63 + panelExtra);
+                place(ToggleOutline, 8, panelY + 80 + panelExtra, 104);
+                place(OutlineUp, 116, panelY + 80 + panelExtra, 40);
+                place(OutlineDown, 159, panelY + 80 + panelExtra, 44);
+                place(RenameWrapper, 207, panelY + 80 + panelExtra, 64);
+                place(MergeLayoutField, 275, panelY + 80 + panelExtra, 175, 85);
+            } else {
+                place(SplitContextField, 8, panelY, 275, 93);
+                place(Details, 8, panelY + 25, 442, 73);
+            }
+        } else if (page == 1) {
+            if (!split) {
+                place(EditMetadata, 8, panelY, 190);
+                place(UseMetadata, 204, panelY, 246);
+                place(Details, 8, panelY + 24, 442, 74);
+            } else {
+                place(FilePatternLabel, 8, panelY + 2, 181, 15);
+                place(Template, 194, panelY, 256, 91);
+                place(BookPatternLabel, 8, panelY + 26, 181, 15);
+                place(SplitTitlePattern, 194, panelY + 24, 256, 91);
+                place(SplitCoverField, 8, panelY + 51, 275, 84);
+            }
+        } else {
+            place(ProfileName, 8, panelY, 274);
+            place(AnalyzeButton, 288, panelY, 162);
+            if (split) {
+                place(SplitLinks, 8, panelY + 26, 215);
+                if (mode != SplitPickMode::BySize) place(CheckParts, 229, panelY + 26, 221);
+            } else {
+                place(MergeLinks, 8, panelY + 26, 215);
+                place(Recursive, 229, panelY + 26, 221);
+                place(RenumberNotes, 8, panelY + 50, 442, 23);
+                place(DeduplicateBooks, 8, panelY + 76, 442, 23);
+            }
+        }
+    }
+    if (batchActive && !split) {
+        layout.erase(std::remove_if(layout.begin(), layout.end(), [](const auto& item) { return item.id == Preview; }), layout.end());
+        const auto bookPlacement = std::find_if(layout.begin(), layout.end(), [](const auto& row) { return row.id == Books; });
+        bookPlacement->id = Preview;
+    }
+    place(RunButton, 268, footerY, 115);
+    place(IDCANCEL, 387, footerY, 63);
+
+    for (const auto& widget : widgets) {
+        const int id = ::GetDlgCtrlID(widget.handle);
+        if (std::none_of(layout.begin(), layout.end(), [id](const auto& item) { return item.id == id; }))
+            ::ShowWindow(widget.handle, SW_HIDE);
+    }
+    visualOrder.clear();
+    HWND above = HWND_TOP;
+    for (const auto& item : layout) {
+        const HWND handle = ControlWindow(item.id);
+        visualOrder.push_back(item.id);
+        ::SetWindowPos(handle, above, x(item.x), y(item.y), x(item.x + item.width) - x(item.x), y(item.height),
+            SWP_NOACTIVATE | SWP_NOREDRAW | SWP_SHOWWINDOW);
+        above = handle;
+    }
+    if (!split) {
+        const HWND list = ControlWindow(Books);
+        RECT bounds{};
+        ::GetClientRect(list, &bounds);
+        const int usable = (std::max)(0, static_cast<int>(bounds.right) - UiMetrics::ScaleForDpi(18, dpi));
+        const int percentages[] = {50, 24, 11, 15};
+        for (int i = 0; i < static_cast<int>(_countof(percentages)); ++i)
+            ListView_SetColumnWidth(list, i, ::MulDiv(usable, percentages[i], 100));
     }
     ::RedrawWindow(window, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 
+void Dialog::SelectBook(int index)
+{
+    if (split) {
+        ::SendDlgItemMessageW(window, Books, LB_SETCURSEL, static_cast<WPARAM>(index), 0);
+        return;
+    }
+    const HWND list = ControlWindow(Books);
+    const bool wasRebuilding = rebuildingBooks;
+    rebuildingBooks = true;
+    ListView_SetItemState(list, -1, 0, LVIS_SELECTED | LVIS_FOCUSED);
+    if (index >= 0) {
+        ListView_SetItemState(list, index, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+        ListView_EnsureVisible(list, index, FALSE);
+    }
+    rebuildingBooks = wasRebuilding;
+}
+
 void Dialog::PopulateBooks(int selection)
 {
-    ::SendDlgItemMessageW(window, Books, LB_RESETCONTENT, 0, 0);
-    for (size_t i = 0; i < sources.size(); ++i)
-    {
-        std::wstring label = SourceName(sources[i]);
-        if (i < books.size())
-        {
-            if (!books[i].title.empty()) label = books[i].title + L"  [" + label + L"]";
-            if (!books[i].error.empty() || (!split && HasPendingMergeLinks(i)))
-                label = Tr(L"error", L"Error") + L" — " + label;
-            else if (!books[i].warnings.empty()) label = Tr(L"warning", L"Warning") + L" — " + label;
+    const HWND list = ControlWindow(Books);
+    rebuildingBooks = true;
+    ::SendMessageW(list, WM_SETREDRAW, FALSE, 0);
+    if (split) ::SendMessageW(list, LB_RESETCONTENT, 0, 0);
+    else ListView_DeleteAllItems(list);
+    for (size_t i = 0; i < sources.size(); ++i) {
+        const auto label = SourceName(sources[i]);
+        const BookInfo* book = i < books.size() ? &books[i] : nullptr;
+        std::wstring title = book && !book->title.empty() ? book->title : label;
+        std::wstring check;
+        if (book) {
+            if (!book->error.empty() || (!split && HasPendingMergeLinks(i))) check = Tr(L"error", L"Error");
+            else if (!book->warnings.empty()) check = Tr(L"warning", L"Warning");
+            else check = Tr(L"check_ok", L"OK");
         }
-        if (!split && i == metadata) label = L"*  " + label;
-        ::SendDlgItemMessageW(window, Books, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.c_str()));
+        if (split) {
+            if (title != label) title += L"  [" + label + L"]";
+            ::SendMessageW(list, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title.c_str()));
+            continue;
+        }
+        if (i == metadata) title.insert(0, L"* ");
+        const int row = static_cast<int>(i);
+        LVITEMW item{};
+        item.mask = LVIF_TEXT;
+        item.iItem = row;
+        item.pszText = title.data();
+        ListView_InsertItem(list, &item);
+        if (book) {
+            auto author = book->author;
+            wchar_t bytes[64]{};
+            ::StrFormatByteSizeW(static_cast<LONGLONG>(book->size), bytes, _countof(bytes));
+            ListView_SetItemText(list, row, 1, author.data());
+            ListView_SetItemText(list, row, 2, bytes);
+            ListView_SetItemText(list, row, 3, check.data());
+        }
+        const auto& draft = drafts.try_emplace(DraftKey(i)).first->second;
+        ListView_SetCheckState(list, row, draft.included);
     }
-    if (!sources.empty())
-        ::SendDlgItemMessageW(window, Books, LB_SETCURSEL, static_cast<WPARAM>((std::max)(0, selection)), 0);
+    SelectBook(sources.empty() ? -1 : (std::max)(0, selection));
+    rebuildingBooks = false;
+    ::SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+    ::InvalidateRect(list, nullptr, TRUE);
     UpdateDetails();
+    UpdateOverview();
+}
+
+void Dialog::BooksNotify(const NMHDR& notification)
+{
+    if (rebuildingBooks || initializing || job != Job::None) return;
+    if (notification.code != LVN_ITEMCHANGED) return;
+    const auto& change = reinterpret_cast<const NMLISTVIEW&>(notification);
+    if (change.iItem < 0 || static_cast<size_t>(change.iItem) >= sources.size()) return;
+    const auto index = static_cast<size_t>(change.iItem);
+    if ((change.uNewState ^ change.uOldState) & LVIS_STATEIMAGEMASK) {
+        Draft(index).included = (change.uNewState & LVIS_STATEIMAGEMASK) == INDEXTOSTATEIMAGEMASK(2);
+        if (ready) {
+            SelectMetadata();
+            PopulateBooks(change.iItem);
+            if (advanced && TabCtrl_GetCurSel(ControlWindow(AdvancedTabs)) == 0)
+                PopulateOutline({index, NoSection});
+        }
+        UpdatePreview();
+    } else if ((change.uNewState & LVIS_SELECTED) && !(change.uOldState & LVIS_SELECTED)) {
+        UpdateDetails();
+        UpdateButtons();
+    }
+}
+
+void Dialog::BookMenu(POINT point)
+{
+    if (job != Job::None || batchActive || sources.empty()) return;
+    CMenu menu(::CreatePopupMenu());
+    CMenu sort(::CreatePopupMenu());
+    if (!menu || !sort) throw _com_error(E_OUTOFMEMORY);
+    enum : UINT { All = 1, None, ByFilename = 200 };
+    const auto add = [&](UINT id, LPCWSTR suffix, LPCWSTR fallback, bool enabled = true) {
+        ::AppendMenuW(menu, MF_STRING | (enabled ? MF_ENABLED : MF_GRAYED), id, Tr(suffix, fallback).c_str());
+    };
+    add(All, L"include_all_books", L"Include all books");
+    add(None, L"exclude_all_books", L"Exclude all books");
+    ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    add(Up, L"up", L"Up", ::IsWindowEnabled(ControlWindow(Up)) != FALSE);
+    add(Down, L"down", L"Down", ::IsWindowEnabled(ControlWindow(Down)) != FALSE);
+    add(Remove, L"remove", L"Remove", SelectedBook() >= 0);
+    add(ClearBooks, L"clear_sources", L"Clear list");
+    for (const auto& field : {Tr(L"sort_filename", L"File name"), Tr(L"sort_title", L"Book title"),
+        Tr(L"sort_author", L"Author"), Tr(L"sort_series", L"Series title"), Tr(L"sort_series_number", L"Series number")}) {
+        const auto index = static_cast<UINT>(::GetMenuItemCount(sort));
+        ::AppendMenuW(sort, MF_STRING | (index && !ready ? MF_GRAYED : MF_ENABLED), ByFilename + index, field.c_str());
+    }
+    if (::AppendMenuW(menu, MF_POPUP | (sources.size() < 2 ? MF_GRAYED : MF_ENABLED),
+        reinterpret_cast<UINT_PTR>(sort.m_hMenu), Tr(L"sort_sources", L"Sort").c_str())) sort.Detach();
+    if (point.x == -1 && point.y == -1) {
+        RECT bounds{};
+        ::GetWindowRect(ControlWindow(Books), &bounds);
+        point = {bounds.left + 12, bounds.top + 26};
+    }
+    const UINT command = ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY, point.x, point.y, window);
+    if (command == All || command == None) {
+        for (size_t i = 0; i < sources.size(); ++i) Draft(i).included = command == All;
+        if (ready) SelectMetadata();
+        PopulateBooks(SelectedBook());
+        if (ready && advanced && TabCtrl_GetCurSel(ControlWindow(AdvancedTabs)) == 0) PopulateSections();
+        UpdatePreview();
+    } else if (command >= ByFilename) {
+        ::SendDlgItemMessageW(window, SortField, CB_SETCURSEL, command - ByFilename, 0);
+        SortSourceBooks();
+    } else if (command) OnCommand(command);
+}
+
+void Dialog::UpdateOverview()
+{
+    if (!split) {
+        size_t selected = 0;
+        uint64_t bytes = 0;
+        for (size_t i = 0; i < sources.size(); ++i) {
+            if (!drafts.try_emplace(DraftKey(i)).first->second.included) continue;
+            ++selected;
+            if (i < books.size()) bytes += books[i].size;
+        }
+        CString label;
+        const auto format = Tr(L"books_selected_summary", L"Selected %u of %u books");
+        label.Format(format.c_str(), static_cast<unsigned>(selected), static_cast<unsigned>(sources.size()));
+        wchar_t size[64]{};
+        if (ready && ::StrFormatByteSizeW(static_cast<LONGLONG>(bytes), size, _countof(size))) {
+            label += L" · ";
+            label += size;
+        }
+        Text(SelectionSummary, label.GetString());
+    }
+    if (!ready || job != Job::None || batchActive || !report.empty() || !summary.error.empty() || cancelled) return;
+    if (HaveSourceErrors()) {
+        for (size_t i = 0; i < books.size(); ++i) {
+            if (books[i].error.empty() || (!split && !Draft(i).included)) continue;
+            Text(Status, SourceName(sources[i]) + L" — " + books[i].error);
+            return;
+        }
+    }
+    if (!split && HasPendingMergeLinks()) {
+        for (size_t i = 0; i < books.size(); ++i) {
+            if (!HasPendingMergeLinks(i) || !Draft(i).included) continue;
+            Text(Status, Tr(L"broken_links_found", L"Unresolved links") + L" — " + SourceName(sources[i]));
+            return;
+        }
+    }
+    size_t warnings = sourceScanWarnings.size(), checked = 0;
+    for (size_t i = 0; i < books.size(); ++i) {
+        if (!split && !Draft(i).included) continue;
+        ++checked;
+        warnings += books[i].warnings.size();
+    }
+    if (split && std::any_of(checkedParts.begin(), checkedParts.end(), [](const auto& part) { return !part.error.empty(); })) {
+        Text(Status, Tr(L"parts_need_review", L"Some parts need attention."));
+        return;
+    }
+    CString label;
+    const auto format = warnings ? Tr(L"warnings_found", L"Warnings: %u") : Tr(L"books_checked", L"Books checked: %u. No errors.");
+    label.Format(format.c_str(), static_cast<unsigned>(warnings ? warnings : checked));
+    Text(Status, label.GetString());
+}
+
+void Dialog::RepairIssues()
+{
+    if (!split && HasPendingMergeLinks()) {
+        StartMergeLinkReview();
+        return;
+    }
+    if (split && !HaveSourceErrors()) {
+        EditSplitLinks();
+        return;
+    }
+    for (size_t index = 0; index < books.size(); ++index) {
+        if (books[index].error.empty() || (!split && !Draft(index).included)) continue;
+        SelectBook(static_cast<int>(index));
+        Notify(SourceName(sources[index]) + L"\r\n" + books[index].error);
+        if (!split) {
+            POINT point{-1, -1};
+            BookMenu(point);
+        } else AddSources(false);
+        return;
+    }
 }
 
 void Dialog::PopulateSections()
@@ -2697,7 +3064,7 @@ void Dialog::PopulateSplitOutline(OutlineRef preferred)
         const auto& section = book.outline[index];
         const size_t group = groups ? membership[index] : NoSection;
         const bool included = groups ? group != NoSection : IsSplitPicked(index, mode, depth);
-        auto label = (included ? L"✓ " : L"– ") + section.title;
+        auto label = (mode == SplitPickMode::Manual ? (included ? L"☑ " : L"☐ ") : (included ? L"✓ " : L"– ")) + section.title;
         if (group != NoSection) label += L"  [" + splitGroups[group].title + L"]";
         const auto parent = section.parent == NoSection ? root : nodes[section.parent];
         nodes.push_back(InsertOutlineItem(parent, std::move(label), {0, index}));
@@ -2929,9 +3296,8 @@ std::vector<SplitSelection> Dialog::BuildSplitSelections() const
     return parts;
 }
 
-std::pair<std::wstring, bool> Dialog::DraftKey(size_t index) const
+std::pair<std::wstring, bool> Dialog::DraftKey(const Source& source)
 {
-    const auto& source = sources[index];
     auto key = source.path;
     if (source.archiveEntry) {
         key += L'\0';
@@ -3060,7 +3426,7 @@ void Dialog::OutlineNotify(const NMHDR& notification)
     {
         const auto ref = SelectedOutline();
         if (ref.book != NoSection)
-            ::SendDlgItemMessageW(window, Books, LB_SETCURSEL, ref.book, 0);
+            SelectBook(static_cast<int>(ref.book));
         UpdateDetails();
         UpdateButtons();
     }
@@ -3070,6 +3436,19 @@ void Dialog::OutlineNotify(const NMHDR& notification)
             draggedOutline = drag.itemNew.hItem;
             ::SetCapture(window);
             ::SetTimer(window, kDragScroll, 100, nullptr);
+        }
+    }
+    else if (notification.code == NM_CLICK && split && CurrentSplitMode() == SplitPickMode::Manual) {
+        TVHITTESTINFO hit{};
+        ::GetCursorPos(&hit.pt);
+        ::ScreenToClient(notification.hwndFrom, &hit.pt);
+        const HTREEITEM item = TreeView_HitTest(notification.hwndFrom, &hit);
+        RECT text{};
+        if (item && OutlineAt(item).section != NoSection && (hit.flags & TVHT_ONITEMLABEL) &&
+            TreeView_GetItemRect(notification.hwndFrom, item, &text, TRUE) &&
+            hit.pt.x < text.left + UiMetrics::ScaleForDpi(20, dpi)) {
+            TreeView_SelectItem(notification.hwndFrom, item);
+            ::PostMessageW(window, WM_COMMAND, ToggleOutline, 0);
         }
     }
     else if (notification.code == TVN_KEYDOWN) {
@@ -3566,16 +3945,14 @@ void Dialog::UpdateButtons()
 {
     const bool available = job == Job::None;
     const bool idle = available && !batchActive;
-    const bool full = idle && !quickMode;
+    const bool full = idle;
     ::DragAcceptFiles(window, full);
     const int selected = SelectedBook();
     const bool haveSelection = selected >= 0;
     Enable(AddFiles, full);
     Enable(AddFolder, full);
     Enable(RenumberNotes, full);
-    Enable(QuickFolder, idle);
-    if (!split) Text(QuickFolder, quickMode ? Tr(L"quick_full_settings", L"Full merge settings…") :
-        Tr(L"quick_folder", L"Quick merge from folder…"));
+    Enable(DeduplicateBooks, full);
     Enable(Recursive, idle);
     Enable(ClearBooks, full && !sources.empty());
     Enable(SortField, full && sources.size() > 1);
@@ -3595,10 +3972,6 @@ void Dialog::UpdateButtons()
     if (split)
     {
         const bool bySize = splitMode == SplitPickMode::BySize;
-        ::ShowWindow(ControlWindow(SplitDepthField), bySize ? SW_HIDE : SW_SHOWNA);
-        ::ShowWindow(ControlWindow(ToggleOutline), bySize ? SW_HIDE : SW_SHOWNA);
-        ::ShowWindow(ControlWindow(SplitSizeLabel), bySize ? SW_SHOWNA : SW_HIDE);
-        ::ShowWindow(ControlWindow(SplitSizeField), bySize ? SW_SHOWNA : SW_HIDE);
         Enable(SplitSizeField, idle && ready && bySize);
         const size_t depth = splitMode == SplitPickMode::Top ? 1 : CurrentSplitDepth();
         const bool eligible = haveOutline && outline.section != NoSection &&
@@ -3628,26 +4001,27 @@ void Dialog::UpdateButtons()
     Enable(ResultTitle, idle && !split);
     Enable(EditMetadata, full && CanEditMetadata());
     Enable(Browse, idle);
-    Enable(ProfileName, available && !quickMode && profilesValid);
-    Enable(LoadProfile, full && profilesValid);
-    Enable(SaveProfile, full && profilesValid);
-    Enable(ManageProfiles, available && !quickMode);
+    Enable(ProfileName, available);
     Enable(AnalyzeButton, idle && !sources.empty());
     const bool mergeLinksPending = !split && ready && HasPendingMergeLinks();
     const bool haveSplitParts = split && !BuildSplitSelections().empty();
     const bool canExport = split ? haveSplitParts && adjustedLinks.excluded.empty() :
-        CanMerge() && !mergeLinksPending && (!quickMode || sourceScanWarnings.empty());
+        CanMerge() && !mergeLinksPending;
     const bool bySize = split && splitMode == SplitPickMode::BySize;
     if (split) Text(CheckParts, bySize ? Tr(L"split_calculate", L"Calculate parts") : Tr(L"split_check_parts", L"Check parts"));
     Enable(CheckParts, split && idle && (bySize ? ready && !HaveSourceErrors() && SplitTargetBytes() != 0 : canExport));
     Enable(SplitLinks, idle && haveSplitParts);
     Enable(MergeLinks, idle && mergeLinksPending);
-    Text(RunButton, batchActive ? Tr(L"batch_run", L"Run batch") : Tr(L"create", L"Create FB2"));
+    Text(RunButton, batchActive ? Tr(L"batch_run", L"Run batch") :
+        split ? Tr(L"split_run", L"Split book") : Tr(L"merge_run", L"Merge books"));
     Enable(RunButton, available && (batchActive ? batchReady : canExport));
-    Enable(ReportButton, available && !report.empty());
-    Enable(OpenButton, available && !published.empty());
+    Enable(Advanced, available);
+    Enable(AdvancedTabs, available);
+    Enable(FixIssues, idle);
+    Enable(ResultActions, available);
     Text(IDCANCEL, available ? Tr(L"close", L"Close") : Tr(L"cancel", L"Cancel"));
     Enable(IDCANCEL, available || !cancelled);
+    LayoutControls();
 }
 
 std::vector<Output> Dialog::Plan(std::wstring* issue) const
@@ -3712,11 +4086,6 @@ void Dialog::UpdatePreview()
         return;
     }
     std::wstring preview;
-    if (quickMode) {
-        preview = Tr(L"quick_review", L"Review the book order, title and output path before creating the collection.") + L"\r\n" +
-            Tr(L"sort_title", L"Book title") + L": " + Text(ResultTitle) + L"\r\n" +
-            Tr(L"output_file", L"Output file") + L": " + Text(Destination) + L"\r\n\r\n";
-    }
     if (!split && ready) {
         std::vector<const BookInfo*> included;
         for (size_t index = 0; index < books.size(); ++index)
@@ -3725,11 +4094,6 @@ void Dialog::UpdatePreview()
         preview += SourceMetadataText(bibliography) + L"\r\n";
         for (const auto& warning : bibliography.warnings)
             preview += Tr(L"warning", L"Warning") + L" — " + warning + L"\r\n";
-        preview += L"\r\n";
-    }
-    if (quickMode) {
-        for (size_t index = 0; index < sources.size(); ++index)
-            preview += std::to_wstring(index + 1) + L". " + SourceName(sources[index]) + L"\r\n";
         preview += L"\r\n";
     }
     if (!split && ready && HasPendingMergeLinks())
@@ -3789,12 +4153,8 @@ void Dialog::UpdatePreview()
     }
     preview += ChapterLayoutPreview();
     for (const auto& warning : sourceScanWarnings) preview += warning + L"\r\n";
-    if (!report.empty())
-    {
-        if (!preview.empty()) preview += L"\r\n";
-        preview += report;
-    }
     Text(Preview, preview);
+    UpdateOverview();
     UpdateButtons();
 }
 
@@ -3819,7 +4179,7 @@ void Dialog::AddSources(bool fromCurrent)
         for (size_t i = 0; i < sources.size(); ++i)
         {
             if (sources[i].xml.empty()) continue;
-            ::SendDlgItemMessageW(window, Books, LB_SETCURSEL, static_cast<WPARAM>(i), 0);
+            SelectBook(static_cast<int>(i));
             UpdateDetails();
             return;
         }
@@ -3847,10 +4207,11 @@ void Dialog::AddSources(bool fromCurrent)
     StartAnalysis();
 }
 
-bool Dialog::AddPaths(const std::vector<std::wstring>& paths, bool includeAllArchiveBooks)
+bool Dialog::AddPaths(const std::vector<std::wstring>& paths, bool includeAllArchiveBooks, bool replace,
+    const std::wstring& folder)
 {
     std::map<std::wstring, std::set<size_t>, FileNameLess> known;
-    if (!split)
+    if (!split && !replace)
         for (const auto& source : sources)
             if (source.xml.empty()) known[source.path].insert(source.archiveEntry ? source.archiveEntry->occurrence : NoSection);
     std::vector<Source> incoming;
@@ -3889,15 +4250,37 @@ bool Dialog::AddPaths(const std::vector<std::wstring>& paths, bool includeAllArc
         if (split && !incoming.empty()) break;
     }
     if (incoming.empty()) return false;
-    sources.reserve((split ? 0 : sources.size()) + incoming.size());
-    if (split) sources.clear();
+    if (replace) {
+        std::set<std::pair<std::wstring, bool>> retained;
+        for (const auto& item : incoming) retained.insert(DraftKey(item));
+        const auto retain = [&](auto& entries) {
+            for (auto it = entries.begin(); it != entries.end();)
+                if (retained.count(it->first)) ++it;
+                else it = entries.erase(it);
+        };
+        retain(drafts);
+        retain(metadataLinks);
+        metadata = 0;
+    }
+    sources.reserve((split || replace ? 0 : sources.size()) + incoming.size());
+    if (split || replace) sources.clear();
+    const bool propose = !folder.empty() && sources.empty();
     for (auto& source : incoming) sources.push_back(std::move(source));
     ResetAnalysis(static_cast<int>(sources.size()) - 1);
+    if (propose) {
+        const auto path = std::filesystem::path(folder);
+        const auto leaf = path.filename().native();
+        const auto title = leaf.empty() ? Tr(L"merged_book", L"Merged book") : leaf;
+        mergeFolder = path.has_parent_path() ? path.parent_path().native() : folder;
+        if (Text(ResultTitle).empty() || replace) Text(ResultTitle, title);
+        if (Text(Destination).empty() || replace)
+            Text(Destination, Join(mergeFolder, WithFb2Extension(FileStem(Text(ResultTitle)), mergeZip)));
+    }
     StartAnalysis();
     return true;
 }
 
-void Dialog::ChooseSourceFolder(bool quick)
+void Dialog::ChooseSourceFolder()
 {
     ModernFileDialog::Request request;
     request.pathMustExist = true;
@@ -3905,41 +4288,41 @@ void Dialog::ChooseSourceFolder(bool quick)
     const auto selected = ModernFileDialog::Show(window, request);
     if (selected.outcome == ModernFileDialog::Outcome::Failed) throw _com_error(selected.error);
     if (selected.outcome != ModernFileDialog::Outcome::Accepted) return;
-    if (quick && !sources.empty() && ThemeManager::MessageBox(window,
-        Tr(L"quick_replace_selection", L"Replace the current selection with the books in this folder?").c_str(),
-        Tr(L"quick_folder", L"Quick merge from folder…").c_str(), MB_YESNO | MB_DEFBUTTON2) != IDYES) return;
-    if (quick) pendingQuickFolder = selected.paths.front();
-    ScanSourceFolder(selected.paths.front(), ::IsDlgButtonChecked(window, Recursive) == BST_CHECKED);
+    bool replace = false;
+    if (!sources.empty()) {
+        const auto add = Tr(L"folder_append", L"Add books");
+        const auto clear = Tr(L"folder_replace", L"Replace the list");
+        const auto caption = Tr(L"choose_source_folder", L"Choose a folder…");
+        const auto content = Tr(L"folder_choice", L"How should the folder books be added?");
+        const TASKDIALOG_BUTTON buttons[] = {{1001, add.c_str()}, {1002, clear.c_str()}};
+        TASKDIALOGCONFIG dialog{};
+        dialog.cbSize = sizeof(dialog);
+        dialog.hwndParent = window;
+        dialog.dwFlags = TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+        dialog.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+        dialog.pszWindowTitle = caption.c_str();
+        dialog.pszMainInstruction = content.c_str();
+        dialog.pButtons = buttons;
+        dialog.cButtons = _countof(buttons);
+        dialog.nDefaultButton = 1001;
+        int choice = IDCANCEL;
+        const HRESULT result = ThemeManager::TaskDialogIndirect(dialog, &choice, nullptr, nullptr);
+        if (FAILED(result)) throw _com_error(result);
+        if (choice != 1001 && choice != 1002) return;
+        replace = choice == 1002;
+    }
+    pendingFolder = selected.paths.front();
+    folderReplace = replace;
+    ScanSourceFolder(pendingFolder, ::IsDlgButtonChecked(window, Recursive) == BST_CHECKED);
 }
 
-bool Dialog::ApplyQuickFolder(const std::wstring& folder)
+bool Dialog::ApplyFolder(const std::wstring& folder, bool replace)
 {
-    if (discovered.empty()) return false;
     std::stable_sort(discovered.begin(), discovered.end(), [](const auto& left, const auto& right) {
-        return ::StrCmpLogicalW(Leaf(left).c_str(), Leaf(right).c_str()) < 0;
+        const int leaf = ::StrCmpLogicalW(Leaf(left).c_str(), Leaf(right).c_str());
+        return leaf ? leaf < 0 : ::StrCmpLogicalW(left.c_str(), right.c_str()) < 0;
     });
-    const auto path = std::filesystem::path(folder);
-    auto title = path.filename().native();
-    if (title.empty()) title = Tr(L"merged_book", L"Merged book");
-    mergeFolder = path.has_parent_path() ? path.parent_path().native() : folder;
-    metadata = 0;
-    sources.clear();
-    drafts.clear();
-    metadataLinks.clear();
-    profileSort.reset();
-    metadataOptions = {};
-    coverOptions = {};
-    stylesheetOptions = {};
-    deduplicateBinaries = false;
-    confirmOverwrite = true;
-    mergeZip = false;
-    quickMode = true;
-    ResetAnalysis(-1);
-    ::CheckDlgButton(window, RenumberNotes, BST_UNCHECKED);
-    ::SendDlgItemMessageW(window, MergeLayoutField, CB_SETCURSEL, static_cast<WPARAM>(MergeLayout::BookSections), 0);
-    Text(ResultTitle, title);
-    Text(Destination, Join(mergeFolder, WithFb2Extension(FileStem(title), false)));
-    return AddPaths(discovered, true);
+    return AddPaths(discovered, true, replace, folder);
 }
 
 void Dialog::ScanSourceFolder(const std::wstring& root, bool recursive)
@@ -4466,7 +4849,7 @@ void Dialog::StartExport()
     }
     if (ApplyPendingProfileLinks()) return;
     if (split && !adjustedLinks.excluded.empty()) return;
-    if (quickMode && (!CanMerge() || !sourceScanWarnings.empty())) return;
+    if (!split && !CanMerge()) return;
     if (!split && HasPendingMergeLinks()) {
         Text(Status, Tr(L"merge_links_blocked", L"Fix the unresolved links or change the selection before creating the merged book. Open Check links to review them."));
         return;
@@ -4787,14 +5170,16 @@ void Dialog::Poll()
     }
     if (finished == Job::FolderScan)
     {
-        auto quickFolder = std::move(pendingQuickFolder);
-        pendingQuickFolder.clear();
+        auto folder = std::move(pendingFolder);
+        pendingFolder.clear();
+        const bool replace = folderReplace;
+        folderReplace = false;
         if (success)
         {
             const auto message = Tr(L"source_unreadable", L"Could not read");
             sourceScanWarnings.clear();
             for (const auto& path : unreadable) sourceScanWarnings.push_back(message + L" — " + path);
-            if (quickFolder.empty() ? AddPaths(discovered) : ApplyQuickFolder(quickFolder)) return;
+            if (ApplyFolder(folder, replace)) return;
         }
         Text(Status, cancelled ? Tr(L"cancelled", L"Operation cancelled.") :
             !success ? summary.error : Tr(L"no_new_sources", L"No new FB2 files were found."));
@@ -4868,19 +5253,20 @@ void Dialog::Poll()
         }
         PopulateBooks(SelectedBook());
         PopulateSections();
-        if (ready) ApplyProfileSort();
+        if (ready) {
+            ApplyProfileSort();
+            if (!split && Text(ResultTitle).empty() && CanMerge()) {
+                const auto title = metadata < books.size() ? books[metadata].title : std::wstring{};
+                Text(ResultTitle, title.empty() ? Tr(L"merged_book", L"Merged book") : title);
+            }
+        }
         if (!cancelled && !summary.error.empty()) Text(Details, summary.error);
     }
     else
     {
         report = MakeReport();
         published = std::move(summary.files);
-        if (!split && !published.empty())
-        {
-            Enable(OpenButton, true);
-            ::SendMessageW(window, DM_SETDEFID, OpenButton, 0);
-            ::SetFocus(ControlWindow(OpenButton));
-        }
+
     }
     const std::wstring status = cancelled ? Tr(L"cancelled", L"Operation cancelled.") :
         !success ? (summary.error.empty() ? Tr(L"failed", L"The operation could not be completed.") : summary.error) :
@@ -4888,7 +5274,9 @@ void Dialog::Poll()
             Tr(L"analysis_source_errors", L"Analysis complete. Review the sources marked with errors.") :
             !split && HasPendingMergeLinks() ? Tr(L"merge_links_blocked",
                 L"Fix the unresolved links or change the selection before creating the merged book. Open Check links to review them.") :
-            Tr(L"analysis_done", L"Analysis complete.")) : Tr(L"finished", L"FB2 files created.");
+            Tr(L"analysis_done", L"Analysis complete.")) : split ?
+                Tr(L"split_success", L"Books created") + L": " + std::to_wstring(published.size()) :
+                Tr(L"merge_success", L"The collection was created.");
     Text(Status, status);
     if (success || finished == Job::Export) ::SendDlgItemMessageW(window, Progress, PBM_SETPOS,
         finished == Job::Export ? completedSteps.load() : progressNames.size(), 0);
@@ -4965,6 +5353,28 @@ void Dialog::SaveReport()
     WriteText(path, report, false);
 }
 
+void Dialog::ShowResultActions()
+{
+    enum : UINT { Open = 1, Reveal, Report };
+    CMenu menu(::CreatePopupMenu());
+    if (!menu.m_hMenu) throw _com_error(E_OUTOFMEMORY);
+    if (!published.empty()) {
+        ::AppendMenuW(menu, MF_STRING, Open, Tr(L"open_result", L"Open result").c_str());
+        ::AppendMenuW(menu, MF_STRING, Reveal, Tr(L"show_result_folder", L"Show in folder").c_str());
+    }
+    if (!report.empty()) ::AppendMenuW(menu, MF_STRING, Report, Tr(L"save_report", L"Save report…").c_str());
+    RECT anchor{};
+    ::GetWindowRect(ControlWindow(ResultActions), &anchor);
+    const UINT command = ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY,
+        anchor.left, anchor.bottom, window);
+    if (command == Open) OpenResult();
+    else if (command == Reveal) {
+        const auto folder = Parent(published.front());
+        if (reinterpret_cast<INT_PTR>(::ShellExecuteW(window, L"open", folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL)) <= 32)
+            Notify(Tr(L"bad_folder", L"Choose an existing destination folder."));
+    } else if (command == Report) SaveReport();
+}
+
 void Dialog::OpenResult()
 {
     if (published.empty()) return;
@@ -4980,7 +5390,7 @@ void Dialog::OpenResult()
             ::AppendMenuW(menu, MF_STRING, static_cast<UINT_PTR>(i + 1), label);
         }
         RECT button = {};
-        ::GetWindowRect(ControlWindow(OpenButton), &button);
+        ::GetWindowRect(ControlWindow(ResultActions), &button);
         const UINT selected = ThemeManager::TrackPopupMenu(menu,
             TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN, button.left, button.bottom, window);
         if (!selected || selected > published.size()) return;
@@ -4997,13 +5407,7 @@ void Dialog::OpenResult()
 
 void Dialog::RefillProfiles(const std::wstring& currentName)
 {
-    ::SendDlgItemMessageW(window, ProfileName, CB_RESETCONTENT, 0, 0);
-    for (const auto& profile : profiles)
-        if (profile.split == split)
-            ::SendDlgItemMessageW(window, ProfileName, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(profile.name.c_str()));
     Text(ProfileName, currentName);
-    if (!profilesValid)
-        Text(ProfileName, Tr(L"profiles_invalid", L"Profiles unavailable"));
 }
 
 void Dialog::LoadNamedProfile()
@@ -5061,6 +5465,7 @@ void Dialog::ApplyProfile(const Profile& profile)
         stylesheetOptions = {profile.styles, NoSection};
         stylesheetSource = {};
         deduplicateBinaries = profile.deduplicate;
+        ::CheckDlgButton(window, DeduplicateBooks, deduplicateBinaries ? BST_CHECKED : BST_UNCHECKED);
         profileSort = profile.sort;
         pendingProfileSort = profileSort.has_value();
         ::SendDlgItemMessageW(window, SortField, CB_SETCURSEL, static_cast<WPARAM>(profileSort.value_or(BookSort::FileName)), 0);
@@ -5181,7 +5586,8 @@ void Dialog::SaveNamedProfile(const std::wstring& name, bool createOnly)
 
 void Dialog::EditProfiles()
 {
-    enum : UINT { Create = 1, Rename, Copy, RemoveSaved, Reset, Overwrite, BatchFolder, BatchSeries, BatchSeparate, BatchClear };
+    enum : UINT { Create = 1, Rename, Copy, RemoveSaved, Reset, Overwrite, BatchFolder, BatchSeries, BatchSeparate,
+        BatchClear, SaveCurrent, SavedBase = 100 };
     const auto selected = Text(ProfileName);
     const bool exists = profilesValid && std::any_of(profiles.begin(), profiles.end(), [&](const Profile& profile) {
         return profile.split == split && WindowsEqual(profile.name, selected);
@@ -5191,12 +5597,22 @@ void Dialog::EditProfiles()
     const auto add = [&](UINT id, LPCWSTR key, LPCWSTR fallback, UINT flags = MF_ENABLED) {
         ::AppendMenuW(menu, MF_STRING | flags, id, Tr(key, fallback).c_str());
     };
+    add(Reset, L"profile_standard_name", L"Standard", selected.empty() ? MF_CHECKED : MF_ENABLED);
+    for (size_t index = 0; index < profiles.size(); ++index) {
+        const auto& profile = profiles[index];
+        if (profile.split != split) continue;
+        CString label(profile.name.c_str());
+        label.Replace(L"&", L"&&");
+        ::AppendMenuW(menu, MF_STRING | (WindowsEqual(selected, profile.name) ? MF_CHECKED : MF_ENABLED),
+            SavedBase + index, label);
+    }
+    ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    add(SaveCurrent, L"save_profile", L"Save profile", exists ? MF_ENABLED : MF_GRAYED);
     add(Create, L"profile_new", L"New profile…", profilesValid ? MF_ENABLED : MF_GRAYED);
     add(Rename, L"profile_rename", L"Rename profile…", exists ? MF_ENABLED : MF_GRAYED);
     add(Copy, L"profile_copy", L"Copy profile…", exists ? MF_ENABLED : MF_GRAYED);
     add(RemoveSaved, L"profile_delete", L"Delete profile…", exists ? MF_ENABLED : MF_GRAYED);
     ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
-    add(Reset, L"profile_defaults", L"Restore defaults");
     add(Overwrite, L"profile_overwrite", L"Allow replacing files with confirmation", confirmOverwrite ? MF_CHECKED : MF_UNCHECKED);
     ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     if (split) add(BatchSeparate, L"batch_split", L"Batch split from folder…", exists ? MF_ENABLED : MF_GRAYED);
@@ -5206,10 +5622,19 @@ void Dialog::EditProfiles()
     }
     if (batchActive) add(BatchClear, L"batch_clear", L"Close batch preview");
     RECT button{};
-    ::GetWindowRect(ControlWindow(ManageProfiles), &button);
+    ::GetWindowRect(ControlWindow(ProfileName), &button);
     const auto choice = ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN,
         button.left, button.bottom, window);
     if (!choice) return;
+    if (choice >= SavedBase) {
+        Text(ProfileName, profiles.at(choice - SavedBase).name);
+        LoadNamedProfile();
+        return;
+    }
+    if (choice == SaveCurrent) {
+        SaveNamedProfile(selected);
+        return;
+    }
     if (choice == BatchClear) {
         ClearBatch();
         return;
@@ -5225,6 +5650,7 @@ void Dialog::EditProfiles()
         defaults.folder = split ? Text(Destination) : Parent(Text(Destination));
         if (!split && defaults.folder.empty()) defaults.folder = mergeFolder;
         ApplyProfile(defaults);
+        Text(ProfileName, L"");
         Text(Status, Tr(L"profile_defaults_restored", L"Default settings restored."));
         return;
     }
@@ -5349,12 +5775,16 @@ void Dialog::OnCommand(WPARAM wParam)
     {
     case AddFiles: AddSources(false); break;
     case AddFolder: ChooseSourceFolder(); break;
-    case QuickFolder:
-        if (quickMode) {
-            quickMode = false;
-            UpdatePreview();
-        } else ChooseSourceFolder(true);
+    case Advanced:
+        advanced = !advanced;
+        Text(Advanced, advanced ? Tr(L"hide_advanced_settings", L"Hide advanced settings") :
+            Tr(L"advanced_settings", L"Advanced settings…"));
+        if (advanced && ready && !split && TabCtrl_GetCurSel(ControlWindow(AdvancedTabs)) == 0) PopulateSections();
+        LayoutControls();
         break;
+    case FixIssues: RepairIssues(); break;
+    case DeduplicateBooks: deduplicateBinaries = ::IsDlgButtonChecked(window, DeduplicateBooks) == BST_CHECKED; break;
+    case ResultActions: ShowResultActions(); break;
     case AddCurrent: AddSources(true); break;
     case ClearBooks:
         sources.clear();
@@ -5462,7 +5892,7 @@ void Dialog::OnCommand(WPARAM wParam)
     case OpenButton: OpenResult(); break;
     case LoadProfile: LoadNamedProfile(); break;
     case SaveProfile: SaveNamedProfile(Text(ProfileName)); break;
-    case ManageProfiles: EditProfiles(); break;
+    case ProfileName: EditProfiles(); break;
     }
 }
 
@@ -5482,8 +5912,8 @@ std::wstring Dialog::Show(HWND owner)
     alignas(DWORD) TemplateData data = {};
     data.dialog.style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MAXIMIZEBOX |
         WS_CLIPCHILDREN | DS_SETFONT | DS_CENTER;
-    data.dialog.cx = 458;
-    data.dialog.cy = (split ? 372 : 352) + kDetailsExtra;
+    data.dialog.cx = kDialogWidth;
+    data.dialog.cy = kDialogHeight;
     const INT_PTR result = ::DialogBoxIndirectParamW(_Module.GetResourceInstance(), &data.dialog,
         owner, &Proc, reinterpret_cast<LPARAM>(this));
     if (result == -1) throw _com_error(HRESULT_FROM_WIN32(::GetLastError()));
@@ -5606,20 +6036,21 @@ bool Dialog::TestBatch(HWND owner, const std::wstring& folder, const std::wstrin
     return passed;
 }
 
-bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const DialogCapture& capture)
+bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const DialogCapture& capture,
+    const std::wstring& splitXml)
 {
     bool passed = false;
     Dialog dialog(splitMode, {}, {}, {});
     dialog.sourceListProbe = [&](Dialog& probe) {
-        if (capture) {
+        if (capture && !splitMode) {
             ::ShowWindow(probe.window, SW_SHOWNORMAL);
-            if (!capture(probe.window, splitMode ? L"split" : L"merge")) {
+            if (!capture(probe.window, L"merge")) {
                 failure = L"capture";
                 return;
             }
         }
         const auto center = probe.baseWindow;
-        const HWND tree = probe.ControlWindow(Sections);
+        const HWND tree = probe.ControlWindow(splitMode ? Sections : Books);
         const HWND close = probe.ControlWindow(IDCANCEL);
         if (!::SendMessageW(probe.window, WM_GETICON, ICON_SMALL, 0) ||
             !::SendMessageW(probe.window, WM_GETICON, ICON_BIG, 0)) {
@@ -5628,7 +6059,7 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
         }
         std::vector<int> tooltipControls{AddCurrent, Sections, Preview, AnalyzeButton};
         if (splitMode) tooltipControls.push_back(SplitModeField);
-        else tooltipControls.insert(tooltipControls.end(), {MergeLayoutField, RenumberNotes, QuickFolder});
+        else tooltipControls.insert(tooltipControls.end(), {MergeLayoutField, RenumberNotes, Advanced, Books});
         for (const int id : tooltipControls) {
             wchar_t text[256]{};
             TOOLINFOW info{};
@@ -5641,13 +6072,20 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
                 return;
             }
         }
+        const auto visible = [&](int id) {
+            return (::GetWindowLongPtrW(probe.ControlWindow(id), GWL_STYLE) & WS_VISIBLE) != 0;
+        };
+        if (visible(AdvancedTabs) || visible(Sections) != splitMode) {
+            failure = L"initial view";
+            return;
+        }
         const auto bounds = [](HWND handle) {
             RECT rect{};
             ::GetWindowRect(handle, &rect);
             return rect;
         };
         const auto verifyGeometry = [&](UINT testDpi, LPCWSTR scenario) {
-            std::vector<std::pair<HWND, RECT>> visible;
+            std::vector<std::pair<HWND, RECT>> rectangles;
             RECT client{};
             ::GetClientRect(probe.window, &client);
             const auto context = L" at " + std::to_wstring(testDpi) + L" DPI (" + scenario + L")";
@@ -5669,7 +6107,7 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
                     failure += L" Control outside the client area: " + describe(control, rect) + context;
                     return false;
                 }
-                for (const auto& other : visible) {
+                for (const auto& other : rectangles) {
                     RECT intersection{};
                     if (::IntersectRect(&intersection, &rect, &other.second)) {
                         failure += L" Controls intersect: " + describe(other.first, other.second) +
@@ -5677,26 +6115,17 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
                         return false;
                     }
                 }
-                visible.emplace_back(control, rect);
+                rectangles.emplace_back(control, rect);
             }
             return true;
         };
-        const std::vector<int> tabOrder = splitMode
-            ? std::vector<int>{Books, AddFiles, AddCurrent, Template, Details, Sections, Preview, SplitModeField,
-                SplitDepthField, ToggleOutline, SplitSizeField, SplitContextField, SplitLinks, CheckParts, Destination,
-                Browse, ProfileName, LoadProfile, SaveProfile, ManageProfiles, SplitTitlePattern, SplitCoverField,
-                AnalyzeButton, RunButton, ReportButton, OpenButton, IDCANCEL}
-            : std::vector<int>{Books, AddFiles, AddFolder, AddCurrent, Remove, ClearBooks, Recursive, Up, Down,
-                UseMetadata, SortField, SortBooks, Details, MergeLinks, RenumberNotes, QuickFolder, Sections, Preview, ToggleOutline, OutlineUp, OutlineDown,
-                RenameWrapper, MergeLayoutField, ResultTitle, EditMetadata, Destination, Browse, ProfileName,
-                LoadProfile, SaveProfile, ManageProfiles, AnalyzeButton, RunButton, ReportButton, OpenButton, IDCANCEL};
         const auto verifyTabs = [&](bool canRun) {
             std::vector<HWND> expected;
             const HWND run = probe.ControlWindow(RunButton);
-            for (const int id : tabOrder) {
+            for (const int id : probe.visualOrder) {
                 const auto control = probe.ControlWindow(id);
                 const auto style = ::GetWindowLongPtrW(control, GWL_STYLE);
-                if ((style & WS_VISIBLE) && ::IsWindowEnabled(control)) expected.push_back(control);
+                if ((style & WS_VISIBLE) && (style & WS_TABSTOP) && ::IsWindowEnabled(control)) expected.push_back(control);
             }
             if (expected.empty() || expected.back() != close ||
                 (std::find(expected.begin(), expected.end(), run) != expected.end()) != canRun) return false;
@@ -5718,12 +6147,9 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
             for (int index = 1; index <= 128; ++index)
                 probe.sources.push_back({L"Book " + std::to_wstring(index) + L".fb2", {}});
             probe.PopulateBooks(127);
-            if (probe.SelectedBook() != 127 || ::SendDlgItemMessageW(probe.window, Books, LB_GETCOUNT, 0, 0) != 128)
+            if (probe.SelectedBook() != 127 || ListView_GetItemCount(probe.ControlWindow(Books)) != 128)
                 return;
         }
-        probe.batchActive = true;
-        probe.batchReady = true;
-        probe.UpdateButtons();
         struct DisplayCase { UINT dpi; int workWidth; int workHeight; };
         constexpr DisplayCase displays[] = {{96, 1280, 760}, {144, 1920, 1040}, {192, 2560, 1400}};
         for (const auto& display : displays) {
@@ -5743,7 +6169,7 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
             const auto outline = bounds(tree);
             if (outline.bottom <= outline.top || footer.top <= outline.bottom ||
                 footer.right >= frame.right || footer.bottom >= frame.bottom ||
-                !verifyTabs(true)) {
+                !verifyTabs(false)) {
                 failure = L"tree, footer or Tab at " + std::to_wstring(testDpi) + L" DPI";
                 return;
             }
@@ -5785,16 +6211,28 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSENDCHANGING);
             const auto expanded = bounds(tree);
             if (!resized || expanded.right - expanded.left <= outline.right - outline.left ||
-                expanded.bottom - expanded.top <= outline.bottom - outline.top || !verifyTabs(true)) {
+                expanded.bottom - expanded.top <= outline.bottom - outline.top || !verifyTabs(false)) {
                 failure += L" resize, tree or Tab after expansion at " + std::to_wstring(testDpi) + L" DPI";
                 return;
             }
             if (!verifyGeometry(testDpi, L"expanded")) return;
+            probe.OnCommand(Advanced);
+            for (int page = 0; page < 3; ++page) {
+                TabCtrl_SetCurSel(probe.ControlWindow(AdvancedTabs), page);
+                probe.LayoutControls();
+                if ((!splitMode && visible(Sections) != (page == 0)) ||
+                    !verifyGeometry(testDpi, L"advanced tab")) return;
+            }
+            TabCtrl_SetCurSel(probe.ControlWindow(AdvancedTabs), 0);
+            probe.OnCommand(Advanced);
             if (splitMode) {
-                ::SendDlgItemMessageW(probe.window, SplitModeField, CB_SETCURSEL,
-                    static_cast<WPARAM>(SplitPickMode::BySize), 0);
-                probe.UpdateButtons();
-                if (!verifyGeometry(testDpi, L"split by size")) return;
+                for (const auto mode : {SplitPickMode::Depth, SplitPickMode::Manual, SplitPickMode::Groups, SplitPickMode::BySize}) {
+                    ::SendDlgItemMessageW(probe.window, SplitModeField, CB_SETCURSEL, static_cast<WPARAM>(mode), 0);
+                    probe.UpdateButtons();
+                    if (visible(SplitDepthField) != (mode == SplitPickMode::Depth) ||
+                        visible(SplitSizeField) != (mode == SplitPickMode::BySize) ||
+                        !verifyGeometry(testDpi, L"split method")) return;
+                }
                 ::SendDlgItemMessageW(probe.window, SplitModeField, CB_SETCURSEL, 0, 0);
                 probe.UpdateButtons();
             }
@@ -5805,6 +6243,26 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
         passed = failure.empty();
     };
     dialog.Show(owner);
+    if (splitMode && capture && !splitXml.empty()) {
+        bool captured = false;
+        Dialog example(true, {{}, splitXml}, {}, {});
+        example.sourceListProbe = [&](Dialog& probe) {
+            const auto deadline = ::GetTickCount64() + 15000;
+            while (probe.job != Job::None && ::GetTickCount64() < deadline) {
+                probe.Poll();
+                ::Sleep(10);
+            }
+            if (!probe.ready) return;
+            ::ShowWindow(probe.window, SW_SHOWNORMAL);
+            captured = capture(probe.window, L"split");
+        };
+        example.Show(owner);
+        if (!captured) {
+            if (!failure.empty()) failure += L" | ";
+            failure += L"split capture";
+        }
+        passed = passed && captured;
+    }
     return passed;
 }
 
@@ -5850,7 +6308,7 @@ bool Dialog::TestMergeLinkReview(HWND owner, const std::wstring& broken, const s
     return passed;
 }
 
-bool Dialog::TestQuickFolder(HWND owner, const std::wstring& root, const std::wstring& valid,
+bool Dialog::TestFolder(HWND owner, const std::wstring& root, const std::wstring& valid,
     const std::wstring& invalid, const std::wstring& brokenLink, const std::wstring& archive,
     const std::wstring& schemaPath, const DialogCapture& capture)
 {
@@ -5888,20 +6346,20 @@ bool Dialog::TestQuickFolder(HWND owner, const std::wstring& root, const std::ws
             return probe.job == Job::None;
         };
         const auto start = [&](const std::wstring& folder) {
-            probe.pendingQuickFolder = folder;
+            probe.pendingFolder = folder;
+            probe.folderReplace = true;
             probe.ScanSourceFolder(folder, false);
             return settle();
         };
-        if (!start(emptyFolder) || probe.quickMode || !probe.sources.empty()) return;
-        if (!start(damagedFolder) || !probe.quickMode || !probe.HaveSourceErrors() ||
+        if (!start(emptyFolder) || probe.advanced || !probe.sources.empty()) return;
+        if (!start(damagedFolder) || probe.advanced || !probe.HaveSourceErrors() ||
             probe.books.size() != 3 || probe.books[1].error.empty() || probe.books[2].error.empty() ||
             ::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
-        if (!start(repairFolder) || !probe.quickMode || !probe.HasPendingMergeLinks() ||
+        if (!start(repairFolder) || probe.advanced || !probe.HasPendingMergeLinks() ||
             ::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
-        probe.OnCommand(QuickFolder);
-        if (probe.quickMode || probe.sources.size() != 2 || probe.sources.back().path != brokenInFolder ||
-            !::IsWindowEnabled(probe.ControlWindow(MergeLinks))) return;
-        if (!start(booksFolder) || !probe.quickMode || probe.sources.size() != 5 ||
+        if (probe.sources.size() != 2 || probe.sources.back().path != brokenInFolder ||
+            !::IsWindowEnabled(probe.ControlWindow(FixIssues))) return;
+        if (!start(booksFolder) || probe.advanced || probe.sources.size() != 5 ||
             probe.sources.front().path != first || probe.sources.back().path != second ||
             probe.sources[1].path != archivePath || probe.sources[2].path != archivePath || probe.sources[3].path != archivePath ||
             probe.books[1].title != L"Archive first" || probe.books[2].title != L"Archive duplicate" ||
@@ -5911,17 +6369,25 @@ bool Dialog::TestQuickFolder(HWND owner, const std::wstring& root, const std::ws
             ::GetFileAttributesW(destination.c_str()) != INVALID_FILE_ATTRIBUTES) return;
         if (capture) {
             ::ShowWindow(probe.window, SW_SHOWNORMAL);
-            if (!capture(probe.window, L"quick-merge")) return;
+            if (!capture(probe.window, L"merge-folder")) return;
         }
-        probe.OnCommand(QuickFolder);
-        if (probe.quickMode || probe.sources.size() != 5 || !::IsWindowEnabled(probe.ControlWindow(EditMetadata))) return;
+        ListView_SetCheckState(probe.ControlWindow(Books), 1, FALSE);
+        if (probe.Draft(1).included) return;
+        probe.OnCommand(Advanced);
+        if (!probe.advanced || probe.Draft(1).included ||
+            !(::GetWindowLongPtrW(probe.ControlWindow(Sections), GWL_STYLE) & WS_VISIBLE)) return;
+        if (capture && !capture(probe.window, L"merge-advanced")) return;
+        probe.OnCommand(Advanced);
+        if (probe.advanced || probe.Draft(1).included || ListView_GetCheckState(probe.ControlWindow(Books), 1)) return;
+        ListView_SetCheckState(probe.ControlWindow(Books), 1, TRUE);
+        if (!probe.Draft(1).included) return;
         if (!start(booksFolder) || !::CopyFileW(invalid.c_str(), destination.c_str(), TRUE)) return;
         bool existingBlocked = false, originalBlocked = false;
         try { CheckOutputTarget(destination, probe.sources, false); } catch (const Error&) { existingBlocked = true; }
         try { CheckOutputTarget(first, probe.sources, true); } catch (const Error&) { originalBlocked = true; }
         if (!existingBlocked || !originalBlocked || !::DeleteFileW(destination.c_str())) return;
         // Cancel before publication. The selected folder and proposed path stay available.
-        probe.pendingQuickFolder = booksFolder;
+        probe.pendingFolder = booksFolder;
         probe.ScanSourceFolder(booksFolder, false);
         probe.cancelled = true;
         if (!settle() || ::GetFileAttributesW(destination.c_str()) != INVALID_FILE_ATTRIBUTES ||
@@ -5936,7 +6402,7 @@ bool Dialog::TestQuickFolder(HWND owner, const std::wstring& root, const std::ws
             SourceGuard({first, {}}).revision == firstRevision && SourceGuard({second, {}}).revision == secondRevision;
     };
     dialog.Show(owner);
-    if (!dialog.probeError.empty()) throw Error{L"Quick merge runtime probe: " + dialog.probeError};
+    if (!dialog.probeError.empty()) throw Error{L"Folder merge runtime probe: " + dialog.probeError};
     return passed;
 }
 
@@ -6001,6 +6467,7 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
         if (!settle() || probe.books.size() != 3 || probe.books.front().title != L"Second" ||
             probe.books[1].title != L"First" || probe.books.back().error.empty() ||
             ::IsWindowEnabled(probe.ControlWindow(RunButton))) return;
+        probe.OnCommand(Advanced);
         const auto tree = probe.ControlWindow(Sections);
         TreeView_SelectItem(tree, probe.outlineBooks[2]);
         probe.OnCommand(ToggleOutline);
@@ -6092,7 +6559,7 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
         if (!showsBibliography(SourceMetadataMode::Detailed, 2, 2)) return;
         probe.OnCommand(ClearBooks);
         passed = probe.sources.empty() && probe.books.empty() &&
-            ::SendDlgItemMessageW(probe.window, Books, LB_GETCOUNT, 0, 0) == 0;
+            ListView_GetItemCount(probe.ControlWindow(Books)) == 0;
     };
     dialog.Show(owner);
     return passed;
@@ -6388,9 +6855,10 @@ std::wstring ShowDialog(HWND owner, bool split, const std::wstring& snapshotXml,
     return dialog.Show(owner);
 }
 
-bool TestDialogLayout(HWND owner, bool split, std::wstring& failure, const DialogCapture& capture)
+bool TestDialogLayout(HWND owner, bool split, std::wstring& failure, const DialogCapture& capture,
+    const std::wstring& splitXml)
 {
-    return Dialog::TestLayout(owner, split, failure, capture);
+    return Dialog::TestLayout(owner, split, failure, capture, splitXml);
 }
 
 bool TestMergeLinkReviewDialog(HWND owner, const std::wstring& broken, const std::wstring& valid,
@@ -6580,11 +7048,11 @@ bool TestSourceListDialog(HWND owner, const std::wstring& folder, const std::wst
     return Dialog::TestSourceList(owner, folder, invalid, capture);
 }
 
-bool TestQuickFolderDialog(HWND owner, const std::wstring& root, const std::wstring& valid,
+bool TestFolderDialog(HWND owner, const std::wstring& root, const std::wstring& valid,
     const std::wstring& invalid, const std::wstring& brokenLink, const std::wstring& archive,
     const std::wstring& schema, const DialogCapture& capture)
 {
-    return Dialog::TestQuickFolder(owner, root, valid, invalid, brokenLink, archive, schema, capture);
+    return Dialog::TestFolder(owner, root, valid, invalid, brokenLink, archive, schema, capture);
 }
 
 bool TestBatchDialog(HWND owner, const std::wstring& folder, const std::wstring& schemaPath,

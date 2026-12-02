@@ -17,11 +17,12 @@ std::wstring ShowDialog(HWND owner, bool split, const std::wstring& snapshotXml,
 bool TestDialogHelpers();
 bool TestBatchDirectoryChanges(const std::wstring& folder, const std::wstring& schemaPath);
 using DialogCapture = std::function<bool(HWND, LPCWSTR)>;
-bool TestDialogLayout(HWND owner, bool split, std::wstring& failure, const DialogCapture& capture = {});
+bool TestDialogLayout(HWND owner, bool split, std::wstring& failure, const DialogCapture& capture = {},
+    const std::wstring& splitXml = {});
 bool TestMergeLinkReviewDialog(HWND owner, const std::wstring& broken, const std::wstring& valid,
     const std::wstring& schema, const DialogCapture& capture = {});
 bool TestSourceListDialog(HWND owner, const std::wstring& folder, const std::wstring& invalid, const DialogCapture& capture = {});
-bool TestQuickFolderDialog(HWND owner, const std::wstring& root, const std::wstring& valid,
+bool TestFolderDialog(HWND owner, const std::wstring& root, const std::wstring& valid,
     const std::wstring& invalid, const std::wstring& brokenLink, const std::wstring& archive,
     const std::wstring& schema, const DialogCapture& capture = {});
 bool TestBatchDialog(HWND owner, const std::wstring& folder, const std::wstring& schemaPath,

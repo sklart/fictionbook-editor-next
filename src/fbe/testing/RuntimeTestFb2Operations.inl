@@ -524,7 +524,7 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             }
             std::wstring mergeFailure, splitFailure;
             const bool mergeFits = TestDialogLayout(m_hWnd, false, mergeFailure, capture);
-            const bool splitFits = TestDialogLayout(m_hWnd, true, splitFailure, capture);
+            const bool splitFits = TestDialogLayout(m_hWnd, true, splitFailure, capture, splitDialogXml);
             if (capture || palette == INTERFACE_PALETTE_CATPPUCCIN_LATTE) {
                 CStringA checkName("merge-link-review-dialog-blocks-and-revalidates-");
                 checkName += CStringA(name);
@@ -538,7 +538,7 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         check("fb2-dialog-light-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_CATPPUCCIN_LATTE, L"light"));
         check("fb2-dialog-dark-resize-dpi-caption-and-tab-order", checkDialogLayout(INTERFACE_PALETTE_GRAPHITE, L"dark"));
         check("quick-folder-natural-order-safety-and-publication",
-            TestQuickFolderDialog(m_hWnd, prefix + L".quick-folder", sourcePath, invalidSource,
+            TestFolderDialog(m_hWnd, prefix + L".quick-folder", sourcePath, invalidSource,
                 prefix + L".broken-link.fb2", zipInputPath, schema, capture));
         PluginOptionsProbe::captures.clear();
         ThemeManager::SetNamedPalette(originalPalette);
