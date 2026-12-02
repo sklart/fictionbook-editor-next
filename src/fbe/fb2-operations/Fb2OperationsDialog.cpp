@@ -1435,10 +1435,19 @@ struct MergeEditorOptions
 class MetadataEditor
 {
     enum : int { Field = 100, Annotation, Value, Hint, ResetField, MainCover, OtherCovers, CoverFile, CoverStatus,
-        StylePolicy, StyleWarning, Introduction, FieldCaption, SourceBooks, SourceSummary };
+        StylePolicy, StyleWarning, FieldCaption, SourceBooks, SourceSummary,
+        MoreFields, TitleLabel, BasicTitle, AuthorsLabel, BasicAuthors, CreatorLabel, BasicCreator, NamesHint };
     HWND window = nullptr;
     HFONT font = nullptr;
+    struct AuthorValue {
+        std::wstring name, xml;
+    };
+    static constexpr MetadataField basicFields[] = {
+        MetadataField::Title, MetadataField::Authors, MetadataField::DocumentAuthors};
+    static constexpr int basicControls[] = {BasicTitle, BasicAuthors, BasicCreator};
+    bool detailed = false;
     size_t selected = 0;
+    std::vector<AuthorValue> authors, creators;
     MetadataValues defaults;
     MergeMetadataOptions options;
     MergeCoverOptions cover;
@@ -1455,7 +1464,6 @@ class MetadataEditor
 
     void Add(LPCWSTR type, const std::wstring& text, DWORD style, int id, RECT rect, DWORD extended = 0)
     {
-        if (id != Introduction) ::OffsetRect(&rect, 0, 32);
         ::MapDialogRect(window, &rect);
         const auto child = ::CreateWindowExW(extended, type, text.c_str(), style | WS_CHILD | WS_VISIBLE,
             rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, window,
@@ -1549,12 +1557,142 @@ class MetadataEditor
         const auto result = ModernFileDialog::Show(window, request);
         if (result.outcome == ModernFileDialog::Outcome::Failed) throw _com_error(result.error);
         if (result.outcome != ModernFileDialog::Outcome::Accepted) return;
-        SaveField();
+        if (detailed) SaveField();
         auto image = std::make_shared<CoverImage>(LoadCoverImage(result.paths.front()));
         cover.mode = CoverMode::External;
         cover.external = std::move(image);
         ::SendDlgItemMessageW(window, MainCover, CB_SETCURSEL, 2, 0);
         ShowField();
+    }
+
+    static std::vector<AuthorValue> ReadAuthors(const std::wstring& value)
+    {
+        if (value.empty()) return {};
+        const auto start = value.find_first_not_of(L" \t\r\n");
+        if (start == std::wstring::npos) return {};
+        // A creator may already have been saved as a plain name by an older profile.
+        if (value[start] != L'<') return {{value, {}}};
+        const auto document = Load({{}, std::wstring(L"<FictionBook xmlns='http://www.gribuser.ru/xml/fictionbook/2.0'")
+            + L" xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:l='http://www.w3.org/1999/xlink'"
+            L" xmlns:link='http://www.w3.org/1999/xlink'>" + value + L"</FictionBook>"});
+        std::vector<AuthorValue> result;
+        for (auto node = document->documentElement->firstChild; node; node = node->nextSibling) {
+            if (node->nodeType != MSXML2::NODE_ELEMENT) continue;
+            const auto part = [&](LPCWSTR name) {
+                const auto child = node->selectSingleNode(name);
+                CString text(child ? static_cast<LPCWSTR>(child->text) : L"");
+                text.Trim();
+                text.Replace(L"\r", L" ");
+                text.Replace(L"\n", L" ");
+                return std::wstring(text.GetString());
+            };
+            auto name = part(L"*[local-name()='nickname']");
+            if (name.empty()) {
+                for (const auto* key : {L"*[local-name()='first-name']", L"*[local-name()='middle-name']",
+                    L"*[local-name()='last-name']"}) {
+                    const auto word = part(key);
+                    if (word.empty()) continue;
+                    if (!name.empty()) name += L' ';
+                    name += word;
+                }
+            }
+            if (name.empty()) name = part(L"*[local-name()='email']");
+            if (name.empty()) name = part(L"*[local-name()='home-page']");
+            result.push_back({std::move(name), static_cast<LPCWSTR>(node->xml)});
+        }
+        return result;
+    }
+
+    static std::wstring WriteAuthors(const std::wstring& value, const std::vector<AuthorValue>& previous)
+    {
+        std::wstring result;
+        std::vector<bool> used(previous.size());
+        for (size_t start = 0; start < value.size();) {
+            const size_t end = value.find(L'\n', start);
+            CString line(value.substr(start, end == std::wstring::npos ? end : end - start).c_str());
+            line.Trim();
+            if (!line.IsEmpty()) {
+                size_t index = 0;
+                for (; index < previous.size(); ++index) {
+                    if (used[index] || previous[index].name != line.GetString()) continue;
+                    used[index] = true;
+                    break;
+                }
+                if (!result.empty()) result += L"\r\n";
+                if (index < previous.size() && !previous[index].xml.empty()) result += previous[index].xml;
+                else {
+                    line.Replace(L"&", L"&amp;");
+                    line.Replace(L"<", L"&lt;");
+                    line.Replace(L">", L"&gt;");
+                    result += L"<author><nickname>" + std::wstring(line.GetString()) + L"</nickname></author>";
+                }
+            }
+            if (end == std::wstring::npos) break;
+            start = end + 1;
+        }
+        return result;
+    }
+
+    void ShowBasicFields()
+    {
+        const auto value = [&](MetadataField field) -> const std::wstring& {
+            const auto index = static_cast<size_t>(field);
+            return options.edits[index] ? *options.edits[index] : defaults[index];
+        };
+        const auto showNames = [&](int control, const std::vector<AuthorValue>& people) {
+            std::wstring names;
+            for (const auto& person : people) {
+                if (!names.empty()) names += L"\r\n";
+                names += person.name;
+            }
+            ::SetDlgItemTextW(window, control, names.c_str());
+        };
+        authors = ReadAuthors(value(MetadataField::Authors));
+        creators = ReadAuthors(value(MetadataField::DocumentAuthors));
+        ::SetDlgItemTextW(window, BasicTitle, value(MetadataField::Title).c_str());
+        showNames(BasicAuthors, authors);
+        showNames(BasicCreator, creators);
+        for (const int id : basicControls) ::SendDlgItemMessageW(window, id, EM_SETMODIFY, FALSE, 0);
+    }
+
+    std::wstring ReadText(int id) const
+    {
+        const auto control = Control(id);
+        const int length = ::GetWindowTextLengthW(control);
+        std::wstring text(static_cast<size_t>(length) + 1, L'\0');
+        text.resize(static_cast<size_t>(::GetWindowTextW(control, text.data(), length + 1)));
+        return text;
+    }
+
+    void SaveBasicFields()
+    {
+        auto updated = options.edits;
+        for (size_t i = 0; i < _countof(basicControls); ++i) {
+            if (!::SendDlgItemMessageW(window, basicControls[i], EM_GETMODIFY, 0, 0)) continue;
+            const auto field = basicFields[i];
+            const auto index = static_cast<size_t>(field);
+            auto text = ReadText(basicControls[i]);
+            if (field == MetadataField::Authors) text = WriteAuthors(text, authors);
+            if (field == MetadataField::DocumentAuthors) text = WriteAuthors(text, creators);
+            CheckMetadataEdit(field, text);
+            if (text == defaults[index]) updated[index].reset();
+            else updated[index] = std::move(text);
+        }
+        options.edits = std::move(updated);
+    }
+
+    void SetDetails(bool show)
+    {
+        for (int id : {Field, Value, Hint, ResetField, FieldCaption})
+            ::ShowWindow(Control(id), show ? SW_SHOW : SW_HIDE);
+        for (int id : {TitleLabel, BasicTitle, AuthorsLabel, BasicAuthors, CreatorLabel, BasicCreator, NamesHint})
+            ::ShowWindow(Control(id), show ? SW_HIDE : SW_SHOW);
+        const auto label = show ? Tr(L"metadata_basic_fields", L"Basic fields") :
+            Tr(L"metadata_more_fields", L"More details…");
+        ::SetDlgItemTextW(window, MoreFields, label.c_str());
+        detailed = show;
+        if (show) ShowField();
+        else ShowBasicFields();
     }
 
     void ShowField()
@@ -1613,10 +1751,7 @@ class MetadataEditor
     void SaveField()
     {
         if (ReadOnly() || !::SendDlgItemMessageW(window, Value, EM_GETMODIFY, 0, 0)) return;
-        const auto control = Control(Value);
-        const int length = ::GetWindowTextLengthW(control);
-        std::wstring value(static_cast<size_t>(length) + 1, L'\0');
-        value.resize(static_cast<size_t>(::GetWindowTextW(control, value.data(), length + 1)));
+        auto value = ReadText(Value);
         CheckMetadataEdit(static_cast<MetadataField>(selected), value);
         if (value == defaults[selected]) options.edits[selected].reset();
         else options.edits[selected] = std::move(value);
@@ -1628,23 +1763,39 @@ class MetadataEditor
         font = UiMetrics::CreateDialogFontForDpi(UiMetrics::DpiForWindow(window));
         ::SetWindowTextW(window, Tr(L"metadata_editor", L"Result metadata").c_str());
         constexpr DWORD choice = WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST;
-        Add(L"STATIC", Tr(L"metadata_intro", L"Set the title, authors, genres, annotation, covers, styles and other metadata for the merged book. Source books are unchanged."),
-            SS_NOPREFIX, Introduction, {8, 8, 347, 34});
-        Add(L"COMBOBOX", L"", choice, Field, {8, 8, 169, 130});
-        Add(L"COMBOBOX", L"", choice, Annotation, {175, 8, 347, 110});
+        Add(L"STATIC", Tr(L"sort_title", L"Book title"), SS_NOPREFIX, TitleLabel, {8, 10, 130, 24});
+        Add(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, BasicTitle, {136, 8, 347, 25}, WS_EX_CLIENTEDGE);
+        Add(L"STATIC", Tr(L"metadata_authors", L"Authors"), SS_NOPREFIX, AuthorsLabel, {8, 34, 130, 48});
+        Add(L"EDIT", L"", WS_TABSTOP | ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL, BasicAuthors,
+            {136, 30, 347, 57}, WS_EX_CLIENTEDGE);
+        Add(L"STATIC", Tr(L"metadata_creator", L"E-book creator"), SS_NOPREFIX, CreatorLabel, {8, 66, 130, 80});
+        Add(L"EDIT", L"", WS_TABSTOP | ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL, BasicCreator,
+            {136, 62, 347, 89}, WS_EX_CLIENTEDGE);
+        Add(L"STATIC", Tr(L"metadata_names_hint", L"Enter one name per line. New or renamed entries are saved as nicknames."),
+            SS_NOPREFIX, NamesHint, {8, 93, 347, 112});
+        Add(L"COMBOBOX", L"", choice, Field, {8, 8, 347, 124});
         AddChoices(Field, {Tr(L"sort_title", L"Book title"), Tr(L"metadata_authors", L"Authors"),
             Tr(L"metadata_genres", L"Genres"), Tr(L"language", L"Language"), Tr(L"metadata_keywords", L"Keywords"),
             Tr(L"metadata_series", L"Series and number"), Tr(L"metadata_annotation", L"Annotation"),
             Tr(L"metadata_cover", L"Cover"), Tr(L"metadata_publication", L"Publication"),
             Tr(L"metadata_creator", L"E-book creator"), Tr(L"metadata_source_urls", L"Source URLs"),
             Tr(L"metadata_source_ocr", L"OCR source"), Tr(L"metadata_program_used", L"Program used")}, selected);
+        Add(L"STATIC", L"", SS_NOPREFIX | SS_ENDELLIPSIS, FieldCaption, {8, 29, 347, 41});
+        Add(L"STATIC", L"", SS_NOPREFIX, Hint, {8, 43, 347, 62});
+        Add(L"EDIT", L"", WS_TABSTOP | WS_HSCROLL | WS_VSCROLL | ES_AUTOHSCROLL | ES_AUTOVSCROLL |
+            ES_MULTILINE | ES_WANTRETURN, Value, {8, 63, 347, 111}, WS_EX_CLIENTEDGE);
+        ::SendDlgItemMessageW(window, Value, EM_LIMITTEXT, 0x7ffffff0, 0);
+        Add(L"BUTTON", Tr(L"metadata_reset_field", L"Reset field"), WS_TABSTOP | BS_PUSHBUTTON, ResetField, {184, 116, 347, 133});
+        Add(L"BUTTON", Tr(L"metadata_more_fields", L"More details…"), WS_TABSTOP | BS_PUSHBUTTON,
+            MoreFields, {8, 116, 177, 133});
+        Add(L"COMBOBOX", L"", choice, Annotation, {8, 139, 347, 235});
         AddChoices(Annotation, {Tr(L"annotation_primary", L"Primary annotation"),
             Tr(L"annotation_combined", L"Combine annotations"), Tr(L"annotation_contents", L"List included works"),
             Tr(L"annotation_empty", L"Empty annotation")}, static_cast<size_t>(options.annotation));
-        Add(L"STATIC", Tr(L"metadata_cover", L"Cover"), SS_NOPREFIX, 0, {8, 28, 169, 39});
-        Add(L"STATIC", Tr(L"other_covers", L"Other covers"), SS_NOPREFIX, 0, {175, 28, 347, 39});
-        Add(L"COMBOBOX", L"", choice, MainCover, {8, 40, 169, 146});
-        Add(L"COMBOBOX", L"", choice, OtherCovers, {175, 40, 347, 128});
+        Add(L"STATIC", Tr(L"metadata_cover", L"Cover"), SS_NOPREFIX, 0, {8, 161, 169, 173});
+        Add(L"STATIC", Tr(L"other_covers", L"Other covers"), SS_NOPREFIX, 0, {175, 161, 347, 173});
+        Add(L"COMBOBOX", L"", choice, MainCover, {8, 174, 169, 269});
+        Add(L"COMBOBOX", L"", choice, OtherCovers, {175, 174, 347, 269});
         RECT coverDropdown{0, 0, 338, 0};
         ::MapDialogRect(window, &coverDropdown);
         ::SendDlgItemMessageW(window, MainCover, CB_SETDROPPEDWIDTH, coverDropdown.right, 0);
@@ -1660,11 +1811,11 @@ class MetadataEditor
         ::SendDlgItemMessageW(window, MainCover, CB_SETCURSEL, coverRow, 0);
         AddChoices(OtherCovers, {Tr(L"covers_insert", L"Insert before each work"), Tr(L"covers_binary", L"Keep as attachments"),
             Tr(L"covers_drop", L"Drop unused cover images")}, static_cast<size_t>(cover.otherCovers));
-        Add(L"STATIC", L"", SS_NOPREFIX | SS_PATHELLIPSIS, CoverStatus, {8, 62, 247, 75});
+        Add(L"STATIC", L"", SS_NOPREFIX | SS_PATHELLIPSIS, CoverStatus, {8, 197, 247, 211});
         Add(L"BUTTON", Tr(L"cover_choose_file", L"Choose image…"), WS_TABSTOP | BS_PUSHBUTTON,
-            CoverFile, {252, 59, 347, 76});
-        Add(L"STATIC", Tr(L"style_policy", L"Styles"), SS_NOPREFIX, 0, {8, 99, 118, 112});
-        Add(L"COMBOBOX", L"", choice, StylePolicy, {124, 96, 347, 190});
+            CoverFile, {252, 194, 347, 212});
+        Add(L"STATIC", Tr(L"style_policy", L"Styles"), SS_NOPREFIX, 0, {8, 221, 118, 235});
+        Add(L"COMBOBOX", L"", choice, StylePolicy, {124, 218, 347, 308});
         AddChoices(StylePolicy, {Tr(L"style_policy_stop", L"Stop on conflict"), Tr(L"style_policy_primary", L"Use primary book styles"),
             Tr(L"style_policy_compatible", L"Keep compatible styles")}, 0);
         for (const auto& entry : styleBooks)
@@ -1675,23 +1826,17 @@ class MetadataEditor
         const size_t styleRow = StyleRow();
         if (styles.policy == StylesheetPolicy::OtherBook && styleRow == 0) styles.policy = StylesheetPolicy::StopOnConflict;
         ::SendDlgItemMessageW(window, StylePolicy, CB_SETCURSEL, styleRow, 0);
-        Add(L"STATIC", L"", SS_NOPREFIX, StyleWarning, {8, 117, 347, 133});
-        Add(L"STATIC", Tr(L"metadata_source_books", L"Source book information"), SS_NOPREFIX, 0, {8, 136, 145, 153});
-        Add(L"COMBOBOX", L"", choice, SourceBooks, {150, 135, 347, 204});
+        Add(L"STATIC", L"", SS_NOPREFIX, StyleWarning, {8, 238, 347, 256});
+        Add(L"STATIC", Tr(L"metadata_source_books", L"Source book information"), SS_NOPREFIX, 0, {8, 258, 145, 276});
+        Add(L"COMBOBOX", L"", choice, SourceBooks, {150, 257, 347, 326});
         AddChoices(SourceBooks, {SourceMetadataModeText(SourceMetadataMode::None),
             SourceMetadataModeText(SourceMetadataMode::Brief), SourceMetadataModeText(SourceMetadataMode::Detailed)},
             static_cast<size_t>(options.sourceBooks));
         Add(L"EDIT", L"", ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL, SourceSummary,
-            {8, 155, 347, 183}, WS_EX_CLIENTEDGE);
-        Add(L"STATIC", L"", SS_NOPREFIX | SS_ENDELLIPSIS, FieldCaption, {8, 185, 347, 198});
-        Add(L"STATIC", L"", SS_NOPREFIX, Hint, {8, 199, 347, 218});
-        Add(L"EDIT", L"", WS_TABSTOP | WS_HSCROLL | WS_VSCROLL | ES_AUTOHSCROLL | ES_AUTOVSCROLL |
-            ES_MULTILINE | ES_WANTRETURN, Value, {8, 220, 347, 276}, WS_EX_CLIENTEDGE);
-        ::SendDlgItemMessageW(window, Value, EM_LIMITTEXT, 0x7ffffff0, 0);
-        Add(L"BUTTON", Tr(L"metadata_reset_field", L"Reset field"), WS_TABSTOP | BS_PUSHBUTTON, ResetField, {8, 282, 106, 298});
+            {8, 278, 347, 306}, WS_EX_CLIENTEDGE);
         Add(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.messagebox.ok", L"OK").GetString(),
-            WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, {211, 282, 277, 298});
-        Add(L"BUTTON", Tr(L"cancel", L"Cancel"), WS_TABSTOP | BS_PUSHBUTTON, IDCANCEL, {281, 282, 347, 298});
+            WS_TABSTOP | BS_DEFPUSHBUTTON, IDOK, {211, 311, 277, 328});
+        Add(L"BUTTON", Tr(L"cancel", L"Cancel"), WS_TABSTOP | BS_PUSHBUTTON, IDCANCEL, {281, 311, 347, 328});
         std::wstring warning;
         try { defaults = preview(options.annotation); }
         catch (const Error& error)
@@ -1704,7 +1849,8 @@ class MetadataEditor
         }
         ShowSourceSummary(options.sourceBooks);
         ShowField();
-        if (!warning.empty()) ::SetDlgItemTextW(window, Hint, warning.c_str());
+        SetDetails(false);
+        if (!warning.empty()) ::SetDlgItemTextW(window, StyleWarning, warning.c_str());
         ThemeManager::ApplyToWindow(window);
         CreateTooltips();
         if (testProbe) testProbe(*this);
@@ -1718,8 +1864,15 @@ class MetadataEditor
         {
             if (cover.mode == CoverMode::External && !cover.external)
                 throw Error{Tr(L"engine_cover_external_missing", L"Choose an external cover image.")};
-            SaveField();
+            if (detailed) SaveField();
+            else SaveBasicFields();
             ::EndDialog(window, IDOK);
+            return;
+        }
+        if (id == MoreFields) {
+            if (detailed) SaveField();
+            else SaveBasicFields();
+            SetDetails(!detailed);
             return;
         }
         if (id == CoverFile) { ChooseCover(); return; }
@@ -1731,7 +1884,7 @@ class MetadataEditor
         if (value < 0) return;
         try
         {
-            SaveField();
+            if (detailed) SaveField();
             if (id == Field) selected = static_cast<size_t>(value);
             else if (id == SourceBooks) {
                 const auto mode = static_cast<SourceMetadataMode>(value);
@@ -1839,11 +1992,19 @@ public:
 
     static bool Test(HWND owner, const std::vector<const BookInfo*>& included, const DialogCapture& capture)
     {
-        MetadataEditor editor({}, {{1, L"Other book"}}, {{1, L"Other book"}}, [&](AnnotationMode mode) {
+        const auto authorsField = static_cast<size_t>(MetadataField::Authors);
+        const auto creatorField = static_cast<size_t>(MetadataField::DocumentAuthors);
+        const auto titleField = static_cast<size_t>(MetadataField::Title);
+        MergeEditorOptions initial;
+        initial.metadata.edits[authorsField] = L"<author><first-name>Example</first-name><last-name>Writer</last-name>"
+            L"<email>writer@example.com</email><!-- retained --></author>";
+        initial.metadata.edits[creatorField] = L"Legacy creator";
+        MetadataEditor editor(std::move(initial), {{1, L"Other book"}}, {{1, L"Other book"}}, [&](AnnotationMode mode) {
             return PreviewMergeMetadata(included, 0, mode);
         }, [&](SourceMetadataMode mode) {
             return PreviewSourceMetadata(included, mode);
         });
+        bool basicsVisible = false, authorsRetained = false, xmlVisible = false, switchedBack = false;
         bool readOnly = false, styleWarningShown = false, captured = !capture;
         editor.testProbe = [&](MetadataEditor& probe) {
             ::SendDlgItemMessageW(probe.window, SourceBooks, CB_SETCURSEL, static_cast<WPARAM>(SourceMetadataMode::Detailed), 0);
@@ -1852,8 +2013,31 @@ public:
                 ::ShowWindow(probe.window, SW_SHOWNORMAL);
                 captured = capture(probe.window, L"metadata");
             }
-            ::SetDlgItemTextW(probe.window, Value, L"Dialog result");
-            ::SendDlgItemMessageW(probe.window, Value, EM_SETMODIFY, TRUE, 0);
+            const auto visible = [&](int id) { return (::GetWindowLongPtrW(probe.Control(id), GWL_STYLE) & WS_VISIBLE) != 0; };
+            basicsVisible = visible(BasicTitle) && visible(BasicAuthors) && visible(BasicCreator) && !visible(Value) &&
+                probe.ReadText(BasicAuthors) == L"Example Writer" && probe.ReadText(BasicCreator) == L"Legacy creator";
+            const auto enter = [&](int id, LPCWSTR value) {
+                ::SetDlgItemTextW(probe.window, id, value);
+                ::SendDlgItemMessageW(probe.window, id, EM_SETMODIFY, TRUE, 0);
+            };
+            enter(BasicTitle, L"Dialog result");
+            enter(BasicAuthors, L"Example Writer\r\nAdded <&> Author");
+            probe.Command(MoreFields);
+            xmlVisible = !visible(BasicTitle) && visible(Field) && visible(Value);
+            ::SendDlgItemMessageW(probe.window, Field, CB_SETCURSEL, authorsField, 0);
+            probe.Command(MAKEWPARAM(Field, CBN_SELCHANGE));
+            const auto xml = probe.ReadText(Value);
+            authorsRetained = xml.find(L"<first-name>Example</first-name>") != std::wstring::npos &&
+                xml.find(L"writer@example.com") != std::wstring::npos && xml.find(L"<!-- retained -->") != std::wstring::npos &&
+                xml.find(L"Added &lt;&amp;&gt; Author") != std::wstring::npos;
+            ::SendDlgItemMessageW(probe.window, Field, CB_SETCURSEL, creatorField, 0);
+            probe.Command(MAKEWPARAM(Field, CBN_SELCHANGE));
+            enter(Value, L"<author><nickname>New creator</nickname></author>");
+            probe.Command(MoreFields);
+            switchedBack = visible(BasicCreator) && !visible(Value) && probe.ReadText(BasicCreator) == L"New creator" &&
+                probe.ReadText(BasicTitle) == L"Dialog result";
+            probe.Command(MoreFields);
+            if (capture) captured = capture(probe.window, L"metadata-xml") && captured;
             ::SendDlgItemMessageW(probe.window, Field, CB_SETCURSEL, static_cast<WPARAM>(MetadataField::Annotation), 0);
             probe.Command(MAKEWPARAM(Field, CBN_SELCHANGE));
             ::SendDlgItemMessageW(probe.window, Annotation, CB_SETCURSEL, static_cast<WPARAM>(AnnotationMode::Contents), 0);
@@ -1870,11 +2054,13 @@ public:
             probe.Command(IDOK);
         };
         MergeEditorOptions saved;
-        return editor.Show(owner, saved) && captured && !saved.deduplicate && styleWarningShown &&
+        return editor.Show(owner, saved) && captured && basicsVisible && authorsRetained && xmlVisible && switchedBack &&
+            !saved.deduplicate && styleWarningShown &&
             saved.styles.policy == StylesheetPolicy::OtherBook && saved.styles.source == 1 &&
             readOnly && saved.metadata.annotation == AnnotationMode::Contents && saved.metadata.sourceBooks == SourceMetadataMode::Detailed &&
             saved.cover.mode == CoverMode::OtherBook && saved.cover.source == 1 && saved.cover.otherCovers == OtherCoverMode::KeepBinary &&
-            saved.metadata.edits[static_cast<size_t>(MetadataField::Title)] == L"Dialog result";
+            saved.metadata.edits[titleField] == L"Dialog result" &&
+            saved.metadata.edits[creatorField] == L"<author><nickname>New creator</nickname></author>";
     }
 };
 
@@ -1957,6 +2143,13 @@ class Dialog
     SplitPatternHistory recentPatterns, enteredPatterns;
     std::array<bool, 2> editedPatterns{};
     Summary summary;
+    struct BibliographyPreview {
+        std::vector<std::pair<std::wstring, bool>> sources;
+        SourceMetadataMode mode;
+        SourceMetadataSummary summary;
+    };
+    std::optional<BibliographyPreview> bibliographyPreview;
+    bool destinationNeedsReview = false;
     struct PositionedControl { HWND handle; };
     std::vector<PositionedControl> widgets;
     RECT baseClient{}, baseWindow{};
@@ -2110,7 +2303,7 @@ class Dialog
     void EditOutline(int command);
     bool SetMergeGroup(OutlineRef ref, const std::wstring& input);
     bool CanMerge() const;
-    bool HasPendingMergeLinks(size_t book) const;
+    bool HasPendingMergeLinks(size_t book, bool includedOnly = true) const;
     bool HasPendingMergeLinks() const;
     void StartMergeLinkReview(std::optional<std::pair<size_t, MergeLinkRepair>> repair = {});
     void ShowMergeLinkReview();
@@ -2142,6 +2335,7 @@ class Dialog
     void MoveBookTo(size_t from, size_t to);
     void SortSourceBooks();
     bool HaveSourceErrors() const;
+    bool HaveSplitPartErrors() const;
     void ChooseDestination();
     void StartAnalysis();
     void CheckSplitParts();
@@ -2611,9 +2805,8 @@ void Dialog::LayoutControls()
     const int panelY = 250 + mainExtra;
     const int page = TabCtrl_GetCurSel(ControlWindow(AdvancedTabs));
     const bool showReport = !published.empty() || !report.empty();
-    const bool review = ready && (HaveSourceErrors() ||
-        (!split && HasPendingMergeLinks()) ||
-        (split && std::any_of(checkedParts.begin(), checkedParts.end(), [](const auto& part) { return !part.error.empty(); })));
+    const bool review = !running && !batchActive && (destinationNeedsReview ||
+        (ready && (HaveSourceErrors() || (split ? HaveSplitPartErrors() : HasPendingMergeLinks()))));
 
     if (!split) {
         place(AddFiles, 8, 8, 120);
@@ -2654,7 +2847,7 @@ void Dialog::LayoutControls()
     place(Destination, 146, destinationY, 213, 17);
     place(Browse, 365, destinationY, 85);
     place(Status, 8, statusY, review || showReport ? 289 : 442, 19);
-    if (review && !running && !batchActive) place(FixIssues, 302, statusY, 148);
+    if (review) place(FixIssues, 302, statusY, 148);
     if (running) place(Progress, 8, statusY + 19, 442, 5);
     place(Advanced, 8, toggleY, 200);
     if (showReport && !running) place(ResultActions, 302, review ? statusY + 22 : statusY, 148);
@@ -2765,7 +2958,7 @@ void Dialog::PopulateBooks(int selection)
         std::wstring title = book && !book->title.empty() ? book->title : label;
         std::wstring check;
         if (book) {
-            if (!book->error.empty() || (!split && HasPendingMergeLinks(i))) check = Tr(L"error", L"Error");
+            if (!book->error.empty() || (!split && HasPendingMergeLinks(i, false))) check = Tr(L"error", L"Error");
             else if (!book->warnings.empty()) check = Tr(L"warning", L"Warning");
             else check = Tr(L"check_ok", L"OK");
         }
@@ -2810,8 +3003,17 @@ void Dialog::BooksNotify(const NMHDR& notification)
     if ((change.uNewState ^ change.uOldState) & LVIS_STATEIMAGEMASK) {
         Draft(index).included = (change.uNewState & LVIS_STATEIMAGEMASK) == INDEXTOSTATEIMAGEMASK(2);
         if (ready) {
+            const auto previousMetadata = metadata;
             SelectMetadata();
-            PopulateBooks(change.iItem);
+            if (metadata != previousMetadata) {
+                for (const size_t row : {previousMetadata, metadata}) {
+                    if (row >= books.size()) continue;
+                    auto title = books[row].title.empty() ? SourceName(sources[row]) : books[row].title;
+                    if (row == metadata) title.insert(0, L"* ");
+                    ListView_SetItemText(notification.hwndFrom, static_cast<int>(row), 0, title.data());
+                }
+            }
+            UpdateDetails();
             if (advanced && TabCtrl_GetCurSel(ControlWindow(AdvancedTabs)) == 0)
                 PopulateOutline({index, NoSection});
         }
@@ -2905,8 +3107,12 @@ void Dialog::UpdateOverview()
         ++checked;
         warnings += books[i].warnings.size();
     }
-    if (split && std::any_of(checkedParts.begin(), checkedParts.end(), [](const auto& part) { return !part.error.empty(); })) {
+    if (split && HaveSplitPartErrors()) {
         Text(Status, Tr(L"parts_need_review", L"Some parts need attention."));
+        return;
+    }
+    if (!split && checked < 2) {
+        Text(Status, Tr(L"engine_merge_selection", L"Select at least two books and the main metadata source."));
         return;
     }
     CString label;
@@ -2917,6 +3123,10 @@ void Dialog::UpdateOverview()
 
 void Dialog::RepairIssues()
 {
+    if (destinationNeedsReview) {
+        ChooseDestination();
+        return;
+    }
     if (!split && HasPendingMergeLinks()) {
         StartMergeLinkReview();
         return;
@@ -3647,12 +3857,12 @@ bool Dialog::CanMerge() const
     return included >= 2 && metadata < books.size() && Draft(metadata).included;
 }
 
-bool Dialog::HasPendingMergeLinks(size_t index) const
+bool Dialog::HasPendingMergeLinks(size_t index, bool includedOnly) const
 {
     const auto& book = books[index];
     if (!book.error.empty()) return false;
     const auto& draft = Draft(index);
-    if (!draft.included) return false;
+    if (includedOnly && !draft.included) return false;
     const auto retained = [&](size_t section) {
         for (; section != NoSection; section = book.outline[section].parent)
             if (!draft.selected[section]) return false;
@@ -4003,13 +4213,14 @@ void Dialog::UpdateButtons()
     Enable(Browse, idle);
     Enable(ProfileName, available);
     Enable(AnalyzeButton, idle && !sources.empty());
-    const bool mergeLinksPending = !split && ready && HasPendingMergeLinks();
-    const bool haveSplitParts = split && !BuildSplitSelections().empty();
-    const bool canExport = split ? haveSplitParts && adjustedLinks.excluded.empty() :
-        CanMerge() && !mergeLinksPending;
+    const bool mergeLinksPending = idle && !split && ready && HasPendingMergeLinks();
+    const bool haveSplitParts = idle && split && !BuildSplitSelections().empty();
+    const bool canCheckSplit = haveSplitParts && adjustedLinks.excluded.empty();
+    const bool canExport = idle && (split ? canCheckSplit && !HaveSplitPartErrors() :
+        CanMerge() && !mergeLinksPending);
     const bool bySize = split && splitMode == SplitPickMode::BySize;
     if (split) Text(CheckParts, bySize ? Tr(L"split_calculate", L"Calculate parts") : Tr(L"split_check_parts", L"Check parts"));
-    Enable(CheckParts, split && idle && (bySize ? ready && !HaveSourceErrors() && SplitTargetBytes() != 0 : canExport));
+    Enable(CheckParts, split && idle && (bySize ? ready && !HaveSourceErrors() && SplitTargetBytes() != 0 : canCheckSplit));
     Enable(SplitLinks, idle && haveSplitParts);
     Enable(MergeLinks, idle && mergeLinksPending);
     Text(RunButton, batchActive ? Tr(L"batch_run", L"Run batch") :
@@ -4087,10 +4298,19 @@ void Dialog::UpdatePreview()
     }
     std::wstring preview;
     if (!split && ready) {
+        std::vector<std::pair<std::wstring, bool>> selection;
         std::vector<const BookInfo*> included;
-        for (size_t index = 0; index < books.size(); ++index)
-            if (books[index].error.empty() && Draft(index).included) included.push_back(&books[index]);
-        const auto bibliography = PreviewSourceMetadata(included, metadataOptions.sourceBooks);
+        for (size_t index = 0; index < books.size(); ++index) {
+            if (!books[index].error.empty()) continue;
+            auto key = DraftKey(index);
+            if (!drafts.at(key).included) continue;
+            selection.push_back(std::move(key));
+            included.push_back(&books[index]);
+        }
+        const auto mode = metadataOptions.sourceBooks;
+        if (!bibliographyPreview || bibliographyPreview->mode != mode || bibliographyPreview->sources != selection)
+            bibliographyPreview = BibliographyPreview{std::move(selection), mode, PreviewSourceMetadata(included, mode)};
+        const auto& bibliography = bibliographyPreview->summary;
         preview += SourceMetadataText(bibliography) + L"\r\n";
         for (const auto& warning : bibliography.warnings)
             preview += Tr(L"warning", L"Warning") + L" — " + warning + L"\r\n";
@@ -4161,6 +4381,8 @@ void Dialog::UpdatePreview()
 void Dialog::ResetAnalysis(int selection)
 {
     ready = false;
+    destinationNeedsReview = false;
+    bibliographyPreview.reset();
     books.clear();
     revisions.clear();
     report.clear();
@@ -4361,6 +4583,11 @@ bool Dialog::HaveSourceErrors() const
     return false;
 }
 
+bool Dialog::HaveSplitPartErrors() const
+{
+    return std::any_of(checkedParts.begin(), checkedParts.end(), [](const auto& part) { return !part.error.empty(); });
+}
+
 void Dialog::SortSourceBooks()
 {
     if (sources.size() < 2) return;
@@ -4482,6 +4709,7 @@ void Dialog::StartJob(Job type, std::function<void(const Cancel&)> task)
     step = 0;
     completedSteps = 0;
     summary = {};
+    destinationNeedsReview = false;
     analyzed.clear();
     analyzedRevisions.clear();
     job = type;
@@ -4528,6 +4756,7 @@ void Dialog::StartJob(Job type, std::function<void(const Cancel&)> task)
 void Dialog::StartAnalysis()
 {
     if (sources.empty()) return;
+    bibliographyPreview.reset();
     progressNames.clear();
     for (const auto& source : sources) progressNames.push_back(SourceName(source));
     phase = Phase::Analyze;
@@ -4676,6 +4905,7 @@ void Dialog::CalculateSplitSize()
     const auto targetBytes = SplitTargetBytes();
     if (!ready || !targetBytes || HaveSourceErrors()) return;
     sizedSplitParts.clear();
+    checkedParts.clear();
     ForgetLinkReview();
     progressNames = {SourceName(sources.front())};
     UpdatePreview();
@@ -4848,7 +5078,7 @@ void Dialog::StartExport()
         return;
     }
     if (ApplyPendingProfileLinks()) return;
-    if (split && !adjustedLinks.excluded.empty()) return;
+    if (split && (!adjustedLinks.excluded.empty() || HaveSplitPartErrors())) return;
     if (!split && !CanMerge()) return;
     if (!split && HasPendingMergeLinks()) {
         Text(Status, Tr(L"merge_links_blocked", L"Fix the unresolved links or change the selection before creating the merged book. Open Check links to review them."));
@@ -5266,7 +5496,9 @@ void Dialog::Poll()
     {
         report = MakeReport();
         published = std::move(summary.files);
-
+        const auto failedPhase = phase.load();
+        destinationNeedsReview = !success && !cancelled && (finished == Job::PrepareExport ||
+            (finished == Job::Export && (failedPhase == Phase::Write || failedPhase == Phase::Publish)));
     }
     const std::wstring status = cancelled ? Tr(L"cancelled", L"Operation cancelled.") :
         !success ? (summary.error.empty() ? Tr(L"failed", L"The operation could not be completed.") : summary.error) :
@@ -5277,7 +5509,11 @@ void Dialog::Poll()
             Tr(L"analysis_done", L"Analysis complete.")) : split ?
                 Tr(L"split_success", L"Books created") + L": " + std::to_wstring(published.size()) :
                 Tr(L"merge_success", L"The collection was created.");
-    Text(Status, status);
+    if (destinationNeedsReview) {
+        CString message(status.c_str());
+        message.Replace(L"\r\n", L" — ");
+        Text(Status, message.GetString());
+    } else Text(Status, status);
     if (success || finished == Job::Export) ::SendDlgItemMessageW(window, Progress, PBM_SETPOS,
         finished == Job::Export ? completedSteps.load() : progressNames.size(), 0);
     UpdatePreview();
@@ -5856,7 +6092,14 @@ void Dialog::OnCommand(WPARAM wParam)
         }
         break;
     case ResultTitle: case Destination:
-        if (notification == EN_CHANGE) UpdatePreview();
+        if (notification == EN_CHANGE) {
+            if (id == Destination && destinationNeedsReview) {
+                destinationNeedsReview = false;
+                summary.error.clear();
+                report.clear();
+            }
+            UpdatePreview();
+        }
         break;
     case Template: case SplitTitlePattern:
         if (notification == CBN_EDITCHANGE) editedPatterns[id == Template ? 0 : 1] = true;
@@ -5879,6 +6122,7 @@ void Dialog::OnCommand(WPARAM wParam)
         if (notification == EN_CHANGE && ready)
         {
             sizedSplitParts.clear();
+            checkedParts.clear();
             ForgetLinkReview();
             UpdatePreview();
         }
@@ -6150,6 +6394,38 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
             if (probe.SelectedBook() != 127 || ListView_GetItemCount(probe.ControlWindow(Books)) != 128)
                 return;
         }
+        const auto verifyText = [&](UINT testDpi, LPCWSTR scenario) {
+            for (const auto& control : probe.widgets) {
+                const auto style = ::GetWindowLongPtrW(control.handle, GWL_STYLE);
+                if (!(style & WS_VISIBLE)) continue;
+                wchar_t className[16]{}, title[256]{};
+                ::GetClassNameW(control.handle, className, _countof(className));
+                const bool button = WindowsEqual(className, L"Button");
+                if (!button && !WindowsEqual(className, L"Static")) continue;
+                if (!::GetWindowTextW(control.handle, title, _countof(title))) continue;
+                RECT textRect{}, area{};
+                ::GetClientRect(control.handle, &area);
+                const auto dc = ::GetDC(control.handle);
+                if (!dc) {
+                    failure = L"GetDC at " + std::to_wstring(testDpi) + L" DPI: " + title;
+                    return false;
+                }
+                const auto type = style & BS_TYPEMASK;
+                const int reservedWidth = button && type == BS_AUTOCHECKBOX ? ::MulDiv(17, testDpi, 96) : 0;
+                const bool multiline = button && (style & BS_MULTILINE);
+                if (multiline) textRect.right = area.right - reservedWidth;
+                const auto previous = ::SelectObject(dc, probe.font);
+                ::DrawTextW(dc, title, -1, &textRect, DT_CALCRECT | (multiline ? DT_WORDBREAK : DT_SINGLELINE) |
+                    (button ? 0 : DT_NOPREFIX));
+                if (previous) ::SelectObject(dc, previous);
+                ::ReleaseDC(control.handle, dc);
+                if (textRect.right > area.right - reservedWidth || textRect.bottom > area.bottom) {
+                    if (!failure.empty()) failure += L" | ";
+                    failure += std::wstring(title) + L" at " + std::to_wstring(testDpi) + L" DPI (" + scenario + L")";
+                }
+            }
+            return true;
+        };
         struct DisplayCase { UINT dpi; int workWidth; int workHeight; };
         constexpr DisplayCase displays[] = {{96, 1280, 760}, {144, 1920, 1040}, {192, 2560, 1400}};
         for (const auto& display : displays) {
@@ -6173,36 +6449,26 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
                 failure = L"tree, footer or Tab at " + std::to_wstring(testDpi) + L" DPI";
                 return;
             }
-            for (const auto& control : probe.widgets) {
-                const auto style = ::GetWindowLongPtrW(control.handle, GWL_STYLE);
-                if (!(style & WS_VISIBLE)) continue;
-                wchar_t className[16]{}, title[256]{};
-                ::GetClassNameW(control.handle, className, _countof(className));
-                const bool button = WindowsEqual(className, L"Button");
-                if (!button && !WindowsEqual(className, L"Static")) continue;
-                if (!::GetWindowTextW(control.handle, title, _countof(title))) continue;
-                RECT textRect{}, area{};
-                ::GetClientRect(control.handle, &area);
-                const auto dc = ::GetDC(control.handle);
-                if (!dc) {
-                    failure = L"GetDC at " + std::to_wstring(testDpi) + L" DPI: " + title;
+            if (!verifyText(testDpi, L"main view")) return;
+            probe.OnCommand(Advanced);
+            for (int page = 0; page < 3; ++page) {
+                TabCtrl_SetCurSel(probe.ControlWindow(AdvancedTabs), page);
+                probe.LayoutControls();
+                if ((!splitMode && visible(Sections) != (page == 0)) ||
+                    !verifyGeometry(testDpi, L"advanced tab") || !verifyText(testDpi, L"advanced tab")) return;
+            }
+            const auto tabs = probe.ControlWindow(AdvancedTabs);
+            RECT tabArea{};
+            ::GetClientRect(tabs, &tabArea);
+            for (int page = 0; page < TabCtrl_GetItemCount(tabs); ++page) {
+                RECT item{};
+                if (!TabCtrl_GetItemRect(tabs, page, &item) || item.left < 0 || item.right > tabArea.right) {
+                    failure += L"Tab title exceeds the available width at " + std::to_wstring(testDpi) + L" DPI";
                     return;
                 }
-                const auto type = style & BS_TYPEMASK;
-                const int reservedWidth = button && type == BS_AUTOCHECKBOX ? ::MulDiv(17, testDpi, 96) : 0;
-                const bool multiline = button && (style & BS_MULTILINE);
-                if (multiline) textRect.right = area.right - reservedWidth;
-                const auto previous = ::SelectObject(dc, probe.font);
-                ::DrawTextW(dc, title, -1, &textRect, DT_CALCRECT | (multiline ? DT_WORDBREAK : DT_SINGLELINE) |
-                    (button ? 0 : DT_NOPREFIX));
-                if (previous) ::SelectObject(dc, previous);
-                ::ReleaseDC(control.handle, dc);
-                if (textRect.right > area.right - reservedWidth || textRect.bottom > area.bottom) {
-                    if (!failure.empty()) failure += L" | ";
-                    failure += std::wstring(title) + L" at " + std::to_wstring(testDpi) + L" DPI";
-                }
             }
-
+            TabCtrl_SetCurSel(probe.ControlWindow(AdvancedTabs), 0);
+            probe.OnCommand(Advanced);
             const auto beforeResize = bounds(probe.window);
             // The test supplies its own display sizes. The CI desktop must not
             // clamp the artificial resize to the runner's actual dimensions.
@@ -6216,22 +6482,13 @@ bool Dialog::TestLayout(HWND owner, bool splitMode, std::wstring& failure, const
                 return;
             }
             if (!verifyGeometry(testDpi, L"expanded")) return;
-            probe.OnCommand(Advanced);
-            for (int page = 0; page < 3; ++page) {
-                TabCtrl_SetCurSel(probe.ControlWindow(AdvancedTabs), page);
-                probe.LayoutControls();
-                if ((!splitMode && visible(Sections) != (page == 0)) ||
-                    !verifyGeometry(testDpi, L"advanced tab")) return;
-            }
-            TabCtrl_SetCurSel(probe.ControlWindow(AdvancedTabs), 0);
-            probe.OnCommand(Advanced);
             if (splitMode) {
                 for (const auto mode : {SplitPickMode::Depth, SplitPickMode::Manual, SplitPickMode::Groups, SplitPickMode::BySize}) {
                     ::SendDlgItemMessageW(probe.window, SplitModeField, CB_SETCURSEL, static_cast<WPARAM>(mode), 0);
                     probe.UpdateButtons();
                     if (visible(SplitDepthField) != (mode == SplitPickMode::Depth) ||
                         visible(SplitSizeField) != (mode == SplitPickMode::BySize) ||
-                        !verifyGeometry(testDpi, L"split method")) return;
+                        !verifyGeometry(testDpi, L"split method") || !verifyText(testDpi, L"split method")) return;
                 }
                 ::SendDlgItemMessageW(probe.window, SplitModeField, CB_SETCURSEL, 0, 0);
                 probe.UpdateButtons();
@@ -6386,14 +6643,34 @@ bool Dialog::TestFolder(HWND owner, const std::wstring& root, const std::wstring
         try { CheckOutputTarget(destination, probe.sources, false); } catch (const Error&) { existingBlocked = true; }
         try { CheckOutputTarget(first, probe.sources, true); } catch (const Error&) { originalBlocked = true; }
         if (!existingBlocked || !originalBlocked || !::DeleteFileW(destination.c_str())) return;
-        // Cancel before publication. The selected folder and proposed path stay available.
-        probe.pendingFolder = booksFolder;
-        probe.ScanSourceFolder(booksFolder, false);
-        probe.cancelled = true;
-        if (!settle() || ::GetFileAttributesW(destination.c_str()) != INVALID_FILE_ATTRIBUTES ||
-            probe.sources.size() != 5) return;
+        probe.Text(Destination, first);
         probe.OnCommand(RunButton);
-        if (!settle() || probe.published.size() != 1 || probe.published.front() != destination) return;
+        if (!settle() || !probe.destinationNeedsReview || !probe.published.empty() ||
+            !(::GetWindowLongPtrW(probe.ControlWindow(FixIssues), GWL_STYLE) & WS_VISIBLE) ||
+            !(::GetWindowLongPtrW(probe.ControlWindow(ResultActions), GWL_STYLE) & WS_VISIBLE) ||
+            probe.Text(Status).find(L" — ") == std::wstring::npos ||
+            !(SourceGuard({first, {}}).revision == firstRevision)) return;
+        probe.Text(Destination, destination);
+        if (probe.destinationNeedsReview ||
+            (::GetWindowLongPtrW(probe.ControlWindow(FixIssues), GWL_STYLE) & WS_VISIBLE)) return;
+        // Keep the worker active until the actual Cancel command is dispatched.
+        probe.pendingFolder = booksFolder;
+        probe.progressNames = {booksFolder};
+        probe.phase = Phase::Scan;
+        probe.StartJob(Job::FolderScan, [](const Cancel& cancelled) {
+            while (!cancelled()) ::Sleep(10);
+        });
+        const bool progressShown = (::GetWindowLongPtrW(probe.ControlWindow(Progress), GWL_STYLE) & WS_VISIBLE) &&
+            probe.Text(Status).find(Tr(L"scanning_folder", L"Scanning folder")) != std::wstring::npos &&
+            probe.Text(IDCANCEL) == Tr(L"cancel", L"Cancel");
+        probe.OnCommand(IDCANCEL);
+        if (!settle() || !progressShown || (::GetWindowLongPtrW(probe.ControlWindow(Progress), GWL_STYLE) & WS_VISIBLE) ||
+            ::GetFileAttributesW(destination.c_str()) != INVALID_FILE_ATTRIBUTES || probe.sources.size() != 5) return;
+        probe.OnCommand(RunButton);
+        if (!settle() || probe.published.size() != 1 || probe.published.front() != destination ||
+            probe.report.empty() || !(::GetWindowLongPtrW(probe.ControlWindow(ResultActions), GWL_STYLE) & WS_VISIBLE) ||
+            probe.Text(Status) != Tr(L"merge_success", L"The collection was created.")) return;
+        if (capture && !capture(probe.window, L"merge-complete")) return;
         const auto merged = Load({destination, {}});
         Validate(merged, schemaPath);
         std::vector<std::wstring> warnings;
@@ -6409,7 +6686,7 @@ bool Dialog::TestFolder(HWND owner, const std::wstring& root, const std::wstring
 bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::wstring& invalid, const DialogCapture& capture)
 {
     bool passed = false;
-    Dialog dialog(false, {}, {}, {});
+    Dialog dialog(false, {}, {}, folder);
     dialog.sourceListProbe = [&](Dialog& probe) {
         const auto showsBibliography = [&](SourceMetadataMode mode, size_t works, size_t authors) {
             SourceMetadataSummary expected;
@@ -6536,17 +6813,26 @@ bool Dialog::TestSourceList(HWND owner, const std::wstring& folder, const std::w
         portable.metadata.annotation = AnnotationMode::Combined;
         portable.metadata.sourceBooks = SourceMetadataMode::Detailed;
         portable.metadata.edits[static_cast<size_t>(MetadataField::Title)] = L"Profile title";
+        portable.metadata.edits[static_cast<size_t>(MetadataField::Authors)] =
+            L"<author><nickname>Profile author &amp; editor</nickname></author>";
         portable.mergeCover = CoverMode::OtherBook;
         portable.otherCovers = OtherCoverMode::DropUnused;
         portable.styles = StylesheetPolicy::OtherBook;
         portable.deduplicate = true;
         portable.sort = BookSort::SeriesNumber;
         probe.ApplyProfile(portable);
+        probe.SaveNamedProfile(L"Portable");
+        probe.ApplyProfile(Profile{});
+        probe.Text(ProfileName, L"Portable");
+        probe.LoadNamedProfile();
         const auto restored = probe.CaptureProfile(L"Portable");
         const auto cover = probe.ResultCoverOptions();
         const auto style = probe.ResultStylesheetOptions();
         if (restored.mergeLayout != portable.mergeLayout || restored.sort != portable.sort ||
-            restored.metadata.annotation != AnnotationMode::Combined || probe.Text(ResultTitle) != L"Profile title" ||
+            restored.metadata.annotation != AnnotationMode::Combined ||
+            restored.metadata.edits[static_cast<size_t>(MetadataField::Authors)] !=
+                portable.metadata.edits[static_cast<size_t>(MetadataField::Authors)] ||
+            probe.Text(ResultTitle) != L"Profile title" ||
             cover.mode != CoverMode::OtherBook || cover.otherCovers != OtherCoverMode::DropUnused ||
             style.policy != StylesheetPolicy::OtherBook || style.source == NoSection || style.source == probe.metadata ||
             !restored.deduplicate || !showsBibliography(SourceMetadataMode::Detailed, 2, 2)) return;
@@ -6597,6 +6883,11 @@ bool Dialog::TestSplitSelection(HWND owner, const std::wstring& sourceXml, const
         if (byDepth.size() != 2 || byDepth[0].splitSelection.sections != std::vector<size_t>{2} ||
             byDepth[1].splitSelection.sections != std::vector<size_t>{3} ||
             byDepth[0].path.find(L"Chapter two") == std::wstring::npos) return;
+        probe.CheckSplitParts();
+        if (!wait() || !probe.HaveSplitPartErrors() || ::IsWindowEnabled(probe.ControlWindow(RunButton)) ||
+            !(::GetWindowLongPtrW(probe.ControlWindow(FixIssues), GWL_STYLE) & WS_VISIBLE)) return;
+        probe.OnCommand(RunButton);
+        if (probe.job != Job::None) return;
         probe.AdjustPartLinks(SplitLinkAction::Exclude);
         if (!wait() || probe.adjustedLinks.excluded.size() != 1 || probe.Plan().size() != 2 ||
             probe.Text(Preview).find(probe.adjustedLinks.excluded.front()) == std::wstring::npos ||
