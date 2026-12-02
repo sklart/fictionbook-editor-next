@@ -262,6 +262,7 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
             unsigned ticks = 0, settingsOpened = 0;
             bool wantsSettings = false, settingsRequested = false;
             bool fileIcon = false, settingsIcon = true, captured = true;
+            bool checkingNotice = false, noticeIcon = false;
 
             bool Matches(HWND window, UINT windowDpi) const {
                 if(::GetWindowLongPtrW(window, GWL_EXSTYLE) & WS_EX_DLGMODALFRAME) return false;
@@ -294,7 +295,7 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
                 RECT bounds = {};
                 ::GetWindowRect(window, &bounds);
                 bool matched = true;
-                for(const UINT target : {96U, 120U, 144U, original}) {
+                for(const UINT target : {96U, 120U, 144U, 192U, original}) {
                     ::SendMessageW(window, WM_DPICHANGED, MAKEWPARAM(target, target), reinterpret_cast<LPARAM>(&bounds));
                     matched = Matches(window, target) && matched;
                 }
@@ -310,6 +311,27 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
                 auto* probe = reinterpret_cast<DialogProbe*>(::GetPropW(owner, L"FBE.Test.PluginFileIcon"));
                 if(!probe) return;
                 ++probe->ticks;
+                if(probe->checkingNotice) {
+                    ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+                        auto& dialog = *reinterpret_cast<DialogProbe*>(data);
+                        wchar_t type[32] = {}, caption[32] = {};
+                        ::GetClassNameW(window, type, _countof(type));
+                        ::GetWindowTextW(window, caption, _countof(caption));
+                        if(!::GetWindow(window, GW_OWNER) || !::IsWindowVisible(window) ||
+                            wcscmp(caption, L"Plugin notification") != 0 ||
+                            (wcscmp(type, L"#32770") != 0 && wcscmp(type, L"FBEThemedMessageDialog") != 0)) return TRUE;
+                        if(!::SendMessageW(window, WM_GETICON, ICON_SMALL, 0) && dialog.ticks < 20) return FALSE;
+                        dialog.Capture(window, L"notice");
+                        dialog.noticeIcon = dialog.CheckDpi(window);
+                        const HWND button = ::GetDlgItem(window, IDOK);
+                        if(button)
+                            ::PostMessageW(window, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), reinterpret_cast<LPARAM>(button));
+                        else
+                            ::PostMessageW(window, WM_CLOSE, 0, 0);
+                        return FALSE;
+                    }, reinterpret_cast<LPARAM>(probe));
+                    return;
+                }
                 const HWND file = ModernFileDialog::DialogWindowOnThread();
                 if(!file || !::IsWindowVisible(file)) {
                     if(probe->ticks >= 20) {
@@ -365,6 +387,7 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
                     return;
                 }
                 ::KillTimer(owner, 0x4649);
+                probe->fileIcon = probe->CheckDpi(file) && probe->fileIcon;
                 ::PostMessageW(file, WM_CLOSE, 0, 0);
             }
         };
@@ -401,14 +424,40 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
                             SendMessage(WM_COMMAND, command);
                             ::KillTimer(m_hWnd, timer);
                         }
+                        probe.checkingNotice = true;
+                        probe.ticks = 0;
+                        const auto noticeTimer = ::SetTimer(m_hWnd, 0x4649, 100, DialogProbe::Tick);
+                        if(noticeTimer) {
+                            PluginNoticeIcons icons(m_hWnd, plugin);
+                            ThemeManager::MessageBox(m_hWnd, L"Plugin notification icon test", L"Plugin notification",
+                                MB_OK | MB_ICONINFORMATION);
+                            ::KillTimer(m_hWnd, noticeTimer);
+                        }
                         ::RemovePropW(m_hWnd, L"FBE.Test.PluginFileIcon");
                         const bool settingsPassed = !settings || (probe.settingsIcon && probe.settingsOpened == 2);
-                        report.AppendFormat("plugin=%ls theme=%d cycle=%d file=%d settings=%d opened=%u capture=%d\n",
+                        report.AppendFormat("plugin=%ls theme=%d cycle=%d file=%d settings=%d opened=%u notice=%d capture=%d\n",
                             static_cast<LPCWSTR>(plugin->id), static_cast<int>(theme), cycle,
-                            probe.fileIcon, settingsPassed, probe.settingsOpened, probe.captured);
-                        passed = probe.fileIcon && settingsPassed && probe.captured && passed;
+                            probe.fileIcon, settingsPassed, probe.settingsOpened, probe.noticeIcon, probe.captured);
+                        passed = probe.fileIcon && settingsPassed && probe.noticeIcon && probe.captured && passed;
                     }
                 }
+                // Modal shell windows can queue activation and destruction work as they close.
+                // Measure at idle after dispatching that work, before opening the next cycle.
+                const ULONGLONG settleUntil = ::GetTickCount64() + 150;
+                do {
+                    MSG pending = {};
+                    if(::PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE)) {
+                        if(pending.message == WM_QUIT) {
+                            ::PostQuitMessage(static_cast<int>(pending.wParam));
+                            passed = false;
+                            break;
+                        }
+                        ::TranslateMessage(&pending);
+                        ::DispatchMessageW(&pending);
+                    } else {
+                        ::MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+                    }
+                } while(::GetTickCount64() < settleUntil);
                 ::GdiFlush();
                 const DWORD gdi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
                 const DWORD user = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);

@@ -4208,10 +4208,10 @@ void Dialog::ShowSplitLinkActions()
         {Combine, Tr(L"split_links_combine", L"Combine linked parts") + L"\n" +
             Tr(L"split_link_combine_help", L"Place linked sections in the same output book.")},
         {ManualEdit, Tr(L"split_link_groups", L"Arrange groups manually") + L"\n" +
-            Tr(L"split_links_edit_hint", L"Select a section and move it through the Group menu.")},
+            Tr(L"split_links_manual", L"Move sections in the group editor")},
         {Exclude, Tr(L"split_links_exclude", L"Exclude parts with conflicting links") + L"\n" +
             Tr(L"split_link_exclude_help", L"Review which parts will be omitted before confirming.")},
-        {PrepareUnlinks, Tr(L"merge_link_unwrap", L"Convert to text…") + L"\n" +
+        {PrepareUnlinks, Tr(L"split_unlinks_prepare", L"Review link removals") + L"\n" +
             Tr(L"split_link_unwrap_help", L"Review ordinary links and confirm before making them inactive.")}
     };
     if (!adjustedLinks.removals.empty())

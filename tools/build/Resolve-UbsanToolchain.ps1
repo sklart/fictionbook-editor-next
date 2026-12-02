@@ -6,6 +6,10 @@ $explicit = if($LlvmRoot) { $LlvmRoot } else { $env:FBE_LLVM_ROOT }
 $candidates = @()
 if($explicit) { $candidates += Join-Path $explicit 'bin/clang-cl.exe' }
 else {
+    $llvmCaches = @(Get-ChildItem (Join-Path $root 'out/tools') -Directory -Filter 'llvm-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
+    if([Environment]::Is64BitOperatingSystem) {
+        foreach($cache in $llvmCaches) { $candidates += Join-Path $cache.FullName 'win64/bin/clang-cl.exe' }
+    }
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
     if(Test-Path $vswhere) {
         foreach($vs in @(& $vswhere -all -products '*' -property installationPath)) {
@@ -15,7 +19,7 @@ else {
     }
     $candidates += Join-Path $env:ProgramFiles 'LLVM/bin/clang-cl.exe'
     $candidates += @(Get-Command clang-cl.exe -All -ErrorAction SilentlyContinue | ForEach-Object Source)
-    foreach($cache in @(Get-ChildItem (Join-Path $root 'out/tools') -Directory -Filter 'llvm-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)) {
+    foreach($cache in $llvmCaches) {
         $candidates += Join-Path $cache.FullName 'win32/bin/clang-cl.exe'
     }
 }
