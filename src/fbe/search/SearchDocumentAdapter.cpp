@@ -19,14 +19,18 @@ CComPtr<IUnknown> ElementIdentity(IUnknown* element)
 // without shifting any UTF-16 offsets.
 bool RestoreAlignedSpaces(MSHTML::IHTMLElementPtr element, CString& rangeText)
 {
-	std::vector<MSHTML::IHTMLDOMNodePtr> pending{ MSHTML::IHTMLDOMNodePtr(element) };
+	const MSHTML::IHTMLDOMNodePtr root(element);
+	if (!root) return false;
+	std::vector<MSHTML::IHTMLDOMNodePtr> pending;
+	for (MSHTML::IHTMLDOMNodePtr child(root->lastChild); child; child = child->previousSibling)
+		pending.push_back(child);
 	const std::wstring_view range(rangeText.GetString(), rangeText.GetLength());
 	const bool hasLineBreak = range.find(L'\n') != std::wstring_view::npos;
 	CString restored = rangeText;
 	std::size_t offset = 0;
 	while (!pending.empty())
 	{
-		auto node = pending.back();
+		auto node = std::move(pending.back());
 		pending.pop_back();
 		const long type = node->nodeType;
 		if (type == 3)
