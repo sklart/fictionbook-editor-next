@@ -345,42 +345,51 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildSnapshot(
 	MSHTML::IHTMLTxtRangePtr range(body ? body->createTextRange() : nullptr);
 	if (!paragraphs || !range)
 		return std::move(builder).Build();
-	const auto collect = [&](MSHTML::IHTMLElementCollectionPtr elements, bool cells) {
-		const long count = elements ? elements->length : 0;
-		for (long index = 0; index < count; ++index)
-		{
-			MSHTML::IHTMLElementPtr element(elements->item(index));
-			if (!element) continue;
-			// A cell with paragraphs already contributes their individual
-			// ranges. FB2 cells normally contain inline text directly.
-			if (cells && MSHTML::IHTMLElement2Ptr(element)->getElementsByTagName(L"P")->length != 0) continue;
-			m_sources.push_back({ 0, element, element->sourceIndex, {} });
-		}
-	};
-	collect(paragraphs, false);
-	const auto paragraphCount = m_sources.size();
-	collect(root->getElementsByTagName(L"TD"), true);
-	collect(root->getElementsByTagName(L"TH"), true);
-	if (m_sources.size() != paragraphCount)
-		std::sort(m_sources.begin(), m_sources.end(), [](const SourceRange& left, const SourceRange& right) {
-			return left.MarkupIndex < right.MarkupIndex;
-		});
-
-	bool hasPreviousParagraph = false;
-	for (std::size_t index = 0; index < m_sources.size(); ++index)
-	{
-		auto& source = m_sources[index];
-		const CString paragraphText = ReadParagraph(range, source.Element, source.NativeOffsets);
-		if (hasPreviousParagraph)
+	bool hasPreviousBlock = false;
+	const auto append = [&](SourceRange& source, std::size_t index) {
+		const CString text = ReadParagraph(range, source.Element, source.NativeOffsets);
+		if (hasPreviousBlock)
 			builder.AppendUnmapped(L"\n");
-		hasPreviousParagraph = true;
+		hasPreviousBlock = true;
 
 		source.Id = index + 1;
 		const auto identity = ElementIdentity(source.Element.GetInterfacePtr());
 		if (identity) m_sourceElementIndexes[identity.p] = index;
-		builder.Append(
-			std::wstring_view(static_cast<LPCWSTR>(paragraphText), paragraphText.GetLength()),
-			{ source.Id, 0 });
+		builder.Append(std::wstring_view(text.GetString(), text.GetLength()), { source.Id, 0 });
+	};
+
+	const long paragraphCount = paragraphs->length;
+	MSHTML::IHTMLElementCollectionPtr tables(root->getElementsByTagName(L"TABLE"));
+	const bool hasTables = tables && tables->length != 0;
+	m_sources.reserve(static_cast<std::size_t>(paragraphCount));
+	for (long index = 0; index < paragraphCount; ++index) {
+		MSHTML::IHTMLElementPtr element(paragraphs->item(index));
+		if (!element) continue;
+		m_sources.push_back({ 0, element, element->sourceIndex, {} });
+		if (!hasTables) append(m_sources.back(), m_sources.size() - 1);
+	}
+
+	if (hasTables) {
+		const auto collectCells = [&](LPCWSTR name) {
+			MSHTML::IHTMLElementCollectionPtr cells(root->getElementsByTagName(name));
+			const long count = cells ? cells->length : 0;
+			for (long index = 0; index < count; ++index) {
+				MSHTML::IHTMLElementPtr cell(cells->item(index));
+				// Cells with paragraphs already contribute those paragraphs.
+				if (!cell || MSHTML::IHTMLElement2Ptr(cell)->getElementsByTagName(L"P")->length != 0)
+					continue;
+				m_sources.push_back({ 0, cell, cell->sourceIndex, {} });
+			}
+		};
+		const auto blocksBeforeCells = m_sources.size();
+		collectCells(L"TD");
+		collectCells(L"TH");
+		if (m_sources.size() != blocksBeforeCells)
+			std::sort(m_sources.begin(), m_sources.end(), [](const SourceRange& left, const SourceRange& right) {
+				return left.MarkupIndex < right.MarkupIndex;
+			});
+		for (std::size_t index = 0; index < m_sources.size(); ++index)
+			append(m_sources[index], index);
 	}
 
 	return std::move(builder).Build();
