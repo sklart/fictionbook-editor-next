@@ -10,8 +10,8 @@ bool TryRunBatchCommandLine(int& exitCode);
 
 // An empty return value means the dialog closed without a request to open a result.
 std::wstring ShowDialog(HWND owner, bool split, const std::wstring& snapshotXml,
-    const std::wstring& snapshotPath, const std::wstring& schemaPath,
-    const std::wstring& settingsDir);
+    const std::wstring& snapshotPath, bool unsavedSnapshot, const std::wstring& snapshotArchiveMember,
+    const std::wstring& schemaPath, const std::wstring& settingsDir);
 
 // Internal test entry point used only by the editor's runtime test scenario.
 bool TestDialogHelpers();

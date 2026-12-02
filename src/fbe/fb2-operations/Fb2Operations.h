@@ -18,13 +18,17 @@ struct Source {
     std::wstring path;
     std::wstring xml; // Nonempty for a detached snapshot of the open book.
     std::optional<FbeArchive::Entry> archiveEntry{};
-};
-
-struct Error {
-    std::wstring message;
+    bool unsavedSnapshot = false;
+    std::wstring snapshotArchiveMember{};
 };
 
 inline constexpr size_t NoSection = static_cast<size_t>(-1);
+
+struct Error {
+    std::wstring message;
+    std::wstring unsupportedNote{};
+    size_t source = NoSection;
+};
 
 struct SectionInfo {
     size_t parent = NoSection;
@@ -217,6 +221,10 @@ std::vector<MergeLinkIssue> CheckMergeLinks(const Source& source, const MergeBoo
 MetadataValues PreviewMergeMetadata(const std::vector<const BookInfo*>& books, size_t primary, AnnotationMode mode);
 SourceMetadataSummary PreviewSourceMetadata(const std::vector<const BookInfo*>& books, SourceMetadataMode mode);
 void CheckMetadataEdit(MetadataField field, const std::wstring& value);
+void ReplaceBookMetadataField(const MSXML2::IXMLDOMDocument2Ptr& document, const wchar_t* section,
+    const wchar_t* field, const std::vector<MSXML2::IXMLDOMNodePtr>& values);
+NoteNumbering RenumberBookNotes(const MSXML2::IXMLDOMDocument2Ptr& document, const std::wstring& bodyName,
+    const Cancel& cancel = {});
 CoverImage LoadCoverImage(const std::wstring& path);
 Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Cancel& cancel = {},
     const std::wstring& titleOverride = {}, const MergePlan* plan = nullptr, const OperationProgress& progress = {});
@@ -225,7 +233,8 @@ Result Split(const Source& source, const SplitSelection& selection, const Cancel
 std::vector<SizedSplitPart> PlanSplitBySize(const Source& source, uint64_t targetBytes, const Cancel& cancel = {},
     SplitCoverMode cover = SplitCoverMode::EveryPart, const OperationProgress& progress = {});
 SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSelection> parts,
-    SplitLinkAction action, const Cancel& cancel = {}, const OperationProgress& progress = {});
+    SplitLinkAction action, const Cancel& cancel = {}, const OperationProgress& progress = {},
+    SplitLinkInspection* inspection = nullptr);
 SplitLinkInspection InspectSplitLinks(const Source& source, const std::vector<SplitSelection>& parts,
     const Cancel& cancel = {});
 std::wstring SplitTitle(const BookInfo& book, const SplitSelection& selection);

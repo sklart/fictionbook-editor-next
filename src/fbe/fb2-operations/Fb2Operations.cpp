@@ -376,7 +376,7 @@ NoteLabelEdit PlanNoteLabel(const Node& container, size_t number, const std::wst
 {
     const auto unsupported = [&]() {
         return Error{EngineText(L"note_number_unsupported",
-            L"Cannot renumber note #%s because its marker or title is not a safely editable number.", target)};
+            L"Cannot renumber note #%s because its marker or title is not a safely editable number.", target), target};
     };
     std::wstring text;
     std::vector<std::pair<Node, size_t>> pieces;
@@ -414,7 +414,7 @@ NoteLabelEdit PlanNoteLabel(const Node& container, size_t number, const std::wst
     throw unsupported();
 }
 
-NoteNumbering NumberMergedNotes(const Book& output, const Cancel& cancel)
+NoteNumbering NumberMergedNotes(const Book& output, const Cancel& cancel, const std::wstring& bodyName = {})
 {
     NoteNumbering stats;
     std::map<std::wstring, size_t> numbers;
@@ -423,10 +423,14 @@ NoteNumbering NumberMergedNotes(const Book& output, const Cancel& cancel)
     std::vector<bool> visited(output.links.size());
     std::vector<bool> scannedUnits(output.units.size());
     std::vector<NoteLabelEdit> edits;
+    const auto selected = [&](const Unit& unit) {
+        return unit.kind == Unit::AuxiliarySection &&
+            (bodyName.empty() ? Fb2Quality::IsNoteBody(false, Attribute(output.units[unit.parent].root, L"name"))
+                              : Attribute(output.units[unit.parent].root, L"name") == bodyName);
+    };
     for (const auto& id : output.ids) {
         const auto& unit = output.units[id.unit];
-        if (id.section && unit.kind == Unit::AuxiliarySection &&
-            Fb2Quality::IsNoteBody(false, Attribute(output.units[unit.parent].root, L"name")))
+        if (id.section && selected(unit))
             original.insert(id.id);
     }
     const auto visit = [&](size_t index) {
@@ -435,6 +439,7 @@ NoteNumbering NumberMergedNotes(const Book& output, const Cancel& cancel)
         if (visited[index] || !link.note) return;
         visited[index] = true;
         const auto& target = output.Target(link);
+        if (!bodyName.empty() && !selected(output.units[target.unit])) return;
         const auto [position, added] = numbers.try_emplace(link.target, numbers.size() + 1);
         ++stats.references;
         if (added) {
@@ -1073,11 +1078,15 @@ size_t MetadataRank(const Node& parent, std::wstring_view tag)
     static constexpr std::wstring_view documentOrder[] = {
         L"author", L"program-used", L"date", L"src-url", L"src-ocr", L"id", L"version", L"history", L"publisher"
     };
+    static constexpr std::wstring_view publicationOrder[] = {
+        L"book-name", L"publisher", L"city", L"year", L"isbn", L"sequence"
+    };
     const auto order = [&](const auto& values) {
         return static_cast<size_t>(std::find(std::begin(values), std::end(values), tag) - std::begin(values));
     };
     if (Is(parent, L"description")) return order(descriptionOrder);
     if (Is(parent, L"document-info")) return order(documentOrder);
+    if (Is(parent, L"publish-info")) return order(publicationOrder);
     return order(titleOrder);
 }
 
@@ -2249,6 +2258,27 @@ BookInfo Analyze(const Source& source, const Cancel& cancel)
     return std::move(book.info);
 }
 
+void ReplaceBookMetadataField(const MSXML2::IXMLDOMDocument2Ptr& document, const wchar_t* section,
+    const wchar_t* field, const std::vector<MSXML2::IXMLDOMNodePtr>& values)
+{
+    const auto description = Child(document->documentElement, L"description");
+    if (!description) throw Error{EngineText(L"root_missing_fields", L"FB2 requires a description.")};
+    auto parent = Child(description, section);
+    if (!parent) {
+        if (values.empty()) return;
+        if (wcscmp(section, L"publish-info") != 0)
+            throw Error{EngineText(L"root_missing_fields", L"Required FB2 metadata is missing.")};
+        parent = Element(document, section);
+        ReplaceMetadata(description, section, {parent});
+    }
+    ReplaceMetadata(parent, field, values);
+}
+
+NoteNumbering RenumberBookNotes(const MSXML2::IXMLDOMDocument2Ptr& document, const std::wstring& bodyName, const Cancel& cancel)
+{
+    return NumberMergedNotes(Book(document, cancel), cancel, bodyName);
+}
+
 std::vector<MergeLinkIssue> CheckMergeLinks(const Source& source, const MergeBookSelection& selection,
     const Cancel& cancel)
 {
@@ -2384,6 +2414,7 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
     }
     const auto styles = SelectStylesheets(books, primaryIndex, stylePolicy, styleSource, styleLabels, result, cancel);
     std::map<std::wstring, std::wstring> renamedIds;
+    std::map<std::wstring, size_t> noteSources;
     std::map<std::wstring, std::wstring> primaryIds;
     const bool singleStyleSource = stylePolicy == StylesheetPolicy::Primary || stylePolicy == StylesheetPolicy::OtherBook;
     std::vector<size_t> idOrder;
@@ -2397,13 +2428,17 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
         std::map<std::wstring, std::wstring> renamed;
         for (const auto& id : book.ids) {
             CheckCancelled(cancel);
-            if (used.insert(id.id).second) continue;
+            if (used.insert(id.id).second) {
+                if (plan && plan->renumberNotes && id.section) noteSources.emplace(id.id, sourceIndex(index));
+                continue;
+            }
             auto renamedId = L"fb2_" + std::to_wstring(index + 1) + L"_" + id.id;
             for (size_t suffix = 2; reserved.count(renamedId) || used.count(renamedId); ++suffix)
                 renamedId = L"fb2_" + std::to_wstring(index + 1) + L"_" + id.id + L"_" + std::to_wstring(suffix);
             used.insert(renamedId);
             renamed.emplace(id.id, renamedId);
             id.attribute->nodeValue = _variant_t(renamedId.c_str());
+            if (plan && plan->renumberNotes && id.section) noteSources.emplace(renamedId, sourceIndex(index));
             renamedIds.emplace(std::move(renamedId), id.id);
         }
         CheckStylesheetReferences(book, renamed, cancel, &styles.verify[index]);
@@ -2550,7 +2585,15 @@ Result Merge(const std::vector<Source>& sources, size_t metadataSource, const Ca
     if (externalCover) root->appendChild(externalCover);
     CopyPrimaryRootComments(document, root, primary, primaryNodes, cancel);
     const Book output(document, cancel);
-    if (plan && plan->renumberNotes) result.noteNumbering = NumberMergedNotes(output, cancel);
+    if (plan && plan->renumberNotes) {
+        try {
+            result.noteNumbering = NumberMergedNotes(output, cancel);
+        } catch (Error& error) {
+            const auto source = noteSources.find(error.unsupportedNote);
+            if (source != noteSources.end()) error.source = source->second;
+            throw;
+        }
+    }
     std::set<std::wstring> keepCovers;
     if (coverOptions.otherCovers == OtherCoverMode::KeepBinary)
         keepCovers = std::move(otherCoverIds);
@@ -3075,26 +3118,42 @@ Result Split(const Source& source, const SplitSelection& selection, const Cancel
     return SplitOperation(source, {selection}, cancel).BuildPart(0, cancel);
 }
 
+namespace {
+void CountSplitLinkConflicts(SplitLinkInspection& inspection, const BookInfo& book,
+    const SplitSelection& part, size_t index, size_t conflicts)
+{
+    if (!conflicts) return;
+    inspection.conflicts += conflicts;
+    inspection.affected.push_back(std::to_wstring(index + 1) + L". " + SplitTitle(book, part));
+}
+
+SplitLinkInspection InspectSplitLinkScopes(const Book& book, const std::vector<SplitSelection>& parts,
+    const std::set<size_t>& styleUnits, const Cancel& cancel)
+{
+    SplitLinkInspection inspection;
+    for (size_t index = 0; index < parts.size(); ++index) {
+        const auto& part = parts[index];
+        const auto scope = GetSplitScope(book, part, styleUnits, cancel);
+        CountSplitLinkConflicts(inspection, book.info, part, index, scope.conflicts.size());
+    }
+    return inspection;
+}
+}
+
 SplitLinkInspection InspectSplitLinks(const Source& source, const std::vector<SplitSelection>& parts,
     const Cancel& cancel)
 {
     const auto book = ReadBook(source, cancel, true);
     std::set<size_t> styleUnits;
     KeepStyledBinaries(book, styleUnits, cancel);
-    SplitLinkInspection inspection;
-    for (size_t index = 0; index < parts.size(); ++index) {
-        const auto& part = parts[index];
-        const auto scope = GetSplitScope(book, part, styleUnits, cancel);
-        if (scope.conflicts.empty()) continue;
-        inspection.conflicts += scope.conflicts.size();
-        inspection.affected.push_back(std::to_wstring(index + 1) + L". " + SplitTitle(book.info, part));
-    }
-    return inspection;
+    return InspectSplitLinkScopes(book, parts, styleUnits, cancel);
 }
 
 SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSelection> parts,
-    SplitLinkAction action, const Cancel& cancel, const OperationProgress& progress)
+    SplitLinkAction action, const Cancel& cancel, const OperationProgress& progress,
+    SplitLinkInspection* inspection)
 {
+    if (inspection) *inspection = {};
     if (parts.empty()) return {};
     EnterPhase(OperationPhase::Analyze, progress, cancel);
     const auto book = ReadBook(source, cancel, true);
@@ -3106,7 +3165,9 @@ SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSele
         size_t ordinal = 0;
         parts.erase(std::remove_if(parts.begin(), parts.end(), [&](const SplitSelection& part) {
             ++ordinal;
-            if (GetSplitScope(book, part, styleUnits, cancel).conflicts.empty()) return false;
+            const auto scope = GetSplitScope(book, part, styleUnits, cancel);
+            if (inspection) CountSplitLinkConflicts(*inspection, book.info, part, ordinal - 1, scope.conflicts.size());
+            if (scope.conflicts.empty()) return false;
             excluded.push_back(std::to_wstring(ordinal) + L". " + SplitTitle(book.info, part));
             return true;
         }), parts.end());
@@ -3114,9 +3175,11 @@ SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSele
     }
     if (action == SplitLinkAction::Unlink) {
         std::vector<std::wstring> descriptions;
-        for (auto& part : parts) {
+        for (size_t ordinal = 0; ordinal < parts.size(); ++ordinal) {
+            auto& part = parts[ordinal];
             part.unlink.clear();
             const auto scope = GetSplitScope(book, part, styleUnits, cancel);
+            if (inspection) CountSplitLinkConflicts(*inspection, book.info, part, ordinal, scope.conflicts.size());
             if (scope.conflicts.empty()) continue;
             const auto title = SplitTitle(book.info, part);
             for (const auto index : scope.conflicts) {
@@ -3192,6 +3255,7 @@ SplitLinkAdjustment AdjustSplitLinks(const Source& source, std::vector<SplitSele
     parts.erase(std::remove_if(parts.begin(), parts.end(), [](const SplitSelection& part) {
         return part.sections.empty();
     }), parts.end());
+    if (inspection) *inspection = InspectSplitLinkScopes(book, parts, styleUnits, cancel);
     return {std::move(parts), {}};
 }
 

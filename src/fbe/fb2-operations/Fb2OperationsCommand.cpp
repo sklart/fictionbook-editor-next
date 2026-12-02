@@ -33,7 +33,9 @@ LRESULT CMainFrame::OnFileFb2Operations(WORD, WORD command, HWND, BOOL&)
     const CString schema = U::GetProgDirFile(L"FictionBook.xsd");
     const auto result = Fb2Operations::ShowDialog(m_hWnd, split,
         std::wstring(static_cast<const wchar_t*>(xml), xml.GetLength()),
-        static_cast<const wchar_t*>(sourcePath), static_cast<const wchar_t*>(schema),
+        static_cast<const wchar_t*>(sourcePath),
+        !xml.IsEmpty() && (sourcePath.IsEmpty() || DocChanged()),
+        static_cast<const wchar_t*>(m_document_session.Location().entryPath), static_cast<const wchar_t*>(schema),
         DeploymentContext::SettingsDirectory());
     if (result.empty()) return 0;
 
