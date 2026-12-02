@@ -168,7 +168,7 @@ Assert-Contains $replaceAll 'try \{[\s\S]*?undo->Close\(\);\s*\}[\s\S]*?catch \(
 Assert-Contains $replaceAll 'SetReplaceAllCompletion\(replaced\);[\s\S]*?PostMessage\(m_hWnd, AU::WM_FINALIZE_REPLACE_ALL_COMPLETION' 'successful Replace All schedules one protected completion phase'
 
 Assert-Contains $source 'OnFinalizeReplaceAllCompletion[\s\S]*?TakeReplaceAllCompletion\(\);[\s\S]*?AdvanceSearchDocumentGeneration\(false\);[\s\S]*?m_find_results_completion_status = completion;[\s\S]*?WM_REFRESH_FIND_RESULTS_PANE' 'posted completion finalizes one invalidation before publishing the Results-pane status'
-Assert-Contains $source 'case RANGE_SINK:[\s\S]*?if \(!m_design_search\.ControlledReplaceAllMutation\(\) && !m_design_search\.ReplaceAllCompletionPending\(\)\)\s*AdvanceSearchDocumentGeneration\(true, !m_ignore_changes\);' 'ordinary RANGE_SINK invalidates searches while controlled and pending Replace All notifications are coalesced'
+Assert-Contains $source 'case RANGE_SINK:[\s\S]*?if \(!m_design_search\.ControlledReplaceAllMutation\(\) && !m_design_search\.ReplaceAllCompletionPending\(\)\)\s*\{\s*AdvanceSearchDocumentGeneration\(true, !m_ignore_changes\);' 'ordinary RANGE_SINK invalidates searches while controlled and pending Replace All notifications are coalesced'
 
 $globalReplace = [regex]::Match($source, 'int\s+CFBEView::GlobalReplace\(MSHTML::IHTMLElementPtr elem, CString cntTag\)[\s\S]*?\r?\n}\r?\n\r?\nint\s+CFBEView::ToolWordsGlobalReplace').Value
 if ([string]::IsNullOrWhiteSpace($globalReplace)) { throw 'Unable to locate Search Core GlobalReplace path.' }

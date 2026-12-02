@@ -547,6 +547,7 @@ public:
 		MESSAGE_HANDLER(WM_CHAR, OnChar)
 		MESSAGE_HANDLER(WM_COMMAND, OnPreCommand)
 		MESSAGE_HANDLER(WM_SIZE, OnSize)
+		MESSAGE_HANDLER(WM_MOVE, OnSearchOverlayMove)
 		MESSAGE_HANDLER(WM_APP + 41, OnDeferredStatusBarLayout)
 		MESSAGE_HANDLER(AU::WM_SHOW_FIND_RESULTS_PANE, OnShowFindResultsPane)
 		MESSAGE_HANDLER(AU::WM_HIDE_FIND_RESULTS_PANE, OnHideFindResultsPane)
@@ -1296,10 +1297,17 @@ public:
 	{
 		UpdateViewSizeInfo();
 		ConstrainFindResultsPaneSplitter();
+		if (m_doc) m_doc->m_body.RepositionSearchOverlay();
 		if (!m_status_layout_posted) { m_status_layout_posted = true; PostMessage(WM_APP + 41); }
 		if (_Settings.GetShowFullPathInWindowTitle() && m_doc && m_doc->m_namevalid)
 			m_need_title_update = true;
 		bHandled = FALSE;
+		return 0;
+	}
+	LRESULT OnSearchOverlayMove(UINT, WPARAM, LPARAM, BOOL& handled)
+	{
+		if (m_doc) m_doc->m_body.RepositionSearchOverlay();
+		handled = FALSE;
 		return 0;
 	}
 	LRESULT OnDeferredStatusBarLayout(UINT, WPARAM, LPARAM, BOOL&) { m_status_layout_posted = false; UpdateStatusBarLayout(); return 0; }

@@ -508,6 +508,7 @@ protected:
 	CString m_find_results_completion_status;
 	CSearchHighlightOverlay* m_search_highlight_overlay;
 	bool m_search_highlights_active = false;
+	bool m_search_overlay_app_active = true;
 	HWND m_source_search_window = nullptr;
 	int m_source_search_position = -1;
 	CString m_source_search_pattern;
@@ -870,13 +871,17 @@ public:
 	CString SearchResultStatus();
 	CString FindAllResultStatus();
 	std::size_t FindResultCount() const;
-	CString FindResultPreview(std::size_t index, std::vector<AU::Search::SearchRange>* highlights = nullptr) const;
+	CString FindResultPreview(std::size_t index, std::vector<AU::Search::SearchRange>* highlights = nullptr,
+		AU::Search::SearchRange* primary = nullptr) const;
 	CString FindResultsQuery() const { return m_fo.pattern; }
 	CString FindResultsCompletionStatus() const { return m_find_results_completion_status; }
 	void SetFindResultsCompletionStatus(const CString& status);
 	bool AreFindResultsCurrent();
 	std::uint64_t FindResultsRevision() const;
 	bool SelectFindResult(std::size_t index);
+	void RepositionSearchOverlay();
+	void SetSearchOverlayApplicationActive(bool active);
+	void CancelPendingSearchReplacement();
 	void ShowFindResults();
 	bool DoSearchStd(bool fMore=true);
 	bool DoSearchRegexp(bool fMore=true);

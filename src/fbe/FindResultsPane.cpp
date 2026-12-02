@@ -59,6 +59,7 @@ void CFindResultsPane::LayoutChildren()
 	m_status.SetWindowPos(HWND_TOP, margin, statusTop, (std::max)(0, width - 2 * margin), footerHeight, SWP_NOZORDER);
 	m_list.SetColumnWidth(0, Scale(38));
 	m_list.SetColumnWidth(1, (std::max)(0, width - 2 * margin - Scale(38)));
+	m_list.Invalidate(FALSE);
 }
 
 LRESULT CFindResultsPane::OnSize(UINT, WPARAM, LPARAM, BOOL&) { LayoutChildren(); return 0; }
@@ -161,7 +162,10 @@ LRESULT CFindResultsPane::OnListCustomDraw(int, LPNMHDR header, BOOL&)
 	const int item = static_cast<int>(draw->nmcd.dwItemSpec);
 	if (item < 0) return CDRF_DODEFAULT;
 	RECT cell = {}; if (!m_list.GetSubItemRect(item, 1, LVIR_BOUNDS, &cell)) return CDRF_DODEFAULT;
-	const RECT paintCell = cell;
+	RECT viewport = {}, paintCell = {};
+	m_list.GetClientRect(&viewport);
+	if (!::IntersectRect(&paintCell, &cell, &viewport)) return CDRF_DODEFAULT;
+	cell = paintCell;
 	cell.left += Scale(3); HDC dc = draw->nmcd.hdc;
 	const int savedDc = ::SaveDC(dc);
 	if (savedDc == 0) return CDRF_DODEFAULT;
@@ -172,22 +176,57 @@ LRESULT CFindResultsPane::OnListCustomDraw(int, LPNMHDR header, BOOL&)
 	// context cell, so exactly the current selected row stays highlighted.
 	::FillRect(dc, &paintCell, ThemeManager::Brush(selected ? THEME_COLOR_SELECTION_BACKGROUND : THEME_COLOR_WINDOW));
 	std::vector<AU::Search::SearchRange> highlights;
-	const CString text = m_view->FindResultPreview(static_cast<std::size_t>(item), &highlights);
-	std::vector<int> positions(static_cast<std::size_t>(text.GetLength()));
+	AU::Search::SearchRange primary;
+	const CString text = m_view->FindResultPreview(static_cast<std::size_t>(item), &highlights, &primary);
+	const int length = text.GetLength();
+	std::vector<int> positions(static_cast<std::size_t>(length));
 	const int width = (std::max)(0L, cell.right - cell.left);
 	SIZE size = {};
-	int visible = 0;
-	if (!text.IsEmpty())
-		::GetTextExtentExPoint(dc, text, text.GetLength(), width, &visible, positions.data(), &size);
-	const bool truncated = visible < text.GetLength();
-	if (truncated)
+	int measured = 0;
+	if (length != 0)
+		::GetTextExtentExPoint(dc, text, length, INT_MAX, &measured, positions.data(), &size);
+	SIZE ellipsis = {};
+	::GetTextExtentPoint32(dc, L"\x2026", 1, &ellipsis);
+	const int ellipsisWidth = ellipsis.cx;
+	const auto offsetX = [&](int offset) { return offset ? positions[offset - 1] : 0; };
+	const auto boundary = [&](int offset) {
+		if (!offset || offset == length) return true;
+		const wchar_t ch = text[offset];
+		if ((ch >= 0xDC00 && ch <= 0xDFFF) || ch == 0x200D || text[offset - 1] == 0x200D) return false;
+		if (ch < 0x80) return true;
+		WORD type = 0;
+		return !::GetStringTypeW(CT_CTYPE3, &ch, 1, &type) ||
+			(type & (C3_NONSPACING | C3_DIACRITIC | C3_VOWELMARK)) == 0;
+	};
+	const int primaryStart = static_cast<int>(primary.Start);
+	const int primaryEnd = static_cast<int>(primary.Start + primary.Length);
+	const int pointWidth = primary.Length ? 0 : (std::min)(width, Scale(3));
+	int first = 0;
+	while (first < primaryStart && offsetX(primaryEnd) - offsetX(first) +
+		(first ? ellipsisWidth : 0) + pointWidth > width)
+		++first;
+	while (first > 0 && !boundary(first)) --first;
+	// Spend the whole cell on the match if a leading ellipsis would hide it.
+	const bool leading = first > 0 && offsetX(primaryEnd) - offsetX(first) + ellipsisWidth + pointWidth <= width;
+	const int contentWidth = (std::max)(0, width - (leading ? ellipsisWidth : 0) - pointWidth);
+	int last = first;
+	while (last < length && offsetX(last + 1) - offsetX(first) <= contentWidth) ++last;
+	while (last > first && !boundary(last)) --last;
+	int withEllipsis = last;
+	while (withEllipsis > first && offsetX(withEllipsis) - offsetX(first) + ellipsisWidth > contentWidth)
+		--withEllipsis;
+	while (withEllipsis > first && !boundary(withEllipsis)) --withEllipsis;
+	const bool trailing = last < length && withEllipsis >= primaryEnd && ellipsisWidth <= contentWidth;
+	if (trailing) last = withEllipsis;
+	CString displayed = text.Mid(first, last - first);
+	if (leading) displayed.Insert(0, L'\x2026');
+	if (trailing) displayed.AppendChar(L'\x2026');
+	if (first != 0 || last != length || leading || trailing)
 	{
-		SIZE ellipsis = {};
-		::GetTextExtentPoint32(dc, L"\x2026", 1, &ellipsis);
-		::GetTextExtentExPoint(dc, text, text.GetLength(), (std::max)(0L, width - ellipsis.cx), &visible, positions.data(), &size);
-		if (visible > 0 && visible < text.GetLength() && text[visible] >= 0xDC00 && text[visible] <= 0xDFFF) --visible;
+		positions.resize(static_cast<std::size_t>(displayed.GetLength()));
+		if (!displayed.IsEmpty())
+			::GetTextExtentExPoint(dc, displayed, displayed.GetLength(), INT_MAX, &measured, positions.data(), &size);
 	}
-	const CString displayed = truncated ? text.Left(visible) + L'\x2026' : text;
 	TEXTMETRIC metrics = {};
 	::GetTextMetrics(dc, &metrics);
 	const long y = cell.top + (cell.bottom - cell.top - metrics.tmHeight) / 2;
@@ -208,12 +247,19 @@ LRESULT CFindResultsPane::OnListCustomDraw(int, LPNMHDR header, BOOL&)
 		? ::GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT)
 		: dark ? RGB(255, 204, 102) : RGB(140, 59, 0);
 	CDCHandle paint(dc);
-	const auto x = [&](std::size_t offset) { return cell.left + (offset ? positions[offset - 1] : 0); };
+	const auto x = [&](std::size_t offset) {
+		return cell.left + offsetX(static_cast<int>(offset) - first + (leading ? 1 : 0));
+	};
 	for (const auto& match : highlights)
 	{
-		const std::size_t end = (std::min)(match.Start + match.Length, static_cast<std::size_t>(visible));
-		if (match.Start > end || (match.Length && match.Start == end)) continue;
-		RECT bounds = { x(match.Start), y, match.Length ? x(end) : x(end) + Scale(3), y + metrics.tmHeight };
+		// Draw the row's position last. A non-empty adjacent match can start at
+		// the same offset and would otherwise paint over the position marker.
+		if (!primary.Length && !match.Length && match.Start == primary.Start) continue;
+		const std::size_t start = (std::max)(match.Start, static_cast<std::size_t>(first));
+		const std::size_t end = (std::min)(match.Start + match.Length, static_cast<std::size_t>(last));
+		if (start > end || (match.Length && start == end)) continue;
+		const long left = x(start);
+		RECT bounds = { left, y, match.Length ? x(end) : left + Scale(3), y + metrics.tmHeight };
 		RECT clipped = {};
 		if (!::IntersectRect(&clipped, &bounds, &cell)) continue;
 		paint.FillSolidRect(&clipped, match.Length ? background : pointColor);
@@ -223,6 +269,15 @@ LRESULT CFindResultsPane::OnListCustomDraw(int, LPNMHDR header, BOOL&)
 			// Use the original run so kerning and shaping agree with the context.
 			::ExtTextOut(dc, cell.left, y, ETO_CLIPPED, &clipped, displayed, displayed.GetLength(), nullptr);
 		}
+	}
+	if (!primary.Length && pointWidth > 0 && !highlights.empty() && primaryStart >= first)
+	{
+		// If a grapheme at the focus will not fit, keep the position visible
+		// at the last displayed boundary.
+		const long left = (std::min)(x(static_cast<std::size_t>((std::min)(primaryStart, last))), cell.right - pointWidth);
+		RECT point = { left, y, left + pointWidth, y + metrics.tmHeight };
+		RECT clipped = {};
+		if (::IntersectRect(&clipped, &point, &cell)) paint.FillSolidRect(&clipped, pointColor);
 	}
 	::RestoreDC(dc, savedDc);
 	return CDRF_SKIPDEFAULT;

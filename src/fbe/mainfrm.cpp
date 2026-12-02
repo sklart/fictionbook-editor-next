@@ -5491,6 +5491,11 @@ LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
 	UpdateLayout();
 	UpdateStatusBarLayout();
 	RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_FRAME);
+	if (m_doc)
+	{
+		m_doc->m_body.RefreshSearchHighlights();
+		m_doc->m_body.RefreshSourceSearchPoint();
+	}
 	if (m_doc && !m_document_session.HasDocument()) PresentClosedDocument();
 	return 0;
 }
@@ -6497,6 +6502,11 @@ void CMainFrame::HideCaretMarker()
 
 LRESULT CMainFrame::OnCaretMarkerActivation(UINT message, WPARAM wParam, LPARAM, BOOL& handled)
 {
+	if (m_doc)
+	{
+		if (message == WM_ACTIVATEAPP) m_doc->m_body.SetSearchOverlayApplicationActive(wParam != 0);
+		else m_doc->m_body.RepositionSearchOverlay();
+	}
 	if((message == WM_ACTIVATEAPP && !wParam) ||
 		(message == WM_ACTIVATE && LOWORD(wParam) == WA_INACTIVE))
 	{
@@ -7843,6 +7853,7 @@ void CMainFrame::ShowView(EditorView vt)
 	StartupTrace::ScopedOperation operation(previous == vt ? StartupTrace::Operation::None : StartupTrace::Operation::ViewSwitch);
 	if(previous != vt) {
 		HideCaretMarker();
+		m_doc->m_body.CancelPendingSearchReplacement();
 		m_doc->m_body.ClearSearchHighlights();
 	}
 	if (!m_editor_view_state.CtrlTabActive() && previous != vt)

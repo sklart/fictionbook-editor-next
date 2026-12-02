@@ -2,6 +2,7 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
 {
     CStringA report;
     bool opened = false, selected = false, changed = false, undo = false, redo = false, saved = false, reopened = false, xmlMatches = false, rejected = false, noOp = false;
+    bool continuationChecksPassed = true;
     int dismissed = 0;
     auto pump = []() {
         const ULONGLONG until = ::GetTickCount64() + 100;
@@ -17,6 +18,10 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
             !::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MATRIX_OUTPUT", directory, _countof(directory))) CheckError(E_INVALIDARG);
         ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MATRIX_REPLACEMENT", replacement, _countof(replacement));
         ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MATRIX_MODE", mode, _countof(mode));
+        const bool rapid = wcscmp(mode, L"repeat-rapid") == 0;
+        const bool cancelOnQuery = wcscmp(mode, L"cancel-on-query") == 0;
+        const bool cancelOnClose = wcscmp(mode, L"cancel-on-close") == 0;
+        const bool repeat = rapid || wcscmp(mode, L"repeat") == 0;
         ShowView(BODY); m_doc->m_body.SetFocus(); pump();
         MSHTML::IHTMLDocument2Ptr document(m_doc->m_body.Document());
         MSHTML::IHTMLElementPtr body(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
@@ -97,18 +102,42 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
             }
         }
         if (selected) {
+            if (rapid) {
+                continuationChecksPassed = CString(static_cast<LPCWSTR>(body->innerHTML)) == beforeHtml &&
+                    CString(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml)) == beforeXml &&
+                    DocChanged() == originalDirty && hasHistory(false) == canUndo && hasHistory(true) == canRedo;
+            }
             const auto replace = [&]() {
-                ::SendMessageW(::GetDlgItem(dialog, IDC_REPLACE_ONE), BM_CLICK, 0, 0);
+                const HWND button = ::GetDlgItem(dialog, IDC_REPLACE_ONE);
+                ::SendMessageW(button, BM_CLICK, 0, 0);
                 const auto& search = m_doc->m_body.m_design_search;
                 const auto& results = search.Coordinator().GetResults();
-                if (wcscmp(mode, L"repeat") == 0)
+                if (repeat)
                     report.AppendFormat("immediate-generation=%llu\nnext-index=%zu\n", search.Generation(), results.GetSelectedIndex());
+                if (rapid) {
+                    continuationChecksPassed = !::IsWindowEnabled(button) && continuationChecksPassed;
+                    ::SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_REPLACE_ONE, BN_CLICKED), reinterpret_cast<LPARAM>(button));
+                }
+                if (cancelOnQuery || cancelOnClose) {
+                    continuationChecksPassed = !::IsWindowEnabled(button);
+                    if (cancelOnClose) ::SendMessageW(dialog, WM_CLOSE, 0, 0);
+                    else {
+                        const HWND query = ::GetDlgItem(dialog, IDC_TEXT);
+                        ::SetWindowTextW(query, L"^");
+                        ::SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_TEXT, CBN_EDITCHANGE), reinterpret_cast<LPARAM>(query));
+                    }
+                }
                 pump();
-                if (wcscmp(mode, L"repeat") == 0)
+                if (rapid || cancelOnQuery)
+                    continuationChecksPassed = ::IsWindowEnabled(button) && continuationChecksPassed;
+                if (cancelOnQuery || cancelOnClose)
+                    continuationChecksPassed = !m_doc->m_body.m_fo.hasMatch &&
+                        (!cancelOnClose || !::IsWindow(dialog)) && continuationChecksPassed;
+                if (repeat)
                     report.AppendFormat("settled-generation=%llu\nsettled-index=%zu\n", search.Generation(), results.GetSelectedIndex());
             };
             replace();
-            if (wcscmp(mode, L"repeat") == 0) replace();
+            if (repeat) replace();
         }
         ::KillTimer(NULL, timer); dismissedPtr = nullptr;
         const CString afterHtml(static_cast<LPCWSTR>(body->innerHTML));
@@ -121,13 +150,14 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
             DWORD written = 0; output.Write(status, status.GetLength(), &written); output.Flush();
         }
         rejected = wcscmp(mode, L"cross-paragraph") == 0 && selected && dismissed > 0 && beforeHtml == afterHtml && !changed;
-        ::SendMessageW(dialog, WM_CLOSE, 0, 0); pump();
+        if (::IsWindow(dialog)) ::SendMessageW(dialog, WM_CLOSE, 0, 0);
+        pump();
         if (changed) {
             m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump();
-            if (wcscmp(mode, L"repeat") == 0) { SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump(); }
+            if (repeat) { SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump(); }
             undo = CString(static_cast<LPCWSTR>(body->innerHTML)) == beforeHtml && CString(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml)) == beforeXml;
             m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_REDO, 0); pump();
-            if (wcscmp(mode, L"repeat") == 0) { SendMessage(WM_COMMAND, ID_EDIT_REDO, 0); pump(); }
+            if (repeat) { SendMessage(WM_COMMAND, ID_EDIT_REDO, 0); pump(); }
             redo = CString(static_cast<LPCWSTR>(body->innerHTML)) == afterHtml && CString(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml)) == afterXml;
         }
         saved = !!m_doc->Save(CString(directory) + L"\\after.fb2");
@@ -155,6 +185,7 @@ if (IsFbeTestScenario(L"replace-one-matrix"))
     } catch (const _com_error& e) { report.AppendFormat("hresult=0x%08lx\n", static_cast<unsigned long>(e.Error())); }
       catch (...) { report += "exception=1\n"; }
     report.AppendFormat("opened=%d\nselected=%d\nchanged=%d\nundo=%d\nredo=%d\nsaved=%d\nreopened=%d\nxml-matches=%d\nrejected=%d\ndismissed=%d\n", opened, selected, changed, undo, redo, saved, reopened, xmlMatches, rejected, dismissed);
+    report.AppendFormat("continuation-checks=%d\n", continuationChecksPassed);
     DWORD written = 0; output.Write(report, report.GetLength(), &written); output.Flush(); output.Close();
-    ::PostQuitMessage(opened && selected && (noOp || rejected || (changed && undo && redo)) && saved && reopened && xmlMatches ? 0 : 1); return 0;
+    ::PostQuitMessage(opened && selected && continuationChecksPassed && (noOp || rejected || (changed && undo && redo)) && saved && reopened && xmlMatches ? 0 : 1); return 0;
 }

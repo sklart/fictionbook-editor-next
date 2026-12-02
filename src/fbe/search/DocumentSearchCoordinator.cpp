@@ -31,12 +31,13 @@ DocumentSearchCoordinator::Preview DocumentSearchCoordinator::BuildPreview(const
 {
 	const std::wstring& text = m_snapshot.Text;
 	const std::size_t context = 40;
+	const std::size_t previewMatchLimit = 1024;
 	const auto avoidSplit = [&](std::size_t offset) {
 		return offset > 0 && offset < text.size() && text[offset] >= 0xDC00 && text[offset] <= 0xDFFF &&
 			text[offset - 1] >= 0xD800 && text[offset - 1] <= 0xDBFF ? offset - 1 : offset;
 	};
 	const std::size_t start = avoidSplit(hit.Start > context ? hit.Start - context : 0);
-	const std::size_t matchEnd = avoidSplit(hit.Start + (std::min)(hit.Length, std::size_t{160}));
+	const std::size_t matchEnd = avoidSplit(hit.Start + (std::min)(hit.Length, previewMatchLimit));
 	const std::size_t end = avoidSplit((std::min)(text.size(), matchEnd + (matchEnd == hit.Start + hit.Length ? context : 0)));
 	// Paragraph boundaries are searchable, but a list-view cell cannot render
 	// them. Keep the context readable and make the matched fragment explicit.

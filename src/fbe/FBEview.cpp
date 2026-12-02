@@ -900,29 +900,53 @@ public:
 
 	BEGIN_MSG_MAP(CSearchHighlightOverlay)
 		MESSAGE_HANDLER(WM_PAINT, OnPaint)
+		MESSAGE_HANDLER(WM_NCHITTEST, OnHitTest)
+		MESSAGE_HANDLER(WM_MOUSEACTIVATE, OnMouseActivate)
 	END_MSG_MAP()
 
-	void Update(HWND parent, const std::vector<RECT>& clientRects, std::size_t selected)
+	void Update(HWND parent, const std::vector<RECT>& clientRects, std::size_t selected, bool active)
 	{
+		const int markerWidth = (std::max)(2, UiMetrics::ScaleForDpi(3, GetSearchWindowDpi(parent)));
+		const bool dark = ThemeManager::IsDark();
+		const bool highContrast = ThemeManager::IsHighContrast();
+		const bool repaint = !m_hWnd || m_parent != parent || m_selected != selected || m_markerWidth != markerWidth ||
+			m_dark != dark || m_highContrast != highContrast ||
+			!std::equal(m_clientRects.begin(), m_clientRects.end(), clientRects.begin(), clientRects.end(),
+				[](const RECT& a, const RECT& b) { return ::EqualRect(&a, &b) != FALSE; });
+		m_parent = parent;
 		m_clientRects = clientRects;
 		m_selected = selected;
-		m_markerWidth = (std::max)(2, UiMetrics::ScaleForDpi(3, GetSearchWindowDpi(parent)));
-		RECT client = {};
-		::GetClientRect(parent, &client);
-		POINT origin = { client.left, client.top };
-		::ClientToScreen(parent, &origin);
-		const HWND owner = ::GetAncestor(parent, GA_ROOT);
+		m_markerWidth = markerWidth;
+		m_dark = dark;
+		m_highContrast = highContrast;
 		if (!m_hWnd)
 		{
 			// Layered *child* windows are unsupported on Windows 7.  An owned
 			// popup is supported there and also remains above the hosted browser.
-			Create(owner, client, NULL, WS_POPUP | WS_DISABLED,
+			RECT bounds = {};
+			Create(::GetAncestor(parent, GA_ROOT), bounds, NULL, WS_POPUP | WS_DISABLED,
 				WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
 			if (m_hWnd)
 				::SetLayeredWindowAttributes(m_hWnd, RGB(0, 0, 0), 0, LWA_COLORKEY);
 		}
+		Reposition(active);
+		if (m_hWnd && repaint) Invalidate(FALSE);
+	}
+
+	void Reposition(bool active)
+	{
 		if (m_hWnd)
 		{
+			const HWND owner = ::GetAncestor(m_parent, GA_ROOT);
+			if (!active || m_clientRects.empty() || !owner || ::IsIconic(owner) || !::IsWindowVisible(m_parent))
+			{
+				if (IsWindowVisible()) ShowWindow(SW_HIDE);
+				return;
+			}
+			RECT client = {};
+			::GetClientRect(m_parent, &client);
+			POINT origin = {};
+			::ClientToScreen(m_parent, &origin);
 			// The popup and modeless dialogs have the same top-level owner.
 			// Inserting relative to the editor child HWND is not a valid z-order operation.
 			HWND belowDialogs = nullptr;
@@ -934,11 +958,20 @@ public:
 					break;
 				}
 			}
-			const UINT flags = SWP_NOACTIVATE | SWP_SHOWWINDOW | (belowDialogs ? 0 : SWP_NOZORDER);
+			const bool reorder = belowDialogs && ::GetWindow(m_hWnd, GW_HWNDPREV) != belowDialogs;
+			RECT bounds = {};
+			GetWindowRect(&bounds);
+			const bool sameOrigin = bounds.left == origin.x && bounds.top == origin.y;
+			const bool sameSize = bounds.right - bounds.left == client.right && bounds.bottom - bounds.top == client.bottom;
+			if (IsWindowVisible() && !reorder && sameOrigin && sameSize) return;
+			const UINT flags = SWP_NOACTIVATE | (IsWindowVisible() ? 0 : SWP_SHOWWINDOW) |
+				(reorder ? 0 : SWP_NOZORDER) | (sameOrigin ? SWP_NOMOVE : 0) | (sameSize ? SWP_NOSIZE : 0);
 			SetWindowPos(belowDialogs, origin.x, origin.y, client.right, client.bottom, flags);
-			Invalidate();
 		}
 	}
+
+	LRESULT OnHitTest(UINT, WPARAM, LPARAM, BOOL&) { return HTTRANSPARENT; }
+	LRESULT OnMouseActivate(UINT, WPARAM, LPARAM, BOOL&) { return MA_NOACTIVATE; }
 
 	void Clear()
 	{
@@ -963,9 +996,9 @@ public:
 				const int width = current ? m_markerWidth : (std::max)(1, m_markerWidth - 1);
 				rect.left -= width / 2;
 				rect.right = rect.left + width;
-				const COLORREF color = ThemeManager::IsHighContrast()
+				const COLORREF color = m_highContrast
 					? ::GetSysColor(current ? COLOR_HOTLIGHT : COLOR_WINDOWTEXT)
-					: ThemeManager::IsDark() ? (current ? RGB(255, 201, 88) : RGB(237, 165, 82))
+					: m_dark ? (current ? RGB(255, 201, 88) : RGB(237, 165, 82))
 					: (current ? RGB(140, 59, 0) : RGB(153, 101, 0));
 				// Black is the overlay's transparency key, including in high contrast.
 				dc.FillSolidRect(&rect, color == RGB(0, 0, 0) ? RGB(1, 1, 1) : color);
@@ -980,6 +1013,9 @@ public:
 	}
 
 private:
+	HWND m_parent = nullptr;
+	bool m_dark = false;
+	bool m_highContrast = false;
 	std::vector<RECT> m_clientRects;
 	std::size_t m_selected = static_cast<std::size_t>(-1);
 	int m_markerWidth = 3;
@@ -3661,10 +3697,12 @@ void CFBEView::SetFindResultsCompletionStatus(const CString& status)
 	::SendMessage(m_frame, AU::WM_REFRESH_FIND_RESULTS_PANE, reinterpret_cast<WPARAM>(this), 0);
 }
 
-CString CFBEView::FindResultPreview(std::size_t index, std::vector<AU::Search::SearchRange>* highlights) const
+CString CFBEView::FindResultPreview(std::size_t index, std::vector<AU::Search::SearchRange>* highlights,
+	AU::Search::SearchRange* primary) const
 {
 	std::wstring preview;
-	return m_design_search.Coordinator().GetResultPreview(index, &preview, nullptr, nullptr, highlights)
+	return m_design_search.Coordinator().GetResultPreview(index, &preview,
+		primary ? &primary->Start : nullptr, primary ? &primary->Length : nullptr, highlights)
 		? CString(preview.c_str()) : CString();
 }
 
@@ -3714,6 +3752,23 @@ void CFBEView::ClearSearchHighlights()
 		m_search_highlight_overlay->Clear();
 }
 
+void CFBEView::RepositionSearchOverlay()
+{
+	if (m_search_highlight_overlay)
+		m_search_highlight_overlay->Reposition(m_search_overlay_app_active);
+}
+
+void CFBEView::SetSearchOverlayApplicationActive(bool active)
+{
+	m_search_overlay_app_active = active;
+	RepositionSearchOverlay();
+}
+
+void CFBEView::CancelPendingSearchReplacement()
+{
+	if (IsReplaceDialogOpen()) m_replace_dlg->InvalidateSearchSelectionState();
+}
+
 void CFBEView::RefreshSourceSearchPoint()
 {
 	CWindow source(m_source_search_window);
@@ -3738,7 +3793,7 @@ void CFBEView::RefreshSourceSearchPoint()
 		return;
 	}
 	if (!m_search_highlight_overlay) m_search_highlight_overlay = new CSearchHighlightOverlay();
-	m_search_highlight_overlay->Update(source, { { x, y, x, y + height } }, 0);
+	m_search_highlight_overlay->Update(source, { { x, y, x, y + height } }, 0, m_search_overlay_app_active);
 }
 
 void CFBEView::AdvanceSearchDocumentGeneration(bool refreshFindResultsPane, bool waitForDirtyRange)
@@ -3931,7 +3986,7 @@ void CFBEView::RefreshSearchHighlights()
 		}
 		if (!m_search_highlight_overlay)
 			m_search_highlight_overlay = new CSearchHighlightOverlay();
-		m_search_highlight_overlay->Update(m_hWnd, clientRects, selectedRect);
+		m_search_highlight_overlay->Update(m_hWnd, clientRects, selectedRect, m_search_overlay_app_active);
 	}
 	catch (const _com_error&)
 	{
@@ -4128,7 +4183,8 @@ void CFBEView::DoReplace(MSHTML::IHTMLTxtRangePtr& positionReplacement) {
     // Replacement changes MSHTML text synchronously, while RANGE_SINK may be
     // delivered later. Do not let the next Find reuse pre-replacement offsets.
     m_fo.ClearMatch();
-    AdvanceSearchDocumentGeneration();
+    if (!positionReplacement)
+      AdvanceSearchDocumentGeneration();
   }
   if (FAILED(failure.Error())) U::ReportError(failure);
 }
@@ -4659,6 +4715,9 @@ stop:
 
 class CViewReplaceDlg : public CReplaceDlgBase {
   MSHTML::IHTMLTxtRangePtr m_pendingPositionReplacement;
+  std::uint64_t m_replacementGeneration = 0;
+  UINT_PTR m_replacementRequest = 0;
+  bool m_continuationPosted = false;
 
 public:
   CViewReplaceDlg(CFBEView *view) : CReplaceDlgBase(view) { }
@@ -4666,8 +4725,11 @@ public:
 
   void InvalidateSearchSelectionState() override {
     CReplaceDlgBase::InvalidateSearchSelectionState();
+    if (m_pendingPositionReplacement && m_hWnd)
+      ::EnableWindow(FRBase::GetDlgItem(IDC_REPLACE_ONE), TRUE);
     m_pendingPositionReplacement = nullptr;
-    if (m_hWnd) KillTimer(kPositionReplacementTimer);
+    m_continuationPosted = false;
+    ++m_replacementRequest;
   }
 
   void DoFind() override {
@@ -4675,10 +4737,20 @@ public:
     FindNext({});
   }
 
-  void DoDeferredFind() override {
+  void OnSearchDocumentUpdated() override {
+    if (!m_pendingPositionReplacement || m_continuationPosted ||
+        m_replacementGeneration == m_view->SearchDocumentGeneration()) return;
+    m_continuationPosted = PostMessage(kContinuePositionReplacement, m_replacementRequest) != FALSE;
+    if (!m_continuationPosted) InvalidateSearchSelectionState();
+  }
+
+  void ContinuePositionReplacement(UINT_PTR request) override {
+    if (request != m_replacementRequest || !m_pendingPositionReplacement) return;
     MSHTML::IHTMLTxtRangePtr positionReplacement;
     positionReplacement.Attach(m_pendingPositionReplacement.Detach());
-    if (positionReplacement) FindNext(positionReplacement);
+    m_continuationPosted = false;
+    FindNext(positionReplacement);
+    if (m_hWnd) ::EnableWindow(FRBase::GetDlgItem(IDC_REPLACE_ONE), TRUE);
   }
 
   void FindNext(const MSHTML::IHTMLTxtRangePtr& positionReplacement) {
@@ -4697,7 +4769,8 @@ public:
     }
   }
   virtual void DoReplace() {
-    if (m_pendingPositionReplacement) return;
+    if (m_pendingPositionReplacement || !::IsWindowEnabled(FRBase::GetDlgItem(IDC_REPLACE_ONE))) return;
+    const auto generation = m_view->SearchDocumentGeneration();
     MSHTML::IHTMLTxtRangePtr positionReplacement;
     if (m_selvalid) { // replace
       m_view->DoReplace(positionReplacement);
@@ -4706,11 +4779,13 @@ public:
 	m_view->m_startMatch = m_view->m_endMatch = 0;
     if (positionReplacement)
     {
-      // The late MSHTML dirty notification would invalidate a synchronous
-      // next match. Run after the message queue has processed the edit.
+      // RANGE_SINK advances the document generation. The callback may have
+      // arrived during the edit or may still be queued by MSHTML.
       m_pendingPositionReplacement = positionReplacement;
-      if (!SetTimer(kPositionReplacementTimer, 30))
-        DoDeferredFind();
+      m_replacementGeneration = generation;
+      ++m_replacementRequest;
+      ::EnableWindow(FRBase::GetDlgItem(IDC_REPLACE_ONE), FALSE);
+      OnSearchDocumentUpdated();
     }
     else FindNext({});
   }
@@ -4817,7 +4892,10 @@ void	CFBEView::EditorChanged(int id) {
 	// A controlled Replace All owns the invalidation and publishes its status
 	// only after the complete Undo unit. Ordinary edits still invalidate here.
 	if (!m_design_search.ControlledReplaceAllMutation() && !m_design_search.ReplaceAllCompletionPending())
+	{
 		AdvanceSearchDocumentGeneration(true, !m_ignore_changes);
+		if (IsReplaceDialogOpen()) m_replace_dlg->OnSearchDocumentUpdated();
+	}
     if (!m_ignore_changes)
       ::SendMessage(m_frame,WM_COMMAND,MAKELONG(0,IDN_ED_CHANGED),(LPARAM)m_hWnd);
     break;
@@ -4880,6 +4958,7 @@ bool CFBEView::Init(bool normalizeDom)
 	// has no DOM-scoped search state and its results pane is not ready yet.
 	if (m_initialized)
 	{
+		if (IsReplaceDialogOpen()) m_replace_dlg->InvalidateSearchSelectionState();
 		AdvanceSearchDocumentGeneration(false);
 		ResetSearchScope();
 	}
@@ -6887,7 +6966,10 @@ void CFBEView::SyncSearchOptionsToOpenDialogs(FRBase* source)
 	if (m_find_dlg != NULL && m_find_dlg->IsValid() && m_find_dlg != source)
 		m_find_dlg->SyncSearchOptionsFromView();
 	if (m_replace_dlg != NULL && m_replace_dlg->IsValid() && m_replace_dlg != source)
+	{
+		m_replace_dlg->InvalidateSearchSelectionState();
 		m_replace_dlg->SyncSearchOptionsFromView();
+	}
 }
 
 void CFBEView::RefreshOpenSearchPresetPanels(FRBase* /* source */)

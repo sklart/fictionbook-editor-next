@@ -896,8 +896,16 @@ public:
             [this]() { OpenFullRegexHelp(DialogWindow(), SearchContext()); })) delete popup;
         return 0;
     }
+	LRESULT OnSearchDialogPosition(UINT, WPARAM, LPARAM, BOOL& handled)
+	{
+		m_view->RepositionSearchOverlay();
+		handled = FALSE;
+		return 0;
+	}
+
 	BEGIN_MSG_MAP(FRBase)
 		ALT_MSG_MAP(1)
+		MESSAGE_HANDLER(WM_WINDOWPOSCHANGED, OnSearchDialogPosition)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
         MESSAGE_HANDLER(WM_DESTROY, OnDestroyPresetPanel)
         MESSAGE_HANDLER(WM_DRAWITEM, OnDrawItem)
@@ -1178,6 +1186,7 @@ public:
 
 	LRESULT OnTextChanged(WORD, WORD /* unused: wID */, HWND, BOOL&)
 	{
+		m_view->CancelPendingSearchReplacement();
 		m_view->ClearSearchHighlights();
 		m_view->m_design_search.ResetZeroLengthHit();
 		CheckInput();
@@ -1464,14 +1473,14 @@ class CReplaceDlgBase: public CModelessDialogImpl<CReplaceDlgBase>,
 {
 public:
   enum { IDD = IDD_REPLACE };
-  static constexpr UINT_PTR kPositionReplacementTimer = 0x4F02;
+  static constexpr UINT kContinuePositionReplacement = WM_APP + 1;
   bool m_selvalid; // true if last search was successful but no replacement was done
 
   CReplaceDlgBase(CFBEView *view) : FRBase(view), m_selvalid(false) { }
 
 	BEGIN_MSG_MAP(CReplaceDlgBase)
 		MESSAGE_HANDLER(WM_CLOSE, OnClose)
-		MESSAGE_HANDLER(WM_TIMER, OnDeferredFindTimer)
+		MESSAGE_HANDLER(kContinuePositionReplacement, OnContinuePositionReplacement)
     COMMAND_ID_HANDLER(ID_FIND_NEXT, OnDoFind)
     COMMAND_ID_HANDLER(IDC_REPLACE_ONE, OnDoReplace)
     COMMAND_ID_HANDLER(IDC_REPLACE_ALL, OnDoReplaceAll)
@@ -1506,14 +1515,10 @@ public:
 		return 0;
 	}
   virtual void DoFind() = 0;
-  virtual void DoDeferredFind() {}
-  LRESULT OnDeferredFindTimer(UINT, WPARAM timer, LPARAM, BOOL& handled) {
-    if (timer != kPositionReplacementTimer) {
-      handled = FALSE;
-      return 0;
-    }
-    KillTimer(kPositionReplacementTimer);
-    DoDeferredFind();
+  virtual void OnSearchDocumentUpdated() {}
+  virtual void ContinuePositionReplacement(UINT_PTR) {}
+  LRESULT OnContinuePositionReplacement(UINT, WPARAM request, LPARAM, BOOL&) {
+    ContinuePositionReplacement(request);
     return 0;
   }
   LRESULT OnDoFind(WORD, WORD, HWND, BOOL&) {
