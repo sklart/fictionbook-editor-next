@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "document/NbspDisplay.h"
 #include "ImageImport.h"
 #include "BinaryId.h"
 #include "FictionBookFileType.h"
@@ -1476,6 +1477,21 @@ static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
   //      Source
   _bstr_t		      name(inl->nodeName);
   MSHTML::IHTMLElementPtr     einl(inl);
+  if (FbeNbsp::IsMarker(einl)) {
+    MSXML2::IXMLDOMNodePtr fragment(doc->createDocumentFragment());
+    bool first = true;
+    for (MSHTML::IHTMLDOMNodePtr child(inl->firstChild); child; child = child->nextSibling, first = false) {
+      if (child->nodeType == NODE_TEXT) {
+        CString text(child->nodeValue);
+        if (first && !text.IsEmpty() && FbeNbsp::IsDisplayGlyph(text[0])) text.SetAt(0, L'\u00A0');
+        fragment->appendChild(doc->createTextNode(static_cast<LPCWSTR>(text)));
+      } else if (const auto comment = SerializeBodyComment(child, doc))
+        fragment->appendChild(comment);
+      else if (child->nodeType == NODE_ELEMENT)
+        fragment->appendChild(ProcessInline(child, doc));
+    }
+    return fragment;
+  }
   _bstr_t		      cls(einl->className);
 
   _bstr_t                     realClassName;
@@ -2478,17 +2494,6 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 
 	markTableSerializationPhase(L"complete");
 
-  // Restore display markers only in the detached XML shared by FB2, ZIP,
-  // recovery and source snapshots. Never mutate the editor or its undo stack.
-  const CString nbsp = _Settings.GetNBSPChar();
-  if (nbsp != L"\u00A0" && !nbsp.IsEmpty()) {
-    MSXML2::IXMLDOMNodeListPtr texts(ndoc->selectNodes(L"//text()[not(parent::fb:binary)]"));
-    for (long i = 0; i < texts->length; ++i) {
-      MSXML2::IXMLDOMNodePtr text(texts->item[i]);
-      CString value(text->nodeValue);
-      if (value.Replace(nbsp, L"\u00A0")) text->nodeValue = _variant_t(value);
-    }
-  }
   CComVariant commentError;
   CheckError(body.Invoke1(L"RestoreEditorXmlComments", &xmlDocument, &commentError));
   if (commentError.vt == VT_BSTR && ::SysStringLen(commentError.bstrVal) != 0)

@@ -12,6 +12,7 @@
 class SearchDocumentAdapter
 {
 public:
+	static CString ReadSelectionText(MSHTML::IHTMLTxtRangePtr selection);
 	AU::Search::SearchTextSnapshot BuildSnapshot(
 		MSHTML::IHTMLDocument2Ptr document,
 		std::uint64_t documentGeneration);

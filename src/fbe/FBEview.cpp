@@ -3,6 +3,7 @@
 /////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "document/NbspDisplay.h"
 #include "CaretFocusDiagnostics.h"
 #include "structure/BodyStructuralEditor.h"
 #include "ReplacementPreflight.h"
@@ -722,73 +723,49 @@ static void InitSearchRegExp(AU::RegExp re, int flags, const CString& pattern)
 	re->Pattern = (const wchar_t*)pattern;
 }
 
-static void NormalizeSearchPatternNbsp(CString& pattern, bool regexp, bool unicodeProperties)
+// Keep TextRange's native insertion for ordinary text. Turn only inserted
+// NBSPs into display spans, inside the caller's existing native undo unit.
+static void PutBodyText(MSHTML::IHTMLTxtRangePtr range, const CString& text)
 {
-	const CString marker(_Settings.GetNBSPChar());
-	if (marker == L"\u00A0" || marker.IsEmpty()) return;
-	pattern.Replace(L"\u00A0", marker);
-	if (!regexp || marker.GetLength() != 1) return;
-	// Preserve escaped backslashes and PCRE quoted literals. Only a complete
-	// hex escape whose value is exactly NBSP denotes the display marker.
-	CString result;
-	bool quoted = false, inClass = false, classFirst = false;
-	for (int i = 0; i < pattern.GetLength(); ++i)
+	range->text = static_cast<LPCWSTR>(text);
+	const auto& marker = _Settings.GetNBSPChar();
+	if (marker.GetLength() != 1 || !FbeNbsp::IsDisplayGlyph(marker[0])) return;
+
+	std::vector<MSHTML::IHTMLTxtRangePtr> spaces;
+	for (int index = text.Find(L'\u00A0'); index >= 0; index = text.Find(L'\u00A0', index + 1))
 	{
-		if (pattern[i] != L'\\' || i + 1 >= pattern.GetLength()) {
-			const wchar_t c = pattern[i];
-			if (!quoted && inClass && c == L'[' && i + 1 < pattern.GetLength() &&
-				(pattern[i + 1] == L':' || pattern[i + 1] == L'.' || pattern[i + 1] == L'=')) {
-				CString terminator; terminator += pattern[i + 1]; terminator += L']';
-				const int end = pattern.Find(terminator, i + 2);
-				if (end >= 0) { result += pattern.Mid(i, end - i + 2); i = end + 1; classFirst = false; continue; }
-			}
-			if (!quoted && c == L'[' && !inClass) { inClass = true; classFirst = true; }
-			else if (!quoted && inClass && c == L']' && !classFirst) inClass = false;
-			else if (inClass && !(classFirst && c == L'^')) classFirst = false;
-			result += c; continue;
-		}
-		const wchar_t next = pattern[i + 1];
-		if (next == L'Q' && !quoted) { quoted = true; result += L"\\Q"; ++i; continue; }
-		if (next == L'E' && quoted) { quoted = false; result += L"\\E"; ++i; continue; }
-		if (!quoted && unicodeProperties && next == L's')
-		{
-			CString escape; escape.Format(L"\\x{%04X}", static_cast<unsigned>(marker[0]));
-			result += inClass ? L"\\p{Xps}" + escape : L"[\\p{Xps}" + escape + L"]";
-			classFirst = false; ++i; continue;
-		}
-		if (!quoted && !inClass && unicodeProperties && next == L'S')
-		{
-			CString escape; escape.Format(L"\\x{%04X}", static_cast<unsigned>(marker[0]));
-			result += L"[^\\p{Xps}" + escape + L"]";
-			++i; continue;
-		}
-		if (!quoted && next == L'x')
-		{
-			int end = i + 2, digits = 0; unsigned value = 0;
-			const bool braced = end < pattern.GetLength() && pattern[end] == L'{';
-			if (braced) ++end;
-			while (end < pattern.GetLength() && digits < (braced ? 6 : 2))
-			{
-				const wchar_t c = pattern[end];
-				const int digit = c >= L'0' && c <= L'9' ? c - L'0' : c >= L'a' && c <= L'f' ? c - L'a' + 10 : c >= L'A' && c <= L'F' ? c - L'A' + 10 : -1;
-				if (digit < 0) break;
-				value = value * 16 + static_cast<unsigned>(digit); ++digits; ++end;
-			}
-			if (digits && (!braced || (end < pattern.GetLength() && pattern[end] == L'}')) && value == 0xa0)
-			{
-				CString escape; escape.Format(L"\\x{%04X}", static_cast<unsigned>(marker[0])); result += escape;
-				i = braced ? end : end - 1; continue;
-			}
-		}
-		result += L'\\'; result += next; if (inClass) classFirst = false; ++i;
+		auto space = range->duplicate();
+		space->move(L"character", index - text.GetLength());
+		if (space->moveEnd(L"character", 1) == 1) spaces.push_back(space);
 	}
-	pattern = result;
+	const auto html = FbeNbsp::MarkerHtml(marker[0]);
+	for (auto space = spaces.rbegin(); space != spaces.rend(); ++space)
+		(*space)->pasteHTML(static_cast<LPCWSTR>(html));
 }
 
-static void NormalizeReplacementNbsp(CString& replacement)
+static void InsertTypedNbsp(MSHTML::IHTMLDocument2Ptr document, MSHTML::IMarkupServices2Ptr services,
+	MSHTML::IHTMLTxtRangePtr range, wchar_t glyph, bool followedBySpace)
 {
-	if (_Settings.GetNBSPChar().Compare(L"\u00A0") != 0)
-		replacement.Replace(L"\u00A0", _Settings.GetNBSPChar());
+	const auto marker = FbeNbsp::CreateMarker(document);
+	MSHTML::IMarkupPointerPtr start, end;
+	CheckError(services->CreateMarkupPointer(&start));
+	CheckError(services->CreateMarkupPointer(&end));
+	FbeDom::MarkupUndoUnitScope undo(services, L"insert nonbreaking space");
+	const wchar_t text[] = { glyph, followedBySpace ? L' ' : L'\0', L'\0' };
+	range->text = text;
+	auto glyphRange = range->duplicate();
+	glyphRange->move(L"character", followedBySpace ? -2 : -1);
+	glyphRange->moveEnd(L"character", 1);
+	CheckError(services->MovePointersToRange(glyphRange, start, end));
+	CheckError(services->InsertElement(marker, start, end));
+	if (followedBySpace)
+		range->collapse(VARIANT_FALSE);
+	else {
+		CheckError(end->MoveAdjacentToElement(marker, MSHTML::ELEM_ADJ_AfterEnd));
+		CheckError(services->MoveRangeToPointers(end, end, range));
+	}
+	range->select();
+	undo.Close();
 }
 
 _ATL_FUNC_INFO CFBEView::DocumentCompleteInfo=
@@ -1552,7 +1529,8 @@ restart:
 			U::scmp(name,L"#text") && U::scmp(name,L"BR") &&
 			(U::scmp(name,L"IMG") || U::scmp(curelem->parentElement->className, L"image")) &&
 			// Added by SeNS: inline images support
-			(U::scmp(name,L"SPAN") || U::scmp(curelem->className, L"image")))
+			(U::scmp(name,L"SPAN") || U::scmp(curelem->className, L"image")) &&
+			(U::scmp(name,L"SPAN") || !FbeNbsp::IsMarker(curelem)))
 		{
 			if (U::scmp(name,L"DIV")==0) {
 				_bstr_t	  cls(curelem->className);
@@ -3485,9 +3463,7 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
                     // TextRange uses MSHTML's text insertion rules (including
                     // merging the first/last line into the current paragraph),
                     // while reading the immutable event-time clipboard value.
-                    CString text(nativePlainText);
-                    text.Replace(L"\u00a0", options.nbspReplacement);
-                    pasteRange->text = _bstr_t(text);
+                    PutBodyText(pasteRange, nativePlainText);
                     pasteRange->collapse(VARIANT_FALSE); pasteRange->select();
                 } else if (paragraphAtEnd) {
 					MSHTML::IHTMLDOMNodePtr paragraphNode(paragraphAtEnd);
@@ -3540,8 +3516,10 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
 			return 0;
 		}
 		FbeDom::MarkupUndoUnitScope undo(m_mk_srv, L"Paste");
+		auto nativeOptions = options;
+		nativeOptions.nbspReplacement = L"\u00A0";
 		const FbeClipboard::ClipboardPastePreparationResult preparation =
-			FbeClipboard::ClipboardPastePreparer::Prepare(m_hWnd, options);
+			FbeClipboard::ClipboardPastePreparer::Prepare(m_hWnd, nativeOptions);
 		if (preparation.HasPreparedBitmap())
 			AddImage(preparation.temporaryImagePath, true);
 		IOleCommandTargetPtr(m_browser)->Exec(&CGID_MSHTML, IDM_PASTE, 0, NULL, NULL);
@@ -3572,7 +3550,6 @@ bool CFBEView::DoSearch(bool fMore)
 		return true;
 	}
 
-	NormalizeSearchPatternNbsp(m_fo.pattern, m_fo.fRegexp, m_fo.unicodeProperties);
 
 	return m_fo.fRegexp ? DoSearchRegexp(fMore) : DoSearchStd(fMore);
 }
@@ -3582,7 +3559,6 @@ bool CFBEView::DoSearchFromScopeStart()
 	m_last_search_error.Empty();
 	if (m_fo.pattern.IsEmpty())
 		return true;
-	NormalizeSearchPatternNbsp(m_fo.pattern, m_fo.fRegexp, m_fo.unicodeProperties);
 	return DoSearchNative(true, m_fo.fRegexp ? AU::Search::SearchMode::Regex : AU::Search::SearchMode::Literal, true);
 }
 
@@ -4086,7 +4062,6 @@ static CString PrepareRegexReplacementText(const CString& replacementTemplate, A
 {
 	CString replacement(AU::Search::ExpandRegexReplacement(
 		replacementTemplate, BuildReplacementMatch(match), formatting));
-	NormalizeReplacementNbsp(replacement);
 	return replacement;
 }
 
@@ -4158,13 +4133,13 @@ void CFBEView::DoReplace(MSHTML::IHTMLTxtRangePtr& positionReplacement) {
 	  if (!zeroLengthNoOp)
 	  {
 		undo.reset(new FbeDom::MarkupUndoUnitScope(m_mk_srv, L"replace"));
-		sel->text=(const wchar_t *)rep;
+		PutBodyText(sel, rep);
 		replaced = true;
 		ApplyReplacementFormatting(sel, rep, rl);
 	  }
     } else { // plain text
 	  undo.reset(new FbeDom::MarkupUndoUnitScope(m_mk_srv, L"replace"));
-      sel->text=(const wchar_t *)m_fo.replacement;
+      PutBodyText(sel, m_fo.replacement);
       replaced = true;
       adv=m_fo.replacement.GetLength();
     }
@@ -4295,7 +4270,6 @@ static CString ExpandSearchHit(const AU::Search::SearchTextSnapshot& snapshot, c
 				? CString(snapshot.Text.data() + capture.Start, static_cast<int>(capture.Length)) : CString());
 		replacement = AU::Search::ExpandRegexReplacement(replacementTemplate, match, formatting, capturesValid);
 	}
-	NormalizeReplacementNbsp(replacement);
 	return replacement;
 }
 
@@ -4409,7 +4383,7 @@ int CFBEView::ApplySearchReplacements(DocumentSearchCoordinator& coordinator, st
 			// A COM setter can fail after changing the DOM. Treat even a failed
 			// first assignment as potentially partial, not as a clean failure.
 			mutationAttempted = true;
-			ranges[index]->text = static_cast<LPCWSTR>(replacement);
+			PutBodyText(ranges[index], replacement);
 			if (regex)
 			{
 				ApplyReplacementFormatting(ranges[index], replacement, formatting, faultFormatting, faultFormattingCommand, true, faultFormattingPartial);
@@ -4607,14 +4581,9 @@ int CFBEView::GlobalReplace(MSHTML::IHTMLElementPtr elem, CString cntTag)
 	try
 	{
 		const std::uint64_t generation = SearchDocumentGeneration();
-		AU::Search::SearchQuery query;
-		query.Text = static_cast<LPCWSTR>(m_fo.pattern);
-		query.Mode = m_fo.fRegexp ? AU::Search::SearchMode::Regex : AU::Search::SearchMode::Literal;
-		query.MatchCase = (m_fo.flags & FRF_CASE) != 0;
-		query.WholeWord = (m_fo.flags & FRF_WHOLE) != 0;
+		auto query = DesignSearchQuery(m_fo.fRegexp ? AU::Search::SearchMode::Regex : AU::Search::SearchMode::Literal);
 		query.Direction = AU::Search::SearchDirection::Forward;
-		query.UnicodeProperties = m_fo.unicodeProperties;
-		query.Multiline = query.Mode == AU::Search::SearchMode::Regex;
+		query.Scope = AU::Search::SearchScope::WholeDocument;
 
 		// GlobalReplace is also used by Tools commands with an element scope. Map
 		// that DOM range once, then let Search Core filter snapshot hits; never
@@ -4663,8 +4632,7 @@ int CFBEView::GlobalReplace(MSHTML::IHTMLElementPtr elem, CString cntTag)
 			else
 			{
 				replacement = m_fo.replacement;
-				NormalizeReplacementNbsp(replacement);
-			}
+						}
 			const bool zeroLengthNoOp = result->Hit.Length == 0 && replacement.IsEmpty() && formatting.empty();
 			if (zeroLengthNoOp)
 				continue;
@@ -4672,7 +4640,7 @@ int CFBEView::GlobalReplace(MSHTML::IHTMLElementPtr elem, CString cntTag)
 			{
 				undo.reset(new FbeDom::MarkupUndoUnitScope(m_mk_srv, L"replace"));
 			}
-			ranges[index]->text = static_cast<LPCWSTR>(replacement);
+			PutBodyText(ranges[index], replacement);
 			mutationApplied = true;
 			if (m_fo.fRegexp) ApplyReplacementFormatting(ranges[index], replacement, formatting);
 			++replaced;
@@ -4714,8 +4682,9 @@ int CFBEView::ToolWordsGlobalReplace(	MSHTML::IHTMLElementPtr fbw_body,
 	try
 	{
 		ScopedSearchRegExp re;
-		NormalizeSearchPatternNbsp(m_fo.pattern, false, false);
-		InitSearchRegExp(re.get(), m_fo.flags, m_fo.pattern);
+		CString displayPattern(m_fo.pattern);
+		displayPattern.Replace(L"\u00A0", _Settings.GetNBSPChar());
+		InitSearchRegExp(re.get(), m_fo.flags, displayPattern);
 		re->Global = m_fo.flags & FRF_WHOLE ? VARIANT_TRUE : VARIANT_FALSE;
 		re->Multiline = VARIANT_TRUE;
 		MSHTML::IHTMLElementCollectionPtr paras = MSHTML::IHTMLElement2Ptr(fbw_body)->getElementsByTagName(cntTag.AllocSysString());
@@ -4991,7 +4960,15 @@ public:
 
 void CFBEView::SeedSearchPatternFromSelection()
 {
-	const CString selection = static_cast<LPCWSTR>(Selection());
+	CString selection = static_cast<LPCWSTR>(Selection());
+	if (!selection.IsEmpty() && selection.GetLength() <= 120 && selection.FindOneOf(L"\r\n") < 0 && Document())
+	{
+		try {
+			MSHTML::IHTMLTxtRangePtr range(Document()->selection->createRange());
+			if (range) selection = SearchDocumentAdapter::ReadSelectionText(range);
+		}
+		catch (const _com_error&) { }
+	}
 	m_fo.pattern = !selection.IsEmpty() && selection.GetLength() <= 120 &&
 		selection.Find(L'\r') < 0 && selection.Find(L'\n') < 0 ? selection : CString();
 }
@@ -5494,19 +5471,7 @@ bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool from
 		if (!selection)
 			return false;
 
-		AU::Search::SearchQuery query;
-		query.Text = static_cast<LPCWSTR>(m_fo.pattern);
-		query.Mode = mode;
-		query.MatchCase = (m_fo.flags & FRF_CASE) != 0;
-		query.WholeWord = (m_fo.flags & FRF_WHOLE) != 0;
-		query.Direction = (m_fo.flags & FRF_REVERSE)
-			? AU::Search::SearchDirection::Backward
-			: AU::Search::SearchDirection::Forward;
-		query.UnicodeProperties = m_fo.unicodeProperties;
-		query.Scope = m_fo.scope;
-		// Legacy regexp searched paragraphs independently. The body snapshot
-		// joins them with newlines, so PCRE2 multiline preserves ^/$ behaviour.
-		query.Multiline = mode == AU::Search::SearchMode::Regex;
+		const auto query = DesignSearchQuery(mode);
 
 		const std::uint64_t generation = SearchDocumentGeneration();
 		std::wstring nativeError;
@@ -5590,6 +5555,23 @@ bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool from
 	}
 }
 
+AU::Search::SearchQuery CFBEView::DesignSearchQuery(AU::Search::SearchMode mode) const
+{
+	AU::Search::SearchQuery query;
+	query.Text = static_cast<LPCWSTR>(m_fo.pattern);
+	query.Mode = mode;
+	query.MatchCase = (m_fo.flags & FRF_CASE) != 0;
+	query.WholeWord = (m_fo.flags & FRF_WHOLE) != 0;
+	query.DistinguishSpaces = (m_fo.flags & FRF_DISTINGUISH_SPACES) != 0;
+	query.Direction = (m_fo.flags & FRF_REVERSE)
+		? AU::Search::SearchDirection::Backward : AU::Search::SearchDirection::Forward;
+	query.UnicodeProperties = m_fo.unicodeProperties;
+	query.Scope = m_fo.scope;
+	// Paragraphs share a snapshot separated by newlines. Keep anchor semantics.
+	query.Multiline = mode == AU::Search::SearchMode::Regex;
+	return query;
+}
+
 bool CFBEView::CanReuseDocumentSearch(const AU::Search::SearchQuery& query, std::uint64_t generation) const
 {
 	// Navigation direction only changes which cached hit is selected.  Rebuild
@@ -5611,17 +5593,7 @@ bool CFBEView::DoFindAll(bool showResults, CString* errorText)
 			errorText->Empty();
 		if (!Document())
 			return false;
-		AU::Search::SearchQuery query;
-		query.Text = static_cast<LPCWSTR>(m_fo.pattern);
-		query.Mode = m_fo.fRegexp ? AU::Search::SearchMode::Regex : AU::Search::SearchMode::Literal;
-		query.MatchCase = (m_fo.flags & FRF_CASE) != 0;
-		query.WholeWord = (m_fo.flags & FRF_WHOLE) != 0;
-		query.Direction = (m_fo.flags & FRF_REVERSE)
-			? AU::Search::SearchDirection::Backward
-			: AU::Search::SearchDirection::Forward;
-		query.UnicodeProperties = m_fo.unicodeProperties;
-		query.Scope = m_fo.scope;
-		query.Multiline = query.Mode == AU::Search::SearchMode::Regex;
+		const auto query = DesignSearchQuery(m_fo.fRegexp ? AU::Search::SearchMode::Regex : AU::Search::SearchMode::Literal);
 		MSHTML::IHTMLTxtRangePtr selection(Document()->selection->createRange());
 		std::wstring nativeError;
 		if (!selection || !RebuildDocumentSearch(query, selection, &nativeError))
@@ -6022,11 +5994,7 @@ VARIANT_BOOL CFBEView::OnKeyPress(IDispatch* evt)
 			// Converting U+00A0 later through nodeValue invalidates that edit.
 			event->returnValue = VARIANT_FALSE;
 			intercepted = true;
-			FbeDom::MarkupUndoUnitScope undo(m_mk_srv, L"insert nonbreaking space");
-			caret->text = static_cast<LPCWSTR>(marker);
-			caret->collapse(VARIANT_FALSE);
-			caret->select();
-			undo.Close();
+			InsertTypedNbsp(document, m_mk_srv, caret, marker[0], false);
 			return VARIANT_FALSE;
 		}
 		if (caret->compareEndPoints(L"StartToEnd", caret) != 0) return VARIANT_TRUE;
@@ -6040,12 +6008,7 @@ VARIANT_BOOL CFBEView::OnKeyPress(IDispatch* evt)
 		// before MSHTML performs that conversion.
 		event->returnValue = VARIANT_FALSE;
 		intercepted = true;
-		FbeDom::MarkupUndoUnitScope undo(m_mk_srv, L"insert nonbreaking space");
-		const CString replacement = marker + L" ";
-		previous->text = static_cast<LPCWSTR>(replacement);
-		previous->collapse(VARIANT_FALSE);
-		previous->select();
-		undo.Close();
+		InsertTypedNbsp(document, m_mk_srv, previous, marker[0], true);
 		return VARIANT_FALSE;
 	}
 	catch (_com_error& error) {
@@ -6363,10 +6326,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
     flags|=SCFIND_REGEXP|SCFIND_CXX11REGEX;
   int rev=m_fo.flags & FRF_REVERSE && !fFwdOnly;
 
-  // Source search must not rewrite the user-visible Find field while
-  // adapting U+00A0 to the configured document-space character.
-  CString searchPattern(m_fo.pattern);
-  NormalizeSearchPatternNbsp(searchPattern, false, false);
+  const CString& searchPattern = m_fo.pattern;
 
   DWORD   len=::WideCharToMultiByte(CP_UTF8,0, searchPattern,searchPattern.GetLength(), NULL,0,NULL,NULL);
   std::vector<char> tmp(len+1);
@@ -7137,6 +7097,14 @@ bool CFBEView::IsFindDialogOpen() const
 bool CFBEView::IsReplaceDialogOpen() const
 {
 	return m_replace_dlg != NULL && m_replace_dlg->IsValid();
+}
+
+void CFBEView::InvalidateSpaceSearchResults()
+{
+	m_fo.ClearMatch();
+	m_design_search.ClearReplacePreview();
+	m_design_search.Coordinator().InvalidateResults();
+	::SendMessage(m_frame, AU::WM_REFRESH_FIND_RESULTS_PANE, reinterpret_cast<WPARAM>(this), 0);
 }
 
 void CFBEView::SyncSearchOptionsToOpenDialogs(FRBase* source)

@@ -75,6 +75,7 @@ public:
 		std::size_t index,
 		MSHTML::IHTMLTxtRangePtr& range) const;
 
+	void InvalidateResults();
 	void Invalidate(bool waitForDirtyRange = false);
 	void NoteDirtyScope(MSHTML::IHTMLElementPtr scope);
 

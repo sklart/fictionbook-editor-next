@@ -74,9 +74,8 @@ Assert-Contains $scintillaRegexSource 'return search\(previousLineEnd, rangeEnd\
 Assert-Contains $source 'AU::Search::FindPreviousSkippingZeroLengthGuard\(src, flags, tmp\.data\(\)' 'Source Find delegates reverse guard filtering to the shared helper'
 Assert-Contains $frame 'm_zero_length_guard_start = zeroLengthGuardStart' 'Source Replace records the original zero-length anchor'
 Assert-Contains $frame 'm_zero_length_guard_end = resume' 'Source Replace records the post-replacement zero-length anchor'
-Assert-Contains $source 'CString searchPattern\(m_fo\.pattern\)' 'Source Find normalizes a pattern copy'
-Assert-Contains $frame 'CString patternText\(m_view->m_fo\.pattern\)' 'Source Replace All normalizes a pattern copy'
-Assert-Contains $frame 'CString replacementText\(m_view->m_fo\.replacement\)' 'Source Replace All normalizes a replacement copy'
+Assert-Contains $source 'const CString& searchPattern = m_fo\.pattern;\s*DWORD\s+len=::WideCharToMultiByte\(CP_UTF8,0, searchPattern' 'Source Find encodes the exact pattern'
+Assert-Contains $frame 'const CString& patternText = m_view->m_fo\.pattern;\s*const CString& replacementText = m_view->m_fo\.replacement;\s*int patlen = 0;\s*ScopedMallocChar pattern\(AU::ToUtf8\(patternText, patlen\)\);[\s\S]*?ScopedMallocChar replacement\(AU::ToUtf8\(replacementText, replen\)\)' 'Source Replace All encodes the exact pattern and replacement'
 Assert-Contains $source 'CheckReplacementRange' 'production replacement preflight'
 Assert-Contains $source 'fbe\.replace\.cross_paragraph' 'clear cross-paragraph replacement error'
 Assert-Contains $source 'const std::size_t count = m_design_search\.Coordinator\(\)\.GetResults\(\)\.GetCount\(\);\s*if \(count == 0\)\s*return 0;' 'GlobalReplace does not open an empty mutation path'
@@ -146,8 +145,8 @@ Assert-Contains $source 'm_design_search\.SetScope\(range, query\.Scope\);[\s\S]
 
 $replaceAll = [regex]::Match($source, 'int\s+CFBEView::ReplaceAllSearchCore\(CString\* errorText\)[\s\S]*?\r?\n}\r?\n\r?\nint\s+CFBEView::GlobalReplace').Value
 if ([string]::IsNullOrWhiteSpace($replaceAll)) { throw 'Unable to locate native Replace All path.' }
-Assert-Contains $replaceAll 'CheckReplacementRange\(ranges\[index\], m_fo\.fRegexp\) == ReplacementPreflightResult::CrossParagraph[\s\S]*?\*errorText = CrossParagraphReplacementError\(\)[\s\S]*?return -1;' 'Replace All production preflight rejection and error'
-$allGuard = $replaceAll.IndexOf('CheckReplacementRange(ranges[index], m_fo.fRegexp)')
+Assert-Contains $replaceAll 'CheckReplacementRange\(range, checkParagraphs\) == ReplacementPreflightResult::CrossParagraph[\s\S]*?\*errorText = CrossParagraphReplacementError\(\)[\s\S]*?return -1;' 'Replace All production preflight rejection and error'
+$allGuard = $replaceAll.IndexOf('CheckReplacementRange(range, checkParagraphs)')
 $allUndo = $replaceAll.IndexOf('MarkupUndoUnitScope(m_mk_srv, L"replace all")')
 if ($allGuard -lt 0 -or $allUndo -lt 0 -or $allGuard -gt $allUndo) { throw 'Replace All must reject a cross-paragraph range before opening Undo.' }
 Assert-Contains $replaceAll 'SetReplaceAllCompletion\(replaced\);[\s\S]*?WM_FINALIZE_REPLACE_ALL_COMPLETION' 'successful Replace All defers completion until queued MSHTML notifications have drained'

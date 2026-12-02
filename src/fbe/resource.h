@@ -635,6 +635,7 @@
 #define IDC_FIND_STATUS                 1128
 #define IDC_FIND_ALL                    1129
 #define IDC_FIND_UNICODE_PROPERTIES     1148
+#define IDC_FIND_DISTINGUISH_SPACES     1179
 #define IDC_FIND_SCOPE_LABEL             1164
 #define IDC_FIND_SCOPE                   1165
 #define IDC_FIND_RESULTS_LIST            1166

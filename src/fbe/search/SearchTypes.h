@@ -30,6 +30,7 @@ struct SearchQuery {
 	SearchMode Mode;
 	bool MatchCase;
 	bool WholeWord;
+	bool DistinguishSpaces;
 	SearchDirection Direction;
 	SearchScope Scope;
 	bool Multiline;
@@ -39,6 +40,7 @@ struct SearchQuery {
 		: Mode(SearchMode::Literal),
 		  MatchCase(false),
 		  WholeWord(false),
+		  DistinguishSpaces(false),
 		  Direction(SearchDirection::Forward),
 		  Scope(SearchScope::WholeDocument),
 		  Multiline(false),
@@ -99,6 +101,7 @@ inline bool HasSameSearchCriteria(const SearchQuery& left, const SearchQuery& ri
 		left.Mode == right.Mode &&
 		left.MatchCase == right.MatchCase &&
 		left.WholeWord == right.WholeWord &&
+		(left.Mode == SearchMode::Regex || left.DistinguishSpaces == right.DistinguishSpaces) &&
 		left.Scope == right.Scope &&
 		left.Multiline == right.Multiline &&
 		left.UnicodeProperties == right.UnicodeProperties;

@@ -34,7 +34,33 @@ int wmain()
 	if (documentGeneration.Value() == viewportGeneration)
 		return 50;
 
+	// A space consumes one UTF-16 position in both modes. Keep tab,
+	// line break, and discretionary or invisible controls distinct.
+	const std::wstring spaces = L"a b|a\u00A0b|a\u202Fb|a  b|a\tb|a\nb|a\u00ADb|a\u200Bb";
+	SearchQuery withSpaces;
+	for (wchar_t space : { L' ', L'\u00A0', L'\u202F' })
+	{
+		withSpaces.Text = { L'a', space, L'b' };
+		withSpaces.DistinguishSpaces = false;
+		const std::vector<SearchHit> expected{ {0, 3}, {4, 3}, {8, 3} };
+		if (FindLiteralMatches(spaces, withSpaces) != expected) return 80;
+		withSpaces.DistinguishSpaces = true;
+		if (FindLiteralMatches(spaces, withSpaces).size() != 1) return 81;
+	}
+	withSpaces.DistinguishSpaces = false;
+	withSpaces.Text = L"A b C";
+	if (FindLiteralMatches(L"x a\u00A0B\u202Fc y", withSpaces).size() != 1) return 82;
+	withSpaces.MatchCase = true;
+	if (!FindLiteralMatches(L"x a\u00A0B\u202Fc y", withSpaces).empty()) return 83;
+	withSpaces.MatchCase = false;
+	withSpaces.WholeWord = true;
+	if (FindLiteralMatches(L"xa b c|a\u00A0b\u202Fc!", withSpaces) != std::vector<SearchHit>{ {7, 5} }) return 84;
+
 	SearchSession session;
+	session.SetQuery(withSpaces);
+	session.SetHits({ SearchHit(0, 5) }, 100);
+	withSpaces.DistinguishSpaces = true;
+	if (!session.SetQuery(withSpaces) || session.IsValid()) return 85;
 	SearchHit captured(2, 6);
 	captured.Captures.push_back(AU::Search::SearchCapture(1, 3, 2, L"part"));
 	if (captured.Captures.size() != 1 || captured.Captures[0].GroupIndex != 1 ||

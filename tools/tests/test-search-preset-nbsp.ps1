@@ -5,11 +5,14 @@ param()
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $catalog = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\search\SearchPresetCatalog.cpp')
-$normalizer = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\FBEview.cpp')
+$adapter = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\search\SearchDocumentAdapter.cpp')
 $settingsPage = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\settings\ui\SettingsEditorPage.cpp')
 
 if($catalog -notmatch 'PRESET\(design_nbsp_to_space[^\r\n]*L"\\u00A0"') { throw 'The NBSP preset must retain literal U+00A0, not a configured display glyph.' }
-if($normalizer -notmatch 'NormalizeSearchPatternNbsp[\s\S]{0,220}marker\(_Settings\.GetNBSPChar\(\)\)[\s\S]{0,220}pattern\.Replace\(L"\\u00A0", marker\)') { throw 'Search must normalize literal U+00A0 to the configured NBSP character.' }
+if($adapter -notmatch 'entry\.marker && index == 0 && FbeNbsp::IsDisplayGlyph\(character\)' -or
+   $adapter -notmatch 'restored\.SetAt\(static_cast<int>\(offset \+ index\), L''\\u00A0''\)') {
+    throw 'The snapshot must recover U+00A0 only from tagged display glyphs.'
+}
 $nbspArrays = [regex]::Matches($settingsPage, 'const wchar_t (?:nbspCharacters|characters)\[\]\s*=\s*\{(?<values>[^}]+)\}')
 if($nbspArrays.Count -ne 2) { throw 'The NBSP display and selection character lists must both exist.' }
 $characterLists = foreach($array in $nbspArrays) {
@@ -30,4 +33,4 @@ if($settingsPage -notmatch 'if\(_Settings\.GetNBSPChar\(\) == CString\(nbspChara
    $settingsPage -notmatch 'index >= 0 && index < _countof\(characters\) \? CString\(characters\[index\]\)') {
     throw 'The selected NBSP index must map to the displayed character.'
 }
-Write-Host 'Search preset NBSP normalization contract passed.'
+Write-Host 'Search preset logical NBSP contract passed.'

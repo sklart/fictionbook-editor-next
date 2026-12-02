@@ -467,7 +467,8 @@ protected:
 		FRF_WHOLE	= 2,
 		FRF_CASE	= 4,
 		FRF_REGEX	= 8,
-		FRF_UNICODE_PROPERTIES = 16
+		FRF_UNICODE_PROPERTIES = 16,
+		FRF_DISTINGUISH_SPACES = 32
 	};
 
 	struct FindReplaceOptions
@@ -540,6 +541,7 @@ protected:
 	void PositionFoundRange(MSHTML::IHTMLTxtRange* range, bool positional = false);
 	bool DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart = false,
 		const MSHTML::IHTMLTxtRangePtr& positionReplacement = {});
+	AU::Search::SearchQuery DesignSearchQuery(AU::Search::SearchMode mode) const;
 	bool CanReuseDocumentSearch(const AU::Search::SearchQuery& query, std::uint64_t generation) const;
 	bool RebuildDocumentSearch(const AU::Search::SearchQuery& query, MSHTML::IHTMLTxtRangePtr selection, std::wstring* errorText = NULL, bool* expressionError = NULL);
 	void EnsureDesignSearchSnapshot(std::uint64_t generation);
@@ -1092,6 +1094,7 @@ public:
 	bool IsFindDialogOpen() const;
 	bool IsReplaceDialogOpen() const;
 	void SyncSearchOptionsToOpenDialogs(FRBase* source);
+	void InvalidateSpaceSearchResults();
 	void RefreshOpenSearchPresetPanels(FRBase* source);
 
 private:

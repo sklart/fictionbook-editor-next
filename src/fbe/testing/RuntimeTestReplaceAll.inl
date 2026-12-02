@@ -1,4 +1,5 @@
 #include "RuntimeTestReplaceOneMatrix.inl"
+#include "RuntimeTestSearchSpaces.inl"
 if (IsFbeTestScenario(L"search-position-ui"))
 {
 	ShowWindow(SW_SHOW);

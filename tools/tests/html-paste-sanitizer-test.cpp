@@ -90,6 +90,9 @@ static void TestFormatting() {
   Check(FbeClipboard::HtmlPasteSanitizer::Sanitize(L"<p>Formula <math><mi>x</mi><mo>+</mo><mn>1</mn></math></p>", L"\u00a0", output) ==
     FbeClipboard::HtmlPasteOutcome::Legacy, "complex formula cannot be flattened silently");
   Check(FbeClipboard::HtmlPasteSanitizer::PlainTextToHtml(L"one\r\n\r\nthree\u00a0", L"_") == L"<p>one</p><p></p><p>three_</p>", "plain paragraphs");
+  Check(FbeClipboard::HtmlPasteSanitizer::PlainTextToHtml(L"\u00A0\u25A1\u202F", L"\u25A1", true) ==
+    L"<span data-fbe-nbsp=\"1\">&#9633;</span>\u25A1\u202F",
+    "only NBSP gets the display marker");
   Check(FbeClipboard::HtmlPasteSanitizer::PlainTextToHtml(L"one & two \u00a0", L"_", true) == L"one &amp; two _", "inline plain text");
 }
 

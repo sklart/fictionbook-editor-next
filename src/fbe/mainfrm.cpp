@@ -2,6 +2,7 @@
 //
 /////////////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "document/NbspDisplay.h"
 #include <oleacc.h>
 #include "scripts/ScriptExecutionContext.h"
 #include "scripts/ScriptSettingsStore.h"
@@ -5875,8 +5876,6 @@ static bool PrepareScintillaRegexReplaceTarget(CWindow source, const CString& se
   CString patternText(searchText);
   // ??? SCI_REPLACETARGETRE ????? ?????? ???????? ????? ?? ???????? target,
   // ????? Scintilla ????? ???????? ?????? ??????? ????? TARGETFROMSELECTION.
-  if (_Settings.GetNBSPChar().Compare(L"\u00A0") != 0)
-    patternText.Replace( L"\u00A0", _Settings.GetNBSPChar());
 
   int patlen = 0;
   ScopedMallocChar pattern(AU::ToUtf8(patternText, patlen));
@@ -6001,8 +6000,6 @@ public:
 		const int matchLength = static_cast<int>(m_source.SendMessage(SCI_GETTARGETEND) - m_source.SendMessage(SCI_GETTARGETSTART));
 		const int zeroLengthGuardStart = static_cast<int>(m_source.SendMessage(SCI_GETTARGETSTART));
         CString replacementText(m_view->m_fo.replacement);
-        if (_Settings.GetNBSPChar().Compare(L"\u00A0") != 0)
-          replacementText.Replace(L"\u00A0", _Settings.GetNBSPChar());
         DWORD   len=::WideCharToMultiByte(CP_UTF8,0,
 		replacementText,replacementText.GetLength(),
 		NULL,0,NULL,NULL);
@@ -6043,16 +6040,10 @@ public:
     m_source.SendMessage(SCI_SETTARGETSTART, 0);
     m_source.SendMessage(SCI_SETTARGETEND, end);
 
-    // Source controls retain the user's U+00A0 in their fields. Normalize
-    // only the UTF-8 data sent to Scintilla; byte positions must never be
-    // corrected by guessed UTF-16/NBSP arithmetic.
-    CString patternText(m_view->m_fo.pattern);
-    CString replacementText(m_view->m_fo.replacement);
-    if (_Settings.GetNBSPChar().Compare(L"\u00A0") != 0)
-    {
-      patternText.Replace(L"\u00A0", _Settings.GetNBSPChar());
-      replacementText.Replace(L"\u00A0", _Settings.GetNBSPChar());
-    }
+    // The source buffer stores logical XML characters, independently of
+    // either editor's visual representations.
+    const CString& patternText = m_view->m_fo.pattern;
+    const CString& replacementText = m_view->m_fo.replacement;
     int patlen = 0;
     ScopedMallocChar pattern(AU::ToUtf8(patternText, patlen));
     if (pattern.get() == NULL)
@@ -8835,7 +8826,6 @@ void CMainFrame::ApplyConfChanges(bool applyDocumentStyles, bool saveSettings)
 	// added by SeNS: issue 17: process nbsp change
 	if (m_doc && m_document_session.HasDocument() && _Settings.GetOldNBSPChar().Compare (_Settings.GetNBSPChar()) != 0)
 	{
-		int numChanges = 0;
 		// save caret position
 		MSHTML::IDisplayServicesPtr ids (MSHTML::IDisplayServicesPtr(m_doc->m_body.Document()));
 		MSHTML::IHTMLCaretPtr caret = 0;
@@ -8853,29 +8843,12 @@ void CMainFrame::ApplyConfChanges(bool applyDocumentStyles, bool saveSettings)
 		}
 
 		MSHTML::IHTMLElementPtr fbwBody = MSHTML::IHTMLDocument3Ptr(m_doc->m_body.Document())->getElementById(L"fbw_body");
-		MSHTML::IHTMLDOMNodePtr el = MSHTML::IHTMLDOMNodePtr(fbwBody)->firstChild;
-
-		while (el && el!=fbwBody)
+		const auto before = m_doc->m_body.GetVersionNumber();
+		if (FbeNbsp::UpdateMarkers(m_doc->m_body.Document(), fbwBody, _Settings.GetNBSPChar().GetString()[0]))
 		{
-			if (el->nodeType==3)
-			{
-				CString s = el->nodeValue;
-				int n = s.Replace(_Settings.GetOldNBSPChar(), _Settings.GetNBSPChar());
-				if (n)
-				{
-					numChanges += n;
-					el->nodeValue = s.AllocSysString();
-				}
-			}
-			if (el->firstChild)
-				el=el->firstChild;
-			else
-			{
-				while (el && el!=fbwBody && el->nextSibling==NULL) el=el->parentNode;
-				if (el && el!=fbwBody) el=el->nextSibling;
-			}
+			m_doc->AdvanceDocVersionIfUnchanged(before, m_doc->m_body.GetVersionNumber());
+			m_doc->m_body.AdvanceSearchDocumentGeneration();
 		}
-		m_doc->AdvanceDocVersion(numChanges);
 
 		// restore caret position
 		if (caret && visible && activeView == BODY)
@@ -9024,88 +8997,6 @@ void CMainFrame::RegisterPluginHotkey(CString guid, UINT cmd, CString name)
 				static_cast<WORD>(cmd),
 				NULL);
 			hotkey_groups.at(i).m_hotkeys.push_back(PluginsHotkey);
-		}
-	}
-}
-
-//
-// Idea by Sclex
-//
-void CMainFrame::ChangeNBSP(MSHTML::IHTMLElementPtr elem)
-{
-	MSHTML::IHTMLElementPtr fbwBody = MSHTML::IHTMLDocument3Ptr(m_doc->m_body.Document())->getElementById(L"fbw_body");
-	if (fbwBody	&& elem && fbwBody->contains(elem))
-	{
-		// save caret position
-		MSHTML::IHTMLTxtRangePtr tr1;
-		int offset = 0;
-		MSHTML::IHTMLTxtRangePtr sel(m_doc->m_body.Document()->selection->createRange());
-		if (sel)
-		{
-			tr1 = sel->duplicate();
-			if (tr1)
-			{
-				tr1->moveToElementText(elem);
-				tr1->setEndPoint(L"EndToStart",sel);
-				CString s(static_cast<const wchar_t*>(tr1->text));
-				offset = s.GetLength();
-				// special fix for strange MSHTML bug (inline image present in html code)
-				CString s2(static_cast<const wchar_t*>(tr1->htmlText));
-				int l = 0;
-				int imagePos = 0;
-				while ((imagePos = s2.Find(L"<IMG", imagePos)) != -1)
-				{
-					++l;
-					imagePos += 4;
-				}
-				offset += (l * 3);
-			}
-		}
-
-		MSHTML::IHTMLDOMNodePtr el = MSHTML::IHTMLDOMNodePtr(elem)->firstChild;
-
-		CString s;
-		int numChanges = 0;
-
-		while (el && el!=elem)
-		{
-			if (el->nodeType==3)
-			{
-				try { s = el->nodeValue; } catch(...) { break; }
-				int n = s.Replace( L"\u00A0", _Settings.GetNBSPChar());
-				int k = s.Replace( L"<p>\u00A0<p>", L"<p><p>");
-				if (n || k)
-				{
-					numChanges += n + k;
-					el->nodeValue = s.AllocSysString();
-				}
-			}
-			if (el->firstChild)
-				el=el->firstChild;
-			else
-			{
-				while (el && el!=elem && el->nextSibling==NULL) el=el->parentNode;
-				if (el && el!=elem) el=el->nextSibling;
-			}
-		}
-
-		if (numChanges)
-		{
-			m_doc->AdvanceDocVersion(numChanges);
-
-			// restore caret position
-			if (tr1)
-			{
-				tr1->moveToElementText(elem);
-				tr1->collapse(VARIANT_TRUE);
-				if (offset==0)
-				{
-					tr1->move(L"character",1);
-					tr1->move(L"character",-1);
-				}
-				else tr1->move(L"character",offset);
-				tr1->select();
-			}
 		}
 	}
 }

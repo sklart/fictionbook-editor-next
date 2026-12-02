@@ -332,15 +332,20 @@ void DocumentSearchCoordinator::NoteDirtyScope(MSHTML::IHTMLElementPtr scope)
 		m_dirtyScope = scope;
 }
 
+void DocumentSearchCoordinator::InvalidateResults()
+{
+	m_session.Invalidate();
+	m_results.Invalidate();
+	m_previewCache.clear();
+}
+
 void DocumentSearchCoordinator::Invalidate(bool waitForDirtyRange)
 {
 	if (waitForDirtyRange && m_snapshotDocument)
 		m_waitingForDirtyRange = true;
 	else
 		ClearSnapshot();
-	m_session.Invalidate();
-	m_results.Invalidate();
-	m_previewCache.clear();
+	InvalidateResults();
 }
 
 bool DocumentSearchCoordinator::TryGetSearchRange(

@@ -424,7 +424,7 @@ int wmain()
 	// TextRange::text reports an HTML NBSP as a regular space. Search must
 	// recover the aligned DOM character without confusing it with spaces.
 	if (!result && snapshot.Text.find(L"link\u00a0\x043A\x043E\x0442") == std::wstring::npos) result = 109;
-	if (snapshot.DocumentGeneration != 42 || snapshot.Segments.size() != 7) result = 3;
+	if (snapshot.DocumentGeneration != 42 || snapshot.Segments.size() != 8) result = 3;
 	if (!result && (snapshot.Text.find(L"strong") == std::wstring::npos || snapshot.Text.find(L"emphasis") == std::wstring::npos ||
 		snapshot.Text.find(L"link") == std::wstring::npos || snapshot.Text.find(L"\x043A\x043E\x0442") == std::wstring::npos ||
 		snapshot.Text.find(L"\xD83D\xDE00") == std::wstring::npos)) result = 4;
@@ -664,8 +664,6 @@ int wmain()
 		html.MakeUpper();
 		if (html.Find(L"ID=BLOCK-IMAGE") < 0 || html.Find(L"BLOCK-REPLACED") < 0 || html.Find(L"ID=INLINE-IMAGE") < 0) result = 58;
 	}
-	// Coordinator snapshots searchable paragraph sources; table structure is
-	// deliberately outside this Result-pane preview assertion.
 	// The preceding replacement mutates the hosted DOM directly.  Production
 	// callers advance their document generation; this focused harness performs
 	// the equivalent explicit invalidation before querying the new text.
@@ -679,6 +677,10 @@ int wmain()
 	if (!result && (coordinator.SelectResult(document, 44, 0) == NULL || coordinator.SelectResult(document, 45, 0) != NULL)) result = 16;
 	AU::Search::SearchRange resultOnly(coordinator.GetSnapshot().Text.find(L"block-replaced"), 14);
 	if (!result && (!coordinator.Rebuild(document, 44, query, NULL, &resultOnly) || coordinator.GetResults().GetCount() != 1)) result = 17;
+	query.Text = L"table cell";
+	if (!result && (!coordinator.Rebuild(document, 44, query) || coordinator.GetResults().GetCount() != 1 ||
+		!coordinator.CreateResultRange(document, 44, 0, resultRange) ||
+		_bstr_t(resultRange->text) != _bstr_t(L"table cell"))) result = 166;
 	// Editor scopes are converted to a snapshot range before matching.  A
 	// selection scope must exclude hits outside it for both literal and regex
 	// backends, while retaining normal result/navigation metadata.
@@ -814,8 +816,26 @@ int wmain()
 		else
 		{
 			const auto& paragraph = snapshot.Segments[1];
-			if (std::wstring_view(snapshot.Text).substr(paragraph.SearchOffset, paragraph.Length) != unaligned)
+			std::wstring logical(unaligned);
+			logical[3] = L'\u00A0';
+			if (std::wstring_view(snapshot.Text).substr(paragraph.SearchOffset, paragraph.Length) != logical)
 				result = 127;
+		}
+	}
+
+	if (!result)
+	{
+		MSHTML::IHTMLElementPtr body(document->body);
+		body->innerHTML = L"<div id=fbw_body><p id=whitespace>placeholder</p></div>";
+		MSHTML::IHTMLDOMNodePtr paragraph(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"whitespace"));
+		MSHTML::IHTMLDOMNodePtr(paragraph->firstChild)->nodeValue = _variant_t(L"Tab\tx Soft\u00ADx Zero\u200Bx");
+		SearchDocumentAdapter adapter;
+		const auto snapshot = adapter.BuildSnapshot(document, 43);
+		AU::Search::SearchQuery query;
+		for (LPCWSTR pattern : { L"Tab x", L"Soft x", L"Zero x" })
+		{
+			query.Text = pattern;
+			if (!AU::Search::FindLiteralMatches(snapshot.Text, query).empty()) result = 167;
 		}
 	}
 

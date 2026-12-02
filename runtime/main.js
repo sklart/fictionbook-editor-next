@@ -1830,6 +1830,10 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	// before, while whitespace inside text containers survives HTML parsing.
 	var parts = [], pos = 0, textDepth = 0;
 	var spaces = / |&#(?:32|x20);/gi;
+	var nbspGlyph = window.external.GetNBSP();
+	var nbspHtml = nbspGlyph && /^[\u25A1\u25AB\u25E6]$/.test(nbspGlyph)
+		? '<span data-fbe-nbsp="1">&#' + nbspGlyph.charCodeAt(0) + ';</span>'
+		: "";
 	// Match from immediately after '<'. An unmatched quote consumes the
 	// remainder, as in the character scanner used by the original loader.
 	var tagTail = /(?:[^"'>]+|"[^"]*"|'[^']*')*(?:>|["'][\s\S]*$|$)/g;
@@ -1846,8 +1850,10 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 		if(start < 0) start = html.length;
 		var text = html.substring(pos, start);
 		if(chunks && inBody && divDepth == 1 && /[^ \t\r\n]/.test(text)) canInsertChunks = false;
-		if(textDepth > 0 || /[^ \t\r\n]/.test(text))
+		if(textDepth > 0 || /[^ \t\r\n]/.test(text)) {
 			text = text.replace(spaces, marker);
+			if(nbspHtml) text = text.replace(/\u00A0|&nbsp;|&#(?:0*160|x0*a0);/gi, nbspHtml);
+		}
 		parts.push(text);
 		if(start == html.length) break;
 		var end;
@@ -2282,15 +2288,6 @@ function XmlFromText(text)
 	return xml;
 }
 
-function recursiveChangeNbsp(elem, repChar) {
- var el=elem;
- while (el) {
-  if (el.nodeType==3) el.nodeValue=el.nodeValue.replace(/\u00A0/g, repChar);
-  if (el.nodeType==1 && el.firstChild) recursiveChangeNbsp(el.firstChild, repChar);
-  el=el.nextSibling;
- }
-}
-
 var fbePendingFileLoad = null;
 
 function apiLoadFB2(path, lang, logicalPath, deferHeavyLoad)
@@ -2408,26 +2405,8 @@ function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending)
 
 	TraceScript("J130", "operation=SelectionNamespaces");
 	xml.setProperty("SelectionNamespaces", "xmlns:fb='"+fbNS+"' xmlns:xlink='"+xlNS+"'");
-	TraceScript("J140", "operation=GetNBSP");
-	var nbspChar=window.external.GetNBSP();
-	TraceScript("J141", "operation=GetNBSP result; present=" + (nbspChar ? 1 : 0));
-	if(nbspChar && nbspChar!="\u00A0")
-		{
-			TraceScript("J150", "operation=annotation NBSP conversion");
-			var sel=xml.selectSingleNode("/fb:FictionBook/fb:description/fb:title-info/fb:annotation");
-			if(sel) recursiveChangeNbsp(sel,nbspChar);
-			TraceScript("J151", "operation=history NBSP conversion");
-			sel=xml.selectSingleNode("/fb:FictionBook/fb:description/fb:document-info/fb:history");
-			if(sel) recursiveChangeNbsp(sel,nbspChar);
-			TraceScript("J152", "operation=body NBSP conversion");
-			sel=xml.selectSingleNode("/fb:FictionBook/fb:body");
-			while(sel) {
-				if(sel.nodeName=="body") recursiveChangeNbsp(sel,nbspChar);
-				sel=sel.nextSibling;
-			}
-	}
 	TraceScript("J160", "operation=LoadFromDOM");
-	pi = attr = enc = sel = null;
+	pi = attr = enc = null;
 	var stages = deferHeavyLoad ? {} : null;
 	if(!LoadFromDOM(xml, lang, true, false, stages)) failBodyPreparation();
 	if(stages && stages.spaceMarker) {

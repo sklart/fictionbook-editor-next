@@ -1083,7 +1083,6 @@ public:
 		return 0;
 	}
 
-  void ChangeNBSP(MSHTML::IHTMLElementPtr elem);
 	bool HasNbspDisplayHistory();
   void RemoveLastUndo();
 
@@ -1099,10 +1098,6 @@ public:
 
 	// added by SeNS: update 
 	UpdateViewSizeInfo();
-	// added by SeNS - process nbsp
-	if (_Settings.GetNBSPChar().Compare(L"\u00A0") != 0)
-		ChangeNBSP(m_doc->m_body.SelectionContainer());
-
 	// added by SeNS: do spellcheck
 	if (m_Speller && m_editor_view_state.Current() == EditorView::Body)
 		if (m_Speller->Enabled() && _Settings.GetHighlightMisspells())

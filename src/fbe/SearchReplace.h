@@ -624,7 +624,7 @@ public:
         m_view->m_fo.pattern = preset->findText;
         if (IsReplaceDialog() && preset->hasReplacement) m_view->m_fo.replacement = preset->replacementText;
         m_view->m_fo.fRegexp = preset->regexp;
-        m_view->m_fo.flags = (m_view->m_fo.flags & CFBEView::FRF_REVERSE) |
+        m_view->m_fo.flags = (m_view->m_fo.flags & (CFBEView::FRF_REVERSE | CFBEView::FRF_DISTINGUISH_SPACES)) |
             (preset->matchCase ? CFBEView::FRF_CASE : 0) | (preset->wholeWord ? CFBEView::FRF_WHOLE : 0);
         if (SearchContext() == FbeSearchPresets::SearchUiContext::Design)
             m_view->m_fo.unicodeProperties = preset->unicodeProperties;
@@ -948,7 +948,10 @@ public:
 
 		DoDataExchange(TRUE);
 
-		int flags = 0;
+		int flags = previousFlags & CFBEView::FRF_DISTINGUISH_SPACES;
+		if (SearchContext() == FbeSearchPresets::SearchUiContext::Design && GetDlgItem(IDC_FIND_DISTINGUISH_SPACES))
+			flags = ::IsDlgButtonChecked(DialogWindow(), IDC_FIND_DISTINGUISH_SPACES) == BST_CHECKED
+				? CFBEView::FRF_DISTINGUISH_SPACES : 0;
 		if(m_case)
 			flags |= CFBEView::FRF_CASE;
 		if(m_whole)
@@ -957,6 +960,8 @@ public:
 			flags |= CFBEView::FRF_REVERSE;
 
 		m_view->m_fo.flags = flags;
+		if (((previousFlags ^ flags) & CFBEView::FRF_DISTINGUISH_SPACES) != 0)
+			m_view->InvalidateSpaceSearchResults();
 		m_view->m_fo.fRegexp = m_regexp != 0;
 		if (SearchContext() == FbeSearchPresets::SearchUiContext::Design)
 		    m_view->m_fo.unicodeProperties = m_unicode != 0;
@@ -985,6 +990,7 @@ public:
 		m_unicode = SearchContext() == FbeSearchPresets::SearchUiContext::Design && m_view->m_fo.unicodeProperties;
 		m_scope = static_cast<int>(m_view->m_fo.scope);
 		DoDataExchange(FALSE);
+		SyncSpaceSearchControl();
 	}
 
 	void PopulateFindScopes()
@@ -1088,6 +1094,9 @@ public:
 		SetRuntimeText(IDC_WHOLE, isReplaceDialog ? L"fbe.dialog.idd_replace.whole_word" : L"fbe.dialog.idd_find.whole_word", L"Match &whole words");
 		SetRuntimeText(IDC_MATCHCASE, isReplaceDialog ? L"fbe.dialog.idd_replace.match_case" : L"fbe.dialog.idd_find.match_case", L"Match &case");
 		SetRuntimeText(IDC_REGEXP, isReplaceDialog ? L"fbe.dialog.idd_replace.regexp" : L"fbe.dialog.idd_find.regexp", L"Regular &expression");
+		SetRuntimeText(IDC_FIND_DISTINGUISH_SPACES, isReplaceDialog
+			? L"fbe.dialog.idd_replace.distinguish_spaces" : L"fbe.dialog.idd_find.distinguish_spaces",
+			L"Distinguish space types");
 		SetRuntimeText(IDC_FIND_UNICODE_PROPERTIES,
 			L"fbe.dialog.idd_find.unicode_properties",
 			L"Unicode (&UCP)");
@@ -1162,6 +1171,14 @@ public:
 				m_tooltips.Add(GetDlgItem(IDC_WHOLE), L"fbe.tooltip.find.whole_word", L"Match complete words only.");
 				m_tooltips.Add(GetDlgItem(IDC_MATCHCASE), L"fbe.tooltip.find.match_case", L"Distinguish uppercase and lowercase letters.");
 				m_tooltips.Add(GetDlgItem(IDC_REGEXP), L"fbe.tooltip.find.regexp", L"Interpret the query as a regular expression.");
+				if (SearchContext() == FbeSearchPresets::SearchUiContext::Design)
+				{
+					const HWND spaces = GetDlgItem(IDC_FIND_DISTINGUISH_SPACES);
+					constexpr LPCWSTR key = L"fbe.tooltip.find.distinguish_spaces";
+					constexpr LPCWSTR tip = L"Distinguish ordinary, non-breaking, and narrow non-breaking spaces in text searches.";
+					m_tooltips.Add(spaces, key, tip);
+					m_tooltips.AddDisabledControlArea(spaces, key, tip);
+				}
                 m_tooltips.Add(GetDlgItem(IDC_FIND_TEMPLATES), L"fbe.tooltip.find.templates", L"Open built-in and saved search templates.");
                 const bool designContext = SearchContext() == FbeSearchPresets::SearchUiContext::Design;
                 m_tooltips.Add(GetDlgItem(IDC_FIND_REGEX_HELP),
@@ -1271,11 +1288,24 @@ public:
 			(m_view->m_fo.unicodeProperties ? CFBEView::FRF_UNICODE_PROPERTIES : 0), true);
 	}
 
+	void SyncSpaceSearchControl()
+	{
+		const HWND spaces = GetDlgItem(IDC_FIND_DISTINGUISH_SPACES);
+		if (!spaces) return;
+		const bool design = SearchContext() == FbeSearchPresets::SearchUiContext::Design;
+		::ShowWindow(spaces, design ? SW_SHOWNA : SW_HIDE);
+		const HWND dialog = ::GetParent(spaces);
+		::CheckDlgButton(dialog, IDC_FIND_DISTINGUISH_SPACES,
+			(m_view->m_fo.flags & CFBEView::FRF_DISTINGUISH_SPACES) ? BST_CHECKED : BST_UNCHECKED);
+		::EnableWindow(spaces, design && ::IsDlgButtonChecked(dialog, IDC_REGEXP) != BST_CHECKED);
+	}
+
 	void UpdateUnicodeControl()
 	{
 		HWND unicode = GetDlgItem(IDC_FIND_UNICODE_PROPERTIES);
 		if (unicode)
 			::EnableWindow(unicode, SearchContext() == FbeSearchPresets::SearchUiContext::Design && ::IsDlgButtonChecked(::GetParent(unicode), IDC_REGEXP) == BST_CHECKED);
+		SyncSpaceSearchControl();
 	}
 
 	// Find and Replace are modeless views of the same CFBEView options.  Keep
@@ -1329,6 +1359,7 @@ public:
 		COMMAND_HANDLER(IDC_WHOLE, BN_CLICKED, OnSearchOptionChanged)
 		COMMAND_HANDLER(IDC_REGEXP, BN_CLICKED, OnSearchOptionChanged)
 		COMMAND_HANDLER(IDC_FIND_UNICODE_PROPERTIES, BN_CLICKED, OnSearchOptionChanged)
+		COMMAND_HANDLER(IDC_FIND_DISTINGUISH_SPACES, BN_CLICKED, OnSearchOptionChanged)
 		COMMAND_HANDLER(IDC_UP, BN_CLICKED, OnSearchOptionChanged)
 		COMMAND_HANDLER(IDC_DOWN, BN_CLICKED, OnSearchOptionChanged)
 		COMMAND_ID_HANDLER(IDCANCEL, OnCancel)
@@ -1427,6 +1458,7 @@ public:
 	LRESULT OnSearchOptionChanged(WORD, WORD id, HWND, BOOL&)
 	{
 		GetData();
+		if (id == IDC_FIND_DISTINGUISH_SPACES) SaveSearchOptions();
 		UpdateUnicodeControl();
 		m_view->SyncSearchOptionsToOpenDialogs(this);
 		if (id != IDC_UP && id != IDC_DOWN)
@@ -1491,6 +1523,7 @@ public:
 	COMMAND_HANDLER(IDC_WHOLE, BN_CLICKED, OnSearchOptionChanged)
 	COMMAND_HANDLER(IDC_REGEXP, BN_CLICKED, OnSearchOptionChanged)
 	COMMAND_HANDLER(IDC_FIND_UNICODE_PROPERTIES, BN_CLICKED, OnSearchOptionChanged)
+		COMMAND_HANDLER(IDC_FIND_DISTINGUISH_SPACES, BN_CLICKED, OnSearchOptionChanged)
 	COMMAND_HANDLER(IDC_UP, BN_CLICKED, OnSearchOptionChanged)
 	COMMAND_HANDLER(IDC_DOWN, BN_CLICKED, OnSearchOptionChanged)
     COMMAND_ID_HANDLER(IDCANCEL, OnCancel)
@@ -1560,8 +1593,10 @@ public:
 	if (selected != CB_ERR) m_scope = static_cast<int>(::SendMessage(scope, CB_GETITEMDATA, selected, 0));
 	PopulateFindScopes(); return 0;
   }
-  LRESULT OnSearchOptionChanged(WORD, WORD, HWND, BOOL&) {
-	GetData(); UpdateUnicodeControl(); m_view->SyncSearchOptionsToOpenDialogs(this); InvalidateSearchSelectionState(); return 0;
+  LRESULT OnSearchOptionChanged(WORD, WORD id, HWND, BOOL&) {
+	GetData();
+	if (id == IDC_FIND_DISTINGUISH_SPACES) SaveSearchOptions();
+	UpdateUnicodeControl(); m_view->SyncSearchOptionsToOpenDialogs(this); InvalidateSearchSelectionState(); return 0;
   }
 
   LRESULT OnTextChanged(WORD, WORD /* unused: wID */, HWND, BOOL& bHandled) {

@@ -46,7 +46,7 @@ function RequireLocalized([string]$key) {
 
 $find = DialogBlock 'IDD_FIND'
 $replace = DialogBlock 'IDD_REPLACE'
-foreach ($control in @('IDC_WHOLE', 'IDC_MATCHCASE', 'IDC_REGEXP', 'IDC_FIND_SCOPE_LABEL', 'IDC_FIND_SCOPE', 'IDC_FIND_UNICODE_PROPERTIES', 'IDC_UP', 'IDC_DOWN', 'IDC_FIND_FROM_START')) {
+foreach ($control in @('IDC_WHOLE', 'IDC_MATCHCASE', 'IDC_REGEXP', 'IDC_FIND_DISTINGUISH_SPACES', 'IDC_FIND_SCOPE_LABEL', 'IDC_FIND_SCOPE', 'IDC_FIND_UNICODE_PROPERTIES', 'IDC_UP', 'IDC_DOWN', 'IDC_FIND_FROM_START')) {
     Require $find $control "Find control $control"
     Require $replace $control "Replace control $control"
 }
@@ -193,6 +193,8 @@ foreach($dialogName in @('Find', 'Replace')) {
     $dialogBlock = if($dialogName -eq 'Find') { $find } else { $replace }
     $directionGroup = if($dialogName -eq 'Find') { 'IDC_FIND_DIRECTION_GROUP' } else { 'IDC_REPLACE_DIRECTION_GROUP' }
     $pairs = @(@('IDC_REGEXP', 'IDC_FIND_REGEX_HELP'), @('IDC_FIND_REGEX_HELP', 'IDC_FIND_UNICODE_PROPERTIES'), @('IDC_WHOLE', 'IDC_FIND_SCOPE_LABEL'), @('IDC_MATCHCASE', 'IDC_FIND_SCOPE'), @($directionGroup, 'ID_FIND_NEXT'), @('IDC_TEXT', 'ID_FIND_NEXT'))
+    $pairs += ,@('IDC_FIND_DISTINGUISH_SPACES', $directionGroup)
+    $pairs += ,@('IDC_FIND_DISTINGUISH_SPACES', 'IDC_FIND_UNICODE_PROPERTIES')
     if($dialogName -eq 'Find') { $pairs += ,@('IDC_FIND_TEMPLATES', 'IDC_FIND_STATUS') }
     foreach($pair in $pairs) {
         Assert-NoOverlap (Get-ControlRect $dialogBlock $pair[0]) (Get-ControlRect $dialogBlock $pair[1]) "$dialogName $($pair[0]) / $($pair[1])"
@@ -200,23 +202,15 @@ foreach($dialogName in @('Find', 'Replace')) {
 }
 Require $find 'IDD_FIND DIALOGEX 0, 0, 326, 116' 'Find compact dimensions provide room for Scope and UCP'
 Require $replace 'IDD_REPLACE DIALOGEX 0, 0, 326, 134' 'Replace height equals Find plus one row offset'
-if ($presetCatalog -match 'L"\\x\{00A0\}"') { throw 'NBSP preset must use literal U+00A0 for production normalization.' }
+if ($presetCatalog -match 'L"\\x\{00A0\}"') { throw 'NBSP preset must use literal U+00A0 for logical matching.' }
 Require $presetCatalog 'L"\\u00A0"' 'NBSP preset uses literal U+00A0'
-# The normalizer snapshots the configured marker once, then uses that same
-# value for the literal replacement and the remaining regex normalization.
-$nbspNormalizationPattern = 'NormalizeSearchPatternNbsp[\s\S]{0,220}const\s+CString\s+marker\(_Settings\.GetNBSPChar\(\)\)[\s\S]{0,220}pattern\.Replace\(L"\\u00A0", marker\)'
-Require $view $nbspNormalizationPattern 'production NBSP normalization replaces the literal preset character with the configured marker'
-foreach ($mutation in @(
-    @{ Old = 'marker(_Settings.GetNBSPChar())'; New = 'marker(L"wrong")' },
-    @{ Old = 'pattern.Replace(L"\u00A0", marker)'; New = 'pattern.Replace(L"\u00A0", L"wrong")' }
-)) {
-    $mutatedView = $view.Replace($mutation.Old, $mutation.New)
-    if ($mutatedView -ceq $view) { throw "NBSP normalization negative-control fixture not applied: $($mutation.Old)" }
-    if ($mutatedView -match $nbspNormalizationPattern) { throw "NBSP normalization contract accepted a broken implementation: $($mutation.Old)" }
+$adapter = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\search\SearchDocumentAdapter.cpp')
+$markerCheck = 'entry\.marker && index == 0 && FbeNbsp::IsDisplayGlyph\(character\)'
+Require $adapter $markerCheck 'the logical snapshot decodes only tagged display glyphs'
+$mutatedAdapter = $adapter.Replace('entry.marker && index == 0 && FbeNbsp::IsDisplayGlyph(character)', 'FbeNbsp::IsDisplayGlyph(character)')
+if ($mutatedAdapter -ceq $adapter -or $mutatedAdapter -match $markerCheck) {
+    throw 'Logical NBSP contract accepted conflating ordinary and display glyphs.'
 }
-$customNbsp = [string][char]0x25AB
-$normalizedNbspPreset = ([string][char]0x00A0).Replace([char]0x00A0, [char]0x25AB)
-if ($normalizedNbspPreset -ne $customNbsp -or 'x' + $normalizedNbspPreset + 'y' -notmatch ('x' + [regex]::Escape($customNbsp) + 'y')) { throw 'Built-in NBSP preset must find the configured U+25AB character.' }
 Require $presetCatalog 'L"\\u00A0", true, L" "' 'NBSP preset replacement remains an ordinary space'
 $builtInLocalizationKeys = @(
     'fbe.search_preset.normalize_spaces.name', 'fbe.search_preset.normalize_spaces.description',
