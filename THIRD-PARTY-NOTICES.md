@@ -47,7 +47,7 @@ distributed under CC0 1.0. The source models and license text are recorded in
 ### Ded Moroz character
 
 “Дед мороз” by `osipova.roel` is licensed under Creative Commons Attribution
-4.0 International. [Original model](https://skfb.ly/pErLr) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+4.0 International. [Original model](https://sketchfab.com/3d-models/75bf0cce053f4ae8837afebc4ecdbf0d) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
 Supplied `Ded_Moroz.glb` SHA-256:
 `b2618af5cdff66ef8f9b574af6150801f6dcdebd91a303caaa210b5486e7c91a`.

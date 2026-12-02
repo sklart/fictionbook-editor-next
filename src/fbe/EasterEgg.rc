@@ -9,4 +9,6 @@ IDR_ABOUT_WINTER_SACK RCDATA "res\\about-winter\\sack-of-presents.awm"
 IDR_ABOUT_WINTER_BOOK RCDATA "res\\about-winter\\open-book.awm"
 #ifdef FBE_ABOUT_WINTER_CHARACTER
 IDR_ABOUT_WINTER_CHARACTER RCDATA "ded-moroz.awm"
+#else
+IDR_ABOUT_WINTER_CHARACTER RCDATA "res\\about-winter\\ded-moroz.awm"
 #endif
