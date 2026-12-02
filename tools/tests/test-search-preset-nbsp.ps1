@@ -6,12 +6,16 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $catalog = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\search\SearchPresetCatalog.cpp')
 $adapter = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\search\SearchDocumentAdapter.cpp')
+$external = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\ExternalHelper.h')
 $settingsPage = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\settings\ui\SettingsEditorPage.cpp')
 
 if($catalog -notmatch 'PRESET\(design_nbsp_to_space[^\r\n]*L"\\u00A0"') { throw 'The NBSP preset must retain literal U+00A0, not a configured display glyph.' }
-if($adapter -notmatch 'entry\.marker && index == 0 && FbeNbsp::IsDisplayGlyph\(character\)' -or
-   $adapter -notmatch 'restored\.SetAt\(static_cast<int>\(offset \+ index\), L''\\u00A0''\)') {
-    throw 'The snapshot must recover U+00A0 only from tagged display glyphs.'
+if($adapter -match 'data-fbe-nbsp|IsDisplayGlyph' -or
+   $adapter -notmatch 'restored\.SetAt\(static_cast<int>\(offset \+ index\), character\)') {
+    throw 'The snapshot must recover logical spaces from DOM text independently of display.'
+}
+if ($external -notmatch 'STDMETHOD\(GetNBSP\)\(BSTR \*nbsp\)[\s\S]*?SysAllocString\(L"\\u00A0"\)') {
+    throw 'GetNBSP must return the logical non-breaking space.'
 }
 $nbspArrays = [regex]::Matches($settingsPage, 'const wchar_t (?:nbspCharacters|characters)\[\]\s*=\s*\{(?<values>[^}]+)\}')
 if($nbspArrays.Count -ne 2) { throw 'The NBSP display and selection character lists must both exist.' }

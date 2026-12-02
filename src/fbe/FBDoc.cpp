@@ -3,7 +3,6 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
-#include "document/NbspDisplay.h"
 #include "ImageImport.h"
 #include "BinaryId.h"
 #include "FictionBookFileType.h"
@@ -1477,21 +1476,6 @@ static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
   //      Source
   _bstr_t		      name(inl->nodeName);
   MSHTML::IHTMLElementPtr     einl(inl);
-  if (FbeNbsp::IsMarker(einl)) {
-    MSXML2::IXMLDOMNodePtr fragment(doc->createDocumentFragment());
-    bool first = true;
-    for (MSHTML::IHTMLDOMNodePtr child(inl->firstChild); child; child = child->nextSibling, first = false) {
-      if (child->nodeType == NODE_TEXT) {
-        CString text(child->nodeValue);
-        if (first && !text.IsEmpty() && FbeNbsp::IsDisplayGlyph(text[0])) text.SetAt(0, L'\u00A0');
-        fragment->appendChild(doc->createTextNode(static_cast<LPCWSTR>(text)));
-      } else if (const auto comment = SerializeBodyComment(child, doc))
-        fragment->appendChild(comment);
-      else if (child->nodeType == NODE_ELEMENT)
-        fragment->appendChild(ProcessInline(child, doc));
-    }
-    return fragment;
-  }
   _bstr_t		      cls(einl->className);
 
   _bstr_t                     realClassName;

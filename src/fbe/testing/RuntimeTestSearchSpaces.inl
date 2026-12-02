@@ -1,3 +1,140 @@
+if (IsFbeTestScenario(L"nbsp-script-compatibility"))
+{
+	CStringA report;
+	bool passed = true;
+	const auto check = [&](LPCSTR name, bool value) {
+		report.AppendFormat("%s=%d\n", name, value ? 1 : 0);
+		passed = passed && value;
+	};
+	try {
+		wchar_t saved[MAX_PATH] = {};
+		if (!::GetEnvironmentVariableW(L"FBE_NEXT_TEST_NBSP_OUTPUT", saved, _countof(saved))) CheckError(E_INVALIDARG);
+		ShowWindow(SW_SHOW);
+		ShowView(BODY);
+		auto& body = m_doc->m_body;
+		MSHTML::IHTMLDocument2Ptr document(body.Document());
+		body.SetFocus();
+		const auto pump = [] {
+			MSG message{};
+			while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+				::TranslateMessage(&message);
+				::DispatchMessageW(&message);
+			}
+		};
+		pump();
+		const auto read = [&] {
+			MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(m_doc->m_body.Document())->getElementById(L"fbw_body"));
+			return CString(static_cast<LPCWSTR>(_bstr_t(root->innerHTML)));
+		};
+		const auto xml = [&] { return CString(static_cast<LPCWSTR>(_bstr_t(m_doc->CreateDOMForAnalysis()->xml))); };
+		const auto before = read();
+		wchar_t builtin[MAX_PATH] = {}, kind[16] = {};
+		const bool bundled = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_NBSP_BUILTIN", builtin, _countof(builtin)) != 0;
+		if (bundled) {
+			::GetEnvironmentVariableW(L"FBE_NEXT_TEST_NBSP_BUILTIN_KIND", kind, _countof(kind));
+			CheckError(document->parentWindow->execScript(
+				L"window.MsgBox=function(){}; window.alert=function(){};"
+				L"window.confirm=function(){return false;}; window.AskYesNo=window.confirm;"
+				L"window.InputBox=function(message,value,result){result.$=value;return 1;};", L"JScript"));
+			MSHTML::IHTMLDocument3Ptr html(document);
+			MSHTML::IHTMLBodyElementPtr documentBody(document->body);
+			auto selection = documentBody->createTextRange();
+			selection->moveToElementText(html->getElementById(L"script-builtin"));
+			selection->collapse(VARIANT_TRUE);
+			if (wcscmp(kind, L"poem") == 0) {
+				selection->move(L"character", 1);
+				auto end = documentBody->createTextRange();
+				end->moveToElementText(html->getElementById(L"script-poem-end"));
+				end->collapse(VARIANT_TRUE);
+				end->move(L"character", 2);
+				selection->setEndPoint(L"EndToEnd", end);
+			}
+			selection->select();
+			pump();
+			check("bundled-script-executed", SUCCEEDED(m_doc->RunScript(builtin, true)));
+			pump();
+			const auto serialized = xml();
+			const auto expected = wcscmp(kind, L"poem") == 0 ? L">\u00A0\u00A0\u00A0\u00A0Next</v>" :
+				wcscmp(kind, L"number") == 0 ? L"10\u00A0000\u00A0000\u00A0000" :
+				wcscmp(kind, L"name") == 0 ? L"\u0418.\u00A0\u041E.\u00A0\u0418\u0432\u0430\u043D\u043E\u0432" :
+				L"1.\u00A0\u041F\u0443\u043D\u043A\u0442";
+			check("bundled-script-expected-output", serialized.Find(expected) >= 0);
+			check("bundled-script-literal-symbols", serialized.Find(L"Symbols \u25A1\u25AA\u25AB\u25E6") >= 0 &&
+				read().Find(L"data-fbe-nbsp") < 0);
+			check("bundled-script-save", m_doc->Save(saved));
+		} else {
+		const auto run = [&] {
+			CheckError(document->parentWindow->execScript(LR"JS(
+(function () {
+    var api = window.external;
+    var nbsp = api.GetNBSP();
+    if (nbsp.length !== 1 || nbsp.charCodeAt(0) !== 160) throw new Error("GetNBSP is not logical");
+    var create = document.getElementById("script-create");
+    var html = document.getElementById("script-html");
+    var inner = document.getElementById("script-inner");
+    var paste = document.getElementById("script-paste");
+    var regexp = document.getElementById("script-regexp");
+    if (create.firstChild && create.firstChild.nodeValue === "Create" + nbsp + "tag") return;
+    api.BeginUndoUnit(document, "Script NBSP");
+    try {
+        create.innerHTML = "";
+        create.appendChild(document.createTextNode("Create" + nbsp + "tag"));
+        html.innerHTML = "Html" + (nbsp.charCodeAt(0) === 160 ? "&nbsp;" : nbsp) + "<EM>tag</EM>";
+        inner.innerText = "Inner" + nbsp + "tag";
+        var range = document.body.createTextRange();
+        range.moveToElementText(paste);
+        range.collapse(true);
+        range.move("character", 5);
+        range.pasteHTML("&nbsp;<STRONG>tag</STRONG>");
+        regexp.innerHTML = regexp.innerHTML.replace(/&nbsp;<strong>old<\/strong>/i, "&nbsp;<STRONG>tag</STRONG>");
+    } finally { api.EndUndoUnit(document); }
+})();
+)JS", L"JScript"));
+		};
+		body.m_fo.pattern = L"Create tag";
+		body.m_fo.flags = 0;
+		body.m_fo.fRegexp = false;
+		body.m_fo.scope = AU::Search::SearchScope::WholeDocument;
+		check("script-search-before", body.DoFindAll(false) && body.FindResultCount() == 0);
+		run();
+		pump();
+		check("script-search-after", body.DoFindAll(false) && body.FindResultCount() == 1);
+		const auto after = read();
+		const auto logical = xml();
+		check("script-logical-and-formatting", logical.Find(L"Create\u00A0tag") >= 0 &&
+			logical.Find(L"Html\u00A0<emphasis>tag</emphasis>") >= 0 && logical.Find(L"Inner\u00A0tag") >= 0 &&
+			logical.Find(L"Paste\u00A0<strong>tag</strong>suffix") >= 0 && logical.Find(L"Regex\u00A0<strong>tag</strong>") >= 0 &&
+			logical.Find(L"Symbols \u25A1\u25AA\u25AB\u25E6") >= 0 && after.Find(L"data-fbe-nbsp") < 0);
+		run();
+		pump();
+		check("script-repeat", after == read() && logical == xml());
+		body.SetFocus();
+		SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0);
+		pump();
+		check("script-undo", read() == before);
+		check("script-search-after-undo", body.DoFindAll(false) && body.FindResultCount() == 0);
+		SendMessage(WM_COMMAND, ID_EDIT_REDO, 0);
+		pump();
+		check("script-redo", read() == after && xml() == logical);
+		ShowView(SOURCE);
+		const bool source = IsSourceActive();
+		ShowView(BODY);
+		check("script-source-roundtrip", source && !IsSourceActive() && xml() == logical);
+		check("script-save-reopen", m_doc->Save(saved) && LoadFile(saved) == OK && xml() == logical);
+		}
+	}
+	catch (const _com_error& error) {
+		report.AppendFormat("HRESULT=%08lX\n", static_cast<unsigned long>(error.Error()));
+		passed = false;
+	}
+	report.Append(passed ? "result=PASS\n" : "result=FAIL\n");
+	DWORD written = 0;
+	output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+	output.Close();
+	::PostQuitMessage(passed ? 0 : 1);
+	return 0;
+}
+
 if (IsFbeTestScenario(L"search-typographic-spaces"))
 {
 	bool passed = true;
@@ -46,26 +183,41 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			}
 			return body.FindResultCount();
 		};
-		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_VILCZEK", nullptr, 0)) {
+		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_OPTION_RESTART", nullptr, 0)) {
+			BOOL handled = FALSE;
+			body.OnFind(0, ID_EDIT_FIND, nullptr, handled);
+			const HWND dialog = body.m_find_dlg ? body.m_find_dlg->m_hWnd : nullptr;
+			check("search-option-restored-on-restart", dialog &&
+				::IsDlgButtonChecked(dialog, IDC_FIND_DISTINGUISH_SPACES) == BST_CHECKED &&
+				(options.flags & CFBEView::FRF_DISTINGUISH_SPACES) != 0 &&
+				count(L"Pair x", options.flags) == 1);
+		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_VILCZEK", nullptr, 0)) {
 			const auto generation = body.SearchDocumentGeneration();
 			const bool clean = !DocChanged() && !HasNbspDisplayHistory();
 			const LPCWSTR queries[] = {L"\u043a \u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u0443",
 				L"\u0438 \u043a \u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u0443 \u0432 \u0446\u0435\u043b\u043e\u043c,",
 				L"\u043f\u0440\u043e\u0441\u0442\u0440\u0430\u043d\u0441\u0442\u0432\u0443"};
 			const size_t tolerant[] = {2, 1, 15}, exact[] = {0, 0, 15};
-			for (int index = 0; index < _countof(queries); ++index) {
-				const auto first = count(queries[index]), second = count(queries[index], CFBEView::FRF_DISTINGUISH_SPACES);
-				CStringA line;
-				line.Format("book-query-%d=%Iu,%Iu\n", index + 1, first, second);
-				write(line);
-				passed = passed && first == tolerant[index] && second == exact[index];
+			for (const wchar_t glyph : { L'\u00A0', L'\u25A1', L'\u25AB', L'\u25E6' }) {
+				_Settings.SetNBSPChar(CString(glyph));
+				ApplyConfChanges(false, false);
+				pump();
+				for (int index = 0; index < _countof(queries); ++index) {
+					const auto first = count(queries[index]), second = count(queries[index], CFBEView::FRF_DISTINGUISH_SPACES);
+					CStringA line;
+					line.Format("book-%04X-query-%d=%Iu,%Iu\n", static_cast<unsigned>(glyph), index + 1, first, second);
+					write(line);
+					passed = passed && first == tolerant[index] && second == exact[index];
+				}
 			}
 			count(queries[0]);
 			const auto builds = body.SearchSnapshotBuildCountForTest();
 			const auto scans = body.m_design_search.Coordinator().GetSearchQueryRunCountForTest();
 			const ULONGLONG start = ::GetTickCount64();
-			for (int index = 0; index < 6; ++index)
+			for (int index = 0; index < 6; ++index) {
+				options.flags = index % 2 ? CFBEView::FRF_REVERSE : 0;
 				check("book-repeat", body.DoSearch(true));
+			}
 			CStringA line;
 			line.Format("book-six-repeats-ms=%I64u\n", ::GetTickCount64() - start);
 			write(line);
@@ -158,11 +310,12 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 				const CString logicalBefore = xml();
 				check("custom-marker-logical", logicalBefore == baseline && count(L"Pair x") == 3 &&
 					count(L"Pair\u00A0x", CFBEView::FRF_DISTINGUISH_SPACES) == 1 && regexMatrix());
+				check("custom-marker-visible", body.VisibleNbspMarkerCountForTest() != 0);
 				check("custom-marker-collision", count(static_cast<LPCWSTR>(CString(glyph))) == 1 &&
 					count(L"Glyph\u00A0x") == 0 && count(L"Pair\u00A0x") == 3);
 				check("custom-find-read-only", markerVersion == body.SearchDocumentGeneration() && logicalBefore == xml());
 			}
-			check("display-generation", body.SearchDocumentGeneration() != initialVersion);
+			check("display-generation-stable", body.SearchDocumentGeneration() == initialVersion);
 			ShowView(SOURCE);
 			check("source-active", IsSourceActive());
 			options.fRegexp = false;
@@ -233,6 +386,13 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 				count(L"Capture\u202Fx", CFBEView::FRF_DISTINGUISH_SPACES) == 1);
 			undo(ID_EDIT_UNDO);
 			check("regex-captures-undo", baseline == xml());
+
+			count(L"Pair x");
+			body.OnFind(0, ID_EDIT_FIND, nullptr, handled);
+			const HWND persisted = body.m_find_dlg ? body.m_find_dlg->m_hWnd : nullptr;
+			if (persisted) press(persisted, IDC_FIND_DISTINGUISH_SPACES, true);
+			check("search-option-saved-before-restart", persisted &&
+				(_Settings.GetSearchOptions() & CFBEView::FRF_DISTINGUISH_SPACES) != 0);
 		}
 	}
 	catch (const _com_error& error) {

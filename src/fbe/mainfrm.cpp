@@ -2,7 +2,6 @@
 //
 /////////////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
-#include "document/NbspDisplay.h"
 #include <oleacc.h>
 #include "scripts/ScriptExecutionContext.h"
 #include "scripts/ScriptSettingsStore.h"
@@ -7981,6 +7980,7 @@ void CMainFrame::ShowView(EditorView vt)
 
 void CMainFrame::ApplyEditorViewCommandUi(EditorView prev, EditorView vt)
 {
+	m_doc->m_body.QueueNbspMarkerRefresh();
 	if (prev != vt)
 		InvalidateSelectionContext();
 	if (vt != BODY && m_Speller) m_Speller->EndDocumentCheck();
@@ -8772,7 +8772,6 @@ void CMainFrame::ApplyConfChanges(bool applyDocumentStyles, bool saveSettings)
 		UISetCheck(ID_VIEW_TREE, showTree);
 	}
 	CWaitCursor hourglass;
-	LONG visible = false;
 
 	wchar_t restartMsg[MAX_LOAD_STRING + 1];
 	FbeLoadString(_Module.GetResourceInstance(), IDS_SETTINGS_NEED_RESTART, restartMsg, MAX_LOAD_STRING);
@@ -8823,52 +8822,8 @@ void CMainFrame::ApplyConfChanges(bool applyDocumentStyles, bool saveSettings)
 			FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
 	}
 
-	// added by SeNS: issue 17: process nbsp change
-	if (m_doc && m_document_session.HasDocument() && _Settings.GetOldNBSPChar().Compare (_Settings.GetNBSPChar()) != 0)
-	{
-		// save caret position
-		MSHTML::IDisplayServicesPtr ids (MSHTML::IDisplayServicesPtr(m_doc->m_body.Document()));
-		MSHTML::IHTMLCaretPtr caret = 0;
-		MSHTML::tagPOINT point = {};
-		// The caret belongs to the active MSHTML view. A Description caret is
-		// not a valid position in fbw_body and moveToPoint can throw E_UNEXPECTED.
-		if (ids && activeView == BODY)
-		{
-			ids->GetCaret(&caret);
-			if (caret)
-			{
-				caret->IsVisible(&visible);
-				if (visible && FAILED(caret->GetLocation(&point, true))) visible = false;
-			}
-		}
-
-		MSHTML::IHTMLElementPtr fbwBody = MSHTML::IHTMLDocument3Ptr(m_doc->m_body.Document())->getElementById(L"fbw_body");
-		const auto before = m_doc->m_body.GetVersionNumber();
-		if (FbeNbsp::UpdateMarkers(m_doc->m_body.Document(), fbwBody, _Settings.GetNBSPChar().GetString()[0]))
-		{
-			m_doc->AdvanceDocVersionIfUnchanged(before, m_doc->m_body.GetVersionNumber());
-			m_doc->m_body.AdvanceSearchDocumentGeneration();
-		}
-
-		// restore caret position
-		if (caret && visible && activeView == BODY)
-		{
-			try {
-				MSHTML::IDisplayPointerPtr disptr;
-				ids->CreateDisplayPointer(&disptr);
-				if(disptr) {
-					disptr->moveToPoint(point, MSHTML::COORD_SYSTEM_GLOBAL, fbwBody, 0, 0);
-					caret->MoveCaretToPointer(disptr, true, MSHTML::CARET_DIRECTION_SAME);
-				}
-			} catch(const _com_error&) {
-				// The old screen point can become invalid when styles are reapplied.
-			}
-		}
-	}
-
-	// A converted marker must not be treated as pending again when unrelated
-	// settings are applied; the user may subsequently type the old character.
 	_Settings.AcknowledgeNBSPChange();
+	if (m_doc && m_document_session.HasDocument()) m_doc->m_body.QueueNbspMarkerRefresh();
 	if(saveSettings) { _Settings.SaveHotkeyGroups(); _Settings.Save(); _Settings.SaveWords(); }
 	RebuildRuntimeHotkeys();
 	if (!m_document_session.HasDocument()) {

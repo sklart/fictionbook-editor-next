@@ -242,9 +242,10 @@ public:
 
 	STDMETHOD(GetNBSP)(BSTR *nbsp)
 	{
-		CString s_nbsp = _Settings.GetNBSPChar();
-		*nbsp = s_nbsp.AllocSysString();
-		return S_OK;
+		if (!nbsp) return E_POINTER;
+		// Scripts edit the logical DOM. The selected display marker is visual only.
+		*nbsp = ::SysAllocString(L"\u00A0");
+		return *nbsp ? S_OK : E_OUTOFMEMORY;
 	}
 
 	STDMETHOD(MsgBox)(BSTR message)

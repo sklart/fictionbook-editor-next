@@ -248,9 +248,8 @@ os:
 }
 #ifndef NO_EXTRN_SETTINGS
 bool is_whitespace(const wchar_t *spc) {
-  wchar_t nbsp = _Settings.GetNBSPChar()[0];
   while (*spc) {
-    if (!iswspace(*spc) && *spc!=nbsp)
+    if (!iswspace(*spc) && *spc!=L'\u00A0')
       return false;
     ++spc;
   }

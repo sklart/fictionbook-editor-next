@@ -11,7 +11,7 @@ $ErrorActionPreference = 'Stop'
 $cases = [ordered]@{ fixture = (Join-Path $PSScriptRoot 'fixtures\search-typographic-spaces.fb2') }
 if ($BookPath) { $cases.book = (Resolve-Path -LiteralPath $BookPath).Path }
 $scenario = 'search-typographic-spaces'
-$names = 'FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_SEARCH_VILCZEK'
+$names = 'FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_SEARCH_VILCZEK', 'FBE_NEXT_TEST_SEARCH_OPTION_RESTART'
 $old = @{}
 $failures = [System.Collections.Generic.List[string]]::new()
 foreach ($name in $names) { $old[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -40,6 +40,19 @@ try {
                 throw "Search spaces ($case) failed: $result"
             }
             if ((Get-FileHash -LiteralPath $inputBook -Algorithm SHA256).Hash -ne $hash) { throw "Input file changed ($case)." }
+            if ($case -eq 'fixture') {
+                $env:FBE_NEXT_TEST_SEARCH_OPTION_RESTART = '1'
+                try {
+                    $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList $arguments -PassThru
+                    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario "$scenario-restart" -Report $report -TimeoutSeconds 100
+                    $restart = Get-Content -Raw -LiteralPath $report
+                    if ($code -ne 0 -or $restart -notmatch '(?m)^search-option-restored-on-restart=1\r?$') { throw $restart }
+                    if ($ArtifactDirectory) { Copy-Item -LiteralPath $report -Destination (Join-Path $ArtifactDirectory 'restart.txt') -Force }
+                    Write-Output $restart
+                } finally {
+                    $env:FBE_NEXT_TEST_SEARCH_OPTION_RESTART = $null
+                }
+            }
             $passed = $true
             Write-Output $result
         } catch {

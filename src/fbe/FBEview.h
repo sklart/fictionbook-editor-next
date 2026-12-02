@@ -368,7 +368,8 @@ enum : UINT {
 	WM_FINALIZE_REPLACE_ALL_COMPLETION = WM_APP + 46,
 	WM_FINALIZE_DROP = WM_APP + 47,
 	WM_FINALIZE_HTML_PASTE = WM_APP + 48,
-	WM_DESCRIPTION_FOCUS_CHANGED = WM_APP + 49
+	WM_DESCRIPTION_FOCUS_CHANGED = WM_APP + 49,
+	WM_REFRESH_NBSP_MARKERS = WM_APP + 50
 };
 }
 class CSearchHighlightOverlay;
@@ -508,6 +509,8 @@ protected:
 	// successful operation "stale".
 	CString m_find_results_completion_status;
 	CSearchHighlightOverlay* m_search_highlight_overlay;
+	CSearchHighlightOverlay* m_nbsp_overlay = nullptr;
+	bool m_nbspRefreshPending = false;
 	bool m_search_highlights_active = false;
 	bool m_search_overlay_app_active = true;
 	HWND m_source_search_window = nullptr;
@@ -550,6 +553,9 @@ protected:
 	long m_searchSnapshotMarkupVersion = -1;
 	bool HasSavedSearchScope() const { return m_design_search.HasValidScope(m_fo.scope); }
 	void RefreshSearchHighlights();
+	void QueueNbspMarkerRefresh();
+	LRESULT OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&);
+	std::size_t VisibleNbspMarkerCountForTest() const;
 	void ClearSearchHighlights();
 	void RefreshSourceSearchPoint();
 	void UpdateSearchHighlightsForScroll();
@@ -612,6 +618,7 @@ public:
     MESSAGE_HANDLER(WM_CREATE, OnCreate)
     MESSAGE_HANDLER(WM_SETFOCUS, OnFocus)
     MESSAGE_HANDLER(WM_SIZE, OnSize)
+	MESSAGE_HANDLER(AU::WM_REFRESH_NBSP_MARKERS, OnRefreshNbspMarkers)
 	MESSAGE_HANDLER(AU::WM_FINALIZE_REPLACE_ALL_COMPLETION, OnFinalizeReplaceAllCompletion)
 	MESSAGE_HANDLER(AU::WM_FINALIZE_DROP, OnFinalizeDrop)
 	MESSAGE_HANDLER(AU::WM_FINALIZE_HTML_PASTE, OnDeferredHtmlPaste)
@@ -686,7 +693,6 @@ public:
 		SINK_ENTRY_INFO(0, DIID_HTMLDocumentEvents2, DISPID_HTMLDOCUMENTEVENTS2_ONMOUSEMOVE, &CFBEView::OnMouseMove, &EventInfo)
 		SINK_ENTRY_INFO(0, DIID_HTMLDocumentEvents2, DISPID_HTMLDOCUMENTEVENTS2_ONMOUSEUP, &CFBEView::OnMouseUp, &EventInfo)
 		SINK_ENTRY_INFO(0, DIID_HTMLDocumentEvents2, DISPID_HTMLDOCUMENTEVENTS2_ONKEYDOWN, &CFBEView::OnKeyDown, &EventInfo)
-		SINK_ENTRY_INFO(0, DIID_HTMLDocumentEvents2, DISPID_HTMLDOCUMENTEVENTS2_ONKEYPRESS, &CFBEView::OnKeyPress, &EventInfo)
 		SINK_ENTRY_INFO(0, DIID_HTMLDocumentEvents2, DISPID_HTMLDOCUMENTEVENTS2_ONKEYUP, &CFBEView::OnKeyUp, &EventInfo)
 		SINK_ENTRY_INFO(0, DIID_HTMLDocumentEvents2, DISPID_HTMLDOCUMENTEVENTS2_ONFOCUSIN, &CFBEView::OnFocusIn, &VoidEventInfo)
 		SINK_ENTRY_INFO(1, DIID_FBEHTMLElementEvents2, DISPID_HTMLELEMENTEVENTS2_ONSCROLL, &CFBEView::OnScroll, &VoidEventInfo)
@@ -1066,7 +1072,6 @@ public:
 	VARIANT_BOOL __stdcall  OnMouseMove(IDispatch *evt);
 	VARIANT_BOOL __stdcall  OnMouseUp(IDispatch *evt);
 	VARIANT_BOOL __stdcall  OnKeyDown(IDispatch *evt);
-	VARIANT_BOOL __stdcall  OnKeyPress(IDispatch *evt);
 	VARIANT_BOOL __stdcall  OnKeyUp(IDispatch *evt);
   void __stdcall	  OnFocusIn(IDispatch *evt);
 

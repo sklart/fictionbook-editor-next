@@ -839,6 +839,31 @@ int wmain()
 		}
 	}
 
+	if (!result)
+	{
+		MSHTML::IHTMLBodyElementPtr body(document->body);
+		MSHTML::IHTMLElementPtr(body)->innerHTML = L"<div id=fbw_body><p id=whitespace>placeholder</p></div>";
+		const auto paragraph = MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"whitespace");
+		MSHTML::IHTMLDOMNodePtr(MSHTML::IHTMLDOMNodePtr(paragraph)->firstChild)->nodeValue =
+			_variant_t(L"Joined   test");
+		auto native = body->createTextRange();
+		native->moveToElementText(paragraph);
+		const bool collapsed = _bstr_t(native->text).length() < 13;
+		SearchDocumentAdapter adapter;
+		const auto snapshot = adapter.BuildSnapshot(document, 44);
+		AU::Search::SearchQuery query;
+		query.Text = L"Joined test";
+		if (!AU::Search::FindLiteralMatches(snapshot.Text, query).empty()) result = 168;
+		query.Text = L"Joined   test";
+		const auto matches = AU::Search::FindLiteralMatches(snapshot.Text, query);
+		MSHTML::IHTMLTxtRangePtr range;
+		if (matches.size() != 1 || adapter.CreateHitRange(document, snapshot, matches[0], range) == collapsed) result = 169;
+		query.Text = L"test";
+		const auto suffix = AU::Search::FindLiteralMatches(snapshot.Text, query);
+		if (suffix.size() != 1 || !adapter.CreateHitRange(document, snapshot, suffix[0], range) ||
+			_bstr_t(range->text) != _bstr_t(L"test")) result = 170;
+	}
+
 	persist = NULL;
 	document = NULL;
 	scopedPersist = NULL;

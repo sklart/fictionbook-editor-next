@@ -205,12 +205,8 @@ Require $replace 'IDD_REPLACE DIALOGEX 0, 0, 326, 134' 'Replace height equals Fi
 if ($presetCatalog -match 'L"\\x\{00A0\}"') { throw 'NBSP preset must use literal U+00A0 for logical matching.' }
 Require $presetCatalog 'L"\\u00A0"' 'NBSP preset uses literal U+00A0'
 $adapter = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\search\SearchDocumentAdapter.cpp')
-$markerCheck = 'entry\.marker && index == 0 && FbeNbsp::IsDisplayGlyph\(character\)'
-Require $adapter $markerCheck 'the logical snapshot decodes only tagged display glyphs'
-$mutatedAdapter = $adapter.Replace('entry.marker && index == 0 && FbeNbsp::IsDisplayGlyph(character)', 'FbeNbsp::IsDisplayGlyph(character)')
-if ($mutatedAdapter -ceq $adapter -or $mutatedAdapter -match $markerCheck) {
-    throw 'Logical NBSP contract accepted conflating ordinary and display glyphs.'
-}
+Require $adapter 'ReadLogicalBlock\(element\)' 'the snapshot retains logical text when the native range does not align'
+if ($adapter -match 'data-fbe-nbsp|IsDisplayGlyph|GetNBSPChar') { throw 'Search must not decode visual markers as text.' }
 Require $presetCatalog 'L"\\u00A0", true, L" "' 'NBSP preset replacement remains an ordinary space'
 $builtInLocalizationKeys = @(
     'fbe.search_preset.normalize_spaces.name', 'fbe.search_preset.normalize_spaces.description',

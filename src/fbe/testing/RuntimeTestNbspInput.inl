@@ -264,8 +264,12 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 			const bool dirtyBeforeGeometry = m_doc->DocChanged();
 			MSHTML::IHTMLTxtRangePtr markerRange(MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange());
 			markerRange->moveToElementText(paragraph());
-			geometryFound = configuredMarker != L"\u00a0" && markerRange->findText(_bstr_t(configuredMarker), 0, 0) != VARIANT_FALSE &&
-				CString(static_cast<LPCWSTR>(markerRange->text)) == configuredMarker;
+			markerRange->collapse(VARIANT_TRUE);
+			geometryFound = configuredMarker != L"\u00a0" && secondText[5] == L'\u00A0' &&
+				markerRange->move(L"character", 5) == 5 && markerRange->moveEnd(L"character", 1) == 1;
+			m_doc->m_body.QueueNbspMarkerRefresh();
+			pump();
+			geometryFound = geometryFound && m_doc->m_body.VisibleNbspMarkerCountForTest() > 0;
 			MSHTML::IHTMLTextRangeMetrics2Ptr metrics(geometryFound ? markerRange : MSHTML::IHTMLTxtRangePtr());
 			MSHTML::IHTMLRectPtr rectangle(metrics ? metrics->getBoundingClientRect() : MSHTML::IHTMLRectPtr());
 			if (rectangle) { geometryWidth = rectangle->right - rectangle->left; geometryHeight = rectangle->bottom - rectangle->top; }
@@ -328,7 +332,9 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 			if (!directFocus || (directFocus != m_doc->m_body.m_hWnd && !::IsChild(m_doc->m_body.m_hWnd, directFocus))) CheckError(E_FAIL);
 			::SendMessageW(directFocus, WM_CHAR, L'\u00a0', 1); pump();
 			const CString inserted = state();
-			directInput = text() == secondText.Left(8) + configuredMarker + secondText.Mid(8);
+			CString expectedHtml(second);
+			directInput = expectedHtml.Replace(L"word2", L"w&nbsp;ord2") == 1 && inserted == expectedHtml &&
+				text() == secondText.Left(8) + L'\u00A0' + secondText.Mid(8);
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump(); directUndo = state() == second;
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_REDO, 0); pump(); directRedo = state() == inserted;
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump(); directUndo = directUndo && state() == second;
@@ -341,7 +347,9 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 				if (!selectedFocus || (selectedFocus != m_doc->m_body.m_hWnd && !::IsChild(m_doc->m_body.m_hWnd, selectedFocus))) CheckError(E_FAIL);
 				::SendMessageW(selectedFocus, WM_CHAR, L'\u00a0', 1); pump();
 				const CString selectedState = state();
-				directSelectionInput = text() == secondText.Left(8) + configuredMarker + secondText.Mid(9);
+				CString expectedSelection(second);
+				directSelectionInput = expectedSelection.Replace(L"word2", L"w&nbsp;rd2") == 1 && selectedState == expectedSelection &&
+					text() == secondText.Left(8) + L'\u00A0' + secondText.Mid(9);
 				m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump(); directSelectionUndo = state() == second;
 				m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_REDO, 0); pump(); directSelectionRedo = state() == selectedState;
 				m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump(); directSelectionUndo = directSelectionUndo && state() == second;
@@ -372,7 +380,7 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 			::SendMessageW(::GetFocus(), WM_CHAR, L' ', 1); pump();
 			const CString third = state(), thirdText = text();
 			thirdInput = thirdText.GetLength() == 13 && thirdText.Left(5) == L"word1" && thirdText.Right(5) == L"word2" &&
-				thirdText[5] == _Settings.GetNBSPChar()[0] && thirdText[6] == _Settings.GetNBSPChar()[0] && thirdText[7] == L' ';
+				thirdText[5] == L'\u00A0' && thirdText[6] == L'\u00A0' && thirdText[7] == L' ';
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump(); thirdUndo = state() == second;
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_REDO, 0); pump(); thirdRedo = state() == third;
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump(); thirdUndo = thirdUndo && state() == second;
@@ -483,13 +491,14 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 			const HWND directSaveFocus = ::GetFocus();
 			if (!directSaveFocus || (directSaveFocus != m_doc->m_body.m_hWnd && !::IsChild(m_doc->m_body.m_hWnd, directSaveFocus))) CheckError(E_FAIL);
 			::SendMessageW(directSaveFocus, WM_CHAR, L'\u00a0', 1); pump();
-			directSaveInput = text() == secondText.Left(8) + configuredMarker + secondText.Mid(directSelectionTested ? 9 : 8);
+			CString expectedSaved(second);
+			directSaveInput = expectedSaved.Replace(L"word2", directSelectionTested ? L"w&nbsp;rd2" : L"w&nbsp;ord2") == 1 &&
+				state() == expectedSaved && text() == secondText.Left(8) + L'\u00A0' + secondText.Mid(directSelectionTested ? 9 : 8);
 		}
 		const CString xml(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
 		const bool validText = firstText == L"word1 word2" && secondText.GetLength() == 12 &&
 			secondText.Left(5) == L"word1" && secondText.Right(5) == L"word2" &&
-			(secondText[5] == L' ' || secondText[5] == L'\x00a0' || secondText[5] == configuredMarker[0]) &&
-			(secondText[6] == L' ' || secondText[6] == L'\x00a0' || secondText[6] == configuredMarker[0]);
+			secondText[5] == L'\u00A0' && secondText[6] == L' ' && second.Find(L"data-fbe-nbsp") < 0;
 		const bool saved = m_doc->Save(target); pump();
 		const bool reopened = saved && LoadFile(target) == OK; pump();
 		const CString reopenedXml(reopened ? static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml) : L"");
@@ -521,7 +530,7 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 				}
 			}
 			const CString afterCross(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
-			crossInput = crossText == CString(L"le") + configuredMarker + L"ht";
+			crossInput = crossText == CString(L"le") + L'\u00A0' + L"ht";
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump();
 			crossUndo = CString(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml)) == beforeCross;
 			m_doc->m_body.SetFocus(); SendMessage(WM_COMMAND, ID_EDIT_REDO, 0); pump();

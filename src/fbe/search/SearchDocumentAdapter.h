@@ -13,11 +13,13 @@ class SearchDocumentAdapter
 {
 public:
 	static CString ReadSelectionText(MSHTML::IHTMLTxtRangePtr selection);
+	static void AppendVisibleNbspRects(MSHTML::IHTMLBodyElementPtr body, MSHTML::IHTMLTxtRangePtr scratch,
+		MSHTML::IHTMLElementPtr block, long width, long height, std::vector<RECT>& rectangles);
 	AU::Search::SearchTextSnapshot BuildSnapshot(
 		MSHTML::IHTMLDocument2Ptr document,
 		std::uint64_t documentGeneration);
 	bool RefreshParagraph(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLElementPtr changed,
-		AU::Search::SearchTextSnapshot& snapshot, std::uint64_t documentGeneration) const;
+		AU::Search::SearchTextSnapshot& snapshot, std::uint64_t documentGeneration);
 	void Clear();
 
 	// Uses one body-backed source range. It is the parity snapshot for Design
@@ -57,6 +59,9 @@ private:
 		std::uint64_t Id;
 		MSHTML::IHTMLElementPtr Element;
 		long MarkupIndex;
+		// Empty for the common one-to-one projection. Negative values denote
+		// logical boundaries MSHTML cannot represent unambiguously.
+		std::vector<int> NativeOffsets;
 	};
 	const SourceRange* FindSource(std::uint64_t id) const;
 	const SourceRange* FindSource(MSHTML::IHTMLElementPtr element) const;

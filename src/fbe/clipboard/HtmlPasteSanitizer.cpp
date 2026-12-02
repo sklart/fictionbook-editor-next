@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "HtmlPasteSanitizer.h"
-#include "../document/NbspDisplay.h"
 
 #include <algorithm>
 #include <string>
@@ -158,12 +157,7 @@ CString Escape(const CString& input, const CString& nbspReplacement) {
     else if (c == L'<') out += L"&lt;";
     else if (c == L'>') out += L"&gt;";
     else if (c == L'"') out += L"&quot;";
-    else if (c == L'\u00A0' && nbspReplacement != L"\u00A0") {
-      if (nbspReplacement.GetLength() == 1 && FbeNbsp::IsDisplayGlyph(nbspReplacement[0]))
-        out += FbeNbsp::MarkerHtml(nbspReplacement[0]);
-      else
-        out += Escape(nbspReplacement, L"\u00A0");
-    }
+    else if (c == L'\u00A0' && nbspReplacement != L"\u00A0") out += Escape(nbspReplacement, L"\u00A0");
     else out.AppendChar(c);
   }
   return out;

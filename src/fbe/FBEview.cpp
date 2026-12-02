@@ -723,51 +723,6 @@ static void InitSearchRegExp(AU::RegExp re, int flags, const CString& pattern)
 	re->Pattern = (const wchar_t*)pattern;
 }
 
-// Keep TextRange's native insertion for ordinary text. Turn only inserted
-// NBSPs into display spans, inside the caller's existing native undo unit.
-static void PutBodyText(MSHTML::IHTMLTxtRangePtr range, const CString& text)
-{
-	range->text = static_cast<LPCWSTR>(text);
-	const auto& marker = _Settings.GetNBSPChar();
-	if (marker.GetLength() != 1 || !FbeNbsp::IsDisplayGlyph(marker[0])) return;
-
-	std::vector<MSHTML::IHTMLTxtRangePtr> spaces;
-	for (int index = text.Find(L'\u00A0'); index >= 0; index = text.Find(L'\u00A0', index + 1))
-	{
-		auto space = range->duplicate();
-		space->move(L"character", index - text.GetLength());
-		if (space->moveEnd(L"character", 1) == 1) spaces.push_back(space);
-	}
-	const auto html = FbeNbsp::MarkerHtml(marker[0]);
-	for (auto space = spaces.rbegin(); space != spaces.rend(); ++space)
-		(*space)->pasteHTML(static_cast<LPCWSTR>(html));
-}
-
-static void InsertTypedNbsp(MSHTML::IHTMLDocument2Ptr document, MSHTML::IMarkupServices2Ptr services,
-	MSHTML::IHTMLTxtRangePtr range, wchar_t glyph, bool followedBySpace)
-{
-	const auto marker = FbeNbsp::CreateMarker(document);
-	MSHTML::IMarkupPointerPtr start, end;
-	CheckError(services->CreateMarkupPointer(&start));
-	CheckError(services->CreateMarkupPointer(&end));
-	FbeDom::MarkupUndoUnitScope undo(services, L"insert nonbreaking space");
-	const wchar_t text[] = { glyph, followedBySpace ? L' ' : L'\0', L'\0' };
-	range->text = text;
-	auto glyphRange = range->duplicate();
-	glyphRange->move(L"character", followedBySpace ? -2 : -1);
-	glyphRange->moveEnd(L"character", 1);
-	CheckError(services->MovePointersToRange(glyphRange, start, end));
-	CheckError(services->InsertElement(marker, start, end));
-	if (followedBySpace)
-		range->collapse(VARIANT_FALSE);
-	else {
-		CheckError(end->MoveAdjacentToElement(marker, MSHTML::ELEM_ADJ_AfterEnd));
-		CheckError(services->MoveRangeToPointers(end, end, range));
-	}
-	range->select();
-	undo.Close();
-}
-
 _ATL_FUNC_INFO CFBEView::DocumentCompleteInfo=
   { CC_STDCALL, VT_EMPTY, 2, { VT_DISPATCH, (VT_BYREF | VT_VARIANT) } };
 _ATL_FUNC_INFO CFBEView::BeforeNavigateInfo=
@@ -818,6 +773,7 @@ CFBEView::~CFBEView()
 	if (m_pasteIdleLoop) m_pasteIdleLoop->RemoveIdleHandler(this);
 	ResetPendingDrop();
 	DestroySearchHighlightOverlay(m_search_highlight_overlay);
+	DestroySearchHighlightOverlay(m_nbsp_overlay);
 	m_search_highlight_overlay = NULL;
 	if(HasDoc())
 	{
@@ -865,6 +821,7 @@ LRESULT CFBEView::OnSize(UINT message, WPARAM wParam, LPARAM lParam, BOOL&)
 	// not a layered child window (unsupported by Windows 7).  Resize events are
 	// enough to reposition it without a permanent UI polling timer.
 	RefreshSearchHighlights();
+	QueueNbspMarkerRefresh();
 	return result;
 }
 
@@ -882,19 +839,20 @@ public:
 		MESSAGE_HANDLER(WM_MOUSEACTIVATE, OnMouseActivate)
 	END_MSG_MAP()
 
-	void Update(HWND parent, const std::vector<RECT>& clientRects, std::size_t selected, bool active)
+	void Update(HWND parent, const std::vector<RECT>& clientRects, std::size_t selected, bool active, wchar_t glyph = 0)
 	{
 		const int markerWidth = (std::max)(2, UiMetrics::ScaleForDpi(3, GetSearchWindowDpi(parent)));
 		const bool dark = ThemeManager::IsDark();
 		const bool highContrast = ThemeManager::IsHighContrast();
 		const bool repaint = !m_hWnd || m_parent != parent || m_selected != selected || m_markerWidth != markerWidth ||
-			m_dark != dark || m_highContrast != highContrast ||
+			m_dark != dark || m_highContrast != highContrast || m_glyph != glyph ||
 			!std::equal(m_clientRects.begin(), m_clientRects.end(), clientRects.begin(), clientRects.end(),
 				[](const RECT& a, const RECT& b) { return ::EqualRect(&a, &b) != FALSE; });
 		m_parent = parent;
 		m_clientRects = clientRects;
 		m_selected = selected;
 		m_markerWidth = markerWidth;
+		m_glyph = glyph;
 		m_dark = dark;
 		m_highContrast = highContrast;
 		if (!m_hWnd)
@@ -932,6 +890,9 @@ public:
 			{
 				if (window != m_hWnd && ::GetWindow(window, GW_OWNER) == owner && ::IsWindowVisible(window))
 				{
+					wchar_t name[48] = {};
+					::GetClassNameW(window, name, _countof(name));
+					if (wcscmp(name, L"FbeSearchHighlightOverlay") == 0) continue;
 					belowDialogs = window;
 					break;
 				}
@@ -957,12 +918,35 @@ public:
 		if (m_hWnd) ShowWindow(SW_HIDE);
 	}
 
+	std::size_t MarkerCount() const { return m_clientRects.size(); }
+
 	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&)
 	{
 		CPaintDC dc(m_hWnd);
 		RECT client = {};
 		GetClientRect(&client);
 		dc.FillSolidRect(&client, RGB(0, 0, 0)); // colour-keyed transparent
+		if (m_glyph) {
+			const COLORREF color = m_highContrast ? ::GetSysColor(COLOR_WINDOWTEXT) :
+				(m_dark ? RGB(225, 225, 225) : RGB(65, 65, 65));
+			CPen outline;
+			outline.CreatePen(PS_SOLID, 1, color ? color : RGB(1, 1, 1));
+			const auto oldPen = dc.SelectPen(outline);
+			const auto oldBrush = dc.SelectStockBrush(NULL_BRUSH);
+			for (const RECT& slot : m_clientRects) {
+				const long width = slot.right - slot.left;
+				const long size = (std::min)(width, (std::max)(2L,
+					(slot.bottom - slot.top) / (m_glyph == L'\u25A1' ? 3 : 5)));
+				if (size < 2) continue;
+				const long left = slot.left + (width - size) / 2;
+				const long top = slot.top + (slot.bottom - slot.top - size) / 2;
+				if (m_glyph == L'\u25E6') dc.Ellipse(left, top, left + size, top + size);
+				else dc.Rectangle(left, top, left + size, top + size);
+			}
+			dc.SelectBrush(oldBrush);
+			dc.SelectPen(oldPen);
+			return 0;
+		}
 		HBRUSH selectedBrush = ::CreateSolidBrush(RGB(255, 128, 0));
 		HBRUSH normalBrush = ::CreateSolidBrush(RGB(255, 215, 0));
 		for (std::size_t index = 0; index < m_clientRects.size(); ++index)
@@ -997,6 +981,7 @@ private:
 	std::vector<RECT> m_clientRects;
 	std::size_t m_selected = static_cast<std::size_t>(-1);
 	int m_markerWidth = 3;
+	wchar_t m_glyph = 0;
 };
 
 static void DestroySearchHighlightOverlay(CSearchHighlightOverlay* overlay)
@@ -1529,8 +1514,7 @@ restart:
 			U::scmp(name,L"#text") && U::scmp(name,L"BR") &&
 			(U::scmp(name,L"IMG") || U::scmp(curelem->parentElement->className, L"image")) &&
 			// Added by SeNS: inline images support
-			(U::scmp(name,L"SPAN") || U::scmp(curelem->className, L"image")) &&
-			(U::scmp(name,L"SPAN") || !FbeNbsp::IsMarker(curelem)))
+			(U::scmp(name,L"SPAN") || U::scmp(curelem->className, L"image")))
 		{
 			if (U::scmp(name,L"DIV")==0) {
 				_bstr_t	  cls(curelem->className);
@@ -3267,7 +3251,7 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
 		PasteEnableScope pasteEnabled(m_enable_paste);
 
 		FbeClipboard::ClipboardPasteOptions options;
-		options.nbspReplacement = _Settings.GetNBSPChar();
+		options.nbspReplacement = L" ";
 		options.bitmapOutput = _Settings.GetImageType() == 0
 			? FbeClipboard::ClipboardBitmapOutput::Png
 			: FbeClipboard::ClipboardBitmapOutput::Jpeg;
@@ -3463,7 +3447,7 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
                     // TextRange uses MSHTML's text insertion rules (including
                     // merging the first/last line into the current paragraph),
                     // while reading the immutable event-time clipboard value.
-                    PutBodyText(pasteRange, nativePlainText);
+                    pasteRange->text = static_cast<LPCWSTR>(nativePlainText);
                     pasteRange->collapse(VARIANT_FALSE); pasteRange->select();
                 } else if (paragraphAtEnd) {
 					MSHTML::IHTMLDOMNodePtr paragraphNode(paragraphAtEnd);
@@ -3739,12 +3723,63 @@ void CFBEView::RepositionSearchOverlay()
 {
 	if (m_search_highlight_overlay)
 		m_search_highlight_overlay->Reposition(m_search_overlay_app_active);
+	if (m_nbsp_overlay)
+		m_nbsp_overlay->Reposition(m_search_overlay_app_active);
 }
 
 void CFBEView::SetSearchOverlayApplicationActive(bool active)
 {
 	m_search_overlay_app_active = active;
 	RepositionSearchOverlay();
+	if (active) QueueNbspMarkerRefresh();
+}
+
+void CFBEView::QueueNbspMarkerRefresh()
+{
+	if (!m_normalize || m_nbspRefreshPending || !IsWindow()) return;
+	if (!m_nbsp_overlay && !FbeNbsp::IsDisplayGlyph(_Settings.GetNBSPChar().GetString()[0])) return;
+	m_nbspRefreshPending = PostMessage(AU::WM_REFRESH_NBSP_MARKERS) != FALSE;
+}
+
+LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
+{
+	m_nbspRefreshPending = false;
+	const auto glyph = _Settings.GetNBSPChar().GetString()[0];
+	try {
+		if (FbeNbsp::IsDisplayGlyph(glyph) && m_search_overlay_app_active && IsWindowVisible() && Document()) {
+			MSHTML::IHTMLDocument3Ptr document(Document());
+			MSHTML::IHTMLElement2Ptr viewport(document->documentElement);
+			MSHTML::IHTMLElementPtr root(document->getElementById(L"fbw_body"));
+			MSHTML::IHTMLElement2Ptr layout(root);
+			auto visible = layout ? layout->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
+			if (root && viewport && visible && visible->bottom > visible->top) {
+				const long width = viewport->clientWidth, height = viewport->clientHeight;
+				auto slots = FbeNbsp::MeasureViewport(Document(), root, width, height);
+				if (!slots.empty()) {
+					RECT client = {};
+					GetClientRect(&client);
+					for (auto& slot : slots) {
+						slot.left = FBESearchViewport::ScaleToViewport(slot.left, width, client.right);
+						slot.right = FBESearchViewport::ScaleToViewport(slot.right, width, client.right);
+						slot.top = FBESearchViewport::ScaleToViewport(slot.top, height, client.bottom);
+						slot.bottom = FBESearchViewport::ScaleToViewport(slot.bottom, height, client.bottom);
+					}
+					if (!m_nbsp_overlay) m_nbsp_overlay = new CSearchHighlightOverlay();
+					m_nbsp_overlay->Update(m_hWnd, slots, 0, true, glyph);
+					return 0;
+				}
+			}
+		}
+	} catch (const _com_error&) {
+		// MSHTML can be between layouts or replacing its document.
+	}
+	if (m_nbsp_overlay) m_nbsp_overlay->Clear();
+	return 0;
+}
+
+std::size_t CFBEView::VisibleNbspMarkerCountForTest() const
+{
+	return m_nbsp_overlay && m_nbsp_overlay->IsWindowVisible() ? m_nbsp_overlay->MarkerCount() : 0;
 }
 
 void CFBEView::CancelPendingSearchReplacement()
@@ -3786,6 +3821,7 @@ void CFBEView::AdvanceSearchDocumentGeneration(bool refreshFindResultsPane, bool
 	// application's dirty UI notification; it must never preserve stale search
 	// offsets, replacement previews or highlight geometry.
 	m_design_search.Advance(waitForDirtyRange);
+	QueueNbspMarkerRefresh();
 	m_find_results_completion_status.Empty();
 	ClearSearchHighlights();
 	if (refreshFindResultsPane)
@@ -3814,6 +3850,7 @@ void CFBEView::UpdateSearchHighlightsForScroll()
 	// The scroll event is post-scroll. Recompute a bounded viewport subset so
 	// entering new content creates highlights without touching all Find All rows.
 	RefreshSearchHighlights();
+	QueueNbspMarkerRefresh();
 }
 
 bool CFBEView::TryGetViewportSearchRange(std::size_t* start, std::size_t* end)
@@ -4133,13 +4170,13 @@ void CFBEView::DoReplace(MSHTML::IHTMLTxtRangePtr& positionReplacement) {
 	  if (!zeroLengthNoOp)
 	  {
 		undo.reset(new FbeDom::MarkupUndoUnitScope(m_mk_srv, L"replace"));
-		PutBodyText(sel, rep);
+		sel->text = static_cast<LPCWSTR>(rep);
 		replaced = true;
 		ApplyReplacementFormatting(sel, rep, rl);
 	  }
     } else { // plain text
 	  undo.reset(new FbeDom::MarkupUndoUnitScope(m_mk_srv, L"replace"));
-      PutBodyText(sel, m_fo.replacement);
+      sel->text = static_cast<LPCWSTR>(m_fo.replacement);
       replaced = true;
       adv=m_fo.replacement.GetLength();
     }
@@ -4309,7 +4346,7 @@ int CFBEView::ApplySearchReplacements(DocumentSearchCoordinator& coordinator, st
 		{
 			if (assessment) { ++assessment->invalidRange; continue; }
 			if (errorText != NULL)
-				*errorText = FbeLoadRuntimeStringByKey(L"fbe.replace.preview.changed", L"The document changed before Replace All could be applied.");
+				*errorText = FbeLoadRuntimeStringByKey(L"fbe.search.error.mapping_failed", L"Search could not be mapped to the document.");
 			return -1;
 		}
 		if (CheckReplacementRange(range, checkParagraphs) == ReplacementPreflightResult::CrossParagraph)
@@ -4383,7 +4420,7 @@ int CFBEView::ApplySearchReplacements(DocumentSearchCoordinator& coordinator, st
 			// A COM setter can fail after changing the DOM. Treat even a failed
 			// first assignment as potentially partial, not as a clean failure.
 			mutationAttempted = true;
-			PutBodyText(ranges[index], replacement);
+			ranges[index]->text = static_cast<LPCWSTR>(replacement);
 			if (regex)
 			{
 				ApplyReplacementFormatting(ranges[index], replacement, formatting, faultFormatting, faultFormattingCommand, true, faultFormattingPartial);
@@ -4640,7 +4677,7 @@ int CFBEView::GlobalReplace(MSHTML::IHTMLElementPtr elem, CString cntTag)
 			{
 				undo.reset(new FbeDom::MarkupUndoUnitScope(m_mk_srv, L"replace"));
 			}
-			PutBodyText(ranges[index], replacement);
+			ranges[index]->text = static_cast<LPCWSTR>(replacement);
 			mutationApplied = true;
 			if (m_fo.fRegexp) ApplyReplacementFormatting(ranges[index], replacement, formatting);
 			++replaced;
@@ -4682,9 +4719,7 @@ int CFBEView::ToolWordsGlobalReplace(	MSHTML::IHTMLElementPtr fbw_body,
 	try
 	{
 		ScopedSearchRegExp re;
-		CString displayPattern(m_fo.pattern);
-		displayPattern.Replace(L"\u00A0", _Settings.GetNBSPChar());
-		InitSearchRegExp(re.get(), m_fo.flags, displayPattern);
+		InitSearchRegExp(re.get(), m_fo.flags, m_fo.pattern);
 		re->Global = m_fo.flags & FRF_WHOLE ? VARIANT_TRUE : VARIANT_FALSE;
 		re->Multiline = VARIANT_TRUE;
 		MSHTML::IHTMLElementCollectionPtr paras = MSHTML::IHTMLElement2Ptr(fbw_body)->getElementsByTagName(cntTag.AllocSysString());
@@ -5951,78 +5986,6 @@ bool CFBEView::MoveTableCell(bool reverse)
 		return true;
 	}
 	catch (_com_error&) { return false; }
-}
-
-VARIANT_BOOL CFBEView::OnKeyPress(IDispatch* evt)
-{
-	bool intercepted = false;
-	try
-	{
-		MSHTML::IHTMLEventObjPtr event(evt);
-		if (!event) return VARIANT_TRUE;
-		const bool directNbsp = event->keyCode == L'\u00a0';
-		if (!directNbsp && (event->keyCode != L' ' || event->ctrlKey == VARIANT_TRUE || event->altKey == VARIANT_TRUE)) return VARIANT_TRUE;
-		const CString marker(_Settings.GetNBSPChar());
-		if (marker.GetLength() != 1 || marker == L"\u00a0") return VARIANT_TRUE;
-		MSHTML::IHTMLDocument2Ptr document(Document());
-		if (!document || !document->selection) return VARIANT_TRUE;
-		const _bstr_t selectionType(document->selection->type);
-		if (selectionType.length() && _wcsicmp(static_cast<LPCWSTR>(selectionType), L"Control") == 0) return VARIANT_TRUE;
-		MSHTML::IHTMLTxtRangePtr caret(document->selection->createRange());
-		if (!caret) return VARIANT_TRUE;
-		MSHTML::IHTMLElementPtr parent(caret->parentElement());
-		MSHTML::IHTMLElementPtr body(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
-		if (!parent || !body || !body->contains(parent)) return VARIANT_TRUE;
-		if (directNbsp) {
-			if (caret->compareEndPoints(L"StartToEnd", caret) != 0) {
-				MSHTML::IHTMLTxtRangePtr begin(caret->duplicate()), end(caret->duplicate());
-				if (!begin || !end) return VARIANT_TRUE;
-				begin->collapse(VARIANT_TRUE); end->collapse(VARIANT_FALSE);
-				MSHTML::IHTMLElementPtr first(begin->parentElement()), last(end->parentElement());
-				if (!first || !last) return VARIANT_TRUE;
-				if (first != parent || last != parent) {
-					const auto paragraphFor = [](MSHTML::IHTMLElementPtr element) -> MSHTML::IHTMLElementPtr {
-						for (; element; element = element->parentElement)
-							if (U::scmp(element->tagName, L"P") == 0) return element;
-						return MSHTML::IHTMLElementPtr();
-					};
-					MSHTML::IHTMLElementPtr firstParagraph(paragraphFor(first));
-					if (!firstParagraph || firstParagraph != paragraphFor(last)) return VARIANT_TRUE;
-				}
-			}
-			// Insert the display character as part of the user's undoable edit.
-			// Converting U+00A0 later through nodeValue invalidates that edit.
-			event->returnValue = VARIANT_FALSE;
-			intercepted = true;
-			InsertTypedNbsp(document, m_mk_srv, caret, marker[0], false);
-			return VARIANT_FALSE;
-		}
-		if (caret->compareEndPoints(L"StartToEnd", caret) != 0) return VARIANT_TRUE;
-		MSHTML::IHTMLTxtRangePtr previous(caret->duplicate());
-		if (!previous || previous->moveStart(L"character", -1) != -1 || previous->parentElement() != parent ||
-			CString(static_cast<LPCWSTR>(previous->htmlText)) != L" ") return VARIANT_TRUE;
-
-		// MSHTML would replace the first of two spaces with U+00A0.  The
-		// subsequent DOM nodeValue conversion invalidates its typing undo unit.
-		// Insert the display marker through the editor's undoable text range
-		// before MSHTML performs that conversion.
-		event->returnValue = VARIANT_FALSE;
-		intercepted = true;
-		InsertTypedNbsp(document, m_mk_srv, previous, marker[0], true);
-		return VARIANT_FALSE;
-	}
-	catch (_com_error& error) {
-		if (intercepted) U::ReportError(error);
-		return intercepted ? VARIANT_FALSE : VARIANT_TRUE;
-	}
-	catch (const ATL::CAtlException& error) {
-		if (intercepted) U::ReportError(error.m_hr);
-		return intercepted ? VARIANT_FALSE : VARIANT_TRUE;
-	}
-	catch (const std::bad_alloc&) {
-		if (intercepted) U::ReportError(E_OUTOFMEMORY);
-		return intercepted ? VARIANT_FALSE : VARIANT_TRUE;
-	}
 }
 
 VARIANT_BOOL  CFBEView::OnKeyDown(IDispatch *evt)

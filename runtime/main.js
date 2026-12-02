@@ -1830,10 +1830,6 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	// before, while whitespace inside text containers survives HTML parsing.
 	var parts = [], pos = 0, textDepth = 0;
 	var spaces = / |&#(?:32|x20);/gi;
-	var nbspGlyph = window.external.GetNBSP();
-	var nbspHtml = nbspGlyph && /^[\u25A1\u25AB\u25E6]$/.test(nbspGlyph)
-		? '<span data-fbe-nbsp="1">&#' + nbspGlyph.charCodeAt(0) + ';</span>'
-		: "";
 	// Match from immediately after '<'. An unmatched quote consumes the
 	// remainder, as in the character scanner used by the original loader.
 	var tagTail = /(?:[^"'>]+|"[^"]*"|'[^']*')*(?:>|["'][\s\S]*$|$)/g;
@@ -1852,7 +1848,7 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 		if(chunks && inBody && divDepth == 1 && /[^ \t\r\n]/.test(text)) canInsertChunks = false;
 		if(textDepth > 0 || /[^ \t\r\n]/.test(text)) {
 			text = text.replace(spaces, marker);
-			if(nbspHtml) text = text.replace(/\u00A0|&nbsp;|&#(?:0*160|x0*a0);/gi, nbspHtml);
+
 		}
 		parts.push(text);
 		if(start == html.length) break;

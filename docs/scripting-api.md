@@ -819,7 +819,7 @@ function Run() {
 
 ### `GetNBSP()`
 
-**Назначение:** Получает используемый в настройках редактора символ неразрывного пробела.
+**Назначение:** Получает неразрывный пробел для чтения и редактирования текста книги.
 
 **Сигнатура и параметры:** `window.external.GetNBSP()`.
 
@@ -827,9 +827,9 @@ DISPID **19** · классический FBE.
 
 Параметров нет.
 
-**Возвращаемое значение:** Строка из одного символа.
+**Возвращаемое значение:** Строка из одного символа U+00A0.
 
-**Особенности, ограничения и ошибки:** Для нормализации пробелов лучше использовать этот метод, а не жёстко зашитый код символа.
+**Особенности, ограничения и ошибки:** Значение совпадает с символом в текстовых узлах DOM и FB2 при любом виде маркера. Для работы с `innerHTML` используйте `&nbsp;` как HTML-форму U+00A0. Существующие переносимые скрипты могут получать символ этим методом и выбирать HTML-форму по его коду.
 
 **Пример → результат**
 
@@ -841,7 +841,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** Между словами отображается неразрывный пробел; код соответствует выбранной настройке FBE (часто **160**).
+**Ожидаемый результат:** Между словами отображается неразрывный пробел с кодом **160**.
 
 <a id="isfastmode"></a>
 
@@ -5978,7 +5978,7 @@ function Run() {
 <a id="complex-nbsp"></a>
 ### Сценарий Б. Массовая правка «г. Москва» → «г. Москва» с одним Undo
 
-**Задача:** заменить обычный пробел в строго заданной текстовой последовательности на выбранный в FBE неразрывный пробел, **не уничтожая вложенные теги форматирования**. Комбинация: `GetCurrentViewMode`, `GetNBSP`, `GetScriptSetting`, `AskYesNo`, `BeginDocumentUpdate`, `BeginProgress`, `SetProgress`, `IsProgressCancelled`, `EndProgress`, `EndDocumentUpdate`, `SetStatusBarText`.
+**Задача:** заменить обычный пробел в строго заданной текстовой последовательности на неразрывный пробел U+00A0, **не уничтожая вложенные теги форматирования**. Комбинация: `GetCurrentViewMode`, `GetNBSP`, `GetScriptSetting`, `AskYesNo`, `BeginDocumentUpdate`, `BeginProgress`, `SetProgress`, `IsProgressCancelled`, `EndProgress`, `EndDocumentUpdate`, `SetStatusBarText`.
 
 ```javascript
 function ReplaceInTextNodes(node, nbsp) {
@@ -6507,7 +6507,7 @@ function Run() {
 }
 ```
 
-**Исходные данные → ожидаемый результат:** абзац `г. Москва  — столица`, выбраны оба правила. Результат — `г. Москва — столица`: после `г.` символ из `GetNBSP()` (при стандартной настройке U+00A0), перед тире один обычный пробел. Следующий запуск предварительно отмечает оба правила. **Меняет книгу, записывает только настройки, отдельных файлов отчёта не создаёт.** Один Undo возвращает текст, но не предпочтения. Отмена выбора не меняет ни текст, ни настройки; подтверждённый пустой выбор сохраняет выключенные правила и не создаёт Undo. При ошибке посреди правки пакет закрывается, уже сделанное доступно для Undo; автоматический rollback не обещается.
+**Исходные данные → ожидаемый результат:** абзац `г. Москва  — столица`, выбраны оба правила. Результат — `г. Москва — столица`: после `г.` символ U+00A0 из `GetNBSP()`, перед тире один обычный пробел. Следующий запуск предварительно отмечает оба правила. **Меняет книгу, записывает только настройки, отдельных файлов отчёта не создаёт.** Один Undo возвращает текст, но не предпочтения. Отмена выбора не меняет ни текст, ни настройки; подтверждённый пустой выбор сохраняет выключенные правила и не создаёт Undo. При ошибке посреди правки пакет закрывается, уже сделанное доступно для Undo; автоматический rollback не обещается.
 
 ### Краткая таблица проверки составных сценариев
 
@@ -7475,7 +7475,7 @@ function Run() {
 
 ### `GetNBSP()`
 
-**Purpose:** Gets the non-breaking space character used in the settings editor.
+**Purpose:** Gets the non-breaking space used to read and edit book text.
 
 **Signature and parameters:** `window.external.GetNBSP()`.
 
@@ -7483,9 +7483,9 @@ DISPID **19** · Classic FBE (2.7.9).
 
 Takes no parameters.
 
-**Return value:** Single-line string.
+**Return value:** A string containing the single character U+00A0.
 
-**Behavior, limitations and errors:** For normalizing spaces, it's better to use this method rather than hard-coded character code.
+**Behavior, limitations and errors:** This is the character in DOM text nodes and FB2 across all display marker settings. Use `&nbsp;` as the HTML form of U+00A0 when working with `innerHTML`. Portable scripts can get the character through this method and choose its HTML form based on its character code.
 
 **Example and result**
 
@@ -7497,7 +7497,7 @@ function Run() {
 }
 ```
 
-**Expected result:** A non-breaking space is displayed between words; the code corresponds to the selected FBE setting (often **160**).
+**Expected result:** A non-breaking space with character code **160** appears between the words.
 
 <a id="en-isfastmode"></a>
 
@@ -13117,7 +13117,7 @@ function Run() {
 }
 ```
 
-**Inputs and expected result:** paragraph `г. Москва  — столица`, both rules are selected. Result — `г. Москва — столица`: after `г.` character from `GetNBSP()` (with standard setting U+00A0), one ordinary space before the hyphen. The next run preselects both rules. **Changes the book, records only settings, no separate report files are created.** One Undo returns the text but not the preferences. Unselecting does not change the text or settings; confirmed empty selection saves disabled rules and does not create Undo. If an error occurs during editing, the batch is closed, what has been done is available for Undo; automatic rollback is not guaranteed.
+**Inputs and expected result:** paragraph `г. Москва  — столица`, both rules are selected. Result — `г. Москва — столица`: after `г.` U+00A0 from `GetNBSP()`, one ordinary space before the hyphen. The next run preselects both rules. **Changes the book, records only settings, no separate report files are created.** One Undo returns the text but not the preferences. Unselecting does not change the text or settings; confirmed empty selection saves disabled rules and does not create Undo. If an error occurs during editing, the batch is closed, what has been done is available for Undo; automatic rollback is not guaranteed.
 
 ### Brief table of composite scenario checks
 
@@ -13321,7 +13321,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetStylePath`](#api-getstylepath) — Повертає абсолютний шлях в каталог стилів редактора.
 - [`GetProgramVersion`](#api-getprogramversion) — Повертає версію програми в вигляді радка. Використовуйте `GetScriptingApiVersion()` окремо для контракту на сценарій.
 - [`GetUUID`](#api-getuuid) — Створює UUID і повертає його як рядок великими літерами без фігурних дужок.
-- [`GetNBSP`](#api-getnbsp) — Повертає конфігурований характер простору.
+- [`GetNBSP`](#api-getnbsp) — Повертає нерозривний пробіл U+00A0 незалежно від його відображення.
 - [`IsFastMode`](#api-isfastmode) — Повертає, чи є редактор у швидкому режимі.
 - [`GetViewWidth`](#api-getviewwidth) — Повертає ширину відображення в пікселях.
 - [`GetViewHeight`](#api-getviewheight) — Повертає висоту вигляду в пікселях.
@@ -13650,7 +13650,7 @@ Siehe auch · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-
 - [`GetStylePath`](#api-getstylepath) — Gibt den absoluten Weg in das Editor-Styles-Verzeichnis zurück.
 - [`GetProgramVersion`](#api-getprogramversion) — Gibt die Anwendungsversion als String zurück. Verwenden Sie `GetScriptingApiVersion()` separat für den Skriptvertrag.
 - [`GetUUID`](#api-getuuid) — Erzeugt eine UUID und gibt sie als Zeichenfolge in Großbuchstaben ohne geschweifte Klammern zurück.
-- [`GetNBSP`](#api-getnbsp) — Gibt das konfigurierte nicht-breaking-raum-charakter zurück.
+- [`GetNBSP`](#api-getnbsp) — Gibt das geschützte Leerzeichen U+00A0 unabhängig von seiner Darstellung zurück.
 - [`IsFastMode`](#api-isfastmode) — Gibt zurück, ob der Editor im Schnellmodus ist.
 - [`GetViewWidth`](#api-getviewwidth) — Gibt die Ansichtsbreite in Pixel zurück.
 - [`GetViewHeight`](#api-getviewheight) — Gibt die Ansichtshöhe in Pixel zurück.
@@ -13979,7 +13979,7 @@ Voir aussi · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-
 - [`GetStylePath`](#api-getstylepath) — Retourne le chemin absolu vers le répertoire de styles de l'éditeur.
 - [`GetProgramVersion`](#api-getprogramversion) — Retourne la version de l'application sous forme de chaîne. Utilisez `GetScriptingApiVersion()` séparément pour le contrat de scripting.
 - [`GetUUID`](#api-getuuid) — Crée un UUID et le renvoie sous forme de chaîne en majuscules sans accolades.
-- [`GetNBSP`](#api-getnbsp) — Retourne le caractère d'espace non rupture configuré.
+- [`GetNBSP`](#api-getnbsp) — Renvoie l’espace insécable U+00A0 quel que soit son affichage.
 - [`IsFastMode`](#api-isfastmode) — Retourne si l'éditeur est en mode rapide.
 - [`GetViewWidth`](#api-getviewwidth) — Retourne la largeur de vue en pixels.
 - [`GetViewHeight`](#api-getviewheight) — Retourne la hauteur de vue en pixels.
@@ -14308,7 +14308,7 @@ Véase también · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](
 - [`GetStylePath`](#api-getstylepath) — Retorna el camino absoluto al directorio de estilos del editor.
 - [`GetProgramVersion`](#api-getprogramversion) — Retorna la versión de la aplicación como una cadena. Utilice `GetScriptingApiVersion()` por separado para el contrato de escritura.
 - [`GetUUID`](#api-getuuid) — Genera un UUID y lo devuelve como cadena en mayúsculas sin llaves.
-- [`GetNBSP`](#api-getnbsp) — Retorna el carácter de espacio no rotativo configurado.
+- [`GetNBSP`](#api-getnbsp) — Devuelve el espacio de no separación U+00A0 con cualquier marcador visual.
 - [`IsFastMode`](#api-isfastmode) — Retorna si el editor está en modo rápido.
 - [`GetViewWidth`](#api-getviewwidth) — Retorna el ancho de la vista en píxeles.
 - [`GetViewHeight`](#api-getviewheight) — Retorna la altura de la vista en píxeles.
@@ -14637,7 +14637,7 @@ Vedere anche · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#ap
 - [`GetStylePath`](#api-getstylepath) — Ritorna il percorso assoluto alla directory di stili dell'editore.
 - [`GetProgramVersion`](#api-getprogramversion) — Ritorna la versione dell'applicazione come string. Utilizzare `GetScriptingApiVersion()` separatamente per il contratto di scripting.
 - [`GetUUID`](#api-getuuid) — Genera un UUID e lo restituisce come stringa in maiuscolo senza parentesi graffe.
-- [`GetNBSP`](#api-getnbsp) — Ritorna il carattere non spaziale configurato.
+- [`GetNBSP`](#api-getnbsp) — Restituisce lo spazio non separabile U+00A0 con qualsiasi indicatore visivo.
 - [`IsFastMode`](#api-isfastmode) — Ritorna se l'editore è in modalità veloce.
 - [`GetViewWidth`](#api-getviewwidth) — Ritorna la larghezza di visualizzazione in pixel.
 - [`GetViewHeight`](#api-getviewheight) — Ritorna l'altezza di visualizzazione in pixel.
@@ -14966,7 +14966,7 @@ Zobacz też · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api
 - [`GetStylePath`](#api-getstylepath) — Wraca absolutną ścieżkę do katalogu stylów edytorów.
 - [`GetProgramVersion`](#api-getprogramversion) — Wraca wersję aplikacji jako ciąg. Użyj `GetScriptingApiVersion()` oddzielnie dla kontraktu scenariusza.
 - [`GetUUID`](#api-getuuid) — Generuje UUID i zwraca go jako ciąg wielkich liter bez nawiasów klamrowych.
-- [`GetNBSP`](#api-getnbsp) — Zwraca skonfigurowany znak nieprzerwania przestrzeni.
+- [`GetNBSP`](#api-getnbsp) — Zwraca spację nierozdzielającą U+00A0 niezależnie od sposobu jej wyświetlania.
 - [`IsFastMode`](#api-isfastmode) — Wraca, czy redaktor jest w trybie szybkim.
 - [`GetViewWidth`](#api-getviewwidth) — Wraca szerokość widoku w pikselach.
 - [`GetViewHeight`](#api-getviewheight) — Powraca wysokość widoku w pikslach.
@@ -15295,7 +15295,7 @@ Consulte também · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`]
 - [`GetStylePath`](#api-getstylepath) — Devolve o caminho absoluto para o diretório de estilos do editor.
 - [`GetProgramVersion`](#api-getprogramversion) — Devolve a versão de aplicação como uma cadeia. Use `GetScriptingApiVersion()` separadamente para o contrato de scripting.
 - [`GetUUID`](#api-getuuid) — Gera um UUID e devolve-o como texto em maiúsculas sem chavetas.
-- [`GetNBSP`](#api-getnbsp) — Devolve o caráter de espaço de não ruptura configurado.
+- [`GetNBSP`](#api-getnbsp) — Devolve o espaço inquebrável U+00A0 com qualquer marcador visual.
 - [`IsFastMode`](#api-isfastmode) — Devolve se o editor está em modo rápido.
 - [`GetViewWidth`](#api-getviewwidth) — Devolve a largura de visão em pixels.
 - [`GetViewHeight`](#api-getviewheight) — Devolve a altura de visão em pixels.
@@ -15624,7 +15624,7 @@ Zie ook · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-get
 - [`GetStylePath`](#api-getstylepath) — Brengt het absolute pad terug naar de editor stijlen directory.
 - [`GetProgramVersion`](#api-getprogramversion) — De versie van de applicatie teruggeeft als een string. Gebruik `GetScriptingApiVersion()` afzonderlijk voor het scriptcontract.
 - [`GetUUID`](#api-getuuid) — Genereert een UUID en geeft deze terug als tekenreeks in hoofdletters zonder accolades.
-- [`GetNBSP`](#api-getnbsp) — Het geeft het geconfigureerde niet-breaking-ruimte karakter terug.
+- [`GetNBSP`](#api-getnbsp) — Geeft de vaste spatie U+00A0 terug, ongeacht de weergave.
 - [`IsFastMode`](#api-isfastmode) — Het geeft terug of de editor in snelle modus is.
 - [`GetViewWidth`](#api-getviewwidth) — Brengt de beeldbreedte in pixels terug.
 - [`GetViewHeight`](#api-getviewheight) — Het geeft de beeldhoogte in pixels terug.
@@ -15953,7 +15953,7 @@ Viz také · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-g
 - [`GetStylePath`](#api-getstylepath) — Vrací absolutní cestu do adresáře editorských stylů.
 - [`GetProgramVersion`](#api-getprogramversion) — Vrátí verzi aplikace jako řetězec. Použijte `GetScriptingApiVersion()` samostatně pro smlouvu o scénáři.
 - [`GetUUID`](#api-getuuid) — Vygeneruje UUID a vrátí jej jako řetězec velkých písmen bez složených závorek.
-- [`GetNBSP`](#api-getnbsp) — Vrátí nastavený znak nepřerušení prostoru.
+- [`GetNBSP`](#api-getnbsp) — Vrací nezalomitelnou mezeru U+00A0 bez ohledu na způsob zobrazení.
 - [`IsFastMode`](#api-isfastmode) — Vrátí, zda je editor v rychlém režimu.
 - [`GetViewWidth`](#api-getviewwidth) — Vrátí šířku zobrazení v pikselech.
 - [`GetViewHeight`](#api-getviewheight) — Vrátí výšku zobrazení v pikselech.
@@ -16282,7 +16282,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetStylePath`](#api-getstylepath) — Връща абсолютния път към каталога за редактиращи стилове.
 - [`GetProgramVersion`](#api-getprogramversion) — Връща версията на приложението като низ. Използвайте `GetScriptingApiVersion()` поотделно за договора за сценарий.
 - [`GetUUID`](#api-getuuid) — Генерира UUID и го връща като низ с главни букви без фигурни скоби.
-- [`GetNBSP`](#api-getnbsp) — Връща конфигуриран знак за пространство без прекъсване.
+- [`GetNBSP`](#api-getnbsp) — Връща непрекъсваемия интервал U+00A0 независимо от начина на показване.
 - [`IsFastMode`](#api-isfastmode) — Връща дали редакторът е в бърз режим.
 - [`GetViewWidth`](#api-getviewwidth) — Връща широчината на изображението в пиксели.
 - [`GetViewHeight`](#api-getviewheight) — Връща височината на изглед в пиксели.

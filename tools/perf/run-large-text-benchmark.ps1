@@ -6,6 +6,7 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [ValidateSet('open','transition','workload')][string]$Scenario = 'transition',
     [string[]]$Fixture = @('text-1mib','text-5mib','text-10mib','text-25mib','text-50mib','text-100mib'),
+    [ValidateSet('none','square','small-square','circle')][string]$NbspMarker = 'none',
     [switch]$FastMode,
     [switch]$CompareFastModes,
     [switch]$TrackWorkloadUi,
@@ -415,14 +416,23 @@ try {
             $passed = $false
             $process = $null
             $fast = $FastMode -or ($CompareFastModes -and $build -eq 'optimized')
-            $status = [ordered]@{scenario=$Scenario; fixture=$name; sha256=$entry[0].sha256; build=$build; repeat=$repeat; warmup=($repeat -eq 0); status='FAIL'; fastMode=$fast}
+            $status = [ordered]@{scenario=$Scenario; fixture=$name; sha256=$entry[0].sha256; build=$build; repeat=$repeat; warmup=($repeat -eq 0); status='FAIL'; fastMode=$fast; nbspMarker=$NbspMarker}
             try {
                 $settingsPath = New-IsolatedFbeSettingsSeed -Isolation $iso -StartupScriptsDirectory (Join-Path $iso.Root 'empty-scripts')
-                if ($fast) {
+                if ($fast -or $NbspMarker -ne 'none') {
                     [xml]$settings = [IO.File]::ReadAllText($settingsPath)
-                    $mode = $settings.CreateElement('FastMode')
-                    $mode.InnerText = 'true'
-                    $null = $settings.SelectSingleNode('/FBE/Settings').AppendChild($mode)
+                    $profile = $settings.SelectSingleNode('/FBE/Settings')
+                    if ($fast) {
+                        $mode = $settings.CreateElement('FastMode')
+                        $mode.InnerText = 'true'
+                        $null = $profile.AppendChild($mode)
+                    }
+                    if ($NbspMarker -ne 'none') {
+                        $markers = @{square=0x25A1; 'small-square'=0x25AB; circle=0x25E6}
+                        $marker = $settings.CreateElement('NBSPChar')
+                        $marker.InnerText = [char]$markers[$NbspMarker]
+                        $null = $profile.AppendChild($marker)
+                    }
                     $settings.Save($settingsPath)
                 }
                 $arguments = @('--portable')
