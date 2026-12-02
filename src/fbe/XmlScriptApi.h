@@ -32,6 +32,7 @@ struct XmlScriptApiRequest
 	CString scriptPath, scriptUid, viewMode;
 	bool documentModified = false;
 	bool commitModifiedSourceOnSave = false;
+	bool fileCommitted = false;
 	DISPID scriptingMethod = 0;
     GUID binaryDocumentIdentity = GUID_NULL;
 	std::vector<CComVariant> arguments;

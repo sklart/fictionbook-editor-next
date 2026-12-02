@@ -180,7 +180,10 @@ SourceDocumentApplyResult SourceDocumentTransfer::ApplySourceDocument(FB::Doc& d
 		return result;
 	if (!document.m_body.Init())
 		return result;
-	if(!encoding.IsEmpty()) document.m_encoding = encoding;
+	if (!encoding.IsEmpty()) {
+		document.SetScriptSaveEncoding(encoding);
+		document.m_encoding = encoding;
+	}
 	cachedXml = candidate;
 	FBE_C41_POINT("source_cached_dom_created", 0);
 	result.result = SourceTransitionResult::Success;

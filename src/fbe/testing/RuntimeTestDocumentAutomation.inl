@@ -3,24 +3,63 @@ if (IsFbeTestScenario(L"document-automation-runtime")) {
     const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_AUTOMATION_SCRIPT", filename, _countof(filename));
     bool passed = false;
     bool recheck = false;
+    bool saveFault = false;
+    bool saveOnExit = false;
     if (length && length < _countof(filename)) {
         FbeScriptDiagnostics::ScopedDialogSuppression quiet;
         const CString leaf(::PathFindFileNameW(filename));
         recheck = leaf == L"recheck.batch.js";
+        saveFault = leaf == L"save-fault.batch.js";
+        saveOnExit = leaf == L"source-exit.batch.js";
+        if (saveFault || saveOnExit) ShowView(SOURCE);
         bool sourceHistory = true;
         if (leaf == L"source.batch.js") {
+            const auto applyXml = [&](const CString& xml) {
+                CComPtr<IDispatch> external;
+                CComVariant value, text(static_cast<LPCWSTR>(xml));
+                return SUCCEEDED(m_doc->m_body.Document()->parentWindow->get_external(&external)) &&
+                    SUCCEEDED(CComDispatchDriver(external).Invoke1(L"SetXML", &text, &value)) &&
+                    value.vt == VT_BOOL && value.boolVal == VARIANT_TRUE;
+            };
+            const CString originalEncoding = m_doc->EffectiveSaveEncoding();
+            CString bodyXml;
+            sourceHistory = m_xml_script_backend.GetSourceText(bodyXml) &&
+                applyXml(XmlWithAutomationEncoding(bodyXml, L"windows-1251")) &&
+                m_doc->EffectiveSaveEncoding() == L"windows-1251" && DocChanged();
+            m_doc->m_body.SetFocus();
+            SendMessage(WM_COMMAND, MAKEWPARAM(ID_EDIT_UNDO, 0), 0);
+            sourceHistory = sourceHistory && m_doc->EffectiveSaveEncoding() == originalEncoding && !DocChanged();
+            SendMessage(WM_COMMAND, MAKEWPARAM(ID_EDIT_REDO, 0), 0);
+            sourceHistory = sourceHistory && m_doc->EffectiveSaveEncoding() == L"windows-1251" && DocChanged();
+            SendMessage(WM_COMMAND, MAKEWPARAM(ID_EDIT_UNDO, 0), 0);
+            sourceHistory = sourceHistory && m_doc->EffectiveSaveEncoding() == originalEncoding && !DocChanged();
             ShowView(SOURCE);
             CString original;
-            sourceHistory = m_xml_script_backend.GetSourceText(original);
-            CString changed(original);
-            sourceHistory = sourceHistory && changed.Replace(L"automation-test", L"automation-history") == 1 &&
-                m_xml_script_backend.ApplySourceText(changed, L"Source XML history").valid;
+            sourceHistory = sourceHistory && m_xml_script_backend.GetSourceText(original);
+            const auto bytes = FbeScripts::SourceBytes(m_source);
+            const auto offset = bytes.find("automation-test");
+            if (offset != std::string::npos) {
+                m_source.SendMessage(SCI_SETSEL, offset, offset + strlen("automation-test"));
+                m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>("automation-manual"));
+            } else sourceHistory = false;
+            CString manual;
+            sourceHistory = sourceHistory && m_xml_script_backend.GetSourceText(manual) && DocChanged();
+            CString changed(manual);
+            sourceHistory = sourceHistory && changed.Replace(L"automation-manual", L"automation-script") == 1 &&
+                applyXml(changed) && DocChanged();
             CString actual;
-            sourceHistory = sourceHistory && m_xml_script_backend.CanUndoFromSource(false) &&
-                m_xml_script_backend.UndoFromSource(false) && m_xml_script_backend.GetSourceText(actual) &&
-                actual == original && m_xml_script_backend.CanUndoFromSource(true) &&
-                m_xml_script_backend.UndoFromSource(true) && m_xml_script_backend.GetSourceText(actual) &&
-                actual == changed && m_xml_script_backend.UndoFromSource(false);
+            const auto checkHistory = [&](UINT command, const CString& expected, bool dirty) {
+                m_source.SendMessage(command);
+                return m_xml_script_backend.GetSourceText(actual) && actual == expected && DocChanged() == dirty;
+            };
+            sourceHistory = sourceHistory && checkHistory(SCI_UNDO, manual, true) &&
+                checkHistory(SCI_UNDO, original, false) && checkHistory(SCI_REDO, manual, true) &&
+                checkHistory(SCI_REDO, changed, true) && checkHistory(SCI_UNDO, manual, true) &&
+                checkHistory(SCI_UNDO, original, false);
+            ShowView(BODY);
+            sourceHistory = sourceHistory && !IsSourceActive() && !DocChanged() &&
+                m_xml_script_backend.GetSourceText(actual) && actual.Find(L"automation-test") >= 0;
+            ShowView(SOURCE);
         }
         std::atomic<bool> stopDriver(false);
         std::thread driver;
@@ -55,16 +94,26 @@ if (IsFbeTestScenario(L"document-automation-runtime")) {
         if (driver.joinable()) driver.join();
         const bool queued = m_script_exit_mode != FbeScripts::SaveMode::None && m_document_session.HasDocument() &&
             !m_doc->m_namevalid && FbeScripts::ExecutionContexts().empty();
-        if (recheck && queued && DocChanged()) {
+        if (saveOnExit) {
+            passed = m_script_exit_mode == FbeScripts::SaveMode::Save && IsSourceActive() && m_doc->m_namevalid && DocChanged();
+        } else if (saveFault && IsSourceActive() && m_doc->m_namevalid && DocChanged()) {
+            const bool physicallySaved = AutomationSaveFault(L"after-write");
+            m_source.SendMessage(SCI_UNDO);
+            passed = DocChanged() == physicallySaved;
+            ShowView(BODY);
+            CString xml;
+            passed = passed && !IsSourceActive() && DocChanged() == physicallySaved &&
+                m_xml_script_backend.GetSourceText(xml) && xml.Find(L"source-fault-original") >= 0;
+        } else if (recheck && queued && DocChanged()) {
             BOOL handled = FALSE;
             OnClose(WM_CLOSE, 0, 0, handled);
             passed = IsWindow() && m_script_exit_mode == FbeScripts::SaveMode::None && DocChanged();
-        } else passed = !recheck && sourceHistory && queued && !DocChanged();
+        } else passed = !saveFault && !recheck && sourceHistory && queued && !DocChanged();
     }
     const CStringA report = passed ? "result=PASS\r\n" : "result=FAIL\r\n";
     DWORD written = 0;
     output.Write(report, report.GetLength(), &written);
     output.Close();
-    if (!passed || recheck) ::PostQuitMessage(passed ? 0 : 1);
+    if (!passed || recheck || saveFault) ::PostQuitMessage(passed ? 0 : 1);
     return 0;
 }

@@ -82,6 +82,8 @@ public:
   bool IsSaveTransactionActive() const { return m_save_transaction_active; }
   CString EffectiveSaveEncoding() const;
   void SetScriptSaveEncoding(const CString& encoding);
+  const CString& SaveEncodingCheckpoint() const { return m_saved_script_encoding; }
+  void RestoreSaveEncodingCheckpoint(const CString& encoding) { m_saved_script_encoding = encoding; }
   static MSXML2::IXMLDOMDocument2Ptr CreateDetachedScriptingXml(bool freeThreaded = false);
   static HRESULT ValidateScriptingXml(BSTR source, bool& valid, int& line, int& column, CString& message);
   HRESULT InvokeFunc(LPCOLESTR FuncName, CComVariant *params, int count, CComVariant &vtResult, bool quiet = false);

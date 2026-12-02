@@ -195,7 +195,7 @@ public:
   void RunScriptCommand(const CString& path);
   void DispatchAutomationRequest(XmlScriptApiRequest& request);
   HRESULT CheckAutomationTransition();
-  HRESULT ResolveAutomationSaveMode(FbeScripts::SaveMode mode);
+  HRESULT ResolveAutomationSaveMode(FbeScripts::SaveMode mode, bool* fileCommitted = nullptr);
   void ResetSourceForNewDocument();
   void PresentNewDocument();
   void PresentScriptClosedDocument();

@@ -43,8 +43,9 @@ function copies3d(){try{
  copyStep="snapshot";var xml=ext.SerializeCurrentDocument();check3d(xml.indexOf("FictionBook")>=0,"snapshot root");
  check3d(before===document.body.outerHTML,"snapshot changed visual DOM");
  fails3d(function(){ext.SaveDocumentCopy(root+"\\conflict."+suffix,false);});
+ fails3d(function(){ext.SaveDocumentCopy(root+"\\conflict."+suffix);});
  fails3d(function(){ext.SaveSerializedDocumentCopy(root+"\\conflict."+suffix,'{"overwrite":false}');});
- copyStep="create-copy";var path=root+"\\copy."+suffix;check3d(ext.SaveDocumentCopy(path,false),"copy");
+ copyStep="create-copy";var path=root+"\\copy."+suffix;check3d(ext.SaveDocumentCopy(path),"copy with default overwrite");
  fails3d(function(){ext.SaveDocumentCopy(path,false);});
  var lastError=ext.GetLastScriptingError();
  fails3d(function(){ext.SaveSerializedDocumentCopy(path,'{"overwrite":false}');});
@@ -53,7 +54,8 @@ function copies3d(){try{
  copyStep="overwrite-copy";check3d(ext.SaveDocumentCopy(path,true),"explicit overwrite");
  check3d(ext.GetLastScriptingError()===lastError,"success cleared previous error");
  fails3d(function(){ext.SaveDocumentCopy(path,1);});
- fails3d(function(){ext.SaveDocumentCopy(path);});
+ fails3d(function(){ext.SaveDocumentCopy();});
+ fails3d(function(){ext.SaveDocumentCopy(path,undefined);});
  copyStep="export-utf8";check3d(ext.SaveSerializedDocumentCopy(root+"\\export."+suffix,'{"encoding":"utf-8"}'),"explicit export");
  fails3d(function(){ext.SaveSerializedDocumentCopy(path,'{"overwrite":true,"overwrite":false}');});
  fails3d(function(){ext.SaveSerializedDocumentCopy(path,'{"unknown":1}');});

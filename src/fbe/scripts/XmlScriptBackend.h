@@ -28,7 +28,9 @@ public:
 	bool GetSourceText(CString& text) const;
 	XmlScriptDiagnostic ValidateSourceText(const CString& text) const;
 	XmlScriptDiagnostic ValidateCurrentDocument() const;
-	XmlScriptDiagnostic ApplySourceText(const CString& text, const CString& operationName);
+	XmlScriptDiagnostic ApplySourceText(const CString& text, const CString& operationName,
+		const CString& encoding = CString(), bool contentChanged = true);
+	HRESULT ReplaceSourceText(const CString& text);
 	bool CanUndoFromSource(bool redo) const;
 	bool UndoFromSource(bool redo);
 private:

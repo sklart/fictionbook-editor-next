@@ -31,7 +31,7 @@ public:
 	static void WriteSnapshot(const std::vector<unsigned char>& bytes, const CString& path, bool overwrite, bool backup = false);
 	DocumentSaveResult SaveCurrent(FB::Doc& document, DocumentSession& session, const DocumentLocation& location);
 	DocumentSaveResult SaveAsNormal(FB::Doc& document, DocumentSession& session, const DocumentSaveAsRequest& request);
-	DocumentSaveResult SaveCurrentSnapshot(DocumentSession& session, const std::vector<unsigned char>& bytes);
+	DocumentSaveResult SaveCurrentSnapshot(DocumentSession& session, const std::vector<unsigned char>& bytes, bool& fileCommitted);
 	void SaveAsSnapshot(DocumentSession& session, const CString& path, FictionBookFileType type,
 		const std::vector<unsigned char>& bytes, bool overwrite);
 };

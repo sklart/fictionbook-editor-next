@@ -1,6 +1,9 @@
 namespace FbeScripts {
 inline CString ApiErrorMessage(HRESULT error)
 {
+    if (error == ControllerRequired) return L"This method requires a controlling .batch.js script.";
+    if (error == UnsupportedXmlDeclaration) return L"SetXML supports XML 1.0 and cannot change standalone.";
+    if (error == SavedWithPendingState) return SavedWithPendingStateMessage;
     CString message(_com_error(error).ErrorMessage());
     if (message.GetLength() > 512) {
         message = message.Left(512);
@@ -10,6 +13,9 @@ inline CString ApiErrorMessage(HRESULT error)
 }
 inline LPCWSTR ApiErrorCode(HRESULT error)
 {
+    if (error == ControllerRequired) return L"document-controller-required";
+    if (error == UnsupportedXmlDeclaration) return L"unsupported-xml-declaration";
+    if (error == SavedWithPendingState) return L"file-saved-editor-state-pending";
     if (error == E_ACCESSDENIED) return L"access-denied";
     if (error == E_INVALIDARG) return L"invalid-argument";
     if (error == DISP_E_TYPEMISMATCH) return L"type-mismatch";

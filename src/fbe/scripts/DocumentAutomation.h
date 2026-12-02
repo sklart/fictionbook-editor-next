@@ -9,6 +9,10 @@ enum DocumentAutomationMethod : DISPID {
 };
 
 enum class SaveMode { None, Abort, Save, Discard, Prompt };
+inline constexpr HRESULT ControllerRequired = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x601);
+inline constexpr HRESULT UnsupportedXmlDeclaration = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x602);
+inline constexpr HRESULT SavedWithPendingState = MAKE_HRESULT(SEVERITY_ERROR, FACILITY_ITF, 0x603);
+inline constexpr wchar_t SavedWithPendingStateMessage[] = L"The file was saved. The requested operation did not complete.";
 inline bool IsDocumentController(const CString& path)
 {
     return path.Right(9).CompareNoCase(L".batch.js") == 0;

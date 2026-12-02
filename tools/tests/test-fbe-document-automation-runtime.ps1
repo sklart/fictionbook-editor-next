@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 # This targeted test only owns the launches below and their fixtures.
 $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'document-automation' -AbandonedRuntimeSweepDone
 $passed = $false
-$variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_AUTOMATION_SCRIPT', 'FBE_NEXT_TEST_SETTINGS_DIRECTORY', 'FBE_NEXT_TRACE')
+$variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_AUTOMATION_SCRIPT', 'FBE_NEXT_TEST_AUTOMATION_SAVE_FAULT', 'FBE_NEXT_TEST_SETTINGS_DIRECTORY', 'FBE_NEXT_TRACE')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
@@ -32,7 +32,7 @@ try {
     Compress-Archive -LiteralPath (Join-Path $root 'Книга 01.fb2') -DestinationPath (Join-Path $root 'single.zip')
     $archiveSources = @((Join-Path $root 'Книга 01.fb2'), (Join-Path $root 'Книга 02.fb2'))
     Compress-Archive -LiteralPath $archiveSources -DestinationPath (Join-Path $root 'multiple.zip')
-    'function Run() { document.getElementById("test").setAttribute("title", "subscript"); }' |
+    'function Run() { var e=window.external; if(e.OpenDocument(e.GetDocumentFilePath()) || e.GetLastScriptingError().indexOf("document-controller-required")<0) throw new Error("context diagnostic"); document.getElementById("test").setAttribute("title", "subscript"); }' |
         Set-Content -LiteralPath (Join-Path $root 'child.js') -Encoding utf8
     $script = Join-Path $root 'controller.batch.js'
     $source = @'
@@ -60,6 +60,12 @@ function Run() {
             check(title(xml).text === "Книга " + i && api.ValidateXMLDocument(xml), "detached XML " + i);
             check(api.GetXML().indexOf("AQIDBA==") >= 0, "binary " + i);
             check(api.SetXMLDocument(xml) && !api.IsDocumentModified(), "unchanged XML " + i);
+            if (i === 1) {
+                var differentSpelling = api.GetXML().replace(/encoding="([^"]+)"/i, function(_, encoding) {
+                    return "encoding='" + encoding.toUpperCase() + "'";
+                });
+                check(api.SetXML(differentSpelling) && !api.IsDocumentModified(), "equivalent declaration spelling");
+            }
             title(xml).text = "Готово " + i;
             check(title(api.GetXMLDocument()).text === "Книга " + i, "unapplied XML " + i);
             check(api.SetXMLDocument(xml, "Test XML") && api.IsDocumentModified(), "apply XML " + i);
@@ -77,10 +83,14 @@ function Run() {
                 try { check(!api.CloseCurrentDocument("discard"), "Undo group lock"); }
                 finally { api.EndUndoUnit(window.document); }
                 check(!api.SetDocumentEncoding("not-an-encoding"), "invalid encoding");
-                check(api.SetDocumentEncoding("windows-1251") && api.GetDocumentEncoding() === "windows-1251", "encoding");
+                var legacyEncoding = api.GetXML().replace(/encoding="[^"]+"/i, 'encoding="windows-1251"');
+                check(api.SetXML(legacyEncoding) && api.GetDocumentEncoding() === "windows-1251", "Body declaration-only encoding");
+                check(api.SetDocumentEncoding("WINDOWS-1251"), "equivalent encoding");
+                check(!api.SetXML(api.GetXML().replace("?>", ' standalone="yes"?>')) &&
+                    api.GetLastScriptingError().indexOf("unsupported-xml-declaration") >= 0, "standalone rejection");
                 check(api.RunDocumentScript(file("child.js")) && window.document.getElementById("test").getAttribute("title") === "subscript", "child script");
             }
-            check(api.ValidateDocument() && api.SaveDocumentCopy(file("done" + i + ".fb2"), false), "save copy " + i);
+            check(api.ValidateDocument() && api.SaveDocumentCopy(file("done" + i + ".fb2")), "save copy " + i);
             check(api.CloseCurrentDocument("discard") && !api.IsDocumentOpen() && window.document === null, "close " + i);
             check(api.ValidateXML(api.ReadTextFile(file("done" + i + ".fb2"), i === 1 ? "windows-1251" : "utf-8")), "standalone XML " + i);
             ++counter;
@@ -138,8 +148,6 @@ function Run() {
         throw 'Cyrillic text or embedded binary changed on save'
     }
 
-    $sourceBook = Join-Path $root 'source.fb2'
-    $fixture.Replace('@@TITLE@@', 'Исходный заголовок') | Set-Content -LiteralPath $sourceBook -Encoding utf8
     $sourceController = Join-Path $root 'source.batch.js'
     $sourceProbe = @'
 function Run() {
@@ -151,31 +159,95 @@ function Run() {
         check(api.GetCurrentViewMode() === "source", "initial Source mode");
         var xml = api.GetXML().replace("Исходный заголовок", "Изменено в Коде");
         check(api.SetXML(xml) && api.IsDocumentModified() && api.GetXML().indexOf("Изменено в Коде") >= 0, "apply in Source");
-        check(api.SetDocumentEncoding("windows-1251") && api.GetDocumentEncoding() === "windows-1251", "change Source encoding");
+        var dom = api.GetXMLDocument();
+        check(dom.loadXML(api.GetXML().replace(/encoding="[^"]+"/i, 'encoding="windows-1251"')) &&
+            api.SetXMLDocument(dom) && api.GetDocumentEncoding() === "windows-1251", "Source DOM declaration-only encoding");
+        check(api.SetDocumentEncoding("WINDOWS-1251"), "same Source encoding");
         check(api.GetXML().indexOf('encoding="windows-1251"') >= 0, "Source declaration");
-        check(api.NewDocument("save") && !api.IsDocumentModified(), "save Source before creating another book");
-        check(api.ExitApplication(), "deferred exit from Source run");
+        @@TRANSITION@@
         api.WriteTextFile(@@RESULT@@, "PASS");
     } catch (problem) {
         api.WriteTextFile(@@RESULT@@, String(problem.message || problem));
     }
 }
 '@
-    $sourceReport = Join-Path $root 'source-result.txt'
-    $sourceProbe.Replace('@@RESULT@@', (ConvertTo-Json -Compress -InputObject $sourceReport)) |
-        Set-Content -LiteralPath $sourceController -Encoding utf8
-    $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = $sourceController
-    $report = Join-Path $iso.Root 'source-native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report, $sourceBook) -WindowStyle Hidden -PassThru
-    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-source' -Report $report -TimeoutSeconds 75
-    $details = if (Test-Path -LiteralPath $sourceReport) { Get-Content -Raw -LiteralPath $sourceReport } else { 'missing script result' }
-    if ($code -ne 0 -or $details -ne 'PASS' -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
-        throw "Source automation failed (exit=$code): $details"
+    $nextPath = ConvertTo-Json -Compress -InputObject (Join-Path $root 'Книга 01.fb2')
+    $finish = 'check(api.NewDocument() && !api.IsDocumentModified() && api.ExitApplication(), "clean exit");'
+    $transitions = [ordered]@{
+        new = 'check(api.NewDocument("save") && !api.IsDocumentModified() && api.ExitApplication(), "save then New");'
+        open = "check(api.OpenDocument($nextPath, " + '"save") && api.IsDocumentOpen(), "save then Open"); ' + $finish
+        close = 'check(api.CloseCurrentDocument("save") && !api.IsDocumentOpen(), "save then Close"); ' + $finish
+        exit = 'check(api.ExitApplication("save"), "deferred save then Exit");'
     }
-    $savedSource = [Text.Encoding]::GetEncoding(1251).GetString([IO.File]::ReadAllBytes($sourceBook))
-    if ($savedSource -cnotmatch 'encoding="windows-1251"' -or $savedSource -cnotmatch 'Изменено в Коде') {
-        throw 'Source file encoding or contents differ'
+    foreach ($transition in $transitions.Keys) {
+        $sourceBook = Join-Path $root "source-$transition.fb2"
+        $fixture.Replace('@@TITLE@@', 'Исходный заголовок') | Set-Content -LiteralPath $sourceBook -Encoding utf8
+        $sourceReport = Join-Path $root "source-$transition-result.txt"
+        $scriptPath = if ($transition -eq 'exit') { Join-Path $root 'source-exit.batch.js' } else { $sourceController }
+        $sourceProbe.Replace('@@RESULT@@', (ConvertTo-Json -Compress -InputObject $sourceReport)).
+            Replace('@@TRANSITION@@', $transitions[$transition]) | Set-Content -LiteralPath $scriptPath -Encoding utf8
+        $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = $scriptPath
+        $report = Join-Path $iso.Root "source-$transition-native-result.txt"
+        $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report, $sourceBook) -WindowStyle Hidden -PassThru
+        $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario "document-automation-source-$transition" -Report $report -TimeoutSeconds 75
+        $details = if (Test-Path -LiteralPath $sourceReport) { Get-Content -Raw -LiteralPath $sourceReport } else { 'missing script result' }
+        if ($code -ne 0 -or $details -ne 'PASS' -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
+            throw "Source automation '$transition' failed (exit=$code): $details"
+        }
+        $savedSource = [Text.Encoding]::GetEncoding(1251).GetString([IO.File]::ReadAllBytes($sourceBook))
+        if ($savedSource -cnotmatch 'encoding="windows-1251"' -or $savedSource -cnotmatch 'Изменено в Коде') {
+            throw "Source file encoding or contents differ for '$transition'"
+        }
     }
+
+    $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'save-fault.batch.js'
+    $saveFaultProbe = @'
+function Run() {
+    var api = window.external;
+    var path = api.GetDocumentFilePath();
+    var xml = api.GetXML().replace("source-fault-original", "source-fault-edited");
+    var message = "PASS";
+    if (api.GetCurrentViewMode() !== "source" || !api.SetXML(xml) || api.NewDocument("save") ||
+        api.GetDocumentFilePath() !== path || api.GetXML() !== xml ||
+        api.GetLastScriptingError().indexOf(@@ERROR@@) < 0) {
+        message = api.GetLastScriptingError() + " | " + api.GetLastSourceDiagnostic();
+    }
+    api.WriteTextFile(@@RESULT@@, message);
+}
+'@
+    foreach ($phase in 'before-sync', 'write-locked', 'after-write') {
+        $env:FBE_NEXT_TEST_AUTOMATION_SAVE_FAULT = $phase
+        $phaseBook = Join-Path $root "$phase.fb2"
+        $fixture.Replace('@@TITLE@@', 'source-fault-original') | Set-Content -LiteralPath $phaseBook -Encoding utf8
+        $before = (Get-FileHash -LiteralPath $phaseBook -Algorithm SHA256).Hash
+        $phaseResult = Join-Path $root "$phase-script-result.txt"
+        $expectedCode = switch ($phase) {
+            'before-sync' { 'source-changes-must-be-applied' }
+            'write-locked' { '"hasError":true' }
+            'after-write' { 'file-saved-editor-state-pending' }
+        }
+        $saveFaultProbe.Replace('@@ERROR@@', (ConvertTo-Json -Compress -InputObject $expectedCode)).
+            Replace('@@RESULT@@', (ConvertTo-Json -Compress -InputObject $phaseResult)) |
+            Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
+        $lockedSource = if ($phase -eq 'write-locked') {
+            [IO.File]::Open($phaseBook, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        }
+        try {
+            $report = Join-Path $iso.Root "$phase-native-result.txt"
+            $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report, $phaseBook) -WindowStyle Hidden -PassThru
+            $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $phase -Report $report -TimeoutSeconds 75
+        } finally { if ($lockedSource) { $lockedSource.Dispose() } }
+        $details = if (Test-Path -LiteralPath $phaseResult) { Get-Content -Raw -LiteralPath $phaseResult } else { 'missing script result' }
+        if ($code -ne 0 -or $details -ne 'PASS' -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
+            throw "Source save failure phase '$phase' failed (exit=$code): $details"
+        }
+        if ($phase -eq 'after-write') {
+            if ((Get-Content -Raw -LiteralPath $phaseBook) -notmatch 'source-fault-edited') { throw 'Post-write diagnostic without committed data' }
+        } elseif ((Get-FileHash -LiteralPath $phaseBook -Algorithm SHA256).Hash -ne $before) {
+            throw "Source file changed during phase '$phase'"
+        }
+    }
+    $env:FBE_NEXT_TEST_AUTOMATION_SAVE_FAULT = $null
 
     $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'recheck.batch.js'
     $recheck = @'

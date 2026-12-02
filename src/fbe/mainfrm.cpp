@@ -1718,7 +1718,8 @@ CString	CMainFrame::GetSaveFileName(CString& encoding) {
 }
 
 bool	CMainFrame::DocChanged() {
-	return m_document_session.HasDocument() && (m_doc && m_doc->DocChanged() || IsSourceActive() && m_source.SendMessage(SCI_GETMODIFY));
+	return m_document_session.HasDocument() && m_doc &&
+		(IsSourceActive() ? m_source_view_session.IsModified() : m_doc->DocChanged());
 }
 
 bool	CMainFrame::DiscardChanges(HRESULT* reason) {
@@ -1888,7 +1889,10 @@ void CMainFrame::CommitSuccessfulSave()
         return;
     }
 	m_doc->MarkSavePoint();
-	if (IsSourceActive()) m_source.SendMessage(SCI_SETSAVEPOINT);
+	if (IsSourceActive()) {
+		m_source.SendMessage(SCI_SETSAVEPOINT);
+		m_source_view_session.FinishSaveSynchronization();
+	}
 	m_recovery.DeleteIfWritten();
 }
 
@@ -1976,6 +1980,7 @@ LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 		catch (const _com_error& error) { request->error = error.Error(); }
 		catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; }
 		catch (const CAtlException& error) { request->error = error.m_hr; }
+		if (request->fileCommitted && FAILED(request->error)) request->error = FbeScripts::SavedWithPendingState;
 		return 1;
 	}
     // PutBinaries runs before the new document is installed in the session.
@@ -4867,9 +4872,12 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
       result = ResolveAutomationSaveMode(scriptMode);
     }
     if (FAILED(result)) {
-      StartupTrace::HResult(L"script-api", L"SA173", result, L"Deferred ExitApplication cancelled");
+      const bool saved = result == FbeScripts::SavedWithPendingState;
+      StartupTrace::HResult(L"script-api", L"SA173", result,
+          saved ? FbeScripts::SavedWithPendingStateMessage : L"Deferred ExitApplication cancelled");
       CString message;
-      message.Format(L"ExitApplication: 0x%08lX", static_cast<unsigned long>(result));
+      if (saved) message = FbeScripts::SavedWithPendingStateMessage;
+      else message.Format(L"ExitApplication: 0x%08lX", static_cast<unsigned long>(result));
       SetTransientStatus(message);
       return 0;
     }
@@ -7841,6 +7849,8 @@ static void WriteSelectionTrace(const wchar_t* code, const CString& message)
 
 EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 {
+	if (m_document_close_active && AutomationSaveFault(L"before-sync"))
+		return EditorSourceOperationResult::Failed;
 	// A malformed document opened into Source has no DOM to update yet.  Keep
 	// this validation before any view-state commit.
 	if (m_bad_xml)

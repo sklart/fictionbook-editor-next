@@ -2,6 +2,7 @@
 
 #include <atlstr.h>
 #include <msxml6.h>
+#include <optional>
 #include <vector>
 #include "../view/EditorViewController.h"
 #include "SourceDocumentTransfer.h"
@@ -56,6 +57,9 @@ public:
 	MSXML2::IXMLDOMDocumentPtr DiagnosticSelectionSnapshot() const { return m_savedXml; }
 	const SourceDocumentApplyResult& LastApplyResult() const;
 	void ResetDocument();
+	void BeginSaveSynchronization();
+	void FinishSaveSynchronization() { m_preSaveBodyClean.reset(); }
+	bool IsModified() const;
 #ifdef FBE_BINARY_STORE_MEMORY_ATTRIBUTION
     unsigned long long DiagnosticCachedTextBytes() const { return static_cast<unsigned long long>(m_serializedSourceCache.text.GetLength()) * sizeof(wchar_t); }
     unsigned long long DiagnosticCachedTextCapacityBytes() const { return static_cast<unsigned long long>(m_serializedSourceCache.text.GetAllocLength()) * sizeof(wchar_t); }
@@ -74,5 +78,6 @@ private:
 	CString m_sourceEncoding;
 	bool m_memoryProfilingEnabled;
 	bool m_documentChanged;
+	std::optional<bool> m_preSaveBodyClean;
 	SourceDocumentApplyResult m_lastApplyResult;
 };

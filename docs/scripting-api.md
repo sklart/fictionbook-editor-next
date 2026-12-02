@@ -42,6 +42,8 @@ function Run() {
 
 ## Оглавление: все 121 метод
 
+[Управляющие скрипты и пакетная обработка](#document-controller-scripts)
+
 Переходы привязаны к явным якорям `api-<имя>`; изменение формулировок заголовков не должно ломать ссылки.
 
 ### Версия API, контекст скрипта и окружение
@@ -3651,15 +3653,40 @@ function Run() {
 
 **Ожидаемый результат:** Временное сообщение исчезает; сообщения родительского скрипта и штатное состояние сохраняются.
 
-## Жизненный цикл, XML и кодировка API 1.6.0
+<a id="document-controller-scripts"></a>
 
-Сохраните управляющий сценарий в UTF-8 с окончанием `.batch.js` в папке Scripts и запустите через меню «Скрипты». Функция `Run()`, её переменные и циклы живут в отдельном сеансе JScript. `window.external` стабилен, а `window.document` возвращает DOM текущей книги или `null` в закрытом состоянии. После смены книги запросите DOM заново. Вызов `RunDocumentScript` запускает обычный скрипт в MSHTML текущей книги со штатными глобальными объектами и диалогами.
+## Управляющие скрипты и пакетная обработка
+
+Сохраните управляющий сценарий в UTF-8 (с BOM или без него) с окончанием `.batch.js` в папке Scripts и запустите через меню «Скрипты». Функция `Run()`, её переменные и циклы живут в отдельном сеансе JScript. `window.external` стабилен, а `window.document` возвращает DOM текущей книги или `null` в закрытом состоянии. После смены книги запросите DOM заново. Вызов `RunDocumentScript` запускает обычный скрипт в MSHTML текущей книги со штатными глобальными объектами и диалогами.
 
 Для открытия, закрытия, создания и выхода `abort` используется по умолчанию. При наличии изменений `save` сохраняет по назначенному пути, `discard` продолжает без сохранения, `prompt` показывает штатный диалог, `abort` возвращает отказ. Открытая транзакция или Undo-группа блокирует переход. Ожидаемые отказы дают `false` или `null` для методов чтения. `GetLastScriptingError()` предоставляет код ошибки, `GetLastSourceDiagnostic()` доступные сведения об XML с координатами. Неверное число и типы аргументов приводят к COM-исключениям.
 
-Имена методов XML, `ValidateDocument`, `SaveDocument` и `SaveDocumentAs` облегчают перенос с FBE 2.8.6. Пользуйтесь сигнатурами Next ниже. В Next `SaveDocumentAs` принимает логический флаг перезаписи, методы записи XML принимают необязательное имя Undo-операции, а `ValidateDocument` возвращает логическое значение. `SaveDocumentCopy(path, overwrite)` сохраняет контракт Next.
+Имена методов XML, `ValidateDocument`, `SaveDocument` и `SaveDocumentAs` облегчают перенос с FBE 2.8.6. Пользуйтесь сигнатурами Next ниже. В Next `SaveDocumentAs` принимает логический флаг перезаписи, методы записи XML принимают необязательное имя Undo-операции, а `ValidateDocument` возвращает логическое значение. `SaveDocumentCopy(path)` создаёт копию без перезаписи, как в вызове с `false`.
 
 [Пример пакетной обработки](examples/batch-processing.batch.js) читает папку `D:\Пакетная обработка\Исходники`, обрабатывает книги по алфавиту и пишет копии с суффиксом `_DONE` в «Готовое». Исходники перемещаются после проверки записи и SHA-256. В массиве `userScripts` можно задать абсолютные пути к обычным скриптам без диалогов. При пустом массиве обрабатывается название через XML DOM. Для SHA-256 используется штатный Windows `certutil.exe`. Сначала запустите пример на тестовой папке. В корне пакета появится TXT-отчёт с результатом каждой книги.
+
+В обычном .js глобальные объекты MSHTML принадлежат текущей книге. В контроллере используйте явные `window.document` и `window.external`. Методы OpenDocument, NewDocument, CloseCurrentDocument и RunDocumentScript требуют контроллера. Из обычного скрипта они возвращают false и document-controller-required.
+
+Сохраните существующую функцию Run() обычного скрипта в format.js. В соседнем файле format-all.batch.js откройте книгу, вызовите format.js, запишите копию и оставьте чистый Untitled. Для закрытия редактора вызовите ExitApplication() после обработки.
+
+```javascript
+function Run() {
+    var api = window.external;
+    var formatter = api.CombinePath(api.GetCurrentScriptDirectory(), "format.js");
+    if (!api.OpenDocument("D:\\Books\\Input.fb2") ||
+        !api.RunDocumentScript(formatter) ||
+        !api.SaveDocumentCopy("D:\\Books\\Output.fb2") ||
+        !api.NewDocument("discard")) {
+        throw new Error(api.GetLastScriptingError());
+    }
+}
+```
+
+## Жизненный цикл, XML и кодировка API 1.6.0
+
+В режиме save отредактированный буфер «Код» сначала проверяется и согласуется с «Телом», затем сохраняется. Ошибка до записи оставляет буфер и историю. Код file-saved-editor-state-pending означает, что физическая запись завершилась, а смена книги прервана.
+
+XML API поддерживает версию 1.0. Отсутствие encoding сохраняет текущую кодировку. Поддерживаемое новое encoding выбирает кодировку сохранения, как SetDocumentEncoding. Изменение standalone и другие версии отклоняются с кодом unsupported-xml-declaration. В «Коде» SetXML и SetXMLDocument добавляют одну правку в историю Scintilla, поверх ручных правок. «Тело» получает текущий XML при переходе из «Кода» или перед сохранением.
 
 <a id="api-opendocument"></a>
 
@@ -3836,7 +3863,7 @@ function Run() {
 
 ### `SetXML(xml[, action])`
 
-**Назначение:** Проверяет и применяет XML к книге. Параметр action задаёт подпись в истории Undo.
+**Назначение:** Проверяет и применяет XML к книге. Параметр action задаёт подпись операции Undo в «Теле».
 
 **Сигнатура и параметры:** `window.external.SetXML(xml[, action])`.
 
@@ -3854,7 +3881,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** Проверяет и применяет XML к книге. Параметр action задаёт подпись в истории Undo.
+**Ожидаемый результат:** Проверяет и применяет XML к книге. Параметр action задаёт подпись операции Undo в «Теле».
 
 <a id="api-setxmldocument"></a>
 
@@ -4174,18 +4201,18 @@ function Run() {
 
 <a id="api-savedocumentcopy"></a>
 
-### `SaveDocumentCopy(path, overwrite)`
+### `SaveDocumentCopy(path[, overwrite])`
 
 **Назначение:** Создаёт независимую копию актуальной книги без изменения открытого документа.
 
-**Сигнатура и параметры:** `window.external.SaveDocumentCopy(path, overwrite)`.
+**Сигнатура и параметры:** `window.external.SaveDocumentCopy(path[, overwrite])`.
 
 DISPID **166** · API 1.5.0.
 
 | Параметр | Обязателен | Тип и назначение |
 |---|---|---|
 | `path` | Да | Строка пути к файлу; требования к абсолютности и существованию приведены ниже. |
-| `overwrite` | Да | Логическое значение: явное разрешение перезаписи. `false` запрещает замену существующего файла. |
+| `overwrite` | Нет | Логическое значение. По умолчанию `false`. Замену разрешает только `true`. |
 
 **Возвращаемое значение:** `true` после успешной записи; не означает сброс dirty-state открытой книги.
 
@@ -4198,7 +4225,7 @@ DISPID **166** · API 1.5.0.
 
 ```javascript
 function Run() {
-    window.external.SaveDocumentCopy("D:\\Books\\Копия.fb2", false);
+    window.external.SaveDocumentCopy("D:\\Books\\Копия.fb2");
 }
 ```
 
@@ -4947,6 +4974,8 @@ function Run() {
 Check that a newer method is available and wrap calls that can raise COM errors in `try/catch`. Older MSHTML hosts may lack the **global `JSON` object**. Use a compatible JSON parser for strings returned by the API. Never pass book XML or arbitrary external data to `eval`.
 
 ## Contents: all 121 methods
+
+[Controller scripts and batch processing](#en-document-controller-scripts)
 
 The method links use stable anchors that remain valid when headings change.
 
@@ -8557,15 +8586,40 @@ function Run() {
 
 **Expected result:** The temporary message disappears; parent script messages and the default state are preserved.
 
-## Document lifecycle, XML and encoding in API 1.6.0
+<a id="en-document-controller-scripts"></a>
 
-Save the controller as UTF-8 with a `.batch.js` suffix in the Scripts folder and run it from the Scripts menu. The controller's `Run()`, variables and loops live in a separate JScript engine. `window.external` stays stable. `window.document` returns the current book's DOM or `null` when no book is open. Fetch it again after switching books. `RunDocumentScript` runs ordinary scripts in the current book's MSHTML with the usual globals and dialogs.
+## Controller scripts and batch processing
+
+Save the controller as UTF-8 (with or without a BOM) with a `.batch.js` suffix in the Scripts folder and run it from the Scripts menu. The controller's `Run()`, variables and loops live in a separate JScript engine. `window.external` stays stable. `window.document` returns the current book's DOM or `null` when no book is open. Fetch it again after switching books. `RunDocumentScript` runs ordinary scripts in the current book's MSHTML with the usual globals and dialogs.
 
 The lifecycle modes are `abort` (default), `save`, `discard` and `prompt`. With unsaved edits, `save` requires an assigned path, `discard` proceeds without saving, `prompt` displays the standard dialog, and `abort` rejects the operation. Open document transactions or Undo groups block the transition. Expected failures return `false` or `null` for getters. Use `GetLastScriptingError()` for error codes and `GetLastSourceDiagnostic()` for available XML information and positions. Invalid argument counts or types raise COM errors.
 
-The XML and validation names, plus `SaveDocument` and `SaveDocumentAs`, match names from FBE 2.8.6. Use the Next signatures below. In Next, `SaveDocumentAs` takes a Boolean overwrite flag, XML setters accept an optional Undo label, and `ValidateDocument` returns a Boolean. `SaveDocumentCopy(path, overwrite)` retains its existing Next contract.
+The XML and validation names, plus `SaveDocument` and `SaveDocumentAs`, match names from FBE 2.8.6. Use the Next signatures below. In Next, `SaveDocumentAs` takes a Boolean overwrite flag, XML setters accept an optional Undo label, and `ValidateDocument` returns a Boolean. `SaveDocumentCopy(path)` protects existing files, just like passing `false`.
 
 The [batch-processing example](examples/batch-processing.batch.js) processes a fixed alphabetical list of books, validates FB2, writes `_DONE` copies, checks SHA-256 with Windows `certutil.exe`, moves the original files and writes a TXT report. The optional `userScripts` array takes absolute paths to ordinary scripts suitable for unattended execution. Start with test copies.
+
+An ordinary .js script uses the current book’s MSHTML globals. In a controller, access `window.document` and `window.external` explicitly. OpenDocument, NewDocument, CloseCurrentDocument and RunDocumentScript require a controller. In an ordinary script they return false and document-controller-required.
+
+Keep the ordinary script’s Run() in format.js. In the adjacent format-all.batch.js file, open a book, call format.js, write a copy and leave a clean Untitled document. Call ExitApplication() after processing to quit the editor.
+
+```javascript
+function Run() {
+    var api = window.external;
+    var formatter = api.CombinePath(api.GetCurrentScriptDirectory(), "format.js");
+    if (!api.OpenDocument("D:\\Books\\Input.fb2") ||
+        !api.RunDocumentScript(formatter) ||
+        !api.SaveDocumentCopy("D:\\Books\\Output.fb2") ||
+        !api.NewDocument("discard")) {
+        throw new Error(api.GetLastScriptingError());
+    }
+}
+```
+
+## Document lifecycle, XML and encoding in API 1.6.0
+
+In save mode, an edited Source buffer is validated and synchronized with Design before writing. A pre-write failure preserves the buffer and history. The file-saved-editor-state-pending code means the file was physically written and the document switch stopped.
+
+The XML API supports XML 1.0. Omitting encoding retains the current encoding. Supplying a supported encoding sets the save encoding, like SetDocumentEncoding. Changes to standalone and other XML versions fail with unsupported-xml-declaration. In Source, SetXML and SetXMLDocument add one Scintilla undo action on top of existing edits. Design receives the current XML on leaving Source or before saving.
 
 <a id="en-api-opendocument"></a>
 
@@ -8742,7 +8796,7 @@ function Run() {
 
 ### `SetXML(xml[, action])`
 
-**Purpose:** Validates and applies XML to the book. The optional action names the Undo operation.
+**Purpose:** Validates and applies XML to the book. The optional action names the Design Undo operation.
 
 **Signature and parameters:** `window.external.SetXML(xml[, action])`.
 
@@ -8760,7 +8814,7 @@ function Run() {
 }
 ```
 
-**Expected result:** Validates and applies XML to the book. The optional action names the Undo operation.
+**Expected result:** Validates and applies XML to the book. The optional action names the Design Undo operation.
 
 <a id="en-api-setxmldocument"></a>
 
@@ -9052,18 +9106,18 @@ function Run() {
 
 <a id="en-api-savedocumentcopy"></a>
 
-### `SaveDocumentCopy(path, overwrite)`
+### `SaveDocumentCopy(path[, overwrite])`
 
 **Purpose:** Creates an independent copy of the current book without modifying the open document.
 
-**Signature and parameters:** `window.external.SaveDocumentCopy(path, overwrite)`.
+**Signature and parameters:** `window.external.SaveDocumentCopy(path[, overwrite])`.
 
 DISPID **166** · FBE Next API 1.5.0.
 
 | Parameter | Required | Type and purpose |
 | --- | --- | --- |
 | `path` | Yes | File path string. See the behavior section for path requirements. |
-| `overwrite` | Yes | Logical value: explicit overwrite. `false` prevents replacing an existing file. |
+| `overwrite` | No | Boolean. Defaults to `false`. Only `true` permits replacement. |
 
 **Return value:** `true` after successful recording; does not mean clearing the dirty-state of an open book.
 
@@ -9073,7 +9127,7 @@ DISPID **166** · FBE Next API 1.5.0.
 
 ```javascript
 function Run() {
-    window.external.SaveDocumentCopy("D:\\Books\\Копия.fb2", false);
+    window.external.SaveDocumentCopy("D:\\Books\\Копия.fb2");
 }
 ```
 

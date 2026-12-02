@@ -46,12 +46,27 @@ const SourceDocumentApplyResult& SourceViewSession::LastApplyResult() const
 	return m_lastApplyResult;
 }
 
+void SourceViewSession::BeginSaveSynchronization()
+{
+	if (!m_preSaveBodyClean) m_preSaveBodyClean = !m_document->DocChanged();
+}
+
+bool SourceViewSession::IsModified() const
+{
+	if (m_source.SendMessage(SCI_GETMODIFY)) return true;
+	return m_preSaveBodyClean ? !*m_preSaveBodyClean : m_document->DocChanged();
+}
+
 EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 {
 	m_documentChanged = false;
 	m_lastApplyResult = SourceDocumentApplyResult();
 	m_selection.BodySource().sourceToBodyTransferred = false;
-	const bool sourceChanged = m_source.SendMessage(SCI_GETMODIFY) != 0;
+	const bool sourceModified = m_source.SendMessage(SCI_GETMODIFY) != 0;
+	// If a save failed after synchronizing Body and the user has undone Source
+	// back to its save point, rebuild Body from that restored buffer too.
+	const bool restoreBaseline = !sourceModified && m_preSaveBodyClean.has_value();
+	const bool sourceChanged = sourceModified || restoreBaseline;
 	constexpr sptr_t largeSourceBytes = 32 * 1024 * 1024;
 	const bool largeEditedSource = sourceChanged &&
 		(m_source.SendMessage(SCI_GETLENGTH) >= largeSourceBytes ||
@@ -91,6 +106,11 @@ EditorSourceOperationResult SourceViewSession::CommitSourceDocument()
 	if (m_serializedSourceCache.xml != m_savedXml)
 		m_serializedSourceCache = SourceSerializedTextCache();
 	m_document->MarkDocCPIfChanged(m_documentChanged);
+	if (restoreBaseline) {
+		if (*m_preSaveBodyClean) m_document->MarkSavePoint();
+		else m_document->ResetSavePoint();
+		m_preSaveBodyClean.reset();
+	}
 	return EditorSourceOperationResult::Success;
 }
 
@@ -100,6 +120,7 @@ void SourceViewSession::ResetDocument()
 	m_serializedSourceCache = SourceSerializedTextCache();
 	m_documentChanged = false;
 	m_lastApplyResult = SourceDocumentApplyResult();
+	m_preSaveBodyClean.reset();
 }
 
 EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView previous)
@@ -110,12 +131,13 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 	m_documentChanged = false;
 	m_selection.BodySource().bodyToSourceTransferred = false;
 	const bool transferBodySelection = previous == EditorView::Body;
+	const bool refreshBuffer = !m_savedXml || m_serializedSourceCache.encoding.CompareNoCase(m_sourceEncoding) != 0;
 	CString sourceText;
 	if(SourceDocumentTransfer::PrepareSerializedSource(*m_document, m_savedXml,
 		m_sourceEncoding, m_serializedSourceCache, sourceText) != SourceTransitionResult::Success)
 		return EditorSourceOperationResult::Failed;
 	if(phaseProfiler) phaseProfiler->Mark("serialized source preparation");
-	if(m_document->DocRelChanged())
+	if(m_document->DocRelChanged() || refreshBuffer)
 	{
 		const int length = sourceText.GetLength();
 		const int byteCount = length ? ::WideCharToMultiByte(CP_UTF8, 0, sourceText,
@@ -171,6 +193,7 @@ EditorSourceOperationResult SourceViewSession::PrepareSourceDocument(EditorView 
 			sourceText, m_selection, phaseProfiler.get());
 	}
 	m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
+	m_preSaveBodyClean.reset();
 	if(phaseProfiler) phaseProfiler->Mark("SCI_EMPTYUNDOBUFFER");
 	m_document->MarkDocCPIfChanged();
 	return EditorSourceOperationResult::Success;

@@ -36,8 +36,9 @@ void DocumentSaveController::WriteSnapshot(const std::vector<unsigned char>& byt
 	}
 }
 
-DocumentSaveResult DocumentSaveController::SaveCurrentSnapshot(DocumentSession& session, const std::vector<unsigned char>& bytes)
+DocumentSaveResult DocumentSaveController::SaveCurrentSnapshot(DocumentSession& session, const std::vector<unsigned char>& bytes, bool& fileCommitted)
 {
+	fileCommitted = false;
 	const DocumentLocation location = session.Location();
 	if (location.storagePath.IsEmpty()) _com_issue_error(HRESULT_FROM_WIN32(ERROR_INVALID_NAME));
 	if (location.containerKind == DocumentContainerKind::Rar) _com_issue_error(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
@@ -47,6 +48,7 @@ DocumentSaveResult DocumentSaveController::SaveCurrentSnapshot(DocumentSession& 
 		FbeArchive::Error error;
 		if (!FbeArchive::SaveDocument(location, bytes, saved, error))
 			return {DocumentSaveStatus::Failed, DocumentSaveFailureKind::ArchiveWrite, location, error};
+		fileCommitted = true;
 		if (!UpdateDocumentLocationFingerprint(saved)) _com_issue_error(HRESULT_FROM_WIN32(::GetLastError()));
 		session.SavedArchive(saved);
 	} else {
@@ -58,6 +60,7 @@ DocumentSaveResult DocumentSaveController::SaveCurrentSnapshot(DocumentSession& 
 		try {
 			if (IsDocumentLocationModified(location)) _com_issue_error(HRESULT_FROM_WIN32(ERROR_FILE_INVALID));
 			WriteSnapshot(bytes, location.storagePath, true, _Settings.GetCreateBackupFile());
+			fileCommitted = true;
 		} catch (...) {::CloseHandle(source);throw;}
 		::CloseHandle(source);
 		if (!UpdateDocumentLocationFingerprint(saved)) _com_issue_error(HRESULT_FROM_WIN32(::GetLastError()));

@@ -72,15 +72,20 @@ inline bool FbeFindXmlDeclarationAttribute(std::wstring_view xml, const FbeXmlDe
 	return false;
 }
 
-inline std::wstring FbeExtractXmlDeclarationEncoding(std::wstring_view xml)
+inline std::wstring FbeXmlDeclarationAttribute(std::wstring_view xml, const wchar_t* name)
 {
 	FbeXmlDeclarationRange declaration;
 	size_t valueStart = std::wstring::npos;
 	size_t valueLength = 0;
 	if(!FbeFindLeadingXmlDeclaration(xml, declaration) ||
-		!FbeFindXmlDeclarationAttribute(xml, declaration, L"encoding", valueStart, valueLength) || valueLength == 0)
+		!FbeFindXmlDeclarationAttribute(xml, declaration, name, valueStart, valueLength) || valueLength == 0)
 		return std::wstring();
 	return std::wstring(xml.substr(valueStart, valueLength));
+}
+
+inline std::wstring FbeExtractXmlDeclarationEncoding(std::wstring_view xml)
+{
+	return FbeXmlDeclarationAttribute(xml, L"encoding");
 }
 
 struct FbeXmlDeclarationEncodingEdit

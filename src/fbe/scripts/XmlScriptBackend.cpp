@@ -72,6 +72,7 @@ struct XmlVisualState
 	struct Binary { CString id; std::shared_ptr<FbeBinary::BinaryPayloadStore::RetainedPayload> data; };
 	std::vector<Binary> binaries;
 	FB::Doc::UndoSavepoints savepoints;
+	CString saveEncoding;
 	static CString BinaryId(MSHTML::IHTMLElementPtr element) {
 		MSHTML::IHTMLElementCollectionPtr inputs(MSHTML::IHTMLElement2Ptr(element)->getElementsByTagName(L"INPUT"));
 		for(long i=0;inputs && i<inputs->length;++i) {
@@ -115,6 +116,7 @@ struct XmlVisualState
 		// Re-normalizing here can detach nodes still owned by native Redo units.
 		if (!document->m_body.Init(false)) CheckError(E_FAIL);
 		document->RestoreUndoSavepoints(savepoints);
+		if (!saveEncoding.IsEmpty()) document->SetScriptSaveEncoding(saveEncoding);
 	}
 };
 }
@@ -234,14 +236,15 @@ XmlScriptBackend::XmlScriptBackend(FB::Doc*& document, SourceEditorControl& sour
 bool XmlScriptBackend::CanUndoFromSource(bool redo) const
 {
 	try {
-		return !m_source.SendMessage(SCI_GETMODIFY) &&
+		return !m_source.SendMessage(SCI_GETMODIFY) && !m_source.SendMessage(SCI_CANUNDO) &&
+			!m_source.SendMessage(SCI_CANREDO) &&
 			NextXmlHistoryUnit(GetUndoManager(m_document), redo) != nullptr;
 	} catch (const _com_error&) { return false; }
 }
 
 bool XmlScriptBackend::UndoFromSource(bool redo)
 {
-	if (m_source.SendMessage(SCI_GETMODIFY)) return false;
+	if (m_source.SendMessage(SCI_GETMODIFY) || m_source.SendMessage(SCI_CANUNDO) || m_source.SendMessage(SCI_CANREDO)) return false;
 	try {
 		const auto manager = GetUndoManager(m_document);
 		const auto unit = NextXmlHistoryUnit(manager, redo);
@@ -299,8 +302,10 @@ XmlScriptDiagnostic XmlScriptBackend::ApplySnapshot(const CString& text, bool ma
 	if(m_document == NULL) { diagnostic.message = L"No document is open."; return diagnostic; }
 	const BSTR candidate = text.AllocSysString();
 	if(candidate == NULL) { diagnostic.valid = false; diagnostic.message = L"Out of memory."; return diagnostic; }
+	const CString savedEncoding = m_document->SaveEncodingCheckpoint();
 	diagnostic.valid = m_document->SetXMLAndValidate(m_source.m_hWnd, false, diagnostic.line, diagnostic.column, &diagnostic.message, candidate);
 	::SysFreeString(candidate);
+	m_document->RestoreSaveEncodingCheckpoint(savedEncoding);
 	if(!diagnostic.valid) return diagnostic;
 	// LoadFromDOM establishes a production save point. The undo unit restores
 	// the captured state rather than pretending every transition is an edit.
@@ -309,14 +314,47 @@ XmlScriptDiagnostic XmlScriptBackend::ApplySnapshot(const CString& text, bool ma
 	return diagnostic;
 }
 
-XmlScriptDiagnostic XmlScriptBackend::ApplySourceText(const CString& text, const CString& operationName)
+HRESULT XmlScriptBackend::ReplaceSourceText(const CString& text)
+{
+	if (m_source.SendMessage(SCI_GETREADONLY) || !m_source.SendMessage(SCI_GETUNDOCOLLECTION))
+		return HRESULT_FROM_WIN32(ERROR_INVALID_STATE);
+	const int length = text.GetLength();
+	const int byteCount = ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, length, nullptr, 0, nullptr, nullptr);
+	if (!byteCount) return HRESULT_FROM_WIN32(::GetLastError());
+	std::vector<char> utf8(static_cast<size_t>(byteCount));
+	if (!::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text, length, utf8.data(), byteCount, nullptr, nullptr))
+		return HRESULT_FROM_WIN32(::GetLastError());
+	m_source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
+	m_source.SendMessage(SCI_ALLOCATE, byteCount);
+	if (m_source.SendMessage(SCI_GETSTATUS) != SC_STATUS_OK) return E_OUTOFMEMORY;
+	m_source.SendMessage(SCI_SETTARGETRANGE, 0, m_source.SendMessage(SCI_GETLENGTH));
+	const auto history = m_source.SendMessage(SCI_GETUNDOCURRENT);
+	m_source.SendMessage(SCI_REPLACETARGETMINIMAL, byteCount, reinterpret_cast<LPARAM>(utf8.data()));
+	if (m_source.SendMessage(SCI_GETSTATUS) == SC_STATUS_OK && m_source.SendMessage(SCI_GETLENGTH) == byteCount) {
+		const auto* actual = reinterpret_cast<const char*>(m_source.SendMessage(SCI_GETCHARACTERPOINTER));
+		if (actual && memcmp(actual, utf8.data(), utf8.size()) == 0) return S_OK;
+	}
+	if (m_source.SendMessage(SCI_GETUNDOCURRENT) != history) m_source.SendMessage(SCI_UNDO);
+	return E_FAIL;
+}
+
+XmlScriptDiagnostic XmlScriptBackend::ApplySourceText(const CString& text, const CString& operationName,
+	const CString& encoding, bool contentChanged)
 {
 	XmlScriptDiagnostic diagnostic = ValidateSourceText(text);
 	if(!diagnostic.valid) return diagnostic;
 	CString previous;
 	const bool documentWasDirty = m_document->DocChanged() || m_source.SendMessage(SCI_GETMODIFY) != 0;
 	if(!GetSourceText(previous)) { diagnostic.valid = false; diagnostic.message = L"Could not capture the document before applying XML."; return diagnostic; }
-	if(previous == text) return diagnostic;
+	if(previous == text && encoding.IsEmpty()) return diagnostic;
+	if (m_sourceIsActive()) {
+		// The editable XML is authoritative in Source, as with a typed edit.
+		// The normal Source-to-Body transition consumes this buffer.
+		diagnostic.error = ReplaceSourceText(text);
+		diagnostic.valid = SUCCEEDED(diagnostic.error);
+		if (!diagnostic.valid) diagnostic.message = L"Could not replace the XML while preserving Source undo history.";
+		return diagnostic;
+	}
 
 	CComPtr<IOleUndoManager> manager = GetUndoManager(m_document);
 	CComObject<XmlScriptUndoUnit>* unit = NULL;
@@ -328,15 +366,18 @@ XmlScriptDiagnostic XmlScriptBackend::ApplySourceText(const CString& text, const
 		CheckError(result);
 		if(!VerifyXmlUndoParentProtocol()) CheckError(E_UNEXPECTED);
 		before.Capture(m_document);
+		if (!encoding.IsEmpty()) before.saveEncoding = m_document->EffectiveSaveEncoding();
 		unit->Initialize(this, previous, text, documentWasDirty, operationName, before, before);
 		CheckError(manager->Open(unit)); opened=true;
-		{
+		if (contentChanged) {
 			FbeDom::MarkupUndoUnitScope native(m_document->m_body.MarkupServices(), operationName);
 			diagnostic = ApplySnapshot(text, true);
 			native.Close();
 		}
 		if (!diagnostic.valid) CheckError(E_FAIL);
+		if (!encoding.IsEmpty()) m_document->SetScriptSaveEncoding(encoding);
 		after.Capture(m_document);
+		after.saveEncoding = encoding;
 		unit->Initialize(this, previous, text, documentWasDirty, operationName, before, after);
 		CheckError(manager->Close(unit,TRUE)); opened=false;
 		return diagnostic;

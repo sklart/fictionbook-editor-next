@@ -33,8 +33,8 @@ bool SaveDocument(const DocumentLocation& location, const std::vector<unsigned c
 	entry.path = location.entryPath;
 	entry.occurrence = location.entryOccurrence;
 	entry.documentType = location.documentType;
-	if (!RewriteZipEntry(location.storagePath, entry, serialized, error)) return false;
 	savedLocation = location;
+	if (!RewriteZipEntry(location.storagePath, entry, serialized, error)) return false;
 	if (GetFileFingerprint(location.storagePath, current))
 	{
 		savedLocation.containerLastWriteTime = current.lastWriteTime;

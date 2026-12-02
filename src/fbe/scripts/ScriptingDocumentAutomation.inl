@@ -1,4 +1,12 @@
 namespace {
+bool AutomationSaveFault(const wchar_t* phase)
+{
+    if (!RuntimeTests::IsScenario(L"document-automation-runtime")) return false;
+    wchar_t value[32] = {};
+    return ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_AUTOMATION_SAVE_FAULT", value, _countof(value)) &&
+        wcscmp(value, phase) == 0;
+}
+
 FbeScripts::SaveMode AutomationSaveMode(const std::vector<CComVariant>& arguments, size_t index)
 {
     using FbeScripts::SaveMode;
@@ -61,6 +69,40 @@ MSXML2::IXMLDOMNodePtr XmlContentStart(const MSXML2::IXMLDOMDocument2Ptr& doc)
     return first;
 }
 
+std::wstring_view AutomationXmlView(const CString& xml)
+{
+    return std::wstring_view(xml.GetString(), xml.GetLength());
+}
+
+_bstr_t ReadAutomationDomText(const MSXML2::IXMLDOMDocument2Ptr& doc)
+{
+    const _bstr_t serialized = doc->xml;
+    const auto first = doc->firstChild;
+    if (!first || first->nodeType != MSXML2::NODE_PROCESSING_INSTRUCTION || _bstr_t(first->nodeName) != _bstr_t(L"xml"))
+        return serialized;
+    CString text(static_cast<LPCWSTR>(serialized));
+    FbeXmlDeclarationRange range;
+    // MSXML omits encoding when serializing to BSTR. The PI still holds it.
+    if (FbeFindLeadingXmlDeclaration(AutomationXmlView(text), range)) {
+        const CString declaration = CString(L"<?xml ") + static_cast<LPCWSTR>(_bstr_t(first->nodeValue)) + L"?>";
+        const int offset = static_cast<int>(range.start);
+        text.Delete(offset, static_cast<int>(range.end + 2 - range.start));
+        text.Insert(offset, declaration);
+    }
+    return _bstr_t(text);
+}
+
+CString XmlWithAutomationEncoding(const CString& xml, const CString& encoding)
+{
+    return CString(FbeSetXmlDeclarationEncoding(AutomationXmlView(xml), std::wstring(encoding.GetString())).c_str());
+}
+
+CString CurrentAutomationEncoding(const FB::Doc& doc, const CString& source)
+{
+    const auto declared = SourceDocumentTransfer::ExtractXmlDeclarationEncoding(source);
+    return declared.IsEmpty() ? doc.EffectiveSaveEncoding() : declared;
+}
+
 CString AutomationFilePath(BSTR raw)
 {
     const CString path(raw, ::SysStringLen(raw));
@@ -85,7 +127,7 @@ HRESULT CMainFrame::CheckAutomationTransition()
     return S_OK;
 }
 
-HRESULT CMainFrame::ResolveAutomationSaveMode(FbeScripts::SaveMode mode)
+HRESULT CMainFrame::ResolveAutomationSaveMode(FbeScripts::SaveMode mode, bool* fileCommitted)
 {
     using FbeScripts::SaveMode;
     if (!m_document_session.HasDocument() || !DocChanged() || mode == SaveMode::Discard) return S_OK;
@@ -102,8 +144,11 @@ HRESULT CMainFrame::ResolveAutomationSaveMode(FbeScripts::SaveMode mode)
     FbeScriptDiagnostics::ScopedDialogSuppression quiet;
     BOOL handled = FALSE;
     OnXmlScriptApi(AU::WM_XML_SCRIPT_API, 0, reinterpret_cast<LPARAM>(&save), handled);
+    if (fileCommitted) *fileCommitted = save.fileCommitted;
     if (FAILED(save.error)) return save.error;
-    return save.succeeded && !DocChanged() ? S_OK : E_FAIL;
+    try { if (save.succeeded && !DocChanged()) return S_OK; }
+    catch (...) { if (!save.fileCommitted) throw; }
+    return save.fileCommitted ? FbeScripts::SavedWithPendingState : E_FAIL;
 }
 
 void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
@@ -126,7 +171,8 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
         m_script_exit_mode = mode;
         request.returnValue = true;
     } else if (method >= OpenDocument && method <= NewDocument) {
-        if (!controller || m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
+        if (!controller) CheckError(ControllerRequired);
+        if (m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
         CheckError(CheckAutomationTransition());
         const auto mode = AutomationSaveMode(args, method == OpenDocument ? 1 : 0);
         m_document_close_active = true;
@@ -170,7 +216,7 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
             }
         }
-        CheckError(ResolveAutomationSaveMode(mode));
+        CheckError(ResolveAutomationSaveMode(mode, &request.fileCommitted));
         SilentDocumentOperation silent;
         FbeScriptDiagnostics::ScopedDialogSuppression quiet;
         DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
@@ -198,11 +244,34 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
         if (method == ValidateXMLDocument || method == SetXMLDocument) {
             MSXML2::IXMLDOMDocument2Ptr doc(args[0].pdispVal);
             if (!doc) CheckError(E_INVALIDARG);
-            text = doc->xml;
+            text = ReadAutomationDomText(doc);
         } else {
             const BSTR source = args[0].bstrVal;
             if (!source || ::SysStringLen(source) != wcslen(source)) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
             text = _bstr_t(source);
+        }
+        CString replacement(static_cast<LPCWSTR>(text));
+        CString previous;
+        CString declaredEncoding;
+        bool encodingChanged = false;
+        if (apply) {
+            if (!m_xml_script_backend.GetSourceText(previous)) CheckError(E_FAIL);
+            const auto version = FbeXmlDeclarationAttribute(AutomationXmlView(replacement), L"version");
+            auto standalone = FbeXmlDeclarationAttribute(AutomationXmlView(replacement), L"standalone");
+            auto originalStandalone = FbeXmlDeclarationAttribute(AutomationXmlView(previous), L"standalone");
+            if ((!version.empty() && version != L"1.0") || standalone != originalStandalone) {
+                request.message = L"SetXML supports XML 1.0 and cannot change standalone.";
+                CheckError(UnsupportedXmlDeclaration);
+            }
+            declaredEncoding = SourceDocumentTransfer::ExtractXmlDeclarationEncoding(replacement);
+            const CString currentEncoding = CurrentAutomationEncoding(*m_doc, IsSourceActive() ? previous : CString());
+            if (!declaredEncoding.IsEmpty()) {
+                if (!SourceDocumentTransfer::IsSupportedXmlEncoding(declaredEncoding)) {
+                    request.message = L"The XML declaration names an unsupported encoding.";
+                    CheckError(HRESULT_FROM_WIN32(ERROR_NO_UNICODE_TRANSLATION));
+                }
+                encodingChanged = declaredEncoding.CompareNoCase(currentEncoding) != 0;
+            } else declaredEncoding = currentEncoding;
         }
         const auto candidate = ParseAutomationXml(text, request);
         if (!candidate) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
@@ -211,27 +280,35 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
         CheckError(validated);
         if (!request.valid) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
         if (apply) {
-            CString previous;
-            if (!m_xml_script_backend.GetSourceText(previous)) CheckError(E_FAIL);
             XmlScriptApiRequest ignored;
             const auto old = ParseAutomationXml(_bstr_t(previous), ignored);
-            if (!old || !SameAutomationXml(XmlContentStart(old), XmlContentStart(candidate))) {
+            const bool contentChanged = !old || !SameAutomationXml(XmlContentStart(old), XmlContentStart(candidate));
+            if (encodingChanged || contentChanged) {
+                if (encodingChanged) {
+                    DocumentSave::SetSnapshotEncoding(candidate, declaredEncoding);
+                    DocumentSave::Bytes(candidate, true);
+                }
+                if (SourceDocumentTransfer::ExtractXmlDeclarationEncoding(replacement).IsEmpty())
+                    replacement = XmlWithAutomationEncoding(replacement, declaredEncoding);
                 SilentDocumentOperation silent;
                 const CString action = args.size() > 1 ? CString(args[1].bstrVal) : CString(L"XML");
-                const auto applied = m_xml_script_backend.ApplySourceText(CString(static_cast<LPCWSTR>(text)), action);
+                const auto applied = m_xml_script_backend.ApplySourceText(replacement, action,
+                    encodingChanged ? declaredEncoding : CString(), contentChanged);
                 request.valid = applied.valid;
                 request.message = applied.message;
                 request.line = applied.line;
                 request.column = applied.column;
-                if (!applied.valid) CheckError(E_FAIL);
+                if (!applied.valid) CheckError(FAILED(applied.error) ? applied.error : E_FAIL);
             }
         }
         request.returnValue = true;
     } else {
+        if (method == RunDocumentScript && !controller) CheckError(ControllerRequired);
         if (!open) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
         if (method == GetXML || method == GetXMLDocument) {
             CString xml;
             if (!m_xml_script_backend.GetSourceText(xml)) CheckError(E_FAIL);
+            if (!IsSourceActive()) xml = XmlWithAutomationEncoding(xml, m_doc->EffectiveSaveEncoding());
             if (method == GetXML) request.returnValue = xml;
             else {
                 const auto doc = ParseAutomationXml(_bstr_t(xml), request);
@@ -249,7 +326,7 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             if (!diagnostic.valid) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
             request.returnValue = true;
         } else if (method == RunDocumentScript) {
-            if (!controller || IsSourceActive() || m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
+            if (IsSourceActive() || m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
             CheckError(CheckAutomationTransition());
             const auto path = AutomationFilePath(args[0].bstrVal);
             if (path.Right(3).CompareNoCase(L".js") || IsDocumentController(path)) CheckError(E_INVALIDARG);
@@ -259,12 +336,11 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             CheckError(m_doc->RunScript(path, true));
             request.returnValue = true;
         } else if (method == GetDocumentEncoding || method == SetDocumentEncoding) {
-            CString current = m_doc->EffectiveSaveEncoding(), source;
+            CString source;
             if (IsSourceActive()) {
                 if (!m_xml_script_backend.GetSourceText(source)) CheckError(E_FAIL);
-                const auto declared = SourceDocumentTransfer::ExtractXmlDeclarationEncoding(source);
-                if (!declared.IsEmpty()) current = declared;
             }
+            const CString current = CurrentAutomationEncoding(*m_doc, source);
             if (method == GetDocumentEncoding) request.returnValue = current;
             else {
                 CheckError(CheckAutomationTransition());
@@ -281,23 +357,8 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                     if (!snapshot) CheckError(E_FAIL);
                     DocumentSave::SetSnapshotEncoding(snapshot, encoding);
                     DocumentSave::Bytes(snapshot, true);
-                    if (IsSourceActive()) {
-                        const std::wstring_view text(source.GetString(), source.GetLength());
-                        const auto edit = FbeXmlDeclarationEncodingChange(text, std::wstring(encoding.GetString()));
-                        const auto toBytePosition = [&](size_t chars) {
-                            const int length = static_cast<int>(chars);
-                            return ::WideCharToMultiByte(CP_UTF8, 0, text.data(), length, nullptr, 0, nullptr, nullptr);
-                        };
-                        const int begin = toBytePosition(edit.offset);
-                        const int end = toBytePosition(edit.offset + edit.length);
-                        // The declaration replacement contains ASCII only.
-                        std::string replacement;
-                        for (const wchar_t ch : edit.replacement) replacement.push_back(static_cast<char>(ch));
-                        m_source.SendMessage(SCI_SETTARGETRANGE, begin, end);
-                        if (m_source.SendMessage(SCI_REPLACETARGET, replacement.size(),
-                            reinterpret_cast<LPARAM>(replacement.c_str())) != static_cast<LRESULT>(replacement.size())) CheckError(E_FAIL);
-                    }
-                    m_doc->SetScriptSaveEncoding(encoding);
+                    if (IsSourceActive()) CheckError(m_xml_script_backend.ReplaceSourceText(XmlWithAutomationEncoding(source, encoding)));
+                    else m_doc->SetScriptSaveEncoding(encoding);
                     m_need_title_update = true;
                     InvalidateUi(UiDirtyDocument | UiDirtyStatus | UiDirtyToolbar);
                 }
