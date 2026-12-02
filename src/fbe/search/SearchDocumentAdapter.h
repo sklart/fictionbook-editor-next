@@ -59,10 +59,13 @@ private:
 		std::uint64_t Id;
 		MSHTML::IHTMLElementPtr Element;
 		long MarkupIndex;
-		// Empty for the common one-to-one projection. Negative values denote
-		// logical boundaries MSHTML cannot represent unambiguously.
-		std::vector<int> NativeOffsets;
+		// Project only blocks whose offsets a caller needs. An empty computed
+		// projection means a one-to-one mapping.
+		mutable std::vector<int> NativeOffsets;
+		mutable bool NativeOffsetsReady = false;
 	};
+	static bool EnsureNativeOffsets(const AU::Search::SearchTextSnapshot& snapshot,
+		const SourceRange& source, const MSHTML::IHTMLTxtRangePtr& blockRange);
 	const SourceRange* FindSource(std::uint64_t id) const;
 	const SourceRange* FindSource(MSHTML::IHTMLElementPtr element) const;
 

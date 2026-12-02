@@ -205,7 +205,7 @@ Require $replace 'IDD_REPLACE DIALOGEX 0, 0, 326, 134' 'Replace height equals Fi
 if ($presetCatalog -match 'L"\\x\{00A0\}"') { throw 'NBSP preset must use literal U+00A0 for logical matching.' }
 Require $presetCatalog 'L"\\u00A0"' 'NBSP preset uses literal U+00A0'
 $adapter = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\search\SearchDocumentAdapter.cpp')
-Require $adapter 'ReadLogicalBlock\(element\)' 'the snapshot retains logical text when the native range does not align'
+Require $adapter 'ReadLogicalBlock\(source\.Element\)' 'the snapshot retains logical text when the native range does not align'
 if ($adapter -match 'data-fbe-nbsp|IsDisplayGlyph|GetNBSPChar') { throw 'Search must not decode visual markers as text.' }
 Require $presetCatalog 'L"\\u00A0", true, L" "' 'NBSP preset replacement remains an ordinary space'
 $builtInLocalizationKeys = @(

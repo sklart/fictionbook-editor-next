@@ -11,7 +11,8 @@ $settingsPage = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\settings
 
 if($catalog -notmatch 'PRESET\(design_nbsp_to_space[^\r\n]*L"\\u00A0"') { throw 'The NBSP preset must retain literal U+00A0, not a configured display glyph.' }
 if($adapter -match 'data-fbe-nbsp|IsDisplayGlyph' -or
-   $adapter -notmatch 'restored\.SetAt\(static_cast<int>\(offset \+ index\), character\)') {
+   $adapter -notmatch 'node->nodeValue' -or
+   $adapter -notmatch 'const CString text = ReadLogicalBlock\(source\.Element\);') {
     throw 'The snapshot must recover logical spaces from DOM text independently of display.'
 }
 if ($external -notmatch 'STDMETHOD\(GetNBSP\)\(BSTR \*nbsp\)[\s\S]*?SysAllocString\(L"\\u00A0"\)') {

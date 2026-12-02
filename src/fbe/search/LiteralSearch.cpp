@@ -1,5 +1,7 @@
 #include "LiteralSearch.h"
 
+#include <string_view>
+
 #include <windows.h>
 
 namespace AU {
@@ -28,29 +30,20 @@ bool IsWholeWordMatch(const std::wstring& text, std::size_t start, std::size_t l
 	return !hasWordBefore && !hasWordAfter;
 }
 
-bool IsTypographicSpace(wchar_t character)
+std::wstring_view FoldTypographicSpaces(std::wstring_view text, std::wstring& storage)
 {
-	return character == L' ' || character == L'\u00A0' || character == L'\u202F';
+	const auto first = text.find_first_of(L"\u00A0\u202F");
+	if (first == std::wstring_view::npos) return text;
+	storage.assign(text);
+	for (std::size_t offset = first; offset < storage.size(); ++offset)
+		if (storage[offset] == L'\u00A0' || storage[offset] == L'\u202F')
+			storage[offset] = L' ';
+	return storage;
 }
 
-bool EqualRun(const wchar_t* candidate, const wchar_t* pattern, std::size_t length, bool matchCase)
+wchar_t FoldAsciiCase(wchar_t character)
 {
-	return length == 0 || ::CompareStringOrdinal(candidate, static_cast<int>(length),
-		pattern, static_cast<int>(length), matchCase ? FALSE : TRUE) == CSTR_EQUAL;
-}
-
-bool MatchesAt(const wchar_t* candidate, const SearchQuery& query, const std::vector<std::size_t>& spaces)
-{
-	const wchar_t* pattern = query.Text.data();
-	std::size_t start = 0;
-	for (const auto offset : spaces)
-	{
-		if (!EqualRun(candidate + start, pattern + start, offset - start, query.MatchCase) ||
-			!IsTypographicSpace(candidate[offset]))
-			return false;
-		start = offset + 1;
-	}
-	return EqualRun(candidate + start, pattern + start, query.Text.size() - start, query.MatchCase);
+	return character >= L'A' && character <= L'Z' ? character + (L'a' - L'A') : character;
 }
 
 }
@@ -61,17 +54,28 @@ std::vector<SearchHit> FindLiteralMatches(const std::wstring& text, const Search
 	if (query.Mode != SearchMode::Literal || query.Text.empty() || query.Text.size() > text.size())
 		return hits;
 
-	const std::size_t length = query.Text.size();
-	// Only query positions are indexed. The snapshot and all match offsets
-	// continue to refer to the unchanged document.
-	std::vector<std::size_t> spaces;
-	if (!query.DistinguishSpaces)
-		for (std::size_t offset = 0; offset < length; ++offset)
-			if (IsTypographicSpace(query.Text[offset]))
-				spaces.push_back(offset);
-	for (std::size_t start = 0; start + length <= text.size(); )
+	std::wstring_view subject(text), needle(query.Text);
+	std::wstring foldedSubject, foldedNeedle;
+	// Fold only for this comparison. Each substitution is one UTF-16 unit,
+	// so matches and whole-word boundaries still use the original offsets.
+	if (!query.DistinguishSpaces && needle.find_first_of(L" \u00A0\u202F") != std::wstring_view::npos) {
+		subject = FoldTypographicSpaces(subject, foldedSubject);
+		needle = FoldTypographicSpaces(needle, foldedNeedle);
+	}
+
+	const std::size_t length = needle.size();
+	const BOOL ignoreCase = query.MatchCase ? FALSE : TRUE;
+	const wchar_t first = ignoreCase ? FoldAsciiCase(needle.front()) : needle.front();
+	for (std::size_t start = 0; start + length <= subject.size(); )
 	{
-		if (MatchesAt(text.data() + start, query, spaces) &&
+		const wchar_t initial = subject[start];
+		if (first < 0x80 && initial < 0x80 &&
+			first != (ignoreCase ? FoldAsciiCase(initial) : initial)) {
+			++start;
+			continue;
+		}
+		if (::CompareStringOrdinal(subject.data() + start, static_cast<int>(length), needle.data(),
+				static_cast<int>(length), ignoreCase) == CSTR_EQUAL &&
 			(!query.WholeWord || IsWholeWordMatch(text, start, length)))
 		{
 			hits.push_back(SearchHit(start, length));

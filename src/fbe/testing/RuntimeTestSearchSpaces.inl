@@ -95,10 +95,10 @@ if (IsFbeTestScenario(L"nbsp-script-compatibility"))
 		body.m_fo.flags = 0;
 		body.m_fo.fRegexp = false;
 		body.m_fo.scope = AU::Search::SearchScope::WholeDocument;
-		check("script-search-before", body.DoFindAll(false) && body.FindResultCount() == 0);
+		check("script-search-before", body.DoFindAll(true) && body.FindResultCount() == 0);
 		run();
 		pump();
-		check("script-search-after", body.DoFindAll(false) && body.FindResultCount() == 1);
+		check("script-search-after", body.DoFindAll(true) && body.FindResultCount() == 1);
 		const auto after = read();
 		const auto logical = xml();
 		check("script-logical-and-formatting", logical.Find(L"Create\u00A0tag") >= 0 &&
@@ -112,7 +112,7 @@ if (IsFbeTestScenario(L"nbsp-script-compatibility"))
 		SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0);
 		pump();
 		check("script-undo", read() == before);
-		check("script-search-after-undo", body.DoFindAll(false) && body.FindResultCount() == 0);
+		check("script-search-after-undo", body.DoFindAll(true) && body.FindResultCount() == 0);
 		SendMessage(WM_COMMAND, ID_EDIT_REDO, 0);
 		pump();
 		check("script-redo", read() == after && xml() == logical);
@@ -211,6 +211,28 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 				}
 			}
 			count(queries[0]);
+			const auto pressF3 = [&](bool shifted) {
+				BYTE saved[256] = {}, keys[256] = {};
+				if (!::GetKeyboardState(saved)) return false;
+				keys[VK_SHIFT] = shifted ? 0x80 : 0;
+				if (!::SetKeyboardState(keys)) return false;
+				struct RestoreKeys {
+					BYTE* state;
+					~RestoreKeys() { ::SetKeyboardState(state); }
+				} restore{saved};
+				MSG event = {};
+				event.hwnd = ::GetFocus();
+				event.message = WM_KEYDOWN;
+				event.wParam = VK_F3;
+				event.lParam = 1;
+				return PreTranslateMessage(&event) != FALSE;
+			};
+			const bool first = body.SelectFindResult(0);
+			check("book-f3", first && pressF3(false) &&
+				body.m_design_search.Coordinator().GetSelectedResultIndex() == 1);
+			check("book-shift-f3", pressF3(true) &&
+				body.m_design_search.Coordinator().GetSelectedResultIndex() == 0 &&
+				(options.flags & CFBEView::FRF_REVERSE) == 0);
 			const auto builds = body.SearchSnapshotBuildCountForTest();
 			const auto scans = body.m_design_search.Coordinator().GetSearchQueryRunCountForTest();
 			const ULONGLONG start = ::GetTickCount64();
@@ -221,6 +243,9 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			CStringA line;
 			line.Format("book-six-repeats-ms=%I64u\n", ::GetTickCount64() - start);
 			write(line);
+			check("book-find-all-reused", body.DoFindAll(true) && body.DoFindAll(true) &&
+				body.FindResultCount() == 2 &&
+				body.m_design_search.Coordinator().GetSearchQueryRunCountForTest() == scans);
 			check("book-cache-reuse", body.SearchSnapshotBuildCountForTest() == builds &&
 				body.m_design_search.Coordinator().GetSearchQueryRunCountForTest() == scans);
 			check("book-no-edit", clean && !DocChanged() && !HasNbspDisplayHistory() && generation == body.SearchDocumentGeneration());

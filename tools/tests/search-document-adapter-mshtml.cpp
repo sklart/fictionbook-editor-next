@@ -850,7 +850,7 @@ int wmain()
 		native->moveToElementText(paragraph);
 		const bool collapsed = _bstr_t(native->text).length() < 13;
 		SearchDocumentAdapter adapter;
-		const auto snapshot = adapter.BuildSnapshot(document, 44);
+		auto snapshot = adapter.BuildSnapshot(document, 44);
 		AU::Search::SearchQuery query;
 		query.Text = L"Joined test";
 		if (!AU::Search::FindLiteralMatches(snapshot.Text, query).empty()) result = 168;
@@ -862,6 +862,19 @@ int wmain()
 		const auto suffix = AU::Search::FindLiteralMatches(snapshot.Text, query);
 		if (suffix.size() != 1 || !adapter.CreateHitRange(document, snapshot, suffix[0], range) ||
 			_bstr_t(range->text) != _bstr_t(L"test")) result = 170;
+
+		// Editing this block must discard a projection computed for its old
+		// whitespace. The first hit after refresh and its inverse still agree.
+		MSHTML::IHTMLDOMNodePtr(MSHTML::IHTMLDOMNodePtr(paragraph)->firstChild)->nodeValue =
+			_variant_t(L"Joined test");
+		if (!result && !adapter.RefreshParagraph(document, paragraph, snapshot, 45)) result = 171;
+		const auto refreshed = AU::Search::FindLiteralMatches(snapshot.Text, query);
+		std::size_t offset = 0;
+		if (!result && (refreshed.size() != 1 ||
+			!adapter.CreateHitRange(document, snapshot, refreshed[0], range) ||
+			_bstr_t(range->text) != _bstr_t(L"test") ||
+			!adapter.TryGetSearchOffset(snapshot, range, false, &offset) ||
+			offset != refreshed[0].Start)) result = 172;
 	}
 
 	persist = NULL;

@@ -5606,9 +5606,10 @@ void CMainFrame::ShowFindResultsPane(CFBEView* view)
 {
 	if (view == NULL) return;
 	m_find_results_pane.Attach(view);
-	const bool wasHidden = m_editor_results_splitter.GetSinglePaneMode() != SPLIT_PANE_NONE;
-	m_editor_results_splitter.SetSinglePaneMode(SPLIT_PANE_NONE);
-	if (wasHidden) ApplyFindResultsPaneHeight();
+	if (m_editor_results_splitter.GetSinglePaneMode() != SPLIT_PANE_NONE) {
+		m_editor_results_splitter.SetSinglePaneMode(SPLIT_PANE_NONE);
+		ApplyFindResultsPaneHeight();
+	}
 	// Find All is modeless: do not steal focus from its dialog.
 }
 

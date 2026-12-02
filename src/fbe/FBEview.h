@@ -542,8 +542,9 @@ protected:
 
 	void SelMatch(MSHTML::IHTMLTxtRange* tr, AU::ReMatch rm);
 	void PositionFoundRange(MSHTML::IHTMLTxtRange* range, bool positional = false);
+	void FindAgain(bool previous);
 	bool DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart = false,
-		const MSHTML::IHTMLTxtRangePtr& positionReplacement = {});
+		const MSHTML::IHTMLTxtRangePtr& positionReplacement = {}, bool previous = false);
 	AU::Search::SearchQuery DesignSearchQuery(AU::Search::SearchMode mode) const;
 	bool CanReuseDocumentSearch(const AU::Search::SearchQuery& query, std::uint64_t generation) const;
 	bool RebuildDocumentSearch(const AU::Search::SearchQuery& query, MSHTML::IHTMLTxtRangePtr selection, std::wstring* errorText = NULL, bool* expressionError = NULL);

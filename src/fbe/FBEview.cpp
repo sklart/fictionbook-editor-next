@@ -1012,6 +1012,13 @@ BOOL CFBEView::PreTranslateMessage(MSG* pMsg)
 			} catch (const _com_error&) { ResetPendingDrop(); }
 		}
 	}
+	// The frame gives configured shortcuts priority before forwarding keys here.
+	if (pMsg && pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_F3 &&
+		(::GetKeyState(VK_SHIFT) & 0x8000) && !(::GetKeyState(VK_CONTROL) & 0x8000) &&
+		!(::GetKeyState(VK_MENU) & 0x8000)) {
+		if (CanFindNext()) FindAgain(true);
+		return TRUE;
+	}
 	if (pMsg && pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_TAB &&
 		MoveTableCell((::GetKeyState(VK_SHIFT) & 0x8000) != 0))
 		return TRUE;
@@ -5045,15 +5052,23 @@ LRESULT CFBEView::OnReplace(WORD, WORD, HWND, BOOL&)
 	return 0;
 }
 
-LRESULT  CFBEView::OnFindNext(WORD, WORD, HWND, BOOL&) {
-  if (!DoSearch())
-  {
+LRESULT CFBEView::OnFindNext(WORD, WORD, HWND, BOOL&)
+{
+	FindAgain(false);
+	return 0;
+}
+
+void CFBEView::FindAgain(bool previous)
+{
+	const bool found = previous
+		? DoSearchNative(true, m_fo.fRegexp ? AU::Search::SearchMode::Regex : AU::Search::SearchMode::Literal,
+			false, {}, true)
+		: DoSearch();
+	if (found) return;
 	if (!m_last_search_error.IsEmpty() && LastSearchErrorIsRegexp())
 		U::MessageBox(m_hWnd, m_last_search_error, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_find.caption", L"Find"), MB_OK | MB_ICONEXCLAMATION);
 	else if (m_last_search_error.IsEmpty())
 		U::MessageBox(MB_OK|MB_ICONEXCLAMATION, IDR_MAINFRAME, IDS_SEARCH_FAIL_MSG, static_cast<LPCWSTR>(m_fo.pattern));
-  }
-  return 0;
 }
 
 // binary objects
@@ -5494,7 +5509,7 @@ void CFBEView::OnScroll(IDispatch */* unused: evt */)
 }
 
 bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart,
-	const MSHTML::IHTMLTxtRangePtr& positionReplacement)
+	const MSHTML::IHTMLTxtRangePtr& positionReplacement, bool previous)
 {
 	try
 	{
@@ -5506,7 +5521,8 @@ bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool from
 		if (!selection)
 			return false;
 
-		const auto query = DesignSearchQuery(mode);
+		auto query = DesignSearchQuery(mode);
+		if (previous) query.Direction = AU::Search::SearchDirection::Backward;
 
 		const std::uint64_t generation = SearchDocumentGeneration();
 		std::wstring nativeError;
@@ -5629,13 +5645,22 @@ bool CFBEView::DoFindAll(bool showResults, CString* errorText)
 		if (!Document())
 			return false;
 		const auto query = DesignSearchQuery(m_fo.fRegexp ? AU::Search::SearchMode::Regex : AU::Search::SearchMode::Literal);
-		MSHTML::IHTMLTxtRangePtr selection(Document()->selection->createRange());
-		std::wstring nativeError;
-		if (!selection || !RebuildDocumentSearch(query, selection, &nativeError))
-		{
-			if (errorText != NULL)
-				*errorText = nativeError.c_str();
-			return false;
+		const auto generation = SearchDocumentGeneration();
+		bool reused = false;
+		if (showResults && CanReuseDocumentSearch(query, generation)) {
+			// Scripts can edit the markup before the next dirty-range event.
+			EnsureDesignSearchSnapshot(generation);
+			reused = CanReuseDocumentSearch(query, generation);
+		}
+		if (!reused) {
+			MSHTML::IHTMLTxtRangePtr selection(Document()->selection->createRange());
+			std::wstring nativeError;
+			if (!selection || !RebuildDocumentSearch(query, selection, &nativeError))
+			{
+				if (errorText != NULL)
+					*errorText = nativeError.c_str();
+				return false;
+			}
 		}
 		if (showResults)
 			ShowFindResults();
@@ -5647,8 +5672,10 @@ bool CFBEView::DoFindAll(bool showResults, CString* errorText)
 		// through the explicit Find All action.
 		if (showResults)
 		{
-			m_search_highlights_active = true;
-			RefreshSearchHighlights();
+			if (!reused || !m_search_highlights_active) {
+				m_search_highlights_active = true;
+				RefreshSearchHighlights();
+			}
 		}
 		else
 			ClearSearchHighlights();

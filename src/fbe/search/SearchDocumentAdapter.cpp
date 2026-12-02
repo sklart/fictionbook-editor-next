@@ -57,9 +57,9 @@ CString ReadLogicalBlock(MSHTML::IHTMLElementPtr element)
 	return text;
 }
 
-std::vector<int> AlignWhitespaceRuns(const CString& logical, const CString& native)
+std::vector<int> AlignWhitespaceRuns(std::wstring_view logical, std::wstring_view native)
 {
-	const int logicalLength = logical.GetLength(), nativeLength = native.GetLength();
+	const int logicalLength = static_cast<int>(logical.size()), nativeLength = static_cast<int>(native.size());
 	std::vector<int> offsets(static_cast<std::size_t>(logicalLength) + 1, -1);
 	int logicalIndex = 0, nativeIndex = 0;
 	while (logicalIndex < logicalLength || nativeIndex < nativeLength) {
@@ -84,23 +84,18 @@ std::vector<int> AlignWhitespaceRuns(const CString& logical, const CString& nati
 	return offsets;
 }
 
-CString ReadParagraph(MSHTML::IHTMLTxtRangePtr range, MSHTML::IHTMLElementPtr element, std::vector<int>& offsets)
+std::vector<int> ProjectOffsets(std::wstring_view logical, const MSHTML::IHTMLTxtRangePtr& blockRange)
 {
-	range->moveToElementText(element);
-	const _bstr_t rangeText(range->text);
-	const CString native(static_cast<LPCWSTR>(rangeText));
-	auto logical = ReadLogicalBlock(element);
-	offsets.clear();
+	const _bstr_t native(blockRange->text);
+	const auto rendered = native.length() ? std::wstring_view(static_cast<LPCWSTR>(native), native.length())
+		: std::wstring_view();
 	// MSHTML may collapse or normalize whitespace. Keep the logical text in
-	// either case, traversing the DOM only once for this paragraph.
-	const std::wstring_view raw(logical.GetString(), logical.GetLength());
-	const std::wstring_view rendered(native.GetString(), native.GetLength());
-	const bool aligned = std::equal(raw.begin(), raw.end(), rendered.begin(), rendered.end(),
+	// the snapshot and relate it to rendered offsets only when needed.
+	if (std::equal(logical.begin(), logical.end(), rendered.begin(), rendered.end(),
 		[](wchar_t left, wchar_t right) {
 			return left == right || (IsProjectedWhitespace(left) && IsProjectedWhitespace(right));
-		});
-	if (!aligned) offsets = AlignWhitespaceRuns(logical, native);
-	return logical;
+		})) return {};
+	return AlignWhitespaceRuns(logical, rendered);
 }
 
 std::optional<std::size_t> LogicalOffset(const std::vector<int>& offsets, std::size_t native)
@@ -290,10 +285,11 @@ CString SearchDocumentAdapter::ReadSelectionText(MSHTML::IHTMLTxtRangePtr select
 	while (paragraph && !IsSearchBlock(paragraph)) paragraph = paragraph->parentElement;
 	if (!paragraph) return selected;
 	auto prefix = selection->duplicate();
-	std::vector<int> offsets;
-	const CString text = ReadParagraph(prefix, paragraph, offsets);
+	prefix->moveToElementText(paragraph);
 	if (selection->compareEndPoints(L"StartToStart", prefix) < 0 ||
 		selection->compareEndPoints(L"EndToEnd", prefix) > 0) return selected;
+	const CString text = ReadLogicalBlock(paragraph);
+	const auto offsets = ProjectOffsets(std::wstring_view(text.GetString(), text.GetLength()), prefix);
 	prefix->setEndPoint(L"EndToEnd", selection);
 	const auto finish = static_cast<int>(_bstr_t(prefix->text).length());
 	if (finish < selected.GetLength()) return CString();
@@ -309,9 +305,12 @@ void SearchDocumentAdapter::AppendVisibleNbspRects(MSHTML::IHTMLBodyElementPtr b
 	MSHTML::IHTMLElement2Ptr layout(block);
 	const auto bounds = layout ? layout->getBoundingClientRect() : MSHTML::IHTMLRectPtr();
 	if (!bounds || bounds->bottom <= 0 || bounds->top >= height) return;
-	std::vector<int> offsets;
-	const auto text = ReadParagraph(scratch, block, offsets);
-	for (int index = text.Find(L'\u00A0'); index >= 0; index = text.Find(L'\u00A0', index + 1)) {
+	const auto text = ReadLogicalBlock(block);
+	int first = text.Find(L'\u00A0');
+	if (first < 0) return;
+	scratch->moveToElementText(block);
+	const auto offsets = ProjectOffsets(std::wstring_view(text.GetString(), text.GetLength()), scratch);
+	for (int index = first; index >= 0; index = text.Find(L'\u00A0', index + 1)) {
 		const auto start = NativeOffset(offsets, index), end = NativeOffset(offsets, index + 1);
 		if (!start || !end || *end != *start + 1) continue;
 		MSHTML::IHTMLTxtRangePtr range, finish;
@@ -342,12 +341,11 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildSnapshot(
 		searchRoot = MSHTML::IHTMLElementPtr(body);
 	MSHTML::IHTMLElement2Ptr root(searchRoot);
 	MSHTML::IHTMLElementCollectionPtr paragraphs(root ? root->getElementsByTagName(L"P") : nullptr);
-	MSHTML::IHTMLTxtRangePtr range(body ? body->createTextRange() : nullptr);
-	if (!paragraphs || !range)
+	if (!paragraphs)
 		return std::move(builder).Build();
 	bool hasPreviousBlock = false;
 	const auto append = [&](SourceRange& source, std::size_t index) {
-		const CString text = ReadParagraph(range, source.Element, source.NativeOffsets);
+		const CString text = ReadLogicalBlock(source.Element);
 		if (hasPreviousBlock)
 			builder.AppendUnmapped(L"\n");
 		hasPreviousBlock = true;
@@ -399,6 +397,7 @@ bool SearchDocumentAdapter::RefreshParagraph(MSHTML::IHTMLDocument2Ptr document,
 	MSHTML::IHTMLElementPtr changed, AU::Search::SearchTextSnapshot& snapshot,
 	std::uint64_t documentGeneration) try
 {
+	if (!document) return false;
 	MSHTML::IHTMLElementPtr paragraph = changed;
 	while (paragraph && !IsSearchBlock(paragraph)) paragraph = paragraph->parentElement;
 	const SourceRange* source = FindSource(paragraph);
@@ -419,17 +418,13 @@ bool SearchDocumentAdapter::RefreshParagraph(MSHTML::IHTMLDocument2Ptr document,
 	MSHTML::IHTMLElementCollectionPtr descendants(MSHTML::IHTMLElement2Ptr(paragraph)->getElementsByTagName(L"P"));
 	if (!descendants || descendants->length != 0) return false;
 
-	MSHTML::IHTMLBodyElementPtr body(document->body);
-	MSHTML::IHTMLTxtRangePtr range(body ? body->createTextRange() : nullptr);
-	if (!range) return false;
-	std::vector<int> offsets;
-	const CString text = ReadParagraph(range, paragraph, offsets);
-	std::wstring replacement(static_cast<LPCWSTR>(text), text.GetLength());
+	const CString text = ReadLogicalBlock(paragraph);
 	auto& segment = snapshot.Segments[index];
 	const auto oldLength = segment.Length;
-	const auto newLength = replacement.size();
-	snapshot.Text.replace(segment.SearchOffset, oldLength, replacement);
-	m_sources[index].NativeOffsets = std::move(offsets);
+	const auto newLength = static_cast<std::size_t>(text.GetLength());
+	snapshot.Text.replace(segment.SearchOffset, oldLength, text.GetString(), newLength);
+	m_sources[index].NativeOffsets.clear();
+	m_sources[index].NativeOffsetsReady = false;
 	segment.Length = newLength;
 	for (std::size_t following = index + 1; following < snapshot.Segments.size(); ++following)
 		snapshot.Segments[following].SearchOffset = snapshot.Segments[following].SearchOffset - oldLength + newLength;
@@ -467,7 +462,7 @@ AU::Search::SearchTextSnapshot SearchDocumentAdapter::BuildBodySnapshot(
 	_bstr_t rangeText(range->text);
 	CString text(static_cast<LPCWSTR>(rangeText));
 	const std::uint64_t sourceId = 1;
-	m_sources.push_back({ sourceId, searchRoot, searchRoot->sourceIndex, {} });
+	m_sources.push_back({ sourceId, searchRoot, searchRoot->sourceIndex, {}, true });
 	const auto identity = ElementIdentity(searchRoot.GetInterfacePtr());
 	if (identity) m_sourceElementIndexes[identity.p] = 0;
 	builder.Append(
@@ -486,17 +481,26 @@ bool SearchDocumentAdapter::CreateHitRange(
 	if (!document || !document->body)
 		return false;
 
+	MSHTML::IHTMLBodyElementPtr body(document->body);
+	MSHTML::IHTMLTxtRangePtr projection;
+	const auto ensureProjection = [&](const SourceRange& source) {
+		if (source.NativeOffsetsReady) return true;
+		if (!projection) projection = body->createTextRange();
+		if (!projection) return false;
+		projection->moveToElementText(source.Element);
+		return EnsureNativeOffsets(snapshot, source, projection);
+	};
+
 	AU::Search::SearchDocumentPosition start = {};
 	if (!snapshot.TryGetDocumentPosition(hit.Start, &start))
 		return false;
 
 	const SourceRange* startSource = FindSource(start.SourceId);
-	if (startSource == NULL || !startSource->Element)
+	if (!startSource || !startSource->Element || !ensureProjection(*startSource))
 		return false;
 	const auto nativeStart = NativeOffset(startSource->NativeOffsets, start.SourceOffset);
 	if (!nativeStart) return false;
 
-	MSHTML::IHTMLBodyElementPtr body(document->body);
 	if (!MoveRangeStartToTextOffset(body, startSource->Element, *nativeStart, range, false, hit.Length == 0))
 		return false;
 	if (hit.Length != 0)
@@ -505,7 +509,7 @@ bool SearchDocumentAdapter::CreateHitRange(
 		if (!snapshot.TryGetDocumentPosition(hit.Start + hit.Length, &end))
 			return false;
 		const SourceRange* endSource = FindSource(end.SourceId);
-		if (endSource == NULL || !endSource->Element)
+		if (!endSource || !endSource->Element || !ensureProjection(*endSource))
 			return false;
 		const auto nativeEnd = NativeOffset(endSource->NativeOffsets, end.SourceOffset);
 		if (!nativeEnd) return false;
@@ -514,7 +518,9 @@ bool SearchDocumentAdapter::CreateHitRange(
 		// Collapsed runs must never cause a replacement of different DOM
 		// text. Reject hits spanning boundaries with no exact native mapping.
 		for (std::uint64_t id = start.SourceId; id <= end.SourceId; ++id) {
-			const auto& offsets = FindSource(id)->NativeOffsets;
+			const auto* source = FindSource(id);
+			if (!source || !ensureProjection(*source)) return false;
+			const auto& offsets = source->NativeOffsets;
 			if (offsets.empty()) continue;
 			const auto first = offsets.begin() + (id == start.SourceId ? start.SourceOffset : 0);
 			const auto last = id == end.SourceId ? offsets.begin() + end.SourceOffset + 1 : offsets.end();
@@ -587,6 +593,7 @@ bool SearchDocumentAdapter::TryGetSearchOffset(
 		if (startOrder < 0 || (requireInterior && startOrder == 0)) return std::nullopt;
 		const long endOrder = endpoint->compareEndPoints(L"StartToStart", sourceEnd);
 		if (endOrder > 0 || (requireInterior && endOrder == 0)) return std::nullopt;
+		if (!EnsureNativeOffsets(snapshot, source, sourceRange)) return false;
 		sourceRange->setEndPoint(L"EndToStart", endpoint);
 		_bstr_t prefix(sourceRange->text);
 		const auto offset = LogicalOffset(source.NativeOffsets, prefix.length());
@@ -632,9 +639,8 @@ bool SearchDocumentAdapter::TryGetSearchOffset(
 				return snapshot.TryGetSearchOffset({ source.Id, 0 }, searchOffset);
 			if (endpoint->compareEndPoints(L"StartToStart", sourceEnd) >= 0)
 			{
-				_bstr_t sourceText(sourceRange->text);
-				return snapshot.TryGetSearchOffset(
-					{ source.Id, static_cast<std::size_t>(sourceText.length()) }, searchOffset);
+				if (snapshot.Segments.empty()) return false;
+				return snapshot.TryGetSearchOffset({ source.Id, snapshot.Segments.front().Length }, searchOffset);
 			}
 		}
 	}
@@ -656,6 +662,20 @@ bool SearchDocumentAdapter::TryGetContainerRange(const AU::Search::SearchTextSna
 	const auto& start = snapshot.Segments[static_cast<std::size_t>(first->Id - 1)];
 	const auto& end = snapshot.Segments[static_cast<std::size_t>(last->Id - 1)];
 	range = AU::Search::SearchRange(start.SearchOffset, end.SearchOffset + end.Length - start.SearchOffset);
+	return true;
+}
+
+bool SearchDocumentAdapter::EnsureNativeOffsets(const AU::Search::SearchTextSnapshot& snapshot,
+	const SourceRange& source, const MSHTML::IHTMLTxtRangePtr& blockRange)
+{
+	if (source.NativeOffsetsReady) return true;
+	const auto index = static_cast<std::size_t>(source.Id - 1);
+	if (index >= snapshot.Segments.size()) return false;
+	const auto& segment = snapshot.Segments[index];
+	if (segment.DocumentStart.SourceId != source.Id) return false;
+	const auto logical = std::wstring_view(snapshot.Text).substr(segment.SearchOffset, segment.Length);
+	source.NativeOffsets = ProjectOffsets(logical, blockRange);
+	source.NativeOffsetsReady = true;
 	return true;
 }
 
