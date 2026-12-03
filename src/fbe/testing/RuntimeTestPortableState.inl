@@ -600,7 +600,8 @@ void CMainFrame::RunPortableStateTestScenario()
                 const bool saved = prepared && files.Commit();
                 if(saved) page.FinishCommit();
                 const bool reloaded = saved && ThemeManager::LoadCustomPaletteFromProfile(draft.id, readBack, detail) &&
-                    readBack.name == L"Моя Solarized" && readBack.present[THEME_COLOR_WINDOW] &&
+                    readBack.name == L"Моя Solarized" && readBack.author == L"Автор Solarized" &&
+                    readBack.description == L"Первая строка\nВторая строка" && readBack.present[THEME_COLOR_WINDOW] &&
                     readBack.colors[THEME_COLOR_WINDOW] == RGB(0x21,0x43,0x65) && readBack.present[THEME_COLOR_ACCENT] &&
                     readBack.colors[THEME_COLOR_ACCENT] == RGB(0xA1,0xB2,0xC3);
                 page.DestroyWindow();
@@ -608,7 +609,8 @@ void CMainFrame::RunPortableStateTestScenario()
                 ThemeManager::CustomPalette reopenedPalette;
                 const bool selectedAgain = openedAgain && reopened.GetStagedCustomPalette(reopenedPalette) &&
                     reopenedPalette.id == draft.id && reopenedPalette.colors[THEME_COLOR_WINDOW] == RGB(0x21,0x43,0x65) &&
-                    reopenedPalette.colors[THEME_COLOR_ACCENT] == RGB(0xA1,0xB2,0xC3);
+                    reopenedPalette.colors[THEME_COLOR_ACCENT] == RGB(0xA1,0xB2,0xC3) &&
+                    reopenedPalette.author == readBack.author && reopenedPalette.description == readBack.description;
                 if(openedAgain) { reopened.CancelChanges(); reopened.DestroyWindow(); }
                 _Settings.SetInterfacePalette(L"custom:restart-test");
                 const bool removed = !saved || ThemeManager::DeleteCustomPaletteFromProfile(draft.id, detail);

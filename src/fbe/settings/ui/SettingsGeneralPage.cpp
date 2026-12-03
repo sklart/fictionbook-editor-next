@@ -169,14 +169,86 @@ public:
     LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { EndDialog(IDCANCEL); return 0; }
 };
 
+namespace PaletteDetails
+{
+constexpr int fields[] = {IDC_PALETTE_DETAILS_NAME, IDC_PALETTE_DETAILS_AUTHOR, IDC_PALETTE_DETAILS_DESCRIPTION};
+constexpr int labels[] = {IDC_PALETTE_DETAILS_NAME_LABEL, IDC_PALETTE_DETAILS_AUTHOR_LABEL, IDC_PALETTE_DETAILS_DESCRIPTION_LABEL};
+constexpr int limits[] = {100, 100, 1000};
+
+CString Label(int index)
+{
+    switch(index) {
+    case 0: return FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_name", L"Name");
+    case 1: return FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_author", L"Author");
+    default: return FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_description", L"Description");
+    }
+}
+
+CString DisplayDescription(const std::wstring& value)
+{
+    CString description(value.c_str());
+    description.Replace(L"\r\n", L"\n");
+    description.Replace(L"\r", L"\n");
+    description.Replace(L"\n", L"\r\n");
+    return description;
+}
+
+struct Values
+{
+    CString name, author, description;
+
+    static Values Read(HWND window)
+    {
+        const CWindow form(window);
+        Values values;
+        form.GetDlgItemText(fields[0], values.name);
+        form.GetDlgItemText(fields[1], values.author);
+        form.GetDlgItemText(fields[2], values.description);
+        return values;
+    }
+
+    static Values FromPalette(const ThemeManager::CustomPalette& palette)
+    {
+        return {palette.name.c_str(), palette.author.c_str(), DisplayDescription(palette.description)};
+    }
+
+    void Show(HWND window, bool readOnly) const
+    {
+        CWindow form(window);
+        form.SetDlgItemText(fields[0], name);
+        form.SetDlgItemText(fields[1], author);
+        form.SetDlgItemText(fields[2], description);
+        for(int id : fields) ::SendDlgItemMessageW(window, id, EM_SETREADONLY, readOnly, 0);
+    }
+
+    bool Apply(CSettingsGeneralPage& page, const ThemeManager::CustomPalette& previous) const
+    {
+        if(name == previous.name.c_str() && author == previous.author.c_str() &&
+            description == DisplayDescription(previous.description)) return true;
+        CString title = name, editedDescription = description;
+        title.Trim();
+        editedDescription.Replace(L"\r\n", L"\n");
+        return page.StagePaletteDetails(title.GetString(), author.GetString(),
+            description == DisplayDescription(previous.description) ? previous.description : std::wstring(editedDescription.GetString()));
+    }
+};
+
+void WarnInvalid(HWND owner)
+{
+    ThemeManager::MessageBox(owner, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.invalid_properties",
+        L"Enter a theme name and remove any control characters from the fields."),
+        FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
+}
+}
+
 class CPaletteDetailsDialog : public CDialogImpl<CPaletteDetailsDialog>
 {
     CSettingsGeneralPage& m_page;
-    ThemeManager::CustomPalette m_palette;
-    CString m_initialDescription;
+    const ThemeManager::CustomPalette m_palette;
+    const PaletteDetails::Values m_values;
 public:
-    CPaletteDetailsDialog(CSettingsGeneralPage& page, const ThemeManager::CustomPalette& palette)
-        : m_page(page), m_palette(palette) {}
+    CPaletteDetailsDialog(CSettingsGeneralPage& page, const ThemeManager::CustomPalette& palette,
+        const PaletteDetails::Values& values) : m_page(page), m_palette(palette), m_values(values) {}
     enum { IDD = IDD_SETTINGS_PALETTE_DETAILS };
     BEGIN_MSG_MAP(CPaletteDetailsDialog)
         MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
@@ -186,43 +258,21 @@ public:
     LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
     {
         SetWindowText(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.properties", L"Theme properties"));
-        SetDlgItemText(IDC_PALETTE_DETAILS_NAME_LABEL, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_name", L"Name"));
-        SetDlgItemText(IDC_PALETTE_DETAILS_AUTHOR_LABEL, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_author", L"Author"));
-        SetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION_LABEL, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_description", L"Description"));
+        for(int i = 0; i < _countof(PaletteDetails::fields); ++i) {
+            SetDlgItemText(PaletteDetails::labels[i], PaletteDetails::Label(i));
+            ::SendDlgItemMessageW(m_hWnd, PaletteDetails::fields[i], EM_SETLIMITTEXT, PaletteDetails::limits[i], 0);
+        }
         SetDlgItemText(IDOK, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.ok", L"OK"));
         SetDlgItemText(IDCANCEL, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.cancel", L"Cancel"));
-        ::SendDlgItemMessageW(m_hWnd, IDC_PALETTE_DETAILS_NAME, EM_SETLIMITTEXT, 100, 0);
-        ::SendDlgItemMessageW(m_hWnd, IDC_PALETTE_DETAILS_AUTHOR, EM_SETLIMITTEXT, 100, 0);
-        ::SendDlgItemMessageW(m_hWnd, IDC_PALETTE_DETAILS_DESCRIPTION, EM_SETLIMITTEXT, 1000, 0);
-        SetDlgItemText(IDC_PALETTE_DETAILS_NAME, m_palette.name.c_str());
-        SetDlgItemText(IDC_PALETTE_DETAILS_AUTHOR, m_palette.author.c_str());
-        CString description(m_palette.description.c_str());
-        description.Replace(L"\r\n", L"\n");
-        description.Replace(L"\r", L"\n");
-        description.Replace(L"\n", L"\r\n");
-        m_initialDescription = description;
-        SetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION, description);
+        m_values.Show(m_hWnd, false);
         ThemeManager::ApplyToWindow(m_hWnd);
         CenterWindow(GetParent());
         return TRUE;
     }
     LRESULT OnAccept(WORD, WORD, HWND, BOOL&)
     {
-        CString name, author, description;
-        GetDlgItemText(IDC_PALETTE_DETAILS_NAME, name);
-        GetDlgItemText(IDC_PALETTE_DETAILS_AUTHOR, author);
-        GetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION, description);
-        name.Trim();
-        m_palette.name = name.GetString();
-        m_palette.author = author.GetString();
-        if(description != m_initialDescription) {
-            description.Replace(L"\r\n", L"\n");
-            m_palette.description = description.GetString();
-        }
-        if(m_page.StagePaletteDetails(m_palette.name, m_palette.author, m_palette.description)) EndDialog(IDOK);
-        else MessageBox(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.invalid_properties",
-            L"Enter a theme name and remove any control characters from the fields."),
-            FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
+        if(PaletteDetails::Values::Read(m_hWnd).Apply(m_page, m_palette)) EndDialog(IDOK);
+        else PaletteDetails::WarnInvalid(m_hWnd);
         return 0;
     }
     LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { EndDialog(IDCANCEL); return 0; }
@@ -245,6 +295,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_themePath = NULL;
     std::vector<HTREEITEM> m_themeItems;
     bool m_syncingThemes = false;
+    int m_detailsRow = -1;
+    std::wstring m_detailsId;
     HWND m_newTheme = NULL;
     HWND m_themeFolder = NULL;
     HWND m_paneDividers[2] = {};
@@ -1183,6 +1235,17 @@ public:
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kThemePathId)), _Module.GetModuleInstance(), NULL);
         m_newTheme = makeThemeControl(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_theme", L"New theme"), BS_PUSHBUTTON, kNewThemeId);
         m_themeFolder = makeThemeControl(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.theme_folder", L"Themes folder"), BS_PUSHBUTTON, kThemeFolderId);
+        for(int i = 0; i < _countof(PaletteDetails::fields); ++i) {
+            const HFONT font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
+            const HWND label = ::CreateWindowExW(0, L"STATIC", PaletteDetails::Label(i), WS_CHILD | SS_NOPREFIX,
+                0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(PaletteDetails::labels[i])), _Module.GetModuleInstance(), NULL);
+            const DWORD style = i == 2 ? ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN | WS_VSCROLL : ES_AUTOHSCROLL;
+            const HWND editor = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_TABSTOP | style,
+                0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(PaletteDetails::fields[i])), _Module.GetModuleInstance(), NULL);
+            ::SendMessageW(label, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            ::SendMessageW(editor, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            ::SendMessageW(editor, EM_SETLIMITTEXT, PaletteDetails::limits[i], 0);
+        }
         const CString dividerLabel = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.pane_divider", L"Resize pane with the arrow keys");
         for(int pane = 0; pane < 2; ++pane) {
             m_paneDividers[pane] = ::CreateWindowExW(0, L"STATIC", dividerLabel, WS_CHILD | WS_TABSTOP | SS_NOTIFY,
@@ -1397,7 +1460,7 @@ public:
         HFONT font = reinterpret_cast<HFONT>(::SendMessageW(m_resetChanges, WM_GETFONT, 0, 0));
         if(!font) font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
         HGDIOBJ oldFont = dc && font ? ::SelectObject(dc, font) : NULL;
-        int buttonTextWidth = 0, copyTextWidth = 0, labelWidth = 0, fontHeight = UiMetrics::ScaleForDpi(16, dpi);
+        int buttonTextWidth = 0, copyTextWidth = 0, labelWidth = 0, detailsLabelWidth = 0, fontHeight = UiMetrics::ScaleForDpi(16, dpi);
         if(dc) {
             TEXTMETRICW metrics = {}; if(::GetTextMetricsW(dc, &metrics)) fontHeight = metrics.tmHeight;
             for(int id : {IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE,
@@ -1409,6 +1472,11 @@ public:
             if(::GetTextExtentPoint32W(dc, copyText, copyText.GetLength(), &copyExtent)) copyTextWidth = copyExtent.cx;
             CString text; GetDlgItemText(IDC_PALETTE_ROLE_LABEL, text); SIZE extent = {};
             if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) labelWidth = extent.cx;
+            for(int id : PaletteDetails::labels) {
+                GetDlgItemText(id, text);
+                if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent))
+                    detailsLabelWidth = max(detailsLabelWidth, static_cast<int>(extent.cx) + margin);
+            }
         }
         if(oldFont) ::SelectObject(dc, oldFont); if(dc) ::ReleaseDC(m_hWnd, dc);
         labelWidth += margin; // Leave room for text overhang and static-control padding.
@@ -1559,9 +1627,28 @@ public:
         const int inspectorLeft = threeColumns ? inspectorColumn : margin + previewWidth + gap;
         const int inspectorWidth = threeColumns ? panes.inspector : right - inspectorLeft;
         m_rolesBesidePreview = threeColumns;
+        const int detailsHeight = 4 * lineHeight + 3 * gap;
+        const int minimumRoles = UiMetrics::ScaleForDpi(90, dpi);
+        const int inspectorTail = 9 * (lineHeight + gap) + 4 * fontHeight + 4 * margin;
+        const bool inlineDetails = threeColumns && detailsLabelWidth + UiMetrics::ScaleForDpi(100, dpi) < inspectorWidth &&
+            client.bottom >= y + detailsHeight + minimumRoles + inspectorTail;
+        for(int i = 0; i < _countof(PaletteDetails::fields); ++i) {
+            auto field = GetDlgItem(PaletteDetails::fields[i]);
+            const bool hadFocus = field.m_hWnd == ::GetFocus();
+            GetDlgItem(PaletteDetails::labels[i]).ShowWindow(inlineDetails ? SW_SHOWNA : SW_HIDE);
+            field.ShowWindow(inlineDetails ? SW_SHOWNA : SW_HIDE);
+            if(!inlineDetails && hadFocus) GetDlgItem(IDC_PALETTE_RENAME).SetFocus();
+            if(inlineDetails) {
+                const int height = i == 2 ? 2 * lineHeight : lineHeight;
+                place(PaletteDetails::labels[i], inspectorLeft, y, detailsLabelWidth, lineHeight);
+                place(PaletteDetails::fields[i], inspectorLeft + detailsLabelWidth, y, inspectorWidth - detailsLabelWidth, height);
+                y += height + gap;
+            }
+        }
         if(threeColumns) {
             const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
-                max(UiMetrics::ScaleForDpi(90, dpi), static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi)));
+                max(minimumRoles, static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi) -
+                    (inlineDetails ? detailsHeight : 0)));
             PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap);
             y += rolePanelHeight + gap;
         } else {
@@ -1889,9 +1976,43 @@ public:
         }
         return 0;
     }
+    void RefreshThemeDetails(bool force = false)
+    {
+        const auto* palette = CurrentCustomPalette();
+        const int row = m_page.m_acceptedPaletteIndex;
+        const std::wstring id = palette ? palette->id : std::wstring();
+        if(!force && m_detailsRow == row && m_detailsId == id) return;
+        m_detailsRow = row;
+        m_detailsId = id;
+        if(palette) PaletteDetails::Values::FromPalette(*palette).Show(m_hWnd, false);
+        else {
+            PaletteDetails::Values values;
+            if(row >= 0) m_page.m_interfacePalette.GetLBText(row, values.name);
+            values.Show(m_hWnd, true);
+        }
+    }
+
+    bool FlushThemeDetails()
+    {
+        const auto* palette = CurrentCustomPalette();
+        if(!palette || m_detailsId != palette->id) return true;
+        if(PaletteDetails::Values::Read(m_hWnd).Apply(m_page, *palette)) {
+            RefreshThemeDetails(true);
+            return true;
+        }
+        PaletteDetails::WarnInvalid(m_hWnd);
+        auto name = GetDlgItem(IDC_PALETTE_DETAILS_NAME);
+        if(name.IsWindowVisible()) name.SetFocus();
+        return false;
+    }
+
     void SelectTheme(int row)
     {
         if(row < 0 || row >= m_page.m_interfacePalette.GetCount() || row == m_page.m_acceptedPaletteIndex) return;
+        if(!FlushThemeDetails()) {
+            RefreshThemeList();
+            return;
+        }
         m_page.m_interfacePalette.SetCurSel(row);
         BOOL handled = FALSE;
         m_page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, m_page.m_interfacePalette, handled);
@@ -1915,6 +2036,7 @@ public:
     }
     LRESULT OnNewTheme(WORD, WORD, HWND, BOOL&)
     {
+        if(!FlushThemeDetails()) return 0;
         CPaletteCopyDialog dialog(m_page, true);
         if(dialog.DoModal(m_hWnd) == IDOK) Refresh();
         return 0;
@@ -1931,15 +2053,8 @@ public:
     {
         CComboBox list(m_themeList);
         const int count = m_page.m_interfacePalette.GetCount();
-        bool reload = count != list.GetCount();
-        for(int row = 0; row < count && !reload; ++row) {
-            CString expected, actual;
-            m_page.m_interfacePalette.GetLBText(row, expected);
-            list.GetLBText(row, actual);
-            reload = expected != actual;
-        }
         m_syncingThemes = true;
-        if(reload) {
+        if(count != list.GetCount()) {
             list.ResetContent();
             TreeView_DeleteAllItems(m_themeTree);
             CString builtin = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.group.builtin", L"Built-in themes");
@@ -1956,6 +2071,22 @@ public:
             }
             if(builtinRoot) TreeView_Expand(m_themeTree, builtinRoot, TVE_EXPAND);
             if(customRoot) TreeView_Expand(m_themeTree, customRoot, TVE_EXPAND);
+        } else {
+            for(int row = 0; row < count; ++row) {
+                CString label, current;
+                m_page.m_interfacePalette.GetLBText(row, label);
+                list.GetLBText(row, current);
+                if(label == current) continue;
+                list.DeleteString(row);
+                list.InsertString(row, label);
+                if(row < static_cast<int>(m_themeItems.size()) && m_themeItems[row]) {
+                    TVITEMW item = {};
+                    item.hItem = m_themeItems[row];
+                    item.mask = TVIF_TEXT;
+                    item.pszText = const_cast<LPWSTR>(label.GetString());
+                    TreeView_SetItem(m_themeTree, &item);
+                }
+            }
         }
         const int accepted = m_page.m_acceptedPaletteIndex;
         list.SetCurSel(accepted);
@@ -1970,6 +2101,7 @@ public:
     {
         ClearPreviewHover();
         RefreshThemeList();
+        RefreshThemeDetails();
         CString current; const int selected = m_page.m_interfacePalette.GetCurSel();
         if(selected >= 0) m_page.m_interfacePalette.GetLBText(selected, current);
         const int customIndex = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
@@ -2087,6 +2219,7 @@ public:
         m_page.m_interfacePalette.SetCurSel(m_startAccepted);
         m_page.UpdatePaletteColorControls();
         m_page.GetDlgItem(IDC_APPEARANCE_ICON_PREVIEW).Invalidate();
+        RefreshThemeDetails(true);
         Refresh();
         return 0;
     }
@@ -2113,6 +2246,24 @@ public:
     }
     LRESULT OnAction(WORD, WORD id, HWND control, BOOL&)
     {
+        if(id == IDC_PALETTE_RENAME) {
+            const auto* palette = CurrentCustomPalette();
+            if(!palette) return 0;
+            auto name = GetDlgItem(IDC_PALETTE_DETAILS_NAME);
+            if(name.IsWindowVisible()) {
+                name.SetFocus();
+                ::SendMessageW(name, EM_SETSEL, 0, -1);
+            } else {
+                CPaletteDetailsDialog dialog(m_page, *palette, PaletteDetails::Values::Read(m_hWnd));
+                if(dialog.DoModal(m_hWnd) == IDOK) {
+                    RefreshThemeDetails(true);
+                    Refresh();
+                }
+            }
+            return 0;
+        }
+        if((id == IDC_INTERFACE_PALETTE_COPY || id == IDC_PALETTE_EXPORT || id == IDC_PALETTE_IMPORT) &&
+            !FlushThemeDetails()) return 0;
         COLORREF before[THEME_COLOR_COUNT] = {}; PreviewColors(before);
         const int role = m_page.m_paletteRole.GetCurSel();
         BOOL handled = FALSE;
@@ -2120,14 +2271,6 @@ public:
         case IDC_INTERFACE_PALETTE_COPY: m_page.OnCopyPalette(BN_CLICKED, id, control, handled); break;
         case IDC_PALETTE_IMPORT: m_page.OnImportPalette(BN_CLICKED, id, control, handled); break;
         case IDC_PALETTE_EXPORT: m_page.OnExportPalette(BN_CLICKED, id, control, handled); break;
-        case IDC_PALETTE_RENAME: {
-            const int index = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
-            if(index >= 0 && index < static_cast<int>(m_page.m_customPalettes.size())) {
-                CPaletteDetailsDialog dialog(m_page, m_page.m_customPalettes[index]);
-                dialog.DoModal(m_hWnd);
-            }
-            break;
-        }
         case IDC_PALETTE_DELETE: m_page.OnDeletePalette(BN_CLICKED, id, control, handled); break;
         case IDC_PALETTE_CHOOSE_COLOR: m_page.OnChoosePaletteColor(BN_CLICKED, id, control, handled); break;
         case IDC_PALETTE_RESET_COLOR: m_page.OnResetPaletteColor(BN_CLICKED, id, control, handled); break;
@@ -2232,7 +2375,8 @@ public:
         if(!::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor)) return false;
         const int savedThemes = m_panePreference[0], savedInspector = m_panePreference[1];
         const int expanded = monitor.rcWork.right - monitor.rcWork.left;
-        ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, original.bottom - original.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        const int expandedHeight = monitor.rcWork.bottom - monitor.rcWork.top;
+        ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, expandedHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         bool valid = true;
         if(m_rolesBesidePreview) {
             const int accepted = m_page.m_acceptedPaletteIndex;
@@ -2249,9 +2393,40 @@ public:
                 const HTREEITEM customRoot = TreeView_GetNextSibling(m_themeTree, builtinRoot);
                 valid = acceptedParent == (accepted < INTERFACE_PALETTE_COUNT ? builtinRoot : customRoot) &&
                     builtinRoot && customRoot && valid;
+                const auto name = GetDlgItem(IDC_PALETTE_DETAILS_NAME);
+                const auto author = GetDlgItem(IDC_PALETTE_DETAILS_AUTHOR);
+                const auto description = GetDlgItem(IDC_PALETTE_DETAILS_DESCRIPTION);
+                const bool verifyDetails = name.IsWindowVisible() && CurrentCustomPalette();
+                const auto originalDetails = PaletteDetails::Values::Read(m_hWnd);
+                if(verifyDetails) {
+                    const PaletteDetails::Values edited = {L"Проверка оформления", L"Автор", L"Первая строка\r\nВторая строка"};
+                    edited.Show(m_hWnd, false);
+                    RECT preview = {}, field = {}, filter = {};
+                    ::GetWindowRect(m_preview, &preview);
+                    ::GetWindowRect(description, &field);
+                    ::GetWindowRect(m_roleFilter, &filter);
+                    valid = author.IsWindowVisible() && description.IsWindowVisible() &&
+                        field.right < preview.left && field.bottom <= filter.top && valid;
+                    ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, UiMetrics::ScaleForDpi(300, UiMetrics::DpiForWindow(m_hWnd)),
+                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                    valid = !name.IsWindowVisible() && PaletteDetails::Values::Read(m_hWnd).description == edited.description && valid;
+                    ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, expandedHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                }
                 TreeView_SelectItem(m_themeTree, m_themeItems[other]);
                 valid = m_page.m_acceptedPaletteIndex == other && valid;
+                if(verifyDetails) valid = (name.GetStyle() & ES_READONLY) && valid;
                 TreeView_SelectItem(m_themeTree, m_themeItems[accepted]);
+                if(verifyDetails) {
+                    const auto values = PaletteDetails::Values::Read(m_hWnd);
+                    const auto* palette = CurrentCustomPalette();
+                    valid = name.IsWindowVisible() && !(name.GetStyle() & ES_READONLY) && palette &&
+                        values.name == L"Проверка оформления" && values.author == L"Автор" &&
+                        values.description == L"Первая строка\r\nВторая строка" &&
+                        palette->description == L"Первая строка\nВторая строка" && valid;
+                    originalDetails.Show(m_hWnd, false);
+                    valid = FlushThemeDetails() && valid;
+                    Refresh();
+                }
                 PreviewColors(restoredColors);
                 valid = m_page.m_acceptedPaletteIndex == accepted &&
                     std::equal(std::begin(originalColors), std::end(originalColors), std::begin(restoredColors)) && valid;
@@ -2491,7 +2666,12 @@ public:
         OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
         const bool restoredAfterCapture = !IsZoomed();
         if(restoredAfterCapture) ShowWindow(SW_MAXIMIZE);
-        if(m_rolesBesidePreview) ok = capture(L"wide-designer.png") && ok;
+        if(m_rolesBesidePreview) {
+            PaletteDetails::Values values = {L"Turquoise Light", L"FBE Next", L"Светлая схема\r\nОбразец многострочного описания"};
+            values.Show(m_hWnd, false);
+            ok = capture(L"wide-designer.png") && ok;
+            RefreshThemeDetails(true);
+        }
         if(restoredAfterCapture) ShowWindow(SW_RESTORE);
         RECT canvas = {};
         ::GetClientRect(m_preview, &canvas);
@@ -2560,6 +2740,8 @@ public:
                 COLORREF colors[THEME_COLOR_COUNT] = {}; PreviewColors(colors);
                 edited = colors[THEME_COLOR_WINDOW] == RGB(0x21,0x43,0x65) &&
                     colors[THEME_COLOR_ACCENT] == RGB(0xA1,0xB2,0xC3) && edited;
+                SetDlgItemText(IDC_PALETTE_DETAILS_AUTHOR, L"Автор Solarized");
+                SetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION, L"Первая строка\r\nВторая строка");
             }
             if(mode == 5) {
                 const unsigned audit = (offered ? 1U : 0U) | (created ? 2U : 0U) | (edited ? 4U : 0U) |
@@ -2965,7 +3147,7 @@ public:
         EndDialog(result);
         return 0;
     }
-    LRESULT OnOk(WORD, WORD, HWND, BOOL&) { return CloseManager(IDOK); }
+    LRESULT OnOk(WORD, WORD, HWND, BOOL&) { return FlushThemeDetails() ? CloseManager(IDOK) : 0; }
     LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { return CloseManager(IDCANCEL); }
     LRESULT OnClose(UINT, WPARAM, LPARAM, BOOL&) { return CloseManager(IDCANCEL); }
 };
