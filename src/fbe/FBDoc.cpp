@@ -3172,9 +3172,18 @@ bool  Doc::Save() {
 }
 
 bool  Doc::Save(const CString& filename) {
-  if (!BeginUserSave()) return false;
+  if (!BeginUserSave()) {
+    m_last_save_error = HRESULT_FROM_WIN32(ERROR_BUSY);
+    U::ReportError(m_last_save_error);
+    return false;
+  }
   struct Guard { Doc& doc; ~Guard() { doc.EndUserSave(); } } guard{*this};
-  RecoveryBinarySnapshot before; if (!CaptureRecoveryBinaries(before)) return false;
+  RecoveryBinarySnapshot before;
+  if (!CaptureRecoveryBinaries(before) || m_serialization_unsafe) {
+    m_last_save_error = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+    U::ReportError(m_last_save_error);
+    return false;
+  }
   AU::CPersistentWaitCursor wc;
   bool changedAfterSerialization = true;
   if (SaveToFile(filename, false, NULL, NULL, true, &changedAfterSerialization)) {

@@ -25,7 +25,8 @@ namespace DocumentFileDialogs
 
 	SaveResult ShowSave(HWND owner, const SaveRequest& input)
 	{
-		if (RuntimeTests::IsScenario(L"save-as-mru-runtime"))
+		const bool nativeRecoveryProbe = RuntimeTests::IsScenario(L"normal-recovery-verify") && FileCloseSaveDialogProbe::Current().active;
+		if (RuntimeTests::IsScenario(L"save-as-mru-runtime") || (RuntimeTests::IsScenario(L"normal-recovery-verify") && !nativeRecoveryProbe))
 		{
 			SaveResult result; wchar_t testPath[MAX_PATH] = {};
 			const DWORD length = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_SAVE_PATH", testPath, _countof(testPath));
@@ -41,10 +42,13 @@ namespace DocumentFileDialogs
 		request.customize = [&input, &selectedEncoding](IFileDialogCustomize* customize) -> HRESULT { const DWORD controlId = 1001; HRESULT hr = customize->AddComboBox(controlId); if (FAILED(hr)) return hr; hr = customize->SetControlLabel(controlId, FbeLoadRuntimeStringByKey(L"fbe.save_as.encoding", L"Encoding:").GetString()); if (FAILED(hr)) return hr; int index = 0, selectedIndex = 0; CString remaining(input.encodingList); while (!remaining.IsEmpty()) { const int comma = remaining.Find(L','); const CString item = comma >= 0 ? remaining.Left(comma) : remaining; remaining = comma >= 0 ? remaining.Mid(comma + 1) : CString(); if (!item.IsEmpty()) { customize->AddControlItem(controlId, ++index, item); if (item == selectedEncoding) selectedIndex = index; } } return customize->SetSelectedControlItem(controlId, selectedIndex ? selectedIndex : 1); };
 		request.readCustomization = [&input, &selectedEncoding](IFileDialogCustomize* customize) { DWORD selected = 0; if (!customize || FAILED(customize->GetSelectedControlItem(1001, &selected))) return; int index = 0; CString remaining(input.encodingList); while (!remaining.IsEmpty()) { const int comma = remaining.Find(L','); const CString item = comma >= 0 ? remaining.Left(comma) : remaining; remaining = comma >= 0 ? remaining.Mid(comma + 1) : CString(); if (!item.IsEmpty() && ++index == static_cast<int>(selected)) { selectedEncoding = item; return; } } };
 		FileCloseSaveDialogProbe::Events probe;
-		if (RuntimeTests::IsScenario(L"file-close-runtime") && FileCloseSaveDialogProbe::Current().active) request.events = &probe;
+		if (nativeRecoveryProbe || (RuntimeTests::IsScenario(L"file-close-runtime") && FileCloseSaveDialogProbe::Current().active)) request.events = &probe;
 		const ModernFileDialog::Result dialogResult = ModernFileDialog::Show(owner, request);
-		if (dialogResult.outcome == ModernFileDialog::Outcome::Failed) StartupTrace::HResult(L"file-dialog", L"FD102", dialogResult.error, L"Save FictionBook dialog");
 		SaveResult result;
+		if (dialogResult.outcome == ModernFileDialog::Outcome::Failed) {
+			result.error = dialogResult.error;
+			StartupTrace::HResult(L"file-dialog", L"FD102", result.error, L"Save FictionBook dialog");
+		}
 		if (dialogResult.outcome == ModernFileDialog::Outcome::Accepted) { result.accepted = true; result.encoding = selectedEncoding; result.documentType = dialogResult.filterIndex == 2 ? FictionBookFileType::Fbd : dialogResult.filterIndex == 1 ? FictionBookFileType::Fb2 : ResolveFictionBookTargetType(CString(), input.currentFileName); result.path = AddFictionBookExtensionIfMissing(CString(dialogResult.paths.front().c_str()), result.documentType); }
 		return result;
 	}

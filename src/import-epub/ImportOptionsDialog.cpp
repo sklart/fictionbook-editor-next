@@ -48,6 +48,7 @@ namespace
         IDC_OPT_BLANK_AFTER_IMAGES,
         IDC_SVG_LABEL = 2100,
         IDC_SVG_MODE = 2101,
+        IDC_SECTION_MODE_LABEL = 2102,
         IDC_DEFAULTS = 2201,
         IDC_IMPORT = IDOK,
         IDC_CANCEL = IDCANCEL
@@ -80,7 +81,6 @@ namespace
         { IDC_OPT_UNIFY_NOTES, IDS_IMPORT_OPTIONS_OPT_UNIFY_NOTES, IDS_IMPORT_OPTIONS_TT_UNIFY_NOTES, &EpubImportOptions::unifyNoteNumbers },
         { IDC_OPT_BLANK_BEFORE_IMAGES, IDS_IMPORT_OPTIONS_OPT_BLANK_BEFORE, IDS_IMPORT_OPTIONS_TT_BLANK_BEFORE, &EpubImportOptions::blankBeforeImages },
         { IDC_OPT_BLANK_AFTER_IMAGES, IDS_IMPORT_OPTIONS_OPT_BLANK_AFTER, IDS_IMPORT_OPTIONS_TT_BLANK_AFTER, &EpubImportOptions::blankAfterImages },
-        { IDC_OPT_SPLIT_HEADINGS, IDS_IMPORT_OPTIONS_OPT_SPLIT_HEADINGS, IDS_IMPORT_OPTIONS_TT_SPLIT_HEADINGS, &EpubImportOptions::splitSectionsByHeadings },
         { IDC_OPT_LINKS, IDS_IMPORT_OPTIONS_OPT_LINKS, IDS_IMPORT_OPTIONS_TT_LINKS, &EpubImportOptions::preserveLinks },
         { IDC_OPT_CLEAN_TYPOGRAPHY, IDS_IMPORT_OPTIONS_OPT_CLEAN_TYPOGRAPHY, IDS_IMPORT_OPTIONS_TT_CLEAN_TYPOGRAPHY, &EpubImportOptions::cleanTypography },
         { IDC_OPT_PAGE_BREAKS, IDS_IMPORT_OPTIONS_OPT_PAGE_BREAKS, IDS_IMPORT_OPTIONS_TT_PAGE_BREAKS, &EpubImportOptions::importPageBreaks },
@@ -220,6 +220,8 @@ namespace
                 mode = SVG_IMPORT_CONVERT_PNG;
             SendMessageW(combo, CB_SETCURSEL, static_cast<WPARAM>(mode), 0);
         }
+        if (HWND hierarchy = FbePluginUi::FindControl(hwnd, IDC_OPT_SPLIT_HEADINGS))
+            SendMessageW(hierarchy, CB_SETCURSEL, static_cast<WPARAM>(options.sectionMode), 0);
     }
 
     UINT WindowDpi(HWND window)
@@ -499,6 +501,28 @@ namespace
                 int itemY = y + 20;
                 for (int i = 0; i < group.count; ++i)
                 {
+                    if (group.items[i] == IDC_OPT_SPLIT_HEADINGS) {
+                        const CStringW labelText = LoadText(IDS_IMPORT_OPTIONS_OPT_SPLIT_HEADINGS);
+                        HWND label = CreateWindowW(L"STATIC", labelText, WS_CHILD | WS_VISIBLE,
+                            checkX, itemY, 170, 20, hwnd, reinterpret_cast<HMENU>(IDC_SECTION_MODE_LABEL),
+                            _AtlBaseModule.GetModuleInstance(), nullptr);
+                        HWND combo = CreateWindowW(L"COMBOBOX", nullptr,
+                            WS_CHILD | WS_VISIBLE | CBS_DROPDOWNLIST | WS_TABSTOP,
+                            checkX + 175, itemY, checkW - 175, 140, hwnd, reinterpret_cast<HMENU>(IDC_OPT_SPLIT_HEADINGS),
+                            _AtlBaseModule.GetModuleInstance(), nullptr);
+                        if (!label || !combo) return;
+                        for (const HWND control : {label, combo}) {
+                            SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+                            AddTooltipString(control, IDS_IMPORT_OPTIONS_TT_SPLIT_HEADINGS);
+                        }
+                        for (const UINT id : {IDS_IMPORT_OPTIONS_SECTIONS_AUTO, IDS_IMPORT_OPTIONS_SECTIONS_FLAT, IDS_IMPORT_OPTIONS_SECTIONS_TOC}) {
+                            const CStringW text = LoadText(id);
+                            SendMessageW(combo, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(text.GetString()));
+                        }
+                        SendMessageW(combo, CB_SETCURSEL, static_cast<WPARAM>(m_options.sectionMode), 0);
+                        itemY += 22;
+                        continue;
+                    }
                     const CheckDef* def = FindCheckDef(group.items[i]);
                     if (!def)
                         continue;
@@ -590,8 +614,11 @@ namespace
             tips[0] += L"\n"; tips[0] += LoadText(IDS_IMPORT_OPTIONS_HINT).GetString();
             m_tabs.SetTooltips(m_tooltip, tips);
             for(int index = 0; index < static_cast<int>(_countof(kGroups)); ++index) {
-                for(int item = 0; item < kGroups[index].count; ++item)
-                    if(!m_tabs.Add(kGroups[index].items[item], index)) return false;
+                for(int item = 0; item < kGroups[index].count; ++item) {
+                    const int control = kGroups[index].items[item];
+                    if (control == IDC_OPT_SPLIT_HEADINGS && !m_tabs.Add(IDC_SECTION_MODE_LABEL, index)) return false;
+                    if (!m_tabs.Add(control, index)) return false;
+                }
                 if(kGroups[index].hasSvgMode && (!m_tabs.Add(IDC_SVG_LABEL, index) || !m_tabs.Add(IDC_SVG_MODE, index))) return false;
             }
             return true;
@@ -659,6 +686,13 @@ namespace
                 if (sel >= SVG_IMPORT_KEEP && sel <= SVG_IMPORT_SKIP)
                     m_options.svgConversionMode = static_cast<int>(sel);
             }
+            if (HWND hierarchy = FbePluginUi::FindControl(m_hwnd, IDC_OPT_SPLIT_HEADINGS)) {
+                const LRESULT selection = SendMessageW(hierarchy, CB_GETCURSEL, 0, 0);
+                if (selection >= 0 && selection <= static_cast<LRESULT>(EpubSectionMode::Navigation)) {
+                    m_options.sectionMode = static_cast<EpubSectionMode>(selection);
+                    m_options.splitSectionsByHeadings = true;
+                }
+            }
         }
 
         void Finish(bool result)
@@ -717,6 +751,13 @@ void LoadImportOptions(EpubImportOptions& options, FbePluginSettings::Revision* 
     LoadBoolValue(key, L"BlankBeforeImages", options.blankBeforeImages);
     LoadBoolValue(key, L"BlankAfterImages", options.blankAfterImages);
     LoadBoolValue(key, L"SplitSectionsByHeadings", options.splitSectionsByHeadings);
+    DWORD sectionMode = options.splitSectionsByHeadings ?
+        static_cast<DWORD>(EpubSectionMode::Automatic) : static_cast<DWORD>(EpubSectionMode::Flat);
+    DWORD savedSectionMode = 0;
+    if (key.QueryDWORDValue(L"SectionMode", savedSectionMode) == ERROR_SUCCESS &&
+        savedSectionMode <= static_cast<DWORD>(EpubSectionMode::Navigation)) sectionMode = savedSectionMode;
+    options.sectionMode = static_cast<EpubSectionMode>(sectionMode);
+    options.splitSectionsByHeadings = true;
     LoadBoolValue(key, L"PreserveLinks", options.preserveLinks);
     LoadBoolValue(key, L"CleanTypography", options.cleanTypography);
     LoadBoolValue(key, L"ImportPageBreaks", options.importPageBreaks);
@@ -763,7 +804,8 @@ HRESULT SaveImportOptions(const EpubImportOptions& options, const FbePluginSetti
     SaveBoolValue(key, L"UnifyNoteNumbers", options.unifyNoteNumbers);
     SaveBoolValue(key, L"BlankBeforeImages", options.blankBeforeImages);
     SaveBoolValue(key, L"BlankAfterImages", options.blankAfterImages);
-    SaveBoolValue(key, L"SplitSectionsByHeadings", options.splitSectionsByHeadings);
+    SaveBoolValue(key, L"SplitSectionsByHeadings", options.sectionMode != EpubSectionMode::Flat);
+    key.SetDWORDValue(L"SectionMode", static_cast<DWORD>(options.sectionMode));
     SaveBoolValue(key, L"PreserveLinks", options.preserveLinks);
     SaveBoolValue(key, L"CleanTypography", options.cleanTypography);
     SaveBoolValue(key, L"ImportPageBreaks", options.importPageBreaks);

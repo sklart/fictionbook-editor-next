@@ -11,6 +11,8 @@ enum EpubSvgConversionMode
     SVG_IMPORT_SKIP = 3
 };
 
+enum class EpubSectionMode { Automatic, Flat, Navigation };
+
 struct EpubImportOptions
 {
     bool importCover;
@@ -31,6 +33,7 @@ struct EpubImportOptions
     bool blankBeforeImages;
     bool blankAfterImages;
     bool splitSectionsByHeadings;
+    EpubSectionMode sectionMode = EpubSectionMode::Automatic;
     bool preserveLinks;
     bool cleanTypography;
     bool importPageBreaks;

@@ -359,7 +359,7 @@ public:
 
   // loading/saving support
   CString GetOpenFileName();
-  CString GetSaveFileName(CString& encoding);
+  CString GetSaveFileName(CString& encoding, HRESULT& error);
   bool	  SaveToFile(const CString& filename);
   bool	  DiscardChanges(HRESULT* reason = nullptr);
 
