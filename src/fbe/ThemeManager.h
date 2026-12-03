@@ -74,6 +74,7 @@ namespace ThemeManager
 		bool present[THEME_COLOR_COUNT] = {};
 		COLORREF colors[THEME_COLOR_COUNT] = {};
 	};
+	const wchar_t* CustomPaletteRoleId(ThemeColorRole role);
 	bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::wstring& error);
 	std::wstring SerializeCustomPalette(const CustomPalette& palette);
 	bool LoadCustomPaletteFromFile(const CString& path, CustomPalette& palette, std::wstring& error);

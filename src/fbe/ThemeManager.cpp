@@ -1378,6 +1378,11 @@ std::wstring EscapePaletteString(const std::wstring& text)
 }
 }
 
+const wchar_t* CustomPaletteRoleId(ThemeColorRole role)
+{
+	return role >= 0 && role < THEME_COLOR_COUNT ? kCustomRoleNames[role] : L"";
+}
+
 bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::wstring& error)
 {
 	error.clear();
