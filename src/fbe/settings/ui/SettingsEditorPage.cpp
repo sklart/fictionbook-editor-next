@@ -390,6 +390,24 @@ void CSettingsEditorPage::StageBodyColors(EditorBackgroundColors colors)
 	UpdateBackgroundPreview();
 }
 
+void CSettingsEditorPage::StageBodyFontFamily(const CString& family)
+{
+	const int row = m_fonts.FindStringExact(-1, family);
+	if(row == CB_ERR) EditorFontFamilies::Fill(m_fonts, family);
+	else m_fonts.SetCurSel(row);
+	UpdateBackgroundPreview();
+}
+
+void CSettingsEditorPage::StageBodyFontSize(int size)
+{
+	CString value;
+	value.Format(L"%d", size);
+	m_fontSize.SetCurSel(m_fontSize.FindStringExact(-1, value));
+	m_fontSize.SetWindowText(value);
+	m_previewFontSize = size;
+	UpdateBackgroundPreview();
+}
+
 EditorBackgroundColors CSettingsEditorPage::ResolvePreviewColors(EditorBackgroundColors colors) const
 {
 	CString kind;

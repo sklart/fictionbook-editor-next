@@ -51,6 +51,7 @@ try {
         if($scenario -eq 'custom-palette-manage' -and ($text -notmatch '(?m)^document-preserved=1\r?$' -or $text -notmatch '(?m)^hex-persisted=1\r?$' -or (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash -ne $fixtureHash)) { throw 'Palette management failed to persist HEX or changed the test document.' }
         if($scenario -eq 'custom-palette-manage') {
             if($text -notmatch '(?m)^complex-theme-import=1\r?$') { throw "Complex theme preview and profile import failed: $text" }
+            if($text -notmatch '(?m)^complex-theme-apply=1\r?$') { throw "Complex theme component application failed: $text" }
             if($text -notmatch '(?m)^copy-e2e=1\r?$') { throw "Palette creation and two-colour persistence failed: $text" }
             if($text -notmatch '(?m)\btoolbar-compare=15\r?$') { throw "Preview and command toolbar image comparison failed: $text" }
             if($text -notmatch '(?m)^dpi-failure=0\r?$') { throw "Palette manager DPI simulation failed: $text" }

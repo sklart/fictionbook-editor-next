@@ -916,6 +916,10 @@ void CMainFrame::RunPortableStateTestScenario()
             source.dark->body.emplace().background = RGB(0x26,0x2C,0x34);
             source.light->xml.emplace().colors[XML_SRC_STYLE_XML_TAG_NAME] = RGB(0x5C,0x32,0x80);
             source.dark->xml.emplace().colors[XML_SRC_STYLE_XML_TAG_NAME] = RGB(0xCA,0xB7,0xFF);
+            source.light->descriptionLayout = ComplexThemes::DescriptionLayout::Classic;
+            source.light->fonts.emplace().bodyFamily = L"Arial";
+            source.light->fonts->bodySize = 21;
+            source.light->fonts->xmlFamily = L"Consolas";
             std::wstring detail;
             complexImportPassed = ComplexThemes::Export(complexInput, source, false, detail) && complexImportPassed;
         }
@@ -940,7 +944,62 @@ void CMainFrame::RunPortableStateTestScenario()
             page.DestroyWindow();
         }
         complexImportPassed = ::DeleteFileW(complexInput) && complexImportPassed;
-        passed = complexImportPassed && passed;
+        bool complexApplyPassed = complexImportPassed;
+        if(complexImportPassed) {
+            const auto originalInterface = _Settings.GetInterfacePalette();
+            const auto originalBody = _Settings.GetColorBG();
+            const auto originalXml = _Settings.GetXmlSrcThemeId();
+            const auto originalDescription = _Settings.GetDescriptionLayout();
+            const auto originalSize = _Settings.GetFontSize();
+            for(const int mode : {9, 10}) {
+                CSettingsGeneralPage page;
+                CSettingsEditorPage editor;
+                CSettingsSourcePage sourcePage;
+                const bool created = page.Create(m_hWnd) && editor.Create(m_hWnd) && sourcePage.Create(m_hWnd);
+                complexApplyPassed = created && complexApplyPassed;
+                if(created) {
+                    page.BindEditorPage(editor);
+                    page.BindSourcePage(sourcePage);
+                    HWND palette = page.GetDlgItem(IDC_INTERFACE_PALETTE);
+                    const LRESULT count = ::SendMessageW(palette, CB_GETCOUNT, 0, 0);
+                    const LRESULT layout = ::SendDlgItemMessageW(page, IDC_DESCRIPTION_LAYOUT, CB_GETCURSEL, 0, 0);
+                    const auto xmlBefore = sourcePage.SelectedPreviewConfiguration(sourcePage.SelectedColorOverrides());
+                    ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mode)));
+                    BOOL handled = FALSE;
+                    page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                    const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                    ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                    const auto xml = sourcePage.SelectedPreviewConfiguration(sourcePage.SelectedColorOverrides());
+                    const bool liveUnchanged = originalInterface == _Settings.GetInterfacePalette() && originalBody == _Settings.GetColorBG() &&
+                        originalXml == _Settings.GetXmlSrcThemeId() && originalDescription == _Settings.GetDescriptionLayout() &&
+                        originalSize == _Settings.GetFontSize();
+                    complexApplyPassed = staged && liveUnchanged && editor.BodyColorSettings().background == RGB(0xFA,0xF5,0xE8) &&
+                        complexApplyPassed;
+                    if(mode == 9) {
+                        complexApplyPassed = ::SendMessageW(palette, CB_GETCOUNT, 0, 0) == count &&
+                            ::SendDlgItemMessageW(page, IDC_DESCRIPTION_LAYOUT, CB_GETCURSEL, 0, 0) == layout &&
+                            editor.CurrentPreviewFontSize() == static_cast<int>(originalSize) &&
+                            xml.fontName == xmlBefore.fontName &&
+                            xml.colors[SourceEditorColorXmlTagName] == xmlBefore.colors[SourceEditorColorXmlTagName] && complexApplyPassed;
+                        page.CancelChanges();
+                    } else {
+                        complexApplyPassed = ::SendMessageW(palette, CB_GETCOUNT, 0, 0) == count + 1 &&
+                            ::SendDlgItemMessageW(page, IDC_DESCRIPTION_LAYOUT, CB_GETCURSEL, 0, 0) == 1 &&
+                            editor.CurrentPreviewFontSize() == 21 && xml.fontSize == 21 && xml.fontName == L"Consolas" &&
+                            xml.colors[SourceEditorColorXmlTagName] == RGB(0x5C,0x32,0x80) && complexApplyPassed;
+                        SettingsFileTransaction files;
+                        CString detail;
+                        const bool committed = page.PrepareCommit(files, detail) && sourcePage.PrepareCommit(files, detail) && files.Commit();
+                        complexApplyPassed = committed && ThemeManager::ListCustomPalettesInProfile().size() == 2 && complexApplyPassed;
+                    }
+                }
+                if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
+                if(editor.m_hWnd) editor.DestroyWindow();
+                if(page.m_hWnd) page.DestroyWindow();
+            }
+            XmlSourceThemes::ReloadThemes();
+        }
+        passed = complexImportPassed && complexApplyPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -951,6 +1010,7 @@ void CMainFrame::RunPortableStateTestScenario()
         CStringA copyDetail; copyDetail.Format("copy-steps=%u dialog-steps=%u font-detail=%u resize-audit=%u toolbar-compare=%u\n", copySteps, copyDialogSteps, copyFontDetail, resizeAudit, toolbarCompare); report += copyDetail;
         CStringA interaction; interaction.Format("interaction-audit=%Iu:%Iu\n", builtinAudit, customAudit); report += interaction;
         report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
+        report += complexApplyPassed ? "complex-theme-apply=1\n" : "complex-theme-apply=0\n";
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }

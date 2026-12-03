@@ -946,6 +946,29 @@ void CSettingsSourcePage::StageColorOverrides(const ColorOverrides& colors)
 	InvalidateSourcePreview();
 }
 
+void CSettingsSourcePage::StageFontFamily(const CString& family)
+{
+	const int row = m_srcfonts.FindStringExact(-1, family);
+	if(row == CB_ERR) EditorFontFamilies::Fill(m_srcfonts, family);
+	else m_srcfonts.SetCurSel(row);
+	InvalidateSourcePreview();
+}
+
+bool CSettingsSourcePage::StageThemeColors(const CString& name, const DWORD* colors,
+	const CString& author, const CString& description, CString& error)
+{
+	CString id;
+	XmlSourceThemeMetadata metadata = {};
+	metadata.isDark = IsDarkThemeBackground(colors[XML_SRC_STYLE_EDITOR_BACKGROUND]);
+	metadata.author = author;
+	metadata.description = description;
+	if(!XmlSourceThemes::SaveThemeAsUser(name, colors, id, error, &metadata)) return false;
+	ReloadSourceThemes(id);
+	BOOL handled = FALSE;
+	OnSourcePaletteChanged(0, 0, NULL, handled);
+	return true;
+}
+
 SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const ColorOverrides& colors) const
 {
 	SourceEditorConfig config;

@@ -136,6 +136,9 @@ END_MSG_MAP()
 	using ColorOverrides = std::array<DWORD, XML_SRC_COLOR_GROUP_COUNT>;
 	ColorOverrides SelectedColorOverrides() const;
 	void StageColorOverrides(const ColorOverrides& colors);
+	void StageFontFamily(const CString& family);
+	bool StageThemeColors(const CString& name, const DWORD* colors, const CString& author,
+		const CString& description, CString& error);
 	SourceEditorConfig SelectedPreviewConfiguration() const { return SelectedPreviewConfiguration(SelectedColorOverrides()); }
 	SourceEditorConfig SelectedPreviewConfiguration(const ColorOverrides& colors) const;
 	CaretPreferences SelectedCaretPreferences() const;

@@ -6,6 +6,7 @@
 #include "ThemeDesignerBodySample.h"
 #include "SettingsSourcePage.h"
 #include "SettingsEditorPage.h"
+#include "../SettingsDefaults.h"
 #include "../../FindResultColors.h"
 #include "../../XmlSourceThemes.h"
 #include "AppearancePreviewLayout.h"
@@ -291,6 +292,66 @@ public:
         return 0;
     }
     LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { EndDialog(IDCANCEL); return 0; }
+};
+
+class CComplexThemeComponentsDialog : public CDialogImpl<CComplexThemeComponentsDialog>
+{
+    static constexpr int kChoices[] = {
+        IDC_COMPLEX_INTERFACE, IDC_COMPLEX_BODY, IDC_COMPLEX_DESCRIPTION, IDC_COMPLEX_XML, IDC_COMPLEX_FONTS
+    };
+    unsigned m_available;
+
+public:
+    enum { IDD = IDD_SETTINGS_COMPLEX_COMPONENTS };
+    enum Component : unsigned { Interface = 1U, Body = 2U, Description = 4U, Xml = 8U, Fonts = 16U };
+    unsigned selected = 0;
+
+    explicit CComplexThemeComponentsDialog(unsigned available) : m_available(available) {}
+
+    BEGIN_MSG_MAP(CComplexThemeComponentsDialog)
+        MESSAGE_HANDLER(WM_INITDIALOG, OnInit)
+        COMMAND_RANGE_HANDLER(IDC_COMPLEX_INTERFACE, IDC_COMPLEX_FONTS, OnSelection)
+        COMMAND_ID_HANDLER(IDOK, OnClose)
+        COMMAND_ID_HANDLER(IDCANCEL, OnClose)
+    END_MSG_MAP()
+
+    LRESULT OnInit(UINT, WPARAM, LPARAM, BOOL&)
+    {
+        CenterWindow(GetParent());
+        SetWindowText(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_components", L"Apply theme components"));
+        SetText(m_hWnd, IDC_COMPLEX_INTERFACE, L"fbe.dialog.idd_options.interface", L"Interface");
+        SetText(m_hWnd, IDC_COMPLEX_BODY, L"fbe.settings.palette.body_group", L"Book body");
+        SetText(m_hWnd, IDC_COMPLEX_DESCRIPTION, L"fbe.settings.palette.description_group", L"Book description");
+        SetText(m_hWnd, IDC_COMPLEX_XML, L"fbe.settings.palette.xml_group", L"XML source");
+        SetText(m_hWnd, IDC_COMPLEX_FONTS, L"fbe.settings.palette.complex_fonts", L"Fonts");
+        SetText(m_hWnd, IDOK, L"fbe.settings.palette.chooser_apply", L"Apply");
+        SetText(m_hWnd, IDCANCEL, L"fbe.dialog.idd_tools_settings.cancel", L"Cancel");
+        for(unsigned i = 0; i < _countof(kChoices); ++i) {
+            const bool available = (m_available & (1U << i)) != 0;
+            CheckDlgButton(kChoices[i], available ? BST_CHECKED : BST_UNCHECKED);
+            GetDlgItem(kChoices[i]).EnableWindow(available);
+        }
+        BOOL handled = FALSE;
+        OnSelection(0, 0, nullptr, handled);
+        ThemeManager::ApplyToWindow(m_hWnd);
+        return TRUE;
+    }
+
+    LRESULT OnSelection(WORD, WORD, HWND, BOOL&)
+    {
+        selected = 0;
+        for(unsigned i = 0; i < _countof(kChoices); ++i)
+            if(IsDlgButtonChecked(kChoices[i]) == BST_CHECKED) selected |= 1U << i;
+        selected &= m_available;
+        GetDlgItem(IDOK).EnableWindow(selected != 0);
+        return 0;
+    }
+
+    LRESULT OnClose(WORD, WORD id, HWND, BOOL&)
+    {
+        if(id == IDCANCEL || selected) EndDialog(id);
+        return 0;
+    }
 };
 
 class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
@@ -579,6 +640,30 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             windowsDark = ThemeManager::PreviewColors(INTERFACE_THEME_AUTOMATIC, INTERFACE_PALETTE_CLASSIC, nullptr, colors);
         }
         return ComplexThemes::SelectVariant(*theme, m_complexAppearance, windowsDark);
+    }
+
+    bool CurrentComplexVariantIsDark() const
+    {
+        const auto* theme = CurrentComplexTheme();
+        return theme && theme->dark && CurrentComplexVariant() == &*theme->dark;
+    }
+
+    unsigned AvailableComplexComponents() const
+    {
+        using Components = CComplexThemeComponentsDialog;
+        const auto* variant = CurrentComplexVariant();
+        if(!variant) return 0;
+        auto* editor = m_page.m_editorPage;
+        auto* source = m_page.m_sourcePage;
+        unsigned available = 0;
+        if(variant->interfaceColors && (m_page.m_darkThemeSupported || !CurrentComplexVariantIsDark()))
+            available |= Components::Interface;
+        if(variant->body && editor) available |= Components::Body;
+        if(variant->descriptionLayout) available |= Components::Description;
+        if(variant->xml && source) available |= Components::Xml;
+        if(variant->fonts && ((editor && (variant->fonts->bodyFamily || variant->fonts->bodySize)) ||
+            (source && variant->fonts->xmlFamily))) available |= Components::Fonts;
+        return available;
     }
 
     const ThemeManager::CustomPalette* CurrentCustomPalette() const
@@ -2600,7 +2685,10 @@ public:
         m_tooltips.UpdateText(GetDlgItem(IDC_PALETTE_CURRENT), current);
         GetDlgItem(IDC_PALETTE_EXPORT).EnableWindow(editable || complex);
         for(int id : {IDC_PALETTE_RENAME, IDC_PALETTE_DELETE}) GetDlgItem(id).EnableWindow(editable);
-        GetDlgItem(IDC_INTERFACE_PALETTE_COPY).EnableWindow(!complex);
+        if(complex)
+            SetText(m_hWnd, IDC_INTERFACE_PALETTE_COPY, L"fbe.settings.palette.complex_apply", L"Apply…");
+        else SetText(m_hWnd, IDC_INTERFACE_PALETTE_COPY, L"fbe.settings.palette.create_own", L"Create your own theme");
+        GetDlgItem(IDC_INTERFACE_PALETTE_COPY).EnableWindow(!complex || AvailableComplexComponents() != 0);
         RefreshColorInfo();
         if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
         RefreshRoleTree();
@@ -2826,6 +2914,16 @@ public:
         }
         if((id == IDC_INTERFACE_PALETTE_COPY || id == IDC_PALETTE_EXPORT || id == IDC_PALETTE_IMPORT) &&
             !FlushThemeDetails()) return 0;
+        if(id == IDC_INTERFACE_PALETTE_COPY && CurrentComplexTheme()) {
+            CComplexThemeComponentsDialog chooser(AvailableComplexComponents());
+            if(chooser.DoModal(m_hWnd) != IDOK) return 0;
+            CString error;
+            if(ApplyComplexComponents(chooser.selected, error)) return CloseManager(IDOK);
+            CString message = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_apply_failed", L"Could not apply the theme components.");
+            if(!error.IsEmpty()) message += CString(L"\n\n") + error;
+            MessageBox(message, FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
+            return 0;
+        }
         const int selected = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel();
         if((IsBodyRole(selected) || IsXmlRole(selected)) && (id == IDC_PALETTE_CHOOSE_COLOR || id == IDC_PALETTE_RESET_COLOR)) {
             if(id == IDC_PALETTE_RESET_COLOR) StageSelectedColor(selected, CLR_DEFAULT);
@@ -3346,6 +3444,18 @@ public:
         KillTimer(id);
         const ULONG_PTR mode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
         const bool editable = ::IsWindowEnabled(GetDlgItem(IDC_PALETTE_CHOOSE_COLOR)) != FALSE;
+        if(mode == 9 || mode == 10) {
+            SelectTheme(m_page.m_interfacePalette.GetCount());
+            m_complexAppearance = ComplexThemes::Appearance::Light;
+            UpdateXmlColors();
+            using Components = CComplexThemeComponentsDialog;
+            const unsigned all = Components::Interface | Components::Body | Components::Description | Components::Xml | Components::Fonts;
+            CString error;
+            const bool valid = AvailableComplexComponents() == all && ::IsWindowEnabled(m_copy) &&
+                ApplyComplexComponents(mode == 9 ? Components::Body : all, error);
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            return CloseManager(valid ? IDOK : IDCANCEL);
+        }
         if(mode == 7 || mode == 8) {
             const CString path = U::GetSettingsDir() + L"complex-import.fbestyle";
             const size_t count = m_page.m_complexThemes.size();
@@ -3863,12 +3973,89 @@ public:
         EndDialog(result);
         return 0;
     }
+    void StageEditorDrafts(bool applyXmlDraft)
+    {
+        if(m_page.m_editorPage && (m_bodyDraft.foreground != m_bodyStart.foreground || m_bodyDraft.background != m_bodyStart.background))
+            m_page.m_editorPage->StageBodyColors(m_bodyDraft);
+        if(applyXmlDraft && m_page.m_sourcePage && m_xmlDraft != m_xmlStart)
+            m_page.m_sourcePage->StageColorOverrides(m_xmlDraft);
+    }
+
+    bool ApplyComplexComponents(unsigned components, CString& error)
+    {
+        using Components = CComplexThemeComponentsDialog;
+        const auto* theme = CurrentComplexTheme();
+        const auto* variant = CurrentComplexVariant();
+        if(!theme || !variant || !components || (components & ~AvailableComplexComponents())) return false;
+
+        ThemeManager::CustomPalette palette;
+        int interfaceRow = CB_ERR;
+        if(components & Components::Interface) {
+            GUID guid = {};
+            wchar_t id[40] = {};
+            if(FAILED(::CoCreateGuid(&guid)) || !::StringFromGUID2(guid, id, _countof(id))) return false;
+            CString suffix(id);
+            suffix.Trim(L"{}");
+            suffix.MakeLower();
+            palette.id = L"complex-" + std::wstring(suffix.GetString());
+            palette.name = theme->name;
+            palette.author = theme->author;
+            palette.description = theme->description;
+            palette.base = CurrentComplexVariantIsDark() ?
+                ThemeManager::CustomPaletteBase::Dark : ThemeManager::CustomPaletteBase::Light;
+            for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
+                const auto color = (*variant->interfaceColors)[role];
+                palette.present[role] = color.has_value();
+                palette.colors[role] = color.value_or(0);
+            }
+            ThemeManager::CustomPalette validated;
+            std::wstring detail;
+            if(!ThemeManager::ParseCustomPalette(ThemeManager::SerializeCustomPalette(palette), validated, detail)) {
+                error = detail.c_str();
+                return false;
+            }
+            interfaceRow = m_page.m_interfacePalette.AddString(palette.name.c_str());
+            if(interfaceRow < 0) return false;
+        }
+
+        auto* source = m_page.m_sourcePage;
+        if((components & Components::Xml) && !source->StageThemeColors(theme->name.c_str(), m_xmlConfig.colors,
+            theme->author.c_str(), theme->description.c_str(), error)) {
+            if(interfaceRow >= 0) m_page.m_interfacePalette.DeleteString(interfaceRow);
+            return false;
+        }
+        if(interfaceRow >= 0) {
+            m_page.m_customPalettes.push_back(palette);
+            m_page.m_pendingPalettes.push_back(palette);
+            m_page.m_newPaletteIds.push_back(palette.id);
+            m_page.m_interfacePalette.SetCurSel(interfaceRow);
+            BOOL handled = FALSE;
+            m_page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, m_page.m_interfacePalette, handled);
+        }
+        if(components & Components::Body) {
+            m_bodyDraft.foreground = variant->body->text.value_or(m_bodyDraft.foreground);
+            m_bodyDraft.background = variant->body->background.value_or(m_bodyDraft.background);
+        }
+        if(components & Components::Description)
+            m_page.m_descriptionLayout.SetCurSel(*variant->descriptionLayout == ComplexThemes::DescriptionLayout::Classic ? 1 : 0);
+        if(components & Components::Fonts) {
+            const auto& fonts = *variant->fonts;
+            auto* editor = m_page.m_editorPage;
+            if(editor && fonts.bodyFamily)
+                editor->StageBodyFontFamily(fonts.bodyFamily->empty() ? DEFAULT_FONT : fonts.bodyFamily->c_str());
+            if(editor && fonts.bodySize) editor->StageBodyFontSize(*fonts.bodySize);
+            if(source && fonts.xmlFamily)
+                source->StageFontFamily(fonts.xmlFamily->empty() ? DEFAULT_SRCFONT : fonts.xmlFamily->c_str());
+            if(source && editor && fonts.bodySize) source->SetPreviewFontSize(*fonts.bodySize);
+        }
+        StageEditorDrafts(!(components & Components::Xml));
+        return true;
+    }
+
     LRESULT OnOk(WORD, WORD, HWND, BOOL&)
     {
         if(!FlushThemeDetails()) return 0;
-        if(m_page.m_editorPage && (m_bodyDraft.foreground != m_bodyStart.foreground || m_bodyDraft.background != m_bodyStart.background))
-            m_page.m_editorPage->StageBodyColors(m_bodyDraft);
-        if(m_page.m_sourcePage && m_xmlDraft != m_xmlStart) m_page.m_sourcePage->StageColorOverrides(m_xmlDraft);
+        StageEditorDrafts(true);
         return CloseManager(IDOK);
     }
     LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { return CloseManager(IDCANCEL); }
