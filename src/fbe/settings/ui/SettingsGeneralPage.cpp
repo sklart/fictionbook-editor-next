@@ -536,6 +536,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     CString m_previewTipText;
     HWND m_hex = NULL;
     HWND m_colorInfo = NULL;
+    HWND m_variantColors = NULL;
     HWND m_previewMode = NULL;
     HWND m_descriptionLayoutLabel = NULL;
     CComboBox m_descriptionLayoutChoice;
@@ -1048,14 +1049,12 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         return mode == AllColours && m_rolesBesidePreview ? MainWindow : mode;
     }
 
-    bool PreviewColors(COLORREF* colors, bool complexBase = false) const
+    bool PreviewInterfaceVariant(COLORREF* colors, const ComplexThemes::Variant* variant, bool dark, bool baseOnly = false) const
     {
-        if(const auto* variant = CurrentComplexVariant(); variant && variant->interfaceColors) {
-            const auto* theme = CurrentComplexTheme();
-            const bool dark = theme->dark && variant == &*theme->dark;
+        if(variant && variant->interfaceColors) {
             ThemeManager::CustomPalette palette;
             palette.base = dark ? ThemeManager::CustomPaletteBase::Dark : ThemeManager::CustomPaletteBase::Light;
-            if(!complexBase) ComplexThemes::CopyInterfaceColors(*variant->interfaceColors, palette);
+            if(!baseOnly) ComplexThemes::CopyInterfaceColors(*variant->interfaceColors, palette);
             return ThemeManager::PreviewColors(dark ? INTERFACE_THEME_DARK : INTERFACE_THEME_LIGHT,
                 INTERFACE_PALETTE_CLASSIC, &palette, colors);
         }
@@ -1063,6 +1062,11 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         const auto* custom = CurrentCustomPalette();
         return ThemeManager::PreviewColors(static_cast<InterfaceTheme>(m_page.m_acceptedThemeIndex),
             custom ? INTERFACE_PALETTE_CLASSIC : CSettingsGeneralPage::PaletteForRow(index), custom, colors);
+    }
+
+    bool PreviewColors(COLORREF* colors, bool complexBase = false) const
+    {
+        return PreviewInterfaceVariant(colors, CurrentComplexVariant(), CurrentComplexVariantIsDark(), complexBase);
     }
 
     std::vector<PreviewPart> CurrentPreviewParts() const
@@ -1394,16 +1398,17 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             _Settings.GetEditorBackgroundKind(), _Settings.GetEditorBackgroundId(), ThemeManager::IsHighContrast());
     }
 
-    EditorBackgroundColors BodyPreviewOverrides() const
+    EditorBackgroundColors BodyVariantOverrides(const ComplexThemes::Variant* variant) const
     {
         auto colors = m_bodyDraft;
-        if(const auto* variant = CurrentComplexVariant(); variant && variant->body) {
+        if(variant && variant->body) {
             colors.foreground = variant->body->text.value_or(colors.foreground);
             colors.background = variant->body->background.value_or(colors.background);
         }
         return colors;
     }
 
+    EditorBackgroundColors BodyPreviewOverrides() const { return BodyVariantOverrides(CurrentComplexVariant()); }
     EditorBackgroundColors BodySampleColors() const { return ResolveBodyDraft(BodyPreviewOverrides()); }
 
     void SetBodyColor(int role, COLORREF color)
@@ -1927,6 +1932,7 @@ public:
                 m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetModuleInstance(), NULL);
         };
         m_inspectorTabs = makeThemeControl(WC_TABCONTROLW, L"", TCS_TABS, kInspectorTabsId);
+        ::SetPropW(m_inspectorTabs, L"FBE.ThemeDesignerTabs", reinterpret_cast<HANDLE>(1));
         auto addInspectorTab = [&](int index, CString caption) {
             TCITEMW item = {};
             item.mask = TCIF_TEXT;
@@ -1986,6 +1992,7 @@ public:
             0, 0, 1, 200, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewModeId)), _Module.GetModuleInstance(), NULL);
         m_previewTabs = ::CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewTabsId)), _Module.GetModuleInstance(), NULL);
+        ::SetPropW(m_previewTabs, L"FBE.ThemeDesignerTabs", reinterpret_cast<HANDLE>(1));
         m_descriptionLayoutLabel = ::CreateWindowExW(0, L"STATIC",
             FbeLoadRuntimeStringByKey(L"fbe.settings.appearance.description_group", L"Description layout"), WS_CHILD | SS_NOPREFIX | SS_CENTERIMAGE,
             0, 0, 1, 1, m_hWnd, nullptr, _Module.GetModuleInstance(), nullptr);
@@ -2027,6 +2034,8 @@ public:
         m_colorInfo = ::CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT,
             0, 0, 1, 1, m_hWnd, NULL, _Module.GetModuleInstance(), NULL);
         if(m_colorInfo) ::SetWindowSubclass(m_colorInfo, ColorInfoProc, 1, reinterpret_cast<DWORD_PTR>(this));
+        m_variantColors = ::CreateWindowExW(0, L"STATIC", L"", WS_CHILD | SS_LEFT | SS_ENDELLIPSIS | SS_NOPREFIX,
+            0, 0, 1, 1, m_hWnd, nullptr, _Module.GetModuleInstance(), nullptr);
         m_recentLabel = ::CreateWindowExW(0, L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.recent", L"Recent:"), WS_CHILD | WS_VISIBLE | SS_LEFT,
             0, 0, 1, 1, m_hWnd, NULL, _Module.GetModuleInstance(), NULL);
         m_recent = ::CreateWindowExW(0, WC_COMBOBOXW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
@@ -2050,6 +2059,7 @@ public:
         if(m_hex) { ::SendMessageW(m_hex, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE); ::SendMessageW(m_hex, EM_SETLIMITTEXT, 7, 0); }
         if(m_colorInfo) ::SendMessageW(m_colorInfo, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_roleDescription) ::SendMessageW(m_roleDescription, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+        if(m_variantColors) ::SendMessageW(m_variantColors, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_previewMode) ::SendMessageW(m_previewMode, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_previewTabs) ::SendMessageW(m_previewTabs, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_roleTree) { ::SendMessageW(m_roleTree, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE); ::SendMessageW(m_roleTree, TVM_SETITEMHEIGHT, UiMetrics::ScaleForDpi(kRoleRowHeight, UiMetrics::DpiForWindow(m_hWnd)), 0); }
@@ -2096,6 +2106,7 @@ public:
         m_tooltips.AddDisabledControlArea(m_hex, L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
         m_tooltips.Add(m_recent, L"fbe.settings.tooltip.palette.recent", L"Choose a recently used colour.");
         m_tooltips.Add(m_roleDescription, L"fbe.settings.tooltip.palette.preview", L"Choose an interface colour by clicking the preview.");
+        m_tooltips.Add(m_variantColors, L"fbe.settings.palette.current_color", L"Current");
         m_tooltips.Add(GetDlgItem(IDC_PALETTE_CURRENT), L"fbe.settings.tooltip.general.interface_palette", L"Selected colour scheme.");
         for(int id : {IDC_PALETTE_ROLE, IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR}) {
             m_tooltips.Add(GetDlgItem(id), L"fbe.settings.tooltip.general.palette_color", L"Edit a colour in a custom palette.");
@@ -2403,7 +2414,8 @@ public:
         m_rolesBesidePreview = threeColumns;
         const int detailsHeight = 4 * lineHeight + 3 * gap;
         const int minimumRoles = UiMetrics::ScaleForDpi(90, dpi);
-        const int inspectorTail = 9 * (lineHeight + gap) + 4 * fontHeight + 4 * margin;
+        const int variantRowHeight = HasBothVariants() ? lineHeight + gap : 0;
+        const int inspectorTail = 9 * (lineHeight + gap) + 4 * fontHeight + 4 * margin + variantRowHeight;
         const bool inlineDetails = threeColumns && detailsLabelWidth + UiMetrics::ScaleForDpi(100, dpi) < inspectorWidth &&
             client.bottom >= y + detailsHeight + minimumRoles + inspectorTail;
         for(int i = 0; i < _countof(PaletteDetails::fields); ++i) {
@@ -2432,7 +2444,7 @@ public:
             if(threeColumns) {
                 const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
                     max(minimumRoles, static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi) -
-                        (inlineDetails ? detailsHeight : 0)));
+                        (inlineDetails ? detailsHeight : 0) - variantRowHeight));
                 PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap);
                 y += rolePanelHeight + gap;
             } else {
@@ -2443,6 +2455,10 @@ public:
             ::SetWindowPos(m_roleDescription, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
             ::SetWindowPos(m_hex, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
             ::SetWindowPos(m_colorInfo, NULL, inspectorLeft, y, inspectorWidth, 2 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += 2 * lineHeight + gap;
+            if(variantRowHeight) {
+                ::SetWindowPos(m_variantColors, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+                y += variantRowHeight;
+            }
             ::SetWindowPos(m_recentLabel, NULL, inspectorLeft, y, inspectorWidth / 2, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
             ::SetWindowPos(m_recent, NULL, inspectorLeft + inspectorWidth / 2, y, inspectorWidth - inspectorWidth / 2, 7 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
             place(IDC_PALETTE_CHOOSE_COLOR, inspectorLeft, y, (inspectorWidth - gap) / 2, lineHeight);
@@ -2562,6 +2578,20 @@ public:
             SWP_NOZORDER | SWP_NOACTIVATE);
     }
 
+    static CString XmlBaseId(const ComplexThemes::Variant& variant)
+    {
+        if(!variant.xml || !variant.xml->baseId) return {};
+        const CString id(variant.xml->baseId->c_str());
+        return id == XmlSourceThemes::NormalizeThemeId(id) ? id : CString();
+    }
+
+    static COLORREF XmlBaseColor(const CString& id, XmlSrcStyleToken token)
+    {
+        DWORD color = 0;
+        if(XmlSourceThemes::GetThemeColor(id, token, color)) return color;
+        return CSettings::GetXmlSrcThemeColor(XML_SRC_COLOR_PALETTE_SYSTEM, token);
+    }
+
     void UpdateXmlColors()
     {
         if(m_page.m_sourcePage) {
@@ -2571,17 +2601,10 @@ public:
             m_xmlBase = m_page.m_sourcePage->SelectedPreviewConfiguration(inherited);
         } else m_xmlConfig = m_xmlBase = _Settings.XmlEditorConfig();
         if(const auto* variant = CurrentComplexVariant()) {
-            if(variant->xml && variant->xml->baseId) {
-                const CString id(variant->xml->baseId->c_str());
-                const auto normalized = XmlSourceThemes::NormalizeThemeId(id);
-                if(id == normalized) {
-                    for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token) {
-                        DWORD color = 0;
-                        if(!XmlSourceThemes::GetThemeColor(id, static_cast<XmlSrcStyleToken>(token), color))
-                            color = CSettings::GetXmlSrcThemeColor(XML_SRC_COLOR_PALETTE_SYSTEM, static_cast<XmlSrcStyleToken>(token));
-                        m_xmlConfig.colors[token] = m_xmlBase.colors[token] = color;
-                    }
-                }
+            const CString id = XmlBaseId(*variant);
+            if(!id.IsEmpty()) {
+                for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
+                    m_xmlConfig.colors[token] = m_xmlBase.colors[token] = XmlBaseColor(id, static_cast<XmlSrcStyleToken>(token));
             }
             if(variant->xml) {
                 for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
@@ -2679,6 +2702,7 @@ public:
         for(HWND control : {GetDlgItem(IDC_PALETTE_ROLE).m_hWnd, m_roleDescription, m_hex, m_colorInfo, m_recentLabel, m_recent, GetDlgItem(IDC_PALETTE_CHOOSE_COLOR).m_hWnd,
             GetDlgItem(IDC_PALETTE_RESET_COLOR).m_hWnd, GetDlgItem(IDC_PALETTE_CONTRAST).m_hWnd})
             ::ShowWindow(control, show);
+        ::ShowWindow(m_variantColors, ColoursPageVisible() && HasBothVariants() ? SW_SHOWNA : SW_HIDE);
         UpdateRolePanelVisibility();
     }
 
@@ -3335,6 +3359,44 @@ public:
         if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
         RefreshRoleTree();
     }
+    bool HasBothVariants() const
+    {
+        const auto* theme = CurrentComplexTheme();
+        return theme && theme->light && theme->dark;
+    }
+
+    COLORREF ResolvedVariantColor(const ComplexThemes::Variant& variant, bool dark, int role) const
+    {
+        if(IsBodyRole(role)) return BodyRoleColor(ResolveBodyDraft(BodyVariantOverrides(&variant)), role);
+        if(IsXmlRole(role)) {
+            const auto token = XmlRepresentative(role);
+            if(ThemeManager::IsHighContrast()) return XmlRoleColor(m_xmlConfig, role);
+            if(variant.xml && variant.xml->colors[token]) return *variant.xml->colors[token];
+            const CString id = XmlBaseId(variant);
+            if(!id.IsEmpty()) return XmlBaseColor(id, static_cast<XmlSrcStyleToken>(token));
+            const auto config = m_page.m_sourcePage ? m_page.m_sourcePage->SelectedPreviewConfiguration(m_xmlDraft) : _Settings.XmlEditorConfig();
+            return config.colors[token];
+        }
+        COLORREF colors[THEME_COLOR_COUNT] = {};
+        PreviewInterfaceVariant(colors, &variant, dark);
+        return colors[role];
+    }
+
+    void RefreshVariantColors(int role)
+    {
+        if(!m_variantColors || !HasBothVariants()) return;
+        const auto* theme = CurrentComplexTheme();
+        const COLORREF light = ResolvedVariantColor(*theme->light, false, role);
+        const COLORREF dark = ResolvedVariantColor(*theme->dark, true, role);
+        const auto lightLabel = FbeLoadRuntimeStringByKey(L"fbe.settings.interface_theme.light", L"Light");
+        const auto darkLabel = FbeLoadRuntimeStringByKey(L"fbe.settings.interface_theme.dark", L"Dark");
+        CString values;
+        values.Format(L"%s  #%02X%02X%02X     %s  #%02X%02X%02X", lightLabel.GetString(),
+            GetRValue(light), GetGValue(light), GetBValue(light), darkLabel.GetString(), GetRValue(dark), GetGValue(dark), GetBValue(dark));
+        ::SetWindowTextW(m_variantColors, values);
+        m_tooltips.UpdateText(m_variantColors, values);
+    }
+
     void RefreshColorInfo()
     {
         const int role = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel();
@@ -3414,6 +3476,7 @@ public:
         if(!bodyRole && !xmlRole && !CurrentComplexTheme()) m_page.GetDlgItemText(IDC_PALETTE_CONTRAST, contrast);
         SetDlgItemText(IDC_PALETTE_CONTRAST, contrast);
         m_baseDescription = info;
+        RefreshVariantColors(role);
         if(m_colorInfo) ::InvalidateRect(m_colorInfo, NULL, FALSE);
     }
     bool StageSelectedColor(int role, COLORREF color)
@@ -4003,6 +4066,47 @@ public:
         return painted && SUCCEEDED(image.Save(path));
     }
 
+    bool CapturePreviewTip(const CString& path, COLORREF swatch) const
+    {
+        RECT frame = {};
+        if(!::IsWindowVisible(m_previewTip) || !::GetWindowRect(m_previewTip, &frame)) return false;
+        const int width = frame.right - frame.left, height = frame.bottom - frame.top;
+        if(width <= 0 || height <= 0) return false;
+        CImage image;
+        if(!image.Create(width, height, 24)) return false;
+        HDC dc = image.GetDC();
+        if(!dc) return false;
+        const auto containsContent = [&]() {
+            unsigned samplePixels = 0, textPixels = 0;
+            const auto ink = static_cast<COLORREF>(::SendMessageW(m_previewTip, TTM_GETTIPTEXTCOLOR, 0, 0));
+            for(int y = 4; y < height - 4; ++y) {
+                for(int x = 4; x < width - 4; ++x) {
+                    const auto pixel = ::GetPixel(dc, x, y);
+                    if(x < width / 4 && y < height / 2 && pixel == swatch) ++samplePixels;
+                    if(x > width / 4 && pixel != CLR_INVALID &&
+                        std::abs(GetRValue(pixel) - GetRValue(ink)) < 45 &&
+                        std::abs(GetGValue(pixel) - GetGValue(ink)) < 45 &&
+                        std::abs(GetBValue(pixel) - GetBValue(ink)) < 45) ++textPixels;
+                }
+            }
+            return samplePixels >= 9 && textPixels >= 12;
+        };
+        bool captured = ::PrintWindow(m_previewTip, dc, 0) && containsContent();
+        if(!captured) {
+            // Some themed tooltip windows omit their frame or title in WM_PRINT.
+            ::SetWindowPos(m_previewTip, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            ::RedrawWindow(m_previewTip, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_UPDATENOW);
+            ::GdiFlush();
+            HDC desktop = ::GetDC(nullptr);
+            if(desktop) {
+                captured = ::BitBlt(dc, 0, 0, width, height, desktop, frame.left, frame.top, SRCCOPY | CAPTUREBLT) && containsContent();
+                ::ReleaseDC(nullptr, desktop);
+            }
+        }
+        image.ReleaseDC();
+        return captured && SUCCEEDED(image.Save(path));
+    }
+
     struct PreviewMenuCapture {
         CString path;
         bool captured = false;
@@ -4094,13 +4198,15 @@ public:
         }
         const LPCWSTR previewFiles[] = {L"interface.png", L"control-states.png", L"messages.png", L"all-colours.png",
             L"basic-colours.png", L"dialogs.png", L"description.png", L"search.png", L"body.png", L"xml.png"};
-        const LPCWSTR contentFiles[] = {L"dialog-preview-content.png", L"description-preview-content.png", L"search-preview-content.png",
+        const LPCWSTR contentFiles[] = {L"main-preview-content.png", nullptr, nullptr, nullptr, nullptr,
+            L"dialog-preview-content.png", L"description-preview-content.png", L"search-preview-content.png",
             L"body-preview-content.png", L"xml-preview-content.png"};
+        static_assert(_countof(contentFiles) == PreviewViewCount, "Each preview has a capture slot");
         for(int mode = 0; mode < static_cast<int>(_countof(previewFiles)); ++mode) {
             ::SendMessageW(m_previewMode, CB_SETCURSEL, mode, 0);
             OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
             ok = capture(previewFiles[mode]) && ok;
-            if(mode >= Dialogs) {
+            if(contentFiles[mode]) {
                 RECT canvas = {};
                 HWND content = mode == Xml ? m_xmlSample.Editor().Handle() : m_preview;
                 ::GetClientRect(content, &canvas);
@@ -4112,7 +4218,7 @@ public:
                             ::SendMessageW(content, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
                         else PaintPreview(dc);
                         image.ReleaseDC();
-                        ok = SUCCEEDED(image.Save(directory + L"\\" + contentFiles[mode - Dialogs])) && ok;
+                        ok = SUCCEEDED(image.Save(directory + L"\\" + contentFiles[mode])) && ok;
                     }
                 }
             }
@@ -4135,6 +4241,13 @@ public:
         const int hit = PreviewHitTest(point, parts);
         if(hit >= 0) {
             ::ClientToScreen(m_preview, &point);
+            COLORREF colors[THEME_COLOR_COUNT] = {};
+            PreviewColors(colors);
+            auto tipPart = parts[hit];
+            tipPart.role = tipPart.background;
+            if(ShowPreviewTip(point, tipPart))
+                CapturePreviewTip(directory + L"\\hover-tooltip.png", PreviewRoleColor(tipPart.role, colors));
+            ClearPreviewHover();
             PreviewMenuCapture menu = {directory + L"\\role-menu.png"};
             if(::SetPropW(m_hWnd, L"FBE.PreviewMenuCapture", &menu)) {
                 constexpr UINT_PTR screenshotTimer = 0x7e99;
@@ -4527,12 +4640,16 @@ public:
                 StageSelectedColor(ThemeDesignerBodySample::Background, CLR_DEFAULT);
                 StageSelectedColor(kFirstXmlRole + XML_SRC_COLOR_TAG, RGB(0xc8, 0x98, 0x32));
             }
+            CString pair;
+            CWindow(m_variantColors).GetWindowText(pair);
+            const bool pairedValues = ::IsWindowVisible(m_variantColors) &&
+                (highContrast || (pair.Find(L"#E2F0DB") >= 0 && pair.Find(L"#34345A") >= 0));
             SetDlgItemText(IDC_PALETTE_DETAILS_NAME, L"Edited complex theme");
             SetDlgItemText(IDC_PALETTE_DETAILS_AUTHOR, L"FBE test");
             SetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION, L"First line\r\nSecond line");
             const bool metadata = FlushThemeDetails();
             const auto* theme = CurrentComplexTheme();
-            const bool valid = previewOnly && editableVariant && descriptionPassed && xmlTokensPassed && metadata && theme &&
+            const bool valid = previewOnly && editableVariant && descriptionPassed && xmlTokensPassed && pairedValues && metadata && theme &&
                 theme->name == L"Edited complex theme" && theme->author == L"FBE test" &&
                 theme->description == L"First line\nSecond line" &&
                 (*theme->light->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&

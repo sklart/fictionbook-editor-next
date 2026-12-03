@@ -567,7 +567,7 @@ void PaintDarkGroupBox(HWND window)
 	::EndPaint(window, &paint);
 }
 
-void PaintPluginOptionsTabs(HWND window, HDC dc)
+void PaintPaletteTabs(HWND window, HDC dc)
 {
 	RECT client = {}; ::GetClientRect(window, &client);
 	::FillRect(dc, &client, ThemeManager::ControlBrush());
@@ -1093,10 +1093,11 @@ LRESULT CALLBACK ThemeControlSubclassProc(HWND window, UINT message, WPARAM wPar
 		::FillRect(reinterpret_cast<HDC>(wParam), &client, ThemeManager::WindowBrush());
 		return 1;
 	}
-	if(ThemeManager::IsDark() && IsClass(window, WC_TABCONTROLW) && ::GetPropW(window, L"FBE.PluginOptionsTabs")) {
+	if(ThemeManager::IsDark() && IsClass(window, WC_TABCONTROLW) &&
+		(::GetPropW(window, L"FBE.PluginOptionsTabs") || ::GetPropW(window, L"FBE.ThemeDesignerTabs"))) {
 		if(message == WM_ERASEBKGND) return 1;
-		if(message == WM_PAINT) { PAINTSTRUCT paint = {}; HDC dc = ::BeginPaint(window, &paint); PaintPluginOptionsTabs(window, dc); ::EndPaint(window, &paint); return 0; }
-		if((message == WM_PRINTCLIENT || message == WM_PRINT) && wParam) { PaintPluginOptionsTabs(window, reinterpret_cast<HDC>(wParam)); return 0; }
+		if(message == WM_PAINT) { PAINTSTRUCT paint = {}; HDC dc = ::BeginPaint(window, &paint); PaintPaletteTabs(window, dc); ::EndPaint(window, &paint); return 0; }
+		if((message == WM_PRINTCLIENT || message == WM_PRINT) && wParam) { PaintPaletteTabs(window, reinterpret_cast<HDC>(wParam)); return 0; }
 	}
 	if(ThemeManager::IsDark() && HasClientEdge(window) && message == WM_NCPAINT)
 	{
