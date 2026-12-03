@@ -86,8 +86,10 @@ class CPaletteCopyDialog : public CDialogImpl<CPaletteCopyDialog>
 {
     CSettingsGeneralPage& m_page;
     CString m_name;
+    bool m_inheritColors;
 public:
-    explicit CPaletteCopyDialog(CSettingsGeneralPage& page) : m_page(page), m_name(page.SuggestedPaletteCopyName()) {}
+    explicit CPaletteCopyDialog(CSettingsGeneralPage& page, bool inheritColors = false)
+        : m_page(page), m_name(inheritColors ? CString() : page.SuggestedPaletteCopyName()), m_inheritColors(inheritColors) {}
     enum { IDD = IDD_SETTINGS_PALETTE_COPY };
     BEGIN_MSG_MAP(CPaletteCopyDialog)
         MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
@@ -100,7 +102,9 @@ public:
         // This dialog supplies its own action labels; the generic system-dialog
         // localizer must not replace Create with the standard OK caption.
         ::SetPropW(m_hWnd, L"FBE_SKIP_SYSTEM_DIALOG_LOCALIZATION", reinterpret_cast<HANDLE>(1));
-        SetWindowText(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create_own", L"Create your own theme"));
+        SetWindowText(m_inheritColors ?
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_theme", L"New theme") :
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create_own", L"Create your own theme"));
         SetDlgItemText(IDC_PALETTE_COPY_PROMPT, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_name", L"Name of the new interface palette:"));
         SetDlgItemText(IDC_PALETTE_COPY_NAME, m_name);
         SetDlgItemText(IDOK, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create", L"Create"));
@@ -150,7 +154,7 @@ public:
     LRESULT OnCreate(WORD, WORD, HWND, BOOL&)
     {
         GetDlgItemText(IDC_PALETTE_COPY_NAME, m_name); m_name.Trim();
-        if(!m_page.StagePaletteCopy(m_name)) {
+        if(!m_page.StagePaletteCopy(m_name, m_inheritColors)) {
             MessageBox(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_invalid_or_duplicate", L"Enter a unique, non-empty name of up to 100 characters without control characters."),
                 FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
             ::SetFocus(GetDlgItem(IDC_PALETTE_COPY_NAME));
@@ -171,6 +175,9 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_hex = NULL;
     HWND m_colorInfo = NULL;
     HWND m_previewMode = NULL;
+    HWND m_themeList = NULL;
+    HWND m_newTheme = NULL;
+    HWND m_themeFolder = NULL;
     HWND m_recent = NULL;
     HWND m_recentLabel = NULL;
     HWND m_roleList = NULL;
@@ -209,6 +216,9 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kRoleListId = 0x7e45;
     static constexpr int kResetChangesId = 0x7e46;
     static constexpr int kHelpButtonId = 0x7e47;
+    static constexpr int kThemeListId = 0x7e48;
+    static constexpr int kNewThemeId = 0x7e49;
+    static constexpr int kThemeFolderId = 0x7e4a;
     using PreviewPart = PalettePreviewClip::Part;
 
     static COLORREF ReadableInk(COLORREF background)
@@ -863,6 +873,10 @@ public:
         COMMAND_HANDLER(kRoleListId, LBN_SELCHANGE, OnRoleListChanged)
         COMMAND_HANDLER(kResetChangesId, BN_CLICKED, OnResetChanges)
         COMMAND_HANDLER(kHelpButtonId, BN_CLICKED, OnHelp)
+        COMMAND_HANDLER(kThemeListId, CBN_SELCHANGE, OnThemeSelected)
+        COMMAND_HANDLER(kThemeListId, CBN_SELENDOK, OnThemeSelected)
+        COMMAND_HANDLER(kNewThemeId, BN_CLICKED, OnNewTheme)
+        COMMAND_HANDLER(kThemeFolderId, BN_CLICKED, OnOpenThemeFolder)
     END_MSG_MAP()
     LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
     {
@@ -883,6 +897,13 @@ public:
             SetDlgItemText(entry.first, FbeLoadRuntimeStringByKey(entry.second));
         SetDlgItemText(IDOK, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.ok", L"OK"));
         SetDlgItemText(IDCANCEL, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.cancel", L"Cancel"));
+        const auto makeThemeControl = [&](LPCWSTR type, LPCWSTR caption, DWORD style, int id) {
+            return ::CreateWindowExW(0, type, caption, WS_CHILD | WS_VISIBLE | WS_TABSTOP | style, 0, 0, 1, 1,
+                m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetModuleInstance(), NULL);
+        };
+        m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, kThemeListId);
+        m_newTheme = makeThemeControl(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_theme", L"New theme"), BS_PUSHBUTTON, kNewThemeId);
+        m_themeFolder = makeThemeControl(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.theme_folder", L"Themes folder"), BS_PUSHBUTTON, kThemeFolderId);
         m_preview = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_NOTIFY,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewId)), _Module.GetModuleInstance(), NULL);
         if(m_preview) ::SetWindowSubclass(m_preview, PreviewProc, 1, reinterpret_cast<DWORD_PTR>(this));
@@ -939,6 +960,8 @@ public:
         if(m_builtinNote) ::SendMessageW(m_builtinNote, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_helpButton) ::SendMessageW(m_helpButton, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_helpText) ::SendMessageW(m_helpText, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+        for(HWND control : {m_themeList, m_newTheme, m_themeFolder})
+            ::SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         FitLocalizedLayout();
         CComboBox roles(GetDlgItem(IDC_PALETTE_ROLE).m_hWnd);
         for(int i = 0; i < m_page.m_paletteRole.GetCount(); ++i) { CString text; m_page.m_paletteRole.GetLBText(i, text); roles.AddString(text); }
@@ -954,6 +977,10 @@ public:
                 ::SendMessageW(m_previewTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
             }
         }
+        CString folder = U::GetSettingsDir() + L"InterfaceThemes";
+        m_tooltips.Add(m_themeFolder, L"fbe.settings.palette.theme_folder", L"Themes folder");
+        m_tooltips.UpdateText(m_themeFolder, folder);
+        m_tooltips.Add(m_themeList, L"fbe.settings.tooltip.general.interface_palette", L"Selected colour scheme.");
         m_tooltips.Add(m_helpButton, L"fbe.settings.palette.first_use_help", L"Choose an area in the preview or a colour sample to change its appearance.");
         m_tooltips.Add(m_hex, L"fbe.settings.tooltip.palette.hex", L"Enter a colour as #RRGGBB.");
         m_tooltips.AddDisabledControlArea(m_hex, L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
@@ -1059,7 +1086,7 @@ public:
         if(dc) {
             TEXTMETRICW metrics = {}; if(::GetTextMetricsW(dc, &metrics)) fontHeight = metrics.tmHeight;
             for(int id : {IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE,
-                IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, kResetChangesId, IDOK, IDCANCEL}) {
+                IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, kResetChangesId, kNewThemeId, kThemeFolderId, IDOK, IDCANCEL}) {
                 CString text; GetDlgItemText(id, text); SIZE extent = {};
                 if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) buttonTextWidth = max(buttonTextWidth, static_cast<int>(extent.cx));
             }
@@ -1088,13 +1115,34 @@ public:
         auto place = [&](int id, int x, int top, int w, int h) {
             ::SetWindowPos(GetDlgItem(id), NULL, x, top, max(1, w), max(1, h), SWP_NOZORDER | SWP_NOACTIVATE);
         };
-        place(IDC_PALETTE_CURRENT, margin, y, right - margin, lineHeight); y += lineHeight + gap;
-        const int actionWidth = (right - margin - 3 * gap) / 4;
-        for(int action = 0; action < 4; ++action) {
-            const int ids[] = { IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE };
-            place(ids[action], margin + action * (actionWidth + gap), y, actionWidth, lineHeight);
+        const int minimumInspector = max(2 * buttonWidth + gap, labelWidth + UiMetrics::ScaleForDpi(140, dpi) + gap);
+        const int managementWidth = max(2 * buttonWidth + gap, copyTextWidth + 2 * margin);
+        const bool threeColumns = right - margin >= managementWidth + minimumInspector + UiMetrics::ScaleForDpi(370, dpi) + 2 * gap;
+        const int managementRight = threeColumns ? margin + managementWidth : right;
+
+        GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(threeColumns ? SW_SHOWNA : SW_HIDE);
+        if(threeColumns) {
+            place(kThemeListId, margin, y, managementWidth, 12 * lineHeight); y += lineHeight + gap;
+            place(IDC_PALETTE_CURRENT, margin, y, managementWidth, lineHeight); y += lineHeight + gap;
+            place(kNewThemeId, margin, y, (managementWidth - gap) / 2, lineHeight);
+            place(kThemeFolderId, margin + (managementWidth + gap) / 2, y, (managementWidth - gap) / 2, lineHeight);
+        } else {
+            const int actionsLeft = managementRight - 2 * buttonWidth - gap;
+            place(kThemeListId, margin, y, actionsLeft - gap - margin, 12 * lineHeight);
+            place(kNewThemeId, actionsLeft, y, buttonWidth, lineHeight);
+            place(kThemeFolderId, actionsLeft + buttonWidth + gap, y, buttonWidth, lineHeight);
         }
         y += lineHeight + gap;
+        const int ids[] = { IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE };
+        const int perRow = threeColumns ? 2 : 4;
+        const int actionWidth = (managementRight - margin - (perRow - 1) * gap) / perRow;
+        for(int action = 0; action < static_cast<int>(_countof(ids)); ++action) {
+            place(ids[action], margin + (action % perRow) * (actionWidth + gap),
+                y + (action / perRow) * (lineHeight + gap), actionWidth, lineHeight);
+        }
+        y += static_cast<int>(_countof(ids)) / perRow * (lineHeight + gap);
+        const int managementBottom = y + (threeColumns ? lineHeight + gap : 0);
+        if(threeColumns) y = margin;
         const int workHeight = monitor.rcWork.bottom - monitor.rcWork.top - (window.bottom - window.top - client.bottom);
         const int availablePreviewHeight = workHeight - y - lineHeight - 2 * margin;
         // Reserve room for the explanatory text as well as a usable preview.
@@ -1102,9 +1150,11 @@ public:
         // thumbnail even though the monitor has space for a larger dialog.
         const int previewHeight = resizeWindow ? max(UiMetrics::ScaleForDpi(120, dpi), min(UiMetrics::ScaleForDpi(360, dpi), availablePreviewHeight)) :
             max(UiMetrics::ScaleForDpi(120, dpi), static_cast<int>(client.bottom) - y - lineHeight - 2 * margin);
-        const int minimumInspector = max(2 * buttonWidth + gap, labelWidth + UiMetrics::ScaleForDpi(140, dpi) + gap);
-        const int previewWidth = min((right - margin) * 2 / 3,
-            max(max(UiMetrics::ScaleForDpi(220, dpi), copyTextWidth + 2 * margin), right - margin - minimumInspector - gap));
+        const int inspectorColumn = managementRight + gap;
+        const int previewWidth = threeColumns ? right - inspectorColumn - minimumInspector - gap :
+            min((right - margin) * 2 / 3,
+                max(max(UiMetrics::ScaleForDpi(220, dpi), copyTextWidth + 2 * margin), right - margin - minimumInspector - gap));
+        const int previewLeft = threeColumns ? right - previewWidth : margin;
         auto staticHeight = [&](HWND control) {
             CString caption; const int length = ::GetWindowTextLengthW(control);
             if(length > 0) { ::GetWindowTextW(control, caption.GetBuffer(length + 1), length + 1); caption.ReleaseBuffer(); }
@@ -1120,17 +1170,21 @@ public:
         int previewY = y;
         if(m_builtinNote && (::GetWindowLongPtrW(m_builtinNote, GWL_STYLE) & WS_VISIBLE)) {
             const int height = staticHeight(m_builtinNote);
-            ::SetWindowPos(m_builtinNote, NULL, margin, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
+            ::SetWindowPos(m_builtinNote, NULL, previewLeft, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
             previewY += height + gap;
         }
-        place(IDC_INTERFACE_PALETTE_COPY, margin, previewY, previewWidth, lineHeight); previewY += lineHeight + gap;
+        if(threeColumns) place(IDC_INTERFACE_PALETTE_COPY, margin, managementBottom - lineHeight - gap, managementWidth, lineHeight);
+        else {
+            place(IDC_INTERFACE_PALETTE_COPY, previewLeft, previewY, previewWidth, lineHeight);
+            previewY += lineHeight + gap;
+        }
         const int helpWidth = lineHeight;
-        ::SetWindowPos(m_previewMode, NULL, margin, previewY, max(1, previewWidth - helpWidth - gap), 8 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
-        ::SetWindowPos(m_helpButton, NULL, margin + previewWidth - helpWidth, previewY, helpWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        ::SetWindowPos(m_previewMode, NULL, previewLeft, previewY, max(1, previewWidth - helpWidth - gap), 8 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        ::SetWindowPos(m_helpButton, NULL, previewLeft + previewWidth - helpWidth, previewY, helpWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
         previewY += lineHeight + gap;
         if(m_helpText && (::GetWindowLongPtrW(m_helpText, GWL_STYLE) & WS_VISIBLE)) {
             const int height = staticHeight(m_helpText);
-            ::SetWindowPos(m_helpText, NULL, margin, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
+            ::SetWindowPos(m_helpText, NULL, previewLeft, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
             previewY += height + gap;
         }
         // The preview artwork uses a 1000:600 coordinate system. Keep that
@@ -1146,11 +1200,11 @@ public:
         const int clientHeight = max(1, previewAvailableHeight - edgeHeight);
         const int canvasWidth = max(1, min(clientWidth, MulDiv(clientHeight, 1000, 600)));
         const int canvasHeight = max(1, min(clientHeight, MulDiv(canvasWidth, 600, 1000)));
-        ::SetWindowPos(m_preview, NULL, margin, previewY, canvasWidth + edgeWidth, canvasHeight + edgeHeight, SWP_NOZORDER | SWP_NOACTIVATE);
-        ::SetWindowPos(m_roleList, NULL, margin, previewY, previewWidth, max(1, y + previewHeight - previewY), SWP_NOZORDER | SWP_NOACTIVATE);
+        ::SetWindowPos(m_preview, NULL, previewLeft, previewY, canvasWidth + edgeWidth, canvasHeight + edgeHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        ::SetWindowPos(m_roleList, NULL, previewLeft, previewY, previewWidth, max(1, y + previewHeight - previewY), SWP_NOZORDER | SWP_NOACTIVATE);
         const int previewBottom = y + previewHeight;
-        const int inspectorLeft = margin + previewWidth + gap;
-        const int inspectorWidth = right - inspectorLeft;
+        const int inspectorLeft = threeColumns ? inspectorColumn : margin + previewWidth + gap;
+        const int inspectorWidth = (threeColumns ? previewLeft - gap : right) - inspectorLeft;
         RECT combo = {}; ::GetWindowRect(GetDlgItem(IDC_PALETTE_ROLE), &combo);
         place(IDC_PALETTE_ROLE_LABEL, inspectorLeft, y, inspectorWidth, lineHeight); y += lineHeight + gap;
         place(IDC_PALETTE_ROLE, inspectorLeft, y, inspectorWidth, combo.bottom - combo.top); y += lineHeight + gap;
@@ -1162,7 +1216,7 @@ public:
         place(IDC_PALETTE_CHOOSE_COLOR, inspectorLeft, y, (inspectorWidth - gap) / 2, lineHeight);
         place(IDC_PALETTE_RESET_COLOR, inspectorLeft + (inspectorWidth + gap) / 2, y, (inspectorWidth - gap) / 2, lineHeight); y += lineHeight + gap;
         place(IDC_PALETTE_CONTRAST, inspectorLeft, y, inspectorWidth, 4 * fontHeight + 2 * margin);
-        y = max(previewBottom, y + 4 * fontHeight + 2 * margin) + margin;
+        y = max(max(previewBottom, managementBottom), y + 4 * fontHeight + 2 * margin) + margin;
         place(kResetChangesId, margin, y, buttonWidth, lineHeight);
         place(IDOK, right - 2 * buttonWidth - gap, y, buttonWidth, lineHeight);
         place(IDCANCEL, right - buttonWidth, y, buttonWidth, lineHeight); y += lineHeight + margin;
@@ -1265,9 +1319,57 @@ public:
         if(item->itemState & ODS_FOCUS) ::DrawFocusRect(item->hDC, &item->rcItem);
         return TRUE;
     }
+    LRESULT OnThemeSelected(WORD notification, WORD, HWND, BOOL&)
+    {
+        const CComboBox list(m_themeList);
+        if(notification == CBN_SELCHANGE && list.GetDroppedState()) return 0;
+        const int row = list.GetCurSel();
+        if(row < 0 || row == m_page.m_acceptedPaletteIndex) return 0;
+        m_page.m_interfacePalette.SetCurSel(row);
+        BOOL handled = FALSE;
+        m_page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, m_page.m_interfacePalette, handled);
+        Refresh();
+        return 0;
+    }
+    LRESULT OnNewTheme(WORD, WORD, HWND, BOOL&)
+    {
+        CPaletteCopyDialog dialog(m_page, true);
+        if(dialog.DoModal(m_hWnd) == IDOK) Refresh();
+        return 0;
+    }
+    LRESULT OnOpenThemeFolder(WORD, WORD, HWND, BOOL&)
+    {
+        std::wstring error;
+        if(!ThemeManager::OpenCustomPaletteDirectory(m_hWnd, error))
+            ThemeManager::MessageBox(m_hWnd, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.theme_folder_error", L"Could not open the themes folder."),
+                FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+    void RefreshThemeList()
+    {
+        CComboBox list(m_themeList);
+        const int count = m_page.m_interfacePalette.GetCount();
+        bool reload = count != list.GetCount();
+        for(int row = 0; row < count && !reload; ++row) {
+            CString expected, actual;
+            m_page.m_interfacePalette.GetLBText(row, expected);
+            list.GetLBText(row, actual);
+            reload = expected != actual;
+        }
+        if(reload) {
+            list.ResetContent();
+            for(int row = 0; row < count; ++row) {
+                CString label;
+                m_page.m_interfacePalette.GetLBText(row, label);
+                list.AddString(label);
+            }
+        }
+        list.SetCurSel(m_page.m_acceptedPaletteIndex);
+    }
     void Refresh()
     {
         ClearPreviewHover();
+        RefreshThemeList();
         CString current; const int selected = m_page.m_interfacePalette.GetCurSel();
         if(selected >= 0) m_page.m_interfacePalette.GetLBText(selected, current);
         const int customIndex = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
@@ -1681,6 +1783,17 @@ public:
                 reinterpret_cast<LPARAM>(GetDlgItem(IDC_PALETTE_RESET_COLOR).m_hWnd));
             ThemeManager::PreviewColors(static_cast<InterfaceTheme>(m_page.m_acceptedThemeIndex), INTERFACE_PALETTE_CLASSIC, &m_page.m_customPalettes[index], after);
             passed = clippingPassed && tooltipTexts && after[THEME_COLOR_WINDOW] != before[THEME_COLOR_WINDOW];
+            const int customRow = m_page.m_acceptedPaletteIndex;
+            CComboBox(m_themeList).SetCurSel(0);
+            BOOL selectionHandled = FALSE;
+            OnThemeSelected(CBN_SELENDOK, kThemeListId, m_themeList, selectionHandled);
+            passed = !::IsWindowEnabled(m_hex) && m_page.m_acceptedPaletteIndex == 0 && passed;
+            CComboBox(m_themeList).SetCurSel(customRow);
+            OnThemeSelected(CBN_SELENDOK, kThemeListId, m_themeList, selectionHandled);
+            COLORREF switched[THEME_COLOR_COUNT] = {};
+            PreviewColors(switched);
+            passed = ::IsWindowEnabled(m_hex) && m_page.m_acceptedPaletteIndex == customRow &&
+                std::equal(std::begin(after), std::end(after), std::begin(switched)) && passed;
         }
         if(m_preview) {
             RECT bounds = {}; ::GetClientRect(m_preview, &bounds);
@@ -3215,7 +3328,7 @@ LRESULT CSettingsGeneralPage::OnResetPaletteColor(WORD, WORD, HWND, BOOL&)
 	return 0;
 }
 
-bool CSettingsGeneralPage::StagePaletteCopy(const CString& name)
+bool CSettingsGeneralPage::StagePaletteCopy(const CString& name, bool inheritColors)
 {
 	CString trimmed(name); trimmed.Trim();
 	if(trimmed.IsEmpty() || trimmed != name) return false;
@@ -3233,10 +3346,16 @@ bool CSettingsGeneralPage::StagePaletteCopy(const CString& name)
 		PaletteForRow(selection) == INTERFACE_PALETTE_NAVY ? ThemeManager::CustomPaletteBase::Navy :
 		PaletteForRow(selection) == INTERFACE_PALETTE_SEPIA ? ThemeManager::CustomPaletteBase::Sepia :
 		ThemeManager::IsDark() ? ThemeManager::CustomPaletteBase::Dark : ThemeManager::CustomPaletteBase::Light;
+	if(inheritColors) {
+		for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
+			copy.present[role] = false;
+			copy.colors[role] = 0;
+		}
+	}
 	GUID guid = {};
 	wchar_t text[40] = {};
 	if(FAILED(::CoCreateGuid(&guid)) || !::StringFromGUID2(guid, text, _countof(text))) return false;
-	CString id(text); id.Trim(L"{}"); id.MakeLower(); id = L"copy-" + id;
+	CString id(text); id.Trim(L"{}"); id.MakeLower(); id = (inheritColors ? L"theme-" : L"copy-") + id;
 	copy.id = static_cast<LPCWSTR>(id); copy.name = static_cast<LPCWSTR>(name);
 	ThemeManager::CustomPalette validated; std::wstring error;
 	if(!ThemeManager::ParseCustomPalette(ThemeManager::SerializeCustomPalette(copy), validated, error) || validated.name != copy.name) return false;

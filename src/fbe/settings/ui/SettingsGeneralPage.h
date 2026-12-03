@@ -123,7 +123,7 @@ public:
 	bool StagePaletteImport(const CString& path, CString& error);
 	LRESULT OnChoosePaletteColor(WORD, WORD, HWND, BOOL&);
 	LRESULT OnResetPaletteColor(WORD, WORD, HWND, BOOL&);
-	bool StagePaletteCopy(const CString& name);
+	bool StagePaletteCopy(const CString& name, bool inheritColors = false);
 	CString SuggestedPaletteCopyName() const;
 	bool StagePaletteColor(ThemeColorRole role, COLORREF color, bool custom);
 	void ConfigureInterfaceTheme(bool darkThemeSupported);

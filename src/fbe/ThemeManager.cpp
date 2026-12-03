@@ -1586,6 +1586,16 @@ bool DeleteCustomPaletteFromProfile(const std::wstring& id, std::wstring& error)
 	if(!transaction.Commit()) { error = L"Cannot delete theme file."; return false; }
 	return true;
 }
+bool OpenCustomPaletteDirectory(HWND owner, std::wstring& error)
+{
+	CString directory;
+	if(!ProfilePaletteDirectory(directory, true, error)) return false;
+	if(reinterpret_cast<INT_PTR>(::ShellExecuteW(owner, L"open", directory, NULL, NULL, SW_SHOWNORMAL)) > 32)
+		return true;
+	error = L"Could not open the theme directory.";
+	return false;
+}
+
 std::vector<CustomPalette> ListCustomPalettesInProfile()
 {
 	std::vector<CustomPalette> result;
