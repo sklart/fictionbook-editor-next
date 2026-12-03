@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "SourceEditorControl.h"
-#include "../../Settings.h"
 #include "../../RuntimeLocalization.h"
 #include "../../EditorEngine.h"
 #include "../../UiMetrics.h"
@@ -8,6 +7,42 @@
 #include "SciLexer.h"
 
 namespace {
+struct Style { int scintilla; SourceEditorColorRole color; };
+constexpr Style kXmlStyles[] = {
+	{SCE_H_DEFAULT, SourceEditorColorXmlText},
+	{SCE_H_TAG, SourceEditorColorXmlTagName},
+	{SCE_H_TAGUNKNOWN, SourceEditorColorXmlTagName},
+	{SCE_H_ATTRIBUTE, SourceEditorColorXmlAttributeName},
+	{SCE_H_ATTRIBUTEUNKNOWN, SourceEditorColorXmlAttributeName},
+	{SCE_H_NUMBER, SourceEditorColorXmlAttributeValue},
+	{SCE_H_DOUBLESTRING, SourceEditorColorXmlAttributeValue},
+	{SCE_H_SINGLESTRING, SourceEditorColorXmlAttributeValue},
+	{SCE_H_OTHER, SourceEditorColorXmlTagDelimiter},
+	{SCE_H_COMMENT, SourceEditorColorXmlComment},
+	{SCE_H_ENTITY, SourceEditorColorXmlEntity},
+	{SCE_H_TAGEND, SourceEditorColorXmlTagDelimiter},
+	{SCE_H_XMLSTART, SourceEditorColorXmlProcessingInstruction},
+	{SCE_H_XMLEND, SourceEditorColorXmlProcessingInstruction},
+	{SCE_H_SCRIPT, SourceEditorColorXmlAttributeValue},
+	{SCE_H_ASP, SourceEditorColorXmlProcessingInstruction},
+	{SCE_H_ASPAT, SourceEditorColorXmlProcessingInstruction},
+	{SCE_H_CDATA, SourceEditorColorXmlCdata},
+	{SCE_H_QUESTION, SourceEditorColorXmlProcessingInstruction},
+	{SCE_H_VALUE, SourceEditorColorXmlAttributeValue},
+	{SCE_H_XCCOMMENT, SourceEditorColorXmlComment},
+	{SCE_H_SGML_DEFAULT, SourceEditorColorXmlDoctype},
+	{SCE_H_SGML_COMMAND, SourceEditorColorXmlDoctype},
+	{SCE_H_SGML_1ST_PARAM, SourceEditorColorXmlAttributeName},
+	{SCE_H_SGML_DOUBLESTRING, SourceEditorColorXmlAttributeValue},
+	{SCE_H_SGML_SIMPLESTRING, SourceEditorColorXmlAttributeValue},
+	{SCE_H_SGML_ERROR, SourceEditorColorXmlError},
+	{SCE_H_SGML_SPECIAL, SourceEditorColorXmlDoctype},
+	{SCE_H_SGML_ENTITY, SourceEditorColorXmlEntity},
+	{SCE_H_SGML_COMMENT, SourceEditorColorXmlComment},
+	{SCE_H_SGML_1ST_PARAM_COMMENT, SourceEditorColorXmlComment},
+	{SCE_H_SGML_BLOCK_DEFAULT, SourceEditorColorXmlDoctype}
+};
+
 int GetLineNumberDigits(int count) { int digits = 1; for(count = count < 1 ? 1 : count; count >= 10; count /= 10) ++digits; return digits < 4 ? 4 : digits; }
 bool IsHighContrastEnabled()
 {
@@ -27,29 +62,6 @@ void ApplyCaretPreferences(const SourceEditorControl& editor, const SourceEditor
 	editor.Send(SCI_SETCARETFORE, appearance.color);
 	editor.Send(SCI_SETCARETPERIOD, static_cast<uptr_t>(appearance.period));
 }
-}
-
-SourceEditorConfig SourceEditorConfig::FromSettings(const CSettings& settings)
-{
-	SourceEditorConfig config;
-	config.showEol = settings.XmlSrcShowEOL();
-	config.showWhitespace = settings.XmlSrcShowSpace();
-	config.wrap = settings.XmlSrcWrap();
-	config.showLineNumbers = settings.XMLSrcShowLineNumbers();
-	config.syntaxHighlight = settings.XmlSrcSyntaxHL();
-	config.showSpecialCharacters = settings.XmlSrcShowSpecialChars();
-	config.specialCharactersStyle = settings.XmlSrcSpecialCharsStyle();
-	config.tagHighlight = settings.XmlSrcTagHL();
-	config.tagHighlightFullTag = settings.XmlSrcTagHighlightMode() != 0;
-	config.tagHighlightAttributes = settings.XmlSrcTagHighlightAttributes();
-	config.tagHighlightErrors = settings.XmlSrcTagHighlightErrors();
-	config.fontName = settings.GetSrcFont();
-	config.fontSize = static_cast<int>(settings.GetFontSize());
-	config.caret = settings.GetCaretPreferences();
-	static_assert(static_cast<int>(SourceEditorColorCount) == static_cast<int>(XML_SRC_STYLE_TOKEN_COUNT), "Source editor styles must match settings");
-	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
-		config.colors[token] = settings.GetXmlSrcStyleColor(static_cast<XmlSrcStyleToken>(token));
-	return config;
 }
 
 bool SourceEditorControl::Create(HWND parent, bool allowEditMenu) { m_allowEditMenu = allowEditMenu; RECT childBounds = {}; if(!CWindow::Create(L"Scintilla", parent, childBounds, NULL, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0)) return false; Send(SCI_USEPOPUP, SC_POPUP_NEVER); ::SetProp(m_hWnd, L"FBE.Next.SourceEditorControl", this); m_previousWindowProc = reinterpret_cast<WNDPROC>(::SetWindowLongPtr(m_hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&WindowProc))); if(m_previousWindowProc != NULL) return true; ::RemoveProp(m_hWnd, L"FBE.Next.SourceEditorControl"); DestroyWindow(); return false; }
@@ -203,10 +215,16 @@ void SourceEditorControl::ApplyStyles(const SourceEditorConfig& config)
 	ApplyCaretPreferences(*this, config, windowBackground, highContrast ? windowText : Color(config, SourceEditorColorCaret), highContrast);
 	if(highContrast) Send(SCI_SETCARETLINEVISIBLE, FALSE); else { Send(SCI_SETCARETLINEBACK, Color(config, SourceEditorColorCurrentLineBackground)); Send(SCI_SETCARETLINEVISIBLE, TRUE); }
 	Send(SCI_SETSELFORE, TRUE, highContrast ? ::GetSysColor(COLOR_HIGHLIGHTTEXT) : Color(config, SourceEditorColorSelectionForeground)); Send(SCI_SETSELBACK, TRUE, highContrast ? ::GetSysColor(COLOR_HIGHLIGHT) : Color(config, SourceEditorColorSelectionBackground));
-	struct Style { int scintilla; SourceEditorColorRole color; };
-	static const Style styles[] = {{SCE_H_DEFAULT, SourceEditorColorXmlText},{SCE_H_TAG, SourceEditorColorXmlTagName},{SCE_H_TAGUNKNOWN, SourceEditorColorXmlTagName},{SCE_H_ATTRIBUTE, SourceEditorColorXmlAttributeName},{SCE_H_ATTRIBUTEUNKNOWN, SourceEditorColorXmlAttributeName},{SCE_H_NUMBER, SourceEditorColorXmlAttributeValue},{SCE_H_DOUBLESTRING, SourceEditorColorXmlAttributeValue},{SCE_H_SINGLESTRING, SourceEditorColorXmlAttributeValue},{SCE_H_OTHER, SourceEditorColorXmlTagDelimiter},{SCE_H_COMMENT, SourceEditorColorXmlComment},{SCE_H_ENTITY, SourceEditorColorXmlEntity},{SCE_H_TAGEND, SourceEditorColorXmlTagDelimiter},{SCE_H_XMLSTART, SourceEditorColorXmlProcessingInstruction},{SCE_H_XMLEND, SourceEditorColorXmlProcessingInstruction},{SCE_H_SCRIPT, SourceEditorColorXmlAttributeValue},{SCE_H_ASP, SourceEditorColorXmlProcessingInstruction},{SCE_H_ASPAT, SourceEditorColorXmlProcessingInstruction},{SCE_H_CDATA, SourceEditorColorXmlCdata},{SCE_H_QUESTION, SourceEditorColorXmlProcessingInstruction},{SCE_H_VALUE, SourceEditorColorXmlAttributeValue},{SCE_H_XCCOMMENT, SourceEditorColorXmlComment},{SCE_H_SGML_DEFAULT, SourceEditorColorXmlDoctype},{SCE_H_SGML_COMMAND, SourceEditorColorXmlDoctype},{SCE_H_SGML_1ST_PARAM, SourceEditorColorXmlAttributeName},{SCE_H_SGML_DOUBLESTRING, SourceEditorColorXmlAttributeValue},{SCE_H_SGML_SIMPLESTRING, SourceEditorColorXmlAttributeValue},{SCE_H_SGML_ERROR, SourceEditorColorXmlError},{SCE_H_SGML_SPECIAL, SourceEditorColorXmlDoctype},{SCE_H_SGML_ENTITY, SourceEditorColorXmlEntity},{SCE_H_SGML_COMMENT, SourceEditorColorXmlComment},{SCE_H_SGML_1ST_PARAM_COMMENT, SourceEditorColorXmlComment},{SCE_H_SGML_BLOCK_DEFAULT, SourceEditorColorXmlDoctype}};
-	if(config.syntaxHighlight && !highContrast) for(size_t i = 0; i < _countof(styles); ++i) Send(SCI_STYLESETFORE, styles[i].scintilla, Color(config, styles[i].color));
+	if(config.syntaxHighlight && !highContrast)
+		for(const auto& style : kXmlStyles) Send(SCI_STYLESETFORE, style.scintilla, Color(config, style.color));
 	Send(SCI_COLOURISE, 0, -1); Send(WM_SETREDRAW, TRUE); Invalidate();
+}
+
+SourceEditorColorRole SourceEditorControl::LexicalColorRole(int style)
+{
+	for(const auto& entry : kXmlStyles)
+		if(entry.scintilla == style) return entry.color;
+	return SourceEditorColorCount;
 }
 
 void SourceEditorControl::ExpandFold(int& line, bool expand, bool force, int visibleLevels, int level)

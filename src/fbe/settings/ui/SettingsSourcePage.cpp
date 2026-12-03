@@ -13,16 +13,17 @@
 
 extern CSettings _Settings;
 
-bool CSourcePreviewHost::Initialize(HWND placeholder, bool allowEditMenu)
+bool CSourcePreviewHost::Initialize(HWND placeholder, bool allowEditMenu, const char* sampleText)
 {
 	if(!SubclassWindow(placeholder) || !m_editor.Create(m_hWnd, allowEditMenu)) return false;
-	static const char sample[] =
+	static const char defaultSample[] =
 		"<?xml version=\"1.0\"?>\r\n"
 		"<section id=\"main\">\r\n"
 		"\t<p class=\"body\">A  B &amp; \xc2\xa0</p>\r\n"
 		"\t<em note=\"A long attribute value for wrapping and highlighting\">Text</em>\r\n"
 		"\t<broken>\r\n"
 		"</section>";
+	const char* sample = sampleText ? sampleText : defaultSample;
 	m_editor.Send(SCI_SETUNDOCOLLECTION, FALSE);
 	m_editor.Send(SCI_SETTEXT, 0, reinterpret_cast<sptr_t>(sample));
 	m_editor.Send(SCI_EMPTYUNDOBUFFER);
@@ -199,12 +200,11 @@ static DWORD GetThemeTokenColor(const CString& themeId, XmlSrcStyleToken token)
 }
 
 static DWORD ResolveSourceTokenColor(const CString& themeId, XmlSrcStyleToken token,
-	const CColorButton* buttons)
+	const CSettingsSourcePage::ColorOverrides& colors)
 {
 	const XmlSrcColorGroup group = CSettings::GetXmlSrcColorGroup(token);
-	if(buttons != NULL && group < XML_SRC_COLOR_GROUP_COUNT &&
-		buttons[group].GetColor() != CLR_DEFAULT)
-		return buttons[group].GetColor();
+	if(group < XML_SRC_COLOR_GROUP_COUNT && colors[group] != CLR_DEFAULT)
+		return colors[group];
 	return GetThemeTokenColor(themeId, token);
 }
 
@@ -798,10 +798,10 @@ LRESULT CSettingsSourcePage::OnThemeActions(WORD, WORD, HWND, BOOL&)
 	if(command != 2 && command != 3) return 0;
 
 	DWORD colors[XML_SRC_STYLE_TOKEN_COUNT] = {};
+	const auto overrides = SelectedColorOverrides();
 	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
 		colors[token] = ResolveSourceTokenColor(sourceId,
-			static_cast<XmlSrcStyleToken>(token), m_source_colors);
-
+			static_cast<XmlSrcStyleToken>(token), overrides);
 
 	CString sourceName;
 	const int sourceIndex = m_source_palette.GetCurSel();
@@ -926,7 +926,27 @@ void CSettingsSourcePage::InvalidateSourcePreview()
 	::PostMessageW(::GetParent(m_hWnd), WM_FBE_SOURCE_PREVIEW_LAYOUT, 0, 0);
 }
 
-SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration() const
+CSettingsSourcePage::ColorOverrides CSettingsSourcePage::SelectedColorOverrides() const
+{
+	ColorOverrides overrides = {};
+	for(int group = 0; group < XML_SRC_COLOR_GROUP_COUNT; ++group)
+		overrides[group] = m_source_colors[group].GetColor();
+	return overrides;
+}
+
+void CSettingsSourcePage::StageColorOverrides(const ColorOverrides& colors)
+{
+	for(int group = 0; group < XML_SRC_COLOR_GROUP_COUNT; ++group)
+	{
+		m_source_colors[group].SetColor(colors[group]);
+		m_source_color_custom[group] = colors[group] != CLR_DEFAULT;
+	}
+	UpdateSourceColorTooltips();
+	UpdateSourceThemeDisplay();
+	InvalidateSourcePreview();
+}
+
+SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const ColorOverrides& colors) const
 {
 	SourceEditorConfig config;
 	config.showEol = m_src_eol.GetCheck() != 0;
@@ -951,6 +971,6 @@ SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration() const
 	static_assert(SourceEditorColorCount == XML_SRC_STYLE_TOKEN_COUNT, "XML source colors must match the editor configuration");
 	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
 		config.colors[token] = ResolveSourceTokenColor(themeId,
-			static_cast<XmlSrcStyleToken>(token), m_source_colors);
+			static_cast<XmlSrcStyleToken>(token), colors);
 	return config;
 }

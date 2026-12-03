@@ -32,12 +32,9 @@ enum SourceEditorColorRole
 	SourceEditorColorCount
 };
 
-class CSettings;
-
 // Snapshot of application preferences consumed by real and sample editors.
 struct SourceEditorConfig
 {
-	static SourceEditorConfig FromSettings(const CSettings& settings);
 	bool showEol = false, showWhitespace = false, wrap = false, showLineNumbers = true, syntaxHighlight = true;
 	bool showSpecialCharacters = false;
 	bool undoSelectionHistory = true;

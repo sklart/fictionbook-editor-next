@@ -47,6 +47,7 @@ public:
 	HWND Handle() const { return m_hWnd; }
 	sptr_t Send(UINT message, uptr_t wParam = 0, sptr_t lParam = 0) const;
 	void ApplyConfiguration(const SourceEditorConfig& config);
+	static SourceEditorColorRole LexicalColorRole(int style);
 	void UpdateMetrics(const SourceEditorConfig& config);
 	void UpdateLineNumberMargin(bool force);
 	void UpdateLineNumberMargin(bool force, const SourceEditorConfig& config);

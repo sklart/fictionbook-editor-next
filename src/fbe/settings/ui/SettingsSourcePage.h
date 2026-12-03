@@ -5,6 +5,7 @@
 #include <atlhost.h>
 #include "..\\..\\ThemeManager.h"
 #include "..\\..\\extras\\ColorButton.h"
+#include <array>
 #include <vector>
 #include "..\\..\\resource.h"
 #include "..\\..\\Settings.h"
@@ -30,7 +31,7 @@ public:
 		MESSAGE_HANDLER(WM_NOTIFY, OnNotify)
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 	END_MSG_MAP()
-	bool Initialize(HWND placeholder, bool allowEditMenu = true);
+	bool Initialize(HWND placeholder, bool allowEditMenu = true, const char* sampleText = nullptr);
 	void ApplyConfiguration(const SourceEditorConfig& config);
 	SourceEditorControl& Editor() { return m_editor; }
 	const SourceEditorControl& Editor() const { return m_editor; }
@@ -132,7 +133,11 @@ END_MSG_MAP()
 	void UpdateSourceColorTooltips();
 	void UpdateSourceThemeDisplay();
 	void InvalidateSourcePreview();
-	SourceEditorConfig SelectedPreviewConfiguration() const;
+	using ColorOverrides = std::array<DWORD, XML_SRC_COLOR_GROUP_COUNT>;
+	ColorOverrides SelectedColorOverrides() const;
+	void StageColorOverrides(const ColorOverrides& colors);
+	SourceEditorConfig SelectedPreviewConfiguration() const { return SelectedPreviewConfiguration(SelectedColorOverrides()); }
+	SourceEditorConfig SelectedPreviewConfiguration(const ColorOverrides& colors) const;
 	CaretPreferences SelectedCaretPreferences() const;
 	void UpdateCaretDependencies();
 	void UpdateSpecialCharactersDependencies();

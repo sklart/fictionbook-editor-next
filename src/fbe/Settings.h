@@ -154,6 +154,8 @@ enum XmlSrcStyleToken
 	XML_SRC_STYLE_TOKEN_COUNT,
 };
 
+struct SourceEditorConfig;
+
 class CSettings : public ISerializable, public IObjectFactory
 {
 	CRegKey		m_key;
@@ -318,6 +320,7 @@ public:
 	static DWORD GetXmlSrcDefaultColor(DWORD palette, XmlSrcColorGroup group);
 	static DWORD GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token);
 	DWORD GetXmlSrcStyleColor(XmlSrcStyleToken token)const;
+	SourceEditorConfig XmlEditorConfig() const;
 	bool XmlSrcTagHL()const;
 	DWORD XmlSrcTagHighlightMode()const;
 	bool XmlSrcTagHighlightAttributes()const;

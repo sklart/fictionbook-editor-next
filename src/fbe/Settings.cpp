@@ -8,6 +8,7 @@
 #include "settings\\SettingsStore.h"
 
 #include "Settings.h"
+#include "source/ui/SourceEditorConfig.h"
 #include "RuntimeLocalization.h"
 
 extern CSettings _Settings;
@@ -228,6 +229,29 @@ DWORD CSettings::GetXmlSrcStyleColor(XmlSrcStyleToken token)const
 	if(XmlSourceThemes::GetThemeColor(GetXmlSrcThemeId(), token, color))
 		return color;
 	return GetXmlSrcThemeColor(m_xml_src_color_palette, token);
+}
+
+SourceEditorConfig CSettings::XmlEditorConfig() const
+{
+	SourceEditorConfig config;
+	config.showEol = XmlSrcShowEOL();
+	config.showWhitespace = XmlSrcShowSpace();
+	config.wrap = XmlSrcWrap();
+	config.showLineNumbers = XMLSrcShowLineNumbers();
+	config.syntaxHighlight = XmlSrcSyntaxHL();
+	config.showSpecialCharacters = XmlSrcShowSpecialChars();
+	config.specialCharactersStyle = XmlSrcSpecialCharsStyle();
+	config.tagHighlight = XmlSrcTagHL();
+	config.tagHighlightFullTag = XmlSrcTagHighlightMode() != 0;
+	config.tagHighlightAttributes = XmlSrcTagHighlightAttributes();
+	config.tagHighlightErrors = XmlSrcTagHighlightErrors();
+	config.fontName = GetSrcFont();
+	config.fontSize = static_cast<int>(GetFontSize());
+	config.caret = GetCaretPreferences();
+	static_assert(static_cast<int>(SourceEditorColorCount) == static_cast<int>(XML_SRC_STYLE_TOKEN_COUNT), "Source editor styles must match settings");
+	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
+		config.colors[token] = GetXmlSrcStyleColor(static_cast<XmlSrcStyleToken>(token));
+	return config;
 }
 
 bool CSettings::XmlSrcTagHL()const

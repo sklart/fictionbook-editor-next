@@ -108,7 +108,7 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	m_imagesPage->Create(m_hWnd);
 	stage("images_page");
 	m_sourcePage = new CSettingsSourcePage;
-	m_sourcePage->Create(m_hWnd);
+	if(m_sourcePage->Create(m_hWnd)) m_generalPage->BindSourcePage(*m_sourcePage);
 	stage("source_page");
 	m_hotkeysPage = new CSettingsHotkeysDlg;
 	m_hotkeysPage->Create(m_hWnd);

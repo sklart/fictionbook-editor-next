@@ -623,11 +623,15 @@ void CMainFrame::RunPortableStateTestScenario()
         {
             CSettingsGeneralPage page;
             CSettingsEditorPage editor;
+            CSettingsSourcePage sourcePage;
             passed = page.Create(m_hWnd) != NULL && passed;
             passed = editor.Create(m_hWnd) != NULL && passed;
-            if(page.m_hWnd && editor.m_hWnd) {
+            passed = sourcePage.Create(m_hWnd) != NULL && passed;
+            if(page.m_hWnd && editor.m_hWnd && sourcePage.m_hWnd) {
                 page.BindEditorPage(editor);
+                page.BindSourcePage(sourcePage);
                 const auto bodyColorsBefore = editor.BodyColorSettings();
+                const auto sourceColorsBefore = sourcePage.SelectedColorOverrides();
                 const COLORREF before = ThemeManager::Color(THEME_COLOR_WINDOW);
                 ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(2));
                 BOOL handled = FALSE; page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
@@ -645,7 +649,8 @@ void CMainFrame::RunPortableStateTestScenario()
                 passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1 &&
                     ThemeManager::Color(THEME_COLOR_WINDOW) == before && ThemeManager::IsCustomPaletteActive() &&
                     editor.BodyColorSettings().foreground == bodyColorsBefore.foreground &&
-                    editor.BodyColorSettings().background == bodyColorsBefore.background && passed;
+                    editor.BodyColorSettings().background == bodyColorsBefore.background &&
+                    sourcePage.SelectedColorOverrides() == sourceColorsBefore && passed;
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiFailure");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiHeight"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiControl");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiTextWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiTextHeight"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiBoxWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiBoxHeight");
@@ -656,6 +661,7 @@ void CMainFrame::RunPortableStateTestScenario()
             }
             if(page.m_hWnd) page.DestroyWindow();
             if(editor.m_hWnd) editor.DestroyWindow();
+            if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
         }
         {
             CSettingsGeneralPage page;
@@ -681,11 +687,17 @@ void CMainFrame::RunPortableStateTestScenario()
         {
             CSettingsGeneralPage page;
             CSettingsEditorPage editor;
+            CSettingsSourcePage sourcePage;
             passed = page.Create(m_hWnd) != NULL && passed;
             passed = editor.Create(m_hWnd) != NULL && passed;
-            if(page.m_hWnd && editor.m_hWnd) {
+            passed = sourcePage.Create(m_hWnd) != NULL && passed;
+            if(page.m_hWnd && editor.m_hWnd && sourcePage.m_hWnd) {
                 page.BindEditorPage(editor);
+                page.BindSourcePage(sourcePage);
                 const DWORD storedBodyBackground = _Settings.GetColorBG();
+                const DWORD storedXmlTag = _Settings.HasXmlSrcCustomColor(XML_SRC_COLOR_TAG) ?
+                    _Settings.GetXmlSrcColor(XML_SRC_COLOR_TAG) : XML_SRC_COLOR_DEFAULT;
+                const DWORD effectiveXmlTag = _Settings.GetXmlSrcStyleColor(XML_SRC_STYLE_XML_TAG_NAME);
                 ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(3));
                 BOOL handled = FALSE; page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
                 const bool staged = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1;
@@ -707,11 +719,17 @@ void CMainFrame::RunPortableStateTestScenario()
                     editor.Commit();
                     passed = _Settings.GetColorBG() == RGB(0xA0,0xB1,0xC2) && passed;
                     _Settings.SetColorBG(storedBodyBackground);
+                    passed = sourcePage.SelectedColorOverrides()[XML_SRC_COLOR_TAG] == RGB(0x62,0x49,0xA2) &&
+                        _Settings.GetXmlSrcStyleColor(XML_SRC_STYLE_XML_TAG_NAME) == effectiveXmlTag && passed;
+                    sourcePage.Commit();
+                    passed = _Settings.GetXmlSrcStyleColor(XML_SRC_STYLE_XML_TAG_NAME) == RGB(0x62,0x49,0xA2) && passed;
+                    _Settings.SetXmlSrcColor(XML_SRC_COLOR_TAG, storedXmlTag);
                 }
                 passed = hexPersisted && passed;
             }
             if(page.m_hWnd) page.DestroyWindow();
             if(editor.m_hWnd) editor.DestroyWindow();
+            if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
         }
         {
             CSettingsGeneralPage page;

@@ -8056,7 +8056,7 @@ void CMainFrame::ApplyEditorViewCommandUi(EditorView prev, EditorView vt)
 
 static SourceEditorConfig BuildSourceEditorConfig()
 {
-	SourceEditorConfig config = SourceEditorConfig::FromSettings(_Settings);
+	SourceEditorConfig config = _Settings.XmlEditorConfig();
 	config.undoSelectionHistory = !AU::_ARGS.disable_undo_selection_history;
 	return config;
 }
