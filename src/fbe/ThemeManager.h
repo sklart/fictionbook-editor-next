@@ -87,6 +87,7 @@ namespace ThemeManager
 	bool PrepareCustomPaletteDelete(const std::wstring& id, SettingsFileTransaction& transaction, std::wstring& error);
 	bool DeleteCustomPaletteFromProfile(const std::wstring& id, std::wstring& error);
 	std::vector<CustomPalette> ListCustomPalettesInProfile();
+	bool GetProfilePaletteDirectory(CString& directory, bool create, std::wstring& error);
 	bool OpenCustomPaletteDirectory(HWND owner, std::wstring& error);
 	struct ApplyDiagnostics
 	{

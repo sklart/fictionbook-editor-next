@@ -6,6 +6,7 @@
 #include <array>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace ComplexThemes
 {
@@ -53,4 +54,8 @@ namespace ComplexThemes
     bool Serialize(const Theme& theme, std::wstring& json, std::wstring& error);
     bool Load(const CString& path, Theme& theme, std::wstring& error);
     bool Export(const CString& path, const Theme& theme, bool overwrite, std::wstring& error);
+    enum class ProfileIdStatus { Available, Reserved, Unavailable };
+    ProfileIdStatus GetProfileIdStatus(const std::wstring& id);
+    bool PrepareProfileImport(const Theme& theme, SettingsFileTransaction& files, std::wstring& error);
+    std::vector<Theme> ListProfile();
 }

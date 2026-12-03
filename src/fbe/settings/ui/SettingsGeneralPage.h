@@ -4,6 +4,7 @@
 #include "..\\..\\resource.h"
 #include "..\\..\\ThemeManager.h"
 #include "SettingsPageLifecycle.h"
+#include "../ComplexTheme.h"
 #include "SettingsTooltips.h"
 
 class CPaletteManagerDialog;
@@ -24,6 +25,8 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	CComboBox m_interfacePalette;
 	CComboBox m_paletteRole;
 	std::vector<ThemeManager::CustomPalette> m_customPalettes;
+	std::vector<ComplexThemes::Theme> m_complexThemes;
+	size_t m_loadedComplexCount = 0;
 	std::vector<ThemeManager::CustomPalette> m_pendingPalettes;
 	std::vector<std::wstring> m_newPaletteIds;
 	std::vector<std::wstring> m_deletedPaletteIds;
@@ -129,6 +132,8 @@ public:
 	void UpdatePaletteDraft(int index, const ThemeManager::CustomPalette& draft);
 	bool StagePaletteDelete();
 	bool StagePaletteImport(const CString& path, CString& error);
+	bool StageComplexImport(const CString& path, CString& error);
+	const std::vector<ComplexThemes::Theme>& ComplexThemeCatalog() const { return m_complexThemes; }
 	LRESULT OnChoosePaletteColor(WORD, WORD, HWND, BOOL&);
 	LRESULT OnResetPaletteColor(WORD, WORD, HWND, BOOL&);
 	bool StagePaletteCopy(const CString& name, bool inheritColors = false);

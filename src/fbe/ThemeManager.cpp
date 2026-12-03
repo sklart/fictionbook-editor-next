@@ -1510,6 +1510,11 @@ bool ProfilePalettePath(const std::wstring& id, CString& path, bool createDirect
 }
 }
 
+bool GetProfilePaletteDirectory(CString& directory, bool create, std::wstring& error)
+{
+	return ProfilePaletteDirectory(directory, create, error);
+}
+
 static bool PrepareCustomPaletteFile(const CString& path, const CustomPalette& palette, bool overwrite, SettingsFileTransaction& transaction, std::wstring& error)
 {
 	error.clear(); CustomPalette checked;

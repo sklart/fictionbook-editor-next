@@ -369,7 +369,8 @@ bool Load(const CString& path, Theme& theme, std::wstring& error)
     return Parse(text, theme, error);
 }
 
-bool Export(const CString& path, const Theme& theme, bool overwrite, std::wstring& error)
+static bool PrepareExport(const CString& path, const Theme& theme, bool overwrite,
+    SettingsFileTransaction& files, std::wstring& error)
 {
     std::wstring json;
     if(!Serialize(theme, json, error)) return false;
@@ -386,7 +387,6 @@ bool Export(const CString& path, const Theme& theme, bool overwrite, std::wstrin
         error = L"Could not stage complex theme.";
         return false;
     }
-    SettingsFileTransaction files;
     files.Add(path, temporary, !overwrite);
     {
         CAtlFile file;
@@ -397,10 +397,69 @@ bool Export(const CString& path, const Theme& theme, bool overwrite, std::wstrin
             return false;
         }
     }
+    return true;
+}
+
+bool Export(const CString& path, const Theme& theme, bool overwrite, std::wstring& error)
+{
+    SettingsFileTransaction files;
+    if(!PrepareExport(path, theme, overwrite, files, error)) return false;
     if(!files.Commit()) {
         error = L"Could not replace the destination theme.";
         return false;
     }
     return true;
+}
+
+static CString ProfileFileName(const std::wstring& id) { return CString(id.c_str()) + L".fbestyle"; }
+
+ProfileIdStatus GetProfileIdStatus(const std::wstring& id)
+{
+    if(!ValidId(id)) return ProfileIdStatus::Unavailable;
+    CString directory;
+    std::wstring error;
+    if(!ThemeManager::GetProfilePaletteDirectory(directory, false, error)) {
+        // The helper fills in the directory even if the profile has not
+        // created its themes folder yet. A reparse point is never available.
+        if(directory.IsEmpty() || ::GetFileAttributesW(directory) != INVALID_FILE_ATTRIBUTES) return ProfileIdStatus::Unavailable;
+        const DWORD code = ::GetLastError();
+        return code == ERROR_FILE_NOT_FOUND || code == ERROR_PATH_NOT_FOUND ?
+            ProfileIdStatus::Available : ProfileIdStatus::Unavailable;
+    }
+    const CString path = directory + L"\\" + ProfileFileName(id);
+    if(::GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) return ProfileIdStatus::Reserved;
+    return ::GetLastError() == ERROR_FILE_NOT_FOUND ? ProfileIdStatus::Available : ProfileIdStatus::Unavailable;
+}
+
+bool PrepareProfileImport(const Theme& theme, SettingsFileTransaction& files, std::wstring& error)
+{
+    if(!ValidId(theme.id)) {
+        error = L"Invalid complex theme ID.";
+        return false;
+    }
+    CString directory;
+    if(!ThemeManager::GetProfilePaletteDirectory(directory, true, error)) return false;
+    return PrepareExport(directory + L"\\" + ProfileFileName(theme.id), theme, false, files, error);
+}
+
+std::vector<Theme> ListProfile()
+{
+    std::vector<Theme> themes;
+    CString directory;
+    std::wstring error;
+    if(!ThemeManager::GetProfilePaletteDirectory(directory, false, error)) return themes;
+    WIN32_FIND_DATAW entry = {};
+    const HANDLE search = ::FindFirstFileW(directory + L"\\*.fbestyle", &entry);
+    if(search == INVALID_HANDLE_VALUE) return themes;
+    do {
+        if(entry.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) continue;
+        Theme loaded;
+        if(Load(directory + L"\\" + entry.cFileName, loaded, error) &&
+            ProfileFileName(loaded.id).CompareNoCase(entry.cFileName) == 0)
+            themes.push_back(std::move(loaded));
+    } while(::FindNextFileW(search, &entry));
+    ::FindClose(search);
+    std::sort(themes.begin(), themes.end(), [](const Theme& left, const Theme& right) { return left.id < right.id; });
+    return themes;
 }
 }

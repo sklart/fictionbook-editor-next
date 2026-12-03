@@ -904,6 +904,43 @@ void CMainFrame::RunPortableStateTestScenario()
             ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
         }
         passed = darkCopyPassed && passed;
+        bool complexImportPassed = true;
+        const CString complexInput = U::GetSettingsDir() + L"complex-import.fbestyle";
+        {
+            ComplexThemes::Theme source;
+            source.id = L"import-test";
+            source.name = L"Import test";
+            source.light.emplace().interfaceColors.emplace()[THEME_COLOR_WINDOW] = RGB(0xE2,0xF0,0xDB);
+            source.dark.emplace().interfaceColors.emplace()[THEME_COLOR_WINDOW] = RGB(0x28,0x32,0x48);
+            source.light->body.emplace().background = RGB(0xFA,0xF5,0xE8);
+            source.dark->body.emplace().background = RGB(0x26,0x2C,0x34);
+            source.light->xml.emplace().colors[XML_SRC_STYLE_XML_TAG_NAME] = RGB(0x5C,0x32,0x80);
+            source.dark->xml.emplace().colors[XML_SRC_STYLE_XML_TAG_NAME] = RGB(0xCA,0xB7,0xFF);
+            std::wstring detail;
+            complexImportPassed = ComplexThemes::Export(complexInput, source, false, detail) && complexImportPassed;
+        }
+        for(const int mode : {7, 8}) {
+            CSettingsGeneralPage page;
+            complexImportPassed = page.Create(m_hWnd) != NULL && complexImportPassed;
+            if(!page.m_hWnd) continue;
+            ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mode)));
+            BOOL handled = FALSE;
+            page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+            const bool dialogPassed = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+            ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+            const auto draftCount = page.ComplexThemeCatalog().size();
+            complexImportPassed = dialogPassed && draftCount == (mode == 8 ? 2U : 0U) && ComplexThemes::ListProfile().empty() && complexImportPassed;
+            SettingsFileTransaction files; CString detail;
+            const bool committed = page.PrepareCommit(files, detail) && files.Commit();
+            if(committed) page.FinishCommit();
+            const auto saved = ComplexThemes::ListProfile();
+            complexImportPassed = committed && saved.size() == draftCount && complexImportPassed;
+            for(const auto& item : saved)
+                complexImportPassed = item.light && item.dark && complexImportPassed;
+            page.DestroyWindow();
+        }
+        complexImportPassed = ::DeleteFileW(complexInput) && complexImportPassed;
+        passed = complexImportPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -913,6 +950,7 @@ void CMainFrame::RunPortableStateTestScenario()
         CStringA report; report.Format("custom-palette-manage=%d\ndocument-preserved=%d\nhex-persisted=%d\ncopy-e2e=%d\ninterface-language=%lu\ndpi-failure=%Iu\ndpi-size=%Iux%Iu\ndpi-control=%Iu\ndpi-text=%Iux%Iu box=%Iux%Iu\ndpi-gdi=%Iu:%Iu\ndpi-user=%Iu:%Iu\nresult=%s\n", passed ? 1 : 0, documentPreserved ? 1 : 0, hexPersisted ? 1 : 0, copyE2e ? 1 : 0, static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), dpiFailure, dpiWidth, dpiHeight, dpiControl, dpiTextWidth, dpiTextHeight, dpiBoxWidth, dpiBoxHeight, dpiGdiBefore, dpiGdiAfter, dpiUserBefore, dpiUserAfter, passed ? "pass" : "fail");
         CStringA copyDetail; copyDetail.Format("copy-steps=%u dialog-steps=%u font-detail=%u resize-audit=%u toolbar-compare=%u\n", copySteps, copyDialogSteps, copyFontDetail, resizeAudit, toolbarCompare); report += copyDetail;
         CStringA interaction; interaction.Format("interaction-audit=%Iu:%Iu\n", builtinAudit, customAudit); report += interaction;
+        report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }
