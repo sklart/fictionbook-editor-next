@@ -178,6 +178,13 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_themeList = NULL;
     HWND m_newTheme = NULL;
     HWND m_themeFolder = NULL;
+    HWND m_paneDividers[2] = {};
+    int m_panePreference[2] = {};
+    int m_paneWidth[2] = {};
+    int m_paneMinimum[2] = {};
+    int m_paneMaximum[2] = {};
+    int m_dragStartX = 0;
+    int m_dragStartWidth = 0;
     HWND m_recent = NULL;
     HWND m_recentLabel = NULL;
     HWND m_roleList = NULL;
@@ -226,6 +233,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kThemeFolderId = 0x7e4a;
     static constexpr int kRoleFilterId = 0x7e4b;
     static constexpr int kChangedRolesId = 0x7e4c;
+    static constexpr int kFirstDividerId = 0x7e4d;
     static constexpr int kRoleRowHeight = 34;
     static constexpr int kWidePreviewWidth = 410;
     using PreviewPart = PalettePreviewClip::Part;
@@ -771,6 +779,84 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         ::SelectObject(dc, oldBitmap); ::DeleteObject(bitmap); ::DeleteDC(dc);
     }
 
+    void ResizePane(int pane, int width)
+    {
+        const int effective = max(m_paneMinimum[pane], min(width, m_paneMaximum[pane]));
+        if(effective == m_paneWidth[pane]) return;
+        const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+        m_panePreference[pane] = ::MulDiv(effective, 96, dpi);
+        ClearPreviewHover();
+        FitLocalizedLayout(false);
+    }
+
+    static LRESULT CALLBACK PaneDividerProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR pane, DWORD_PTR data)
+    {
+        auto* self = reinterpret_cast<CPaletteManagerDialog*>(data);
+        switch(message) {
+        case WM_GETDLGCODE:
+            return DLGC_WANTARROWS;
+        case WM_SETCURSOR:
+            ::SetCursor(::LoadCursorW(NULL, IDC_SIZEWE));
+            return TRUE;
+        case WM_LBUTTONDOWN:
+            {
+                ::SetFocus(window);
+                const POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                POINT screen = point;
+                ::ClientToScreen(window, &screen);
+                self->m_dragStartX = screen.x;
+                self->m_dragStartWidth = self->m_paneWidth[pane];
+                ::SetCapture(window);
+                return 0;
+            }
+        case WM_MOUSEMOVE:
+            if(::GetCapture() == window) {
+                POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+                ::ClientToScreen(window, &point);
+                self->ResizePane(static_cast<int>(pane), self->m_dragStartWidth + point.x - self->m_dragStartX);
+                return 0;
+            }
+            break;
+        case WM_CANCELMODE:
+        case WM_LBUTTONUP:
+            if(::GetCapture() == window) ::ReleaseCapture();
+            return 0;
+        case WM_KEYDOWN:
+            if(wParam == VK_LEFT || wParam == VK_RIGHT) {
+                const int step = UiMetrics::ScaleForDpi(12, UiMetrics::DpiForWindow(window));
+                self->ResizePane(static_cast<int>(pane), self->m_paneWidth[pane] + (wParam == VK_LEFT ? -step : step));
+                return 0;
+            }
+            break;
+        case WM_SETFOCUS:
+        case WM_KILLFOCUS:
+            ::InvalidateRect(window, NULL, FALSE);
+            break;
+        case WM_PAINT:
+        case WM_PRINTCLIENT:
+            {
+                PAINTSTRUCT paint = {};
+                HDC dc = message == WM_PAINT ? ::BeginPaint(window, &paint) : reinterpret_cast<HDC>(wParam);
+                RECT area = {};
+                ::GetClientRect(window, &area);
+                ::FillRect(dc, &area, ThemeManager::Brush(THEME_COLOR_WINDOW));
+                const int center = area.right / 2;
+                const RECT line = {center, area.top, center + 1, area.bottom};
+                const bool focused = ::GetFocus() == window;
+                ::FillRect(dc, &line, ThemeManager::Brush(focused ? THEME_COLOR_FOCUS : THEME_COLOR_SEPARATOR));
+                if(focused) ::DrawFocusRect(dc, &area);
+                if(message == WM_PAINT) ::EndPaint(window, &paint);
+                return 0;
+            }
+        case WM_ERASEBKGND:
+            return 1;
+        case WM_NCDESTROY:
+            ::RemoveWindowSubclass(window, PaneDividerProc, pane);
+            break;
+        }
+        return ::DefSubclassProc(window, message, wParam, lParam);
+    }
+
     static LRESULT CALLBACK PreviewProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR data)
     {
         auto* self = reinterpret_cast<CPaletteManagerDialog*>(data);
@@ -944,6 +1030,12 @@ public:
         m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, kThemeListId);
         m_newTheme = makeThemeControl(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_theme", L"New theme"), BS_PUSHBUTTON, kNewThemeId);
         m_themeFolder = makeThemeControl(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.theme_folder", L"Themes folder"), BS_PUSHBUTTON, kThemeFolderId);
+        const CString dividerLabel = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.pane_divider", L"Resize pane with the arrow keys");
+        for(int pane = 0; pane < 2; ++pane) {
+            m_paneDividers[pane] = ::CreateWindowExW(0, L"STATIC", dividerLabel, WS_CHILD | WS_TABSTOP | SS_NOTIFY,
+                0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFirstDividerId + pane)), _Module.GetModuleInstance(), NULL);
+            if(m_paneDividers[pane]) ::SetWindowSubclass(m_paneDividers[pane], PaneDividerProc, pane, reinterpret_cast<DWORD_PTR>(this));
+        }
         m_preview = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_NOTIFY,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewId)), _Module.GetModuleInstance(), NULL);
         if(m_preview) ::SetWindowSubclass(m_preview, PreviewProc, 1, reinterpret_cast<DWORD_PTR>(this));
@@ -1054,6 +1146,13 @@ public:
     {
         const CString path = U::GetSettingsDir() + L"PaletteEditor.ini";
         wchar_t value[128] = {};
+        ::GetPrivateProfileStringW(L"Window", L"PaneWidths", L"", value, _countof(value), path);
+        int themeWidth = 0, inspectorWidth = 0;
+        if(swscanf_s(value, L"%d %d", &themeWidth, &inspectorWidth) == 2 &&
+            themeWidth >= 0 && themeWidth <= 16384 && inspectorWidth >= 0 && inspectorWidth <= 16384) {
+            m_panePreference[0] = themeWidth;
+            m_panePreference[1] = inspectorWidth;
+        }
         ::GetPrivateProfileStringW(L"Window", L"Placement", L"", value, _countof(value), path);
         int left = 0, top = 0, width = 0, height = 0, maximized = 0;
         if(swscanf_s(value, L"%d %d %d %d %d", &left, &top, &width, &height, &maximized) != 5 ||
@@ -1071,6 +1170,7 @@ public:
         top = max(work.top, min(top, work.bottom - height));
         ::SetWindowPos(m_hWnd, NULL, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         if(maximized == 1) ShowWindow(SW_MAXIMIZE);
+        FitLocalizedLayout(false);
     }
 
     void SaveWindowGeometry()
@@ -1091,6 +1191,8 @@ public:
         value.Format(L"%ld %ld %ld %ld %d", bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, maximized ? 1 : 0);
         const CString path = U::GetSettingsDir() + L"PaletteEditor.ini";
         ::WritePrivateProfileStringW(L"Window", L"Placement", value, path);
+        value.Format(L"%d %d", m_panePreference[0], m_panePreference[1]);
+        ::WritePrivateProfileStringW(L"Window", L"PaneWidths", value, path);
     }
 
     void PublishAuditMetrics()
@@ -1098,6 +1200,7 @@ public:
         wchar_t enabled[4] = {};
         if(::GetEnvironmentVariableW(L"FBE_NEXT_SETTINGS_LAYOUT_AUDIT", enabled, _countof(enabled)) != 1 || enabled[0] != L'1') return;
         for(HWND child = ::GetWindow(m_hWnd, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+            if(child == m_paneDividers[0] || child == m_paneDividers[1]) continue;
             wchar_t kind[32] = {}; ::GetClassNameW(child, kind, _countof(kind));
             const bool button = _wcsicmp(kind, L"Button") == 0, label = _wcsicmp(kind, L"Static") == 0;
             if(!button && !label) continue;
@@ -1161,9 +1264,22 @@ public:
             ::SetWindowPos(GetDlgItem(id), NULL, x, top, max(1, w), max(1, h), SWP_NOZORDER | SWP_NOACTIVATE);
         };
         const int minimumInspector = max(2 * buttonWidth + gap, labelWidth + UiMetrics::ScaleForDpi(140, dpi) + gap);
-        const int managementWidth = max(2 * buttonWidth + gap, copyTextWidth + 2 * margin);
-        const bool threeColumns = right - margin >= managementWidth + minimumInspector + UiMetrics::ScaleForDpi(kWidePreviewWidth, dpi) + 2 * gap;
+        const int minimumThemes = max(2 * buttonWidth + gap, copyTextWidth + 2 * margin);
+        const int dividerWidth = UiMetrics::ScaleForDpi(9, dpi);
+        const int minimumPreview = UiMetrics::ScaleForDpi(kWidePreviewWidth, dpi);
+        const auto panes = AppearancePreviewLayout::CalculateDesignerPanes(right - margin, dividerWidth,
+            {minimumThemes, minimumInspector, minimumPreview},
+            UiMetrics::ScaleForDpi(m_panePreference[0], dpi), UiMetrics::ScaleForDpi(m_panePreference[1], dpi));
+        const bool threeColumns = panes.preview > 0;
+        const int managementWidth = panes.themes;
         const int managementRight = threeColumns ? margin + managementWidth : right;
+        m_paneWidth[0] = panes.themes;
+        m_paneWidth[1] = panes.inspector;
+        m_paneMinimum[0] = minimumThemes;
+        m_paneMinimum[1] = minimumInspector;
+        const int excess = max(0, panes.preview - minimumPreview);
+        m_paneMaximum[0] = panes.themes + excess;
+        m_paneMaximum[1] = panes.inspector + excess;
 
         GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(threeColumns ? SW_SHOWNA : SW_HIDE);
         if(threeColumns) {
@@ -1195,8 +1311,8 @@ public:
         // thumbnail even though the monitor has space for a larger dialog.
         const int previewHeight = resizeWindow ? max(UiMetrics::ScaleForDpi(120, dpi), min(UiMetrics::ScaleForDpi(360, dpi), availablePreviewHeight)) :
             max(UiMetrics::ScaleForDpi(120, dpi), static_cast<int>(client.bottom) - y - lineHeight - 2 * margin);
-        const int inspectorColumn = managementRight + gap;
-        const int previewWidth = threeColumns ? right - inspectorColumn - minimumInspector - gap :
+        const int inspectorColumn = managementRight + dividerWidth;
+        const int previewWidth = threeColumns ? panes.preview :
             min((right - margin) * 2 / 3,
                 max(max(UiMetrics::ScaleForDpi(220, dpi), copyTextWidth + 2 * margin), right - margin - minimumInspector - gap));
         const int previewLeft = threeColumns ? right - previewWidth : margin;
@@ -1248,7 +1364,7 @@ public:
         ::SetWindowPos(m_preview, NULL, previewLeft, previewY, canvasWidth + edgeWidth, canvasHeight + edgeHeight, SWP_NOZORDER | SWP_NOACTIVATE);
         const int previewBottom = y + previewHeight;
         const int inspectorLeft = threeColumns ? inspectorColumn : margin + previewWidth + gap;
-        const int inspectorWidth = (threeColumns ? previewLeft - gap : right) - inspectorLeft;
+        const int inspectorWidth = threeColumns ? panes.inspector : right - inspectorLeft;
         m_rolesBesidePreview = threeColumns;
         if(threeColumns) {
             const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
@@ -1271,6 +1387,11 @@ public:
         place(IDC_PALETTE_RESET_COLOR, inspectorLeft + (inspectorWidth + gap) / 2, y, (inspectorWidth - gap) / 2, lineHeight); y += lineHeight + gap;
         place(IDC_PALETTE_CONTRAST, inspectorLeft, y, inspectorWidth, 4 * fontHeight + 2 * margin);
         y = max(max(previewBottom, managementBottom), y + 4 * fontHeight + 2 * margin) + margin;
+        for(int pane = 0; pane < 2; ++pane) {
+            ::ShowWindow(m_paneDividers[pane], threeColumns ? SW_SHOWNA : SW_HIDE);
+            if(threeColumns) place(kFirstDividerId + pane, pane == 0 ? managementRight : previewLeft - dividerWidth,
+                margin, dividerWidth, y - 2 * margin);
+        }
         place(kResetChangesId, margin, y, buttonWidth, lineHeight);
         place(IDOK, right - 2 * buttonWidth - gap, y, buttonWidth, lineHeight);
         place(IDCANCEL, right - buttonWidth, y, buttonWidth, lineHeight); y += lineHeight + margin;
@@ -1679,6 +1800,39 @@ public:
         }
         Refresh(); return 0;
     }
+    bool VerifyPaneDividers()
+    {
+        RECT original = {};
+        ::GetWindowRect(m_hWnd, &original);
+        MONITORINFO monitor = {sizeof(monitor)};
+        if(!::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor)) return false;
+        const int savedThemes = m_panePreference[0], savedInspector = m_panePreference[1];
+        const int expanded = monitor.rcWork.right - monitor.rcWork.left;
+        ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, original.bottom - original.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        bool valid = true;
+        if(m_rolesBesidePreview) {
+            for(int pane = 0; pane < 2; ++pane) {
+                HWND divider = m_paneDividers[pane];
+                const int oldWidth = m_paneWidth[pane];
+                const int otherWidth = m_paneWidth[1 - pane];
+                const bool canGrow = oldWidth < m_paneMaximum[pane];
+                const bool canShrink = oldWidth > m_paneMinimum[pane];
+                valid = ::IsWindowVisible(divider) && valid;
+                if(canGrow || canShrink) {
+                    ::SendMessageW(divider, WM_KEYDOWN, canGrow ? VK_RIGHT : VK_LEFT, 0);
+                    valid = (canGrow ? m_paneWidth[pane] > oldWidth : m_paneWidth[pane] < oldWidth) &&
+                        m_paneWidth[1 - pane] == otherWidth && valid;
+                }
+            }
+        }
+        m_panePreference[0] = savedThemes;
+        m_panePreference[1] = savedInspector;
+        ::SetWindowPos(m_hWnd, NULL, 0, 0, original.right - original.left, original.bottom - original.top,
+            SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        FitLocalizedLayout(false);
+        return valid;
+    }
+
     bool VerifySimulatedDpiLayout()
     {
         RECT original = {}; ::GetWindowRect(m_hWnd, &original);
@@ -1719,6 +1873,7 @@ public:
                 if(bounds.left < 0 || bounds.top < 0 || bounds.right > client.right || bounds.bottom > client.bottom)
                     ::SetPropW(m_page.m_hWnd, L"FBE.PaletteDpiControl", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(::GetDlgCtrlID(item.first))));
                 fits = bounds.left >= 0 && bounds.top >= 0 && bounds.right <= client.right && bounds.bottom <= client.bottom && fits;
+                if(item.first == m_paneDividers[0] || item.first == m_paneDividers[1]) continue;
                 wchar_t kind[32] = {}; ::GetClassNameW(item.first, kind, _countof(kind));
                 const bool button = _wcsicmp(kind, L"Button") == 0, label = _wcsicmp(kind, L"Static") == 0;
                 const int length = ::GetWindowTextLengthW(item.first);
@@ -2263,6 +2418,7 @@ public:
             checkpoint(128);
             ::SetWindowPos(m_hWnd, NULL, 0, 0, window.right - window.left, window.bottom - window.top,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            passed = VerifyPaneDividers() && passed;
             const DWORD gdiBefore = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
             for(int iteration = 0; iteration < 40; ++iteration) {
                 ::SendMessageW(m_hWnd, kPreviewSelect, iteration % THEME_COLOR_COUNT, 0);

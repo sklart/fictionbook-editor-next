@@ -3,6 +3,22 @@
 #include <windows.h>
 
 namespace AppearancePreviewLayout {
+struct DesignerPanes {
+    int themes;
+    int inspector;
+    int preview;
+};
+
+inline DesignerPanes CalculateDesignerPanes(int width, int dividerWidth, DesignerPanes minimum, int preferredThemes, int preferredInspector)
+{
+    const int available = width - 2 * dividerWidth - minimum.preview;
+    if(available < minimum.themes + minimum.inspector) return {};
+
+    const int themes = max(minimum.themes, min(preferredThemes, available - minimum.inspector));
+    const int inspector = max(minimum.inspector, min(preferredInspector, available - themes));
+    return {themes, inspector, width - themes - inspector - 2 * dividerWidth};
+}
+
 struct Metrics {
     int menuHeight;
     int mainPixels;
