@@ -29,6 +29,8 @@ public static class InputBoxProbeWindows {
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr hwnd, StringBuilder text, int size);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int size);
   [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
+  [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
+  [DllImport("user32.dll")] public static extern bool IsWindowEnabled(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
   [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wp, IntPtr lp);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
@@ -165,9 +167,23 @@ try {
         }
     }
     Write-Host "InputBox long prompt scrolls; bounds $($dialogRect.Left),$($dialogRect.Top)..$($dialogRect.Right),$($dialogRect.Bottom)."
-    [void][InputBoxProbeWindows]::PostMessage($dialog, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
-    [void][InputBoxProbeWindows]::PostMessage($frame, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)
-    if (-not $process.WaitForExit(30000)) { throw 'InputBox probe did not shut down normally.' }
+    $close = 0x0010 # WM_CLOSE
+    if (-not [InputBoxProbeWindows]::PostMessage($dialog, $close, [IntPtr]::Zero, [IntPtr]::Zero)) {
+        throw 'Cannot close the InputBox probe dialog.'
+    }
+    $shutdown = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        # The modal loop can dispatch messages to the frame while the script
+        # is still running. OnClose defers shutdown until the script unwinds.
+        if (-not [InputBoxProbeWindows]::IsWindow($dialog) -and [InputBoxProbeWindows]::IsWindowEnabled($frame)) {
+            [void][InputBoxProbeWindows]::PostMessage($frame, $close, [IntPtr]::Zero, [IntPtr]::Zero)
+        }
+        if ($process.WaitForExit(250)) { break }
+    } while ($shutdown.Elapsed.TotalSeconds -lt 30)
+    if (-not $process.HasExited) {
+        $windows = [InputBoxProbeWindows]::List($process.Id) -join '; '
+        throw "InputBox probe did not shut down normally. Visible windows: $windows"
+    }
     if ($process.ExitCode -ne 0) { throw "InputBox probe exited with $($process.ExitCode)." }
     $passed = $true
 }
