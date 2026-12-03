@@ -187,11 +187,17 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     int m_dragStartWidth = 0;
     HWND m_recent = NULL;
     HWND m_recentLabel = NULL;
-    HWND m_roleList = NULL;
+    HWND m_roleTree = NULL;
     HWND m_roleFilter = NULL;
     HWND m_changedRoles = NULL;
     bool m_rolesBesidePreview = false;
     bool m_rebuildingRoles = false;
+    bool m_roleTreeFiltered = false;
+    CImageList m_roleImages;
+    HTREEITEM m_roleItems[THEME_COLOR_COUNT] = {};
+    enum RoleGroup { Basics, Interface, Menus, Trees, Controls, Interaction, Messages, RoleGroupCount };
+    HTREEITEM m_roleGroups[RoleGroupCount] = {};
+    bool m_roleGroupCollapsed[RoleGroupCount] = {};
     COLORREF m_roleColors[THEME_COLOR_COUNT] = {}, m_roleBaseColors[THEME_COLOR_COUNT] = {};
     HWND m_roleDescription = NULL;
     HWND m_resetChanges = NULL;
@@ -225,7 +231,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kHexId = 0x7e42;
     static constexpr int kPreviewModeId = 0x7e43;
     static constexpr int kRecentId = 0x7e44;
-    static constexpr int kRoleListId = 0x7e45;
+    static constexpr int kRoleTreeId = 0x7e45;
     static constexpr int kResetChangesId = 0x7e46;
     static constexpr int kHelpButtonId = 0x7e47;
     static constexpr int kThemeListId = 0x7e48;
@@ -234,7 +240,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kRoleFilterId = 0x7e4b;
     static constexpr int kChangedRolesId = 0x7e4c;
     static constexpr int kFirstDividerId = 0x7e4d;
-    static constexpr int kRoleRowHeight = 34;
+    static constexpr int kRoleRowHeight = 22;
     static constexpr int kWidePreviewWidth = 410;
     using PreviewPart = PalettePreviewClip::Part;
 
@@ -979,7 +985,6 @@ public:
         MESSAGE_HANDLER(WM_MOUSEHWHEEL, OnPreviewDismiss)
         MESSAGE_HANDLER(WM_GETMINMAXINFO, OnGetMinMaxInfo)
         MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
-        MESSAGE_HANDLER(WM_DRAWITEM, OnDrawItem)
         MESSAGE_HANDLER(kPreviewSelect, OnPreviewSelect)
         COMMAND_HANDLER(IDOK, BN_CLICKED, OnOk)
         COMMAND_HANDLER(IDCANCEL, BN_CLICKED, OnCancel)
@@ -994,7 +999,7 @@ public:
         COMMAND_HANDLER(kHexId, EN_CHANGE, OnHexChanged)
         COMMAND_HANDLER(kPreviewModeId, CBN_SELCHANGE, OnPreviewModeChanged)
         COMMAND_HANDLER(kRecentId, CBN_SELCHANGE, OnRecentChanged)
-        COMMAND_HANDLER(kRoleListId, LBN_SELCHANGE, OnRoleListChanged)
+        NOTIFY_HANDLER(kRoleTreeId, TVN_SELCHANGEDW, OnRoleTreeSelection)
         COMMAND_HANDLER(kRoleFilterId, EN_CHANGE, OnRoleFilterChanged)
         COMMAND_HANDLER(kChangedRolesId, BN_CLICKED, OnRoleFilterChanged)
         COMMAND_HANDLER(kResetChangesId, BN_CLICKED, OnResetChanges)
@@ -1055,8 +1060,9 @@ public:
         m_changedRoles = ::CreateWindowExW(0, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.changed_roles", L"Changed only"),
             WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX, 0, 0, 1, 1,
             m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kChangedRolesId)), _Module.GetModuleInstance(), NULL);
-        m_roleList = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS,
-            0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kRoleListId)), _Module.GetModuleInstance(), NULL);
+        m_roleTree = ::CreateWindowExW(WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"", WS_CHILD | WS_TABSTOP |
+            TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_FULLROWSELECT,
+            0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kRoleTreeId)), _Module.GetModuleInstance(), NULL);
         m_hex = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHexId)), _Module.GetModuleInstance(), NULL);
         m_roleDescription = ::CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_ENDELLIPSIS,
@@ -1088,7 +1094,7 @@ public:
         if(m_colorInfo) ::SendMessageW(m_colorInfo, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_roleDescription) ::SendMessageW(m_roleDescription, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_previewMode) ::SendMessageW(m_previewMode, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
-        if(m_roleList) { ::SendMessageW(m_roleList, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE); ::SendMessageW(m_roleList, LB_SETITEMHEIGHT, 0, UiMetrics::ScaleForDpi(kRoleRowHeight, UiMetrics::DpiForWindow(m_hWnd))); }
+        if(m_roleTree) { ::SendMessageW(m_roleTree, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE); ::SendMessageW(m_roleTree, TVM_SETITEMHEIGHT, UiMetrics::ScaleForDpi(kRoleRowHeight, UiMetrics::DpiForWindow(m_hWnd)), 0); }
         if(m_recent) ::SendMessageW(m_recent, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_recentLabel) ::SendMessageW(m_recentLabel, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_resetChanges) ::SendMessageW(m_resetChanges, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
@@ -1369,10 +1375,10 @@ public:
         if(threeColumns) {
             const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
                 max(UiMetrics::ScaleForDpi(90, dpi), static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi)));
-            PlaceRoleList(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap);
+            PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap);
             y += rolePanelHeight + gap;
         } else {
-            PlaceRoleList(previewLeft, previewY, previewWidth, y + previewHeight - previewY, lineHeight, gap);
+            PlaceRoleTree(previewLeft, previewY, previewWidth, y + previewHeight - previewY, lineHeight, gap);
         }
         UpdateRolePanelVisibility();
         RECT combo = {}; ::GetWindowRect(GetDlgItem(IDC_PALETTE_ROLE), &combo);
@@ -1431,7 +1437,10 @@ public:
         m_previewIcons.Destroy();
         ToolbarFactory::CreateCommandToolbarImages(m_previewIcons, IDR_MAINFRAME, dpi, 16);
         LoadPreviewScriptIcons(dpi);
-        if(m_roleList) ::SendMessageW(m_roleList, LB_SETITEMHEIGHT, 0, UiMetrics::ScaleForDpi(kRoleRowHeight, dpi));
+        if(m_roleTree) {
+            ::SendMessageW(m_roleTree, TVM_SETITEMHEIGHT, UiMetrics::ScaleForDpi(kRoleRowHeight, dpi), 0);
+            RefreshRoleTree();
+        }
         const RECT* suggested = reinterpret_cast<const RECT*>(parameter);
         if(suggested) ::SetWindowPos(m_hWnd, NULL, suggested->left, suggested->top,
             suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1462,49 +1471,70 @@ public:
         ClearPreviewHover();
         m_selectedPart = -1;
         UpdateRolePanelVisibility();
-        RefreshRoleList();
+        RefreshRoleTree();
         if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
         return 0;
     }
-    void PlaceRoleList(int x, int y, int width, int height, int lineHeight, int gap)
+    void PlaceRoleTree(int x, int y, int width, int height, int lineHeight, int gap)
     {
         const int changedWidth = min(width / 2, UiMetrics::ScaleForDpi(150, UiMetrics::DpiForWindow(m_hWnd)));
         const UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
         ::SetWindowPos(m_roleFilter, NULL, x, y, max(1, width - changedWidth - gap), lineHeight, flags);
         ::SetWindowPos(m_changedRoles, NULL, x + width - changedWidth, y, max(1, changedWidth), lineHeight, flags);
-        ::SetWindowPos(m_roleList, NULL, x, y + lineHeight + gap, width, max(1, height - lineHeight - gap), flags);
+        ::SetWindowPos(m_roleTree, NULL, x, y + lineHeight + gap, width, max(1, height - lineHeight - gap), flags);
     }
 
     void UpdateRolePanelVisibility()
     {
         const bool allColors = ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0) == 3;
         const bool rolesVisible = m_rolesBesidePreview || allColors;
-        for(HWND control : {m_roleFilter, m_changedRoles, m_roleList})
+        for(HWND control : {m_roleFilter, m_changedRoles, m_roleTree})
             ::ShowWindow(control, rolesVisible ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_preview, rolesVisible && !m_rolesBesidePreview ? SW_HIDE : SW_SHOWNA);
     }
 
+    static RoleGroup GroupForRole(int role)
+    {
+        constexpr RoleGroup groups[] = {
+            Basics, Controls, Basics, Controls, Menus, Interface, Interface, Trees, Trees,
+            Interaction, Interaction, Interaction, Basics, Messages, Messages, Messages
+        };
+        static_assert(_countof(groups) == THEME_COLOR_COUNT, "Each editable interface role has a group.");
+        return groups[role];
+    }
+
     void SelectRoleRow(int role, bool reveal)
     {
-        const LRESULT count = ::SendMessageW(m_roleList, LB_GETCOUNT, 0, 0);
-        for(LRESULT row = 0; row < count; ++row) {
-            if(::SendMessageW(m_roleList, LB_GETITEMDATA, row, 0) == role) {
-                ::SendMessageW(m_roleList, LB_SETCURSEL, row, 0);
-                return;
-            }
-        }
-        if(reveal && role >= 0) {
+        if(role < 0 || role >= THEME_COLOR_COUNT) return;
+        if(!m_roleItems[role] && reveal) {
             m_rebuildingRoles = true;
             ::SetWindowTextW(m_roleFilter, L"");
             ::SendMessageW(m_changedRoles, BM_SETCHECK, BST_UNCHECKED, 0);
             m_rebuildingRoles = false;
-            RefreshRoleList();
+            RefreshRoleTree();
         }
+        if(!m_roleItems[role]) return;
+        const HTREEITEM parent = m_roleGroups[GroupForRole(role)];
+        if(reveal) TreeView_EnsureVisible(m_roleTree, m_roleItems[role]);
+        if(TreeView_GetItemState(m_roleTree, parent, TVIS_EXPANDED) & TVIS_EXPANDED)
+            TreeView_SelectItem(m_roleTree, m_roleItems[role]);
     }
 
-    void RefreshRoleList()
+    static HTREEITEM InsertTreeItem(HWND tree, HTREEITEM parent, CString& label, LPARAM value, int image)
     {
-        if(m_rebuildingRoles || !m_roleList) return;
+        TVINSERTSTRUCTW item = {};
+        item.hParent = parent;
+        item.hInsertAfter = TVI_LAST;
+        item.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_IMAGE | TVIF_SELECTEDIMAGE;
+        item.item.pszText = const_cast<LPWSTR>(label.GetString());
+        item.item.lParam = value;
+        item.item.iImage = item.item.iSelectedImage = image;
+        return TreeView_InsertItem(tree, &item);
+    }
+
+    void RefreshRoleTree()
+    {
+        if(m_rebuildingRoles || !m_roleTree) return;
         PreviewColors(m_roleColors);
         const auto* custom = CurrentCustomPalette();
         if(custom) {
@@ -1520,73 +1550,89 @@ public:
         CString filter(query);
         filter.Trim().MakeLower();
         const bool changedOnly = ::SendMessageW(m_changedRoles, BM_GETCHECK, 0, 0) == BST_CHECKED;
-        const bool redraw = (::GetWindowLongPtrW(m_roleList, GWL_STYLE) & WS_VISIBLE) != 0;
-        if(redraw) ::SendMessageW(m_roleList, WM_SETREDRAW, FALSE, 0);
-        ::SendMessageW(m_roleList, LB_RESETCONTENT, 0, 0);
-        for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
-            if(changedOnly && m_roleColors[role] == m_roleBaseColors[role]) continue;
-            CString label;
-            m_page.m_paletteRole.GetLBText(role, label);
-            if(!filter.IsEmpty()) {
-                CString matches = label + L" " + ThemeManager::CustomPaletteRoleId(static_cast<ThemeColorRole>(role)) +
-                    L" " + RoleDescription(role);
-                if(matches.MakeLower().Find(filter) < 0) continue;
+        if(!m_roleTreeFiltered) {
+            for(int group = 0; group < RoleGroupCount; ++group) {
+                if(m_roleGroups[group])
+                    m_roleGroupCollapsed[group] = !(TreeView_GetItemState(m_roleTree, m_roleGroups[group], TVIS_EXPANDED) & TVIS_EXPANDED);
             }
-            const LRESULT row = ::SendMessageW(m_roleList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label.GetString()));
-            if(row >= 0) ::SendMessageW(m_roleList, LB_SETITEMDATA, row, role);
         }
+        m_roleTreeFiltered = changedOnly || !filter.IsEmpty();
+        const bool redraw = (::GetWindowLongPtrW(m_roleTree, GWL_STYLE) & WS_VISIBLE) != 0;
+        m_rebuildingRoles = true;
+        if(redraw) ::SendMessageW(m_roleTree, WM_SETREDRAW, FALSE, 0);
+        TreeView_DeleteAllItems(m_roleTree);
+        std::fill(std::begin(m_roleGroups), std::end(m_roleGroups), nullptr);
+        std::fill(std::begin(m_roleItems), std::end(m_roleItems), nullptr);
+        TreeView_SetImageList(m_roleTree, nullptr, TVSIL_NORMAL);
+        m_roleImages.Destroy();
+        const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_roleTree);
+        const int swatchSize = UiMetrics::ScaleForDpi(14, dpi);
+        m_roleImages.Create(swatchSize, swatchSize, ILC_COLOR32, THEME_COLOR_COUNT, 0);
+        TreeView_SetImageList(m_roleTree, m_roleImages, TVSIL_NORMAL);
+        HDC dc = ::GetDC(m_roleTree);
+
+        CString description = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.role_groups",
+            L"Basic colours|Interface|Menus and toolbars|Trees and lists|Controls|Interaction states|Messages and diagnostics");
+        int token = 0;
+        for(int group = 0; group < RoleGroupCount; ++group) {
+            CString heading = description.Tokenize(L"|", token);
+            for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
+                if(GroupForRole(role) != group || (changedOnly && m_roleColors[role] == m_roleBaseColors[role])) continue;
+                CString label;
+                m_page.m_paletteRole.GetLBText(role, label);
+                if(!filter.IsEmpty()) {
+                    CString matches = label + L" " + ThemeManager::CustomPaletteRoleId(static_cast<ThemeColorRole>(role)) +
+                        L" " + RoleDescription(role);
+                    if(matches.MakeLower().Find(filter) < 0) continue;
+                }
+                if(!m_roleGroups[group])
+                    m_roleGroups[group] = InsertTreeItem(m_roleTree, TVI_ROOT, heading, -1, I_IMAGENONE);
+                if(!m_roleGroups[group]) break;
+
+                const COLORREF color = m_roleColors[role];
+                CString detail;
+                detail.Format(L"   #%02X%02X%02X %s", GetRValue(color), GetGValue(color), GetBValue(color), RoleOrigin(role).GetString());
+                label += detail;
+                if(color != m_roleBaseColors[role]) {
+                    label += L" ";
+                    label += FbeLoadRuntimeStringByKey(L"fbe.settings.palette.differs_from_base", L"• Changed");
+                }
+                int icon = I_IMAGENONE;
+                if(dc && m_roleImages.m_hImageList) {
+                    const HBITMAP bitmap = CreatePreviewSwatch(dc, color, swatchSize);
+                    if(bitmap) {
+                        const int position = m_roleImages.Add(bitmap, static_cast<HBITMAP>(NULL));
+                        if(position >= 0) icon = position;
+                        ::DeleteObject(bitmap);
+                    }
+                }
+                m_roleItems[role] = InsertTreeItem(m_roleTree, m_roleGroups[group], label, role, icon);
+            }
+            if(m_roleGroups[group] && (m_roleTreeFiltered || !m_roleGroupCollapsed[group]))
+                TreeView_Expand(m_roleTree, m_roleGroups[group], TVE_EXPAND);
+        }
+        if(dc) ::ReleaseDC(m_roleTree, dc);
         SelectRoleRow(CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel(), false);
-        if(redraw) ::SendMessageW(m_roleList, WM_SETREDRAW, TRUE, 0);
-        ::InvalidateRect(m_roleList, NULL, FALSE);
+        if(redraw) ::SendMessageW(m_roleTree, WM_SETREDRAW, TRUE, 0);
+        m_rebuildingRoles = false;
+        ::InvalidateRect(m_roleTree, NULL, FALSE);
     }
 
     LRESULT OnRoleFilterChanged(WORD, WORD, HWND, BOOL&)
     {
-        RefreshRoleList();
+        RefreshRoleTree();
         return 0;
     }
 
-    LRESULT OnRoleListChanged(WORD, WORD, HWND, BOOL&)
+    LRESULT OnRoleTreeSelection(int, LPNMHDR header, BOOL&)
     {
-        const LRESULT row = ::SendMessageW(m_roleList, LB_GETCURSEL, 0, 0);
-        if(row < 0) return 0;
-        const LRESULT role = ::SendMessageW(m_roleList, LB_GETITEMDATA, row, 0);
-        if(role >= 0 && role < THEME_COLOR_COUNT) { BOOL handled = FALSE; OnPreviewSelect(kPreviewSelect, static_cast<WPARAM>(role), 0, handled); }
-        return 0;
-    }
-    LRESULT OnDrawItem(UINT, WPARAM id, LPARAM parameter, BOOL& handled)
-    {
-        if(id != kRoleListId) { handled = FALSE; return 0; }
-        const auto* item = reinterpret_cast<const DRAWITEMSTRUCT*>(parameter);
-        if(!item || item->itemID == static_cast<UINT>(-1) || item->itemData >= THEME_COLOR_COUNT) return TRUE;
-        const int role = static_cast<int>(item->itemData);
-        const COLORREF color = m_roleColors[role];
-        const bool selected = (item->itemState & ODS_SELECTED) != 0;
-        HBRUSH background = ::CreateSolidBrush(ThemeManager::Color(selected ? THEME_COLOR_SELECTION_BACKGROUND : THEME_COLOR_WINDOW));
-        if(background) { ::FillRect(item->hDC, &item->rcItem, background); ::DeleteObject(background); }
-        RECT swatch = item->rcItem; ::InflateRect(&swatch, -4, -4); swatch.right = min(swatch.right, swatch.left + swatch.bottom - swatch.top);
-        HBRUSH fill = ::CreateSolidBrush(color);
-        if(fill) { ::FillRect(item->hDC, &swatch, fill); ::DeleteObject(fill); }
-        ::FrameRect(item->hDC, &swatch, reinterpret_cast<HBRUSH>(::GetStockObject(BLACK_BRUSH)));
-        CString label; m_page.m_paletteRole.GetLBText(role, label);
-        RECT text = item->rcItem; text.left = swatch.right + 8;
-        const int bottom = text.bottom;
-        text.bottom = (text.top + text.bottom) / 2;
-        ::SetBkMode(item->hDC, TRANSPARENT);
-        ::SetTextColor(item->hDC, ThemeManager::Color(selected ? THEME_COLOR_SELECTION_TEXT : THEME_COLOR_TEXT));
-        constexpr UINT format = DT_LEFT | DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS | DT_NOPREFIX;
-        ::DrawTextW(item->hDC, label, -1, &text, format);
-        CString detail;
-        detail.Format(L"#%02X%02X%02X %s", GetRValue(color), GetGValue(color), GetBValue(color), RoleOrigin(role).GetString());
-        if(color != m_roleBaseColors[role]) {
-            detail += L" ";
-            detail += FbeLoadRuntimeStringByKey(L"fbe.settings.palette.differs_from_base", L"• Changed");
+        const auto* change = reinterpret_cast<const NMTREEVIEWW*>(header);
+        const LPARAM role = change->itemNew.lParam;
+        if(!m_rebuildingRoles && change->itemNew.hItem && role >= 0 && role < THEME_COLOR_COUNT) {
+            BOOL handled = FALSE;
+            OnPreviewSelect(kPreviewSelect, static_cast<WPARAM>(role), 0, handled);
         }
-        text.top = text.bottom;
-        text.bottom = bottom;
-        ::DrawTextW(item->hDC, detail, -1, &text, format);
-        if(item->itemState & ODS_FOCUS) ::DrawFocusRect(item->hDC, &item->rcItem);
-        return TRUE;
+        return 0;
     }
     LRESULT OnThemeSelected(WORD notification, WORD, HWND, BOOL&)
     {
@@ -1668,7 +1714,7 @@ public:
         CString contrast; m_page.GetDlgItemText(IDC_PALETTE_CONTRAST, contrast); SetDlgItemText(IDC_PALETTE_CONTRAST, contrast);
         RefreshColorInfo();
         if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
-        RefreshRoleList();
+        RefreshRoleTree();
     }
     void RefreshColorInfo()
     {
@@ -1716,7 +1762,7 @@ public:
             DWORD start = 0, end = 0; ::SendMessageW(m_hex, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
             RefreshColorInfo();
             ::SendMessageW(m_hex, EM_SETSEL, start, end);
-            RefreshRoleList();
+            RefreshRoleTree();
             CString contrast; m_page.GetDlgItemText(IDC_PALETTE_CONTRAST, contrast); SetDlgItemText(IDC_PALETTE_CONTRAST, contrast);
             if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
         }
@@ -2331,7 +2377,7 @@ public:
                     !std::equal(forward.begin(), forward.end(), backward.rbegin())) return false;
                 for(HWND required : {GetDlgItem(IDOK).m_hWnd, GetDlgItem(IDCANCEL).m_hWnd, m_hex, m_resetChanges})
                     if(::IsWindowVisible(required) && ::IsWindowEnabled(required) && std::find(forward.begin(), forward.end(), required) == forward.end()) return false;
-                return (std::find(forward.begin(), forward.end(), m_roleList) != forward.end()) == expectRoleList;
+                return (std::find(forward.begin(), forward.end(), m_roleTree) != forward.end()) == expectRoleList;
             };
             passed = tabOrderValid(true) && passed;
             const HWND previousFocus = ::GetFocus();
@@ -2339,43 +2385,48 @@ public:
             MSG tab = {}; tab.hwnd = m_previewMode; tab.message = WM_KEYDOWN; tab.wParam = VK_TAB;
             const bool tabHandled = ::IsDialogMessageW(m_hWnd, &tab) != FALSE;
             passed = tabHandled && ::GetFocus() == m_roleFilter && passed;
-            ::SetFocus(m_roleList);
-            ::SendMessageW(m_roleList, LB_SETCURSEL, THEME_COLOR_WARNING - 1, 0);
-            ::SendMessageW(m_roleList, WM_KEYDOWN, VK_DOWN, 0);
-            ::SendMessageW(m_roleList, WM_KEYUP, VK_DOWN, 0);
-            passed = ::IsWindowVisible(m_roleList) && (::IsWindowVisible(m_preview) != FALSE) == m_rolesBesidePreview &&
-                ::SendMessageW(m_roleList, LB_GETCURSEL, 0, 0) == THEME_COLOR_WARNING &&
-                CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == THEME_COLOR_WARNING && passed;
+            ::SetFocus(m_roleTree);
+            passed = ::IsWindowVisible(m_roleTree) && (::IsWindowVisible(m_preview) != FALSE) == m_rolesBesidePreview && passed;
             COLORREF keyboardBefore[THEME_COLOR_COUNT] = {}, keyboardAfter[THEME_COLOR_COUNT] = {};
             PreviewColors(keyboardBefore);
             for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
-                const bool first = role == 0;
-                ::SendMessageW(m_roleList, LB_SETCURSEL, first ? 1 : role - 1, 0);
-                const WPARAM key = first ? VK_UP : VK_DOWN;
-                ::SendMessageW(m_roleList, WM_KEYDOWN, key, 0);
-                ::SendMessageW(m_roleList, WM_KEYUP, key, 0);
-                passed = ::SendMessageW(m_roleList, LB_GETCURSEL, 0, 0) == role &&
+                const HTREEITEM item = m_roleItems[role];
+                const HTREEITEM previous = TreeView_GetPrevVisible(m_roleTree, item);
+                if(!item || !previous) { passed = false; continue; }
+                TreeView_SelectItem(m_roleTree, previous);
+                ::SendMessageW(m_roleTree, WM_KEYDOWN, VK_DOWN, 0);
+                ::SendMessageW(m_roleTree, WM_KEYUP, VK_DOWN, 0);
+                passed = TreeView_GetSelection(m_roleTree) == item &&
                     CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == role && passed;
             }
+            TreeView_Expand(m_roleTree, m_roleGroups[Trees], TVE_COLLAPSE);
+            RefreshRoleTree();
+            passed = !(TreeView_GetItemState(m_roleTree, m_roleGroups[Trees], TVIS_EXPANDED) & TVIS_EXPANDED) && passed;
+            ::SendMessageW(m_hWnd, kPreviewSelect, THEME_COLOR_SELECTION_TEXT, 0);
+            passed = TreeView_GetSelection(m_roleTree) == m_roleItems[THEME_COLOR_SELECTION_TEXT] &&
+                (TreeView_GetItemState(m_roleTree, m_roleGroups[Trees], TVIS_EXPANDED) & TVIS_EXPANDED) && passed;
+            const auto roleCount = [&]() {
+                return std::count_if(std::begin(m_roleItems), std::end(m_roleItems), [](HTREEITEM item) { return item != nullptr; });
+            };
             checkpoint(16);
             ::SetWindowTextW(m_roleFilter, L"selectionBackground");
-            passed = ::SendMessageW(m_roleList, LB_GETCOUNT, 0, 0) == 1 &&
-                ::SendMessageW(m_roleList, LB_GETITEMDATA, 0, 0) == THEME_COLOR_SELECTION_BACKGROUND && passed;
+            passed = roleCount() == 1 && m_roleItems[THEME_COLOR_SELECTION_BACKGROUND] &&
+                TreeView_GetParent(m_roleTree, m_roleItems[THEME_COLOR_SELECTION_BACKGROUND]) == m_roleGroups[Trees] && passed;
             ::SendMessageW(m_hWnd, kPreviewSelect, THEME_COLOR_TEXT, 0);
             passed = ::GetWindowTextLengthW(m_roleFilter) == 0 &&
-                ::SendMessageW(m_roleList, LB_GETCOUNT, 0, 0) == THEME_COLOR_COUNT && passed;
+                roleCount() == THEME_COLOR_COUNT && passed;
             ::SendMessageW(m_changedRoles, BM_SETCHECK, BST_CHECKED, 0);
-            RefreshRoleList();
-            const auto changedCount = ::SendMessageW(m_roleList, LB_GETCOUNT, 0, 0);
+            RefreshRoleTree();
+            const auto changedCount = roleCount();
             passed = changedCount < THEME_COLOR_COUNT && (editable || changedCount == 0) && passed;
             ::SendMessageW(m_changedRoles, BM_SETCHECK, BST_UNCHECKED, 0);
-            RefreshRoleList();
+            RefreshRoleTree();
             PreviewColors(keyboardAfter);
             for(int role = 0; role < THEME_COLOR_COUNT; ++role)
                 passed = keyboardBefore[role] == keyboardAfter[role] && passed;
             ::SendMessageW(m_previewMode, CB_SETCURSEL, 0, 0);
             OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
-            passed = (::IsWindowVisible(m_roleList) != FALSE) == m_rolesBesidePreview &&
+            passed = (::IsWindowVisible(m_roleTree) != FALSE) == m_rolesBesidePreview &&
                 ::IsWindowVisible(m_preview) && tabOrderValid(m_rolesBesidePreview) && passed;
             checkpoint(32);
             if(previousFocus && ::IsWindow(previousFocus)) ::SetFocus(previousFocus);
@@ -2452,7 +2503,7 @@ public:
                     m_testLayoutDpi = dpi;
                     ::SendMessageW(m_hWnd, WM_DPICHANGED, MAKEWPARAM(dpi, dpi), reinterpret_cast<LPARAM>(&suggested));
                     passed = m_scaledFont && reinterpret_cast<HFONT>(::SendMessageW(m_resetChanges, WM_GETFONT, 0, 0)) == m_scaledFont &&
-                        ::SendMessageW(m_roleList, LB_GETITEMHEIGHT, 0, 0) == UiMetrics::ScaleForDpi(kRoleRowHeight, dpi) && passed;
+                        ::SendMessageW(m_roleTree, TVM_GETITEMHEIGHT, 0, 0) == (UiMetrics::ScaleForDpi(kRoleRowHeight, dpi) & ~1) && passed;
                 }
                 m_testLayoutDpi = 0;
                 const UINT actualDpi = UiMetrics::DpiForWindow(m_hWnd);
