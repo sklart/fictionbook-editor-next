@@ -1050,6 +1050,7 @@ void CMainFrame::RunPortableStateTestScenario()
             XmlSourceThemes::ReloadThemes();
         }
         bool complexEditPassed = complexImportPassed;
+        UINT_PTR complexEditAudit = 0;
         for(const int mode : {11, 12}) {
             if(!complexEditPassed) break;
             CSettingsGeneralPage page;
@@ -1059,6 +1060,7 @@ void CMainFrame::RunPortableStateTestScenario()
             BOOL handled = FALSE;
             page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
             const bool edited = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+            complexEditAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexEditAudit"));
             ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
             const auto before = ComplexThemes::ListProfile();
             const auto& draft = page.ComplexThemeCatalog();
@@ -1074,6 +1076,9 @@ void CMainFrame::RunPortableStateTestScenario()
                 complexEditPassed = theme.id == L"import-test" &&
                     theme.light->descriptionLayout == ComplexThemes::DescriptionLayout::Classic &&
                     theme.dark->descriptionLayout == (mode == 11 ? ComplexThemes::DescriptionLayout::Classic : ComplexThemes::DescriptionLayout::Modern) &&
+                    theme.dark->xml->colors[XML_SRC_STYLE_XML_ENTITY] ==
+                        (mode == 11 || ThemeManager::IsHighContrast() ? std::nullopt : std::optional<COLORREF>(RGB(0xc8, 0x88, 0x4f))) &&
+                    !theme.dark->xml->colors[XML_SRC_STYLE_XML_TAG_DELIMITER] &&
                     theme.name == (mode == 11 ? L"Import test" : L"Edited complex theme") &&
                     (*theme.light->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&
                     (mode == 11 || (theme.author == L"FBE test" &&
@@ -1358,6 +1363,9 @@ void CMainFrame::RunPortableStateTestScenario()
         report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
         report += complexApplyPassed ? "complex-theme-apply=1\n" : "complex-theme-apply=0\n";
         report += complexEditPassed ? "complex-theme-edit=1\n" : "complex-theme-edit=0\n";
+        CStringA editAudit;
+        editAudit.Format("complex-theme-edit-audit=%Iu\n", complexEditAudit);
+        report += editAudit;
         report += complexSystemPassed ? "complex-theme-system-interface=1\n" : "complex-theme-system-interface=0\n";
         report += complexEditorSystemPassed ? "complex-theme-system-editor=1\n" : "complex-theme-system-editor=0\n";
         report += complexCatalogPassed ? "complex-theme-catalog=1\n" : "complex-theme-catalog=0\n";

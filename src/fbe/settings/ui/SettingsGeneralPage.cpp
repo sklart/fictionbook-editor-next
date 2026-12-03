@@ -11,6 +11,7 @@
 #include "../SettingsDefaults.h"
 #include "../../FindResultColors.h"
 #include "../../XmlSourceThemes.h"
+#include "../../EditorEngine.h"
 #include "AppearancePreviewLayout.h"
 #include "PalettePreviewContrast.h"
 #include "..\\..\\Settings.h"
@@ -575,7 +576,19 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     bool m_roleTreeFiltered = false;
     CImageList m_roleImages;
     static constexpr int kFirstXmlRole = ThemeDesignerBodySample::RoleEnd;
-    static constexpr int kDesignerRoleCount = kFirstXmlRole + XML_SRC_COLOR_GROUP_COUNT;
+    static constexpr SourceEditorColorRole kXmlTokens[] = {
+        SourceEditorColorXmlText, SourceEditorColorXmlTagName, SourceEditorColorXmlAttributeName,
+        SourceEditorColorXmlAttributeValue, SourceEditorColorXmlComment, SourceEditorColorEditorBackground,
+        SourceEditorColorEditorForeground, SourceEditorColorSelectionBackground, SourceEditorColorSelectionForeground,
+        SourceEditorColorCurrentLineBackground, SourceEditorColorCaret, SourceEditorColorLineNumber,
+        SourceEditorColorMatchingTagBackground, SourceEditorColorMatchingTagBorder, SourceEditorColorXmlTagDelimiter,
+        SourceEditorColorXmlEntity, SourceEditorColorXmlCdata,
+        SourceEditorColorXmlProcessingInstruction, SourceEditorColorXmlDoctype, SourceEditorColorXmlError, SourceEditorColorXmlWarning
+    };
+    static_assert(_countof(kXmlTokens) == SourceEditorColorCount - 2, "Active line numbers and XML namespaces have no dedicated style");
+    static constexpr int kFirstDetailedXmlRole = kFirstXmlRole + XML_SRC_COLOR_GROUP_COUNT;
+    static constexpr int kDesignerRoleCount = kFirstXmlRole + _countof(kXmlTokens);
+    CString m_detailedXmlLabels[kDesignerRoleCount - kFirstDetailedXmlRole];
     HTREEITEM m_roleItems[kDesignerRoleCount] = {};
     enum RoleGroup { Basics, Interface, Menus, Trees, Controls, Interaction, Messages, BookBody, XmlSource,
         BookDescription, FindReplace, RoleGroupCount };
@@ -867,22 +880,49 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
 
     static bool IsXmlRole(int role) { return role >= kFirstXmlRole && role < kDesignerRoleCount; }
 
-    static SourceEditorColorRole XmlRepresentative(int role)
+    static SourceEditorColorRole XmlRepresentative(int role) { return kXmlTokens[role - kFirstXmlRole]; }
+
+    static int XmlInspectorRole(SourceEditorColorRole color)
     {
-        constexpr SourceEditorColorRole tokens[] = {SourceEditorColorXmlText, SourceEditorColorXmlTagName,
-            SourceEditorColorXmlAttributeName, SourceEditorColorXmlAttributeValue, SourceEditorColorXmlComment, SourceEditorColorEditorBackground};
-        return tokens[role - kFirstXmlRole];
+        const auto token = std::find(std::begin(kXmlTokens), std::end(kXmlTokens), color);
+        return token == std::end(kXmlTokens) ? -1 : kFirstXmlRole + static_cast<int>(token - std::begin(kXmlTokens));
+    }
+
+    void RefreshXmlRoleList()
+    {
+        CComboBox roles(GetDlgItem(IDC_PALETTE_ROLE));
+        const int expected = CurrentComplexTheme() ? kDesignerRoleCount : kFirstDetailedXmlRole;
+        const int count = roles.GetCount();
+        if(count < expected) {
+            for(int role = count; role < expected; ++role) roles.AddString(RoleLabel(role));
+        } else if(count > expected) {
+            if(roles.GetCurSel() >= expected) roles.SetCurSel(THEME_COLOR_WINDOW);
+            for(int role = count - 1; role >= expected; --role) roles.DeleteString(role);
+        }
     }
 
     static COLORREF XmlRoleColor(const SourceEditorConfig& config, int role)
     {
-        if(ThemeManager::IsHighContrast())
-            return ::GetSysColor(role == kFirstXmlRole + XML_SRC_COLOR_BACKGROUND ? COLOR_WINDOW : COLOR_WINDOWTEXT);
-        return config.colors[XmlRepresentative(role)];
+        const auto color = XmlRepresentative(role);
+        if(ThemeManager::IsHighContrast()) {
+            switch(color) {
+            case SourceEditorColorEditorBackground:
+            case SourceEditorColorCurrentLineBackground: return ::GetSysColor(COLOR_WINDOW);
+            case SourceEditorColorSelectionBackground:
+            case SourceEditorColorMatchingTagBackground: return ::GetSysColor(COLOR_HIGHLIGHT);
+            case SourceEditorColorSelectionForeground:
+            case SourceEditorColorMatchingTagBorder: return ::GetSysColor(COLOR_HIGHLIGHTTEXT);
+            case SourceEditorColorXmlError:
+            case SourceEditorColorXmlWarning: return ::GetSysColor(COLOR_HOTLIGHT);
+            default: return ::GetSysColor(COLOR_WINDOWTEXT);
+            }
+        }
+        return config.colors[color];
     }
 
     CString RoleLabel(int role) const
     {
+        if(role >= kFirstDetailedXmlRole) return m_detailedXmlLabels[role - kFirstDetailedXmlRole];
         if(IsXmlRole(role)) {
             constexpr LPCWSTR keys[] = {L"fbe.dialog.idd_setting_next.source_color_text", L"fbe.dialog.idd_setting_next.source_color_tag",
                 L"fbe.dialog.idd_setting_next.source_color_attribute", L"fbe.dialog.idd_setting_next.source_color_string",
@@ -902,9 +942,11 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         return label;
     }
 
-    static LPCWSTR RoleId(int role)
+    LPCWSTR RoleId(int role) const
     {
         if(IsXmlRole(role)) {
+            if(CurrentComplexTheme())
+                return XmlSourceThemes::StyleTokenId(static_cast<XmlSrcStyleToken>(XmlRepresentative(role)));
             constexpr LPCWSTR ids[] = {L"xml.text", L"xml.tags", L"xml.attribute", L"xml.value", L"xml.comment", L"xml.background"};
             return ids[role - kFirstXmlRole];
         }
@@ -928,9 +970,11 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     {
         if(IsXmlRole(role)) {
             if(ThemeManager::IsHighContrast()) return FbeLoadRuntimeStringByKey(L"fbe.settings.palette.system_value", L"(system)");
-            if(const auto* variant = CurrentComplexVariant(); variant && variant->xml && variant->xml->colors[XmlRepresentative(role)])
-                return FbeLoadRuntimeStringByKey(L"fbe.settings.palette.manual_value", L"(manual)");
-            return m_xmlDraft[role - kFirstXmlRole] == CLR_DEFAULT ?
+            const auto* variant = CurrentComplexVariant();
+            const bool manual = CurrentComplexTheme() ?
+                variant && variant->xml && variant->xml->colors[XmlRepresentative(role)].has_value() :
+                role < kFirstDetailedXmlRole && m_xmlDraft[role - kFirstXmlRole] != CLR_DEFAULT;
+            return !manual ?
                 FbeLoadRuntimeStringByKey(L"fbe.settings.palette.inherited", L"(inherited)") :
                 FbeLoadRuntimeStringByKey(L"fbe.settings.palette.manual_value", L"(manual)");
         }
@@ -954,9 +998,14 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         return FbeLoadRuntimeStringByKey(L"fbe.settings.palette.preview_builtin_value", L"(built-in)");
     }
 
-    static CString RoleDescription(int role)
+    CString RoleDescription(int role) const
     {
         if(IsXmlRole(role)) {
+            if(role >= kFirstDetailedXmlRole || (CurrentComplexTheme() && XmlRepresentative(role) == SourceEditorColorXmlTagName)) {
+                CString usage = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.xml_role_usage", L"XML editor: %s");
+                usage.Replace(L"%s", RoleLabel(role));
+                return usage;
+            }
             constexpr LPCWSTR keys[] = {L"fbe.theme.tooltip.text", L"fbe.theme.tooltip.tag", L"fbe.theme.tooltip.attribute",
                 L"fbe.theme.tooltip.value", L"fbe.settings.source.comment", L"fbe.theme.tooltip.background"};
             constexpr LPCWSTR captions[] = {L"XML plain text color.", L"XML tag names and delimiters color.", L"XML attribute names color.",
@@ -1035,6 +1084,59 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
 
     int PreviewHitTest(POINT point) const { return PreviewHitTest(point, CurrentPreviewParts()); }
 
+    static std::vector<SourceEditorColorRole> XmlIndicatorColors(const SourceEditorControl& editor, sptr_t position)
+    {
+        if(position < 0 || position >= editor.Send(SCI_GETLENGTH)) return {};
+        const auto indicators = static_cast<unsigned int>(editor.Send(SCI_INDICATORALLONFOR, position));
+        std::vector<SourceEditorColorRole> colors;
+        const auto has = [&](EditorIndicator indicator) { return (indicators & (1u << indicator)) != 0; };
+        if(has(EDITOR_INDICATOR_XML_TAG_INVALID) || has(EDITOR_INDICATOR_XML_TAG_MISMATCHED))
+            colors.push_back(SourceEditorColorXmlError);
+        if(has(EDITOR_INDICATOR_XML_TAG_MISSING_OPENING) || has(EDITOR_INDICATOR_XML_TAG_MISSING_CLOSING))
+            colors.push_back(SourceEditorColorXmlWarning);
+        if(has(EDITOR_INDICATOR_TAG_MATCH) || has(EDITOR_INDICATOR_TAG_ATTRIBUTE))
+            colors.push_back(SourceEditorColorMatchingTagBorder);
+        if(has(EDITOR_INDICATOR_TAG_MATCH_BACKGROUND)) colors.push_back(SourceEditorColorMatchingTagBackground);
+        return colors;
+    }
+
+    std::vector<PreviewPart> DetailedXmlParts(POINT point, const RECT& bounds, int gutter) const
+    {
+        const auto& editor = m_xmlSample.Editor();
+        const auto part = [&](SourceEditorColorRole color, SourceEditorColorRole background) {
+            return std::vector<PreviewPart>{{bounds, XmlInspectorRole(color), L"", XmlInspectorRole(background)}};
+        };
+        if(point.x < gutter) {
+            const auto lastLine = editor.Send(SCI_GETLINECOUNT) - 1;
+            const auto lastStart = editor.Send(SCI_POSITIONFROMLINE, lastLine);
+            const auto lastBottom = editor.Send(SCI_POINTYFROMPOSITION, 0, lastStart) + editor.Send(SCI_TEXTHEIGHT, lastLine);
+            return part(point.y < lastBottom ? SourceEditorColorLineNumber : SourceEditorColorEditorBackground,
+                SourceEditorColorEditorBackground);
+        }
+        const auto caret = editor.Send(SCI_GETCURRENTPOS);
+        const auto caretTop = editor.Send(SCI_POINTYFROMPOSITION, 0, caret);
+        const auto height = editor.Send(SCI_TEXTHEIGHT, editor.Send(SCI_LINEFROMPOSITION, caret));
+        const bool currentLine = point.y >= caretTop && point.y < caretTop + height;
+        const auto background = currentLine && editor.Send(SCI_GETCARETLINEVISIBLE) ?
+            SourceEditorColorCurrentLineBackground : SourceEditorColorEditorBackground;
+        const auto position = editor.Send(SCI_CHARPOSITIONFROMPOINTCLOSE, point.x, point.y);
+        if(position >= editor.Send(SCI_GETSELECTIONSTART) && position < editor.Send(SCI_GETSELECTIONEND))
+            return part(SourceEditorColorSelectionForeground, SourceEditorColorSelectionBackground);
+        const auto caretX = editor.Send(SCI_POINTXFROMPOSITION, 0, caret);
+        if(currentLine && ::GetFocus() == editor.Handle() && point.x >= caretX && point.x < caretX + editor.Send(SCI_GETCARETWIDTH))
+            return part(SourceEditorColorCaret, background);
+        if(position < 0 || position >= editor.Send(SCI_GETLENGTH)) return part(background, background);
+        const auto colors = XmlIndicatorColors(editor, position);
+        const auto characterTop = editor.Send(SCI_POINTYFROMPOSITION, 0, position);
+        if(!colors.empty() && point.y >= characterTop + 3 * height / 4 &&
+            (colors.front() == SourceEditorColorXmlError || colors.front() == SourceEditorColorXmlWarning))
+            return part(colors.front(), background);
+        const auto lexical = SourceEditorControl::LexicalColorRole(static_cast<int>(editor.Send(SCI_GETSTYLEAT, position)));
+        const auto surface = std::find(colors.begin(), colors.end(), SourceEditorColorMatchingTagBackground) != colors.end() ?
+            SourceEditorColorMatchingTagBackground : background;
+        return part(lexical == SourceEditorColorCount ? SourceEditorColorEditorForeground : lexical, surface);
+    }
+
     std::vector<PreviewPart> PartsAtPoint(HWND window, POINT point) const
     {
         if(window == m_preview) return CurrentPreviewParts();
@@ -1046,7 +1148,9 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         int gutter = 0;
         for(int margin = 0, count = static_cast<int>(editor.Send(SCI_GETMARGINS)); margin < count; ++margin)
             gutter += static_cast<int>(editor.Send(SCI_GETMARGINWIDTHN, margin));
-        if(point.x < gutter || ThemeManager::IsHighContrast()) return {{bounds, background, L"", background}};
+        if(ThemeManager::IsHighContrast()) return {{bounds, background, L"", background}};
+        if(CurrentComplexTheme()) return DetailedXmlParts(point, bounds, gutter);
+        if(point.x < gutter) return {{bounds, background, L"", background}};
         const auto position = editor.Send(SCI_CHARPOSITIONFROMPOINTCLOSE, point.x, point.y);
         const auto selectionStart = editor.Send(SCI_GETSELECTIONSTART);
         const auto selectionEnd = editor.Send(SCI_GETSELECTIONEND);
@@ -1231,7 +1335,16 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         HDC dc = ::GetDC(m_preview);
         const int size = UiMetrics::ScaleForDpi(14, UiMetrics::DpiForWindow(m_preview));
         std::vector<HBITMAP> swatches;
-        for(int role : PreviewElementRoles(parts, hit)) {
+        auto roles = PreviewElementRoles(parts, hit);
+        if(surface != m_preview && CurrentComplexTheme() && !ThemeManager::IsHighContrast()) {
+            const auto& editor = m_xmlSample.Editor();
+            const auto position = editor.Send(SCI_CHARPOSITIONFROMPOINTCLOSE, point.x, point.y);
+            for(const auto color : XmlIndicatorColors(editor, position)) {
+                const int role = XmlInspectorRole(color);
+                if(std::find(roles.begin(), roles.end(), role) == roles.end()) roles.push_back(role);
+            }
+        }
+        for(int role : roles) {
             CString label = RoleLabel(role);
             label.Replace(L"&", L"&&");
             MENUITEMINFOW item = {sizeof(item)};
@@ -1955,7 +2068,11 @@ public:
         for(int i = 0; i < m_page.m_paletteRole.GetCount(); ++i) { CString text; m_page.m_paletteRole.GetLBText(i, text); roles.AddString(text); }
         roles.AddString(RoleLabel(ThemeDesignerBodySample::Background));
         roles.AddString(RoleLabel(ThemeDesignerBodySample::Text));
-        for(int role = kFirstXmlRole; role < kDesignerRoleCount; ++role) roles.AddString(RoleLabel(role));
+        for(int role = kFirstXmlRole; role < kFirstDetailedXmlRole; ++role) roles.AddString(RoleLabel(role));
+        const CString detailed = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.xml_detailed_roles",
+            L"Default text|Selection background|Selected text|Current line background|Caret|Line numbers|Matching tag background|Matching tag outline|Tag delimiters|Entities|CDATA sections|Processing instructions|DOCTYPE|XML errors|XML warnings");
+        int xmlLabelOffset = 0;
+        for(auto& label : m_detailedXmlLabels) label = detailed.Tokenize(L"|", xmlLabelOffset);
         roles.SetCurSel(m_page.m_paletteRole.GetCurSel());
         m_tooltips.Initialize(m_hWnd);
         if(m_preview) {
@@ -2490,7 +2607,10 @@ public:
         config.tagHighlight = true;
         config.tagHighlightErrors = true;
         config.undoSelectionHistory = false;
+        const bool complex = CurrentComplexTheme() != nullptr;
+        if(complex) config.caret.mode = TextCaretMode::System;
         m_xmlSample.ApplyConfiguration(config);
+        m_xmlSample.Editor().Send(SCI_SETCARETLINEVISIBLEALWAYS, complex);
     }
 
     bool EnsureXmlSample()
@@ -2744,6 +2864,7 @@ public:
     {
         if(!IsXmlRole(role)) return m_roleColors[role] != m_roleBaseColors[role];
         if(ThemeManager::IsHighContrast()) return false;
+        if(CurrentComplexTheme()) return m_roleColors[role] != m_roleBaseColors[role];
         for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token) {
             const auto group = CSettings::GetXmlSrcColorGroup(static_cast<XmlSrcStyleToken>(token));
             if(kFirstXmlRole + group == role && m_xmlConfig.colors[token] != m_xmlBase.colors[token]) return true;
@@ -2814,7 +2935,8 @@ public:
             else if(group == BookBody) heading = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.body_group", L"Book body");
             else if(group == XmlSource) heading = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.xml_group", L"XML source");
             else heading = description.Tokenize(L"|", token);
-            for(int role = 0; role < kDesignerRoleCount; ++role) {
+            const int roleCount = CurrentComplexTheme() ? kDesignerRoleCount : kFirstDetailedXmlRole;
+            for(int role = 0; role < roleCount; ++role) {
                 if(IsContextGroup(context) ? !RoleUsedInContext(role, context) : GroupForRole(role) != group) continue;
                 const bool changed = RoleDiffersFromBase(role);
                 if(changedOnly && !changed) continue;
@@ -3165,6 +3287,7 @@ public:
         RefreshThemeList();
         RefreshThemeDetails();
         RefreshDescriptionChoice();
+        RefreshXmlRoleList();
         CString current; const int selected = m_page.m_interfacePalette.GetCurSel();
         if(selected >= 0) m_page.m_interfacePalette.GetLBText(selected, current);
         const int customIndex = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
@@ -3255,9 +3378,19 @@ public:
             info.Format(L"%s  #%02X%02X%02X  %s",
                 FbeLoadRuntimeStringByKey(L"fbe.settings.palette.base_color", L"Base:").GetString(),
                 GetRValue(m_baseColor), GetGValue(m_baseColor), GetBValue(m_baseColor), RoleOrigin(role).GetString());
-            const int xmlBackground = kFirstXmlRole + XML_SRC_COLOR_BACKGROUND;
-            const auto foreground = role == xmlBackground ? XmlRoleColor(m_xmlConfig, kFirstXmlRole + XML_SRC_COLOR_TEXT) : current;
-            if(EditorBackgrounds::HasLowTextContrast(foreground, XmlRoleColor(m_xmlConfig, xmlBackground)))
+            const auto token = XmlRepresentative(role);
+            COLORREF foreground = current;
+            COLORREF background = XmlRoleColor(m_xmlConfig, XmlInspectorRole(SourceEditorColorEditorBackground));
+            if(token == SourceEditorColorEditorBackground || token == SourceEditorColorCurrentLineBackground) {
+                foreground = XmlRoleColor(m_xmlConfig, XmlInspectorRole(SourceEditorColorXmlText));
+                background = current;
+            } else if(token == SourceEditorColorSelectionForeground || token == SourceEditorColorSelectionBackground) {
+                foreground = XmlRoleColor(m_xmlConfig, XmlInspectorRole(SourceEditorColorSelectionForeground));
+                background = XmlRoleColor(m_xmlConfig, XmlInspectorRole(SourceEditorColorSelectionBackground));
+            }
+            if(token != SourceEditorColorMatchingTagBackground && token != SourceEditorColorMatchingTagBorder &&
+                token != SourceEditorColorCaret && token != SourceEditorColorXmlWarning &&
+                EditorBackgrounds::HasLowTextContrast(foreground, background))
                 contrast = FbeLoadRuntimeStringByKey(L"fbe.settings.editor.low_contrast", L"Preview — low text contrast");
         } else if(const auto* variant = CurrentComplexVariant(); variant && variant->interfaceColors) {
             PreviewColors(colors, true);
@@ -3294,10 +3427,10 @@ public:
             if(IsXmlRole(role)) {
                 if(!variant->xml && !overrideColor) return false;
                 if(!variant->xml) variant->xml.emplace();
-                for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token) {
-                    const auto group = CSettings::GetXmlSrcColorGroup(static_cast<XmlSrcStyleToken>(token));
-                    if(kFirstXmlRole + group == role) variant->xml->colors[token] = overrideColor;
-                }
+                auto& xml = *variant->xml;
+                xml.colors[XmlRepresentative(role)] = overrideColor;
+                if(!xml.baseId && std::none_of(xml.colors.begin(), xml.colors.end(), [](const auto& value) { return value.has_value(); }))
+                    variant->xml.reset();
                 UpdateXmlColors();
                 ConfigureXmlSample();
             } else if(IsBodyRole(role)) {
@@ -3313,7 +3446,7 @@ public:
             return true;
         }
         if(IsXmlRole(role)) {
-            if(!m_page.m_sourcePage || ThemeManager::IsHighContrast()) return false;
+            if(role >= kFirstDetailedXmlRole || !m_page.m_sourcePage || ThemeManager::IsHighContrast()) return false;
             m_xmlDraft[role - kFirstXmlRole] = color;
             UpdateXmlColors();
             ConfigureXmlSample();
@@ -4329,9 +4462,63 @@ public:
             SelectComplexAppearance(ComplexThemes::Appearance::Dark);
             const bool descriptionPassed = systemReadOnly && classic && inherited && modern && lightUnaffected &&
                 _Settings.GetDescriptionLayout() == actualLayout && m_descriptionLayoutChoice.GetCurSel() == 1;
+            const bool highContrast = ThemeManager::IsHighContrast();
+            bool xmlTokensPassed = true;
+            UINT_PTR xmlEditAudit = descriptionPassed ? 1U : 0U;
+            if(!highContrast) {
+                CComboBox(m_previewMode).SetCurSel(Xml);
+                OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
+                auto& editor = m_xmlSample.Editor();
+                const auto length = static_cast<size_t>(editor.Send(SCI_GETLENGTH));
+                std::string example(length + 1, '\0');
+                editor.Send(SCI_GETTEXT, example.size(), reinterpret_cast<sptr_t>(example.data()));
+                const auto found = example.find("&amp;");
+                xmlTokensPassed = m_xmlSample.IsWindow() && found != std::string::npos;
+                if(xmlTokensPassed) {
+                    xmlEditAudit |= 2U;
+                    const auto position = static_cast<sptr_t>(found + 1);
+                    editor.Send(SCI_SCROLLRANGE, position + 1, position);
+                    const int entityStyle = static_cast<int>(editor.Send(SCI_GETSTYLEAT, position));
+                    const int entityRole = XmlInspectorRole(SourceEditorColorXmlEntity);
+                    const POINT entityPoint = {static_cast<LONG>(editor.Send(SCI_POINTXFROMPOSITION, 0, position) + 1),
+                        static_cast<LONG>(editor.Send(SCI_POINTYFROMPOSITION, 0, position) +
+                            editor.Send(SCI_TEXTHEIGHT, editor.Send(SCI_LINEFROMPOSITION, position)) / 2)};
+                    const auto parts = PartsAtPoint(editor.Handle(), entityPoint);
+                    const int hit = PreviewHitTest(entityPoint, parts);
+                    const auto gutter = PartsAtPoint(editor.Handle(), {2, entityPoint.y});
+                    const auto foreground = RGB(0xc8, 0x88, 0x4f);
+                    const auto originalTag = m_xmlConfig.colors[SourceEditorColorXmlTagName];
+                    ::SendMessageW(editor.Handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(entityPoint.x, entityPoint.y));
+                    if(hit >= 0 && parts[hit].role == entityRole) xmlEditAudit |= 4U;
+                    if(!gutter.empty() && gutter.front().role == XmlInspectorRole(SourceEditorColorLineNumber)) xmlEditAudit |= 8U;
+                    if(CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == entityRole &&
+                        wcscmp(RoleId(entityRole), L"xml.entity") == 0) xmlEditAudit |= 16U;
+                    if(StageSelectedColor(entityRole, foreground) &&
+                        editor.Send(SCI_STYLEGETFORE, entityStyle) == static_cast<sptr_t>(foreground)) xmlEditAudit |= 32U;
+                    if(m_xmlConfig.colors[SourceEditorColorXmlTagName] == originalTag) xmlEditAudit |= 64U;
+                    xmlTokensPassed = (xmlEditAudit & 126U) == 126U;
+                    Refresh();
+                    if(capture) {
+                        const auto previousAppearance = ThemeManager::GetSelectedTheme();
+                        const auto previousPalette = ThemeManager::GetNamedPalette();
+                        ThemeManager::CustomPalette custom;
+                        const bool hadCustom = ThemeManager::GetCustomPalette(custom);
+                        ThemeManager::SetSelectedTheme(INTERFACE_THEME_LIGHT);
+                        ThemeManager::SetNamedPalette(INTERFACE_PALETTE_SOLARIZED_LIGHT);
+                        ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+                        Refresh();
+                        SelectRoleRow(entityRole, true);
+                        xmlTokensPassed = snapshot(L"xml-tokens.png") && xmlTokensPassed;
+                        ThemeManager::SetSelectedTheme(previousAppearance);
+                        if(hadCustom) ThemeManager::SetCustomPalette(custom);
+                        else ThemeManager::SetNamedPalette(previousPalette);
+                        ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+                        Refresh();
+                    }
+                }
+            }
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).SetCurSel(THEME_COLOR_WINDOW);
             RefreshColorInfo();
-            const bool highContrast = ThemeManager::IsHighContrast();
             const bool editableVariant = (::IsWindowEnabled(m_hex) != FALSE) == !highContrast;
             if(!highContrast) {
                 ::SetWindowTextW(m_hex, L"#34345A");
@@ -4343,14 +4530,17 @@ public:
             SetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION, L"First line\r\nSecond line");
             const bool metadata = FlushThemeDetails();
             const auto* theme = CurrentComplexTheme();
-            const bool valid = previewOnly && editableVariant && descriptionPassed && metadata && theme &&
+            const bool valid = previewOnly && editableVariant && descriptionPassed && xmlTokensPassed && metadata && theme &&
                 theme->name == L"Edited complex theme" && theme->author == L"FBE test" &&
                 theme->description == L"First line\nSecond line" &&
                 (*theme->light->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&
                 (highContrast || ((*theme->dark->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0x34, 0x34, 0x5a) &&
                     theme->dark->body->background == CLR_DEFAULT &&
-                    theme->dark->xml->colors[XML_SRC_STYLE_XML_TAG_NAME] == RGB(0xc8, 0x98, 0x32)));
+                    theme->dark->xml->colors[XML_SRC_STYLE_XML_TAG_NAME] == RGB(0xc8, 0x98, 0x32) &&
+                    theme->dark->xml->colors[XML_SRC_STYLE_XML_ENTITY] == RGB(0xc8, 0x88, 0x4f) &&
+                    !theme->dark->xml->colors[XML_SRC_STYLE_XML_TAG_DELIMITER]));
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            ::SetPropW(m_page.m_hWnd, L"FBE.ComplexEditAudit", reinterpret_cast<HANDLE>(xmlEditAudit));
             return CloseManager(valid && mode == 12 ? IDOK : IDCANCEL);
         }
         if(mode == 9 || mode == 10) {
@@ -4751,7 +4941,7 @@ public:
                 TreeView_GetParent(m_roleTree, m_roleItems[THEME_COLOR_SELECTION_BACKGROUND]) == m_roleGroups[Trees] && passed;
             ::SendMessageW(m_hWnd, kPreviewSelect, THEME_COLOR_TEXT, 0);
             passed = ::GetWindowTextLengthW(m_roleFilter) == 0 &&
-                roleCount() == kDesignerRoleCount && passed;
+                roleCount() == kFirstDetailedXmlRole && passed;
             ::SendMessageW(m_changedRoles, BM_SETCHECK, BST_CHECKED, 0);
             RefreshRoleTree();
             const auto changedCount = roleCount();
