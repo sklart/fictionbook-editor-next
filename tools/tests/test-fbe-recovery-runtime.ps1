@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$FbeExe, [ValidateRange(30,300)][int]$TimeoutSeconds = 180,
-    [switch]$Automatic, [string]$ImportedFb2, [string]$ImportPackage, [switch]$NewDocument)
+    [switch]$Automatic, [string]$ImportedFb2, [string]$ImportPackage, [switch]$NewDocument, [switch]$NativeSaveAs)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $isolation=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'normal-recovery'
@@ -10,7 +10,7 @@ try {
  $environment=@{}
  foreach($name in 'FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_RECOVERY_SAVE_PATH',
      'FBE_NEXT_TEST_RECOVERY_IMPORT','FBE_NEXT_TEST_RECOVERY_WAIT_FOR_CRASH',
-     'FBE_NEXT_TEST_RECOVERY_PACKAGE','FBE_NEXT_TEST_RECOVERY_NEW_SOURCE') {
+     'FBE_NEXT_TEST_RECOVERY_PACKAGE','FBE_NEXT_TEST_RECOVERY_NEW_SOURCE','FBE_NEXT_TEST_RECOVERY_NATIVE_SAVE') {
   $environment[$name]=[Environment]::GetEnvironmentVariable($name,'Process')
  }
  try {
@@ -40,11 +40,13 @@ try {
   }
   [xml]$snapshot=Get-Content -LiteralPath (Join-Path $isolation.DataPath 'Recovery/Recovery.fb2') -Raw -Encoding UTF8
   $env:FBE_NEXT_TEST_SCENARIO='normal-recovery-verify'
+  $env:FBE_NEXT_TEST_RECOVERY_NATIVE_SAVE=if($NativeSaveAs){'1'}else{$null}
   $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH=Join-Path $root 'restored-as.fb2'
-  $process=Start-Process $FbeExe -ArgumentList ('--portable -b "{0}"' -f $b) -WorkingDirectory $root -WindowStyle Hidden -PassThru
+  $windowStyle=if($NativeSaveAs){'Normal'}else{'Hidden'}
+  $process=Start-Process $FbeExe -ArgumentList ('--portable -b "{0}"' -f $b) -WorkingDirectory $root -WindowStyle $windowStyle -PassThru
   $exitCode=Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $b -TimeoutSeconds $TimeoutSeconds
   $state=Get-Content -LiteralPath $b -Raw
-  foreach($marker in 'payload=1','identity=1','dirty=1','retained=1','write_failed=1','preserved=1','saved=1','cleaned=1','reopened=1') {
+  foreach($marker in 'payload=1','identity=1','dirty=1','retained=1','busy=1','write_failed=1','preserved=1','saved=1','cleaned=1','reopened=1') {
    if($exitCode -ne 0 -or $state -notmatch [regex]::Escape($marker)) { throw "Normal recovery regression in $marker`n$state" }
   }
   if($ImportedFb2 -or $ImportPackage){

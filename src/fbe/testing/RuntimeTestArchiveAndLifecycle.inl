@@ -2686,6 +2686,13 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				m_source.SendMessage(SCI_SETSEL, offset, offset + strlen("RECOVERY_NORMAL"));
 				m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>("RECOVERY_EDITED"));
 			}
+			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", destination);
+			const bool held = m_doc->BeginUserSave();
+			const bool busy = held && SaveFile(true) == FAIL &&
+				m_doc->GetLastSaveError() == HRESULT_FROM_WIN32(ERROR_BUSY) &&
+				::GetFileAttributesW(destination) == INVALID_FILE_ATTRIBUTES &&
+				::GetFileAttributesW(snapshot) != INVALID_FILE_ATTRIBUTES && DocChanged();
+			if (held) m_doc->EndUserSave();
 			const CString blockedPath = CString(destination) + L"\\missing.fb2";
 			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", blockedPath);
 			const bool writeFailed = marker && SaveFile(true) == FAIL &&
@@ -2693,7 +2700,39 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			const bool preserved = writeFailed && ::GetFileAttributesW(snapshot) != INVALID_FILE_ATTRIBUTES &&
 				DocChanged() && !m_doc->m_namevalid && m_document_session.Location().storagePath.IsEmpty();
 			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", destination);
-			const bool saved = preserved && SaveFile(true) == OK && ::GetFileAttributesW(destination) != INVALID_FILE_ATTRIBUTES &&
+			wchar_t nativeSave[2] = {};
+			const bool useNative = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NATIVE_SAVE", nativeSave, _countof(nativeSave)) == 1 && nativeSave[0] == L'1';
+			const auto saveRestored = [&]() {
+				if (!useNative) return SaveFile(true) == OK;
+				auto& probe = FileCloseSaveDialogProbe::Current();
+				probe.active = true;
+				probe.ready = false;
+				probe.target = destination;
+				const DWORD threadId = ::GetCurrentThreadId();
+				std::atomic<bool> done{false};
+				std::thread driver([&] {
+					const ULONGLONG deadline = ::GetTickCount64() + 5000;
+					while (!done && ::GetTickCount64() < deadline) {
+						if (probe.ready) {
+							HWND button = nullptr;
+							::EnumThreadWindows(threadId, [](HWND window, LPARAM data) -> BOOL {
+								const HWND ok = ::GetDlgItem(window, IDOK);
+								if (!::IsWindowVisible(window) || !::IsWindowEnabled(ok) || !::GetDlgItem(window, IDCANCEL)) return TRUE;
+								*reinterpret_cast<HWND*>(data) = ok;
+								return FALSE;
+							}, reinterpret_cast<LPARAM>(&button));
+							if (button && ::PostMessageW(button, BM_CLICK, 0, 0)) return;
+						}
+						::Sleep(10);
+					}
+				});
+				const bool success = SaveFile(true) == OK;
+				done = true;
+				driver.join();
+				probe.active = false;
+				return success && probe.ready;
+			};
+			const bool saved = preserved && saveRestored() && ::GetFileAttributesW(destination) != INVALID_FILE_ATTRIBUTES &&
 				m_doc->m_namevalid && m_doc->m_filename == destination &&
 				m_document_session.Location().storagePath == destination && !DocChanged();
 			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", nullptr);
@@ -2703,9 +2742,9 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 				const CString xml(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
 				reopened = xml.Find(L"RECOVERY_EDITED") >= 0;
 			}
-			report.AppendFormat("write_failed=%d\npreserved=%d\nsaved=%d\ncleaned=%d\nreopened=%d\n",
-				writeFailed, preserved, saved, cleaned, reopened);
-			passed = passed && writeFailed && preserved && saved && cleaned && reopened;
+			report.AppendFormat("busy=%d\nwrite_failed=%d\npreserved=%d\nsaved=%d\ncleaned=%d\nreopened=%d\n",
+				busy, writeFailed, preserved, saved, cleaned, reopened);
+			passed = passed && busy && writeFailed && preserved && saved && cleaned && reopened;
 		}
 		DWORD written = 0;
 		output.Write(report, report.GetLength(), &written);

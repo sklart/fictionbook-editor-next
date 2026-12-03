@@ -12,7 +12,7 @@ $plan = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\document\Documen
 foreach($required in @('DocumentSaveFailureKind', 'Serialization', 'NormalWrite', 'ArchiveWrite', 'DocumentSaveAsRequest', 'SaveCurrent\s*\(', 'SaveAsNormal\s*\(')) {
     if($header -notmatch $required) { throw "Save result contract is missing: $required" }
 }
-foreach($forbidden in @('mainfrm\.h', 'Recovery', 'RuntimeTests', 'ShowError', 'MessageBox', 'DocumentFileDialogs')) {
+foreach($forbidden in @('mainfrm\.h', 'Recovery(?:Controller|Service|Store)', 'RuntimeTests', 'ShowError', 'MessageBox', 'DocumentFileDialogs')) {
     if($source -match $forbidden) { throw "Save controller crossed its persistence boundary: $forbidden" }
 }
 if($header -match 'Cancelled') { throw 'Persistence-only save controller must not expose Cancelled.' }

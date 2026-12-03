@@ -1689,7 +1689,8 @@ void CMainFrame::AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented)
 
 CString CMainFrame::GetOpenFileName() { const DocumentFileDialogs::OpenResult result = DocumentFileDialogs::ShowOpen(m_hWnd); return result.accepted ? result.path : CString(); }
 
-CString	CMainFrame::GetSaveFileName(CString& encoding) {
+CString	CMainFrame::GetSaveFileName(CString& encoding, HRESULT& error) {
+	error = S_OK;
 	if (RuntimeTests::IsScenario(L"save-as-cancel-runtime")) return CString();
 	// Runtime integration uses an explicitly supplied output only in this
 	// narrowly scoped test mode; normal Save As always shows the native dialog.
@@ -1715,6 +1716,7 @@ CString	CMainFrame::GetSaveFileName(CString& encoding) {
 	FbeLoadString(_Module.GetResourceInstance(), IDS_ENCODINGS, encodingBuffer, _countof(encodingBuffer));
 	request.encodingList = encodingBuffer;
 	const DocumentFileDialogs::SaveResult result = DocumentFileDialogs::ShowSave(m_hWnd, request);
+	error = result.error;
 	if (!result.accepted) return CString();
 	encoding = result.encoding;
 	return result.path;
@@ -1849,7 +1851,12 @@ CMainFrame::FILE_OP_STATUS CMainFrame::SaveFile(bool askname) {
 
   if (savePlan.target == DocumentSaveTarget::SaveAs) { // ask user about save file name
     CString encoding;
-    CString filename(GetSaveFileName(encoding));
+    HRESULT dialogError = S_OK;
+    CString filename(GetSaveFileName(encoding, dialogError));
+    if (FAILED(dialogError)) {
+      U::ReportError(dialogError);
+      return FAIL;
+    }
     if (filename.IsEmpty())
       return CANCELLED;
     const bool wasFbd = m_doc->GetDocumentFileType() == FictionBookFileType::Fbd;
