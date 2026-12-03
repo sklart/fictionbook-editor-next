@@ -2,6 +2,13 @@
 	{
 		CStringA report;
 		bool passed = true;
+		const auto finish = [&]() {
+			DWORD written = 0;
+			output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+			output.Close();
+			::PostQuitMessage(passed ? 0 : 1);
+			return 0;
+		};
 		try {
 			wchar_t requestedStyle[32] = {};
 			::GetEnvironmentVariableW(L"FBE_NEXT_TEST_INLINE_STYLE", requestedStyle, _countof(requestedStyle));
@@ -23,6 +30,64 @@
 				CheckError(range->select());
 			};
 			const CString original = snapshot();
+			if (wcscmp(requestedStyle, L"code-boundaries") == 0) {
+				FbeScripts::SilentDocumentOperation noModalErrors;
+				struct Case { LPCSTR name; LPCWSTR first; LPCWSTR last; LPCWSTR assertion; bool caret; };
+				const Case cases[] = {
+					{"inside", L"partial", nullptr, L"//fb:p[@id='code-inside' and not(fb:code)]", false},
+					{"crossing", L"leading", L"overlap", L"//fb:p[@id='code-crossing']/fb:code[.='leading overlap marker']", false},
+					{"mixed", L"mixed-start", L"mixed-end", L"//fb:p[@id='code-mixed-last']/fb:code[fb:emphasis]", false},
+					{"link", L"link-start", L"link-end", L"//fb:p[@id='code-link']/fb:code[fb:strong and fb:emphasis and fb:a]", false},
+					{"caret-word", L"retword", nullptr, L"//fb:p[@id='code-caret']/fb:code[.='caretword']", true},
+					{"nbsp", L"nbstart", L"nbend", L"//fb:p[@id='code-nbsp']/fb:code[.='nbstart\u00A0nbend']", false}
+				};
+				const auto snapshotXml = [&]() {
+					const auto serialized = m_doc->CreateDOMForAnalysis();
+					auto parsed = U::CreateDocument();
+					if (!serialized || !parsed || parsed->loadXML(serialized->xml) != VARIANT_TRUE) CheckError(E_FAIL);
+					parsed->setProperty(L"SelectionLanguage", L"XPath");
+					parsed->setProperty(L"SelectionNamespaces", L"xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
+					return parsed;
+				};
+				const auto initialXml = snapshotXml();
+				const CString originalText(static_cast<const wchar_t*>(initialXml->selectSingleNode(L"//fb:body")->text));
+				for (const auto& test : cases) {
+					StartupTrace::AppendTestStartupBreadcrumb(test.name);
+					select(test.first, test.caret, test.last);
+					view.SendMessage(WM_COMMAND, ID_EDIT_CODE);
+					const CString edited = snapshot();
+					const auto updatedXml = snapshotXml();
+					const auto updatedBody = updatedXml->selectSingleNode(L"//fb:body");
+					const auto protectedLink = updatedXml->selectSingleNode(L"//fb:p[@id='code-link']//fb:a");
+					const bool content = updatedBody && originalText == static_cast<const wchar_t*>(updatedBody->text) &&
+						protectedLink && CString(static_cast<const wchar_t*>(protectedLink->xml)).Find(L"#code-inside") >= 0 &&
+						updatedXml->selectSingleNode(L"//fb:p[@id='code-inside']/fb:strong[normalize-space(.)='untouched']");
+					const bool markup = updatedXml->selectSingleNode(test.assertion) &&
+						!updatedXml->selectSingleNode(L"//fb:code[ancestor::fb:code]");
+					bool valid = false;
+					int line = 0, column = 0;
+					CString validation;
+					const auto xml = updatedXml->xml;
+					valid = SUCCEEDED(FB::Doc::ValidateScriptingXml(xml, valid, line, column, validation)) && valid;
+					select(L"different paragraph", true);
+					view.SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+					const bool undo = snapshot() == original;
+					view.SendMessage(WM_COMMAND, ID_EDIT_REDO);
+					const bool redo = snapshot() == edited;
+					view.SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+					const bool clean = snapshot() == original && !DocChanged();
+					const bool changed = edited != original;
+					passed = changed && content && markup && valid && undo && redo && clean && passed;
+					report.AppendFormat("%s changed=%d content=%d markup=%d valid=%d undo=%d redo=%d clean=%d\r\n",
+						test.name, changed, content, markup, valid, undo, redo, clean);
+					if (!content || !markup || !valid) {
+						const CString xmlBody(updatedBody ? static_cast<const wchar_t*>(updatedBody->xml) : L"");
+						report.AppendFormat("validation=%ls\r\nbody=%ls\r\n", validation.GetString(), xmlBody.GetString());
+					}
+					if (!clean) break;
+				}
+				return finish();
+			}
 			IServiceProviderPtr provider(document);
 			CComPtr<IOleUndoManager> undoManager;
 			CheckError(provider->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&undoManager)));
@@ -83,11 +148,7 @@
 			report.AppendFormat("HRESULT=0x%08lX\r\n", static_cast<unsigned long>(error.Error()));
 			passed = false;
 		}
-		DWORD written = 0;
-		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
-		output.Close();
-		::PostQuitMessage(passed ? 0 : 1);
-		return 0;
+		return finish();
 	}
 	if (IsFbeTestScenario(L"structural-commands"))
 	{

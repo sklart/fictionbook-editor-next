@@ -7163,6 +7163,7 @@ long CFBEView::InsertCode()
 		const MSHTML::IHTMLBodyElementPtr body(document->body);
 		const auto changeRange = [&](const MSHTML::IHTMLTxtRangePtr& target, const MSHTML::IHTMLElementPtr& owner, bool entireParagraph) {
 			std::vector<MSHTML::IHTMLElementPtr> marked;
+			std::vector<MSHTML::IHTMLTxtRangePtr> partial;
 			const auto spans = MSHTML::IHTMLElement2Ptr(owner)->getElementsByTagName(L"SPAN");
 			for (long index = 0; index < spans->length; ++index) {
 				const MSHTML::IHTMLElementPtr span(spans->item(index));
@@ -7170,9 +7171,15 @@ long CFBEView::InsertCode()
 				const auto spanRange = body->createTextRange();
 				CheckError(spanRange->moveToElementText(span));
 				if (entireParagraph || (target->compareEndPoints(L"StartToStart", spanRange) <= 0 &&
-					target->compareEndPoints(L"EndToEnd", spanRange) >= 0)) marked.push_back(span);
+					target->compareEndPoints(L"EndToEnd", spanRange) >= 0)) {
+					marked.push_back(span);
+				} else if (target->compareEndPoints(L"StartToEnd", spanRange) < 0 &&
+					target->compareEndPoints(L"EndToStart", spanRange) > 0) {
+					marked.push_back(span);
+					partial.push_back(spanRange);
+				}
 			}
-			if (!marked.empty()) {
+			if (!marked.empty() && partial.empty()) {
 				for (const auto& span : marked) CheckError(m_mk_srv->RemoveElement(span));
 				return;
 			}
@@ -7184,7 +7191,19 @@ long CFBEView::InsertCode()
 			if (entireParagraph) {
 				CheckError(start->MoveAdjacentToElement(owner, MSHTML::ELEM_ADJ_AfterBegin));
 				CheckError(end->MoveAdjacentToElement(owner, MSHTML::ELEM_ADJ_BeforeEnd));
-			} else CheckError(m_mk_srv->MovePointersToRange(target, start, end));
+			} else {
+				const auto expanded = target->duplicate();
+				// MSHTML can move text when InsertElement crosses a code boundary.
+				// Include the already styled edge and replace its wrapper in the same undo unit.
+				for (const auto& edge : partial) {
+					if (expanded->compareEndPoints(L"StartToStart", edge) > 0)
+						CheckError(expanded->setEndPoint(L"StartToStart", edge));
+					if (expanded->compareEndPoints(L"EndToEnd", edge) < 0)
+						CheckError(expanded->setEndPoint(L"EndToEnd", edge));
+				}
+				CheckError(m_mk_srv->MovePointersToRange(expanded, start, end));
+				for (const auto& span : marked) CheckError(m_mk_srv->RemoveElement(span));
+			}
 			const MSHTML::IHTMLElementPtr code(document->createElement(L"<SPAN class=code>"));
 			CheckError(m_mk_srv->InsertElement(code, start, end));
 		};
