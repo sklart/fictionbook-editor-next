@@ -63,6 +63,7 @@
 #include "archive\\ArchiveDocumentResolver.h"
 #include <thread>
 #include <atomic>
+#include <chrono>
 #include <array>
 #include "archive\\ArchiveDocumentWriter.h"
 #include "recovery\\RecoveryService.h"

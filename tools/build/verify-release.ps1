@@ -256,6 +256,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-fbe-document-tree-selection-contract.ps1")
 foreach ($treeMode in @('portable', 'installed')) {
     & (Join-Path $repoRoot "tools\tests\test-fbe-document-tree-window-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Mode $treeMode
+    & (Join-Path $repoRoot "tools\tests\test-fbe-document-tree-opening-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Modes $treeMode
 }
 
 & (Join-Path $repoRoot "tools\tests\test-issue43-menu-quality-visual-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")

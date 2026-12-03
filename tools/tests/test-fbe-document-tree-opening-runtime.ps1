@@ -7,7 +7,7 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $names = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_SETTINGS_DIRECTORY',
-    'FBE_NEXT_TEST_AUTOMATION_SCRIPT')
+    'FBE_NEXT_TEST_AUTOMATION_SCRIPT', 'FBE_NEXT_TEST_STARTUP_BREADCRUMB')
 $saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 
 foreach ($mode in $Modes) {
@@ -35,7 +35,9 @@ foreach ($mode in $Modes) {
 </FictionBook>
 '@
         [IO.File]::WriteAllText($fixture, $fixtureXml)
-        [IO.File]::WriteAllText((Join-Path $iso.Root 'opening-second.fb2'), $fixtureXml.Replace('Tree opening', 'Second book'))
+        $secondFixture = $fixtureXml.Replace('Tree opening', 'Second book').Replace('  </section></body>',
+            '  </section><section id="second-only"><title><p>Second-book branch</p></title><section><p>Child</p></section></section></body>')
+        [IO.File]::WriteAllText((Join-Path $iso.Root 'opening-second.fb2'), $secondFixture)
         $controller = Join-Path $iso.Root 'open-fixture.batch.js'
         $quotedFixture = ConvertTo-Json -InputObject $fixture -Compress
         [IO.File]::WriteAllText($controller, "function Run() { return window.external.OpenDocument($quotedFixture, 'discard'); }")
@@ -54,6 +56,7 @@ foreach ($mode in $Modes) {
             $treeVisibility.InnerText = if ($run -eq 0) { 'true' } else { 'false' }
             $profile.Save($settings)
             $report = Join-Path $iso.Root "opening-$run.log"
+            $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = Join-Path $iso.Root "opening-$run-startup.log"
             Set-IsolatedRuntimeStage $iso "$mode/document-tree-opening/$run"
             $arguments = @("--$mode", '-b', ('"' + $report + '"'), ('"' + $fixture + '"'))
             $process = Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Root -WindowStyle Hidden -PassThru -ArgumentList $arguments

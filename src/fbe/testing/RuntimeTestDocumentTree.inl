@@ -1,18 +1,69 @@
 if (IsFbeTestScenario(L"document-tree-opening-metrics")) {
     auto& tree = m_document_tree.m_tree.m_tree;
-    const bool ready = m_document_session.HasDocument() && !tree.IsScriptMode() && tree.GetCount() > 0;
     CStringA report;
-    report.Format("nodes=%u\nresult=%s\n", tree.GetCount(), ready ? "pass" : "fail");
+    bool passed = false;
+    try {
+        if (!m_document_session.HasDocument() || tree.IsScriptMode() || DocChanged()) CheckError(E_FAIL);
+        const CString book = m_doc->m_filename;
+        const auto started = std::chrono::steady_clock::now();
+        if (book.IsEmpty() || LoadFile(book) != OK || m_doc->m_filename != book) CheckError(E_FAIL);
+        const auto opened = std::chrono::steady_clock::now();
+
+        tree.DeleteAllItems();
+        const auto buildStarted = std::chrono::steady_clock::now();
+        tree.GetDocumentStructure(m_doc->m_body.Document(), true);
+        const auto built = std::chrono::steady_clock::now();
+        tree.ExpandBranches(true, true);
+        const auto expanded = std::chrono::steady_clock::now();
+        const auto elapsedUs = [](auto from, auto to) {
+            return std::chrono::duration_cast<std::chrono::microseconds>(to - from).count();
+        };
+        report.AppendFormat("open_us=%lld\nbuild_us=%lld\nexpand_us=%lld\nnodes=%u\n",
+            elapsedUs(started, opened), elapsedUs(buildStarted, built), elapsedUs(built, expanded), tree.GetCount());
+
+        unsigned visited = 0;
+        const auto dump = [&](const auto& self, HTREEITEM item, unsigned depth) -> void {
+            for (; item; item = tree.GetNextSiblingItem(item)) {
+                ++visited;
+                const MSHTML::IHTMLElementPtr element(reinterpret_cast<MSHTML::IHTMLElement*>(tree.GetItemData(item)));
+                if (!element) CheckError(E_FAIL);
+                CString caption, id(static_cast<LPCWSTR>(element->id));
+                tree.GetItemText(item, caption);
+                int image = 0, selectedImage = 0;
+                tree.GetItemImage(item, image, selectedImage);
+                caption.Replace(L"\t", L"\\t");
+                caption.Replace(L"\r", L"\\r");
+                caption.Replace(L"\n", L"\\n");
+                report.AppendFormat("node=%u\t%d\t%s\t%s\t%s\t%s\n", depth, image,
+                    static_cast<LPCSTR>(CW2A(static_cast<LPCWSTR>(element->tagName), CP_UTF8)),
+                    static_cast<LPCSTR>(CW2A(static_cast<LPCWSTR>(element->className), CP_UTF8)),
+                    static_cast<LPCSTR>(CW2A(id, CP_UTF8)), static_cast<LPCSTR>(CW2A(caption, CP_UTF8)));
+                if (HTREEITEM child = tree.GetChildItem(item)) {
+                    if (!(tree.GetItemState(item, TVIS_EXPANDED) & TVIS_EXPANDED)) CheckError(E_FAIL);
+                    self(self, child, depth + 1);
+                }
+            }
+        };
+        dump(dump, tree.GetRootItem(), 0);
+        passed = visited != 0 && visited == tree.GetCount();
+    } catch (const _com_error& error) {
+        report.AppendFormat("hr=0x%08lX\n", static_cast<unsigned long>(error.Error()));
+    }
+    report.AppendFormat("result=%s\n", passed ? "pass" : "fail");
     DWORD written = 0;
     output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
     output.Close();
-    ::PostQuitMessage(ready ? 0 : 1);
+    ::PostQuitMessage(passed ? 0 : 1);
     return 0;
 }
 
 if (IsFbeTestScenario(L"document-tree-opening-runtime")) {
     CStringA report;
     const char* phase = "startup";
+    const auto setPhase = [&](const char* name) {
+        phase = name;
+        StartupTrace::AppendTestStartupBreadcrumb(name);
+    };
     bool passed = false;
     auto& tree = m_document_tree.m_tree.m_tree;
     const auto require = [](bool valid) { if (!valid) CheckError(E_FAIL); };
@@ -34,6 +85,17 @@ if (IsFbeTestScenario(L"document-tree-opening-runtime")) {
         const auto section = find(L"outer");
         return section ? static_cast<HTREEITEM>(tree.GetParentItem(section)) : nullptr;
     };
+    const auto visitBranches = [&](const auto& visit) {
+        const auto walk = [&](const auto& self, HTREEITEM item, unsigned depth) -> void {
+            for (; item; item = tree.GetNextSiblingItem(item)) {
+                if (HTREEITEM child = tree.GetChildItem(item)) {
+                    visit(item, depth);
+                    self(self, child, depth + 1);
+                }
+            }
+        };
+        walk(walk, tree.GetRootItem(), 0);
+    };
     const auto checkMode = [&](DocumentTreeExpansion mode) {
         const auto root = bodyRoot();
         const auto section = find(L"outer");
@@ -44,12 +106,45 @@ if (IsFbeTestScenario(L"document-tree-opening-runtime")) {
         // Native tables remain in the book even when the structure filters
         // omit them. Opening the tree must not change its element inventory.
         require(html->getElementById(L"table") != nullptr);
-        require(expanded(root) == (mode != DocumentTreeExpansion::Collapsed));
-        require(expanded(section) == (mode == DocumentTreeExpansion::Full));
+        unsigned branches = 0, nestedBranches = 0;
+        visitBranches([&](HTREEITEM item, unsigned depth) {
+            ++branches;
+            if (depth) ++nestedBranches;
+            const bool expected = mode == DocumentTreeExpansion::Full ||
+                (mode == DocumentTreeExpansion::FirstLevel && depth == 0);
+            require(expanded(item) == expected);
+        });
+        require(branches >= 4 && nestedBranches >= 2);
+        report.AppendFormat("branches=%u; nested=%u\n", branches, nestedBranches);
         if (mode == DocumentTreeExpansion::Full) {
             RECT bounds = {};
             require(tree.GetItemRect(find(L"nested"), &bounds, FALSE) != FALSE);
         }
+    };
+    const auto checkEditorState = [&](bool caret, bool dirty, const auto& action) {
+        const auto document = m_doc->m_body.Document();
+        const MSHTML::IHTMLDocument3Ptr html(document);
+        const MSHTML::IHTMLElementPtr title(html->getElementById(L"nested-title"));
+        const MSHTML::IHTMLBodyElementPtr body(document->body);
+        require(title && body && m_doc->DocChanged() == dirty);
+        MSHTML::IHTMLTxtRangePtr range(body->createTextRange());
+        require(range != nullptr);
+        range->moveToElementText(title);
+        if (caret) {
+            range->collapse(VARIANT_TRUE);
+            require(range->move(L"character", 2) == 2);
+        }
+        range->select();
+        MSHTML::IHTMLTxtRangePtr selected(document->selection->createRange());
+        require(selected && (selected->compareEndPoints(L"StartToEnd", selected) == 0) == caret &&
+            range->compareEndPoints(L"StartToStart", selected) == 0 && range->compareEndPoints(L"EndToEnd", selected) == 0);
+        MSHTML::IHTMLTxtRangePtr before(selected->duplicate());
+        const HWND focus = ::GetFocus();
+        action();
+        MSHTML::IHTMLTxtRangePtr after(document->selection->createRange());
+        require(after && before && before->compareEndPoints(L"StartToStart", after) == 0 &&
+            before->compareEndPoints(L"EndToEnd", after) == 0);
+        require(::GetFocus() == focus && m_doc->DocChanged() == dirty);
     };
     try {
         require(m_document_session.HasDocument() && !tree.IsScriptMode());
@@ -58,24 +153,23 @@ if (IsFbeTestScenario(L"document-tree-opening-runtime")) {
         const auto savedMode = _Settings.GetDocumentTreeExpansion();
         report.AppendFormat("startup_mode=%d\n", static_cast<int>(savedMode));
         if (!_Settings.ViewDocumentTree()) {
+            setPhase("deferred-opening");
             require(m_document_tree_open_generation != m_document_session.OpenGeneration());
-            const auto before = m_doc->m_body.SelectionContainer();
-            const HWND focus = ::GetFocus();
-            const bool dirty = DocChanged();
-            BOOL handled = TRUE;
-            OnViewTree(0, 0, nullptr, handled);
-            require(::GetFocus() == focus && m_doc->m_body.SelectionContainer() == before && DocChanged() == dirty);
+            checkEditorState(true, false, [&] {
+                BOOL handled = TRUE;
+                OnViewTree(0, 0, nullptr, handled);
+            });
             report += "deferred=1\n";
         }
         checkMode(savedMode);
-        phase = "sequential-open";
+        setPhase("sequential-open");
         for (const auto mode : {DocumentTreeExpansion::Collapsed, DocumentTreeExpansion::FirstLevel, DocumentTreeExpansion::Full}) {
             _Settings.SetDocumentTreeExpansion(mode);
             const auto& filename = mode == DocumentTreeExpansion::FirstLevel ? secondBook : book;
-            require(LoadFile(filename) == OK && m_doc->m_filename == filename);
+            require(!DocChanged() && LoadFile(filename) == OK && m_doc->m_filename == filename);
             checkMode(mode);
         }
-        phase = "manual-collapse";
+        setPhase("manual-collapse");
         const auto root = bodyRoot();
         require(tree.Expand(root, TVE_COLLAPSE) != FALSE);
         const auto document = m_doc->m_body.Document();
@@ -84,6 +178,27 @@ if (IsFbeTestScenario(L"document-tree-opening-runtime")) {
         m_doc->m_body.MarkupServices()->BeginUndoUnit(L"Tree expansion test");
         title->insertAdjacentText(L"beforeEnd", L" edited");
         m_doc->m_body.MarkupServices()->EndUndoUnit();
+        setPhase("theme-with-edited-book");
+        const auto changeTheme = [](InterfaceTheme theme) {
+            ThemeManager::SetSelectedTheme(theme);
+            ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+        };
+        const auto originalTheme = ThemeManager::GetSelectedTheme();
+        changeTheme(INTERFACE_THEME_LIGHT);
+        const auto branchStates = [&] {
+            std::vector<bool> states;
+            visitBranches([&](HTREEITEM item, unsigned) { states.push_back(expanded(item)); });
+            return states;
+        };
+        const auto beforeTheme = branchStates();
+        require(!beforeTheme.empty() && expanded(find(L"outer")) && !expanded(bodyRoot()));
+        checkEditorState(false, true, [&] { changeTheme(INTERFACE_THEME_DARK); });
+        require(branchStates() == beforeTheme);
+        checkEditorState(true, true, [&] { changeTheme(INTERFACE_THEME_LIGHT); });
+        require(branchStates() == beforeTheme);
+        changeTheme(originalTheme);
+        require(branchStates() == beforeTheme);
+        setPhase("edit-undo-redo");
         tree.UpdateDocumentStructure(document, title);
         require(!expanded(bodyRoot()));
         m_doc->m_body.ExecCommand(IDM_UNDO);
@@ -93,7 +208,7 @@ if (IsFbeTestScenario(L"document-tree-opening-runtime")) {
         GetDocumentStructure();
         require(!expanded(bodyRoot()));
         m_doc->m_body.ExecCommand(IDM_UNDO);
-        m_doc->ResetSavePoint();
+        m_doc->MarkSavePoint();
         ShowView(DESC);
         ShowView(SOURCE);
         ShowView(BODY);
@@ -107,12 +222,25 @@ if (IsFbeTestScenario(L"document-tree-opening-runtime")) {
         require(!expanded(bodyRoot()) && expanded(find(L"outer")));
         tree.SendMessage(WM_CHAR, '*');
         checkMode(DocumentTreeExpansion::Full);
-        phase = "new-book";
+        setPhase("open-while-scripts-visible");
+        m_document_tree.SendMessage(WM_COMMAND, ID_DOCUMENT_TREE_MODE_SCRIPTS);
+        require(tree.IsScriptMode());
+        const auto previousGeneration = m_document_session.OpenGeneration();
+        require(!DocChanged() && LoadFile(secondBook) == OK && m_doc->m_filename == secondBook);
+        const auto nextGeneration = m_document_session.OpenGeneration();
+        require(nextGeneration != previousGeneration && tree.IsScriptMode() &&
+            m_document_tree_open_generation != nextGeneration);
+        checkEditorState(false, false, [&] {
+            m_document_tree.SendMessage(WM_COMMAND, ID_DOCUMENT_TREE_MODE_STRUCTURE);
+        });
+        require(!tree.IsScriptMode() && m_document_tree_open_generation == nextGeneration && find(L"second-only"));
+        checkMode(DocumentTreeExpansion::Full);
+        setPhase("new-book");
         DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
         require(lifecycle.NewDocument().Succeeded());
         PresentNewDocument();
         require(tree.GetCount() && m_document_tree_open_generation == m_document_session.OpenGeneration());
-        phase = "script-open";
+        setPhase("script-open");
         wchar_t script[MAX_PATH] = {};
         const auto length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_AUTOMATION_SCRIPT", script, _countof(script));
         require(length && length < _countof(script));
@@ -120,22 +248,16 @@ if (IsFbeTestScenario(L"document-tree-opening-runtime")) {
         RunScriptCommand(script);
         require(m_document_session.OpenGeneration() != generation && m_doc->m_filename == book);
         checkMode(DocumentTreeExpansion::Full);
-        phase = "import";
+        setPhase("import");
         const auto imported = FB::Doc::CreateDetachedScriptingXml();
         require(imported->load(_variant_t(book.GetString())) == VARIANT_TRUE);
         require(lifecycle.Import(imported, L"Imported.fb2").Succeeded());
         PresentImportedDocument();
         unsigned branches = 0, expandedBranches = 0;
-        std::function<void(HTREEITEM)> countExpandedBranches = [&](HTREEITEM item) {
-            for (; item; item = tree.GetNextSiblingItem(item)) {
-                if (HTREEITEM child = tree.GetChildItem(item)) {
-                    ++branches;
-                    if (expanded(item)) ++expandedBranches;
-                    countExpandedBranches(child);
-                }
-            }
-        };
-        countExpandedBranches(tree.GetRootItem());
+        visitBranches([&](HTREEITEM item, unsigned) {
+            ++branches;
+            if (expanded(item)) ++expandedBranches;
+        });
         report.AppendFormat("import_branches=%u; expanded=%u; nodes=%u\n", branches, expandedBranches, tree.GetCount());
         require(branches >= 4 && branches == expandedBranches && m_doc->m_filename == L"Imported.fb2");
         if (savedMode == DocumentTreeExpansion::Full) {

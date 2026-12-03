@@ -21,8 +21,8 @@ Require 'tools\tests\test-fbe-document-tree-window-runtime.ps1' 'tree-window\.lo
 Require 'tools\tests\test-fbe-document-tree-window-runtime.ps1' 'Set-IsolatedRuntimeStage' 'Tree runtime must identify the failed deployment mode.'
 $gate = Get-Content -LiteralPath (Join-Path $root 'tools\build\verify-release.ps1') -Raw
 if($gate -notmatch 'test-fbe-document-tree-selection-contract\.ps1' -or
-   $gate -notmatch '(?s)foreach \(\$treeMode in @\(''portable'', ''installed''\)\).*?test-fbe-document-tree-window-runtime\.ps1.*?-Mode \$treeMode') {
-    throw 'Release verification must run the tree contract and both deployment modes.'
+   $gate -notmatch '(?s)foreach \(\$treeMode in @\(''portable'', ''installed''\)\) \{[^}]*test-fbe-document-tree-window-runtime\.ps1[^}]*-Mode \$treeMode[^}]*test-fbe-document-tree-opening-runtime\.ps1[^}]*-Modes \$treeMode') {
+    throw 'Release verification must run the tree contract and both tree runtime tests in both deployment modes.'
 }
 Require 'tools\tests\test-fbe-editor-view-lifecycle-runtime.ps1' 'Wait-IsolatedFbeProcess' 'View lifecycle must reap its timed-out process before cleanup.'
 Require 'tools\tests\test-fbe-editor-view-lifecycle-runtime.ps1' 'New-IsolatedFbeSettingsSeed' 'View lifecycle must use a fresh settings seed.'
