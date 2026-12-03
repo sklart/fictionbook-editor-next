@@ -368,23 +368,27 @@ def page(locale: str, source: str, index: list[tuple[str, str, str]], digest: st
 <script defer src="../scripting-api.js"></script>
 </head>
 <body data-copied="{words['copied']}" data-copy-failed="{words['failed']}">
+<header class="reference-header">
 <nav class="topbar"><strong>FictionBook Editor Next</strong>
 <details id="language"><summary>{words['language']} · {words['name']}</summary><ul>{language_links}</ul></details>
 <a href="../scripting-api.md">{words['source']}</a>
 <label id="theme-control" hidden>{words['theme']}
 <select id="theme"><option value="">{words['auto']}</option><option value="light">{words['light']}</option><option value="dark">{words['dark']}</option></select></label>
 </nav>
+<section id="search-panel" aria-label="{words['search']}" hidden>
+<label for="query">{words['search']} <kbd aria-hidden="true">Ctrl+K</kbd></label>
+<input id="query" type="search" autocomplete="off" aria-keyshortcuts="Control+k">
+<div class="search-results" hidden>
+<p id="no-results" role="status" hidden>{words['empty']}</p>
+<ul id="results" hidden>{"".join(methods_index)}</ul>
+</div>
+</section>
+</header>
 <div class="reference">
 <aside>
 <nav id="reference-nav" aria-label="{words['contents']}"><ul>{sidebar}</ul></nav>
 </aside>
 <main>
-<section id="search-panel" aria-label="{words['search']}" hidden>
-<label for="query">{words['search']}</label>
-<input id="query" type="search" autocomplete="off">
-<p id="no-results" role="status" hidden>{words['empty']}</p>
-<ul id="results" hidden>{"".join(methods_index)}</ul>
-</section>
 {render(source, words)}
 </main>
 </div>

@@ -70,7 +70,29 @@
       "diagnostics-logging-and-localization-1",
       "complete-examples-1",
       "practical-examples-of-using-the-api-1"
-    ]
+    ],
+    "availability": {
+      "title": "Execution context",
+      "columns": [
+        "Regular .js",
+        "Batch controller .batch.js",
+        "Without an open book",
+        "Views",
+        "Noninteractive child script"
+      ],
+      "views": [
+        "Body",
+        "Description",
+        "Source"
+      ],
+      "yes": "Yes",
+      "no": "No",
+      "child": "Only via RunDocumentScriptEx",
+      "blocked": "Blocked: needs-interaction",
+      "mshtml": "requires an MSHTML object",
+      "applied": "with no unapplied edits",
+      "progress": "Requires a progress token from the same script"
+    }
   },
   "ru-RU": {
     "name": "Русский",
@@ -142,7 +164,29 @@
       "настройки-пользовательского-скрипта-1",
       "диагностика-журнал-и-локализация-1",
       "практические-примеры-использования-api-1"
-    ]
+    ],
+    "availability": {
+      "title": "Контекст выполнения",
+      "columns": [
+        "Обычный .js",
+        "Управляющий .batch.js",
+        "Без открытой книги",
+        "Представления",
+        "Дочерний запуск без диалогов"
+      ],
+      "views": [
+        "Тело",
+        "Описание",
+        "Код"
+      ],
+      "yes": "Да",
+      "no": "Нет",
+      "child": "Только через RunDocumentScriptEx",
+      "blocked": "Блокируется: needs-interaction",
+      "mshtml": "нужен объект MSHTML",
+      "applied": "без неприменённых правок",
+      "progress": "Нужен токен прогресса из того же скрипта"
+    }
   },
   "uk-UA": {
     "name": "Українська",
@@ -200,7 +244,29 @@
     "conventions": "Правила API",
     "history": "Історія API",
     "errors": "Обробка помилок",
-    "back_to_category": "До початку категорії"
+    "back_to_category": "До початку категорії",
+    "availability": {
+      "title": "Контекст виконання",
+      "columns": [
+        "Звичайний .js",
+        "Керівний .batch.js",
+        "Без відкритої книги",
+        "Подання",
+        "Дочірній запуск без діалогів"
+      ],
+      "views": [
+        "Тіло",
+        "Опис",
+        "Код"
+      ],
+      "yes": "Так",
+      "no": "Ні",
+      "child": "Лише через RunDocumentScriptEx",
+      "blocked": "Заблоковано: needs-interaction",
+      "mshtml": "потрібен об’єкт MSHTML",
+      "applied": "без незастосованих змін",
+      "progress": "Потрібен токен перебігу операції з того самого скрипту"
+    }
   },
   "de-DE": {
     "name": "Deutsch",
@@ -258,7 +324,29 @@
     "conventions": "API-Regeln",
     "history": "API-Verlauf",
     "errors": "Fehlerbehandlung",
-    "back_to_category": "Zurück zur Kategorie"
+    "back_to_category": "Zurück zur Kategorie",
+    "availability": {
+      "title": "Ausführungskontext",
+      "columns": [
+        "Normales .js",
+        "Steuerskript .batch.js",
+        "Ohne geöffnetes Buch",
+        "Ansichten",
+        "Nicht interaktives Unterskript"
+      ],
+      "views": [
+        "Text",
+        "Beschreibung",
+        "Quelltext"
+      ],
+      "yes": "Ja",
+      "no": "Nein",
+      "child": "Nur über RunDocumentScriptEx",
+      "blocked": "Gesperrt: needs-interaction",
+      "mshtml": "erfordert ein MSHTML-Objekt",
+      "applied": "ohne ausstehende Änderungen",
+      "progress": "Erfordert ein Fortschrittstoken aus demselben Skript"
+    }
   },
   "fr-FR": {
     "name": "Français",
@@ -316,7 +404,29 @@
     "conventions": "Règles de l’API",
     "history": "Historique de l’API",
     "errors": "Gestion des erreurs",
-    "back_to_category": "Revenir à la catégorie"
+    "back_to_category": "Revenir à la catégorie",
+    "availability": {
+      "title": "Contexte d’exécution",
+      "columns": [
+        "Script .js ordinaire",
+        "Script de pilotage .batch.js",
+        "Sans livre ouvert",
+        "Vues",
+        "Script enfant non interactif"
+      ],
+      "views": [
+        "Corps",
+        "Description",
+        "Source"
+      ],
+      "yes": "Oui",
+      "no": "Non",
+      "child": "Uniquement via RunDocumentScriptEx",
+      "blocked": "Bloqué : needs-interaction",
+      "mshtml": "objet MSHTML requis",
+      "applied": "sans modification en attente",
+      "progress": "Jeton de progression du même script requis"
+    }
   },
   "es-ES": {
     "name": "Español",
@@ -374,7 +484,29 @@
     "conventions": "Reglas de la API",
     "history": "Historial de la API",
     "errors": "Gestión de errores",
-    "back_to_category": "Volver a la categoría"
+    "back_to_category": "Volver a la categoría",
+    "availability": {
+      "title": "Contexto de ejecución",
+      "columns": [
+        "Script .js normal",
+        "Controlador .batch.js",
+        "Sin libro abierto",
+        "Vistas",
+        "Script secundario no interactivo"
+      ],
+      "views": [
+        "Cuerpo",
+        "Descripción",
+        "Código fuente"
+      ],
+      "yes": "Sí",
+      "no": "No",
+      "child": "Solo mediante RunDocumentScriptEx",
+      "blocked": "Bloqueado: needs-interaction",
+      "mshtml": "requiere un objeto MSHTML",
+      "applied": "sin cambios pendientes de aplicar",
+      "progress": "Requiere un token de progreso del mismo script"
+    }
   },
   "it-IT": {
     "name": "Italiano",
@@ -432,7 +564,29 @@
     "conventions": "Regole dell’API",
     "history": "Cronologia dell’API",
     "errors": "Gestione degli errori",
-    "back_to_category": "Torna alla categoria"
+    "back_to_category": "Torna alla categoria",
+    "availability": {
+      "title": "Contesto di esecuzione",
+      "columns": [
+        "Script .js ordinario",
+        "Script di controllo .batch.js",
+        "Senza un libro aperto",
+        "Viste",
+        "Script figlio non interattivo"
+      ],
+      "views": [
+        "Corpo",
+        "Descrizione",
+        "Sorgente"
+      ],
+      "yes": "Sì",
+      "no": "No",
+      "child": "Solo tramite RunDocumentScriptEx",
+      "blocked": "Bloccato: needs-interaction",
+      "mshtml": "richiede un oggetto MSHTML",
+      "applied": "senza modifiche in sospeso",
+      "progress": "Richiede un token di avanzamento dello stesso script"
+    }
   },
   "pl-PL": {
     "name": "Polski",
@@ -490,7 +644,29 @@
     "conventions": "Zasady API",
     "history": "Historia API",
     "errors": "Obsługa błędów",
-    "back_to_category": "Wróć do kategorii"
+    "back_to_category": "Wróć do kategorii",
+    "availability": {
+      "title": "Kontekst wykonania",
+      "columns": [
+        "Zwykły skrypt .js",
+        "Skrypt sterujący .batch.js",
+        "Bez otwartej książki",
+        "Widoki",
+        "Nieinteraktywny skrypt podrzędny"
+      ],
+      "views": [
+        "Treść",
+        "Opis",
+        "Kod źródłowy"
+      ],
+      "yes": "Tak",
+      "no": "Nie",
+      "child": "Tylko przez RunDocumentScriptEx",
+      "blocked": "Blokada: needs-interaction",
+      "mshtml": "wymaga obiektu MSHTML",
+      "applied": "bez niezastosowanych zmian",
+      "progress": "Wymaga tokena postępu z tego samego skryptu"
+    }
   },
   "pt-PT": {
     "name": "Português",
@@ -548,7 +724,29 @@
     "conventions": "Regras da API",
     "history": "Histórico da API",
     "errors": "Tratamento de erros",
-    "back_to_category": "Voltar à categoria"
+    "back_to_category": "Voltar à categoria",
+    "availability": {
+      "title": "Contexto de execução",
+      "columns": [
+        "Script .js normal",
+        "Script de controlo .batch.js",
+        "Sem livro aberto",
+        "Vistas",
+        "Script filho não interativo"
+      ],
+      "views": [
+        "Corpo",
+        "Descrição",
+        "Código-fonte"
+      ],
+      "yes": "Sim",
+      "no": "Não",
+      "child": "Apenas através de RunDocumentScriptEx",
+      "blocked": "Bloqueado: needs-interaction",
+      "mshtml": "requer um objeto MSHTML",
+      "applied": "sem alterações por aplicar",
+      "progress": "Requer um token de progresso do mesmo script"
+    }
   },
   "nl-NL": {
     "name": "Nederlands",
@@ -606,7 +804,29 @@
     "conventions": "API-regels",
     "history": "API-geschiedenis",
     "errors": "Foutafhandeling",
-    "back_to_category": "Terug naar de categorie"
+    "back_to_category": "Terug naar de categorie",
+    "availability": {
+      "title": "Uitvoeringscontext",
+      "columns": [
+        "Gewoon .js-script",
+        "Besturingsscript .batch.js",
+        "Zonder geopend boek",
+        "Weergaven",
+        "Niet-interactief onderliggend script"
+      ],
+      "views": [
+        "Tekst",
+        "Beschrijving",
+        "Broncode"
+      ],
+      "yes": "Ja",
+      "no": "Nee",
+      "child": "Alleen via RunDocumentScriptEx",
+      "blocked": "Geblokkeerd: needs-interaction",
+      "mshtml": "vereist een MSHTML-object",
+      "applied": "zonder nog toe te passen wijzigingen",
+      "progress": "Vereist een voortgangstoken uit hetzelfde script"
+    }
   },
   "cs-CZ": {
     "name": "Čeština",
@@ -664,7 +884,29 @@
     "conventions": "Pravidla API",
     "history": "Historie API",
     "errors": "Zpracování chyb",
-    "back_to_category": "Zpět na kategorii"
+    "back_to_category": "Zpět na kategorii",
+    "availability": {
+      "title": "Kontext spuštění",
+      "columns": [
+        "Běžný skript .js",
+        "Řídicí skript .batch.js",
+        "Bez otevřené knihy",
+        "Zobrazení",
+        "Neinteraktivní podřízený skript"
+      ],
+      "views": [
+        "Text",
+        "Popis",
+        "Zdrojový kód"
+      ],
+      "yes": "Ano",
+      "no": "Ne",
+      "child": "Pouze přes RunDocumentScriptEx",
+      "blocked": "Blokováno: needs-interaction",
+      "mshtml": "vyžaduje objekt MSHTML",
+      "applied": "bez neprovedených změn",
+      "progress": "Vyžaduje token průběhu ze stejného skriptu"
+    }
   },
   "bg-BG": {
     "name": "Български",
@@ -722,6 +964,28 @@
     "conventions": "Правила на API",
     "history": "История на API",
     "errors": "Обработка на грешки",
-    "back_to_category": "Към категорията"
+    "back_to_category": "Към категорията",
+    "availability": {
+      "title": "Контекст на изпълнение",
+      "columns": [
+        "Обикновен .js",
+        "Управляващ .batch.js",
+        "Без отворена книга",
+        "Изгледи",
+        "Неинтерактивен дъщерен скрипт"
+      ],
+      "views": [
+        "Тяло",
+        "Описание",
+        "Изходен код"
+      ],
+      "yes": "Да",
+      "no": "Не",
+      "child": "Само чрез RunDocumentScriptEx",
+      "blocked": "Блокирано: needs-interaction",
+      "mshtml": "изисква обект на MSHTML",
+      "applied": "без неприложени промени",
+      "progress": "Изисква токен за напредъка от същия скрипт"
+    }
   }
 }

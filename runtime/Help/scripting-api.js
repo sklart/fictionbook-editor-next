@@ -1,6 +1,8 @@
 "use strict";
 
 const query = document.getElementById("query");
+const header = document.querySelector(".reference-header");
+const searchResults = document.querySelector(".search-results");
 const results = document.getElementById("results");
 const empty = document.getElementById("no-results");
 const normalize = (text) => text.toLowerCase().replace(/ё/g, "е");
@@ -18,12 +20,29 @@ function updateSearch() {
     }
     results.hidden = !terms.length || !matches;
     empty.hidden = !terms.length || Boolean(matches);
+    searchResults.hidden = !terms.length;
 }
 query.addEventListener("input", updateSearch);
+function clearSearch() {
+    query.value = "";
+    updateSearch();
+}
 results.addEventListener("click", event => {
-    if (event.target.closest("a")) {
-        query.value = "";
-        updateSearch();
+    if (event.target.closest("a") && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+        clearSearch();
+    }
+});
+document.addEventListener("keydown", event => {
+    const searchShortcut = event.key.toLowerCase() === "k" || event.code === "KeyK";
+    if (event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey && searchShortcut) {
+        event.preventDefault();
+        document.getElementById("language").open = false;
+        query.focus({ preventScroll: true });
+        query.select();
+    } else if (event.key === "Escape" && event.target.closest("#search-panel") && query.value) {
+        event.preventDefault();
+        clearSearch();
+        query.focus({ preventScroll: true });
     }
 });
 document.getElementById("search-panel").hidden = false;
@@ -58,7 +77,7 @@ updateLanguageLink();
 
 const referenceLinks = new Map(Array.from(document.querySelectorAll("#reference-nav a"), link => [link.hash, link]));
 const sectionAnchors = Array.from(document.querySelectorAll("main .anchor")).filter(anchor =>
-    referenceLinks.has("#" + anchor.id) && !anchor.id.startsWith("api-"));
+    referenceLinks.has("#" + anchor.id));
 let currentLink;
 function selectReferenceLink(link, reveal) {
     if (currentLink !== link) {
@@ -76,27 +95,41 @@ function selectLocation() {
     const link = referenceLinks.get(location.hash);
     if (link) selectReferenceLink(link, true);
 }
+function fragmentTarget() {
+    try { return document.getElementById(decodeURIComponent(location.hash.slice(1))); }
+    catch (_) { return null; }
+}
+let headerHeight = 0;
+function measureHeader() {
+    headerHeight = Math.ceil(header.getBoundingClientRect().height);
+    document.documentElement.style.setProperty("--reference-header-height", headerHeight + "px");
+}
+measureHeader();
+new ResizeObserver(measureHeader).observe(header);
 let scrollFrame = 0;
 window.addEventListener("scroll", () => {
     if (scrollFrame) return;
     scrollFrame = requestAnimationFrame(() => {
         scrollFrame = 0;
-        const target = document.getElementById(location.hash.slice(1));
-        if (target && referenceLinks.has(location.hash) && Math.abs(target.getBoundingClientRect().top) < 70) {
+        const target = fragmentTarget();
+        if (target && referenceLinks.has(location.hash) &&
+            Math.abs(target.getBoundingClientRect().top - headerHeight) <= 24) {
             selectLocation();
             return;
         }
         let current = sectionAnchors[0];
         for (const section of sectionAnchors) {
-            if (section.getBoundingClientRect().top > 72) break;
+            if (section.getBoundingClientRect().top > headerHeight + 24) break;
             current = section;
         }
-        if (current) selectReferenceLink(referenceLinks.get("#" + current.id), false);
+        if (current) selectReferenceLink(referenceLinks.get("#" + current.id), current.id.startsWith("api-"));
     });
 }, { passive: true });
 window.addEventListener("hashchange", selectLocation);
 selectReferenceLink(referenceLinks.get("#getting-started"), false);
 selectLocation();
+// The browser may have followed the initial fragment before measuring the search bar.
+if (location.hash) requestAnimationFrame(() => fragmentTarget()?.scrollIntoView());
 
 function legacyCopy(text) {
     const control = document.createElement("textarea");

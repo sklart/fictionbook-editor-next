@@ -1,24 +1,25 @@
-"""Presentation of the complete method contracts in the Russian and English help."""
+"""Execution context and article layout shared by all help editions."""
 from __future__ import annotations
 
 import re
 
 
 CONTROLLER_ONLY = set("""
-OpenDocument CloseCurrentDocument NewDocument ExitApplication RunDocumentScript RunDocumentScriptEx ImportDocument
+OpenDocument CloseCurrentDocument NewDocument RunDocumentScript ImportDocument
 """.lower().split())
+# Calls with a usable result after a controller closes the current book.
 WITHOUT_BOOK = set("""
 GetScriptingApiVersion HasScriptingMethod GetScriptingCapabilities GetCurrentScriptPath
 GetCurrentScriptDirectory GetCurrentScriptName GetCurrentScriptId GetScriptsRootDirectory
-GetInterfaceLanguage GetCurrentViewMode IsDocumentModified GetDocumentFilePath GetDocumentFileName
+GetInterfaceLanguage IsDocumentModified GetDocumentFilePath GetDocumentFileName
 GetDocumentDirectory GetStylePath GetProgramVersion GetUUID GetNBSP IsFastMode GetViewWidth
-GetViewHeight GetImageDimsByPath GetImageDimsByData GetLastSourceDiagnostic GetDocumentInfo
+GetViewHeight GetImageDimsByPath GetImageDimsByData GetBinarySize SaveBinary
+GenrePopup GetExtendedStyle DescShowElement DescShowMenu GetLastSourceDiagnostic GetDocumentInfo
 GetDocumentLocation OpenDocument CloseCurrentDocument NewDocument IsDocumentOpen ExitApplication
-ValidateXML ValidateXMLDocument ValidateSourceText CanUndo CanRedo
+ValidateXML ValidateXMLDocument CanUndo CanRedo
 MsgBox AskYesNo InputBox InputBoxEx GetModalResult SelectOpenFile SelectSaveFile SelectFolder
-ShowMessage SelectFromList SelectMultipleFromList ChooseColor ShowForm ShowTable ShowTextReport
-ShowPreview GetClipboardText SetClipboardText GetClipboardHtml SetClipboardHtml
-SetStatusBarText PushStatusBarText PopStatusBarText ClearStatusBarText BeginProgress SetProgress
+ShowForm ShowTable ShowTextReport ShowPreview
+SetStatusBarText BeginProgress SetProgress
 IsProgressCancelled EndProgress GetScriptSetting SetScriptSetting RemoveScriptSetting ClearScriptSettings
 ReadTextFile WriteTextFile WriteTextFileEx FileExists DirectoryExists CreateDirectory CombinePath
 GetFileName GetDirectoryName GetExtension GetTempDirectory GetTempFileName ListFiles ListDirectories
@@ -30,16 +31,35 @@ GetLastScriptingError ClearLastScriptingError
 
 VIEWS = {
     "body": set("""
-    InflateParagraphs inflateBlock SetStyleEx FindText FindAllText ReplaceText ReplaceAllText
+    FindText FindAllText ReplaceText ReplaceAllText
     CountMatches GoToElement
     """.lower().split()),
-    "description": set("GenrePopup GetExtendedStyle DescShowElement DescShowMenu".lower().split()),
     "visual": set("""
-    RunDocumentScript RunDocumentScriptEx BeginUndoUnit EndUndoUnit BeginDocumentUpdate EndDocumentUpdate SelectElement
+    RunDocumentScript RunDocumentScriptEx SelectElement
+    GetBinaryInfo GenerateUniqueBinaryId AddBinaryFromFile ReplaceBinaryFromFile RemoveBinary SaveAllBinaries
+    ListBinaries GetBinaryReferences GetBinaryHash FindDuplicateBinaries GetCoverImage
     RenameBinary SetCoverImage RemoveCoverImage
     """.lower().split()),
     "source": {"gotosourceposition"},
 }
+DOM_ARGUMENT = {"beginundounit", "endundounit", "inflateblock", "inflateparagraphs", "setstyleex", "selectelement"}
+CHILD_ONLY = {"setscriptresult"}
+CONTROLLER_OR_CHILD = {"rundocumentscriptex"}
+APPLIED_SOURCE_REQUIRED = {"savedocument", "savedocumentas", "savecurrentdocument", "savecurrentdocumentas"}
+# ExternalHelper::BatchRestrictedMethod applies before argument dispatch,
+# including to SaveBinary(..., false) and methods that have no dialog.
+BLOCKED_UNATTENDED = set("""
+GenrePopup MsgBox AskYesNo SaveBinary DescShowMenu InputBox
+SelectOpenFile SelectSaveFile SelectFolder InputBoxEx BeginProgress
+SaveAllBinaries ShowMessage SelectFromList SelectMultipleFromList ChooseColor
+SaveCurrentDocument SaveCurrentDocumentAs SaveDocumentCopy SaveSerializedDocumentCopy
+SaveDocument SaveDocumentAs RunDocumentScript RunDocumentScriptEx ImportDocument ExportDocument
+OpenDocument CloseCurrentDocument NewDocument ExitApplication
+ShowForm ShowTable ShowTextReport ShowPreview
+""".lower().split())
+# These calls use the progress resource of the current script context.
+# A noninteractive child cannot acquire it because BeginProgress is blocked.
+UNATTENDED_NEEDS_PROGRESS = {"setprogress", "isprogresscancelled", "endprogress"}
 PARAMETER_TYPES = {
     "doc": "MSXML DOMDocument", "first": "String / MSHTML HTMLElement", "second": "String / MSHTML HTMLElement",
     "element": "MSHTML HTMLElement",
@@ -51,6 +71,30 @@ OPTIONAL_DEFAULTS = {
 RELATED = re.compile(r'(?m)^(?:См\. также|See also) · .+$')
 
 
+def execution_context(key: str, words: dict) -> str:
+    labels = words["availability"]
+    body, description, source = labels["views"]
+    views = {"body": [body], "visual": [body, description], "source": [source]}
+    allowed_views = next((views[mode] for mode, keys in VIEWS.items() if key in keys), labels["views"])
+    if key in APPLIED_SOURCE_REQUIRED:
+        allowed_views = [body, description, f"{source} ({labels['applied']})"]
+    view = ", ".join(allowed_views)
+    if key in DOM_ARGUMENT:
+        view += f" ({labels['mshtml']})"
+    ordinary = (labels["child"] if key in CHILD_ONLY | CONTROLLER_OR_CHILD
+                else labels["no"] if key in CONTROLLER_ONLY else labels["yes"])
+    batch = labels["no"] if key in CHILD_ONLY else labels["yes"]
+    unattended = labels["yes"]
+    if key in BLOCKED_UNATTENDED:
+        unattended = labels["blocked"]
+    elif key in UNATTENDED_NEEDS_PROGRESS:
+        unattended = labels["progress"]
+    without_book = labels["yes"] if key in WITHOUT_BOOK else labels["no"]
+    row = f"| {ordinary} | {batch} | {without_book} | {view} | {unattended} |"
+    return "\n".join([f"**{labels['title']}**", "", "| " + " | ".join(labels["columns"]) + " |",
+                      "|---|---|---|---|---|", row])
+
+
 def article_contract(block: str, key: str, signature: str, category: str, related: list[str], locale: str, texts: dict) -> str:
     """Keep authored constraints and code while giving both full editions the same delivery order."""
     header = re.search(r'(?m)^### ', block)
@@ -59,43 +103,19 @@ def article_contract(block: str, key: str, signature: str, category: str, relate
     block = block[:header.start()] + "#" + block[header.start():]
     category_link = f"[{texts['categories'][category]}](#category-{category})"
     back = f"{texts['back_to_category']} · {category_link}"
+    context = execution_context(key, texts)
     if locale not in {"ru-RU", "en-US"}:
-        return block.rstrip() + "\n\n" + back
+        metadata = re.search(r'(?m)^DISPID \d+[^\n]*', block)
+        if not metadata:
+            raise ValueError(f"No DISPID for {key}")
+        return (block[:metadata.end()] + "\n\n" + context + block[metadata.end():].rstrip()
+                + "\n\n" + back)
 
     ru = locale == "ru-RU"
-    yes, no = ("Да", "Нет") if ru else ("Yes", "No")
-    labels = {
-        "body": "Тело" if ru else "Body",
-        "description": "Описание" if ru else "Description",
-        "visual": "Тело, Описание" if ru else "Body, Description",
-        "source": "Код" if ru else "Source",
-    }
-    view = next((labels[mode] for mode, keys in VIEWS.items() if key in keys),
-                "Без отдельного ограничения" if ru else "No separate restriction")
     if ru:
-        child = "В расширенном дочернем запуске"
-        ordinary = child if key in {"rundocumentscriptex", "setscriptresult"} else (no if key in CONTROLLER_ONLY else yes)
-        batch = no if key == "setscriptresult" else yes
-        context = f"""**Контекст выполнения**
-
-| Обычный .js | Управляющий .batch.js | Без открытой книги | Представления |
-|---|---|---|---|
-| {ordinary} | {batch} | {yes if key in WITHOUT_BOOK else no} | {view} |
-"""
-        exception = "[Ограничения неинтерактивного запуска](#document-controller-scripts)"
         param_heading, required, empty, own_default = "Параметры", "Обязательный", "Параметров нет.", "См. ограничения"
         example_label, related_label = "Пример → результат", "См. также"
     else:
-        child = "In an extended child invocation"
-        ordinary = child if key in {"rundocumentscriptex", "setscriptresult"} else (no if key in CONTROLLER_ONLY else yes)
-        batch = no if key == "setscriptresult" else yes
-        context = f"""**Execution context**
-
-| Ordinary .js | Batch .batch.js | Without an open book | Views |
-|---|---|---|---|
-| {ordinary} | {batch} | {yes if key in WITHOUT_BOOK else no} | {view} |
-"""
-        exception = "[Unattended child script restrictions](#document-controller-scripts)"
         param_heading, required, empty, own_default = "Parameters", "Required", "No parameters.", "See limitations"
         example_label, related_label = "Example and result", "See also"
     # Existing detailed parameter tables are authoritative. For positional
@@ -128,11 +148,12 @@ def article_contract(block: str, key: str, signature: str, category: str, relate
     metadata = re.search(r'(?m)^DISPID \*\*\d+\*\*[^\n]*', block)
     if not metadata:
         raise ValueError(f"No DISPID for {key}")
-    additions = [f"{category_link} · {exception}", context.rstrip()]
+    conventions = f"[{texts['script_types']}](#script-types)"
+    additions = [f"{category_link} · {conventions}", context]
     if parameter_section:
         additions.append(parameter_section)
     block = block[:metadata.end()] + "\n\n" + "\n\n".join(additions) + block[metadata.end():]
-    script_type = ".batch.js" if key in CONTROLLER_ONLY else ".js"
+    script_type = ".batch.js" if key in CONTROLLER_ONLY | CONTROLLER_OR_CHILD else ".js"
     block = block.replace(f"**{example_label}**", f"**{example_label}** · `{script_type}`", 1)
     if not relations:
         links = " · ".join(f"[`{name}`](#api-{name.lower()})" for name in related)

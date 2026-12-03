@@ -124,6 +124,7 @@ class ScriptingApiHelpTests(unittest.TestCase):
                             self.assertIn(f'href="../{full_locale}/scripting-api.html#practical-api-{anchor}"', html)
 
     def test_one_classification_drives_articles_sidebar_and_search(self):
+        self.assertEqual(17, len(self.categories))
         chapters = ("getting-started", "method-reference", "practical-examples", "compatibility")
         for locale in self.locales:
             with self.subTest(locale=locale):
@@ -132,7 +133,8 @@ class ScriptingApiHelpTests(unittest.TestCase):
                 for group in (chapters, ("first-script", "script-types", "reference-conventions"),
                               ("fbe-286-compatibility", "reference-errors", "reference-history")):
                     self.assertEqual(list(group), sorted(group, key=lambda key: main.index(f'id="{key}"')))
-                search = main.split('<ul id="results" hidden>', 1)[1].split("</ul>", 1)[0]
+                header = html.split('<header class="reference-header">', 1)[1].split("</header>", 1)[0]
+                search = header.split('<ul id="results" hidden>', 1)[1].split("</ul>", 1)[0]
                 method_search = re.findall(r'<li><a href="#(api-[a-z0-9]+)">', search)
                 chapter_ids = tuple(re.findall(
                     r'<a id="([^"]+)" class="anchor"></a>\n<h2', main))
@@ -187,6 +189,44 @@ class ScriptingApiHelpTests(unittest.TestCase):
                     missing = tuple(field for field in fields if field not in body)
                     self.assertFalse(missing)
                     self.assertTrue('class="code-example"' in body)
+
+    def test_execution_context_in_every_edition(self):
+        labels = json.loads((ROOT / "localization/scripting-api-html.json").read_text(encoding="utf-8"))
+        for locale in self.locales:
+            with self.subTest(locale=locale):
+                html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+                reference = html.split('id="method-reference"', 1)[1].split('id="alphabetical-index"', 1)[0]
+                parts = re.split(r'<a id="api-([a-z0-9]+)" class="anchor"></a>', reference)
+                articles = dict(zip(parts[1::2], parts[2::2], strict=True))
+                words = labels[locale]["availability"]
+                title = f"<strong>{words['title']}</strong>"
+                for article in articles.values():
+                    self.assertEqual(1, article.count(title))
+                yes, no, blocked, child = (words[key] for key in ("yes", "no", "blocked", "child"))
+                views = ", ".join(words["views"])
+                visual = ", ".join(words["views"][:2])
+                contexts = {
+                    **{name: (yes, yes, no, visual, yes) for name in (
+                        "getbinaryinfo", "generateuniquebinaryid", "addbinaryfromfile",
+                        "replacebinaryfromfile", "removebinary", "listbinaries", "getcoverimage",
+                    )},
+                    "saveallbinaries": (yes, yes, no, visual, blocked),
+                    "savebinary": (yes, yes, yes, views, blocked),
+                    "showmessage": (yes, yes, no, views, blocked),
+                    "showform": (yes, yes, yes, views, blocked),
+                    "validatesourcetext": (yes, yes, no, views, yes),
+                    "validatexml": (yes, yes, yes, views, yes),
+                    "opendocument": (no, yes, yes, views, blocked),
+                    "exitapplication": (yes, yes, yes, views, blocked),
+                    "rundocumentscriptex": (child, yes, no, visual, blocked),
+                    "setscriptresult": (child, no, no, views, yes),
+                    "setprogress": (yes, yes, yes, views, words["progress"]),
+                    "gotosourceposition": (yes, yes, no, words["views"][2], yes),
+                }
+                for key, cells in contexts.items():
+                    with self.subTest(method=key):
+                        table = articles[key].split(title, 1)[1].split("</table>", 1)[0]
+                        self.assertEqual(cells, tuple(re.findall(r"<td>(.*?)</td>", table)))
 
     def test_short_editions_link_to_both_detailed_editions(self):
         for locale in set(self.locales) - {"ru-RU", "en-US"}:
