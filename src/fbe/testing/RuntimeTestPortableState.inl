@@ -920,6 +920,10 @@ void CMainFrame::RunPortableStateTestScenario()
             source.light->fonts.emplace().bodyFamily = L"Arial";
             source.light->fonts->bodySize = 21;
             source.light->fonts->xmlFamily = L"Consolas";
+            source.dark->descriptionLayout = ComplexThemes::DescriptionLayout::Modern;
+            source.dark->fonts.emplace().bodyFamily = L"Georgia";
+            source.dark->fonts->bodySize = 23;
+            source.dark->fonts->xmlFamily = L"Courier New";
             std::wstring detail;
             complexImportPassed = ComplexThemes::Export(complexInput, source, false, detail) && complexImportPassed;
         }
@@ -1084,7 +1088,89 @@ void CMainFrame::RunPortableStateTestScenario()
             ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", nullptr);
             ThemeManager::RefreshSystemTheme();
         }
-        passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed && passed;
+        bool complexEditorSystemPassed = complexSystemPassed;
+        if(complexEditorSystemPassed) {
+            const auto bodyBackground = _Settings.GetStoredColorBG();
+            const auto storedSize = _Settings.GetStoredFontSize();
+            const CString palette = _Settings.GetInterfacePalette();
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"0");
+            SendMessage(WM_SETTINGCHANGE, 0, 0);
+            CSettingsGeneralPage page;
+            CSettingsEditorPage editor;
+            CSettingsSourcePage sourcePage;
+            complexEditorSystemPassed = page.Create(m_hWnd) && editor.Create(m_hWnd) && sourcePage.Create(m_hWnd);
+            if(complexEditorSystemPassed) {
+                page.BindEditorPage(editor);
+                page.BindSourcePage(sourcePage);
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(14));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                const bool unchangedBeforeCommit = _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body).IsEmpty();
+                SettingsFileTransaction files;
+                CString detail;
+                page.Commit();
+                editor.Commit();
+                sourcePage.Commit();
+                page.CommitComplexAppearanceLinks();
+                const CString snapshotPath = U::GetSettingsDir() + L"complex-editor-test.xml";
+                bool serialized = false;
+                {
+                    CXMLSerializer serializer(snapshotPath, L"FBE", false);
+                    serialized = serializer.Serialize(&_Settings);
+                }
+                const bool committed = staged && page.PrepareCommit(files, detail) && sourcePage.PrepareCommit(files, detail) && files.Commit();
+                if(committed) page.FinishCommit();
+                CSettings reloaded;
+                const bool loaded = serialized && FbeSettings::Store::LoadFile(reloaded, snapshotPath) > 0;
+                ::DeleteFileW(snapshotPath);
+                const auto verifySettings = [&](const CSettings& settings, bool dark) {
+                    const bool hc = ThemeManager::IsHighContrast();
+                    const auto xml = settings.XmlEditorConfig();
+                    return settings.GetColorBG() == (dark ? (hc ? RGB(0x26, 0x2c, 0x34) : CLR_DEFAULT) : RGB(0xfa, 0xf5, 0xe8)) &&
+                        settings.GetDescriptionLayout() == (dark ? L"modern" : L"classic") &&
+                        settings.GetFont() == (dark ? L"Georgia" : L"Arial") && xml.fontSize == (dark ? 23 : 21) &&
+                        xml.fontName == (dark ? L"Courier New" : L"Consolas") &&
+                        xml.colors[SourceEditorColorXmlTagName] == (dark ?
+                            (hc ? RGB(0xca, 0xb7, 0xff) : RGB(0xc8, 0x98, 0x32)) : RGB(0x5c, 0x32, 0x80));
+                };
+                const auto stylesheetContains = [&](LPCWSTR family) {
+                    if(!m_doc || !m_doc->m_body.Document()) return false;
+                    try {
+                        MSHTML::IHTMLDocument3Ptr document(m_doc->m_body.Document());
+                        MSHTML::IHTMLStyleElementPtr style(document->getElementById(L"fbe-runtime-body-colors"));
+                        return style && style->styleSheet && CString(static_cast<LPCWSTR>(style->styleSheet->cssText)).Find(family) >= 0;
+                    } catch(const _com_error&) { return false; }
+                };
+                SendMessage(WM_SETTINGCHANGE, 0, 0);
+                const bool light = verifySettings(_Settings, false) && verifySettings(reloaded, false) && stylesheetContains(L"Arial");
+                ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"1");
+                SendMessage(WM_SETTINGCHANGE, 0, 0);
+                const bool wantDark = ThemeManager::IsDarkModeSupported();
+                const bool dark = verifySettings(_Settings, wantDark) && verifySettings(reloaded, wantDark) &&
+                    stylesheetContains(wantDark ? L"Georgia" : L"Arial");
+                auto independentBody = editor.BodyColorSettings();
+                independentBody.background = RGB(0x19, 0x32, 0x52);
+                editor.StageBodyColors(independentBody);
+                editor.Commit();
+                page.CommitComplexAppearanceLinks();
+                const bool detached = _Settings.GetColorBG() == RGB(0x19, 0x32, 0x52) &&
+                    _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body).IsEmpty() &&
+                    !_Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Xml).IsEmpty();
+                complexEditorSystemPassed = staged && unchangedBeforeCommit && committed && loaded && light && dark && detached &&
+                    palette == _Settings.GetInterfacePalette() && storedSize == _Settings.GetStoredFontSize();
+                _Settings.SetColorBG(bodyBackground);
+                for(size_t i = 0; i < ComplexAppearanceComponentCount; ++i)
+                    _Settings.SetComplexAppearanceId(static_cast<ComplexAppearanceComponent>(i), {});
+            }
+            if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
+            if(editor.m_hWnd) editor.DestroyWindow();
+            if(page.m_hWnd) page.DestroyWindow();
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", nullptr);
+            SendMessage(WM_SETTINGCHANGE, 0, 0);
+        }
+        passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed && complexEditorSystemPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -1098,6 +1184,7 @@ void CMainFrame::RunPortableStateTestScenario()
         report += complexApplyPassed ? "complex-theme-apply=1\n" : "complex-theme-apply=0\n";
         report += complexEditPassed ? "complex-theme-edit=1\n" : "complex-theme-edit=0\n";
         report += complexSystemPassed ? "complex-theme-system-interface=1\n" : "complex-theme-system-interface=0\n";
+        report += complexEditorSystemPassed ? "complex-theme-system-editor=1\n" : "complex-theme-system-editor=0\n";
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }

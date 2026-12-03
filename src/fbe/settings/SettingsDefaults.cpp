@@ -65,6 +65,7 @@ void CSettings::SetDefaults()
 	m_interface_palette_error.Empty();
 	if(this == &_Settings) ThemeManager::SetNamedPalette(INTERFACE_PALETTE_CLASSIC);
 	m_description_layout = L"modern";
+	m_complexAppearance = {};
 	ThemeManager::SetSelectedTheme(m_interface_theme);
 	m_genre_catalog			= GenreCatalog::Standard;
 	m_scripts_folder		= GetDefaultScriptsFolderStored();

@@ -3529,11 +3529,14 @@ public:
         KillTimer(id);
         const ULONG_PTR mode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
         const bool editable = ::IsWindowEnabled(GetDlgItem(IDC_PALETTE_CHOOSE_COLOR)) != FALSE;
-        if(mode == 13) {
+        if(mode == 13 || mode == 14) {
             SelectTheme(m_page.m_interfacePalette.GetCount());
             CString error;
+            using Components = CComplexThemeComponentsDialog;
+            const unsigned selected = mode == 13 ? Components::Interface :
+                Components::Body | Components::Description | Components::Xml | Components::Fonts;
             const bool valid = m_complexAppearance == ComplexThemes::Appearance::System &&
-                ApplyComplexComponents(CComplexThemeComponentsDialog::Interface, error);
+                ApplyComplexComponents(selected, error);
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
             return CloseManager(valid ? IDOK : IDCANCEL);
         }
@@ -4152,8 +4155,9 @@ public:
             if(interfaceRow < 0) return false;
         }
 
+        const bool watchWindows = m_complexAppearance == ComplexThemes::Appearance::System && theme->light && theme->dark;
         auto* source = m_page.m_sourcePage;
-        if((components & Components::Xml) && !source->StageThemeColors(theme->name.c_str(), m_xmlConfig.colors,
+        if((components & Components::Xml) && !watchWindows && !source->StageThemeColors(theme->name.c_str(), m_xmlConfig.colors,
             theme->author.c_str(), theme->description.c_str(), error)) {
             if(interfaceRow >= 0) m_page.m_interfacePalette.DeleteString(interfaceRow);
             return false;
@@ -4166,13 +4170,13 @@ public:
             BOOL handled = FALSE;
             m_page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, m_page.m_interfacePalette, handled);
         }
-        if(components & Components::Body) {
+        if((components & Components::Body) && !watchWindows) {
             m_bodyDraft.foreground = variant->body->text.value_or(m_bodyDraft.foreground);
             m_bodyDraft.background = variant->body->background.value_or(m_bodyDraft.background);
         }
-        if(components & Components::Description)
+        if((components & Components::Description) && !watchWindows)
             m_page.m_descriptionLayout.SetCurSel(*variant->descriptionLayout == ComplexThemes::DescriptionLayout::Classic ? 1 : 0);
-        if(components & Components::Fonts) {
+        if((components & Components::Fonts) && !watchWindows) {
             const auto& fonts = *variant->fonts;
             auto* editor = m_page.m_editorPage;
             if(editor && fonts.bodyFamily)
@@ -4183,7 +4187,54 @@ public:
             if(source && editor && fonts.bodySize) source->SetPreviewFontSize(*fonts.bodySize);
         }
         StageEditorDrafts(!(components & Components::Xml));
+        StageAppearanceLinks(components, watchWindows ? CString(theme->id.c_str()) : CString());
         return true;
+    }
+
+    void StageAppearanceLinks(unsigned components, const CString& id)
+    {
+        using Components = CComplexThemeComponentsDialog;
+        const auto stage = [&](ComplexAppearanceComponent component, std::function<bool()> matches) {
+            m_page.m_pendingAppearanceLinks[static_cast<size_t>(component)] =
+                CSettingsGeneralPage::PendingAppearanceLink{ id, std::move(matches) };
+        };
+        if(components & Components::Body) {
+            const auto body = m_page.m_editorPage->BodyColorSettings();
+            stage(ComplexAppearanceComponent::Body, [body] {
+                return _Settings.GetStoredColorFG() == body.foreground && _Settings.GetStoredColorBG() == body.background;
+            });
+        }
+        if(components & Components::Description) {
+            const bool classic = m_page.m_descriptionLayout.GetCurSel() == 1;
+            stage(ComplexAppearanceComponent::Description, [classic] {
+                return (_Settings.GetStoredDescriptionLayout() == L"classic") == classic;
+            });
+        }
+        if(components & Components::Xml) {
+            const auto* source = m_page.m_sourcePage;
+            const auto themeId = source->SelectedThemeId();
+            const auto colors = source->SelectedColorOverrides();
+            stage(ComplexAppearanceComponent::Xml, [themeId, colors] {
+                if(_Settings.GetXmlSrcThemeId() != themeId) return false;
+                for(int index = 0; index < XML_SRC_COLOR_GROUP_COUNT; ++index) {
+                    const auto group = static_cast<XmlSrcColorGroup>(index);
+                    const DWORD value = _Settings.HasXmlSrcCustomColor(group) ? _Settings.GetXmlSrcColor(group) : CLR_DEFAULT;
+                    if(colors[index] != value) return false;
+                }
+                return true;
+            });
+        }
+        if(components & Components::Fonts) {
+            const auto* editor = m_page.m_editorPage;
+            const auto* source = m_page.m_sourcePage;
+            const CString body = editor ? editor->SelectedFontFamily() : _Settings.GetStoredFont();
+            const CString xml = source ? source->SelectedFontFamily() : _Settings.GetStoredSrcFont();
+            const DWORD size = editor ? static_cast<DWORD>(editor->CurrentPreviewFontSize()) : _Settings.GetStoredFontSize();
+            stage(ComplexAppearanceComponent::Fonts, [body, xml, size] {
+                return _Settings.GetStoredFont() == body && _Settings.GetStoredSrcFont() == xml &&
+                    _Settings.GetStoredFontSize() == size;
+            });
+        }
     }
 
     LRESULT OnOk(WORD, WORD, HWND, BOOL&)
@@ -4455,7 +4506,7 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	treeExpansion.SetCurSel(static_cast<int>(_Settings.GetDocumentTreeExpansion()));
 	m_descriptionLayout.AddString(FbeLoadRuntimeStringByKey(L"fbe.description.modern", L"Modern"));
 	m_descriptionLayout.AddString(FbeLoadRuntimeStringByKey(L"fbe.description.classic", L"Classic"));
-	m_descriptionLayout.SetCurSel(_Settings.GetDescriptionLayout() == L"classic" ? 1 : 0);
+	m_descriptionLayout.SetCurSel(_Settings.GetStoredDescriptionLayout() == L"classic" ? 1 : 0);
 	m_defaultEncoding = GetDlgItem(IDC_DEFAULT_ENC);
 	m_keepEncoding = GetDlgItem(IDC_KEEP);
 	m_restorePosition = GetDlgItem(IDC_RESTORE_POS);
@@ -5781,9 +5832,18 @@ bool CSettingsGeneralPage::PrepareCommit(SettingsFileTransaction& files, CString
 	return true;
 }
 
+void CSettingsGeneralPage::CommitComplexAppearanceLinks()
+{
+	for(size_t i = 0; i < m_pendingAppearanceLinks.size(); ++i)
+		if(const auto& pending = m_pendingAppearanceLinks[i])
+			_Settings.SetComplexAppearanceId(static_cast<ComplexAppearanceComponent>(i),
+				pending->id.IsEmpty() || !pending->matchesIndependentDraft() ? CString() : pending->id);
+}
+
 void CSettingsGeneralPage::FinishCommit()
 {
 	m_loadedComplexThemes = m_complexThemes;
+	_Settings.ReloadComplexAppearance();
 	if(m_paletteChanged && m_acceptedPaletteIndex >= INTERFACE_PALETTE_COUNT)
 		_Settings.SetInterfacePalette(CString(L"custom:") + m_customPalettes[m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT].id.c_str());
 	if(m_paletteChanged) ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());

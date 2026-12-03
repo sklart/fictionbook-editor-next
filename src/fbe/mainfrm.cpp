@@ -5,6 +5,8 @@
 #include <oleacc.h>
 #include "scripts/ScriptExecutionContext.h"
 #include "scripts/ScriptSettingsStore.h"
+#include "settings/SettingsStore.h"
+#include "XMLSerializer/XMLSerializer.h"
 #include "scripts/ScriptDocumentResources.h"
 #include "scripts/ScriptMenuBitmap.h"
 #include "ui/PaletteMenuSnapshot.h"

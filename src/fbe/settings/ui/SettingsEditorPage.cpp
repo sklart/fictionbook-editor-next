@@ -121,7 +121,7 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_fonts = GetDlgItem(IDC_FONT);
 	FontPreviewCombo::Attach(m_fonts);
 	m_fontSize = GetDlgItem(IDC_FONT_SIZE);
-	m_previewFontSize = static_cast<int>(_Settings.GetFontSize());
+	m_previewFontSize = static_cast<int>(_Settings.GetStoredFontSize());
 	m_nbspCharacter = GetDlgItem(IDC_NBSP_CHAR);
 	m_backgroundImage = GetDlgItem(IDC_EDITOR_BACKGROUND_IMAGE);
 	m_backgroundLayout = GetDlgItem(IDC_EDITOR_BACKGROUND_LAYOUT);
@@ -145,8 +145,8 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	m_foreground.SetCustomText(moreColorsText);
 	m_background.SetDefaultText(automaticColorText);
 	m_background.SetCustomText(moreColorsText);
-	m_background.SetColor(_Settings.GetColorBG());
-	m_foreground.SetColor(_Settings.GetColorFG());
+	m_background.SetColor(_Settings.GetStoredColorBG());
+	m_foreground.SetColor(_Settings.GetStoredColorFG());
 
 	SetText(m_hWnd, IDC_OPTIONS_BODY_GROUP, L"fbe.settings.editor.font_text", L"Font and text");
 	SetText(m_hWnd, IDC_OPTIONS_BODY_FONT, L"fbe.dialog.idd_options.font", L"Editor font:");
@@ -160,10 +160,10 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetText(m_hWnd, IDC_EDITOR_BACKGROUND_LAYOUT_LABEL, L"fbe.settings.editor_background.layout", L"Layout:");
 	SetText(m_hWnd, IDC_EDITOR_PREVIEW_GROUP, L"fbe.settings.editor.preview", L"Preview");
 
-	EditorFontFamilies::Fill(m_fonts, _Settings.GetFont());
+	EditorFontFamilies::Fill(m_fonts, _Settings.GetStoredFont());
 	const int fontSizes[] = { 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72 };
 	CString value;
-	value.Format(_T("%lu"), static_cast<unsigned long>(_Settings.GetFontSize()));
+	value.Format(_T("%lu"), static_cast<unsigned long>(_Settings.GetStoredFontSize()));
 	m_fontSize.SetWindowText(value);
 	for(int i = 0; i < _countof(fontSizes); ++i) { value.Format(_T("%d"), fontSizes[i]); m_fontSize.AddString(value); }
 	const wchar_t nbspCharacters[] = { L'\u25A1', L'\u25AB', L'\u25E6', L'\u00A0' };
@@ -388,6 +388,11 @@ void CSettingsEditorPage::StageBodyColors(EditorBackgroundColors colors)
 	m_background.SetColor(colors.background);
 	RefreshAutomaticColorDefaults();
 	UpdateBackgroundPreview();
+}
+
+CString CSettingsEditorPage::SelectedFontFamily() const
+{
+	return U::GetWindowText(m_fonts);
 }
 
 void CSettingsEditorPage::StageBodyFontFamily(const CString& family)

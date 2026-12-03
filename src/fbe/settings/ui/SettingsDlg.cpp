@@ -377,6 +377,7 @@ bool CSettingsDlg::TryCommit(CString& error)
 	SettingsEditSession edit(_Settings);
 	for(int i = 0; i < _countof(m_pageLifecycle); ++i)
 		if(m_pageLifecycle[i]) m_pageLifecycle[i]->Commit();
+	m_generalPage->CommitComplexAppearanceLinks();
 	SaveGeometry();
 	if(edit.HasChanges() && !FbeSettings::Store::PrepareSave(_Settings, files, error)) return false;
 	if(!files.Commit())

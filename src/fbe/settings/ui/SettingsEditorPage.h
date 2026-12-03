@@ -71,6 +71,7 @@ public:
 	explicit CSettingsEditorPage(bool nbspDisplayLocked = false) : m_nbspDisplayLocked(nbspDisplayLocked) {}
 	~CSettingsEditorPage();
 	int CurrentPreviewFontSize() const { return m_previewFontSize; }
+	CString SelectedFontFamily() const;
 	enum { IDD = IDD_SETTINGS_EDITOR };
 	BEGIN_MSG_MAP(CSettingsEditorPage)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)

@@ -79,6 +79,7 @@ namespace ThemeManager
 		CustomPaletteBase base = CustomPaletteBase::Light;
 		std::optional<CustomPaletteColors> systemDarkColors;
 	};
+	bool IsSystemDark();
 	bool UsesSystemDarkVariant(const CustomPalette& palette);
 	const wchar_t* CustomPaletteRoleId(ThemeColorRole role);
 	bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::wstring& error);

@@ -58,5 +58,6 @@ namespace ComplexThemes
     ProfileIdStatus GetProfileIdStatus(const std::wstring& id);
     bool PrepareProfileImport(const Theme& theme, SettingsFileTransaction& files, std::wstring& error);
     bool PrepareProfileUpdate(const Theme& theme, const Theme& original, SettingsFileTransaction& files, std::wstring& error);
+    bool LoadProfile(const std::wstring& id, Theme& theme, std::wstring& error);
     std::vector<Theme> ListProfile();
 }

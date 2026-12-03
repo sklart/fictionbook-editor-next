@@ -466,6 +466,17 @@ bool PrepareProfileUpdate(const Theme& theme, const Theme& original, SettingsFil
     return PrepareExport(path, theme, true, files, error);
 }
 
+bool LoadProfile(const std::wstring& id, Theme& theme, std::wstring& error)
+{
+    if(!ValidId(id)) return false;
+    CString directory;
+    if(!ThemeManager::GetProfilePaletteDirectory(directory, false, error)) return false;
+    const CString path = directory + L"\\" + ProfileFileName(id);
+    const DWORD attributes = ::GetFileAttributesW(path);
+    if(attributes == INVALID_FILE_ATTRIBUTES || (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) return false;
+    return Load(path, theme, error) && theme.id == id;
+}
+
 std::vector<Theme> ListProfile()
 {
     std::vector<Theme> themes;

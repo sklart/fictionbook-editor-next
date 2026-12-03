@@ -135,6 +135,8 @@ END_MSG_MAP()
 	void InvalidateSourcePreview();
 	using ColorOverrides = std::array<DWORD, XML_SRC_COLOR_GROUP_COUNT>;
 	ColorOverrides SelectedColorOverrides() const;
+	CString SelectedThemeId() const;
+	CString SelectedFontFamily() const;
 	void StageColorOverrides(const ColorOverrides& colors);
 	void StageFontFamily(const CString& family);
 	bool StageThemeColors(const CString& name, const DWORD* colors, const CString& author,

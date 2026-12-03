@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atlhost.h>
+#include <functional>
 #include "..\\..\\resource.h"
 #include "..\\..\\ThemeManager.h"
 #include "SettingsPageLifecycle.h"
@@ -27,6 +28,11 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	std::vector<ThemeManager::CustomPalette> m_customPalettes;
 	std::vector<ComplexThemes::Theme> m_complexThemes;
 	std::vector<ComplexThemes::Theme> m_loadedComplexThemes;
+	struct PendingAppearanceLink {
+		CString id;
+		std::function<bool()> matchesIndependentDraft;
+	};
+	std::array<std::optional<PendingAppearanceLink>, ComplexAppearanceComponentCount> m_pendingAppearanceLinks;
 	std::vector<ThemeManager::CustomPalette> m_pendingPalettes;
 	std::vector<std::wstring> m_newPaletteIds;
 	std::vector<std::wstring> m_deletedPaletteIds;
@@ -134,6 +140,7 @@ public:
 	bool StagePaletteImport(const CString& path, CString& error);
 	bool StageComplexImport(const CString& path, CString& error);
 	const std::vector<ComplexThemes::Theme>& ComplexThemeCatalog() const { return m_complexThemes; }
+	void CommitComplexAppearanceLinks();
 	LRESULT OnChoosePaletteColor(WORD, WORD, HWND, BOOL&);
 	LRESULT OnResetPaletteColor(WORD, WORD, HWND, BOOL&);
 	bool StagePaletteCopy(const CString& name, bool inheritColors = false);

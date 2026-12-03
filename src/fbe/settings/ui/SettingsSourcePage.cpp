@@ -252,8 +252,8 @@ LRESULT CSettingsSourcePage::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lPara
 	m_tag_highlight_mode.SetCurSel(_Settings.XmlSrcTagHighlightMode() ? 1 : 0);
 	m_srcfonts = GetDlgItem(IDC_SRCFONT);
 	FontPreviewCombo::Attach(m_srcfonts);
-	m_previewFontSize = static_cast<int>(_Settings.GetFontSize());
-	EditorFontFamilies::Fill(m_srcfonts, _Settings.GetSrcFont());
+	m_previewFontSize = static_cast<int>(_Settings.GetStoredFontSize());
+	EditorFontFamilies::Fill(m_srcfonts, _Settings.GetStoredSrcFont());
 	m_src_wrap = GetDlgItem(IDC_WRAP); m_src_hl = GetDlgItem(IDC_SYNTAXHL); m_src_taghl = GetDlgItem(IDC_TAGHL);
 	m_src_taghl_attributes = GetDlgItem(IDC_OPTIONS_SOURCE_TAG_HIGHLIGHT_ATTRIBUTES); m_src_taghl_errors = GetDlgItem(IDC_OPTIONS_SOURCE_TAG_HIGHLIGHT_ERRORS);
 	m_src_eol = GetDlgItem(IDC_SHOWEOL); m_src_whitespace = GetDlgItem(IDC_SHOWWHITESPACE); m_src_line_numbers = GetDlgItem(IDC_SHOWLINENUMBERS);
@@ -926,6 +926,16 @@ void CSettingsSourcePage::InvalidateSourcePreview()
 	::PostMessageW(::GetParent(m_hWnd), WM_FBE_SOURCE_PREVIEW_LAYOUT, 0, 0);
 }
 
+CString CSettingsSourcePage::SelectedFontFamily() const
+{
+	return U::GetWindowText(m_srcfonts);
+}
+
+CString CSettingsSourcePage::SelectedThemeId() const
+{
+	return GetSelectedThemeId(m_source_palette, m_source_theme_ids);
+}
+
 CSettingsSourcePage::ColorOverrides CSettingsSourcePage::SelectedColorOverrides() const
 {
 	ColorOverrides overrides = {};
@@ -987,7 +997,7 @@ SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const Color
 	config.tagHighlightErrors = m_src_taghl_errors.GetCheck() != 0;
 	const int fontIndex = m_srcfonts.GetCurSel();
 	if(fontIndex != CB_ERR) m_srcfonts.GetLBText(fontIndex, config.fontName);
-	if(config.fontName.IsEmpty()) config.fontName = _Settings.GetSrcFont();
+	if(config.fontName.IsEmpty()) config.fontName = _Settings.GetStoredSrcFont();
 	config.fontSize = m_previewFontSize;
 	config.caret = SelectedCaretPreferences();
 	const CString themeId = GetSelectedThemeId(m_source_palette, m_source_theme_ids);

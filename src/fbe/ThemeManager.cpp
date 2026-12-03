@@ -2528,9 +2528,10 @@ bool CopyNamedPaletteColors(InterfacePalette palette, CustomPalette& destination
 
 InterfaceTheme GetSelectedTheme() { return g_selected; }
 bool IsDarkModeSupported() { return SupportsDarkMode(); }
+bool IsSystemDark() { return SupportsDarkMode() && g_systemDark; }
 bool UsesSystemDarkVariant(const CustomPalette& palette)
 {
-	return palette.systemDarkColors && SupportsDarkMode() && g_systemDark;
+	return palette.systemDarkColors && IsSystemDark();
 }
 bool IsDark() {
 	if(!SupportsDarkMode()) return false;

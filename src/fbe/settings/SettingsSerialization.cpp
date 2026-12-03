@@ -110,6 +110,10 @@ const wchar_t INTERFACE_LANG_KEY[]		= L"IntefaceLangID";
 const wchar_t INTERFACE_THEME_KEY[] = L"InterfaceTheme";
 const wchar_t INTERFACE_PALETTE_KEY[] = L"InterfacePalette";
 const wchar_t DESCRIPTION_LAYOUT_KEY[] = L"DescriptionLayout";
+const wchar_t* const COMPLEX_APPEARANCE_KEYS[] = {
+	L"ComplexBodyAppearance", L"ComplexDescriptionAppearance", L"ComplexXmlAppearance", L"ComplexFontAppearance"
+};
+static_assert(_countof(COMPLEX_APPEARANCE_KEYS) == ComplexAppearanceComponentCount);
 const wchar_t GENRE_CATALOG_KEY[]       = L"GenreCatalog";
 const wchar_t SCRIPTS_FOLDER_KEY[]		= L"ScriptsFolder";
 const wchar_t CHECK_SCRIPTS_ON_STARTUP_KEY[] = L"CheckScriptsOnStartup";
@@ -234,12 +238,19 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(SHOW_WORDS_EXCLUSIONS);
 	properties.emplace_back(m_desc.GetClassName());
 	properties.emplace_back(m_tree_items.GetClassName());
+	for(const auto* key : COMPLEX_APPEARANCE_KEYS) properties.emplace_back(key);
 
 	return properties.size();
 }
 
 bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 {
+	for(size_t i = 0; i < _countof(COMPLEX_APPEARANCE_KEYS); ++i) {
+		if(sProperty == COMPLEX_APPEARANCE_KEYS[i]) {
+			property = m_complexAppearance[i].id;
+			return true;
+		}
+	}
 	if(sProperty == KEEP_ENCODING_KEY)
 	{
 		property = GetStringedProperty(&m_keep_encoding, KEY_BOOL);
@@ -650,6 +661,12 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 
 bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 {
+	for(size_t i = 0; i < _countof(COMPLEX_APPEARANCE_KEYS); ++i) {
+		if(sProperty == COMPLEX_APPEARANCE_KEYS[i]) {
+			SetComplexAppearanceId(static_cast<ComplexAppearanceComponent>(i), sValue.GetStringValue());
+			return true;
+		}
+	}
 	if(sProperty == KEEP_ENCODING_KEY)
 	{
 		m_keep_encoding = StrToBool(sValue.GetStringValue());
@@ -871,7 +888,7 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 	}
 	else if(sProperty == DESCRIPTION_LAYOUT_KEY)
 	{
-		SetDescriptionLayout(sValue.GetStringValue());
+		m_description_layout = sValue.GetStringValue() == L"classic" ? L"classic" : L"modern";
 		return true;
 	}
 	else if(sProperty == INTERFACE_THEME_KEY)
