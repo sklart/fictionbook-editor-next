@@ -18,7 +18,7 @@ void CSettings::SetDefaults()
 	m_search_options		= 0;
 	m_collorBG				= CLR_DEFAULT;
 	m_collorFG				= CLR_DEFAULT;
-	m_font_size				= 12;
+	m_font_size				= DEFAULT_EDITOR_FONT_SIZE;
 	m_xml_src_wrap			= true;
 	m_xml_src_syntaxHL		= true;
 	m_xml_src_color_palette = XML_SRC_COLOR_PALETTE_SYSTEM;

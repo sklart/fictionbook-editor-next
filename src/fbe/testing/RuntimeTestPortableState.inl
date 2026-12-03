@@ -1218,8 +1218,34 @@ void CMainFrame::RunPortableStateTestScenario()
             _Settings.SetComplexAppearanceId(ComplexAppearanceComponent::Body, {});
             page.DestroyWindow();
         }
+        bool complexFontsPassed = complexCatalogPassed;
+        UINT_PTR complexFontAudit = 0;
+        if(complexFontsPassed) {
+            CSettingsGeneralPage page;
+            complexFontsPassed = page.Create(m_hWnd) != NULL;
+            if(complexFontsPassed) {
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(19));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                SettingsFileTransaction files;
+                CString detail;
+                const bool committed = staged && page.PrepareCommit(files, detail) && files.Commit();
+                complexFontAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexFontAudit"));
+                if(staged) complexFontAudit |= 256U;
+                if(committed) complexFontAudit |= 512U;
+                ComplexThemes::Theme saved;
+                std::wstring codecError;
+                complexFontsPassed = committed && ComplexThemes::LoadProfile(L"import-test", saved, codecError) &&
+                    saved.light && saved.light->fonts && saved.light->fonts->bodyFamily == L"Arial" &&
+                    saved.light->fonts->xmlFamily && saved.light->fonts->xmlFamily->empty() && saved.light->fonts->bodySize == 25 &&
+                    saved.dark && saved.dark->fonts && saved.dark->fonts->bodyFamily == L"Georgia";
+                page.DestroyWindow();
+            }
+        }
         passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed &&
-            complexEditorSystemPassed && complexCatalogPassed && passed;
+            complexEditorSystemPassed && complexCatalogPassed && complexFontsPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -1236,6 +1262,9 @@ void CMainFrame::RunPortableStateTestScenario()
         report += complexEditorSystemPassed ? "complex-theme-system-editor=1\n" : "complex-theme-system-editor=0\n";
         report += complexCatalogPassed ? "complex-theme-catalog=1\n" : "complex-theme-catalog=0\n";
         if(!complexCatalogPassed) report += catalogAudit;
+        CStringA fontAudit;
+        fontAudit.Format("complex-theme-fonts=%d audit=%Iu\n", complexFontsPassed, complexFontAudit);
+        report += fontAudit;
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }

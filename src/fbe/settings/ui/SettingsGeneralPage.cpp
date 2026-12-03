@@ -6,6 +6,7 @@
 #include "ThemeDesignerBodySample.h"
 #include "SettingsSourcePage.h"
 #include "SettingsEditorPage.h"
+#include "EditorFontFamilies.h"
 #include "../SettingsDefaults.h"
 #include "../../FindResultColors.h"
 #include "../../XmlSourceThemes.h"
@@ -360,6 +361,169 @@ public:
     }
 };
 
+class CDesignerFontPanel
+{
+    std::array<HWND, 4> m_labels = {};
+    std::array<HWND, 3> m_samples = {};
+    std::array<HFONT, 3> m_fonts = {};
+    std::array<int, 2> m_missing = {CB_ERR, CB_ERR};
+    std::array<CComboBox, 2> m_families;
+    CComboBox m_size;
+    CStatic m_system, m_note;
+    bool m_loadedFamilies = false;
+    enum Family { BodyFamily, XmlFamily };
+
+    static void AddFamilyChoices(CComboBox& combo)
+    {
+        EditorFontFamilies::Fill(combo, CString());
+        combo.InsertString(0, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_inherit", L"Inherit editor setting"));
+        combo.InsertString(1, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_default", L"Default"));
+    }
+
+    void SelectFamily(Family family, const std::optional<std::wstring>& value)
+    {
+        auto& combo = m_families[family];
+        int& missing = m_missing[family];
+        if(missing != CB_ERR) combo.DeleteString(missing);
+        missing = CB_ERR;
+        int choice = !value ? 0 : 1;
+        if(value && !value->empty()) {
+            choice = combo.FindStringExact(1, value->c_str());
+            if(choice <= 1) {
+                missing = combo.AddString(value->c_str());
+                choice = missing;
+            }
+        }
+        combo.SetCurSel(choice);
+    }
+
+    std::optional<std::wstring> ReadFamily(Family family) const
+    {
+        const auto& combo = m_families[family];
+        const int row = combo.GetCurSel();
+        if(row < 1) return std::nullopt;
+        CString name;
+        if(row > 1) combo.GetLBText(row, name);
+        return std::wstring(name.GetString());
+    }
+
+    void SetSample(size_t index, const CString& face, int pointSize, UINT dpi)
+    {
+        LOGFONTW spec = {};
+        // The small swatches show the typeface. The editor preview uses the full size.
+        spec.lfHeight = -MulDiv(min(DEFAULT_EDITOR_FONT_SIZE, pointSize), dpi, 72);
+        spec.lfCharSet = DEFAULT_CHARSET;
+        wcsncpy_s(spec.lfFaceName, face.GetString(), _TRUNCATE);
+        HFONT font = ::CreateFontIndirectW(&spec);
+        if(!font) return;
+        ::SendMessageW(m_samples[index], WM_SETFONT, reinterpret_cast<WPARAM>(font), TRUE);
+        if(m_fonts[index]) ::DeleteObject(m_fonts[index]);
+        m_fonts[index] = font;
+    }
+
+public:
+    enum { BodyId = 0x7e55, XmlId = 0x7e56, SizeId = 0x7e57 };
+
+    ~CDesignerFontPanel()
+    {
+        for(HFONT font : m_fonts) if(font) ::DeleteObject(font);
+    }
+
+    void Create(HWND owner, HFONT font)
+    {
+        const auto control = [&](LPCWSTR type, const CString& caption, DWORD style, int id = 0) {
+            HWND child = ::CreateWindowExW(0, type, caption, WS_CHILD | style, 0, 0, 1, 1, owner,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetModuleInstance(), NULL);
+            ::SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            return child;
+        };
+        m_labels[0] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_interface", L"Interface font"), SS_LEFT);
+        m_labels[1] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.body_group", L"Book body"), SS_LEFT);
+        m_labels[2] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.xml_group", L"XML source"), SS_LEFT);
+        m_labels[3] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_shared_size", L"Editor size (pt)"), SS_LEFT);
+        m_system = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_system", L"System"), SS_LEFT);
+        const DWORD comboStyle = CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL;
+        m_families[BodyFamily] = control(WC_COMBOBOXW, L"", comboStyle, BodyId);
+        m_families[XmlFamily] = control(WC_COMBOBOXW, L"", comboStyle, XmlId);
+        m_size = control(WC_COMBOBOXW, L"", comboStyle, SizeId);
+        m_size.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_inherit", L"Inherit editor setting"));
+        for(int size = 6; size <= 72; ++size) {
+            CString label; label.Format(L"%d", size);
+            if(size == DEFAULT_EDITOR_FONT_SIZE)
+                label = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_default", L"Default") + L" (" + label + L")";
+            m_size.AddString(label);
+        }
+        for(HWND& sample : m_samples)
+            sample = control(L"STATIC", L"АБВ абв 0123 &<>\nABC abc 4567 #@!", SS_LEFT | SS_NOPREFIX);
+        m_note = control(L"STATIC", L"", SS_LEFT);
+    }
+
+    void Show(bool show)
+    {
+        const int command = show ? SW_SHOWNA : SW_HIDE;
+        for(HWND control : m_labels) ::ShowWindow(control, command);
+        for(HWND control : m_samples) ::ShowWindow(control, command);
+        for(auto& combo : m_families) combo.ShowWindow(command);
+        m_size.ShowWindow(command);
+        m_system.ShowWindow(command);
+        m_note.ShowWindow(command);
+    }
+
+    int Place(int x, int top, int width, int line, int gap)
+    {
+        auto place = [&](HWND control, int y, int height) {
+            ::SetWindowPos(control, NULL, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        };
+        int y = top;
+        place(m_labels[0], y, line); y += line;
+        place(m_system, y, line); y += line;
+        place(m_samples[0], y, 2 * line); y += 2 * line + gap;
+        for(size_t family = 0; family < m_families.size(); ++family) {
+            place(m_labels[family + 1], y, line); y += line;
+            place(m_families[family], y, 8 * line); y += line;
+            place(m_samples[family + 1], y, 2 * line + gap); y += 2 * (line + gap);
+        }
+        place(m_labels[3], y, line); y += line;
+        place(m_size, y, 8 * line); y += line + gap;
+        place(m_note, y, 3 * line);
+        return y + 3 * line;
+    }
+
+    void Update(const ComplexThemes::Fonts* fonts, bool editable, const CString& bodyFace, const CString& xmlFace,
+        int size, HFONT interfaceFont, UINT dpi)
+    {
+        if(!m_loadedFamilies) {
+            EditorFontFamilies::ScopedCache fontCache;
+            for(auto& combo : m_families) AddFamilyChoices(combo);
+            m_loadedFamilies = true;
+        }
+        SelectFamily(BodyFamily, fonts ? fonts->bodyFamily : std::nullopt);
+        SelectFamily(XmlFamily, fonts ? fonts->xmlFamily : std::nullopt);
+        m_size.SetCurSel(fonts && fonts->bodySize ? *fonts->bodySize - 5 : 0);
+        for(auto& combo : m_families) combo.EnableWindow(editable);
+        m_size.EnableWindow(editable);
+        if(interfaceFont) ::SendMessageW(m_samples[0], WM_SETFONT, reinterpret_cast<WPARAM>(interfaceFont), TRUE);
+        SetSample(1, m_missing[BodyFamily] == CB_ERR ? bodyFace : CString(DEFAULT_FONT), size, dpi);
+        SetSample(2, m_missing[XmlFamily] == CB_ERR ? xmlFace : CString(DEFAULT_SRCFONT), size, dpi);
+        CString note;
+        if(m_missing[BodyFamily] != CB_ERR || m_missing[XmlFamily] != CB_ERR)
+            note = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_missing", L"An unavailable font uses a fallback. The theme retains its name.");
+        else if(!editable)
+            note = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_edit_variant", L"Select an editable light or dark variant to change fonts.");
+        m_note.SetWindowText(note);
+    }
+
+    ComplexThemes::Fonts Read() const
+    {
+        ComplexThemes::Fonts fonts;
+        fonts.bodyFamily = ReadFamily(BodyFamily);
+        fonts.xmlFamily = ReadFamily(XmlFamily);
+        const int row = m_size.GetCurSel();
+        if(row > 0) fonts.bodySize = row + 5;
+        return fonts;
+    }
+};
+
 class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
 {
     CSettingsGeneralPage& m_page;
@@ -372,6 +536,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_colorInfo = NULL;
     HWND m_previewMode = NULL;
     HWND m_previewTabs = NULL;
+    HWND m_inspectorTabs = NULL;
+    CDesignerFontPanel m_fontPanel;
     HWND m_themeList = NULL;
     HWND m_complexVariant = NULL;
     HWND m_variantActions = NULL;
@@ -465,6 +631,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kPreviewTabsId = 0x7e51;
     static constexpr int kComplexVariantId = 0x7e52;
     static constexpr int kVariantActionsId = 0x7e53;
+    static constexpr int kInspectorTabsId = 0x7e54;
+    enum InspectorTab { ColoursTab, FontsTab };
     enum PreviewView { MainWindow, ControlStates, StatusMessages, AllColours, BasicColours, Dialogs, Description, Search, Body, Xml, PreviewViewCount };
     static constexpr int kRoleRowHeight = 22;
     static constexpr int kWidePreviewWidth = 410;
@@ -1122,7 +1290,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             CString font = _Settings.GetFont();
             int size = static_cast<int>(_Settings.GetFontSize());
             if(const auto* variant = CurrentComplexVariant(); variant && variant->fonts) {
-                if(variant->fonts->bodyFamily) font = variant->fonts->bodyFamily->c_str();
+                if(variant->fonts->bodyFamily)
+                    font = variant->fonts->bodyFamily->empty() ? DEFAULT_FONT : variant->fonts->bodyFamily->c_str();
                 size = variant->fonts->bodySize.value_or(size);
             }
             ThemeDesignerBodySample::Paint(target, {client.right, client.bottom}, body,
@@ -1561,6 +1730,10 @@ public:
         COMMAND_HANDLER(kRecentId, CBN_SELCHANGE, OnRecentChanged)
         NOTIFY_HANDLER(kRoleTreeId, TVN_SELCHANGEDW, OnRoleTreeSelection)
         NOTIFY_HANDLER(kPreviewTabsId, TCN_SELCHANGE, OnPreviewTabChanged)
+        NOTIFY_HANDLER(kInspectorTabsId, TCN_SELCHANGE, OnInspectorTabChanged)
+        COMMAND_HANDLER(CDesignerFontPanel::BodyId, CBN_SELCHANGE, OnFontChoice)
+        COMMAND_HANDLER(CDesignerFontPanel::XmlId, CBN_SELCHANGE, OnFontChoice)
+        COMMAND_HANDLER(CDesignerFontPanel::SizeId, CBN_SELCHANGE, OnFontChoice)
         COMMAND_HANDLER(kRoleFilterId, EN_CHANGE, OnRoleFilterChanged)
         COMMAND_HANDLER(kChangedRolesId, BN_CLICKED, OnRoleFilterChanged)
         COMMAND_HANDLER(kResetChangesId, BN_CLICKED, OnResetChanges)
@@ -1609,6 +1782,18 @@ public:
             return ::CreateWindowExW(0, type, caption, WS_CHILD | WS_VISIBLE | WS_TABSTOP | style, 0, 0, 1, 1,
                 m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetModuleInstance(), NULL);
         };
+        m_inspectorTabs = makeThemeControl(WC_TABCONTROLW, L"", TCS_TABS, kInspectorTabsId);
+        auto addInspectorTab = [&](int index, CString caption) {
+            TCITEMW item = {};
+            item.mask = TCIF_TEXT;
+            item.pszText = const_cast<LPWSTR>(caption.GetString());
+            TabCtrl_InsertItem(m_inspectorTabs, index, &item);
+        };
+        addInspectorTab(ColoursTab, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.colours_tab", L"Colours"));
+        addInspectorTab(FontsTab, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_fonts", L"Fonts"));
+        TabCtrl_SetCurSel(m_inspectorTabs, ColoursTab);
+        const HFONT dialogFont = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
+        m_fontPanel.Create(m_hWnd, dialogFont);
         m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, kThemeListId);
         m_complexVariant = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST, kComplexVariantId);
         ::ShowWindow(m_complexVariant, SW_HIDE);
@@ -1719,7 +1904,7 @@ public:
         if(m_builtinNote) ::SendMessageW(m_builtinNote, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_helpButton) ::SendMessageW(m_helpButton, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_helpText) ::SendMessageW(m_helpText, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
-        for(HWND control : {m_themeList, m_themeTree, m_themePath, m_newTheme, m_themeFolder, m_variantActions, m_roleFilter, m_changedRoles})
+        for(HWND control : {m_themeList, m_themeTree, m_themePath, m_newTheme, m_themeFolder, m_variantActions, m_inspectorTabs, m_roleFilter, m_changedRoles})
             ::SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         FitLocalizedLayout();
         CComboBox roles(GetDlgItem(IDC_PALETTE_ROLE).m_hWnd);
@@ -2058,28 +2243,36 @@ public:
                 y += height + gap;
             }
         }
-        if(threeColumns) {
-            const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
-                max(minimumRoles, static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi) -
-                    (inlineDetails ? detailsHeight : 0)));
-            PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap);
-            y += rolePanelHeight + gap;
-        } else {
-            PlaceRoleTree(previewLeft, previewY, previewWidth, y + previewHeight - previewY, lineHeight, gap);
+        place(kInspectorTabsId, inspectorLeft, y, inspectorWidth, lineHeight);
+        y += lineHeight + gap;
+        if(FontsPageVisible()) {
+            y = m_fontPanel.Place(inspectorLeft, y, inspectorWidth, lineHeight, gap);
+            RefreshFontsPanel(dpi);
         }
-        UpdateRolePanelVisibility();
-        RECT combo = {}; ::GetWindowRect(GetDlgItem(IDC_PALETTE_ROLE), &combo);
-        place(IDC_PALETTE_ROLE_LABEL, inspectorLeft, y, inspectorWidth, lineHeight); y += lineHeight + gap;
-        place(IDC_PALETTE_ROLE, inspectorLeft, y, inspectorWidth, combo.bottom - combo.top); y += lineHeight + gap;
-        ::SetWindowPos(m_roleDescription, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
-        ::SetWindowPos(m_hex, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
-        ::SetWindowPos(m_colorInfo, NULL, inspectorLeft, y, inspectorWidth, 2 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += 2 * lineHeight + gap;
-        ::SetWindowPos(m_recentLabel, NULL, inspectorLeft, y, inspectorWidth / 2, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
-        ::SetWindowPos(m_recent, NULL, inspectorLeft + inspectorWidth / 2, y, inspectorWidth - inspectorWidth / 2, 7 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
-        place(IDC_PALETTE_CHOOSE_COLOR, inspectorLeft, y, (inspectorWidth - gap) / 2, lineHeight);
-        place(IDC_PALETTE_RESET_COLOR, inspectorLeft + (inspectorWidth + gap) / 2, y, (inspectorWidth - gap) / 2, lineHeight); y += lineHeight + gap;
-        place(IDC_PALETTE_CONTRAST, inspectorLeft, y, inspectorWidth, 4 * fontHeight + 2 * margin);
-        y = max(max(previewBottom, managementBottom), y + 4 * fontHeight + 2 * margin) + margin;
+        else {
+            if(threeColumns) {
+                const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
+                    max(minimumRoles, static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi) -
+                        (inlineDetails ? detailsHeight : 0)));
+                PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap);
+                y += rolePanelHeight + gap;
+            } else {
+                PlaceRoleTree(previewLeft, previewY, previewWidth, y + previewHeight - previewY, lineHeight, gap);
+            }
+            RECT combo = {}; ::GetWindowRect(GetDlgItem(IDC_PALETTE_ROLE), &combo);
+            place(IDC_PALETTE_ROLE, inspectorLeft, y, inspectorWidth, combo.bottom - combo.top); y += lineHeight + gap;
+            ::SetWindowPos(m_roleDescription, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
+            ::SetWindowPos(m_hex, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
+            ::SetWindowPos(m_colorInfo, NULL, inspectorLeft, y, inspectorWidth, 2 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += 2 * lineHeight + gap;
+            ::SetWindowPos(m_recentLabel, NULL, inspectorLeft, y, inspectorWidth / 2, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+            ::SetWindowPos(m_recent, NULL, inspectorLeft + inspectorWidth / 2, y, inspectorWidth - inspectorWidth / 2, 7 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
+            place(IDC_PALETTE_CHOOSE_COLOR, inspectorLeft, y, (inspectorWidth - gap) / 2, lineHeight);
+            place(IDC_PALETTE_RESET_COLOR, inspectorLeft + (inspectorWidth + gap) / 2, y, (inspectorWidth - gap) / 2, lineHeight); y += lineHeight + gap;
+            place(IDC_PALETTE_CONTRAST, inspectorLeft, y, inspectorWidth, 4 * fontHeight + 2 * margin);
+            y += 4 * fontHeight + 2 * margin;
+        }
+        UpdateInspectorVisibility();
+        y = max(max(previewBottom, managementBottom), y) + margin;
         for(int pane = 0; pane < 2; ++pane) {
             ::ShowWindow(m_paneDividers[pane], threeColumns ? SW_SHOWNA : SW_HIDE);
             if(threeColumns) place(kFirstDividerId + pane, pane == 0 ? managementRight : previewLeft - dividerWidth,
@@ -2216,7 +2409,8 @@ public:
                     if(variant->xml->colors[token]) m_xmlConfig.colors[token] = *variant->xml->colors[token];
             }
             if(variant->fonts) {
-                if(variant->fonts->xmlFamily) m_xmlConfig.fontName = variant->fonts->xmlFamily->c_str();
+                if(variant->fonts->xmlFamily)
+                    m_xmlConfig.fontName = variant->fonts->xmlFamily->empty() ? DEFAULT_SRCFONT : variant->fonts->xmlFamily->c_str();
                 m_xmlConfig.fontSize = variant->fonts->bodySize.value_or(m_xmlConfig.fontSize);
             }
         }
@@ -2285,10 +2479,60 @@ public:
         ::SetWindowPos(m_roleTree, NULL, x, y + lineHeight + gap, width, max(1, height - lineHeight - gap), flags);
     }
 
+    bool FontsPageVisible() const { return TabCtrl_GetCurSel(m_inspectorTabs) == FontsTab; }
+
+    void UpdateInspectorVisibility()
+    {
+        const bool fonts = FontsPageVisible();
+        m_fontPanel.Show(fonts);
+        const int show = fonts ? SW_HIDE : SW_SHOWNA;
+        GetDlgItem(IDC_PALETTE_ROLE_LABEL).ShowWindow(SW_HIDE);
+        for(HWND control : {GetDlgItem(IDC_PALETTE_ROLE).m_hWnd, m_roleDescription, m_hex, m_colorInfo, m_recentLabel, m_recent, GetDlgItem(IDC_PALETTE_CHOOSE_COLOR).m_hWnd,
+            GetDlgItem(IDC_PALETTE_RESET_COLOR).m_hWnd, GetDlgItem(IDC_PALETTE_CONTRAST).m_hWnd})
+            ::ShowWindow(control, show);
+        UpdateRolePanelVisibility();
+    }
+
+    void RefreshFontsPanel(UINT dpi)
+    {
+        const auto* variant = CurrentComplexVariant();
+        const auto* fonts = variant && variant->fonts ? &*variant->fonts : nullptr;
+        CString body = _Settings.GetFont();
+        int size = static_cast<int>(_Settings.GetFontSize());
+        if(fonts) {
+            if(fonts->bodyFamily) body = fonts->bodyFamily->empty() ? DEFAULT_FONT : fonts->bodyFamily->c_str();
+            size = fonts->bodySize.value_or(size);
+        }
+        const auto font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
+        m_fontPanel.Update(fonts, EditableComplexVariant() != nullptr, body, m_xmlConfig.fontName, size, font, dpi);
+    }
+
+    LRESULT OnInspectorTabChanged(int, LPNMHDR, BOOL&)
+    {
+        ClearPreviewHover();
+        FitLocalizedLayout(false);
+        return 0;
+    }
+
+    LRESULT OnFontChoice(WORD, WORD, HWND, BOOL&)
+    {
+        auto* variant = EditableComplexVariant();
+        if(!variant || !FontsPageVisible()) return 0;
+        auto fonts = m_fontPanel.Read();
+        if(fonts.bodyFamily || fonts.xmlFamily || fonts.bodySize) variant->fonts = std::move(fonts);
+        else variant->fonts.reset();
+        UpdateXmlColors();
+        ConfigureXmlSample();
+        RefreshFontsPanel(UiMetrics::DpiForWindow(m_hWnd));
+        GetDlgItem(IDC_INTERFACE_PALETTE_COPY).EnableWindow(AvailableComplexComponents() != 0);
+        if(m_preview) ::InvalidateRect(m_preview, nullptr, FALSE);
+        return 0;
+    }
+
     void UpdateRolePanelVisibility()
     {
         const bool allColors = ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0) == AllColours;
-        const bool rolesVisible = m_rolesBesidePreview || allColors;
+        const bool rolesVisible = !FontsPageVisible() && (m_rolesBesidePreview || allColors);
         for(HWND control : {m_roleFilter, m_changedRoles, m_roleTree})
             ::ShowWindow(control, rolesVisible ? SW_SHOWNA : SW_HIDE);
         const bool xmlVisible = PreviewMode() == Xml && m_xmlSample.IsWindow();
@@ -2837,6 +3081,7 @@ public:
         else SetText(m_hWnd, IDC_INTERFACE_PALETTE_COPY, L"fbe.settings.palette.create_own", L"Create your own theme");
         GetDlgItem(IDC_INTERFACE_PALETTE_COPY).EnableWindow(!complex || AvailableComplexComponents() != 0);
         RefreshColorInfo();
+        if(FontsPageVisible()) RefreshFontsPanel(UiMetrics::DpiForWindow(m_hWnd));
         if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
         RefreshRoleTree();
     }
@@ -3038,6 +3283,10 @@ public:
     }
     LRESULT OnPreviewSelect(UINT, WPARAM role, LPARAM group, BOOL&)
     {
+        if(FontsPageVisible()) {
+            TabCtrl_SetCurSel(m_inspectorTabs, ColoursTab);
+            FitLocalizedLayout(false);
+        }
         if(role < kDesignerRoleCount) {
             m_selectedRoleGroup = group == BookDescription || group == FindReplace ? static_cast<RoleGroup>(group) : RoleGroupCount;
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).SetCurSel(static_cast<int>(role));
@@ -3633,6 +3882,70 @@ public:
         KillTimer(id);
         const ULONG_PTR mode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
         const bool editable = ::IsWindowEnabled(GetDlgItem(IDC_PALETTE_CHOOSE_COLOR)) != FALSE;
+        if(mode == 19) {
+            const auto draft = std::find_if(m_page.m_complexThemes.cbegin(), m_page.m_complexThemes.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.id == L"import-test"; });
+            if(draft == m_page.m_complexThemes.cend()) {
+                ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(2));
+                return CloseManager(IDCANCEL);
+            }
+            SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(draft - m_page.m_complexThemes.cbegin()));
+            SelectComplexAppearance(ComplexThemes::Appearance::Light);
+            TabCtrl_SetCurSel(m_inspectorTabs, FontsTab);
+            FitLocalizedLayout(false);
+            auto* variant = EditableComplexVariant();
+            const auto select = [&](int control, int row) {
+                if(row == CB_ERR) return false;
+                CComboBox combo(GetDlgItem(control));
+                combo.SetCurSel(row);
+                BOOL handled = FALSE;
+                OnFontChoice(CBN_SELCHANGE, static_cast<WORD>(control), combo, handled);
+                return true;
+            };
+            bool valid = variant && variant->fonts &&
+                (::GetWindowLongPtrW(GetDlgItem(CDesignerFontPanel::BodyId), GWL_STYLE) & WS_VISIBLE) &&
+                !(::GetWindowLongPtrW(m_hex, GWL_STYLE) & WS_VISIBLE);
+            UINT_PTR fontAudit = valid ? 1U : 0U;
+            if(valid) {
+                variant->fonts->bodyFamily = L"FBE Missing Font 991";
+                RefreshFontsPanel(UiMetrics::DpiForWindow(m_hWnd));
+                const CComboBox family(GetDlgItem(CDesignerFontPanel::BodyId));
+                const auto originalFont = _Settings.GetFont();
+                if(family.GetCurSel() == family.FindStringExact(1, L"FBE Missing Font 991")) fontAudit |= 2U;
+                if(select(CDesignerFontPanel::SizeId, 20) && variant->fonts->bodyFamily == L"FBE Missing Font 991") fontAudit |= 4U;
+                if(select(CDesignerFontPanel::BodyId, 1) && variant->fonts->bodyFamily && variant->fonts->bodyFamily->empty()) fontAudit |= 8U;
+                if(select(CDesignerFontPanel::BodyId, 0) && !variant->fonts->bodyFamily) fontAudit |= 16U;
+                if(select(CDesignerFontPanel::BodyId, family.FindStringExact(1, L"Arial"))) fontAudit |= 32U;
+                if(select(CDesignerFontPanel::XmlId, 1) && m_xmlConfig.fontName == DEFAULT_SRCFONT) fontAudit |= 64U;
+                if(m_xmlConfig.fontSize == 25 && _Settings.GetFont() == originalFont) fontAudit |= 128U;
+                valid = fontAudit == 255U;
+                wchar_t directory[MAX_PATH] = {};
+                const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_PALETTE_EXAMPLES_DIR", directory, _countof(directory));
+                if(length > 0 && length < _countof(directory)) {
+                    const auto named = ThemeManager::GetNamedPalette();
+                    ThemeManager::CustomPalette custom;
+                    const bool hadCustom = ThemeManager::GetCustomPalette(custom);
+                    ThemeManager::SetNamedPalette(INTERFACE_PALETTE_CATPPUCCIN_LATTE);
+                    ThemeManager::ApplyToWindow(m_hWnd);
+                    ShowWindow(SW_MAXIMIZE);
+                    CComboBox(m_previewMode).SetCurSel(Body);
+                    BOOL handled = FALSE;
+                    OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
+                    FitLocalizedLayout(false);
+                    ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+                    valid = CapturePaletteWindow(m_hWnd, CString(directory) + L"\\font-options.png") && valid;
+                    if(hadCustom) ThemeManager::SetCustomPalette(custom);
+                    else ThemeManager::SetNamedPalette(named);
+                    ThemeManager::ApplyToWindow(m_hWnd);
+                }
+                TabCtrl_SetCurSel(m_inspectorTabs, ColoursTab);
+                FitLocalizedLayout(false);
+                valid = (::GetWindowLongPtrW(m_hex, GWL_STYLE) & WS_VISIBLE) && valid;
+            }
+            ::SetPropW(m_page.m_hWnd, L"FBE.ComplexFontAudit", reinterpret_cast<HANDLE>(fontAudit));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            return CloseManager(valid ? IDOK : IDCANCEL);
+        }
         if(mode == 15 || mode == 16) {
             const size_t count = m_page.m_complexThemes.size();
             bool valid = m_page.StageComplexCreate(L"Created complex test", nullptr, false);
