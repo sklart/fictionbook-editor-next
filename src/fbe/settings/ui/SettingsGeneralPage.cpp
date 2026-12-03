@@ -537,6 +537,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_hex = NULL;
     HWND m_colorInfo = NULL;
     HWND m_previewMode = NULL;
+    HWND m_descriptionLayoutLabel = NULL;
+    CComboBox m_descriptionLayoutChoice;
     HWND m_previewTabs = NULL;
     HWND m_inspectorTabs = NULL;
     CDesignerFontPanel m_fontPanel;
@@ -635,6 +637,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kComplexVariantId = 0x7e52;
     static constexpr int kVariantActionsId = 0x7e53;
     static constexpr int kInspectorTabsId = 0x7e54;
+    static constexpr int kDescriptionLayoutChoiceId = 0x7e55;
     enum InspectorTab { ColoursTab, FontsTab, CodeTab };
     enum PreviewView { MainWindow, ControlStates, StatusMessages, AllColours, BasicColours, Dialogs, Description, Search, Body, Xml, PreviewViewCount };
     static constexpr int kRoleRowHeight = 22;
@@ -670,10 +673,10 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         if(oldFont) ::SelectObject(dc, oldFont); ::DeleteDC(dc); return valid;
     }
 
-    static std::vector<PreviewPart> PreviewParts(int width, int height, int mode = 0)
+    std::vector<PreviewPart> PreviewParts(int width, int height, int mode = 0) const
     {
         const ThemeDesignerSampleParts::Canvas rect{width, height};
-        if(mode == Description) return ThemeDesignerSampleParts::Description(rect);
+        if(mode == Description) return ThemeDesignerSampleParts::Description(rect, UsesClassicDescription());
         if(mode == Search) return ThemeDesignerSampleParts::Search(rect);
         if(mode == Body || mode == Xml) return {};
         if(mode == Dialogs) return {
@@ -970,6 +973,25 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         CString description;
         for(int i = 0; i <= descriptionIndex[role]; ++i) description = descriptions.Tokenize(L"|", offset);
         return description;
+    }
+
+    bool UsesClassicDescription() const
+    {
+        if(const auto* variant = CurrentComplexVariant(); variant && variant->descriptionLayout)
+            return *variant->descriptionLayout == ComplexThemes::DescriptionLayout::Classic;
+        return m_page.m_descriptionLayout.GetCurSel() == 1;
+    }
+
+    bool DescriptionChoiceVisible() const { return CurrentComplexTheme() && PreviewMode() == Description; }
+
+    void RefreshDescriptionChoice()
+    {
+        if(!m_descriptionLayoutChoice) return;
+        const auto* variant = CurrentComplexVariant();
+        int row = 0;
+        if(variant && variant->descriptionLayout) row = UsesClassicDescription() ? 2 : 1;
+        m_descriptionLayoutChoice.SetCurSel(row);
+        m_descriptionLayoutChoice.EnableWindow(EditableComplexVariant() != nullptr);
     }
 
     int PreviewMode() const
@@ -1733,6 +1755,7 @@ public:
         COMMAND_HANDLER(kHexId, EN_CHANGE, OnHexChanged)
         COMMAND_HANDLER(kPreviewModeId, CBN_SELCHANGE, OnPreviewModeChanged)
         COMMAND_HANDLER(kRecentId, CBN_SELCHANGE, OnRecentChanged)
+        COMMAND_HANDLER(kDescriptionLayoutChoiceId, CBN_SELCHANGE, OnDescriptionLayoutChoice)
         NOTIFY_HANDLER(kRoleTreeId, TVN_SELCHANGEDW, OnRoleTreeSelection)
         NOTIFY_HANDLER(kPreviewTabsId, TCN_SELCHANGE, OnPreviewTabChanged)
         NOTIFY_HANDLER(kInspectorTabsId, TCN_SELCHANGE, OnInspectorTabChanged)
@@ -1851,6 +1874,16 @@ public:
             0, 0, 1, 200, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewModeId)), _Module.GetModuleInstance(), NULL);
         m_previewTabs = ::CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewTabsId)), _Module.GetModuleInstance(), NULL);
+        m_descriptionLayoutLabel = ::CreateWindowExW(0, L"STATIC",
+            FbeLoadRuntimeStringByKey(L"fbe.settings.appearance.description_group", L"Description layout"), WS_CHILD | SS_NOPREFIX | SS_CENTERIMAGE,
+            0, 0, 1, 1, m_hWnd, nullptr, _Module.GetModuleInstance(), nullptr);
+        m_descriptionLayoutChoice = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST, kDescriptionLayoutChoiceId);
+        m_descriptionLayoutChoice.ShowWindow(SW_HIDE);
+        m_descriptionLayoutChoice.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_inherit", L"Inherit editor setting"));
+        m_descriptionLayoutChoice.AddString(FbeLoadRuntimeStringByKey(L"fbe.description.modern", L"Modern"));
+        m_descriptionLayoutChoice.AddString(FbeLoadRuntimeStringByKey(L"fbe.description.classic", L"Classic"));
+        ::SendMessageW(m_descriptionLayoutLabel, WM_SETFONT, reinterpret_cast<WPARAM>(dialogFont), FALSE);
+        m_descriptionLayoutChoice.SetFont(dialogFont);
         const CString modes = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.preview_modes",
             L"Main window|Control states|Messages and accents|All colours|Basic colours|Dialogs|Description|Find and replace|Body|XML source");
         int position = 0;
@@ -2054,7 +2087,8 @@ public:
         HFONT font = reinterpret_cast<HFONT>(::SendMessageW(m_resetChanges, WM_GETFONT, 0, 0));
         if(!font) font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
         HGDIOBJ oldFont = dc && font ? ::SelectObject(dc, font) : NULL;
-        int buttonTextWidth = 0, copyTextWidth = 0, labelWidth = 0, detailsLabelWidth = 0, fontHeight = UiMetrics::ScaleForDpi(16, dpi);
+        int buttonTextWidth = 0, copyTextWidth = 0, labelWidth = 0, detailsLabelWidth = 0, descriptionLabelWidth = 0;
+        int fontHeight = UiMetrics::ScaleForDpi(16, dpi);
         if(dc) {
             TEXTMETRICW metrics = {}; if(::GetTextMetricsW(dc, &metrics)) fontHeight = metrics.tmHeight;
             for(int id : {IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE,
@@ -2066,6 +2100,8 @@ public:
             if(::GetTextExtentPoint32W(dc, copyText, copyText.GetLength(), &copyExtent)) copyTextWidth = copyExtent.cx;
             CString text; GetDlgItemText(IDC_PALETTE_ROLE_LABEL, text); SIZE extent = {};
             if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) labelWidth = extent.cx;
+            CWindow(m_descriptionLayoutLabel).GetWindowText(text);
+            if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) descriptionLabelWidth = extent.cx + gap;
             for(int id : PaletteDetails::labels) {
                 GetDlgItemText(id, text);
                 if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent))
@@ -2212,6 +2248,19 @@ public:
             ::SetWindowPos(m_previewTabs, NULL, 0, 0, selectorWidth, selectorHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
         previewY += selectorHeight + gap;
+        if(m_descriptionLayoutLabel && m_descriptionLayoutChoice) {
+            const bool showDescription = DescriptionChoiceVisible();
+            ::ShowWindow(m_descriptionLayoutLabel, showDescription ? SW_SHOWNA : SW_HIDE);
+            m_descriptionLayoutChoice.ShowWindow(showDescription ? SW_SHOWNA : SW_HIDE);
+            if(showDescription) {
+                const int descriptionWidth = min(previewWidth / 2, descriptionLabelWidth);
+                const UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
+                ::SetWindowPos(m_descriptionLayoutLabel, nullptr, previewLeft, previewY, descriptionWidth, lineHeight, flags);
+                m_descriptionLayoutChoice.SetWindowPos(nullptr, previewLeft + descriptionWidth + gap, previewY,
+                    max(1, previewWidth - descriptionWidth - gap), 5 * lineHeight, flags);
+                previewY += lineHeight + gap;
+            }
+        }
         if(m_helpText && (::GetWindowLongPtrW(m_helpText, GWL_STYLE) & WS_VISIBLE)) {
             const int height = staticHeight(m_helpText);
             ::SetWindowPos(m_helpText, NULL, previewLeft, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
@@ -2477,6 +2526,10 @@ public:
             else ::SendMessageW(m_previewMode, CB_SETCURSEL, MainWindow, 0);
         }
         TabCtrl_SetCurSel(m_previewTabs, ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0));
+        RefreshDescriptionChoice();
+        if(m_descriptionLayoutChoice &&
+            !!(::GetWindowLongPtrW(m_descriptionLayoutChoice, GWL_STYLE) & WS_VISIBLE) != DescriptionChoiceVisible())
+            FitLocalizedLayout(false);
         ClearPreviewHover();
         m_selectedPart = -1;
         UpdateRolePanelVisibility();
@@ -2573,6 +2626,19 @@ public:
         return 0;
     }
 
+    LRESULT OnDescriptionLayoutChoice(WORD, WORD, HWND, BOOL&)
+    {
+        auto* variant = EditableComplexVariant();
+        if(!variant || !DescriptionChoiceVisible()) return 0;
+        const int row = m_descriptionLayoutChoice.GetCurSel();
+        if(row == 0) variant->descriptionLayout.reset();
+        else if(row == 1) variant->descriptionLayout = ComplexThemes::DescriptionLayout::Modern;
+        else if(row == 2) variant->descriptionLayout = ComplexThemes::DescriptionLayout::Classic;
+        m_selectedPart = -1;
+        Refresh();
+        return 0;
+    }
+
     LRESULT OnFontChoice(WORD, WORD, HWND, BOOL&)
     {
         auto* variant = EditableComplexVariant();
@@ -2629,7 +2695,7 @@ public:
 
     static bool RoleUsedInContext(int role, RoleGroup group)
     {
-        static const auto description = ThemeDesignerSampleParts::Description({1000, 600});
+        static const auto description = ThemeDesignerSampleParts::Description({1000, 600}, false);
         static const auto search = ThemeDesignerSampleParts::Search({1000, 600});
         const auto& parts = group == BookDescription ? description : search;
         return std::any_of(parts.begin(), parts.end(), [role](const PreviewPart& part) {
@@ -3098,6 +3164,7 @@ public:
         ClearPreviewHover();
         RefreshThemeList();
         RefreshThemeDetails();
+        RefreshDescriptionChoice();
         CString current; const int selected = m_page.m_interfacePalette.GetCurSel();
         if(selected >= 0) m_page.m_interfacePalette.GetLBText(selected, current);
         const int customIndex = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
@@ -3519,7 +3586,7 @@ public:
     bool VerifyInteractivePreviews()
     {
         return VerifyInteractivePreview(Dialogs, 500, 412, THEME_COLOR_WARNING) &&
-            VerifyInteractivePreview(Description, 312, 151, THEME_COLOR_BORDER) &&
+            VerifyInteractivePreview(Description, 312, 151, UsesClassicDescription() ? THEME_COLOR_FOCUS : THEME_COLOR_BORDER) &&
             VerifyInteractivePreview(Search, 500, 330, THEME_COLOR_SELECTION_TEXT);
     }
 
@@ -4220,9 +4287,48 @@ public:
         if(mode == 11 || mode == 12) {
             SelectTheme(m_page.m_interfacePalette.GetCount());
             const bool previewOnly = !::IsWindowEnabled(m_hex);
-            CComboBox(m_complexVariant).SetCurSel(static_cast<int>(ComplexThemes::Appearance::Dark));
+            CComboBox(m_previewMode).SetCurSel(Description);
             BOOL handled = FALSE;
-            OnComplexVariantSelected(CBN_SELCHANGE, kComplexVariantId, m_complexVariant, handled);
+            OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
+            const bool systemReadOnly = ::IsWindowVisible(m_descriptionLayoutChoice) && !m_descriptionLayoutChoice.IsWindowEnabled();
+            SelectComplexAppearance(ComplexThemes::Appearance::Dark);
+            const auto selectLayout = [&](int row) {
+                m_descriptionLayoutChoice.SetCurSel(row);
+                ::SendMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(kDescriptionLayoutChoiceId, CBN_SELCHANGE),
+                    reinterpret_cast<LPARAM>(m_descriptionLayoutChoice.m_hWnd));
+            };
+            const auto fieldsFollowLayout = [&](bool classic) {
+                const auto parts = PreviewParts(1000, 600, Description);
+                LONG title = -1, genre = -1;
+                for(const auto& part : parts) {
+                    if(wcscmp(part.text, L"Title") == 0) title = part.rect.top;
+                    if(wcscmp(part.text, L"Genre") == 0) genre = part.rect.top;
+                }
+                return title >= 0 && genre >= 0 && (genre < title) == classic;
+            };
+            wchar_t directory[MAX_PATH] = {};
+            const DWORD directoryLength = ::GetEnvironmentVariableW(L"FBE_NEXT_PALETTE_EXAMPLES_DIR", directory, _countof(directory));
+            const bool capture = mode == 12 && directoryLength > 0 && directoryLength < _countof(directory);
+            if(capture) ShowWindow(SW_MAXIMIZE);
+            const auto snapshot = [&](LPCWSTR name) {
+                if(!capture) return true;
+                ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+                return CapturePaletteWindow(m_hWnd, CString(directory) + L"\\" + name);
+            };
+            const auto actualLayout = _Settings.GetDescriptionLayout();
+            const auto* variant = EditableComplexVariant();
+            const bool classic = m_descriptionLayoutChoice.IsWindowEnabled() && m_descriptionLayoutChoice.GetCurSel() == 2 &&
+                fieldsFollowLayout(true) && snapshot(L"description-classic.png");
+            selectLayout(0);
+            const bool inherited = variant && !variant->descriptionLayout && fieldsFollowLayout(m_page.m_descriptionLayout.GetCurSel() == 1);
+            selectLayout(1);
+            const bool modern = variant && variant->descriptionLayout == ComplexThemes::DescriptionLayout::Modern &&
+                fieldsFollowLayout(false) && snapshot(L"description-modern.png");
+            SelectComplexAppearance(ComplexThemes::Appearance::Light);
+            const bool lightUnaffected = m_descriptionLayoutChoice.GetCurSel() == 2 && fieldsFollowLayout(true);
+            SelectComplexAppearance(ComplexThemes::Appearance::Dark);
+            const bool descriptionPassed = systemReadOnly && classic && inherited && modern && lightUnaffected &&
+                _Settings.GetDescriptionLayout() == actualLayout && m_descriptionLayoutChoice.GetCurSel() == 1;
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).SetCurSel(THEME_COLOR_WINDOW);
             RefreshColorInfo();
             const bool highContrast = ThemeManager::IsHighContrast();
@@ -4237,7 +4343,7 @@ public:
             SetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION, L"First line\r\nSecond line");
             const bool metadata = FlushThemeDetails();
             const auto* theme = CurrentComplexTheme();
-            const bool valid = previewOnly && editableVariant && metadata && theme &&
+            const bool valid = previewOnly && editableVariant && descriptionPassed && metadata && theme &&
                 theme->name == L"Edited complex theme" && theme->author == L"FBE test" &&
                 theme->description == L"First line\nSecond line" &&
                 (*theme->light->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&

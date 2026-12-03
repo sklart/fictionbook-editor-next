@@ -170,7 +170,7 @@ namespace
                 return true;
             });
             return false;
-        });
+        }, true);
     }
 
     class Writer

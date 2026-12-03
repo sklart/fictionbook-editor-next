@@ -92,6 +92,10 @@ static bool VerifyComplexThemeCodec()
     if(!Parse(prefix + LR"JSON({"dark":{"interface":{}}}})JSON", restored, error) ||
         !restored.dark || !restored.dark->interfaceColors ||
         (*restored.dark->interfaceColors)[THEME_COLOR_WINDOW]) return false;
+    if(!Parse(prefix + LR"JSON({"dark":{"description":{"layout":"classic"}}}})JSON", restored, error)) return false;
+    restored.dark->descriptionLayout.reset();
+    if(!Serialize(restored, again, error) || !Parse(again, restored, error) || restored.light || !restored.dark ||
+        restored.dark->descriptionLayout || restored.dark->interfaceColors) return false;
     const std::wstring deep = prefix + std::wstring(3000, L'{') + std::wstring(3000, L'}');
     if(Parse(deep, restored, error) || Parse(std::wstring(65537, L' '), restored, error)) return false;
     if(!Parse(prefix + LR"JSON({"light":{"body":{"text":"#F1F2F3"}}}})JSON", restored, error) ||
@@ -962,7 +966,7 @@ void CMainFrame::RunPortableStateTestScenario()
             source.light->fonts.emplace().bodyFamily = L"Arial";
             source.light->fonts->bodySize = 21;
             source.light->fonts->xmlFamily = L"Consolas";
-            source.dark->descriptionLayout = ComplexThemes::DescriptionLayout::Modern;
+            source.dark->descriptionLayout = ComplexThemes::DescriptionLayout::Classic;
             source.dark->fonts.emplace().bodyFamily = L"Georgia";
             source.dark->fonts->bodySize = 23;
             source.dark->fonts->xmlFamily = L"Courier New";
@@ -1068,6 +1072,8 @@ void CMainFrame::RunPortableStateTestScenario()
             if(complexEditPassed) {
                 const auto& theme = after.front();
                 complexEditPassed = theme.id == L"import-test" &&
+                    theme.light->descriptionLayout == ComplexThemes::DescriptionLayout::Classic &&
+                    theme.dark->descriptionLayout == (mode == 11 ? ComplexThemes::DescriptionLayout::Classic : ComplexThemes::DescriptionLayout::Modern) &&
                     theme.name == (mode == 11 ? L"Import test" : L"Edited complex theme") &&
                     (*theme.light->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&
                     (mode == 11 || (theme.author == L"FBE test" &&

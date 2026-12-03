@@ -17,8 +17,10 @@ struct Canvas
     }
 };
 
-inline std::vector<PalettePreviewClip::Part> Description(const Canvas& rect)
+inline std::vector<PalettePreviewClip::Part> Description(const Canvas& rect, bool classic)
 {
+    const int title = classic ? 285 : 123;
+    const int genre = classic ? 123 : 285;
     // Match the description stylesheet: the page and buttons use Control,
     // fields and sections use Window, and field outlines use Border.
     return {
@@ -27,19 +29,19 @@ inline std::vector<PalettePreviewClip::Part> Description(const Canvas& rect)
         {rect(39,29,961,571), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
         {rect(56,44,948,96), THEME_COLOR_TEXT, L"Book information", THEME_COLOR_WINDOW, L"fbe.dms.title_info"},
         {rect(58,103,943,107), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
-        {rect(58,123,296,178), THEME_COLOR_TEXT, L"Title", THEME_COLOR_WINDOW, L"fbe.settings.palette.sample_title"},
-        {rect(312,123,942,178), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
-        {rect(316,127,938,174), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
-        {rect(323,133,928,169), THEME_COLOR_TEXT, L"FictionBook", THEME_COLOR_WINDOW},
+        {rect(58,title,296,title+55), THEME_COLOR_TEXT, L"Title", THEME_COLOR_WINDOW, L"fbe.settings.palette.sample_title"},
+        {rect(312,title,942,title+55), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
+        {rect(316,title+4,938,title+51), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
+        {rect(323,title+10,928,title+46), THEME_COLOR_TEXT, L"FictionBook", THEME_COLOR_WINDOW},
         {rect(58,204,296,259), THEME_COLOR_TEXT, L"Author", THEME_COLOR_WINDOW, L"fbe.settings.palette.sample_author"},
         {rect(312,204,942,259), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
         {rect(316,208,938,255), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
         {rect(323,214,928,250), THEME_COLOR_TEXT, L"A. Example", THEME_COLOR_WINDOW},
-        {rect(58,285,296,340), THEME_COLOR_TEXT, L"Genre", THEME_COLOR_WINDOW, L"fbe.settings.palette.sample_genre"},
-        {rect(312,285,942,340), THEME_COLOR_FOCUS, L"", THEME_COLOR_FOCUS},
-        {rect(316,289,938,336), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
-        {rect(323,295,861,330), THEME_COLOR_TEXT, L"prose", THEME_COLOR_WINDOW},
-        {rect(876,295,938,330), THEME_COLOR_TEXT, L"\x25BE", THEME_COLOR_WINDOW},
+        {rect(58,genre,296,genre+55), THEME_COLOR_TEXT, L"Genre", THEME_COLOR_WINDOW, L"fbe.settings.palette.sample_genre"},
+        {rect(312,genre,942,genre+55), THEME_COLOR_FOCUS, L"", THEME_COLOR_FOCUS},
+        {rect(316,genre+4,938,genre+51), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
+        {rect(323,genre+10,861,genre+45), THEME_COLOR_TEXT, L"prose", THEME_COLOR_WINDOW},
+        {rect(876,genre+10,938,genre+45), THEME_COLOR_TEXT, L"\x25BE", THEME_COLOR_WINDOW},
         {rect(58,365,296,422), THEME_COLOR_TEXT, L"Keywords", THEME_COLOR_WINDOW, L"fbe.dms.keywords"},
         {rect(312,365,942,422), THEME_COLOR_WARNING, L"", THEME_COLOR_WARNING},
         {rect(316,369,938,418), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
