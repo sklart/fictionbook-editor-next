@@ -1032,7 +1032,59 @@ void CMainFrame::RunPortableStateTestScenario()
             }
             page.DestroyWindow();
         }
-        passed = complexImportPassed && complexApplyPassed && complexEditPassed && passed;
+        bool complexSystemPassed = complexEditPassed;
+        if(complexSystemPassed) {
+            const CString previousPalette = _Settings.GetInterfacePalette();
+            const auto bodyBackground = _Settings.GetColorBG();
+            const CString previousXml = _Settings.GetXmlSrcThemeId();
+            const CString previousLayout = _Settings.GetDescriptionLayout();
+            const auto previousSize = _Settings.GetFontSize();
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"0");
+            ThemeManager::RefreshSystemTheme();
+
+            CSettingsGeneralPage page;
+            complexSystemPassed = page.Create(m_hWnd) != NULL;
+            if(complexSystemPassed) {
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(13));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                SettingsFileTransaction files;
+                CString detail;
+                const bool committed = staged && previousPalette == _Settings.GetInterfacePalette() &&
+                    page.PrepareCommit(files, detail) && files.Commit();
+                if(committed) {
+                    page.Commit();
+                    page.FinishCommit();
+                    const auto currentPalette = _Settings.GetInterfacePalette();
+                    _Settings.SetInterfacePalette(currentPalette);
+                    ThemeManager::CustomPalette saved;
+                    const bool highContrast = ThemeManager::IsHighContrast();
+                    const COLORREF expectedDark = highContrast ? RGB(0x28, 0x32, 0x48) : RGB(0x34, 0x34, 0x5a);
+                    const bool loaded = ThemeManager::GetCustomPalette(saved) && saved.systemDarkColors &&
+                        saved.colors[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&
+                        saved.systemDarkColors->colors[THEME_COLOR_WINDOW] == expectedDark;
+                    const COLORREF light = ThemeManager::WindowColor();
+                    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"1");
+                    const bool switched = ThemeManager::RefreshSystemTheme();
+                    const COLORREF dark = ThemeManager::WindowColor();
+                    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"0");
+                    const bool restored = ThemeManager::RefreshSystemTheme() && ThemeManager::WindowColor() == light;
+                    const bool colorsCorrect = !ThemeManager::IsDarkModeSupported() ? dark == light :
+                        highContrast ? light == ::GetSysColor(COLOR_WINDOW) && dark == light :
+                        switched && restored && light == RGB(0xe2, 0xf0, 0xdb) && dark == RGB(0x34, 0x34, 0x5a);
+                    complexSystemPassed = loaded && colorsCorrect && _Settings.GetInterfacePalette() == currentPalette &&
+                        _Settings.GetColorBG() == bodyBackground && _Settings.GetXmlSrcThemeId() == previousXml &&
+                        _Settings.GetDescriptionLayout() == previousLayout && _Settings.GetFontSize() == previousSize;
+                } else complexSystemPassed = false;
+                page.DestroyWindow();
+            }
+            _Settings.SetInterfacePalette(previousPalette);
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", nullptr);
+            ThemeManager::RefreshSystemTheme();
+        }
+        passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -1045,6 +1097,7 @@ void CMainFrame::RunPortableStateTestScenario()
         report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
         report += complexApplyPassed ? "complex-theme-apply=1\n" : "complex-theme-apply=0\n";
         report += complexEditPassed ? "complex-theme-edit=1\n" : "complex-theme-edit=0\n";
+        report += complexSystemPassed ? "complex-theme-system-interface=1\n" : "complex-theme-system-interface=0\n";
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }

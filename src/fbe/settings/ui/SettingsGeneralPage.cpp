@@ -751,9 +751,12 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             return (*variant->interfaceColors)[role] ? FbeLoadRuntimeStringByKey(L"fbe.settings.palette.manual_value", L"(manual)") :
                 FbeLoadRuntimeStringByKey(L"fbe.settings.palette.inherited", L"(inherited)");
         const auto* palette = CurrentCustomPalette();
-        if(palette) return palette->present[role] ?
-            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.manual_value", L"(manual)") :
-            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.inherited", L"(inherited)");
+        if(palette) {
+            const ThemeManager::CustomPaletteColors& values =
+                ThemeManager::UsesSystemDarkVariant(*palette) ? *palette->systemDarkColors : *palette;
+            return values.present[role] ? FbeLoadRuntimeStringByKey(L"fbe.settings.palette.manual_value", L"(manual)") :
+                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.inherited", L"(inherited)");
+        }
         if(m_page.m_acceptedPaletteIndex == CSettingsGeneralPage::RowForPalette(INTERFACE_PALETTE_CLASSIC) &&
             m_page.m_acceptedThemeIndex == INTERFACE_THEME_AUTOMATIC)
             return FbeLoadRuntimeStringByKey(L"fbe.settings.palette.system_value", L"(system)");
@@ -2368,7 +2371,7 @@ public:
         if(const auto* variant = CurrentComplexVariant(); variant && variant->interfaceColors) PreviewColors(m_roleBaseColors, true);
         else if(custom) {
             ThemeManager::CustomPalette base;
-            base.base = custom->base;
+            base.base = ThemeManager::UsesSystemDarkVariant(*custom) ? ThemeManager::CustomPaletteBase::Dark : custom->base;
             ThemeManager::PreviewColors(static_cast<InterfaceTheme>(m_page.m_acceptedThemeIndex), INTERFACE_PALETTE_CLASSIC, &base, m_roleBaseColors);
         } else {
             std::copy_n(m_roleColors, THEME_COLOR_COUNT, m_roleBaseColors);
@@ -2719,6 +2722,10 @@ public:
             default: break;
             }
             current += L"   "; current += FbeLoadRuntimeStringByKey(L"fbe.settings.palette.base_color", L"Base:");
+            if(m_page.m_customPalettes[customIndex].systemDarkColors) {
+                key = L"fbe.settings.interface_theme.auto";
+                fallback = L"Follow Windows";
+            }
             current += L" "; current += FbeLoadRuntimeStringByKey(key, fallback);
         }
         if(complex) current = complex->name.c_str();
@@ -2788,14 +2795,17 @@ public:
                 GetRValue(m_baseColor), GetGValue(m_baseColor), GetBValue(m_baseColor), RoleOrigin(role).GetString());
         } else if(index >= 0 && index < static_cast<int>(m_page.m_customPalettes.size())) {
             ThemeManager::CustomPalette base = m_page.m_customPalettes[index];
-            base.present[role] = false;
+            const bool dark = ThemeManager::UsesSystemDarkVariant(base);
+            const bool overridden = dark ? base.systemDarkColors->present[role] : base.present[role];
+            if(dark) base.systemDarkColors->present[role] = false;
+            else base.present[role] = false;
             ThemeManager::PreviewColors(static_cast<InterfaceTheme>(m_page.m_acceptedThemeIndex), INTERFACE_PALETTE_CLASSIC, &base, colors);
             m_baseColor = colors[role];
             info.Format(L"%s  #%02X%02X%02X", static_cast<LPCWSTR>(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.base_color", L"Base:")),
                 GetRValue(colors[role]), GetGValue(colors[role]), GetBValue(colors[role]));
             info += L" ";
-            info += FbeLoadRuntimeStringByKey(m_page.m_customPalettes[index].present[role] ? L"fbe.settings.palette.overridden" : L"fbe.settings.palette.inherited",
-                m_page.m_customPalettes[index].present[role] ? L"(custom)" : L"(inherited)");
+            info += FbeLoadRuntimeStringByKey(overridden ? L"fbe.settings.palette.overridden" : L"fbe.settings.palette.inherited",
+                overridden ? L"(custom)" : L"(inherited)");
         }
         else info = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.base_color", L"Base:");
         if(!bodyRole && !xmlRole && !CurrentComplexTheme()) m_page.GetDlgItemText(IDC_PALETTE_CONTRAST, contrast);
@@ -3519,6 +3529,14 @@ public:
         KillTimer(id);
         const ULONG_PTR mode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
         const bool editable = ::IsWindowEnabled(GetDlgItem(IDC_PALETTE_CHOOSE_COLOR)) != FALSE;
+        if(mode == 13) {
+            SelectTheme(m_page.m_interfacePalette.GetCount());
+            CString error;
+            const bool valid = m_complexAppearance == ComplexThemes::Appearance::System &&
+                ApplyComplexComponents(CComplexThemeComponentsDialog::Interface, error);
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            return CloseManager(valid ? IDOK : IDCANCEL);
+        }
         if(mode == 11 || mode == 12) {
             SelectTheme(m_page.m_interfacePalette.GetCount());
             const bool previewOnly = !::IsWindowEnabled(m_hex);
@@ -4107,12 +4125,22 @@ public:
             palette.name = theme->name;
             palette.author = theme->author;
             palette.description = theme->description;
-            palette.base = CurrentComplexVariantIsDark() ?
-                ThemeManager::CustomPaletteBase::Dark : ThemeManager::CustomPaletteBase::Light;
-            for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
-                const auto color = (*variant->interfaceColors)[role];
-                palette.present[role] = color.has_value();
-                palette.colors[role] = color.value_or(0);
+            const auto copyColors = [](const ComplexThemes::Colors<THEME_COLOR_COUNT>& from, ThemeManager::CustomPaletteColors& to) {
+                for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
+                    const auto color = from[role];
+                    to.present[role] = color.has_value();
+                    to.colors[role] = color.value_or(0);
+                }
+            };
+            const bool followWindows = m_complexAppearance == ComplexThemes::Appearance::System &&
+                theme->light && theme->light->interfaceColors && theme->dark && theme->dark->interfaceColors;
+            if(followWindows) {
+                copyColors(*theme->light->interfaceColors, palette);
+                copyColors(*theme->dark->interfaceColors, palette.systemDarkColors.emplace());
+            } else {
+                palette.base = CurrentComplexVariantIsDark() ?
+                    ThemeManager::CustomPaletteBase::Dark : ThemeManager::CustomPaletteBase::Light;
+                copyColors(*variant->interfaceColors, palette);
             }
             ThemeManager::CustomPalette validated;
             std::wstring detail;
@@ -5422,6 +5450,7 @@ bool CSettingsGeneralPage::StagePaletteCopy(const CString& name, bool inheritCol
 	if(inheritColors) {
 		copy.author.clear();
 		copy.description.clear();
+		if(copy.systemDarkColors) *copy.systemDarkColors = {};
 		for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
 			copy.present[role] = false;
 			copy.colors[role] = 0;
@@ -5449,8 +5478,10 @@ bool CSettingsGeneralPage::StagePaletteColor(ThemeColorRole role, COLORREF color
 	const int index = m_interfacePalette.GetCurSel() - INTERFACE_PALETTE_COUNT;
 	if(index < 0 || index >= static_cast<int>(m_customPalettes.size()) || role < 0 || role >= THEME_COLOR_COUNT) return false;
 	ThemeManager::CustomPalette draft = m_customPalettes[index];
-	draft.present[role] = custom;
-	draft.colors[role] = color;
+	ThemeManager::CustomPaletteColors& values =
+		ThemeManager::UsesSystemDarkVariant(draft) ? *draft.systemDarkColors : draft;
+	values.present[role] = custom;
+	values.colors[role] = color;
 	UpdatePaletteDraft(index, draft);
 	UpdatePaletteContrast();
 	GetDlgItem(IDC_APPEARANCE_ICON_PREVIEW).Invalidate();

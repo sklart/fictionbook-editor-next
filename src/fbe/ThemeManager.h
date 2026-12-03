@@ -1,5 +1,6 @@
 #pragma once
 #include <atlstr.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -67,13 +68,18 @@ enum InterfacePalette
 namespace ThemeManager
 {
 	enum class CustomPaletteBase { Light, Dark, Graphite, Navy, Sepia };
-	struct CustomPalette
+	struct CustomPaletteColors
 	{
-		std::wstring id, name, author, description;
-		CustomPaletteBase base = CustomPaletteBase::Light;
 		bool present[THEME_COLOR_COUNT] = {};
 		COLORREF colors[THEME_COLOR_COUNT] = {};
 	};
+	struct CustomPalette : CustomPaletteColors
+	{
+		std::wstring id, name, author, description;
+		CustomPaletteBase base = CustomPaletteBase::Light;
+		std::optional<CustomPaletteColors> systemDarkColors;
+	};
+	bool UsesSystemDarkVariant(const CustomPalette& palette);
 	const wchar_t* CustomPaletteRoleId(ThemeColorRole role);
 	bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::wstring& error);
 	std::wstring SerializeCustomPalette(const CustomPalette& palette);
