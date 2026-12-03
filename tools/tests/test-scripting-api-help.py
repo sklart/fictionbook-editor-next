@@ -13,6 +13,7 @@ from generate_scripting_api import (
     BATCH_EXAMPLE, BATCH_SCRIPTS_ANCHOR, COMPATIBILITY_ANCHOR, EDITION, ENGLISH_FIELDS,
     PRACTICAL_EXAMPLES, PRACTICAL_EXAMPLES_ANCHOR, english_edition, generate, methods, validate_navigation,
 )
+from scripting_reference_layout import validate_categories
 
 
 COMPATIBILITY_METHODS = (
@@ -34,6 +35,7 @@ class ScriptingApiHelpTests(unittest.TestCase):
         cls.anchors = {f"api-{name.lower()}" for name in methods}
         cls.new_methods = {name.lower() for name, dispid in methods.items() if 186 <= dispid <= 246}
         cls.manifest = json.loads(read("packaging/package-manifest.json"))
+        cls.categories = json.loads(read("localization/scripting-api-categories.json"))
         cls.temp = tempfile.TemporaryDirectory()
         cls.output = Path(cls.temp.name) / "Help"
         generate(cls.output, check=False)
@@ -82,9 +84,7 @@ class ScriptingApiHelpTests(unittest.TestCase):
             with self.subTest(locale=locale):
                 html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
                 aside = html.split("<aside>", 1)[1].split("</aside>", 1)[0]
-                self.assertRegex(aside, rf'href="#{BATCH_SCRIPTS_ANCHOR}">[^<]+\(\.batch\.js\)')
-                self.assertIn(f'href="#{BATCH_SCRIPTS_ANCHOR}"', html.split("<main>", 1)[1]
-                              if locale in {"ru-RU", "en-US"} else aside)
+                self.assertTrue(bool(re.search(r'href="#examples-batch">[^<]+\(\.batch\.js\)', aside)))
                 section = html.split(f'id="{BATCH_SCRIPTS_ANCHOR}" class="anchor"></a>', 1)[1]
                 codes = []
                 for name in names:
@@ -109,10 +109,10 @@ class ScriptingApiHelpTests(unittest.TestCase):
             with self.subTest(locale=locale):
                 html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
                 aside = html.split("<aside>", 1)[1].split("</aside>", 1)[0]
-                self.assertIn(f'href="#{PRACTICAL_EXAMPLES_ANCHOR}"', aside)
+                self.assertTrue('href="#practical-examples"' in aside)
                 if locale in {"ru-RU", "en-US"}:
                     section = html.split(f'id="{PRACTICAL_EXAMPLES_ANCHOR}" class="anchor"></a>', 1)[1]
-                    section = section.split(f'id="{BATCH_SCRIPTS_ANCHOR}" class="anchor"></a>', 1)[0]
+                    section = section.split('id="compatibility" class="anchor"></a>', 1)[0]
                     for anchor, name in zip(examples, PRACTICAL_EXAMPLES, strict=True):
                         sample = section.split(f'id="practical-api-{anchor}" class="anchor"></a>', 1)[1]
                         self.assertIn(f'href="../{name}"', sample.split("</figure>", 1)[0])
@@ -122,6 +122,71 @@ class ScriptingApiHelpTests(unittest.TestCase):
                     for anchor in examples:
                         for full_locale in ("ru-RU", "en-US"):
                             self.assertIn(f'href="../{full_locale}/scripting-api.html#practical-api-{anchor}"', html)
+
+    def test_one_classification_drives_articles_sidebar_and_search(self):
+        chapters = ("getting-started", "method-reference", "practical-examples", "compatibility")
+        for locale in self.locales:
+            with self.subTest(locale=locale):
+                html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+                aside, main = html.split("<aside>", 1)[1].split("<main>", 1)
+                for group in (chapters, ("first-script", "script-types", "reference-conventions"),
+                              ("fbe-286-compatibility", "reference-errors", "reference-history")):
+                    self.assertEqual(list(group), sorted(group, key=lambda key: main.index(f'id="{key}"')))
+                search = main.split('<ul id="results" hidden>', 1)[1].split("</ul>", 1)[0]
+                method_search = re.findall(r'<li><a href="#(api-[a-z0-9]+)">', search)
+                chapter_ids = tuple(re.findall(
+                    r'<a id="([^"]+)" class="anchor"></a>\n<h2', main))
+                self.assertEqual(chapters, tuple(key for key in chapter_ids if key in chapters))
+                rendered_groups = re.findall(
+                    r'<details class="category-nav"><summary><a href="#category-([a-z]+)">.*?</summary><ul>(.*?)</ul></details>',
+                    aside)
+                self.assertEqual(list(self.categories), [key for key, _ in rendered_groups])
+                expected_order = []
+                category_boundaries = list(re.finditer(r'<a id="category-([a-z]+)" class="anchor"></a>', main))
+                for position, ((key, links), boundary) in enumerate(zip(rendered_groups, category_boundaries, strict=True)):
+                    self.assertEqual(key, boundary[1])
+                    expected = [f"api-{name.lower()}" for name in self.categories[key]]
+                    self.assertEqual(expected, re.findall(r'href="#(api-[a-z0-9]+)"', links))
+                    end = category_boundaries[position + 1].start() if position + 1 < len(category_boundaries) else main.index('id="alphabetical-index"')
+                    self.assertEqual(expected, re.findall(r'<a id="(api-[a-z0-9]+)" class="anchor">', main[boundary.end():end]))
+                    expected_order.extend(expected)
+                self.assertEqual(expected_order, method_search)
+                self.assertEqual(self.anchors, set(expected_order))
+                alphabetical = main.split('id="alphabetical-index"', 1)[1].split("</ul>", 1)[0]
+                self.assertEqual(sorted(self.anchors), re.findall(r'href="#(api-[a-z0-9]+)"', alphabetical))
+
+    def test_classification_rejects_missing_duplicate_or_unknown_methods(self):
+        doc = EDITION.split((ROOT / "docs/scripting-api.md").read_text(encoding="utf-8-sig"))[0]
+        api = methods(doc)
+        validate_categories(self.categories, api)
+        first = next(iter(self.categories))
+        names = self.categories[first]
+        for replacement, failure in ((names[1:], "missing"), (names + names[:1], "duplicates"),
+                                     (names + ["UnknownFutureMethod"], "unknown")):
+            with self.subTest(failure=failure), self.assertRaisesRegex(ValueError, rf"{failure}=\['"):
+                validate_categories({**self.categories, first: replacement}, api)
+        with self.assertRaisesRegex(ValueError, r"missing=\['newmethod'"):
+            validate_categories(self.categories, {**api, "newmethod": ("NewMethod()", (), "", "")})
+
+    def test_full_articles_use_one_contract_template(self):
+        labels = {
+            "ru-RU": ("Назначение", "Сигнатура и параметры", "Контекст выполнения", "Параметры",
+                      "Возвращаемое значение", "Особенности, ограничения и ошибки",
+                      "Пример → результат", "Ожидаемый результат", "См. также"),
+            "en-US": ("Purpose", "Signature and parameters", "Execution context", "Parameters",
+                      "Return value", "Behavior, limitations and errors", "Example and result",
+                      "Expected result", "See also"),
+        }
+        for locale, fields in labels.items():
+            html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+            methods = html.split('id="method-reference"', 1)[1].split('id="alphabetical-index"', 1)[0]
+            blocks = re.split(r'<a id="api-([a-z0-9]+)" class="anchor"></a>', methods)
+            for name, body in zip(blocks[1::2], blocks[2::2], strict=True):
+                with self.subTest(locale=locale, method=name):
+                    self.assertRegex(body, r"DISPID <strong>\d+</strong>")
+                    missing = tuple(field for field in fields if field not in body)
+                    self.assertFalse(missing)
+                    self.assertTrue('class="code-example"' in body)
 
     def test_short_editions_link_to_both_detailed_editions(self):
         for locale in set(self.locales) - {"ru-RU", "en-US"}:

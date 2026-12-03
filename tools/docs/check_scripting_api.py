@@ -56,17 +56,23 @@ def expected_methods(idl: str, helper: str) -> dict[str, int]:
     return methods
 
 
-def check(idl: str, helper: str, documentation: str, implementation: str) -> dict:
+def check(idl: str, helper: str, documentation: str, implementation: str,
+          categories: dict[str, list[str]] | None = None) -> dict:
     methods = expected_methods(idl, helper)
     visible = mask_code(documentation, inline=False)
     ids = re.findall(r'<a\s+[^>]*id=["\']api-([^"\']+)["\']', visible, re.I)
-    toc = re.findall(r'\]\(#api-([^)]*)\)', mask_code(documentation))
+    if categories is None:
+        category_path = Path(__file__).resolve().parents[2] / "localization/scripting-api-categories.json"
+        categories = json.loads(category_path.read_text(encoding="utf-8"))
+    toc = [name.lower() for group in categories.values() for name in group]
+    method_links = re.findall(r'\]\(#api-([^)]*)\)', mask_code(documentation))
     expected = {name.lower() for name in methods}
     problems = {
         'missing_anchors': sorted(expected - set(ids)),
         'missing_toc': sorted(expected - set(toc)),
         'unexpected_api_anchors': sorted(set(ids) - expected),
-        'unexpected_toc': sorted(set(toc) - expected),
+        'unexpected_toc': sorted((set(toc) | set(method_links)) - expected),
+        'duplicate_toc': sorted(name for name, n in Counter(toc).items() if n > 1),
         'duplicate_anchors': sorted(name for name, n in Counter(ids).items() if n > 1),
     }
     banner = re.search(r'Актуальный публичный контракт:\s*API\s+(\d+\.\d+\.\d+),\s*(\d+)\s+метод', visible)
@@ -109,7 +115,8 @@ def main() -> int:
         return (root / name).read_text(encoding='utf-8-sig')
     documentation = read('docs/scripting-api.md')
     result = check(read('src/contracts/fbe.idl'), read('src/fbe/ExternalHelper.cpp'),
-                   documentation, read('src/fbe/scripts/ScriptingApi.inl'))
+                   documentation, read('src/fbe/scripts/ScriptingApi.inl'),
+                   json.loads(read('localization/scripting-api-categories.json')))
     from check_scripting_api_examples import check_examples
     result['example_errors'] = check_examples(args.root, documentation,
         expected_methods(read('src/contracts/fbe.idl'), read('src/fbe/ExternalHelper.cpp')))

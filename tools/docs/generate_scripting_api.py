@@ -12,6 +12,8 @@ import re
 from urllib.parse import quote, unquote, urlsplit
 
 from doc_links import mask_code, slug
+from scripting_reference_articles import article_contract
+from scripting_reference_layout import mask_reference, organize, validate_categories
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -125,7 +127,7 @@ def render(markdown: str, words: dict[str, str]) -> str:
                 key = f"{key}-{count}"
             identifier = f' id="{escape(key, quote=True)}"' if key not in explicit else ""
             caption = inline(title)
-            if level == 3 and method_anchor:
+            if level in (3, 4) and method_anchor:
                 caption = f'<a class="method-link" href="#{method_anchor}">{caption}</a>'
             method_anchor = ""
             out.append(f'<h{level}{identifier}>{caption}</h{level}>')
@@ -182,7 +184,7 @@ def methods(source: str, purpose_label: str = "Назначение:",
     for index, anchor in enumerate(positions):
         end = positions[index + 1].start() if index + 1 < len(positions) else len(source)
         section = source[anchor.end():end]
-        if boundary := re.search(r"^## ", mask_code(section), re.M):
+        if boundary := re.search(r"^(?:## |<!-- method-source: )", mask_reference(section), re.M):
             section = section[:boundary.start()]
         signature = SIGNATURE.search(section)
         dispatch = re.search(r"^DISPID \*\*(\d+)\*\*[^\n]*", section, re.M)
@@ -240,6 +242,7 @@ def localized_edition(source: str, api: dict, words: dict[str, str]) -> tuple[st
     source = re.sub(r'<a id="[a-z]{2}-[a-z]{2}-(batch-(?:script-examples|example-[a-z]+))"></a>',
                     r'<a id="\1"></a>', source)
     source = re.sub(r'<a id="[a-z]{2}-[a-z]{2}-(practical-api-examples)"></a>', r'<a id="\1"></a>', source)
+    source = re.sub(r'<a id="[a-z]{2}-[a-z]{2}-legacy-category:([^"]+)"></a>', r'<a id="\1"></a>', source)
     sections = re.split(r"(?m)^(## .+)$", source)
     if len(sections) < 3:
         raise ValueError("Translated categories are missing")
@@ -304,20 +307,55 @@ def populate_batch_examples(source: str, russian: str) -> str:
 
 
 def page(locale: str, source: str, index: list[tuple[str, str, str]], digest: str,
-         labels: dict[str, dict[str, str]]) -> str:
-    words = {key: escape(value, quote=True) for key, value in labels[locale].items()}
+         labels: dict[str, dict], api: dict, categories: dict[str, list[str]]) -> str:
+    labels_for_page = labels[locale]
+    descriptions = {key: description for key, _, description in index}
+    words = {key: escape(value, quote=True) for key, value in labels_for_page.items() if isinstance(value, str)}
+    chapters = labels_for_page["sections"]
+    topics = labels_for_page["categories"]
+    practical = labels_for_page["practical"]
+
+    def format_article(block, key, category, related):
+        return article_contract(block, key, api[key][0], category, related, locale, labels_for_page)
+
+    source, examples = organize(source, locale, descriptions, categories, labels_for_page, format_article)
     language_links = "".join(
         f'<li><a hreflang="{other}" lang="{other}" href="../{other}/scripting-api.html">{escape(entry["name"])}</a></li>'
         for other, entry in labels.items() if other != locale)
-    categories = {}
-    linked_heading = rf'^<a id="({COMPATIBILITY_ANCHOR}|{BATCH_SCRIPTS_ANCHOR}|{PRACTICAL_EXAMPLES_ANCHOR})"></a>\n+'
-    for match in re.finditer(rf"(?:{linked_heading})?^## (.+)$", mask_code(source, inline=False), re.M):
-        key = match[1] or slug(match[2])
-        categories.setdefault(key, match[2])
-    contents = "\n".join(f'<li><a href="#{escape(key)}">{inline(title)}</a></li>' for key, title in categories.items())
-    methods_index = "\n".join(
-        f'<li><a href="#api-{key}">{escape(name)}</a><span>{inline(description)}</span></li>'
-        for key, name, description in index)
+
+    def link(key, label):
+        return f'<a href="#{key}">{escape(label)}</a>'
+
+    category_nav = []
+    methods_index = []
+    for key, names in categories.items():
+        by_method = "".join(f'<li>{link("api-" + name.lower(), name)}</li>' for name in names)
+        category_nav.append(f'<li><details class="category-nav"><summary>{link("category-" + key, topics[key])}'
+                            f'</summary><ul>{by_method}</ul></details></li>')
+        for name in names:
+            method = name.lower()
+            methods_index.append(
+                f'<li>{link("api-" + method, api[method][0])}<span>{inline(descriptions[method])}</span>'
+                f'<span>{escape(topics[key])}</span></li>')
+    methods_index.extend(
+        f'<li>{link(key, title)}<span>{escape(topic)}</span></li>' for key, title, topic in examples)
+    compat = next(match[1] for match in re.finditer(
+        rf'(?m)^<a id="{COMPATIBILITY_ANCHOR}"></a>\n+### (.+)$', source))
+    sidebar = "".join([
+        f'<li>{link("getting-started", chapters["getting-started"])}<ul>',
+        *(f'<li>{link(key, labels_for_page[name])}</li>' for key, name in (
+            ("first-script", "first_script"), ("script-types", "script_types"), ("reference-conventions", "conventions"))),
+        '</ul></li>',
+        f'<li>{link("method-reference", chapters["method-reference"])}<ul>{"".join(category_nav)}'
+        f'<li>{link("alphabetical-index", chapters["alphabetical-index"])}</li></ul></li>',
+        f'<li>{link("practical-examples", chapters["practical-examples"])}<ul>',
+        *(f'<li>{link("examples-" + key, title)}</li>' for key, title in practical.items()),
+        '</ul></li>',
+        f'<li>{link("compatibility", chapters["compatibility"])}<ul>',
+        f'<li>{link(COMPATIBILITY_ANCHOR, compat)}</li>',
+        f'<li>{link("reference-errors", labels_for_page["errors"])}</li>',
+        f'<li>{link("reference-history", labels_for_page["history"])}</li></ul></li>',
+    ])
     return f"""<!doctype html>
 <!-- Generated from docs/scripting-api.md. Source SHA-256: {digest} -->
 <html lang="{locale}">
@@ -338,14 +376,14 @@ def page(locale: str, source: str, index: list[tuple[str, str, str]], digest: st
 </nav>
 <div class="reference">
 <aside>
-<details open><summary>{words['contents']}</summary><ul>{contents}</ul></details>
+<nav id="reference-nav" aria-label="{words['contents']}"><ul>{sidebar}</ul></nav>
 </aside>
 <main>
 <section id="search-panel" aria-label="{words['search']}" hidden>
 <label for="query">{words['search']}</label>
-<input id="query" type="search" placeholder="{words['placeholder']}" autocomplete="off">
+<input id="query" type="search" autocomplete="off">
 <p id="no-results" role="status" hidden>{words['empty']}</p>
-<ul id="results" hidden>{methods_index}</ul>
+<ul id="results" hidden>{"".join(methods_index)}</ul>
 </section>
 {render(source, words)}
 </main>
@@ -416,6 +454,11 @@ def generate(output: Path, check: bool) -> None:
         words["title"] = titles[locale].replace("&", "")
     russian = re.sub(r"(?m)^\[English reference\]\(#english-reference\)[^\n]*\n\n", "", russian)
     api = methods(russian)
+    categories = json.loads((ROOT / "localization/scripting-api-categories.json").read_text(encoding="utf-8"))
+    validate_categories(categories, api)
+    for locale, words in labels.items():
+        if words["categories"].keys() != categories.keys():
+            raise ValueError(f"{locale}: category translations differ from the classification")
     russian_index = [(key, signature.split("(")[0], purpose) for key, (signature, _, purpose, _) in api.items()]
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     example_sources = {name: (SOURCE.parent / name).read_bytes() for name in (BATCH_EXAMPLE, *PRACTICAL_EXAMPLES)}
@@ -436,7 +479,7 @@ def generate(output: Path, check: bool) -> None:
             raise ValueError("Full edition must include each practical example once")
         return result
 
-    pages = {"ru-RU/scripting-api.html": page("ru-RU", include_examples(russian), russian_index, digest, labels)}
+    pages = {"ru-RU/scripting-api.html": page("ru-RU", include_examples(russian), russian_index, digest, labels, api, categories)}
     for locale, translation in translations.items():
         if locale == "en-US":
             localized, index = english_edition(translation.strip(), russian, api)
@@ -444,7 +487,7 @@ def generate(output: Path, check: bool) -> None:
         else:
             localized, index = localized_edition(translation.strip(), api, labels[locale])
             localized = populate_batch_examples(localized, russian)
-        pages[f"{locale}/scripting-api.html"] = page(locale, localized, index, digest, labels)
+        pages[f"{locale}/scripting-api.html"] = page(locale, localized, index, digest, labels, api, categories)
     validate_navigation(pages)
     expected = {path: html.encode("utf-8") for path, html in pages.items()}
     for name in ("scripting-api.css", "scripting-api.js", "help-common.css"):

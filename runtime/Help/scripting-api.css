@@ -22,6 +22,20 @@
 .reference summary { cursor: pointer; font-weight: 600; }
 .reference aside ul { padding-left: 1.1rem; margin-bottom: 0; font-size: .92rem; }
 .reference aside li { margin-block: .35rem; }
+#reference-nav { padding: 0; border: 0; background: transparent; }
+#reference-nav a { margin: 0; }
+#reference-nav > ul { list-style: none; margin: 0; padding: 0; }
+#reference-nav > ul > li { margin-block: 0 1rem; }
+#reference-nav > ul > li > a { font-weight: 700; }
+#reference-nav ul ul { list-style: none; padding-inline-start: .8rem; }
+#reference-nav summary a { font-weight: 500; }
+#reference-nav a[aria-current="location"] {
+    color: var(--text);
+    background: var(--head);
+    border-radius: .2rem;
+    outline: .15rem solid var(--head);
+    font-weight: 700;
+}
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem 1.25rem; padding-inline: clamp(1rem, 4vw, 4rem); }
 .topbar a { margin: 0; }
 #language { position: relative; }
@@ -62,7 +76,7 @@
 .code-example pre { padding-top: 2.4rem; }
 .copy { position: absolute; inset: .35rem .45rem auto auto; font-size: .85rem; cursor: pointer; }
 a.anchor { display: block; scroll-margin-top: 1rem; }
-a.anchor:target + h3 { outline: 2px solid var(--note); outline-offset: .25rem; border-radius: .1rem; }
+a.anchor:target + :is(h2, h3, h4) { outline: 2px solid var(--note); outline-offset: .25rem; border-radius: .1rem; }
 #copy-status {
     position: fixed;
     inset: auto 1rem 1rem auto;

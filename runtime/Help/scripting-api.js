@@ -4,20 +4,27 @@ const query = document.getElementById("query");
 const results = document.getElementById("results");
 const empty = document.getElementById("no-results");
 const normalize = (text) => text.toLowerCase().replace(/ё/g, "е");
-const methods = Array.from(results.children, (element) => ({
+const searchEntries = Array.from(results.children, (element) => ({
     element,
-    text: normalize(element.querySelector("a").textContent + " " + element.querySelector("span").textContent)
+    text: normalize(Array.from(element.children, child => child.textContent).join(" "))
 }));
 
-query.addEventListener("input", () => {
+function updateSearch() {
     const terms = normalize(query.value.trim()).split(/\s+/).filter(Boolean);
     let matches = 0;
-    for (const { element, text } of methods) {
+    for (const { element, text } of searchEntries) {
         element.hidden = !terms.every((term) => text.includes(term));
         if (!element.hidden) matches++;
     }
     results.hidden = !terms.length || !matches;
     empty.hidden = !terms.length || Boolean(matches);
+}
+query.addEventListener("input", updateSearch);
+results.addEventListener("click", event => {
+    if (event.target.closest("a")) {
+        query.value = "";
+        updateSearch();
+    }
 });
 document.getElementById("search-panel").hidden = false;
 
@@ -42,11 +49,54 @@ document.getElementById("theme-control").hidden = false;
 
 const languageLinks = document.querySelectorAll("#language a");
 function updateLanguageLink() {
-    const fragment = /^#api-[a-z0-9]+$/.test(location.hash) ? location.hash : "";
+    const fragment = /^#(?:api-[a-z0-9]+|category-[a-z]+|examples-[a-z]+|(?:batch-example|practical-api)-[a-z-]+|getting-started|method-reference|practical-examples|compatibility|alphabetical-index|fbe-286-compatibility)$/.test(location.hash)
+        ? location.hash : "";
     for (const link of languageLinks) link.hash = fragment;
 }
 window.addEventListener("hashchange", updateLanguageLink);
 updateLanguageLink();
+
+const referenceLinks = new Map(Array.from(document.querySelectorAll("#reference-nav a"), link => [link.hash, link]));
+const sectionAnchors = Array.from(document.querySelectorAll("main .anchor")).filter(anchor =>
+    referenceLinks.has("#" + anchor.id) && !anchor.id.startsWith("api-"));
+let currentLink;
+function selectReferenceLink(link, reveal) {
+    if (currentLink !== link) {
+        if (currentLink) currentLink.removeAttribute("aria-current");
+        currentLink = link;
+        if (link) link.setAttribute("aria-current", "location");
+    }
+    if (reveal && link) {
+        const category = link.closest(".category-nav");
+        if (category) category.open = true;
+    }
+}
+
+function selectLocation() {
+    const link = referenceLinks.get(location.hash);
+    if (link) selectReferenceLink(link, true);
+}
+let scrollFrame = 0;
+window.addEventListener("scroll", () => {
+    if (scrollFrame) return;
+    scrollFrame = requestAnimationFrame(() => {
+        scrollFrame = 0;
+        const target = document.getElementById(location.hash.slice(1));
+        if (target && referenceLinks.has(location.hash) && Math.abs(target.getBoundingClientRect().top) < 70) {
+            selectLocation();
+            return;
+        }
+        let current = sectionAnchors[0];
+        for (const section of sectionAnchors) {
+            if (section.getBoundingClientRect().top > 72) break;
+            current = section;
+        }
+        if (current) selectReferenceLink(referenceLinks.get("#" + current.id), false);
+    });
+}, { passive: true });
+window.addEventListener("hashchange", selectLocation);
+selectReferenceLink(referenceLinks.get("#getting-started"), false);
+selectLocation();
 
 function legacyCopy(text) {
     const control = document.createElement("textarea");

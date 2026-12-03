@@ -4,11 +4,13 @@
 
 > **Актуальный публичный контракт: API 1.6.0, 182 метода** (`window.external`, включая индексируемое свойство `inflateBlock`). Классический FBE 2.7.9 предоставлял 25 имён. FBE Next добавил 10 имён в типизированный COM-интерфейс и 147 имён в расширенный диспетчер.
 
-Скрипты выполняются внутри FBE Next под **Microsoft JScript/MSHTML**. `document` здесь — DOM активного представления, а **полный FB2/FBD XML** доступен отдельно через Source API. Расширение API не равно версии самого редактора: используйте `GetScriptingApiVersion()` / `HasScriptingMethod()`.
+Через `window.external` скрипт обращается к API редактора. Обычный `.js` выполняется в Microsoft JScript внутри MSHTML текущей книги. Управляющий `.batch.js` выполняется в отдельном контексте JScript и может открывать, обрабатывать и закрывать книги. После смены книги запрашивайте `window.document` заново. DOM описывает текущее визуальное представление. `GetXMLDocument()` возвращает независимый XML DOM полного FB2/FBD, а Source API предоставляет исходный текст. Сложные параметры и результаты передаются JSON-строками.
 
 Этот документ организован по задачам. В оглавлении перечислены все публичные методы — ссылки ведут непосредственно к описаниям.
 
 ## Быстрый старт
+
+Сохраните первый пример в отдельный файл UTF-8 с расширением `.js` в папке пользовательских скриптов. Откройте книгу, выделите текст и запустите файл из меню «Скрипты».
 
 Проверка доступности нового метода при работе с разными версиями редактора:
 
@@ -42,230 +44,13 @@ function Run() {
 
 ## Оглавление: все 182 метода
 
+Тематическое оглавление и алфавитный указатель HTML-справочника формируются из [карты категорий](../localization/scripting-api-categories.json).
+
 [Совместимость с API FBE 2.8.6](#fbe-286-compatibility)
 
 [Управляющие скрипты (.batch.js) и пакетная обработка](#document-controller-scripts) · [Примеры управляющих скриптов (.batch.js)](#batch-script-examples)
 
 Переходы привязаны к явным якорям `api-<имя>`; изменение формулировок заголовков не должно ломать ссылки.
-
-### Версия API, контекст скрипта и окружение
-
-- [`GetScriptingApiVersion`](#api-getscriptingapiversion)
-- [`HasScriptingMethod`](#api-hasscriptingmethod)
-- [`GetScriptingCapabilities`](#api-getscriptingcapabilities)
-- [`GetCurrentScriptPath`](#api-getcurrentscriptpath)
-- [`GetCurrentScriptDirectory`](#api-getcurrentscriptdirectory)
-- [`GetCurrentScriptName`](#api-getcurrentscriptname)
-- [`GetCurrentScriptId`](#api-getcurrentscriptid)
-- [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory)
-- [`GetInterfaceLanguage`](#api-getinterfacelanguage)
-- [`GetCurrentViewMode`](#api-getcurrentviewmode)
-- [`IsDocumentModified`](#api-isdocumentmodified)
-
-### Файл документа и общие сведения
-
-- [`GetDocumentFilePath`](#api-getdocumentfilepath)
-- [`GetDocumentFileName`](#api-getdocumentfilename)
-- [`GetDocumentDirectory`](#api-getdocumentdirectory)
-- [`GetStylePath`](#api-getstylepath)
-- [`GetProgramVersion`](#api-getprogramversion)
-- [`GetUUID`](#api-getuuid)
-- [`GetNBSP`](#api-getnbsp)
-- [`IsFastMode`](#api-isfastmode)
-- [`GetViewWidth`](#api-getviewwidth)
-- [`GetViewHeight`](#api-getviewheight)
-
-### Редактирование DOM, Undo и исходный XML
-
-- [`BeginUndoUnit`](#api-beginundounit)
-- [`EndUndoUnit`](#api-endundounit)
-- [`inflateBlock`](#api-inflateblock)
-- [`InflateParagraphs`](#api-inflateparagraphs)
-- [`SetStyleEx`](#api-setstyleex)
-- [`BeginDocumentUpdate`](#api-begindocumentupdate)
-- [`EndDocumentUpdate`](#api-enddocumentupdate)
-- [`GetSourceText`](#api-getsourcetext)
-- [`ValidateSourceText`](#api-validatesourcetext)
-- [`GetLastSourceDiagnostic`](#api-getlastsourcediagnostic)
-- [`ApplySourceText`](#api-applysourcetext)
-- [`ValidateCurrentDocument`](#api-validatecurrentdocument)
-
-### Сохранение и сериализация
-
-- [`SaveCurrentDocument`](#api-savecurrentdocument)
-- [`SaveCurrentDocumentAs`](#api-savecurrentdocumentas)
-- [`SaveDocumentCopy`](#api-savedocumentcopy)
-- [`SerializeCurrentDocument`](#api-serializecurrentdocument)
-- [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy)
-
-- [`OpenDocument`](#api-opendocument)
-- [`CloseCurrentDocument`](#api-closecurrentdocument)
-- [`NewDocument`](#api-newdocument)
-- [`IsDocumentOpen`](#api-isdocumentopen)
-- [`ExitApplication`](#api-exitapplication)
-- [`GetXML`](#api-getxml)
-- [`GetXMLDocument`](#api-getxmldocument)
-- [`SetXML`](#api-setxml)
-- [`SetXMLDocument`](#api-setxmldocument)
-- [`ValidateXML`](#api-validatexml)
-- [`ValidateXMLDocument`](#api-validatexmldocument)
-- [`ValidateDocument`](#api-validatedocument)
-- [`SaveDocument`](#api-savedocument)
-- [`SaveDocumentAs`](#api-savedocumentas)
-- [`GetDocumentEncoding`](#api-getdocumentencoding)
-- [`SetDocumentEncoding`](#api-setdocumentencoding)
-- [`RunDocumentScript`](#api-rundocumentscript)
-- [`ListFiles`](#api-listfiles)
-- [`ListDirectories`](#api-listdirectories)
-- [`CopyFile`](#api-copyfile)
-- [`MoveFile`](#api-movefile)
-- [`GetFileInfo`](#api-getfileinfo)
-- [`GetFileHash`](#api-getfilehash)
-- [`AreSameFile`](#api-aresamefile)
-- [`AreSameDirectory`](#api-aresamedirectory)
-- [`ListScripts`](#api-listscripts)
-- [`GetScriptInfo`](#api-getscriptinfo)
-- [`SetCurrentViewMode`](#api-setcurrentviewmode)
-- [`GetDocumentInfo`](#api-getdocumentinfo)
-- [`GetDocumentLocation`](#api-getdocumentlocation)
-- [`CanUndo`](#api-canundo)
-- [`CanRedo`](#api-canredo)
-- [`Undo`](#api-undo)
-- [`Redo`](#api-redo)
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex)
-- [`IsBatchMode`](#api-isbatchmode)
-- [`GetScriptArguments`](#api-getscriptarguments)
-- [`SetScriptResult`](#api-setscriptresult)
-- [`GetDocumentStatistics`](#api-getdocumentstatistics)
-- [`GetBookMetadata`](#api-getbookmetadata)
-- [`InspectDocumentFile`](#api-inspectdocumentfile)
-- [`GetDocumentOutline`](#api-getdocumentoutline)
-- [`GetDocumentLinks`](#api-getdocumentlinks)
-- [`FindBrokenLinks`](#api-findbrokenlinks)
-- [`FindDuplicateIds`](#api-findduplicateids)
-- [`FindUnreferencedBinaries`](#api-findunreferencedbinaries)
-- [`GetNotes`](#api-getnotes)
-- [`ListBinaries`](#api-listbinaries)
-- [`GetBinaryReferences`](#api-getbinaryreferences)
-- [`GetBinaryHash`](#api-getbinaryhash)
-- [`FindDuplicateBinaries`](#api-findduplicatebinaries)
-- [`GetCoverImage`](#api-getcoverimage)
-- [`FindText`](#api-findtext)
-- [`FindAllText`](#api-findalltext)
-- [`ReplaceText`](#api-replacetext)
-- [`ReplaceAllText`](#api-replacealltext)
-- [`CountMatches`](#api-countmatches)
-- [`GoToElement`](#api-gotoelement)
-- [`GoToSourcePosition`](#api-gotosourceposition)
-- [`SelectElement`](#api-selectelement)
-- [`SetBookMetadata`](#api-setbookmetadata)
-- [`RenameElementId`](#api-renameelementid)
-- [`GenerateUniqueElementId`](#api-generateuniqueelementid)
-- [`RenumberNotes`](#api-renumbernotes)
-- [`GetImportFormats`](#api-getimportformats)
-- [`GetExportFormats`](#api-getexportformats)
-- [`ImportDocument`](#api-importdocument)
-- [`ExportDocument`](#api-exportdocument)
-- [`ConvertFile`](#api-convertfile)
-- [`NormalizeDocumentStructure`](#api-normalizedocumentstructure)
-- [`MergeSections`](#api-mergesections)
-- [`RenameBinary`](#api-renamebinary)
-- [`SetCoverImage`](#api-setcoverimage)
-- [`RemoveCoverImage`](#api-removecoverimage)
-- [`ShowForm`](#api-showform)
-- [`ShowTable`](#api-showtable)
-- [`ShowTextReport`](#api-showtextreport)
-- [`ShowPreview`](#api-showpreview)
-
-### Выделение и закладки
-
-- [`CreateSelectionBookmark`](#api-createselectionbookmark)
-- [`RestoreSelectionBookmark`](#api-restoreselectionbookmark)
-- [`ReleaseSelectionBookmark`](#api-releaseselectionbookmark)
-- [`GetSelectionText`](#api-getselectiontext)
-- [`GetSelectionHtml`](#api-getselectionhtml)
-- [`GetSelectionInfo`](#api-getselectioninfo)
-
-### Диалоги и пользовательский ввод
-
-- [`MsgBox`](#api-msgbox)
-- [`AskYesNo`](#api-askyesno)
-- [`InputBox`](#api-inputbox)
-- [`GetModalResult`](#api-getmodalresult)
-- [`SelectOpenFile`](#api-selectopenfile)
-- [`SelectSaveFile`](#api-selectsavefile)
-- [`SelectFolder`](#api-selectfolder)
-- [`InputBoxEx`](#api-inputboxex)
-- [`ShowMessage`](#api-showmessage)
-- [`SelectFromList`](#api-selectfromlist)
-- [`SelectMultipleFromList`](#api-selectmultiplefromlist)
-- [`ChooseColor`](#api-choosecolor)
-
-### Буфер обмена
-
-- [`GetClipboardText`](#api-getclipboardtext)
-- [`SetClipboardText`](#api-setclipboardtext)
-- [`GetClipboardHtml`](#api-getclipboardhtml)
-- [`SetClipboardHtml`](#api-setclipboardhtml)
-
-### Описание книги и жанры
-
-- [`GenrePopup`](#api-genrepopup)
-- [`GetExtendedStyle`](#api-getextendedstyle)
-- [`DescShowElement`](#api-descshowelement)
-- [`DescShowMenu`](#api-descshowmenu)
-
-### Строка состояния, прогресс и отмена
-
-- [`SetStatusBarText`](#api-setstatusbartext)
-- [`PushStatusBarText`](#api-pushstatusbartext)
-- [`PopStatusBarText`](#api-popstatusbartext)
-- [`ClearStatusBarText`](#api-clearstatusbartext)
-- [`BeginProgress`](#api-beginprogress)
-- [`SetProgress`](#api-setprogress)
-- [`IsProgressCancelled`](#api-isprogresscancelled)
-- [`EndProgress`](#api-endprogress)
-
-### Двоичные вложения, текстовые файлы и пути
-
-- [`GetBinarySize`](#api-getbinarysize)
-- [`SaveBinary`](#api-savebinary)
-- [`GetImageDimsByPath`](#api-getimagedimsbypath)
-- [`GetImageDimsByData`](#api-getimagedimsbydata)
-- [`GetBinaryInfo`](#api-getbinaryinfo)
-- [`GenerateUniqueBinaryId`](#api-generateuniquebinaryid)
-- [`AddBinaryFromFile`](#api-addbinaryfromfile)
-- [`ReplaceBinaryFromFile`](#api-replacebinaryfromfile)
-- [`RemoveBinary`](#api-removebinary)
-- [`SaveAllBinaries`](#api-saveallbinaries)
-- [`ReadTextFile`](#api-readtextfile)
-- [`WriteTextFile`](#api-writetextfile)
-- [`WriteTextFileEx`](#api-writetextfileex)
-- [`FileExists`](#api-fileexists)
-- [`DirectoryExists`](#api-directoryexists)
-- [`CreateDirectory`](#api-createdirectory)
-- [`CombinePath`](#api-combinepath)
-- [`GetFileName`](#api-getfilename)
-- [`GetDirectoryName`](#api-getdirectoryname)
-- [`GetExtension`](#api-getextension)
-- [`GetTempDirectory`](#api-gettempdirectory)
-- [`GetTempFileName`](#api-gettempfilename)
-
-### Настройки пользовательского скрипта
-
-- [`GetScriptSetting`](#api-getscriptsetting)
-- [`SetScriptSetting`](#api-setscriptsetting)
-- [`RemoveScriptSetting`](#api-removescriptsetting)
-- [`ClearScriptSettings`](#api-clearscriptsettings)
-
-### Диагностика, журнал и локализация
-
-- [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled)
-- [`TraceScript`](#api-tracescript)
-- [`GetLocalizedString`](#api-getlocalizedstring)
-- [`LogMessage`](#api-logmessage)
-- [`GetLastScriptingError`](#api-getlastscriptingerror)
-- [`ClearLastScriptingError`](#api-clearlastscriptingerror)
 
 [Общие правила](#общие-правила-и-совместимость) · [Практические сценарии](#практические-задачи-и-готовые-решения) · [Ограничения](#ограничения-контракты-и-ошибки)
 
@@ -291,7 +76,7 @@ function Run() {
 
 ## Общие правила и совместимость
 
-- Заняты DISPIDs **1–35** и **100–185**; диапазон **36–99** не используется и не означает пропущенные методы справочника.
+- Заняты DISPIDs **1–35** и **100–246**; диапазон **36–99** не используется и не означает пропущенные методы справочника.
 - Имена расширенных методов нечувствительны к регистру при поиске через IDispatch. Параметры передаются позиционно, не именованными COM-аргументами.
 - `BSTR` соответствует строкам JScript; `BOOL` — `true`/`false`. Из-за различий COM/JScript не полагайтесь на современный синтаксис JavaScript (`let`, `const`, стрелочные функции и т.п.). Примеры ниже используют `var`, `try/finally` и простые функции.
 - Всплывающие меню принимают **экранные** координаты `x`/`y` в пикселях.
@@ -299,6 +84,7 @@ function Run() {
 - Для создания **одного** Undo используйте `BeginUndoUnit`/`EndUndoUnit` или `BeginDocumentUpdate`/`EndDocumentUpdate`. Ни один из этих методов не гарантирует автоматического отката произвольных уже сделанных DOM-правок при исключении. Завершайте открытую группу в `finally`.
 - Для изменения XML всей книги берите `GetSourceText` → проверяйте `ValidateSourceText` → вызывайте `ApplySourceText`. Внутри открытого пакета `BeginDocumentUpdate` последняя операция недопустима.
 - Часть методов (настройки, закладки, пакетный режим, прогресс, диагностика) требует активного контекста скрипта; вне него возможен `E_UNEXPECTED`. Вложенный запуск скрипта получает собственные контекст, ресурсы и состояние последней ошибки.
+- `false` и `null` могут означать ожидаемый отказ или отсутствие данных. Смысл зависит от метода. Ошибки COM ловите в `try/catch`. Для подробностей сразу проверяйте `GetLastScriptingError()`, а после работы с XML также `GetLastSourceDiagnostic()`.
 - Пути в текстовом API разрешаются относительно рабочего каталога FBE, **а не** папки скрипта. Для соседних файлов используйте `CombinePath(GetCurrentScriptDirectory(), name)`.
 
 ### Границы версий
@@ -315,7 +101,7 @@ function Run() {
 | **1.3.0**, **147–152** | Сведения о вложениях, свободный ID, добавление/замена/удаление с Undo и безопасный экспорт. |
 | **1.4.0**, **153–163** | Расширенные диалоги, текстовый/HTML-буфер обмена и стек строки состояния текущего скрипта. |
 | **1.5.0**, **164–168** | Сохранение текущей книги, Save As, независимые копии и сериализация без изменения документа. |
-| **1.6.0**, **169–185** | Жизненный цикл, XML DOM и кодировка. |
+| **1.6.0**, **169–246** | Жизненный цикл и XML DOM, кодировка, файловые операции, каталог скриптов, анализ и редактирование книги, поиск, конвертация, формы и отчёты. |
 
 > `GetProgramVersion()` сообщает версию приложения; `GetScriptingApiVersion()` — **версию API**. Проверка только номера приложения недостаточна.
 
@@ -323,7 +109,7 @@ function Run() {
 
 ## Справочник методов
 
-## Версия API, контекст скрипта и окружение
+<!-- method-source: Версия API, контекст скрипта и окружение -->
 
 <a id="api-getscriptingapiversion"></a>
 
@@ -639,7 +425,7 @@ function Run() {
 
 **Ожидаемый результат:** После сохранения книги — **«Изменений нет»**; после правки без сохранения — **«Есть несохранённые изменения»**.
 
-## Файл документа и общие сведения
+<!-- method-source: Файл документа и общие сведения -->
 
 <a id="getdocumentfilepath"></a>
 
@@ -939,7 +725,7 @@ function Run() {
 
 **Ожидаемый результат:** Число пикселей, например **`640 px`**; зависит от размеров окна и панелей.
 
-## Редактирование DOM, Undo и исходный XML
+<!-- method-source: Редактирование DOM, Undo и исходный XML -->
 
 <a id="beginundounit"></a>
 
@@ -1441,7 +1227,7 @@ function Run() {
 
 **Ожидаемый результат:** Для корректного FB2, например: `{"schemaVersion":1,"status":"ok","valid":true,"diagnosticsComplete":true,"errors":[],"warnings":[]}`. При ошибке — `valid:false` и сведения о первой ошибке.
 
-## Выделение и закладки
+<!-- method-source: Выделение и закладки -->
 
 <a id="api-createselectionbookmark"></a>
 
@@ -1621,7 +1407,7 @@ function Run() {
 
 **Ожидаемый результат:** Для шести выделенных букв в Design — JSON наподобие `{"schemaVersion":1,"view":"design","type":"text","textLength":6,"controlCount":0}`. Книга не изменяется.
 
-## Диалоги и пользовательский ввод
+<!-- method-source: Диалоги и пользовательский ввод -->
 
 <a id="msgbox"></a>
 
@@ -1877,7 +1663,7 @@ function Run() {
 
 **Ожидаемый результат:** При ОК без изменений — `{"accepted":true,"value":"Михаил"}`; при отмене — `{"accepted":false,"value":""}`. Состояние старого `GetModalResult()` не меняется.
 
-## Описание книги и жанры
+<!-- method-source: Описание книги и жанры -->
 
 <a id="genrepopup"></a>
 
@@ -2023,7 +1809,7 @@ function Run() {
 
 **Ожидаемый результат:** Открывается меню элементов Description. При выборе возвращается идентификатор элемента; при закрытии без выбора — пустое значение.
 
-## Строка состояния, прогресс и отмена
+<!-- method-source: Строка состояния, прогресс и отмена -->
 
 <a id="setstatusbartext"></a>
 
@@ -2189,7 +1975,7 @@ function Run() {
 
 **Ожидаемый результат:** **`EndProgress: true`**; окно прогресса закрыто, ресурсы освобождены.
 
-## Двоичные вложения, текстовые файлы и пути
+<!-- method-source: Двоичные вложения, текстовые файлы и пути -->
 
 <a id="getbinarysize"></a>
 
@@ -2954,7 +2740,7 @@ function Run() {
 
 **Ожидаемый результат:** Возвращается путь уникального **уже существующего пустого** файла `fbe-api-<GUID>.txt` в `%TEMP%`.
 
-## Настройки пользовательского скрипта
+<!-- method-source: Настройки пользовательского скрипта -->
 
 <a id="api-getscriptsetting"></a>
 
@@ -3083,7 +2869,7 @@ function Run() {
 
 **Ожидаемый результат:** Только после подтверждения удаляются **все** ключи текущего скрипта. При успехе выводится **`true`**.
 
-## Диагностика, журнал и локализация
+<!-- method-source: Диагностика, журнал и локализация -->
 
 <a id="api-isdiagnostictraceenabled"></a>
 
@@ -3221,7 +3007,7 @@ DISPID **145** · API 1.2.0.
 
 **Возвращаемое значение:** JSON-строка `{"schemaVersion":1,"hasError":false}` либо описание `method`, `hresult`, `code`, `message`.
 
-**Особенности, ограничения и ошибки:** Отслеживает ошибки HRESULT методов DISPID 100–185 и технический отказ `ValidateCurrentDocument`. Ожидаемые отказы API 1.6.0 записываются при возврате `false` или `null`. Старые методы DISPID 1–35 и обычные логические результаты не записываются. Успешные вызовы не стирают ошибку.
+**Особенности, ограничения и ошибки:** Отслеживает ошибки HRESULT методов DISPID 100–246 и технический отказ `ValidateCurrentDocument`. Ожидаемые отказы API 1.6.0 записываются при возврате `false` или `null`. Старые методы DISPID 1–35 и обычные логические результаты не записываются. Успешные вызовы не стирают ошибку.
 
 **Пример → результат**
 
@@ -3321,7 +3107,7 @@ function Run() {
 
 `LogMessage` принимает уровни `debug`, `info`, `warning`, `error`. Лимиты — **32 события за 1000 мс** на UI-поток и **256 событий** на контекст. При выключенной трассировке или превышении лимита возвращает `false`. Для приватности произвольный текст записи не сохраняется как есть: журнал хранит структурированные сведения, а не содержимое книги, путь скрипта или персональные данные.
 
-`GetLastScriptingError` отслеживает ошибки HRESULT **новых** методов (DISPID 100–185) в текущем контексте, но не обобщает возвраты `false` или ошибки старого интерфейса. Пример состояния:
+`GetLastScriptingError` отслеживает ошибки HRESULT **новых** методов (DISPID 100–246) в текущем контексте, но не обобщает возвраты `false` или ошибки старого интерфейса. Пример состояния:
 
 ```json
 {"schemaVersion":1,"hasError":true,"method":"WriteTextFileEx","hresult":"0x80070005","code":"access-denied","message":"Отказано в доступе"}
@@ -3347,15 +3133,15 @@ function Run() {
 
 ### Совместимость с исходным COM-контрактом
 
-Исходный `IExternalHelper` сохраняет IID, типы, порядок vtable и DISPID **1–35**; методы API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 доступны через аддитивный `IDispatch` с DISPID **100–185**. Старый typelib не объявляет новые функции, поэтому для вызовов из скриптов следует обращаться через динамический `window.external`, а не ожидать их наличия в прежнем статически типизированном интерфейсе. Вызовы с неверным числом или типами параметров отвергаются через COM-ошибки (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), вне контекста — где применимо — `E_UNEXPECTED`.
+Исходный `IExternalHelper` сохраняет IID, типы, порядок vtable и DISPID **1–35**; методы API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 доступны через аддитивный `IDispatch` с DISPID **100–246**. Старый typelib не объявляет новые функции, поэтому для вызовов из скриптов следует обращаться через динамический `window.external`, а не ожидать их наличия в прежнем статически типизированном интерфейсе. Вызовы с неверным числом или типами параметров отвергаются через COM-ошибки (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), вне контекста — где применимо — `E_UNEXPECTED`.
 
 Сверяемые реализации: [`src/contracts/fbe.idl`](../src/contracts/fbe.idl), [`src/fbe/ExternalHelper.cpp`](../src/fbe/ExternalHelper.cpp), [`src/fbe/scripts/ScriptingApi.inl`](../src/fbe/scripts/ScriptingApi.inl), [`src/fbe/scripts/ScriptingStage2.inl`](../src/fbe/scripts/ScriptingStage2.inl) и [`src/fbe/scripts/ScriptingDiagnostics.inl`](../src/fbe/scripts/ScriptingDiagnostics.inl), [`src/fbe/scripts/ScriptingBinary.inl`](../src/fbe/scripts/ScriptingBinary.inl), [`src/fbe/scripts/ScriptBinaryDocument.h`](../src/fbe/scripts/ScriptBinaryDocument.h) и [`src/fbe/scripts/ScriptBinaryEdit.h`](../src/fbe/scripts/ScriptBinaryEdit.h).
 
-## Диалоги, буфер обмена и статусный стек API 1.4.0
+<!-- method-source: Диалоги, буфер обмена и статусный стек API 1.4.0 -->
 
 Реализация: [`ScriptExtendedDialogs.h`](../src/fbe/scripts/ScriptExtendedDialogs.h), [`ScriptClipboard.h`](../src/fbe/scripts/ScriptClipboard.h), [`ScriptStatus.h`](../src/fbe/scripts/ScriptStatus.h), [`ScriptingStage3C.inl`](../src/fbe/scripts/ScriptingStage3C.inl). Существующие пути вставки HTML и сохранения книги эти методы не заменяют.
 
-Все методы этого раздела доступны начиная с **API 1.4.0** в Design, Description и Source. Они не вставляют данные в книгу и не создают операций Undo. Параметры — позиционные строки `BSTR`; неверные типы/число аргументов дают COM-ошибку. Строки должны содержать корректный UTF-16 без встроенных NUL.
+Диалоги, текстовый и HTML-буфер обмена и стек строки состояния, добавленные в **API 1.4.0** (DISPID 153–163), доступны в «Теле», «Описании» и «Коде». Эти методы не вставляют данные в книгу и не создают операции Undo. Принимаемые аргументы передаются позиционно как строки `BSTR`; неверные типы и число аргументов дают COM-ошибку. Строки должны содержать корректный UTF-16 без встроенных NUL.
 
 Диалоги принадлежат главному окну, возвращают фокус после закрытия и блокируют повторный вход через COM до закрытия. Ошибки параметров возвращаются как JSON `{"status":"error","code":"invalid-options","hresult":"0x80070057","message":"..."}` без открытия пустого окна; отказ создания диалога — `dialog-failed`, недоступный владелец — `owner-unavailable`. Отмена является обычным результатом.
 
@@ -3845,7 +3631,7 @@ function Run() {
 }
 ```
 
-## Жизненный цикл, XML и кодировка API 1.6.0
+<!-- method-source: Жизненный цикл, XML и кодировка API 1.6.0 -->
 
 В режиме save отредактированный буфер «Код» сначала проверяется и согласуется с «Телом», затем сохраняется. Ошибка до записи оставляет буфер и историю. Код file-saved-editor-state-pending означает, что физическая запись завершилась, а смена книги прервана.
 
@@ -4288,7 +4074,7 @@ function Run() {
 
 **Ожидаемый результат:** Запускает обычный .js по абсолютному пути в MSHTML текущей книги.
 
-## Файлы, скрипты и управление редактором
+<!-- method-source: Файлы, скрипты и управление редактором -->
 
 <a id="api-listfiles"></a>
 
@@ -4773,7 +4559,7 @@ function Run() {
 
 **Ожидаемый результат:** Передаёт результат текущего запуска.
 
-## Анализ книги и вложений
+<!-- method-source: Анализ книги и вложений -->
 
 <a id="api-getdocumentstatistics"></a>
 
@@ -5097,7 +4883,7 @@ function Run() {
 
 **Ожидаемый результат:** Перечисляет все назначения обложек.
 
-## Поиск, изменение структуры, конвертация и диалоги
+<!-- method-source: Поиск, изменение структуры, конвертация и диалоги -->
 
 <a id="api-findtext"></a>
 
@@ -5166,7 +4952,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** Заменяет ближайшее совпадение.
+**Ожидаемый результат:** Оценивает замену ближайшего совпадения и возвращает JSON с результатом предварительной проверки. Книга остаётся без изменений.
 
 <a id="api-replacealltext"></a>
 
@@ -5189,7 +4975,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** Заменяет все совпадения в области.
+**Ожидаемый результат:** Возвращает число совпадений, оценку возможности замены и диагностику. При `dryRun:true` книга не меняется.
 
 <a id="api-countmatches"></a>
 
@@ -5373,7 +5159,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** Перенумеровывает числовые подписи сносок или комментариев.
+**Ожидаемый результат:** Возвращает счётчики предполагаемой перенумерации сносок. При `dryRun:true` подписи и ссылки не меняются.
 
 <a id="api-getimportformats"></a>
 
@@ -5697,9 +5483,9 @@ function Run() {
 
 **Ожидаемый результат:** Показывает построчное представление изменений.
 
-## Сохранение и сериализация API 1.5.0
+<!-- method-source: Сохранение и сериализация API 1.5.0 -->
 
-Все пять методов требуют контекст выполняющегося скрипта и открытый документ.
+Методы `SaveCurrentDocument`, `SaveCurrentDocumentAs`, `SaveDocumentCopy`, `SerializeCurrentDocument` и `SaveSerializedDocumentCopy` требуют контекст выполняющегося скрипта и открытый документ.
 Пакеты `BeginDocumentUpdate`, открытые Undo-группы и повторный вход в сохранение
 запрещены. Методы не открывают диалогов: выбор имени выполняется отдельным
 `SelectSaveFile()`. Ошибка передаётся COM HRESULT и остаётся доступной через
@@ -6827,11 +6613,13 @@ function Run() {
 
 > **Current public contract: API 1.6.0, 182 members** on `window.external`, including the indexed property `inflateBlock`. Classic FBE 2.7.9 exposed 25 members. FBE Next added 10 members to the typed COM interface and 147 to the extended dispatcher.
 
-FBE Next runs scripts in **Microsoft JScript/MSHTML**. The `document` object is the DOM of the active view. Use the Source API to access the **complete FB2/FBD XML**. Check API compatibility with `GetScriptingApiVersion()` and `HasScriptingMethod()`. The editor and the scripting API have separate versions.
+Scripts call the editor API through `window.external`. An ordinary `.js` runs in Microsoft JScript inside the current book’s MSHTML. A `.batch.js` controller runs in a separate JScript context and can open, process and close books. Fetch `window.document` again after switching books. The DOM represents the active visual view. `GetXMLDocument()` returns a detached XML DOM of the complete FB2/FBD, and the Source API provides its text. Structured parameters and results travel as JSON strings.
 
 The table of contents groups all public methods by task and links directly to their entries. The examples share the same executable code across editions, including the original sample text shown by some scripts.
 
 ## Quick start
+
+Save the first example as a UTF-8 `.js` file in the user scripts folder. Open a book, select some text, and run the file from the Scripts menu.
 
 Check for a newer method before using it on multiple versions of the editor:
 
@@ -6865,234 +6653,15 @@ Check that a newer method is available and wrap calls that can raise COM errors 
 
 ## Contents: all 182 methods
 
+The offline contents and alphabetical index are generated from the [category map](../localization/scripting-api-categories.json).
+
 [FBE 2.8.6 API compatibility](#en-fbe-286-compatibility)
 
 [Batch scripts (.batch.js) and batch processing](#en-document-controller-scripts) · [Batch script examples (.batch.js)](#en-batch-script-examples)
 
 The method links use stable anchors that remain valid when headings change.
 
-### API version, script context, and environment
-
-- [`GetScriptingApiVersion`](#en-api-getscriptingapiversion)
-- [`HasScriptingMethod`](#en-api-hasscriptingmethod)
-- [`GetScriptingCapabilities`](#en-api-getscriptingcapabilities)
-- [`GetCurrentScriptPath`](#en-api-getcurrentscriptpath)
-- [`GetCurrentScriptDirectory`](#en-api-getcurrentscriptdirectory)
-- [`GetCurrentScriptName`](#en-api-getcurrentscriptname)
-- [`GetCurrentScriptId`](#en-api-getcurrentscriptid)
-- [`GetScriptsRootDirectory`](#en-api-getscriptsrootdirectory)
-- [`GetInterfaceLanguage`](#en-api-getinterfacelanguage)
-- [`GetCurrentViewMode`](#en-api-getcurrentviewmode)
-- [`IsDocumentModified`](#en-api-isdocumentmodified)
-
-### Document file and general information
-
-- [`GetDocumentFilePath`](#en-api-getdocumentfilepath)
-- [`GetDocumentFileName`](#en-api-getdocumentfilename)
-- [`GetDocumentDirectory`](#en-api-getdocumentdirectory)
-- [`GetStylePath`](#en-api-getstylepath)
-- [`GetProgramVersion`](#en-api-getprogramversion)
-- [`GetUUID`](#en-api-getuuid)
-- [`GetNBSP`](#en-api-getnbsp)
-- [`IsFastMode`](#en-api-isfastmode)
-- [`GetViewWidth`](#en-api-getviewwidth)
-- [`GetViewHeight`](#en-api-getviewheight)
-
-### DOM editing, Undo, and XML source
-
-- [`BeginUndoUnit`](#en-api-beginundounit)
-- [`EndUndoUnit`](#en-api-endundounit)
-- [`inflateBlock`](#en-api-inflateblock)
-- [`InflateParagraphs`](#en-api-inflateparagraphs)
-- [`SetStyleEx`](#en-api-setstyleex)
-- [`BeginDocumentUpdate`](#en-api-begindocumentupdate)
-- [`EndDocumentUpdate`](#en-api-enddocumentupdate)
-- [`GetSourceText`](#en-api-getsourcetext)
-- [`ValidateSourceText`](#en-api-validatesourcetext)
-- [`GetLastSourceDiagnostic`](#en-api-getlastsourcediagnostic)
-- [`ApplySourceText`](#en-api-applysourcetext)
-- [`ValidateCurrentDocument`](#en-api-validatecurrentdocument)
-
-### Saving and serialization
-
-- [`SaveCurrentDocument`](#en-api-savecurrentdocument)
-- [`SaveCurrentDocumentAs`](#en-api-savecurrentdocumentas)
-- [`SaveDocumentCopy`](#en-api-savedocumentcopy)
-- [`SerializeCurrentDocument`](#en-api-serializecurrentdocument)
-- [`SaveSerializedDocumentCopy`](#en-api-saveserializeddocumentcopy)
-
-- [`OpenDocument`](#en-api-opendocument)
-- [`CloseCurrentDocument`](#en-api-closecurrentdocument)
-- [`NewDocument`](#en-api-newdocument)
-- [`IsDocumentOpen`](#en-api-isdocumentopen)
-- [`ExitApplication`](#en-api-exitapplication)
-- [`GetXML`](#en-api-getxml)
-- [`GetXMLDocument`](#en-api-getxmldocument)
-- [`SetXML`](#en-api-setxml)
-- [`SetXMLDocument`](#en-api-setxmldocument)
-- [`ValidateXML`](#en-api-validatexml)
-- [`ValidateXMLDocument`](#en-api-validatexmldocument)
-- [`ValidateDocument`](#en-api-validatedocument)
-- [`SaveDocument`](#en-api-savedocument)
-- [`SaveDocumentAs`](#en-api-savedocumentas)
-- [`GetDocumentEncoding`](#en-api-getdocumentencoding)
-- [`SetDocumentEncoding`](#en-api-setdocumentencoding)
-- [`RunDocumentScript`](#en-api-rundocumentscript)
-- [`ListFiles`](#en-api-listfiles)
-- [`ListDirectories`](#en-api-listdirectories)
-- [`CopyFile`](#en-api-copyfile)
-- [`MoveFile`](#en-api-movefile)
-- [`GetFileInfo`](#en-api-getfileinfo)
-- [`GetFileHash`](#en-api-getfilehash)
-- [`AreSameFile`](#en-api-aresamefile)
-- [`AreSameDirectory`](#en-api-aresamedirectory)
-- [`ListScripts`](#en-api-listscripts)
-- [`GetScriptInfo`](#en-api-getscriptinfo)
-- [`SetCurrentViewMode`](#en-api-setcurrentviewmode)
-- [`GetDocumentInfo`](#en-api-getdocumentinfo)
-- [`GetDocumentLocation`](#en-api-getdocumentlocation)
-- [`CanUndo`](#en-api-canundo)
-- [`CanRedo`](#en-api-canredo)
-- [`Undo`](#en-api-undo)
-- [`Redo`](#en-api-redo)
-- [`RunDocumentScriptEx`](#en-api-rundocumentscriptex)
-- [`IsBatchMode`](#en-api-isbatchmode)
-- [`GetScriptArguments`](#en-api-getscriptarguments)
-- [`SetScriptResult`](#en-api-setscriptresult)
-- [`GetDocumentStatistics`](#en-api-getdocumentstatistics)
-- [`GetBookMetadata`](#en-api-getbookmetadata)
-- [`InspectDocumentFile`](#en-api-inspectdocumentfile)
-- [`GetDocumentOutline`](#en-api-getdocumentoutline)
-- [`GetDocumentLinks`](#en-api-getdocumentlinks)
-- [`FindBrokenLinks`](#en-api-findbrokenlinks)
-- [`FindDuplicateIds`](#en-api-findduplicateids)
-- [`FindUnreferencedBinaries`](#en-api-findunreferencedbinaries)
-- [`GetNotes`](#en-api-getnotes)
-- [`ListBinaries`](#en-api-listbinaries)
-- [`GetBinaryReferences`](#en-api-getbinaryreferences)
-- [`GetBinaryHash`](#en-api-getbinaryhash)
-- [`FindDuplicateBinaries`](#en-api-findduplicatebinaries)
-- [`GetCoverImage`](#en-api-getcoverimage)
-- [`FindText`](#en-api-findtext)
-- [`FindAllText`](#en-api-findalltext)
-- [`ReplaceText`](#en-api-replacetext)
-- [`ReplaceAllText`](#en-api-replacealltext)
-- [`CountMatches`](#en-api-countmatches)
-- [`GoToElement`](#en-api-gotoelement)
-- [`GoToSourcePosition`](#en-api-gotosourceposition)
-- [`SelectElement`](#en-api-selectelement)
-- [`SetBookMetadata`](#en-api-setbookmetadata)
-- [`RenameElementId`](#en-api-renameelementid)
-- [`GenerateUniqueElementId`](#en-api-generateuniqueelementid)
-- [`RenumberNotes`](#en-api-renumbernotes)
-- [`GetImportFormats`](#en-api-getimportformats)
-- [`GetExportFormats`](#en-api-getexportformats)
-- [`ImportDocument`](#en-api-importdocument)
-- [`ExportDocument`](#en-api-exportdocument)
-- [`ConvertFile`](#en-api-convertfile)
-- [`NormalizeDocumentStructure`](#en-api-normalizedocumentstructure)
-- [`MergeSections`](#en-api-mergesections)
-- [`RenameBinary`](#en-api-renamebinary)
-- [`SetCoverImage`](#en-api-setcoverimage)
-- [`RemoveCoverImage`](#en-api-removecoverimage)
-- [`ShowForm`](#en-api-showform)
-- [`ShowTable`](#en-api-showtable)
-- [`ShowTextReport`](#en-api-showtextreport)
-- [`ShowPreview`](#en-api-showpreview)
-
-### Selection and bookmarks
-
-- [`CreateSelectionBookmark`](#en-api-createselectionbookmark)
-- [`RestoreSelectionBookmark`](#en-api-restoreselectionbookmark)
-- [`ReleaseSelectionBookmark`](#en-api-releaseselectionbookmark)
-- [`GetSelectionText`](#en-api-getselectiontext)
-- [`GetSelectionHtml`](#en-api-getselectionhtml)
-- [`GetSelectionInfo`](#en-api-getselectioninfo)
-
-### Dialogs and user input
-
-- [`MsgBox`](#en-api-msgbox)
-- [`AskYesNo`](#en-api-askyesno)
-- [`InputBox`](#en-api-inputbox)
-- [`GetModalResult`](#en-api-getmodalresult)
-- [`SelectOpenFile`](#en-api-selectopenfile)
-- [`SelectSaveFile`](#en-api-selectsavefile)
-- [`SelectFolder`](#en-api-selectfolder)
-- [`InputBoxEx`](#en-api-inputboxex)
-- [`ShowMessage`](#en-api-showmessage)
-- [`SelectFromList`](#en-api-selectfromlist)
-- [`SelectMultipleFromList`](#en-api-selectmultiplefromlist)
-- [`ChooseColor`](#en-api-choosecolor)
-
-### Clipboard
-
-- [`GetClipboardText`](#en-api-getclipboardtext)
-- [`SetClipboardText`](#en-api-setclipboardtext)
-- [`GetClipboardHtml`](#en-api-getclipboardhtml)
-- [`SetClipboardHtml`](#en-api-setclipboardhtml)
-
-### Book metadata and genres
-
-- [`GenrePopup`](#en-api-genrepopup)
-- [`GetExtendedStyle`](#en-api-getextendedstyle)
-- [`DescShowElement`](#en-api-descshowelement)
-- [`DescShowMenu`](#en-api-descshowmenu)
-
-### Status bar, progress, and cancellation
-
-- [`SetStatusBarText`](#en-api-setstatusbartext)
-- [`PushStatusBarText`](#en-api-pushstatusbartext)
-- [`PopStatusBarText`](#en-api-popstatusbartext)
-- [`ClearStatusBarText`](#en-api-clearstatusbartext)
-- [`BeginProgress`](#en-api-beginprogress)
-- [`SetProgress`](#en-api-setprogress)
-- [`IsProgressCancelled`](#en-api-isprogresscancelled)
-- [`EndProgress`](#en-api-endprogress)
-
-### Binary attachments, text files, and paths
-
-- [`GetBinarySize`](#en-api-getbinarysize)
-- [`SaveBinary`](#en-api-savebinary)
-- [`GetImageDimsByPath`](#en-api-getimagedimsbypath)
-- [`GetImageDimsByData`](#en-api-getimagedimsbydata)
-- [`GetBinaryInfo`](#en-api-getbinaryinfo)
-- [`GenerateUniqueBinaryId`](#en-api-generateuniquebinaryid)
-- [`AddBinaryFromFile`](#en-api-addbinaryfromfile)
-- [`ReplaceBinaryFromFile`](#en-api-replacebinaryfromfile)
-- [`RemoveBinary`](#en-api-removebinary)
-- [`SaveAllBinaries`](#en-api-saveallbinaries)
-- [`ReadTextFile`](#en-api-readtextfile)
-- [`WriteTextFile`](#en-api-writetextfile)
-- [`WriteTextFileEx`](#en-api-writetextfileex)
-- [`FileExists`](#en-api-fileexists)
-- [`DirectoryExists`](#en-api-directoryexists)
-- [`CreateDirectory`](#en-api-createdirectory)
-- [`CombinePath`](#en-api-combinepath)
-- [`GetFileName`](#en-api-getfilename)
-- [`GetDirectoryName`](#en-api-getdirectoryname)
-- [`GetExtension`](#en-api-getextension)
-- [`GetTempDirectory`](#en-api-gettempdirectory)
-- [`GetTempFileName`](#en-api-gettempfilename)
-
-### Script settings
-
-- [`GetScriptSetting`](#en-api-getscriptsetting)
-- [`SetScriptSetting`](#en-api-setscriptsetting)
-- [`RemoveScriptSetting`](#en-api-removescriptsetting)
-- [`ClearScriptSettings`](#en-api-clearscriptsettings)
-
-### Diagnostics, logging, and localization
-
-- [`IsDiagnosticTraceEnabled`](#en-api-isdiagnostictraceenabled)
-- [`TraceScript`](#en-api-tracescript)
-- [`GetLocalizedString`](#en-api-getlocalizedstring)
-- [`LogMessage`](#en-api-logmessage)
-- [`GetLastScriptingError`](#en-api-getlastscriptingerror)
-- [`ClearLastScriptingError`](#en-api-clearlastscriptingerror)
-
 [General Rules](#general-rules-and-compatibility) · [Practical Scenarios](#practical-tasks-and-recipes) · [Limitations](#limitations-contracts-and-errors)
-
-### Complete examples
 
 - [A. Audit Book with Report](#en-complex-report)
 - [B. Non-breaking Spaces, Batch Undo and Progress](#en-complex-nbsp)
@@ -7116,7 +6685,7 @@ The method links use stable anchors that remain valid when headings change.
 
 ## General rules and compatibility
 
-- The public DISPIDs occupy **1–35** and **100–185**. There are no methods in the **36–99** range.
+- The public DISPIDs occupy **1–35** and **100–246**. There are no methods in the **36–99** range.
 - The extended dispatcher resolves method names case-insensitively through `IDispatch`. Pass arguments by position. Named COM arguments are unsupported.
 - COM `BSTR` values become JScript strings and `BOOL` values become `true` or `false`. Use syntax supported by Microsoft JScript. The examples use `var`, `try/finally`, and ordinary functions so they work without modern JavaScript syntax such as `let`, `const`, or arrow functions.
 - Popup menus take **screen coordinates** `x` and `y` in pixels.
@@ -7124,6 +6693,7 @@ The method links use stable anchors that remain valid when headings change.
 - Use `BeginUndoUnit`/`EndUndoUnit` or `BeginDocumentUpdate`/`EndDocumentUpdate` to group changes into **one Undo operation**. An exception can leave earlier DOM changes applied. Always close an open group in `finally`.
 - To edit the complete book XML, read it with `GetSourceText`, check the modified XML with `ValidateSourceText`, and apply it with `ApplySourceText`. Close any open `BeginDocumentUpdate` group before applying it.
 - Some methods for settings, bookmarks, batch editing, progress, and diagnostics require an active script context. A call outside that context can fail with `E_UNEXPECTED`. A nested script run gets its own context, resources, and last-error state.
+- Depending on the method, `false` and `null` can indicate an expected refusal or missing data. Catch COM exceptions with `try/catch`. Read `GetLastScriptingError()` immediately for details, and check `GetLastSourceDiagnostic()` after XML operations.
 - The text-file API resolves relative paths against the working directory of FBE. To reach a file next to the script, use `CombinePath(GetCurrentScriptDirectory(), name)`.
 
 ### API version history
@@ -7140,7 +6710,7 @@ Classic set is tested against [IDL FBE 2.7.9](https://github.com/sklart/fictionb
 | **1.3.0**, **147–152** | Attachment information, free ID, addition/replace/deletion with undo and safe export. |
 | **1.4.0**, **153–163** | Advanced dialogs, text/HTML clipboard and current script status stack. |
 | **1.5.0**, **164–168** | Saving current book, Save As, independent copies and serialization without changing the document. |
-| **1.6.0**, **169–185** | Document lifecycle, XML DOM and save encoding. |
+| **1.6.0**, **169–246** | Document lifecycle and XML DOM, encoding, file operations, script catalog, book analysis and editing, search, conversion, forms and reports. |
 
 > `GetProgramVersion()` reports the application version; `GetScriptingApiVersion()` — **API version**. Checking only the application number is insufficient.
 
@@ -7148,7 +6718,7 @@ Classic set is tested against [IDL FBE 2.7.9](https://github.com/sklart/fictionb
 
 ## Method reference
 
-## API version, script context, and environment
+<!-- method-source: API version, script context, and environment -->
 
 <a id="en-api-getscriptingapiversion"></a>
 
@@ -7464,7 +7034,7 @@ function Run() {
 
 **Expected result:** After saving the book — «No changes»; after editing without saving — «Unsaved changes exist».
 
-## Document file and general information
+<!-- method-source: Document file and general information -->
 
 <a id="en-getdocumentfilepath"></a>
 
@@ -7764,7 +7334,7 @@ function Run() {
 
 **Expected result:** Number of pixels, for example **`640 px`**; depends on the window size and panels.
 
-## DOM editing, Undo, and XML source
+<!-- method-source: DOM editing, Undo, and XML source -->
 
 <a id="en-beginundounit"></a>
 
@@ -8266,7 +7836,7 @@ function Run() {
 
 **Expected result:** For a correct FB2, for example: `{"schemaVersion":1,"status":"ok","valid":true,"diagnosticsComplete":true,"errors":[],"warnings":[]}`. On error, `valid:false` and details about the first error.
 
-## Selection and bookmarks
+<!-- method-source: Selection and bookmarks -->
 
 <a id="en-api-createselectionbookmark"></a>
 
@@ -8446,7 +8016,7 @@ function Run() {
 
 **Expected result:** For six selected letters in Design view — JSON similar to `{"schemaVersion":1,"view":"design","type":"text","textLength":6,"controlCount":0}`. The book remains unchanged.
 
-## Dialogs and user input
+<!-- method-source: Dialogs and user input -->
 
 <a id="en-msgbox"></a>
 
@@ -8702,7 +8272,7 @@ function Run() {
 
 **Expected result:** On OK without changes — `{"accepted":true,"value":"Михаил"}`; on cancel — `{"accepted":false,"value":""}`. State of old `GetModalResult()` remains unchanged.
 
-## Book metadata and genres
+<!-- method-source: Book metadata and genres -->
 
 <a id="en-genrepopup"></a>
 
@@ -8848,7 +8418,7 @@ function Run() {
 
 **Expected result:** Opens the Description element menu. If an item is selected, returns the element ID; if closed without selection, returns an empty value.
 
-## Status bar, progress, and cancellation
+<!-- method-source: Status bar, progress, and cancellation -->
 
 <a id="en-setstatusbartext"></a>
 
@@ -9014,7 +8584,7 @@ function Run() {
 
 **Expected result:** **`EndProgress: true`**; the progress window is closed, resources are released.
 
-## Binary attachments, text files, and paths
+<!-- method-source: Binary attachments, text files, and paths -->
 
 <a id="en-getbinarysize"></a>
 
@@ -9779,7 +9349,7 @@ function Run() {
 
 **Expected result:** Returns the path of a unique **already existing empty** file `fbe-api-<GUID>.txt` in `%TEMP%`.
 
-## Script settings
+<!-- method-source: Script settings -->
 
 <a id="en-api-getscriptsetting"></a>
 
@@ -9908,7 +9478,7 @@ function Run() {
 
 **Expected result:** Only after confirmation are all keys of the current script removed. On success, outputs **`true`**.
 
-## Diagnostics, logging, and localization
+<!-- method-source: Diagnostics, logging, and localization -->
 
 <a id="en-api-isdiagnostictraceenabled"></a>
 
@@ -10046,7 +9616,7 @@ Takes no parameters.
 
 **Return value:** JSON-string `{"schemaVersion":1,"hasError":false}` or description `method`, `hresult`, `code`, `message`.
 
-**Behavior, limitations and errors:** Tracks errors HRESULT methods DISPID 100–185 and technical failures `ValidateCurrentDocument`. Expected API 1.6.0 failures are recorded when returning `false` or `null`. Methods with DISPID 1–35 and ordinary Boolean results are excluded. Successful calls do not clear the error.
+**Behavior, limitations and errors:** Tracks errors HRESULT methods DISPID 100–246 and technical failures `ValidateCurrentDocument`. Expected API 1.6.0 failures are recorded when returning `false` or `null`. Methods with DISPID 1–35 and ordinary Boolean results are excluded. Successful calls do not clear the error.
 
 **Example and result**
 
@@ -10146,7 +9716,7 @@ For invalid XML, `status` is still `ok` and `valid` is `false`. The built-in val
 
 `LogMessage` accepts levels `debug`, `info`, `warning`, `error`. Limits are **32 events in 1000 ms on the UI thread** and **256 events** on the context. When tracing is disabled or the limit is exceeded, it returns `false`. For privacy, arbitrary text recordings are not saved as-is: logs store structured information rather than book contents, script paths, or personal data.
 
-`GetLastScriptingError` tracks errors HRESULT **new** methods (DISPID 100–185) in the current context, but does not generalize returns `false` or old interface errors. Example state:
+`GetLastScriptingError` tracks errors HRESULT **new** methods (DISPID 100–246) in the current context, but does not generalize returns `false` or old interface errors. Example state:
 
 ```json
 {"schemaVersion":1,"hasError":true,"method":"WriteTextFileEx","hresult":"0x80070005","code":"access-denied","message":"Отказано в доступе"}
@@ -10172,15 +9742,15 @@ Input files are read without conversion, with prohibition of changing/deleting d
 
 ### Compatibility with original COM contract
 
-Original `IExternalHelper` saves IID, types, order vtable and DISPID **1–35**; API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 methods are available through additive `IDispatch` with DISPID **100–185**. Old typelib does not declare new functions, so for calls from scripts should be addressed through dynamic `window.external`, not expecting them in previous statically typed interface. Calls with wrong number or types of parameters are rejected through COM-errors (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), out of context — where applicable — `E_UNEXPECTED`.
+Original `IExternalHelper` saves IID, types, order vtable and DISPID **1–35**; API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 methods are available through additive `IDispatch` with DISPID **100–246**. Old typelib does not declare new functions, so for calls from scripts should be addressed through dynamic `window.external`, not expecting them in previous statically typed interface. Calls with wrong number or types of parameters are rejected through COM-errors (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), out of context — where applicable — `E_UNEXPECTED`.
 
 [`src/contracts/fbe.idl`](../src/contracts/fbe.idl), [`src/fbe/ExternalHelper.cpp`](../src/fbe/ExternalHelper.cpp), [`src/fbe/scripts/ScriptingApi.inl`](../src/fbe/scripts/ScriptingApi.inl), [`src/fbe/scripts/ScriptingStage2.inl`](../src/fbe/scripts/ScriptingStage2.inl) and [`src/fbe/scripts/ScriptingDiagnostics.inl`](../src/fbe/scripts/ScriptingDiagnostics.inl), [`src/fbe/scripts/ScriptingBinary.inl`](../src/fbe/scripts/ScriptingBinary.inl), [`src/fbe/scripts/ScriptBinaryDocument.h`](../src/fbe/scripts/ScriptBinaryDocument.h) and [`src/fbe/scripts/ScriptBinaryEdit.h`](../src/fbe/scripts/ScriptBinaryEdit.h) are compatible with the original COM contract.
 
-## Dialogs, clipboard, and status stack in API 1.4.0
+<!-- method-source: Dialogs, clipboard, and status stack in API 1.4.0 -->
 
 Relevant implementation files include [`ScriptExtendedDialogs.h`](../src/fbe/scripts/ScriptExtendedDialogs.h), [`ScriptClipboard.h`](../src/fbe/scripts/ScriptClipboard.h), [`ScriptStatus.h`](../src/fbe/scripts/ScriptStatus.h), and [`ScriptingStage3C.inl`](../src/fbe/scripts/ScriptingStage3C.inl). The editor retains its existing HTML paste and book-saving workflows.
 
-All methods in this section are available starting with **API 1.4.0** in Design, Description, and Source views. They do not insert data into the book or create undo operations. Parameters are positional strings `BSTR`; incorrect types/number of arguments result in a COM error. Strings should contain valid UTF-16 without embedded NUL.
+The dialogs, text and HTML clipboard methods, and status-bar stack added in **API 1.4.0** (DISPIDs 153–163) are available in Body, Description, and Source. These methods do not insert data into the book or create undo operations. Arguments are positional `BSTR` strings. An incorrect type or argument count results in a COM error. Strings must contain valid UTF-16 without embedded NUL.
 
 Dialogs belong to the main window, return focus after closing and block re-entry through COM until closed. Parameter errors are returned as JSON `{"status":"error","code":"invalid-options","hresult":"0x80070057","message":"..."}` without opening a blank window; failure to create dialog is `dialog-failed`, unavailable owner is `owner-unavailable`. Cancel is a typical result.
 
@@ -10670,7 +10240,7 @@ function Run() {
 }
 ```
 
-## Document lifecycle, XML and encoding in API 1.6.0
+<!-- method-source: Document lifecycle, XML and encoding in API 1.6.0 -->
 
 In save mode, an edited Source buffer is validated and synchronized with Design before writing. A pre-write failure preserves the buffer and history. The file-saved-editor-state-pending code means the file was physically written and the document switch stopped.
 
@@ -11113,7 +10683,7 @@ function Run() {
 
 **Expected result:** Runs an ordinary .js by absolute path in the current book's MSHTML.
 
-## Files, scripts and editor control
+<!-- method-source: Files, scripts and editor control -->
 
 <a id="en-api-listfiles"></a>
 
@@ -11598,7 +11168,7 @@ function Run() {
 
 **Expected result:** Returns a result to the caller of the current run.
 
-## Book and attachment analysis
+<!-- method-source: Book and attachment analysis -->
 
 <a id="en-api-getdocumentstatistics"></a>
 
@@ -11922,7 +11492,7 @@ function Run() {
 
 **Expected result:** Lists all cover assignments.
 
-## Search, structural editing, conversion and dialogs
+<!-- method-source: Search, structural editing, conversion and dialogs -->
 
 <a id="en-api-findtext"></a>
 
@@ -11991,7 +11561,7 @@ function Run() {
 }
 ```
 
-**Expected result:** Replaces the nearest match.
+**Expected result:** Preflights the nearest replacement and returns the result as JSON. The book remains unchanged.
 
 <a id="en-api-replacealltext"></a>
 
@@ -12014,7 +11584,7 @@ function Run() {
 }
 ```
 
-**Expected result:** Replaces matches in the requested scope.
+**Expected result:** Returns match counts, replacement eligibility and diagnostics. With `dryRun:true`, the book remains unchanged.
 
 <a id="en-api-countmatches"></a>
 
@@ -12198,7 +11768,7 @@ function Run() {
 }
 ```
 
-**Expected result:** Renumbers numeric note or comment labels.
+**Expected result:** Returns the proposed note-renumbering counts. With `dryRun:true`, labels and references remain unchanged.
 
 <a id="en-api-getimportformats"></a>
 
@@ -12522,9 +12092,9 @@ function Run() {
 
 **Expected result:** Shows a line-based preview of changes.
 
-## Saving and serialization in API 1.5.0
+<!-- method-source: Saving and serialization in API 1.5.0 -->
 
-All five methods require a running script and an open document. They reject calls during a `BeginDocumentUpdate` batch, an open Undo group, or another save operation already in progress. To ask for a filename, call `SelectSaveFile()` separately. A failure raises a COM HRESULT and remains available through `GetLastScriptingError()`. A successful call preserves the previous error.
+`SaveCurrentDocument`, `SaveCurrentDocumentAs`, `SaveDocumentCopy`, `SerializeCurrentDocument` and `SaveSerializedDocumentCopy` require a running script and an open document. They reject calls during a `BeginDocumentUpdate` batch, an open Undo group, or another save operation already in progress. To ask for a filename, call `SelectSaveFile()` separately. A failure raises a COM HRESULT and remains available through `GetLastScriptingError()`. A successful call preserves the previous error.
 
 | Operation | Current path and save point | Undo/Redo | Modified Source |
 | --- | --- | --- | --- |
@@ -13604,6 +13174,8 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 
 Перед викликом розширення перевірте `HasScriptingMethod(name)`. Аргументи передаються за позицією. Кожний приклад із `function Run()` зберігайте в окремому файлі JS.
 
+Звичайний .js виконується в MSHTML поточної книги, а керувальний .batch.js працює в окремому контексті JScript. Методи редактора доступні через window.external.
+
 <a id="uk-ua-batch-script-examples"></a>
 
 ## Приклади керувальних скриптів (.batch.js)
@@ -13685,7 +13257,9 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 
 [Докладні контракти та приклад (російською)](#fbe-286-compatibility) · [Докладні контракти та приклад (англійською)](#en-fbe-286-compatibility)
 
-## Версія API та середовище скрипту
+## Довідник методів
+
+<a id="uk-ua-legacy-category:версія-api-та-середовище-скрипту"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Повертає версію API сценаріїв у вигляді рядка, в даний час `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Приймає ім’я публічного методу як рядок. Повертає `true`, якщо поточний редактор підтримує цей метод, або `false`.
@@ -13702,7 +13276,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 Дивіться також · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Шляхи документа та середовище
+<a id="uk-ua-legacy-category:шляхи-документа-та-середовище"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Повертає нормалізований поточний шлях документа. Незаховані документи або шлях, який не може бути нормалізований, створюють порожній ряд.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Повертає ім'я файлу поточного документа або порожні рядки перед першим збереженням.
@@ -13715,7 +13289,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetViewWidth`](#api-getviewwidth) — Повертає ширину відображення в пікселях.
 - [`GetViewHeight`](#api-getviewheight) — Повертає висоту вигляду в пікселях.
 
-## Редагування DOM, скасування дій і вихідний XML
+<a id="uk-ua-legacy-category:редагування-dom-скасування-дій-і-вихідний-xml"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Передайте документ MSHTML тіла і етикетну рядок для відкриття класичної групи Undo. Немає повернення.
 - [`EndUndoUnit`](#api-endundounit) — Передати один і той же документ для закриття групи Undo, як правило, у `finally`. Немає повернення.
@@ -13742,7 +13316,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 Дивіться також · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Збереження й серіалізація
+<a id="uk-ua-legacy-category:збереження-й-серіалізація"></a>
 
 «Зберегти» та «Зберегти як» оновлюють шлях або точку збереження лише після успіху й відхиляють незастосовані зміни в коді. Копії та серіалізація читають актуальний код без зміни документа, історії скасування, виділення чи кодування. Потрібні відкритий документ і активний скрипт. Закрийте відкриті групи скасування перед викликом.
 
@@ -13764,7 +13338,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Передайте абсолютний шлях і рядок із JSON-об’єктом. Ключі `format` і `encoding` задають формат та кодування, а логічний `overwrite` дозволяє заміну. Типові значення — `current`, `current` і `false`. Формат має відповідати розширенню. Після запису копії результат — `true`. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Виділення та закладки
+<a id="uk-ua-legacy-category:виділення-та-закладки"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Повертає непрозорий токен для поточного вибору. Токен належить до цього скрипту.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Передайте токен. Повертає `true` при відновленні, або `false`, якщо вибір більше не може бути відновлений.
@@ -13773,7 +13347,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetSelectionHtml`](#api-getselectionhtml) — Повертає HTML зображення поточного вибору, де підтримується.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Повертає JSON з `schemaVersion`, `view`, `type`, `textLength` і `controlCount`.
 
-## Діалоги й введення даних
+<a id="uk-ua-legacy-category:діалоги-й-введення-даних"></a>
 
 Файлові діалоги приймають об’єкт параметрів як рядок JSON. Підтримувані поля залежать від діалогу: `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` і до 32 фільтрів із `name` та `pattern`. Статуси: `ok`, `cancelled`, `error` (з `code`, `hresult` і `message`). Метод лише вибирає шлях.
 
@@ -13790,21 +13364,21 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Передайте ряд об'єктів варіантів JSON з елементами і їх ідентифікаторами. Повертає результат JSON з можливо порожнім массивом `selectedIds` на успіх.
 - [`ChooseColor`](#api-choosecolor) — Передайте початковий колір як нить. Повертає JSON з величиною `#RRGGBB` кольор на успіх, або статус скасування / помилки.
 
-## Буфер обміну
+<a id="uk-ua-legacy-category:буфер-обміну"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Повертає простий текст в Unicode або порожній ряд, коли немає формата простих текстів.
 - [`SetClipboardText`](#api-setclipboardtext) — Передайте текст унікоду для публікації. Повертає `true` на успіх і піднімає помилку COM на невдачу.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Повертає деаніфікований фрагмент HTML у вигляді рядка або порожньої рядка, коли немає корисних HTML.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Передайте фрагмент HTML і його просто-текстове зображення. Очистив HTML і повернув `true` після публікації обох формати кліпборд.
 
-## Метадані книги та жанри
+<a id="uk-ua-legacy-category:метадані-книги-та-жанри"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Передайте елемент MSHTML і координати екрану в пікселях. Повертає обраний ідентифікатор жанру або `null` при скасуванні.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Передайте ідентифікатор елементу як нить. Повертає, чи включений його розширений стиль.
 - [`DescShowElement`](#api-descshowelement) — Передайте ідентифікатор елементу опису і чи повинен він бути показаний. Немає повернення.
 - [`DescShowMenu`](#api-descshowmenu) — Передайте елемент кнопки меню і координати екрану в пікселях. Повертає обраний ідентифікатор елементу або порожній результат.
 
-## Рядок стану, перебіг і скасування
+<a id="uk-ua-legacy-category:рядок-стану-перебіг-і-скасування"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Перейдіть ряд, щоб встановити класичне повідомлення про стан. Немає повернення.
 - [`BeginProgress`](#api-beginprogress) — Передайте заголовок і числовий максимум, щоб відкрити вікно прогрес. Він повертає непрозорий токен.
@@ -13815,7 +13389,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`PopStatusBarText`](#api-popstatusbartext) — Передай знак для верхнього входу. Повертає `true`; недійсний або виписанний токен викликає помилку COM.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Вичиняє статт-стак поточного сценарію і повертає `true` навіть якщо він вже порожній.
 
-## Вкладення, текстові файли та шляхи
+<a id="uk-ua-legacy-category:вкладення-текстові-файли-та-шляхи"></a>
 
 Текстові файли підтримують `utf-8`, `utf-8-bom`, `utf-16le` і `windows-1251`. Ліміт файла — 8 МіБ. Відносні шляхи обчислюються від робочої теки редактора. Для теки скрипту використовуйте `GetCurrentScriptDirectory()`.
 
@@ -13842,14 +13416,14 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetTempDirectory`](#api-gettempdirectory) — Повертає тимчасовий каталог Windows з запісним сепаратором.
 - [`GetTempFileName`](#api-gettempfilename) — Вибирай перейти префікс і розширення. Повертає абсолютне ім'я нещодавно створеного унікального файлу. Сценарий несе відповідальність за його видалення.
 
-## Налаштування скрипту
+<a id="uk-ua-legacy-category:налаштування-скрипту"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Передайте штрих-ключ і дефолтову вартість підтримуваного типу. Повертає збережене значення або поставлену замовчування.
 - [`SetScriptSetting`](#api-setscriptsetting) — Передайте ключ строки і підтримується значення. Повертає `true` після атомного запису або `false` при зрішенні доступу або обмеження розмірів.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Передай мені шнуровий ключ. Повертає логічний знак, що вказує на успіх; ключ вже може бути відсутній.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Знімає налаштування, що належать до цього скрипту, і повертає логічний показник успіху.
 
-## Діагностика, журнал і локалізація
+<a id="uk-ua-legacy-category:діагностика-журнал-і-локалізація"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Він повертає логічний стан діагностичного відстеження.
 - [`TraceScript`](#api-tracescript) — Передайте діагностичний код і повідомлення. Пише до відстеження, коли це можливо. Немає повернення.
@@ -13858,7 +13432,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Повертає JSON з `schemaVersion` і `hasError`, плюс `method`, `hresult`, `code` і `message`, коли була зареєстрована помилка. Різні результати `false` не встановлюють його.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Вичищує останню помилку API поточного сценарію і повертає `true`.
 
-## API 1.6.0 · Автоматизація документів
+<a id="uk-ua-legacy-category:api-160--автоматизація-документів"></a>
 
 - [`OpenDocument`](#api-opendocument) — Синхронно відкриває книгу FB2 або FBD.
 
@@ -13988,6 +13562,8 @@ API 1.6.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es
 
 Prüfen Sie vor einem Erweiterungsaufruf `HasScriptingMethod(name)`. Die Argumente werden nach Position übergeben. Jedes Beispiel mit `function Run()` gehört in eine eigene JS-Datei.
 
+Ein gewöhnliches .js läuft im MSHTML des geöffneten Buches. Ein .batch.js läuft in einem eigenen JScript-Kontext. Beide greifen über window.external auf die Editor-API zu.
+
 <a id="de-de-batch-script-examples"></a>
 
 ## Beispiele für Stapelskripte (.batch.js)
@@ -14069,7 +13645,9 @@ Gleiche Namen erleichtern die Portierung. Prüfen Sie Argumente, Rückgabewert u
 
 [Verträge und Beispiel auf Russisch](#fbe-286-compatibility) · [Verträge und Beispiel auf Englisch](#en-fbe-286-compatibility)
 
-## API-Version und Skriptumgebung
+## Methodenreferenz
+
+<a id="de-de-legacy-category:api-version-und-skriptumgebung"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Gibt die Scripting API-Version als String zurück, derzeit `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Erwartet den Namen einer öffentlichen Methode als Zeichenfolge. Gibt `true` zurück, wenn der aktuelle Editor die Methode unterstützt, sonst `false`.
@@ -14086,7 +13664,7 @@ Gleiche Namen erleichtern die Portierung. Prüfen Sie Argumente, Rückgabewert u
 Siehe auch · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Dokumentpfade und Umgebung
+<a id="de-de-legacy-category:dokumentpfade-und-umgebung"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Gibt den normalisierten aktuellen Dokumentweg zurück. Nicht gespeicherte Dokumente oder ein Weg, der nicht normalisiert werden kann, ergeben eine leere Schlange.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Gibt den Dateinamen des aktuellen Dokuments oder eine leere Zeichenfolge vor dem ersten Speichern zurück.
@@ -14099,7 +13677,7 @@ Siehe auch · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-
 - [`GetViewWidth`](#api-getviewwidth) — Gibt die Ansichtsbreite in Pixel zurück.
 - [`GetViewHeight`](#api-getviewheight) — Gibt die Ansichtshöhe in Pixel zurück.
 
-## DOM-Bearbeitung, Rückgängig und XML-Quelltext
+<a id="de-de-legacy-category:dom-bearbeitung-rückgängig-und-xml-quelltext"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Geben Sie das Body MSHTML-Dokument und ein Zeichenkettenlabel ein, um eine klassische Undo-Gruppe zu öffnen. Es gibt keinen Renditewert.
 - [`EndUndoUnit`](#api-endundounit) — Geben Sie das gleiche Dokument an, um die Gruppe Undo zu schließen, in der Regel in `finally`. Es gibt keinen Renditewert.
@@ -14126,7 +13704,7 @@ Siehe auch · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocumen
 Siehe auch · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Speichern und Serialisierung
+<a id="de-de-legacy-category:speichern-und-serialisierung"></a>
 
 „Speichern“ und „Speichern unter“ aktualisieren Pfad oder Speicherpunkt nach Erfolg und lehnen nicht angewandte Änderungen am Quelltext ab. Kopien und Serialisierung lesen den aktuellen Quelltext, ohne Buch, Rückgängig-Verlauf, Auswahl oder Kodierung zu ändern. Alle Methoden erfordern ein geöffnetes Buch und einen aktiven Skriptkontext. Schließen Sie eine offene Rückgängig-Gruppe vor dem Aufruf.
 
@@ -14148,7 +13726,7 @@ Siehe auch · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext)
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Erwartet einen absoluten Zielpfad und eine Zeichenfolge mit einem JSON-Objekt. `format` und `encoding` legen Format und Kodierung fest. Der boolesche Parameter `overwrite` erlaubt das Ersetzen. Standardwerte sind `current`, `current` und `false`. Das Format muss zur Dateiendung passen. Nach dem Schreiben wird `true` zurückgegeben. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Auswahl und Lesezeichen
+<a id="de-de-legacy-category:auswahl-und-lesezeichen"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Gibt ein unsichtbares Token für die aktuelle Auswahl zurück. Das Token gehört zu dieser Skriptausführung.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Übergeben Sie das Token. Gibt `true` zurück, wenn es wiederhergestellt wird, oder `false`, wenn die Auswahl nicht mehr wiederhergestellt werden kann.
@@ -14157,7 +13735,7 @@ Siehe auch · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext)
 - [`GetSelectionHtml`](#api-getselectionhtml) — Gibt die HTML-Repräsentation der aktuellen Auswahl zurück, wenn unterstützt.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Gibt JSON mit `schemaVersion`, `view`, `type`, `textLength` und `controlCount` zurück.
 
-## Dialoge und Benutzereingaben
+<a id="de-de-legacy-category:dialoge-und-benutzereingaben"></a>
 
 Dateidialoge erwarten Optionen als JSON-Zeichenfolge. Je nach Dialog sind `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` und bis zu 32 Filter mit `name` und `pattern` zulässig. Statuswerte: `ok`, `cancelled`, `error` (mit `code`, `hresult` und `message`). Der Dialog wählt nur Pfade aus.
 
@@ -14174,21 +13752,21 @@ Dateidialoge erwarten Optionen als JSON-Zeichenfolge. Je nach Dialog sind `title
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Geben Sie eine JSON-Option-Objektfolge mit Elementen und deren IDs durch. Gibt ein JSON-Ergebnis mit einem möglicherweise leeren `selectedIds`-Array auf Erfolg zurück.
 - [`ChooseColor`](#api-choosecolor) — Geben Sie die Ausgangsfarbe als String. Gibt JSON mit einem Großbuchstaben `#RRGGBB`-Farbe bei Erfolg oder einem Stornierungs-/Fehlerstatus zurück.
 
-## Zwischenablage
+<a id="de-de-legacy-category:zwischenablage"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Gibt Unicode-Einfachtext oder eine leere Zeichenfolge zurück, wenn kein Einfachtextformat verfügbar ist.
 - [`SetClipboardText`](#api-setclipboardtext) — Übergeben Sie den Unicode-Text zur Veröffentlichung. Gibt `true` bei Erfolg zurück und erhebt einen COM-Fehler bei Ausfall.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Gibt ein gesunde HTML-Fragment als String oder eine leere String zurück, wenn kein verwendbares HTML verfügbar ist.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Geben Sie ein HTML-Fragment und seine Plain-Text-Repräsentation. Sanitiert die HTML und gibt `true` nach Veröffentlichung beider Clipboard-Formate zurück.
 
-## Buchmetadaten und Genres
+<a id="de-de-legacy-category:buchmetadaten-und-genres"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Übergeben Sie das MSHTML-Element und die Bildschirmkoordinaten in Pixel. Gibt die gewählte Genre-ID oder `null` bei Absagen zurück.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Geben Sie die Elemente-ID als String. Gibt zurück, ob der erweiterte Stil aktiviert ist.
 - [`DescShowElement`](#api-descshowelement) — Geben Sie die Identifizierung des Elementes Beschreibung und ob sie angezeigt werden sollte. Es gibt keinen Renditewert.
 - [`DescShowMenu`](#api-descshowmenu) — Geben Sie das Menü-Button-Element und die Bildschirmkoordinaten in Pixeln durch. Gibt die gewählte Elemente-ID oder ein leeres Ergebnis zurück.
 
-## Statusleiste, Fortschritt und Abbruch
+<a id="de-de-legacy-category:statusleiste-fortschritt-und-abbruch"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Geben Sie eine Zeichenfolge an, um die klassische Status-Bar-Nachricht festzulegen. Es gibt keinen Renditewert.
 - [`BeginProgress`](#api-beginprogress) — Übergeben Sie einen Titel und ein numerisches Maximum, um ein Fortschrittsfenster zu öffnen. Gibt ein unsichtbares Token zurück.
@@ -14199,7 +13777,7 @@ Dateidialoge erwarten Optionen als JSON-Zeichenfolge. Je nach Dialog sind `title
 - [`PopStatusBarText`](#api-popstatusbartext) — Geben Sie mir das Token für den oberen Eintrag. Gibt `true` zurück; ein ungültiger oder außerordentlicher Token führt zu einem COM-Fehler.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Es löscht den Statusstack des aktuellen Skripts und gibt `true` zurück, auch wenn es bereits leer ist.
 
-## Anhänge, Textdateien und Pfade
+<a id="de-de-legacy-category:anhänge-textdateien-und-pfade"></a>
 
 Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. Die Dateigröße ist auf 8 MiB begrenzt. Relative Pfade beziehen sich auf das Arbeitsverzeichnis des Editors. Für das Skriptverzeichnis verwenden Sie `GetCurrentScriptDirectory()`.
 
@@ -14226,14 +13804,14 @@ Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. D
 - [`GetTempDirectory`](#api-gettempdirectory) — Das temporäre Windows-Verzeichnis mit einem abschließenden Separator.
 - [`GetTempFileName`](#api-gettempfilename) — Wählen Sie ein Präfix und eine Erweiterung. Gibt den absoluten Namen einer neu erstellten einzigartigen Datei zurück. Das Skript ist dafür verantwortlich, es zu löschen.
 
-## Skripteinstellungen
+<a id="de-de-legacy-category:skripteinstellungen"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Übertragen Sie einen Zeichenfolge-Taste und einen Standardwert eines unterstützten Typs. Gibt den gespeicherten Wert oder den bereitgestellten Standardwert zurück.
 - [`SetScriptSetting`](#api-setscriptsetting) — Geben Sie einen Zeichenfolge-Taste und einen unterstützten Wert. Gibt `true` nach dem atomaren Schreiben oder `false` bei einem Zutritt- oder Größenlimitversagen zurück.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Geben Sie mir einen Schlüssel. Gibt einen Boolean-Schlüssel zurück, der den Erfolg anzeigt; der Schlüssel kann bereits fehlen.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Entfernt die Einstellungen, die zu diesem Schriftzug gehören, und gibt einen Boolean-Wert zurück, der Erfolg zeigt.
 
-## Diagnose, Protokollierung und Lokalisierung
+<a id="de-de-legacy-category:diagnose-protokollierung-und-lokalisierung"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Gibt den Booleanischen Zustand der Diagnose zurück.
 - [`TraceScript`](#api-tracescript) — Geben Sie mir einen Diagnostikcode und eine Nachricht. Schreibt auf Tracing, wenn aktiviert. Es gibt keinen Renditewert.
@@ -14242,7 +13820,7 @@ Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. D
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Gibt JSON mit `schemaVersion` und `hasError`, plus `method`, `hresult`, `code` und `message` zurück, wenn ein Fehler aufgezeichnet wurde. Die gewöhnlichen `false`-Ergebnisse geben es nicht an.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Es löscht den letzten API-Fehler des aktuellen Skripts und gibt `true` zurück.
 
-## API 1.6.0 · Dokumentautomatisierung
+<a id="de-de-legacy-category:api-160--dokumentautomatisierung"></a>
 
 - [`OpenDocument`](#api-opendocument) — Öffnet ein FB2- oder FBD-Buch synchron.
 
@@ -14372,6 +13950,8 @@ L’API 1.6.0 est accessible via `window.external` dans Microsoft JScript/MSHTML
 
 Avant un appel à une extension, vérifiez `HasScriptingMethod(name)`. Les arguments sont positionnels. Enregistrez chaque exemple contenant `function Run()` dans un fichier JS séparé.
 
+Un .js ordinaire s’exécute dans le MSHTML du livre ouvert. Un .batch.js s’exécute dans un contexte JScript distinct. Les deux appellent l’API de l’éditeur via window.external.
+
 <a id="fr-fr-batch-script-examples"></a>
 
 ## Exemples de scripts de traitement par lots (.batch.js)
@@ -14453,7 +14033,9 @@ Les noms communs facilitent le portage. Vérifiez les arguments, les résultats 
 
 [Contrats et exemple en russe](#fbe-286-compatibility) · [Contrats et exemple en anglais](#en-fbe-286-compatibility)
 
-## Version de l’API et environnement du script
+## Référence des méthodes
+
+<a id="fr-fr-legacy-category:version-de-lapi-et-environnement-du-script"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Retourne la version d'API de script en tant que chaîne, actuellement `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Attend le nom d’une méthode publique comme chaîne. Renvoie `true` si l’éditeur prend cette méthode en charge, sinon `false`.
@@ -14470,7 +14052,7 @@ Les noms communs facilitent le portage. Vérifiez les arguments, les résultats 
 Voir aussi · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Chemins du document et environnement
+<a id="fr-fr-legacy-category:chemins-du-document-et-environnement"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Retourne le parcours de document courant normalisé. Les documents non enregistrés ou un chemin qui ne peut pas être normalisé donnent une chaîne vide.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Retourne le nom du fichier du document actuel, ou une chaîne vide avant le premier enregistrement.
@@ -14483,7 +14065,7 @@ Voir aussi · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-
 - [`GetViewWidth`](#api-getviewwidth) — Retourne la largeur de vue en pixels.
 - [`GetViewHeight`](#api-getviewheight) — Retourne la hauteur de vue en pixels.
 
-## Édition du DOM, annulation et XML source
+<a id="fr-fr-legacy-category:édition-du-dom-annulation-et-xml-source"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Passez le document MSHTML du corps et une étiquette de chaîne pour ouvrir un groupe Undo classique. Il n'y a pas de valeur de retour.
 - [`EndUndoUnit`](#api-endundounit) — Passer le même document pour fermer le groupe Undo, généralement en `finally`. Il n'y a pas de valeur de retour.
@@ -14510,7 +14092,7 @@ Voir aussi · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocumen
 Voir aussi · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Enregistrement et sérialisation
+<a id="fr-fr-legacy-category:enregistrement-et-sérialisation"></a>
 
 « Enregistrer » et « Enregistrer sous » actualisent le chemin ou le point de sauvegarde après réussite et refusent les modifications non appliquées du XML source. Les copies et la sérialisation lisent le XML actuel en préservant le livre, l’historique d’annulation, la sélection et l’encodage. Un livre et un script actifs sont requis. Fermez les groupes d’annulation avant l’appel.
 
@@ -14532,7 +14114,7 @@ Voir aussi · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext)
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Attend un chemin absolu et une chaîne contenant un objet JSON. `format` et `encoding` spécifient le format et l’encodage. Le booléen `overwrite` permet le remplacement. Les valeurs par défaut sont `current`, `current` et `false`. Le format doit correspondre à l’extension. Renvoie `true` après l’écriture de la copie. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Sélection et signets
+<a id="fr-fr-legacy-category:sélection-et-signets"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Retourne un jeton opaque pour la sélection actuelle. Le jeton appartient à cette invocation de script.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Passe le jeton. Retourne `true` lorsqu'il est restauré, ou `false` si la sélection ne peut plus être restaurée.
@@ -14541,7 +14123,7 @@ Voir aussi · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext)
 - [`GetSelectionHtml`](#api-getselectionhtml) — Retourne la représentation HTML de la sélection actuelle si elle est prise en charge.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Retour JSON avec `schemaVersion`, `view`, `type`, `textLength` et `controlCount`.
 
-## Boîtes de dialogue et saisie
+<a id="fr-fr-legacy-category:boîtes-de-dialogue-et-saisie"></a>
 
 Les dialogues de fichiers attendent les options sous forme de chaîne JSON. Selon le dialogue : `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` et jusqu’à 32 filtres avec `name` et `pattern`. Statuts : `ok`, `cancelled`, `error` (avec `code`, `hresult` et `message`). Les dialogues sélectionnent seulement des chemins.
 
@@ -14558,21 +14140,21 @@ Les dialogues de fichiers attendent les options sous forme de chaîne JSON. Selo
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Passer une chaîne d'objets d'options JSON avec des éléments et leurs identifiants. Retourne un résultat JSON avec un tableau `selectedIds` éventuellement vide sur succès.
 - [`ChooseColor`](#api-choosecolor) — Passez la couleur de départ comme une chaîne. Retourne JSON avec une couleur `#RRGGBB` en majuscules sur succès, ou un statut d'annulation/erreur.
 
-## Presse-papiers
+<a id="fr-fr-legacy-category:presse-papiers"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Retourne le texte ordinaire Unicode, ou une chaîne vide quand aucun format de texte ordinaire n'est disponible.
 - [`SetClipboardText`](#api-setclipboardtext) — Passer le texte Unicode à publier. Retourne `true` sur le succès et soulève une erreur COM sur l'échec.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Retourne un fragment HTML désinfecté comme une chaîne, ou une chaîne vide quand aucun HTML utilisable est disponible.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Passez un fragment HTML et sa représentation en texte brut. Il désinfecte le HTML et renvoie `true` après avoir publié les deux formats du clipboard.
 
-## Métadonnées du livre et genres
+<a id="fr-fr-legacy-category:métadonnées-du-livre-et-genres"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Passez l'élément MSHTML et les coordonnées de l'écran en pixels. Retourne l'identifiant de genre choisi, ou `null` à l'annulation.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Passez l'identifiant de l'élément comme une chaîne. Retourne si son style étendu est activé.
 - [`DescShowElement`](#api-descshowelement) — Passer l'identifiant de l'élément Description et savoir s'il doit être affiché. Il n'y a pas de valeur de retour.
 - [`DescShowMenu`](#api-descshowmenu) — Passez l'élément bouton de menu et les coordonnées de l'écran en pixels. Retourne l'ID de l'élément choisi ou un résultat vide.
 
-## Barre d’état, progression et annulation
+<a id="fr-fr-legacy-category:barre-détat-progression-et-annulation"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Passez une chaîne pour définir le message classique de la barre d'état. Il n'y a pas de valeur de retour.
 - [`BeginProgress`](#api-beginprogress) — Passer un titre et un maximum numérique pour ouvrir une fenêtre de progression. Retourne un jeton opaque.
@@ -14583,7 +14165,7 @@ Les dialogues de fichiers attendent les options sous forme de chaîne JSON. Selo
 - [`PopStatusBarText`](#api-popstatusbartext) — Passe le jeton pour l'entrée supérieure. Retourne `true`; un jeton invalide ou hors commande provoque une erreur COM.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Efface la pile d'état du script actuel et renvoie `true` même si elle est déjà vide.
 
-## Pièces jointes, fichiers texte et chemins
+<a id="fr-fr-legacy-category:pièces-jointes-fichiers-texte-et-chemins"></a>
 
 Les fichiers texte acceptent `utf-8`, `utf-8-bom`, `utf-16le` et `windows-1251`. Taille maximale : 8 Mio. Les chemins relatifs partent du répertoire de travail de l’éditeur. Pour le répertoire du script, utilisez `GetCurrentScriptDirectory()`.
 
@@ -14610,14 +14192,14 @@ Les fichiers texte acceptent `utf-8`, `utf-8-bom`, `utf-16le` et `windows-1251`.
 - [`GetTempDirectory`](#api-gettempdirectory) — Retourne le répertoire temporaire de Windows avec un séparateur à la traîne.
 - [`GetTempFileName`](#api-gettempfilename) — En option, passez un préfixe et une extension. Retourne le nom absolu d'un fichier unique nouvellement créé. Le script est responsable de la supprimer.
 
-## Paramètres du script
+<a id="fr-fr-legacy-category:paramètres-du-script"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Passer une clé de chaîne et une valeur par défaut d'un type pris en charge. Retourne la valeur stockée ou la valeur par défaut fournie.
 - [`SetScriptSetting`](#api-setscriptsetting) — Passez une clé de chaîne et une valeur prise en charge. Retourne `true` après l'écriture atomique ou `false` sur une défaillance d'accès ou de limite de taille.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Passe-moi une clé à cordes. Retourne un Boolean indiquant le succès; la clé peut déjà être absente.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Supprime les paramètres appartenant à ce script et renvoie un Boolean indiquant le succès.
 
-## Diagnostic, journalisation et localisation
+<a id="fr-fr-legacy-category:diagnostic-journalisation-et-localisation"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Retourne l'état booléen de la traçabilité diagnostique.
 - [`TraceScript`](#api-tracescript) — Donnez-moi un code de diagnostic et un message. Écrit pour le suivi lorsque c'est possible. Il n'y a pas de valeur de retour.
@@ -14626,7 +14208,7 @@ Les fichiers texte acceptent `utf-8`, `utf-8-bom`, `utf-16le` et `windows-1251`.
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Retour JSON avec `schemaVersion` et `hasError`, plus `method`, `hresult`, `code` et `message` quand une erreur a été enregistrée. Les résultats ordinaires de `false` ne le définissent pas.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Efface la dernière erreur API du script actuel et renvoie `true`.
 
-## API 1.6.0 · Automatisation des documents
+<a id="fr-fr-legacy-category:api-160--automatisation-des-documents"></a>
 
 - [`OpenDocument`](#api-opendocument) — Ouvre un livre FB2 ou FBD de façon synchrone.
 
@@ -14756,6 +14338,8 @@ La API 1.6.0 está disponible como `window.external` en Microsoft JScript/MSHTML
 
 Antes de llamar a una extensión, comprueba `HasScriptingMethod(name)`. Los argumentos son posicionales. Guarda cada ejemplo con `function Run()` en un archivo JS independiente.
 
+Un .js ordinario se ejecuta en el MSHTML del libro abierto. Un .batch.js se ejecuta en un contexto JScript separado. Ambos llaman a la API del editor mediante window.external.
+
 <a id="es-es-batch-script-examples"></a>
 
 ## Ejemplos de scripts por lotes (.batch.js)
@@ -14837,7 +14421,9 @@ Los nombres comunes facilitan la migración. Compruebe los argumentos, el result
 
 [Contratos y ejemplo en ruso](#fbe-286-compatibility) · [Contratos y ejemplo en inglés](#en-fbe-286-compatibility)
 
-## Versión de la API y entorno del script
+## Referencia de métodos
+
+<a id="es-es-legacy-category:versión-de-la-api-y-entorno-del-script"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Retorna la versión de la API de scripting como una cadena, actualmente `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Recibe el nombre de un método público como cadena. Devuelve `true` si el editor ofrece el método, o `false` en caso contrario.
@@ -14854,7 +14440,7 @@ Los nombres comunes facilitan la migración. Compruebe los argumentos, el result
 Véase también · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Rutas del documento y entorno
+<a id="es-es-legacy-category:rutas-del-documento-y-entorno"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Retorna la trayectoria de documento corriente normalizada. Documentos no guardados o un camino que no puede ser normalizado producen una cadena vacía.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Retorna el nombre de archivo del documento actual, o una cadena vacía antes del primer almacenamiento.
@@ -14867,7 +14453,7 @@ Véase también · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](
 - [`GetViewWidth`](#api-getviewwidth) — Retorna el ancho de la vista en píxeles.
 - [`GetViewHeight`](#api-getviewheight) — Retorna la altura de la vista en píxeles.
 
-## Edición del DOM, deshacer y código XML
+<a id="es-es-legacy-category:edición-del-dom-deshacer-y-código-xml"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Pasar el documento MSHTML del cuerpo y una etiqueta de cadena para abrir un grupo Undo clásico. No hay valor de retorno.
 - [`EndUndoUnit`](#api-endundounit) — Pasar el mismo documento para cerrar el grupo Undo, generalmente en `finally`. No hay valor de retorno.
@@ -14894,7 +14480,7 @@ Véase también · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldo
 Véase también · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Guardado y serialización
+<a id="es-es-legacy-category:guardado-y-serialización"></a>
 
 «Guardar» y «Guardar como» actualizan la ruta o el punto de guardado tras completarse y rechazan cambios de código no aplicados. Las copias y la serialización leen el código actual sin cambiar el libro, el historial, la selección ni la codificación. Hace falta un documento y un script activos. Cierra los grupos de deshacer antes de llamar.
 
@@ -14916,7 +14502,7 @@ Véase también · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsource
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Recibe una ruta absoluta y una cadena con un objeto JSON. `format` y `encoding` eligen el formato y la codificación. El booleano `overwrite` permite sustituir el archivo. Los valores predeterminados son `current`, `current` y `false`. El formato debe coincidir con la extensión. Devuelve `true` al escribir la copia. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Selección y marcadores
+<a id="es-es-legacy-category:selección-y-marcadores"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Retorna un token opaco para la selección actual. El token pertenece a esta invocación de guión.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Pasa la ficha. Retorna `true` cuando se restaura, o `false` si la selección ya no se puede restaurar.
@@ -14925,7 +14511,7 @@ Véase también · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsource
 - [`GetSelectionHtml`](#api-getselectionhtml) — Retorna la representación HTML de la selección actual cuando se admite.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Retorna JSON con `schemaVersion`, `view`, `type`, `textLength` y `controlCount`.
 
-## Cuadros de diálogo y entrada de datos
+<a id="es-es-legacy-category:cuadros-de-diálogo-y-entrada-de-datos"></a>
 
 Los diálogos reciben opciones como cadena JSON. Según el diálogo: `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` y hasta 32 filtros con `name` y `pattern`. Estados: `ok`, `cancelled`, `error` (con `code`, `hresult` y `message`). Los diálogos solo seleccionan rutas.
 
@@ -14942,21 +14528,21 @@ Los diálogos reciben opciones como cadena JSON. Según el diálogo: `title`, `i
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Pasar una cadena de objetos de opciones JSON con elementos y sus ID. Retorna un resultado JSON con una matriz `selectedIds` posiblemente vacía en éxito.
 - [`ChooseColor`](#api-choosecolor) — Pasa el color de inicio como una cuerda. Retorna JSON con un color `#RRGGBB` en mayúsculas en el éxito, o un estado de cancelación/error.
 
-## Portapapeles
+<a id="es-es-legacy-category:portapapeles"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Retorna texto plano Unicode, o una cadena vacía cuando no hay formato de texto plano disponible.
 - [`SetClipboardText`](#api-setclipboardtext) — Pasar el texto de Unicode para publicar. Retorna `true` en el éxito y genera un error COM en el fracaso.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Retorna un fragmento de HTML desinfectado como una cadena, o una cadena vacía cuando no hay HTML utilizable disponible.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Pasar un fragmento de HTML y su representación de texto plano. Desinfecta el HTML y devuelve `true` después de publicar ambos formatos de clipboard.
 
-## Metadatos del libro y géneros
+<a id="es-es-legacy-category:metadatos-del-libro-y-géneros"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Pasar el elemento MSHTML y las coordenadas de pantalla en píxeles. Retorna la identificación de género elegida, o `null` en la cancelación.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Pasar la identificación del elemento como una cadena. Retorna si su estilo extendido está habilitado.
 - [`DescShowElement`](#api-descshowelement) — Pasar la identificación del elemento de descripción y si debe mostrarse. No hay valor de retorno.
 - [`DescShowMenu`](#api-descshowmenu) — Pasa el elemento del botón del menú y las coordenadas de pantalla en píxeles. Retorna la identificación del elemento elegido o un resultado vacío.
 
-## Barra de estado, progreso y cancelación
+<a id="es-es-legacy-category:barra-de-estado-progreso-y-cancelación"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Pasar una cadena para establecer el mensaje clásico de barra de estado. No hay valor de retorno.
 - [`BeginProgress`](#api-beginprogress) — Pasar un título y un máximo numérico para abrir una ventana de progreso. Retorna una ficha opaca.
@@ -14967,7 +14553,7 @@ Los diálogos reciben opciones como cadena JSON. Según el diálogo: `title`, `i
 - [`PopStatusBarText`](#api-popstatusbartext) — Pasa el token para la entrada superior. Retorna `true`; un token inválido o fuera de orden genera un error COM.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Elimina la pila de estado del script actual y devuelve `true` incluso si ya está vacía.
 
-## Adjuntos, archivos de texto y rutas
+<a id="es-es-legacy-category:adjuntos-archivos-de-texto-y-rutas"></a>
 
 Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`. El tamaño máximo es 8 MiB. Las rutas relativas parten del directorio de trabajo del editor. Usa `GetCurrentScriptDirectory()` para acceder al directorio del script.
 
@@ -14994,14 +14580,14 @@ Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`.
 - [`GetTempDirectory`](#api-gettempdirectory) — Retorna el directorio temporal de Windows con un separador trasero.
 - [`GetTempFileName`](#api-gettempfilename) — Opcionalmente pasar un prefijo y una extensión. Regresa el nombre absoluto de un archivo único recientemente creado. El guión es responsable de eliminarlo.
 
-## Configuración del script
+<a id="es-es-legacy-category:configuración-del-script"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Pasar una tecla de cadena y un valor predeterminado de un tipo soportado. Retorna el valor almacenado o el valor predeterminado suministrado.
 - [`SetScriptSetting`](#api-setscriptsetting) — Pasar una tecla de cadena y un valor soportado. Retorna `true` después de la escritura atómica o `false` en una falla de acceso o límite de tamaño.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Pasa una llave de cuerda. Retorna un booleano que indica el éxito; la clave ya puede estar ausente.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Elimina las configuraciones que pertenecen a este guión y devuelve un Boolean indicando éxito.
 
-## Diagnóstico, registro y localización
+<a id="es-es-legacy-category:diagnóstico-registro-y-localización"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Retorna el estado booleano de rastreo de diagnóstico.
 - [`TraceScript`](#api-tracescript) — Pasa un código de diagnóstico y un mensaje. Escribe para rastrear cuando esté habilitado. No hay valor de retorno.
@@ -15010,7 +14596,7 @@ Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`.
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Retorna JSON con `schemaVersion` y `hasError`, más `method`, `hresult`, `code` y `message` cuando se registró un error. Los resultados normales de `false` no lo establecen.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Elimina el último error de API del script actual y devuelve `true`.
 
-## API 1.6.0 · Automatización de documentos
+<a id="es-es-legacy-category:api-160--automatización-de-documentos"></a>
 
 - [`OpenDocument`](#api-opendocument) — Abre de forma síncrona un libro FB2 o FBD.
 
@@ -15140,6 +14726,8 @@ L’API 1.6.0 è disponibile come `window.external` in Microsoft JScript/MSHTML.
 
 Prima di chiamare un’estensione, verifica `HasScriptingMethod(name)`. Gli argomenti sono posizionali. Salva ogni esempio con `function Run()` in un file JS separato.
 
+Uno .js ordinario viene eseguito nel MSHTML del libro aperto. Uno .batch.js viene eseguito in un contesto JScript separato. Entrambi chiamano l’API dell’editor tramite window.external.
+
 <a id="it-it-batch-script-examples"></a>
 
 ## Esempi di script batch (.batch.js)
@@ -15221,7 +14809,9 @@ I nomi in comune facilitano la migrazione. Verificare argomenti, risultati e mod
 
 [Contratti ed esempio in russo](#fbe-286-compatibility) · [Contratti ed esempio in inglese](#en-fbe-286-compatibility)
 
-## Versione dell’API e ambiente dello script
+## Riferimento dei metodi
+
+<a id="it-it-legacy-category:versione-dellapi-e-ambiente-dello-script"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Ritorna la versione di scripting API come string, attualmente `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Richiede il nome di un metodo pubblico come stringa. Restituisce `true` se l’editor supporta il metodo, altrimenti `false`.
@@ -15238,7 +14828,7 @@ I nomi in comune facilitano la migrazione. Verificare argomenti, risultati e mod
 Vedere anche · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Percorsi del documento e ambiente
+<a id="it-it-legacy-category:percorsi-del-documento-e-ambiente"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Ritorna il percorso del documento corrente normalizzato. Documenti non salvati o un percorso che non può essere normalizzato producono una stringa vuota.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Ritorna il nome del file del documento corrente, o una stringa vuota prima del primo salvataggio.
@@ -15251,7 +14841,7 @@ Vedere anche · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#ap
 - [`GetViewWidth`](#api-getviewwidth) — Ritorna la larghezza di visualizzazione in pixel.
 - [`GetViewHeight`](#api-getviewheight) — Ritorna l'altezza di visualizzazione in pixel.
 
-## Modifica del DOM, annullamento e XML sorgente
+<a id="it-it-legacy-category:modifica-del-dom-annullamento-e-xml-sorgente"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Passare il documento MSHTML del corpo e un'etichetta string per aprire un classico gruppo Undo. Non c'è valore di ritorno.
 - [`EndUndoUnit`](#api-endundounit) — Passare lo stesso documento per chiudere il gruppo Undo, di solito in `finally`. Non c'è valore di ritorno.
@@ -15278,7 +14868,7 @@ Vedere anche · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocum
 Vedere anche · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Salvataggio e serializzazione
+<a id="it-it-legacy-category:salvataggio-e-serializzazione"></a>
 
 «Salva» e «Salva con nome» aggiornano percorso o punto di salvataggio dopo l’esito positivo e rifiutano modifiche al sorgente ancora da applicare. Copia e serializzazione leggono il sorgente corrente mantenendo libro, cronologia, selezione e codifica. Occorrono un documento e uno script attivi. Chiudi i gruppi di annullamento prima della chiamata.
 
@@ -15300,7 +14890,7 @@ Vedere anche · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetex
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Richiede un percorso assoluto e una stringa contenente un oggetto JSON. `format` ed `encoding` impostano formato e codifica. Il booleano `overwrite` consente di sostituire il file. I valori predefiniti sono `current`, `current` e `false`. Il formato deve corrispondere all’estensione. Restituisce `true` dopo la scrittura. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Selezione e segnalibri
+<a id="it-it-legacy-category:selezione-e-segnalibri"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Ritorna un token opaco per la selezione corrente. Il token appartiene a questa invocazione.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Passate il token. Ritorna `true` quando viene ripristinato, o `false` se la selezione non può più essere ripristinata.
@@ -15309,7 +14899,7 @@ Vedere anche · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetex
 - [`GetSelectionHtml`](#api-getselectionhtml) — Ritorna la rappresentazione HTML della selezione corrente se supportata.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Ritorna JSON con `schemaVersion`, `view`, `type`, `textLength` e `controlCount`.
 
-## Finestre di dialogo e immissione
+<a id="it-it-legacy-category:finestre-di-dialogo-e-immissione"></a>
 
 Le finestre di dialogo ricevono le opzioni come stringa JSON. A seconda del dialogo: `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` e fino a 32 filtri con `name` e `pattern`. Stati: `ok`, `cancelled`, `error` (con `code`, `hresult` e `message`). I dialoghi selezionano solo percorsi.
 
@@ -15326,21 +14916,21 @@ Le finestre di dialogo ricevono le opzioni come stringa JSON. A seconda del dial
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Passare una stringa di oggetti di opzioni JSON con gli elementi e i loro ID. Ritorna un risultato JSON con un array `selectedIds` eventualmente vuoto al successo.
 - [`ChooseColor`](#api-choosecolor) — Passare il colore di partenza come una stringa. Ritorna JSON con un colore `#RRGGBB` in maiuscolo al successo, o uno stato di annullamento/errore.
 
-## Appunti
+<a id="it-it-legacy-category:appunti"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Ritorna il testo semplice Unicode, o una stringa vuota quando non è disponibile alcun formato di testo semplice.
 - [`SetClipboardText`](#api-setclipboardtext) — Passare il testo Unicode per la pubblicazione. Ritorna `true` al successo e solleva un errore COM al fallimento.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Ritorna un frammento HTML disinfettato come una stringa, o una stringa vuota quando non è disponibile un HTML utilizzabile.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Passare un frammento HTML e la sua rappresentazione in testo semplice. Sanitizza l'HTML e restituisce `true` dopo aver pubblicato entrambi i formati del clipboard.
 
-## Metadati del libro e generi
+<a id="it-it-legacy-category:metadati-del-libro-e-generi"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Passare l'elemento MSHTML e le coordinate dello schermo in pixel. Ritorna l'ID di genere scelto, o `null` al momento della cancellazione.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Passare l'ID dell'elemento come una stringa. Ritorna se il suo stile esteso è abilitato.
 - [`DescShowElement`](#api-descshowelement) — Passare l'ID dell'elemento Descrizione e se deve essere mostrato. Non c'è valore di ritorno.
 - [`DescShowMenu`](#api-descshowmenu) — Passare l'elemento del pulsante del menu e le coordinate dello schermo in pixel. Ritorna l'ID dell'elemento scelto o un risultato vuoto.
 
-## Barra di stato, avanzamento e annullamento
+<a id="it-it-legacy-category:barra-di-stato-avanzamento-e-annullamento"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Passare una stringa per impostare il classico messaggio della barra di stato. Non c'è valore di ritorno.
 - [`BeginProgress`](#api-beginprogress) — Passare un titolo e un massimo numerico per aprire una finestra di progresso. Ritorna un token opaco.
@@ -15351,7 +14941,7 @@ Le finestre di dialogo ricevono le opzioni come stringa JSON. A seconda del dial
 - [`PopStatusBarText`](#api-popstatusbartext) — Passate il token per l'entrata superiore. Ritorna `true`; un token invalido o fuori ordine crea un errore COM.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Elimina la stack di stato dello script corrente e restituisce `true` anche se già vuota.
 
-## Allegati, file di testo e percorsi
+<a id="it-it-legacy-category:allegati-file-di-testo-e-percorsi"></a>
 
 I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il limite è 8 MiB. I percorsi relativi partono dalla cartella di lavoro dell’editor. Per la cartella dello script usa `GetCurrentScriptDirectory()`.
 
@@ -15378,14 +14968,14 @@ I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il
 - [`GetTempDirectory`](#api-gettempdirectory) — Ritorna la directory temporanea di Windows con un separatore trail.
 - [`GetTempFileName`](#api-gettempfilename) — Passare un prefisso e un'estensione. Ritorna il nome assoluto di un file unico appena creato. La scrittura è responsabile della cancellazione.
 
-## Impostazioni dello script
+<a id="it-it-legacy-category:impostazioni-dello-script"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Passare una chiave string e un valore predefinito di un tipo supportato. Ritorna il valore memorizzato o il default fornito.
 - [`SetScriptSetting`](#api-setscriptsetting) — Passare una chiave string e un valore supportato. Ritorna `true` dopo la scrittura atomica o `false` in caso di guasto di accesso o limite di dimensioni.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Passami una chiave a corda. Ritorna un Boolean che indica il successo; la chiave potrebbe già essere assente.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Rimuove le impostazioni appartenenti a questa script e restituisce un Boolean che indica il successo.
 
-## Diagnostica, registro e localizzazione
+<a id="it-it-legacy-category:diagnostica-registro-e-localizzazione"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Ritorna lo stato booleano di tracciamento diagnostico.
 - [`TraceScript`](#api-tracescript) — Passate un codice diagnostico e un messaggio. Scrive al tracciamento quando abilitato. Non c'è valore di ritorno.
@@ -15394,7 +14984,7 @@ I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Ritorna JSON con `schemaVersion` e `hasError`, più `method`, `hresult`, `code` e `message` quando viene registrato un errore. I risultati ordinari di `false` non lo definiscono.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Elimina l'ultimo errore API dello script corrente e restituisce `true`.
 
-## API 1.6.0 · Automazione dei documenti
+<a id="it-it-legacy-category:api-160--automazione-dei-documenti"></a>
 
 - [`OpenDocument`](#api-opendocument) — Apre in modo sincrono un libro FB2 o FBD.
 
@@ -15524,6 +15114,8 @@ API 1.6.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obej
 
 Przed wywołaniem rozszerzenia sprawdź `HasScriptingMethod(name)`. Argumenty są pozycyjne. Każdy przykład z `function Run()` zapisz w osobnym pliku JS.
 
+Zwykły .js działa w MSHTML otwartej książki. Skrypt .batch.js działa w osobnym kontekście JScript. Oba wywołują API edytora przez window.external.
+
 <a id="pl-pl-batch-script-examples"></a>
 
 ## Przykłady skryptów wsadowych (.batch.js)
@@ -15605,7 +15197,9 @@ Wspólne nazwy ułatwiają przenoszenie skryptów. Sprawdź argumenty, wyniki i 
 
 [Kontrakty i przykład po rosyjsku](#fbe-286-compatibility) · [Kontrakty i przykład po angielsku](#en-fbe-286-compatibility)
 
-## Wersja API i środowisko skryptu
+## Dokumentacja metod
+
+<a id="pl-pl-legacy-category:wersja-api-i-środowisko-skryptu"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Wraca wersję API skryptów jako ciąg, obecnie `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Przyjmuje nazwę publicznej metody jako ciąg znaków. Zwraca `true`, jeśli edytor udostępnia metodę, w przeciwnym razie `false`.
@@ -15622,7 +15216,7 @@ Wspólne nazwy ułatwiają przenoszenie skryptów. Sprawdź argumenty, wyniki i 
 Zobacz też · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Ścieżki dokumentu i środowisko
+<a id="pl-pl-legacy-category:ścieżki-dokumentu-i-środowisko"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Powraca znormalizowaną bieżącą ścieżkę dokumentu. Niezachowywane dokumenty lub ścieżka, której nie można znormalizować, wywołują pusty łańcuch.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Wraca nazwę pliku bieżącego dokumentu lub pusty ciąg przed pierwszym zapisem.
@@ -15635,7 +15229,7 @@ Zobacz też · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api
 - [`GetViewWidth`](#api-getviewwidth) — Wraca szerokość widoku w pikselach.
 - [`GetViewHeight`](#api-getviewheight) — Powraca wysokość widoku w pikslach.
 
-## Edycja DOM, cofanie operacji i źródłowy XML
+<a id="pl-pl-legacy-category:edycja-dom-cofanie-operacji-i-źródłowy-xml"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Prześlij dokument Body MSHTML i etykietę ciągu znaków, aby otworzyć klasyczną grupę Undo. Nie ma wartości zwrotnej.
 - [`EndUndoUnit`](#api-endundounit) — Przekaż ten sam dokument do zamknięcia grupy Undo, zazwyczaj w formie `finally`. Nie ma wartości zwrotnej.
@@ -15662,7 +15256,7 @@ Zobacz też · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocume
 Zobacz też · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Zapisywanie i serializacja
+<a id="pl-pl-legacy-category:zapisywanie-i-serializacja"></a>
 
 „Zapisz” i „Zapisz jako” aktualizują ścieżkę lub punkt zapisu po powodzeniu i odrzucają niezastosowane zmiany źródła. Kopia i serializacja odczytują aktualne źródło bez zmian książki, historii cofania, zaznaczenia ani kodowania. Skrót wymaga otwartego dokumentu i aktywnego skryptu. Przed wywołaniem zamknij grupy cofania.
 
@@ -15684,7 +15278,7 @@ Zobacz też · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Przyjmuje bezwzględną ścieżkę docelową i ciąg zawierający obiekt JSON. `format` i `encoding` określają format i kodowanie, a logiczny `overwrite` zezwala na zastąpienie pliku. Wartości domyślne to `current`, `current` i `false`. Format musi odpowiadać rozszerzeniu. Po zapisaniu kopii zwraca `true`. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Zaznaczenie i zakładki
+<a id="pl-pl-legacy-category:zaznaczenie-i-zakładki"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Zwraca nieprzezroczysty token dla bieżącego wyboru. Token należał do tego zapisu.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Przekaż znak. Zwraca `true` po przywróceniu, lub `false` jeśli wybór nie może zostać przywrócony.
@@ -15693,7 +15287,7 @@ Zobacz też · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext
 - [`GetSelectionHtml`](#api-getselectionhtml) — Powraca reprezentację HTML bieżącego wyboru, gdzie jest ona obsługiwana.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Wraca JSON z `schemaVersion`, `view`, `type`, `textLength` i `controlCount`.
 
-## Okna dialogowe i wprowadzanie danych
+<a id="pl-pl-legacy-category:okna-dialogowe-i-wprowadzanie-danych"></a>
 
 Okna plików przyjmują opcje jako ciąg JSON. Zależnie od okna można użyć `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` i maksymalnie 32 filtrów z `name` i `pattern`. Stany: `ok`, `cancelled`, `error` (z `code`, `hresult` i `message`). Okna służą wyłącznie do wyboru ścieżek.
 
@@ -15710,21 +15304,21 @@ Okna plików przyjmują opcje jako ciąg JSON. Zależnie od okna można użyć `
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Prześlij ciąg znaków obiektów opcji JSON z elementami i ich identyfikatorami. Wraca wynik JSON z możliwie pustym arrayem `selectedIds` na sukces.
 - [`ChooseColor`](#api-choosecolor) — Przekaż początkowy kolor jako ciąg. Zwraca JSON z dużym kształtem koloru `#RRGGBB` w przypadku sukcesu lub stanu anulowania / błędu.
 
-## Schowek
+<a id="pl-pl-legacy-category:schowek"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Wraca tekst prosty Unicode lub pusty ciąg, gdy nie ma dostępnego formatu tekstu prosty.
 - [`SetClipboardText`](#api-setclipboardtext) — Prześlij tekst z Unicode do publikacji. Zwraca `true` w przypadku sukcesu i powoduje błąd COM w przypadku awarii.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Wraca wyodrębniony fragment HTML jako ciąg lub pusty ciąg, gdy nie ma użytecznego HTML.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Prześlij fragment HTML i jego wprosttekstowe przedstawienie. Odszkodowuje HTML i zwraca `true` po opublikowaniu obu formatów płytek.
 
-## Metadane książki i gatunki
+<a id="pl-pl-legacy-category:metadane-książki-i-gatunki"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Prześlij element MSHTML i współrzędne ekranu w pikselach. Wraca wybrany identyfikator gatunku lub `null` w przypadku anulowania.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Przekaż identyfikację elementu jako ciąg. Powraca, czy jest włączony jego rozszerzony styl.
 - [`DescShowElement`](#api-descshowelement) — Prześlij identyfikator elementu opisujący i czy powinien być wyświetlany. Nie ma wartości zwrotnej.
 - [`DescShowMenu`](#api-descshowmenu) — Prześlij element przycisku menu i współrzędne ekranu w pikselach. Zwraca wybrany identyfikator elementu lub wynik pusty.
 
-## Pasek stanu, postęp i anulowanie
+<a id="pl-pl-legacy-category:pasek-stanu-postęp-i-anulowanie"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Prześlij łańcuch, aby ustawić klasyczną wiadomość z paskiem stanu. Nie ma wartości zwrotnej.
 - [`BeginProgress`](#api-beginprogress) — Prześlij tytuł i maksymalną liczbę, aby otworzyć okno postępu. Wraca nieprzezroczysty token.
@@ -15735,7 +15329,7 @@ Okna plików przyjmują opcje jako ciąg JSON. Zależnie od okna można użyć `
 - [`PopStatusBarText`](#api-popstatusbartext) — Przekaż token na górny wpis. Zwraca `true`; nieważny lub wyłączony token powoduje błąd COM.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Oczyszcza stack statusu bieżącego skryptu i zwraca `true`, nawet jeśli jest już pusty.
 
-## Załączniki, pliki tekstowe i ścieżki
+<a id="pl-pl-legacy-category:załączniki-pliki-tekstowe-i-ścieżki"></a>
 
 Pliki tekstowe obsługują `utf-8`, `utf-8-bom`, `utf-16le` i `windows-1251`. Limit wynosi 8 MiB. Ścieżki względne są liczone od katalogu roboczego edytora. Katalog skryptu zwraca `GetCurrentScriptDirectory()`.
 
@@ -15762,14 +15356,14 @@ Pliki tekstowe obsługują `utf-8`, `utf-8-bom`, `utf-16le` i `windows-1251`. Li
 - [`GetTempDirectory`](#api-gettempdirectory) — Wraca do katalogu tymczasowego systemu Windows z separatorem.
 - [`GetTempFileName`](#api-gettempfilename) — Wybór przejść prefiks i przedłużenie. Zwraca absolutną nazwę nowo utworzonego unikalnego pliku. Scenariusz jest odpowiedzialny za jego usunięcie.
 
-## Ustawienia skryptu
+<a id="pl-pl-legacy-category:ustawienia-skryptu"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Przekaż klucz ciągowy i domyślną wartość typu obsługiwanego. Zwraca przechowywaną wartość lub dostarczony domyślny.
 - [`SetScriptSetting`](#api-setscriptsetting) — Prześlij klawiszek i wspierane wartości. Zwraca `true` po pisaniu atomowym lub `false` w przypadku awarii dostępu lub ograniczenia wielkości.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Przekaż mi klucz. Zwraca boolean wskazujący sukces; klucz może już być nieobecny.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Usunięcie ustawień należących do tego skryptu i przywrócenie Boolean wskazujący sukces.
 
-## Diagnostyka, dziennik i lokalizacja
+<a id="pl-pl-legacy-category:diagnostyka-dziennik-i-lokalizacja"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Wraca do boolejskiego stanu wykrywania diagnostyki.
 - [`TraceScript`](#api-tracescript) — Przekaż kod diagnostyczny i wiadomość. Piszę do śledzenia, gdy jest to możliwe. Nie ma wartości zwrotnej.
@@ -15778,7 +15372,7 @@ Pliki tekstowe obsługują `utf-8`, `utf-8-bom`, `utf-16le` i `windows-1251`. Li
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Wraca JSON z `schemaVersion` i `hasError`, plus `method`, `hresult`, `code` i `message`, gdy został zarejestrowany błąd. Zwykłe wyniki `false` nie określają go.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Wyczyszcza ostatni błąd API bieżącego skryptu i zwraca `true`.
 
-## API 1.6.0 · Automatyzacja dokumentów
+<a id="pl-pl-legacy-category:api-160--automatyzacja-dokumentów"></a>
 
 - [`OpenDocument`](#api-opendocument) — Otwiera synchronicznie książkę FB2 lub FBD.
 
@@ -15908,6 +15502,8 @@ A API 1.6.0 está disponível como `window.external` no Microsoft JScript/MSHTML
 
 Antes de chamar uma extensão, verifique `HasScriptingMethod(name)`. Os argumentos são posicionais. Guarde cada exemplo com `function Run()` num ficheiro JS separado.
 
+Um .js comum é executado no MSHTML do livro aberto. Um .batch.js é executado num contexto JScript separado. Ambos chamam a API do editor através de window.external.
+
 <a id="pt-pt-batch-script-examples"></a>
 
 ## Exemplos de scripts de processamento em lote (.batch.js)
@@ -15989,7 +15585,9 @@ Os nomes comuns facilitam a migração de scripts. Verifique os argumentos, os r
 
 [Contratos e exemplo em russo](#fbe-286-compatibility) · [Contratos e exemplo em inglês](#en-fbe-286-compatibility)
 
-## Versão da API e ambiente do script
+## Referência de métodos
+
+<a id="pt-pt-legacy-category:versão-da-api-e-ambiente-do-script"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Devolve a versão da API de scripting como uma cadeia, atualmente `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Recebe o nome de um método público em texto. Devolve `true` se o editor disponibilizar o método e `false` caso contrário.
@@ -16006,7 +15604,7 @@ Os nomes comuns facilitam a migração de scripts. Verifique os argumentos, os r
 Consulte também · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Caminhos do documento e ambiente
+<a id="pt-pt-legacy-category:caminhos-do-documento-e-ambiente"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Devolve o caminho do documento atual normalizado. Documentos não guardados ou um caminho que não pode ser normalizado produzem uma cadeia vazia.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Devolve o nome do ficheiro do documento atual, ou uma cadeia vazia antes da primeira salvação.
@@ -16019,7 +15617,7 @@ Consulte também · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`]
 - [`GetViewWidth`](#api-getviewwidth) — Devolve a largura de visão em pixels.
 - [`GetViewHeight`](#api-getviewheight) — Devolve a altura de visão em pixels.
 
-## Edição do DOM, anulação e código XML
+<a id="pt-pt-legacy-category:edição-do-dom-anulação-e-código-xml"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Passe o documento MSHTML do Corpo e um rótulo de string para abrir um grupo clássico Undo. Não há valor de retorno.
 - [`EndUndoUnit`](#api-endundounit) — Passar o mesmo documento para fechar o grupo Undo, geralmente em `finally`. Não há valor de retorno.
@@ -16046,7 +15644,7 @@ Consulte também · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmld
 Consulte também · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Gravação e serialização
+<a id="pt-pt-legacy-category:gravação-e-serialização"></a>
 
 «Guardar» e «Guardar como» atualizam o caminho ou o ponto de gravação depois de concluídos e rejeitam alterações de código ainda não aplicadas. As cópias e a serialização leem o código atual sem alterar livro, histórico, seleção ou codificação. É necessário um documento aberto e um script ativo. Feche os grupos de anulação antes da chamada.
 
@@ -16068,7 +15666,7 @@ Consulte também · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourc
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Recebe um caminho absoluto e texto com um objeto JSON. `format` e `encoding` definem o formato e a codificação, e `overwrite` permite substituir o destino. Os valores predefinidos são `current`, `current` e `false`. O formato tem de corresponder à extensão. Devolve `true` após gravar a cópia. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Seleção e marcadores
+<a id="pt-pt-legacy-category:seleção-e-marcadores"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Devolve um token opaco para a seleção atual. O token pertence a esta invocação de script.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Passa-me o token. Devolve `true` quando restaurado, ou `false` se a seleção não puder mais ser restaurada.
@@ -16077,7 +15675,7 @@ Consulte também · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourc
 - [`GetSelectionHtml`](#api-getselectionhtml) — Devolve a representação HTML da seleção atual quando suportada.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Devolve JSON com `schemaVersion`, `view`, `type`, `textLength` e `controlCount`.
 
-## Caixas de diálogo e introdução de dados
+<a id="pt-pt-legacy-category:caixas-de-diálogo-e-introdução-de-dados"></a>
 
 As caixas de diálogo recebem opções como texto JSON. Consoante a caixa: `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` e até 32 filtros com `name` e `pattern`. Estados: `ok`, `cancelled`, `error` (com `code`, `hresult` e `message`). As caixas só selecionam caminhos.
 
@@ -16094,21 +15692,21 @@ As caixas de diálogo recebem opções como texto JSON. Consoante a caixa: `titl
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Passe uma cadeia de objetos de opções JSON com itens e seus IDs. Devolve um resultado JSON com uma matriz `selectedIds` possivelmente vazia em sucesso.
 - [`ChooseColor`](#api-choosecolor) — Passa a cor de partida como texto. Devolve JSON com uma cor em maiúscula `#RRGGBB` no sucesso, ou um status de cancelamento / erro.
 
-## Área de transferência
+<a id="pt-pt-legacy-category:área-de-transferência"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Devolve texto simples Unicode, ou uma cadeia vazia quando nenhum formato de texto simples está disponível.
 - [`SetClipboardText`](#api-setclipboardtext) — Passe o texto de Unicode para publicar. Devolve `true` em sucesso e aumenta um erro COM em falha.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Devolve um fragmento de HTML desinfectado como uma cadeia, ou uma cadeia vazia quando nenhum HTML utilizável está disponível.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Passe um fragmento de HTML e sua representação em texto simples. Desinfecta o HTML e devolve o `true` depois de publicar os dois formatos do clipboard.
 
-## Metadados do livro e géneros
+<a id="pt-pt-legacy-category:metadados-do-livro-e-géneros"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Passe o elemento MSHTML e as coordenadas da ecrã em pixels. Devolve o ID de gênero escolhido, ou `null` no cancelamento.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Passe a identificação do elemento como uma cadeia. Devolve se o seu estilo estendido está habilitado.
 - [`DescShowElement`](#api-descshowelement) — Passe a identificação do elemento de descrição e se deve ser exibida. Não há valor de retorno.
 - [`DescShowMenu`](#api-descshowmenu) — Passe o elemento do botão do menu e as coordenadas da ecrã em pixels. Devolve o elemento escolhido ID ou um resultado vazio.
 
-## Barra de estado, progresso e cancelamento
+<a id="pt-pt-legacy-category:barra-de-estado-progresso-e-cancelamento"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Passe uma cadeia para definir a mensagem clássica da barra de status. Não há valor de retorno.
 - [`BeginProgress`](#api-beginprogress) — Passe um título e o máximo numérico para abrir uma janela de progressos. Devolve um token opaco.
@@ -16119,7 +15717,7 @@ As caixas de diálogo recebem opções como texto JSON. Consoante a caixa: `titl
 - [`PopStatusBarText`](#api-popstatusbartext) — Passa o token para a entrada superior. Devolve `true`; um token inválido ou fora de ordem gera um erro COM.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Limpa a pilha de status do script atual e devolve `true` mesmo que já esteja vazia.
 
-## Anexos, ficheiros de texto e caminhos
+<a id="pt-pt-legacy-category:anexos-ficheiros-de-texto-e-caminhos"></a>
 
 Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. O limite é 8 MiB. Os caminhos relativos partem da pasta de trabalho do editor. Para a pasta do script, utilize `GetCurrentScriptDirectory()`.
 
@@ -16146,14 +15744,14 @@ Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`
 - [`GetTempDirectory`](#api-gettempdirectory) — Devolve o diretório temporário do Windows com um separador traseiro.
 - [`GetTempFileName`](#api-gettempfilename) — Opcionalmente, passe um prefixo e uma extensão. Devolve o nome absoluto de um ficheiro único recém-criado. O script é responsável por excluí-lo.
 
-## Definições do script
+<a id="pt-pt-legacy-category:definições-do-script"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Passe uma chave de cadeia e um valor padrão de um tipo suportado. Devolve o valor armazenado ou o padrão fornecido.
 - [`SetScriptSetting`](#api-setscriptsetting) — Passe uma chave de cadeia e um valor suportado. Devolve `true` após a escrita atômica ou `false` em uma falha de acesso ou limite de tamanho.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Passa-me uma chave de corda. Devolve um Boolean indicando sucesso; a chave pode já estar ausente.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Remove as configurações pertencentes a este script e devolve um Boolean indicando sucesso.
 
-## Diagnóstico, registo e localização
+<a id="pt-pt-legacy-category:diagnóstico-registo-e-localização"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Devolve o estado booleano de rastreamento diagnóstico.
 - [`TraceScript`](#api-tracescript) — Passa um código de diagnóstico e mensagem. Escreve para rastreamento quando habilitado. Não há valor de retorno.
@@ -16162,7 +15760,7 @@ Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Devolve JSON com `schemaVersion` e `hasError`, mais `method`, `hresult`, `code` e `message` quando um erro foi registrado. Os resultados normais do `false` não o definem.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Limpa o último erro de API do script atual e devolve `true`.
 
-## API 1.6.0 · Automatização de documentos
+<a id="pt-pt-legacy-category:api-160--automatização-de-documentos"></a>
 
 - [`OpenDocument`](#api-opendocument) — Abre um livro FB2 ou FBD de forma síncrona.
 
@@ -16292,6 +15890,8 @@ API 1.6.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er z
 
 Controleer vóór een uitbreidingsaanroep `HasScriptingMethod(name)`. Argumenten worden op volgorde doorgegeven. Sla elk voorbeeld met `function Run()` op in een apart JS-bestand.
 
+Een gewoon .js draait in MSHTML van het geopende boek. Een .batch.js draait in een aparte JScript-context. Beide gebruiken window.external voor de editor-API.
+
 <a id="nl-nl-batch-script-examples"></a>
 
 ## Voorbeelden van batchscripts (.batch.js)
@@ -16373,7 +15973,9 @@ Dezelfde namen vereenvoudigen het overzetten van scripts. Controleer argumenten,
 
 [Contracten en voorbeeld in het Russisch](#fbe-286-compatibility) · [Contracten en voorbeeld in het Engels](#en-fbe-286-compatibility)
 
-## API-versie en scriptomgeving
+## Methodereferentie
+
+<a id="nl-nl-legacy-category:api-versie-en-scriptomgeving"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Terugbrengt de scripting API-versie als een string, momenteel `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Verwacht de naam van een openbare methode als tekenreeks. Geeft `true` terug als de editor de methode ondersteunt, anders `false`.
@@ -16390,7 +15992,7 @@ Dezelfde namen vereenvoudigen het overzetten van scripts. Controleer argumenten,
 Zie ook · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Documentpaden en omgeving
+<a id="nl-nl-legacy-category:documentpaden-en-omgeving"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Brengt het normale huidige documentpad terug. Niet opgeslagen documenten of een pad dat niet kan worden genormeerd, geven een lege string.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Het geeft de bestandsnaam van het huidige document of een lege string voor de eerste opslag terug.
@@ -16403,7 +16005,7 @@ Zie ook · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-get
 - [`GetViewWidth`](#api-getviewwidth) — Brengt de beeldbreedte in pixels terug.
 - [`GetViewHeight`](#api-getviewheight) — Het geeft de beeldhoogte in pixels terug.
 
-## DOM bewerken, ongedaan maken en XML-bron
+<a id="nl-nl-legacy-category:dom-bewerken-ongedaan-maken-en-xml-bron"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Geef het Body MSHTML-document en een stringlabel door om een klassieke Undo-groep te openen. Er is geen retourwaarde.
 - [`EndUndoUnit`](#api-endundounit) — Geef hetzelfde document door om de groep Undo te sluiten, meestal in `finally`. Er is geen retourwaarde.
@@ -16430,7 +16032,7 @@ Zie ook · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument),
 Zie ook · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Opslaan en serialiseren
+<a id="nl-nl-legacy-category:opslaan-en-serialiseren"></a>
 
 ‘Opslaan’ en ‘Opslaan als’ werken pad of opslagpunt bij na succes en weigeren niet-toegepaste bronwijzigingen. Kopiëren en serialiseren lezen de huidige bron en behouden boek, geschiedenis, selectie en codering. Een geopend document en een actief script zijn vereist. Sluit groepen voor ongedaan maken vóór de aanroep.
 
@@ -16452,7 +16054,7 @@ Zie ook · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Verwacht een absoluut doelpad en een tekenreeks met een JSON-object. `format` en `encoding` stellen formaat en codering in. De booleaanse `overwrite` staat vervangen toe. De standaardwaarden zijn `current`, `current` en `false`. Formaat en extensie moeten overeenkomen. Geeft `true` terug zodra de kopie is geschreven. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Selectie en bladwijzers
+<a id="nl-nl-legacy-category:selectie-en-bladwijzers"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Brengt een onduidelijke token terug voor de huidige selectie. Het token behoort tot deze script invocatie.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Geef me het teken. Terug brengt `true` wanneer het wordt hersteld, of `false` als de selectie niet langer kan worden hersteld.
@@ -16461,7 +16063,7 @@ Zie ook · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext), [
 - [`GetSelectionHtml`](#api-getselectionhtml) — Het geeft de HTML-representatie van de huidige selectie terug indien ondersteund.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Returneert JSON met `schemaVersion`, `view`, `type`, `textLength` en `controlCount`.
 
-## Dialoogvensters en gebruikersinvoer
+<a id="nl-nl-legacy-category:dialoogvensters-en-gebruikersinvoer"></a>
 
 Bestandsvensters verwachten opties als JSON-tekenreeks. Afhankelijk van het venster: `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` en maximaal 32 filters met `name` en `pattern`. Statuswaarden: `ok`, `cancelled`, `error` (met `code`, `hresult` en `message`). De vensters selecteren alleen paden.
 
@@ -16478,21 +16080,21 @@ Bestandsvensters verwachten opties als JSON-tekenreeks. Afhankelijk van het vens
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Geef een JSON-opties objectreeks door met items en hun ID's. Returneert een JSON-resultaat met een mogelijk lege `selectedIds`-array op succes.
 - [`ChooseColor`](#api-choosecolor) — Geef de startkleur als een touw. Returneert JSON met een grootletter `#RRGGBB`-kleur op succes, of een annulering/foutstatus.
 
-## Klembord
+<a id="nl-nl-legacy-category:klembord"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Herstelt Unicode plain text, of een lege string wanneer er geen plain textformaat beschikbaar is.
 - [`SetClipboardText`](#api-setclipboardtext) — Geef de Unicode-tekst om te publiceren. Het geeft `true` terug op succes en geeft een COM-fout op mislukking.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Herstelt een gesanaliseerd HTML-fragment als een string, of een lege string wanneer geen bruikbare HTML beschikbaar is.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Geef een HTML-fragment en de plain-text weergave door. Sanitiseert de HTML en geeft `true` terug na het publiceren van beide clipboard-formaten.
 
-## Boekmetadata en genres
+<a id="nl-nl-legacy-category:boekmetadata-en-genres"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Geef het MSHTML-element en de schermcoördinaten in pixels door. Terugkeer de gekozen genre-ID, of `null` bij annulering.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Geef de element-ID als een string door. Herstelt of de uitgebreide stijl is ingeschakeld.
 - [`DescShowElement`](#api-descshowelement) — Geef de identificatie van het beschrijvingselement en of deze moet worden weergegeven. Er is geen retourwaarde.
 - [`DescShowMenu`](#api-descshowmenu) — Geef het menu-knop-element en de schermcoördinaten in pixels. De gekozen element-ID of een leeg resultaat.
 
-## Statusbalk, voortgang en annulering
+<a id="nl-nl-legacy-category:statusbalk-voortgang-en-annulering"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Pas een string door om het klassieke statusbalk bericht in te stellen. Er is geen retourwaarde.
 - [`BeginProgress`](#api-beginprogress) — Geef een titel en een numerieke maximum door om een progressvenster te openen. Het geeft een ondoorzichtige token terug.
@@ -16503,7 +16105,7 @@ Bestandsvensters verwachten opties als JSON-tekenreeks. Afhankelijk van het vens
 - [`PopStatusBarText`](#api-popstatusbartext) — Geef me de token voor de bovenste ingang. Terugbrengt `true`; een ongeldige of out-of-order token geeft een COM-fout.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Verwijdert de statusstack van het huidige script en geeft `true` terug, zelfs als het al leeg is.
 
-## Bijlagen, tekstbestanden en paden
+<a id="nl-nl-legacy-category:bijlagen-tekstbestanden-en-paden"></a>
 
 Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. De limiet is 8 MiB. Relatieve paden starten in de werkmap van de editor. Gebruik `GetCurrentScriptDirectory()` voor de scriptmap.
 
@@ -16530,14 +16132,14 @@ Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. 
 - [`GetTempDirectory`](#api-gettempdirectory) — Terugbrengt de Windows tijdelijke directory met een achterstapseparator.
 - [`GetTempFileName`](#api-gettempfilename) — Als optie geef je een voorvoegsel en een verlengstuk. Terugbrengt de absolute naam van een nieuw gecreëerd uniek bestand. Het script is verantwoordelijk voor het verwijderen.
 
-## Scriptinstellingen
+<a id="nl-nl-legacy-category:scriptinstellingen"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Geef een string-sleutel en een standaardwaarde van een ondersteund type. De opgeslagen waarde of de verstrekte standaard wordt teruggestuurd.
 - [`SetScriptSetting`](#api-setscriptsetting) — Geef een string-sleutel en een ondersteunde waarde door. Terugkeer `true` na de atoomschrijving of `false` bij een toegangs- of groottebeperking.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Geef me een string-sleutel. Brengt een Boolean terug die succes aangeeft; de sleutel kan al afwezig zijn.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Verwijdert de instellingen die tot dit script behoren en geeft een Boolean-indicator terug.
 
-## Diagnostiek, logboek en lokalisatie
+<a id="nl-nl-legacy-category:diagnostiek-logboek-en-lokalisatie"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Brengt de Booleanse staat van diagnostische opsporing terug.
 - [`TraceScript`](#api-tracescript) — Geef me een diagnostische code en bericht. Schrijft op opsporing wanneer ingeschakeld. Er is geen retourwaarde.
@@ -16546,7 +16148,7 @@ Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. 
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Returneert JSON met `schemaVersion` en `hasError`, plus `method`, `hresult`, `code` en `message` wanneer een fout is opgenomen. Gewone `false`-resultaten stellen het niet vast.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Verwijdert de laatste API-fout van het huidige script en geeft `true` terug.
 
-## API 1.6.0 · Documentautomatisering
+<a id="nl-nl-legacy-category:api-160--documentautomatisering"></a>
 
 - [`OpenDocument`](#api-opendocument) — Opent synchroon een FB2- of FBD-boek.
 
@@ -16676,6 +16278,8 @@ API 1.6.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabíz
 
 Před voláním rozšíření ověřte `HasScriptingMethod(name)`. Argumenty jsou poziční. Každý příklad s `function Run()` uložte do samostatného souboru JS.
 
+Běžný .js běží v MSHTML otevřené knihy. Dávkový .batch.js běží v samostatném kontextu JScript. Oba volají API editoru přes window.external.
+
 <a id="cs-cz-batch-script-examples"></a>
 
 ## Příklady dávkových skriptů (.batch.js)
@@ -16757,7 +16361,9 @@ Shodné názvy usnadňují přenos skriptů. Ověřte argumenty, výsledky a re�
 
 [Kontrakty a příklad v ruštině](#fbe-286-compatibility) · [Kontrakty a příklad v angličtině](#en-fbe-286-compatibility)
 
-## Verze API a prostředí skriptu
+## Přehled metod
+
+<a id="cs-cz-legacy-category:verze-api-a-prostředí-skriptu"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Vrátí verzi API skriptování jako řetězec, v současné době `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Přijímá název veřejné metody jako řetězec. Vrací `true`, pokud editor metodu podporuje, jinak `false`.
@@ -16774,7 +16380,7 @@ Shodné názvy usnadňují přenos skriptů. Ověřte argumenty, výsledky a re�
 Viz také · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Cesty dokumentu a prostředí
+<a id="cs-cz-legacy-category:cesty-dokumentu-a-prostředí"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Vrací normalizovanou současnou cestu dokumentu. Neschované dokumenty nebo cesta, kterou nelze normalizovat, vytvářejí prázdný řetězec.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Vrátí název souboru aktuálního dokumentu nebo prázdný řetězec před prvním ukládáním.
@@ -16787,7 +16393,7 @@ Viz také · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-g
 - [`GetViewWidth`](#api-getviewwidth) — Vrátí šířku zobrazení v pikselech.
 - [`GetViewHeight`](#api-getviewheight) — Vrátí výšku zobrazení v pikselech.
 
-## Úpravy DOM, vrácení změn a zdrojové XML
+<a id="cs-cz-legacy-category:úpravy-dom-vrácení-změn-a-zdrojové-xml"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Přepněte dokument MSHTML Body a štítek řetězce, abyste otevřeli klasickou skupinu Undo. Neexistuje žádná vrácená hodnota.
 - [`EndUndoUnit`](#api-endundounit) — Přejít stejný dokument pro uzavření skupiny Undo, obvykle v `finally`. Neexistuje žádná vrácená hodnota.
@@ -16814,7 +16420,7 @@ Viz také · [`SetXML()`](#api-setxml), [`SetXMLDocument()`](#api-setxmldocument
 Viz také · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Ukládání a serializace
+<a id="cs-cz-legacy-category:ukládání-a-serializace"></a>
 
 „Uložit“ a „Uložit jako“ po úspěchu aktualizují cestu nebo bod uložení a odmítnou nepoužité změny zdrojového kódu. Kopie a serializace čtou aktuální zdroj bez změny knihy, historie, výběru a kódování. Je nutný otevřený dokument a aktivní skript. Před voláním uzavřete otevřené skupiny pro vrácení změn.
 
@@ -16836,7 +16442,7 @@ Viz také · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext),
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Přijímá absolutní cílovou cestu a řetězec s objektem JSON. `format` a `encoding` určují formát a kódování. Logický parametr `overwrite` povoluje nahrazení souboru. Výchozí hodnoty jsou `current`, `current` a `false`. Formát musí odpovídat příponě. Po zápisu vrací `true`. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Výběr a záložky
+<a id="cs-cz-legacy-category:výběr-a-záložky"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Vrátí neprůhledný token pro aktuální výběr. Token patří k této výzvě.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Dejte mi to znamení. Vrací `true` při obnovení, nebo `false`, pokud výběr již nelze obnovit.
@@ -16845,7 +16451,7 @@ Viz také · [`GetXML()`](#api-getxml), [`GetSourceText()`](#api-getsourcetext),
 - [`GetSelectionHtml`](#api-getselectionhtml) — Vrátí HTML zobrazení současného výběru, kde je podpořeno.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Vrátí JSON s `schemaVersion`, `view`, `type`, `textLength` a `controlCount`.
 
-## Dialogová okna a vstup uživatele
+<a id="cs-cz-legacy-category:dialogová-okna-a-vstup-uživatele"></a>
 
 Souborové dialogy přijímají volby jako řetězec JSON. Podle dialogu: `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` a až 32 filtrů s `name` a `pattern`. Stavy: `ok`, `cancelled`, `error` (s `code`, `hresult` a `message`). Dialogy pouze vybírají cesty.
 
@@ -16862,21 +16468,21 @@ Souborové dialogy přijímají volby jako řetězec JSON. Podle dialogu: `title
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Přepínat objektový řetězec opcí JSON s položkami a jejich ID. Vrátí výsledek JSON s případně prázdnou řádkou `selectedIds` na úspěch.
 - [`ChooseColor`](#api-choosecolor) — Předávejte počáteční barvu jako řetězec. Vrátí JSON s velkým písmenem `#RRGGBB` barvu na úspěch, nebo status zrušení / chyby.
 
-## Schránka
+<a id="cs-cz-legacy-category:schránka"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Vrátí Unicode prostý text nebo prázdný řetězec, pokud není k dispozici žádný formát prostého textu.
 - [`SetClipboardText`](#api-setclipboardtext) — Přidejte text Unicode k zveřejnění. Vrátí `true` na úspěch a vyvolává chybu COM na selhání.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Vrátí zneškodněný HTML fragment jako řetězec, nebo prázdný řetězec, když není k dispozici žádný použitelný HTML.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Přejít HTML fragment a jeho prostotné textové zobrazení. Odstraňuje HTML a vrací `true` po zveřejnění obou formátů desky.
 
-## Metadata knihy a žánry
+<a id="cs-cz-legacy-category:metadata-knihy-a-žánry"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Předávejte MSHTML a souřadnice obrazovky v pikselech. Vrátí vybraný žánr ID, nebo `null` při zrušení.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Předávejte identifikaci prvku jako řetězec. Vrací, zda je jeho rozšířený styl povolen.
 - [`DescShowElement`](#api-descshowelement) — Uveďte identifikační číslo prvku Opis a zda by mělo být zobrazeno. Neexistuje žádná vrácená hodnota.
 - [`DescShowMenu`](#api-descshowmenu) — Přepněte element tlačítka menu a souřadnice obrazovky v pikselech. Vrátí vybranou identifikaci prvku nebo prázdný výsledek.
 
-## Stavový řádek, průběh a zrušení
+<a id="cs-cz-legacy-category:stavový-řádek-průběh-a-zrušení"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Přepněte řetězec na nastavení klasické zprávy o stavu. Neexistuje žádná vrácená hodnota.
 - [`BeginProgress`](#api-beginprogress) — Přepněte název a číselný maximum, aby se otevřelo okno postupu. Vrátí neprůhledný token.
@@ -16887,7 +16493,7 @@ Souborové dialogy přijímají volby jako řetězec JSON. Podle dialogu: `title
 - [`PopStatusBarText`](#api-popstatusbartext) — Dejte mi token na horní vstup. Vrátí `true`; neplatný nebo mimo řádový token vyvolává chybu COM.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Vymazuje stack stavu aktuálního scénáře a vrací `true`, i když už je prázdný.
 
-## Přílohy, textové soubory a cesty
+<a id="cs-cz-legacy-category:přílohy-textové-soubory-a-cesty"></a>
 
 Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. Limit je 8 MiB. Relativní cesty vycházejí z pracovního adresáře editoru. Pro adresář skriptu použijte `GetCurrentScriptDirectory()`.
 
@@ -16914,14 +16520,14 @@ Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. L
 - [`GetTempDirectory`](#api-gettempdirectory) — Vrátí dočasný adresář Windows s odděleným oddělením.
 - [`GetTempFileName`](#api-gettempfilename) — Vybírajte předpisu a prodloužení. Vrátí absolutní název nově vytvořeného jedinečného souboru. Psaní je zodpovědné za jeho odstranění.
 
-## Nastavení skriptu
+<a id="cs-cz-legacy-category:nastavení-skriptu"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Přepínat kláves řetězu a výchozí hodnotu podporovaného typu. Vrátí uloženou hodnotu nebo poskytnutou výchozí hodnotu.
 - [`SetScriptSetting`](#api-setscriptsetting) — Přepínám stringový klíč a podporovanou hodnotu. Vrátí `true` po atomovém napisu nebo `false` při selhání přístupu nebo omezení velikosti.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Dejte mi klíč. Vrátí booleanské označení úspěchu; klíč může být již chybějící.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Odstraňuje nastavení, které patří k tomuto písmu a vrací booleanské označení úspěchu.
 
-## Diagnostika, protokolování a lokalizace
+<a id="cs-cz-legacy-category:diagnostika-protokolování-a-lokalizace"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Vráti Booleův stav diagnostického sledování.
 - [`TraceScript`](#api-tracescript) — Dejte mi diagnostický kód a zprávu. Píše na sledování, když je to umožněno. Neexistuje žádná vrácená hodnota.
@@ -16930,7 +16536,7 @@ Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. L
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Vrátí JSON s `schemaVersion` a `hasError`, plus `method`, `hresult`, `code` a `message`, když byla zaznamenána chyba. Obvyklé výsledky `false` ji nezakládají.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Zbavte se poslední chyby API aktuálního scénáře a vrátíte `true`.
 
-## API 1.6.0 · Automatizace dokumentů
+<a id="cs-cz-legacy-category:api-160--automatizace-dokumentů"></a>
 
 - [`OpenDocument`](#api-opendocument) — Synchronně otevře knihu FB2 nebo FBD.
 
@@ -17060,6 +16666,8 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 
 Преди извикване на разширение проверете `HasScriptingMethod(name)`. Аргументите се предават по позиция. Запишете всеки пример с `function Run()` в отделен JS файл.
 
+Обикновеният .js работи в MSHTML на отворената книга, а .batch.js се изпълнява в отделен контекст на JScript. И двата използват API на редактора чрез window.external.
+
 <a id="bg-bg-batch-script-examples"></a>
 
 ## Примери за скриптове за пакетна обработка (.batch.js)
@@ -17141,7 +16749,9 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 
 [Договори и пример на руски](#fbe-286-compatibility) · [Договори и пример на английски](#en-fbe-286-compatibility)
 
-## Версия на API и среда на скрипта
+## Справочник на методите
+
+<a id="bg-bg-legacy-category:версия-на-api-и-среда-на-скрипта"></a>
 
 - [`GetScriptingApiVersion`](#api-getscriptingapiversion) — Връща версията на API за скриптиране като низ, понастоящем `"1.6.0"`.
 - [`HasScriptingMethod`](#api-hasscriptingmethod) — Приема име на публичен метод като низ. Връща `true`, когато редакторът поддържа този метод, или `false`.
@@ -17158,7 +16768,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 Вижте също · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
 
 
-## Пътища на документа и среда
+<a id="bg-bg-legacy-category:пътища-на-документа-и-среда"></a>
 
 - [`GetDocumentFilePath`](#api-getdocumentfilepath) — Връща нормализирания текущ път на документа. Неспасени документи или път, който не може да бъде нормализиран, дават празна верига.
 - [`GetDocumentFileName`](#api-getdocumentfilename) — Връща името на файла на текущия документ или празна верига преди първото записване.
@@ -17171,7 +16781,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetViewWidth`](#api-getviewwidth) — Връща широчината на изображението в пиксели.
 - [`GetViewHeight`](#api-getviewheight) — Връща височината на изглед в пиксели.
 
-## Редактиране на DOM, отмяна и изходен XML
+<a id="bg-bg-legacy-category:редактиране-на-dom-отмяна-и-изходен-xml"></a>
 
 - [`BeginUndoUnit`](#api-beginundounit) — Прехвърлете документа MSHTML на тялото и етикета на веригата, за да отворите класическата група Undo. Няма връщаемост.
 - [`EndUndoUnit`](#api-endundounit) — Прехвърлете същия документ за затваряне на групата Undo, обикновено в `finally`. Няма връщаемост.
@@ -17198,7 +16808,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 Вижте също · [`ValidateDocument()`](#api-validatedocument), [`ValidateXML()`](#api-validatexml), [`ValidateXMLDocument()`](#api-validatexmldocument).
 
 
-## Записване и сериализация
+<a id="bg-bg-legacy-category:записване-и-сериализация"></a>
 
 „Запиши“ и „Запиши като“ обновяват пътя или точката на запис след успех и отхвърлят неприложени промени на кода. Копията и сериализацията четат текущия код и пазят книгата, историята, маркирането и кодирането. Нужни са отворен документ и активен скрипт. Затворете групите за отмяна преди извикването.
 
@@ -17220,7 +16830,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 
 - [`SaveSerializedDocumentCopy`](#api-saveserializeddocumentcopy) — Приема абсолютен целеви път и низ с обект JSON. `format` и `encoding` задават формата и кодирането. Булевият `overwrite` позволява замяна. Стойностите по подразбиране са `current`, `current` и `false`. Форматът трябва да съответства на разширението. Връща `true` след записа. `format`: `current`, `fb2`, `fbd`. `encoding`: `current`, `utf-8`.
 
-## Маркиране и отметки
+<a id="bg-bg-legacy-category:маркиране-и-отметки"></a>
 
 - [`CreateSelectionBookmark`](#api-createselectionbookmark) — Връща непрозрачен знак за текущия избор. Токенът принадлежи на този скрипт.
 - [`RestoreSelectionBookmark`](#api-restoreselectionbookmark) — Предай ми значката. Връща `true` при възстановяване, или `false`, ако избора вече не може да бъде възстановен.
@@ -17229,7 +16839,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetSelectionHtml`](#api-getselectionhtml) — Връща HTML представлението на текущия избор, където се поддържа.
 - [`GetSelectionInfo`](#api-getselectioninfo) — Връща JSON с `schemaVersion`, `view`, `type`, `textLength` и `controlCount`.
 
-## Диалогови прозорци и въвеждане на данни
+<a id="bg-bg-legacy-category:диалогови-прозорци-и-въвеждане-на-данни"></a>
 
 Файловите прозорци очакват настройки като низ JSON. Според прозореца: `title`, `initialDirectory`, `initialFileName`, `defaultExtension`, `multiSelect` и до 32 филтъра с `name` и `pattern`. Състояния: `ok`, `cancelled`, `error` (с `code`, `hresult` и `message`). Прозорците само избират пътища.
 
@@ -17246,21 +16856,21 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`SelectMultipleFromList`](#api-selectmultiplefromlist) — Прехвърляне на JSON опции обектна верига с елементи и техните идентификатори. Връща JSON резултат с евентуално празен масив `selectedIds` при успех.
 - [`ChooseColor`](#api-choosecolor) — Предайте началния цвят като низ. Връща JSON с големия цвят `#RRGGBB` при успех, или състояние отмяна / грешка.
 
-## Клипборд
+<a id="bg-bg-legacy-category:клипборд"></a>
 
 - [`GetClipboardText`](#api-getclipboardtext) — Връща Unicode обикновен текст или празна верига, когато няма наличен формат на обикновен текст.
 - [`SetClipboardText`](#api-setclipboardtext) — Изпратете текста с Unicode, за да бъде публикуван. Връща `true` за успех и повдига COM грешка за неуспех.
 - [`GetClipboardHtml`](#api-getclipboardhtml) — Връща дезинфициран HTML фрагмент като жълт, или празен жълт, когато няма използваем HTML.
 - [`SetClipboardHtml`](#api-setclipboardhtml) — Прехвърлете фрагмент на HTML и негово представяне в прост текст. Изчиства HTML и връща `true` след публикуване на двата формата на клипборда.
 
-## Метаданни на книгата и жанрове
+<a id="bg-bg-legacy-category:метаданни-на-книгата-и-жанрове"></a>
 
 - [`GenrePopup`](#api-genrepopup) — Прехвърлете елемента MSHTML и координатите на екрана в пиксели. Връща избрания жанър ID, или `null` при отмяна.
 - [`GetExtendedStyle`](#api-getextendedstyle) — Предайте идентификатора на елемента като низ. Връща дали е включен разширен стил.
 - [`DescShowElement`](#api-descshowelement) — Изпратетете идентификационния номер на елемента Описание и дали трябва да бъде показан. Няма връщаемост.
 - [`DescShowMenu`](#api-descshowmenu) — Прехвърлете елемента на бутона на менюто и координатите на екрана в пиксели. Връща избрания елемент ID или празен резултат.
 
-## Лента на състоянието, напредък и прекратяване
+<a id="bg-bg-legacy-category:лента-на-състоянието-напредък-и-прекратяване"></a>
 
 - [`SetStatusBarText`](#api-setstatusbartext) — Прехвърлете верига, за да зададете класическото съобщение за лентата на състоянието. Няма връщаемост.
 - [`BeginProgress`](#api-beginprogress) — Прехвърлете заглавие и цифров максимум, за да отворите прозорец за напредък. Връща непрозрачен знак.
@@ -17271,7 +16881,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`PopStatusBarText`](#api-popstatusbartext) — Предай ми значката за горния вход. Връща `true`; недействителен или извънреден токен повдига грешка COM.
 - [`ClearStatusBarText`](#api-clearstatusbartext) — Изчиства състоянието на текущия сценарий и връща `true`, дори ако вече е празен.
 
-## Прикачени файлове, текстови файлове и пътища
+<a id="bg-bg-legacy-category:прикачени-файлове-текстови-файлове-и-пътища"></a>
 
 Текстовите файлове поддържат `utf-8`, `utf-8-bom`, `utf-16le` и `windows-1251`. Ограничението е 8 MiB. Относителните пътища започват от работната папка на редактора. За папката на скрипта използвайте `GetCurrentScriptDirectory()`.
 
@@ -17298,14 +16908,14 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetTempDirectory`](#api-gettempdirectory) — Връща временния каталог на Windows с последващ сепаратор.
 - [`GetTempFileName`](#api-gettempfilename) — Избирателно да подадете префикс и удължение. Връща абсолютното име на новосъздаден уникален файл. Сценарийът е отговорен за изтриването му.
 
-## Настройки на скрипта
+<a id="bg-bg-legacy-category:настройки-на-скрипта"></a>
 
 - [`GetScriptSetting`](#api-getscriptsetting) — Прехвърлете клавиша на веригата и стойността по подразбиране на поддържания тип. Връща запазената стойност или предоставената дефолта.
 - [`SetScriptSetting`](#api-setscriptsetting) — Прехвърлете клавиша на веригата и поддържана стойност. Връща `true` след атомно записване или `false` при неизправност на достъп или ограничаване на размера.
 - [`RemoveScriptSetting`](#api-removescriptsetting) — Предай ми ключа. Връща буленски знак за успех; ключът вече може да е отсъстващ.
 - [`ClearScriptSettings`](#api-clearscriptsettings) — Изважда настройките, които принадлежат към този скрипт и връща булен, който показва успех.
 
-## Диагностика, дневник и локализация
+<a id="bg-bg-legacy-category:диагностика-дневник-и-локализация"></a>
 
 - [`IsDiagnosticTraceEnabled`](#api-isdiagnostictraceenabled) — Връща буелското състояние на диагностичното проследяване.
 - [`TraceScript`](#api-tracescript) — Изпрати диагностичен код и съобщение. Пише за проследяване, когато е включено. Няма връщаемост.
@@ -17314,7 +16924,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetLastScriptingError`](#api-getlastscriptingerror) — Връща JSON с `schemaVersion` и `hasError`, плюс `method`, `hresult`, `code` и `message`, когато е регистрирана грешка. Обичайните резултати на `false` не го определят.
 - [`ClearLastScriptingError`](#api-clearlastscriptingerror) — Изчиства последната грешка в API на текущия скрипт и връща `true`.
 
-## API 1.6.0 · Автоматизация на документи
+<a id="bg-bg-legacy-category:api-160--автоматизация-на-документи"></a>
 
 - [`OpenDocument`](#api-opendocument) — Отваря синхронно книга във формат FB2 или FBD.
 

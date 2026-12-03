@@ -24,7 +24,7 @@ HISTORICAL = ('getdocumentfilepath getdocumentfilename getdocumentdirectory gets
 
 def sections(document: str, prefix: str) -> dict[str, str]:
     return {m[1]: m[2] for m in re.finditer(
-        r'<a id="(' + prefix + r'[^"]+)"></a>([\s\S]*?)(?=\n<a id=|\n## |\Z)', document)}
+        r'<a id="(' + prefix + r'[^"]+)"></a>([\s\S]*?)(?=\n<a id=|\n## |\n<!-- method-source: |\Z)', document)}
 
 
 def argument_limits(root: Path, methods: dict[str, int]) -> dict[str, tuple[int, int]]:
