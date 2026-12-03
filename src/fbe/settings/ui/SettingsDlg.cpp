@@ -5,7 +5,6 @@
 #include "..\\..\\Settings.h"
 #include "SettingsDlg.h"
 #include "AppearancePreviewLayout.h"
-#include "EditorFontFamilies.h"
 #include "../SettingsEditSession.h"
 #include "../SettingsStore.h"
 #include "../SettingsPaths.h"
@@ -13,6 +12,7 @@
 #include "..\\..\\res1.h"
 #include "..\\..\\ThemeManager.h"
 #include "..\\..\\UiMetrics.h"
+#include "../../StartupTrace.h"
 #include "..\\..\\testing\\RuntimeTestScenarioMode.h"
 
 extern CSettings _Settings;
@@ -88,7 +88,6 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	for(int i = 0; i < _countof(navigationItems); ++i)
 		m_navigation.AddString(FbeLoadRuntimeStringByKey(navigationItems[i].key, navigationItems[i].fallback));
 
-	EditorFontFamilies::ScopedCache fontCache;
 	m_generalPage = new CSettingsGeneralPage;
 	m_generalPage->Create(m_hWnd);
 	m_generalPage->MakeAppearanceOnly();
@@ -220,7 +219,6 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 		m_spellingPage->CheckDlgButton(IDC_CHECK_RUSSIAN_YO_USAGE, BST_CHECKED);
 		m_spellingPage->CheckDlgButton(IDC_USESPELLCHECKER, BST_UNCHECKED);
 		m_spellingPage->SetDlgItemText(IDC_CUSTOM_DICT, L"");
-		m_advancedPage->SendMessage(WM_COMMAND, MAKEWPARAM(IDC_DEFAULT_SCRIPTS_FOLDER, BN_CLICKED), 0);
 		SetTimer(0x53455454, 1);
 	}
 	// Creating child pages can move focus to a control on a hidden page.
@@ -301,14 +299,62 @@ LRESULT CSettingsDlg::OnTimer(UINT, WPARAM timerId, LPARAM, BOOL&)
 		return OnClickedCancel(0, IDCANCEL, NULL, handled);
 	}
 	if(RuntimeTests::IsScenario(L"settings-dialog-runtime")) {
+		if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_APPEARANCE_DPI_ONLY", nullptr, 0)) {
+			SelectPage(SettingsPageId::Appearance);
+			unsigned mask = 0;
+			unsigned bit = 1;
+			for(const UINT dpi : {96U, 120U, 144U, 192U}) {
+				CRect suggested;
+				GetWindowRect(suggested);
+				::SendMessageW(m_hWnd, WM_DPICHANGED, MAKELONG(dpi, dpi), reinterpret_cast<LPARAM>(&suggested));
+				const auto bounds = [this](int id) {
+					CRect rect;
+					::GetWindowRect(m_generalPage->GetDlgItem(id), &rect);
+					return rect;
+				};
+				const CRect group = bounds(IDC_APPEARANCE_TOOLBARS_GROUP);
+				const CRect label = bounds(IDC_INTERFACE_ICON_SCALE_LABEL);
+				const CRect preview = bounds(IDC_APPEARANCE_ICON_PREVIEW);
+				const HWND field = m_generalPage->GetDlgItem(IDC_INTERFACE_ICON_SCALE);
+				CRect box = bounds(IDC_INTERFACE_ICON_SCALE);
+				COMBOBOXINFO info = {sizeof(info)};
+				const bool hasInfo = ::GetComboBoxInfo(field, &info) != FALSE;
+				if(hasInfo) box.bottom = box.top + max(info.rcItem.bottom, info.rcButton.bottom);
+				const auto contained = [&group](const CRect& rect) {
+					return rect.Width() > 0 && rect.Height() > 0 && rect.left >= group.left &&
+						rect.right <= group.right && rect.top >= group.top && rect.bottom <= group.bottom;
+				};
+				if(m_layoutDpi == dpi && hasInfo && CComboBox(field).GetCount() == 6 &&
+					contained(label) && contained(box) && contained(preview) &&
+					label.right <= box.left && max(label.bottom, box.bottom) <= preview.top)
+					mask |= bit;
+				bit <<= 1;
+			}
+			::SetPropW(GetParent(), L"FBE_SETTINGS_APPEARANCE_DPI_MASK", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mask)));
+			EndDialog(IDCANCEL);
+			return 0;
+		}
 		wchar_t paintOnly[2] = {};
 		if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SETTINGS_PAINT_ONLY", paintOnly, _countof(paintOnly)) == 1 && paintOnly[0] == L'1') {
 			ProbeLayout(); EndDialog(IDCANCEL); return 0;
 		}
 	}
-	bool behaviorPassed = !RuntimeTests::IsScenario(L"settings-dialog-runtime") || ProbeFollowup();
+	wchar_t settingsPart[16] = {};
+	::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SETTINGS_PART", settingsPart, _countof(settingsPart));
+	const bool geometryOnly = wcscmp(settingsPart, L"geometry") == 0;
+	const bool followupOnly = wcscmp(settingsPart, L"followup") == 0;
+	bool behaviorPassed = true;
 	if(RuntimeTests::IsScenario(L"settings-dialog-runtime"))
 	{
+		if (!geometryOnly) {
+			StartupTrace::AppendTestStartupBreadcrumb("settings-followup-start");
+			behaviorPassed = ProbeFollowup();
+			StartupTrace::AppendTestStartupBreadcrumb("settings-followup-done");
+		}
+		if (followupOnly) {
+			EndDialog(IDCANCEL);
+			return 0;
+		}
 		m_generalPage->CheckDlgButton(IDC_SHOW_TREE_IN_DESCRIPTION, BST_CHECKED);
 		const auto originalWords = m_wordsPage->m_words;
 		const bool dirty = m_wordsPage->m_wordsDirty;
@@ -316,9 +362,10 @@ LRESULT CSettingsDlg::OnTimer(UINT, WPARAM timerId, LPARAM, BOOL&)
 		m_wordsPage->m_words[0].m_percent = 19;
 		m_wordsPage->m_editidx = 0; m_wordsPage->m_editActive = true;
 		m_wordsPage->m_edit.SetWindowText(L"after-word");
-		behaviorPassed = m_wordsPage->FinishInlineEdit() && m_wordsPage->m_words.size() == 1 &&
+		const bool wordsPassed = m_wordsPage->FinishInlineEdit() && m_wordsPage->m_words.size() == 1 &&
 			m_wordsPage->m_words[0].m_word == L"after-word" && m_wordsPage->m_words[0].m_count == 37 &&
 			m_wordsPage->m_words[0].m_percent == 19;
+		StartupTrace::AppendTestStartupBreadcrumb(wordsPassed ? "settings-words-pass" : "settings-words-fail");
 		const int originalThemeIndex = m_sourcePage->m_source_palette.GetCurSel();
 		const int otherThemeIndex = originalThemeIndex == 1 ? 2 : 1;
 		DWORD originalColors[XML_SRC_COLOR_GROUP_COUNT] = {};
@@ -328,7 +375,9 @@ LRESULT CSettingsDlg::OnTimer(UINT, WPARAM timerId, LPARAM, BOOL&)
 		BOOL handled = FALSE; m_sourcePage->OnSourcePaletteChanged(0, 0, NULL, handled);
 		m_sourcePage->m_source_palette.SetCurSel(originalThemeIndex);
 		m_sourcePage->OnSourcePaletteChanged(0, 0, NULL, handled);
-		behaviorPassed = behaviorPassed && m_sourcePage->m_source_colors[XML_SRC_COLOR_COMMENT].GetColor() == RGB(12, 34, 56);
+		const bool themePassed = m_sourcePage->m_source_colors[XML_SRC_COLOR_COMMENT].GetColor() == RGB(12, 34, 56);
+		StartupTrace::AppendTestStartupBreadcrumb(themePassed ? "settings-source-theme-pass" : "settings-source-theme-fail");
+		behaviorPassed = behaviorPassed && wordsPassed && themePassed;
 		for(int i = 0; i < XML_SRC_COLOR_GROUP_COUNT; ++i)
 		{
 			m_sourcePage->m_source_colors[i].SetColor(originalColors[i]);
@@ -338,10 +387,14 @@ LRESULT CSettingsDlg::OnTimer(UINT, WPARAM timerId, LPARAM, BOOL&)
 		m_wordsPage->m_words = originalWords; m_wordsPage->m_wordsDirty = dirty;
 		m_wordsPage->m_list_words.SetItemCount(static_cast<int>(originalWords.size()));
 	}
-	if(RuntimeTests::IsScenario(L"settings-dialog-runtime") && (!behaviorPassed || !ProbeLayout()))
-	{
-		EndDialog(IDCANCEL);
-		return 0;
+	if(RuntimeTests::IsScenario(L"settings-dialog-runtime")) {
+		StartupTrace::AppendTestStartupBreadcrumb("settings-layout-start");
+		const bool layoutPassed = ProbeLayout();
+		StartupTrace::AppendTestStartupBreadcrumb(layoutPassed ? "settings-layout-pass" : "settings-layout-fail");
+		if (!behaviorPassed || !layoutPassed) {
+			EndDialog(IDCANCEL);
+			return 0;
+		}
 	}
 	BOOL handled = FALSE;
 	return OnClickedOK(BN_CLICKED, IDOK, GetDlgItem(IDOK), handled);
@@ -619,10 +672,12 @@ void CSettingsDlg::SelectPage(SettingsPageId page)
 		m_pages[PageIndex(m_currentPage)]->ShowWindow(SW_HIDE);
 	}
 	m_currentPage = page;
-	if(page == SettingsPageId::Source && m_editorPage && m_sourcePage)
+	if(page == SettingsPageId::Source && m_editorPage && m_sourcePage) {
 		m_sourcePage->SetPreviewFontSize(m_editorPage->CurrentPreviewFontSize());
+		m_sourcePage->EnsurePreview();
+	}
 	CRect rect = GetPageRect();
-	m_pages[index]->MoveWindow(rect);
+	m_pages[index]->MoveWindow(rect, FALSE);
 	LayoutPage(index);
 	m_pages[index]->ShowWindow(SW_SHOW);
 }
@@ -797,7 +852,7 @@ bool CSettingsDlg::LayoutPagePass(int index)
 				control.id == IDC_GENRE_CATALOG || control.id == IDC_DEFAULT_ENC || control.id == IDC_UPDATE_CHANNEL)) ||
 			(index == PageIndex(SettingsPageId::Appearance) && (control.id == IDC_INTERFACE_THEME ||
 				control.id == IDC_INTERFACE_PALETTE || control.id == IDC_MAIN_TOOLBAR_ICON_SIZE ||
-				control.id == IDC_SCRIPT_ICON_SIZE || control.id == IDC_DESCRIPTION_LAYOUT)) ||
+				control.id == IDC_SCRIPT_ICON_SIZE || control.id == IDC_INTERFACE_ICON_SCALE || control.id == IDC_DESCRIPTION_LAYOUT)) ||
 			(index == PageIndex(SettingsPageId::Editor) && (control.id == IDC_EDITOR_BACKGROUND_IMAGE ||
 				control.id == IDC_EDITOR_BACKGROUND_LAYOUT || control.id == IDC_EDITOR_BACKGROUND_PREVIEW ||
 				control.id == IDC_EDITOR_PREVIEW_GROUP || control.id == IDC_EDITOR_CARET_MODE ||
@@ -1011,6 +1066,13 @@ bool CSettingsDlg::ProbeLayout()
 		::IsWindow(m_generalPage->GetDlgItem(IDC_INTERFACE_PALETTE)) &&
 		!::IsWindow(m_commonPage->GetDlgItem(IDC_INTERFACE_PALETTE)) &&
 		!::IsWindow(m_generalPage->GetDlgItem(IDC_LANG));
+	bool failureReported = false;
+	const auto checkpoint = [&](const char* stage) {
+		if (!passed && !failureReported) {
+			StartupTrace::AppendTestStartupBreadcrumb(stage);
+			failureReported = true;
+		}
+	};
 	GetClientRect(client);
 	const CRect ok = controlRect(GetDlgItem(IDOK));
 	const CRect cancel = controlRect(GetDlgItem(IDCANCEL));
@@ -1034,6 +1096,7 @@ bool CSettingsDlg::ProbeLayout()
 	if(preferredFits && m_automaticSize)
 		passed = passed && original.Width() >= m_preferredWindowSize.cx &&
 			original.Height() >= m_preferredWindowSize.cy;
+	checkpoint("settings-layout-initial-geometry");
 	int paintAreas = 0, paintFailures = 0, repaintPages = 0, repaintFailures = 0, hoverPages = 0, hoverFailures = 0, hoverControls = 0;
 	auto probePageRepaint = [&](HWND page) {
 		RECT dialogBounds = {}, pageBounds = {}, visible = {};
@@ -1849,6 +1912,9 @@ bool CSettingsDlg::ProbeLayout()
 				passed = fits && passed;
 			if(fits) passed = !(::GetWindowLongPtrW(page, GWL_STYLE) & (WS_VSCROLL | WS_HSCROLL)) && passed;
 		}
+		CStringA label;
+		label.Format("settings-layout-page-%d", index);
+		checkpoint(label);
 	}
 	SelectPage(SettingsPageId::Spelling);
 	const HWND spellingGroup = m_spellingPage->GetDlgItem(IDC_OPTIONS_SPELLCHECK_GROUP);
@@ -1876,6 +1942,7 @@ bool CSettingsDlg::ProbeLayout()
 	::SendMessageW(m_spellingPage->m_hWnd, WM_COMMAND, MAKEWPARAM(IDC_USESPELLCHECKER, BN_CLICKED),
 		reinterpret_cast<LPARAM>(spellingToggle));
 	passed = passed && !::IsWindowEnabled(yoOption);
+	checkpoint("settings-layout-spelling");
 	m_spellingPage->CheckDlgButton(IDC_USESPELLCHECKER, spellingEnabled);
 	::SendMessageW(m_spellingPage->m_hWnd, WM_COMMAND, MAKEWPARAM(IDC_USESPELLCHECKER, BN_CLICKED),
 		reinterpret_cast<LPARAM>(spellingToggle));
@@ -1927,6 +1994,7 @@ bool CSettingsDlg::ProbeLayout()
 			reinterpret_cast<LPARAM>(sourceFonts));
 	}
 	else passed = false;
+	checkpoint("settings-layout-fonts-and-previews");
 	if(preferredFits && m_automaticSize)
 	{
 		const int deficit = UiMetrics::ScaleForDpi(20, m_layoutDpi);
@@ -2026,6 +2094,7 @@ bool CSettingsDlg::ProbeLayout()
 		}
 	}
 	passed = passed && verticallyScrollablePages > 0 && horizontallyScrollablePages > 0;
+	checkpoint("settings-layout-viewport-resize");
 	// Repeat narrow and preferred layouts: group frames and their controls on
 	// the Keyboard page must return to the same non-overlapping geometry.
 	for(int cycle = 0; cycle < 3; ++cycle)
@@ -2157,6 +2226,7 @@ bool CSettingsDlg::ProbeLayout()
 	passed = passed && !m_wordsPage->m_editActive && !::IsWindowVisible(m_wordsPage->m_edit) &&
 		::GetFocus() == m_navigation;
 	const UINT originalLayoutDpi = m_layoutDpi;
+	checkpoint("settings-layout-keyboard-and-focus");
 	for(const UINT probeDpi : { 96U, 120U, 144U, 192U })
 	{
 		::SendMessageW(m_hWnd, WM_DPICHANGED, MAKELONG(probeDpi, probeDpi), 0);
@@ -2171,7 +2241,8 @@ bool CSettingsDlg::ProbeLayout()
 			{ IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_THEME, colourGroup },
 			{ IDC_INTERFACE_PALETTE_LABEL, IDC_INTERFACE_PALETTE, colourGroup },
 			{ IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, toolbarGroup },
-			{ IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, toolbarGroup }
+			{ IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, toolbarGroup },
+			{ IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, toolbarGroup }
 		};
 		int previousBottom = 0, paletteRowBottom = 0, scriptRowBottom = 0;
 		for(const auto& row : rows) {
@@ -2187,7 +2258,7 @@ bool CSettingsDlg::ProbeLayout()
 				label.top >= previousBottom && box.top >= previousBottom && passed;
 			previousBottom = max(label.bottom, box.bottom);
 			if(row.field == IDC_INTERFACE_PALETTE) paletteRowBottom = previousBottom;
-			if(row.field == IDC_SCRIPT_ICON_SIZE) scriptRowBottom = previousBottom;
+			if(row.field == IDC_INTERFACE_ICON_SCALE) scriptRowBottom = previousBottom;
 		}
 		const CRect manage = controlRect(m_generalPage->GetDlgItem(IDC_PALETTE_MANAGE));
 		auto insideGroup = [](const CRect& child, const CRect& group) {
@@ -2198,17 +2269,23 @@ bool CSettingsDlg::ProbeLayout()
 		const CRect treeOption = controlRect(m_generalPage->GetDlgItem(IDC_SHOW_TREE_IN_DESCRIPTION));
 		const CRect expansionLabel = controlRect(m_generalPage->GetDlgItem(IDC_DOCUMENT_TREE_EXPANSION_LABEL));
 		const HWND expansionField = m_generalPage->GetDlgItem(IDC_DOCUMENT_TREE_EXPANSION);
-		const CRect expansionBox = controlRect(expansionField);
+		CRect expansionBox = controlRect(expansionField);
+		COMBOBOXINFO expansionInfo = {sizeof(expansionInfo)};
+		const bool hasExpansionInfo = ::GetComboBoxInfo(expansionField, &expansionInfo) != FALSE;
+		if (hasExpansionInfo) expansionBox.bottom = expansionBox.top + max(expansionInfo.rcItem.bottom, expansionInfo.rcButton.bottom);
 		passed = colourGroup.bottom <= toolbarGroup.top &&
 			!::IsWindowVisible(m_generalPage->GetDlgItem(IDC_DESCRIPTION_LAYOUT)) &&
 			insideGroup(treeOption, treeGroup) && insideGroup(expansionLabel, treeGroup) &&
-			insideGroup(expansionBox, treeGroup) && treeOption.bottom <= expansionLabel.top &&
+			hasExpansionInfo && insideGroup(expansionBox, treeGroup) && treeOption.bottom <= expansionLabel.top &&
 			expansionLabel.right <= expansionBox.left && CComboBox(expansionField).GetCount() == 3 &&
 			(::GetWindowLongPtrW(m_generalPage->GetDlgItem(IDC_INTERFACE_PALETTE_COPY), GWL_STYLE) & WS_VISIBLE) == 0 &&
 			insideGroup(manage, colourGroup) &&
 			insideGroup(iconSample, toolbarGroup) &&
 			manage.top >= paletteRowBottom &&
 			iconSample.top >= scriptRowBottom && passed;
+		CStringA label;
+		label.Format("settings-layout-dpi-%u", probeDpi);
+		checkpoint(label);
 	}
 	// At 100% DPI, exercise the actual preferred window size against a
 	// conservative 1366x728 work area (768px screen with a 40px taskbar).
@@ -2219,11 +2296,33 @@ bool CSettingsDlg::ProbeLayout()
 	SelectPage(SettingsPageId::Appearance);
 	CRect preferred; GetWindowRect(preferred); GetClientRect(client);
 	RECT appearanceClient = {}; ::GetClientRect(m_generalPage->m_hWnd, &appearanceClient);
-	const PageLayout& appearanceLayout = m_pageLayouts[PageIndex(SettingsPageId::Appearance)];
+	const int appearanceIndex = PageIndex(SettingsPageId::Appearance);
+	const PageLayout& appearanceLayout = m_pageLayouts[appearanceIndex];
+	bool appearanceReachable = appearanceLayout.contentSize.cy <= appearanceClient.bottom;
+	if (!appearanceReachable) {
+		// Substituting WM_DPICHANGED leaves the native non-client DPI unchanged.
+		// If that reduces the client area, verify the last group can be reached.
+		ScrollPage(appearanceIndex, SB_BOTTOM, false);
+		SCROLLINFO scroll = {sizeof(scroll), SIF_RANGE | SIF_PAGE | SIF_POS};
+		const CRect viewport = controlRect(m_generalPage->m_hWnd);
+		const CRect bottomGroup = controlRect(m_generalPage->GetDlgItem(IDC_APPEARANCE_DESCRIPTION_GROUP));
+		appearanceReachable = ::GetScrollInfo(m_generalPage->m_hWnd, SB_VERT, &scroll) &&
+			scroll.nPos > 0 && scroll.nPos == scroll.nMax - static_cast<int>(scroll.nPage) + 1 &&
+			bottomGroup.top >= viewport.top && bottomGroup.bottom <= viewport.top + appearanceClient.bottom;
+		ScrollPage(appearanceIndex, SB_TOP, false);
+	}
 	passed = preferred.Width() <= 1366 && preferred.Height() <= 728 &&
 		appearanceLayout.contentSize.cx <= appearanceClient.right &&
-		appearanceLayout.contentSize.cy <= appearanceClient.bottom &&
+		appearanceReachable &&
 		inside(controlRect(GetDlgItem(IDOK))) && inside(controlRect(GetDlgItem(IDCANCEL))) && passed;
+	if (!passed && !failureReported) {
+		CStringA details;
+		details.Format("settings-layout-screen window=%dx%d page=%ldx%ld content=%ldx%ld buttons=%d",
+			preferred.Width(), preferred.Height(), appearanceClient.right, appearanceClient.bottom,
+			appearanceLayout.contentSize.cx, appearanceLayout.contentSize.cy,
+			inside(controlRect(GetDlgItem(IDOK))) && inside(controlRect(GetDlgItem(IDCANCEL))));
+		checkpoint(details);
+	}
 	::SetPropW(::GetParent(m_hWnd), L"FBE_SETTINGS_SCREEN_WIDTH", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(preferred.Width())));
 	::SetPropW(::GetParent(m_hWnd), L"FBE_SETTINGS_SCREEN_HEIGHT", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(preferred.Height())));
 	m_automaticSize = beforeAutomatic;
@@ -2241,6 +2340,7 @@ bool CSettingsDlg::ProbeLayout()
 	if(paintAreas) passed = passed && paintFailures == 0;
 	if(repaintPages) passed = passed && repaintFailures == 0;
 	if(hoverPages) passed = passed && hoverFailures == 0;
+	checkpoint("settings-layout-final-geometry-and-paint");
 	::SetPropW(::GetParent(m_hWnd), L"FBE_SETTINGS_LAYOUT_PASSED", reinterpret_cast<HANDLE>(passed ? 1 : 2));
 	return passed;
 }

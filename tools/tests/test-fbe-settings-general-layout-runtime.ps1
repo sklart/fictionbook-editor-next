@@ -155,11 +155,12 @@ public static class SettingsGeneralLayoutWindow
     [DllImport("user32.dll")] static extern bool IsChild(IntPtr parent, IntPtr child);
     public static void OpenPaletteManager(IntPtr page) { PostMessage(GetDlgItem(page, 1839), 0x00F5, IntPtr.Zero, IntPtr.Zero); } // BM_CLICK
     public static bool BelongsTo(IntPtr parent, IntPtr child) { return parent == child || IsChild(parent, child); }
-    public static IntPtr FindPaletteManager(int processId) {
+    public static void OpenPaletteEditor(IntPtr chooser) { PostMessage(GetDlgItem(chooser, 0x7e54), 0x00F5, IntPtr.Zero, IntPtr.Zero); }
+    public static IntPtr FindPaletteWindow(int processId, int visibleControl) {
         IntPtr found = IntPtr.Zero;
         EnumWindows((window, data) => {
             uint owner; GetWindowThreadProcessId(window, out owner);
-            if(owner == (uint)processId && GetDlgItem(window, 1840) != IntPtr.Zero && IsWindowVisible(window)) { found = window; return false; }
+            if(owner == (uint)processId && IsWindowVisible(window) && IsWindowVisible(GetDlgItem(window, visibleControl))) { found = window; return false; }
             return true;
         }, IntPtr.Zero);
         return found;
@@ -411,7 +412,7 @@ try {
                         if($manageRow.Count -ne 1) { throw "$locale palette management button is missing." }
                         $manageHandle = [IntPtr]::new([Convert]::ToInt64($manageRow[0].Hwnd.Substring(2), 16))
                         $appearancePage = [SettingsGeneralLayoutWindow]::Parent($manageHandle)
-                        $appearanceTargets = [int[]]@(1161, 1828, 1839, 1826, 1821, 1900, 1902)
+                        $appearanceTargets = [int[]]@(1161, 1828, 1839, 1826, 1821, 1891, 1900, 1902)
                         if(-not [SettingsGeneralLayoutWindow]::HasTabTargets($appearancePage, $appearanceTargets)) {
                             throw "$locale appearance controls are missing from keyboard tab order."
                         }
@@ -423,16 +424,31 @@ try {
                         $manager = [IntPtr]::Zero
                         for($attempt = 0; $attempt -lt 50 -and $manager -eq [IntPtr]::Zero; ++$attempt) {
                             Start-Sleep -Milliseconds 100
-                            $manager = [SettingsGeneralLayoutWindow]::FindPaletteManager($process.Id)
+                            $manager = [SettingsGeneralLayoutWindow]::FindPaletteWindow($process.Id, 0x7e52)
                         }
                         if($manager -eq [IntPtr]::Zero) { throw "$locale palette manager did not open." }
                         try {
-                            $managerTargets = if ($CustomPalette) { [int[]]@(1829, 1835, 1836, 1837, 1838, 1831, 1832, 1833, 1, 2) } else { [int[]]@(1829, 1835, 1, 2) }
+                            $chooserTargets = [int[]]@(0x7e51, 0x7e52, 0x7e54, 0x7e55, 1, 2)
+                            if(-not [SettingsGeneralLayoutWindow]::HasTabTargets($manager, $chooserTargets) -or
+                                -not [SettingsGeneralLayoutWindow]::TraverseWithTab($manager, $chooserTargets)) {
+                                throw "$locale palette chooser focus did not reach all controls: $([SettingsGeneralLayoutWindow]::TabTrace)"
+                            }
+                            $managerTargets = $chooserTargets
+                            if ($CustomPalette) {
+                                [SettingsGeneralLayoutWindow]::OpenPaletteEditor($manager)
+                                $manager = [IntPtr]::Zero
+                                for ($attempt = 0; $attempt -lt 50 -and $manager -eq [IntPtr]::Zero; ++$attempt) {
+                                    Start-Sleep -Milliseconds 100
+                                    $manager = [SettingsGeneralLayoutWindow]::FindPaletteWindow($process.Id, 1835)
+                                }
+                                if ($manager -eq [IntPtr]::Zero) { throw "$locale palette editor did not open." }
+                                $managerTargets = [int[]]@(1829, 1835, 1836, 1837, 1838, 1831, 1832, 1833, 1, 2)
+                            }
                             if(-not [SettingsGeneralLayoutWindow]::HasTabTargets($manager, $managerTargets)) {
                                 throw "$locale palette manager actions are missing from keyboard tab order."
                             }
-                            if(-not [SettingsGeneralLayoutWindow]::TraverseWithTab($manager, $managerTargets)) {
-                                throw "$locale palette manager focus did not reach all actions with Tab messages."
+                            if($CustomPalette -and -not [SettingsGeneralLayoutWindow]::TraverseWithTab($manager, $managerTargets)) {
+                                throw "$locale palette editor focus did not reach all actions: $([SettingsGeneralLayoutWindow]::TabTrace)"
                             }
                             $managerReport = Join-Path $ArtifactDirectory "palette-manager-$locale.json"
                             & (Join-Path $PSScriptRoot '..\ui\invoke-ui-layout-audit.ps1') -ProcessId $process.Id -Language $locale -OutputPath $managerReport | Out-Null

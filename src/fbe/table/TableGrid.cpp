@@ -155,6 +155,19 @@ long FindCell(const Grid &grid, const MSHTML::IHTMLElementPtr &element) {
       return static_cast<long>(i);
   return -1;
 }
+void GetBandCells(const Grid &grid, const LogicalCell &anchor, SelectionBand band,
+                  std::vector<MSHTML::IHTMLElementPtr> &result) {
+  result.clear();
+  for (const LogicalCell &cell : grid.cells) {
+    const bool inRow = cell.sourceRow <= anchor.sourceRow &&
+                       anchor.sourceRow < cell.sourceRow + cell.rowspan;
+    const bool inColumn = cell.startColumn <= anchor.startColumn &&
+                          anchor.startColumn < cell.startColumn + cell.colspan;
+    if (band == SelectionBand::Table || (band == SelectionBand::Row && inRow) ||
+        (band == SelectionBand::Column && inColumn))
+      result.push_back(cell.element);
+  }
+}
 static bool Rectangle(const Grid &grid, long first, long last,
                       std::vector<MSHTML::IHTMLElementPtr> &result) {
   if (first < 0 || last < 0)

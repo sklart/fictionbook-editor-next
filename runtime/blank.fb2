@@ -2,7 +2,7 @@
 <FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
 	<description>
 		<title-info>
-			<genre match="100"/>
+			<genre match="100">other</genre>
 			<author>
 				<first-name/>
 				<middle-name/>
@@ -24,10 +24,10 @@
 				<last-name>Name</last-name>
 			</author>
 			<program-used/>
-			<date value=""/>
+			<date/>
 			<src-ocr/>
 			<id/>
-			<version/>
+			<version>1.0</version>
 			<history>
 				<p>1.0 Ч создание файла</p>
 			</history>
@@ -36,7 +36,6 @@
 			<book-name/>
 			<publisher/>
 			<city/>
-			<year/>
 			<isbn/>
 		</publish-info>
 	</description>

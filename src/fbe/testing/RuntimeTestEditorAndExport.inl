@@ -15,6 +15,219 @@
 #include "RuntimeTestScriptingEnvironment.inl"
 #include "RuntimeTestDocumentTree.inl"
 #include "RuntimeTestPluginOptions.inl"
+	if (IsFbeTestScenario(L"quality-command-result"))
+	{
+		struct DialogProbe {
+			HWND frame;
+			CString cleanText;
+			bool compact = false;
+			bool detailed = false;
+			bool captured = false;
+		} probe{m_hWnd, FbeLoadRuntimeStringByKey(L"fbe.quality.no_errors_or_warnings")};
+		::SetPropW(m_hWnd, L"FBE.Test.QualityDialog", &probe);
+		const UINT_PTR timer = ::SetTimer(m_hWnd, 0, 40, [](HWND frame, UINT, UINT_PTR, DWORD) {
+			auto* state = static_cast<DialogProbe*>(::GetPropW(frame, L"FBE.Test.QualityDialog"));
+			if (!state) return;
+			::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+				auto& result = *reinterpret_cast<DialogProbe*>(data);
+				if (::GetWindow(window, GW_OWNER) != result.frame || !::IsWindowVisible(window)) return TRUE;
+				result.detailed = ::GetDlgItem(window, IDC_FB2_QUALITY_LIST) != nullptr;
+				::EnumChildWindows(window, [](HWND child, LPARAM nested) -> BOOL {
+					auto& state = *reinterpret_cast<DialogProbe*>(nested);
+					state.compact = !state.cleanText.IsEmpty() && U::GetWindowText(child) == state.cleanText;
+					return !state.compact;
+				}, data);
+				if (!result.compact && !result.detailed) return TRUE;
+				result.captured = ScriptDialogProbe::CaptureFollowup(window,
+					result.detailed ? L"quality-detailed.png" : L"quality-compact.png");
+				::PostMessageW(window, WM_CLOSE, 0, 0);
+				return FALSE;
+			}, reinterpret_cast<LPARAM>(state));
+		});
+		if (timer) SendMessage(WM_COMMAND, ID_FILE_QUALITY_CHECK);
+		if (timer) ::KillTimer(m_hWnd, timer);
+		::RemovePropW(m_hWnd, L"FBE.Test.QualityDialog");
+		const bool expectDetailed = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_QUALITY_EXPECT_DETAIL", nullptr, 0) != 0;
+		const bool passed = timer && probe.captured && (expectDetailed ? probe.detailed : probe.compact) && !(probe.detailed && probe.compact);
+		CStringA report;
+		report.Format("compact=%d\ndetailed=%d\nresult=%s\n", probe.compact, probe.detailed, passed ? "pass" : "fail");
+		DWORD written = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
+	if (IsFbeTestScenario(L"table-keyboard-selection"))
+	{
+		bool passed = true;
+		CStringA report;
+		const auto check = [&](const char* name, bool value) {
+			report.AppendFormat("%s=%d\n", name, value);
+			passed = passed && value;
+		};
+		try {
+			ShowWindow(SW_SHOW);
+			ShowView(BODY);
+			auto& view = m_doc->m_body;
+			view.SetFocus();
+			MSHTML::IHTMLDocument2Ptr doc(view.Document());
+			MSHTML::IHTMLDocument3Ptr html(doc);
+			check("body-document-ready", doc != nullptr);
+			const auto snapshot = [&] {
+				const auto table = html->getElementById(L"logical-table");
+				return table ? CString(static_cast<LPCWSTR>(_bstr_t(table->outerHTML))) : CString();
+			};
+			const auto before = snapshot();
+			check("table-loaded", !before.IsEmpty());
+			CheckError(doc->parentWindow->execScript(L"document.getElementById('fbw_body').focus();", L"JScript"));
+			const auto select = [&](long row, long column) {
+				view.ClearTableSelection();
+				view.m_table_arrow_row = view.m_table_arrow_column = -1;
+				FbeTable::Grid grid;
+				if (!FbeTable::BuildGrid(html->getElementById(L"logical-table"), grid)) return false;
+				const long index = grid.At(row, column);
+				return index >= 0 && view.PlaceTableCaret(grid.cells[index].element);
+			};
+			const auto key = [&](int vk) {
+				CString code;
+				code.Format(L"var e=document.createEventObject();e.keyCode=%d;document.getElementById('logical-table').fireEvent('onkeydown',e);", vk);
+				CheckError(doc->parentWindow->execScript(code.GetString(), L"JScript"));
+			};
+			const auto at = [&](LPCWSTR id) {
+				const auto cell = view.TableCaretCell();
+				if (cell && CString(static_cast<LPCWSTR>(cell->id)) == id) return true;
+				report.AppendFormat("expected-%S=%S\n", id, cell ? static_cast<LPCWSTR>(cell->id) : L"<none>");
+				return false;
+			};
+			check("empty-th-start", select(0, 1) && at(L"b"));
+			key(VK_RIGHT); check("empty-th-right", at(L"c"));
+			key(VK_DOWN); check("empty-td-colspan", at(L"d"));
+			key(VK_DOWN); check("preserve-column-through-colspan", at(L"g"));
+			key(VK_LEFT); check("empty-td-left", at(L"f"));
+			key(VK_UP); check("empty-td-up", at(L"d"));
+			key(VK_LEFT); check("enter-rowspan", at(L"a"));
+			key(VK_DOWN); check("skip-own-rowspan", at(L"e"));
+			OLECMD undo = { IDM_UNDO };
+			view.QueryStatus(&undo, 1);
+			check("navigation-read-only", snapshot() == before && !DocChanged() && (undo.cmdf & OLECMDF_ENABLED) == 0);
+
+			check("row-anchor", select(2, 1));
+			SendMessage(WM_COMMAND, ID_TABLE_SELECT_ROW);
+			check("row-selection", view.TableSelectionCountForTest() == 3 && at(L"f"));
+			key(VK_ESCAPE);
+			check("clear-selection-read-only", view.TableSelectionCountForTest() == 0 && snapshot() == before && !DocChanged());
+			check("tab-selection-anchor", select(2, 0));
+			SendMessage(WM_COMMAND, ID_TABLE_SELECT_ROW);
+			MSG tab = {};
+			tab.hwnd = ::GetFocus();
+			tab.message = WM_KEYDOWN;
+			tab.wParam = VK_TAB;
+			check("tab-clears-logical-selection", view.TableSelectionCountForTest() == 3 &&
+				view.PreTranslateMessage(&tab) && at(L"f") && view.TableSelectionCountForTest() == 0 &&
+				snapshot() == before && !DocChanged());
+			check("column-anchor", select(2, 2));
+			SendMessage(WM_COMMAND, ID_TABLE_SELECT_COLUMN);
+			check("column-selection", view.TableSelectionCountForTest() == 4 && at(L"g") && snapshot() == before);
+			check("column-selection-capture", ScriptDialogProbe::CaptureFollowup(m_hWnd, L"table-column.png"));
+			const auto selectColumn = [&] {
+				if (!select(2, 0)) return false;
+				SendMessage(WM_COMMAND, ID_TABLE_SELECT_COLUMN);
+				return view.TableSelectionCountForTest() == 3 && at(L"e");
+			};
+			check("clipboard-style-column", selectColumn());
+			bool blockedEditing = true;
+			const DWORD clipboardBefore = ::GetClipboardSequenceNumber();
+			for (UINT command : {ID_EDIT_COPY, ID_EDIT_CUT, ID_EDIT_PASTE, ID_EDIT_PASTE_TEXT,
+				ID_EDIT_PASTE2, ID_EDIT_BOLD, ID_EDIT_CODE, ID_STYLE_SUBTITLE}) {
+				BOOL handled = FALSE;
+				view.OnTableSelectionCommand(WM_COMMAND, command, 0, handled);
+				SendMessage(WM_COMMAND, command);
+				blockedEditing = blockedEditing && handled && view.TableSelectionCountForTest() == 3 && snapshot() == before;
+			}
+			check("clipboard-and-styles-blocked", blockedEditing && ::GetClipboardSequenceNumber() == clipboardBefore && !DocChanged());
+			CheckError(doc->parentWindow->execScript(
+				L"if(document.getElementById('e').fireEvent('onpaste',document.createEventObject())) throw new Error('paste passed');",
+				L"JScript"));
+			check("native-paste-cancelled", view.TableSelectionCountForTest() == 3 && snapshot() == before);
+			key(VK_DELETE);
+			check("delete-cancelled", view.TableSelectionCountForTest() == 0 && snapshot() == before && !DocChanged());
+			check("backspace-column", selectColumn());
+			key(VK_BACK);
+			check("backspace-cancelled", view.TableSelectionCountForTest() == 0 && snapshot() == before && !DocChanged());
+			check("heading-column-anchor", select(2, 2));
+			SendMessage(WM_COMMAND, ID_TABLE_SELECT_COLUMN);
+			SendMessage(WM_COMMAND, ID_TABLE_MAKE_HEADER_CELLS);
+			const auto isHeader = [&](LPCWSTR id) { return CString(static_cast<LPCWSTR>(html->getElementById(id)->tagName)) == L"TH"; };
+			check("make-column-headers-only", isHeader(L"c") && isHeader(L"d") && isHeader(L"g") && isHeader(L"j") &&
+				!isHeader(L"e") && !isHeader(L"f") && !isHeader(L"i"));
+			const auto headers = snapshot();
+			check("select-before-history", selectColumn());
+			BOOL handled = FALSE;
+			view.OnUndo(0, 0, view, handled);
+			check("header-undo", view.TableSelectionCountForTest() == 0 && snapshot() == before && !DocChanged());
+			check("select-before-redo", selectColumn());
+			SendMessage(WM_COMMAND, ID_EDIT_REDO);
+			check("header-redo", view.TableSelectionCountForTest() == 0 && snapshot() == headers);
+			check("normal-column-anchor", select(2, 2));
+			SendMessage(WM_COMMAND, ID_TABLE_SELECT_COLUMN);
+			SendMessage(WM_COMMAND, ID_TABLE_MAKE_NORMAL_CELLS);
+			check("make-column-normal-only", !isHeader(L"c") && !isHeader(L"d") && !isHeader(L"g") && !isHeader(L"j") &&
+				isHeader(L"a") && isHeader(L"b"));
+			view.OnUndo(0, 0, view, handled);
+			view.OnUndo(0, 0, view, handled);
+			check("restored-before-structure-edit", snapshot() == before && !DocChanged());
+			check("context-command-column", selectColumn());
+			SendMessage(WM_COMMAND, ID_TABLE_INSERT_ROW_BELOW);
+			check("context-command-clears-highlight", view.TableSelectionCountForTest() == 0 && snapshot() != before);
+			view.OnUndo(0, 0, view, handled);
+			check("context-command-undo", snapshot() == before && !DocChanged());
+			check("table-anchor", select(2, 1));
+			SendMessage(WM_COMMAND, ID_TABLE_SELECT_TABLE);
+			check("table-selection", view.TableSelectionCountForTest() == 10 && snapshot() == before && !DocChanged());
+			const auto blockedIn = [&](EditorView mode, bool canAttach) {
+				ShowView(mode);
+				if (m_editor_view_state.Current() != mode) return false;
+				bool blocked = true;
+				for (UINT command : {ID_EDIT_ADD_BODY, ID_EDIT_ADD_TITLE, ID_EDIT_ADD_EPIGRAPH, ID_EDIT_INS_POEM,
+					ID_EDIT_INS_CITE, ID_INSERT_TABLE, ID_TABLE_SELECT_COLUMN}) {
+					BOOL menu = FALSE, shortcut = FALSE;
+					OnPreCommand(WM_COMMAND, MAKEWPARAM(command, 0), 0, menu);
+					OnPreCommand(WM_COMMAND, MAKEWPARAM(command, 1), 0, shortcut);
+					blocked = blocked && menu && shortcut;
+				}
+				BOOL attach = FALSE;
+				OnPreCommand(WM_COMMAND, MAKEWPARAM(ID_EDIT_ADDBINARY, 1), 0, attach);
+				return blocked && (attach == FALSE) == canAttach &&
+					((UIGetState(ID_EDIT_ADDBINARY) & UPDUI_DISABLED) == 0) == canAttach;
+			};
+			check("description-structural-commands-blocked", blockedIn(DESC, true));
+			check("switch-clears-table-selection", view.TableSelectionCountForTest() == 0);
+			check("source-structural-commands-blocked", blockedIn(SOURCE, false));
+			ShowView(BODY);
+			check("external-dom-change-column", selectColumn());
+			{
+				FbeDom::MarkupUndoUnitScope mutation(view.m_mk_srv, L"remove cell during table selection");
+				CheckError(doc->parentWindow->execScript(L"document.getElementById('e').removeNode(true);", L"JScript"));
+				mutation.Close();
+			}
+			view.OnIdle();
+			check("selected-cell-removed", !html->getElementById(L"e"));
+			check("dom-removal-clears-selection", view.TableSelectionCountForTest() == 0);
+			view.OnUndo(0, 0, view, handled);
+			check("before-close", snapshot() == before && !DocChanged() && selectColumn());
+			if (!DocChanged()) {
+				const HWND closingView = view.m_hWnd;
+				SendMessage(WM_COMMAND, ID_FILE_CLOSE);
+				check("close-selected-table", !m_document_session.HasDocument() && !::IsWindow(closingView));
+			}
+		} catch (_com_error& error) { report.AppendFormat("hresult=%08lx\n", error.Error()); passed = false; }
+		report.AppendFormat("result=%s\n", passed ? "pass" : "fail");
+		DWORD written = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"delete-table-context-target"))
 	{
 		bool passed = true; CStringA report;

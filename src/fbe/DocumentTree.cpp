@@ -232,7 +232,7 @@ LRESULT CTreeWithToolBar::OnCreate(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	m_tree.ApplyModeAppearance();
 	m_rebar = CFrameWindowImplBase<>::CreateSimpleReBarCtrl(*this, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS | CCS_NODIVIDER | CCS_NOPARENTALIGN | CS_HREDRAW);
 	m_toolbar = ToolbarFactory::CreateCommandToolbarCtrl(m_hWnd, m_toolbar_images, IDR_DOCUMENT_TREE,
-		UiMetrics::DpiForWindow(m_hWnd), ATL_SIMPLE_TOOLBAR_PANE_STYLE | TBSTYLE_WRAPABLE, ATL_IDW_TOOLBAR, 24);
+		_Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_hWnd)), ATL_SIMPLE_TOOLBAR_PANE_STYLE | TBSTYLE_WRAPABLE, ATL_IDW_TOOLBAR, 24);
 	if(!m_toolbar.IsWindow()) return -1;
 	CFrameWindowImplBase<>::AddSimpleReBarBandCtrl(m_rebar, m_toolbar);
 	if(m_rebar.IsWindow())
@@ -886,22 +886,23 @@ void CTreeWithToolBar::UpdateDpiMetrics(UINT dpi)
 	if(!IsWindow()) return;
 	if(dpi == 0) dpi = UiMetrics::DpiForWindow(m_hWnd);
 	m_layout_dpi = dpi;
+	const UINT iconDpi = _Settings.InterfaceIconDpi(dpi);
 	if(m_toolbar.IsWindow())
 	{
 		CImageList images;
-		if(ToolbarFactory::CreateCommandToolbarImages(images, IDR_DOCUMENT_TREE, dpi, 24))
+		if(ToolbarFactory::CreateCommandToolbarImages(images, IDR_DOCUMENT_TREE, iconDpi, 24))
 		{
 			m_toolbar.SetImageList(images);
 			m_toolbar_images.Destroy();
 			m_toolbar_images.Attach(images.Detach());
 			ToolbarFactory::SetDialogFontForToolbarRow(m_toolbar);
-			ToolbarFactory::ApplyCommandToolbarMetrics(m_toolbar, IDR_DOCUMENT_TREE, dpi, 24);
+			ToolbarFactory::ApplyCommandToolbarMetrics(m_toolbar, IDR_DOCUMENT_TREE, iconDpi, 24);
 			if(m_rebar.IsWindow())
 			{
 				RECT toolbarRect = {}; m_toolbar.GetWindowRect(&toolbarRect);
 				REBARBANDINFO band = {}; band.cbSize = sizeof(band); band.fMask = RBBIM_CHILDSIZE;
 				band.cyMinChild = toolbarRect.bottom - toolbarRect.top;
-				band.cxMinChild = ToolbarFactory::CommandToolbarImageSize(dpi) + UiMetrics::ScaleForDpi(7, dpi);
+				band.cxMinChild = ToolbarFactory::CommandToolbarImageSize(iconDpi) + UiMetrics::ScaleForDpi(7, iconDpi);
 				m_rebar.SetBandInfo(0, &band);
 				m_rebar.SendMessage(WM_SIZE);
 			}
@@ -909,7 +910,7 @@ void CTreeWithToolBar::UpdateDpiMetrics(UINT dpi)
 	}
 	if(m_script_search.IsWindow())
 		::SendMessage(m_script_search, WM_SETFONT, reinterpret_cast<WPARAM>(UiMetrics::MenuFontForWindow(m_script_search)), TRUE);
-	m_tree.UpdateScriptDpiMetrics(dpi);
+	m_tree.UpdateDpiMetrics(dpi);
 	SendMessage(WM_SIZE);
 }
 LRESULT CTreeWithToolBar::OnMenuCommand(WORD, WORD wID, HWND, BOOL&)

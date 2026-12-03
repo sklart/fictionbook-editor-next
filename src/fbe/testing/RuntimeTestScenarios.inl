@@ -4,6 +4,7 @@
 #define IsFbeTestScenario RuntimeTests::IsScenario
 
 #include "../view/VisualDomNormalizer.h"
+#include "../dom/MarkupUndoUnitScope.h"
 #include "PluginOptionsDialogProbe.h"
 #include "ScriptDialogProbe.h"
 #include "TreeMarkerProbe.h"
@@ -58,12 +59,26 @@ __declspec(noinline) LRESULT CMainFrame::RunSettingsDialogRuntime(CAtlFile& outp
 			originalPosition == m_source.SendMessage(SCI_GETCURRENTPOS) &&
 			originalAnchor == m_source.SendMessage(SCI_GETANCHOR) &&
 			originalUndo == m_source.SendMessage(SCI_CANUNDO);
+		if (!verifyOnly && ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_APPEARANCE_DPI_ONLY", nullptr, 0)) {
+			const UINT_PTR mask = reinterpret_cast<UINT_PTR>(::RemovePropW(m_hWnd, L"FBE_SETTINGS_APPEARANCE_DPI_MASK"));
+			CStringA report;
+			report.Format("appearance-dpi-mask=%Iu\nsource-unchanged=%d\n", mask, sourceUnchanged);
+			DWORD written = 0;
+			output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+			output.Close();
+			::PostQuitMessage(mask == 15 && sourceUnchanged ? 0 : 1);
+			return 0;
+		}
 		const bool layoutPassed = verifyOnly ||
 			::GetPropW(m_hWnd, L"FBE_SETTINGS_LAYOUT_PASSED") == reinterpret_cast<HANDLE>(1);
 		::RemovePropW(m_hWnd, L"FBE_SETTINGS_LAYOUT_PASSED");
 		const bool initialSystem = ::GetPropW(m_hWnd, L"FBE_CARET_INITIAL_SYSTEM") == reinterpret_cast<HANDLE>(1);
 		::RemovePropW(m_hWnd, L"FBE_CARET_INITIAL_SYSTEM");
-		const bool followupPassed = verifyOnly || ::GetPropW(m_hWnd, L"FBE_SETTINGS_FOLLOWUP_PASSED") == reinterpret_cast<HANDLE>(1);
+		wchar_t settingsPart[16] = {};
+		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SETTINGS_PART", settingsPart, _countof(settingsPart));
+		const bool followupOnly = !verifyOnly && wcscmp(settingsPart, L"followup") == 0;
+		const bool geometryOnly = wcscmp(settingsPart, L"geometry") == 0;
+		const bool followupPassed = ::GetPropW(m_hWnd, L"FBE_SETTINGS_FOLLOWUP_PASSED") == reinterpret_cast<HANDLE>(1);
 		::RemovePropW(m_hWnd, L"FBE_SETTINGS_FOLLOWUP_PASSED");
 		const bool backupPersisted = _Settings.GetCreateBackupFile();
 		const bool nbspPersisted = _Settings.GetNBSPChar() == L"\x25AB";
@@ -136,8 +151,9 @@ __declspec(noinline) LRESULT CMainFrame::RunSettingsDialogRuntime(CAtlFile& outp
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Flush(); output.Close();
 		wchar_t paintOnly[2] = {};
 		const bool paintProbe = !verifyOnly && ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SETTINGS_PAINT_ONLY", paintOnly, _countof(paintOnly)) == 1 && paintOnly[0] == L'1';
-		const bool passed = paintProbe ? (layoutPassed && (!ThemeManager::UsesPaletteSurface() || groupPaint == 1) && sourceUnchanged) :
-			(followupPassed && persisted && applied && layoutPassed && caretPersisted && caretApplied && sourceUnchanged);
+		const bool passed = followupOnly ? (followupPassed && sourceUnchanged) :
+			paintProbe ? (layoutPassed && (!ThemeManager::UsesPaletteSurface() || groupPaint == 1) && sourceUnchanged) :
+			((verifyOnly || geometryOnly || followupPassed) && persisted && applied && layoutPassed && caretPersisted && caretApplied && sourceUnchanged);
 		::PostQuitMessage(passed ? 0 : 1);
 		return 0;
 	}

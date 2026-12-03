@@ -206,10 +206,9 @@ LRESULT CSettingsEditorPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	}
 	if(_Settings.GetEditorBackgroundKind() == L"builtin" && !m_missingSavedBackground)
 	{
-		CString path; bool alpha = false;
-		HBITMAP decoded = EditorBackgrounds::ResolveBuiltIn(_Settings.GetEditorBackgroundId(), path) ? LoadPreviewBitmap(path, alpha) : NULL;
-		if(decoded) ::DeleteObject(decoded);
-		else m_missingSavedBackground = true;
+		CString path;
+		if(EditorBackgrounds::ResolveBuiltIn(_Settings.GetEditorBackgroundId(), path)) UpdateCachedBackgroundBitmap(path);
+		m_missingSavedBackground = !m_cachedBackgroundBitmap;
 	}
 	if(m_missingSavedBackground)
 		backgroundIndex = m_backgroundImage.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.editor_background.unavailable", L"Unavailable background"));

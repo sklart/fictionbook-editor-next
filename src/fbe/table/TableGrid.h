@@ -27,6 +27,8 @@ struct Grid
 	void Ensure(long row, long column);
 };
 
+enum class SelectionBand { Row, Column, Table };
+
 MSHTML::IHTMLElementPtr FindTableElement(MSHTML::IHTMLElementPtr element);
 MSHTML::IHTMLElementPtr FindTableRow(MSHTML::IHTMLElementPtr element);
 MSHTML::IHTMLElementPtr FindTableCell(MSHTML::IHTMLElementPtr element);
@@ -37,6 +39,7 @@ long GetSpan(const MSHTML::IHTMLElementPtr& cell, const wchar_t* fbName, const w
 void SetSpan(const MSHTML::IHTMLElementPtr& cell, const wchar_t* fbName, const wchar_t* htmlName, long span);
 bool BuildGrid(const MSHTML::IHTMLElementPtr& table, Grid& grid);
 long FindCell(const Grid& grid, const MSHTML::IHTMLElementPtr& element);
+void GetBandCells(const Grid& grid, const LogicalCell& anchor, SelectionBand band, std::vector<MSHTML::IHTMLElementPtr>& result);
 bool GetCellRectangle(const MSHTML::IHTMLElementPtr& firstCell, const MSHTML::IHTMLElementPtr& lastCell, std::vector<MSHTML::IHTMLElementPtr>& result);
 bool GetSelectedCells(MSHTML::IHTMLDocument2Ptr document, const MSHTML::IHTMLElementPtr& currentCell, std::vector<MSHTML::IHTMLElementPtr>& result);
 CStringA BuildStructuralSnapshot(const Grid& grid);

@@ -105,11 +105,15 @@ function measureHeader() {
     document.documentElement.style.setProperty("--reference-header-height", headerHeight + "px");
 }
 measureHeader();
-new ResizeObserver(measureHeader).observe(header);
+if (typeof window.ResizeObserver === "function") {
+    new window.ResizeObserver(measureHeader).observe(header);
+} else {
+    window.addEventListener("resize", measureHeader);
+}
 let scrollFrame = 0;
 window.addEventListener("scroll", () => {
     if (scrollFrame) return;
-    scrollFrame = requestAnimationFrame(() => {
+    scrollFrame = window.requestAnimationFrame(() => {
         scrollFrame = 0;
         const target = fragmentTarget();
         if (target && referenceLinks.has(location.hash) &&
@@ -129,7 +133,12 @@ window.addEventListener("hashchange", selectLocation);
 selectReferenceLink(referenceLinks.get("#getting-started"), false);
 selectLocation();
 // The browser may have followed the initial fragment before measuring the search bar.
-if (location.hash) requestAnimationFrame(() => fragmentTarget()?.scrollIntoView());
+if (location.hash) {
+    window.requestAnimationFrame(() => {
+        const target = fragmentTarget();
+        if (target) target.scrollIntoView();
+    });
+}
 
 function legacyCopy(text) {
     const control = document.createElement("textarea");

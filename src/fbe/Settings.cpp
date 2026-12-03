@@ -394,6 +394,19 @@ CSize CSettings::GetScriptsToolbarCustomizeSize() const
 }
 int CSettings::GetScriptIconSize() const { return static_cast<int>(m_script_icon_size); }
 int CSettings::GetMainToolbarIconSize() const { return static_cast<int>(m_main_toolbar_icon_size); }
+int CSettings::GetInterfaceIconScale() const { return static_cast<int>(m_interface_icon_scale); }
+void CSettings::SetInterfaceIconScale(int percent)
+{
+	m_interface_icon_scale = percent >= 100 && percent <= 200 && percent % 25 == 0 ? static_cast<DWORD>(percent) : 0;
+}
+UINT CSettings::InterfaceIconDpi(UINT systemDpi) const
+{
+	return InterfaceIconDpi(systemDpi, GetInterfaceIconScale());
+}
+UINT CSettings::InterfaceIconDpi(UINT systemDpi, int percent)
+{
+	return percent ? static_cast<UINT>(::MulDiv(96, percent, 100)) : (systemDpi ? systemDpi : 96);
+}
 void CSettings::SetMainToolbarIconSize(int size, bool apply)
 {
 	m_main_toolbar_icon_size = size == 16 || size == 20 || size == 32 ? size : 24;

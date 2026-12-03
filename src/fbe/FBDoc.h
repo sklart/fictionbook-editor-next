@@ -75,7 +75,7 @@ public:
   bool    Load(HWND hWndParent, const CString& storagePath, const CString& logicalName,
                const std::vector<unsigned char>& rawBytes);
   //bool	  LoadFromDOM(HWND hWndParent,MSXML2::IXMLDOMDocument2 *dom);
-  bool	  LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource = NULL);
+  bool	  LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource = NULL, bool newDocument = false);
   MSXML2::IXMLDOMDocument2Ptr CreateDOM(const CString& encoding, bool compactBinaries = true, bool normalizeLiveLinks = true);
   MSXML2::IXMLDOMDocument2Ptr CreateDOMForAnalysis(CString* errorMessage = NULL);
   MSXML2::IXMLDOMDocument2Ptr CreateScriptingSnapshot(const CString& encoding, CString& errorMessage);

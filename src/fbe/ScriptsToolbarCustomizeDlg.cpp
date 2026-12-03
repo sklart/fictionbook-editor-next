@@ -202,6 +202,7 @@ void CScriptsToolbarCustomizeDlg::ActivateList(CListBox& list)
 	// inactive selection remains visible without looking like the active one.
 	list.Invalidate();
 	(list.m_hWnd == m_availableList.m_hWnd ? m_currentList : m_availableList).Invalidate();
+	if(m_pinnedSeparatorHeight) m_availableList.RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
 }
 void CScriptsToolbarCustomizeDlg::PopulateAvailable(const std::vector<DWORD_PTR>* selected, bool redraw)
 {
@@ -265,6 +266,7 @@ void CScriptsToolbarCustomizeDlg::PopulateAvailable(const std::vector<DWORD_PTR>
 	}
 	UpdateAvailableRowHeights();
 	RestoreSelection(m_availableList, saved, top);
+	UpdatePinnedSeparator();
 	if(redraw) { ::SendMessage(m_availableList, WM_SETREDRAW, TRUE, 0); m_availableList.RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW); }
 }
 
@@ -274,6 +276,48 @@ void CScriptsToolbarCustomizeDlg::UpdateAvailableRowHeights()
 	const int normal = RowHeight();
 	for(int row = 0; row < m_availableList.GetCount(); ++row)
 		::SendMessage(m_availableList, LB_SETITEMHEIGHT, row, m_availableList.GetItemData(row) == kGroupHeaderItem ? Scale(18) : normal);
+	UpdatePinnedSeparator();
+}
+
+void CScriptsToolbarCustomizeDlg::UpdatePinnedSeparator()
+{
+	// The separator remains item zero for native list selection and keyboard
+	// navigation. Reserve space above the scrolling client only while item
+	// zero is offscreen. Each script then has exactly one clickable row.
+	const int height = m_showPanelSelector && m_availableList.GetTopIndex() > 0 &&
+		m_availableList.GetItemData(0) == kSeparatorItem ? RowHeight() : 0;
+	if(height == m_pinnedSeparatorHeight) return;
+	m_pinnedSeparatorHeight = height;
+	m_availableList.SetWindowPos(NULL, 0, 0, 0, 0,
+		SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+	m_availableList.RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
+}
+
+CRect CScriptsToolbarCustomizeDlg::PinnedSeparatorRect() const
+{
+	CRect client;
+	m_availableList.GetClientRect(client);
+	m_availableList.ClientToScreen(client);
+	return CRect(client.left, client.top - m_pinnedSeparatorHeight, client.right, client.top);
+}
+
+void CScriptsToolbarCustomizeDlg::DrawPinnedSeparator(HDC dc)
+{
+	if(!dc || !m_pinnedSeparatorHeight) return;
+	CRect bounds;
+	m_availableList.GetWindowRect(bounds);
+	CRect row = PinnedSeparatorRect();
+	row.OffsetRect(-bounds.left, -bounds.top);
+	DRAWITEMSTRUCT item = {};
+	item.CtlType = ODT_LISTBOX;
+	item.CtlID = IDC_SCRIPTS_TOOLBAR_AVAILABLE;
+	item.itemState = m_availableList.GetSel(0) > 0 ? ODS_SELECTED : 0;
+	item.hwndItem = m_availableList;
+	item.hDC = dc;
+	item.rcItem = row;
+	const HGDIOBJ oldFont = ::SelectObject(dc, m_availableList.GetFont());
+	DrawListItem(item);
+	if(oldFont) ::SelectObject(dc, oldFont);
 }
 
 int CScriptsToolbarCustomizeDlg::RowHeight() const
@@ -397,6 +441,7 @@ LRESULT CScriptsToolbarCustomizeDlg::OnAdd(WORD, WORD, HWND, BOOL&)
 		if(item == kSeparatorItem) { PortableToolbarItem separator = {}; separator.separator = true; separator.width = 8; CurrentItems().insert(CurrentItems().begin() + insert, separator); currentSelection.push_back(insert++); continue; }
 		if(item >= m_available.size() || ToolbarContainsCommand(m_available[item].command)) continue;
 		PortableToolbarItem command = {}; command.command = m_available[item].command;
+		command.relativePath = m_available[item].relativePath;
 		CurrentItems().insert(CurrentItems().begin() + insert, command); currentSelection.push_back(insert++);
 	}
 	if(!currentSelection.empty() && CommitCurrentItems(previous)) { std::vector<DWORD_PTR> empty; RefreshLists(&empty, &currentSelection); UpdateButtonState(); }
@@ -407,15 +452,51 @@ LRESULT CScriptsToolbarCustomizeDlg::OnRemove(WORD, WORD, HWND, BOOL&)
 	std::vector<int> rows = GetSelectedRows(m_currentList); if(rows.empty()) return 0;
 	const std::vector<PortableToolbarItem> previous = CurrentItems();
 	std::vector<DWORD_PTR> availableSelection;
-	for(size_t row = 0; row < rows.size(); ++row) {
-		const size_t itemIndex = static_cast<size_t>(m_currentList.GetItemData(rows[row])); TBBUTTON button = {};
+	DWORD_PTR firstScript = static_cast<DWORD_PTR>(LB_ERR);
+	for(int row : rows) {
+		const size_t itemIndex = static_cast<size_t>(m_currentList.GetItemData(row));
 		if(itemIndex >= CurrentItems().size()) continue;
-		if(CurrentItems()[itemIndex].separator) { availableSelection.push_back(kSeparatorItem); continue; }
-		if(!CurrentItemButton(itemIndex, button)) continue;
-		for(size_t i = 0; i < m_available.size(); ++i) if(m_available[i].command == button.idCommand) { availableSelection.push_back(i); break; }
+		const auto& removed = CurrentItems()[itemIndex];
+		if(removed.separator) { availableSelection.push_back(kSeparatorItem); continue; }
+		CString path = removed.relativePath;
+		path.Replace(L'\\', L'/');
+		if(path.IsEmpty()) {
+			// Older layouts and built-in commands can carry only a command ID.
+			const auto known = std::find_if(m_available.begin(), m_available.end(),
+				[&](const ScriptsToolbarCommand& command) { return command.command == removed.command; });
+			if(known == m_available.end()) continue;
+			path = known->relativePath;
+			path.Replace(L'\\', L'/');
+			if(path.IsEmpty()) { availableSelection.push_back(static_cast<DWORD_PTR>(known - m_available.begin())); continue; }
+		}
+		for(size_t i = 0; i < m_available.size(); ++i) {
+			CString candidate = m_available[i].relativePath;
+			candidate.Replace(L'\\', L'/');
+			if(candidate.CompareNoCase(path) != 0) continue;
+			availableSelection.push_back(i);
+			if(firstScript == static_cast<DWORD_PTR>(LB_ERR)) firstScript = i;
+			break;
+		}
 	}
 	for(std::vector<int>::reverse_iterator it = rows.rbegin(); it != rows.rend(); ++it) CurrentItems().erase(CurrentItems().begin() + static_cast<int>(m_currentList.GetItemData(*it)));
-	if(CommitCurrentItems(previous)) { std::vector<DWORD_PTR> empty; RefreshLists(&availableSelection, &empty); UpdateButtonState(); } return 0;
+	if(!CommitCurrentItems(previous)) return 0;
+	const std::vector<DWORD_PTR> empty;
+	RefreshLists(&availableSelection, &empty);
+	if(firstScript != static_cast<DWORD_PTR>(LB_ERR)) {
+		auto findRow = [&]() {
+			for(int row = 0; row < m_availableList.GetCount(); ++row)
+				if(m_availableList.GetItemData(row) == firstScript) return row;
+			return LB_ERR;
+		};
+		int row = findRow();
+		if(row == LB_ERR && GetDlgItem(IDC_SCRIPTS_TOOLBAR_SEARCH).GetWindowTextLength() > 0) {
+			SetDlgItemText(IDC_SCRIPTS_TOOLBAR_SEARCH, L"");
+			row = findRow();
+		}
+		if(row != LB_ERR) m_availableList.SendMessage(LB_SETCARETINDEX, row, FALSE);
+	}
+	UpdateButtonState();
+	return 0;
 }
 int CScriptsToolbarCustomizeDlg::CurrentPanelIndex() const
 {
@@ -528,6 +609,7 @@ void CScriptsToolbarCustomizeDlg::LayoutControls(int width, int height)
 	defer = ::DeferWindowPos(defer, GetDlgItem(IDC_SCRIPTS_TOOLBAR_RESET), NULL, buttonsLeft, top + Scale(216), buttonWidth, Scale(26), flags);
 	defer = ::DeferWindowPos(defer, GetDlgItem(IDCANCEL), NULL, width - gap - buttonWidth, height - bottom + gap, buttonWidth, Scale(26), flags);
 	if(defer != NULL) ::EndDeferWindowPos(defer);
+	if(m_availableList.IsWindow()) UpdatePinnedSeparator();
 	RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
 }
 LRESULT CScriptsToolbarCustomizeDlg::OnSize(UINT, WPARAM, LPARAM lParam, BOOL&) { LayoutControls(LOWORD(lParam), HIWORD(lParam)); return 0; }
@@ -820,8 +902,50 @@ LRESULT CALLBACK CScriptsToolbarCustomizeDlg::AvailableListSubclassProc(HWND win
 	CScriptsToolbarCustomizeDlg* dialog = reinterpret_cast<CScriptsToolbarCustomizeDlg*>(reference);
 	if(dialog == NULL) return ::DefSubclassProc(window, message, wParam, lParam);
 	CListBox list(window);
+	if(message == WM_NCCALCSIZE) {
+		const LRESULT result = ::DefSubclassProc(window, message, wParam, lParam);
+		// In both forms the proposed client RECT is the first field.
+		auto* client = reinterpret_cast<RECT*>(lParam);
+		client->top = (std::min)(client->bottom, client->top + dialog->m_pinnedSeparatorHeight);
+		return result;
+	}
+	if(message == WM_NCPAINT || message == WM_PRINT) {
+		const LRESULT result = ::DefSubclassProc(window, message, wParam, lParam);
+		if(dialog->m_pinnedSeparatorHeight && message == WM_NCPAINT) {
+			CWindowDC dc(window);
+			dialog->DrawPinnedSeparator(dc);
+		} else if(message == WM_PRINT && (lParam & PRF_NONCLIENT)) dialog->DrawPinnedSeparator(reinterpret_cast<HDC>(wParam));
+		return result;
+	}
+	if(dialog->m_pinnedSeparatorHeight && (message == WM_NCHITTEST || message == WM_NCLBUTTONDOWN || message == WM_NCLBUTTONDBLCLK)) {
+		POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+		if(dialog->PinnedSeparatorRect().PtInRect(point)) {
+			if(message == WM_NCHITTEST) return HTBORDER;
+			const int top = list.GetTopIndex();
+			::SetFocus(window);
+			const bool extend = (::GetKeyState(VK_CONTROL) & 0x8000) != 0;
+			if(!extend) list.SetSel(-1, FALSE);
+			list.SetSel(0, !extend || list.GetSel(0) <= 0);
+			::DefSubclassProc(window, LB_SETCARETINDEX, 0, FALSE);
+			::DefSubclassProc(window, LB_SETTOPINDEX, top, 0);
+			::SendMessage(dialog->m_hWnd, WM_COMMAND, MAKEWPARAM(IDC_SCRIPTS_TOOLBAR_AVAILABLE, LBN_SELCHANGE), reinterpret_cast<LPARAM>(window));
+			list.RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
+			if(message == WM_NCLBUTTONDBLCLK) {
+				BOOL handled = FALSE;
+				dialog->OnAdd(0, 0, window, handled);
+				return 0;
+			}
+			list.ScreenToClient(&point);
+			dialog->m_dragStartPoint = point;
+			dialog->m_dragSource = 0;
+			dialog->m_dragRows.clear();
+			dialog->m_pinnedSeparatorPress = true;
+			::SetCapture(window);
+			return 0;
+		}
+	}
 	if(message == WM_LBUTTONDOWN || message == WM_SETFOCUS) dialog->ActivateList(list);
-	if(message == WM_KILLFOCUS) list.Invalidate();
+	if(message == WM_KILLFOCUS) list.RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
 	if(message == WM_LBUTTONDOWN) {
 		POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) }; BOOL outside = FALSE;
 		const int row = list.ItemFromPoint(point, outside);
@@ -856,11 +980,22 @@ LRESULT CALLBACK CScriptsToolbarCustomizeDlg::AvailableListSubclassProc(HWND win
 	}
 	if(message == WM_LBUTTONUP && dialog->m_dragging && dialog->m_dragFromAvailable) {
 		POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+		dialog->m_pinnedSeparatorPress = false;
 		::MapWindowPoints(window, dialog->m_currentList, &point, 1); dialog->FinishAvailableDrag(true, point); return 0;
+	}
+	if(dialog->m_pinnedSeparatorPress && message == WM_LBUTTONUP) {
+		dialog->m_pinnedSeparatorPress = false;
+		dialog->m_dragSource = -1;
+		if(::GetCapture() == window) ::ReleaseCapture();
+		return 0;
 	}
 	if(message == WM_LBUTTONUP && !dialog->m_dragging) dialog->m_dragSource = -1;
 	if((message == WM_CANCELMODE || message == WM_CAPTURECHANGED) && dialog->m_dragging && dialog->m_dragFromAvailable) {
 		POINT point = {}; dialog->FinishAvailableDrag(false, point);
+	}
+	if(message == WM_CANCELMODE || message == WM_CAPTURECHANGED) {
+		dialog->m_pinnedSeparatorPress = false;
+		dialog->m_dragSource = -1;
 	}
 	if(message == WM_KEYDOWN && wParam == VK_ESCAPE && dialog->m_dragging && dialog->m_dragFromAvailable) { POINT point = {}; dialog->FinishAvailableDrag(false, point); return 0; }
 	if(message == WM_KEYDOWN && wParam == 'F' && (::GetKeyState(VK_CONTROL) & 0x8000)) { dialog->FocusSearch(); return 0; }
@@ -885,9 +1020,17 @@ LRESULT CALLBACK CScriptsToolbarCustomizeDlg::AvailableListSubclassProc(HWND win
 				::SendMessage(dialog->m_hWnd, WM_COMMAND, MAKEWPARAM(IDC_SCRIPTS_TOOLBAR_AVAILABLE, LBN_SELCHANGE), reinterpret_cast<LPARAM>(window));
 			}
 		}
+		dialog->UpdatePinnedSeparator();
+		if(dialog->m_pinnedSeparatorHeight) list.RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
 		dialog->UpdateButtonState(); return result;
 	}
-	return ::DefSubclassProc(window, message, wParam, lParam);
+	const LRESULT result = ::DefSubclassProc(window, message, wParam, lParam);
+	if(message == WM_VSCROLL || message == WM_MOUSEWHEEL || message == WM_LBUTTONDOWN ||
+		message == WM_MOUSEMOVE || message == WM_TIMER || message == LB_SETTOPINDEX ||
+		message == LB_SETCARETINDEX || message == WM_CHAR) dialog->UpdatePinnedSeparator();
+	if(dialog->m_pinnedSeparatorHeight && (message == LB_SETSEL || message == WM_KEYDOWN))
+		list.RedrawWindow(NULL, NULL, RDW_INVALIDATE | RDW_FRAME);
+	return result;
 }
 
 void CScriptsToolbarCustomizeDlg::FocusSearch()

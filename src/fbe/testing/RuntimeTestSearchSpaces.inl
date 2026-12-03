@@ -351,6 +351,201 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			dpiReport.Format("viewport-actual-dpi=%u\n", actualDpi);
 			write(dpiReport);
 			check("viewport-read-only", baseline == xml() && !DocChanged() && !HasNbspDisplayHistory());
+		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_ZERO_LENGTH", nullptr, 0)) {
+			ShowView(SOURCE);
+			const CString only = FbeLoadRuntimeStringByKey(L"fbe.search.navigation.only_match");
+			const auto setText = [&](const char* text, LPCWSTR pattern, int caret) {
+				body.ClearSearchHighlights();
+				m_source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(text));
+				m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
+				m_source.SendMessage(SCI_SETSEL, caret, caret);
+				options.pattern = pattern;
+				options.fRegexp = true;
+			};
+			const auto find = [&](int start, int end, int flags = 0) {
+				options.flags = flags;
+				return body.SciFindNext(m_source, false, false) &&
+					m_source.SendMessage(SCI_GETSELECTIONSTART) == start &&
+					m_source.SendMessage(SCI_GETSELECTIONEND) == end;
+			};
+			const auto missed = [&](int flags = 0) {
+				options.flags = flags;
+				return !body.SciFindNext(m_source, false, false) && body.m_search_navigation_notice.IsEmpty();
+			};
+			const auto edit = [&](int start, int end, const char* replacement, int caret) {
+				m_source.SendMessage(SCI_SETTARGETSTART, start);
+				m_source.SendMessage(SCI_SETTARGETEND, end);
+				m_source.SendMessage(SCI_REPLACETARGET, strlen(replacement), reinterpret_cast<LPARAM>(replacement));
+				m_source.SendMessage(SCI_SETSEL, caret, caret);
+			};
+			const int reverse = CFBEView::FRF_REVERSE;
+			setText("abc", L"^", 0);
+			check("sole-start-anchor", find(0, 0) && find(0, 0) && body.m_search_navigation_notice == only &&
+				find(0, 0, reverse) && body.m_search_navigation_notice == only);
+			setText("abc", L"$", 3);
+			check("sole-end-anchor", find(3, 3) && find(3, 3) && body.m_search_navigation_notice == only &&
+				find(3, 3, reverse) && body.m_search_navigation_notice == only);
+			setText("abc", L"\\b", 0);
+			check("word-boundaries", find(0, 0) && find(3, 3) && find(0, 0, reverse) && find(3, 3, reverse));
+			setText("abc", L"\\B", 0);
+			check("non-boundaries", find(1, 1) && find(2, 2) && find(1, 1, reverse) && find(2, 2, reverse));
+			setText("ab", L"(?=b)", 0);
+			check("sole-lookahead-both-directions", find(1, 1) && find(1, 1, reverse) &&
+				body.m_search_navigation_notice == only);
+			edit(1, 2, "c", 1);
+			check("lookahead-disappears-after-edit", missed(reverse) && missed());
+			m_source.SendMessage(SCI_UNDO);
+			m_source.SendMessage(SCI_SETSEL, 1, 1);
+			check("lookahead-restored-by-undo", find(1, 1));
+			m_source.SendMessage(SCI_REDO);
+			m_source.SendMessage(SCI_SETSEL, 1, 1);
+			check("lookahead-disappears-after-redo", missed());
+			setText("ab", L"(?=b)", 0);
+			check("lookahead-before-query-change", find(1, 1));
+			options.pattern = L"(?=c)";
+			check("changed-query", missed());
+			options.pattern = L"(?=B)";
+			check("changed-flags", find(1, 1) && missed(CFBEView::FRF_CASE));
+			setText("ab", L"\\B(?=b)", 0);
+			check("non-boundary-before-neighbor-edit", find(1, 1));
+			edit(0, 1, " ", 1);
+			check("non-boundary-disappears-after-neighbor-edit", missed());
+			setText("yx", L"a(?=b)|(?=x)", 0);
+			check("zero-length-before-new-nonempty-hit", find(1, 1));
+			edit(1, 2, "ab", 1);
+			check("new-nonempty-hit-at-previous-position", find(1, 2));
+			setText("ab", L"(?=b)", 2);
+			check("reverse-lookahead-before-caret", find(1, 1, reverse) && body.m_search_navigation_notice.IsEmpty());
+			setText("aa", L"a", 2);
+			check("reverse-adjacent-regex-hits", find(1, 2, reverse) && find(0, 1, reverse));
+			setText("\r\na", L"^", 2);
+			check("reverse-start-of-empty-first-line", find(0, 0, reverse) && body.m_search_navigation_notice.IsEmpty());
+			setText("ab", L"(?<=a)b", 0);
+			LegacyTodoTest::MessageProbe messages;
+			check("lookbehind-rejected-by-ecmascript", messages.timer && missed() &&
+				body.LastSearchErrorIsRegexp() && LegacyTodoTest::messageCount == 1);
+		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_DIALOG_LIFETIME", nullptr, 0)) {
+			BOOL handled = FALSE;
+			const auto showFind = [&] {
+				body.OnFind(0, ID_EDIT_FIND, nullptr, handled);
+				return body.m_find_dlg ? body.m_find_dlg->m_hWnd : nullptr;
+			};
+			const auto close = [](HWND dialog) { ::SendMessageW(dialog, WM_CLOSE, 0, 0); };
+			const auto text = [](HWND dialog, int id) {
+				CString value;
+				CWindow(::GetDlgItem(dialog, id)).GetWindowText(value);
+				return value;
+			};
+			const auto visible = [&] { return m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE; };
+			const auto findAll = [&] (HWND dialog, LPCWSTR query) {
+				::SetDlgItemTextW(dialog, IDC_TEXT, query);
+				::SendMessageW(dialog, WM_COMMAND, MAKEWPARAM(IDC_FIND_ALL, BN_CLICKED), 0);
+			};
+			HWND find = showFind();
+			findAll(find, L"absent-lifetime-test");
+			const bool emptyShown = visible() && body.FindResultCount() == 0;
+			close(find);
+			check("empty-temporary-results-close", emptyShown && !visible());
+			find = showFind();
+			findAll(find, L"Pair x");
+			close(find);
+			check("current-temporary-results-stay", visible() && body.HasNavigableFindResults());
+			find = showFind();
+			findAll(find, L"absent-lifetime-test");
+			close(find);
+			check("retained-pane-keeps-temporary-ownership", !visible());
+			find = showFind();
+			findAll(find, L"Pair x");
+			::SetDlgItemTextW(find, IDC_TEXT, L"changed-lifetime-test");
+			close(find);
+			check("stale-temporary-results-close", !visible());
+			SendMessage(WM_COMMAND, ID_VIEW_FIND_RESULTS);
+			find = showFind();
+			findAll(find, L"absent-lifetime-test");
+			close(find);
+			check("manual-results-stay", visible() && body.FindResultCount() == 0);
+			HideFindResultsPane();
+			body.OnReplace(0, ID_EDIT_REPLACE, nullptr, handled);
+			HWND replace = body.m_replace_dlg ? body.m_replace_dlg->m_hWnd : nullptr;
+			::SetDlgItemTextW(replace, IDC_TEXT, L"remember-input");
+			::SetDlgItemTextW(replace, IDC_REPLACE, L"remember-replacement");
+			close(replace);
+			find = showFind();
+			check("find-reopens-with-replace-pattern", text(find, IDC_TEXT) == L"remember-input");
+			::SetDlgItemTextW(find, IDC_TEXT, L"shared-input");
+			close(find);
+			body.OnReplace(0, ID_EDIT_REPLACE, nullptr, handled);
+			replace = body.m_replace_dlg ? body.m_replace_dlg->m_hWnd : nullptr;
+			check("replace-reopens-with-both-fields", text(replace, IDC_TEXT) == L"shared-input" &&
+				text(replace, IDC_REPLACE) == L"remember-replacement");
+			check("replace-dialog-capture", ScriptDialogProbe::CaptureFollowup(replace, L"replace-dialog.png"));
+			close(replace);
+
+			count(L"Pair x", CFBEView::FRF_DISTINGUISH_SPACES);
+			const bool first = body.SelectFindResult(0);
+			const CString selection = static_cast<LPCWSTR>(body.Selection());
+			const CString only = FbeLoadRuntimeStringByKey(L"fbe.search.navigation.only_match");
+			const bool forward = body.DoSearch() && body.SearchResultStatus().Find(only) >= 0;
+			options.flags |= CFBEView::FRF_REVERSE;
+			check("single-result-forward-and-backward", first && forward && body.DoSearch() &&
+				body.SearchResultStatus().Find(only) >= 0 && CString(static_cast<LPCWSTR>(body.Selection())) == selection &&
+				body.FindResultCount() == 1 && !visible());
+			count(L"Pair x");
+			check("search-wrap-forward", body.SelectFindResult(2) && body.DoSearch() &&
+				body.SearchResultStatus().Find(FbeLoadRuntimeStringByKey(L"fbe.search.navigation.wrapped_forward")) >= 0 &&
+				body.m_design_search.Coordinator().GetSelectedResultIndex() == 0);
+			options.flags |= CFBEView::FRF_REVERSE;
+			check("search-wrap-backward", body.DoSearch() &&
+				body.SearchResultStatus().Find(FbeLoadRuntimeStringByKey(L"fbe.search.navigation.wrapped_backward")) >= 0 &&
+				body.m_design_search.Coordinator().GetSelectedResultIndex() == 2);
+			ShowView(SOURCE);
+			options.pattern = L"search-typographic-spaces";
+			options.flags = 0;
+			options.fRegexp = false;
+			m_source.SendMessage(SCI_SETSEL, 0, 0);
+			const bool sourceFirst = body.SciFindNext(m_source, false, false);
+			const auto start = m_source.SendMessage(SCI_GETSELECTIONSTART);
+			const auto end = m_source.SendMessage(SCI_GETSELECTIONEND);
+			const bool sourceForward = body.SciFindNext(m_source, false, false) && body.m_search_navigation_notice == only;
+			options.flags = CFBEView::FRF_REVERSE;
+			check("source-single-result-forward-and-backward", sourceFirst && start < end && sourceForward &&
+				body.SciFindNext(m_source, false, false) && body.m_search_navigation_notice == only &&
+				m_source.SendMessage(SCI_GETSELECTIONSTART) == start && m_source.SendMessage(SCI_GETSELECTIONEND) == end);
+			const auto showSourceSearch = [&](UINT command) {
+				::SetActiveWindow(m_hWnd);
+				m_source.SetFocus();
+				SendMessage(WM_COMMAND, command);
+				return ScriptDialogProbe::FindDialog(::GetCurrentThreadId(), nullptr, m_hWnd);
+			};
+			options.pattern = L"search-typographic-spac.s";
+			options.flags = 0;
+			options.fRegexp = true;
+			m_source.SendMessage(SCI_SETSEL, 0, 0);
+			check("source-regexp-finds-selected-text", body.SciFindNext(m_source, false, false) &&
+				m_source.SendMessage(SCI_GETSELECTIONSTART) == start && m_source.SendMessage(SCI_GETSELECTIONEND) == end);
+			replace = showSourceSearch(ID_EDIT_REPLACE);
+			check("source-regexp-survives-dialog-reopen", replace && text(replace, IDC_TEXT) == L"search-typographic-spac.s");
+			::SetDlgItemTextW(replace, IDC_TEXT, L"source-last-input");
+			::SetDlgItemTextW(replace, IDC_REPLACE, L"source-last-output");
+			close(replace);
+			find = showSourceSearch(ID_EDIT_FIND);
+			check("source-find-remembers-replace-pattern", find && text(find, IDC_TEXT) == L"source-last-input");
+			::SetDlgItemTextW(find, IDC_TEXT, L"source-shared-input");
+			close(find);
+			m_source.SendMessage(SCI_SETSEL, 0, 0);
+			replace = showSourceSearch(ID_EDIT_REPLACE);
+			check("source-replace-remembers-both-fields", replace && text(replace, IDC_TEXT) == L"source-shared-input" &&
+				text(replace, IDC_REPLACE) == L"source-last-output");
+			check("source-replace-dialog-capture", ScriptDialogProbe::CaptureFollowup(replace, L"replace-source-dialog.png"));
+			close(replace);
+			m_source.SendMessage(SCI_SETSEL, start, start + 6);
+			find = showSourceSearch(ID_EDIT_FIND);
+			check("source-find-explicit-selection-seeds-pattern", find && text(find, IDC_TEXT) == L"search");
+			close(find);
+			m_source.SendMessage(SCI_SETSEL, 0, m_source.SendMessage(SCI_POSITIONFROMLINE, 2));
+			find = showSourceSearch(ID_EDIT_FIND);
+			check("source-find-multiline-selection-keeps-pattern", find && text(find, IDC_TEXT) == L"search");
+			close(find);
 		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_OPTION_RESTART", nullptr, 0)) {
 			BOOL handled = FALSE;
 			body.OnFind(0, ID_EDIT_FIND, nullptr, handled);
@@ -471,6 +666,11 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 				const CString logicalBefore = xml();
 				check("custom-marker-logical", logicalBefore == baseline && count(L"Pair x") == 3 &&
 					count(L"Pair\u00A0x", CFBEView::FRF_DISTINGUISH_SPACES) == 1 && regexMatrix());
+				const MSHTML::IHTMLElementPtr firstSection(
+					MSHTML::IHTMLDocument3Ptr(body.Document())->getElementById(L"first"));
+				CheckError(firstSection->scrollIntoView(_variant_t(VARIANT_TRUE)));
+				SendMessage(WM_ACTIVATEAPP, TRUE, 0);
+				pump();
 				check("custom-marker-visible", body.VisibleNbspMarkerCountForTest() != 0);
 				check("custom-marker-collision", count(static_cast<LPCWSTR>(CString(glyph))) == 1 &&
 					count(L"Glyph\u00A0x") == 0 && count(L"Pair\u00A0x") == 3);
@@ -491,9 +691,18 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			check("body-restored", !IsSourceActive() && count(L"Pair x") == 3);
 			check("body-source-body-xml", xml() == baseline);
 			count(L"Pair x");
-			body.SelectFindResult(1);
+			const bool selectedHit = body.SelectFindResult(1);
 			body.SeedSearchPatternFromSelection();
-			check("seeds-logical-selection", options.pattern == L"Pair\u00A0x");
+			check("active-hit-preserves-query", selectedHit && options.pattern == L"Pair x");
+			const MSHTML::IHTMLDocument2Ptr searchDocument(body.Document());
+			const MSHTML::IHTMLElement2Ptr secondSection(
+				MSHTML::IHTMLDocument3Ptr(searchDocument)->getElementById(L"second"));
+			const MSHTML::IHTMLElementPtr paragraph(secondSection->getElementsByTagName(L"P")->item(0L));
+			const auto manual = MSHTML::IHTMLBodyElementPtr(searchDocument->body)->createTextRange();
+			CheckError(manual->moveToElementText(paragraph));
+			CheckError(manual->select());
+			body.SeedSearchPatternFromSelection();
+			check("seeds-logical-selection", options.pattern == L"Pair\u202Fx");
 			count(L"Pair x");
 			const auto undo = [&](UINT command) {
 				body.SetFocus();

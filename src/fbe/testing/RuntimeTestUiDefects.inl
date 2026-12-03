@@ -483,11 +483,32 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
 
 if (IsFbeTestScenario(L"ui-defects-runtime")) {
     bool passed = true; CStringA report;
-    auto stage = [&](const char* name, int iteration) { CStringA line; line.Format("stage=%s:%d\n",name,iteration); DWORD written=0; output.Write(line,line.GetLength(),&written); output.Flush(); };
+    const auto started = ::GetTickCount64();
+    auto stage = [&](const char* name, int iteration) { CStringA line; line.Format("stage=%s:%d elapsed-ms=%llu\n",name,iteration,::GetTickCount64()-started); DWORD written=0; output.Write(line,line.GetLength(),&written); output.Flush(); };
     auto check = [&](const char* name, bool ok) {report.AppendFormat("%s=%d\n",name,ok);passed=ok&&passed;};
     ShowWindow(SW_SHOWNORMAL);
     wchar_t requested[16]={};::GetEnvironmentVariableW(L"FBE_NEXT_TEST_REQUESTED_THEME",requested,_countof(requested));
     check("requested_theme_applied",requested[0]&&ThemeManager::GetSelectedTheme()==_wtoi(requested));
+    const auto checkSettings = [&]() {
+        for(int reopen=0;reopen<2;++reopen) {
+            stage("settings",reopen);
+            ::RemovePropW(m_hWnd,L"FBE_UI_DEFECTS_SETTINGS");
+            BOOL handled=FALSE;OnViewOptions(0,ID_VIEW_OPTIONS,NULL,handled);
+            check("settings_caret",::GetPropW(m_hWnd,L"FBE_UI_DEFECTS_SETTINGS")==reinterpret_cast<HANDLE>(1));
+        }
+    };
+    const auto finish = [&]() {
+        report.AppendFormat("result=%s\n",passed?"PASS":"FAIL");
+        DWORD written=0;output.Write(report,report.GetLength(),&written);output.Close();
+        ::PostQuitMessage(passed?0:1);
+        return 0;
+    };
+    wchar_t uiPart[16]={};
+    ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_UI_DEFECTS_PART",uiPart,_countof(uiPart));
+    if(wcscmp(uiPart,L"settings")==0) {
+        checkSettings();
+        return finish();
+    }
     const CString initialXml(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));const bool initialDirty=DocChanged();
     std::vector<wchar_t> captures(32768);::GetEnvironmentVariableW(L"FBE_NEXT_TEST_ARTIFACT_DIR",captures.data(),static_cast<DWORD>(captures.size()));
     PluginOptionsProbe::captures=captures.data();PluginOptionsProbe::dialog=m_hWnd;
@@ -578,8 +599,12 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
         check("scripts_light_scrollbar_palette",lightTrack);
         if(hadTreeCustom) ThemeManager::SetCustomPalette(savedTreeCustom); else ThemeManager::SetNamedPalette(savedTreePalette);
         tree.SetScriptMode(false);
-        check("structure_themed_after_mode_switch",!::IsAppThemed()||::GetWindowTheme(tree)!=NULL);
         m_document_tree.GetDocumentStructure(m_doc->m_body.Document());
+        // GetWindowTheme only observes an existing handle opened by the control.
+        // Resolve the theme for the current TreeView class after restoring the mode.
+        const HTHEME structureTheme = ::OpenThemeData(tree, L"TreeView");
+        check("structure_themed_after_mode_switch",!::IsAppThemed()||structureTheme!=NULL);
+        if(structureTheme) ::CloseThemeData(structureTheme);
     }
     const InterfaceTheme sequence[]={INTERFACE_THEME_LIGHT,INTERFACE_THEME_DARK,INTERFACE_THEME_LIGHT,INTERFACE_THEME_DARK,INTERFACE_THEME_LIGHT,INTERFACE_THEME_DARK,INTERFACE_THEME_AUTOMATIC,INTERFACE_THEME_LIGHT,INTERFACE_THEME_DARK,INTERFACE_THEME_AUTOMATIC};
     const DWORD savedLanguage=_Settings.GetInterfaceLanguageID();
@@ -618,12 +643,7 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
     FbePublishRuntimeLocaleName(_Settings.GetInterfaceLocaleName());
     FbeResetRuntimeLocalization();RefreshLocalizedMainFrameUi();RebuildRuntimeHotkeys();toolsMenu();
     _Settings.SetInterfaceLanguage(language);FbePublishRuntimeLocaleName(_Settings.GetInterfaceLocaleName());FbeResetRuntimeLocalization();RefreshLocalizedMainFrameUi();
-    for(int reopen=0;reopen<2;++reopen) {
-        stage("settings",reopen);
-        ::RemovePropW(m_hWnd,L"FBE_UI_DEFECTS_SETTINGS");
-        BOOL handled=FALSE;OnViewOptions(0,ID_VIEW_OPTIONS,NULL,handled);
-        check("settings_caret",::GetPropW(m_hWnd,L"FBE_UI_DEFECTS_SETTINGS")==reinterpret_cast<HANDLE>(1));
-    }
+    if(wcscmp(uiPart,L"menu")!=0) checkSettings();
     m_doc->MarkSavePoint();m_source.SendMessage(SCI_SETSAVEPOINT);
     stage("close",0);
     SendMessage(WM_COMMAND,ID_FILE_CLOSE);OnIdle();
@@ -645,5 +665,5 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
     PluginOptionsProbe::dialog=m_hWnd;showTools(tools,L"closed");
     route(5,L"closed-commandbar");::RemovePropW(m_hWnd,L"FBE.MenuRoute");::RemoveWindowSubclass(m_hWnd,MenuRouteProbe::Commands,0x4d525450);
     ::RemoveWindowSubclass(m_MenuBar,MenuRouteProbe::MenuLoop,0x4d524c50);::RemoveWindowSubclass(m_MenuBar.GetParent(),MenuRouteProbe::MenuLoop,0x4d524c50);
-    report.AppendFormat("result=%s\n",passed?"PASS":"FAIL");DWORD written=0;output.Write(report,report.GetLength(),&written);output.Close();::PostQuitMessage(passed?0:1);return 0;
+    return finish();
 }

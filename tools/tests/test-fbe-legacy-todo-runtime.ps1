@@ -9,9 +9,12 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'legacy-todo'
-New-IsolatedFbeSettingsSeed -Isolation $isolation | Out-Null
 $passed = $false
 try {
+    $startupScripts = if ($Scenarios.Count -eq 1 -and $Scenarios[0] -eq 'source-regex-diagnostics-runtime') {
+        Join-Path $isolation.Root 'empty-scripts'
+    }
+    $null = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory $startupScripts
     foreach ($scenario in $Scenarios) {
         $fixture = Join-Path $isolation.Root ('книга-' + $scenario + '.fb2')
         $report = Join-Path $isolation.Root ($scenario + '.tsv')

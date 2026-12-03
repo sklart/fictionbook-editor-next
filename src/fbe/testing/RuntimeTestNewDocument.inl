@@ -1,3 +1,70 @@
+if (IsFbeTestScenario(L"new-document-metadata-ui")) {
+    CStringA report;
+    bool passed = false;
+    const char* entry = "startup";
+    const char* checkpoint = "initial state";
+    try {
+        const auto readNewId = [&] {
+            checkpoint = "clean document";
+            if (!m_document_session.HasDocument() || DocChanged()) CheckError(E_FAIL);
+            checkpoint = "document UUID";
+            const auto xml = m_doc->CreateDOMForAnalysis();
+            if (!xml) CheckError(E_FAIL);
+            const auto idNode = xml->selectSingleNode(L"/fb:FictionBook/fb:description/fb:document-info/fb:id");
+            if (!idNode) CheckError(E_FAIL);
+            const CString id(static_cast<LPCWSTR>(idNode->text));
+            if (id.GetLength() != 36) CheckError(E_FAIL);
+            checkpoint = "description UUID";
+            ShowView(DESC);
+            const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+            const MSHTML::IHTMLInputElementPtr idControl(html->getElementById(L"diID"));
+            if (!idControl || CString(static_cast<LPCWSTR>(idControl->value)) != id || DocChanged()) CheckError(E_FAIL);
+            checkpoint = "source UUID";
+            ShowView(SOURCE);
+            const std::string source = FbeScripts::SourceBytes(m_source);
+            if (!IsSourceActive() || source.find(CStringA(id).GetString()) == std::string::npos || DocChanged()) CheckError(E_FAIL);
+            ShowView(BODY);
+            return id;
+        };
+        const CString startup = readNewId();
+        entry = "menu";
+        SendMessage(WM_COMMAND, ID_FILE_NEW);
+        const CString menu = readNewId();
+        checkpoint = "fresh UUID";
+        if (menu == startup) CheckError(E_FAIL);
+        entry = "Ctrl+N";
+        checkpoint = "accelerator";
+        auto* edit = _Settings.GetGroupByName(L"Edit");
+        auto* epigraph = edit ? _Settings.GetHotkeyByName(L"AddEpigraph", *edit) : nullptr;
+        if (!epigraph || epigraph->m_accel.key != 'N' ||
+            (epigraph->m_accel.fVirt & (FCONTROL | FSHIFT | FALT)) != (FCONTROL | FSHIFT)) CheckError(E_FAIL);
+        std::array<BYTE, 256> original{}, control{};
+        if (!::GetKeyboardState(original.data())) CheckError(E_FAIL);
+        control = original;
+        control[VK_CONTROL] = 0x80;
+        control[VK_SHIFT] = control[VK_MENU] = 0;
+        if (!::SetKeyboardState(control.data())) CheckError(E_FAIL);
+        MSG key{};
+        key.hwnd = m_hWnd;
+        key.message = WM_KEYDOWN;
+        key.wParam = 'N';
+        key.lParam = 1;
+        const BOOL translated = ::TranslateAcceleratorW(m_hWnd, m_hAccel, &key);
+        ::SetKeyboardState(original.data());
+        const CString hotkey = readNewId();
+        checkpoint = "fresh UUID";
+        if (!translated || hotkey == startup || hotkey == menu) CheckError(E_FAIL);
+        report = "startup=1 menu=1 hotkey=1 description=1 source=1 clean=1";
+        passed = true;
+    } catch (const _com_error& error) {
+        report.Format("entry=%s checkpoint=%s HRESULT=0x%08lX", entry, checkpoint, static_cast<unsigned long>(error.Error()));
+    }
+    DWORD written = 0;
+    output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
 if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
     bool passed = false; CStringA details = "start";
     auto require = [&](bool value, const char* label) {

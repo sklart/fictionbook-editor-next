@@ -70,6 +70,7 @@ public:
 	enum { IDD = IDD_SETTINGS_SOURCE };
 	void SetPreviewFontSize(int size);
 	int PreviewLineHeight() const;
+	void EnsurePreview();
 	int PreviewDisplayLineCount() const;
 	int PreviewVerticalChromeHeight() const;
 

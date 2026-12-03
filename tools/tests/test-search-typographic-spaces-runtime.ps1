@@ -4,20 +4,26 @@ param(
     [Parameter(Mandatory)][string]$FbeExe,
     [string]$BookPath,
     [string]$ArtifactDirectory,
-    [switch]$CheckViewport
+    [switch]$CheckViewport,
+    [switch]$DialogLifetimeOnly,
+    [switch]$SourceZeroLengthOnly
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $fixturePath = Join-Path $PSScriptRoot 'fixtures\search-typographic-spaces.fb2'
 $cases = [ordered]@{}
-if ($CheckViewport) { $cases.viewport = $fixturePath }
-$cases.fixture = $fixturePath
-$cases.'semantic-default' = $fixturePath
-$cases.'semantic-square' = $fixturePath
-if ($BookPath) { $cases.book = (Resolve-Path -LiteralPath $BookPath).Path }
+if (-not $SourceZeroLengthOnly) { $cases.'dialog-lifetime' = $fixturePath }
+if ($SourceZeroLengthOnly) { $cases.'source-zero-length' = $fixturePath }
+if (-not ($DialogLifetimeOnly -or $SourceZeroLengthOnly)) {
+    if ($CheckViewport) { $cases.viewport = $fixturePath }
+    $cases.fixture = $fixturePath
+    $cases.'semantic-default' = $fixturePath
+    $cases.'semantic-square' = $fixturePath
+    if ($BookPath) { $cases.book = (Resolve-Path -LiteralPath $BookPath).Path }
+}
 $scenario = 'search-typographic-spaces'
-$names = 'FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_SEARCH_VILCZEK', 'FBE_NEXT_TEST_SEARCH_OPTION_RESTART', 'FBE_NEXT_TEST_SEARCH_SAVE_FILE', 'FBE_NEXT_TEST_NBSP_VIEWPORT'
+$names = 'FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_SEARCH_DIALOG_LIFETIME', 'FBE_NEXT_TEST_SOURCE_ZERO_LENGTH', 'FBE_NEXT_TEST_SEARCH_VILCZEK', 'FBE_NEXT_TEST_SEARCH_OPTION_RESTART', 'FBE_NEXT_TEST_SEARCH_SAVE_FILE', 'FBE_NEXT_TEST_NBSP_VIEWPORT'
 $old = @{}
 $failures = [System.Collections.Generic.List[string]]::new()
 foreach ($name in $names) { $old[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -45,6 +51,8 @@ try {
             $report = Join-Path $isolation.DataPath 'search-spaces.txt'
             $env:FBE_NEXT_TEST_MODE = '1'
             $env:FBE_NEXT_TEST_SCENARIO = $scenario
+            $env:FBE_NEXT_TEST_SEARCH_DIALOG_LIFETIME = if ($case -eq 'dialog-lifetime') { '1' } else { $null }
+            $env:FBE_NEXT_TEST_SOURCE_ZERO_LENGTH = if ($case -eq 'source-zero-length') { '1' } else { $null }
             $env:FBE_NEXT_TEST_SEARCH_VILCZEK = if ($case -eq 'book') { '1' } else { $null }
             $env:FBE_NEXT_TEST_NBSP_VIEWPORT = if ($case -eq 'viewport') { '1' } else { $null }
             $saved = if ($case -like 'semantic-*') { Join-Path $isolation.DataPath 'roundtrip.fb2' }

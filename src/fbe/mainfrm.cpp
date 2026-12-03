@@ -2,6 +2,7 @@
 //
 /////////////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "settings/ui/EditorFontFamilies.h"
 #include <oleacc.h>
 #include "scripts/ScriptExecutionContext.h"
 #include "scripts/ScriptSettingsStore.h"
@@ -32,6 +33,8 @@
 #include "..\\common\\ModernFileDialog.h"
 #include "settings\\ui\\SettingsDlg.h"
 #include "Settings.h"
+
+extern CSettings _Settings;
 #include "testing/FileCloseSaveDialogProbe.h"
 #include "testing/NewDocumentRuntimeProbe.h"
 #include "testing/DocumentCleanupRuntimeProbe.h"
@@ -295,7 +298,7 @@ void RegisterOwnedNativeMenuBitmap(HINSTANCE module, UINT bitmapResourceId, UINT
 {
 	HBITMAP source = static_cast<HBITMAP>(::LoadImage(module, MAKEINTRESOURCE(bitmapResourceId), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
 	if(source == NULL) return;
-	HBITMAP bitmap = ToolbarFactory::CreateScaledAlphaBitmap(source, 16, UiMetrics::ScaleForDpi(16, dpi ? dpi : 96));
+	HBITMAP bitmap = ToolbarFactory::CreateScaledAlphaBitmap(source, 16, UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi)));
 	::DeleteObject(source);
 	if(bitmap == NULL) return;
 	const auto previous = g_ownedNativeMenuBitmaps.find(commandId);
@@ -327,11 +330,11 @@ void RebuildOwnedNativeMenuBitmaps(HINSTANCE module, UINT dpi)
 // WTL uses this image list and its parallel command array for light menus.
 // Copy only non-script entries: script visuals keep their own lifetime and
 // refresh path. Existing explicit menu resources take precedence.
-void RegisterCommandBarNativeMenuBitmaps(CCommandBarCtrl& bar, UINT dpi, const PluginUiController& plugins)
+void RegisterCommandBarNativeMenuBitmaps(CMainCommandBar& bar, UINT dpi, const PluginUiController& plugins)
 {
 	if(bar.m_hImageList == NULL) return;
 	const int count = (std::min)(bar.m_arrCommand.GetSize(), ::ImageList_GetImageCount(bar.m_hImageList));
-	const int size = UiMetrics::ScaleForDpi(16, dpi ? dpi : 96);
+	const int size = UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi));
 	for(int index = 0; index < count; ++index)
 	{
 		const UINT command = bar.m_arrCommand[index];
@@ -508,7 +511,7 @@ static WORD MruCommandId(int offset)
 	return static_cast<WORD>(static_cast<UINT>(ID_FILE_MRU_FIRST) + static_cast<UINT>(offset));
 }
 
-static bool AddCommandBarBitmapFromModule(CCommandBarCtrl& commandBar, HINSTANCE module,
+static bool AddCommandBarBitmapFromModule(CMainCommandBar& commandBar, HINSTANCE module,
 	UINT bitmapResourceId, UINT commandId)
 {
 	HBITMAP bitmap = static_cast<HBITMAP>(::LoadImage(module, MAKEINTRESOURCE(bitmapResourceId),
@@ -694,7 +697,90 @@ LRESULT CALLBACK MainMenuBarThemeProc(HWND window, UINT message, WPARAM wParam,
 
 }
 
-extern CSettings _Settings;
+
+CMainCommandBar::IconMetrics::IconMetrics(CMainCommandBar& commandBar, int size)
+	: bar(commandBar), bitmap(bar.m_szBitmap), button(bar.m_szButton)
+{
+	bar.m_szBitmap = { size, size };
+	bar.m_szButton = { size + 2 * s_kcxButtonMargin, size + 2 * s_kcyButtonMargin };
+}
+
+CMainCommandBar::IconMetrics::~IconMetrics()
+{
+	bar.m_szBitmap = bitmap;
+	bar.m_szButton = button;
+}
+
+int CMainCommandBar::MenuIconSize() const
+{
+	return UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_hWnd)));
+}
+
+BOOL CMainCommandBar::DoTrackPopupMenu(HMENU menu, UINT flags, int x, int y, LPTPMPARAMS params)
+{
+	m_scaledImages.Destroy();
+	m_scaledIndices.clear();
+	return Base::DoTrackPopupMenu(menu, flags, x, y, params);
+}
+
+int CMainCommandBar::ScaledImage(int index, int size)
+{
+	if(m_cachedMenuIconSize != size)
+	{
+		m_scaledImages.Destroy();
+		m_scaledIndices.clear();
+		m_cachedMenuIconSize = size;
+	}
+	const UINT command = m_arrCommand[index];
+	const auto cached = m_scaledIndices.find(command);
+	if(cached != m_scaledIndices.end()) return cached->second;
+	if(!m_scaledImages && !m_scaledImages.Create(size, size, ILC_COLOR32 | ILC_MASK, 8, 8)) return -1;
+	HBITMAP registered = ThemeManager::NativeMenuBitmap(command);
+	BITMAP info = {};
+	CBitmap scaled;
+	if(!registered || ::GetObject(registered, sizeof(info), &info) != sizeof(info) ||
+		info.bmWidth != size || info.bmHeight != size || info.bmBitsPixel != 32)
+	{
+		CIcon source(::ImageList_GetIcon(m_hImageList, index, ILD_TRANSPARENT));
+		scaled.Attach(FbeScripts::Detail::CreateMenuBitmap(source, size));
+		registered = scaled;
+	}
+	const int result = registered ? m_scaledImages.Add(registered) : -1;
+	if(result >= 0) m_scaledIndices.emplace(command, result);
+	return result;
+}
+
+void CMainCommandBar::MeasureItem(LPMEASUREITEMSTRUCT item)
+{
+	const IconMetrics metrics(*this, MenuIconSize());
+	Base::MeasureItem(item);
+}
+
+void CMainCommandBar::DrawItem(LPDRAWITEMSTRUCT item)
+{
+	const int size = MenuIconSize();
+	if(size == m_szBitmap.cx && size == m_szBitmap.cy)
+	{
+		Base::DrawItem(item);
+		return;
+	}
+	auto* data = reinterpret_cast<_MenuItemData*>(item->itemData);
+	const int originalIndex = data->iButton;
+	const HIMAGELIST originalImages = m_hImageList;
+	const IconMetrics metrics(*this, size);
+	if(originalIndex >= 0 && originalIndex < m_arrCommand.GetSize())
+	{
+		const int scaled = ScaledImage(originalIndex, size);
+		if(scaled >= 0)
+		{
+			m_hImageList = m_scaledImages;
+			data->iButton = scaled;
+		}
+	}
+	Base::DrawItem(item);
+	data->iButton = originalIndex;
+	m_hImageList = originalImages;
+}
 
 static_assert(ID_VIEW_SCRIPT_TOOLBAR_DYNAMIC_LAST < ID_EDIT_FIND,
 	"Dynamic script-toolbar menu commands must not overlap standard edit commands.");
@@ -740,6 +826,7 @@ static const RuntimeMenuCommandBinding kMainFrameMenuCommandBindings[] = {
 	{ 60164, L"fbe.menu.idr_mainframe.view.tables_bar" },
 	{ ID_VIEW_STATUS_BAR, L"fbe.menu.idr_mainframe.view.status_bar" },
 	{ ID_VIEW_TREE, L"fbe.menu.idr_mainframe.view.tree" },
+	{ ID_VIEW_FIND_RESULTS, L"fbe.menu.idr_mainframe.view.find_results" },
 	{ ID_VIEW_DESC, L"fbe.menu.idr_mainframe.view.description" },
 	{ ID_VIEW_BODY, L"fbe.menu.idr_mainframe.view.body" },
 	{ ID_VIEW_SOURCE, L"fbe.menu.idr_mainframe.view.source" },
@@ -1407,9 +1494,9 @@ static int AddFb2FileToolbarIcon(HIMAGELIST list, HINSTANCE module, UINT resourc
 	return bitmap.IsNull() ? -1 : ::ImageList_Add(list, bitmap, nullptr);
 }
 
-static void UpdateFb2FileMenuIcons(CCommandBarCtrl& bar, HINSTANCE module, UINT dpi)
+static void UpdateFb2FileMenuIcons(CMainCommandBar& bar, HINSTANCE module, UINT dpi)
 {
-	const int size = UiMetrics::ScaleForDpi(16, dpi ? dpi : 96);
+	const int size = UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi));
 	for(const auto& image : kFb2FileCommandImages) {
 		CIcon source(static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(image.resource),
 			IMAGE_ICON, size, size, LR_DEFAULTCOLOR)));
@@ -2220,6 +2307,19 @@ BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 	return FALSE;
 }
 
+namespace
+{
+constexpr UINT kBodyStructuralCommands[] = {
+	ID_EDIT_ADD_BODY, ID_EDIT_ADD_TITLE, ID_EDIT_ADD_EPIGRAPH, ID_EDIT_ADD_ANN, ID_EDIT_ADD_TA,
+	ID_EDIT_INS_IMAGE, ID_EDIT_INS_INLINEIMAGE, ID_EDIT_ADD_IMAGE, ID_EDIT_INS_POEM, ID_EDIT_INS_CITE,
+	ID_EDIT_CLONE, ID_EDIT_SPLIT, ID_EDIT_MERGE, ID_EDIT_REMOVE_OUTER_SECTION, ID_STYLE_SUBTITLE,
+	ID_INSERT_TABLE, ID_TABLE_INSERT_ROW_ABOVE, ID_TABLE_INSERT_ROW_BELOW, ID_TABLE_DELETE_ROW,
+	ID_TABLE_INSERT_COLUMN_LEFT, ID_TABLE_INSERT_COLUMN_RIGHT, ID_TABLE_DELETE_COLUMN, ID_TABLE_DELETE_TABLE,
+	ID_TABLE_TOGGLE_HEADER_CELL, ID_TABLE_MAKE_HEADER_CELLS, ID_TABLE_MAKE_NORMAL_CELLS,
+	ID_TABLE_SELECT_ROW, ID_TABLE_SELECT_COLUMN, ID_TABLE_SELECT_TABLE
+};
+}
+
 LRESULT CMainFrame::OnPreCommand(UINT, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
 	bHandled = FALSE;
@@ -2228,6 +2328,13 @@ LRESULT CMainFrame::OnPreCommand(UINT, WPARAM wParam, LPARAM lParam, BOOL& bHand
 		return 0;
 	}
 	if (!m_document_session.HasDocument() && RequiresOpenDocument(LOWORD(wParam))) {
+		bHandled = TRUE;
+		return 0;
+	}
+	const UINT command = LOWORD(wParam);
+	if (HIWORD(wParam) <= 1 && m_editor_view_state.Current() != BODY &&
+		(std::find(std::begin(kBodyStructuralCommands), std::end(kBodyStructuralCommands), command) != std::end(kBodyStructuralCommands) ||
+			(command == ID_EDIT_ADDBINARY && IsSourceActive()))) {
 		bHandled = TRUE;
 		return 0;
 	}
@@ -2420,28 +2527,11 @@ BOOL CMainFrame::OnIdle()
 			ID_EDIT_SUP,
 			ID_EDIT_SUB,
 			ID_EDIT_CODE,
-			ID_EDIT_CLONE,
-			ID_EDIT_SPLIT,
-			ID_EDIT_MERGE,
-			ID_EDIT_REMOVE_OUTER_SECTION,
 			ID_STYLE_NORMAL,
 			ID_STYLE_TEXTAUTHOR,
-			ID_STYLE_SUBTITLE,
 			ID_STYLE_LINK,
 			ID_STYLE_NOTE,
 			ID_STYLE_NOLINK,
-			ID_EDIT_ADD_BODY,
-			ID_EDIT_ADD_TITLE,
-			ID_EDIT_ADD_EPIGRAPH,
-			ID_EDIT_ADD_IMAGE,
-			ID_EDIT_ADD_ANN,
-			ID_EDIT_ADD_TA,
-			ID_EDIT_INS_IMAGE,
-			ID_EDIT_INS_INLINEIMAGE,
-			ID_EDIT_INS_POEM,
-			ID_EDIT_INS_CITE,
-			ID_EDIT_ADDBINARY,
-			ID_INSERT_TABLE,
 			ID_VIEW_TREE,
 			ID_GOTO_REFERENCE,
 			ID_GOTO_FOOTNOTE,
@@ -3264,7 +3354,11 @@ bool CMainFrame::ApplyScriptToolbarRuntimeDelta(const std::vector<ScriptToolbarD
 		if(old == NULL || !SameScriptToolbarItems(old->items, runtime.definition.items))
 			if(!PopulateScriptToolbarRuntime(runtime)) return false;
 	}
-	if(!ReorderScriptToolbarRuntimeBands(current)) return false;
+	const bool bandOrderChanged = previous.size() != current.size() ||
+		!std::equal(previous.begin(), previous.end(), current.begin(), [](const auto& left, const auto& right) {
+			return left.id == right.id && left.visible == right.visible;
+		});
+	if(bandOrderChanged && !ReorderScriptToolbarRuntimeBands(current)) return false;
 	RefreshScriptToolbarViewMenu();
 	if(::IsWindow(m_rebar)) { m_rebar.SendMessage(WM_SIZE); UpdateLayout(); }
 	return true;
@@ -4044,7 +4138,7 @@ bool CMainFrame::CreateScriptToolbarRuntime(ScriptToolbarRuntime& runtime)
 	if(runtime.window != NULL && ::IsWindow(runtime.window)) return PopulateScriptToolbarRuntime(runtime);
 	CImageList images;
 	runtime.window = ToolbarFactory::CreateCommandToolbarCtrl(m_hWnd, images, IDR_SCRIPTS,
-		UiMetrics::DpiForWindow(m_hWnd), ATL_SIMPLE_TOOLBAR_PANE_STYLE | TBSTYLE_LIST | CCS_ADJUSTABLE, ATL_IDW_TOOLBAR, _Settings.GetScriptIconSize());
+		_Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_hWnd)), ATL_SIMPLE_TOOLBAR_PANE_STYLE | TBSTYLE_LIST | CCS_ADJUSTABLE, ATL_IDW_TOOLBAR, _Settings.GetScriptIconSize());
 	if(runtime.window == NULL) return false;
 	runtime.images = images.Detach();
 	SetDialogFontForToolbarRow(runtime.window);
@@ -4199,6 +4293,7 @@ bool CMainFrame::InitializeScriptsFromDefinitions(const std::vector<ScriptToolba
 			ThemeManager::RegisterNativeMenuBitmap(command, visual.NativeMenuBitmap());
 		},
 		[this](ScriptDescriptor& script) { InitScriptHotkey(script); })) _Settings.SetScriptCommandIds(serializedCommandIds);
+	RefreshScriptMenuBitmaps(UiMetrics::DpiForWindow(m_hWnd));
 	// Recover assignments of scripts that disappeared from the preceding scan.
 	// Current in-memory choices take precedence over the persisted snapshot.
 	_Settings.LoadHotkeyGroups();
@@ -4223,7 +4318,13 @@ bool CMainFrame::InitializeScriptsFromDefinitions(const std::vector<ScriptToolba
 	{
 		ScriptToolbarRuntime& runtime = m_scriptToolbars.Items()[toolbarIndex];
 		if(runtime.window == NULL) continue;
-		if(runtime.definition.id == L"scripts-main" && !hasPersistedMainDefinition) continue;
+		if(runtime.definition.id == L"scripts-main" && !hasPersistedMainDefinition)
+		{
+			// Until the profile has a saved definition, positional drops still
+			// need the resource buttons that are already visible on the toolbar.
+			if(!ToolbarLayoutAdapter::Capture(runtime.window, runtime.definition.items)) return false;
+			continue;
+		}
 		TBBUTTONS available; if(!GetAvailableButtons(runtime.window, available)) continue;
 		std::vector<TBBUTTON> catalog(available.GetSize()); for(int buttonIndex = 0; buttonIndex < available.GetSize(); ++buttonIndex) catalog[buttonIndex] = available[buttonIndex];
 		std::vector<PortableToolbarItem> items = runtime.definition.items;
@@ -4306,8 +4407,8 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
   // attach menu
   ApplyRuntimeMainFrameMenuLocalization(GetMenu());
   m_MenuBar.AttachMenu(GetMenu());
-	// CCommandBarCtrl remains the stock WTL implementation.  The outer frame
-	// only supplies dark custom drawing for its toolbar surface and menu labels.
+	// Keep WTL popup tracking and keyboard navigation. The outer frame supplies
+	// palette drawing for the command-bar surface and its labels.
 	::SetWindowSubclass(m_hWnd, MainMenuBarThemeProc, kMainMenuBarThemeSubclassId,
 		reinterpret_cast<DWORD_PTR>(hWndCmdBar));
 	::SetWindowSubclass(hWndCmdBar, MainMenuBarWindowThemeProc,
@@ -4362,7 +4463,8 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 	for(size_t index = 0; index < _countof(nativeTableMenuBitmaps); ++index)
 		RegisterOwnedNativeMenuBitmap(applicationModule, nativeTableMenuBitmaps[index].bitmap, nativeTableMenuBitmaps[index].command, UiMetrics::DpiForWindow(m_hWnd));
 
-	m_CmdToolbar = ToolbarFactory::CreateCommandToolbarCtrl(m_hWnd, m_commandToolbarImages, IDR_MAINFRAME, UiMetrics::DpiForWindow(m_hWnd),
+	const UINT iconDpi = _Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_hWnd));
+	m_CmdToolbar = ToolbarFactory::CreateCommandToolbarCtrl(m_hWnd, m_commandToolbarImages, IDR_MAINFRAME, iconDpi,
 		ATL_SIMPLE_TOOLBAR_PANE_STYLE | TBSTYLE_LIST | CCS_ADJUSTABLE, ATL_IDW_TOOLBAR, _Settings.GetMainToolbarIconSize());
 	if (!m_CmdToolbar || !InitToolBar(m_CmdToolbar, IDR_MAINFRAME))
 	{
@@ -4373,7 +4475,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 		return -1;
 	}
 	m_CmdToolbar.SetExtendedStyle(TBSTYLE_EX_MIXEDBUTTONS);
-	const int qualityImageSize = UiMetrics::ScaleForDpi(_Settings.GetMainToolbarIconSize(), UiMetrics::DpiForWindow(m_hWnd));
+	const int qualityImageSize = UiMetrics::ScaleForDpi(_Settings.GetMainToolbarIconSize(), iconDpi);
 	const int qualityImageIndex = AddQualityToolbarIcon(m_commandToolbarImages, applicationModule, qualityImageSize);
 	if(qualityImageIndex < 0) return -1;
 	TBBUTTON qualityButton = {};
@@ -4464,7 +4566,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 
 	CImageList scriptsImages;
 	m_ScriptsToolbar = ToolbarFactory::CreateCommandToolbarCtrl(m_hWnd, scriptsImages, IDR_SCRIPTS,
-		UiMetrics::DpiForWindow(m_hWnd), ATL_SIMPLE_TOOLBAR_PANE_STYLE | TBSTYLE_LIST | CCS_ADJUSTABLE, ATL_IDW_TOOLBAR, _Settings.GetScriptIconSize());
+		iconDpi, ATL_SIMPLE_TOOLBAR_PANE_STYLE | TBSTYLE_LIST | CCS_ADJUSTABLE, ATL_IDW_TOOLBAR, _Settings.GetScriptIconSize());
 	if(!m_ScriptsToolbar) return -1;
 	m_scriptsToolbarImages = scriptsImages.Detach();
 	SetDialogFontForToolbarRow(m_ScriptsToolbar);
@@ -4696,27 +4798,52 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
   rbi.fMask=RBBIM_SIZE|RBBIM_STYLE;
   CString     tbs(_Settings.GetToolbarsSettings());
   const TCHAR *cp=tbs;
-  for (int bn=0;;++bn) {
+  bool restoredCustomBand = false;
+  for (int bn=0;;) {
     const TCHAR	  *ce=_tcschr(cp,_T(';'));
     if (!ce)
       break;
-    int	      id,style,cx;
-    if (_stscanf(cp,_T("%d,%d,%d;"),&id,&style,&cx)!=3)
+    int id, style, cx;
+    const CString entry(cp, static_cast<int>(ce - cp));
+    if (_stscanf(entry,_T("%d,%d,%d"),&id,&style,&cx)!=3)
       break;
     cp=ce+1;
-    int	      idx=m_rebar.IdToIndex(id);
+	const bool custom = id >= static_cast<int>(SCRIPT_TOOLBAR_BAND_ID_FIRST) && id <= static_cast<int>(SCRIPT_TOOLBAR_BAND_ID_LAST);
+	if(custom) {
+		const int styleOffset = entry.Find(L',') + 1;
+		const int widthOffset = entry.Find(L',', styleOffset) + 1;
+		const int keyOffset = entry.Find(L',', widthOffset);
+		if(keyOffset < 0) continue;
+		CString key = entry.Mid(keyOffset + 1);
+		key.Replace(L"%3B", L";");
+		key.Replace(L"%25", L"%");
+		const ScriptToolbarRuntime* runtime = m_scriptToolbars.Find(key);
+		if(!runtime || runtime->rebarBandId == 0 || !runtime->definition.visible) continue;
+		id = runtime->rebarBandId;
+		style &= ~RBBS_HIDDEN;
+	}
+    int idx=m_rebar.IdToIndex(id);
 	if(idx < 0)
-	  continue; // A dynamic script toolbar may have been removed since this layout was saved.
-    m_rebar.GetBandInfo(idx,&rbi);
+	  continue;
+    if(!m_rebar.GetBandInfo(idx,&rbi)) continue;
     rbi.fStyle &= ~(RBBS_BREAK|RBBS_HIDDEN);
     style &= RBBS_BREAK|RBBS_HIDDEN;
     rbi.fStyle |= style;
     rbi.cx=cx;
-    m_rebar.SetBandInfo(idx,&rbi);
+    if(!m_rebar.SetBandInfo(idx,&rbi)) continue;
     if (idx!=bn)
-      m_rebar.MoveBand(idx,bn);
+      if(!m_rebar.MoveBand(idx,bn)) continue;
     UISetCheck(id,style & RBBS_HIDDEN ? FALSE : TRUE);
+	++bn;
+	restoredCustomBand = restoredCustomBand || custom;
   }
+  if(!restoredCustomBand && m_scriptToolbars.Items().size() > 1) {
+	std::vector<ScriptToolbarDefinition> definitions;
+	for(const auto& runtime : m_scriptToolbars.Items()) definitions.push_back(runtime.definition);
+	ReorderScriptToolbarRuntimeBands(definitions);
+  }
+  m_rebar.SendMessage(WM_SIZE);
+  UpdateLayout();
 
   StartupTrace::AppendTestStartupBreadcrumb("mainframe-layout-complete");
   // register object for message filtering and idle updates
@@ -4974,12 +5101,15 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
     int	  num_bands=m_rebar.GetBandCount();
     for (int i=0;i<num_bands;++i) {
       m_rebar.GetBandInfo(i,&rbi);
-	  bool dynamicScriptBand = false;
-	  for(size_t runtime = 0; runtime < m_scriptToolbars.Items().size(); ++runtime)
-		if(m_scriptToolbars.Items()[runtime].definition.id != L"scripts-main" && m_scriptToolbars.Items()[runtime].rebarBandId == rbi.wID) { dynamicScriptBand = true; break; }
-	  if(dynamicScriptBand) continue;
+	  CString key;
+	  for(const auto& runtime : m_scriptToolbars.Items())
+		if(runtime.definition.id != L"scripts-main" && runtime.rebarBandId == rbi.wID) { key = runtime.definition.id; break; }
+	  key.Replace(L"%", L"%25");
+	  key.Replace(L";", L"%3B");
       CString	bi;
-      bi.Format(_T("%d,%d,%d;"), static_cast<int>(rbi.wID), static_cast<int>(rbi.fStyle), static_cast<int>(rbi.cx));
+      bi.Format(_T("%d,%d,%d"), static_cast<int>(rbi.wID), static_cast<int>(rbi.fStyle), static_cast<int>(rbi.cx));
+	  if(!key.IsEmpty()) bi += L"," + key;
+	  bi += L";";
       tbs+=bi;
     }
 
@@ -5184,6 +5314,7 @@ void CMainFrame::TryRestoreRecovery()
 
 LRESULT CMainFrame::OnFontChange(UINT, WPARAM, LPARAM, BOOL& handled)
 {
+	EditorFontFamilies::Invalidate();
 	FontPreviewCoverage::Invalidate(m_hWnd);
 	handled = FALSE;
 	return 0;
@@ -5231,7 +5362,9 @@ void CMainFrame::UpdateTableCommandState()
 	if(validCell)
 	{
 		std::vector<MSHTML::IHTMLElementPtr> cells;
-		if(!FbeTable::GetSelectedCells(m_doc->m_body.Document(), currentCell, cells)) cells.push_back(currentCell);
+		auto& view = m_doc->m_body;
+		if(view.m_table_logical_selection) cells = view.m_table_selection_cells;
+		else if(!FbeTable::GetSelectedCells(view.Document(), currentCell, cells)) cells.push_back(currentCell);
 		for(size_t index = 0; index < cells.size(); ++index)
 		{
 			const CString tag(cells[index] ? static_cast<LPCWSTR>(cells[index]->tagName) : L"");
@@ -5251,6 +5384,7 @@ void CMainFrame::UpdateTableCommandState()
 bool CMainFrame::RebuildCommandToolbarImages(UINT dpi)
 {
     if(!m_CmdToolbar.IsWindow()) return false;
+    dpi = _Settings.InterfaceIconDpi(dpi);
     struct PreparedImages {
         CImageList images;
         ~PreparedImages() { if(images) images.Destroy(); }
@@ -5349,6 +5483,7 @@ bool CMainFrame::RebuildCommandToolbarImages(UINT dpi)
 bool CMainFrame::RebuildScriptToolbarImages(HWND window, HIMAGELIST& ownedImages, UINT dpi)
 {
 	if(!::IsWindow(window)) return false;
+	dpi = _Settings.InterfaceIconDpi(dpi);
 	struct PreparedImages { CImageList images; ~PreparedImages() { if(images) images.Destroy(); } } prepared;
 	CImageList& replacement = prepared.images;
 	if(!ToolbarFactory::CreateCommandToolbarImages(replacement, IDR_SCRIPTS, dpi, _Settings.GetScriptIconSize())) return false;
@@ -5539,13 +5674,26 @@ bool CMainFrame::UpdateScriptToolbarDpiMetrics(UINT dpi)
 	return true;
 }
 
+void CMainFrame::RefreshScriptMenuBitmaps(UINT dpi)
+{
+	const int size = UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi));
+	for(int i = 0; i < m_scripts.Menu().Count(); ++i)
+	{
+		auto& visual = m_scripts.Menu().VisualAt(i);
+		if(!visual.menuCommand) continue;
+		visual.SetMenuBitmapSize(size);
+		ThemeManager::RegisterNativeMenuBitmap(visual.menuCommand, visual.NativeMenuBitmap());
+	}
+}
+
 bool CMainFrame::ApplyScriptIconSize()
 {
 	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
 	int width = 0, height = 0;
 	if(!::ImageList_GetIconSize(m_scriptsToolbarImages, &width, &height)) return false;
-	if(width != UiMetrics::ScaleForDpi(_Settings.GetScriptIconSize(), dpi) && !UpdateScriptToolbarDpiMetrics(dpi)) return false;
-	m_document_tree.m_tree.m_tree.UpdateScriptDpiMetrics(dpi);
+	const int size = UiMetrics::ScaleForDpi(_Settings.GetScriptIconSize(), _Settings.InterfaceIconDpi(dpi));
+	if((width != size || height != size) && !UpdateScriptToolbarDpiMetrics(dpi)) return false;
+	m_document_tree.m_tree.m_tree.UpdateDpiMetrics(dpi);
 	UpdateLayout();
 	return true;
 }
@@ -5582,6 +5730,7 @@ LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&)
 	RebuildOwnedNativeMenuBitmaps(ATL::_AtlBaseModule.GetModuleInstance(), newDpi);
 	UpdateFb2FileMenuIcons(m_MenuBar, ATL::_AtlBaseModule.GetModuleInstance(), newDpi);
 	RegisterCommandBarNativeMenuBitmaps(m_MenuBar, newDpi, m_plugins);
+	RefreshScriptMenuBitmaps(newDpi);
 	if (::IsWindow(m_MenuBar)) { ::SendMessage(m_MenuBar, WM_SETFONT, reinterpret_cast<WPARAM>(UiMetrics::MenuFont()), TRUE); m_MenuBar.AutoSize(); }
 	if (::IsWindow(m_CmdToolbar)) { RebuildCommandToolbarImages(newDpi); SetDialogFontForToolbarRow(m_CmdToolbar); AutoSizeToolbar(m_CmdToolbar); }
 	if (::IsWindow(m_ScriptsToolbar)) UpdateScriptToolbarDpiMetrics(newDpi);
@@ -5645,19 +5794,27 @@ void CMainFrame::ConstrainFindResultsPaneSplitter()
 	if (position >= 0) m_editor_results_splitter.SetSplitterPos(position);
 }
 
-void CMainFrame::ShowFindResultsPane(CFBEView* view)
+void CMainFrame::ShowFindResultsPane(CFBEView* view, HWND dialog)
 {
 	if (view == NULL) return;
+	const bool visible = m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE;
+	if (!visible || m_find_results_pane.AttachedView() != view) m_find_results_manual = false;
+	if (!dialog) m_find_results_manual = true;
+	m_find_results_dialog = m_find_results_manual ? NULL : dialog;
 	m_find_results_pane.Attach(view);
-	if (m_editor_results_splitter.GetSinglePaneMode() != SPLIT_PANE_NONE) {
+	if (!visible) {
 		m_editor_results_splitter.SetSinglePaneMode(SPLIT_PANE_NONE);
 		ApplyFindResultsPaneHeight();
 	}
+	UISetCheck(ID_VIEW_FIND_RESULTS, TRUE);
 	// Find All is modeless: do not steal focus from its dialog.
 }
 
 void CMainFrame::HideFindResultsPane()
 {
+	m_find_results_dialog = NULL;
+	m_find_results_manual = false;
+	UISetCheck(ID_VIEW_FIND_RESULTS, FALSE);
 	if (!m_editor_results_splitter.IsWindow()) return;
 	RECT client = {}; m_editor_results_splitter.GetClientRect(&client);
 	const int height = client.bottom - m_editor_results_splitter.GetSplitterPos();
@@ -5672,7 +5829,7 @@ void CMainFrame::RefreshFindResultsPane(CFBEView* view)
 		m_find_results_pane.Refresh();
 }
 
-LRESULT CMainFrame::OnShowFindResultsPane(UINT, WPARAM view, LPARAM, BOOL&) { ShowFindResultsPane(reinterpret_cast<CFBEView*>(view)); return 0; }
+LRESULT CMainFrame::OnShowFindResultsPane(UINT, WPARAM view, LPARAM dialog, BOOL&) { ShowFindResultsPane(reinterpret_cast<CFBEView*>(view), reinterpret_cast<HWND>(dialog)); return 0; }
 LRESULT CMainFrame::OnHideFindResultsPane(UINT, WPARAM, LPARAM, BOOL&) { HideFindResultsPane(); return 0; }
 LRESULT CMainFrame::OnRefreshFindResultsPane(UINT, WPARAM view, LPARAM, BOOL&) { RefreshFindResultsPane(reinterpret_cast<CFBEView*>(view)); return 0; }
 LRESULT CMainFrame::OnDetachFindResultsPane(UINT, WPARAM view, LPARAM, BOOL&)
@@ -5683,6 +5840,25 @@ LRESULT CMainFrame::OnDetachFindResultsPane(UINT, WPARAM view, LPARAM, BOOL&)
 		m_find_results_pane.Detach(detached);
 		HideFindResultsPane();
 	}
+	return 0;
+}
+LRESULT CMainFrame::OnSearchDialogClosed(UINT, WPARAM view, LPARAM dialog, BOOL&)
+{
+	auto* source = reinterpret_cast<CFBEView*>(view);
+	if (source && m_find_results_dialog && m_find_results_dialog == reinterpret_cast<HWND>(dialog) &&
+		m_find_results_pane.AttachedView() == source)
+	{
+		m_find_results_dialog = NULL;
+		if (!source->HasNavigableFindResults()) HideFindResultsPane();
+	}
+	return 0;
+}
+LRESULT CMainFrame::OnViewFindResults(WORD, WORD, HWND, BOOL&)
+{
+	if (m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE)
+		HideFindResultsPane();
+	else if (m_doc && m_document_session.HasDocument() && m_editor_view_state.Current() == BODY)
+		ShowFindResultsPane(&m_doc->m_body, NULL);
 	return 0;
 }
 LRESULT CMainFrame::OnTimer(UINT, WPARAM wParam, LPARAM, BOOL& bHandled)
@@ -5878,6 +6054,17 @@ static bool IsUsefulFindSelection(const CString& text)
   return !text.IsEmpty() && text.GetLength() <= 120 && text.Find(L'\r') < 0 && text.Find(L'\n') < 0;
 }
 
+static void SeedSourceFindPattern(CWindow source, CString& pattern)
+{
+	const CString selection = SciSelection(source);
+	if (!IsUsefulFindSelection(selection)) return;
+	// A search in Scintilla leaves the last match both selected and in the
+	// target range. Reopening its dialog should keep the search expression.
+	if (source.SendMessage(SCI_GETSELECTIONSTART) == source.SendMessage(SCI_GETTARGETSTART) &&
+		source.SendMessage(SCI_GETSELECTIONEND) == source.SendMessage(SCI_GETTARGETEND)) return;
+	pattern = selection;
+}
+
 static int BuildScintillaSearchFlags(int findFlags, bool useRegexp) {
   const int kFindWholeWord = 2; // FRF_WHOLE
   const int kFindMatchCase = 4; // FRF_CASE
@@ -5928,6 +6115,10 @@ static bool PrepareScintillaRegexReplaceTarget(CWindow source, const CString& se
   source.SendMessage(SCI_TARGETFROMSELECTION);
   const int targetStart = source.SendMessage(SCI_GETTARGETSTART);
   const int targetEnd = source.SendMessage(SCI_GETTARGETEND);
+  if (targetStart == targetEnd) {
+    const auto line = source.SendMessage(SCI_LINEFROMPOSITION, targetStart);
+    source.SendMessage(SCI_SETTARGETEND, source.SendMessage(SCI_GETLINEENDPOSITION, line));
+  }
   source.SendMessage(SCI_SETSEARCHFLAGS,BuildScintillaSearchFlags(findFlags, true),0);
   source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
   const int matchPos = source.SendMessage(SCI_SEARCHINTARGET,patlen,(LPARAM)pattern.get());
@@ -5975,8 +6166,7 @@ public:
   virtual FbeSearchPresets::SearchUiContext SearchContext() const { return FbeSearchPresets::SearchUiContext::Source; }
   void UpdatePattern()
   {
-	  const CString selection = SciSelection(m_source);
-      m_view->m_fo.pattern = IsUsefulFindSelection(selection) ? selection : CString();
+      SeedSourceFindPattern(m_source, m_view->m_fo.pattern);
   }
 
   virtual void	DoFind() {
@@ -5986,6 +6176,7 @@ public:
       SaveString();
       SaveHistory();
     }
+    SetFindStatus(m_view->m_search_navigation_notice);
   }
 };
 
@@ -6005,8 +6196,7 @@ public:
   virtual FbeSearchPresets::SearchUiContext SearchContext() const { return FbeSearchPresets::SearchUiContext::Source; }
 	void UpdatePattern()
 	{
-		const CString selection = SciSelection(m_source);
-      m_view->m_fo.pattern = IsUsefulFindSelection(selection) ? selection : CString();
+		SeedSourceFindPattern(m_source, m_view->m_fo.pattern);
 	}
 
   virtual void DoFind() {
@@ -6016,8 +6206,10 @@ public:
     m_resume_after_zero_length = false;
 	m_zero_length_guard_start = -1;
 	m_zero_length_guard_end = -1;
-    if (!m_view->SciFindNext(m_source, false, false, skipCurrentZeroLength,
-		zeroLengthGuardStart, zeroLengthGuardEnd))
+    const bool found = m_view->SciFindNext(m_source, false, false, skipCurrentZeroLength,
+		zeroLengthGuardStart, zeroLengthGuardEnd);
+    SetFindStatus(m_view->m_search_navigation_notice);
+    if (!found)
     {
       if (!m_view->LastSearchErrorIsRegexp())
         U::MessageBox(MB_OK|MB_ICONEXCLAMATION, IDR_MAINFRAME, IDS_SEARCH_END_MSG, static_cast<LPCWSTR>(m_view->m_fo.pattern));
@@ -6118,10 +6310,10 @@ public:
           ++num_repl;
         }
         end += rlen - matchlen;
-        last_match = matchlen == 0
-          ? ScintillaPositionAfter(m_source, static_cast<int>(m_source.SendMessage(SCI_GETTARGETEND)))
-          : pos + rlen;
-        if (last_match >= end)
+        const int resume = matchlen == 0 ? static_cast<int>(m_source.SendMessage(SCI_GETTARGETEND)) : pos + rlen;
+        last_match = matchlen == 0 ? ScintillaPositionAfter(m_source, resume) : resume;
+        if (last_match > end || (matchlen == 0 && last_match == resume) ||
+            (!m_view->m_fo.fRegexp && last_match == end))
           pos = -1;
         else {
           m_source.SendMessage(SCI_SETTARGETSTART, last_match);
@@ -6186,6 +6378,32 @@ bool CSciReplaceDlg::RunDiagnosticsForTest(CFBEView* view, CWindow source)
   char text[64] = {};
   source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
   passed = strcmp(text, "axbax") == 0 && !view->LastSearchErrorIsRegexp() && view->LastSearchError().IsEmpty() && passed;
+  source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("ab"));
+  source.SendMessage(SCI_SETSEL, 0, 0);
+  view->m_fo.pattern = L"(?=b)";
+  view->m_fo.replacement = L"x";
+  const int messagesBeforeReplace = LegacyTodoTest::messageCount;
+  replace.m_selvalid = view->SciFindNext(source, false, false);
+  passed = replace.m_selvalid && passed;
+  replace.DoReplace();
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "axb") == 0 && LegacyTodoTest::messageCount == messagesBeforeReplace + 1 &&
+    view->m_search_navigation_notice.IsEmpty() && passed;
+  source.SendMessage(SCI_UNDO);
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "ab") == 0 && passed;
+  source.SendMessage(SCI_REDO);
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "axb") == 0 && passed;
+  source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("a"));
+  source.SendMessage(SCI_EMPTYUNDOBUFFER);
+  view->m_fo.pattern = L"\\b";
+  replace.DoReplaceAll();
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "xax") == 0 && passed;
+  source.SendMessage(SCI_UNDO);
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "a") == 0 && passed;
   return passed;
 }
 
@@ -7745,7 +7963,7 @@ LRESULT CMainFrame::OnTreeClick(WORD, WORD, HWND /* unused: hWndCtl */, BOOL&)
 
 // binary objects
 LRESULT CMainFrame::OnEditAddBinary(WORD, WORD, HWND, BOOL&) {
-  if (!m_doc)
+  if (!m_doc || IsSourceActive())
     return 0;
 
   // Modification by Pilgrim
@@ -7997,6 +8215,7 @@ void CMainFrame::ShowView(EditorView vt)
 	if(previous != vt) {
 		HideCaretMarker();
 		m_doc->m_body.CancelPendingSearchReplacement();
+		m_doc->m_body.ClearTableSelection();
 		m_doc->m_body.ClearSearchHighlights();
 	}
 	if (!m_editor_view_state.CtrlTabActive() && previous != vt)
@@ -8023,6 +8242,10 @@ void CMainFrame::ShowView(EditorView vt)
 
 void CMainFrame::ApplyEditorViewCommandUi(EditorView prev, EditorView vt)
 {
+	if (vt != BODY)
+		for (UINT command : kBodyStructuralCommands) UIEnable(command, FALSE);
+	UIEnable(ID_EDIT_ADDBINARY, vt != SOURCE);
+	UIEnable(ID_VIEW_FIND_RESULTS, vt == BODY || m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE);
 	m_doc->m_body.QueueNbspMarkerRefresh();
 	if (prev != vt)
 		InvalidateSelectionContext();
@@ -8115,6 +8338,11 @@ LRESULT CMainFrame::OnFileQualityCheck(WORD, WORD, HWND, BOOL&)
 	}
 	Fb2Quality::Report report;
 	if (!Fb2Quality::AnalyzeWithProgress(m_hWnd, snapshot, report)) return 0;
+	if (report.ErrorCount() == 0 && report.WarningCount() == 0) {
+		U::MessageBox(m_hWnd, FbeLoadRuntimeStringByKey(L"fbe.quality.no_errors_or_warnings", L"No errors or warnings found."),
+			FbeLoadRuntimeStringByKey(L"fbe.quality.caption", L"FB2 quality check"), MB_OK | MB_ICONINFORMATION);
+		return 0;
+	}
 	const int selectedIssue = Fb2Quality::ShowReport(m_hWnd, report);
 	if (selectedIssue >= 0 && static_cast<size_t>(selectedIssue) < report.issues.size()) {
 		ShowView(SOURCE);
@@ -8742,10 +8970,39 @@ bool CMainFrame::ShowSettingsDialog(HWND parent)
 {
 	const int oldMainIconSize = _Settings.GetMainToolbarIconSize();
 	const int oldScriptIconSize = _Settings.GetScriptIconSize();
+	const int oldIconScale = _Settings.GetInterfaceIconScale();
 	const bool nbspDisplayLocked = HasNbspDisplayHistory();
 	CSettingsDlg dlg(m_doc ? m_doc->m_body.m_file_path : CString(), nbspDisplayLocked);
 	if(dlg.DoModal(parent) != IDOK) return false;
-	if(oldMainIconSize != _Settings.GetMainToolbarIconSize() && !RebuildCommandToolbarImages(UiMetrics::DpiForWindow(m_hWnd))) {
+	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+	if(oldIconScale != _Settings.GetInterfaceIconScale()) {
+		const bool mainApplied = RebuildCommandToolbarImages(dpi);
+		if(!mainApplied || !ApplyScriptIconSize()) {
+			_Settings.SetInterfaceIconScale(oldIconScale);
+			_Settings.SetMainToolbarIconSize(oldMainIconSize);
+			_Settings.SetScriptIconSize(oldScriptIconSize);
+			const bool mainRestored = mainApplied ? RebuildCommandToolbarImages(dpi) :
+				::GetPropW(m_CmdToolbar, L"FBE.Toolbar.ImageRestoreFailed") == NULL;
+			bool scriptRestored = ApplyScriptIconSize() &&
+				::GetPropW(m_ScriptsToolbar, L"FBE.Toolbar.ImageRestoreFailed") == NULL;
+			for(const auto& runtime : m_scriptToolbars.Items())
+				if(::IsWindow(runtime.window) && ::GetPropW(runtime.window, L"FBE.Toolbar.ImageRestoreFailed")) scriptRestored = false;
+			_Settings.Save();
+			const CString message = mainRestored && scriptRestored
+				? FbeLoadRuntimeStringByKey(L"fbe.settings.interface_icon_scale.failed", L"Could not change the interface icon scale. The previous scale was restored.")
+				: FbeLoadRuntimeStringByKey(L"fbe.settings.main_toolbar_icon_size.restore_failed", L"Could not restore the previous toolbar appearance. Restart FBE to reload the saved size.");
+			MessageBox(message, FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONERROR);
+		}
+		m_document_tree.m_tree.UpdateDpiMetrics(dpi);
+		const HINSTANCE module = ATL::_AtlBaseModule.GetModuleInstance();
+		RebuildOwnedNativeMenuBitmaps(module, dpi);
+		UpdateFb2FileMenuIcons(m_MenuBar, module, dpi);
+		RegisterCommandBarNativeMenuBitmaps(m_MenuBar, dpi, m_plugins);
+		RefreshScriptMenuBitmaps(dpi);
+		if(m_rebar.IsWindow()) { m_rebar.SendMessage(WM_SIZE); UpdateLayout(); }
+		return true;
+	}
+	if(oldMainIconSize != _Settings.GetMainToolbarIconSize() && !RebuildCommandToolbarImages(dpi)) {
 		_Settings.SetMainToolbarIconSize(oldMainIconSize);
 		_Settings.Save();
 		const bool restoreFailed = ::GetPropW(m_CmdToolbar, L"FBE.Toolbar.ImageRestoreFailed") != NULL;

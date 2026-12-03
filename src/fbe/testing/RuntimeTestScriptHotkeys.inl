@@ -162,7 +162,94 @@ void CMainFrame::RunScriptHotkeyManagementTest()
 		const bool thumb = dialog.m_hotkeys.GetTopIndex() > 0;
 		dialog.m_hotkeys.SendMessage(WM_VSCROLL, SB_TOP);
 		check("native-list-scroll", bottom && thumb && dialog.m_hotkeys.GetTopIndex() == 0);
+		const auto selectTreeCommand = [&]() {
+			for(int index = 0; index < dialog.m_hkGroups.GetCount(); ++index)
+				if(_Settings.m_hotkey_groups[index].m_reg_name == L"View") dialog.m_hkGroups.SetCurSel(index);
+			dialog.OnGroupsSelChange(0, 0, NULL, handled);
+			for(int row = 0; row < dialog.m_hotkeys.GetItemCount(); ++row)
+				if(dialog.m_hotkeys.GetItemData(row) == ID_VIEW_TREE) {
+					dialog.m_hotkeys.SetItemState(row, LVIS_SELECTED | LVIS_FOCUSED, LVIS_SELECTED | LVIS_FOCUSED);
+					return dialog.HasSelection();
+				}
+			return false;
+		};
+		const ACCEL customTreeKey = { FVIRTKEY | FCONTROL | FALT, VK_F24, ID_VIEW_TREE };
+		const ACCEL defaultTreeKey = { FVIRTKEY | FCONTROL, VK_F5, ID_VIEW_TREE };
+		const auto treeBindingMatches = [&](const ACCEL& expected) {
+			std::vector<ACCEL> table(static_cast<size_t>(::CopyAcceleratorTableW(m_hAccel, nullptr, 0)));
+			::CopyAcceleratorTableW(m_hAccel, table.data(), static_cast<int>(table.size()));
+			const size_t count = std::count_if(table.begin(), table.end(), [](const ACCEL& binding) {
+				return binding.cmd == ID_VIEW_TREE;
+			});
+			wchar_t caption[256] = {};
+			if(!::GetMenuStringW(m_MenuBar.GetMenu(), ID_VIEW_TREE, caption, _countof(caption), MF_BYCOMMAND))
+				return false;
+			const CString menuText(caption);
+			const int separator = menuText.Find(L'\t');
+			const CString suffix = separator >= 0 ? menuText.Mid(separator + 1) : CString();
+			if(!expected.key) return count == 0 && suffix.IsEmpty();
+			return count == 1 && suffix == U::AccelToString(expected) &&
+				std::any_of(table.begin(), table.end(), [&](const ACCEL& binding) {
+					return binding.cmd == ID_VIEW_TREE && binding.key == expected.key &&
+						(binding.fVirt & ~FNOINVERT) == expected.fVirt;
+				});
+		};
+		const bool treeSelected = selectTreeCommand();
+		check("builtin-select", treeSelected);
+		if(treeSelected) {
+			dialog.m_accel = customTreeKey;
+			dialog.OnBnClickedButtonHotkeyAssign(0, 0, NULL, handled);
+			ApplyConfChanges(false, false);
+			check("builtin-live-assign", treeBindingMatches(customTreeKey));
+			selectTreeCommand();
+			dialog.OnBnClickedButtonHotkeyDelete(0, 0, NULL, handled);
+			ApplyConfChanges(false, false);
+			check("builtin-live-delete", treeBindingMatches(ACCEL{}));
+			selectTreeCommand();
+			dialog.OnBnClickedButtonDefault(0, 0, NULL, handled);
+			ApplyConfChanges(false, false);
+			check("builtin-live-default", treeBindingMatches(defaultTreeKey));
+
+			struct CollisionPrompt {
+				UINT answer;
+				bool seen = false;
+			};
+			const auto assignConflictingKey = [&](UINT answer) {
+				if(!selectTreeCommand()) return false;
+				CollisionPrompt state{answer};
+				static thread_local CollisionPrompt* pending = nullptr;
+				pending = &state;
+				const UINT_PTR timer = ::SetTimer(nullptr, 0, 40, [](HWND, UINT, UINT_PTR, DWORD) {
+					if(!pending || pending->seen) return;
+					const HWND prompt = ::GetActiveWindow();
+					if(prompt && ::GetDlgItem(prompt, IDYES) && ::GetDlgItem(prompt, IDNO)) {
+						pending->seen = true;
+						::PostMessageW(prompt, WM_COMMAND, MAKEWPARAM(pending->answer, BN_CLICKED), 0);
+					}
+				});
+				if(timer) {
+					dialog.m_accel = { FVIRTKEY, VK_F5, ID_VIEW_TREE };
+					dialog.OnBnClickedButtonHotkeyAssign(0, 0, NULL, handled);
+					::KillTimer(nullptr, timer);
+				}
+				pending = nullptr;
+				return state.seen;
+			};
+			const auto fastMode = [&]() {
+				auto* view = FbeSettings::Hotkeys::FindGroup(_Settings.m_hotkey_groups, L"View");
+				return view ? FbeSettings::Hotkeys::FindHotkey(*view, L"Fast mode") : nullptr;
+			};
+			const bool declined = assignConflictingKey(IDNO);
+			ApplyConfChanges(false, false);
+			check("builtin-conflict-decline", declined && fastMode() && fastMode()->m_accel.key == VK_F5 &&
+				treeBindingMatches(defaultTreeKey));
+			const bool accepted = assignConflictingKey(IDYES);
+			ApplyConfChanges(false, false);
+			check("builtin-conflict-reassign", accepted && fastMode() && !fastMode()->m_accel.key &&
+				treeBindingMatches(ACCEL{FVIRTKEY, VK_F5, ID_VIEW_TREE}));
+		}
 		dialog.CancelChanges(); dialog.DestroyWindow();
+		RebuildRuntimeHotkeys();
 		if(!frameVisible) ShowWindow(SW_HIDE);
 	}
 	group = FbeSettings::Hotkeys::FindGroup(_Settings.m_hotkey_groups, L"Scripts");

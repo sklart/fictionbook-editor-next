@@ -13,11 +13,6 @@ int PositionAfter(HWND source, int position)
 	return static_cast<int>(::SendMessage(source, SCI_POSITIONAFTER, position, 0));
 }
 
-int PositionBefore(HWND source, int position)
-{
-	return static_cast<int>(::SendMessage(source, SCI_POSITIONBEFORE, position, 0));
-}
-
 } // namespace
 
 bool FindPreviousSkippingZeroLengthGuard(HWND source, int flags, const char* pattern, int patternLength,
@@ -64,9 +59,10 @@ bool FindPreviousSkippingZeroLengthGuard(HWND source, int flags, const char* pat
 				selectedStart = foundStart;
 				selectedEnd = foundEnd;
 			}
-			const int cursor = foundEnd > foundStart ? foundEnd : foundStart;
-			const int next = PositionAfter(source, cursor);
-			if (next == cursor || next > lineEnd)
+			if (foundStart >= zeroLengthGuardFirst)
+				break;
+			const int next = foundEnd > foundStart ? foundEnd : PositionAfter(source, foundStart);
+			if (next <= foundStart || next > lineEnd)
 				break;
 			scanStart = next;
 		}
@@ -79,8 +75,13 @@ bool FindPreviousSkippingZeroLengthGuard(HWND source, int flags, const char* pat
 		}
 	}
 
-	const int previousLineEnd = PositionBefore(source, lineStart);
-	if (previousLineEnd <= rangeEnd)
+	if (guardLine == 0)
+	{
+		result = -1;
+		return true;
+	}
+	const int previousLineEnd = static_cast<int>(::SendMessage(source, SCI_GETLINEENDPOSITION, guardLine - 1, 0));
+	if (previousLineEnd < rangeEnd)
 	{
 		result = -1;
 		return true;

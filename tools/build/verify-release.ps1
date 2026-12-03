@@ -206,6 +206,11 @@ if ($LASTEXITCODE -ne 0) { throw 'Локальный справочник API с
 & (Join-Path $repoRoot "tools\tests\test-editor-background-snapshot-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-editor-background-settings.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-settings-dialog-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
+& (Join-Path $repoRoot "tools\tests\test-fbe-settings-dialog-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -AppearanceDpiOnly
+& (Join-Path $repoRoot "tools\tests\test-fbe-inline-style-undo-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Style code-boundaries
+& (Join-Path $repoRoot "tools\tests\test-search-typographic-spaces-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -SourceZeroLengthOnly
+& (Join-Path $repoRoot "tools\tests\test-fbe-legacy-todo-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Scenarios source-regex-diagnostics-runtime
+& (Join-Path $repoRoot "tools\tests\test-fbe-table-keyboard-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-inputbox-layout-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 # This P0 contour also runs in CI when early suites are delegated.
 & (Join-Path $repoRoot "tools\tests\invoke-prerelease-p0.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Full:$FullValidation
@@ -214,7 +219,9 @@ if ($LASTEXITCODE -ne 0) { throw 'Локальный справочник API с
 & (Join-Path $repoRoot "tools\tests\test-fbe-status-bar-long-paint-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-themed-message-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-theme-application-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
-& (Join-Path $repoRoot "tools\tests\test-fbe-ui-defects-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -MenuCycles 1
+& (Join-Path $repoRoot "tools\tests\test-fbe-ui-defects-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Part Menu -MenuCycles 1
+& (Join-Path $repoRoot "tools\tests\test-fbe-ui-defects-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Part Settings -ArtifactDirectory (Join-Path $repoRoot "out\issue64\settings-ui")
+& (Join-Path $repoRoot "tools\tests\test-fbe-ui-defects-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -ScaledMenuThemesOnly -ArtifactDirectory (Join-Path $repoRoot "out\issue64\scaled-script-menu")
 & (Join-Path $repoRoot "tools\tests\test-issue64-release-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-issue64-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe") -Mode portable -DeferSettingsDiscovery
 & (Join-Path $repoRoot "tools\tests\test-fbe-body-theme-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")

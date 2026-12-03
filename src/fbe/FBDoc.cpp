@@ -3,6 +3,7 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../version.h"
 #include "ImageImport.h"
 #include "BinaryId.h"
 #include "FictionBookFileType.h"
@@ -941,7 +942,7 @@ VARIANT_BOOL Doc::CheckScript(LPCOLESTR filePath)
 	return vtResult.boolVal;
 }
 
-bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource)
+bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource, bool newDocument)
 {
     FBE_BINARY_DIAG_SCOPE(DocumentLoad); FBE_BINARY_DIAG_BEGIN(DomCreation);
     m_binaryStore.Clear();
@@ -1069,20 +1070,21 @@ bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSour
 	TraceHtmlDocumentState(m_editor.Browser()->Document);
 	//FastMode();
 
-	CComVariant params[4];
-	V_VT(&params[0]) = VT_BOOL;
-	V_BOOL(&params[0]) = VARIANT_TRUE;
-	params[2] = _Settings.GetInterfaceLanguageName();
+	CComVariant params[5];
+	if (newDocument) params[0] = CString(FBE_PRODUCT_NAME) + L" " FBE_VERSION_WSTRING;
+	V_VT(&params[1]) = VT_BOOL;
+	V_BOOL(&params[1]) = VARIANT_TRUE;
+	params[3] = _Settings.GetInterfaceLanguageName();
 	if (rawSource)
 	{
 		// COM arguments are stored in reverse order. The stream and logical
 		// filename let apiLoadFB2 read archive bytes without a pseudo-path.
-		params[3] = static_cast<IUnknown*>(rawSource);
-		params[1] = filename;
+		params[4] = static_cast<IUnknown*>(rawSource);
+		params[2] = filename;
 	}
 	else
 	{
-		params[3] = filename;
+		params[4] = filename;
 	}
 	CComVariant res;
 
@@ -1313,7 +1315,7 @@ bool  Doc::CreateBlank(HWND hWndParent) {
   try {
 	TraceDocumentEvent(L"D120", L"blank book creation", L"blank.fb2");
     // load document into DOM
-	  if (!LoadFromHTML(hWndParent, L"blank.fb2") || !m_editor.HasDoc() ||
+	  if (!LoadFromHTML(hWndParent, L"blank.fb2", nullptr, true) || !m_editor.HasDoc() ||
 	      !m_editor.Document()->body ||
 	      !MSHTML::IHTMLDocument3Ptr(m_editor.Document())->getElementById(L"fbw_body")) {
 	      StartupTrace::Error(L"document", L"D201", L"blank book was not loaded");

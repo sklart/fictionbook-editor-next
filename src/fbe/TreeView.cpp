@@ -13,6 +13,7 @@
 #include "ThemeManager.h"
 #include "toolbars/ToolbarFactory.h"
 #include "scripts/ScriptCardParser.h"
+#include "scripts/ScriptMenuBitmap.h"
 #include "Settings.h"
 #include "settings/hotkeys/HotkeyStore.h"
 #include <commoncontrols.h>
@@ -907,12 +908,14 @@ LRESULT CTreeView::OnCreate(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHand
   
   // "OnInitialUpdate"
   m_ImageList.CreateFromImage(IDB_STRUCTURE,16,32,RGB(255,0,255),IMAGE_BITMAP);
-	  m_script_image_size = UiMetrics::ScaleForDpi(ScriptImageSize(), UiMetrics::DpiForWindow(m_hWnd));
+	const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+	  m_script_image_size = UiMetrics::ScaleForDpi(ScriptImageSize(), _Settings.InterfaceIconDpi(dpi));
 	  m_scriptImageList.Create(m_script_image_size,m_script_image_size,ILC_COLOR32|ILC_MASK,16,8);
   SetImageList(m_ImageList,TVSIL_NORMAL);
 
   SetScrollTime(1);
   FillEDMnr();
+	UpdateDocumentImageScale(dpi);
 
   
   bHandled = TRUE;
@@ -925,6 +928,7 @@ LRESULT CTreeView::OnDestroy(UINT /* unused: uMsg */, WPARAM /* unused: wParam *
 	HideScriptPreview();
   SetImageList(NULL,TVSIL_NORMAL);
   m_scriptImageList.Destroy();
+	m_scaledDocumentImages.Destroy();
   m_ImageList.Destroy();
 /*  delete m_bodyED;
   delete m_sectionED;
@@ -1632,7 +1636,7 @@ void CTreeView::SetScriptMode(bool value)
 	ApplyModeAppearance();
 	if(m_script_mode) { SetImageList(m_scriptImageList,TVSIL_NORMAL); RebuildScriptTree(); }
 	else {
-		SetImageList(m_ImageList, TVSIL_NORMAL);
+		SetImageList(StructuralImageList(), TVSIL_NORMAL);
 		UpdateAll();
 		TreeExpansionRedraw redraw(*this);
 		for (const auto& identity : m_document_expanded_before_scripts) {
@@ -1661,9 +1665,7 @@ void CTreeView::ApplyModeAppearance()
 		// A disabled visual style makes the native tree render the familiar
 		// square plus/minus expanders, independently of Explorer chevrons.
 		::SetWindowTheme(m_hWnd, L" ", L" ");
-		const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
-		SetItemHeight(UiMetrics::ScaleForDpi(ScriptItemHeight(), dpi));
-		SetIndent(UiMetrics::ScaleForDpi(ScriptIndent(), dpi));
+		ApplyScriptGeometry(UiMetrics::DpiForWindow(m_hWnd));
 	}
 	else
 	{
@@ -1690,20 +1692,66 @@ LRESULT CTreeView::OnScriptInfoTip(int, LPNMHDR header, BOOL& handled)
 	return 0;
 }
 
-void CTreeView::UpdateScriptDpiMetrics(UINT dpi)
+void CTreeView::ApplyScriptGeometry(UINT dpi)
+{
+	const UINT iconDpi = _Settings.InterfaceIconDpi(dpi);
+	int height = UiMetrics::ScaleForDpi(ScriptItemHeight(), iconDpi);
+	if(_Settings.GetInterfaceIconScale() != 0)
+	{
+		CClientDC dc(m_hWnd);
+		const HFONT font = GetFont();
+		const HFONT previous = font ? dc.SelectFont(font) : NULL;
+		TEXTMETRIC metrics = {};
+		if(dc.GetTextMetrics(&metrics))
+			height = (std::max)(height, static_cast<int>(metrics.tmHeight) + UiMetrics::ScaleForDpi(2, dpi));
+		if(previous) dc.SelectFont(previous);
+	}
+	SetItemHeight(height);
+	SetIndent(UiMetrics::ScaleForDpi(ScriptIndent(), iconDpi));
+}
+
+void CTreeView::UpdateDocumentImageScale(UINT dpi)
+{
+	const int size = UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi));
+	if(size == 16)
+	{
+		if(m_scaledDocumentImages)
+		{
+			if(!m_script_mode) SetImageList(m_ImageList, TVSIL_NORMAL);
+			m_scaledDocumentImages.Destroy();
+		}
+		return;
+	}
+	const int count = m_ImageList.GetImageCount();
+	int width = 0, height = 0;
+	if(m_scaledDocumentImages && m_scaledDocumentImages.GetIconSize(width, height) &&
+		width == size && height == size && m_scaledDocumentImages.GetImageCount() == count) return;
+
+	CImageListManaged images;
+	if(!images.Create(size, size, ILC_COLOR32, count, 4)) return;
+	for(int i = 0; i < count; ++i)
+	{
+		CIcon icon(m_ImageList.GetIcon(i, ILD_TRANSPARENT));
+		CBitmap bitmap(FbeScripts::Detail::CreateMenuBitmap(icon, size));
+		if(bitmap.IsNull() || images.Add(bitmap) != i) return;
+	}
+	if(!m_script_mode) SetImageList(images, TVSIL_NORMAL);
+	m_scaledDocumentImages.Destroy();
+	m_scaledDocumentImages.Attach(images.Detach());
+}
+
+void CTreeView::UpdateDpiMetrics(UINT dpi)
 {
 	if(!IsWindow()) return;
 	if(dpi == 0) dpi = UiMetrics::DpiForWindow(m_hWnd);
-	const int size = UiMetrics::ScaleForDpi(ScriptImageSize(), dpi);
+	UpdateDocumentImageScale(dpi);
+	const int size = UiMetrics::ScaleForDpi(ScriptImageSize(), _Settings.InterfaceIconDpi(dpi));
 	if(size != m_script_image_size)
 	{
 		PrepareScriptImages(dpi);
 	}
-	if(m_script_mode)
-	{
-		SetItemHeight(UiMetrics::ScaleForDpi(ScriptItemHeight(), dpi));
-		SetIndent(UiMetrics::ScaleForDpi(ScriptIndent(), dpi));
-	}
+	if(m_script_mode) ApplyScriptGeometry(dpi);
+	else SetItemHeight(-1);
 	::RedrawWindow(m_hWnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE);
 }
 
@@ -1803,7 +1851,8 @@ void CTreeView::PrepareScriptImages(UINT dpi)
 	const int previousSize = m_script_image_size;
 	const std::vector<int> previousMapping = m_script_images;
 	const int previousFavoriteImage = m_favorite_image;
-	m_script_image_size = UiMetrics::ScaleForDpi(ScriptImageSize(), dpi ? dpi : UiMetrics::DpiForWindow(m_hWnd));
+	const UINT iconDpi = _Settings.InterfaceIconDpi(dpi ? dpi : UiMetrics::DpiForWindow(m_hWnd));
+	m_script_image_size = UiMetrics::ScaleForDpi(ScriptImageSize(), iconDpi);
 	const HIMAGELIST previousImages = m_scriptImageList.Detach();
 	if(!m_scriptImageList.Create(m_script_image_size,m_script_image_size,ILC_COLOR32|ILC_MASK,
 		static_cast<int>(m_script_items.size())+2,8))
@@ -2626,10 +2675,14 @@ void CTreeView::FillEDMnr()
 
 int CTreeView::AddImage(HANDLE img)
 {
-	return m_ImageList.Add((HBITMAP)img);
+	const int index = m_ImageList.Add((HBITMAP)img);
+	if(index >= 0) UpdateDocumentImageScale(UiMetrics::DpiForWindow(m_hWnd));
+	return index;
 }
 
 int CTreeView::AddIcon(HANDLE icon)
 {
-	return m_ImageList.AddIcon((HICON)icon);
+	const int index = m_ImageList.AddIcon((HICON)icon);
+	if(index >= 0) UpdateDocumentImageScale(UiMetrics::DpiForWindow(m_hWnd));
+	return index;
 }

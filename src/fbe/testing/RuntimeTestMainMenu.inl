@@ -4,7 +4,7 @@
         std::wstring stage; bool hoverPending=false, hoverCursorSaved=false; POINT hoverOriginalCursor={}; ULONGLONG hoverStarted=0;
         void Dump(const char* phase) {
             CStringA rows;rows.AppendFormat("stage=%ls phase=%s theme=%d\n",stage.c_str(),phase,ThemeManager::GetSelectedTheme());
-            const int menuIndex=stage.find(L"scripts-")==0?6:stage.find(L"style-")==0?4:5;
+            const int menuIndex=stage.find(L"scripts-")==0 || stage.find(L"palette-scripts")==0 ? 6 : stage.find(L"style-")==0 ? 4 : 5;
             const HMENU menu=::GetSubMenu(root,menuIndex);
             for(int i=0;i<::GetMenuItemCount(menu);++i) {
                 wchar_t text[1024]={};MENUITEMINFO info={};info.cbSize=sizeof(info);
@@ -87,7 +87,7 @@
                     }
                 }
                 if(probe->paletteHover || ::GetTickCount64()-probe->hoverStarted>2000) {
-                    if(probe->paletteHover && probe->stage == L"palette-scripts") {
+                    if(probe->paletteHover && probe->stage.find(L"palette-scripts") == 0) {
                         PluginOptionsProbe::prefix = probe->stage;
                         PluginOptionsProbe::Capture(probe->readyMenu, L"hover");
                     }
@@ -147,7 +147,7 @@
                     if(self->stage.find(L"palette-") == 0) {
                         HMENU snapshot=reinterpret_cast<HMENU>(::GetPropW(self->owner,L"FBE.Test.MenuSnapshotRoot"));
                         if(snapshot) {
-                            const HMENU source=::GetSubMenu(self->root,self->stage == L"palette-scripts" ? 6 : 4); wchar_t caption[256]={};
+                            const HMENU source=::GetSubMenu(self->root,self->stage.find(L"palette-scripts") == 0 ? 6 : 4); wchar_t caption[256]={};
                             if(::GetMenuStringW(source,0,caption,_countof(caption),MF_BYPOSITION)>0) {
                                 wchar_t copyCaption[256]={};
                                 self->snapshotText=::GetMenuStringW(snapshot,0,copyCaption,_countof(copyCaption),MF_BYPOSITION)>0 && wcscmp(caption,copyCaption)==0;
@@ -270,6 +270,7 @@
     check("menu_loop_observers",::SetWindowSubclass(m_MenuBar,MenuRouteProbe::MenuLoop,0x4d524c50,reinterpret_cast<DWORD_PTR>(&probe))&&
         ::SetWindowSubclass(m_MenuBar.GetParent(),MenuRouteProbe::MenuLoop,0x4d524c50,reinterpret_cast<DWORD_PTR>(&probe)));
     auto route=[&](int item,const std::wstring& stage,int choose=-1,bool refreshOpen=false) {
+        StartupTrace::AppendTestStartupBreadcrumb(CStringA(stage.c_str()));
         probe.owner=ThemeManager::UsesPaletteSurface()?static_cast<HWND>(m_MenuBar.GetParent()):m_MenuBar.m_hWnd;
         probe.enters=probe.exits=probe.depth=probe.maxDepth=0;probe.timedOut=false;probe.selectedMenu=NULL;
         ++probe.serial; probe.readyMenu=NULL; probe.readyEvents=probe.cancelEvents=probe.deactivations=0;probe.enteredAt=probe.exitedAt=0;
@@ -307,6 +308,52 @@
         if(choose==2)check("refresh_selected_from_menu",probe.refresh==refresh+1);
         if(refreshOpen)check("refresh_open_command_once",probe.refresh==refresh+1);
     };
+    if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SCALED_MENU_THEMES_ONLY", nullptr, 0)) {
+        check("interface_scale_150", _Settings.GetInterfaceIconScale() == 150);
+        const auto inspectScripts = [&](const wchar_t* name) {
+            ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+            const UINT dpi = UiMetrics::DpiForWindow(m_MenuBar);
+            RefreshScriptMenuBitmaps(dpi);
+            bool bitmapMatches = false;
+            for(const auto& script : m_scripts.Menu().Items()) {
+                if(script.isFolder || script.relativePath.CompareNoCase(L"Probe.js") != 0) continue;
+                BITMAP bitmap = {};
+                bitmapMatches = ::GetObjectW(ThemeManager::NativeMenuBitmap(ID_SCRIPT_BASE + script.commandId),
+                    sizeof(bitmap), &bitmap) == sizeof(bitmap) && bitmap.bmWidth == 24 && bitmap.bmHeight == 24;
+            }
+            probe.paletteColor = probe.paletteGutter = probe.paletteSelected = probe.paletteHover = false;
+            probe.snapshotText = probe.accessibleText = false;
+            route(6, std::wstring(L"palette-scripts-") + name);
+            CStringA key;
+            key.Format("scaled_script_popup_%ls", name);
+            check(key, bitmapMatches && probe.paletteColor && probe.paletteGutter &&
+                probe.paletteSelected && probe.paletteHover && probe.snapshotText && probe.accessibleText);
+        };
+        ThemeManager::SetSelectedTheme(INTERFACE_THEME_LIGHT);
+        check("light_palette", ThemeManager::SetNamedPalette(INTERFACE_PALETTE_SEPIA));
+        inspectScripts(L"light");
+        ThemeManager::SetSelectedTheme(INTERFACE_THEME_DARK);
+        check("dark_palette", ThemeManager::SetNamedPalette(INTERFACE_PALETTE_CATPPUCCIN_MOCHA));
+        inspectScripts(L"dark");
+        ThemeManager::CustomPalette custom;
+        custom.id = L"scaled-menu-probe";
+        custom.name = L"Scaled menu probe";
+        custom.base = ThemeManager::CustomPaletteBase::Dark;
+        custom.present[THEME_COLOR_CONTROL] = true;
+        custom.colors[THEME_COLOR_CONTROL] = RGB(31, 72, 94);
+        check("custom_palette", ThemeManager::SetCustomPalette(custom));
+        inspectScripts(L"custom");
+        ::RemovePropW(m_hWnd, L"FBE.MenuRoute");
+        ::RemoveWindowSubclass(m_hWnd, MenuRouteProbe::Commands, 0x4d525450);
+        ::RemoveWindowSubclass(m_MenuBar, MenuRouteProbe::MenuLoop, 0x4d524c50);
+        ::RemoveWindowSubclass(m_MenuBar.GetParent(), MenuRouteProbe::MenuLoop, 0x4d524c50);
+        report.AppendFormat("result=%s\n", passed ? "PASS" : "FAIL");
+        DWORD written = 0;
+        output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+        output.Close();
+        ::PostQuitMessage(passed ? 0 : 1);
+        return 0;
+    }
     wchar_t loopsText[16]={};::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MENU_CYCLES",loopsText,_countof(loopsText));
     const int loops=loopsText[0]?max(1,_wtoi(loopsText)):20;
     report.AppendFormat("commandbar_dpi=%u\n",UiMetrics::DpiForWindow(m_MenuBar));

@@ -78,6 +78,29 @@ namespace FbeScripts { struct ScriptResourceLifetime; }
 void HookSysDialogs();
 void UnhookSysDialogs();
 
+class CMainCommandBar : public WTL::CCommandBarCtrlImpl<CMainCommandBar>
+{
+	using Base = WTL::CCommandBarCtrlImpl<CMainCommandBar>;
+	WTL::CImageListManaged m_scaledImages;
+	std::map<UINT, int> m_scaledIndices;
+	int m_cachedMenuIconSize = 0;
+	int ScaledImage(int index, int size);
+	int MenuIconSize() const;
+
+	struct IconMetrics {
+		CMainCommandBar& bar;
+		SIZE bitmap, button;
+		IconMetrics(CMainCommandBar& bar, int size);
+		~IconMetrics();
+	};
+
+public:
+	DECLARE_WND_SUPERCLASS(_T("FBE_MainCommandBar"), GetWndClassName())
+	BOOL DoTrackPopupMenu(HMENU menu, UINT flags, int x, int y, LPTPMPARAMS params = NULL);
+	void MeasureItem(LPMEASUREITEMSTRUCT item);
+	void DrawItem(LPDRAWITEMSTRUCT item);
+};
+
 class CThemedSplitterWindow : public WTL::CSplitterWindowImpl<CThemedSplitterWindow>, public IEditorViewSplitter
 {
 public:
@@ -161,6 +184,8 @@ public:
 	CThemedHorSplitterWindow	m_editor_results_splitter; // editor and docked Find results
 	CContainerWnd		m_view; // document, description and source
 	CFindResultsPane	m_find_results_pane;
+	HWND				m_find_results_dialog = NULL;
+	bool				m_find_results_manual = false;
 	//CPaneContainer	m_tree_pane; // left pane with a tree
 	//CSplitterWindow		m_dummy_pane; // frame around the tree
 	//CTreeView			m_tree; // treeview itself
@@ -173,7 +198,7 @@ public:
   wchar_t strINS[MAX_LOAD_STRING + 1];
   wchar_t strOVR[MAX_LOAD_STRING + 1];
 
-	CCommandBarCtrl	m_MenuBar;			// menu bar
+	CMainCommandBar	m_MenuBar;			// menu bar
 	CToolBarCtrl	m_CmdToolbar;		// commands toolbar
 	CImageList		m_commandToolbarImages;	// application-owned command toolbar image list
 	std::vector<int> m_table_toolbar_image_indices;
@@ -438,6 +463,7 @@ public:
 	bool RebuildScriptToolbarImages(HWND toolbar, HIMAGELIST& ownedImages, UINT dpi);
 	bool UpdateScriptToolbarDpiMetrics(UINT dpi);
 	bool ApplyScriptIconSize();
+	void RefreshScriptMenuBitmaps(UINT dpi);
 
 	// source<->html exchange
 	bool SourceToHTML();
@@ -465,6 +491,7 @@ public:
 		UPDATE_ELEMENT(ID_VIEW_STATUS_BAR, UPDUI_MENUPOPUP)
 		UPDATE_ELEMENT(ID_VIEW_FASTMODE, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_VIEW_TREE, UPDUI_MENUPOPUP)
+		UPDATE_ELEMENT(ID_VIEW_FIND_RESULTS, UPDUI_MENUPOPUP)
 		UPDATE_ELEMENT(ID_VIEW_DESC, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_VIEW_BODY, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_VIEW_SOURCE, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
@@ -503,6 +530,7 @@ public:
 		UPDATE_ELEMENT(ID_EDIT_INS_POEM, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_EDIT_INS_CITE, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_INSERT_TABLE, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
+		UPDATE_ELEMENT(ID_EDIT_ADDBINARY, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_TABLE_INSERT_ROW_ABOVE, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_TABLE_INSERT_ROW_BELOW, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_TABLE_DELETE_TABLE, UPDUI_MENUPOPUP|UPDUI_TOOLBAR)
@@ -569,6 +597,7 @@ public:
 		MESSAGE_HANDLER(AU::WM_HIDE_FIND_RESULTS_PANE, OnHideFindResultsPane)
 		MESSAGE_HANDLER(AU::WM_REFRESH_FIND_RESULTS_PANE, OnRefreshFindResultsPane)
 		MESSAGE_HANDLER(AU::WM_DETACH_FIND_RESULTS_PANE, OnDetachFindResultsPane)
+		MESSAGE_HANDLER(AU::WM_SEARCH_DIALOG_CLOSED, OnSearchDialogClosed)
 
 		// tree view notifications
 		COMMAND_CODE_HANDLER(IDN_TREE_CLICK, OnTreeClick)
@@ -638,6 +667,7 @@ public:
 		COMMAND_ID_HANDLER(ID_VIEW_SCRIPT_TOOLBARS_MANAGE, OnViewScriptToolbarsManage)
 		COMMAND_RANGE_HANDLER(ID_VIEW_SCRIPT_TOOLBAR_DYNAMIC_FIRST, ID_VIEW_SCRIPT_TOOLBAR_DYNAMIC_LAST, OnViewScriptToolbarToggle)
 		COMMAND_ID_HANDLER(ID_VIEW_TREE, OnViewTree)
+		COMMAND_ID_HANDLER(ID_VIEW_FIND_RESULTS, OnViewFindResults)
 		COMMAND_ID_HANDLER(ID_VIEW_DESC, OnViewDesc)
 		COMMAND_ID_HANDLER(ID_VIEW_BODY, OnViewBody)
 		COMMAND_ID_HANDLER(ID_VIEW_SOURCE, OnViewSource)
@@ -780,7 +810,8 @@ public:
 	LRESULT OnXmlScriptApi(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnRefreshFindResultsPane(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnDetachFindResultsPane(UINT, WPARAM, LPARAM, BOOL&);
-	void ShowFindResultsPane(CFBEView* view);
+	LRESULT OnSearchDialogClosed(UINT, WPARAM, LPARAM, BOOL&);
+	void ShowFindResultsPane(CFBEView* view, HWND dialog);
 	void HideFindResultsPane();
 	void RefreshFindResultsPane(CFBEView* view);
 	void ApplyFindResultsPaneHeight();
@@ -985,6 +1016,7 @@ public:
 	LRESULT OnViewShowTextCaret(WORD, WORD, HWND, BOOL&);
 	LRESULT OnViewScriptToolbarsManage(WORD, WORD, HWND, BOOL&) { ShowScriptToolbarManagerDialog(); return 0; }
   LRESULT OnViewTree(WORD, WORD, HWND, BOOL&);
+  LRESULT OnViewFindResults(WORD, WORD, HWND, BOOL&);
   LRESULT OnViewDesc(WORD, WORD, HWND, BOOL&) {
     ShowView(DESC);
     return 0;

@@ -70,6 +70,7 @@ void MenuBuilder::BuildSubMenu(HMENU parentMenu, const CString& parentId,
 		item.dwTypeData = script.name.GetBuffer();
 		item.cch = wcslen(script.name);
 		::InsertMenuItem(parentMenu, static_cast<UINT>(::GetMenuItemCount(parentMenu)), TRUE, &item);
+		VisualAt(index).menuCommand = item.wID;
 		if (!script.isFolder || item.wID != 0) addVisual(script, VisualAt(index), item.wID);
 	}
 }

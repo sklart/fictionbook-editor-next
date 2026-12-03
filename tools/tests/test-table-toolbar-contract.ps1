@@ -69,12 +69,12 @@ if ($factory -notmatch 'CommandToolbarImageSize' -or $factory -notmatch 'CreateC
 }
 if ($factory -match 'TB_SETBITMAPSIZE[^\r\n]*MAKELONG\(24, 24\)') { throw 'Runtime command-toolbar geometry must not be fixed to 24px.' }
 if ($cpp -match 'EnsureToolbarImageListHasMask') { throw 'Delayed command-toolbar image-list reconstruction must not remain.' }
-foreach ($required in @('CreateScaledAlphaBitmap(source, 16, UiMetrics::ScaleForDpi(16, dpi ? dpi : 96))', 'RebuildOwnedNativeMenuBitmaps', 'RebuildOwnedNativeMenuBitmaps(ATL::_AtlBaseModule.GetModuleInstance(), newDpi)')) {
+foreach ($required in @('CreateScaledAlphaBitmap(source, 16, UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi)))', 'RebuildOwnedNativeMenuBitmaps', 'RebuildOwnedNativeMenuBitmaps(ATL::_AtlBaseModule.GetModuleInstance(), newDpi)')) {
     if (-not $cpp.Contains($required)) { throw "Missing DPI-aware table menu bitmap contract: $required" }
 }if ($header -notmatch 'CImageList\s+m_commandToolbarImages') {
     throw 'CMainFrame must explicitly own the command toolbar image list.'
 }
-if ($cpp -notmatch '(?s)m_CmdToolbar = ToolbarFactory::CreateCommandToolbarCtrl\(m_hWnd, m_commandToolbarImages, IDR_MAINFRAME, UiMetrics::DpiForWindow\(m_hWnd\).*?InitToolBar\(m_CmdToolbar, IDR_MAINFRAME\)') {
+if ($cpp -notmatch '(?s)const UINT iconDpi = _Settings\.InterfaceIconDpi\(UiMetrics::DpiForWindow\(m_hWnd\)\);\s*m_CmdToolbar = ToolbarFactory::CreateCommandToolbarCtrl\(m_hWnd, m_commandToolbarImages, IDR_MAINFRAME, iconDpi,.*?InitToolBar\(m_CmdToolbar, IDR_MAINFRAME\)') {
     throw 'The owned image list must be installed during command toolbar creation while InitToolBar retains customization metadata.'
 }
 if ($cpp -notmatch '(?s)LRESULT CMainFrame::OnDestroy\(.*?m_CmdToolbar\.SetImageList\(NULL\).*?m_commandToolbarImages\.Destroy\(\)') {

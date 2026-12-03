@@ -6,6 +6,7 @@
 #include "RuntimeLocalization.h"
 #include "resource.h"
 #include "UiMetrics.h"
+#include "Settings.h"
 #include "scripts/ScriptMenuBitmap.h"
 #include "../common/ModernFileDialog.h"
 #include "../common/RuntimeLocalizationCommon.h"
@@ -19,6 +20,8 @@
 #include <array>
 #include <set>
 #include <vector>
+
+extern CSettings _Settings;
 
 namespace
 {
@@ -153,7 +156,7 @@ class ScopedNativeMenuBitmaps
 	struct Saved { HMENU menu; UINT command; HBITMAP bitmap, applied; ULONGLONG generation; };
 	std::vector<Saved> m_saved;
 public:
-	void Apply(HMENU menu, UINT dpi)
+	void Apply(HMENU menu, int targetSize, bool manualScale)
 	{
 		if(menu == NULL) return;
 		for(int index = 0; index < ::GetMenuItemCount(menu); ++index)
@@ -165,7 +168,7 @@ public:
 			const UINT command = info.wID;
 			const std::map<UINT, HBITMAP>::const_iterator bitmap = g_nativeMenuBitmaps.find(command);
 			const bool darkOnly = g_darkOnlyNativeMenuBitmaps.find(command) != g_darkOnlyNativeMenuBitmaps.end();
-			if(bitmap != g_nativeMenuBitmaps.end() && (!darkOnly || (ThemeManager::IsDark() && !ThemeManager::IsHighContrast())))
+			if(bitmap != g_nativeMenuBitmaps.end() && (!darkOnly || (!ThemeManager::IsHighContrast() && (manualScale || ThemeManager::IsDark()))))
 			{
 				if(!(info.fType & MFT_OWNERDRAW))
 				{
@@ -173,8 +176,7 @@ public:
 					// popup is running. Keep the displayed pixels alive independently.
 					CBitmap copy;
 					DIBSECTION source = {};
-					const int targetSize = UiMetrics::ScaleForDpi(16, dpi ? dpi : 96);
-					if(ThemeManager::IsDark() && !ThemeManager::IsHighContrast() && ::GetObject(bitmap->second, sizeof(source), &source) == sizeof(source) &&
+					if((manualScale || ThemeManager::UsesPaletteSurface()) && ::GetObject(bitmap->second, sizeof(source), &source) == sizeof(source) &&
 						source.dsBm.bmBitsPixel == 32 && source.dsBm.bmWidth > 0 && source.dsBm.bmWidth <= 256 &&
 						source.dsBm.bmWidth == abs(source.dsBmih.biHeight) && source.dsBm.bmWidth != targetSize) {
 						const int width = source.dsBm.bmWidth;
@@ -192,7 +194,7 @@ public:
 					::SetMenuItemInfo(menu, index, TRUE, &info);
 				}
 			}
-			Apply(::GetSubMenu(menu, index), dpi);
+			Apply(::GetSubMenu(menu, index), targetSize, manualScale);
 		}
 	}
 	~ScopedNativeMenuBitmaps()
@@ -2247,6 +2249,7 @@ class ScopedPaletteMenuRenderer
 	std::set<const Item*> m_itemSet;
 	HWND m_owner;
 	UINT m_dpi;
+	int m_iconSize;
 	PaletteMenuSnapshot* m_snapshot = NULL;
 	HHOOK m_measureHook = NULL;
 	bool m_installed = false;
@@ -2372,7 +2375,10 @@ class ScopedPaletteMenuRenderer
 					if(tab!=std::wstring::npos) ::GetTextExtentPoint32W(dc,item->text.c_str()+tab+1,static_cast<int>(item->text.size()-tab-1),&shortcutSize);
 					::ReleaseDC(window,dc);
 				}
-				measure->itemWidth=static_cast<UINT>(labelSize.cx+shortcutSize.cx+self->Scale(80)); measure->itemHeight=static_cast<UINT>(self->Scale(item->separator?8:24)); return TRUE;
+				measure->itemWidth=static_cast<UINT>(labelSize.cx+shortcutSize.cx+self->m_iconSize+self->Scale(64));
+				measure->itemHeight=static_cast<UINT>(item->separator ? self->Scale(8) :
+					(std::max)(self->Scale(24), self->m_iconSize+self->Scale(8)));
+				return TRUE;
 			}
 		}
 		if(message==WM_DRAWITEM) {
@@ -2380,7 +2386,7 @@ class ScopedPaletteMenuRenderer
 			if(draw->CtlType==ODT_MENU && self->Owns(item)) {
 				const bool selected=(draw->itemState&ODS_SELECTED)!=0, disabled=(draw->itemState&(ODS_DISABLED|ODS_GRAYED))!=0;
 				::FillRect(draw->hDC,&draw->rcItem,ThemeManager::Brush(selected?THEME_COLOR_SELECTION_BACKGROUND:THEME_COLOR_CONTROL));
-				RECT text=draw->rcItem; text.left+=self->Scale(30); text.right-=self->Scale(18);
+				RECT text=draw->rcItem; text.left+=self->m_iconSize+self->Scale(14); text.right-=self->Scale(18);
 				if(item->separator) { RECT line=text; line.top=(line.top+line.bottom)/2; line.bottom=line.top+1; ::FillRect(draw->hDC,&line,ThemeManager::Brush(THEME_COLOR_SEPARATOR)); return TRUE; }
 				::SetBkMode(draw->hDC,TRANSPARENT); ::SetTextColor(draw->hDC,disabled?ThemeManager::DisabledTextColor():selected?ThemeManager::SelectionTextColor():ThemeManager::TextColor());
 				const size_t tab=item->text.find(L'\t'); const std::wstring label=item->text.substr(0,tab);
@@ -2399,7 +2405,7 @@ class ScopedPaletteMenuRenderer
 				}
 				BITMAP bitmap={}; if(item->bitmap && ::GetObjectW(item->bitmap,sizeof(bitmap),&bitmap)==sizeof(bitmap) && bitmap.bmWidth>0 && bitmap.bmHeight>0) {
 					HDC source=::CreateCompatibleDC(draw->hDC); if(source) { HGDIOBJ old=::SelectObject(source,item->bitmap); BLENDFUNCTION blend={AC_SRC_OVER,0,255,AC_SRC_ALPHA};
-						::AlphaBlend(draw->hDC,draw->rcItem.left+self->Scale(5),draw->rcItem.top+(draw->rcItem.bottom-draw->rcItem.top-self->Scale(16))/2,self->Scale(16),self->Scale(16),source,0,0,bitmap.bmWidth,bitmap.bmHeight,blend);
+						::AlphaBlend(draw->hDC,draw->rcItem.left+self->Scale(5),draw->rcItem.top+(draw->rcItem.bottom-draw->rcItem.top-self->m_iconSize)/2,self->m_iconSize,self->m_iconSize,source,0,0,bitmap.bmWidth,bitmap.bmHeight,blend);
 						::SelectObject(source,old); ::DeleteDC(source); }
 				}
 				return TRUE;
@@ -2408,7 +2414,7 @@ class ScopedPaletteMenuRenderer
 		return ::DefSubclassProc(window,message,wParam,lParam);
 	}
 public:
-	ScopedPaletteMenuRenderer(HWND owner,UINT dpi):m_owner(owner),m_dpi(dpi),m_diagnostics(RuntimeTests::IsScenario(L"ui-defects-runtime") || RuntimeTests::IsScenario(L"interface-high-contrast-runtime")) {
+	ScopedPaletteMenuRenderer(HWND owner,UINT dpi,int iconSize):m_owner(owner),m_dpi(dpi),m_iconSize(iconSize),m_diagnostics(RuntimeTests::IsScenario(L"ui-defects-runtime") || RuntimeTests::IsScenario(L"interface-high-contrast-runtime")) {
 		if(m_diagnostics) { ::RemovePropW(owner,L"FBE.Test.MenuMeasureMessages"); ::RemovePropW(owner,L"FBE.Test.MenuMeasureMatched"); }
 	}
 	bool Install() {
@@ -2427,12 +2433,14 @@ thread_local ScopedPaletteMenuRenderer* ScopedPaletteMenuRenderer::s_active=NULL
 UINT TrackPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner)
 {
 	if(menu == NULL || !::IsWindow(owner)) return 0;
+	const UINT dpi = UiMetrics::DpiForWindow(owner);
+	const int iconSize = UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi));
 	ScopedNativeMenuBitmaps bitmaps;
-	bitmaps.Apply(menu, UiMetrics::DpiForWindow(owner));
+	bitmaps.Apply(menu, iconSize, _Settings.GetInterfaceIconScale() != 0);
 	ScopedPaletteMenuBackground background;
 	if(UsesPaletteSurface()) background.Apply(menu);
 	if(UsesPaletteSurface()) {
-		ScopedPaletteMenuRenderer renderer(owner,UiMetrics::DpiForWindow(owner));
+		ScopedPaletteMenuRenderer renderer(owner,dpi,iconSize);
 		PaletteMenuSnapshot snapshot;
 		if(renderer.Install() && renderer.CreateSnapshot(snapshot,menu)) {
 			const bool diagnostics=RuntimeTests::IsScenario(L"ui-defects-runtime");

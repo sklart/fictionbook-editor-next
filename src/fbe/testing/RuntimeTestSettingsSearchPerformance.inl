@@ -18,9 +18,10 @@ if (IsFbeTestScenario(L"community-settings-search-performance"))
 			LARGE_INTEGER current = {}; ::QueryPerformanceCounter(&current);
 			const double opening = (current.QuadPart - openedAt.QuadPart) * 1000.0 / frequency.QuadPart;
 			if (!navigation) return;
-			settingsOk = ::SendMessage(navigation, LB_GETCOUNT, 0, 0) == 8;
+			const LRESULT pageCount = ::SendMessage(navigation, LB_GETCOUNT, 0, 0);
+			settingsOk = pageCount == 9;
 			settingsRows.AppendFormat("settings_open\t%d\t%d\t%.3f\t%d\r\n", 0, -1, opening, settingsOk ? 1 : 0);
-			for (int page = 1; page < 8; ++page)
+			for (int page = 1; page < pageCount; ++page)
 			{
 				::QueryPerformanceCounter(&current); const LONGLONG start = current.QuadPart;
 				::SendMessage(navigation, LB_SETCURSEL, page, 0);

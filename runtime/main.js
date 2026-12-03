@@ -2302,10 +2302,10 @@ function XmlFromText(text)
 
 var fbePendingFileLoad = null;
 
-function apiLoadFB2(path, lang, logicalPath, deferHeavyLoad)
+function apiLoadFB2(path, lang, logicalPath, deferHeavyLoad, newDocumentProgram)
 {
 	if(fbePendingFileLoad) return false;
-	return LoadFB2File(path, lang, logicalPath, deferHeavyLoad, null);
+	return LoadFB2File(path, lang, logicalPath, deferHeavyLoad, null, newDocumentProgram);
 }
 
 function apiContinueLoadFB2(restoreResult)
@@ -2314,10 +2314,10 @@ function apiContinueLoadFB2(restoreResult)
 	if(!pending || typeof restoreResult != "number") return false;
 	fbePendingFileLoad = null;
 	pending.restoreResult = restoreResult;
-	return LoadFB2File(null, null, pending.displayPath, false, pending);
+	return LoadFB2File(null, null, pending.displayPath, false, pending, pending.newDocumentProgram);
 }
 
-function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending)
+function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocumentProgram)
 {
 	var displayPath=logicalPath || path;
 	if(!pending) {
@@ -2425,6 +2425,7 @@ function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending)
 		TraceScript("J591", "operation=restore body spaces pending");
 		TraceScript("J163", "operation=defer completion of chunked file loading");
 		stages.displayPath = displayPath;
+		stages.newDocumentProgram = newDocumentProgram;
 		stages.encoding = encoding;
 		stages.css = css;
 		stages.cssFilename = css_filename;
@@ -2448,16 +2449,16 @@ function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending)
 	TraceScript("J181", "operation=diID lookup");
 	var id=desc.all.diID;
 	if(!id) { TraceScript("J183", "operation=diID element missing"); failControlled(); }
-	if(id)
-	if(IsDescriptionNewTemplate(displayPath))
+	if(typeof newDocumentProgram == "string" && newDocumentProgram != "")
 	{
-		InitializeNewDescription(desc);
+		InitializeNewDescription(desc, newDocumentProgram);
 		TraceScript("J190", "operation=GetUUID");
-		id.value=window.external.GetUUID();
+		var uuid=window.external.GetUUID();
+		if(!uuid) failControlled();
+		id.value=uuid;
 		DescriptionValidate();
 		TraceScript("J191", "operation=GetUUID result");
 	}
-	else id.value=id.value;
 	TraceScript("J200", "operation=apiShowDesc");
 	if(!apiShowDesc(false)) failControlled();
 	TraceScript("J201", "operation=apiShowDesc result");
@@ -2932,13 +2933,18 @@ function SetDocumentVersion(desc)
 		version.value="1.0";
 }
 
-function SetProgramUsed(desc)
+function SetProgramUsed(desc, program)
 {
   var prgs = desc.all.diProgs;
   var ver;
 
   if(prgs)
   {
+    if(typeof program == "string" && program != "")
+    {
+      prgs.value = program;
+      return;
+    }
     ver = window.external.GetProgramVersion();
 
     if(prgs.value == "")
@@ -2979,22 +2985,12 @@ function SetCurrentDate(desc)
 
 
 
-function IsDescriptionNewTemplate(path)
-{
- var normalized=String(path || "").replace(/[\\\/]+/g,"\\").toLowerCase();
- if(!/(^|\\)blank\.fb2$/.test(normalized)) return false;
- var template;
- try { template=String(window.external.GetStylePath()).replace(/[\\\/]+$/,"")+"\\blank.fb2"; }
- catch(ignore) { return false; }
- return normalized==template.replace(/[\\\/]+/g,"\\").toLowerCase();
-}
-
-function InitializeNewDescription(desc)
+function InitializeNewDescription(desc, program)
 {
 	TraceScript("J710", "operation=SetDocumentVersion");
 	SetDocumentVersion(desc);
-	TraceScript("J720", "operation=GetProgramVersion");
-	SetProgramUsed(desc);
+	TraceScript("J720", "operation=SetProgramUsed");
+	SetProgramUsed(desc, program);
 	TraceScript("J730", "operation=SetCurrentDate");
 	SetCurrentDate(desc);
 }

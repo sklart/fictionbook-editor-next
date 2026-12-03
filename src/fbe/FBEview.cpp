@@ -675,12 +675,6 @@ static CString GetLocalizedMainMenuText(UINT commandId, const wchar_t* fallback)
 	return CString(fallback);
 }
 
-static void NotifyWrappedSearch(bool wrapped)
-{
-	if(wrapped)
-		::MessageBeep(MB_ICONASTERISK);
-}
-
 static void ReleaseSearchRegExp(AU::RegExp& re)
 {
 	delete re;
@@ -772,6 +766,7 @@ CFBEView::~CFBEView()
 	// Run removes the module's loop registration before destroying the frame;
 	// the loop itself outlives the frame and all its documents.
 	if (m_pasteIdleLoop) m_pasteIdleLoop->RemoveIdleHandler(this);
+	ClearTableSelection();
 	ResetPendingDrop();
 	DestroySearchHighlightOverlay(m_search_highlight_overlay);
 	DestroySearchHighlightOverlay(m_nbsp_overlay);
@@ -1031,6 +1026,8 @@ BOOL CFBEView::PreTranslateMessage(MSG* pMsg)
 
 // editing commands
 LRESULT CFBEView::ExecCommand(int cmd) {
+  if (m_table_logical_selection && (cmd == IDM_UNDO || cmd == IDM_REDO))
+    ClearTableSelection();
   const LRESULT result = ExecCommandCore(cmd);
   if (cmd == IDM_UNDO && m_ownerDocument) {
     m_ownerDocument->RestoreCleanIfBodyMatches();
@@ -3175,6 +3172,33 @@ void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool 
 	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches));
 }
 
+LRESULT CFBEView::OnTableSelectionCommand(UINT, WPARAM param, LPARAM, BOOL& handled)
+{
+	handled = FALSE;
+	if (!m_table_logical_selection) return 0;
+	if (ClearStaleTableSelection()) {
+		handled = LOWORD(param) == ID_TABLE_MAKE_HEADER_CELLS || LOWORD(param) == ID_TABLE_MAKE_NORMAL_CELLS;
+		return 0;
+	}
+	switch (LOWORD(param)) {
+	case ID_EDIT_CUT: case ID_EDIT_COPY:
+	case ID_EDIT_PASTE: case ID_EDIT_PASTE_TEXT: case ID_EDIT_PASTE2:
+	case ID_EDIT_BOLD: case ID_EDIT_ITALIC: case ID_EDIT_STRIK:
+	case ID_EDIT_SUP: case ID_EDIT_SUB: case ID_EDIT_CODE:
+	case ID_STYLE_NORMAL: case ID_STYLE_TEXTAUTHOR: case ID_STYLE_SUBTITLE:
+	case ID_STYLE_LINK: case ID_STYLE_NOTE: case ID_STYLE_NOLINK:
+		handled = TRUE;
+		break;
+	case ID_TABLE_INSERT_ROW_ABOVE: case ID_TABLE_INSERT_ROW_BELOW:
+	case ID_TABLE_DELETE_ROW: case ID_TABLE_DELETE_TABLE:
+	case ID_TABLE_INSERT_COLUMN_LEFT: case ID_TABLE_INSERT_COLUMN_RIGHT:
+	case ID_TABLE_DELETE_COLUMN: case ID_TABLE_TOGGLE_HEADER_CELL:
+		ClearTableSelection();
+		break;
+	}
+	return 0;
+}
+
 LRESULT CFBEView::OnUndo(WORD, WORD, HWND, BOOL&)
 {
 	LRESULT result = ExecCommand(IDM_UNDO);
@@ -3649,7 +3673,22 @@ CString CFBEView::SearchResultStatus()
 	status.Format(L"%u / %u",
 		static_cast<unsigned>(results.GetSelectedIndex() + 1),
 		static_cast<unsigned>(results.GetCount()));
+	if (!m_search_navigation_notice.IsEmpty()) {
+		status += L"  ";
+		status += m_search_navigation_notice;
+	}
 	return status;
+}
+
+void CFBEView::NotifySearchContinuation(bool onlyMatch, bool previous)
+{
+	m_search_navigation_notice = onlyMatch
+		? FbeLoadRuntimeStringByKey(L"fbe.search.navigation.only_match", L"No other matches found.")
+		: previous
+			? FbeLoadRuntimeStringByKey(L"fbe.search.navigation.wrapped_backward", L"Search continued from the end.")
+			: FbeLoadRuntimeStringByKey(L"fbe.search.navigation.wrapped_forward", L"Search continued from the beginning.");
+	::SendMessage(m_frame, AU::WM_SETSTATUSTEXT, AU::StatusTextImmediate,
+		reinterpret_cast<LPARAM>(m_search_navigation_notice.GetString()));
 }
 
 CString CFBEView::FindAllResultStatus()
@@ -3687,6 +3726,13 @@ CString CFBEView::FindResultPreview(std::size_t index, std::vector<AU::Search::S
 bool CFBEView::AreFindResultsCurrent()
 {
 	return m_design_search.Coordinator().GetResults().IsValidFor(SearchDocumentGeneration());
+}
+
+bool CFBEView::HasNavigableFindResults()
+{
+	return FindResultCount() != 0 && CanReuseDocumentSearch(
+		DesignSearchQuery(m_fo.fRegexp ? AU::Search::SearchMode::Regex : AU::Search::SearchMode::Literal),
+		SearchDocumentGeneration());
 }
 
 std::uint64_t CFBEView::FindResultsRevision() const
@@ -4030,9 +4076,9 @@ void CFBEView::RefreshSearchHighlights()
 	}
 }
 
-void CFBEView::ShowFindResults()
+void CFBEView::ShowFindResults(HWND dialog)
 {
-	::SendMessage(m_frame, AU::WM_SHOW_FIND_RESULTS_PANE, reinterpret_cast<WPARAM>(this), 0);
+	::SendMessage(m_frame, AU::WM_SHOW_FIND_RESULTS_PANE, reinterpret_cast<WPARAM>(this), reinterpret_cast<LPARAM>(dialog));
 }
 
 void CFBEView::PositionFoundRange(MSHTML::IHTMLTxtRange* range, bool positional)
@@ -4263,7 +4309,7 @@ static bool ReplaceAllRuntimeFault(const wchar_t* fault)
 	return length != 0 && length < _countof(value) && wcscmp(value, fault) == 0;
 }
 
-int CFBEView::ReplaceAllSearchCore(CString* errorText)
+int CFBEView::ReplaceAllSearchCore(CString* errorText, HWND dialog)
 {
 	if (errorText != NULL)
 		errorText->Empty();
@@ -4276,7 +4322,7 @@ int CFBEView::ReplaceAllSearchCore(CString* errorText)
 	if (!previewIsCurrent())
 	{
 		CString searchError;
-		if (!DoFindAll(true, &searchError))
+		if (!DoFindAll(true, &searchError, dialog))
 		{
 			if (errorText != NULL)
 				*errorText = searchError;
@@ -4959,6 +5005,7 @@ public:
     const bool found = positionReplacement
       ? m_view->DoSearchNative(true, AU::Search::SearchMode::Regex, false, positionReplacement)
       : m_view->DoSearch();
+    SetFindStatus(found ? m_view->SearchResultStatus() : CString());
     if (!found)
 	{
 		U::MessageBox(MB_OK|MB_ICONEXCLAMATION, IDR_MAINFRAME, IDS_SEARCH_END_MSG, static_cast<LPCWSTR>(m_view->m_fo.pattern));
@@ -4994,7 +5041,7 @@ public:
   virtual void DoReplaceAll() {
     InvalidateSearchSelectionState();
     CString error;
-    int nRepl=m_view->ReplaceAllSearchCore(&error);
+    int nRepl=m_view->ReplaceAllSearchCore(&error, m_hWnd);
     if (nRepl>0) {
       SaveString();
       SaveHistory();
@@ -5020,12 +5067,19 @@ void CFBEView::SeedSearchPatternFromSelection()
 	{
 		try {
 			MSHTML::IHTMLTxtRangePtr range(Document()->selection->createRange());
-			if (range) selection = SearchDocumentAdapter::ReadSelectionText(range);
+			if (range) {
+				const auto& coordinator = m_design_search.Coordinator();
+				const auto* found = coordinator.GetResults().GetSelected();
+				AU::Search::SearchRange selected;
+				if (found && coordinator.TryGetSearchRange(SearchDocumentGeneration(), range, &selected) &&
+					selected.Start == found->Hit.Start && selected.Length == found->Hit.Length) return;
+				selection = SearchDocumentAdapter::ReadSelectionText(range);
+			}
 		}
 		catch (const _com_error&) { }
 	}
-	m_fo.pattern = !selection.IsEmpty() && selection.GetLength() <= 120 &&
-		selection.Find(L'\r') < 0 && selection.Find(L'\n') < 0 ? selection : CString();
+	if (!selection.IsEmpty() && selection.GetLength() <= 120 && selection.FindOneOf(L"\r\n") < 0)
+		m_fo.pattern = selection;
 }
 
 LRESULT CFBEView::OnFind(WORD, WORD, HWND, BOOL&)
@@ -5106,6 +5160,7 @@ void	CFBEView::EditorChanged(int id) {
   case SEARCH_RANGE_SINK:
     break;
   case RANGE_SINK:
+	if (m_table_logical_selection) ClearTableSelection();
 	m_startMatch = m_endMatch = 0;
 	// A controlled Replace All owns the invalidation and publishes its status
 	// only after the complete Undo unit. Ordinary edits still invalidate here.
@@ -5148,6 +5203,7 @@ void  CFBEView::OnDocumentComplete(IDispatch *pDisp,VARIANT *vtUrl) {
 
 bool CFBEView::Init(bool normalizeDom)
 {
+	ClearTableSelection();
 	m_pendingHtmlPaste.reset();
 	m_activeHtmlPaste.reset();
     m_htmlPasteCallbackFailure=S_OK;
@@ -5463,6 +5519,10 @@ VARIANT_BOOL  CFBEView::OnContextMenu(IDispatch *evt)
 		if (m_table_selection_cells.empty())
 			m_cur_sel = contextCell;
 		menu.AppendMenu(MF_SEPARATOR);
+		menu.AppendMenu(MF_STRING, ID_TABLE_SELECT_ROW, FbeLoadRuntimeStringByKey(L"fbe.table.select.row", L"Select row"));
+		menu.AppendMenu(MF_STRING, ID_TABLE_SELECT_COLUMN, FbeLoadRuntimeStringByKey(L"fbe.table.select.column", L"Select column"));
+		menu.AppendMenu(MF_STRING, ID_TABLE_SELECT_TABLE, FbeLoadRuntimeStringByKey(L"fbe.table.select.table", L"Select table"));
+		menu.AppendMenu(MF_SEPARATOR);
 		menu.AppendMenu(MF_STRING, ID_TABLE_INSERT_ROW_ABOVE, GetLocalizedMainMenuText(ID_TABLE_INSERT_ROW_ABOVE, L"Insert row above"));
 		menu.AppendMenu(MF_STRING, ID_TABLE_INSERT_ROW_BELOW, GetLocalizedMainMenuText(ID_TABLE_INSERT_ROW_BELOW, L"Insert row below"));
 		menu.AppendMenu(MF_STRING, ID_TABLE_DELETE_ROW, GetLocalizedMainMenuText(ID_TABLE_DELETE_ROW, L"Delete row"));
@@ -5533,6 +5593,7 @@ void CFBEView::OnScroll(IDispatch */* unused: evt */)
 bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool fromScopeStart,
 	const MSHTML::IHTMLTxtRangePtr& positionReplacement, bool previous)
 {
+	m_search_navigation_notice.Empty();
 	try
 	{
 		if (!Document())
@@ -5562,14 +5623,21 @@ bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool from
 		std::size_t continuation = 0;
 		const bool continueFromHit = m_design_search.TryGetZeroLengthContinuation(query, selection, continuation);
 		AU::Search::SearchRange selectedRange;
-		const bool skipZeroLengthAtOffset = !continueFromHit && m_design_search.Coordinator().TryGetSearchRange(generation, selection, &selectedRange) &&
+		const bool mappedSelection = m_design_search.Coordinator().TryGetSearchRange(generation, selection, &selectedRange);
+		const bool skipZeroLengthAtOffset = !continueFromHit && mappedSelection &&
 			m_design_search.ShouldSkipZeroLength(query, selectedRange);
+		const auto& results = m_design_search.Coordinator().GetResults();
+		const auto* current = results.GetSelected();
+		const bool onlyCurrentMatch = fMore && !fromScopeStart && !positionReplacement && results.GetCount() == 1 &&
+			current && mappedSelection && selectedRange.Start == current->Hit.Start && selectedRange.Length == current->Hit.Length;
 		bool wrapped = false;
 		AU::Search::SearchRange protectedPositions;
 		const bool fromReplacement = positionReplacement &&
 			m_design_search.Coordinator().TryGetSearchRange(generation, positionReplacement, &protectedPositions);
 		const AU::Search::SearchHit* hit = nullptr;
-		if (fromScopeStart)
+		if (onlyCurrentMatch)
+			hit = &current->Hit;
+		else if (fromScopeStart)
 			hit = m_design_search.Coordinator().SelectFromOffset(Document(), generation,
 				m_design_search.Scope(query.Scope) ? m_design_search.Scope(query.Scope)->Start : 0,
 				AU::Search::SearchDirection::Forward, &wrapped);
@@ -5616,10 +5684,11 @@ bool CFBEView::DoSearchNative(bool fMore, AU::Search::SearchMode mode, bool from
 			m_design_search.Coordinator().CreateResultRange(Document(), generation,
 				m_design_search.Coordinator().GetSelectedResultIndex(), found);
 		else found = selectedText;
-		PositionFoundRange(found, hit->Length == 0);
+		if (!onlyCurrentMatch) PositionFoundRange(found, hit->Length == 0);
 		m_search_highlights_active = true;
 		RefreshSearchHighlights();
-		NotifyWrappedSearch(wrapped);
+		if (onlyCurrentMatch || wrapped)
+			NotifySearchContinuation(onlyCurrentMatch, query.Direction == AU::Search::SearchDirection::Backward);
 		return true;
 	}
 	catch (const _com_error&)
@@ -5657,7 +5726,7 @@ bool CFBEView::CanReuseDocumentSearch(const AU::Search::SearchQuery& query, std:
 		m_design_search.HasValidScope(query.Scope);
 }
 
-bool CFBEView::DoFindAll(bool showResults, CString* errorText)
+bool CFBEView::DoFindAll(bool showResults, CString* errorText, HWND dialog)
 {
 	try
 	{
@@ -5685,7 +5754,7 @@ bool CFBEView::DoFindAll(bool showResults, CString* errorText)
 			}
 		}
 		if (showResults)
-			ShowFindResults();
+			ShowFindResults(dialog);
 		else
 			::SendMessage(m_frame, AU::WM_REFRESH_FIND_RESULTS_PANE, reinterpret_cast<WPARAM>(this), 0);
 		// Typing into Find invokes this path after a short debounce.  Computing a
@@ -5941,9 +6010,8 @@ VARIANT_BOOL CFBEView::OnMouseDown(IDispatch* evt)
 {
 	MSHTML::IHTMLEventObjPtr eventObject(evt);
 	if (!eventObject || eventObject->button != 1) return VARIANT_TRUE;
-	m_table_selection_dragging = false;
-	if (m_table_selection_anchor) m_table_selection_anchor.Release();
-	UpdateTableCellHighlights(m_table_selection_cells, std::vector<MSHTML::IHTMLElementPtr>());
+	ClearTableSelection();
+	m_table_arrow_row = m_table_arrow_column = -1;
 	MSHTML::IHTMLElementPtr source(eventObject->srcElement);
 	MSHTML::IHTMLElementPtr cell(FbeTable::FindTableCell(source));
 	// The document event signature returns VT_BOOL: VARIANT_FALSE cancels the
@@ -5968,6 +6036,132 @@ VARIANT_BOOL CFBEView::OnMouseMove(IDispatch* evt)
 	eventObject->cancelBubble = VARIANT_TRUE;
 	eventObject->returnValue = VARIANT_FALSE;
 	return VARIANT_FALSE;
+}
+
+void CFBEView::ClearTableSelection()
+{
+	m_table_logical_selection = false;
+	m_table_selection_version = -1;
+	m_table_selection_dragging = false;
+	m_table_selection_anchor = nullptr;
+	decltype(m_table_selection_cells) highlighted;
+	highlighted.swap(m_table_selection_cells);
+	for (const auto& cell : highlighted) SetTableCellHighlight(cell, L"");
+}
+
+bool CFBEView::ClearStaleTableSelection()
+{
+	if (!m_table_logical_selection || GetVersionNumber() == m_table_selection_version) return false;
+	ClearTableSelection();
+	return true;
+}
+
+MSHTML::IHTMLElementPtr CFBEView::TableCaretCell(MSHTML::IHTMLTxtRangePtr* selectedRange)
+{
+	const MSHTML::IHTMLDocument2Ptr document(Document());
+	MSHTML::IHTMLTxtRangePtr range;
+	try {
+		const MSHTML::IHTMLSelectionObjectPtr selection(document ? document->selection : nullptr);
+		if (selection) range = selection->createRange();
+		const MSHTML::IHTMLElementPtr parent(range ? range->parentElement() : nullptr);
+		const auto cell = FbeTable::FindTableCell(parent);
+		if (selectedRange) *selectedRange = range;
+		if (cell || (parent && U::scmp(parent->tagName, L"BODY") != 0 && !FbeTable::FindTableElement(parent)))
+			return cell;
+	}
+	catch (const _com_error&) { if (selectedRange) *selectedRange = nullptr; }
+	// A collapsed selection in an empty cell can have no text range.
+	// Resolve the live caret's markup scope in that case.
+	const MSHTML::IDisplayServicesPtr display(document);
+	MSHTML::IHTMLCaretPtr caret;
+	MSHTML::IMarkupPointerPtr pointer;
+	MSHTML::IHTMLElementPtr scope;
+	if (display && m_mk_srv && SUCCEEDED(display->raw_GetCaret(&caret)) && caret &&
+		SUCCEEDED(m_mk_srv->raw_CreateMarkupPointer(&pointer)) && pointer &&
+		SUCCEEDED(caret->raw_MoveMarkupPointerToCaret(pointer)) && SUCCEEDED(pointer->raw_CurrentScope(&scope)))
+		return FbeTable::FindTableCell(scope);
+	return {};
+}
+
+bool CFBEView::PlaceTableCaret(const MSHTML::IHTMLElementPtr& cell, bool atEnd)
+{
+	const MSHTML::IHTMLDocument2Ptr document(Document());
+	const MSHTML::IHTMLBodyElementPtr body(document->body);
+	if (!body || !m_mk_srv) return false;
+	MSHTML::IMarkupPointerPtr pointer;
+	if (FAILED(m_mk_srv->raw_CreateMarkupPointer(&pointer)) || !pointer ||
+		FAILED(pointer->raw_MoveAdjacentToElement(cell, atEnd ? MSHTML::ELEM_ADJ_BeforeEnd : MSHTML::ELEM_ADJ_AfterBegin))) return false;
+	MSHTML::IHTMLTxtRangePtr range;
+	if (SUCCEEDED(body->raw_createTextRange(&range)) && range &&
+		SUCCEEDED(m_mk_srv->raw_MoveRangeToPointers(pointer, pointer, range)) && SUCCEEDED(range->raw_select())) {
+		if (TableCaretCell() == cell) return true;
+	}
+	const MSHTML::IDisplayServicesPtr display(document);
+	MSHTML::IDisplayPointerPtr location;
+	MSHTML::IHTMLCaretPtr caret;
+	return display && SUCCEEDED(display->raw_GetCaret(&caret)) && caret &&
+		SUCCEEDED(display->raw_CreateDisplayPointer(&location)) && location &&
+		SUCCEEDED(location->raw_MoveToMarkupPointer(pointer, nullptr)) &&
+		SUCCEEDED(caret->raw_MoveCaretToPointerEx(location, TRUE, TRUE, MSHTML::CARET_DIRECTION_SAME)) &&
+		TableCaretCell() == cell;
+}
+
+bool CFBEView::MoveTableCaretWithArrow(long key)
+{
+	try {
+		if (!m_normalize || !HasDoc()) return false;
+		const MSHTML::IHTMLDocument2Ptr document(Document());
+		MSHTML::IHTMLTxtRangePtr caret;
+		const auto anchor = TableCaretCell(std::addressof(caret));
+		if (caret && caret->compareEndPoints(L"StartToEnd", caret) != 0) return false;
+		if (!anchor) return false;
+		Grid grid;
+		if (!FbeTable::BuildGrid(FbeTable::FindTableElement(anchor), grid)) return false;
+		const long index = FbeTable::FindCell(grid, anchor);
+		if (index < 0) return false;
+		const auto& cell = grid.cells[index];
+		long row = cell.sourceRow, column = cell.startColumn;
+		if (grid.At(m_table_arrow_row, m_table_arrow_column) == index) {
+			row = m_table_arrow_row;
+			column = m_table_arrow_column;
+		}
+		switch (key) {
+		case VK_LEFT: column = cell.startColumn - 1; break;
+		case VK_RIGHT: column = cell.startColumn + cell.colspan; break;
+		case VK_UP: row = cell.sourceRow - 1; break;
+		case VK_DOWN: row = cell.sourceRow + cell.rowspan; break;
+		default: return false;
+		}
+		if (row < 0 || row >= static_cast<long>(grid.rows.size())) return false;
+		const long next = grid.At(row, column);
+		if (next < 0 || next == index) return false;
+		const auto& target = grid.cells[next].element;
+		const auto emptyCell = [](const MSHTML::IHTMLElementPtr& element) {
+			CString text(static_cast<LPCWSTR>(_bstr_t(element->innerText)));
+			text.Trim(L" \t\r\n\x00A0");
+			if (!text.IsEmpty()) return false;
+			const MSHTML::IHTMLElementCollectionPtr images(MSHTML::IHTMLElement2Ptr(element)->getElementsByTagName(L"IMG"));
+			return !images || images->length == 0;
+		};
+		const MSHTML::IHTMLBodyElementPtr body(document->body);
+		if (!emptyCell(anchor)) {
+			if (!caret || !emptyCell(target)) return false;
+			MSHTML::IHTMLTxtRangePtr edge(body->createTextRange());
+			edge->moveToElementText(anchor);
+			edge->collapse(key == VK_LEFT || key == VK_UP ? VARIANT_TRUE : VARIANT_FALSE);
+			if (key == VK_LEFT || key == VK_RIGHT) {
+				if (caret->compareEndPoints(L"StartToStart", edge) != 0) return false;
+			} else {
+				const MSHTML::IHTMLTextRangeMetricsPtr currentLine(caret), edgeLine(edge);
+				if (!currentLine || !edgeLine || currentLine->boundingTop != edgeLine->boundingTop) return false;
+			}
+		}
+		if (!PlaceTableCaret(target, key == VK_LEFT && !emptyCell(target))) return false;
+		m_table_arrow_row = row;
+		m_table_arrow_column = column;
+		return true;
+	}
+	catch (const _com_error&) { return false; }
 }
 
 VARIANT_BOOL CFBEView::OnMouseUp(IDispatch* evt)
@@ -5997,8 +6191,7 @@ bool CFBEView::MoveTableCell(bool reverse)
 	try
 	{
 		if (!HasDoc()) return false;
-		MSHTML::IHTMLTxtRangePtr selection(Document()->selection->createRange());
-		MSHTML::IHTMLElementPtr cell(FbeTable::FindTableCell(selection ? selection->parentElement() : MSHTML::IHTMLElementPtr()));
+		const auto cell = TableCaretCell();
 		MSHTML::IHTMLElementPtr row(FbeTable::FindTableRow(cell));
 		MSHTML::IHTMLElementPtr table(FbeTable::FindTableElement(row));
 		if (!cell || !row || !table) return false;
@@ -6028,6 +6221,10 @@ bool CFBEView::MoveTableCell(bool reverse)
 		} else if (targetIndex + 1 < cells.size()) {
 			++targetIndex;
 		}
+		if (m_table_logical_selection) {
+			ClearTableSelection();
+			return PlaceTableCaret(cells[targetIndex]);
+		}
 		MSHTML::IHTMLTxtRangePtr range(MSHTML::IHTMLBodyElementPtr(Document()->body)->createTextRange());
 		range->moveToElementText(cells[targetIndex]);
 		range->collapse(VARIANT_TRUE);
@@ -6040,6 +6237,39 @@ bool CFBEView::MoveTableCell(bool reverse)
 VARIANT_BOOL  CFBEView::OnKeyDown(IDispatch *evt)
 {
 	MSHTML::IHTMLEventObjPtr oe(evt);
+	if (oe) {
+		const long key = oe->keyCode;
+		bool clear = false;
+		if (m_table_logical_selection) {
+			const bool ctrl = oe->ctrlKey == VARIANT_TRUE;
+			const bool alt = oe->altKey == VARIANT_TRUE;
+			const bool remove = key == VK_DELETE || key == VK_BACK;
+			const bool clipboard = !alt && ((ctrl && (key == 'C' || key == 'X' || key == 'V' || key == VK_INSERT)) ||
+				(key == VK_INSERT && oe->shiftKey == VARIANT_TRUE));
+			if (remove || clipboard) {
+				if (remove) {
+					ClearTableSelection();
+					m_startMatch = m_endMatch = 0;
+				}
+				oe->cancelBubble = VARIANT_TRUE;
+				oe->returnValue = VARIANT_FALSE;
+				return VARIANT_FALSE;
+			}
+			const bool modifier = key == VK_SHIFT || key == VK_CONTROL || key == VK_MENU;
+			clear = !modifier && !ctrl && !alt;
+			if (clear) ClearTableSelection();
+		}
+		const bool arrow = key == VK_LEFT || key == VK_RIGHT || key == VK_UP || key == VK_DOWN;
+		if ((clear && key == VK_ESCAPE) ||
+			(arrow && oe->shiftKey != VARIANT_TRUE && oe->ctrlKey != VARIANT_TRUE &&
+				oe->altKey != VARIANT_TRUE && MoveTableCaretWithArrow(key))) {
+			m_startMatch = m_endMatch = 0;
+			oe->cancelBubble = VARIANT_TRUE;
+			oe->returnValue = VARIANT_FALSE;
+			return VARIANT_FALSE;
+		}
+		m_table_arrow_row = m_table_arrow_column = -1;
+	}
 	if (oe && oe->keyCode == VK_TAB && MoveTableCell(oe->shiftKey == VARIANT_TRUE))
 	{
 		oe->cancelBubble = VARIANT_TRUE;
@@ -6065,6 +6295,7 @@ VARIANT_BOOL CFBEView::OnKeyUp(IDispatch*)
 
 BOOL CFBEView::OnIdle()
 {
+    ClearStaleTableSelection();
     // Posting may fail (for example, a full thread message queue). The WTL
     // idle handler is registered before the browser can emit paste events;
     // it can recover canceled events or replay requests after a reentrant post.
@@ -6142,6 +6373,10 @@ VARIANT_BOOL  CFBEView::OnRealPaste(IDispatch* evt)
     } callback(m_htmlPasteCallbackDepth);
 	MSHTML::IHTMLEventObjPtr oe(evt);
 	oe->cancelBubble = VARIANT_TRUE;
+	if (m_table_logical_selection) {
+		oe->returnValue = VARIANT_FALSE;
+		return VARIANT_FALSE;
+	}
 	if (IsDescriptionElement(MSHTML::IHTMLElementPtr(oe->srcElement))) {
 		oe->returnValue = VARIANT_TRUE;
 		return VARIANT_TRUE;
@@ -6319,11 +6554,12 @@ bool CFBEView::ReportScintillaRegexError(HWND src)
 
 bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrentZeroLength,
 	int zeroLengthGuardStart, int zeroLengthGuardEnd) {
-  if (!skipCurrentZeroLength && m_fo.fRegexp && src == m_source_search_window &&
+  m_search_navigation_notice.Empty();
+  const bool sameSearchPoint = !skipCurrentZeroLength && m_fo.fRegexp && src == m_source_search_window &&
       m_fo.pattern == m_source_search_pattern && (m_fo.flags & ~FRF_REVERSE) == m_source_search_flags &&
       ::SendMessage(src, SCI_GETSELECTIONSTART, 0, 0) == m_source_search_position &&
-      ::SendMessage(src, SCI_GETSELECTIONEND, 0, 0) == m_source_search_position)
-    skipCurrentZeroLength = true;
+      ::SendMessage(src, SCI_GETSELECTIONEND, 0, 0) == m_source_search_position;
+  const int previousPosition = m_source_search_position;
   ClearSearchHighlights();
   ResetScintillaSearchError(src);
   if (m_fo.pattern.IsEmpty())
@@ -6346,8 +6582,23 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
   {
     ::WideCharToMultiByte(CP_UTF8,0, searchPattern,searchPattern.GetLength(), tmp.data(),len,NULL,NULL);
     tmp[len]='\0';
+    bool repeatedPosition = false;
+    if (sameSearchPoint)
+    {
+      // Recheck the live line before skipping or restoring the old regex hit.
+      // An empty target would discard lookahead and word-boundary context.
+      const auto line = ::SendMessage(src, SCI_LINEFROMPOSITION, previousPosition, 0);
+      const auto lineEnd = ::SendMessage(src, SCI_GETLINEENDPOSITION, line, 0);
+      ::SendMessage(src, SCI_SETTARGETSTART, previousPosition, 0);
+      ::SendMessage(src, SCI_SETTARGETEND, lineEnd, 0);
+      ::SendMessage(src, SCI_SETSEARCHFLAGS, flags, 0);
+      repeatedPosition = ::SendMessage(src, SCI_SEARCHINTARGET, len, (LPARAM)tmp.data()) == previousPosition &&
+        ::SendMessage(src, SCI_GETTARGETEND, 0, 0) == previousPosition;
+      skipCurrentZeroLength = repeatedPosition;
+    }
     int p1=::SendMessage(src,SCI_GETSELECTIONSTART,0,0);
     int p2=::SendMessage(src,SCI_GETSELECTIONEND,0,0);
+	const int initialStart = p1, initialEnd = p2;
 	if (p2>p1 && !rev) p1=p2;
 	const int skippedZeroLengthPosition = p1;
 	if (zeroLengthGuardStart < 0 || zeroLengthGuardEnd < 0)
@@ -6411,7 +6662,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 			// complete protected interval for both initial and wrap searches.
 			const int guardBoundary = zeroLengthGuardLast;
 			const int continuation = ScintillaPositionAfter(src, guardBoundary);
-			if (continuation == guardBoundary || (!rev && continuation >= rangeEnd) || (rev && continuation <= rangeEnd))
+			if (continuation == guardBoundary || continuation > rangeEnd)
 			{
 				ret = -1;
 				break;
@@ -6429,7 +6680,16 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 		}
 		return true;
 	};
-    if (!exhaustedZeroLengthPosition && p1 != p2)
+    if (rev && m_fo.fRegexp && p2 != p3) {
+        // Scintilla truncates the first reverse line at the caret. Search it
+        // with full context, accepting only hits before the caret or guard.
+        const int boundary = skipCurrentZeroLength ? zeroLengthGuardFirst : initialStart;
+        if (!AU::Search::FindPreviousSkippingZeroLengthGuard(src, flags, tmp.data(), static_cast<int>(len),
+            boundary, skipCurrentZeroLength ? zeroLengthGuardLast : boundary, p2, true, ret, nullptr)) {
+            ReportScintillaRegexError(src);
+            return false;
+        }
+    } else if (!exhaustedZeroLengthPosition && (p1 != p2 || (m_fo.fRegexp && !rev && p1 != p3)))
         ret=::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data());
     else if (m_fo.fRegexp && p1 == p2 && p1 == p3)
         // Validate the pattern's status on an empty document while retaining
@@ -6440,13 +6700,15 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
         ReportScintillaRegexError(src);
         return false;
     }
-	if (!skipProtectedZeroLengthHits(p2)) return false;
+	if ((!rev || !m_fo.fRegexp) && !skipProtectedZeroLengthHits(p2)) return false;
     if (ret==-1) 
 	{ // try wrap
 		if (p1!=p3) 
 		{
 			::SendMessage(src,SCI_SETTARGETSTART,p3,0);
-			::SendMessage(src,SCI_SETTARGETEND,p1,0);
+			// A partial regex target can hide lookahead context at the wrap point.
+			const int wrapEnd = m_fo.fRegexp ? p2 : p1;
+			::SendMessage(src,SCI_SETTARGETEND,wrapEnd,0);
 			::SendMessage(src,SCI_SETSEARCHFLAGS,flags,0);
             ::SendMessage(src, SCI_SETSTATUS, SC_STATUS_OK, 0);
 			ret=::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data());
@@ -6455,9 +6717,15 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
                 ReportScintillaRegexError(src);
                 return false;
             }
-			if (!skipProtectedZeroLengthHits(p1)) return false;
+			if (!skipProtectedZeroLengthHits(wrapEnd)) return false;
 		}
-		if (ret==-1) 
+		if (ret == -1 && repeatedPosition)
+		{
+			::SendMessage(src, SCI_SETTARGETSTART, previousPosition, 0);
+			::SendMessage(src, SCI_SETTARGETEND, previousPosition, 0);
+			ret = previousPosition;
+		}
+		if (ret==-1)
 		{
 			m_last_reported_source_error.Empty();
 			if (fBarf)
@@ -6466,7 +6734,9 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 			}
 			return false;
 		}
-		::MessageBeep(MB_ICONASTERISK);
+		const bool sameSelection = ::SendMessage(src, SCI_GETTARGETSTART, 0, 0) == initialStart &&
+			::SendMessage(src, SCI_GETTARGETEND, 0, 0) == initialEnd;
+		NotifySearchContinuation(sameSelection, rev != 0);
     }
     m_last_reported_source_error.Empty();
     p1=::SendMessage(src,SCI_GETTARGETSTART,0,0);
@@ -6663,9 +6933,7 @@ LRESULT CFBEView::OnTableDeleteTable(WORD, WORD, HWND, BOOL&)
 		if ((m_table_selection_anchor && FbeTable::FindTableElement(m_table_selection_anchor) == table) ||
 			(!m_table_selection_cells.empty() && FbeTable::FindTableElement(m_table_selection_cells.front()) == table))
 		{
-			UpdateTableCellHighlights(m_table_selection_cells, std::vector<MSHTML::IHTMLElementPtr>());
-			m_table_selection_anchor.Release();
-			m_table_selection_dragging = false;
+			ClearTableSelection();
 		}
 		if (m_cur_sel && FbeTable::FindTableElement(m_cur_sel) == table) m_cur_sel.Release();
 		FbeDom::MarkupUndoUnitScope undo(m_mk_srv, L"delete table");
@@ -6931,151 +7199,129 @@ bool  CFBEView::InsertTable(bool fCheck, bool bTitle, int nrows, int ncolumns) {
 }
 
 long CFBEView::InsertCode()
-{	
-	if(bCall(L"IsCode", SelectionStructCode()))
-	{
-		HRESULT hr;
-		BeginUndoUnit(L"insert code");
-		hr = m_mk_srv->RemoveElement(SelectionStructCode());
-		EndUndoUnit();
-		return hr == S_OK ? 0 : -1;
-	}
-	else
-	{
-		bool undoStarted = false;
-		try
-		{
-			BeginUndoUnit(L"insert code");
-			undoStarted = true;
+{
+	try {
+		const auto document = Document();
+		MSHTML::IHTMLTxtRangePtr range(document->selection->createRange());
+		if (!range) return -1;
 
-			int offset = -1;
-			MSHTML::IHTMLTxtRangePtr rng(Document()->selection->createRange());
-			if (!(bool)rng)
-			{
-				undoStarted = false;
-				EndUndoUnit();
-				return -1;
+		const auto isCode = [](const MSHTML::IHTMLElementPtr& element) {
+			return U::scmp(element->tagName, L"SPAN") == 0 && U::scmp(element->className, L"code") == 0;
+		};
+		for (MSHTML::IHTMLElementPtr element(range->parentElement()); element; element = element->parentElement) {
+			if (U::scmp(element->tagName, L"DIV") == 0) break;
+			if (isCode(element)) {
+				FbeDom::MarkupUndoUnitScope undo(m_mk_srv, L"insert code");
+				CheckError(m_mk_srv->RemoveElement(element));
+				undo.Close();
+				return 0;
 			}
-
-			CString rngHTML((wchar_t*)rng->htmlText);
-
-			// empty selection case - select current word
-			if(rngHTML.IsEmpty())
-			{
-				// select word
-				rng->moveStart(L"word",-1);
-				CString txt(static_cast<const wchar_t*>(rng->text));
-				offset = txt.GetLength();
-				rng->expand(L"word");
-				rngHTML.SetString(rng->htmlText);
-			}
-
-			if (!rngHTML.IsEmpty() && iswspace(rngHTML[rngHTML.GetLength()-1])) 
-			{
-				rng->moveEnd(L"character",-1);
-				rngHTML.SetString(rng->htmlText);
-				if (offset > rngHTML.GetLength()) offset--;
-			}
-
-			// save selection
-			MSHTML::IMarkupPointerPtr selBegin, selEnd;
-			m_mk_srv->CreateMarkupPointer(&selBegin);
-			m_mk_srv->CreateMarkupPointer(&selEnd);
-			m_mk_srv->MovePointersToRange(rng, selBegin, selEnd);
-
-			if(rngHTML.Find(L"<P") != -1)
-			{
-				MSHTML::IHTMLElementPtr spanElem = Document()->createElement(L"<SPAN class=code>");
-				MSHTML::IHTMLElementPtr selElem = rng->parentElement();
-				
-				MSHTML::IHTMLTxtRangePtr rngStart = rng->duplicate();
-				MSHTML::IHTMLTxtRangePtr rngEnd = rng->duplicate();
-				rngStart->collapse(VARIANT_TRUE);
-				rngEnd->collapse(VARIANT_FALSE);
-
-				MSHTML::IHTMLElementPtr elBegin = rngStart->parentElement(), elEnd = rngEnd->parentElement();
-				while(U::scmp(elBegin->tagName, L"P")) elBegin = elBegin->parentElement;
-				while(U::scmp(elEnd->tagName, L"P")) elEnd = elEnd->parentElement;
-
-				MSHTML::IHTMLDOMNodePtr bNode = elBegin, eNode = elEnd;
-				while(bNode)
-				{
-					CString elBeginHTML(static_cast<const wchar_t*>(elBegin->innerHTML));
-
-					if(U::scmp(elBegin->tagName, L"P") == 0 && elBeginHTML.Find(L"<SPAN") < 0)
-					{
-						spanElem->innerHTML = elBegin->innerHTML;
-						if(!(elBeginHTML.Find(L"<SPAN class=code>") == 0 && 
-							elBeginHTML.Find(L"</SPAN>") == elBeginHTML.GetLength() - 7))
-						{
-							elBegin->innerHTML = spanElem->outerHTML;
-						}
-					}
-					// remove code tag
-					else
-					{
-						elBeginHTML.Replace (L"<SPAN class=code>", L" ");
-						elBeginHTML.Replace (L"</SPAN>", L" ");
-						elBegin->innerHTML = elBeginHTML.AllocSysString();
-					}
-
-					if(bNode == eNode) 
-						break;
-
-					bNode = bNode->nextSibling;
-					elBegin = bNode;
-				}
-				// expand selection to the last paragraph
-				rng->moveToElementText(elBegin);
-				m_mk_srv->MovePointersToRange(rng, NULL, selEnd); 
-			}
-			else if(rngHTML.Find(L"<SPAN class=code>") != -1 && rngHTML.Find(L"</SPAN>") != -1)
-			{
-					rngHTML.Replace (L"<SPAN class=code>", L" ");
-					rngHTML.Replace (L"</SPAN>", L" ");
-					rng->pasteHTML(rngHTML.AllocSysString());
-			}
-			else
-			{
-				if (!rngHTML.IsEmpty() && iswspace(rngHTML[0]))
-				{
-					rng->moveStart(L"character",1);
-					rngHTML.SetString(rng->htmlText);
-				}
-				if (!rngHTML.IsEmpty() && iswspace(rngHTML[rngHTML.GetLength()-1]))
-				{
-					rng->moveEnd(L"character",-1);
-					rngHTML.SetString(rng->htmlText);
-				}			
-				rngHTML = L"<SPAN class=code>" + rngHTML + L"</SPAN>";
-				rng->pasteHTML(rngHTML.AllocSysString());
-			}
-
-			// restore selection
-			if (offset >= 0)
-			{
-				rng->move(L"word", -1);
-				rng->move(L"character", offset);
-				rng->select();
-			}
-			else
-			{
-				m_mk_srv->MoveRangeToPointers(selBegin, selEnd, rng);
-				rng->select();
-			}
-
-			undoStarted = false;
-			EndUndoUnit();
-		}
-		catch (_com_error& e)
-		{
-			if (undoStarted)
-				EndUndoUnit();
-			U::ReportError(e);
-			return -1;
 		}
 
+		const bool caret = range->compareEndPoints(L"StartToEnd", range) == 0;
+		int caretOffset = 0;
+		if (caret) {
+			range->moveStart(L"word", -1);
+			const CString prefix(static_cast<const wchar_t*>(range->text));
+			caretOffset = prefix.GetLength();
+			range->expand(L"word");
+		}
+		const CString selectedText(static_cast<const wchar_t*>(range->text));
+		if (selectedText.IsEmpty()) return 0;
+		MSHTML::IMarkupPointerPtr selectionStart, selectionEnd;
+		CheckError(m_mk_srv->CreateMarkupPointer(&selectionStart));
+		CheckError(m_mk_srv->CreateMarkupPointer(&selectionEnd));
+		CheckError(m_mk_srv->MovePointersToRange(range, selectionStart, selectionEnd));
+
+		const auto blockAt = [&](bool start) {
+			const auto endpoint = range->duplicate();
+			CheckError(endpoint->collapse(start ? VARIANT_TRUE : VARIANT_FALSE));
+			MSHTML::IHTMLElementPtr element(endpoint->parentElement());
+			while (element) {
+				const _bstr_t tag(element->tagName);
+				if (U::scmp(tag, L"P") == 0 || U::scmp(tag, L"TD") == 0 || U::scmp(tag, L"TH") == 0) break;
+				element = element->parentElement;
+			}
+			return element;
+		};
+		const auto first = blockAt(true), last = blockAt(false);
+		if (!first || !last) return -1;
+
+		const MSHTML::IHTMLBodyElementPtr body(document->body);
+		const auto changeRange = [&](const MSHTML::IHTMLTxtRangePtr& target, const MSHTML::IHTMLElementPtr& owner, bool entireParagraph) {
+			std::vector<MSHTML::IHTMLElementPtr> marked;
+			std::vector<MSHTML::IHTMLTxtRangePtr> partial;
+			const auto spans = MSHTML::IHTMLElement2Ptr(owner)->getElementsByTagName(L"SPAN");
+			for (long index = 0; index < spans->length; ++index) {
+				const MSHTML::IHTMLElementPtr span(spans->item(index));
+				if (!isCode(span)) continue;
+				const auto spanRange = body->createTextRange();
+				CheckError(spanRange->moveToElementText(span));
+				if (entireParagraph || (target->compareEndPoints(L"StartToStart", spanRange) <= 0 &&
+					target->compareEndPoints(L"EndToEnd", spanRange) >= 0)) {
+					marked.push_back(span);
+				} else if (target->compareEndPoints(L"StartToEnd", spanRange) < 0 &&
+					target->compareEndPoints(L"EndToStart", spanRange) > 0) {
+					marked.push_back(span);
+					partial.push_back(spanRange);
+				}
+			}
+			if (!marked.empty() && partial.empty()) {
+				for (const auto& span : marked) CheckError(m_mk_srv->RemoveElement(span));
+				return;
+			}
+			// Use live markup pointers. TextRange::pasteHTML and innerHTML do
+			// not publish a native undo unit for these edits.
+			MSHTML::IMarkupPointerPtr start, end;
+			CheckError(m_mk_srv->CreateMarkupPointer(&start));
+			CheckError(m_mk_srv->CreateMarkupPointer(&end));
+			if (entireParagraph) {
+				CheckError(start->MoveAdjacentToElement(owner, MSHTML::ELEM_ADJ_AfterBegin));
+				CheckError(end->MoveAdjacentToElement(owner, MSHTML::ELEM_ADJ_BeforeEnd));
+			} else {
+				const auto expanded = target->duplicate();
+				// MSHTML can move text when InsertElement crosses a code boundary.
+				// Include the already styled edge and replace its wrapper in the same undo unit.
+				for (const auto& edge : partial) {
+					if (expanded->compareEndPoints(L"StartToStart", edge) > 0)
+						CheckError(expanded->setEndPoint(L"StartToStart", edge));
+					if (expanded->compareEndPoints(L"EndToEnd", edge) < 0)
+						CheckError(expanded->setEndPoint(L"EndToEnd", edge));
+				}
+				CheckError(m_mk_srv->MovePointersToRange(expanded, start, end));
+				for (const auto& span : marked) CheckError(m_mk_srv->RemoveElement(span));
+			}
+			const MSHTML::IHTMLElementPtr code(document->createElement(L"<SPAN class=code>"));
+			CheckError(m_mk_srv->InsertElement(code, start, end));
+		};
+
+		FbeDom::MarkupUndoUnitScope undo(m_mk_srv, L"insert code");
+		if (first == last) {
+			if (iswspace(selectedText[0])) range->moveStart(L"character", 1);
+			if (iswspace(selectedText[selectedText.GetLength() - 1])) range->moveEnd(L"character", -1);
+			if (range->compareEndPoints(L"StartToEnd", range) < 0) changeRange(range, first, false);
+		} else {
+			// Code applied across paragraphs remains paragraph-local in FB2.
+			const auto paragraphs = MSHTML::IHTMLElement2Ptr(range->parentElement())->getElementsByTagName(L"P");
+			std::vector<MSHTML::IHTMLElementPtr> selected;
+			for (long index = 0; index < paragraphs->length; ++index) {
+				const MSHTML::IHTMLElementPtr paragraph(paragraphs->item(index));
+				if (paragraph == first || !selected.empty()) selected.push_back(paragraph);
+				if (paragraph == last) break;
+			}
+			if (selected.empty() || selected.back() != last) return -1;
+			for (const auto& paragraph : selected) changeRange(range, paragraph, true);
+		}
+		if (caret) {
+			range->move(L"word", -1);
+			range->move(L"character", caretOffset);
+		} else CheckError(m_mk_srv->MoveRangeToPointers(selectionStart, selectionEnd, range));
+		CheckError(range->select());
+		undo.Close();
 		return 0;
+	} catch (_com_error& error) {
+		U::ReportError(error);
+		return -1;
 	}
 }
 
@@ -7085,6 +7331,7 @@ bool CFBEView::CloseFindDialog(CFindDlgBase* dlg)
 		return false;
 
 	ClearSearchHighlights();
+	::SendMessage(m_frame, AU::WM_SEARCH_DIALOG_CLOSED, reinterpret_cast<WPARAM>(this), reinterpret_cast<LPARAM>(dlg->m_hWnd));
 	dlg->DestroyWindow();
 	return true;
 }
@@ -7097,6 +7344,7 @@ bool CFBEView::CloseFindDialog(CReplaceDlgBase* dlg)
 	ClearSearchHighlights();
 	m_design_search.ResetZeroLengthHit();
 	dlg->InvalidateSearchSelectionState();
+	::SendMessage(m_frame, AU::WM_SEARCH_DIALOG_CLOSED, reinterpret_cast<WPARAM>(this), reinterpret_cast<LPARAM>(dlg->m_hWnd));
 	dlg->DestroyWindow();
 	return true;
 }
@@ -7210,23 +7458,50 @@ CStringA CFBEView::TableStructuralSnapshot()
 	catch (_com_error&) { return CStringA("error"); }
 }
 
-static bool MakeSelectedTableCells(CFBEView* view, const wchar_t* targetName)
+LRESULT CFBEView::OnTableSelect(WORD, WORD command, HWND, BOOL&)
 {
-	MSHTML::IHTMLElementPtr currentCell(view->SelectionStructTableCon());
+	try {
+		if (!m_normalize || !HasDoc()) return 0;
+		const MSHTML::IHTMLElementPtr anchor(m_context_table_cell ? m_context_table_cell : TableCaretCell());
+		Grid grid;
+		if (!anchor || !FbeTable::BuildGrid(FbeTable::FindTableElement(anchor), grid)) return 0;
+		const long index = FbeTable::FindCell(grid, anchor);
+		if (index < 0) return 0;
+		const auto band = command == ID_TABLE_SELECT_ROW ? FbeTable::SelectionBand::Row :
+			command == ID_TABLE_SELECT_COLUMN ? FbeTable::SelectionBand::Column : FbeTable::SelectionBand::Table;
+		std::vector<MSHTML::IHTMLElementPtr> selected;
+		FbeTable::GetBandCells(grid, grid.cells[index], band, selected);
+		if (!PlaceTableCaret(anchor)) return 0;
+		ClearTableSelection();
+		m_table_selection_anchor = anchor;
+		m_table_logical_selection = true;
+		UpdateTableCellHighlights(m_table_selection_cells, selected);
+		m_table_selection_version = GetVersionNumber();
+	}
+	catch (_com_error& error) { U::ReportError(error); }
+	return 0;
+}
+
+bool CFBEView::MakeSelectedTableCells(const wchar_t* targetName)
+{
 	std::vector<MSHTML::IHTMLElementPtr> cells;
-	return FbeTable::GetSelectedCells(view->Document(), currentCell, cells) && FbeTable::ReplaceCells(view->Document(), cells, targetName);
+	if (m_table_logical_selection) {
+		cells = m_table_selection_cells;
+		ClearTableSelection();
+	} else if (!FbeTable::GetSelectedCells(Document(), SelectionStructTableCon(), cells)) return false;
+	return FbeTable::ReplaceCells(Document(), cells, targetName);
 }
 
 LRESULT CFBEView::OnTableMakeHeaderCells(WORD, WORD, HWND, BOOL&)
 {
-	try { if (MakeSelectedTableCells(this, L"TH")) NotifyTableStructureChanged(m_frame, m_hWnd); }
+	try { if (MakeSelectedTableCells(L"TH")) NotifyTableStructureChanged(m_frame, m_hWnd); }
 	catch (_com_error& error) { U::ReportError(error); }
 	return 0;
 }
 
 LRESULT CFBEView::OnTableMakeNormalCells(WORD, WORD, HWND, BOOL&)
 {
-	try { if (MakeSelectedTableCells(this, L"TD")) NotifyTableStructureChanged(m_frame, m_hWnd); }
+	try { if (MakeSelectedTableCells(L"TD")) NotifyTableStructureChanged(m_frame, m_hWnd); }
 	catch (_com_error& error) { U::ReportError(error); }
 	return 0;
 }

@@ -85,7 +85,10 @@
             ::GetMenuItemInfoW(self->menu,0,TRUE,&info);const HBITMAP displayed=info.hbmpItem;
             self->copyAlive=displayed!=self->source&&::GetObjectType(displayed)==OBJ_BITMAP;
             BITMAP displayedSize={};
-            const int expectedWidth=ThemeManager::IsDark()&&!ThemeManager::IsHighContrast()?UiMetrics::ScaleForDpi(16,UiMetrics::DpiForWindow(self->frame)):4;
+            const bool manuallyScaled = _Settings.GetInterfaceIconScale() != 0;
+            const UINT dpi = UiMetrics::DpiForWindow(self->frame);
+            const int expectedWidth = manuallyScaled || ThemeManager::UsesPaletteSurface() ?
+                UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi)) : 4;
             self->scaledOnPopup=::GetObjectW(displayed,sizeof(displayedSize),&displayedSize)==sizeof(displayedSize)&&displayedSize.bmWidth==expectedWidth;
             DIBSECTION scaled={};
             if(::GetObjectW(displayed,sizeof(scaled),&scaled)==sizeof(scaled)&&scaled.dsBm.bmBits&&scaled.dsBm.bmBitsPixel==32) {
@@ -97,9 +100,9 @@
             MENUITEMINFO folder={};folder.cbSize=sizeof(folder);folder.fMask=MIIM_BITMAP;
             self->folderCopyAlive=::GetMenuItemInfoW(self->menu,1,TRUE,&folder)&&folder.hbmpItem&&::GetObjectType(folder.hbmpItem)==OBJ_BITMAP;
             MENUITEMINFO darkOnly={};darkOnly.cbSize=sizeof(darkOnly);darkOnly.fMask=MIIM_BITMAP;
-            const bool darkActive=ThemeManager::IsDark()&&!ThemeManager::IsHighContrast();
+            const bool bridgeActive = !ThemeManager::IsHighContrast() && (manuallyScaled || ThemeManager::IsDark());
             self->darkOnlyCorrect=::GetMenuItemInfoW(self->menu,2,TRUE,&darkOnly)&&
-                (darkActive ? darkOnly.hbmpItem&&::GetObjectType(darkOnly.hbmpItem)==OBJ_BITMAP : darkOnly.hbmpItem==NULL);
+                (bridgeActive ? darkOnly.hbmpItem&&::GetObjectType(darkOnly.hbmpItem)==OBJ_BITMAP : darkOnly.hbmpItem==NULL);
             ThemeManager::UnregisterNativeMenuBitmap(self->command);
             ::DeleteObject(self->previous);self->previous=NULL;::DeleteObject(self->source);self->source=NULL;
             self->replacement=Bitmap();ThemeManager::RegisterNativeMenuBitmap(self->command,self->replacement);

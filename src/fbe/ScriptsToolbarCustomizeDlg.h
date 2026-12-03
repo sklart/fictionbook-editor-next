@@ -78,6 +78,8 @@ private:
 	CString m_caption;
 	bool m_dragging;
 	bool m_dragFromAvailable = false;
+	bool m_pinnedSeparatorPress = false;
+	int m_pinnedSeparatorHeight = 0;
 	int m_dragSource;
 	int m_dragInsert;
 	POINT m_dragStartPoint;
@@ -111,6 +113,9 @@ private:
 
 	void PopulateAvailable(const std::vector<DWORD_PTR>* selection = NULL, bool redraw = true);
 	void UpdateAvailableRowHeights();
+	void UpdatePinnedSeparator();
+	CRect PinnedSeparatorRect() const;
+	void DrawPinnedSeparator(HDC dc);
 	int RowHeight() const;
 	void ClearHeaderSelection();
 	void PopulateCurrent(const std::vector<DWORD_PTR>* selection = NULL, bool redraw = true, bool eraseBackground = true);

@@ -1,3 +1,155 @@
+	if (IsFbeTestScenario(L"inline-style-undo-runtime"))
+	{
+		CStringA report;
+		bool passed = true;
+		const auto finish = [&]() {
+			DWORD written = 0;
+			output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+			output.Close();
+			::PostQuitMessage(passed ? 0 : 1);
+			return 0;
+		};
+		try {
+			wchar_t requestedStyle[32] = {};
+			::GetEnvironmentVariableW(L"FBE_NEXT_TEST_INLINE_STYLE", requestedStyle, _countof(requestedStyle));
+			auto& view = m_doc->m_body;
+			const auto document = view.Document();
+			const MSHTML::IHTMLElementPtr root(document->all->item(L"fbw_body"));
+			const MSHTML::IHTMLBodyElementPtr body(document->body);
+			if (!root || !body) CheckError(E_FAIL);
+			const auto snapshot = [&] { return CString(static_cast<const wchar_t*>(root->innerHTML)); };
+			const auto select = [&](const wchar_t* text, bool caret = false, const wchar_t* extendTo = nullptr) {
+				const auto range = body->createTextRange();
+				if (range->findText(const_cast<wchar_t*>(text), 0, 0) != VARIANT_TRUE) CheckError(E_FAIL);
+				if (caret) CheckError(range->collapse(VARIANT_TRUE));
+				if (extendTo) {
+					const auto end = body->createTextRange();
+					if (end->findText(const_cast<wchar_t*>(extendTo), 0, 0) != VARIANT_TRUE) CheckError(E_FAIL);
+					CheckError(range->setEndPoint(L"EndToEnd", end));
+				}
+				CheckError(range->select());
+			};
+			const CString original = snapshot();
+			if (wcscmp(requestedStyle, L"code-boundaries") == 0) {
+				FbeScripts::SilentDocumentOperation noModalErrors;
+				struct Case { LPCSTR name; LPCWSTR first; LPCWSTR last; LPCWSTR assertion; bool caret; };
+				const Case cases[] = {
+					{"inside", L"partial", nullptr, L"//fb:p[@id='code-inside' and not(fb:code)]", false},
+					{"crossing", L"leading", L"overlap", L"//fb:p[@id='code-crossing']/fb:code[.='leading overlap marker']", false},
+					{"mixed", L"mixed-start", L"mixed-end", L"//fb:p[@id='code-mixed-last']/fb:code[fb:emphasis]", false},
+					{"link", L"link-start", L"link-end", L"//fb:p[@id='code-link']/fb:code[fb:strong and fb:emphasis and fb:a]", false},
+					{"caret-word", L"retword", nullptr, L"//fb:p[@id='code-caret']/fb:code[.='caretword']", true},
+					{"nbsp", L"nbstart", L"nbend", L"//fb:p[@id='code-nbsp']/fb:code[.='nbstart\u00A0nbend']", false}
+				};
+				const auto snapshotXml = [&]() {
+					const auto serialized = m_doc->CreateDOMForAnalysis();
+					auto parsed = U::CreateDocument();
+					if (!serialized || !parsed || parsed->loadXML(serialized->xml) != VARIANT_TRUE) CheckError(E_FAIL);
+					parsed->setProperty(L"SelectionLanguage", L"XPath");
+					parsed->setProperty(L"SelectionNamespaces", L"xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
+					return parsed;
+				};
+				const auto initialXml = snapshotXml();
+				const CString originalText(static_cast<const wchar_t*>(initialXml->selectSingleNode(L"//fb:body")->text));
+				for (const auto& test : cases) {
+					StartupTrace::AppendTestStartupBreadcrumb(test.name);
+					select(test.first, test.caret, test.last);
+					view.SendMessage(WM_COMMAND, ID_EDIT_CODE);
+					const CString edited = snapshot();
+					const auto updatedXml = snapshotXml();
+					const auto updatedBody = updatedXml->selectSingleNode(L"//fb:body");
+					const auto protectedLink = updatedXml->selectSingleNode(L"//fb:p[@id='code-link']//fb:a");
+					const bool content = updatedBody && originalText == static_cast<const wchar_t*>(updatedBody->text) &&
+						protectedLink && CString(static_cast<const wchar_t*>(protectedLink->xml)).Find(L"#code-inside") >= 0 &&
+						updatedXml->selectSingleNode(L"//fb:p[@id='code-inside']/fb:strong[normalize-space(.)='untouched']");
+					const bool markup = updatedXml->selectSingleNode(test.assertion) &&
+						!updatedXml->selectSingleNode(L"//fb:code[ancestor::fb:code]");
+					bool valid = false;
+					int line = 0, column = 0;
+					CString validation;
+					const auto xml = updatedXml->xml;
+					valid = SUCCEEDED(FB::Doc::ValidateScriptingXml(xml, valid, line, column, validation)) && valid;
+					select(L"different paragraph", true);
+					view.SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+					const bool undo = snapshot() == original;
+					view.SendMessage(WM_COMMAND, ID_EDIT_REDO);
+					const bool redo = snapshot() == edited;
+					view.SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+					const bool clean = snapshot() == original && !DocChanged();
+					const bool changed = edited != original;
+					passed = changed && content && markup && valid && undo && redo && clean && passed;
+					report.AppendFormat("%s changed=%d content=%d markup=%d valid=%d undo=%d redo=%d clean=%d\r\n",
+						test.name, changed, content, markup, valid, undo, redo, clean);
+					if (!content || !markup || !valid) {
+						const CString xmlBody(updatedBody ? static_cast<const wchar_t*>(updatedBody->xml) : L"");
+						report.AppendFormat("validation=%ls\r\nbody=%ls\r\n", validation.GetString(), xmlBody.GetString());
+					}
+					if (!clean) break;
+				}
+				return finish();
+			}
+			IServiceProviderPtr provider(document);
+			CComPtr<IOleUndoManager> undoManager;
+			CheckError(provider->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&undoManager)));
+			const auto history = [&] {
+				CString names;
+				CComPtr<IEnumOleUndoUnits> entries;
+				CheckError(undoManager->EnumUndoable(&entries));
+				for (CComPtr<IOleUndoUnit> unit; entries->Next(1, &unit, nullptr) == S_OK; unit.Release()) {
+					CComBSTR description;
+					CheckError(unit->GetDescription(&description));
+					names.AppendFormat(L"[%s]", static_cast<const wchar_t*>(description));
+				}
+				return names;
+			};
+			for (const auto& style : {std::pair<UINT, const char*>{ID_EDIT_CODE, "code"}, {ID_EDIT_BOLD, "bold"},
+				{ID_EDIT_ITALIC, "italic"}, {ID_EDIT_STRIK, "strike"}, {ID_EDIT_SUP, "superscript"}, {ID_EDIT_SUB, "subscript"},
+				{ID_EDIT_CODE, "code-toggle"}, {ID_EDIT_CODE, "code-paragraphs"}, {ID_EDIT_CODE, "code-cell"}}) {
+				if (requestedStyle[0] && CStringW(style.second) != requestedStyle) continue;
+				const bool toggle = strcmp(style.second, "code-toggle") == 0;
+				const bool paragraphs = strcmp(style.second, "code-paragraphs") == 0;
+				select(toggle ? L"styled text" : L"prior edit");
+				view.SendMessage(WM_COMMAND, toggle ? ID_EDIT_CODE : ID_EDIT_BOLD);
+				const CString previous = snapshot();
+				select(strcmp(style.second, "code-cell") == 0 ? L"cell sample" : L"styled text", false,
+					paragraphs ? L"different paragraph" : nullptr);
+				view.SendMessage(WM_COMMAND, style.first);
+				const CString styled = snapshot();
+				const CString afterStyleHistory = history();
+				select(L"different paragraph", true);
+				const bool caretUnchanged = snapshot() == styled;
+				if (paragraphs) {
+					ShowView(DESC);
+					ShowView(BODY);
+				}
+				const CString afterSelectionHistory = history();
+				view.SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+				const CString afterUndo = snapshot();
+				const bool undo = afterUndo == previous;
+				const CString afterUndoHistory = history();
+				view.SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+				const bool earlier = snapshot() == original;
+				view.SendMessage(WM_COMMAND, ID_EDIT_REDO);
+				const bool redoEarlier = snapshot() == previous;
+				view.SendMessage(WM_COMMAND, ID_EDIT_REDO);
+				const bool redo = snapshot() == styled;
+				view.SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+				view.SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+				const bool clean = snapshot() == original && !DocChanged();
+				const bool applied = previous != original && styled != previous;
+				passed = passed && applied && caretUnchanged && undo && earlier && redoEarlier && redo && clean;
+				report.AppendFormat("%s applied=%d caret=%d undo=%d earlier=%d redo-earlier=%d redo=%d clean=%d\r\n",
+					style.second, applied, caretUnchanged, undo, earlier, redoEarlier, redo, clean);
+				if (!undo) report.AppendFormat("history style=%ls caret=%ls undo=%ls\r\nexpected=%ls\r\nactual=%ls\r\n",
+					afterStyleHistory.GetString(), afterSelectionHistory.GetString(), afterUndoHistory.GetString(), previous.GetString(), afterUndo.GetString());
+				if (!clean) break;
+			}
+		} catch (const _com_error& error) {
+			report.AppendFormat("HRESULT=0x%08lX\r\n", static_cast<unsigned long>(error.Error()));
+			passed = false;
+		}
+		return finish();
+	}
 	if (IsFbeTestScenario(L"structural-commands"))
 	{
 		wchar_t action[32] = {};
