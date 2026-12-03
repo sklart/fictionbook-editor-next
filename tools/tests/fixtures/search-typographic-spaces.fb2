@@ -6,12 +6,14 @@
   </description>
   <body>
     <section id="first">
+      <!-- section comment -->
       <title><p>Title&#160;x</p></title>
       <p>Pair x</p>
       <p>Pair<emphasis>&#160;x</emphasis></p>
       <p>Double  x, Separate&#x200B;x.</p>
       <p>Raw xml.</p>
-      <p>Glyph&#x25A1;x Glyph&#x25AB;x Glyph&#x25E6;x</p>
+      <p>Glyph&#x25A1;x Glyph&#x25AB;x Glyph&#x25E6;x Glyph&#x25AA;x</p>
+      <p id="formats">Nested <emphasis>italic<!-- inline comment --><strong>bold</strong></emphasis>.</p>
       <p>Ref<a l:href="#note" type="note">&#x202F;x</a> Image<image l:href="#pixel.png"/>&#160;x.</p>
       <poem><stanza><v>Verse&#x202F;x</v></stanza></poem>
       <cite><p>Quote&#160;x</p></cite>
@@ -21,4 +23,5 @@
   </body>
   <body name="notes"><section id="note"><title><p>Test note</p></title><p>Note&#160;x</p></section></body>
   <binary id="pixel.png" content-type="image/png">iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD1sAAAAASUVORK5CYII=</binary>
+  <binary id="payload.bin" content-type="application/octet-stream">AAEC/w==</binary>
 </FictionBook>

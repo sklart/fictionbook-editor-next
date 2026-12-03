@@ -15,6 +15,10 @@ function Invoke-Test([string]$Name, [hashtable]$TestArguments = @{}) {
 Invoke-Test 'test-search-session.ps1'
 Invoke-Test 'test-literal-search-mshtml-differential.ps1'
 Invoke-Test 'test-search-document-adapter-mshtml.ps1'
+Invoke-Test 'test-search-typographic-spaces-runtime.ps1' -TestArguments @{
+    FbeExe = $FbeExe
+    ArtifactDirectory = Join-Path $root 'out/tests/search-typographic-spaces'
+}
 Invoke-Test 'test-search-preset-store.ps1' -TestArguments @{ PlatformToolset = $PlatformToolset }
 Invoke-Test 'test-search-preset-catalog.ps1' -TestArguments @{ Configuration = $Configuration; UsePreparedPcre2 = $true; PlatformToolset = $PlatformToolset }
 Invoke-Test 'test-search-preset-design-fixtures.ps1' -TestArguments @{ Configuration = $Configuration; PlatformToolset = $PlatformToolset }

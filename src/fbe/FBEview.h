@@ -377,11 +377,13 @@ class CSearchHighlightOverlay;
 // mshtml.tlb imports HTMLElementEvents2 without a named DIID constant.
 // Give the ATL event sink a stable IID with external linkage.
 extern const IID DIID_FBEHTMLElementEvents2;
+extern const IID DIID_FBEHTMLWindowEvents2;
 
 class CFBEView : public CWindowImpl<CFBEView, CAxWindow, CFBEViewWinTraits>, public CIdleHandler,
 		 public IDispEventSimpleImpl<0, CFBEView, &DIID_DWebBrowserEvents2>,
 		 public IDispEventSimpleImpl<0, CFBEView, &DIID_HTMLDocumentEvents2>,
 		 public IDispEventSimpleImpl<1, CFBEView, &DIID_FBEHTMLElementEvents2>,
+		 public IDispEventSimpleImpl<2, CFBEView, &DIID_FBEHTMLWindowEvents2>,
 		 public IDispEventSimpleImpl<0, CFBEView, &DIID_HTMLTextContainerEvents2>,
 		 public CHTMLChangeSink<CFBEView,RANGE_SINK>,
 		 public CHTMLChangeSink<CFBEView,SEARCH_RANGE_SINK>
@@ -390,6 +392,7 @@ protected:
   typedef IDispEventSimpleImpl<0, CFBEView, &DIID_DWebBrowserEvents2> BrowserEvents;
   typedef IDispEventSimpleImpl<0, CFBEView, &DIID_HTMLDocumentEvents2> DocumentEvents;
 	  typedef IDispEventSimpleImpl<1, CFBEView, &DIID_FBEHTMLElementEvents2> ScrollEvents;
+	  typedef IDispEventSimpleImpl<2, CFBEView, &DIID_FBEHTMLWindowEvents2> WindowScrollEvents;
   typedef IDispEventSimpleImpl<0, CFBEView, &DIID_HTMLTextContainerEvents2> TextEvents;
   typedef CHTMLChangeSink<CFBEView,FWD_SINK>	  ForwardSink;
   typedef CHTMLChangeSink<CFBEView,BACK_SINK>	  BackwardSink;
@@ -412,6 +415,7 @@ protected:
   SHD::IWebBrowser2Ptr	    m_browser;
   MSHTML::IHTMLDocument2Ptr m_hdoc;
 	MSHTML::IHTMLElementPtr m_scroll_event_element;
+	MSHTML::IHTMLWindow2Ptr m_scroll_event_window;
   MSHTML::IMarkupContainer2Ptr m_mkc;
 
   int			    m_ignore_changes;
@@ -557,6 +561,7 @@ protected:
 	void QueueNbspMarkerRefresh();
 	LRESULT OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&);
 	std::size_t VisibleNbspMarkerCountForTest() const;
+	std::vector<RECT> VisibleNbspMarkerRectsForTest() const;
 	void ClearSearchHighlights();
 	void RefreshSourceSearchPoint();
 	void UpdateSearchHighlightsForScroll();
@@ -697,6 +702,7 @@ public:
 		SINK_ENTRY_INFO(0, DIID_HTMLDocumentEvents2, DISPID_HTMLDOCUMENTEVENTS2_ONKEYUP, &CFBEView::OnKeyUp, &EventInfo)
 		SINK_ENTRY_INFO(0, DIID_HTMLDocumentEvents2, DISPID_HTMLDOCUMENTEVENTS2_ONFOCUSIN, &CFBEView::OnFocusIn, &VoidEventInfo)
 		SINK_ENTRY_INFO(1, DIID_FBEHTMLElementEvents2, DISPID_HTMLELEMENTEVENTS2_ONSCROLL, &CFBEView::OnScroll, &VoidEventInfo)
+		SINK_ENTRY_INFO(2, DIID_FBEHTMLWindowEvents2, DISPID_HTMLWINDOWEVENTS2_ONSCROLL, &CFBEView::OnWindowScroll, &VoidEventInfo)
 		SINK_ENTRY_INFO(0, DIID_HTMLTextContainerEvents2, DISPID_HTMLELEMENTEVENTS2_ONPASTE, &CFBEView::OnRealPaste, &EventInfo)
 		SINK_ENTRY_INFO(0, DIID_HTMLTextContainerEvents2, DISPID_HTMLELEMENTEVENTS2_ONDRAGSTART, &CFBEView::OnDragStart, &EventInfo)
 		SINK_ENTRY_INFO(0, DIID_HTMLTextContainerEvents2, DISPID_HTMLELEMENTEVENTS2_ONDRAGENTER, &CFBEView::OnDragHover, &EventInfo)
@@ -1067,6 +1073,7 @@ public:
   // HTMLDocumentEvents2
   void __stdcall	  OnSelChange(IDispatch *evt);
 	void __stdcall OnScroll(IDispatch *evt);
+	void __stdcall OnWindowScroll(IDispatch*) { QueueNbspMarkerRefresh(); }
   VARIANT_BOOL __stdcall  OnContextMenu(IDispatch *evt);
   VARIANT_BOOL __stdcall  OnClick(IDispatch *evt);
 	VARIANT_BOOL __stdcall  OnMouseDown(IDispatch *evt);

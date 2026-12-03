@@ -28,13 +28,13 @@ Require $serialization 'm_check_scripts_on_startup = StrToBool' 'setting is rest
 Require $advanced 'IDC_CHECK_SCRIPTS_ON_STARTUP' 'advanced settings checkbox'
 Require $advanced 'SetCheckScriptsOnStartup\(checkScriptsOnStartup, true\)' 'checkbox commits immediately to persistent settings'
 
-Require $frame 'if\(!_Settings\.CheckScriptsOnStartup\(\)\) return true;' 'OFF performs discovery without parsing scripts'
-Require $frame 'SUCCEEDED\(ScriptLoad\(path\)\) && ScriptFindFunc\(L"Run"\)' 'ON retains syntax and Run validation'
-Require $frame 'ScopedDialogSuppression suppressDialogs' 'startup diagnostics suppress modal dialogs'
+$discover = [regex]::Match($frame, '(?s)FbeLoadRuntimeStringByKey\(L"fbe\.menu\.scripts\.empty", L"No scripts"\),\s*\[this\]\(const CString& path\)\s*\{(?<body>[^}]+)\}\s*,').Groups['body'].Value
+Require $discover '^\s*if\s*\(\s*!_Settings\.CheckScriptsOnStartup\(\)\s*\|\|\s*FbeScripts::IsDocumentController\(path\)\s*\)\s*return true;' 'OFF and Document Controllers bypass the startup parser'
+Require $discover '(?s)return true;\s*FbeScriptDiagnostics::ScopedDialogSuppression suppressDialogs;\s*ScriptDiscoveryRuntime runtime\(this\);\s*return runtime\.Started\(\) && SUCCEEDED\(ScriptLoad\(path\)\) && ScriptFindFunc\(L"Run"\);' 'ON validates syntax and Run only in a live script context with startup dialogs suppressed'
 Require $diagnostics 'class ScopedDialogSuppression' 'scoped diagnostic suppression'
 Require $diagnostics 'if \(DialogsSuppressed\(\)\)' 'suppressed startup errors stay diagnostic-only'
 Require (Read 'src\fbe\script.cpp') 'if \(!FbeScriptDiagnostics::DialogsSuppressed\(\)\)' 'fallback parser error is also noninteractive at startup'
-Require $runtime 'function apiRunCmd\(path, htmlFolder, charset\)' 'actual invocation remains the deferred validation path'
+Require $runtime 'function apiRunCmd\(path, htmlFolder, charset, reportFailure, captureFailure, noninteractive\)' 'actual invocation remains the deferred validation path'
 Require $runtime 'GetLocalizedStringOrDefault\("fbe\.script\.run_failed"' 'deferred script-launch error is runtime-localized'
 Require $runtime 'function GetLocalizedStringOrDefault\(key, fallback\)' 'localized runtime message has a reusable fallback helper'
 Require $runtime 'The script\\n\\n\{path\}' 'script-launch failure has a nonempty English fallback template'

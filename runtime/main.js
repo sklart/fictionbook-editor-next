@@ -1829,6 +1829,7 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 	// are handled explicitly; whitespace between structural blocks remains as
 	// before, while whitespace inside text containers survives HTML parsing.
 	var parts = [], pos = 0, textDepth = 0;
+	var leadingComments = [], atDivStart = false;
 	var spaces = / |&#(?:32|x20);/gi;
 	// Match from immediately after '<'. An unmatched quote consumes the
 	// remainder, as in the character scanner used by the original loader.
@@ -1845,6 +1846,7 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 		var start = html.indexOf("<", pos);
 		if(start < 0) start = html.length;
 		var text = html.substring(pos, start);
+		if(atDivStart && /[^ \t\r\n]/.test(text)) atDivStart = false;
 		if(chunks && inBody && divDepth == 1 && /[^ \t\r\n]/.test(text)) canInsertChunks = false;
 		if(textDepth > 0 || /[^ \t\r\n]/.test(text)) {
 			text = text.replace(spaces, marker);
@@ -1855,11 +1857,20 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 		var end;
 		if(html.substr(start, 4) == "<!--") {
 			end = html.indexOf("-->", start + 4);
+			if(atDivStart && end >= 0) {
+				// MSHTML discards leading comments when a DIV begins with another
+				// block. Restore these comments as nodes after the HTML parse.
+				parts.push('<span id="' + marker + 'fbe-comment-' + leadingComments.length + '"></span>');
+				leadingComments.push(html.substring(start + 4, end));
+				pos = end + 3;
+				continue;
+			}
 			end = end < 0 ? html.length : end + 3;
 		} else {
 			tagTail.lastIndex = start + 1;
 			var tail = tagTail.exec(html);
 			end = tail.index + tail[0].length;
+			atDivStart = /^<div(?:\s|>)/i.test(html.substring(start, end));
 		}
 		var tag = html.substring(start, end);
 		var match = /^<\s*(\/?)\s*(p|td|th)\b/i.exec(tag);
@@ -1940,6 +1951,11 @@ function TransformBodyPreservingSpaces(proc, dom, body, releaseInput, sourceTran
 		}
 	} else body.innerHTML = protectedHtml;
 	protectedHtml = null;
+	for(i = 0; i < leadingComments.length; i++) {
+		var placeholder = document.getElementById(marker + "fbe-comment-" + i);
+		if(!placeholder) throw new Error(0, "Cannot restore the leading body comment.");
+		placeholder.parentNode.replaceChild(document.createComment(leadingComments[i]), placeholder);
+	}
 	var nativeRestore = typeof window.external._RestoreBodySpaces;
 	if(insertChunks && stages && marker.length == 1 && (nativeRestore == "unknown" || nativeRestore == "function")) {
 		stages.body = body;

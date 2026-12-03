@@ -895,6 +895,8 @@ jobs:
       - name: NBSP and Undo
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
         run: |
+          ./tools/tests/test-nbsp-script-compatibility-runtime.ps1 -FbeExe out/Release/FBE.exe -ArtifactDirectory build/community-feedback-nbsp/scripts
+          ./tools/tests/test-nbsp-script-compatibility-runtime.ps1 -FbeExe out/Release/FBE.exe -Bundled -ArtifactDirectory build/community-feedback-nbsp/bundled
           ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe
           foreach ($context in 'plain','emphasis','strong','link') {
             ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe -Context $context -CheckDirectInput

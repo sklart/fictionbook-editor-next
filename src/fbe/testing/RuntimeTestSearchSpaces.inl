@@ -183,7 +183,175 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			}
 			return body.FindResultCount();
 		};
-		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_OPTION_RESTART", nullptr, 0)) {
+		const auto checkRepeatAndCache = [&](size_t expected) {
+			const auto pressF3 = [&](bool shifted) {
+				BYTE saved[256] = {}, keys[256] = {};
+				if (!::GetKeyboardState(saved)) return false;
+				keys[VK_SHIFT] = shifted ? 0x80 : 0;
+				if (!::SetKeyboardState(keys)) return false;
+				struct RestoreKeys {
+					BYTE* state;
+					~RestoreKeys() { ::SetKeyboardState(state); }
+				} restore{saved};
+				MSG event = {};
+				event.hwnd = ::GetFocus();
+				event.message = WM_KEYDOWN;
+				event.wParam = VK_F3;
+				event.lParam = 1;
+				return PreTranslateMessage(&event) != FALSE;
+			};
+			const bool first = body.SelectFindResult(0);
+			check("f3", first && pressF3(false) &&
+				body.m_design_search.Coordinator().GetSelectedResultIndex() == 1);
+			check("shift-f3", pressF3(true) &&
+				body.m_design_search.Coordinator().GetSelectedResultIndex() == 0 &&
+				(options.flags & CFBEView::FRF_REVERSE) == 0);
+			const auto builds = body.SearchSnapshotBuildCountForTest();
+			const auto scans = body.m_design_search.Coordinator().GetSearchQueryRunCountForTest();
+			for (int index = 0; index < 6; ++index) {
+				options.flags = index % 2 ? CFBEView::FRF_REVERSE : 0;
+				check("repeat", body.DoSearch(true));
+			}
+			check("find-all-reused", body.DoFindAll(true) && body.DoFindAll(true) &&
+				body.FindResultCount() == expected &&
+				body.m_design_search.Coordinator().GetSearchQueryRunCountForTest() == scans);
+			check("cache-reuse", body.SearchSnapshotBuildCountForTest() == builds &&
+				body.m_design_search.Coordinator().GetSearchQueryRunCountForTest() == scans);
+		};
+		wchar_t saved[MAX_PATH] = {};
+		const DWORD saveLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_SAVE_FILE", saved, _countof(saved));
+		if (saveLength >= _countof(saved)) CheckError(E_INVALIDARG);
+		if (saveLength) {
+			CStringA mode;
+			mode.Format("semantic-marker=%04X\n", static_cast<unsigned>(_Settings.GetNBSPChar().GetString()[0]));
+			write(mode);
+			const auto snapshot = m_doc->CreateDOMForAnalysis();
+			const auto before = _bstr_t(snapshot->xml);
+			check("semantic-section-comment-snapshot", wcsstr(static_cast<LPCWSTR>(before), L"<!-- section comment -->") != nullptr);
+			const auto generation = body.SearchDocumentGeneration();
+			check("semantic-read-only", count(L"Pair x") == 3 && body.SelectFindResult(1) &&
+				generation == body.SearchDocumentGeneration() && !DocChanged() && !HasNbspDisplayHistory() &&
+				before == _bstr_t(m_doc->CreateDOMForAnalysis()->xml));
+			check("semantic-save", m_doc->Save(saved));
+		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_NBSP_VIEWPORT", nullptr, 0)) {
+			const auto xml = [&] { return _bstr_t(m_doc->CreateDOMForAnalysis()->xml); };
+			const auto baseline = xml();
+			_Settings.SetNBSPChar(L"\u25A1");
+			ApplyConfChanges(false, false);
+			SendMessage(WM_ACTIVATEAPP, TRUE, 0);
+			pump();
+			const auto scrollTo = [&](LPCWSTR id) {
+				MSHTML::IHTMLDocument3Ptr html(body.Document());
+				auto element = html->getElementById(id);
+				MSHTML::IHTMLElement2Ptr viewport(html->documentElement);
+				const auto box = MSHTML::IHTMLElement2Ptr(element)->getBoundingClientRect();
+				viewport->scrollTop = (std::max)(0L, viewport->scrollTop + box->top - viewport->clientHeight / 4);
+			};
+			const auto markerAt = [&](LPCWSTR id, bool diagnostic = true) {
+				MSHTML::IHTMLDocument3Ptr html(body.Document());
+				MSHTML::IHTMLElement2Ptr viewport(html->documentElement);
+				auto range = MSHTML::IHTMLBodyElementPtr(body.Document()->body)->createTextRange();
+				range->moveToElementText(html->getElementById(id));
+				range->collapse(VARIANT_TRUE);
+				if (range->move(L"character", 1) != 1 || range->moveEnd(L"character", 1) != 1)
+					return false;
+				const auto box = MSHTML::IHTMLTextRangeMetrics2Ptr(range)->getBoundingClientRect();
+				RECT client = {};
+				body.GetClientRect(&client);
+				const auto x = [&](long css) { return FBESearchViewport::ScaleToViewport(css, viewport->clientWidth, client.right); };
+				const auto y = [&](long css) { return FBESearchViewport::ScaleToViewport(css, viewport->clientHeight, client.bottom); };
+				if (!box) return false;
+				const RECT expected{x(box->left), y(box->top), x(box->right), y(box->bottom)};
+				const auto slots = body.VisibleNbspMarkerRectsForTest();
+				bool found = false;
+				RECT nearest = {};
+				long distance = LONG_MAX;
+				for (const RECT& slot : slots) {
+					const long delta = std::abs(slot.top - expected.top) + std::abs(slot.left - expected.left);
+					if (delta < distance) { distance = delta; nearest = slot; }
+					if (::EqualRect(&slot, &expected)) found = true;
+				}
+				if (!found && diagnostic) {
+					CStringA line;
+					line.Format("marker-%ls expected=%ld,%ld,%ld,%ld nearest=%ld,%ld,%ld,%ld visible=%Iu\n", id,
+						expected.left, expected.top, expected.right, expected.bottom,
+						nearest.left, nearest.top, nearest.right, nearest.bottom, slots.size());
+					write(line);
+				}
+				return found;
+			};
+			scrollTo(L"top");
+			pump();
+			check("viewport-top-aligned", markerAt(L"top"));
+			const auto start = ::GetTickCount64();
+			for (int step = 0; step < 20; ++step) scrollTo(step % 2 ? L"long" : L"top");
+			scrollTo(L"bottom");
+			pump();
+			CStringA elapsed;
+			elapsed.Format("scroll-burst-settled-ms=%I64u\n", ::GetTickCount64() - start);
+			write(elapsed);
+			check("viewport-scroll-aligned", markerAt(L"bottom") && !markerAt(L"top", false));
+			scrollTo(L"long");
+			pump();
+			check("viewport-long-paragraph", body.VisibleNbspMarkerCountForTest() > 5);
+			_Settings.SetFontSize(_Settings.GetFontSize() + 6);
+			ApplyConfChanges(true, false);
+			scrollTo(L"top");
+			pump();
+			check("viewport-text-size", markerAt(L"top"));
+			RECT bounds = {};
+			GetWindowRect(&bounds);
+			SetWindowPos(nullptr, 0, 0, (bounds.right - bounds.left) * 3 / 4, bounds.bottom - bounds.top,
+				SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+			pump();
+			check("viewport-resize", markerAt(L"top"));
+			ShowWindow(SW_MAXIMIZE);
+			pump();
+			check("viewport-maximized", markerAt(L"top"));
+			_Settings.SetInterfaceTheme(INTERFACE_THEME_DARK);
+			ApplyConfChanges(true, false);
+			pump();
+			check("viewport-dark", ThemeManager::IsDark() && markerAt(L"top"));
+			_Settings.SetInterfaceTheme(INTERFACE_THEME_LIGHT);
+			ApplyConfChanges(true, false);
+			pump();
+			check("viewport-light", !ThemeManager::IsDark() && markerAt(L"top"));
+			check("viewport-find-highlight", count(L"A start") == 1 && body.SelectFindResult(0) &&
+				SearchDocumentAdapter::ReadSelectionText(MSHTML::IHTMLTxtRangePtr(body.Document()->selection->createRange())) == L"A\u00A0start");
+			pump();
+			check("viewport-selection-marker", markerAt(L"top"));
+			ShowView(SOURCE);
+			pump();
+			check("viewport-source-hidden", body.VisibleNbspMarkerCountForTest() == 0);
+			ShowView(DESC);
+			pump();
+			check("viewport-description-hidden", body.VisibleNbspMarkerCountForTest() == 0);
+			ShowView(BODY);
+			pump();
+			scrollTo(L"top");
+			pump();
+			check("viewport-body-restored", markerAt(L"top"));
+			SendMessage(WM_ACTIVATEAPP, FALSE, 0);
+			pump();
+			check("viewport-deactivated", body.VisibleNbspMarkerCountForTest() == 0);
+			SendMessage(WM_ACTIVATEAPP, TRUE, 0);
+			pump();
+			check("viewport-reactivated", markerAt(L"top"));
+			const UINT actualDpi = GetWindowDpi(m_hWnd);
+			for (const UINT dpi : {96U, 120U, 144U, 192U}) {
+				SendMessage(WM_DPICHANGED, MAKEWPARAM(dpi, dpi), 0);
+				scrollTo(L"top");
+				pump();
+				CStringA label;
+				label.Format("viewport-dpi-layout-%u", dpi);
+				check(label, m_current_dpi == dpi && markerAt(L"top"));
+			}
+			SendMessage(WM_DPICHANGED, MAKEWPARAM(actualDpi, actualDpi), 0);
+			CStringA dpiReport;
+			dpiReport.Format("viewport-actual-dpi=%u\n", actualDpi);
+			write(dpiReport);
+			check("viewport-read-only", baseline == xml() && !DocChanged() && !HasNbspDisplayHistory());
+		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_OPTION_RESTART", nullptr, 0)) {
 			BOOL handled = FALSE;
 			body.OnFind(0, ID_EDIT_FIND, nullptr, handled);
 			const HWND dialog = body.m_find_dlg ? body.m_find_dlg->m_hWnd : nullptr;
@@ -211,43 +379,7 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 				}
 			}
 			count(queries[0]);
-			const auto pressF3 = [&](bool shifted) {
-				BYTE saved[256] = {}, keys[256] = {};
-				if (!::GetKeyboardState(saved)) return false;
-				keys[VK_SHIFT] = shifted ? 0x80 : 0;
-				if (!::SetKeyboardState(keys)) return false;
-				struct RestoreKeys {
-					BYTE* state;
-					~RestoreKeys() { ::SetKeyboardState(state); }
-				} restore{saved};
-				MSG event = {};
-				event.hwnd = ::GetFocus();
-				event.message = WM_KEYDOWN;
-				event.wParam = VK_F3;
-				event.lParam = 1;
-				return PreTranslateMessage(&event) != FALSE;
-			};
-			const bool first = body.SelectFindResult(0);
-			check("book-f3", first && pressF3(false) &&
-				body.m_design_search.Coordinator().GetSelectedResultIndex() == 1);
-			check("book-shift-f3", pressF3(true) &&
-				body.m_design_search.Coordinator().GetSelectedResultIndex() == 0 &&
-				(options.flags & CFBEView::FRF_REVERSE) == 0);
-			const auto builds = body.SearchSnapshotBuildCountForTest();
-			const auto scans = body.m_design_search.Coordinator().GetSearchQueryRunCountForTest();
-			const ULONGLONG start = ::GetTickCount64();
-			for (int index = 0; index < 6; ++index) {
-				options.flags = index % 2 ? CFBEView::FRF_REVERSE : 0;
-				check("book-repeat", body.DoSearch(true));
-			}
-			CStringA line;
-			line.Format("book-six-repeats-ms=%I64u\n", ::GetTickCount64() - start);
-			write(line);
-			check("book-find-all-reused", body.DoFindAll(true) && body.DoFindAll(true) &&
-				body.FindResultCount() == 2 &&
-				body.m_design_search.Coordinator().GetSearchQueryRunCountForTest() == scans);
-			check("book-cache-reuse", body.SearchSnapshotBuildCountForTest() == builds &&
-				body.m_design_search.Coordinator().GetSearchQueryRunCountForTest() == scans);
+			checkRepeatAndCache(2);
 			check("book-no-edit", clean && !DocChanged() && !HasNbspDisplayHistory() && generation == body.SearchDocumentGeneration());
 		} else {
 			const auto xml = [&] { return CString(static_cast<LPCWSTR>(_bstr_t(m_doc->CreateDOMForAnalysis()->xml))); };
@@ -310,6 +442,10 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			count(L"Pair x");
 			check("from-start-and-backward", body.DoSearchFromScopeStart() &&
 				(body.m_fo.flags |= CFBEView::FRF_REVERSE, body.DoSearch(true)));
+
+			count(L"Pair x");
+			checkRepeatAndCache(3);
+			HideFindResultsPane();
 
 			const auto regexMatrix = [&] {
 				return count(L"Pair\\x{20}x", 0, true, true) == 1 &&

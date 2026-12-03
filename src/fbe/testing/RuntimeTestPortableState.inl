@@ -2328,10 +2328,10 @@ void CMainFrame::RunPortableStateTestScenario()
 	}
 	auto currentDefinitions = [&]() { std::vector<ScriptToolbarDefinition> result; for(size_t index = 0; index < m_scriptToolbars.Items().size(); ++index) result.push_back(m_scriptToolbars.Items()[index].definition); return result; };
 	auto mainHasDefault = [&]() { TBBUTTON button = {}; return m_ScriptsToolbar.GetButtonCount() > 0 && m_ScriptsToolbar.GetButton(0, &button) && button.idCommand == ID_LAST_SCRIPT; };
-	auto findBrokenScript = [&]() -> const ScriptDescriptor* {
+	auto findValidationScript = [&](LPCWSTR relativePath) -> const ScriptDescriptor* {
 		for(int index = 0; index < m_scripts.Menu().Count(); ++index) {
 			const ScriptDescriptor& script = m_scripts.Menu().Item(index);
-			if(!script.isFolder && script.relativePath == L"broken.js") return &script;
+			if(!script.isFolder && script.relativePath == relativePath) return &script;
 		}
 		return NULL;
 	};
@@ -3285,8 +3285,14 @@ void CMainFrame::RunPortableStateTestScenario()
 	if(scriptStartupValidationOn)
 	{
 		_Settings.SetScriptsFolder(scriptsDirectory, true);
-		const bool rejected = InitializeScripts() && _Settings.CheckScriptsOnStartup() && findBrokenScript() == NULL;
-		CStringA report; report.Format("phase=script-startup-validation-on\nvalidation-on=%d\nbroken-in-catalog=%d\nresult=%s\n", _Settings.CheckScriptsOnStartup(), findBrokenScript() != NULL, rejected ? "pass" : "fail");
+		const bool initialized = InitializeScripts();
+		const bool brokenFound = findValidationScript(L"broken.js") != nullptr;
+		const bool missingRunFound = findValidationScript(L"missing-run.js") != nullptr;
+		const bool controllerFound = findValidationScript(L"broken.batch.js") != nullptr;
+		const bool passed = initialized && _Settings.CheckScriptsOnStartup() && !brokenFound && !missingRunFound && controllerFound;
+		CStringA report;
+		report.Format("phase=script-startup-validation-on\nvalidation-on=%d\nbroken-in-catalog=%d\nmissing-run-in-catalog=%d\ncontroller-in-catalog=%d\nresult=%s\n",
+			_Settings.CheckScriptsOnStartup(), brokenFound, missingRunFound, controllerFound, passed ? "pass" : "fail");
 		WritePortableStateTestText(reportPath, report); PostMessage(WM_CLOSE); return;
 	}
 	if(scriptStartupValidationOffWrite)
@@ -3298,11 +3304,16 @@ void CMainFrame::RunPortableStateTestScenario()
 	}
 	if(scriptStartupValidationOffRead)
 	{
-		const ScriptDescriptor* broken = findBrokenScript();
-		const bool ready = !_Settings.CheckScriptsOnStartup() && broken != NULL;
+		const ScriptDescriptor* broken = findValidationScript(L"broken.js");
+		const bool missingRunFound = findValidationScript(L"missing-run.js") != nullptr;
+		const bool controllerFound = findValidationScript(L"broken.batch.js") != nullptr;
+		const bool ready = !_Settings.CheckScriptsOnStartup() && broken && missingRunFound && controllerFound;
 		const bool interactiveRun = ready && m_doc != NULL && !FbeScriptDiagnostics::DialogsSuppressed();
 		if(interactiveRun) m_doc->RunScript(broken->path);
-		CStringA report; report.Format("phase=script-startup-validation-off-read\nvalidation-off=%d\nbroken-in-catalog=%d\ninteractive-run=%d\ndialogs-suppressed=%d\nresult=%s\n", !_Settings.CheckScriptsOnStartup(), broken != NULL, interactiveRun, FbeScriptDiagnostics::DialogsSuppressed(), interactiveRun ? "pass" : "fail");
+		CStringA report;
+		report.Format("phase=script-startup-validation-off-read\nvalidation-off=%d\nbroken-in-catalog=%d\nmissing-run-in-catalog=%d\ncontroller-in-catalog=%d\ninteractive-run=%d\ndialogs-suppressed=%d\nresult=%s\n",
+			!_Settings.CheckScriptsOnStartup(), broken != nullptr, missingRunFound, controllerFound,
+			interactiveRun, FbeScriptDiagnostics::DialogsSuppressed(), interactiveRun ? "pass" : "fail");
 		WritePortableStateTestText(reportPath, report); PostMessage(WM_CLOSE); return;
 	}
 	if(scriptToolbarRuntimeSize)

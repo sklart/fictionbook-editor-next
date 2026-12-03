@@ -46,6 +46,7 @@ using FbeTable::Grid;
 class CSearchHighlightOverlay;
 static void DestroySearchHighlightOverlay(CSearchHighlightOverlay* overlay);
 extern const IID DIID_FBEHTMLElementEvents2 = __uuidof(MSHTML::HTMLElementEvents2);
+extern const IID DIID_FBEHTMLWindowEvents2 = __uuidof(MSHTML::HTMLWindowEvents2);
 
 extern CElementDescMnr _EDMnr;
 
@@ -782,6 +783,8 @@ CFBEView::~CFBEView()
 		DocumentEvents::DispEventUnadvise(Document(), &DIID_HTMLDocumentEvents2);
 		if (m_scroll_event_element)
 			ScrollEvents::DispEventUnadvise(m_scroll_event_element, &DIID_FBEHTMLElementEvents2);
+		if (m_scroll_event_window)
+			WindowScrollEvents::DispEventUnadvise(m_scroll_event_window, &DIID_FBEHTMLWindowEvents2);
 		try
 		{
 			MSHTML::IHTMLElementPtr body;
@@ -919,6 +922,7 @@ public:
 	}
 
 	std::size_t MarkerCount() const { return m_clientRects.size(); }
+	const std::vector<RECT>& MarkerRects() const { return m_clientRects; }
 
 	LRESULT OnPaint(UINT, WPARAM, LPARAM, BOOL&)
 	{
@@ -3789,6 +3793,11 @@ std::size_t CFBEView::VisibleNbspMarkerCountForTest() const
 	return m_nbsp_overlay && m_nbsp_overlay->IsWindowVisible() ? m_nbsp_overlay->MarkerCount() : 0;
 }
 
+std::vector<RECT> CFBEView::VisibleNbspMarkerRectsForTest() const
+{
+	return m_nbsp_overlay && m_nbsp_overlay->IsWindowVisible() ? m_nbsp_overlay->MarkerRects() : std::vector<RECT>();
+}
+
 void CFBEView::CancelPendingSearchReplacement()
 {
 	if (IsReplaceDialogOpen()) m_replace_dlg->InvalidateSearchSelectionState();
@@ -4066,7 +4075,11 @@ void CFBEView::PositionFoundRange(MSHTML::IHTMLTxtRange* range, bool positional)
 			FBESearchViewport::PreferredMatchTop(scrollElement->clientHeight, dpi),
 			FBESearchViewport::MinimumContextTopForDpi(dpi) / 4,
 			obstructions.empty() ? NULL : &obstructions[0], static_cast<unsigned>(obstructions.size()) };
-		scrollElement->scrollTop = FBESearchViewport::ScrollTopForMatch(input);
+		const long destination = FBESearchViewport::ScrollTopForMatch(input);
+		if (destination != input.scrollTop) {
+			scrollElement->scrollTop = destination;
+			QueueNbspMarkerRefresh();
+		}
 	}
 	catch(const _com_error&) { }
 }
@@ -5225,6 +5238,10 @@ bool CFBEView::Init(bool normalizeDom)
 		m_scroll_event_element = NULL;
 	}
 
+	if (m_scroll_event_window) {
+		WindowScrollEvents::DispEventUnadvise(m_scroll_event_window, &DIID_FBEHTMLWindowEvents2);
+		m_scroll_event_window = nullptr;
+	}
   DocumentEvents::DispEventUnadvise(document, &DIID_HTMLDocumentEvents2);
   hr = DocumentEvents::DispEventAdvise(document, &DIID_HTMLDocumentEvents2);
   StartupTrace::HResult(L"webbrowser", L"WB230", hr, L"DocumentEvents::DispEventAdvise");
@@ -5242,6 +5259,11 @@ bool CFBEView::Init(bool normalizeDom)
 	StartupTrace::HResult(L"webbrowser", L"WB235", hr, L"ScrollEvents::DispEventAdvise");
 	if (FAILED(hr))
 		m_scroll_event_element = NULL; // Highlight All degrades safely.
+	// Programmatic scrolling can notify the window without notifying the
+	// document element. The marker refresh is coalesced with the element event.
+	if (SUCCEEDED(document->get_parentWindow(&m_scroll_event_window)) && m_scroll_event_window &&
+		FAILED(WindowScrollEvents::DispEventAdvise(m_scroll_event_window, &DIID_FBEHTMLWindowEvents2)))
+		m_scroll_event_window = nullptr;
 
   TextEvents::DispEventUnadvise(body, &DIID_HTMLTextContainerEvents2);
   hr = TextEvents::DispEventAdvise(body, &DIID_HTMLTextContainerEvents2);

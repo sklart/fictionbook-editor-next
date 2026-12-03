@@ -56,7 +56,7 @@ inline std::vector<RECT> MeasureViewport(MSHTML::IHTMLDocument2Ptr document,
 	};
 	const auto edgeBlock = [&](long y, bool first) -> MSHTML::IHTMLDOMNodePtr {
 		MSHTML::IHTMLElementPtr edge;
-		for (const long x : {width / 2, width / 8, width - width / 8 - 1}) {
+		for (const long x : {width / 2, 1L, width / 8, width - width / 8 - 1}) {
 			auto block = blockAt(x, y);
 			if (block && (!edge || (first ? block->sourceIndex < edge->sourceIndex : block->sourceIndex > edge->sourceIndex)))
 				edge = block;
@@ -69,11 +69,21 @@ inline std::vector<RECT> MeasureViewport(MSHTML::IHTMLDocument2Ptr document,
 	for (long y = height - 1; y > 0 && !last; y -= 16) last = edgeBlock(y, false);
 	if (!first || !last) return {};
 	const auto stop = NextNode(last, tree, false);
+	bool beyondProbe = false;
 	std::vector<RECT> rectangles;
-	for (auto node = first; node && node != stop; ) {
+	for (auto node = first; node; ) {
+		beyondProbe = beyondProbe || node == stop;
 		MSHTML::IHTMLElementPtr element(node);
 		const bool block = element && isBlock(element);
-		if (block) SearchDocumentAdapter::AppendVisibleNbspRects(body, probe, element, width, height, rectangles);
+		if (block) {
+			// A point beyond a short line can resolve to a preceding block.
+			// Include any following blocks still inside the visible viewport.
+			if (beyondProbe) {
+				const auto bounds = MSHTML::IHTMLElement2Ptr(element)->getBoundingClientRect();
+				if (bounds && bounds->top >= height) break;
+			}
+			SearchDocumentAdapter::AppendVisibleNbspRects(body, probe, element, width, height, rectangles);
+		}
 		node = NextNode(node, tree, !block);
 	}
 	return rectangles;
