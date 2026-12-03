@@ -12,14 +12,14 @@ struct Metrics {
     int totalHeight;
 };
 
-inline Metrics Calculate(UINT dpi, int mainSize, int scriptSize)
+inline Metrics Calculate(UINT dpi, int mainSize, int scriptSize, UINT iconDpi = 0)
 {
     const int effectiveDpi = static_cast<int>(dpi ? dpi : 96);
     const auto scale = [effectiveDpi](int value) { return ::MulDiv(value, effectiveDpi, 96); };
     Metrics result = {};
     result.menuHeight = scale(22);
-    result.mainPixels = scale(mainSize);
-    result.scriptPixels = scale(scriptSize);
+    result.mainPixels = iconDpi ? ::MulDiv(mainSize, iconDpi, 96) : scale(mainSize);
+    result.scriptPixels = iconDpi ? ::MulDiv(scriptSize, iconDpi, 96) : scale(scriptSize);
     const int padding = scale(10);
     result.mainRowHeight = result.mainPixels + padding;
     result.scriptRowHeight = result.scriptPixels + padding;

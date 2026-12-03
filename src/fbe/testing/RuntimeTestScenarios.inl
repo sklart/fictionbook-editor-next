@@ -58,6 +58,16 @@ __declspec(noinline) LRESULT CMainFrame::RunSettingsDialogRuntime(CAtlFile& outp
 			originalPosition == m_source.SendMessage(SCI_GETCURRENTPOS) &&
 			originalAnchor == m_source.SendMessage(SCI_GETANCHOR) &&
 			originalUndo == m_source.SendMessage(SCI_CANUNDO);
+		if (!verifyOnly && ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_APPEARANCE_DPI_ONLY", nullptr, 0)) {
+			const UINT_PTR mask = reinterpret_cast<UINT_PTR>(::RemovePropW(m_hWnd, L"FBE_SETTINGS_APPEARANCE_DPI_MASK"));
+			CStringA report;
+			report.Format("appearance-dpi-mask=%Iu\nsource-unchanged=%d\n", mask, sourceUnchanged);
+			DWORD written = 0;
+			output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+			output.Close();
+			::PostQuitMessage(mask == 15 && sourceUnchanged ? 0 : 1);
+			return 0;
+		}
 		const bool layoutPassed = verifyOnly ||
 			::GetPropW(m_hWnd, L"FBE_SETTINGS_LAYOUT_PASSED") == reinterpret_cast<HANDLE>(1);
 		::RemovePropW(m_hWnd, L"FBE_SETTINGS_LAYOUT_PASSED");

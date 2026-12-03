@@ -25,6 +25,7 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	std::vector<std::wstring> m_deletedPaletteIds;
 	CComboBox m_scriptIconSize;
 	CComboBox m_mainToolbarIconSize;
+	CComboBox m_interfaceIconScale;
 	CComboBox m_genreCatalog;
 	CComboBox m_descriptionLayout;
 	CComboBox m_defaultEncoding;
@@ -56,6 +57,7 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	void FitLocalizedLayout();
 	void UpdatePaletteColorControls();
 	void UpdatePaletteContrast();
+	UINT PreviewIconDpi(UINT systemDpi) const;
 	bool PaletteItemAvailable(int index) const;
 	static LRESULT CALLBACK ThemeComboSubclassProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
 	static LRESULT CALLBACK ThemeListSubclassProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);
@@ -90,6 +92,7 @@ public:
 		COMMAND_HANDLER(IDC_PALETTE_MANAGE, BN_CLICKED, OnManagePalettes)
 		COMMAND_HANDLER(IDC_MAIN_TOOLBAR_ICON_SIZE, CBN_SELCHANGE, OnIconPreviewChanged)
 		COMMAND_HANDLER(IDC_SCRIPT_ICON_SIZE, CBN_SELCHANGE, OnIconPreviewChanged)
+		COMMAND_HANDLER(IDC_INTERFACE_ICON_SCALE, CBN_SELCHANGE, OnIconPreviewChanged)
 		COMMAND_HANDLER(IDC_PALETTE_IMPORT, BN_CLICKED, OnImportPalette)
 		COMMAND_HANDLER(IDC_PALETTE_EXPORT, BN_CLICKED, OnExportPalette)
 		COMMAND_HANDLER(IDC_PALETTE_RENAME, BN_CLICKED, OnRenamePalette)

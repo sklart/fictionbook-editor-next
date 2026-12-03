@@ -5,6 +5,38 @@
 namespace FbeScripts
 {
 
+void VisualResource::SetMenuBitmapSize(int size)
+{
+	if(menuBitmap && menuBitmapSize == size) return;
+	WTL::CIcon source;
+	if(!iconFile.IsEmpty() && (!bitmap || size != 16))
+		source.Attach(static_cast<HICON>(::LoadImage(NULL, iconFile, IMAGE_ICON, size, size, LR_LOADFROMFILE)));
+	if(source.IsNull() && bitmap)
+	{
+		// The first cell uses the same transparency key as the WTL menu.
+		WTL::CImageListManaged images;
+		if(images.Create(16, 16, ILC_COLOR32 | ILC_MASK, 1, 1))
+		{
+			const int index = images.Add(bitmap, RGB(192, 192, 192));
+			if(index >= 0)
+			{
+				WTL::CIcon original(images.GetIcon(index, ILD_TRANSPARENT));
+				if(!original.IsNull())
+					source.Attach(static_cast<HICON>(::CopyImage(original, IMAGE_ICON, size, size, 0)));
+			}
+		}
+	}
+	if(source.IsNull() && icon)
+		source.Attach(static_cast<HICON>(::CopyImage(icon, IMAGE_ICON, size, size, 0)));
+	HBITMAP replacement = Detail::CreateMenuBitmap(source, size);
+	if(replacement)
+	{
+		if(menuBitmap) ::DeleteObject(menuBitmap);
+		menuBitmap = replacement;
+		menuBitmapSize = size;
+	}
+}
+
 VisualResource VisualResources::Load(const CString& directory, const CString& baseName, bool folder) const
 {
 	VisualResource result;
@@ -13,24 +45,14 @@ VisualResource VisualResources::Load(const CString& directory, const CString& ba
 	const DWORD bitmapAttributes = ::GetFileAttributes(bitmapPath);
 	if (bitmapAttributes != INVALID_FILE_ATTRIBUTES && (bitmapAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
 		result.bitmap = static_cast<HBITMAP>(::LoadImage(NULL, bitmapPath, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION));
-	if(result.bitmap != NULL)
-	{
-		// Match WTL AddBitmap's default mask and turn it into a native alpha
-		// bitmap; passing the original BMP to MIIM_BITMAP loses that mask.
-		HIMAGELIST images = ::ImageList_Create(16, 16, ILC_COLOR32 | ILC_MASK, 1, 1);
-		if(images != NULL) {
-			const int index = ::ImageList_AddMasked(images, result.bitmap, RGB(192, 192, 192));
-			HICON icon = index < 0 ? NULL : ::ImageList_GetIcon(images, index, ILD_TRANSPARENT);
-			if(icon != NULL) { result.menuBitmap = Detail::CreateMenuBitmap(icon); ::DestroyIcon(icon); }
-			::ImageList_Destroy(images);
-		}
-	}
+	const CString iconPath = base + L".ico";
+	const DWORD iconAttributes = ::GetFileAttributes(iconPath);
+	if (iconAttributes != INVALID_FILE_ATTRIBUTES && (iconAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
+		result.iconFile = iconPath;
 	if (result.bitmap == NULL)
 	{
-		const CString iconPath = base + L".ico";
-		const DWORD iconAttributes = ::GetFileAttributes(iconPath);
-		if (iconAttributes != INVALID_FILE_ATTRIBUTES && (iconAttributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
-			result.icon = static_cast<HICON>(::LoadImage(NULL, iconPath, IMAGE_ICON, 0, 0, LR_LOADFROMFILE));
+		if (!result.iconFile.IsEmpty())
+			result.icon = static_cast<HICON>(::LoadImage(NULL, result.iconFile, IMAGE_ICON, 0, 0, LR_LOADFROMFILE));
 		if(result.icon == NULL)
 		{
 			SHFILEINFOW info = {};
@@ -39,8 +61,8 @@ VisualResource VisualResources::Load(const CString& directory, const CString& ba
 				SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
 			result.icon = info.hIcon;
 		}
-		result.menuBitmap = Detail::CreateMenuBitmap(result.icon);
 	}
+	result.SetMenuBitmapSize(16);
 	return result;
 }
 }

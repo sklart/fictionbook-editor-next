@@ -389,9 +389,14 @@ LRESULT CSettingsSourcePage::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lPara
 	UpdateSourceColorTooltips();
 	UpdateSourceThemeDisplay();
 	UpdateTagHighlightDependencies();
+	return 1;
+}
+
+void CSettingsSourcePage::EnsurePreview()
+{
+	if (m_preview.IsWindow()) return;
 	m_preview.Initialize(GetDlgItem(IDC_OPTIONS_SOURCE_PREVIEW));
 	InvalidateSourcePreview();
-	return 1;
 }
 
 void CSettingsSourcePage::LoadSourceThemeControlsFromSettings()

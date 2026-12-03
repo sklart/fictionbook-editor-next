@@ -1,12 +1,42 @@
 <# Exercises the Settings dialog's real page lifecycle and persistence. #>
 [CmdletBinding()]
-param([string]$FbeExe, [int]$TimeoutSeconds = 90, [switch]$LayoutOnly)
+param([string]$FbeExe, [int]$TimeoutSeconds = 90, [switch]$LayoutOnly, [switch]$AppearanceDpiOnly)
 
 $ErrorActionPreference = 'Stop'
 if (-not $FbeExe) { $FbeExe = Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe' }
 $FbeExe = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($FbeExe)
 if(-not (Test-Path -LiteralPath $FbeExe -PathType Leaf)) { throw "Не найден FBE: $FbeExe" }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if ($AppearanceDpiOnly) {
+    $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'appearance-dpi'
+    $names = 'FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_APPEARANCE_DPI_ONLY', 'FBE_NEXT_TEST_STARTUP_BREADCRUMB'
+    $saved = @{}
+    foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
+    $passed = $false
+    try {
+        $null = New-IsolatedFbeSettingsSeed $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'empty-scripts')
+        $fixture = Join-Path $isolation.DataPath 'fixture.fb2'
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures\search-typographic-spaces.fb2') -Destination $fixture
+        $report = Join-Path $isolation.DataPath 'appearance-dpi.txt'
+        $env:FBE_NEXT_TEST_MODE = '1'
+        $env:FBE_NEXT_TEST_SCENARIO = 'settings-dialog-runtime'
+        $env:FBE_NEXT_TEST_APPEARANCE_DPI_ONLY = '1'
+        $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = Join-Path $isolation.DataPath 'startup.txt'
+        $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -PassThru `
+            -ArgumentList @('--portable', '-b', ('"' + $report + '"'), ('"' + $fixture + '"'))
+        $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario 'appearance-dpi' -Report $report -TimeoutSeconds $TimeoutSeconds
+        $result = Get-Content -LiteralPath $report -Raw
+        if ($code -ne 0 -or $result -notmatch '(?m)^appearance-dpi-mask=15\r?$' -or $result -notmatch '(?m)^source-unchanged=1\r?$') {
+            throw "Appearance DPI check failed: $result"
+        }
+        $passed = $true
+        Write-Output $result
+    } finally {
+        foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
+        Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
+    }
+    return
+}
 $scratch = New-IsolatedFbeScratchDirectory -Name 'settings-dialog' -RuntimePayload
 $root = $scratch.Root
 $passed = $false

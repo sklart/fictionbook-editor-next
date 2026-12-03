@@ -56,6 +56,7 @@ void CSettings::SetDefaults()
 	m_favorite_scripts.Empty();
 	m_script_icon_size = 16;
 	m_main_toolbar_icon_size = 24;
+	m_interface_icon_scale = 0;
 	m_scripts_toolbar_customize_width = 700;
 	m_scripts_toolbar_customize_height = 500;
 	m_restore_file_position	= false;

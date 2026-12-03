@@ -755,6 +755,11 @@
         "bg-BG": "Ле&нта на състоянието"
       }
     },
+    "fbe.menu.idr_mainframe.view.find_results": {
+      "kind": "MENUITEM",
+      "targetId": "ID_VIEW_FIND_RESULTS",
+      "translations": {"en-US":"Find results","ru-RU":"Результаты поиска","uk-UA":"Результати пошуку","de-DE":"Suchergebnisse","fr-FR":"Résultats de recherche","es-ES":"Resultados de búsqueda","it-IT":"Risultati di ricerca","pl-PL":"Wyniki wyszukiwania","pt-PT":"Resultados da pesquisa","nl-NL":"Zoekresultaten","cs-CZ":"Výsledky hledání","bg-BG":"Резултати от търсенето"}
+    },
     "fbe.menu.idr_mainframe.view.tree": {
       "kind": "MENUITEM",
       "targetId": "ID_VIEW_TREE",

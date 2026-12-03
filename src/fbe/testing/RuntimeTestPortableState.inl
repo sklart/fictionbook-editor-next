@@ -1722,13 +1722,15 @@ void CMainFrame::RunPortableStateTestScenario()
         PostMessage(WM_CLOSE); return;
     }
     if(IsFbeTestScenario(L"main-toolbar-size-setting-write")) {
-        bool passed = _Settings.GetMainToolbarIconSize() == 24 && _Settings.GetScriptIconSize() == 16;
+        bool passed = _Settings.GetMainToolbarIconSize() == 24 && _Settings.GetScriptIconSize() == 16 &&
+            _Settings.GetInterfaceIconScale() == 0;
         CSettingsGeneralPage page;
         const bool pageCreated = page.Create(m_hWnd) != NULL;
         passed = pageCreated && passed;
         if(pageCreated) {
             const HWND mainChoice = page.GetDlgItem(IDC_MAIN_TOOLBAR_ICON_SIZE);
             const HWND scriptChoice = page.GetDlgItem(IDC_SCRIPT_ICON_SIZE);
+            const HWND scaleChoice = page.GetDlgItem(IDC_INTERFACE_ICON_SCALE);
             struct TooltipSearch { HWND page; HWND found; } tooltipSearch{page.m_hWnd, NULL};
             ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
                 TooltipSearch& search = *reinterpret_cast<TooltipSearch*>(data);
@@ -1747,13 +1749,19 @@ void CMainFrame::RunPortableStateTestScenario()
             }
             passed = mainChoice && scriptChoice && ::SendMessage(mainChoice, CB_GETCOUNT, 0, 0) == 4 &&
                 ::SendMessage(mainChoice, CB_GETCURSEL, 0, 0) == 2 && ::SendMessage(scriptChoice, CB_GETCURSEL, 0, 0) == 0 && passed;
+            passed = scaleChoice && ::SendMessage(scaleChoice, CB_GETCOUNT, 0, 0) == 6 &&
+                ::SendMessage(scaleChoice, CB_GETCURSEL, 0, 0) == 0 && passed;
             ::SendMessage(mainChoice, CB_SETCURSEL, 0, 0);
-            passed = page.CancelChanges() && _Settings.GetMainToolbarIconSize() == 24 && passed;
+            ::SendMessage(scaleChoice, CB_SETCURSEL, 5, 0);
+            passed = page.CancelChanges() && _Settings.GetMainToolbarIconSize() == 24 &&
+                _Settings.GetInterfaceIconScale() == 0 && passed;
             ::SendMessage(mainChoice, CB_SETCURSEL, 3, 0);
             page.Commit();
-            passed = _Settings.GetMainToolbarIconSize() == 32 && _Settings.GetScriptIconSize() == 16 && passed;
+            passed = _Settings.GetMainToolbarIconSize() == 32 && _Settings.GetScriptIconSize() == 16 &&
+                _Settings.GetInterfaceIconScale() == 200 && passed;
             page.DestroyWindow();
             _Settings.SetMainToolbarIconSize(24);
+            _Settings.SetInterfaceIconScale(0);
         }
         const UINT actualDpi = UiMetrics::DpiForWindow(m_hWnd);
         int scriptWidth = 0, scriptHeight = 0;
@@ -1933,6 +1941,7 @@ void CMainFrame::RunPortableStateTestScenario()
         passed = passed && _Settings.GetMainToolbarIconSize() == 24;
         _Settings.SetMainToolbarIconSize(32);
         _Settings.SetScriptIconSize(20);
+        _Settings.SetInterfaceIconScale(175);
         _Settings.Save();
 		CStringA report; report.Format("interface-language=%lu\nmain-toolbar-metric-rollback=%d\nscript-toolbar-metric-rollback=%d\nmain-toolbar-setting-write=%d\nresult=%s\n", static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), metricRollback, scriptMetricRollback, passed, passed ? "pass" : "fail");
 		WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
@@ -1940,9 +1949,13 @@ void CMainFrame::RunPortableStateTestScenario()
     }
     if(IsFbeTestScenario(L"main-toolbar-size-setting-read")) {
         int width = 0, height = 0;
-        const int expected = UiMetrics::ScaleForDpi(32, UiMetrics::DpiForWindow(m_hWnd));
+        int scriptWidth = 0, scriptHeight = 0;
         const bool passed = _Settings.GetMainToolbarIconSize() == 32 && _Settings.GetScriptIconSize() == 20 &&
-            ::ImageList_GetIconSize(m_commandToolbarImages, &width, &height) && width == expected && height == expected;
+            _Settings.GetInterfaceIconScale() == 175 &&
+            ::ImageList_GetIconSize(m_commandToolbarImages, &width, &height) && width == 56 && height == 56 &&
+            ::ImageList_GetIconSize(m_scriptsToolbarImages, &scriptWidth, &scriptHeight) && scriptWidth == 35 && scriptHeight == 35;
+        _Settings.SetInterfaceIconScale(0);
+        _Settings.Save();
 		CStringA report; report.Format("interface-language=%lu\nmain-toolbar-setting-restart=%d\nresult=%s\n", static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), passed, passed ? "pass" : "fail");
 		WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
         PostMessage(WM_CLOSE); return;
@@ -2245,9 +2258,11 @@ void CMainFrame::RunPortableStateTestScenario()
 			::SendMessage(multi, WM_COMMAND, MAKEWPARAM(IDC_SCRIPTS_TOOLBAR_ADD, BN_CLICKED), reinterpret_cast<LPARAM>(multi.GetDlgItem(IDC_SCRIPTS_TOOLBAR_ADD).m_hWnd));
 			multiInsert = multiSaved.size() == 4 && multiSaved[0].command == sample[0].command && multiSaved[1].command == sample[2].command && multiSaved[2].command == sample[3].command && multiSaved[3].command == sample[1].command &&
 				::SendMessage(current, LB_GETSEL, 1, 0) > 0 && ::SendMessage(current, LB_GETSEL, 2, 0) > 0;
+			multi.SetDlgItemText(IDC_SCRIPTS_TOOLBAR_SEARCH, L"__filter_excludes_removed_scripts__");
 			::SendMessage(multi, WM_COMMAND, MAKEWPARAM(IDC_SCRIPTS_TOOLBAR_REMOVE, BN_CLICKED), reinterpret_cast<LPARAM>(multi.GetDlgItem(IDC_SCRIPTS_TOOLBAR_REMOVE).m_hWnd));
 			multiInsert = multiInsert && multiSaved.size() == 2 && multiSaved[0].command == sample[0].command && multiSaved[1].command == sample[1].command &&
-				::SendMessage(available, LB_GETSEL, 1, 0) > 0 && ::SendMessage(available, LB_GETSEL, 2, 0) > 0;
+				::SendMessage(available, LB_GETSEL, 1, 0) > 0 && ::SendMessage(available, LB_GETSEL, 2, 0) > 0 &&
+				::SendMessage(available, LB_GETCARETINDEX, 0, 0) == 1;
 			::SendMessage(multi, WM_COMMAND, MAKEWPARAM(IDC_SCRIPTS_TOOLBAR_ADD, BN_CLICKED), reinterpret_cast<LPARAM>(multi.GetDlgItem(IDC_SCRIPTS_TOOLBAR_ADD).m_hWnd));
 			multiInsert = multiInsert && multiSaved.size() == 4 && multiSaved[0].command == sample[0].command && multiSaved[1].command == sample[1].command && multiSaved[2].command == sample[2].command && multiSaved[3].command == sample[3].command;
 			multi.DestroyWindow();
@@ -2308,10 +2323,54 @@ void CMainFrame::RunPortableStateTestScenario()
 			inputInsert = source >= 0 && inputSaved.size() == 1 && inputSaved[0].command == sample[2].command && inputInsert;
 			input.DestroyWindow();
 		}
+		std::vector<ScriptsToolbarCommand> longCatalog;
+		for(int index = 0; index < 60; ++index) {
+			ScriptsToolbarCommand command = {};
+			command.command = 30000 + index;
+			command.name.Format(L"Script %02d", index);
+			command.button.iBitmap = I_IMAGENONE;
+			longCatalog.push_back(command);
+		}
+		std::vector<PortableToolbarItem> pinnedItems;
+		ScriptsToolbarTarget pinnedTarget = {}; pinnedTarget.id = L"pinned-test"; pinnedTarget.name = L"pinned-test";
+		CScriptsToolbarCustomizeDlg pinned(nullptr, longCatalog, defaults, _Settings, {pinnedTarget},
+			[&](const CString&, const std::vector<PortableToolbarItem>& items) { pinnedItems = items; return true; }, true, CString());
+		bool pinnedScroll = false, pinnedKeyboard = false, pinnedDrag = false;
+		if(pinned.Create(m_hWnd)) {
+			::ShowWindow(pinned, SW_SHOWNOACTIVATE);
+			CListBox available(pinned.GetDlgItem(IDC_SCRIPTS_TOOLBAR_AVAILABLE));
+			CListBox current(pinned.GetDlgItem(IDC_SCRIPTS_TOOLBAR_CURRENT));
+			POINT ordinaryOrigin = {}, scrollOrigin = {};
+			available.ClientToScreen(&ordinaryOrigin);
+			available.SetTopIndex(12);
+			available.ClientToScreen(&scrollOrigin);
+			const POINT separator = {ordinaryOrigin.x + 12, (ordinaryOrigin.y + scrollOrigin.y) / 2};
+			const LPARAM separatorPoint = MAKELPARAM(separator.x, separator.y);
+			pinnedScroll = available.GetTopIndex() == 12 &&
+				scrollOrigin.y - ordinaryOrigin.y == available.GetItemHeight(0) &&
+				available.SendMessage(WM_NCHITTEST, 0, separatorPoint) == HTBORDER;
+			pinnedScroll = ScriptDialogProbe::CaptureFollowup(pinned, L"script-separator.png") && pinnedScroll;
+			available.SetFocus();
+			available.SendMessage(WM_KEYDOWN, VK_HOME);
+			available.SendMessage(WM_KEYDOWN, VK_RETURN);
+			pinnedKeyboard = pinnedItems.size() == 1 && pinnedItems.front().separator;
+			current.SetSel(0, TRUE);
+			available.SetTopIndex(12);
+			available.SendMessage(WM_NCLBUTTONDOWN, HTBORDER, separatorPoint);
+			const bool independent = available.GetTopIndex() == 12 && available.GetSel(0) > 0 && current.GetSel(0) > 0;
+			POINT drop = {6, 3};
+			::MapWindowPoints(current, available, &drop, 1);
+			const LPARAM dropPoint = MAKELPARAM(drop.x, drop.y);
+			available.SendMessage(WM_MOUSEMOVE, MK_LBUTTON, dropPoint);
+			available.SendMessage(WM_LBUTTONUP, 0, dropPoint);
+			pinnedDrag = independent && pinnedItems.size() == 2 && pinnedItems[0].separator && pinnedItems[1].separator;
+			pinned.DestroyWindow();
+		}
 		ScriptsToolbarCustomizeRuntimeTest::ResetCtrlFSmoke();
 		ShowScriptsToolbarCustomizeDialog(m_ScriptsToolbar);
 		CStringA report = ScriptsToolbarCustomizeRuntimeTest::CtrlFSmokeReport();
-		if (!sorted || !inserted || (keyboardModifierAvailable && !keyboardMove) || !multiInsert || !independentSelection || !dragInsert || !inputInsert) report.Replace("result=pass", "result=fail");
+		if (!sorted || !inserted || (keyboardModifierAvailable && !keyboardMove) || !multiInsert || !independentSelection || !dragInsert || !inputInsert || !pinnedScroll || !pinnedKeyboard || !pinnedDrag) report.Replace("result=pass", "result=fail");
+		report.AppendFormat("separator-pinned-scroll=%d\nseparator-pinned-keyboard=%d\nseparator-pinned-drag=%d\n", pinnedScroll, pinnedKeyboard, pinnedDrag);
 		report.AppendFormat("directory-sort=%d\n", sorted);
 		report.AppendFormat("insert-before=%d\n", inserted);
 		report.AppendFormat("independent-selection=%d\n", independentSelection);
@@ -3738,7 +3797,7 @@ void CMainFrame::RunPortableStateTestScenario()
 		CTreeView& iconTree = m_document_tree.m_tree.m_tree;
 		_Settings.SetDocumentTreeScripts(true); iconTree.SetScriptMode(true); RefreshNavigationScriptTree();
 		_Settings.SetScriptIconSize(16);
-		iconTree.UpdateScriptDpiMetrics(96);
+		iconTree.UpdateDpiMetrics(96);
 		const HTREEITEM fixtureTreeItem = iconTree.FindScriptTreeItem(L"runtimesize.js");
 		TVITEMW treeItem = {}; treeItem.mask = TVIF_IMAGE; treeItem.hItem = fixtureTreeItem;
 		const bool fixtureTreePixels = fixtureTreeItem && ::SendMessageW(iconTree, TVM_GETITEMW, 0, reinterpret_cast<LPARAM>(&treeItem)) &&
@@ -3773,7 +3832,7 @@ void CMainFrame::RunPortableStateTestScenario()
 		TVITEMW alphaTree = {}; alphaTree.mask = TVIF_IMAGE; alphaTree.hItem = alphaTreeItem;
 		const bool treeAlpha16 = alphaTreeItem && ::SendMessageW(iconTree,TVM_GETITEMW,0,reinterpret_cast<LPARAM>(&alphaTree)) && alphaBitmapPixels(iconTree.ScriptImageList(),alphaTree.iImage,16);
 		matrixDetails.AppendFormat("tree-alpha-rect-16=%d\n", treeAlpha16);
-		iconTree.UpdateScriptDpiMetrics(120);
+		iconTree.UpdateDpiMetrics(120);
 		const bool treeLargeIconPreferred = dualTreeItem && ::SendMessageW(iconTree,TVM_GETITEMW,0,reinterpret_cast<LPARAM>(&dualTree)) &&
 			compareFixturePixels(iconTree.ScriptImageList(),dualTree.iImage,20);
 		const bool treeBitmapOnly20 = bitmapOnlyTreeItem && ::SendMessageW(iconTree,TVM_GETITEMW,0,reinterpret_cast<LPARAM>(&bitmapOnlyTree)) &&
@@ -3784,7 +3843,45 @@ void CMainFrame::RunPortableStateTestScenario()
 			greenBitmapAtNativeSize(iconTree.ScriptImageList(),largeRectTree.iImage,20,20,15);
 		matrixDetails.AppendFormat("tree-large-rect-16=%d\ntree-large-rect-20=%d\n", treeLargeRect16, treeLargeRect20);
 		matrixDetails.AppendFormat("tree-dual-bitmap=%d\ntree-dual-larger-ico=%d\ntree-bitmap-only-16=%d\ntree-bitmap-only-20=%d\ntree-rect-16=%d\ntree-rect-20=%d\n", treeBitmapPreferred, treeLargeIconPreferred, treeBitmapOnly16, treeBitmapOnly20, treeRect16, treeRect20);
-		iconTree.UpdateScriptDpiMetrics(UiMetrics::DpiForWindow(iconTree));
+		const UINT actualDpi = UiMetrics::DpiForWindow(m_hWnd);
+		auto imageSizeMatches = [](HIMAGELIST list, int expected) {
+			int width = 0, height = 0;
+			return list != NULL && ::ImageList_GetIconSize(list, &width, &height) && width == expected && height == expected;
+		};
+		const HFONT treeFont = iconTree.GetFont();
+		bool independentScale = true;
+		for(int percent : {100, 125, 150, 175, 200}) {
+			_Settings.SetInterfaceIconScale(percent);
+			for(UINT dpi : {96u, 192u}) {
+				const bool refreshed = RebuildCommandToolbarImages(dpi) && UpdateScriptToolbarDpiMetrics(dpi);
+				m_document_tree.m_tree.UpdateDpiMetrics(dpi);
+				RefreshScriptMenuBitmaps(dpi);
+				const int treeSize = MulDiv(16, percent, 100);
+				const int commandSize = MulDiv(_Settings.GetMainToolbarIconSize(), percent, 100);
+				const HIMAGELIST treeToolbarImages = reinterpret_cast<HIMAGELIST>(
+					::SendMessage(m_document_tree.m_tree.BottomToolbarWindow(), TB_GETIMAGELIST, 0, 0));
+				bool customToolbars = true;
+				for(const auto& runtime : m_scriptToolbars.Items())
+					if(runtime.definition.id != L"scripts-main" && ::IsWindow(runtime.window))
+						customToolbars = customToolbars && imageSizeMatches(runtime.images, treeSize);
+				BITMAP scriptMenuBitmap = {};
+				const bool scriptMenuMatches = ::GetObject(ThemeManager::NativeMenuBitmap(scriptCommand),
+					sizeof(scriptMenuBitmap), &scriptMenuBitmap) == sizeof(scriptMenuBitmap) &&
+					scriptMenuBitmap.bmWidth == treeSize && scriptMenuBitmap.bmHeight == treeSize;
+				const bool matches = refreshed && customToolbars && imageSizeMatches(m_commandToolbarImages, commandSize) &&
+					imageSizeMatches(m_scriptsToolbarImages, treeSize) && imageSizeMatches(iconTree.ScriptImageList(), treeSize) &&
+					imageSizeMatches(iconTree.StructuralImageList(), treeSize) &&
+					imageSizeMatches(treeToolbarImages, MulDiv(24, percent, 100)) && iconTree.GetFont() == treeFont &&
+					iconTree.GetItemHeight() >= treeSize && scriptMenuMatches;
+				independentScale = independentScale && matches;
+				matrixDetails.AppendFormat("independent-icon-scale-%d-%u=%d\n", percent, dpi, matches);
+			}
+		}
+		_Settings.SetInterfaceIconScale(0);
+		const bool restoredScale = RebuildCommandToolbarImages(actualDpi) && UpdateScriptToolbarDpiMetrics(actualDpi);
+		m_document_tree.m_tree.UpdateDpiMetrics(actualDpi);
+		RefreshScriptMenuBitmaps(actualDpi);
+		matrixDetails.AppendFormat("independent-icon-scale=%d\n", independentScale && restoredScale);
 		iconTree.SelectItem(iconTree.FindScriptTreeItem(L"runtimesize.js"));
 		const bool favoriteReady = iconTree.ExecuteScriptPopupCommand(NavigationPopupToggleFavorite);
 		const HTREEITEM scriptItem = iconTree.FindScriptTreeItem(L"runtimesize.js");
@@ -3850,13 +3947,19 @@ void CMainFrame::RunPortableStateTestScenario()
 		sizesPassed = catalogPassed && sizesPassed;
 		matrixDetails.AppendFormat("catalog-after-resize=%d\n", catalogPassed);
 		matrixDetails.AppendFormat("initial-icon-size=%d\nsize-switches=100\nsize-switches-pass=%d\ngdi-warm=%lu\ngdi-end=%lu\nuser-warm=%lu\nuser-end=%lu\n", initialIconSize, sizesPassed, gdiWarm, gdiEnd, userWarm, userEnd);
-		const bool passed = created && added && hiddenOk && shown && showOneRow && bandBefore != 0 && bandAfter != 0 && duplicateIds == 0 && restarted && multiRollback && multiRefusalSafe && dpiMatrix && restoredDpi && sizesPassed;
+		const bool passed = created && added && hiddenOk && shown && showOneRow && bandBefore != 0 && bandAfter != 0 && duplicateIds == 0 &&
+			restarted && multiRollback && multiRefusalSafe && dpiMatrix && restoredDpi && sizesPassed && independentScale && restoredScale;
 		CStringA report; report.Format("phase=script-toolbar-runtime-size\ncreated=%d\nadd-script=%d\nhide-result=%d\nshow-result=%d\nshow-one-row=%d\nband-before=%u\nband-after=%u\nduplicate-band-ids=%d\nhide-show=%d\nrestart=%d\nscript-command=%u\ndpi-matrix=%d\ndpi-restored=%d\nresult=%s\n", created, added, hiddenOk, shown, showOneRow, bandBefore, bandAfter, duplicateIds, hiddenOk && shown, restarted, scriptCommand, dpiMatrix, restoredDpi, passed ? "pass" : "fail");
 		report += matrixDetails;
 		WritePortableStateTestText(reportPath, report); PostMessage(WM_CLOSE); return;
 	}
 	if(navigationScriptsReloadRuntime)
 	{
+		const auto* startupToolbar = m_scriptToolbars.Find(L"navigation-runtime-toolbar");
+		const int startupBand = startupToolbar ? m_rebar.IdToIndex(startupToolbar->rebarBandId) : -1;
+		REBARBANDINFO startupInfo = {}; startupInfo.cbSize = sizeof(startupInfo); startupInfo.fMask = RBBIM_STYLE;
+		const bool startupPosition = startupBand == 1 && m_rebar.GetBandInfo(startupBand, &startupInfo) &&
+			(startupInfo.fStyle & RBBS_BREAK) != 0 && (startupInfo.fStyle & RBBS_HIDDEN) == 0;
 		const bool initialized = InitializeScripts(); RefreshNavigationScriptTree(); CTreeView& tree = m_document_tree.m_tree.m_tree;
 		CString deepUid; for(int index = 0; index < m_scripts.Menu().Count(); ++index) if(m_scripts.Menu().Item(index).relativePath == L"foldera/folderb/deep.js") deepUid = m_scripts.Menu().Item(index).uid;
 		PortableToolbarLayout persisted; PortableToolbarStore::Load(persisted); ScriptToolbarDefinition* toolbar = NULL;
@@ -3864,8 +3967,8 @@ void CMainFrame::RunPortableStateTestScenario()
 		bool uidRestored = false;
 		for(size_t index = 0; toolbar != NULL && toolbar->name == L"Navigation renamed" && index < toolbar->items.size(); ++index) if(toolbar->items[index].scriptUid == deepUid) { uidRestored = true; break; }
 		const bool modeRestored = _Settings.DocumentTreeScripts() && tree.IsScriptMode(); const bool treeRestored = tree.ScriptTreeNodeCount() == 5 && tree.FindScriptTreeItem(L"foldera/folderb/deep.js") != NULL;
-		const bool restored = initialized && modeRestored && treeRestored && uidRestored;
-		CStringA report; report.Format("phase=navigation-scripts-reload\ninitialized=%d\nmode=%d\ntree=%d\nuid=%d\nrestored=%d\nresult=%s\n", initialized, modeRestored, treeRestored, uidRestored, restored, restored ? "pass" : "fail"); WritePortableStateTestText(reportPath, report); PostMessage(WM_CLOSE); return;
+		const bool restored = initialized && modeRestored && treeRestored && uidRestored && startupPosition;
+		CStringA report; report.Format("phase=navigation-scripts-reload\ninitialized=%d\nmode=%d\ntree=%d\nuid=%d\nstartup-band-position=%d\nrestored=%d\nresult=%s\n", initialized, modeRestored, treeRestored, uidRestored, startupPosition, restored, restored ? "pass" : "fail"); WritePortableStateTestText(reportPath, report); PostMessage(WM_CLOSE); return;
 	}
 	if(navigationViewBarElementsRuntime)
 	{
@@ -4095,6 +4198,15 @@ void CMainFrame::RunPortableStateTestScenario()
 		ScriptToolbarDefinition emptyTarget; emptyTarget.id = L"navigation-empty-drag-test"; emptyTarget.name = L"Empty drag test"; emptyTarget.visible = true; withDrag.push_back(emptyTarget);
 		const bool dragSetup = ApplyScriptToolbarDefinitions(beforeDrag, withDrag);
 		const ScriptToolbarRuntime* dragRuntime = m_scriptToolbars.Find(dragTarget.id);
+		const int dragBand = dragRuntime ? m_rebar.IdToIndex(dragRuntime->rebarBandId) : -1;
+		REBARBANDINFO rowBand = {}; rowBand.cbSize = sizeof(rowBand); rowBand.fMask = RBBIM_STYLE;
+		bool separateRow = dragBand >= 0 && m_rebar.GetBandInfo(dragBand, &rowBand);
+		if(separateRow) {
+			rowBand.fStyle |= RBBS_BREAK;
+			separateRow = m_rebar.SetBandInfo(dragBand, &rowBand) != FALSE;
+			m_rebar.SendMessage(WM_SIZE);
+			UpdateLayout();
+		}
 		RECT firstButton = {}; POINT dragPoint = {};
 		const bool dragGeometry = dragSetup && dragRuntime != NULL && ::IsWindowVisible(dragRuntime->window) &&
 			::SendMessage(dragRuntime->window, TB_GETITEMRECT, 0, reinterpret_cast<LPARAM>(&firstButton));
@@ -4119,6 +4231,10 @@ void CMainFrame::RunPortableStateTestScenario()
 		RECT secondButton = {}; POINT secondPoint = {};
 		const bool secondGeometry = secondRuntime != NULL && ::IsWindowVisible(secondRuntime->window) &&
 			::SendMessage(secondRuntime->window, TB_GETITEMRECT, 0, reinterpret_cast<LPARAM>(&secondButton));
+		RECT firstRow = {}, secondRow = {};
+		const bool differentRows = separateRow && dragGeometry && secondGeometry &&
+			::GetWindowRect(dragRuntime->window, &firstRow) && ::GetWindowRect(secondRuntime->window, &secondRow) &&
+			(firstRow.bottom <= secondRow.top || secondRow.bottom <= firstRow.top);
 		if(secondGeometry) { secondPoint.x = secondButton.left + 1; secondPoint.y = (secondButton.top + secondButton.bottom) / 2; ::ClientToScreen(secondRuntime->window, &secondPoint); ::ScreenToClient(tree.m_hWnd, &secondPoint); tree.OnMouseMove(WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(secondPoint.x, secondPoint.y), moveHandled); }
 		TBINSERTMARK oldMark = {}, newMark = {}; oldMark.iButton = newMark.iButton = -2;
 		if(dragGeometry) ::SendMessage(dragRuntime->window, TB_GETINSERTMARK, 0, reinterpret_cast<LPARAM>(&oldMark));
@@ -4153,6 +4269,34 @@ void CMainFrame::RunPortableStateTestScenario()
 				toolbar.items[1].scriptUid == uidB && toolbar.items[2].separator && toolbar.items[3].scriptUid == uidC;
 		}
 		dragPersisted = dragPersisted && foundDrag;
+		CString captionsUid;
+		for(const auto& script : m_scripts.Menu().Items())
+			if(script.relativePath == L"иллюстрации/captions.js") captionsUid = script.uid;
+		const auto* betweenRuntime = m_scriptToolbars.Find(insertTarget.id);
+		RECT betweenButton = {};
+		const bool betweenGeometry = betweenRuntime && !captionsUid.IsEmpty() &&
+			::SendMessage(betweenRuntime->window, TB_GETITEMRECT, 2, reinterpret_cast<LPARAM>(&betweenButton));
+		POINT betweenPoint = {betweenButton.left + 1, (betweenButton.top + betweenButton.bottom) / 2};
+		TBINSERTMARK betweenMark = {};
+		betweenMark.iButton = -1;
+		if(betweenGeometry) {
+			::ClientToScreen(betweenRuntime->window, &betweenPoint);
+			HandleScriptTreeDrag(0, betweenPoint, {captionsUid});
+			::SendMessage(betweenRuntime->window, TB_GETINSERTMARK, 0, reinterpret_cast<LPARAM>(&betweenMark));
+		}
+		const bool betweenMarked = betweenGeometry && betweenMark.iButton == 2 && !(betweenMark.dwFlags & TBIMHT_AFTER);
+		const bool betweenCaptured = betweenMarked && ScriptDialogProbe::CaptureFollowup(m_hWnd, L"script-tree-drop.png");
+		const auto betweenOrderMatches = [&]() {
+			const auto* runtime = m_scriptToolbars.Find(insertTarget.id);
+			if(!runtime) return false;
+			const auto& items = runtime->definition.items;
+			return items.size() == 5 && items[0].separator && items[1].scriptUid == uidA &&
+				items[2].scriptUid == captionsUid && items[3].scriptUid == uidB && items[4].scriptUid == uidC;
+		};
+		if(betweenGeometry) HandleScriptTreeDrag(1, betweenPoint, {captionsUid});
+		const bool betweenDropped = betweenMarked && betweenOrderMatches();
+		if(betweenDropped) HandleScriptTreeDrag(1, betweenPoint, {captionsUid});
+		const bool betweenNoDuplicate = betweenDropped && betweenOrderMatches();
 		std::vector<ScriptToolbarDefinition> beforeMissing, withMissing;
 		for(const auto& panel : m_scriptToolbars.Items()) beforeMissing.push_back(panel.definition);
 		withMissing = beforeMissing;
@@ -4228,8 +4372,9 @@ void CMainFrame::RunPortableStateTestScenario()
 		const bool removeAction = tree.SelectedScriptsAreAllFavorites();
 		const bool favoritesRemoved = removeAction && tree.ExecuteScriptPopupCommand(NavigationPopupToggleFavorite) &&
 			!tree.IsFavoriteScript(uidA) && !tree.IsFavoriteScript(uidB) && !tree.IsFavoriteScript(uidC);
-		const bool passed = initialized && folderNameExcluded && filenameMatch && threeSelected && rightClickPreserves && keyboardContextPreserves && unsafeDisabled && favoritesAdded && mixedFavoriteAdd && dedicatedImage && iconLightDark && virtualNodesExcluded && duplicateRepresentation && singleMenuDirect && multiMenuNamed && invalidRejected && toolbarOrder && noDuplicates && toolbarPersisted && insertedAtPosition && insertedPersisted && hiddenDropRejected && dragMark && dragSwitched && dragCanceled && dragCaptureCanceled && dragOutsideCanceled && dragDropped && dragPersisted && shiftMarker && shiftMarkerCleared && altClickSafe && altInsideSafe && altEscapeSafe && altCaptureSafe && altReleasedSafe && altDelete && altPersisted && altMarker && altImage && emptyGeometry && emptyMark && emptyMarkStable && emptyMarkCanceled && emptyDrop && favoritesRemoved;
+		const bool passed = initialized && folderNameExcluded && filenameMatch && threeSelected && rightClickPreserves && keyboardContextPreserves && unsafeDisabled && favoritesAdded && mixedFavoriteAdd && dedicatedImage && iconLightDark && virtualNodesExcluded && duplicateRepresentation && singleMenuDirect && multiMenuNamed && invalidRejected && toolbarOrder && noDuplicates && toolbarPersisted && insertedAtPosition && insertedPersisted && hiddenDropRejected && dragMark && dragSwitched && dragCanceled && dragCaptureCanceled && dragOutsideCanceled && dragDropped && dragPersisted && differentRows && betweenCaptured && betweenNoDuplicate && shiftMarker && shiftMarkerCleared && altClickSafe && altInsideSafe && altEscapeSafe && altCaptureSafe && altReleasedSafe && altDelete && altPersisted && altMarker && altImage && emptyGeometry && emptyMark && emptyMarkStable && emptyMarkCanceled && emptyDrop && favoritesRemoved;
 		CStringA dragReport; dragReport.Format("drag-geometry=%d\ndrag-hidden-rejected=%d\ndrag-mark=%d\ndrag-switched=%d\ndrag-canceled=%d\ndrag-capture-canceled=%d\ndrag-outside-canceled=%d\ndrag-dropped=%d\ndrag-persisted=%d\n", dragGeometry, hiddenDropRejected, dragMark, dragSwitched, dragCanceled, dragCaptureCanceled, dragOutsideCanceled, dragDropped, dragPersisted);
+		dragReport.AppendFormat("drag-different-rows=%d\ndrag-row-y=%ld,%ld\ndrag-between-marker=%d\ndrag-between-drop=%d\ndrag-between-no-duplicate=%d\n", differentRows, firstRow.top, secondRow.top, betweenMarked, betweenDropped, betweenNoDuplicate);
 		CStringA emptyReport; emptyReport.Format("drag-empty-geometry=%d\ndrag-empty-mark=%d\ndrag-empty-mark-stable=%d\ndrag-empty-canceled=%d\ndrag-empty-drop=%d\n", emptyGeometry, emptyMark, emptyMarkStable, emptyMarkCanceled, emptyDrop); dragReport += emptyReport;
 		dragReport.AppendFormat("alt-click-safe=%d\nalt-inside-safe=%d\nalt-escape-safe=%d\nalt-capture-safe=%d\nalt-released-safe=%d\nalt-delete=%d\nalt-persisted=%d\nalt-marker=%d\nalt-image=%d\n", altClickSafe, altInsideSafe, altEscapeSafe, altCaptureSafe, altReleasedSafe, altDelete, altPersisted, altMarker, altImage);
 		dragReport.AppendFormat("shift-marker=%d\nshift-marker-cleared=%d\n", shiftMarker, shiftMarkerCleared);
@@ -4527,6 +4672,27 @@ void CMainFrame::RunPortableStateTestScenario()
 		NMTREEVIEW drag = {}; drag.itemNew.hItem = child; BOOL dragHandled = FALSE; tree.OnBegindrag(0, reinterpret_cast<LPNMHDR>(&drag), dragHandled);
 		const bool dragGuarded = dragHandled && !tree.IsStructuralDragActive();
 		BOOL cancelDragHandled = FALSE; tree.OnKeyDown(WM_KEYDOWN, VK_ESCAPE, 0, cancelDragHandled);
+		const auto& discoveredScripts = m_scripts.Menu().Items();
+		const auto rootScript = std::find_if(discoveredScripts.begin(), discoveredScripts.end(),
+			[](const ScriptDescriptor& script) { return script.relativePath == L"root.js"; });
+		RECT stockButton = {};
+		const int stockCount = m_ScriptsToolbar.GetButtonCount();
+		bool mainDrop = rootScript != discoveredScripts.end() && stockCount > 0 &&
+			m_ScriptsToolbar.GetItemRect(0, &stockButton) != FALSE;
+		if(mainDrop) {
+			const CString uid = rootScript->uid;
+			POINT point = { stockButton.left + 1, (stockButton.top + stockButton.bottom) / 2 };
+			::ClientToScreen(m_ScriptsToolbar, &point);
+			HandleScriptTreeDrag(0, point, {uid});
+			TBINSERTMARK mark = {};
+			m_ScriptsToolbar.SendMessage(TB_GETINSERTMARK, 0, reinterpret_cast<LPARAM>(&mark));
+			HandleScriptTreeDrag(1, point, {uid});
+			HandleScriptTreeDrag(1, point, {uid});
+			const auto* main = m_scriptToolbars.Find(L"scripts-main");
+			mainDrop = mark.iButton == 0 && !(mark.dwFlags & TBIMHT_AFTER) &&
+				m_ScriptsToolbar.GetButtonCount() == stockCount + 1 && main && !main->definition.items.empty() &&
+				main->definition.items.front().scriptUid == uid;
+		}
 		const UINT discoveryBefore = m_scripts.DiscoveryCount();
 		std::vector<ScriptToolbarDefinition> previous = currentDefinitions(), changed = previous;
 		ScriptToolbarDefinition targetA; targetA.id = L"navigation-runtime-toolbar-a"; targetA.name = L"Navigation runtime A"; targetA.visible = true; changed.push_back(targetA);
@@ -4547,13 +4713,24 @@ void CMainFrame::RunPortableStateTestScenario()
 		std::vector<ScriptToolbarDefinition> withoutA = currentDefinitions(); for(std::vector<ScriptToolbarDefinition>::iterator index = withoutA.begin(); index != withoutA.end(); ++index) if(index->id == targetA.id) { withoutA.erase(index); break; }
 		const bool targetDeleted = temporaryAdded && ApplyScriptToolbarDefinitions(currentDefinitions(), deleted) && !tree.HasScriptToolbarTarget(temporary.id, temporary.name) && tree.HasScriptToolbarTarget(targetB.id, L"Navigation renamed");
 		const bool targetLive = targetDeleted && ApplyScriptToolbarDefinitions(currentDefinitions(), withoutA) && !tree.HasScriptToolbarTarget(targetA.id, targetA.name) && m_scripts.DiscoveryCount() == discoveryBefore;
+		const auto* placedToolbar = m_scriptToolbars.Find(targetB.id);
+		const int originalBand = placedToolbar ? m_rebar.IdToIndex(placedToolbar->rebarBandId) : -1;
+		REBARBANDINFO placedBand = {}; placedBand.cbSize = sizeof(placedBand); placedBand.fMask = RBBIM_STYLE;
+		bool positionSet = originalBand >= 0 && m_rebar.GetBandInfo(originalBand, &placedBand) &&
+			(originalBand == 1 || m_rebar.MoveBand(originalBand, 1));
+		if(positionSet) {
+			placedBand.fStyle |= RBBS_BREAK;
+			positionSet = m_rebar.SetBandInfo(1, &placedBand) != FALSE;
+			m_rebar.SendMessage(WM_SIZE);
+		}
 		tree.SetScriptMode(false); m_document_tree.GetDocumentStructure(m_doc->m_body.Document()); HTREEITEM structuralNode = tree.GetRootItem(); NMTREEVIEW structuralDrag = {}; structuralDrag.itemNew.hItem = structuralNode; BOOL structuralDragHandled = FALSE; tree.OnBegindrag(0, reinterpret_cast<LPNMHDR>(&structuralDrag), structuralDragHandled);
 		const bool structuralDragWorks = structuralNode != NULL && !structuralDragHandled && tree.IsStructuralDragActive(); tree.SetScriptMode(true);
 		// Startup closes this probe before MSHTML has dispatched the script body;
 		// command routing itself is covered by the direct tree handler contract.
-		CStringA report; const bool passed = initialized && modeButtonReady && viewBarElements && switchedStructure && switchedScripts && hierarchy && visualMapping && scriptMetrics && bottomCommandsPreserved && bottomCompact && dpiMatrix && dpiIconAlpha && narrowToolbar && unorderedHierarchy && refreshedImageListBound && imagesStable && enterRuns && doubleClickRuns && folderOnly && dragGuarded && bitmapOnlyChild && uidPersisted && targetLive && structuralDragWorks;
+		CStringA report; const bool passed = initialized && modeButtonReady && viewBarElements && switchedStructure && switchedScripts && hierarchy && visualMapping && scriptMetrics && bottomCommandsPreserved && bottomCompact && dpiMatrix && dpiIconAlpha && narrowToolbar && unorderedHierarchy && refreshedImageListBound && imagesStable && enterRuns && doubleClickRuns && folderOnly && dragGuarded && bitmapOnlyChild && uidPersisted && targetLive && structuralDragWorks && mainDrop && positionSet;
 		report.Format("phase=navigation-scripts\nmode-button-window=%d\nmode-button-visible=%d\nmode-button-position-valid=%d\nmode-button-image-initial=%d\nmode-button-image-after-click=%d\nmode-button-image-after-second-click=%d\nmode-button-switch=%d\nviewbar-elements=%d\nviewbar-width=%d\nviewbar-measured-width=%d\nviewbar-padding=%d\nhierarchy=%d\nvisual-mapping=%d\nscript-image-size=%d\nscript-item-height=%d\nscript-indent=%d\nscript-legacy-expanders=%d\nscript-metrics=%d\ndpi-matrix=%d\nnarrow-toolbar=%d\nunordered-hierarchy=%d\nrefreshed-image-list-bound=%d\nimages-stable=%d\nsource-active=%d\nchild-command=%d\nbitmap-only-script=%d\nenter-runs=%d\ndouble-click-runs=%d\nfolder-only=%d\ndrag-guarded=%d\nstructural-drag-works=%d\nroot-added=%d\ndeep-added=%d\nroot-uid-persisted=%d\ndeep-uid-persisted=%d\nuid-persisted=%d\ntoolbar-target-live=%d\nresult=%s\n", modeButtonReady, modeButtonReady, modeButtonReady, initialImage, scriptsImage, structureImage, switchedStructure && switchedScripts, viewBarElements, viewBarWidth, viewBarMeasuredWidth, viewBarPadding, hierarchy, visualMapping, scriptImageSize, scriptItemHeight, scriptIndent, legacyExpanders, scriptMetrics, dpiMatrix, narrowToolbar, unorderedHierarchy, refreshedImageListBound, imagesStable, IsSourceActive(), childCommand, bitmapOnlyChild, enterRuns, doubleClickRuns, folderOnly, dragGuarded, structuralDragWorks, rootAdded, deepAdded, rootUidPersisted, deepUidPersisted, uidPersisted, targetLive, passed ? "pass" : "fail");
 		report.AppendFormat("bottom-commands-preserved=%d\nbottom-compact=%d\nbottom-image-size=%dx%d\nbottom-button-size=%dx%d\nbottom-dpi=%u\ndpi-icon-alpha=%d\nvisible-narrow-toolbar=%d\nnarrow-rows=%d\nnarrow-max-right=%d\nnarrow-width=%d\ntoolbar-width=%d\nwrap-flags=%d\n", bottomCommandsPreserved, bottomCompact, bottomImageWidth, bottomImageHeight, LOWORD(bottomButtonSize), HIWORD(bottomButtonSize), scriptDpi, dpiIconAlpha, visibleNarrowToolbar, narrowRowsObserved, narrowMaxRight, narrowWidthObserved, toolbarWidthObserved, wrapFlagsObserved);
+		report.AppendFormat("main-toolbar-drop=%d\nband-position-set=%d\n", mainDrop, positionSet);
 		WritePortableStateTestText(reportPath, report); PostMessage(WM_CLOSE); return;
 	}
 	if(scriptToolbarRollbackNoMain)
@@ -4628,9 +4805,34 @@ void CMainFrame::RunPortableStateTestScenario()
 			if(item.id == L"runtime-toolbar-5" && item.items.size() > 1 && item.items[1].scriptUid == L"runtime-missing-script-uid") missingPreserved = true;
 		}
 		auto liveCount = [&]() { int count = 0; for(size_t index = 0; index < m_scriptToolbars.Items().size(); ++index) if(m_scriptToolbars.Items()[index].definition.id != L"scripts-main" && m_scriptToolbars.Items()[index].window != NULL && ::IsWindow(m_scriptToolbars.Items()[index].window)) ++count; return count; };
-		const int bandsBefore = m_rebar.GetBandCount(); const bool reloaded = InitializeScripts(); const int bandsAfter = m_rebar.GetBandCount();
-		const bool passed = loaded && expected == 4 && missingPreserved && reloaded && liveCount() == 4 && bandsBefore == bandsAfter;
-		CStringA report; report.Format("phase=script-toolbar-lifecycle-reload\nmode=%s\nexpected=%d\nmissing-uid=%d\nreload=%d\nbands-stable=%d\nresult=%s\n", DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable ? "portable" : "installed", expected, missingPreserved, reloaded && liveCount() == 4, bandsBefore == bandsAfter, passed ? "pass" : "fail");
+		const auto hiddenAtStartup = [&]() {
+			const auto* runtime = m_scriptToolbars.Find(L"runtime-toolbar-2");
+			return runtime && !runtime->definition.visible && runtime->window == NULL && runtime->rebarBandId == 0;
+		};
+		const auto iconSize = [&](const wchar_t* id) {
+			const auto* runtime = m_scriptToolbars.Find(id);
+			int width = 0, height = 0;
+			return runtime && runtime->images && ::ImageList_GetIconSize(runtime->images, &width, &height) && width == 36 && height == 36;
+		};
+		const bool startupHidden = hiddenAtStartup() && liveCount() == 3;
+		const bool startupIcons = _Settings.GetScriptIconSize() == 24 && _Settings.GetInterfaceIconScale() == 150 &&
+			iconSize(L"runtime-toolbar-5");
+		const UINT bandsBefore = m_rebar.GetBandCount();
+		const bool reloaded = InitializeScripts();
+		const bool stable = m_rebar.GetBandCount() == bandsBefore;
+		const bool reloadPreserved = reloaded && hiddenAtStartup() && liveCount() == 3 && iconSize(L"runtime-toolbar-5");
+		std::vector<ScriptToolbarDefinition> current;
+		for(const auto& runtime : m_scriptToolbars.Items()) current.push_back(runtime.definition);
+		auto visible = current;
+		for(auto& panel : visible) if(panel.id == L"runtime-toolbar-2") panel.visible = true;
+		const bool shownWithSavedSize = reloadPreserved && ApplyScriptToolbarDefinitions(current, visible) &&
+			liveCount() == 4 && iconSize(L"runtime-toolbar-2");
+		const bool passed = loaded && expected == 4 && missingPreserved && startupHidden && startupIcons &&
+			reloadPreserved && stable && shownWithSavedSize;
+		CStringA report;
+		report.Format("phase=script-toolbar-lifecycle-reload\nmode=%s\nexpected=%d\nmissing-uid=%d\nreload=%d\nbands-stable=%d\nstartup-hidden=%d\nstartup-icons-36px=%d\nshown-with-saved-icon-size=%d\nresult=%s\n",
+			DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable ? "portable" : "installed", expected, missingPreserved,
+			reloadPreserved, stable, startupHidden, startupIcons, shownWithSavedSize, passed ? "pass" : "fail");
 		WritePortableStateTestText(reportPath, report); PostMessage(WM_CLOSE); return;
 	}
 	if (scriptToolbarLifecycle)
@@ -4781,9 +4983,19 @@ void CMainFrame::RunPortableStateTestScenario()
 				visual.DestroyWindow();
 			}
 		}
-		const bool passed = defaultNames && created && renamedAndReordered && hidden && shown && deleted && incremental && untouchedStable && reloads && loaded && missingPreserved && orderPreserved && missingMetadata && missingLabel && knownMetadata && hiddenRenderLight && (!darkRenderSupported || hiddenRenderDark);
+		current.clear();
+		for(const auto& runtime : m_scriptToolbars.Items()) current.push_back(runtime.definition);
+		auto hiddenForRestart = current;
+		for(auto& panel : hiddenForRestart) if(panel.id == L"runtime-toolbar-2") panel.visible = false;
+		const bool startupFixture = ApplyScriptToolbarDefinitions(current, hiddenForRestart) && runtimeBandsValid(3);
+		_Settings.SetScriptIconSize(24);
+		_Settings.SetInterfaceIconScale(150);
+		const bool appliedFixtureSize = startupFixture && ApplyScriptIconSize();
+		_Settings.Save();
+		const bool passed = defaultNames && created && renamedAndReordered && hidden && shown && deleted && incremental && untouchedStable && reloads && loaded && missingPreserved && orderPreserved && missingMetadata && missingLabel && knownMetadata && hiddenRenderLight && (!darkRenderSupported || hiddenRenderDark) && appliedFixtureSize;
 		CStringA metadataReport; metadataReport.Format("missing-metadata=%d\nmissing-label=%d\nknown-metadata=%d\n", missingMetadata, missingLabel, knownMetadata);
 		metadataReport.AppendFormat("hidden-render-light=%d\nhidden-render-dark-supported=%d\nhidden-render-dark=%s\n", hiddenRenderLight, darkRenderSupported, darkRenderSupported ? (hiddenRenderDark ? "1" : "0") : "NOT_RUN");
+		metadataReport.AppendFormat("startup-fixture=%d\n", appliedFixtureSize);
 		CStringA report; report.Format("phase=script-toolbar-lifecycle\nmode=%s\ndefault-names=%d\ncreated=%d\nrenamed-reordered=%d\nhidden=%d\nshown=%d\ndeleted=%d\nincremental=%d\nuntouched-stable=%d\nreloads=%d\nmissing-uid=%d\npersistence=%d\nresult=%s\n", DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable ? "portable" : "installed", defaultNames, created, renamedAndReordered, hidden, shown, deleted, incremental, untouchedStable, reloads, missingPreserved, loaded && orderPreserved, passed ? "pass" : "fail");
 		report += metadataReport;
 		WritePortableStateTestText(reportPath, report); PostMessage(WM_CLOSE); return;

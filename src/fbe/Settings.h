@@ -225,6 +225,7 @@ class CSettings : public ISerializable, public IObjectFactory
 	CString		m_favorite_scripts;
 	DWORD m_script_icon_size;
 	DWORD m_main_toolbar_icon_size;
+	DWORD m_interface_icon_scale;
 	DWORD		m_scripts_toolbar_customize_width;
 	DWORD		m_scripts_toolbar_customize_height;
 
@@ -361,6 +362,10 @@ public:
 	int GetScriptIconSize() const;
 	void SetScriptIconSize(int size, bool apply = false);
 	int GetMainToolbarIconSize() const;
+	int GetInterfaceIconScale() const;
+	void SetInterfaceIconScale(int percent);
+	UINT InterfaceIconDpi(UINT systemDpi) const;
+	static UINT InterfaceIconDpi(UINT systemDpi, int percent);
 	void SetMainToolbarIconSize(int size, bool apply = false);
 	CSize GetScriptsToolbarCustomizeSize() const;
 	bool GetScriptsToolbarCustomizePlacement(WINDOWPLACEMENT& wpl) const;

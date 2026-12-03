@@ -32,6 +32,14 @@ inline bool Capture(HWND window, const CString& file)
     return painted && SUCCEEDED(image.Save(file, Gdiplus::ImageFormatPNG));
 }
 
+inline bool CaptureFollowup(HWND window, LPCWSTR name)
+{
+    wchar_t directory[MAX_PATH] = {};
+    const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_FOLLOWUP_CAPTURE_DIR", directory, _countof(directory));
+    if (!length) return true;
+    return length < _countof(directory) && Capture(window, CString(directory) + L"\\" + name);
+}
+
 inline bool NavigateFromDefault(HWND window, DWORD editorThread)
 {
     const HWND button = ::GetDlgItem(window, IDOK);

@@ -369,7 +369,8 @@ enum : UINT {
 	WM_FINALIZE_DROP = WM_APP + 47,
 	WM_FINALIZE_HTML_PASTE = WM_APP + 48,
 	WM_DESCRIPTION_FOCUS_CHANGED = WM_APP + 49,
-	WM_REFRESH_NBSP_MARKERS = WM_APP + 50
+	WM_REFRESH_NBSP_MARKERS = WM_APP + 50,
+	WM_SEARCH_DIALOG_CLOSED = WM_APP + 51
 };
 }
 class CSearchHighlightOverlay;
@@ -446,6 +447,9 @@ protected:
   MSHTML::IHTMLElementPtr   m_table_selection_anchor;
   std::vector<MSHTML::IHTMLElementPtr> m_table_selection_cells;
   bool                      m_table_selection_dragging;
+  bool                      m_table_logical_selection = false;
+  long                      m_table_arrow_row = -1;
+  long                      m_table_arrow_column = -1;
   MSHTML::IHTMLInputTextElementPtr m_cur_input;
   MSHTML::IHTMLTextAreaElementPtr m_cur_textarea;
   _bstr_t		    m_cur_val;
@@ -512,6 +516,7 @@ protected:
 	// presentation-only result so an open Results pane does not call that
 	// successful operation "stale".
 	CString m_find_results_completion_status;
+	CString m_search_navigation_notice;
 	CSearchHighlightOverlay* m_search_highlight_overlay;
 	CSearchHighlightOverlay* m_nbsp_overlay = nullptr;
 	bool m_nbspRefreshPending = false;
@@ -564,6 +569,7 @@ protected:
 	std::vector<RECT> VisibleNbspMarkerRectsForTest() const;
 	void ClearSearchHighlights();
 	void RefreshSourceSearchPoint();
+	void NotifySearchContinuation(bool onlyMatch, bool previous);
 	void UpdateSearchHighlightsForScroll();
 	bool TryGetViewportSearchRange(std::size_t* start, std::size_t* end);
 	bool HasTextSelection();
@@ -675,6 +681,7 @@ public:
 	COMMAND_ID_HANDLER(ID_TABLE_INSERT_ROW_ABOVE, OnTableInsertRowAbove)
 	COMMAND_ID_HANDLER(ID_TABLE_INSERT_ROW_BELOW, OnTableInsertRowBelow)
 	COMMAND_ID_HANDLER(ID_TABLE_DELETE_TABLE, OnTableDeleteTable)
+	COMMAND_RANGE_HANDLER(ID_TABLE_SELECT_ROW, ID_TABLE_SELECT_TABLE, OnTableSelect)
 	COMMAND_ID_HANDLER(ID_TABLE_DELETE_ROW, OnTableDeleteRow)
 	COMMAND_ID_HANDLER(ID_TABLE_INSERT_COLUMN_LEFT, OnTableInsertColumnLeft)
 	COMMAND_ID_HANDLER(ID_TABLE_INSERT_COLUMN_RIGHT, OnTableInsertColumnRight)
@@ -849,6 +856,7 @@ public:
   LRESULT OnTableDeleteColumn(WORD, WORD, HWND, BOOL&);
 	LRESULT OnTableToggleHeaderCell(WORD, WORD, HWND, BOOL&);
 	LRESULT OnTableMakeHeaderCells(WORD, WORD, HWND, BOOL&);
+	LRESULT OnTableSelect(WORD, WORD, HWND, BOOL&);
 	LRESULT OnTableMakeNormalCells(WORD, WORD, HWND, BOOL&);
 
   bool	CheckCommand(WORD wID);
@@ -883,7 +891,7 @@ public:
 
 	bool DoSearch(bool fMore=true);
 	bool DoSearchFromScopeStart();
-	bool DoFindAll(bool showResults=true, CString* errorText=NULL);
+	bool DoFindAll(bool showResults=true, CString* errorText=NULL, HWND dialog=NULL);
 	CString SearchResultStatus();
 	CString FindAllResultStatus();
 	std::size_t FindResultCount() const;
@@ -893,18 +901,19 @@ public:
 	CString FindResultsCompletionStatus() const { return m_find_results_completion_status; }
 	void SetFindResultsCompletionStatus(const CString& status);
 	bool AreFindResultsCurrent();
+	bool HasNavigableFindResults();
 	std::uint64_t FindResultsRevision() const;
 	bool SelectFindResult(std::size_t index);
 	void RepositionSearchOverlay();
 	void SetSearchOverlayApplicationActive(bool active);
 	void CancelPendingSearchReplacement();
-	void ShowFindResults();
+	void ShowFindResults(HWND dialog=NULL);
 	bool DoSearchStd(bool fMore=true);
 	bool DoSearchRegexp(bool fMore=true);
 	void DoReplace(MSHTML::IHTMLTxtRangePtr& positionReplacement);
 	// Returns the committed replacement count; -2 means that preview was
 	// cancelled and -1 means that the native query/mapping failed.
-	int ReplaceAllSearchCore(CString* errorText=NULL);
+	int ReplaceAllSearchCore(CString* errorText=NULL, HWND dialog=NULL);
 	CString RunScriptingSearch(const AU::Search::SearchQuery& query, const CString& replacement,
 		bool select, bool replace, bool dryRun, size_t limit, bool includeMatches);
 	struct ReplacementAssessment {
@@ -1035,6 +1044,11 @@ public:
   FbeStructure::StructuralOperationResult InsertCiteResult(bool fCheck, FbeStructure::CitePoemFailurePoint failurePoint = FbeStructure::CitePoemFailurePoint::None);
   bool				InsertTable(bool fCheck, bool bTitle=true, int nrows=1, int ncolumns=2);
 	bool				MoveTableCell(bool reverse);
+	bool MoveTableCaretWithArrow(long key);
+	MSHTML::IHTMLElementPtr TableCaretCell(MSHTML::IHTMLTxtRangePtr* range = nullptr);
+	bool PlaceTableCaret(const MSHTML::IHTMLElementPtr& cell, bool atEnd = false);
+	void ClearTableSelection();
+	bool MakeSelectedTableCells(const wchar_t* targetName);
   long				InsertCode();
   bool				GoToFootnote(bool fCheck);
   bool				GoToReference(bool fCheck);

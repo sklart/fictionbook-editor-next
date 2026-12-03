@@ -102,6 +102,37 @@ public:
   virtual HWND X_GetDlgItem(int id) = 0;
   BOOL	SetDlgItemText(int id,const TCHAR *str) { return ::SetWindowText(GetDlgItem(id),str); }
 
+  void SyncSearchField(int id, const CString& value)
+  {
+    for (auto* dialog : OpenPresetPanels()) {
+      if (dialog == this || dialog->m_view != m_view) continue;
+      const HWND field = dialog->GetDlgItem(id);
+      if (field && U::GetWindowText(field) != value) {
+        ::SetWindowText(field, value);
+        dialog->CheckInput();
+      }
+    }
+  }
+
+  void RememberSearchField(int id, CString& value)
+  {
+    const CString input = U::GetWindowText(GetDlgItem(id));
+    if (input == value) return;
+    value = input;
+    SyncSearchField(id, input);
+  }
+
+  void SetFindStatus(const CString& status)
+  {
+    const HWND field = GetDlgItem(IDC_FIND_STATUS);
+    if (!field) return;
+    ::SetWindowText(field, status);
+    const CString tooltip = status.IsEmpty()
+      ? FbeLoadRuntimeStringByKey(L"fbe.tooltip.find.status", L"Search status and complete regular-expression diagnostic.")
+      : status;
+    m_tooltips.UpdateText(field, tooltip);
+  }
+
   void SetRuntimeText(int id, LPCWSTR key, LPCWSTR fallback)
   {
     const CString text = FbeLoadRuntimeStringByKey(key, fallback);
@@ -636,7 +667,7 @@ public:
         UpdateUnicodeControl();
         UpdatePresetActions();
         m_view->SyncSearchOptionsToOpenDialogs(this);
-        if (GetDlgItem(IDC_FIND_STATUS)) ::SetTimer(DialogWindow(), 0x4F01, 150, NULL);
+        if (GetDlgItem(IDC_FIND_STATUS) && !GetDlgItem(IDC_REPLACE)) ::SetTimer(DialogWindow(), 0x4F01, 150, NULL);
         ::SetFocus(GetDlgItem(IDC_TEXT));
     }
 
@@ -941,12 +972,15 @@ public:
 	{
 		m_text.SetSelNone();
 		const CString previousPattern(m_view->m_fo.pattern);
+		const CString previousReplacement(m_view->m_fo.replacement);
 		const int previousFlags = m_view->m_fo.flags & ~CFBEView::FRF_REVERSE;
 		const bool previousRegexp = m_view->m_fo.fRegexp;
 		const bool previousUnicode = m_view->m_fo.unicodeProperties;
 		const auto previousScope = m_view->m_fo.scope;
 
 		DoDataExchange(TRUE);
+		if (previousPattern != m_view->m_fo.pattern) SyncSearchField(IDC_TEXT, m_view->m_fo.pattern);
+		if (previousReplacement != m_view->m_fo.replacement) SyncSearchField(IDC_REPLACE, m_view->m_fo.replacement);
 
 		int flags = previousFlags & CFBEView::FRF_DISTINGUISH_SPACES;
 		if (SearchContext() == FbeSearchPresets::SearchUiContext::Design && GetDlgItem(IDC_FIND_DISTINGUISH_SPACES))
@@ -1191,7 +1225,7 @@ public:
                     : L"Unicode UCP applies to PCRE2 in Design mode and is unavailable for the current Source regex engine.";
                 m_tooltips.Add(GetDlgItem(IDC_FIND_UNICODE_PROPERTIES), ucpKey, ucpFallback);
                 m_tooltips.AddDisabledControlArea(GetDlgItem(IDC_FIND_UNICODE_PROPERTIES), ucpKey, ucpFallback);
-				if (!isReplaceDialog) m_tooltips.Add(GetDlgItem(IDC_FIND_STATUS), L"fbe.tooltip.find.status", L"Search status and complete regular-expression diagnostic.");
+				m_tooltips.Add(GetDlgItem(IDC_FIND_STATUS), L"fbe.tooltip.find.status", L"Search status and complete regular-expression diagnostic.");
 				m_tooltips.Add(GetDlgItem(IDC_UP), L"fbe.tooltip.find.up", L"Search toward the beginning of the document.");
 				m_tooltips.Add(GetDlgItem(IDC_DOWN), L"fbe.tooltip.find.down", L"Search toward the end of the document.");
 				m_tooltips.Add(GetDlgItem(IDC_FIND_FROM_START), L"fbe.tooltip.find.from_start", L"Go to the first match in the selected scope.");
@@ -1203,6 +1237,7 @@ public:
 
 	LRESULT OnTextChanged(WORD, WORD /* unused: wID */, HWND, BOOL&)
 	{
+		RememberSearchField(IDC_TEXT, m_view->m_fo.pattern);
 		m_view->CancelPendingSearchReplacement();
 		m_view->ClearSearchHighlights();
 		m_view->m_design_search.ResetZeroLengthHit();
@@ -1210,7 +1245,7 @@ public:
 		UpdatePresetActions();
 		// Find All is debounced so editing a query never synchronously invokes
 		// PCRE2 on every keystroke. Replace keeps its existing explicit flow.
-		if (GetDlgItem(IDC_FIND_STATUS))
+		if (GetDlgItem(IDC_FIND_STATUS) && !GetDlgItem(IDC_REPLACE))
 			::SetTimer(::GetParent(GetDlgItem(IDC_TEXT)), 0x4F01, 150, NULL);
 		return 0;
 	}
@@ -1419,7 +1454,7 @@ public:
 		GetData();
 		VBErr = false;
 		CString error;
-		if (m_view->DoFindAll(true, &error))
+		if (m_view->DoFindAll(true, &error, m_hWnd))
 		{
 			SaveString();
 			SaveHistory();
@@ -1486,14 +1521,6 @@ public:
 	}
 
 	virtual void DoFind() = 0;
-	void SetFindStatus(const CString& status)
-	{
-		FRBase::SetDlgItemText(IDC_FIND_STATUS, status);
-		const CString tooltip = status.IsEmpty()
-			? FbeLoadRuntimeStringByKey(L"fbe.tooltip.find.status", L"Search status and complete regular-expression diagnostic.")
-			: status;
-		m_tooltips.UpdateText(FRBase::GetDlgItem(IDC_FIND_STATUS), tooltip);
-	}
 	virtual HWND X_GetDlgItem(int id)
 	{
 		return CModelessDialogImpl<CFindDlgBase>::GetDlgItem(id);
@@ -1600,6 +1627,7 @@ public:
   }
 
   LRESULT OnTextChanged(WORD, WORD /* unused: wID */, HWND, BOOL& bHandled) {
+	RememberSearchField(IDC_TEXT, m_view->m_fo.pattern);
 	m_view->ClearSearchHighlights();
 	m_view->m_design_search.ResetZeroLengthHit();
     SendMessage(DM_SETDEFID,IDOK);
@@ -1610,6 +1638,7 @@ public:
   }
   virtual void InvalidateSearchSelectionState() { m_selvalid = false; }
   LRESULT OnReplChanged(WORD, WORD /* unused: wID */, HWND, BOOL& bHandled) {
+    RememberSearchField(IDC_REPLACE, m_view->m_fo.replacement);
     SendMessage(DM_SETDEFID,IDC_REPLACE_ONE);
     bHandled=FALSE;
     return 0;

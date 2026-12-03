@@ -76,6 +76,7 @@ void Load(std::vector<CHotkeysGroup>& groups, int& keycodes)
 	serializer.Deserialize(&factory, owned.objects);
 	const auto& objects = owned.objects;
 	bool migratedLegacyScriptHotkey = false;
+	bool loadedNewDocumentHotkey = false;
 	for(unsigned int i = 0; i < objects.size(); ++i)
 	{
 		const CHotkeysGroup& group = *static_cast<CHotkeysGroup*>(objects[i]);
@@ -100,7 +101,34 @@ void Load(std::vector<CHotkeysGroup>& groups, int& keycodes)
 				}
 				foundHotkey = ambiguousLongestSuffix ? NULL : matchedHotkey; migratedLegacyScriptHotkey |= foundHotkey != NULL;
 			}
-			if(foundHotkey != NULL) { foundHotkey->m_accel.fVirt = group.m_hotkeys[j].m_accel.fVirt; foundHotkey->m_accel.key = group.m_hotkeys[j].m_accel.key; }
+			if(foundHotkey != NULL) {
+				foundHotkey->m_accel.fVirt = group.m_hotkeys[j].m_accel.fVirt;
+				foundHotkey->m_accel.key = group.m_hotkeys[j].m_accel.key;
+				loadedNewDocumentHotkey |= group.m_reg_name == L"File" && foundHotkey->m_reg_name == L"New";
+			}
+		}
+	}
+	if (!loadedNewDocumentHotkey) {
+		auto* file = FindGroup(groups, L"File");
+		auto* document = file ? FindHotkey(*file, L"New") : nullptr;
+		if (document) {
+			const auto sameKey = [](const ACCEL& left, const ACCEL& right) {
+				constexpr BYTE modifiers = FVIRTKEY | FCONTROL | FSHIFT | FALT;
+				return left.key == right.key && (left.fVirt & modifiers) == (right.fVirt & modifiers);
+			};
+			const auto occupied = [&](const ACCEL& shortcut) {
+				for (const auto& group : groups)
+					for (const auto& hotkey : group.m_hotkeys)
+						if (&hotkey != document && sameKey(hotkey.m_accel, shortcut)) return true;
+				return false;
+			};
+			auto* edit = FindGroup(groups, L"Edit");
+			auto* epigraph = edit ? FindHotkey(*edit, L"AddEpigraph") : nullptr;
+			// Move the legacy default if its replacement is available. Preserve
+			// any other existing assignment of Ctrl+N in an upgraded profile.
+			if (epigraph && sameKey(epigraph->m_accel, document->m_accel) && !occupied(epigraph->m_def_accel))
+				epigraph->m_accel = epigraph->m_def_accel;
+			if (occupied(document->m_accel)) document->m_accel.key = 0;
 		}
 	}
 	if(migratedLegacyScriptHotkey) Save(groups);

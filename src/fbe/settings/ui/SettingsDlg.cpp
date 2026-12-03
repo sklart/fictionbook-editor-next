@@ -5,7 +5,6 @@
 #include "..\\..\\Settings.h"
 #include "SettingsDlg.h"
 #include "AppearancePreviewLayout.h"
-#include "EditorFontFamilies.h"
 #include "../SettingsEditSession.h"
 #include "../SettingsStore.h"
 #include "../SettingsPaths.h"
@@ -88,7 +87,6 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	for(int i = 0; i < _countof(navigationItems); ++i)
 		m_navigation.AddString(FbeLoadRuntimeStringByKey(navigationItems[i].key, navigationItems[i].fallback));
 
-	EditorFontFamilies::ScopedCache fontCache;
 	m_generalPage = new CSettingsGeneralPage;
 	m_generalPage->Create(m_hWnd);
 	m_generalPage->MakeAppearanceOnly();
@@ -301,6 +299,41 @@ LRESULT CSettingsDlg::OnTimer(UINT, WPARAM timerId, LPARAM, BOOL&)
 		return OnClickedCancel(0, IDCANCEL, NULL, handled);
 	}
 	if(RuntimeTests::IsScenario(L"settings-dialog-runtime")) {
+		if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_APPEARANCE_DPI_ONLY", nullptr, 0)) {
+			SelectPage(SettingsPageId::Appearance);
+			unsigned mask = 0;
+			unsigned bit = 1;
+			for(const UINT dpi : {96U, 120U, 144U, 192U}) {
+				CRect suggested;
+				GetWindowRect(suggested);
+				::SendMessageW(m_hWnd, WM_DPICHANGED, MAKELONG(dpi, dpi), reinterpret_cast<LPARAM>(&suggested));
+				const auto bounds = [this](int id) {
+					CRect rect;
+					::GetWindowRect(m_generalPage->GetDlgItem(id), &rect);
+					return rect;
+				};
+				const CRect group = bounds(IDC_APPEARANCE_TOOLBARS_GROUP);
+				const CRect label = bounds(IDC_INTERFACE_ICON_SCALE_LABEL);
+				const CRect preview = bounds(IDC_APPEARANCE_ICON_PREVIEW);
+				const HWND field = m_generalPage->GetDlgItem(IDC_INTERFACE_ICON_SCALE);
+				CRect box = bounds(IDC_INTERFACE_ICON_SCALE);
+				COMBOBOXINFO info = {sizeof(info)};
+				const bool hasInfo = ::GetComboBoxInfo(field, &info) != FALSE;
+				if(hasInfo) box.bottom = box.top + max(info.rcItem.bottom, info.rcButton.bottom);
+				const auto contained = [&group](const CRect& rect) {
+					return rect.Width() > 0 && rect.Height() > 0 && rect.left >= group.left &&
+						rect.right <= group.right && rect.top >= group.top && rect.bottom <= group.bottom;
+				};
+				if(m_layoutDpi == dpi && hasInfo && CComboBox(field).GetCount() == 6 &&
+					contained(label) && contained(box) && contained(preview) &&
+					label.right <= box.left && max(label.bottom, box.bottom) <= preview.top)
+					mask |= bit;
+				bit <<= 1;
+			}
+			::SetPropW(GetParent(), L"FBE_SETTINGS_APPEARANCE_DPI_MASK", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mask)));
+			EndDialog(IDCANCEL);
+			return 0;
+		}
 		wchar_t paintOnly[2] = {};
 		if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SETTINGS_PAINT_ONLY", paintOnly, _countof(paintOnly)) == 1 && paintOnly[0] == L'1') {
 			ProbeLayout(); EndDialog(IDCANCEL); return 0;
@@ -618,10 +651,12 @@ void CSettingsDlg::SelectPage(SettingsPageId page)
 		m_pages[PageIndex(m_currentPage)]->ShowWindow(SW_HIDE);
 	}
 	m_currentPage = page;
-	if(page == SettingsPageId::Source && m_editorPage && m_sourcePage)
+	if(page == SettingsPageId::Source && m_editorPage && m_sourcePage) {
 		m_sourcePage->SetPreviewFontSize(m_editorPage->CurrentPreviewFontSize());
+		m_sourcePage->EnsurePreview();
+	}
 	CRect rect = GetPageRect();
-	m_pages[index]->MoveWindow(rect);
+	m_pages[index]->MoveWindow(rect, FALSE);
 	LayoutPage(index);
 	m_pages[index]->ShowWindow(SW_SHOW);
 }
@@ -796,7 +831,7 @@ bool CSettingsDlg::LayoutPagePass(int index)
 				control.id == IDC_GENRE_CATALOG || control.id == IDC_DEFAULT_ENC || control.id == IDC_UPDATE_CHANNEL)) ||
 			(index == PageIndex(SettingsPageId::Appearance) && (control.id == IDC_INTERFACE_THEME ||
 				control.id == IDC_INTERFACE_PALETTE || control.id == IDC_MAIN_TOOLBAR_ICON_SIZE ||
-				control.id == IDC_SCRIPT_ICON_SIZE || control.id == IDC_DESCRIPTION_LAYOUT)) ||
+				control.id == IDC_SCRIPT_ICON_SIZE || control.id == IDC_INTERFACE_ICON_SCALE || control.id == IDC_DESCRIPTION_LAYOUT)) ||
 			(index == PageIndex(SettingsPageId::Editor) && (control.id == IDC_EDITOR_BACKGROUND_IMAGE ||
 				control.id == IDC_EDITOR_BACKGROUND_LAYOUT || control.id == IDC_EDITOR_BACKGROUND_PREVIEW ||
 				control.id == IDC_EDITOR_PREVIEW_GROUP || control.id == IDC_EDITOR_CARET_MODE ||
@@ -2170,7 +2205,8 @@ bool CSettingsDlg::ProbeLayout()
 			{ IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_THEME, colourGroup },
 			{ IDC_INTERFACE_PALETTE_LABEL, IDC_INTERFACE_PALETTE, colourGroup },
 			{ IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, toolbarGroup },
-			{ IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, toolbarGroup }
+			{ IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, toolbarGroup },
+			{ IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, toolbarGroup }
 		};
 		int previousBottom = 0, paletteRowBottom = 0, scriptRowBottom = 0;
 		for(const auto& row : rows) {
@@ -2186,7 +2222,7 @@ bool CSettingsDlg::ProbeLayout()
 				label.top >= previousBottom && box.top >= previousBottom && passed;
 			previousBottom = max(label.bottom, box.bottom);
 			if(row.field == IDC_INTERFACE_PALETTE) paletteRowBottom = previousBottom;
-			if(row.field == IDC_SCRIPT_ICON_SIZE) scriptRowBottom = previousBottom;
+			if(row.field == IDC_INTERFACE_ICON_SCALE) scriptRowBottom = previousBottom;
 		}
 		const CRect manage = controlRect(m_generalPage->GetDlgItem(IDC_PALETTE_MANAGE));
 		auto insideGroup = [](const CRect& child, const CRect& group) {

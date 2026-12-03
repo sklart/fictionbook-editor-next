@@ -1923,6 +1923,7 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 		if(_Settings.GetInterfacePalette() == PaletteId(index)) m_acceptedPaletteIndex = index;
 	m_scriptIconSize = GetDlgItem(IDC_SCRIPT_ICON_SIZE);
 	m_mainToolbarIconSize = GetDlgItem(IDC_MAIN_TOOLBAR_ICON_SIZE);
+	m_interfaceIconScale = GetDlgItem(IDC_INTERFACE_ICON_SCALE);
 	m_genreCatalog = GetDlgItem(IDC_GENRE_CATALOG);
 	m_descriptionLayout = GetDlgItem(IDC_DESCRIPTION_LAYOUT);
 	SetText(m_hWnd, IDC_DESCRIPTION_LAYOUT_LABEL, L"fbe.description.layout", L"Description layout:");
@@ -1963,9 +1964,11 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	for(HWND control : {m_descriptionLayout.m_hWnd, GetDlgItem(IDC_DESCRIPTION_LAYOUT_LABEL).m_hWnd})
 		m_tooltips.Add(control, L"fbe.settings.tooltip.general.description_layout", L"Choose the Description layout. Modern uses compact, collapsible sections; Classic keeps the familiar FictionBook Editor field order. This does not change FB2 data.");
 	for(HWND control : {m_scriptIconSize.m_hWnd, GetDlgItem(IDC_SCRIPT_ICON_SIZE_LABEL).m_hWnd})
-		m_tooltips.Add(control, L"fbe.settings.tooltip.general.script_icon_size", L"Sets the icon size in the script tree and script toolbars. Available sizes: 16, 20, 24 and 32 pixels (scaled for DPI).");
+		m_tooltips.Add(control, L"fbe.settings.tooltip.general.script_icon_size", L"Sets the base icon size in the script tree and script toolbars. Available sizes: 16, 20, 24 and 32 pixels.");
 	for(HWND control : {m_mainToolbarIconSize.m_hWnd, GetDlgItem(IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL).m_hWnd})
-		m_tooltips.Add(control, L"fbe.settings.tooltip.general.main_toolbar_icon_size", L"Sets the main toolbar icon size independently of script icons. Windows DPI scaling is applied.");
+		m_tooltips.Add(control, L"fbe.settings.tooltip.general.main_toolbar_icon_size", L"Sets the base size of the main toolbar icons independently of script icons.");
+	for(HWND control : {m_interfaceIconScale.m_hWnd, GetDlgItem(IDC_INTERFACE_ICON_SCALE_LABEL).m_hWnd})
+		m_tooltips.Add(control, L"fbe.settings.tooltip.general.interface_icon_scale", L"Follow the Windows scale or set a fixed scale for interface icons.");
 	m_tooltips.Add(m_genreCatalog, L"fbe.settings.tooltip.general.genre_catalog", L"Selects genres available when editing book metadata.");
 	m_tooltips.Add(m_restorePosition, L"fbe.settings.tooltip.general.restore_position", L"Restores the saved reading or editing position when reopening a document.");
 	m_tooltips.Add(m_defaultEncoding, L"fbe.settings.tooltip.general.default_encoding", L"Encoding used when saving if the original encoding is not kept.");
@@ -1990,6 +1993,7 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetText(m_hWnd, IDC_PALETTE_RESET_COLOR, L"fbe.settings.palette.reset_color", L"Use base colour");
 	SetText(m_hWnd, IDC_SCRIPT_ICON_SIZE_LABEL, L"fbe.settings.script_icon_size", L"Script icon size:");
 	SetText(m_hWnd, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, L"fbe.settings.main_toolbar_icon_size", L"Main toolbar icon size:");
+	SetText(m_hWnd, IDC_INTERFACE_ICON_SCALE_LABEL, L"fbe.settings.interface_icon_scale", L"Interface icon scale:");
 	SetText(m_hWnd, IDC_OPTIONS_GENRE_CATALOG_LABEL, L"fbe.dialog.idd_options.genre_catalog", L"Genre catalog:");
 	SetText(m_hWnd, IDC_SETTINGS_OTHER_OPEN_GROUP, L"fbe.dialog.idd_setting_other.open_file", L"Open file");
 	SetText(m_hWnd, IDC_RESTORE_POS, L"fbe.dialog.idd_setting_other.restore_position", L"Restore position");
@@ -2068,6 +2072,14 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 		if(size == _Settings.GetScriptIconSize()) m_scriptIconSize.SetCurSel(index);
 		const int mainIndex = m_mainToolbarIconSize.AddString(iconText); m_mainToolbarIconSize.SetItemData(mainIndex, size);
 		if(size == _Settings.GetMainToolbarIconSize()) m_mainToolbarIconSize.SetCurSel(mainIndex);
+	}
+	for (int percent : {0, 100, 125, 150, 175, 200}) {
+		CString label;
+		if (percent) label.Format(L"%d%%", percent);
+		else label = FbeLoadRuntimeStringByKey(L"fbe.settings.interface_icon_scale.windows", L"As in Windows");
+		const int index = m_interfaceIconScale.AddString(label);
+		m_interfaceIconScale.SetItemData(index, percent);
+		if (percent == _Settings.GetInterfaceIconScale()) m_interfaceIconScale.SetCurSel(index);
 	}
 	m_genreCatalog.AddString(FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_options.genre_catalog.standard", L"Standard"));
 	m_genreCatalog.AddString(FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_options.genre_catalog.librusec", L"Librusec"));
@@ -2171,11 +2183,11 @@ void CSettingsGeneralPage::FitLocalizedLayout()
 	};
 	shift(IDC_OPTIONS_INTERFACE_GROUP, { IDC_OPTIONS_LANGUAGE_LABEL, IDC_LANG,
 		IDC_OPTIONS_GENRE_CATALOG_LABEL, IDC_GENRE_CATALOG, IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_THEME,
-		IDC_INTERFACE_PALETTE_LABEL, IDC_INTERFACE_PALETTE, IDC_INTERFACE_PALETTE_COPY, IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE, IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_ROLE, IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, IDC_PALETTE_CONTRAST, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT });
+		IDC_INTERFACE_PALETTE_LABEL, IDC_INTERFACE_PALETTE, IDC_INTERFACE_PALETTE_COPY, IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE, IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_ROLE, IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, IDC_PALETTE_CONTRAST, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT });
 	const CRect interfaceGroup = bounds(IDC_OPTIONS_INTERFACE_GROUP);
 	int comboLeft = bounds(IDC_LANG).left;
 	for(int id : { IDC_OPTIONS_LANGUAGE_LABEL, IDC_OPTIONS_GENRE_CATALOG_LABEL,
-		IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_PALETTE_LABEL, IDC_PALETTE_ROLE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_SETTINGS_OTHER_ENCODING, IDC_UPDATE_CHANNEL_LABEL })
+		IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_PALETTE_LABEL, IDC_PALETTE_ROLE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_SETTINGS_OTHER_ENCODING, IDC_UPDATE_CHANNEL_LABEL })
 		comboLeft = max(comboLeft, bounds(id).left + measure(id, 10000, false).cx + gap);
 	comboLeft = min(comboLeft, interfaceGroup.right - margin - UiMetrics::ScaleForDpi(130, dpi));
 	const int interfaceComboRight = interfaceGroup.right - margin;
@@ -2186,6 +2198,7 @@ void CSettingsGeneralPage::FitLocalizedLayout()
 	fitLabelCombo(IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_ROLE, comboLeft, interfaceComboRight);
 	fitLabelCombo(IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, comboLeft, interfaceComboRight);
 	fitLabelCombo(IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, comboLeft, interfaceComboRight);
+	fitLabelCombo(IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, comboLeft, interfaceComboRight);
 	fitLabelCombo(IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT, comboLeft, interfaceComboRight);
 	separateRows(IDC_OPTIONS_LANGUAGE_LABEL, IDC_LANG, IDC_OPTIONS_GENRE_CATALOG_LABEL, IDC_GENRE_CATALOG);
 	separateRows(IDC_OPTIONS_GENRE_CATALOG_LABEL, IDC_GENRE_CATALOG, IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_THEME);
@@ -2223,7 +2236,8 @@ void CSettingsGeneralPage::FitLocalizedLayout()
 	place(IDC_PALETTE_CONTRAST, contrast);
 	separateRows(IDC_PALETTE_CONTRAST, IDC_PALETTE_CONTRAST, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE);
 	separateRows(IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE, IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE);
-	separateRows(IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT);
+	separateRows(IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE);
+	separateRows(IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT);
 	grow(IDC_OPTIONS_INTERFACE_GROUP, { IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT });
 	if(!m_darkThemeSupported) {
 		CRect note = bounds(IDC_INTERFACE_THEME_NOTE);
@@ -2288,7 +2302,7 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
     ::MapWindowPoints(NULL, m_hWnd, reinterpret_cast<POINT*>(&group), 2);
     const int left = group.left + margin;
     const int labelIds[] = {IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_PALETTE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL,
-        IDC_SCRIPT_ICON_SIZE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DOCUMENT_TREE_EXPANSION_LABEL};
+        IDC_SCRIPT_ICON_SIZE_LABEL, IDC_INTERFACE_ICON_SCALE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DOCUMENT_TREE_EXPANSION_LABEL};
     int labelWidth = 0, buttonWidth = 0, comboWidth = UiMetrics::ScaleForDpi(130, dpi);
     HDC dc = ::GetDC(m_hWnd);
     HFONT font = reinterpret_cast<HFONT>(::SendMessage(m_hWnd, WM_GETFONT, 0, 0));
@@ -2353,6 +2367,7 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
     const int toolbarTop = colourBottom + gap; y = toolbarTop + titleHeight;
     row(IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE);
     row(IDC_SCRIPT_ICON_SIZE_LABEL, IDC_SCRIPT_ICON_SIZE);
+    row(IDC_INTERFACE_ICON_SCALE_LABEL, IDC_INTERFACE_ICON_SCALE);
     const int iconPreviewHeight = DesiredIconPreviewHeight(dpi);
     place(IDC_APPEARANCE_ICON_PREVIEW, left, y, right - left, iconPreviewHeight);
     y += iconPreviewHeight + margin;
@@ -2381,12 +2396,19 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
         requiredHeight + window.bottom - window.top - client.bottom, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+UINT CSettingsGeneralPage::PreviewIconDpi(UINT systemDpi) const
+{
+    const int selected = m_interfaceIconScale.GetCurSel();
+    const int percent = selected == CB_ERR ? 0 : static_cast<int>(m_interfaceIconScale.GetItemData(selected));
+    return CSettings::InterfaceIconDpi(systemDpi, percent);
+}
+
 int CSettingsGeneralPage::DesiredIconPreviewHeight(UINT dpi) const
 {
     const int mainSelection = m_mainToolbarIconSize.GetCurSel(), scriptSelection = m_scriptIconSize.GetCurSel();
     const int mainSize = mainSelection == CB_ERR ? 16 : static_cast<int>(m_mainToolbarIconSize.GetItemData(mainSelection));
     const int scriptSize = scriptSelection == CB_ERR ? 16 : static_cast<int>(m_scriptIconSize.GetItemData(scriptSelection));
-    return AppearancePreviewLayout::Calculate(dpi, mainSize, scriptSize).totalHeight;
+    return AppearancePreviewLayout::Calculate(dpi, mainSize, scriptSize, PreviewIconDpi(dpi)).totalHeight;
 }
 
 LRESULT CSettingsGeneralPage::OnIconPreviewChanged(WORD, WORD, HWND, BOOL&)
@@ -2528,7 +2550,7 @@ LRESULT CSettingsGeneralPage::OnDrawThemeItem(UINT, WPARAM, LPARAM parameter, BO
 			const int scriptSelection = m_scriptIconSize.GetCurSel();
 			const int mainSize = mainSelection == CB_ERR ? 16 : static_cast<int>(m_mainToolbarIconSize.GetItemData(mainSelection));
 			const int scriptSize = scriptSelection == CB_ERR ? 16 : static_cast<int>(m_scriptIconSize.GetItemData(scriptSelection));
-			const auto metrics = AppearancePreviewLayout::Calculate(dpi, mainSize, scriptSize);
+			const auto metrics = AppearancePreviewLayout::Calculate(dpi, mainSize, scriptSize, PreviewIconDpi(dpi));
 			const int scriptPixels = metrics.scriptPixels;
 			const int menuHeight = metrics.menuHeight;
 			const int mainPixels = metrics.mainPixels;
@@ -3202,6 +3224,8 @@ void CSettingsGeneralPage::Commit()
 	if(iconSize != CB_ERR) _Settings.SetScriptIconSize(static_cast<int>(m_scriptIconSize.GetItemData(iconSize)));
 	const int mainIconSize = m_mainToolbarIconSize.GetCurSel();
 	if(mainIconSize != CB_ERR) _Settings.SetMainToolbarIconSize(static_cast<int>(m_mainToolbarIconSize.GetItemData(mainIconSize)));
+	const int iconScale = m_interfaceIconScale.GetCurSel();
+	if(iconScale != CB_ERR) _Settings.SetInterfaceIconScale(static_cast<int>(m_interfaceIconScale.GetItemData(iconScale)));
 	const int interfaceTheme = m_interfaceTheme.GetCurSel();
 	if(interfaceTheme >= INTERFACE_THEME_AUTOMATIC && interfaceTheme <= INTERFACE_THEME_DARK &&
 		(!m_preserveUnavailableDark || interfaceTheme != INTERFACE_THEME_LIGHT))

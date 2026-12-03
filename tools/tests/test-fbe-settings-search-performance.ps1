@@ -44,7 +44,7 @@ try {
             $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds $TimeoutSeconds
             if ($exitCode -ne 0) { throw "Runtime measurement failed, exit $exitCode; report $report" }
             $rows = @(Import-Csv -LiteralPath $report -Delimiter "`t")
-            if ($rows.Count -ne 60 -or @($rows | Where-Object valid -ne '1').Count) { throw "Incomplete measurements: $report" }
+            if ($rows.Count -ne 66 -or @($rows | Where-Object valid -ne '1').Count) { throw "Incomplete measurements: $report" }
             $stageCount = @(Import-Csv -LiteralPath $env:FBE_SETTINGS_PERF_STAGE_FILE -Delimiter "`t").Count
             if ($stageCount -ne 72 -and -not ($AllowMissingStageMeasurements -and $stageCount -eq 0)) { throw 'Incomplete settings stage measurements.' }
             foreach ($group in $rows | Group-Object operation,page) {

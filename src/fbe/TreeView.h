@@ -43,7 +43,10 @@ class CTreeView : public CWindowImpl<CTreeView, CTreeViewCtrlEx, CLPTVWinTraits>
 {
 protected:
   WTL::CImageList		m_ImageList;
+	WTL::CImageList		m_scaledDocumentImages;
 	WTL::CImageList		m_scriptImageList;
+	void UpdateDocumentImageScale(UINT dpi);
+	void ApplyScriptGeometry(UINT dpi);
   HTREEITEM				m_last_lookup_item;
   HWND					m_main_window;
   bool					m_drag;
@@ -252,7 +255,7 @@ public:
 	// Scripts use legacy plus/minus expanders and roomier rows without changing
 	// the established document-structure tree appearance.
 	void ApplyModeAppearance();
-	void UpdateScriptDpiMetrics(UINT dpi = 0);
+	void UpdateDpiMetrics(UINT dpi = 0);
 	bool IsScriptMode() const { return m_script_mode; }
 	// Runtime regression probes: expose the rendered navigation state without
 	// giving callers ownership of the native tree or its image list.
@@ -260,7 +263,7 @@ public:
 	bool HasScriptTreeParent(const CString& relativePath, const CString& parentRelativePath) const;
 	size_t ScriptTreeNodeCount() const { return m_script_nodes.size(); }
 	int ScriptImageCount() const { return m_scriptImageList.GetImageCount(); }
-	HIMAGELIST StructuralImageList() const { return m_ImageList; }
+	HIMAGELIST StructuralImageList() const { return m_scaledDocumentImages ? m_scaledDocumentImages.m_hImageList : m_ImageList.m_hImageList; }
 	HIMAGELIST ScriptImageList() const { return m_scriptImageList; }
 	int ScriptTreeImage(HTREEITEM item) const;
 	int FavoriteImageIndex() const { return m_favorite_image; }

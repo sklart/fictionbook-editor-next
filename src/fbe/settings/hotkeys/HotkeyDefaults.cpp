@@ -2,6 +2,7 @@
 #include "HotkeyDefaults.h"
 #include "..\..\resource.h"
 #include "..\..\res1.h"
+#include "..\..\RuntimeLocalization.h"
 #include "..\..\utils\utils.h"
 
 #include <algorithm>
@@ -11,6 +12,9 @@ void BuildDefaults(std::vector<CHotkeysGroup>& groups, DWORD interfaceLanguageId
 {
 	// File group hotkeys
 	CHotkeysGroup file_hotkeys_group(L"File", IDS_HOTKEY_GROUP_FILE);
+	CString newLabel = FbeLoadRuntimeStringByKey(L"fbe.menu.idr_mainframe.file.new", L"New");
+	newLabel.Remove(L'&');
+	file_hotkeys_group.m_hotkeys.emplace_back(L"New", newLabel, FCONTROL, ID_FILE_NEW, U::StringToKeycode(L"N"));
 
 	// Open
 	CHotkey FileOpen(L"Open", IDS_HOTKEY_FILE_OPEN, FCONTROL, ID_FILE_OPEN, U::StringToKeycode(L"O"));
@@ -51,7 +55,7 @@ void BuildDefaults(std::vector<CHotkeysGroup>& groups, DWORD interfaceLanguageId
 	// Add epigraph
 	CHotkey EditAddEpigraph(L"AddEpigraph",
 							IDS_HOTKEY_EDIT_ADD_EPIGRAPH,
-							FCONTROL,
+								FCONTROL | FSHIFT,
 							ID_EDIT_ADD_EPIGRAPH,
 							U::StringToKeycode(L"N"));
 	edit_hotkeys_group.m_hotkeys.push_back(EditAddEpigraph);
