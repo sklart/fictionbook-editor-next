@@ -52,7 +52,7 @@ Must $menuBuilder 'MenuBuilder::Build' 'Active descriptors build the Scripts men
 MustNot $frame '\bScrInfo\b|LoadScriptPicture|SortScripts' 'CMainFrame legacy script model'
 Must $frame 'class ScriptDiscoveryRuntime' 'Discovery runtime has scoped ownership'
 Must $frame '~ScriptDiscoveryRuntime\(\) \{ if \(m_started\) StopScript\(\); \}' 'Started scripting runtime is always stopped'
-Must $frame 'if\(!_Settings\.CheckScriptsOnStartup\(\)\) return true;' 'Disabled startup validation keeps discovered scripts in the catalogue'
+Must $frame 'if\s*\(\s*!_Settings\.CheckScriptsOnStartup\(\)\s*\|\|\s*FbeScripts::IsDocumentController\(path\)\s*\)\s*return true;' 'Discovery keeps scripts when startup validation is disabled or the script is a Document Controller'
 Must $frame 'FbeScriptDiagnostics::ScopedDialogSuppression suppressDialogs;' 'Startup validation is noninteractive'
 Must $frame 'runtime\.Started\(\) && SUCCEEDED\(ScriptLoad\(path\)\) && ScriptFindFunc\(L"Run"\)' 'Enabled validation rejects scripts without a runnable Run function'
 
