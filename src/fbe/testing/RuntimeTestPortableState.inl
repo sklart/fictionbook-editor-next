@@ -999,7 +999,40 @@ void CMainFrame::RunPortableStateTestScenario()
             }
             XmlSourceThemes::ReloadThemes();
         }
-        passed = complexImportPassed && complexApplyPassed && passed;
+        bool complexEditPassed = complexImportPassed;
+        for(const int mode : {11, 12}) {
+            if(!complexEditPassed) break;
+            CSettingsGeneralPage page;
+            complexEditPassed = page.Create(m_hWnd) != NULL;
+            if(!complexEditPassed) break;
+            ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mode)));
+            BOOL handled = FALSE;
+            page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+            const bool edited = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+            ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+            const auto before = ComplexThemes::ListProfile();
+            const auto& draft = page.ComplexThemeCatalog();
+            complexEditPassed = edited && before.size() == 2 && before.front().name == L"Import test" &&
+                draft.size() == 2 && draft.front().name == (mode == 11 ? L"Import test" : L"Edited complex theme");
+            SettingsFileTransaction files;
+            CString editError;
+            const bool committed = page.PrepareCommit(files, editError) && files.Commit();
+            const auto after = ComplexThemes::ListProfile();
+            complexEditPassed = committed && after.size() == 2 && complexEditPassed;
+            if(complexEditPassed) {
+                const auto& theme = after.front();
+                complexEditPassed = theme.id == L"import-test" &&
+                    theme.name == (mode == 11 ? L"Import test" : L"Edited complex theme") &&
+                    (*theme.light->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&
+                    (mode == 11 || (theme.author == L"FBE test" &&
+                        theme.description == L"First line\nSecond line" &&
+                        (ThemeManager::IsHighContrast() || ((*theme.dark->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0x34, 0x34, 0x5a) &&
+                            theme.dark->body->background == CLR_DEFAULT &&
+                            theme.dark->xml->colors[XML_SRC_STYLE_XML_TAG_NAME] == RGB(0xc8, 0x98, 0x32)))));
+            }
+            page.DestroyWindow();
+        }
+        passed = complexImportPassed && complexApplyPassed && complexEditPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -1011,6 +1044,7 @@ void CMainFrame::RunPortableStateTestScenario()
         CStringA interaction; interaction.Format("interaction-audit=%Iu:%Iu\n", builtinAudit, customAudit); report += interaction;
         report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
         report += complexApplyPassed ? "complex-theme-apply=1\n" : "complex-theme-apply=0\n";
+        report += complexEditPassed ? "complex-theme-edit=1\n" : "complex-theme-edit=0\n";
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }

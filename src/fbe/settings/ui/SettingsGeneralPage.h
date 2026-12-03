@@ -26,7 +26,7 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	CComboBox m_paletteRole;
 	std::vector<ThemeManager::CustomPalette> m_customPalettes;
 	std::vector<ComplexThemes::Theme> m_complexThemes;
-	size_t m_loadedComplexCount = 0;
+	std::vector<ComplexThemes::Theme> m_loadedComplexThemes;
 	std::vector<ThemeManager::CustomPalette> m_pendingPalettes;
 	std::vector<std::wstring> m_newPaletteIds;
 	std::vector<std::wstring> m_deletedPaletteIds;

@@ -442,6 +442,30 @@ bool PrepareProfileImport(const Theme& theme, SettingsFileTransaction& files, st
     return PrepareExport(directory + L"\\" + ProfileFileName(theme.id), theme, false, files, error);
 }
 
+bool PrepareProfileUpdate(const Theme& theme, const Theme& original, SettingsFileTransaction& files, std::wstring& error)
+{
+    if(theme.id != original.id || !ValidId(theme.id)) {
+        error = L"Invalid complex theme ID.";
+        return false;
+    }
+    std::wstring updatedJson, originalJson;
+    if(!Serialize(theme, updatedJson, error) || !Serialize(original, originalJson, error)) return false;
+    if(updatedJson == originalJson) return true;
+
+    CString directory;
+    if(!ThemeManager::GetProfilePaletteDirectory(directory, false, error)) return false;
+    const CString path = directory + L"\\" + ProfileFileName(theme.id);
+    const DWORD attributes = ::GetFileAttributesW(path);
+    Theme current;
+    std::wstring currentJson;
+    if(attributes == INVALID_FILE_ATTRIBUTES || (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+        !Load(path, current, error) || !Serialize(current, currentJson, error) || currentJson != originalJson) {
+        error = L"The complex theme has changed on disk.";
+        return false;
+    }
+    return PrepareExport(path, theme, true, files, error);
+}
+
 std::vector<Theme> ListProfile()
 {
     std::vector<Theme> themes;

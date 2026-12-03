@@ -52,6 +52,7 @@ try {
         if($scenario -eq 'custom-palette-manage') {
             if($text -notmatch '(?m)^complex-theme-import=1\r?$') { throw "Complex theme preview and profile import failed: $text" }
             if($text -notmatch '(?m)^complex-theme-apply=1\r?$') { throw "Complex theme component application failed: $text" }
+            if($text -notmatch '(?m)^complex-theme-edit=1\r?$') { throw "Complex theme variant editing and rollback failed: $text" }
             if($text -notmatch '(?m)^copy-e2e=1\r?$') { throw "Palette creation and two-colour persistence failed: $text" }
             if($text -notmatch '(?m)\btoolbar-compare=15\r?$') { throw "Preview and command toolbar image comparison failed: $text" }
             if($text -notmatch '(?m)^dpi-failure=0\r?$') { throw "Palette manager DPI simulation failed: $text" }

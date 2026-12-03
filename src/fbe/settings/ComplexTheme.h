@@ -57,5 +57,6 @@ namespace ComplexThemes
     enum class ProfileIdStatus { Available, Reserved, Unavailable };
     ProfileIdStatus GetProfileIdStatus(const std::wstring& id);
     bool PrepareProfileImport(const Theme& theme, SettingsFileTransaction& files, std::wstring& error);
+    bool PrepareProfileUpdate(const Theme& theme, const Theme& original, SettingsFileTransaction& files, std::wstring& error);
     std::vector<Theme> ListProfile();
 }
