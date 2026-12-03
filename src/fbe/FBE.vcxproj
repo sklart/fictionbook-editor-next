@@ -367,6 +367,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClCompile Include="plugins\PluginManager.cpp" />
 	<ClCompile Include="settings\EditorBackgrounds.cpp" />
 	<ClCompile Include="plugins\PluginApiV2.cpp" />
+    <ClCompile Include="settings\ComplexTheme.cpp" />
     <ClCompile Include="XmlSourceThemes.cpp" />
 	<ClCompile Include="ThemeManager.cpp" />
 	<ClCompile Include="XmlTagMatcher.cpp">
@@ -636,6 +637,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="RuntimeLocalization.h" />
 	<ClInclude Include="ScriptsToolbarCustomizeDlg.h" />
 	<ClInclude Include="ScriptToolbarManagerDlg.h" />
+    <ClInclude Include="settings\ComplexTheme.h" />
     <ClInclude Include="XmlSourceThemes.h" />
 	<ClInclude Include="ThemeManager.h" />
 	<ClInclude Include="InterfacePopularPalettes.h" />

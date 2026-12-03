@@ -1,5 +1,6 @@
 
 #include "../settings/hotkeys/HotkeyExport.h"
+#include "../settings/ComplexTheme.h"
 #include "Script64ResultChecks.h"
 #include <ColorDlg.h>
 
@@ -12,6 +13,81 @@ static LRESULT CALLBACK ToolbarRedrawProbeProc(HWND window, UINT message, WPARAM
 		else { ++probe->unlocks; if(probe->depth > 0) --probe->depth; }
 	} else if(probe->depth > 0 && (message == WM_PAINT || message == WM_ERASEBKGND)) ++probe->partialPaint;
 	return ::DefSubclassProc(window, message, wParam, lParam);
+}
+
+static bool VerifyComplexThemeCodec()
+{
+    using namespace ComplexThemes;
+    const std::wstring input = LR"JSON({
+        "format":"fbe-complex-theme","version":1,"id":"paper-and-ink","name":"Бумага и чернила",
+        "author":"FBE Next","description":"Два варианта\nКириллица",
+        "variants":{
+            "light":{"interface":{"window":"#EEE9DD"},"body":{"text":"#183452","background":"automatic"},
+                "description":{"layout":"classic"},"xml":{"base":"fbe-light","colors":{"xml.tag.name":"#6249A2"}},
+                "fonts":{"bodyFamily":"","bodySize":13,"xmlFamily":"Consolas"}},
+            "dark":{"body":{"background":"#1E2229"}}
+        }
+    })JSON";
+    wchar_t examples[MAX_PATH] = {};
+    const DWORD exampleLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_COMPLEX_THEME_EXAMPLES", examples, _countof(examples));
+    if(exampleLength >= _countof(examples)) return false;
+    Theme theme, restored;
+    std::wstring error, json, again;
+    if(exampleLength) {
+        const CString folder(examples);
+        if(!Load(folder + L"\\paper-and-ink.fbestyle", restored, error) ||
+            restored.id != L"paper-and-ink" || !restored.light || !restored.dark ||
+            !Load(folder + L"\\soot.fbestyle", restored, error) ||
+            restored.id != L"soot" || restored.light || !restored.dark) return false;
+    }
+    if(!Parse(input, theme, error) || theme.id != L"paper-and-ink" || theme.description != L"Два варианта\nКириллица" ||
+        !theme.light || !theme.dark || !theme.light->interfaceColors || !theme.light->body ||
+        !theme.light->xml || !theme.light->fonts || !theme.dark->body) return false;
+    const auto& light = *theme.light;
+    if((*light.interfaceColors)[THEME_COLOR_WINDOW] != RGB(0xEE, 0xE9, 0xDD) ||
+        (*light.interfaceColors)[THEME_COLOR_TEXT] || light.body->background != CLR_DEFAULT ||
+        light.descriptionLayout != DescriptionLayout::Classic || light.xml->baseId != L"fbe-light" ||
+        light.xml->colors[XML_SRC_STYLE_XML_TAG_NAME] != RGB(0x62, 0x49, 0xA2) ||
+        !light.fonts->bodyFamily || !light.fonts->bodyFamily->empty() || light.fonts->bodySize != 13 ||
+        theme.dark->body->text || theme.dark->xml ||
+        SelectVariant(theme, Appearance::System, true) != &*theme.dark ||
+        SelectVariant(theme, Appearance::Light, true) != &*theme.light ||
+        SelectVariant(theme, Appearance::Dark, false) != &*theme.dark) return false;
+    if(!Serialize(theme, json, error) || !Parse(json, restored, error) ||
+        !Serialize(restored, again, error) || again != json) return false;
+
+    const std::wstring prefix = LR"JSON({"format":"fbe-complex-theme","version":1,"id":"one","name":"One","variants":)JSON";
+    for(const wchar_t* invalid : {
+        LR"JSON({"light":{"body":{"text":"#112233","\u0074ext":"#112233"}}}})JSON",
+        LR"JSON({"dark":{"interface":{"window":"automatic"}}}})JSON",
+        LR"JSON({"dark":{"xml":{"colors":{"xml.badToken":"#112233"}}}}})JSON",
+        LR"JSON({"light":{"fonts":{"bodySize":013}}}})JSON",
+        LR"JSON({"dark":{"description":{"layout":"compact"}}}})JSON",
+        LR"JSON({"dark":{"xml":{"base":"../escape"}}}})JSON",
+        LR"JSON({"dark":{"xml":{"base":"\ud800"}}}})JSON",
+        LR"JSON({"dark":{"body":[{"text":"#112233"}]}}})JSON",
+        LR"JSON({"dark":{"interface":{}}}})JSON" }) {
+        if(Parse(prefix + invalid, restored, error) || error.empty() || restored.id != theme.id) return false;
+    }
+    const std::wstring deep = prefix + std::wstring(3000, L'{') + std::wstring(3000, L'}');
+    if(Parse(deep, restored, error) || Parse(std::wstring(65537, L' '), restored, error)) return false;
+    if(!Parse(prefix + LR"JSON({"light":{"body":{"text":"#F1F2F3"}}}})JSON", restored, error) ||
+        restored.dark || SelectVariant(restored, Appearance::Dark, false) != &*restored.light) return false;
+
+    const CString path = U::GetSettingsDir() + L"theme-codec-test.fbestyle";
+    if(!Export(path, theme, false, error) || !Load(path, restored, error) ||
+        !Serialize(restored, again, error) || again != json) return false;
+    theme.name = L"Переименованная тема";
+    if(Export(path, theme, false, error) || !Load(path, restored, error) || restored.name != L"Бумага и чернила" ||
+        !Export(path, theme, true, error) || !Load(path, restored, error) || restored.name != theme.name) return false;
+    HANDLE invalid = ::CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if(invalid == INVALID_HANDLE_VALUE) return false;
+    const char badUtf8[] = { '{', '"', static_cast<char>(0xff), '"' };
+    DWORD written = 0;
+    const bool corrupted = ::WriteFile(invalid, badUtf8, sizeof(badUtf8), &written, nullptr) && written == sizeof(badUtf8);
+    ::CloseHandle(invalid);
+    const bool rejected = corrupted && !Load(path, restored, error) && !error.empty() && restored.name == theme.name;
+    return ::DeleteFileW(path) && rejected;
 }
 
 // Test-only OLE parent for the Split undo probe.  It is intentionally kept
@@ -1199,7 +1275,8 @@ void CMainFrame::RunPortableStateTestScenario()
         const InterfacePalette initialPalette = ThemeManager::GetNamedPalette();
         const COLORREF classicWindow = ThemeManager::WindowColor();
         const bool highContrast = ThemeManager::IsHighContrast();
-        bool passed = initialPalette == INTERFACE_PALETTE_CLASSIC && jsonPassed && systemColorsRestored;
+        const bool complexCodecPassed = VerifyComplexThemeCodec();
+        bool passed = initialPalette == INTERFACE_PALETTE_CLASSIC && jsonPassed && systemColorsRestored && complexCodecPassed;
         passed = ThemeManager::SetNamedPalette(INTERFACE_PALETTE_SEPIA) && passed;
         const COLORREF inheritedControl = ThemeManager::ControlColor();
         passed = ThemeManager::SetCustomPalette(custom) && ThemeManager::IsCustomPaletteActive() && passed;
@@ -1272,8 +1349,10 @@ void CMainFrame::RunPortableStateTestScenario()
         const DWORD after = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
         passed = after <= before + 2 && ThemeManager::GetSelectedTheme() == initialTheme && passed;
         passed = ThemeManager::SetNamedPalette(initialPalette) && ThemeManager::WindowColor() == classicWindow && passed;
-        WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt",
-            passed ? "named-palette-core=1\nresult=pass\n" : "named-palette-core=0\nresult=fail\n");
+        CStringA report;
+        report.Format("named-palette-core=%d\ncomplex-theme-codec=%d\nresult=%s\n",
+            passed, complexCodecPassed, passed ? "pass" : "fail");
+        WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
         PostMessage(WM_CLOSE); return;
     }
     if(IsFbeTestScenario(L"interface-legacy-platform-runtime")) {

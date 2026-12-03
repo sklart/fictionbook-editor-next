@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 if(@(@($CoreOnly, $WarningOnly, $ManageOnly) | Where-Object { $_ }).Count -gt 1) { throw 'Choose only one focused mode.' }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'named-palette-core'
-$names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_SETTINGS_DIRECTORY')
+$names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_TEST_COMPLEX_THEME_EXAMPLES')
 $saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 $passed = $false
 try {
@@ -18,6 +18,9 @@ try {
     if($WarningOnly) { $settingsXml = $settingsXml.Replace('</Settings>', '<InterfacePalette>custom:restart-test</InterfacePalette></Settings>') }
     [IO.File]::WriteAllText($seed, $settingsXml, [Text.UTF8Encoding]::new($false))
     $env:FBE_NEXT_TEST_MODE = '1'
+    if(!$ManageOnly -and !$WarningOnly) {
+        $env:FBE_NEXT_TEST_COMPLEX_THEME_EXAMPLES = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../docs/examples/complex-themes')).Path
+    }
     $settingsRoot = Join-Path $iso.DataPath 'Settings'
     $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY = if($Mode -eq 'installed') { $settingsRoot } else { $null }
     $diagnosticsRoot = if($Mode -eq 'installed') { $settingsRoot } else { $iso.DataPath }
@@ -41,6 +44,10 @@ try {
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $scenario -Report $report -TimeoutSeconds 120
         $text = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<missing report>' }
         if($code -ne 0 -or $text -notmatch '(?m)^result=pass\r?$') { throw "Named palette core failed ($Mode/$scenario): $text" }
+        if($scenario -eq 'named-palette-core-runtime') {
+            if($text -notmatch '(?m)^complex-theme-codec=1\r?$') { throw "Complex theme codec verification failed: $text" }
+            Write-Host "Complex theme codec and reference examples: PASS ($Mode)."
+        }
         if($scenario -eq 'custom-palette-manage' -and ($text -notmatch '(?m)^document-preserved=1\r?$' -or $text -notmatch '(?m)^hex-persisted=1\r?$' -or (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash -ne $fixtureHash)) { throw 'Palette management failed to persist HEX or changed the test document.' }
         if($scenario -eq 'custom-palette-manage') {
             if($text -notmatch '(?m)^copy-e2e=1\r?$') { throw "Palette creation and two-colour persistence failed: $text" }
