@@ -11,6 +11,14 @@ for($parent=$calls[0].Parent;$parent;$parent=$parent.Parent){if($parent -is [Man
 if($calls[0].Extent.Text -notmatch '-Mode portable'){throw 'Mandatory issue64 test must use an isolated portable profile'}
 if($calls[0].Extent.Text -notmatch '-DeferSettingsDiscovery'){throw 'Mandatory issue64 test must exercise delayed custom-control readiness'}
 $menuCalls=@($ast.FindAll({param($node) $node -is [Management.Automation.Language.CommandAst] -and $node.Extent.Text -match '^&\s*\(Join-Path[^\r\n]*test-fbe-ui-defects-runtime\.ps1'},$true))
-if($menuCalls.Count -ne 1 -or $menuCalls[0].Extent.Text -notmatch '-MenuCycles 1'){throw 'Expected one bounded mandatory real-menu regression'}
-for($parent=$menuCalls[0].Parent;$parent;$parent=$parent.Parent){if($parent -is [Management.Automation.Language.IfStatementAst] -or $parent -is [Management.Automation.Language.LoopStatementAst]){throw 'Real-menu runtime must be unconditional in the release gate'}}
+if($menuCalls.Count -ne 3){throw 'Expected three separate mandatory menu and Settings scenarios'}
+foreach($required in @('-Part Menu -MenuCycles 1', '-Part Settings', '-ScaledMenuThemesOnly')) {
+    $matching = @($menuCalls | Where-Object { $_.Extent.Text -match [regex]::Escape($required) })
+    if($matching.Count -ne 1){throw "Missing or duplicated mandatory scenario $required"}
+    for($parent=$matching[0].Parent;$parent;$parent=$parent.Parent){
+        if($parent -is [Management.Automation.Language.IfStatementAst] -or $parent -is [Management.Automation.Language.LoopStatementAst]){
+            throw "Scenario $required must be unconditional in the release gate"
+        }
+    }
+}
 Write-Host 'Issue64 mandatory release-step contract PASS'

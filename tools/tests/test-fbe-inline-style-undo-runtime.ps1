@@ -11,8 +11,10 @@ $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'inline-style-undo'
 $oldMode = $env:FBE_NEXT_TEST_MODE
 $oldScenario = $env:FBE_NEXT_TEST_SCENARIO
 $oldStyle = $env:FBE_NEXT_TEST_INLINE_STYLE
+$oldBreadcrumb = $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB
 $passed = $false
 try {
+    $null = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'empty-scripts')
     $fixture = Join-Path $isolation.Root 'styles.fb2'
     $report = Join-Path $isolation.Root 'styles.txt'
     @'
@@ -36,6 +38,7 @@ try {
     $env:FBE_NEXT_TEST_MODE = '1'
     $env:FBE_NEXT_TEST_SCENARIO = 'inline-style-undo-runtime'
     $env:FBE_NEXT_TEST_INLINE_STYLE = $Style
+    $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = $isolation.StagePath
     $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -WindowStyle Hidden -PassThru `
         -ArgumentList ('--portable -b "{0}" "{1}"' -f $report, $fixture)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO `
@@ -58,5 +61,6 @@ try {
     $env:FBE_NEXT_TEST_MODE = $oldMode
     $env:FBE_NEXT_TEST_SCENARIO = $oldScenario
     $env:FBE_NEXT_TEST_INLINE_STYLE = $oldStyle
+    $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = $oldBreadcrumb
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

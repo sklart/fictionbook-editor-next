@@ -448,6 +448,7 @@ protected:
   std::vector<MSHTML::IHTMLElementPtr> m_table_selection_cells;
   bool                      m_table_selection_dragging;
   bool                      m_table_logical_selection = false;
+  long                      m_table_selection_version = -1;
   long                      m_table_arrow_row = -1;
   long                      m_table_arrow_column = -1;
   MSHTML::IHTMLInputTextElementPtr m_cur_input;
@@ -627,6 +628,7 @@ public:
   LRESULT OnDeferredHtmlPaste(UINT, WPARAM, LPARAM, BOOL&);
 
   BEGIN_MSG_MAP(CFBEView)
+    MESSAGE_HANDLER(WM_COMMAND, OnTableSelectionCommand)
     MESSAGE_HANDLER(WM_CREATE, OnCreate)
     MESSAGE_HANDLER(WM_SETFOCUS, OnFocus)
     MESSAGE_HANDLER(WM_SIZE, OnSize)
@@ -736,7 +738,8 @@ public:
 	void QueryStatus(OLECMD *cmd, int ncmd);
 	CString QueryCmdText(int cmd);
 
-	LRESULT OnUndo(WORD, WORD, HWND, BOOL&);
+  LRESULT OnUndo(WORD, WORD, HWND, BOOL&);
+  LRESULT OnTableSelectionCommand(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnRedo(WORD, WORD, HWND, BOOL&) { return ExecCommand(IDM_REDO); }
 	LRESULT OnCut(WORD, WORD, HWND, BOOL&);
 	LRESULT OnCopy(WORD, WORD, HWND, BOOL&);
@@ -1048,6 +1051,7 @@ public:
 	MSHTML::IHTMLElementPtr TableCaretCell(MSHTML::IHTMLTxtRangePtr* range = nullptr);
 	bool PlaceTableCaret(const MSHTML::IHTMLElementPtr& cell, bool atEnd = false);
 	void ClearTableSelection();
+	bool ClearStaleTableSelection();
 	bool MakeSelectedTableCells(const wchar_t* targetName);
   long				InsertCode();
   bool				GoToFootnote(bool fCheck);

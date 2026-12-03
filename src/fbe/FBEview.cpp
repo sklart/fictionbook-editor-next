@@ -766,6 +766,7 @@ CFBEView::~CFBEView()
 	// Run removes the module's loop registration before destroying the frame;
 	// the loop itself outlives the frame and all its documents.
 	if (m_pasteIdleLoop) m_pasteIdleLoop->RemoveIdleHandler(this);
+	ClearTableSelection();
 	ResetPendingDrop();
 	DestroySearchHighlightOverlay(m_search_highlight_overlay);
 	DestroySearchHighlightOverlay(m_nbsp_overlay);
@@ -1025,6 +1026,8 @@ BOOL CFBEView::PreTranslateMessage(MSG* pMsg)
 
 // editing commands
 LRESULT CFBEView::ExecCommand(int cmd) {
+  if (m_table_logical_selection && (cmd == IDM_UNDO || cmd == IDM_REDO))
+    ClearTableSelection();
   const LRESULT result = ExecCommandCore(cmd);
   if (cmd == IDM_UNDO && m_ownerDocument) {
     m_ownerDocument->RestoreCleanIfBodyMatches();
@@ -3169,6 +3172,33 @@ void CFBEView::Normalize(MSHTML::IHTMLDOMNodePtr dom, bool normalizeLinks, bool 
 	CheckError(NormalizeWithoutUndo(dom, normalizeLinks, preferBranches));
 }
 
+LRESULT CFBEView::OnTableSelectionCommand(UINT, WPARAM param, LPARAM, BOOL& handled)
+{
+	handled = FALSE;
+	if (!m_table_logical_selection) return 0;
+	if (ClearStaleTableSelection()) {
+		handled = LOWORD(param) == ID_TABLE_MAKE_HEADER_CELLS || LOWORD(param) == ID_TABLE_MAKE_NORMAL_CELLS;
+		return 0;
+	}
+	switch (LOWORD(param)) {
+	case ID_EDIT_CUT: case ID_EDIT_COPY:
+	case ID_EDIT_PASTE: case ID_EDIT_PASTE_TEXT: case ID_EDIT_PASTE2:
+	case ID_EDIT_BOLD: case ID_EDIT_ITALIC: case ID_EDIT_STRIK:
+	case ID_EDIT_SUP: case ID_EDIT_SUB: case ID_EDIT_CODE:
+	case ID_STYLE_NORMAL: case ID_STYLE_TEXTAUTHOR: case ID_STYLE_SUBTITLE:
+	case ID_STYLE_LINK: case ID_STYLE_NOTE: case ID_STYLE_NOLINK:
+		handled = TRUE;
+		break;
+	case ID_TABLE_INSERT_ROW_ABOVE: case ID_TABLE_INSERT_ROW_BELOW:
+	case ID_TABLE_DELETE_ROW: case ID_TABLE_DELETE_TABLE:
+	case ID_TABLE_INSERT_COLUMN_LEFT: case ID_TABLE_INSERT_COLUMN_RIGHT:
+	case ID_TABLE_DELETE_COLUMN: case ID_TABLE_TOGGLE_HEADER_CELL:
+		ClearTableSelection();
+		break;
+	}
+	return 0;
+}
+
 LRESULT CFBEView::OnUndo(WORD, WORD, HWND, BOOL&)
 {
 	LRESULT result = ExecCommand(IDM_UNDO);
@@ -5130,6 +5160,7 @@ void	CFBEView::EditorChanged(int id) {
   case SEARCH_RANGE_SINK:
     break;
   case RANGE_SINK:
+	if (m_table_logical_selection) ClearTableSelection();
 	m_startMatch = m_endMatch = 0;
 	// A controlled Replace All owns the invalidation and publishes its status
 	// only after the complete Undo unit. Ordinary edits still invalidate here.
@@ -5172,6 +5203,7 @@ void  CFBEView::OnDocumentComplete(IDispatch *pDisp,VARIANT *vtUrl) {
 
 bool CFBEView::Init(bool normalizeDom)
 {
+	ClearTableSelection();
 	m_pendingHtmlPaste.reset();
 	m_activeHtmlPaste.reset();
     m_htmlPasteCallbackFailure=S_OK;
@@ -6009,9 +6041,19 @@ VARIANT_BOOL CFBEView::OnMouseMove(IDispatch* evt)
 void CFBEView::ClearTableSelection()
 {
 	m_table_logical_selection = false;
+	m_table_selection_version = -1;
 	m_table_selection_dragging = false;
 	m_table_selection_anchor = nullptr;
-	UpdateTableCellHighlights(m_table_selection_cells, {});
+	decltype(m_table_selection_cells) highlighted;
+	highlighted.swap(m_table_selection_cells);
+	for (const auto& cell : highlighted) SetTableCellHighlight(cell, L"");
+}
+
+bool CFBEView::ClearStaleTableSelection()
+{
+	if (!m_table_logical_selection || GetVersionNumber() == m_table_selection_version) return false;
+	ClearTableSelection();
+	return true;
 }
 
 MSHTML::IHTMLElementPtr CFBEView::TableCaretCell(MSHTML::IHTMLTxtRangePtr* selectedRange)
@@ -6197,12 +6239,28 @@ VARIANT_BOOL  CFBEView::OnKeyDown(IDispatch *evt)
 	MSHTML::IHTMLEventObjPtr oe(evt);
 	if (oe) {
 		const long key = oe->keyCode;
-		const bool modifier = key == VK_SHIFT || key == VK_CONTROL || key == VK_MENU;
-		const bool clear = m_table_logical_selection && !modifier &&
-			oe->ctrlKey != VARIANT_TRUE && oe->altKey != VARIANT_TRUE;
-		if (clear) ClearTableSelection();
+		bool clear = false;
+		if (m_table_logical_selection) {
+			const bool ctrl = oe->ctrlKey == VARIANT_TRUE;
+			const bool alt = oe->altKey == VARIANT_TRUE;
+			const bool remove = key == VK_DELETE || key == VK_BACK;
+			const bool clipboard = !alt && ((ctrl && (key == 'C' || key == 'X' || key == 'V' || key == VK_INSERT)) ||
+				(key == VK_INSERT && oe->shiftKey == VARIANT_TRUE));
+			if (remove || clipboard) {
+				if (remove) {
+					ClearTableSelection();
+					m_startMatch = m_endMatch = 0;
+				}
+				oe->cancelBubble = VARIANT_TRUE;
+				oe->returnValue = VARIANT_FALSE;
+				return VARIANT_FALSE;
+			}
+			const bool modifier = key == VK_SHIFT || key == VK_CONTROL || key == VK_MENU;
+			clear = !modifier && !ctrl && !alt;
+			if (clear) ClearTableSelection();
+		}
 		const bool arrow = key == VK_LEFT || key == VK_RIGHT || key == VK_UP || key == VK_DOWN;
-		if ((clear && (key == VK_ESCAPE || key == VK_DELETE || key == VK_BACK)) ||
+		if ((clear && key == VK_ESCAPE) ||
 			(arrow && oe->shiftKey != VARIANT_TRUE && oe->ctrlKey != VARIANT_TRUE &&
 				oe->altKey != VARIANT_TRUE && MoveTableCaretWithArrow(key))) {
 			m_startMatch = m_endMatch = 0;
@@ -6237,6 +6295,7 @@ VARIANT_BOOL CFBEView::OnKeyUp(IDispatch*)
 
 BOOL CFBEView::OnIdle()
 {
+    ClearStaleTableSelection();
     // Posting may fail (for example, a full thread message queue). The WTL
     // idle handler is registered before the browser can emit paste events;
     // it can recover canceled events or replay requests after a reentrant post.
@@ -6314,6 +6373,10 @@ VARIANT_BOOL  CFBEView::OnRealPaste(IDispatch* evt)
     } callback(m_htmlPasteCallbackDepth);
 	MSHTML::IHTMLEventObjPtr oe(evt);
 	oe->cancelBubble = VARIANT_TRUE;
+	if (m_table_logical_selection) {
+		oe->returnValue = VARIANT_FALSE;
+		return VARIANT_FALSE;
+	}
 	if (IsDescriptionElement(MSHTML::IHTMLElementPtr(oe->srcElement))) {
 		oe->returnValue = VARIANT_TRUE;
 		return VARIANT_TRUE;
@@ -6492,12 +6555,11 @@ bool CFBEView::ReportScintillaRegexError(HWND src)
 bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrentZeroLength,
 	int zeroLengthGuardStart, int zeroLengthGuardEnd) {
   m_search_navigation_notice.Empty();
-  const bool repeatedPosition = !skipCurrentZeroLength && m_fo.fRegexp && src == m_source_search_window &&
+  const bool sameSearchPoint = !skipCurrentZeroLength && m_fo.fRegexp && src == m_source_search_window &&
       m_fo.pattern == m_source_search_pattern && (m_fo.flags & ~FRF_REVERSE) == m_source_search_flags &&
       ::SendMessage(src, SCI_GETSELECTIONSTART, 0, 0) == m_source_search_position &&
       ::SendMessage(src, SCI_GETSELECTIONEND, 0, 0) == m_source_search_position;
   const int previousPosition = m_source_search_position;
-  if (repeatedPosition) skipCurrentZeroLength = true;
   ClearSearchHighlights();
   ResetScintillaSearchError(src);
   if (m_fo.pattern.IsEmpty())
@@ -6520,6 +6582,20 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
   {
     ::WideCharToMultiByte(CP_UTF8,0, searchPattern,searchPattern.GetLength(), tmp.data(),len,NULL,NULL);
     tmp[len]='\0';
+    bool repeatedPosition = false;
+    if (sameSearchPoint)
+    {
+      // Recheck the live line before skipping or restoring the old regex hit.
+      // An empty target would discard lookahead and word-boundary context.
+      const auto line = ::SendMessage(src, SCI_LINEFROMPOSITION, previousPosition, 0);
+      const auto lineEnd = ::SendMessage(src, SCI_GETLINEENDPOSITION, line, 0);
+      ::SendMessage(src, SCI_SETTARGETSTART, previousPosition, 0);
+      ::SendMessage(src, SCI_SETTARGETEND, lineEnd, 0);
+      ::SendMessage(src, SCI_SETSEARCHFLAGS, flags, 0);
+      repeatedPosition = ::SendMessage(src, SCI_SEARCHINTARGET, len, (LPARAM)tmp.data()) == previousPosition &&
+        ::SendMessage(src, SCI_GETTARGETEND, 0, 0) == previousPosition;
+      skipCurrentZeroLength = repeatedPosition;
+    }
     int p1=::SendMessage(src,SCI_GETSELECTIONSTART,0,0);
     int p2=::SendMessage(src,SCI_GETSELECTIONEND,0,0);
 	const int initialStart = p1, initialEnd = p2;
@@ -6586,7 +6662,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 			// complete protected interval for both initial and wrap searches.
 			const int guardBoundary = zeroLengthGuardLast;
 			const int continuation = ScintillaPositionAfter(src, guardBoundary);
-			if (continuation == guardBoundary || (!rev && continuation >= rangeEnd) || (rev && continuation <= rangeEnd))
+			if (continuation == guardBoundary || continuation > rangeEnd)
 			{
 				ret = -1;
 				break;
@@ -6604,7 +6680,16 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 		}
 		return true;
 	};
-    if (!exhaustedZeroLengthPosition && p1 != p2)
+    if (rev && m_fo.fRegexp && p2 != p3) {
+        // Scintilla truncates the first reverse line at the caret. Search it
+        // with full context, accepting only hits before the caret or guard.
+        const int boundary = skipCurrentZeroLength ? zeroLengthGuardFirst : initialStart;
+        if (!AU::Search::FindPreviousSkippingZeroLengthGuard(src, flags, tmp.data(), static_cast<int>(len),
+            boundary, skipCurrentZeroLength ? zeroLengthGuardLast : boundary, p2, true, ret, nullptr)) {
+            ReportScintillaRegexError(src);
+            return false;
+        }
+    } else if (!exhaustedZeroLengthPosition && (p1 != p2 || (m_fo.fRegexp && !rev && p1 != p3)))
         ret=::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data());
     else if (m_fo.fRegexp && p1 == p2 && p1 == p3)
         // Validate the pattern's status on an empty document while retaining
@@ -6615,13 +6700,15 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
         ReportScintillaRegexError(src);
         return false;
     }
-	if (!skipProtectedZeroLengthHits(p2)) return false;
+	if ((!rev || !m_fo.fRegexp) && !skipProtectedZeroLengthHits(p2)) return false;
     if (ret==-1) 
 	{ // try wrap
 		if (p1!=p3) 
 		{
 			::SendMessage(src,SCI_SETTARGETSTART,p3,0);
-			::SendMessage(src,SCI_SETTARGETEND,p1,0);
+			// A partial regex target can hide lookahead context at the wrap point.
+			const int wrapEnd = m_fo.fRegexp ? p2 : p1;
+			::SendMessage(src,SCI_SETTARGETEND,wrapEnd,0);
 			::SendMessage(src,SCI_SETSEARCHFLAGS,flags,0);
             ::SendMessage(src, SCI_SETSTATUS, SC_STATUS_OK, 0);
 			ret=::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data());
@@ -6630,7 +6717,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
                 ReportScintillaRegexError(src);
                 return false;
             }
-			if (!skipProtectedZeroLengthHits(p1)) return false;
+			if (!skipProtectedZeroLengthHits(wrapEnd)) return false;
 		}
 		if (ret == -1 && repeatedPosition)
 		{
@@ -7389,6 +7476,7 @@ LRESULT CFBEView::OnTableSelect(WORD, WORD command, HWND, BOOL&)
 		m_table_selection_anchor = anchor;
 		m_table_logical_selection = true;
 		UpdateTableCellHighlights(m_table_selection_cells, selected);
+		m_table_selection_version = GetVersionNumber();
 	}
 	catch (_com_error& error) { U::ReportError(error); }
 	return 0;

@@ -5,16 +5,18 @@ param([string]$FbeExe=(Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
     [string]$ArtifactDirectory,
     [switch]$RequirePaletteMenuGutter,
     [switch]$ScaledMenuThemesOnly,
+    [ValidateSet('All','Menu','Settings')][string]$Part='All',
     [ValidateRange(1,100)][int]$MenuCycles=20,
     [ValidateRange(1,600)][int]$TimeoutSeconds=300)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $iso=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'ui-defects'
 $passed=$false
-$names=@('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_UI_LOCALE','FBE_NEXT_TEST_REQUESTED_THEME','FBE_NEXT_TEST_ARTIFACT_DIR','FBE_NEXT_TEST_MENU_CYCLES','FBE_NEXT_TEST_MENU_THEME','FBE_NEXT_TEST_MENU_PLUGIN_ICONS','FBE_NEXT_TEST_REQUIRE_PALETTE_MENU_GUTTER','FBE_NEXT_TEST_SCALED_MENU_THEMES_ONLY')
+$names=@('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_UI_LOCALE','FBE_NEXT_TEST_REQUESTED_THEME','FBE_NEXT_TEST_ARTIFACT_DIR','FBE_NEXT_TEST_MENU_CYCLES','FBE_NEXT_TEST_MENU_THEME','FBE_NEXT_TEST_MENU_PLUGIN_ICONS','FBE_NEXT_TEST_REQUIRE_PALETTE_MENU_GUTTER','FBE_NEXT_TEST_SCALED_MENU_THEMES_ONLY','FBE_NEXT_TEST_STARTUP_BREADCRUMB','FBE_NEXT_TEST_UI_DEFECTS_PART')
 $old=@{};foreach($name in $names){$old[$name]=[Environment]::GetEnvironmentVariable($name)}
 try {
     $env:FBE_NEXT_TEST_SCALED_MENU_THEMES_ONLY = if ($ScaledMenuThemesOnly) { '1' } else { $null }
+    $env:FBE_NEXT_TEST_UI_DEFECTS_PART = $Part.ToLowerInvariant()
     $interfaceIconScale = if ($ScaledMenuThemesOnly) { 150 } else { 0 }
     $seed=New-IsolatedFbeSettingsSeed $iso
     # Exercise the optional plugin icon contract without modifying the shipped manifest.
@@ -54,11 +56,12 @@ try {
     $env:FBE_NEXT_TEST_MENU_CYCLES=[string]$MenuCycles;$env:FBE_NEXT_TEST_MENU_THEME=$null
     $env:FBE_NEXT_TEST_REQUIRE_PALETTE_MENU_GUTTER=if($RequirePaletteMenuGutter){'1'}else{$null}
     $env:FBE_NEXT_TEST_MODE='1';$env:FBE_NEXT_TEST_SCENARIO='ui-defects-runtime'
+    $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB=$iso.StagePath
     $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=Split-Path $seed;$env:FBE_NEXT_UI_LOCALE=$null
     if(!$ArtifactDirectory){$ArtifactDirectory=Join-Path $PSScriptRoot "../../out/issue64/menu-$Theme-$Locale"}
     New-Item -ItemType Directory -Path $ArtifactDirectory -Force | Out-Null
     $env:FBE_NEXT_TEST_ARTIFACT_DIR=(Resolve-Path $ArtifactDirectory).Path;$env:FBE_NEXT_TEST_REQUESTED_THEME="$requestedTheme"
-    @{exe=(Get-FileHash $iso.Exe -Algorithm SHA256).Hash;os=[Environment]::OSVersion.VersionString;theme=$Theme;locale=$Locale;cycles=$MenuCycles;iconScale=$InterfaceIconScale;profile=$seed} | ConvertTo-Json | Set-Content (Join-Path $ArtifactDirectory 'inputs.json') -Encoding utf8
+    @{exe=(Get-FileHash $iso.Exe -Algorithm SHA256).Hash;os=[Environment]::OSVersion.VersionString;theme=$Theme;locale=$Locale;cycles=$MenuCycles;part=$Part;iconScale=$InterfaceIconScale;profile=$seed} | ConvertTo-Json | Set-Content (Join-Path $ArtifactDirectory 'inputs.json') -Encoding utf8
     $process=Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable','-b',$report,$fixture) -PassThru
     $code=Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'ui-defects' -Report $report -TimeoutSeconds $TimeoutSeconds
     $text=if(Test-Path $report){Get-Content $report -Raw}else{'missing report'}
@@ -67,7 +70,7 @@ try {
     if(Test-Path $caret){Write-Host (Get-Content $caret -Raw)}
     Write-Host $text
     if($code -ne 0 -or $text -notmatch 'result=PASS'){throw "UI defects runtime failed: $Theme/$Locale (exit=$code)"}
-    if(!$ScaledMenuThemesOnly -and $env:FBE_NEXT_TEST_PALETTE_MENU_RENDER -and $env:FBE_NEXT_TEST_PALETTE_MENU_MATRIX -and
+    if($Part -ne 'Settings' -and !$ScaledMenuThemesOnly -and $env:FBE_NEXT_TEST_PALETTE_MENU_RENDER -and $env:FBE_NEXT_TEST_PALETTE_MENU_MATRIX -and
        $text -notmatch '(?m)^palette_switch_resources_gdi_\d+_\d+_user_\d+_\d+=1\r?$') {
         throw 'Palette matrix did not verify resources after repeated theme switches.'
     }

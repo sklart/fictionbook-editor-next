@@ -4,6 +4,7 @@
 #define IsFbeTestScenario RuntimeTests::IsScenario
 
 #include "../view/VisualDomNormalizer.h"
+#include "../dom/MarkupUndoUnitScope.h"
 #include "PluginOptionsDialogProbe.h"
 #include "ScriptDialogProbe.h"
 #include "TreeMarkerProbe.h"
@@ -73,7 +74,11 @@ __declspec(noinline) LRESULT CMainFrame::RunSettingsDialogRuntime(CAtlFile& outp
 		::RemovePropW(m_hWnd, L"FBE_SETTINGS_LAYOUT_PASSED");
 		const bool initialSystem = ::GetPropW(m_hWnd, L"FBE_CARET_INITIAL_SYSTEM") == reinterpret_cast<HANDLE>(1);
 		::RemovePropW(m_hWnd, L"FBE_CARET_INITIAL_SYSTEM");
-		const bool followupPassed = verifyOnly || ::GetPropW(m_hWnd, L"FBE_SETTINGS_FOLLOWUP_PASSED") == reinterpret_cast<HANDLE>(1);
+		wchar_t settingsPart[16] = {};
+		::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SETTINGS_PART", settingsPart, _countof(settingsPart));
+		const bool followupOnly = !verifyOnly && wcscmp(settingsPart, L"followup") == 0;
+		const bool geometryOnly = wcscmp(settingsPart, L"geometry") == 0;
+		const bool followupPassed = ::GetPropW(m_hWnd, L"FBE_SETTINGS_FOLLOWUP_PASSED") == reinterpret_cast<HANDLE>(1);
 		::RemovePropW(m_hWnd, L"FBE_SETTINGS_FOLLOWUP_PASSED");
 		const bool backupPersisted = _Settings.GetCreateBackupFile();
 		const bool nbspPersisted = _Settings.GetNBSPChar() == L"\x25AB";
@@ -146,8 +151,9 @@ __declspec(noinline) LRESULT CMainFrame::RunSettingsDialogRuntime(CAtlFile& outp
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Flush(); output.Close();
 		wchar_t paintOnly[2] = {};
 		const bool paintProbe = !verifyOnly && ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SETTINGS_PAINT_ONLY", paintOnly, _countof(paintOnly)) == 1 && paintOnly[0] == L'1';
-		const bool passed = paintProbe ? (layoutPassed && (!ThemeManager::UsesPaletteSurface() || groupPaint == 1) && sourceUnchanged) :
-			(followupPassed && persisted && applied && layoutPassed && caretPersisted && caretApplied && sourceUnchanged);
+		const bool passed = followupOnly ? (followupPassed && sourceUnchanged) :
+			paintProbe ? (layoutPassed && (!ThemeManager::UsesPaletteSurface() || groupPaint == 1) && sourceUnchanged) :
+			((verifyOnly || geometryOnly || followupPassed) && persisted && applied && layoutPassed && caretPersisted && caretApplied && sourceUnchanged);
 		::PostQuitMessage(passed ? 0 : 1);
 		return 0;
 	}

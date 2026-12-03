@@ -6113,6 +6113,10 @@ static bool PrepareScintillaRegexReplaceTarget(CWindow source, const CString& se
   source.SendMessage(SCI_TARGETFROMSELECTION);
   const int targetStart = source.SendMessage(SCI_GETTARGETSTART);
   const int targetEnd = source.SendMessage(SCI_GETTARGETEND);
+  if (targetStart == targetEnd) {
+    const auto line = source.SendMessage(SCI_LINEFROMPOSITION, targetStart);
+    source.SendMessage(SCI_SETTARGETEND, source.SendMessage(SCI_GETLINEENDPOSITION, line));
+  }
   source.SendMessage(SCI_SETSEARCHFLAGS,BuildScintillaSearchFlags(findFlags, true),0);
   source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
   const int matchPos = source.SendMessage(SCI_SEARCHINTARGET,patlen,(LPARAM)pattern.get());
@@ -6304,10 +6308,10 @@ public:
           ++num_repl;
         }
         end += rlen - matchlen;
-        last_match = matchlen == 0
-          ? ScintillaPositionAfter(m_source, static_cast<int>(m_source.SendMessage(SCI_GETTARGETEND)))
-          : pos + rlen;
-        if (last_match >= end)
+        const int resume = matchlen == 0 ? static_cast<int>(m_source.SendMessage(SCI_GETTARGETEND)) : pos + rlen;
+        last_match = matchlen == 0 ? ScintillaPositionAfter(m_source, resume) : resume;
+        if (last_match > end || (matchlen == 0 && last_match == resume) ||
+            (!m_view->m_fo.fRegexp && last_match == end))
           pos = -1;
         else {
           m_source.SendMessage(SCI_SETTARGETSTART, last_match);
@@ -6372,6 +6376,32 @@ bool CSciReplaceDlg::RunDiagnosticsForTest(CFBEView* view, CWindow source)
   char text[64] = {};
   source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
   passed = strcmp(text, "axbax") == 0 && !view->LastSearchErrorIsRegexp() && view->LastSearchError().IsEmpty() && passed;
+  source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("ab"));
+  source.SendMessage(SCI_SETSEL, 0, 0);
+  view->m_fo.pattern = L"(?=b)";
+  view->m_fo.replacement = L"x";
+  const int messagesBeforeReplace = LegacyTodoTest::messageCount;
+  replace.m_selvalid = view->SciFindNext(source, false, false);
+  passed = replace.m_selvalid && passed;
+  replace.DoReplace();
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "axb") == 0 && LegacyTodoTest::messageCount == messagesBeforeReplace + 1 &&
+    view->m_search_navigation_notice.IsEmpty() && passed;
+  source.SendMessage(SCI_UNDO);
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "ab") == 0 && passed;
+  source.SendMessage(SCI_REDO);
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "axb") == 0 && passed;
+  source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("a"));
+  source.SendMessage(SCI_EMPTYUNDOBUFFER);
+  view->m_fo.pattern = L"\\b";
+  replace.DoReplaceAll();
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "xax") == 0 && passed;
+  source.SendMessage(SCI_UNDO);
+  source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
+  passed = strcmp(text, "a") == 0 && passed;
   return passed;
 }
 
@@ -8183,6 +8213,7 @@ void CMainFrame::ShowView(EditorView vt)
 	if(previous != vt) {
 		HideCaretMarker();
 		m_doc->m_body.CancelPendingSearchReplacement();
+		m_doc->m_body.ClearTableSelection();
 		m_doc->m_body.ClearSearchHighlights();
 	}
 	if (!m_editor_view_state.CtrlTabActive() && previous != vt)

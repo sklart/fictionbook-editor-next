@@ -37,34 +37,39 @@ if ($AppearanceDpiOnly) {
     }
     return
 }
-$scratch = New-IsolatedFbeScratchDirectory -Name 'settings-dialog' -RuntimePayload
+$scratch = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'settings-dialog'
 $root = $scratch.Root
 $passed = $false
 try {
-    Get-ChildItem -LiteralPath (Split-Path $FbeExe -Parent) -Force | Where-Object { $_.Name -notin @('.fbe-runtime-owner.json', 'Data', 'test-obj') -and $_.Extension -notin @('.pdb', '.lib', '.exp') } | Copy-Item -Destination $root -Recurse -Force
-    $exe = Join-Path $root 'FBE.exe'; $fixture = Join-Path $root 'settings.fb2'
+    $exe = $scratch.Exe; $fixture = Join-Path $scratch.DataPath 'settings.fb2'
     $report = Join-Path $root 'settings.txt'; $reopenReport = Join-Path $root 'settings-reopen.txt'; $legacyReport = Join-Path $root 'settings-legacy.txt'; $manualReport = Join-Path $root 'settings-manual.txt'; $verifyReport = Join-Path $root 'verify.txt'; $backupReport = Join-Path $root 'backup.txt'; $backupExistingReport = Join-Path $root 'backup-existing.txt'; $backupVerifyReport = Join-Path $root 'backup-verify.txt'
-    [IO.File]::WriteAllText((Join-Path $root 'portable.ini'), "[Portable]`r`nDataPath=TestData`r`n", [Text.UTF8Encoding]::new($false))
-    $settingsDirectory = Join-Path $root 'TestData\Settings'
-    $settingsFile = Join-Path $settingsDirectory 'Settings.xml'
-    New-Item -ItemType Directory -Path $settingsDirectory -Force | Out-Null
-    [IO.File]::WriteAllText($settingsFile, '<?xml version="1.0" encoding="utf-8"?><FBE><Settings ID="0"><DocumentTreeScripts>false</DocumentTreeScripts><InterfaceTheme>0</InterfaceTheme><TextCaretMode>0</TextCaretMode></Settings></FBE>', [Text.UTF8Encoding]::new($false))
+    $settingsFile = New-IsolatedFbeSettingsSeed -Isolation $scratch -StartupScriptsDirectory (Join-Path $root 'empty-scripts')
+    $settings = [IO.File]::ReadAllText($settingsFile).Replace('</Settings>', '<TextCaretMode>0</TextCaretMode></Settings>')
+    [IO.File]::WriteAllText($settingsFile, $settings)
     '<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>T</book-title><lang>en</lang></title-info><document-info><id>settings-dialog-test</id><version>1</version></document-info></description><body><section><p>BACKUP_RUNTIME_BEFORE</p></section></body></FictionBook>' | Set-Content -LiteralPath $fixture -Encoding utf8
     $originalFb2Hash = (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash
-    function Invoke-Scenario([string]$Scenario, [string]$Path) {
-        $oldMode,$oldScenario=$env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO
+    function Invoke-Scenario([string]$Scenario, [string]$Path, [string]$Part='geometry') {
+        $oldMode,$oldScenario,$oldBreadcrumb,$oldPart=$env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO,$env:FBE_NEXT_TEST_STARTUP_BREADCRUMB,$env:FBE_NEXT_TEST_SETTINGS_PART
         try {
             $env:FBE_NEXT_TEST_MODE='1'; $env:FBE_NEXT_TEST_SCENARIO=$Scenario
-            $p=Start-Process -FilePath $exe -WorkingDirectory $root -ArgumentList @('--portable','-b',$Path,$fixture) -PassThru
-            if(-not $p.WaitForExit($TimeoutSeconds * 1000)) { Stop-Process -Id $p.Id -Force; throw "$Scenario timed out." }
-            if($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $Path)) { $diagnostics=if(Test-Path -LiteralPath $Path){Get-Content -LiteralPath $Path -Raw}else{'<report missing>'}; throw "$Scenario failed: exit $($p.ExitCode). $diagnostics" }
+            $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB = $scratch.StagePath
+            $env:FBE_NEXT_TEST_SETTINGS_PART = $Part
+            Set-IsolatedRuntimeStage -Isolation $scratch -Stage ([IO.Path]::GetFileNameWithoutExtension($Path))
+            $p=Start-Process -FilePath $exe -WorkingDirectory $root -ArgumentList @('--portable','-b',('"' + $Path + '"'),('"' + $fixture + '"')) -PassThru
+            $exitCode = Wait-IsolatedFbeProcess -Process $p -Isolation $scratch -Scenario $Scenario -Report $Path -TimeoutSeconds $TimeoutSeconds
+            if($exitCode -ne 0 -or -not (Test-Path -LiteralPath $Path)) { $diagnostics=if(Test-Path -LiteralPath $Path){Get-Content -LiteralPath $Path -Raw}else{'<report missing>'}; throw "$Scenario failed: exit $exitCode. $diagnostics" }
             return Get-Content -LiteralPath $Path -Raw
-        } finally { $env:FBE_NEXT_TEST_MODE=$oldMode; $env:FBE_NEXT_TEST_SCENARIO=$oldScenario }
+        } finally { $env:FBE_NEXT_TEST_MODE=$oldMode; $env:FBE_NEXT_TEST_SCENARIO=$oldScenario; $env:FBE_NEXT_TEST_STARTUP_BREADCRUMB=$oldBreadcrumb; $env:FBE_NEXT_TEST_SETTINGS_PART=$oldPart }
+    }
+    if (!$LayoutOnly) {
+        $followup = Invoke-Scenario 'settings-dialog-runtime' (Join-Path $root 'settings-followup.txt') 'followup'
+        if ($followup -notmatch '(?m)^followup=1\r?$') { throw "Settings behavior check failed: $followup" }
+        Write-Host 'FBE Settings dictionary and source theme transactions passed.'
     }
     $first=Invoke-Scenario 'settings-dialog-runtime' $report
     if($first -notmatch 'tree_description_persisted=1') { throw "Description tree setting was not applied: $first" }
     if($LayoutOnly) {
-        foreach($line in 'followup=1','settings_dialog=1','layout=1','persisted=1','yo_usage=1','applied=1','caret_persisted=1','caret_applied=1','caret_initial_system=1','source_unchanged=1') {
+        foreach($line in 'settings_dialog=1','layout=1','persisted=1','yo_usage=1','applied=1','caret_persisted=1','caret_applied=1','caret_initial_system=1','source_unchanged=1') {
             if($first -notmatch [regex]::Escape($line)) { throw "Settings layout smoke is missing ${line}: $first" }
         }
 		$verification = Invoke-Scenario 'settings-dialog-runtime-verify' $verifyReport
@@ -80,7 +85,7 @@ try {
         return
     }
     $reopened=Invoke-Scenario 'settings-dialog-runtime' $reopenReport
-    if (-not (Test-Path -LiteralPath $settingsFile)) { throw 'Portable TestData\Settings\Settings.xml was not saved.' }
+    if (-not (Test-Path -LiteralPath $settingsFile)) { throw 'Portable profile Settings.xml was not saved.' }
     if (Test-Path -LiteralPath (Join-Path $root 'Settings.xml')) { throw 'Settings.xml was incorrectly saved next to FBE.exe.' }
     function Set-TestGeometry([bool]$Manual, [bool]$Legacy) {
         [xml]$document = Get-Content -LiteralPath $settingsFile -Raw
