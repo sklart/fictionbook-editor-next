@@ -1,0 +1,41 @@
+{
+  "format": "fbe-complex-theme",
+  "version": 1,
+  "id": "tokyo-night",
+  "name": "Tokyo Night",
+  "author": "Enkia",
+  "description": "Тёмный вариант интерфейса и книги. Для XML используется базовая схема Tokyo Night Storm с фоном Tokyo Night.",
+  "variants": {
+    "dark": {
+      "interface": {
+        "window": "#1A1B26",
+        "control": "#24283B",
+        "text": "#C0CAF5",
+        "border": "#7AA2F7",
+        "separator": "#414868",
+        "secondaryText": "#A9B1D6",
+        "disabledText": "#8089B3",
+        "selectionBackground": "#33467C",
+        "selectionText": "#C0CAF5",
+        "hover": "#292E42",
+        "pressed": "#33467C",
+        "focus": "#7DCFFF",
+        "accent": "#7AA2F7",
+        "error": "#F7768E",
+        "warning": "#E0AF68",
+        "success": "#9ECE6A"
+      },
+      "body": {
+        "text": "#C0CAF5",
+        "background": "#1A1B26"
+      },
+      "xml": {
+        "base": "tokyo-night-storm",
+        "colors": {
+          "editor.background": "#1A1B26",
+          "editor.currentLine.background": "#1E202E"
+        }
+      }
+    }
+  }
+}

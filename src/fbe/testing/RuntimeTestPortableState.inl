@@ -39,6 +39,25 @@ static bool VerifyComplexThemeCodec()
             restored.id != L"paper-and-ink" || !restored.light || !restored.dark ||
             !Load(folder + L"\\soot.fbestyle", restored, error) ||
             restored.id != L"soot" || restored.light || !restored.dark) return false;
+        const struct { LPCWSTR id; LPCWSTR xml; InterfacePalette palette; } paletteExamples[] = {
+            { L"tokyo-night", L"tokyo-night-storm", INTERFACE_PALETTE_TOKYO_NIGHT },
+            { L"tokyo-night-storm", L"tokyo-night-storm", INTERFACE_PALETTE_TOKYO_NIGHT_STORM },
+            { L"nord", L"nord", INTERFACE_PALETTE_NORD }
+        };
+        for(const auto& item : paletteExamples) {
+            ThemeManager::CustomPalette interfaceColors;
+            DWORD background = 0;
+            if(!Load(folder + L"\\" + item.id + L".fbestyle", restored, error) ||
+                restored.id != item.id || restored.light || !restored.dark || !restored.dark->interfaceColors ||
+                !restored.dark->body || !restored.dark->xml || restored.dark->xml->baseId != item.xml ||
+                !XmlSourceThemes::GetThemeColor(item.xml, XML_SRC_STYLE_EDITOR_BACKGROUND, background) ||
+                !ThemeManager::CopyNamedPaletteColors(item.palette, interfaceColors)) return false;
+            for(int role = 0; role < THEME_COLOR_COUNT; ++role)
+                if((*restored.dark->interfaceColors)[role] != interfaceColors.colors[role]) return false;
+            const auto xmlBackground = restored.dark->xml->colors[XML_SRC_STYLE_EDITOR_BACKGROUND].value_or(background);
+            if(restored.dark->body->background != interfaceColors.colors[THEME_COLOR_WINDOW] ||
+                xmlBackground != interfaceColors.colors[THEME_COLOR_WINDOW]) return false;
+        }
     }
     if(!Parse(input, theme, error) || theme.id != L"paper-and-ink" || theme.description != L"Два варианта\nКириллица" ||
         !theme.light || !theme.dark || !theme.light->interfaceColors || !theme.light->body ||
@@ -218,11 +237,12 @@ static VOID CALLBACK CheckPaletteWarningForTest(HWND owner, UINT, UINT_PTR timer
 
 void CMainFrame::RunPortableStateTestScenario()
 {
-    if(IsFbeTestScenario(L"popular-palette-write")) {
+    const bool paletteCatalogOnly = IsFbeTestScenario(L"popular-palette-catalog-write");
+    if(paletteCatalogOnly || IsFbeTestScenario(L"popular-palette-write")) {
         const InterfaceTheme mode = _Settings.GetInterfaceTheme();
         const CString xmlThemeBefore = _Settings.GetStoredXmlSrcThemeId();
         const bool dirtyBefore = DocChanged();
-        bool passed = INTERFACE_PALETTE_COUNT - INTERFACE_PALETTE_CATPPUCCIN_LATTE == 15;
+        bool passed = INTERFACE_PALETTE_COUNT - INTERFACE_PALETTE_CATPPUCCIN_LATTE == 18;
         for(int row = 0; row < INTERFACE_PALETTE_COUNT; ++row)
             passed = CSettingsGeneralPage::RowForPalette(CSettingsGeneralPage::PaletteForRow(row)) == row && passed;
         auto luminance = [](COLORREF color) {
@@ -230,7 +250,8 @@ void CMainFrame::RunPortableStateTestScenario()
             return 0.2126 * linear(GetRValue(color)) + 0.7152 * linear(GetGValue(color)) + 0.0722 * linear(GetBValue(color));
         };
         auto ratio = [&](COLORREF a, COLORREF b) { const double x = luminance(a), y = luminance(b); return ((std::max)(x,y) + 0.05) / ((std::min)(x,y) + 0.05); };
-        for(InterfacePalette palette : {INTERFACE_PALETTE_FOREST, INTERFACE_PALETTE_PLUM, INTERFACE_PALETTE_TURQUOISE_LIGHT}) {
+        for(InterfacePalette palette : {INTERFACE_PALETTE_FOREST, INTERFACE_PALETTE_PLUM, INTERFACE_PALETTE_TURQUOISE_LIGHT,
+            INTERFACE_PALETTE_TOKYO_NIGHT, INTERFACE_PALETTE_TOKYO_NIGHT_STORM, INTERFACE_PALETTE_NORD}) {
             ThemeManager::CustomPalette colors;
             passed = ThemeManager::CopyNamedPaletteColors(palette, colors) && passed;
             passed = ratio(colors.colors[THEME_COLOR_TEXT], colors.colors[THEME_COLOR_WINDOW]) >= 4.5 &&
@@ -240,6 +261,11 @@ void CMainFrame::RunPortableStateTestScenario()
                 ratio(colors.colors[THEME_COLOR_ERROR], colors.colors[THEME_COLOR_WINDOW]) >= 4.5 &&
                 ratio(colors.colors[THEME_COLOR_WARNING], colors.colors[THEME_COLOR_WINDOW]) >= 4.5 &&
                 ratio(colors.colors[THEME_COLOR_FOCUS], colors.colors[THEME_COLOR_WINDOW]) >= 3.0 && passed;
+            if(palette >= INTERFACE_PALETTE_TOKYO_NIGHT)
+                passed = ratio(colors.colors[THEME_COLOR_TEXT], colors.colors[THEME_COLOR_HOVER]) >= 4.5 &&
+                    ratio(colors.colors[THEME_COLOR_TEXT], colors.colors[THEME_COLOR_PRESSED]) >= 4.5 &&
+                    ratio(colors.colors[THEME_COLOR_BORDER], colors.colors[THEME_COLOR_CONTROL]) >= 3.0 &&
+                    colors.colors[THEME_COLOR_HOVER] != colors.colors[THEME_COLOR_PRESSED] && passed;
         }
         for(int index = INTERFACE_PALETTE_CATPPUCCIN_LATTE; index < INTERFACE_PALETTE_COUNT; ++index) {
             const InterfacePalette palette = static_cast<InterfacePalette>(index);
@@ -287,6 +313,20 @@ void CMainFrame::RunPortableStateTestScenario()
             passed = previewColors[THEME_COLOR_CONTROL] != actualBefore &&
                 ThemeManager::Color(THEME_COLOR_CONTROL) == actualBefore &&
                 ThemeManager::GetNamedPalette() == INTERFACE_PALETTE_CATPPUCCIN_LATTE && passed;
+        }
+        auto saveSelection = [&]() {
+            const auto persisted = ThemeManager::IsDarkModeSupported() ? INTERFACE_PALETTE_NORD : INTERFACE_PALETTE_SOLARIZED_LIGHT;
+            const auto persistedId = ThemeManager::NamedPaletteId(persisted);
+            _Settings.SetInterfacePalette(persistedId);
+            _Settings.Save();
+            return _Settings.GetInterfacePalette() == persistedId && ThemeManager::GetNamedPalette() == persisted &&
+                _Settings.GetInterfaceTheme() == mode;
+        };
+        if(paletteCatalogOnly) {
+            passed = saveSelection() && passed;
+            WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt",
+                passed ? "result=pass\n" : "result=fail\n");
+            PostMessage(WM_CLOSE); return;
         }
         CSettingsGeneralPage page;
         const bool corePassed = passed;
@@ -470,18 +510,16 @@ void CMainFrame::RunPortableStateTestScenario()
                 _Settings.SetInterfaceTheme(mode);
             }
         }
-        _Settings.SetInterfacePalette(L"solarized-light");
-        passed = _Settings.GetInterfacePalette() == L"solarized-light" && ThemeManager::GetNamedPalette() == INTERFACE_PALETTE_SOLARIZED_LIGHT &&
-            _Settings.GetInterfaceTheme() == mode && passed;
-        _Settings.Save();
+        passed = saveSelection() && passed;
         CStringA report;
         report.Format("core=%d\npage=%d\nmode-preview=%d\nmode-escape=%d\nmode-enter=%d\ndialog-cancel=%d\ndialog-commit=%d\ndialog-reopen=%d\ndialog-details=%u\ndialog-before-palette=%d\ndialog-after-palette=%d\nfocused=%d\nopened=%d\ndown=%d\ndropped-after-down=%d\nescape=%d\nselection-after-escape=%d\ntheme-after-escape=%d\nenter=%d\nselection-after-enter=%d\ntheme-after-enter=%d\nreturn=%d\ncopy=%d\nresult=%s\n", corePassed, pageCreated, modePreview, modeEscape, modeEnter, dialogCancel, dialogCommit, dialogReopen, dialogDetails, dialogBeforePalette, dialogAfterPalette, focused, opened, downPreview, droppedAfterDown, escaped, selectedAfterEscape, themeAfterEscape, entered, selectedAfterEnter, themeAfterEnter, returned, copiedOk, passed ? "pass" : "fail");
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
         PostMessage(WM_CLOSE); return;
     }
     if(IsFbeTestScenario(L"popular-palette-read")) {
-        const bool passed = _Settings.GetInterfacePalette() == L"solarized-light" && ThemeManager::GetNamedPalette() == INTERFACE_PALETTE_SOLARIZED_LIGHT &&
-            _Settings.GetInterfaceTheme() == INTERFACE_THEME_AUTOMATIC;
+        const auto persisted = ThemeManager::IsDarkModeSupported() ? INTERFACE_PALETTE_NORD : INTERFACE_PALETTE_SOLARIZED_LIGHT;
+        const bool passed = _Settings.GetInterfacePalette() == ThemeManager::NamedPaletteId(persisted) &&
+            ThemeManager::GetNamedPalette() == persisted && _Settings.GetInterfaceTheme() == INTERFACE_THEME_AUTOMATIC;
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", passed ? "popular-palette-read=1\nresult=pass\n" : "popular-palette-read=0\nresult=fail\n");
         PostMessage(WM_CLOSE); return;
     }

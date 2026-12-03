@@ -1,0 +1,37 @@
+{
+  "format": "fbe-complex-theme",
+  "version": 1,
+  "id": "nord",
+  "name": "Nord",
+  "author": "Sven Greb",
+  "description": "Тёмный вариант интерфейса и книги со штатной XML-схемой Nord.",
+  "variants": {
+    "dark": {
+      "interface": {
+        "window": "#2E3440",
+        "control": "#3B4252",
+        "text": "#ECEFF4",
+        "border": "#81A1C1",
+        "separator": "#4C566A",
+        "secondaryText": "#D8DEE9",
+        "disabledText": "#A9B9CE",
+        "selectionBackground": "#434C5E",
+        "selectionText": "#ECEFF4",
+        "hover": "#434C5E",
+        "pressed": "#4C566A",
+        "focus": "#88C0D0",
+        "accent": "#88C0D0",
+        "error": "#E4A0A7",
+        "warning": "#EBCB8B",
+        "success": "#A3BE8C"
+      },
+      "body": {
+        "text": "#ECEFF4",
+        "background": "#2E3440"
+      },
+      "xml": {
+        "base": "nord"
+      }
+    }
+  }
+}

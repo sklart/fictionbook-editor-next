@@ -36,6 +36,7 @@ const InterfacePalette kPaletteRows[] = {
 	INTERFACE_PALETTE_GRAPHITE, INTERFACE_PALETTE_NAVY, INTERFACE_PALETTE_CATPPUCCIN_MOCHA, INTERFACE_PALETTE_SOLARIZED_DARK,
 	INTERFACE_PALETTE_EVERFOREST_DARK, INTERFACE_PALETTE_ROSE_PINE_MOON, INTERFACE_PALETTE_DRACULA,
 	INTERFACE_PALETTE_CATPPUCCIN_FRAPPE, INTERFACE_PALETTE_CATPPUCCIN_MACCHIATO, INTERFACE_PALETTE_FOREST, INTERFACE_PALETTE_PLUM,
+	INTERFACE_PALETTE_TOKYO_NIGHT, INTERFACE_PALETTE_TOKYO_NIGHT_STORM, INTERFACE_PALETTE_NORD,
 	INTERFACE_PALETTE_HIGH_CONTRAST_LIGHT, INTERFACE_PALETTE_HIGH_CONTRAST_DARK
 };
 static_assert(_countof(kPaletteRows) == INTERFACE_PALETTE_COUNT, "Every built-in palette must be listed");
@@ -3943,6 +3944,27 @@ public:
                 }
                 ::RemovePropW(m_hWnd, L"FBE.PreviewMenuCapture");
             }
+        }
+        if(ThemeManager::IsDarkModeSupported()) {
+            const int accepted = m_page.m_acceptedPaletteIndex;
+            const int selected = m_page.m_interfacePalette.GetCurSel();
+            const bool maximize = !IsZoomed();
+            if(maximize) ShowWindow(SW_MAXIMIZE);
+            m_page.m_acceptedThemeIndex = INTERFACE_THEME_DARK;
+            ThemeManager::SetSelectedTheme(INTERFACE_THEME_DARK);
+            for(InterfacePalette named : {INTERFACE_PALETTE_TOKYO_NIGHT, INTERFACE_PALETTE_TOKYO_NIGHT_STORM, INTERFACE_PALETTE_NORD}) {
+                const int row = CSettingsGeneralPage::RowForPalette(named);
+                m_page.m_acceptedPaletteIndex = row;
+                m_page.m_interfacePalette.SetCurSel(row);
+                ok = ThemeManager::SetNamedPalette(named) && ok;
+                ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+                Refresh();
+                const CString filename = CString(ThemeManager::NamedPaletteId(named)) + L".png";
+                ok = capture(filename) && ok;
+            }
+            m_page.m_acceptedPaletteIndex = accepted;
+            m_page.m_interfacePalette.SetCurSel(selected);
+            if(maximize) ShowWindow(SW_RESTORE);
         }
         m_page.m_customPalettes = originalPalettes; m_page.m_pendingPalettes = originalPending;
         m_page.m_paletteChanged = originalChanged; m_page.m_acceptedThemeIndex = originalThemeIndex;

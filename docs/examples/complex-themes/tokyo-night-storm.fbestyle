@@ -1,0 +1,37 @@
+{
+  "format": "fbe-complex-theme",
+  "version": 1,
+  "id": "tokyo-night-storm",
+  "name": "Tokyo Night Storm",
+  "author": "Enkia",
+  "description": "Тёмный вариант интерфейса и книги со штатной XML-схемой Tokyo Night Storm.",
+  "variants": {
+    "dark": {
+      "interface": {
+        "window": "#24283B",
+        "control": "#292E42",
+        "text": "#C0CAF5",
+        "border": "#7AA2F7",
+        "separator": "#414868",
+        "secondaryText": "#A9B1D6",
+        "disabledText": "#8089B3",
+        "selectionBackground": "#33467C",
+        "selectionText": "#C0CAF5",
+        "hover": "#303754",
+        "pressed": "#33467C",
+        "focus": "#7DCFFF",
+        "accent": "#7AA2F7",
+        "error": "#F7768E",
+        "warning": "#E0AF68",
+        "success": "#9ECE6A"
+      },
+      "body": {
+        "text": "#C0CAF5",
+        "background": "#24283B"
+      },
+      "xml": {
+        "base": "tokyo-night-storm"
+      }
+    }
+  }
+}

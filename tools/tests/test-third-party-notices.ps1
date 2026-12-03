@@ -19,12 +19,12 @@ foreach ($component in @("Scintilla | 5.6.9", "Lexilla | 5.5.5", "UPX | 5.3.1", 
 }
 
 $themeLicense = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'THIRD-PARTY-LICENSES\Theme-palettes-MIT.txt')
-foreach ($author in @('Catppuccin', 'Ethan Schoonover', 'sainnhe', 'Rosé Pine', 'Dracula Theme')) {
+foreach ($author in @('Catppuccin', 'Ethan Schoonover', 'sainnhe', 'Rosé Pine', 'Dracula Theme', 'Enkia', 'Sven Greb')) {
     if (-not $themeLicense.Contains($author)) {
         throw "Missing theme palette attribution: $author"
     }
 }
-foreach ($project in @('Catppuccin', 'Solarized', 'Everforest', 'Rosé Pine', 'Dracula')) {
+foreach ($project in @('Catppuccin', 'Solarized', 'Everforest', 'Rosé Pine', 'Dracula', 'Tokyo Night', 'Nord')) {
     if (-not $notices.Contains($project)) { throw "Missing theme palette notice: $project" }
 }
 foreach ($required in @('Permission is hereby granted', 'The above copyright notice and this permission notice', 'THE SOFTWARE IS PROVIDED')) {
