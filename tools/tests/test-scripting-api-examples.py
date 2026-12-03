@@ -55,7 +55,7 @@ class HandbookExamplesTests(unittest.TestCase):
 
     def test_duplicate_complex_section(self):
         self.assertTrue(check_examples(ROOT, self.document +
-            '\n## Сложные скрипты: сочетание методов API\n', self.methods))
+            '\n<a id="practical-api-examples"></a>\n', self.methods))
 
 
 if __name__ == '__main__':

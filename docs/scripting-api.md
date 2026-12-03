@@ -44,7 +44,7 @@ function Run() {
 
 [Совместимость с API FBE 2.8.6](#fbe-286-compatibility)
 
-[Управляющие скрипты и пакетная обработка](#document-controller-scripts)
+[Управляющие скрипты (.batch.js) и пакетная обработка](#document-controller-scripts) · [Примеры управляющих скриптов (.batch.js)](#batch-script-examples)
 
 Переходы привязаны к явным якорям `api-<имя>`; изменение формулировок заголовков не должно ломать ссылки.
 
@@ -269,7 +269,14 @@ function Run() {
 
 [Общие правила](#общие-правила-и-совместимость) · [Практические сценарии](#практические-задачи-и-готовые-решения) · [Ограничения](#ограничения-контракты-и-ошибки)
 
-### Готовые сложные скрипты
+### Практические примеры использования API
+
+- [Пакетная обработка книг с пользовательским интерфейсом](#practical-api-batch-ui)
+- [Окно параметров обработки](#practical-api-form)
+- [Табличный отчёт](#practical-api-table)
+- [Предпросмотр изменений](#practical-api-preview)
+- [Текстовый отчёт](#practical-api-text)
+- [Предпросмотр с подтверждением правки](#practical-api-confirm)
 
 - [А. Аудит книги с отчётом](#complex-report)
 - [Б. Неразрывные пробелы, пакетный Undo и прогресс](#complex-nbsp)
@@ -3264,7 +3271,7 @@ function Run() {
 
 ## Практические задачи и готовые решения
 
-Небольшие вызовы отдельных методов приведены **непосредственно в их описаниях**. Ниже — подборка задач, которые требуют нескольких методов API. Полный код и пример результата находятся [в последнем разделе документа](#сложные-скрипты-сочетание-методов-api).
+Небольшие вызовы отдельных методов приведены **непосредственно в их описаниях**. Ниже — подборка задач, которые требуют нескольких методов API. Полный код и пример результата находятся [в разделе «Практические примеры использования API»](#practical-api-examples).
 
 | Практическая задача | Ключевые методы | Полный скрипт |
 |---|---|---|
@@ -3821,7 +3828,7 @@ function Run() {
 
 MSHTML по-прежнему запускает скрипт в контексте редактора. Редактор перехватывает штатные API диалогов и доступные вызовы текущего окна MSHTML, включая `alert`, `confirm`, `prompt`, `showModalDialog`, `showModelessDialog`, `open` и `print`. При отказе редактор не подставляет ответ пользователя. Любая попытка обращения к заблокированному методу сохраняется в результате, даже если скрипт поймал исключение. Сохранение и экспорт книги, смена документа и вложенный запуск отключены в неинтерактивном дочернем скрипте. Произвольные диалоги ActiveX, отдельные окна и вызовы через сохранённые ссылки на объекты не изолируются. При статусе, отличном от `ok`, сохранение остаётся решением контроллера.
 
-В обычном .js глобальные объекты MSHTML принадлежат текущей книге. В контроллере используйте явные `window.document` и `window.external`. Методы OpenDocument, NewDocument, CloseCurrentDocument и RunDocumentScript требуют контроллера. Из обычного скрипта они возвращают false и document-controller-required.
+В обычном .js глобальные объекты MSHTML принадлежат текущей книге. В управляющем скрипте используйте явные `window.document` и `window.external`. Методы OpenDocument, NewDocument, CloseCurrentDocument и RunDocumentScript требуют управляющего скрипта (.batch.js). Из обычного скрипта они возвращают false и document-controller-required.
 
 Сохраните существующую функцию Run() обычного скрипта в format.js. В соседнем файле format-all.batch.js откройте книгу, вызовите format.js, запишите копию и оставьте чистый Untitled. Для закрытия редактора вызовите ExitApplication() после обработки.
 
@@ -4685,7 +4692,7 @@ DISPID **203** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с `status`, `durationMs`, `documentChanged` (`null`, если сравнение недоступно), `errors` и `result`. Структурированный результат содержит `schemaVersion: 1`.
 
-**Особенности, ограничения и ошибки:** Первый аргумент — ID каталога или абсолютный путь к обычному `.js`. `arguments` — объект, `interactive` по умолчанию `true`. Интерактивный вызов доступен контроллеру и его расширенным дочерним скриптам. Для `interactive:false` запускается текущая проверенная ревизия с `batchCompatibility:safe` либо `conditional` при наличии всех объявленных скалярных аргументов с указанными значениями. `interactive`, `unknown` и отсутствие нужных аргументов дают `needs-interaction` до старта. Перехваченный диалог даёт тот же статус после старта. Проверяйте `documentChanged` и сохраняйте книгу только после `ok`. `cancelled` означает отмену, `error` — ошибку скрипта. В режиме «Код» запуск недоступен. Контракт проверки ревизий описан в разделе пакетной обработки.
+**Особенности, ограничения и ошибки:** Первый аргумент — ID каталога или абсолютный путь к обычному `.js`. `arguments` — объект, `interactive` по умолчанию `true`. Интерактивный вызов доступен контроллеру и его расширенным дочерним скриптам. Для `interactive:false` запускается текущая проверенная ревизия с `batchCompatibility:safe` либо `conditional` при наличии всех объявленных скалярных аргументов с указанными значениями. `interactive`, `unknown` и отсутствие нужных аргументов дают `needs-interaction` до старта. Перехваченный диалог даёт тот же статус после старта. Проверяйте `documentChanged` и сохраняйте книгу только после `ok`. `cancelled` означает отмену, `error` — ошибку скрипта. В режиме «Код» запуск недоступен. Контракт проверки ревизий описан в разделе [пакетной обработки](#document-controller-scripts).
 
 **Пример → результат**
 
@@ -5917,9 +5924,12 @@ function Run() {
 
 **Ожидаемый результат:** При существующем каталоге `D:\Books` и совместимом FB2 создаётся новый «Экспорт.fb2» в UTF-8; исходная книга и её кодировка не меняются.
 
-## Сложные скрипты: сочетание методов API
+<a id="сложные-скрипты-сочетание-методов-api"></a>
+<a id="practical-api-examples"></a>
 
-Здесь приведены **полные скрипты**, а не фрагменты: каждый блок можно сохранить отдельным `.js` в каталоге Scripts FBE Next. Скрипты написаны для **Microsoft JScript**, без `let`, стрелочных функций и `async/await`. Запускайте их по одному. Примеры, меняющие книгу, сначала проверьте на тестовом FB2; сохранение книги на диск не производится автоматически.
+## Практические примеры использования API
+
+Этот раздел показывает, как сочетать методы API для разработки инструментов редактора. Старые примеры ниже сохраняйте как `.js`: они работают в контексте открытой книги. Управляющие скрипты (.batch.js) могут открывать, обрабатывать и закрывать разные книги, вызывать другие скрипты и вести общий отчёт. См. также [Примеры управляющих скриптов (.batch.js)](#batch-script-examples). Скрипты написаны для **Microsoft JScript**, без `let`, стрелочных функций и `async/await`. Запускайте их по одному. Примеры, меняющие книгу, сначала проверьте на тестовом FB2; сохранение книги на диск не производится автоматически.
 
 > **Чтение JSON.** Несколько новых методов возвращают JSON **строкой**. Там, где результат нужно разобрать, используется `JSON.parse`, если он доступен. Резервный `eval` применяется **только к JSON, непосредственно возвращённому `window.external` в том же вызове**, а не к FB2/XML, внешним файлам или произвольному пользовательскому тексту. Для распространяемого скрипта предпочтительнее включить отдельный проверенный JSON-парсер, не требующий `eval`.
 
@@ -6526,127 +6536,284 @@ function Run() {
 
 **Что проверять при адаптации:** наличие `HasScriptingMethod`, контекст запуска, режим редактора, отмену диалога, права на каталог, результат `false` и исключения COM. Методы группы Undo не обеспечивают автоматический транзакционный откат уже внесённых изменений; бинарный API используется в сценарии З, сохранение этапа 3Г — в Е и Ж. Отмена Undo не удаляет созданные файлы и не отменяет запись настроек или Clipboard.
 
-## Готовые сценарии для контроллера
+<a id="practical-api-batch-ui"></a>
+
+### Пакетная обработка книг с пользовательским интерфейсом
+
+Один полный управляющий скрипт (.batch.js) предоставляет пять сценариев. Скачайте [batch-processing-ui.batch.js](examples/batch-processing-ui.batch.js), сохраните его в папке пользовательских скриптов в UTF-8 и запустите из меню «Скрипты». Начните с копий FB2. ShowForm собирает параметры, каталоги и операции. Укажите существующие папки для исходников и результата, а при перемещении — отдельную существующую папку архива.
+
+| Сценарий | Как запустить | Методы и результат |
+| --- | --- | --- |
+| Обработка выбранных книг | В поле «Источник» выберите «Выбранные FB2» и укажите несколько книг в системном диалоге. | SelectOpenFile, OpenDocument, ValidateDocument и SaveDocumentCopy. Для каждой успешной книги создаётся отдельная копия с суффиксом _DONE. |
+| Обработка папки несколькими скриптами | Выберите «Папка» и отметьте скрипты. При необходимости включите подкаталоги. | ListFiles, ListScripts и RunDocumentScriptEx. Запускаются проверенные safe и conditional с заявленными аргументами, в порядке каталога. Непроверенные и интерактивные скрипты исключаются. Если ревизия уже несовместима или дочерний скрипт завершился ошибкой, книга закрывается без сохранения. |
+| Пакет с перемещением исходников | Включите перемещение и выберите папку архива. | AreSameDirectory, SaveDocumentCopy, GetFileHash и MoveFile. Исходник перемещается после проверки копии. SHA-256 сверяется до и после перемещения. При ошибке проверки скрипт пытается вернуть исходник. |
+| Пакет с прогрессом и отменой | Нажмите «Отмена» в окне прогресса. | BeginProgress, SetProgress, IsProgressCancelled и EndProgress. Отмена проверяется между книгами, перед дочерним запуском и перед записью. Уже готовые копии остаются. |
+| Пакет с итоговым отчётом | Дождитесь завершения или отмените обработку. | WriteTextFileEx записывает TXT в выходную папку, ShowTable показывает итоги с возможностью сохранить CSV или TSV. Результаты дочерних скриптов попадают в детали. |
+
+Можно включить перенумерацию примечаний, удаление только изображений без ссылок и сохранение в выбранной кодировке. Счётчик «Правки» складывает число перенумерованных секций, число удалённых изображений и по единице за каждый дочерний скрипт, изменивший книгу. Конфликты имён пропускаются без перезаписи, включая одноимённые книги из разных подкаталогов. Копия записывается только после успешных шагов и валидации. Если запись прошла, но последующая проверка или перемещение завершилось ошибкой, отчёт сообщает о записанной копии. Отмена не прерывает отдельный вызов API. Рекурсивный обход пропускает точки повторной обработки.
+
+<!-- example-source: examples/batch-processing-ui.batch.js -->
+
+<a id="practical-api-form"></a>
+
+### Окно параметров обработки
+
+Запустите [processing-form.batch.js](examples/processing-form.batch.js) из меню «Скрипты». ShowForm предлагает выбрать несколько операций, обход подкаталогов, кодировку, выходную папку, целочисленный лимит и суффикс результата. Укажите существующую папку и подтвердите форму. Скрипт проверяет путь, диапазон и формат суффикса, запоминает папку и кодировку через GetScriptSetting и SetScriptSetting, затем показывает выбранные параметры через ShowTextReport. При отмене настройки не записываются. Этот пример предназначен для проверки формы и не обрабатывает книги.
+
+<!-- example-source: examples/processing-form.batch.js -->
+
+<a id="practical-api-table"></a>
+
+### Табличный отчёт
+
+Запустите обычный [batch-results-table.js](examples/batch-results-table.js) в открытой книге. ShowTable показывает четыре демонстрационные строки со столбцами «Книга», «Правок» и «Результат». Щёлкните заголовок для сортировки, скопируйте выделенные строки или сохраните таблицу в CSV либо TSV. Данные заданы в скрипте, книга остаётся без изменений.
+
+<!-- example-source: examples/batch-results-table.js -->
+
+<a id="practical-api-preview"></a>
+
+### Предпросмотр изменений
+
+Запустите обычный [preview-changes.js](examples/preview-changes.js) в открытой книге. ShowPreview сравнивает два демонстрационных текста. Две строки удалены, две добавлены, две остаются прежними. Из окна можно скопировать результат или сохранить TXT. Текст примера не берётся из книги и не применяется к ней.
+
+<!-- example-source: examples/preview-changes.js -->
+
+<a id="practical-api-text"></a>
+
+### Текстовый отчёт
+
+Запустите обычный [batch-results-text.js](examples/batch-results-text.js) в открытой книге. ShowTextReport показывает демонстрационный итог по 25 книгам. Найдите «Книга 17» в поле поиска, скопируйте текст или сохраните его в TXT. Пример не сканирует папки.
+
+<!-- example-source: examples/batch-results-text.js -->
+
+<a id="practical-api-confirm"></a>
+
+### Предпросмотр с подтверждением правки
+
+Откройте сохранённую копию FB2 с названием «Черновик» и запустите [preview-and-apply.batch.js](examples/preview-and-apply.batch.js). Скрипт меняет название только в отдельном XML DOM, показывает старое и новое название через ShowPreview и запрашивает подтверждение через ShowMessage. После подтверждения сверяет состояние книги, вызывает ValidateXMLDocument и применяет DOM через SetXMLDocument. При отказе, отмене или неполном предпросмотре книга остаётся прежней. Правка доступна для Undo и сохраняется на диск вручную.
+
+<!-- example-source: examples/preview-and-apply.batch.js -->
+
+<a id="готовые-сценарии-для-контроллера"></a>
+<a id="batch-script-examples"></a>
+
+## Примеры управляющих скриптов (.batch.js)
+
+В данном разделе представлены практические примеры совместного использования методов Scripting API для автоматизации различных задач.
+
+Управляющие скрипты с расширением `.batch.js` позволяют последовательно открывать, обрабатывать и закрывать книги, запускать обычные пользовательские скрипты, выполнять файловые операции и формировать отчёты.
+
+Приведённые примеры можно скопировать, адаптировать под свои задачи и сохранить в папке пользовательских скриптов.
+
+Скопируйте нужный пример в отдельный файл с расширением `.batch.js`. Укажите свои абсолютные пути к файлам и каталогам, сохраните файл в UTF-8 с BOM или без него и запустите его из меню «Скрипты». Начните с копий книг. Эти примеры показывают диалоги и рассчитаны на работу в редакторе.
+
+<a id="batch-example-library"></a>
 
 ### Аудит библиотеки
 
-Контроллер перечисляет FB2 в папке, читает описание и статистику без открытия книги и показывает, что не удалось разобрать.
+Скрипт перечисляет FB2 в папке, читает метаданные и статистику без открытия книг и отмечает файлы, которые не удалось разобрать.
 
 ```javascript
 function Run() {
     var api = window.external;
-    var files = JSON.parse(api.ListFiles("D:\\Library", '{"filter":"*.fb2","recursive":true}')).entries;
-    var rows = [];
-    for (var i = 0; i < files.length; ++i) {
-        var book = JSON.parse(api.InspectDocumentFile(files[i].path, '{"diagnostics":false}'));
-        if (book && book.status === "ok") {
-            rows.push([files[i].name, book.metadata.title, book.statistics.words]);
-        } else {
-            rows.push([files[i].name, "Не удалось прочитать", null]);
+    try {
+        var files = JSON.parse(api.ListFiles("D:\\Library", '{"filter":"*.fb2","recursive":true}')).entries;
+        var rows = [];
+        for (var i = 0; i < files.length; ++i) {
+            try {
+                var book = JSON.parse(api.InspectDocumentFile(files[i].path, '{"diagnostics":false}'));
+                if (!book || book.status !== "ok") {
+                    rows.push([files[i].name, "Не удалось прочитать", null]);
+                } else {
+                    rows.push([files[i].name, book.metadata.title, book.statistics.words]);
+                }
+            } catch (error) {
+                rows.push([files[i].name, String(error.message || error), null]);
+            }
         }
+        for (var offset = 0; offset < rows.length; offset += 1000) {
+            var report = JSON.parse(api.ShowTable(JSON.stringify({
+                title:"Аудит", columns:["Файл", "Книга", "Слов"], rows:rows.slice(offset, offset + 1000)
+            })));
+            if (report.status !== "ok") return report;
+        }
+        if (!rows.length) return api.ShowTextReport("Аудит", "FB2 не найдены.");
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Аудит", "ok", "error");
     }
-    return api.ShowTable(JSON.stringify({title:"Аудит", columns:["Файл", "Книга", "Слов"], rows:rows}));
 }
 ```
+
+<a id="batch-example-attachments"></a>
 
 ### Аудит вложений
 
-Контроллер открывает одну книгу. Отчёт показывает побайтовые дубликаты и вложения без ссылок. Содержимое книги сохраняется.
+Скрипт открывает одну книгу и показывает побайтовые дубликаты и вложения без ссылок. Книга остаётся открытой без изменений.
 
 ```javascript
 function Run() {
     var api = window.external;
-    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
-    var groups = JSON.parse(api.FindDuplicateBinaries()).groups;
-    var unused = JSON.parse(api.FindUnreferencedBinaries()).issues;
-    var rows = [];
-    var i;
-    for (i = 0; i < groups.length; ++i) rows.push(["Дубликаты", groups[i].ids.join(", ")]);
-    for (i = 0; i < unused.length; ++i) rows.push(["Без ссылок", unused[i].value]);
-    return api.ShowTable(JSON.stringify({title:"Вложения", columns:["Проверка", "ID"], rows:rows}));
+    try {
+        if (!api.OpenDocument("D:\\Library\\book.fb2", "abort"))
+            throw new Error(api.GetLastScriptingError());
+        var groups = JSON.parse(api.FindDuplicateBinaries()).groups;
+        var unused = JSON.parse(api.FindUnreferencedBinaries()).issues;
+        var rows = [];
+        var i;
+        for (i = 0; i < groups.length; ++i) rows.push(["Дубликаты", groups[i].ids.join(", ")]);
+        for (i = 0; i < unused.length; ++i) rows.push(["Без ссылок", unused[i].value]);
+        for (var offset = 0; offset < rows.length; offset += 1000) {
+            var report = JSON.parse(api.ShowTable(JSON.stringify({
+                title:"Вложения", columns:["Проверка", "ID"], rows:rows.slice(offset, offset + 1000)
+            })));
+            if (report.status !== "ok") return report;
+        }
+        if (!rows.length) return api.ShowTextReport("Вложения", "Проблемы не найдены.");
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Вложения", "ok", "error");
+    }
 }
 ```
+
+<a id="batch-example-structure"></a>
 
 ### Проверка структуры и сносок
 
-Контроллер собирает повреждённые ссылки, повторные ID и счётчики предполагаемой перенумерации. Некорректная сноска может остановить анализ нумерации, поэтому диагностируется отдельно.
+Скрипт собирает повреждённые ссылки и повторные ID, затем запрашивает предварительную оценку перенумерации. Ошибка нумерации выводится отдельной строкой. Книга остаётся открытой без изменений.
 
 ```javascript
 function Run() {
     var api = window.external;
-    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
-    var links = JSON.parse(api.FindBrokenLinks()).issues;
-    var duplicate = JSON.parse(api.FindDuplicateIds()).issues;
-    var notes = JSON.parse(api.GetNotes()).notes;
-    var plan = api.RenumberNotes('{"scope":"notes","dryRun":true}');
-    var rows = [];
-    var findings = links.concat(duplicate);
-    for (var i = 0; i < findings.length; ++i) {
-        rows.push([findings[i].code, findings[i].value + " @ " + findings[i].line]);
+    try {
+        if (!api.OpenDocument("D:\\Library\\book.fb2", "abort"))
+            throw new Error(api.GetLastScriptingError());
+        var links = JSON.parse(api.FindBrokenLinks()).issues;
+        var duplicate = JSON.parse(api.FindDuplicateIds()).issues;
+        var notes = JSON.parse(api.GetNotes()).notes;
+        var rows = [["Секции сносок и комментариев", notes.length]];
+        try {
+            var plan = JSON.parse(api.RenumberNotes('{"scope":"notes","dryRun":true}'));
+            if (!plan || plan.dryRun !== true) throw new Error(api.GetLastScriptingError());
+            rows.push(["Нумерация", plan.numbered]);
+        } catch (error) {
+            rows.push(["Нумерация", String(error.message || error)]);
+        }
+        var findings = links.concat(duplicate);
+        for (var i = 0; i < findings.length; ++i) {
+            var item = findings[i];
+            rows.push([item.code, item.value + (item.line > 0 ? " @ " + item.line : "")]);
+        }
+        for (var offset = 0; offset < rows.length; offset += 1000) {
+            var report = JSON.parse(api.ShowTable(JSON.stringify({
+                title:"Структура", columns:["Проверка", "Результат"], rows:rows.slice(offset, offset + 1000)
+            })));
+            if (report.status !== "ok") return report;
+        }
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Структура", "ok", "error");
     }
-    rows.push(["Секции сносок", notes.length]);
-    rows.push(["Нумерация", plan ? JSON.parse(plan).numbered : api.GetLastSourceDiagnostic()]);
-    return api.ShowTable(JSON.stringify({title:"Структура", columns:["Проверка","Результат"], rows:rows}));
 }
 ```
+
+<a id="batch-example-replace"></a>
 
 ### Массовая замена с предварительной оценкой
 
-Контроллер предлагает подтвердить объём замены. Кнопка отмены оставляет книгу без изменений. После применения в редакторе доступно одно Undo.
+Скрипт запрашивает подтверждение только после успешной оценки полного набора совпадений. При отказе или отмене текст остаётся прежним. Применённую замену можно отменить одним Undo. Скрипт оставляет результат в открытой книге для проверки и ручного сохранения.
 
 ```javascript
 function Run() {
     var api = window.external;
-    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
-    var options = {wholeWord:true, dryRun:true};
-    var plan = JSON.parse(api.ReplaceAllText("старое", "новое", JSON.stringify(options)));
-    if (!plan || !plan.matched) return plan;
-    var response = JSON.parse(api.ShowMessage("Замена", "Совпадений: " + plan.matched, "yesno", "question"));
-    if (response.button !== "yes") return plan;
-    options.dryRun = false;
-    return api.ReplaceAllText("старое", "новое", JSON.stringify(options));
+    try {
+        if (!api.OpenDocument("D:\\Library\\book.fb2", "abort") || !api.SetCurrentViewMode("design"))
+            throw new Error(api.GetLastScriptingError());
+        var options = {wholeWord:true, dryRun:true};
+        var plan = JSON.parse(api.ReplaceAllText("старое", "новое", JSON.stringify(options)));
+        if (!plan || plan.dryRun !== true)
+            throw new Error(api.GetLastScriptingError());
+        if (!plan.canApply || plan.skipped || plan.count > plan.matched)
+            return api.ShowTextReport("Замена", JSON.stringify(plan.diagnostics, null, 2));
+        if (!plan.matched) return api.ShowTextReport("Замена", "Совпадений нет.");
+        var response = JSON.parse(api.ShowMessage("Совпадений: " + plan.replaceable,
+            "Замена", "yesnocancel", "question"));
+        if (response.status !== "ok" || response.button !== "yes") return response;
+        options.dryRun = false;
+        var result = JSON.parse(api.ReplaceAllText("старое", "новое", JSON.stringify(options)));
+        if (!result || !result.canApply || result.replaced !== plan.replaceable)
+            throw new Error(api.GetLastScriptingError());
+        return api.ShowTextReport("Замена", "Заменено: " + result.replaced);
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Замена", "ok", "error");
+    }
 }
 ```
+
+<a id="batch-example-convert"></a>
 
 ### Конвертация папки
 
-Контроллер проверяет доступность EPUB, преобразует книги без открытия редакторских документов и сохраняет исходники.
+Скрипт проверяет доступность конвертера EPUB и преобразует книги по одной. Исходники и готовые файлы сохраняются. Ошибка одного файла попадает в отчёт, и обработка продолжается со следующим.
 
 ```javascript
 function Run() {
     var api = window.external;
-    var formats = JSON.parse(api.GetExportFormats()).formats;
-    if (("," + formats.join(",") + ",").indexOf(",epub,") < 0) return "EPUB converter unavailable";
-    var source = "D:\\Library", target = "D:\\EPUB";
-    if (!api.DirectoryExists(target) && !api.CreateDirectory(target)) return api.GetLastScriptingError();
-    var files = JSON.parse(api.ListFiles(source, '{"filter":"*.fb2"}')).entries;
-    var rows = [];
-    for (var i = 0; i < files.length; ++i) {
-        var output = api.CombinePath(target, files[i].name.replace(/\.fb2$/i, ".epub"));
-        var ok = api.ConvertFile(files[i].path, output, '{"epubVersion":"3"}');
-        rows.push([files[i].name, ok ? output : api.GetLastScriptingError()]);
+    try {
+        var formats = JSON.parse(api.GetExportFormats()).formats;
+        if (("," + formats.join(",") + ",").indexOf(",epub,") < 0)
+            throw new Error("Конвертер EPUB недоступен.");
+        var source = "D:\\Library", target = "D:\\EPUB";
+        if (!api.DirectoryExists(target) && !api.CreateDirectory(target))
+            throw new Error(api.GetLastScriptingError());
+        var files = JSON.parse(api.ListFiles(source, '{"filter":"*.fb2"}')).entries;
+        var rows = [];
+        for (var i = 0; i < files.length; ++i) {
+            var output = api.CombinePath(target, files[i].name.replace(/\.fb2$/i, ".epub"));
+            try {
+                if (!api.ConvertFile(files[i].path, output, '{"epubVersion":"3","overwrite":false}'))
+                    throw new Error(api.GetLastScriptingError());
+                rows.push([files[i].name, output]);
+            } catch (error) {
+                rows.push([files[i].name, String(error.message || error)]);
+            }
+        }
+        for (var offset = 0; offset < rows.length; offset += 1000) {
+            var report = JSON.parse(api.ShowTable(JSON.stringify({
+                title:"EPUB", columns:["Исходник", "Результат"], rows:rows.slice(offset, offset + 1000)
+            })));
+            if (report.status !== "ok") return report;
+        }
+        if (!rows.length) return api.ShowTextReport("EPUB", "FB2 не найдены.");
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "EPUB", "ok", "error");
     }
-    return api.ShowTable(JSON.stringify({title:"EPUB", columns:["Исходник","Результат"], rows:rows}));
 }
 ```
 
+<a id="batch-example-form"></a>
+
 ### Форма параметров и отчёт
 
-Контроллер получает папку и режим обхода, затем показывает краткую сводку. Начните со скрипта с суффиксом `.batch.js`.
+Скрипт получает папку и режим обхода, затем показывает число найденных книг. При отмене формы обход не запускается.
 
 ```javascript
 function Run() {
     var api = window.external;
-    var form = {title:"Настройки", fields:[
-        {type:"group", label:"Входные данные"},
-        {type:"folder", id:"input", label:"Каталог", required:true},
-        {type:"checkbox", id:"recursive", label:"Включить подкаталоги", "default":false}
-    ]};
-    var request = JSON.parse(api.ShowForm(JSON.stringify(form)));
-    if (request.status !== "ok") return request;
-    var options = {filter:"*.fb2", recursive:request.values.recursive};
-    var files = JSON.parse(api.ListFiles(request.values.input, JSON.stringify(options))).entries;
-    return api.ShowTextReport("Итог", "Найдено книг: " + files.length);
+    try {
+        var form = {title:"Настройки", fields:[
+            {type:"group", label:"Входные данные"},
+            {type:"folder", id:"input", label:"Каталог", required:true},
+            {type:"checkbox", id:"recursive", label:"Включить подкаталоги", "default":false}
+        ]};
+        var request = JSON.parse(api.ShowForm(JSON.stringify(form)));
+        if (request.status === "cancelled") return request;
+        if (request.status !== "ok" || !api.DirectoryExists(request.values.input))
+            throw new Error("Выберите существующий каталог.");
+        var options = {filter:"*.fb2", recursive:request.values.recursive};
+        var files = JSON.parse(api.ListFiles(request.values.input, JSON.stringify(options))).entries;
+        return api.ShowTextReport("Итог", "Найдено книг: " + files.length);
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Итог", "ok", "error");
+    }
 }
 ```
 
@@ -6700,7 +6867,7 @@ Check that a newer method is available and wrap calls that can raise COM errors 
 
 [FBE 2.8.6 API compatibility](#en-fbe-286-compatibility)
 
-[Controller scripts and batch processing](#en-document-controller-scripts)
+[Batch scripts (.batch.js) and batch processing](#en-document-controller-scripts) · [Batch script examples (.batch.js)](#en-batch-script-examples)
 
 The method links use stable anchors that remain valid when headings change.
 
@@ -6937,6 +7104,15 @@ The method links use stable anchors that remain valid when headings change.
 - [H. Report on Selected Attachment](#en-complex-binary-report)
 - [I. Safe HTML in Clipboard](#en-complex-safe-clipboard)
 - [J. Processing with Preferences Saved](#en-complex-preferences)
+
+### Practical examples of using the API
+
+- [Batch book processing with a user interface](#en-practical-api-batch-ui)
+- [Processing options form](#en-practical-api-form)
+- [Table report](#en-practical-api-table)
+- [Change preview](#en-practical-api-preview)
+- [Text report](#en-practical-api-text)
+- [Preview and confirm an edit](#en-practical-api-confirm)
 
 ## General rules and compatibility
 
@@ -9920,7 +10096,7 @@ function Run() {
 
 ## Practical tasks and recipes
 
-Small calls to individual methods are **directly in their descriptions**. Below is a selection of tasks that require multiple API methods. Full code and example result are [in the final section of the document](#complete-scripts-that-combine-api-methods).
+Small calls to individual methods are **directly in their descriptions**. Below is a selection of tasks that require multiple API methods. Full code and example result are [in Practical examples of using the API](#en-practical-api-examples).
 
 | Practical task | Key methods | Full script |
 | --- | --- | --- |
@@ -10410,7 +10586,7 @@ This table maps the 15 published FBE 2.8.6 names to their implementations in FBE
 
 ### FBE Next contracts
 
-- **Switching books.** `OpenDocument(path[, mode])` and `NewDocument([mode])` require a `.batch.js` controller and return `true` after a successful transition. `NewDocument()` creates a clean Untitled book with no file path. The default `abort` mode refuses the transition if there are unsaved changes. `save` saves to the assigned path, `discard` drops the edits and `prompt` asks the user. Use `prompt` to choose a book in a multi-entry archive. An open Undo group or transaction blocks the transition.
+- **Switching books.** `OpenDocument(path[, mode])` and `NewDocument([mode])` require a batch script (`.batch.js`) and return `true` after a successful transition. `NewDocument()` creates a clean Untitled book with no file path. The default `abort` mode refuses the transition if there are unsaved changes. `save` saves to the assigned path, `discard` drops the edits and `prompt` asks the user. Use `prompt` to choose a book in a multi-entry archive. An open Undo group or transaction blocks the transition.
 - **Saving.** `SaveDocument()` requires an assigned path. `SaveDocumentAs(path[, overwrite])` and `SaveDocumentCopy(path[, overwrite])` default to `false`. To replace a target, explicitly pass the Boolean `true`. A successful `SaveDocumentAs()` makes the new path current. `SaveDocumentCopy()` writes an independent copy in the current format and preserves the open book's path, modified state and Undo/Redo history. All three return `true` on successful writing. In Source, `SaveDocument()` and `SaveDocumentAs()` refuse to save a modified buffer. First apply the buffer by switching to a visual mode. `SaveDocumentCopy()` validates the current buffer and writes a copy while preserving the editor state.
 - **Reading XML.** `GetXML()` returns a string. In Source, it returns the current buffer even when the XML has syntax errors. Body and Description produce a book snapshot with the effective save encoding in its declaration. `GetXMLDocument()` parses the snapshot into a detached MSXML 6 DOM. DTDs and external resources are prohibited. Edits to that object take effect in the book after a successful `SetXMLDocument()`. Read failures return `null`.
 - **Applying XML.** `SetXML(xml[, action])` and `SetXMLDocument(doc[, action])` return `true` after successful validation and application. In visual modes `action` is the Undo label and defaults to `XML`. In Source the change enters Scintilla's Undo history. The visual views receive it on leaving Source or before saving. XML 1.0 is supported. Omitting `encoding` preserves the current encoding. A supported new encoding becomes the save encoding. Attempts to change `standalone` or the XML version are rejected.
@@ -10431,7 +10607,7 @@ Choose an API according to the features, return data and portability your script
 | Update XML | [`SetXML()`](#en-api-setxml) | [`ApplySourceText(xml, action)`](#en-api-applysourcetext) applies validated XML through the editor. |
 | Process several books | [`OpenDocument()`](#en-api-opendocument) | [`RunDocumentScriptEx`](#en-api-rundocumentscriptex), [`CloseCurrentDocument`](#en-api-closecurrentdocument) and [`ExitApplication`](#en-api-exitapplication) control script execution, book closure and application exit. |
 
-### Porting to a controller script
+### Porting to a batch script (.batch.js)
 
 Save the example as `migrate.batch.js` in the Scripts folder as UTF-8 with or without a BOM. A `.batch.js` controller runs in its own JScript engine and can switch books. An ordinary `.js` runs in the current book's MSHTML. After each switch, obtain `window.document` again. When editing XML, request a new snapshot with `GetXMLDocument()`. Run existing `.js` files with [`RunDocumentScript(path)`](#en-api-rundocumentscript) or [`RunDocumentScriptEx`](#en-api-rundocumentscriptex), which returns a more detailed result. Use a visual view to run the child script.
 
@@ -10456,9 +10632,9 @@ function Run() {
 
 For the next book, repeat the open and processing steps with a new path. Use `NewDocument("discard")` or `CloseCurrentDocument("discard")` after writing the copy successfully if it is safe to discard the remaining edits. To quit after all books have been processed, call `ExitApplication()` and check its result. On failure, stop processing and capture the diagnostics before making another operation call.
 
-## Controller scripts and batch processing
+## Batch scripts (.batch.js) and batch processing
 
-Save the controller as UTF-8 (with or without a BOM) with a `.batch.js` suffix in the Scripts folder and run it from the Scripts menu. The controller's `Run()`, variables and loops live in a separate JScript engine. `window.external` stays stable. `window.document` returns the current book's DOM or `null` when no book is open. Fetch it again after switching books. `RunDocumentScript` runs ordinary scripts in the current book's MSHTML with the usual globals and dialogs.
+Save the batch script as UTF-8 (with or without a BOM) with a `.batch.js` suffix in the Scripts folder and run it from the Scripts menu. The controller's `Run()`, variables and loops live in a separate JScript engine. `window.external` stays stable. `window.document` returns the current book's DOM or `null` when no book is open. Fetch it again after switching books. `RunDocumentScript` runs ordinary scripts in the current book's MSHTML with the usual globals and dialogs.
 
 The lifecycle modes are `abort` (default), `save`, `discard` and `prompt`. With unsaved edits, `save` requires an assigned path, `discard` proceeds without saving, `prompt` displays the standard dialog, and `abort` rejects the operation. Open document transactions or Undo groups block the transition. Expected failures return `false` or `null` for getters. Use `GetLastScriptingError()` for error codes and `GetLastSourceDiagnostic()` for available XML information and positions. Invalid argument counts or types raise COM errors.
 
@@ -11341,7 +11517,7 @@ DISPID **203** · FBE Next API 1.6.0.
 
 **Return value:** JSON with `status`, `durationMs`, `documentChanged` (`null` when comparison is unavailable), `errors` and `result`. The structured result has `schemaVersion: 1`.
 
-**Behavior, limitations and errors:** Supply a catalog ID or an absolute path to a regular `.js` file. `arguments` is an object and `interactive` defaults to `true`. Interactive calls are available to the controller and its extended child scripts. With `interactive:false`, the verified current revision runs when `batchCompatibility` is `safe`, or when it is `conditional` and the required scalar arguments match. `interactive`, `unknown`, and missing required arguments give `needs-interaction` before the script starts. An intercepted dialog gives the same status after startup. Check `documentChanged` and save only after `ok`. `cancelled` indicates cancellation and `error` indicates script failure. Source view is unavailable for execution. See the batch processing section for the revision policy.
+**Behavior, limitations and errors:** Supply a catalog ID or an absolute path to a regular `.js` file. `arguments` is an object and `interactive` defaults to `true`. Interactive calls are available to the controller and its extended child scripts. With `interactive:false`, the verified current revision runs when `batchCompatibility` is `safe`, or when it is `conditional` and the required scalar arguments match. `interactive`, `unknown`, and missing required arguments give `needs-interaction` before the script starts. An intercepted dialog gives the same status after startup. Check `documentChanged` and save only after `ok`. `cancelled` indicates cancellation and `error` indicates script failure. Source view is unavailable for execution. See [batch processing](#en-document-controller-scripts) for the revision policy.
 
 **Example and result**
 
@@ -12527,9 +12703,12 @@ function Run() {
 
 **Expected result:** If the existing directory `D:\Books` and a compatible FB2 are created, a new 'Export.fb2' in UTF-8 is created; the original book and its encoding remain unchanged.
 
-## Complete scripts that combine API methods
+<a id="en-complete-scripts-that-combine-api-methods"></a>
+<a id="en-practical-api-examples"></a>
 
-Here are **full scripts**, not fragments: each block can be saved as a separate `.js` in the Scripts folder of FBE Next. Scripts are written for **Microsoft JScript**, without `let`, arrow functions, and `async/await`. Run them one at a time. Examples that change a book, first test on a test FB2; saving a book to disk is not automatically performed.
+## Practical examples of using the API
+
+This section combines API methods to build tools for the editor. Save the original examples below as ordinary `.js` scripts: they run in the context of an open book. Batch scripts (.batch.js) can switch between books, run other scripts and produce a shared report. See also [Batch script examples (.batch.js)](#en-batch-script-examples). Scripts are written for **Microsoft JScript**, without `let`, arrow functions, and `async/await`. Run them one at a time. Examples that change a book, first test on a test FB2; saving a book to disk is not automatically performed.
 
 > **Reading JSON.** Several methods return a JSON string. Use `JSON.parse` where available. The examples fall back to `eval` only for JSON returned directly by `window.external` in the same call. Never pass FB2/XML, external files, or arbitrary user text to that fallback. For a script you distribute, include a tested JSON parser that works without `eval`.
 
@@ -13136,127 +13315,282 @@ function Run() {
 
 **What to check during adaptation:** Check for `HasScriptingMethod`, confirm the script context and editor view, and handle canceled dialogs, directory permissions, `false` results, and COM exceptions. Closing an Undo group does not automatically roll back changes. The attachment report uses the binary API. The copy and Source export examples use the save API. Undo leaves created files, written settings, and clipboard contents intact.
 
-## Controller examples
+<a id="en-practical-api-batch-ui"></a>
+
+### Batch book processing with a user interface
+
+One complete batch script (.batch.js) demonstrates five ways of processing books. Download [batch-processing-ui.batch.js](examples/batch-processing-ui.batch.js), save it as UTF-8 in the user scripts folder, and launch it from the Scripts menu. Start with copies of your FB2 files. ShowForm collects the input mode, directories and operations. Use existing source and output folders and a separate existing archive folder if you choose to move originals.
+
+| Scenario | How to run it | Methods and result |
+| --- | --- | --- |
+| Process selected books | Choose the selected-FB2 input mode and select several books in the file dialog. | SelectOpenFile, OpenDocument, ValidateDocument and SaveDocumentCopy. Each success produces a separate copy with a _DONE suffix. |
+| Run several scripts over a folder | Choose folder input and select scripts. Optionally include subfolders. | ListFiles, ListScripts and RunDocumentScriptEx. Reviewed safe and conditional scripts run in catalog order, with the declared arguments. Unknown and interactive scripts are excluded. If a revision becomes incompatible or fails during execution, the book closes without saving. |
+| Process books and move originals | Enable the move option and choose the archive folder. | AreSameDirectory, SaveDocumentCopy, GetFileHash and MoveFile. The original is moved after the copy passes validation. Its SHA-256 is checked before and after the move. The script attempts to restore the original if verification fails. |
+| Show progress and handle cancellation | Select Cancel in the progress dialog. | BeginProgress, SetProgress, IsProgressCancelled and EndProgress. Cancellation is checked between books, before each child script and before writing. Completed copies remain. |
+| Produce a final report | Let processing finish or cancel it. | WriteTextFileEx writes a TXT report to the output folder. ShowTable displays results and can save CSV or TSV. Child script results appear in the details. |
+
+The form also offers note numbering, removal of images without references and a choice of output encoding. The edits column counts numbered sections, removed images and one edit for each child script that changed the book. Name conflicts are skipped without overwriting, including equal names from different subfolders. The script writes book changes only after the steps and validation succeed. If the copy was written before a later verification or move failed, the report identifies it. Cancellation cannot interrupt an individual API call. Recursive traversal skips reparse points.
+
+<!-- example-source: examples/batch-processing-ui.batch.js -->
+
+<a id="en-practical-api-form"></a>
+
+### Processing options form
+
+Run [processing-form.batch.js](examples/processing-form.batch.js) from the Scripts menu. Its ShowForm dialog offers an operation list, subfolder processing, encoding, output folder, integer book limit and output suffix. Select an existing folder and confirm the form. The script validates the path, numeric limits and suffix, remembers the folder and encoding through GetScriptSetting and SetScriptSetting, and displays the selected values with ShowTextReport. Canceling skips settings writes. This example exercises the form without processing any books.
+
+<!-- example-source: examples/processing-form.batch.js -->
+
+<a id="en-practical-api-table"></a>
+
+### Table report
+
+Run the ordinary [batch-results-table.js](examples/batch-results-table.js) script in an open book. ShowTable displays four sample rows with book names, edit counts and results. Click a heading to sort. Copy selected rows or save the table as CSV or TSV. The data comes from the script and the book is unchanged.
+
+<!-- example-source: examples/batch-results-table.js -->
+
+<a id="en-practical-api-preview"></a>
+
+### Change preview
+
+Run the ordinary [preview-changes.js](examples/preview-changes.js) script in an open book. ShowPreview compares two sample texts, showing two removed lines, two added lines and two unchanged lines. Copy the report or save it as TXT. The script neither reads nor applies the sample text to the book.
+
+<!-- example-source: examples/preview-changes.js -->
+
+<a id="en-practical-api-text"></a>
+
+### Text report
+
+Run the ordinary [batch-results-text.js](examples/batch-results-text.js) script in an open book. ShowTextReport displays sample results for 25 books. Search for «Книга 17», copy the text or save it as TXT. The script does not scan any folders.
+
+<!-- example-source: examples/batch-results-text.js -->
+
+<a id="en-practical-api-confirm"></a>
+
+### Preview and confirm an edit
+
+Open a saved FB2 copy titled «Черновик», then run [preview-and-apply.batch.js](examples/preview-and-apply.batch.js). The script edits the title in a detached XML DOM, displays both titles through ShowPreview, then asks for confirmation through ShowMessage. After confirmation it checks that the book is unchanged, calls ValidateXMLDocument and applies the DOM with SetXMLDocument. Declining, canceling or receiving an incomplete preview leaves the book untouched. The applied edit can be undone and is saved manually.
+
+<!-- example-source: examples/preview-and-apply.batch.js -->
+
+<a id="en-controller-examples"></a>
+<a id="en-batch-script-examples"></a>
+
+## Batch script examples (.batch.js)
+
+These examples combine Scripting API methods to automate practical tasks.
+
+Batch scripts with the `.batch.js` extension can open, process and close books in sequence, run ordinary user scripts, perform file operations and produce reports.
+
+Copy an example into a separate `.batch.js` file, replace the sample absolute file and folder paths, and save it in the user scripts folder as UTF-8 with or without a BOM. Launch it from the Scripts menu. Start with copies of your books. These examples show dialogs and are intended to run in the editor.
+
+<a id="en-batch-example-library"></a>
 
 ### Audit a library
 
-The controller lists FB2 files, reads metadata and statistics without opening books, and shows parse failures.
+The script lists FB2 files, reads metadata and statistics without opening books, and reports files it could not parse.
 
 ```javascript
 function Run() {
     var api = window.external;
-    var files = JSON.parse(api.ListFiles("D:\\Library", '{"filter":"*.fb2","recursive":true}')).entries;
-    var rows = [];
-    for (var i = 0; i < files.length; ++i) {
-        var book = JSON.parse(api.InspectDocumentFile(files[i].path, '{"diagnostics":false}'));
-        if (book && book.status === "ok") {
-            rows.push([files[i].name, book.metadata.title, book.statistics.words]);
-        } else {
-            rows.push([files[i].name, "Не удалось прочитать", null]);
+    try {
+        var files = JSON.parse(api.ListFiles("D:\\Library", '{"filter":"*.fb2","recursive":true}')).entries;
+        var rows = [];
+        for (var i = 0; i < files.length; ++i) {
+            try {
+                var book = JSON.parse(api.InspectDocumentFile(files[i].path, '{"diagnostics":false}'));
+                if (!book || book.status !== "ok") {
+                    rows.push([files[i].name, "Не удалось прочитать", null]);
+                } else {
+                    rows.push([files[i].name, book.metadata.title, book.statistics.words]);
+                }
+            } catch (error) {
+                rows.push([files[i].name, String(error.message || error), null]);
+            }
         }
+        for (var offset = 0; offset < rows.length; offset += 1000) {
+            var report = JSON.parse(api.ShowTable(JSON.stringify({
+                title:"Аудит", columns:["Файл", "Книга", "Слов"], rows:rows.slice(offset, offset + 1000)
+            })));
+            if (report.status !== "ok") return report;
+        }
+        if (!rows.length) return api.ShowTextReport("Аудит", "FB2 не найдены.");
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Аудит", "ok", "error");
     }
-    return api.ShowTable(JSON.stringify({title:"Аудит", columns:["Файл", "Книга", "Слов"], rows:rows}));
 }
 ```
+
+<a id="en-batch-example-attachments"></a>
 
 ### Audit attachments
 
-The controller opens one book and reports byte-identical groups and unreferenced attachments. The book stays unchanged.
+The script opens one book and reports byte-identical groups and unreferenced attachments. It leaves the book open and unchanged.
 
 ```javascript
 function Run() {
     var api = window.external;
-    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
-    var groups = JSON.parse(api.FindDuplicateBinaries()).groups;
-    var unused = JSON.parse(api.FindUnreferencedBinaries()).issues;
-    var rows = [];
-    var i;
-    for (i = 0; i < groups.length; ++i) rows.push(["Дубликаты", groups[i].ids.join(", ")]);
-    for (i = 0; i < unused.length; ++i) rows.push(["Без ссылок", unused[i].value]);
-    return api.ShowTable(JSON.stringify({title:"Вложения", columns:["Проверка", "ID"], rows:rows}));
+    try {
+        if (!api.OpenDocument("D:\\Library\\book.fb2", "abort"))
+            throw new Error(api.GetLastScriptingError());
+        var groups = JSON.parse(api.FindDuplicateBinaries()).groups;
+        var unused = JSON.parse(api.FindUnreferencedBinaries()).issues;
+        var rows = [];
+        var i;
+        for (i = 0; i < groups.length; ++i) rows.push(["Дубликаты", groups[i].ids.join(", ")]);
+        for (i = 0; i < unused.length; ++i) rows.push(["Без ссылок", unused[i].value]);
+        for (var offset = 0; offset < rows.length; offset += 1000) {
+            var report = JSON.parse(api.ShowTable(JSON.stringify({
+                title:"Вложения", columns:["Проверка", "ID"], rows:rows.slice(offset, offset + 1000)
+            })));
+            if (report.status !== "ok") return report;
+        }
+        if (!rows.length) return api.ShowTextReport("Вложения", "Проблемы не найдены.");
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Вложения", "ok", "error");
+    }
 }
 ```
+
+<a id="en-batch-example-structure"></a>
 
 ### Check structure and notes
 
-The controller gathers broken links and duplicate IDs, then previews note numbering. An unsupported note can prevent numbering and is reported separately.
+The script gathers broken links and duplicate IDs, then previews note numbering. Numbering errors appear on a separate row. The book remains open and unchanged.
 
 ```javascript
 function Run() {
     var api = window.external;
-    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
-    var links = JSON.parse(api.FindBrokenLinks()).issues;
-    var duplicate = JSON.parse(api.FindDuplicateIds()).issues;
-    var notes = JSON.parse(api.GetNotes()).notes;
-    var plan = api.RenumberNotes('{"scope":"notes","dryRun":true}');
-    var rows = [];
-    var findings = links.concat(duplicate);
-    for (var i = 0; i < findings.length; ++i) {
-        rows.push([findings[i].code, findings[i].value + " @ " + findings[i].line]);
+    try {
+        if (!api.OpenDocument("D:\\Library\\book.fb2", "abort"))
+            throw new Error(api.GetLastScriptingError());
+        var links = JSON.parse(api.FindBrokenLinks()).issues;
+        var duplicate = JSON.parse(api.FindDuplicateIds()).issues;
+        var notes = JSON.parse(api.GetNotes()).notes;
+        var rows = [["Секции сносок и комментариев", notes.length]];
+        try {
+            var plan = JSON.parse(api.RenumberNotes('{"scope":"notes","dryRun":true}'));
+            if (!plan || plan.dryRun !== true) throw new Error(api.GetLastScriptingError());
+            rows.push(["Нумерация", plan.numbered]);
+        } catch (error) {
+            rows.push(["Нумерация", String(error.message || error)]);
+        }
+        var findings = links.concat(duplicate);
+        for (var i = 0; i < findings.length; ++i) {
+            var item = findings[i];
+            rows.push([item.code, item.value + (item.line > 0 ? " @ " + item.line : "")]);
+        }
+        for (var offset = 0; offset < rows.length; offset += 1000) {
+            var report = JSON.parse(api.ShowTable(JSON.stringify({
+                title:"Структура", columns:["Проверка", "Результат"], rows:rows.slice(offset, offset + 1000)
+            })));
+            if (report.status !== "ok") return report;
+        }
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Структура", "ok", "error");
     }
-    rows.push(["Секции сносок", notes.length]);
-    rows.push(["Нумерация", plan ? JSON.parse(plan).numbered : api.GetLastSourceDiagnostic()]);
-    return api.ShowTable(JSON.stringify({title:"Структура", columns:["Проверка","Результат"], rows:rows}));
 }
 ```
+
+<a id="en-batch-example-replace"></a>
 
 ### Preview a bulk replacement
 
-The controller requests confirmation after estimating the replacement count. Cancellation leaves the book untouched. The applied replacement uses one Undo step.
+The script requests confirmation after checking the entire set of matches. Declining or canceling leaves the text unchanged. One Undo step reverts an applied replacement. The script leaves the edits open for review and manual saving.
 
 ```javascript
 function Run() {
     var api = window.external;
-    if (!api.OpenDocument("D:\\Library\\book.fb2")) return api.GetLastScriptingError();
-    var options = {wholeWord:true, dryRun:true};
-    var plan = JSON.parse(api.ReplaceAllText("старое", "новое", JSON.stringify(options)));
-    if (!plan || !plan.matched) return plan;
-    var response = JSON.parse(api.ShowMessage("Замена", "Совпадений: " + plan.matched, "yesno", "question"));
-    if (response.button !== "yes") return plan;
-    options.dryRun = false;
-    return api.ReplaceAllText("старое", "новое", JSON.stringify(options));
+    try {
+        if (!api.OpenDocument("D:\\Library\\book.fb2", "abort") || !api.SetCurrentViewMode("design"))
+            throw new Error(api.GetLastScriptingError());
+        var options = {wholeWord:true, dryRun:true};
+        var plan = JSON.parse(api.ReplaceAllText("старое", "новое", JSON.stringify(options)));
+        if (!plan || plan.dryRun !== true)
+            throw new Error(api.GetLastScriptingError());
+        if (!plan.canApply || plan.skipped || plan.count > plan.matched)
+            return api.ShowTextReport("Замена", JSON.stringify(plan.diagnostics, null, 2));
+        if (!plan.matched) return api.ShowTextReport("Замена", "Совпадений нет.");
+        var response = JSON.parse(api.ShowMessage("Совпадений: " + plan.replaceable,
+            "Замена", "yesnocancel", "question"));
+        if (response.status !== "ok" || response.button !== "yes") return response;
+        options.dryRun = false;
+        var result = JSON.parse(api.ReplaceAllText("старое", "новое", JSON.stringify(options)));
+        if (!result || !result.canApply || result.replaced !== plan.replaceable)
+            throw new Error(api.GetLastScriptingError());
+        return api.ShowTextReport("Замена", "Заменено: " + result.replaced);
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Замена", "ok", "error");
+    }
 }
 ```
+
+<a id="en-batch-example-convert"></a>
 
 ### Convert a folder
 
-The controller checks for EPUB support, converts each file without opening it in the editor, and preserves the originals.
+The script checks for EPUB support and converts books one at a time. It preserves the originals and existing output files. A failed conversion is recorded before the next file is processed.
 
 ```javascript
 function Run() {
     var api = window.external;
-    var formats = JSON.parse(api.GetExportFormats()).formats;
-    if (("," + formats.join(",") + ",").indexOf(",epub,") < 0) return "EPUB converter unavailable";
-    var source = "D:\\Library", target = "D:\\EPUB";
-    if (!api.DirectoryExists(target) && !api.CreateDirectory(target)) return api.GetLastScriptingError();
-    var files = JSON.parse(api.ListFiles(source, '{"filter":"*.fb2"}')).entries;
-    var rows = [];
-    for (var i = 0; i < files.length; ++i) {
-        var output = api.CombinePath(target, files[i].name.replace(/\.fb2$/i, ".epub"));
-        var ok = api.ConvertFile(files[i].path, output, '{"epubVersion":"3"}');
-        rows.push([files[i].name, ok ? output : api.GetLastScriptingError()]);
+    try {
+        var formats = JSON.parse(api.GetExportFormats()).formats;
+        if (("," + formats.join(",") + ",").indexOf(",epub,") < 0)
+            throw new Error("Конвертер EPUB недоступен.");
+        var source = "D:\\Library", target = "D:\\EPUB";
+        if (!api.DirectoryExists(target) && !api.CreateDirectory(target))
+            throw new Error(api.GetLastScriptingError());
+        var files = JSON.parse(api.ListFiles(source, '{"filter":"*.fb2"}')).entries;
+        var rows = [];
+        for (var i = 0; i < files.length; ++i) {
+            var output = api.CombinePath(target, files[i].name.replace(/\.fb2$/i, ".epub"));
+            try {
+                if (!api.ConvertFile(files[i].path, output, '{"epubVersion":"3","overwrite":false}'))
+                    throw new Error(api.GetLastScriptingError());
+                rows.push([files[i].name, output]);
+            } catch (error) {
+                rows.push([files[i].name, String(error.message || error)]);
+            }
+        }
+        for (var offset = 0; offset < rows.length; offset += 1000) {
+            var report = JSON.parse(api.ShowTable(JSON.stringify({
+                title:"EPUB", columns:["Исходник", "Результат"], rows:rows.slice(offset, offset + 1000)
+            })));
+            if (report.status !== "ok") return report;
+        }
+        if (!rows.length) return api.ShowTextReport("EPUB", "FB2 не найдены.");
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "EPUB", "ok", "error");
     }
-    return api.ShowTable(JSON.stringify({title:"EPUB", columns:["Исходник","Результат"], rows:rows}));
 }
 ```
 
+<a id="en-batch-example-form"></a>
+
 ### Configure a report with a form
 
-The controller asks for a folder and traversal mode, then shows a summary. Save the script with the `.batch.js` suffix.
+The script asks for a folder and a traversal mode, then reports how many books it found. Canceling the form skips the folder scan.
 
 ```javascript
 function Run() {
     var api = window.external;
-    var form = {title:"Настройки", fields:[
-        {type:"group", label:"Входные данные"},
-        {type:"folder", id:"input", label:"Каталог", required:true},
-        {type:"checkbox", id:"recursive", label:"Включить подкаталоги", "default":false}
-    ]};
-    var request = JSON.parse(api.ShowForm(JSON.stringify(form)));
-    if (request.status !== "ok") return request;
-    var options = {filter:"*.fb2", recursive:request.values.recursive};
-    var files = JSON.parse(api.ListFiles(request.values.input, JSON.stringify(options))).entries;
-    return api.ShowTextReport("Итог", "Найдено книг: " + files.length);
+    try {
+        var form = {title:"Настройки", fields:[
+            {type:"group", label:"Входные данные"},
+            {type:"folder", id:"input", label:"Каталог", required:true},
+            {type:"checkbox", id:"recursive", label:"Включить подкаталоги", "default":false}
+        ]};
+        var request = JSON.parse(api.ShowForm(JSON.stringify(form)));
+        if (request.status === "cancelled") return request;
+        if (request.status !== "ok" || !api.DirectoryExists(request.values.input))
+            throw new Error("Выберите существующий каталог.");
+        var options = {filter:"*.fb2", recursive:request.values.recursive};
+        var files = JSON.parse(api.ListFiles(request.values.input, JSON.stringify(options))).entries;
+        return api.ShowTextReport("Итог", "Найдено книг: " + files.length);
+    } catch (error) {
+        return api.ShowMessage(String(error.message || error), "Итог", "ok", "error");
+    }
 }
 ```
 
@@ -13269,6 +13603,61 @@ function Run() {
 API 1.6.0 доступний через `window.external` у Microsoft JScript/MSHTML. Він містить 182 публічні імена: 25 із класичного FBE 2.7.9, 10 додаткових у типізованому COM-інтерфейсі FBE Next і 147 в розширеному диспетчері.
 
 Перед викликом розширення перевірте `HasScriptingMethod(name)`. Аргументи передаються за позицією. Кожний приклад із `function Run()` зберігайте в окремому файлі JS.
+
+<a id="uk-ua-batch-script-examples"></a>
+
+## Приклади керувальних скриптів (.batch.js)
+
+Ці приклади поєднують методи Scripting API для роботи з книгами, файлами та звітами. Керувальний скрипт (.batch.js) також може запускати звичайні користувацькі скрипти. Скопіюйте приклад, замініть абсолютні шляхи, збережіть файл у папці користувацьких скриптів у UTF-8 і запустіть його з меню «Скрипти».
+
+<a id="uk-ua-batch-example-library"></a>
+
+### Аудит бібліотеки
+
+<!-- batch-example-code -->
+
+<a id="uk-ua-batch-example-attachments"></a>
+
+### Аудит вкладень
+
+<!-- batch-example-code -->
+
+<a id="uk-ua-batch-example-structure"></a>
+
+### Перевірка структури й виносок
+
+<!-- batch-example-code -->
+
+<a id="uk-ua-batch-example-replace"></a>
+
+### Масова заміна з попередньою оцінкою
+
+<!-- batch-example-code -->
+
+<a id="uk-ua-batch-example-convert"></a>
+
+### Конвертація папки
+
+<!-- batch-example-code -->
+
+<a id="uk-ua-batch-example-form"></a>
+
+### Форма параметрів і звіт
+
+<!-- batch-example-code -->
+
+<a id="uk-ua-practical-api-examples"></a>
+
+## Практичні приклади використання API
+
+Звичайні скрипти працюють із відкритою книгою, а керувальні скрипти автоматизують роботу з кількома книгами. Повні приклади описують запуск, очікуваний результат і обмеження.
+
+- Пакетна обробка книг ([російською](#practical-api-batch-ui) · [англійською](#en-practical-api-batch-ui))
+- Форма параметрів ([російською](#practical-api-form) · [англійською](#en-practical-api-form))
+- Табличний звіт ([російською](#practical-api-table) · [англійською](#en-practical-api-table))
+- Попередній перегляд ([російською](#practical-api-preview) · [англійською](#en-practical-api-preview))
+- Текстовий звіт ([російською](#practical-api-text) · [англійською](#en-practical-api-text))
+- Підтвердження змін ([російською](#practical-api-confirm) · [англійською](#en-practical-api-confirm))
 
 <a id="uk-ua-fbe-286-compatibility"></a>
 
@@ -13599,6 +13988,61 @@ API 1.6.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es
 
 Prüfen Sie vor einem Erweiterungsaufruf `HasScriptingMethod(name)`. Die Argumente werden nach Position übergeben. Jedes Beispiel mit `function Run()` gehört in eine eigene JS-Datei.
 
+<a id="de-de-batch-script-examples"></a>
+
+## Beispiele für Stapelskripte (.batch.js)
+
+Die Beispiele kombinieren Methoden der Scripting API zur Verarbeitung von Büchern und Dateien sowie zum Erstellen von Berichten. Ein Stapelskript (.batch.js) kann auch gewöhnliche Benutzerskripte ausführen. Kopieren Sie ein Beispiel, passen Sie die absoluten Pfade an, speichern Sie die Datei im Benutzerskriptordner als UTF-8 und starten Sie sie über das Menü „Skripte“.
+
+<a id="de-de-batch-example-library"></a>
+
+### Bibliothek prüfen
+
+<!-- batch-example-code -->
+
+<a id="de-de-batch-example-attachments"></a>
+
+### Anhänge prüfen
+
+<!-- batch-example-code -->
+
+<a id="de-de-batch-example-structure"></a>
+
+### Struktur und Fußnoten prüfen
+
+<!-- batch-example-code -->
+
+<a id="de-de-batch-example-replace"></a>
+
+### Mehrfachersetzung mit Vorabprüfung
+
+<!-- batch-example-code -->
+
+<a id="de-de-batch-example-convert"></a>
+
+### Ordner konvertieren
+
+<!-- batch-example-code -->
+
+<a id="de-de-batch-example-form"></a>
+
+### Parameterformular und Bericht
+
+<!-- batch-example-code -->
+
+<a id="de-de-practical-api-examples"></a>
+
+## Praxisbeispiele zur API
+
+Gewöhnliche Skripte arbeiten mit dem geöffneten Buch. Stapelskripte verarbeiten mehrere Bücher. Die ausführlichen Beispiele erklären den Start, das erwartete Ergebnis und die Grenzen.
+
+- Stapelverarbeitung von Büchern ([Russisch](#practical-api-batch-ui) · [Englisch](#en-practical-api-batch-ui))
+- Parameterformular ([Russisch](#practical-api-form) · [Englisch](#en-practical-api-form))
+- Tabellenbericht ([Russisch](#practical-api-table) · [Englisch](#en-practical-api-table))
+- Änderungsvorschau ([Russisch](#practical-api-preview) · [Englisch](#en-practical-api-preview))
+- Textbericht ([Russisch](#practical-api-text) · [Englisch](#en-practical-api-text))
+- Änderung bestätigen ([Russisch](#practical-api-confirm) · [Englisch](#en-practical-api-confirm))
+
 <a id="de-de-fbe-286-compatibility"></a>
 
 ## Kompatibilität mit der API von FBE 2.8.6
@@ -13927,6 +14371,61 @@ Siehe auch · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](
 L’API 1.6.0 est accessible via `window.external` dans Microsoft JScript/MSHTML. Elle expose 182 noms publics : 25 du FBE classique 2.7.9, 10 ajouts dans l’interface COM typée de FBE Next et 147 dans son répartiteur étendu.
 
 Avant un appel à une extension, vérifiez `HasScriptingMethod(name)`. Les arguments sont positionnels. Enregistrez chaque exemple contenant `function Run()` dans un fichier JS séparé.
+
+<a id="fr-fr-batch-script-examples"></a>
+
+## Exemples de scripts de traitement par lots (.batch.js)
+
+Ces exemples combinent des méthodes de la Scripting API pour traiter des livres et des fichiers et produire des rapports. Un script de traitement par lots (.batch.js) peut aussi lancer des scripts utilisateur ordinaires. Copiez un exemple, adaptez les chemins absolus, enregistrez le fichier en UTF-8 dans le dossier des scripts utilisateur et lancez-le depuis le menu Scripts.
+
+<a id="fr-fr-batch-example-library"></a>
+
+### Auditer une bibliothèque
+
+<!-- batch-example-code -->
+
+<a id="fr-fr-batch-example-attachments"></a>
+
+### Auditer les pièces jointes
+
+<!-- batch-example-code -->
+
+<a id="fr-fr-batch-example-structure"></a>
+
+### Vérifier la structure et les notes
+
+<!-- batch-example-code -->
+
+<a id="fr-fr-batch-example-replace"></a>
+
+### Prévisualiser un remplacement en masse
+
+<!-- batch-example-code -->
+
+<a id="fr-fr-batch-example-convert"></a>
+
+### Convertir un dossier
+
+<!-- batch-example-code -->
+
+<a id="fr-fr-batch-example-form"></a>
+
+### Formulaire de paramètres et rapport
+
+<!-- batch-example-code -->
+
+<a id="fr-fr-practical-api-examples"></a>
+
+## Exemples pratiques d’utilisation de l’API
+
+Les scripts ordinaires travaillent sur le livre ouvert. Les scripts par lots traitent plusieurs livres. Les exemples détaillés indiquent comment lancer chaque script, le résultat attendu et ses limites.
+
+- Traitement de livres par lots ([russe](#practical-api-batch-ui) · [anglais](#en-practical-api-batch-ui))
+- Formulaire de paramètres ([russe](#practical-api-form) · [anglais](#en-practical-api-form))
+- Rapport tabulaire ([russe](#practical-api-table) · [anglais](#en-practical-api-table))
+- Aperçu des modifications ([russe](#practical-api-preview) · [anglais](#en-practical-api-preview))
+- Rapport textuel ([russe](#practical-api-text) · [anglais](#en-practical-api-text))
+- Confirmer une modification ([russe](#practical-api-confirm) · [anglais](#en-practical-api-confirm))
 
 <a id="fr-fr-fbe-286-compatibility"></a>
 
@@ -14257,6 +14756,61 @@ La API 1.6.0 está disponible como `window.external` en Microsoft JScript/MSHTML
 
 Antes de llamar a una extensión, comprueba `HasScriptingMethod(name)`. Los argumentos son posicionales. Guarda cada ejemplo con `function Run()` en un archivo JS independiente.
 
+<a id="es-es-batch-script-examples"></a>
+
+## Ejemplos de scripts por lotes (.batch.js)
+
+Estos ejemplos combinan métodos de la Scripting API para procesar libros y archivos y generar informes. Un script por lotes (.batch.js) también puede ejecutar scripts de usuario ordinarios. Copia un ejemplo, adapta las rutas absolutas, guarda el archivo en UTF-8 en la carpeta de scripts de usuario y ejecútalo desde el menú Scripts.
+
+<a id="es-es-batch-example-library"></a>
+
+### Auditar una biblioteca
+
+<!-- batch-example-code -->
+
+<a id="es-es-batch-example-attachments"></a>
+
+### Auditar los adjuntos
+
+<!-- batch-example-code -->
+
+<a id="es-es-batch-example-structure"></a>
+
+### Comprobar la estructura y las notas
+
+<!-- batch-example-code -->
+
+<a id="es-es-batch-example-replace"></a>
+
+### Previsualizar un reemplazo masivo
+
+<!-- batch-example-code -->
+
+<a id="es-es-batch-example-convert"></a>
+
+### Convertir una carpeta
+
+<!-- batch-example-code -->
+
+<a id="es-es-batch-example-form"></a>
+
+### Formulario de parámetros e informe
+
+<!-- batch-example-code -->
+
+<a id="es-es-practical-api-examples"></a>
+
+## Ejemplos prácticos de uso de la API
+
+Los scripts ordinarios trabajan con el libro abierto y los scripts por lotes procesan varios libros. Los ejemplos completos explican la ejecución, el resultado esperado y las limitaciones.
+
+- Procesar libros por lotes ([ruso](#practical-api-batch-ui) · [inglés](#en-practical-api-batch-ui))
+- Formulario de parámetros ([ruso](#practical-api-form) · [inglés](#en-practical-api-form))
+- Informe tabular ([ruso](#practical-api-table) · [inglés](#en-practical-api-table))
+- Vista previa de cambios ([ruso](#practical-api-preview) · [inglés](#en-practical-api-preview))
+- Informe de texto ([ruso](#practical-api-text) · [inglés](#en-practical-api-text))
+- Confirmar un cambio ([ruso](#practical-api-confirm) · [inglés](#en-practical-api-confirm))
+
 <a id="es-es-fbe-286-compatibility"></a>
 
 ## Compatibilidad con la API de FBE 2.8.6
@@ -14585,6 +15139,61 @@ Véase también · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML
 L’API 1.6.0 è disponibile come `window.external` in Microsoft JScript/MSHTML. Espone 182 nomi pubblici: 25 del FBE classico 2.7.9, 10 aggiunti all’interfaccia COM tipizzata di FBE Next e 147 nel dispatcher esteso.
 
 Prima di chiamare un’estensione, verifica `HasScriptingMethod(name)`. Gli argomenti sono posizionali. Salva ogni esempio con `function Run()` in un file JS separato.
+
+<a id="it-it-batch-script-examples"></a>
+
+## Esempi di script batch (.batch.js)
+
+Questi esempi combinano i metodi della Scripting API per elaborare libri e file e generare rapporti. Uno script batch (.batch.js) può anche eseguire normali script utente. Copia un esempio, adatta i percorsi assoluti, salva il file in UTF-8 nella cartella degli script utente e avvialo dal menu Script.
+
+<a id="it-it-batch-example-library"></a>
+
+### Controllo della biblioteca
+
+<!-- batch-example-code -->
+
+<a id="it-it-batch-example-attachments"></a>
+
+### Controllo degli allegati
+
+<!-- batch-example-code -->
+
+<a id="it-it-batch-example-structure"></a>
+
+### Verifica della struttura e delle note
+
+<!-- batch-example-code -->
+
+<a id="it-it-batch-example-replace"></a>
+
+### Anteprima di una sostituzione in blocco
+
+<!-- batch-example-code -->
+
+<a id="it-it-batch-example-convert"></a>
+
+### Conversione di una cartella
+
+<!-- batch-example-code -->
+
+<a id="it-it-batch-example-form"></a>
+
+### Modulo dei parametri e rapporto
+
+<!-- batch-example-code -->
+
+<a id="it-it-practical-api-examples"></a>
+
+## Esempi pratici di utilizzo dell’API
+
+Gli script ordinari operano sul libro aperto, gli script batch elaborano più libri. Gli esempi completi indicano come avviarli, il risultato atteso e i limiti.
+
+- Elaborazione batch di libri ([russo](#practical-api-batch-ui) · [inglese](#en-practical-api-batch-ui))
+- Modulo dei parametri ([russo](#practical-api-form) · [inglese](#en-practical-api-form))
+- Resoconto in tabella ([russo](#practical-api-table) · [inglese](#en-practical-api-table))
+- Anteprima delle modifiche ([russo](#practical-api-preview) · [inglese](#en-practical-api-preview))
+- Resoconto testuale ([russo](#practical-api-text) · [inglese](#en-practical-api-text))
+- Confermare una modifica ([russo](#practical-api-confirm) · [inglese](#en-practical-api-confirm))
 
 <a id="it-it-fbe-286-compatibility"></a>
 
@@ -14915,6 +15524,61 @@ API 1.6.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obej
 
 Przed wywołaniem rozszerzenia sprawdź `HasScriptingMethod(name)`. Argumenty są pozycyjne. Każdy przykład z `function Run()` zapisz w osobnym pliku JS.
 
+<a id="pl-pl-batch-script-examples"></a>
+
+## Przykłady skryptów wsadowych (.batch.js)
+
+Te przykłady łączą metody Scripting API do przetwarzania książek i plików oraz tworzenia raportów. Skrypt wsadowy (.batch.js) może też uruchamiać zwykłe skrypty użytkownika. Skopiuj przykład, dostosuj ścieżki bezwzględne, zapisz plik w UTF-8 w folderze skryptów użytkownika i uruchom go z menu Skrypty.
+
+<a id="pl-pl-batch-example-library"></a>
+
+### Audyt biblioteki
+
+<!-- batch-example-code -->
+
+<a id="pl-pl-batch-example-attachments"></a>
+
+### Audyt załączników
+
+<!-- batch-example-code -->
+
+<a id="pl-pl-batch-example-structure"></a>
+
+### Sprawdzanie struktury i przypisów
+
+<!-- batch-example-code -->
+
+<a id="pl-pl-batch-example-replace"></a>
+
+### Podgląd zamiany zbiorczej
+
+<!-- batch-example-code -->
+
+<a id="pl-pl-batch-example-convert"></a>
+
+### Konwersja folderu
+
+<!-- batch-example-code -->
+
+<a id="pl-pl-batch-example-form"></a>
+
+### Formularz parametrów i raport
+
+<!-- batch-example-code -->
+
+<a id="pl-pl-practical-api-examples"></a>
+
+## Praktyczne przykłady użycia API
+
+Zwykłe skrypty działają na otwartej książce, a skrypty wsadowe przetwarzają wiele książek. Pełne przykłady opisują uruchamianie, oczekiwany wynik i ograniczenia.
+
+- Przetwarzanie wsadowe książek ([rosyjski](#practical-api-batch-ui) · [angielski](#en-practical-api-batch-ui))
+- Formularz parametrów ([rosyjski](#practical-api-form) · [angielski](#en-practical-api-form))
+- Raport tabelaryczny ([rosyjski](#practical-api-table) · [angielski](#en-practical-api-table))
+- Podgląd zmian ([rosyjski](#practical-api-preview) · [angielski](#en-practical-api-preview))
+- Raport tekstowy ([rosyjski](#practical-api-text) · [angielski](#en-practical-api-text))
+- Potwierdzanie zmiany ([rosyjski](#practical-api-confirm) · [angielski](#en-practical-api-confirm))
+
 <a id="pl-pl-fbe-286-compatibility"></a>
 
 ## Zgodność z API FBE 2.8.6
@@ -15243,6 +15907,61 @@ Zobacz też · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`]
 A API 1.6.0 está disponível como `window.external` no Microsoft JScript/MSHTML. Inclui 121 nomes públicos: 25 do FBE clássico 2.7.9, 10 adicionados à interface COM tipada do FBE Next e 86 no despachante alargado.
 
 Antes de chamar uma extensão, verifique `HasScriptingMethod(name)`. Os argumentos são posicionais. Guarde cada exemplo com `function Run()` num ficheiro JS separado.
+
+<a id="pt-pt-batch-script-examples"></a>
+
+## Exemplos de scripts de processamento em lote (.batch.js)
+
+Estes exemplos combinam métodos da Scripting API para processar livros e ficheiros e criar relatórios. Um script de processamento em lote (.batch.js) também pode executar scripts de utilizador comuns. Copie um exemplo, adapte os caminhos absolutos, guarde o ficheiro em UTF-8 na pasta de scripts do utilizador e execute-o no menu Scripts.
+
+<a id="pt-pt-batch-example-library"></a>
+
+### Auditar uma biblioteca
+
+<!-- batch-example-code -->
+
+<a id="pt-pt-batch-example-attachments"></a>
+
+### Auditar anexos
+
+<!-- batch-example-code -->
+
+<a id="pt-pt-batch-example-structure"></a>
+
+### Verificar a estrutura e as notas
+
+<!-- batch-example-code -->
+
+<a id="pt-pt-batch-example-replace"></a>
+
+### Pré-visualizar uma substituição em massa
+
+<!-- batch-example-code -->
+
+<a id="pt-pt-batch-example-convert"></a>
+
+### Converter uma pasta
+
+<!-- batch-example-code -->
+
+<a id="pt-pt-batch-example-form"></a>
+
+### Formulário de parâmetros e relatório
+
+<!-- batch-example-code -->
+
+<a id="pt-pt-practical-api-examples"></a>
+
+## Exemplos práticos de utilização da API
+
+Os scripts comuns trabalham com o livro aberto. Os scripts de processamento em lote tratam vários livros. Os exemplos completos descrevem a execução, o resultado esperado e as limitações.
+
+- Processar livros em lote ([russo](#practical-api-batch-ui) · [inglês](#en-practical-api-batch-ui))
+- Formulário de parâmetros ([russo](#practical-api-form) · [inglês](#en-practical-api-form))
+- Relatório em tabela ([russo](#practical-api-table) · [inglês](#en-practical-api-table))
+- Pré-visualizar alterações ([russo](#practical-api-preview) · [inglês](#en-practical-api-preview))
+- Relatório de texto ([russo](#practical-api-text) · [inglês](#en-practical-api-text))
+- Confirmar uma alteração ([russo](#practical-api-confirm) · [inglês](#en-practical-api-confirm))
 
 <a id="pt-pt-fbe-286-compatibility"></a>
 
@@ -15573,6 +16292,61 @@ API 1.6.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er z
 
 Controleer vóór een uitbreidingsaanroep `HasScriptingMethod(name)`. Argumenten worden op volgorde doorgegeven. Sla elk voorbeeld met `function Run()` op in een apart JS-bestand.
 
+<a id="nl-nl-batch-script-examples"></a>
+
+## Voorbeelden van batchscripts (.batch.js)
+
+Deze voorbeelden combineren methoden van de Scripting API voor het verwerken van boeken en bestanden en het maken van rapporten. Een batchscript (.batch.js) kan ook gewone gebruikersscripts uitvoeren. Kopieer een voorbeeld, pas de absolute paden aan, sla het bestand als UTF-8 op in de map met gebruikersscripts en start het via het menu Scripts.
+
+<a id="nl-nl-batch-example-library"></a>
+
+### Bibliotheek controleren
+
+<!-- batch-example-code -->
+
+<a id="nl-nl-batch-example-attachments"></a>
+
+### Bijlagen controleren
+
+<!-- batch-example-code -->
+
+<a id="nl-nl-batch-example-structure"></a>
+
+### Structuur en voetnoten controleren
+
+<!-- batch-example-code -->
+
+<a id="nl-nl-batch-example-replace"></a>
+
+### Voorbeeldweergave van een bulkvervanging
+
+<!-- batch-example-code -->
+
+<a id="nl-nl-batch-example-convert"></a>
+
+### Een map converteren
+
+<!-- batch-example-code -->
+
+<a id="nl-nl-batch-example-form"></a>
+
+### Parameterformulier en rapport
+
+<!-- batch-example-code -->
+
+<a id="nl-nl-practical-api-examples"></a>
+
+## Praktische voorbeelden van API-gebruik
+
+Gewone scripts werken met het geopende boek. Batchscripts verwerken meerdere boeken. De volledige voorbeelden beschrijven hoe u ze start, wat ze opleveren en welke beperkingen gelden.
+
+- Boeken in batches verwerken ([Russisch](#practical-api-batch-ui) · [Engels](#en-practical-api-batch-ui))
+- Parameterformulier ([Russisch](#practical-api-form) · [Engels](#en-practical-api-form))
+- Tabelrapport ([Russisch](#practical-api-table) · [Engels](#en-practical-api-table))
+- Voorbeeldweergave van wijzigingen ([Russisch](#practical-api-preview) · [Engels](#en-practical-api-preview))
+- Tekstrapport ([Russisch](#practical-api-text) · [Engels](#en-practical-api-text))
+- Een wijziging bevestigen ([Russisch](#practical-api-confirm) · [Engels](#en-practical-api-confirm))
+
 <a id="nl-nl-fbe-286-compatibility"></a>
 
 ## Compatibiliteit met de API van FBE 2.8.6
@@ -15902,6 +16676,61 @@ API 1.6.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabíz
 
 Před voláním rozšíření ověřte `HasScriptingMethod(name)`. Argumenty jsou poziční. Každý příklad s `function Run()` uložte do samostatného souboru JS.
 
+<a id="cs-cz-batch-script-examples"></a>
+
+## Příklady dávkových skriptů (.batch.js)
+
+Tyto příklady kombinují metody Scripting API pro zpracování knih a souborů a tvorbu zpráv. Dávkový skript (.batch.js) může spouštět i běžné uživatelské skripty. Zkopírujte příklad, upravte absolutní cesty, uložte soubor v UTF-8 do složky uživatelských skriptů a spusťte jej z nabídky Skripty.
+
+<a id="cs-cz-batch-example-library"></a>
+
+### Kontrola knihovny
+
+<!-- batch-example-code -->
+
+<a id="cs-cz-batch-example-attachments"></a>
+
+### Kontrola příloh
+
+<!-- batch-example-code -->
+
+<a id="cs-cz-batch-example-structure"></a>
+
+### Kontrola struktury a poznámek pod čarou
+
+<!-- batch-example-code -->
+
+<a id="cs-cz-batch-example-replace"></a>
+
+### Náhled hromadného nahrazení
+
+<!-- batch-example-code -->
+
+<a id="cs-cz-batch-example-convert"></a>
+
+### Převod složky
+
+<!-- batch-example-code -->
+
+<a id="cs-cz-batch-example-form"></a>
+
+### Formulář parametrů a zpráva
+
+<!-- batch-example-code -->
+
+<a id="cs-cz-practical-api-examples"></a>
+
+## Praktické příklady použití API
+
+Běžné skripty pracují s otevřenou knihou. Dávkové skripty zpracovávají více knih. Úplné příklady popisují spuštění, očekávaný výsledek a omezení.
+
+- Dávkové zpracování knih ([ruština](#practical-api-batch-ui) · [angličtina](#en-practical-api-batch-ui))
+- Formulář parametrů ([ruština](#practical-api-form) · [angličtina](#en-practical-api-form))
+- Tabulková zpráva ([ruština](#practical-api-table) · [angličtina](#en-practical-api-table))
+- Náhled změn ([ruština](#practical-api-preview) · [angličtina](#en-practical-api-preview))
+- Textová zpráva ([ruština](#practical-api-text) · [angličtina](#en-practical-api-text))
+- Potvrzení změny ([ruština](#practical-api-confirm) · [angličtina](#en-practical-api-confirm))
+
 <a id="cs-cz-fbe-286-compatibility"></a>
 
 ## Kompatibilita s API FBE 2.8.6
@@ -16230,6 +17059,61 @@ Viz také · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#
 API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MSHTML. Има 182 публични имена: 25 от класическия FBE 2.7.9, 10 добавени в типизирания COM интерфейс на FBE Next и 147 в разширения диспечер.
 
 Преди извикване на разширение проверете `HasScriptingMethod(name)`. Аргументите се предават по позиция. Запишете всеки пример с `function Run()` в отделен JS файл.
+
+<a id="bg-bg-batch-script-examples"></a>
+
+## Примери за скриптове за пакетна обработка (.batch.js)
+
+Тези примери съчетават методи на Scripting API за обработка на книги и файлове и създаване на отчети. Скриптът за пакетна обработка (.batch.js) може да изпълнява и обикновени потребителски скриптове. Копирайте пример, променете абсолютните пътища, запишете файла в UTF-8 в папката за потребителски скриптове и го стартирайте от меню „Скриптове“.
+
+<a id="bg-bg-batch-example-library"></a>
+
+### Проверка на библиотека
+
+<!-- batch-example-code -->
+
+<a id="bg-bg-batch-example-attachments"></a>
+
+### Проверка на прикачени файлове
+
+<!-- batch-example-code -->
+
+<a id="bg-bg-batch-example-structure"></a>
+
+### Проверка на структурата и бележките
+
+<!-- batch-example-code -->
+
+<a id="bg-bg-batch-example-replace"></a>
+
+### Предварителен преглед на масова замяна
+
+<!-- batch-example-code -->
+
+<a id="bg-bg-batch-example-convert"></a>
+
+### Конвертиране на папка
+
+<!-- batch-example-code -->
+
+<a id="bg-bg-batch-example-form"></a>
+
+### Формуляр за параметри и отчет
+
+<!-- batch-example-code -->
+
+<a id="bg-bg-practical-api-examples"></a>
+
+## Практически примери за използване на API
+
+Обикновените скриптове работят с отворената книга, а пакетните скриптове обработват няколко книги. Пълните примери описват стартирането, очаквания резултат и ограниченията.
+
+- Пакетна обработка на книги ([руски](#practical-api-batch-ui) · [английски](#en-practical-api-batch-ui))
+- Формуляр за параметри ([руски](#practical-api-form) · [английски](#en-practical-api-form))
+- Табличен отчет ([руски](#practical-api-table) · [английски](#en-practical-api-table))
+- Предварителен преглед на промени ([руски](#practical-api-preview) · [английски](#en-practical-api-preview))
+- Текстов отчет ([руски](#practical-api-text) · [английски](#en-practical-api-text))
+- Потвърждение на промяна ([руски](#practical-api-confirm) · [английски](#en-practical-api-confirm))
 
 <a id="bg-bg-fbe-286-compatibility"></a>
 

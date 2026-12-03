@@ -10,8 +10,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/docs"))
 from check_scripting_api import expected_methods
 from generate_scripting_api import (
-    BATCH_EXAMPLE, COMPATIBILITY_ANCHOR, EDITION, ENGLISH_FIELDS, english_edition,
-    generate, methods, validate_navigation,
+    BATCH_EXAMPLE, BATCH_SCRIPTS_ANCHOR, COMPATIBILITY_ANCHOR, EDITION, ENGLISH_FIELDS,
+    PRACTICAL_EXAMPLES, PRACTICAL_EXAMPLES_ANCHOR, english_edition, generate, methods, validate_navigation,
 )
 
 
@@ -74,6 +74,54 @@ class ScriptingApiHelpTests(unittest.TestCase):
                 generate(self.output, check=True)
         finally:
             page.write_bytes(content)
+
+    def test_batch_examples_keep_navigation_and_copyable_code(self):
+        names = ("library", "attachments", "structure", "replace", "convert", "form")
+        canonical = None
+        for locale in self.locales:
+            with self.subTest(locale=locale):
+                html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+                aside = html.split("<aside>", 1)[1].split("</aside>", 1)[0]
+                self.assertRegex(aside, rf'href="#{BATCH_SCRIPTS_ANCHOR}">[^<]+\(\.batch\.js\)')
+                self.assertIn(f'href="#{BATCH_SCRIPTS_ANCHOR}"', html.split("<main>", 1)[1]
+                              if locale in {"ru-RU", "en-US"} else aside)
+                section = html.split(f'id="{BATCH_SCRIPTS_ANCHOR}" class="anchor"></a>', 1)[1]
+                codes = []
+                for name in names:
+                    fragment = section.split(f'id="batch-example-{name}" class="anchor"></a>', 1)[1]
+                    example = fragment.split("</figure>", 1)[0]
+                    self.assertIn('class="copy"', example)
+                    self.assertIn('class="js-keyword"', example)
+                    codes.append(example.split("<pre><code>", 1)[1].split("</code>", 1)[0])
+                if canonical is None:
+                    canonical = codes
+                self.assertEqual(canonical, codes)
+        for locale, legacy in (("ru-RU", "готовые-сценарии-для-контроллера"),
+                               ("en-US", "controller-examples")):
+            html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+            self.assertIn(f'id="{legacy}"', html)
+
+    def test_practical_examples_are_available_offline(self):
+        examples = ("batch-ui", "form", "table", "preview", "text", "confirm")
+        for name in PRACTICAL_EXAMPLES:
+            self.assertEqual((ROOT / "docs" / name).read_bytes(), (self.output / name).read_bytes())
+        for locale in self.locales:
+            with self.subTest(locale=locale):
+                html = (self.output / locale / "scripting-api.html").read_text(encoding="utf-8")
+                aside = html.split("<aside>", 1)[1].split("</aside>", 1)[0]
+                self.assertIn(f'href="#{PRACTICAL_EXAMPLES_ANCHOR}"', aside)
+                if locale in {"ru-RU", "en-US"}:
+                    section = html.split(f'id="{PRACTICAL_EXAMPLES_ANCHOR}" class="anchor"></a>', 1)[1]
+                    section = section.split(f'id="{BATCH_SCRIPTS_ANCHOR}" class="anchor"></a>', 1)[0]
+                    for anchor, name in zip(examples, PRACTICAL_EXAMPLES, strict=True):
+                        sample = section.split(f'id="practical-api-{anchor}" class="anchor"></a>', 1)[1]
+                        self.assertIn(f'href="../{name}"', sample.split("</figure>", 1)[0])
+                        self.assertIn('class="copy"', sample.split("</figure>", 1)[0])
+                    self.assertEqual(10, len(re.findall(r'id="complex-[^"]+" class="anchor"', section)))
+                else:
+                    for anchor in examples:
+                        for full_locale in ("ru-RU", "en-US"):
+                            self.assertIn(f'href="../{full_locale}/scripting-api.html#practical-api-{anchor}"', html)
 
     def test_short_editions_link_to_both_detailed_editions(self):
         for locale in set(self.locales) - {"ru-RU", "en-US"}:

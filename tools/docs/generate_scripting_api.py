@@ -17,7 +17,17 @@ from doc_links import mask_code, slug
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "docs/scripting-api.md"
 BATCH_EXAMPLE = "examples/batch-processing.batch.js"
+PRACTICAL_EXAMPLES = (
+    "examples/batch-processing-ui.batch.js",
+    "examples/processing-form.batch.js",
+    "examples/batch-results-table.js",
+    "examples/preview-changes.js",
+    "examples/batch-results-text.js",
+    "examples/preview-and-apply.batch.js",
+)
 COMPATIBILITY_ANCHOR = "fbe-286-compatibility"
+BATCH_SCRIPTS_ANCHOR = "batch-script-examples"
+PRACTICAL_EXAMPLES_ANCHOR = "practical-api-examples"
 EDITION = re.compile(r"(?m)^<!-- scripting-api-([a-z]{2}-[A-Z]{2}) -->$")
 REPOSITORY = "https://github.com/sklart/fictionbook-editor-next/blob/master/"
 TICK = chr(96)
@@ -26,6 +36,7 @@ ANCHOR = re.compile(r'<a id="([^"]+)"></a>')
 HEADING = re.compile(r"^(#{1,6}) (.+)$")
 SIGNATURE = re.compile(r"^### " + TICK + r"(\w+\(.*\))" + TICK + r"$", re.M)
 JAVASCRIPT = re.compile(r"^" + FENCE + r"javascript\n([\s\S]*?)^" + FENCE + r"$", re.M)
+BATCH_EXAMPLE_HEADING = r'(?m)^<a id="(batch-example-[a-z]+)"></a>\n\n### [^\n]+\n'
 ENGLISH_FIELDS = ("Purpose:", "Signature and parameters:", "Return value:",
                   "Behavior, limitations and errors:", "Example and result", "Expected result:")
 TOKEN = re.compile(
@@ -42,8 +53,8 @@ INLINE = re.compile(
 
 
 def link_target(target: str) -> str:
-    if target == BATCH_EXAMPLE:
-        return "../" + BATCH_EXAMPLE
+    if target in (BATCH_EXAMPLE, *PRACTICAL_EXAMPLES):
+        return "../" + target
     if target.startswith(("#", "https://", "../ru-RU/scripting-api.html#", "../en-US/scripting-api.html#")):
         return target
     from posixpath import normpath
@@ -221,8 +232,14 @@ def localized_edition(source: str, api: dict, words: dict[str, str]) -> tuple[st
     """Translated prose shares the canonical method signatures and code."""
     for locale, anchor in (("ru-RU", COMPATIBILITY_ANCHOR), ("en-US", "en-" + COMPATIBILITY_ANCHOR)):
         source = source.replace(f"](#{anchor})", f"](../{locale}/scripting-api.html#{COMPATIBILITY_ANCHOR})")
+    for locale, prefix in (("ru-RU", ""), ("en-US", "en-")):
+        source = re.sub(rf'\]\(#{prefix}(practical-api-(?:examples|[a-z-]+))\)',
+                        rf'](../{locale}/scripting-api.html#\1)', source)
     source = re.sub(rf'<a id="[a-z]{{2}}-[a-z]{{2}}-{COMPATIBILITY_ANCHOR}"></a>',
                     f'<a id="{COMPATIBILITY_ANCHOR}"></a>', source)
+    source = re.sub(r'<a id="[a-z]{2}-[a-z]{2}-(batch-(?:script-examples|example-[a-z]+))"></a>',
+                    r'<a id="\1"></a>', source)
+    source = re.sub(r'<a id="[a-z]{2}-[a-z]{2}-(practical-api-examples)"></a>', r'<a id="\1"></a>', source)
     sections = re.split(r"(?m)^(## .+)$", source)
     if len(sections) < 3:
         raise ValueError("Translated categories are missing")
@@ -263,6 +280,29 @@ def localized_edition(source: str, api: dict, words: dict[str, str]) -> tuple[st
     return "\n".join(result), index
 
 
+def populate_batch_examples(source: str, russian: str) -> str:
+    parts = re.split(BATCH_EXAMPLE_HEADING, russian)
+    examples = {}
+    for key, body in zip(parts[1::2], parts[2::2], strict=True):
+        code = JAVASCRIPT.search(body)
+        if not code or key in examples:
+            raise ValueError(f"Missing or duplicate batch example: {key}")
+        examples[key] = code[0]
+    seen = []
+
+    def insert(match: re.Match[str]) -> str:
+        key = match[1]
+        seen.append(key)
+        if key not in examples:
+            raise ValueError(f"Unknown batch example: {key}")
+        return match[0].removesuffix("<!-- batch-example-code -->") + examples[key]
+
+    result = re.sub(BATCH_EXAMPLE_HEADING + r"\n<!-- batch-example-code -->", insert, source)
+    if len(examples) != 6 or seen != list(examples):
+        raise ValueError("Compact edition must include the six batch examples in reference order")
+    return result
+
+
 def page(locale: str, source: str, index: list[tuple[str, str, str]], digest: str,
          labels: dict[str, dict[str, str]]) -> str:
     words = {key: escape(value, quote=True) for key, value in labels[locale].items()}
@@ -270,9 +310,9 @@ def page(locale: str, source: str, index: list[tuple[str, str, str]], digest: st
         f'<li><a hreflang="{other}" lang="{other}" href="../{other}/scripting-api.html">{escape(entry["name"])}</a></li>'
         for other, entry in labels.items() if other != locale)
     categories = {}
-    compatibility_heading = rf'^<a id="{COMPATIBILITY_ANCHOR}"></a>\n+'
-    for match in re.finditer(rf"({compatibility_heading})?^## (.+)$", mask_code(source, inline=False), re.M):
-        key = COMPATIBILITY_ANCHOR if match[1] else slug(match[2])
+    linked_heading = rf'^<a id="({COMPATIBILITY_ANCHOR}|{BATCH_SCRIPTS_ANCHOR}|{PRACTICAL_EXAMPLES_ANCHOR})"></a>\n+'
+    for match in re.finditer(rf"(?:{linked_heading})?^## (.+)$", mask_code(source, inline=False), re.M):
+        key = match[1] or slug(match[2])
         categories.setdefault(key, match[2])
     contents = "\n".join(f'<li><a href="#{escape(key)}">{inline(title)}</a></li>' for key, title in categories.items())
     methods_index = "\n".join(
@@ -334,7 +374,8 @@ class Navigation(HTMLParser):
 def validate_navigation(pages: dict[str, str]) -> None:
     from posixpath import dirname, join, normpath
     navigations = {}
-    assets = {"scripting-api.md", "scripting-api.css", "scripting-api.js", "help-common.css", BATCH_EXAMPLE}
+    assets = {"scripting-api.md", "scripting-api.css", "scripting-api.js", "help-common.css",
+              BATCH_EXAMPLE, *PRACTICAL_EXAMPLES}
     for path, html in pages.items():
         navigation = Navigation()
         navigation.feed(html)
@@ -377,19 +418,39 @@ def generate(output: Path, check: bool) -> None:
     api = methods(russian)
     russian_index = [(key, signature.split("(")[0], purpose) for key, (signature, _, purpose, _) in api.items()]
     digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
-    pages = {"ru-RU/scripting-api.html": page("ru-RU", russian, russian_index, digest, labels)}
+    example_sources = {name: (SOURCE.parent / name).read_bytes() for name in (BATCH_EXAMPLE, *PRACTICAL_EXAMPLES)}
+
+    def include_examples(markdown: str) -> str:
+        seen = []
+
+        def inline_source(match: re.Match[str]) -> str:
+            name = match[1]
+            if name not in PRACTICAL_EXAMPLES:
+                raise ValueError(f"Unknown practical example: {name}")
+            seen.append(name)
+            code = example_sources[name].decode("utf-8-sig").replace("\r\n", "\n").rstrip("\n")
+            return f"{FENCE}javascript\n{code}\n{FENCE}"
+
+        result = re.sub(r"(?m)^<!-- example-source: ([^ ]+) -->$", inline_source, markdown)
+        if sorted(seen) != sorted(PRACTICAL_EXAMPLES):
+            raise ValueError("Full edition must include each practical example once")
+        return result
+
+    pages = {"ru-RU/scripting-api.html": page("ru-RU", include_examples(russian), russian_index, digest, labels)}
     for locale, translation in translations.items():
         if locale == "en-US":
             localized, index = english_edition(translation.strip(), russian, api)
+            localized = include_examples(localized)
         else:
             localized, index = localized_edition(translation.strip(), api, labels[locale])
+            localized = populate_batch_examples(localized, russian)
         pages[f"{locale}/scripting-api.html"] = page(locale, localized, index, digest, labels)
     validate_navigation(pages)
     expected = {path: html.encode("utf-8") for path, html in pages.items()}
     for name in ("scripting-api.css", "scripting-api.js", "help-common.css"):
         expected[name] = (ROOT / "runtime/Help" / name).read_bytes()
     expected["scripting-api.md"] = source
-    expected[BATCH_EXAMPLE] = (SOURCE.parent / BATCH_EXAMPLE).read_bytes()
+    expected.update(example_sources)
     for name, data in expected.items():
         path = output / name
         if path.is_file() and path.read_bytes() == data:

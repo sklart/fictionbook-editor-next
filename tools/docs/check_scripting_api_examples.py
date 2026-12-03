@@ -166,18 +166,32 @@ def check_examples(root: Path, document: str, methods: dict[str, int]) -> list[s
                     errors.append(f'{anchor}: absent {field}')
             if 'finally' not in body or 'catch' not in body:
                 errors.append(f'{anchor}: missing cleanup/error handling')
-    if document.count('## Сложные скрипты: сочетание методов API') != 1:
-        errors.append('Complex scripts section must occur exactly once')
+    if document.count('<a id="practical-api-examples"></a>') != 1:
+        errors.append('Practical API examples section must occur exactly once')
     # Check literal calls in executable blocks, not prose or signatures.
-    for index, code in enumerate(re.findall(r'```javascript\n([\s\S]*?)```', document)):
-        for call in re.finditer(r'\b(?:ext|e|window\.external)\.(\w+)\s*\(', code):
+    examples = [(f'Block {index}', code) for index, code in
+                enumerate(re.findall(r'```javascript\n([\s\S]*?)```', document))]
+    for path in re.findall(r'(?m)^<!-- example-source: (examples/[a-z.-]+\.js) -->$', document):
+        source = root / 'docs' / path
+        if not source.is_file():
+            errors.append(f'Missing executable example: {path}')
+            continue
+        code = source.read_text(encoding='utf-8-sig')
+        if not re.search(r'function\s+Run\s*\(\s*\)', code):
+            errors.append(f'{path}: example needs a complete Run()')
+        examples.append((path, code))
+    for name, code in examples:
+        receiver = r'ext|e|window\.external'
+        if name.startswith('examples/'):
+            receiver += '|api'
+        for call in re.finditer(rf'\b(?:{receiver})\.(\w+)\s*\(', code):
             if call[1] not in limits:
-                errors.append(f'Block {index}: unknown public method {call[1]}')
+                errors.append(f'{name}: unknown public method {call[1]}')
             else:
                 count = call_count(code, call.end())
                 low, high = limits[call[1]]
                 if not low <= count <= high:
-                    errors.append(f'Block {index}: {call[1]} takes {low}..{high} arguments, got {count}')
+                    errors.append(f'{name}: {call[1]} takes {low}..{high} arguments, got {count}')
     return errors
 
 
