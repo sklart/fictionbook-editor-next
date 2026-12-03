@@ -49,7 +49,7 @@ try {
   $restartedProcess=Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Runtime -WindowStyle Hidden -ArgumentList @('--portable','-b',('"'+$restartReport+'"')) -PassThru
   $restartCode=Wait-IsolatedFbeProcess -Process $restartedProcess -Isolation $iso -Scenario 'normal-recovery-verify' -Report $restartReport -TimeoutSeconds 90
   $restartText=if(Test-Path -LiteralPath $restartReport){Get-Content -LiteralPath $restartReport -Raw}else{'<missing>'}
-  foreach($required in @('payload=1','identity=1','dirty=1','cleaned=1')) { if($restartCode -ne 0 -or $restartText -notmatch [regex]::Escape($required)) { throw "Recovery restart failed: $restartText" } }
+  foreach($required in @('payload=1','identity=1','dirty=1','retained=1')) { if($restartCode -ne 0 -or $restartText -notmatch [regex]::Escape($required)) { throw "Recovery restart failed: $restartText" } }
   Write-Host "Restart preserved recovery content: $Case"
  }
  if($Case -eq 'description') { if($code -ne 0 -or $text -notmatch 'saved=1 wrote=1 live-title=1') { throw "Description recovery failed: $text" }; $passed=$true; return }

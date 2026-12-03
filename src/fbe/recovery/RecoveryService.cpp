@@ -201,8 +201,9 @@ bool RecoveryService::GetRestoreCandidate(bool hasCommandLineArguments, RestoreC
 void RecoveryService::CompleteRestore()
 {
 	if (m_background) m_background->cancelled = true;
-	m_store.DeleteFiles();
-	m_written = false;
+	// Adopt the restored snapshot. Further autosaves may replace it, and
+	// the normal successful-save path removes it after committing the book.
+	m_written = true;
 }
 
 CString RecoveryService::SnapshotPath() const { return m_store.SnapshotPath(); }

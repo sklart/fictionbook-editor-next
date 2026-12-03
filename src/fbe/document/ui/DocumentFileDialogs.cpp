@@ -25,7 +25,7 @@ namespace DocumentFileDialogs
 
 	SaveResult ShowSave(HWND owner, const SaveRequest& input)
 	{
-		if (RuntimeTests::IsScenario(L"save-as-mru-runtime"))
+		if (RuntimeTests::IsScenario(L"save-as-mru-runtime") || RuntimeTests::IsScenario(L"normal-recovery-verify"))
 		{
 			SaveResult result; wchar_t testPath[MAX_PATH] = {};
 			const DWORD length = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_SAVE_PATH", testPath, _countof(testPath));

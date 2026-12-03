@@ -56,7 +56,7 @@ function CompatResult(){var all=document.all.binobj.getElementsByTagName("DIV");
     $reader=Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable','-b',$verify) -WindowStyle Hidden -PassThru
     $code=Wait-IsolatedFbeProcess -Process $reader -Isolation $iso -Scenario 'binary-recovery-restart-verify' -Report $verify -TimeoutSeconds $TimeoutSeconds
     $result=if(Test-Path -LiteralPath $verify){Get-Content -LiteralPath $verify -Raw}else{'<missing>'}; Write-Host $result
-    foreach($expected in @('identity=1','dirty=1','cleaned=1','binary-restored=1','prior-edit-restored=1')) { if ($code -ne 0 -or $result -notmatch [regex]::Escape($expected)) { throw "Restored document failed $expected`: $result" } }
+    foreach($expected in @('identity=1','dirty=1','retained=1','binary-restored=1','prior-edit-restored=1')) { if ($code -ne 0 -or $result -notmatch [regex]::Escape($expected)) { throw "Restored document failed $expected`: $result" } }
     if ((Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash -ne $originalHash) { throw 'Original book changed during recovery.' }
     $leftovers=@(Get-ChildItem -LiteralPath (Split-Path $snapshot) -File -Filter 'fbr*.tmp' -ErrorAction SilentlyContinue)
     Write-Host "remaining-temporary-files=$($leftovers.Count)"
