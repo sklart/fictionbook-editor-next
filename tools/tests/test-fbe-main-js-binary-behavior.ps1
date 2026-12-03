@@ -6,11 +6,11 @@ if ($source -notmatch '(?s)function GetBinaries\(doc\).*?LocalizedBinaryMessage\
 }
 
 if(-not (Get-Command cscript.exe -ErrorAction SilentlyContinue)) { throw 'Windows Script Host cscript.exe is required for the main.js binary behavioral test.' }
-$renameHandler = [regex]::Match($source, '(?s)function UpdateBinaryReferences\(oldId, newId\).*?(?=function RestoreBinaryReferenceSelects)').Value
-if ($renameHandler -notmatch 'var elements=document\.all;') {
+$referenceCollector = [regex]::Match($source, '(?s)function CollectBinaryReferenceEdits\(oldId\).*?(?=function ApplyBinaryReferenceEdits)').Value
+if ($referenceCollector -notmatch 'var elements=document\.all;') {
     throw 'Переименование binary должно обходить document.all, совместимый с MSHTML document mode.'
 }
-if ($renameHandler -match 'var\s+elements\s*=\s*document\.getElementsByTagName\("\*"\)') {
+if ($referenceCollector -match 'document\.getElementsByTagName\("\*"\)') {
     throw 'Переименование binary не должно использовать неподдерживаемый MSHTML getElementsByTagName("*").'
 }
 $helpers = [regex]::Match($source, '(?s)function IsImageBinaryType\(type\).*?\r?\n}\r?\n\r?\n//--------------------------------------\r?\n// Adds a binary object').Value
