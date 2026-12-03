@@ -90,6 +90,7 @@
       "child": "Only via RunDocumentScriptEx",
       "blocked": "Blocked: needs-interaction",
       "mshtml": "requires an MSHTML object",
+      "section_ids_only": "section IDs only",
       "applied": "with no unapplied edits",
       "progress": "Requires a progress token from the same script"
     }
@@ -184,6 +185,7 @@
       "child": "Только через RunDocumentScriptEx",
       "blocked": "Блокируется: needs-interaction",
       "mshtml": "нужен объект MSHTML",
+      "section_ids_only": "только ID секций",
       "applied": "без неприменённых правок",
       "progress": "Нужен токен прогресса из того же скрипта"
     }
@@ -264,6 +266,7 @@
       "child": "Лише через RunDocumentScriptEx",
       "blocked": "Заблоковано: needs-interaction",
       "mshtml": "потрібен об’єкт MSHTML",
+      "section_ids_only": "лише ідентифікатори розділів",
       "applied": "без незастосованих змін",
       "progress": "Потрібен токен перебігу операції з того самого скрипту"
     }
@@ -344,6 +347,7 @@
       "child": "Nur über RunDocumentScriptEx",
       "blocked": "Gesperrt: needs-interaction",
       "mshtml": "erfordert ein MSHTML-Objekt",
+      "section_ids_only": "nur Abschnitts-IDs",
       "applied": "ohne ausstehende Änderungen",
       "progress": "Erfordert ein Fortschrittstoken aus demselben Skript"
     }
@@ -424,6 +428,7 @@
       "child": "Uniquement via RunDocumentScriptEx",
       "blocked": "Bloqué : needs-interaction",
       "mshtml": "objet MSHTML requis",
+      "section_ids_only": "identifiants de section uniquement",
       "applied": "sans modification en attente",
       "progress": "Jeton de progression du même script requis"
     }
@@ -504,6 +509,7 @@
       "child": "Solo mediante RunDocumentScriptEx",
       "blocked": "Bloqueado: needs-interaction",
       "mshtml": "requiere un objeto MSHTML",
+      "section_ids_only": "solo ID de sección",
       "applied": "sin cambios pendientes de aplicar",
       "progress": "Requiere un token de progreso del mismo script"
     }
@@ -584,6 +590,7 @@
       "child": "Solo tramite RunDocumentScriptEx",
       "blocked": "Bloccato: needs-interaction",
       "mshtml": "richiede un oggetto MSHTML",
+      "section_ids_only": "solo ID delle sezioni",
       "applied": "senza modifiche in sospeso",
       "progress": "Richiede un token di avanzamento dello stesso script"
     }
@@ -664,6 +671,7 @@
       "child": "Tylko przez RunDocumentScriptEx",
       "blocked": "Blokada: needs-interaction",
       "mshtml": "wymaga obiektu MSHTML",
+      "section_ids_only": "tylko identyfikatory sekcji",
       "applied": "bez niezastosowanych zmian",
       "progress": "Wymaga tokena postępu z tego samego skryptu"
     }
@@ -744,6 +752,7 @@
       "child": "Apenas através de RunDocumentScriptEx",
       "blocked": "Bloqueado: needs-interaction",
       "mshtml": "requer um objeto MSHTML",
+      "section_ids_only": "apenas ID das secções",
       "applied": "sem alterações por aplicar",
       "progress": "Requer um token de progresso do mesmo script"
     }
@@ -824,6 +833,7 @@
       "child": "Alleen via RunDocumentScriptEx",
       "blocked": "Geblokkeerd: needs-interaction",
       "mshtml": "vereist een MSHTML-object",
+      "section_ids_only": "alleen sectie-ID’s",
       "applied": "zonder nog toe te passen wijzigingen",
       "progress": "Vereist een voortgangstoken uit hetzelfde script"
     }
@@ -904,6 +914,7 @@
       "child": "Pouze přes RunDocumentScriptEx",
       "blocked": "Blokováno: needs-interaction",
       "mshtml": "vyžaduje objekt MSHTML",
+      "section_ids_only": "pouze identifikátory oddílů",
       "applied": "bez neprovedených změn",
       "progress": "Vyžaduje token průběhu ze stejného skriptu"
     }
@@ -984,6 +995,7 @@
       "child": "Само чрез RunDocumentScriptEx",
       "blocked": "Блокирано: needs-interaction",
       "mshtml": "изисква обект на MSHTML",
+      "section_ids_only": "само идентификатори на раздели",
       "applied": "без неприложени промени",
       "progress": "Изисква токен за напредъка от същия скрипт"
     }

@@ -205,6 +205,8 @@ class ScriptingApiHelpTests(unittest.TestCase):
                 yes, no, blocked, child = (words[key] for key in ("yes", "no", "blocked", "child"))
                 views = ", ".join(words["views"])
                 visual = ", ".join(words["views"][:2])
+                visual_dom = f"{visual} ({words['mshtml']})"
+                sections_in_source = f"{views} ({words['section_ids_only']})"
                 contexts = {
                     **{name: (yes, yes, no, visual, yes) for name in (
                         "getbinaryinfo", "generateuniquebinaryid", "addbinaryfromfile",
@@ -222,11 +224,21 @@ class ScriptingApiHelpTests(unittest.TestCase):
                     "setscriptresult": (child, no, no, views, yes),
                     "setprogress": (yes, yes, yes, views, words["progress"]),
                     "gotosourceposition": (yes, yes, no, words["views"][2], yes),
+                    "mergesections": (yes, yes, no, sections_in_source, yes),
+                    "beginundounit": (yes, yes, no, visual_dom, yes),
+                    "endundounit": (yes, yes, no, visual_dom, yes),
+                    "getcurrentviewmode": (yes, yes, yes, views, yes),
                 }
                 for key, cells in contexts.items():
                     with self.subTest(method=key):
                         table = articles[key].split(title, 1)[1].split("</table>", 1)[0]
                         self.assertEqual(cells, tuple(re.findall(r"<td>(.*?)</td>", table)))
+                for key in ("beginundounit", "endundounit"):
+                    prose = re.findall(r"<p>(.*?)</p>", articles[key])
+                    self.assertTrue(any("Scintilla" in paragraph and "DOM" in paragraph for paragraph in prose), key)
+                mode_prose = re.findall(r"<p>(.*?)</p>", articles["getcurrentviewmode"])
+                self.assertTrue(any("IsDocumentOpen()" in paragraph for paragraph in mode_prose))
+                self.assertTrue(any("<code>&quot;&quot;</code>" in paragraph for paragraph in mode_prose))
 
     def test_short_editions_link_to_both_detailed_editions(self):
         for locale in set(self.locales) - {"ru-RU", "en-US"}:

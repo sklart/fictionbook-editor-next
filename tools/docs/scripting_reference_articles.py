@@ -11,7 +11,7 @@ OpenDocument CloseCurrentDocument NewDocument RunDocumentScript ImportDocument
 WITHOUT_BOOK = set("""
 GetScriptingApiVersion HasScriptingMethod GetScriptingCapabilities GetCurrentScriptPath
 GetCurrentScriptDirectory GetCurrentScriptName GetCurrentScriptId GetScriptsRootDirectory
-GetInterfaceLanguage IsDocumentModified GetDocumentFilePath GetDocumentFileName
+GetInterfaceLanguage GetCurrentViewMode IsDocumentModified GetDocumentFilePath GetDocumentFileName
 GetDocumentDirectory GetStylePath GetProgramVersion GetUUID GetNBSP IsFastMode GetViewWidth
 GetViewHeight GetImageDimsByPath GetImageDimsByData GetBinarySize SaveBinary
 GenrePopup GetExtendedStyle DescShowElement DescShowMenu GetLastSourceDiagnostic GetDocumentInfo
@@ -35,7 +35,7 @@ VIEWS = {
     CountMatches GoToElement
     """.lower().split()),
     "visual": set("""
-    RunDocumentScript RunDocumentScriptEx SelectElement
+    RunDocumentScript RunDocumentScriptEx SelectElement BeginUndoUnit EndUndoUnit
     GetBinaryInfo GenerateUniqueBinaryId AddBinaryFromFile ReplaceBinaryFromFile RemoveBinary SaveAllBinaries
     ListBinaries GetBinaryReferences GetBinaryHash FindDuplicateBinaries GetCoverImage
     RenameBinary SetCoverImage RemoveCoverImage
@@ -78,6 +78,8 @@ def execution_context(key: str, words: dict) -> str:
     allowed_views = next((views[mode] for mode, keys in VIEWS.items() if key in keys), labels["views"])
     if key in APPLIED_SOURCE_REQUIRED:
         allowed_views = [body, description, f"{source} ({labels['applied']})"]
+    elif key == "mergesections":
+        allowed_views = [body, description, f"{source} ({labels['section_ids_only']})"]
     view = ", ".join(allowed_views)
     if key in DOM_ARGUMENT:
         view += f" ({labels['mshtml']})"

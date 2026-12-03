@@ -378,9 +378,9 @@ DISPID **109** · API 1.0.0.
 
 Параметров нет.
 
-**Возвращаемое значение:** Одна из строк `"design"`, `"source"`, `"description"`. При закрытой книге возвращает пустую строку.
+**Возвращаемое значение:** `"design"` в «Теле», `"source"` в «Коде» или `"description"` в «Описании». Без открытой книги возвращает пустую строку `""`.
 
-**Особенности, ограничения и ошибки:** Позволяет не обращаться к MSHTML Body при активном Source.
+**Особенности, ограничения и ошибки:** Метод доступен без открытой книги. Для отдельной проверки наличия открытой книги используйте `IsDocumentOpen()`.
 
 **Пример → результат**
 
@@ -393,7 +393,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** В режиме Source — «Открыт исходный XML»; иначе возвращается `design` либо `description`.
+**Ожидаемый результат:** В режиме «Код» — «Открыт исходный XML». В «Теле» и «Описании» пример выводит имя текущего режима. Без открытой книги имя режима пустое.
 
 <a id="api-isdocumentmodified"></a>
 
@@ -746,7 +746,7 @@ DISPID **1** · классический FBE.
 
 **Возвращаемое значение:** Результат не используется.
 
-**Особенности, ограничения и ошибки:** `document` — DOM текущего представления; `action` — текст действия в истории отмены. Обязательно закрывайте группу в `finally`.
+**Особенности, ограничения и ошибки:** `document` — DOM-документ MSHTML. Группа относится к истории отмены визуального DOM в «Теле» и «Описании». Правки исходного текста в Scintilla («Код») в эту группу не входят. Закрывайте группу в `finally`.
 
 **Пример → результат**
 
@@ -795,7 +795,7 @@ DISPID **2** · классический FBE.
 
 **Возвращаемое значение:** Результат не используется.
 
-**Особенности, ограничения и ошибки:** Передавайте тот же объект `document`, что и в `BeginUndoUnit`.
+**Особенности, ограничения и ошибки:** Передавайте тот же объект `document` MSHTML, что и в `BeginUndoUnit`. Метод закрывает группу истории визуального DOM и не завершает операции отмены в Scintilla («Код»).
 
 **Пример → результат**
 
@@ -5312,7 +5312,7 @@ DISPID **239** · API 1.6.0.
 
 **Возвращаемое значение:** `true` после выполнения.
 
-**Особенности, ограничения и ошибки:** Передайте уникальные ID или элементы MSHTML текущей книги с ID. У второй секции может быть только атрибут ID, без заголовка, эпиграфа или аннотации. Ссылки второй секции переводятся на первую. Если объединённое содержимое не соответствует FB2, операция отклоняется. Доступно в «Теле», «Описании» и «Коде». Перед применением XML проверяется штатным валидатором. Изменение добавляется одной операцией Undo. При ошибке читайте `GetLastScriptingError()`.
+**Особенности, ограничения и ошибки:** В «Коде» передавайте только уникальные ID обеих секций в виде строк. В «Теле» и «Описании» можно также передавать элементы секций MSHTML из текущей книги с ID. У второй секции может быть только атрибут ID, без заголовка, эпиграфа или аннотации. Ссылки второй секции переводятся на первую. Если объединённое содержимое не соответствует FB2, операция отклоняется. Перед применением XML проверяется штатным валидатором. Изменение добавляется одной операцией Undo. При ошибке читайте `GetLastScriptingError()`.
 
 **Пример → результат**
 
@@ -6989,9 +6989,9 @@ DISPID **109** · FBE Next API 1.0.0.
 
 Takes no parameters.
 
-**Return value:** One of the strings `"design"`, `"source"`, `"description"`. Returns an empty string when no book is open.
+**Return value:** `"design"` in Body, `"source"` in Source, or `"description"` in Description. Returns the empty string `""` when no book is open.
 
-**Behavior, limitations and errors:** Allows avoiding access to the MSHTML Body when the Source view is active.
+**Behavior, limitations and errors:** The method is available without an open book. Use `IsDocumentOpen()` to check whether a book is open independently of the view.
 
 **Example and result**
 
@@ -7004,7 +7004,7 @@ function Run() {
 }
 ```
 
-**Expected result:** In Source mode — «Open source XML»; otherwise returns `design` or `description`.
+**Expected result:** In Source, the example reports that the XML source is open. In Body and Description, it displays the current view name. With no book open, the view name is empty.
 
 <a id="en-api-isdocumentmodified"></a>
 
@@ -7357,7 +7357,7 @@ DISPID **1** · Classic FBE (2.7.9).
 
 **Return value:** The result is not used.
 
-**Behavior, limitations and errors:** `document` — DOM of the current view; `action` — text action in the undo history. Ensure to close the group in `finally`.
+**Behavior, limitations and errors:** Pass the MSHTML DOM document as `document`. The group belongs to the visual DOM undo history in Body and Description. It does not include edits to the source text in Scintilla (Source view). Close the group in `finally`.
 
 **Example and result**
 
@@ -7406,7 +7406,7 @@ DISPID **2** · Classic FBE (2.7.9).
 
 **Return value:** The result is not used.
 
-**Behavior, limitations and errors:** Pass the same object `document` as in `BeginUndoUnit`.
+**Behavior, limitations and errors:** Pass the same MSHTML `document` object as in `BeginUndoUnit`. This closes a group in the visual DOM undo history and does not end an undo action in Scintilla (Source view).
 
 **Example and result**
 
@@ -11923,7 +11923,7 @@ DISPID **239** · FBE Next API 1.6.0.
 
 **Return value:** `true` after completion.
 
-**Behavior, limitations and errors:** Supply unique IDs or current MSHTML elements with IDs. The second section may only carry its ID attribute and must have no title, epigraph or annotation. Its links are redirected to the first section. Invalid merged FB2 is rejected. Available in design, description and source views. The built-in validator checks XML before applying changes. A change adds one Undo operation. See `GetLastScriptingError()` on failure.
+**Behavior, limitations and errors:** In Source view, pass both unique section IDs as strings. In Body and Description, you can also pass MSHTML section elements with IDs from the current book. The second section may only carry its ID attribute and must have no title, epigraph or annotation. Its links are redirected to the first section. Invalid merged FB2 is rejected. The built-in validator checks XML before applying changes. A change adds one Undo operation. See `GetLastScriptingError()` on failure.
 
 **Example and result**
 
@@ -13274,7 +13274,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Повертає UID зареєстрованого скрипту або порожній рядок, якщо UID недоступний.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Повертає абсолютний шлях до кореневого каталогу скриптів.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Повертає код мови інтерфейсу, наприклад `en-US`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Повертає `design`, `description` або `source`. Якщо книгу закрито, повертає порожній рядок.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Повертає `design`, `description` або `source`. Без відкритої книги повертає порожній рядок `""`. Стан книги перевіряйте через `IsDocumentOpen()`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Повертає `true`, якщо відкрита книга має незбережені зміни.
 
 Дивіться також · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -13295,8 +13295,8 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 
 <a id="uk-ua-legacy-category:редагування-dom-скасування-дій-і-вихідний-xml"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Відкриває групу для скасування змін із заданою назвою в документі MSHTML.
-- [`EndUndoUnit`](#api-endundounit) — Закриває групу в тому самому документі MSHTML. Зазвичай викликається в блоці `finally`.
+- [`BeginUndoUnit`](#api-beginundounit) — Відкриває іменовану групу в історії скасування змін візуального DOM документа MSHTML. Група не охоплює зміни в редакторі Scintilla в поданні «Код».
+- [`EndUndoUnit`](#api-endundounit) — Закриває групу в історії візуального DOM того самого документа MSHTML. Зазвичай викликається в блоці `finally`. На історію Scintilla не впливає.
 - [`inflateBlock`](#api-inflateblock) — Зчитує або задає логічну властивість абзацу MSHTML. У Microsoft JScript можна застосувати `window.external.inflateBlock(element) = true`.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Робить порожні абзаци в заданому елементі MSHTML видимими.
 - [`SetStyleEx`](#api-setstyleex) — Задає CSS-клас елемента MSHTML.
@@ -13547,7 +13547,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`ExportDocument`](#api-exportdocument) — Експортує знімок поточної книги.
 - [`ConvertFile`](#api-convertfile) — Перетворює файл без відкриття в редакторі.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Знаходить або видаляє порожні розділи.
-- [`MergeSections`](#api-mergesections) — Об’єднує сусідні розділи зі спільним батьківським елементом.
+- [`MergeSections`](#api-mergesections) — Об’єднує сусідні розділи зі спільним батьківським елементом. У поданні «Код» передавайте лише ідентифікатори розділів як рядки. Елементи MSHTML з ідентифікатором приймаються в поданнях «Тіло» та «Опис».
 - [`RenameBinary`](#api-renamebinary) — Перейменовує вкладення та оновлює посилання на нього.
 - [`SetCoverImage`](#api-setcoverimage) — Призначає зображення обкладинкою.
 - [`RemoveCoverImage`](#api-removecoverimage) — Скасовує призначення зображень обкладинками.
@@ -13662,7 +13662,7 @@ Gleiche Namen erleichtern die Portierung. Prüfen Sie Argumente, Rückgabewert u
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Gibt die registrierte Skript-UID oder eine leere Zeichenfolge zurück, falls keine UID verfügbar ist.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Gibt den absoluten Pfad zum Stammverzeichnis der Skripte zurück.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Gibt die Sprachkennung der Benutzeroberfläche zurück, etwa `de-DE`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Gibt `design`, `description` oder `source` zurück. Ohne geöffnetes Buch ist die Zeichenfolge leer.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Gibt `design`, `description` oder `source` zurück. Ohne geöffnetes Buch gibt die Methode die leere Zeichenfolge `""` zurück. Prüfen Sie mit `IsDocumentOpen()`, ob ein Buch geöffnet ist.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Gibt zurück, ob das offene Dokument nicht gespeicherte Änderungen enthält.
 
 Siehe auch · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -13683,8 +13683,8 @@ Siehe auch · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-
 
 <a id="de-de-legacy-category:dom-bearbeitung-rückgängig-und-xml-quelltext"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Öffnet eine benannte Gruppe zum Rückgängigmachen von Änderungen im übergebenen MSHTML-Dokument.
-- [`EndUndoUnit`](#api-endundounit) — Schließt die Gruppe im selben MSHTML-Dokument. Rufen Sie die Methode üblicherweise in `finally` auf.
+- [`BeginUndoUnit`](#api-beginundounit) — Öffnet eine benannte Gruppe im Rückgängig-Verlauf des visuellen DOM des übergebenen MSHTML-Dokuments. Änderungen im Scintilla-Editor der Quelltextansicht werden nicht erfasst.
+- [`EndUndoUnit`](#api-endundounit) — Schließt die Gruppe im Verlauf des visuellen DOM desselben MSHTML-Dokuments. Rufen Sie die Methode üblicherweise in `finally` auf. Der Scintilla-Verlauf bleibt unberührt.
 - [`inflateBlock`](#api-inflateblock) — Liest oder setzt eine boolesche Eigenschaft eines MSHTML-Absatzes. Microsoft JScript unterstützt die Zuweisung `window.external.inflateBlock(element) = true`.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Macht leere Absätze im angegebenen MSHTML-Element sichtbar.
 - [`SetStyleEx`](#api-setstyleex) — Setzt die CSS-Klasse des angegebenen MSHTML-Elements.
@@ -13935,7 +13935,7 @@ Siehe auch · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](
 - [`ExportDocument`](#api-exportdocument) — Exportiert eine Momentaufnahme des aktuellen Buchs.
 - [`ConvertFile`](#api-convertfile) — Konvertiert eine Datei, ohne sie im Editor zu öffnen.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Prüft auf leere Abschnitte oder entfernt sie.
-- [`MergeSections`](#api-mergesections) — Fügt benachbarte Abschnitte mit demselben übergeordneten Element zusammen.
+- [`MergeSections`](#api-mergesections) — Fügt benachbarte Abschnitte mit demselben übergeordneten Element zusammen. Übergeben Sie in der Quelltextansicht nur Abschnitts-IDs als Zeichenfolgen. In der Text- und Beschreibungsansicht sind auch MSHTML-Elemente mit ID zulässig.
 - [`RenameBinary`](#api-renamebinary) — Benennt einen Anhang um und aktualisiert seine Verweise.
 - [`SetCoverImage`](#api-setcoverimage) — Weist ein Bild als Buchumschlag zu.
 - [`RemoveCoverImage`](#api-removecoverimage) — Entfernt die Zuweisung eines Bildes als Buchumschlag.
@@ -14050,7 +14050,7 @@ Les noms communs facilitent le portage. Vérifiez les arguments, les résultats 
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Retourne l'UID du script enregistré, ou une chaîne vide pour un script non enregistré ou un contexte absent.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Retourne la racine absolue sous laquelle l'éditeur découvre les scripts.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Renvoie le code de langue de l’interface, par exemple `fr-FR`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Renvoie `design`, `description` ou `source`. Sans livre ouvert, renvoie une chaîne vide.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Renvoie `design`, `description` ou `source`. Sans livre ouvert, la méthode renvoie la chaîne vide `""`. Utilisez `IsDocumentOpen()` pour vérifier si un livre est ouvert.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Retourne si le document ouvert a des modifications non enregistrées.
 
 Voir aussi · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -14071,8 +14071,8 @@ Voir aussi · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-
 
 <a id="fr-fr-legacy-category:édition-du-dom-annulation-et-xml-source"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Ouvre un groupe d’annulation nommé dans le document MSHTML fourni.
-- [`EndUndoUnit`](#api-endundounit) — Passer le même document pour fermer le groupe Undo, généralement en `finally`. Il n'y a pas de valeur de retour.
+- [`BeginUndoUnit`](#api-beginundounit) — Ouvre un groupe nommé dans l’historique d’annulation du DOM visuel du document MSHTML fourni. Le groupe ne couvre pas les modifications dans Scintilla en mode Source.
+- [`EndUndoUnit`](#api-endundounit) — Ferme le groupe dans l’historique du DOM visuel du même document MSHTML. Appelez la méthode de préférence dans `finally`. Elle n’agit pas sur l’historique de Scintilla.
 - [`inflateBlock`](#api-inflateblock) — Lire ou définir la propriété Boolean indexée pour un élément paragraphe. Par exemple, attribuer `window.external.inflateBlock(element) = true` dans Microsoft JScript.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Rend visibles les paragraphes vides de l’élément MSHTML fourni.
 - [`SetStyleEx`](#api-setstyleex) — Passez le document MSHTML, l'élément cible et le nom de style pour appliquer le style étendu de l'éditeur. Il n'y a pas de valeur de retour.
@@ -14323,7 +14323,7 @@ Voir aussi · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](
 - [`ExportDocument`](#api-exportdocument) — Exporte un instantané du livre courant.
 - [`ConvertFile`](#api-convertfile) — Convertit un fichier sans l’ouvrir dans l’éditeur.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Repère ou supprime les sections vides.
-- [`MergeSections`](#api-mergesections) — Fusionne des sections voisines ayant le même parent.
+- [`MergeSections`](#api-mergesections) — Fusionne des sections voisines ayant le même parent. En mode Source, passez uniquement les identifiants des sections sous forme de chaînes. Les vues Corps et Description acceptent aussi les éléments MSHTML dotés d’un identifiant.
 - [`RenameBinary`](#api-renamebinary) — Renomme une pièce jointe et met à jour ses références.
 - [`SetCoverImage`](#api-setcoverimage) — Attribue une image à la couverture.
 - [`RemoveCoverImage`](#api-removecoverimage) — Retire les attributions d’images de couverture.
@@ -14438,7 +14438,7 @@ Los nombres comunes facilitan la migración. Compruebe los argumentos, el result
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Retorna el UID del script registrado, o una cadena vacía para un script no registrado o contexto ausente.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Retorna la raíz absoluta bajo la cual el editor descubre los scripts.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Devuelve el código de idioma de la interfaz, por ejemplo `es-ES`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Devuelve `design`, `description` o `source`. Si no hay un libro abierto, devuelve una cadena vacía.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Devuelve `design`, `description` o `source`. Si no hay ningún libro abierto, devuelve la cadena vacía `""`. Usa `IsDocumentOpen()` para comprobar si hay un libro abierto.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Retorna si el documento abierto tiene cambios no guardados.
 
 Véase también · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -14459,8 +14459,8 @@ Véase también · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](
 
 <a id="es-es-legacy-category:edición-del-dom-deshacer-y-código-xml"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Abre un grupo de deshacer con nombre en el documento MSHTML indicado.
-- [`EndUndoUnit`](#api-endundounit) — Pasar el mismo documento para cerrar el grupo Undo, generalmente en `finally`. No hay valor de retorno.
+- [`BeginUndoUnit`](#api-beginundounit) — Abre un grupo con nombre en el historial de deshacer del DOM visual del documento MSHTML indicado. El grupo no incluye los cambios de Scintilla en la vista Código.
+- [`EndUndoUnit`](#api-endundounit) — Cierra el grupo del historial del DOM visual del mismo documento MSHTML. Normalmente se llama en `finally`. No afecta al historial de Scintilla.
 - [`inflateBlock`](#api-inflateblock) — Leer o configurar la propiedad indexada booleana para un elemento párrafo. Por ejemplo, asignar `window.external.inflateBlock(element) = true` en Microsoft JScript.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Hace visibles los párrafos vacíos del elemento MSHTML indicado.
 - [`SetStyleEx`](#api-setstyleex) — Pasar el documento MSHTML, el elemento objetivo y el nombre de estilo para aplicar el estilo extendido del editor. No hay valor de retorno.
@@ -14711,7 +14711,7 @@ Véase también · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML
 - [`ExportDocument`](#api-exportdocument) — Exporta una copia del estado actual del libro.
 - [`ConvertFile`](#api-convertfile) — Convierte un archivo sin abrirlo en el editor.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Detecta o elimina secciones vacías.
-- [`MergeSections`](#api-mergesections) — Combina secciones contiguas con el mismo elemento padre.
+- [`MergeSections`](#api-mergesections) — Combina secciones contiguas con el mismo elemento padre. En la vista Código, pasa solo los identificadores de las secciones como cadenas. En las vistas Cuerpo y Descripción también se aceptan elementos MSHTML con ID.
 - [`RenameBinary`](#api-renamebinary) — Cambia el nombre de un adjunto y actualiza sus referencias.
 - [`SetCoverImage`](#api-setcoverimage) — Asigna una imagen como portada.
 - [`RemoveCoverImage`](#api-removecoverimage) — Quita las asignaciones de imágenes de portada.
@@ -14826,7 +14826,7 @@ I nomi in comune facilitano la migrazione. Verificare argomenti, risultati e mod
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Ritorna l'UID dello script registrato, o una stringa vuota per uno script non registrato o un contesto assente.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Ritorna la radice assoluta sotto la quale l'editore scopre gli script.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Restituisce il codice della lingua dell’interfaccia, ad esempio `it-IT`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Restituisce `design`, `description` o `source`. Se nessun libro è aperto, restituisce una stringa vuota.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Restituisce `design`, `description` o `source`. Se non è aperto alcun libro, restituisce la stringa vuota `""`. Usa `IsDocumentOpen()` per verificare se un libro è aperto.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Ritorna se il documento aperto ha modifiche non salvate.
 
 Vedere anche · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -14847,8 +14847,8 @@ Vedere anche · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#ap
 
 <a id="it-it-legacy-category:modifica-del-dom-annullamento-e-xml-sorgente"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Apre un gruppo di annullamento con nome nel documento MSHTML indicato.
-- [`EndUndoUnit`](#api-endundounit) — Passare lo stesso documento per chiudere il gruppo Undo, di solito in `finally`. Non c'è valore di ritorno.
+- [`BeginUndoUnit`](#api-beginundounit) — Apre un gruppo con nome nella cronologia di annullamento del DOM visuale del documento MSHTML indicato. Il gruppo non comprende le modifiche apportate in Scintilla nella vista Codice.
+- [`EndUndoUnit`](#api-endundounit) — Chiude il gruppo nella cronologia del DOM visuale dello stesso documento MSHTML. Di solito si chiama in `finally`. Non agisce sulla cronologia di Scintilla.
 - [`inflateBlock`](#api-inflateblock) — Leggere o impostare la proprietà indicizzata booleana per un elemento paragrafo. Per esempio, assegnare `window.external.inflateBlock(element) = true` in Microsoft JScript.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Rende visibili i paragrafi vuoti nell’elemento MSHTML indicato.
 - [`SetStyleEx`](#api-setstyleex) — Passare il documento MSHTML, l'elemento di destinazione e il nome dello stile per applicare lo stile esteso dell'editore. Non c'è valore di ritorno.
@@ -15099,7 +15099,7 @@ Vedere anche · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`
 - [`ExportDocument`](#api-exportdocument) — Esporta una copia dello stato attuale del libro.
 - [`ConvertFile`](#api-convertfile) — Converte un file senza aprirlo nell’editor.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Individua o rimuove le sezioni vuote.
-- [`MergeSections`](#api-mergesections) — Unisce sezioni adiacenti con lo stesso elemento padre.
+- [`MergeSections`](#api-mergesections) — Unisce sezioni adiacenti con lo stesso elemento padre. Nella vista Codice passa solo gli ID delle sezioni come stringhe. Nelle viste Corpo e Descrizione puoi passare anche elementi MSHTML con un ID.
 - [`RenameBinary`](#api-renamebinary) — Rinomina un allegato e aggiorna i relativi riferimenti.
 - [`SetCoverImage`](#api-setcoverimage) — Assegna un’immagine alla copertina.
 - [`RemoveCoverImage`](#api-removecoverimage) — Rimuove le assegnazioni di immagini alle copertine.
@@ -15214,7 +15214,7 @@ Wspólne nazwy ułatwiają przenoszenie skryptów. Sprawdź argumenty, wyniki i 
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Zwraca zarejestrowany UID skryptu lub pusty ciąg dla niezarejestrowanego skryptu lub braku kontekstu.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Zwraca absolutny korzeń, pod którym redaktor odkrywa skrypty.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Zwraca kod języka interfejsu, np. `pl-PL`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Zwraca `design`, `description` lub `source`. Bez otwartej książki zwraca pusty ciąg znaków.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Zwraca `design`, `description` lub `source`. Gdy żadna książka nie jest otwarta, zwraca pusty ciąg znaków `""`. Aby sprawdzić, czy książka jest otwarta, użyj `IsDocumentOpen()`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Zwraca, czy otwarty dokument nie zawiera zapisywanych zmian.
 
 Zobacz też · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -15235,8 +15235,8 @@ Zobacz też · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api
 
 <a id="pl-pl-legacy-category:edycja-dom-cofanie-operacji-i-źródłowy-xml"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Otwiera nazwaną grupę cofania zmian we wskazanym dokumencie MSHTML.
-- [`EndUndoUnit`](#api-endundounit) — Przekaż ten sam dokument do zamknięcia grupy Undo, zazwyczaj w formie `finally`. Nie ma wartości zwrotnej.
+- [`BeginUndoUnit`](#api-beginundounit) — Otwiera nazwaną grupę w historii cofania zmian wizualnego DOM wskazanego dokumentu MSHTML. Grupa nie obejmuje zmian wprowadzonych w edytorze Scintilla w widoku kodu.
+- [`EndUndoUnit`](#api-endundounit) — Zamyka grupę w historii wizualnego DOM tego samego dokumentu MSHTML. Metodę zwykle wywołuje się w bloku `finally`. Nie wpływa na historię edytora Scintilla.
 - [`inflateBlock`](#api-inflateblock) — Przeczytaj lub ustaw własność indeksowaną Boolean dla elementu paragrafu. Na przykład przypisz `window.external.inflateBlock(element) = true` w Microsoft JScript.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Uwidacznia puste akapity we wskazanym elemencie MSHTML.
 - [`SetStyleEx`](#api-setstyleex) — Prześlij dokument MSHTML, element docelowy i nazwę stylu, aby zastosować rozszerzony styl edytoru. Nie ma wartości zwrotnej.
@@ -15487,7 +15487,7 @@ Zobacz też · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`]
 - [`ExportDocument`](#api-exportdocument) — Eksportuje kopię bieżącego stanu książki.
 - [`ConvertFile`](#api-convertfile) — Konwertuje plik bez otwierania go w edytorze.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Wyszukuje lub usuwa puste sekcje.
-- [`MergeSections`](#api-mergesections) — Łączy sąsiadujące sekcje o wspólnym elemencie nadrzędnym.
+- [`MergeSections`](#api-mergesections) — Łączy sąsiadujące sekcje o wspólnym elemencie nadrzędnym. W widoku kodu przekazuj wyłącznie identyfikatory sekcji jako ciągi znaków. W widokach treści i opisu można też przekazywać elementy MSHTML z identyfikatorami.
 - [`RenameBinary`](#api-renamebinary) — Zmienia nazwę załącznika i aktualizuje jego odwołania.
 - [`SetCoverImage`](#api-setcoverimage) — Przypisuje obraz jako okładkę.
 - [`RemoveCoverImage`](#api-removecoverimage) — Usuwa przypisania obrazów jako okładek.
@@ -15602,7 +15602,7 @@ Os nomes comuns facilitam a migração de scripts. Verifique os argumentos, os r
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Devolve o UID do script registrado, ou uma cadeia vazia para um script não registrado ou contexto ausente.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Devolve a raiz absoluta sob a qual o editor descobre scripts.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Devolve o código do idioma da interface, por exemplo `pt-PT`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Devolve `design`, `description` ou `source`. Sem livro aberto, devolve uma cadeia vazia.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Devolve `design`, `description` ou `source`. Sem nenhum livro aberto, devolve a cadeia de caracteres vazia `""`. Utilize `IsDocumentOpen()` para verificar se há um livro aberto.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Devolve se o documento aberto tem alterações não salvas.
 
 Consulte também · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -15623,8 +15623,8 @@ Consulte também · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`]
 
 <a id="pt-pt-legacy-category:edição-do-dom-anulação-e-código-xml"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Abre um grupo de anulação com nome no documento MSHTML indicado.
-- [`EndUndoUnit`](#api-endundounit) — Passar o mesmo documento para fechar o grupo Undo, geralmente em `finally`. Não há valor de retorno.
+- [`BeginUndoUnit`](#api-beginundounit) — Abre um grupo com nome no histórico de anulação do DOM visual do documento MSHTML indicado. O grupo não abrange alterações no editor Scintilla na vista Código.
+- [`EndUndoUnit`](#api-endundounit) — Fecha o grupo no histórico do DOM visual do mesmo documento MSHTML. Normalmente é chamado em `finally`. Não afeta o histórico do editor Scintilla.
 - [`inflateBlock`](#api-inflateblock) — Leia ou defina a propriedade Boolean indexada para um elemento parágrafo. Por exemplo, atribuir `window.external.inflateBlock(element) = true` no Microsoft JScript.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Torna visíveis os parágrafos vazios do elemento MSHTML indicado.
 - [`SetStyleEx`](#api-setstyleex) — Passe o documento MSHTML, o elemento-alvo e o nome do estilo para aplicar o estilo extendido do editor. Não há valor de retorno.
@@ -15875,7 +15875,7 @@ Consulte também · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXM
 - [`ExportDocument`](#api-exportdocument) — Exporta uma cópia do estado atual do livro.
 - [`ConvertFile`](#api-convertfile) — Converte um ficheiro sem o abrir no editor.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Deteta ou remove secções vazias.
-- [`MergeSections`](#api-mergesections) — Junta secções adjacentes com o mesmo elemento principal.
+- [`MergeSections`](#api-mergesections) — Junta secções adjacentes com o mesmo elemento principal. Na vista Código, passe apenas os identificadores das secções como cadeias de caracteres. Nas vistas Corpo e Descrição também pode passar elementos MSHTML com identificador.
 - [`RenameBinary`](#api-renamebinary) — Muda o nome de um anexo e atualiza as respetivas referências.
 - [`SetCoverImage`](#api-setcoverimage) — Atribui uma imagem à capa.
 - [`RemoveCoverImage`](#api-removecoverimage) — Remove as atribuições de imagens de capa.
@@ -15990,7 +15990,7 @@ Dezelfde namen vereenvoudigen het overzetten van scripts. Controleer argumenten,
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Brengt het geregistreerde script UID of een lege string voor een niet geregistreerd script of afwezige context terug.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Herstelt de absolute wortel waaronder de editor scripts ontdekt.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Geeft de taalcode van de gebruikersinterface terug, bijvoorbeeld `nl-NL`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Geeft `design`, `description` of `source` terug. Zonder geopend boek is de tekenreeks leeg.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Geeft `design`, `description` of `source` terug. Zonder geopend boek geeft de methode de lege tekenreeks `""` terug. Controleer met `IsDocumentOpen()` of er een boek open is.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Herstelt of het open document niet is opgeslagen.
 
 Zie ook · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -16011,8 +16011,8 @@ Zie ook · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-get
 
 <a id="nl-nl-legacy-category:dom-bewerken-ongedaan-maken-en-xml-bron"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Opent een benoemde groep voor ongedaan maken in het opgegeven MSHTML-document.
-- [`EndUndoUnit`](#api-endundounit) — Geef hetzelfde document door om de groep Undo te sluiten, meestal in `finally`. Er is geen retourwaarde.
+- [`BeginUndoUnit`](#api-beginundounit) — Opent een groep met een naam in de geschiedenis voor ongedaan maken van het visuele DOM van het opgegeven MSHTML-document. Wijzigingen in Scintilla in de bronweergave vallen erbuiten.
+- [`EndUndoUnit`](#api-endundounit) — Sluit de groep in de geschiedenis van het visuele DOM van hetzelfde MSHTML-document. Roep deze methode doorgaans aan in `finally`. Ze heeft geen invloed op de geschiedenis van Scintilla.
 - [`inflateBlock`](#api-inflateblock) — Lees of stel de Boolean-indekseerde eigenschap voor een paragraafselement in. Geef bijvoorbeeld `window.external.inflateBlock(element) = true` toe in Microsoft JScript.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Maakt lege alinea’s in het opgegeven MSHTML-element zichtbaar.
 - [`SetStyleEx`](#api-setstyleex) — Geef het MSHTML-document, het doelelement en de stijlnaam door om de uitgebreide stijl van de editor toe te passen. Er is geen retourwaarde.
@@ -16263,7 +16263,7 @@ Zie ook · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#ap
 - [`ExportDocument`](#api-exportdocument) — Exporteert een momentopname van het huidige boek.
 - [`ConvertFile`](#api-convertfile) — Converteert een bestand zonder het in de editor te openen.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Vindt of verwijdert lege secties.
-- [`MergeSections`](#api-mergesections) — Voegt aangrenzende secties met hetzelfde bovenliggende element samen.
+- [`MergeSections`](#api-mergesections) — Voegt aangrenzende secties met hetzelfde bovenliggende element samen. Geef in de bronweergave alleen sectie-ID’s als tekenreeksen door. In de tekst- en beschrijvingsweergave zijn ook MSHTML-elementen met een ID toegestaan.
 - [`RenameBinary`](#api-renamebinary) — Hernoemt een bijlage en werkt verwijzingen ernaar bij.
 - [`SetCoverImage`](#api-setcoverimage) — Wijst een afbeelding toe als boekomslag.
 - [`RemoveCoverImage`](#api-removecoverimage) — Verwijdert toewijzingen van afbeeldingen als boekomslag.
@@ -16378,7 +16378,7 @@ Shodné názvy usnadňují přenos skriptů. Ověřte argumenty, výsledky a re�
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Vrátí registrovaný skript UID nebo prázdný řetězec pro neregistrovaný skript nebo chybějící kontext.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Vrátí absolutní kořen, pod kterým editor objevuje skripty.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Vrátí kód jazyka uživatelského rozhraní, například `cs-CZ`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Vrátí `design`, `description` nebo `source`. Bez otevřené knihy vrátí prázdný řetězec.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Vrátí `design`, `description` nebo `source`. Bez otevřené knihy vrátí prázdný řetězec `""`. Otevření knihy ověřte metodou `IsDocumentOpen()`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Vrátí, zda otevřený dokument nemá uložené změny.
 
 Viz také · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -16399,8 +16399,8 @@ Viz také · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-g
 
 <a id="cs-cz-legacy-category:úpravy-dom-vrácení-změn-a-zdrojové-xml"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Otevře pojmenovanou skupinu pro vrácení změn v zadaném dokumentu MSHTML.
-- [`EndUndoUnit`](#api-endundounit) — Přejít stejný dokument pro uzavření skupiny Undo, obvykle v `finally`. Neexistuje žádná vrácená hodnota.
+- [`BeginUndoUnit`](#api-beginundounit) — Otevře pojmenovanou skupinu v historii vracení změn vizuálního DOM zadaného dokumentu MSHTML. Skupina nezahrnuje změny v editoru Scintilla v zobrazení kódu.
+- [`EndUndoUnit`](#api-endundounit) — Uzavře skupinu v historii vizuálního DOM téhož dokumentu MSHTML. Obvykle se volá v bloku `finally`. Historii editoru Scintilla neovlivní.
 - [`inflateBlock`](#api-inflateblock) — Přečtěte nebo nastavíte Booleanskou indexovanou vlastnost pro element odstavce. Například přidělit `window.external.inflateBlock(element) = true` v Microsoft JScript.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Zviditelní prázdné odstavce v zadaném prvku MSHTML.
 - [`SetStyleEx`](#api-setstyleex) — Přejít dokument MSHTML, cílový element a název stylu, abyste použili editorův rozšířený styl. Neexistuje žádná vrácená hodnota.
@@ -16651,7 +16651,7 @@ Viz také · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#
 - [`ExportDocument`](#api-exportdocument) — Exportuje kopii aktuálního stavu knihy.
 - [`ConvertFile`](#api-convertfile) — Převede soubor bez otevření v editoru.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Najde nebo odstraní prázdné oddíly.
-- [`MergeSections`](#api-mergesections) — Sloučí sousední oddíly se stejným nadřazeným prvkem.
+- [`MergeSections`](#api-mergesections) — Sloučí sousední oddíly se stejným nadřazeným prvkem. V zobrazení kódu předávejte pouze identifikátory oddílů jako řetězce. V zobrazení těla a popisu lze předat i prvky MSHTML s identifikátorem.
 - [`RenameBinary`](#api-renamebinary) — Přejmenuje přílohu a aktualizuje odkazy na ni.
 - [`SetCoverImage`](#api-setcoverimage) — Přiřadí obrázek jako obálku.
 - [`RemoveCoverImage`](#api-removecoverimage) — Zruší přiřazení obrázků jako obálek.
@@ -16766,7 +16766,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`GetCurrentScriptId`](#api-getcurrentscriptid) — Връща регистрирания скрипт UID, или празна верига за незарегистриран скрипт или отсъстващ контекст.
 - [`GetScriptsRootDirectory`](#api-getscriptsrootdirectory) — Връща абсолютния корен, под който редакторът открива скрипти.
 - [`GetInterfaceLanguage`](#api-getinterfacelanguage) — Връща кода на езика на интерфейса, например `bg-BG`.
-- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Връща `design`, `description` или `source`. Без отворена книга връща празен низ.
+- [`GetCurrentViewMode`](#api-getcurrentviewmode) — Връща `design`, `description` или `source`. Без отворена книга връща празния низ `""`. Проверете дали има отворена книга с `IsDocumentOpen()`.
 - [`IsDocumentModified`](#api-isdocumentmodified) — Връща дали откритият документ има неспасени промени.
 
 Вижте също · [`SaveDocument()`](#api-savedocument), [`GetDocumentInfo()`](#api-getdocumentinfo).
@@ -16787,8 +16787,8 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 
 <a id="bg-bg-legacy-category:редактиране-на-dom-отмяна-и-изходен-xml"></a>
 
-- [`BeginUndoUnit`](#api-beginundounit) — Отваря именувана група за отмяна на промени в посочения документ на MSHTML.
-- [`EndUndoUnit`](#api-endundounit) — Прехвърлете същия документ за затваряне на групата Undo, обикновено в `finally`. Няма връщаемост.
+- [`BeginUndoUnit`](#api-beginundounit) — Отваря именувана група в историята за отмяна на визуалния DOM на посочения документ на MSHTML. Групата не обхваща промени в редактора Scintilla в изгледа „Код“.
+- [`EndUndoUnit`](#api-endundounit) — Затваря групата в историята на визуалния DOM на същия документ на MSHTML. Обикновено се извиква в блок `finally`. Не засяга историята на Scintilla.
 - [`inflateBlock`](#api-inflateblock) — Прочетете или зададете булевото индексирано свойство за елемент на параграф. Например, назначайте `window.external.inflateBlock(element) = true` в Microsoft JScript.
 - [`InflateParagraphs`](#api-inflateparagraphs) — Прави празните абзаци в посочения елемент на MSHTML видими.
 - [`SetStyleEx`](#api-setstyleex) — Прехвърлете документа MSHTML, целевия елемент и името на стила, за да приложите разширен стил на редактора. Няма връщаемост.
@@ -17039,7 +17039,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`ExportDocument`](#api-exportdocument) — Експортира моментно копие на текущата книга.
 - [`ConvertFile`](#api-convertfile) — Преобразува файл, без да го отваря в редактора.
 - [`NormalizeDocumentStructure`](#api-normalizedocumentstructure) — Проверява за празни раздели или ги премахва.
-- [`MergeSections`](#api-mergesections) — Обединява съседни раздели с общ родителски елемент.
+- [`MergeSections`](#api-mergesections) — Обединява съседни раздели с общ родителски елемент. В изгледа „Код“ подавайте само идентификатори на раздели като низове. В изгледите „Тяло“ и „Описание“ може да подавате и елементи на MSHTML с идентификатор.
 - [`RenameBinary`](#api-renamebinary) — Преименува прикачен файл и обновява препратките към него.
 - [`SetCoverImage`](#api-setcoverimage) — Задава изображение като корица.
 - [`RemoveCoverImage`](#api-removecoverimage) — Премахва назначенията на изображения като корици.
