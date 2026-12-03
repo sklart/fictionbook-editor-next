@@ -176,6 +176,10 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_colorInfo = NULL;
     HWND m_previewMode = NULL;
     HWND m_themeList = NULL;
+    HWND m_themeTree = NULL;
+    HWND m_themePath = NULL;
+    std::vector<HTREEITEM> m_themeItems;
+    bool m_syncingThemes = false;
     HWND m_newTheme = NULL;
     HWND m_themeFolder = NULL;
     HWND m_paneDividers[2] = {};
@@ -240,6 +244,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kRoleFilterId = 0x7e4b;
     static constexpr int kChangedRolesId = 0x7e4c;
     static constexpr int kFirstDividerId = 0x7e4d;
+    static constexpr int kThemeTreeId = 0x7e4f;
+    static constexpr int kThemePathId = 0x7e50;
     static constexpr int kRoleRowHeight = 22;
     static constexpr int kWidePreviewWidth = 410;
     using PreviewPart = PalettePreviewClip::Part;
@@ -1006,6 +1012,8 @@ public:
         COMMAND_HANDLER(kHelpButtonId, BN_CLICKED, OnHelp)
         COMMAND_HANDLER(kThemeListId, CBN_SELCHANGE, OnThemeSelected)
         COMMAND_HANDLER(kThemeListId, CBN_SELENDOK, OnThemeSelected)
+        NOTIFY_HANDLER(kThemeTreeId, TVN_SELCHANGEDW, OnThemeTreeSelection)
+        COMMAND_HANDLER(kThemePathId, STN_CLICKED, OnOpenThemeFolder)
         COMMAND_HANDLER(kNewThemeId, BN_CLICKED, OnNewTheme)
         COMMAND_HANDLER(kThemeFolderId, BN_CLICKED, OnOpenThemeFolder)
     END_MSG_MAP()
@@ -1033,6 +1041,12 @@ public:
                 m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetModuleInstance(), NULL);
         };
         m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, kThemeListId);
+        m_themeTree = ::CreateWindowExW(WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"", WS_CHILD | WS_TABSTOP |
+            TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_FULLROWSELECT,
+            0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kThemeTreeId)), _Module.GetModuleInstance(), NULL);
+        const CString folder = U::GetSettingsDir() + L"InterfaceThemes";
+        m_themePath = ::CreateWindowExW(0, L"STATIC", folder, WS_CHILD | SS_NOPREFIX | SS_PATHELLIPSIS | SS_NOTIFY,
+            0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kThemePathId)), _Module.GetModuleInstance(), NULL);
         m_newTheme = makeThemeControl(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_theme", L"New theme"), BS_PUSHBUTTON, kNewThemeId);
         m_themeFolder = makeThemeControl(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.theme_folder", L"Themes folder"), BS_PUSHBUTTON, kThemeFolderId);
         const CString dividerLabel = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.pane_divider", L"Resize pane with the arrow keys");
@@ -1102,7 +1116,7 @@ public:
         if(m_builtinNote) ::SendMessageW(m_builtinNote, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_helpButton) ::SendMessageW(m_helpButton, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_helpText) ::SendMessageW(m_helpText, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
-        for(HWND control : {m_themeList, m_newTheme, m_themeFolder, m_roleFilter, m_changedRoles})
+        for(HWND control : {m_themeList, m_themeTree, m_themePath, m_newTheme, m_themeFolder, m_roleFilter, m_changedRoles})
             ::SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         FitLocalizedLayout();
         CComboBox roles(GetDlgItem(IDC_PALETTE_ROLE).m_hWnd);
@@ -1119,9 +1133,10 @@ public:
                 ::SendMessageW(m_previewTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
             }
         }
-        CString folder = U::GetSettingsDir() + L"InterfaceThemes";
         m_tooltips.Add(m_themeFolder, L"fbe.settings.palette.theme_folder", L"Themes folder");
         m_tooltips.UpdateText(m_themeFolder, folder);
+        m_tooltips.Add(m_themePath, L"fbe.settings.palette.theme_folder", L"Themes folder");
+        m_tooltips.UpdateText(m_themePath, folder);
         m_tooltips.Add(m_themeList, L"fbe.settings.tooltip.general.interface_palette", L"Selected colour scheme.");
         m_tooltips.Add(m_roleFilter, L"fbe.settings.palette.filter_roles", L"Filter colours");
         m_tooltips.Add(m_helpButton, L"fbe.settings.palette.first_use_help", L"Choose an area in the preview or a colour sample to change its appearance.");
@@ -1210,7 +1225,7 @@ public:
             wchar_t kind[32] = {}; ::GetClassNameW(child, kind, _countof(kind));
             const bool button = _wcsicmp(kind, L"Button") == 0, label = _wcsicmp(kind, L"Static") == 0;
             if(!button && !label) continue;
-            const int length = ::GetWindowTextLengthW(child); if(length <= 0) continue;
+            const int length = ::GetWindowTextLengthW(child); if(length <= 0 || child == m_themePath) continue;
             CString text; ::GetWindowTextW(child, text.GetBuffer(length + 1), length + 1); text.ReleaseBuffer();
             RECT bounds = {}; ::GetClientRect(child, &bounds);
             const int inset = max(2, static_cast<int>(UiMetrics::DpiForWindow(child) / 48));
@@ -1288,9 +1303,15 @@ public:
         m_paneMaximum[1] = panes.inspector + excess;
 
         GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(threeColumns ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_themeTree, threeColumns ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_themePath, threeColumns ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_themeList, threeColumns ? SW_HIDE : SW_SHOWNA);
         if(threeColumns) {
-            place(kThemeListId, margin, y, managementWidth, 12 * lineHeight); y += lineHeight + gap;
+            const int themeTreeHeight = max(4 * lineHeight,
+                min(UiMetrics::ScaleForDpi(380, dpi), static_cast<int>(client.bottom) - 9 * (lineHeight + gap) - 3 * margin));
+            place(kThemeTreeId, margin, y, managementWidth, themeTreeHeight); y += themeTreeHeight + gap;
             place(IDC_PALETTE_CURRENT, margin, y, managementWidth, lineHeight); y += lineHeight + gap;
+            place(kThemePathId, margin, y, managementWidth, lineHeight); y += lineHeight + gap;
             place(kNewThemeId, margin, y, (managementWidth - gap) / 2, lineHeight);
             place(kThemeFolderId, margin + (managementWidth + gap) / 2, y, (managementWidth - gap) / 2, lineHeight);
         } else {
@@ -1634,16 +1655,28 @@ public:
         }
         return 0;
     }
-    LRESULT OnThemeSelected(WORD notification, WORD, HWND, BOOL&)
+    void SelectTheme(int row)
     {
-        const CComboBox list(m_themeList);
-        if(notification == CBN_SELCHANGE && list.GetDroppedState()) return 0;
-        const int row = list.GetCurSel();
-        if(row < 0 || row == m_page.m_acceptedPaletteIndex) return 0;
+        if(row < 0 || row >= m_page.m_interfacePalette.GetCount() || row == m_page.m_acceptedPaletteIndex) return;
         m_page.m_interfacePalette.SetCurSel(row);
         BOOL handled = FALSE;
         m_page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, m_page.m_interfacePalette, handled);
         Refresh();
+    }
+
+    LRESULT OnThemeSelected(WORD notification, WORD, HWND, BOOL&)
+    {
+        const CComboBox list(m_themeList);
+        if(notification != CBN_SELCHANGE || !list.GetDroppedState())
+            SelectTheme(list.GetCurSel());
+        return 0;
+    }
+
+    LRESULT OnThemeTreeSelection(int, LPNMHDR header, BOOL&)
+    {
+        const auto* change = reinterpret_cast<const NMTREEVIEWW*>(header);
+        if(!m_syncingThemes && change->itemNew.hItem)
+            SelectTheme(static_cast<int>(change->itemNew.lParam));
         return 0;
     }
     LRESULT OnNewTheme(WORD, WORD, HWND, BOOL&)
@@ -1671,15 +1704,33 @@ public:
             list.GetLBText(row, actual);
             reload = expected != actual;
         }
+        m_syncingThemes = true;
         if(reload) {
             list.ResetContent();
+            TreeView_DeleteAllItems(m_themeTree);
+            CString builtin = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.group.builtin", L"Built-in themes");
+            CString custom = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.group.custom", L"Custom themes");
+            HTREEITEM builtinRoot = InsertTreeItem(m_themeTree, TVI_ROOT, builtin, -1, I_IMAGENONE);
+            HTREEITEM customRoot = InsertTreeItem(m_themeTree, TVI_ROOT, custom, -1, I_IMAGENONE);
+            m_themeItems.clear();
             for(int row = 0; row < count; ++row) {
                 CString label;
                 m_page.m_interfacePalette.GetLBText(row, label);
                 list.AddString(label);
+                HTREEITEM root = row >= INTERFACE_PALETTE_COUNT ? customRoot : builtinRoot;
+                m_themeItems.push_back(root ? InsertTreeItem(m_themeTree, root, label, row, I_IMAGENONE) : nullptr);
             }
+            if(builtinRoot) TreeView_Expand(m_themeTree, builtinRoot, TVE_EXPAND);
+            if(customRoot) TreeView_Expand(m_themeTree, customRoot, TVE_EXPAND);
         }
-        list.SetCurSel(m_page.m_acceptedPaletteIndex);
+        const int accepted = m_page.m_acceptedPaletteIndex;
+        list.SetCurSel(accepted);
+        if(accepted >= 0 && accepted < static_cast<int>(m_themeItems.size()) &&
+            m_themeItems[accepted] && TreeView_GetSelection(m_themeTree) != m_themeItems[accepted]) {
+            TreeView_EnsureVisible(m_themeTree, m_themeItems[accepted]);
+            TreeView_SelectItem(m_themeTree, m_themeItems[accepted]);
+        }
+        m_syncingThemes = false;
     }
     void Refresh()
     {
@@ -1691,7 +1742,7 @@ public:
         const bool editable = customIndex >= 0 && customIndex < static_cast<int>(m_page.m_customPalettes.size());
         if(m_builtinNote && !!(::GetWindowLongPtrW(m_builtinNote, GWL_STYLE) & WS_VISIBLE) == editable) {
             ::ShowWindow(m_builtinNote, editable ? SW_HIDE : SW_SHOW);
-            FitLocalizedLayout(true);
+            FitLocalizedLayout(false);
         }
         if(editable) {
             LPCWSTR key = L"fbe.settings.interface_theme.light", fallback = L"Light";
@@ -1810,7 +1861,7 @@ public:
         if(m_helpText) {
             const bool visible = (::GetWindowLongPtrW(m_helpText, GWL_STYLE) & WS_VISIBLE) != 0;
             ::ShowWindow(m_helpText, visible ? SW_HIDE : SW_SHOW);
-            FitLocalizedLayout(true);
+            FitLocalizedLayout(false);
         }
         return 0;
     }
@@ -1857,6 +1908,27 @@ public:
         ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, original.bottom - original.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         bool valid = true;
         if(m_rolesBesidePreview) {
+            const int accepted = m_page.m_acceptedPaletteIndex;
+            const int other = accepted == 0 ? 1 : 0;
+            const bool haveThemes = accepted >= 0 && accepted < static_cast<int>(m_themeItems.size()) &&
+                other < static_cast<int>(m_themeItems.size()) && m_themeItems[accepted] && m_themeItems[other];
+            valid = haveThemes && ::IsWindowVisible(m_themeTree) && ::IsWindowVisible(m_themePath) &&
+                !::IsWindowVisible(m_themeList);
+            if(haveThemes) {
+                COLORREF originalColors[THEME_COLOR_COUNT] = {}, restoredColors[THEME_COLOR_COUNT] = {};
+                PreviewColors(originalColors);
+                const HTREEITEM acceptedParent = TreeView_GetParent(m_themeTree, m_themeItems[accepted]);
+                const HTREEITEM builtinRoot = TreeView_GetRoot(m_themeTree);
+                const HTREEITEM customRoot = TreeView_GetNextSibling(m_themeTree, builtinRoot);
+                valid = acceptedParent == (accepted < INTERFACE_PALETTE_COUNT ? builtinRoot : customRoot) &&
+                    builtinRoot && customRoot && valid;
+                TreeView_SelectItem(m_themeTree, m_themeItems[other]);
+                valid = m_page.m_acceptedPaletteIndex == other && valid;
+                TreeView_SelectItem(m_themeTree, m_themeItems[accepted]);
+                PreviewColors(restoredColors);
+                valid = m_page.m_acceptedPaletteIndex == accepted &&
+                    std::equal(std::begin(originalColors), std::end(originalColors), std::begin(restoredColors)) && valid;
+            }
             for(int pane = 0; pane < 2; ++pane) {
                 HWND divider = m_paneDividers[pane];
                 const int oldWidth = m_paneWidth[pane];
@@ -1923,7 +1995,7 @@ public:
                 wchar_t kind[32] = {}; ::GetClassNameW(item.first, kind, _countof(kind));
                 const bool button = _wcsicmp(kind, L"Button") == 0, label = _wcsicmp(kind, L"Static") == 0;
                 const int length = ::GetWindowTextLengthW(item.first);
-                if((button || label) && length > 0) {
+                if((button || label) && length > 0 && item.first != m_themePath) {
                     CString text; ::GetWindowTextW(item.first, text.GetBuffer(length + 1), length + 1); text.ReleaseBuffer();
                     HDC dc = ::GetDC(item.first); HGDIOBJ oldFont = dc ? ::SelectObject(dc, font) : NULL;
                     RECT measured = {0, 0, max(1, static_cast<int>(bounds.right - bounds.left)), 0};
