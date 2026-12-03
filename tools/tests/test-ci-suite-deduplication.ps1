@@ -11,6 +11,24 @@ foreach ($scenario in @('test-search-core-suite.ps1','test-export-html-writer.ps
 }
 if ($workflow -notmatch '(?s)Build Release Win32.*?test-fbe-xml-source-theme-v1-runtime\.ps1.*?-FbeExe \./out/Release/FBE\.exe') { throw 'XML source theme runtime must run directly after the Release Win32 build.' }
 if ($verify -notmatch '(?s)if \(-not \$SkipEarlyRuntimeSuites\) \{\s*& \(Join-Path \$repoRoot "tools\\tests\\test-fbe-xml-source-theme-v1-runtime\.ps1"\)') { throw 'verify-release must skip the XML source theme runtime in CI.' }
+$buildJob = [regex]::Match($workflow, '(?ms)^  build:\r?\n.*?(?=^  [\w-]+:\r?$|\z)').Value
+$nbspStep = [regex]::Match($buildJob, '(?ms)^      - name: NBSP and Undo\r?\n.*?(?=^      - name:|\z)').Value
+if (-not $nbspStep -or $buildJob -match '(?m)^    if:' -or $nbspStep -match '(?m)^        if:') {
+    throw 'NBSP regressions must run on push and pull request in the Windows build job.'
+}
+foreach ($test in @(@('test-nbsp-input-runtime.ps1', 3), @('test-nbsp-script-compatibility-runtime.ps1', 2))) {
+    $pattern = [regex]::Escape($test[0])
+    if ([regex]::Matches($nbspStep, $pattern).Count -ne $test[1] -or
+        [regex]::Matches($workflow, $pattern).Count -ne $test[1]) {
+        throw "$($test[0]) must run only in the automatic NBSP step with all required variants."
+    }
+}
+$searchSuite = Get-Content -Raw -LiteralPath (Join-Path $PSScriptRoot 'test-search-core-suite.ps1')
+foreach ($test in 'test-search-typographic-spaces-runtime.ps1', 'test-search-document-adapter-mshtml.ps1') {
+    if ([regex]::Matches($searchSuite, [regex]::Escape($test)).Count -ne 1) {
+        throw "$test must run once in Search Core."
+    }
+}
 foreach ($static in @('test-plugin-localization-catalog.ps1','test-runtime-lang-export.ps1','test-search-preset-localization.ps1','test-regex-help-runtime-localization.ps1')) {
     if ([regex]::Matches($workflow, [regex]::Escape($static)).Count -gt 1) { throw "$static must not be scheduled twice by CI." }
     if ($verify.Contains($static)) { throw "$static must run exclusively through localization preflight." }

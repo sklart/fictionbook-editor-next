@@ -543,6 +543,25 @@ jobs:
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           ./tools/tests/test-search-core-suite.ps1 -Configuration Release -PlatformToolset v143 -FbeExe ./out/Release/FBE.exe
+      - name: NBSP and Undo
+        id: nbsp
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/tests/test-nbsp-script-compatibility-runtime.ps1 -FbeExe out/Release/FBE.exe -ArtifactDirectory build/community-feedback-nbsp/scripts
+          ./tools/tests/test-nbsp-script-compatibility-runtime.ps1 -FbeExe out/Release/FBE.exe -Bundled -ArtifactDirectory build/community-feedback-nbsp/bundled
+          ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe
+          foreach ($context in 'plain','emphasis','strong','link') {
+            ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe -Context $context -CheckDirectInput
+          }
+          ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe -Modes square -Context plain -CheckHistoryGuard
+      - name: Preserve NBSP runtime reports
+        if: always() && steps.nbsp.outcome != 'skipped' && steps.nbsp.outcome != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: nbsp-runtime-${{ github.sha }}
+          path: build/community-feedback-nbsp
+          if-no-files-found: warn
       - name: Run Full Regex Help regressions
         id: full-regex-help
         shell: pwsh
@@ -892,16 +911,6 @@ jobs:
         run: |
           ./tools/tests/test-replace-all-runtime.ps1 -FbeExe out/Release/FBE.exe -Mode digits
           ./tools/tests/test-replace-all-runtime.ps1 -FbeExe out/Release/FBE.exe -Mode cancel-preview
-      - name: NBSP and Undo
-        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
-        run: |
-          ./tools/tests/test-nbsp-script-compatibility-runtime.ps1 -FbeExe out/Release/FBE.exe -ArtifactDirectory build/community-feedback-nbsp/scripts
-          ./tools/tests/test-nbsp-script-compatibility-runtime.ps1 -FbeExe out/Release/FBE.exe -Bundled -ArtifactDirectory build/community-feedback-nbsp/bundled
-          ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe
-          foreach ($context in 'plain','emphasis','strong','link') {
-            ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe -Context $context -CheckDirectInput
-          }
-          ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe -Modes square -Context plain -CheckHistoryGuard
       - name: Preserve community runtime reports
         if: always()
         uses: actions/upload-artifact@v7
@@ -911,7 +920,6 @@ jobs:
             out/tests/description-noop-policy
             out/tests/runtime-failure
             build/community-feedback-replace-runtime
-            build/community-feedback-nbsp
             build/community-body-input
             build/evidence-takir-id-undo/generated
           if-no-files-found: warn
