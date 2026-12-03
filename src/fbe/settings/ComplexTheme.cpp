@@ -79,12 +79,12 @@ namespace
             return m_pos != start && (m_pos - start == 1 || m_text[start] != L'0') && value >= lower;
         }
 
-        bool Color(std::optional<COLORREF>& value, bool automatic = false)
+        bool Color(std::optional<COLORREF>& value, std::optional<COLORREF> automatic = std::nullopt)
         {
             std::wstring color;
             if(!Text(color, 9)) return false;
             if(automatic && color == L"automatic") {
-                value = kAutomatic;
+                value = *automatic;
                 return true;
             }
             if(color.size() != 7 || color.front() != L'#') return false;
@@ -110,20 +110,23 @@ namespace
     const wchar_t* XmlRole(size_t i) { return XmlSourceThemes::StyleTokenId(static_cast<XmlSrcStyleToken>(i)); }
 
     template<size_t Count>
-    bool ReadColors(Reader& reader, Colors<Count>& colors, const wchar_t* (*roleId)(size_t), bool allowEmpty = false)
+    bool ReadColors(Reader& reader, Colors<Count>& colors, const wchar_t* (*roleId)(size_t), bool isInterface = false)
     {
         return reader.Object([&](const std::wstring& name) {
             for(size_t i = 0; i < Count; ++i)
-                if(name == roleId(i)) return reader.Color(colors[i]);
+                if(name == roleId(i)) {
+                    const bool calculated = isInterface && ThemeManager::SupportsAutomaticPaletteColor(static_cast<ThemeColorRole>(i));
+                    return reader.Color(colors[i], calculated ? std::optional<COLORREF>(ThemeManager::AutomaticPaletteColor) : std::nullopt);
+                }
             return false;
-        }, allowEmpty);
+        }, isInterface);
     }
 
     bool ReadBody(Reader& reader, Body& body)
     {
         return reader.Object([&](const std::wstring& key) {
-            if(key == L"text") return reader.Color(body.text, true);
-            if(key == L"background") return reader.Color(body.background, true);
+            if(key == L"text") return reader.Color(body.text, kAutomatic);
+            if(key == L"background") return reader.Color(body.background, kAutomatic);
             return false;
         });
     }
@@ -223,10 +226,10 @@ namespace
         void Text(const wchar_t* name, const std::wstring& value) { Key(name); Quote(value); }
         void Number(const wchar_t* name, int value) { Key(name); m_text += std::to_wstring(value); }
 
-        void Color(const wchar_t* name, std::optional<COLORREF> color, bool automatic = false)
+        void Color(const wchar_t* name, std::optional<COLORREF> color, std::optional<COLORREF> automatic = std::nullopt)
         {
             if(!color) return;
-            if(automatic && *color == kAutomatic) Text(name, L"automatic");
+            if(automatic && *color == *automatic) Text(name, L"automatic");
             else if(*color <= 0xffffff) {
                 wchar_t hex[8] = {};
                 swprintf_s(hex, L"#%02X%02X%02X", GetRValue(*color), GetGValue(*color), GetBValue(*color));
@@ -244,11 +247,15 @@ namespace
     void WriteVariant(Writer& object, const Variant& variant)
     {
         if(variant.interfaceColors) object.Object(L"interface", [&](Writer& colors) {
-            WriteColors(colors, *variant.interfaceColors, InterfaceRole);
+            for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
+                const bool calculated = ThemeManager::SupportsAutomaticPaletteColor(static_cast<ThemeColorRole>(role));
+                colors.Color(InterfaceRole(role), (*variant.interfaceColors)[role],
+                    calculated ? std::optional<COLORREF>(ThemeManager::AutomaticPaletteColor) : std::nullopt);
+            }
         });
         if(variant.body) object.Object(L"body", [&](Writer& body) {
-            body.Color(L"text", variant.body->text, true);
-            body.Color(L"background", variant.body->background, true);
+            body.Color(L"text", variant.body->text, kAutomatic);
+            body.Color(L"background", variant.body->background, kAutomatic);
         });
         if(variant.descriptionLayout) object.Object(L"description", [&](Writer& description) {
             switch(*variant.descriptionLayout) {
@@ -266,6 +273,14 @@ namespace
             if(variant.fonts->bodySize) fonts.Number(L"bodySize", *variant.fonts->bodySize);
             if(variant.fonts->xmlFamily) fonts.Text(L"xmlFamily", *variant.fonts->xmlFamily);
         });
+    }
+}
+
+void CopyInterfaceColors(const Colors<THEME_COLOR_COUNT>& from, ThemeManager::CustomPaletteColors& to)
+{
+    for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
+        to.present[role] = from[role].has_value();
+        to.colors[role] = from[role].value_or(0);
     }
 }
 

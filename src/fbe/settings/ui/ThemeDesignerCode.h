@@ -32,16 +32,35 @@ inline std::wstring Colour(COLORREF value)
     return hex;
 }
 
+inline void CollectInterfaceColours(Parameters& values, const std::wstring& path, const ThemeManager::CustomPaletteColors& colours,
+    ThemeManager::CustomPaletteBase base)
+{
+    COLORREF effective[THEME_COLOR_COUNT] = {};
+    if(std::find(std::begin(colours.colors), std::end(colours.colors), ThemeManager::AutomaticPaletteColor) != std::end(colours.colors)) {
+        ThemeManager::CustomPalette palette;
+        palette.base = base;
+        static_cast<ThemeManager::CustomPaletteColors&>(palette) = colours;
+        ThemeManager::PreviewColors(INTERFACE_THEME_AUTOMATIC, INTERFACE_PALETTE_CLASSIC, &palette, effective);
+    }
+    for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
+        if(!colours.present[role]) continue;
+        const auto color = colours.colors[role];
+        const auto value = color == ThemeManager::AutomaticPaletteColor ?
+            L"automatic (" + Colour(effective[role]) + L")" : Colour(color);
+        values.emplace(path + ThemeManager::CustomPaletteRoleId(static_cast<ThemeColorRole>(role)), value);
+    }
+}
+
 inline void CollectVariant(Parameters& values, const wchar_t* name, const ComplexThemes::Variant& variant)
 {
     const std::wstring path = std::wstring(name) + L".";
     values.emplace(name, L"present");
     if(variant.interfaceColors) {
         values.emplace(path + L"interface.base", name);
-        for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
-            const auto color = (*variant.interfaceColors)[role];
-            if(color) values.emplace(path + L"interface." + ThemeManager::CustomPaletteRoleId(static_cast<ThemeColorRole>(role)), Colour(*color));
-        }
+        ThemeManager::CustomPaletteColors colors;
+        ComplexThemes::CopyInterfaceColors(*variant.interfaceColors, colors);
+        const auto base = wcscmp(name, L"dark") == 0 ? ThemeManager::CustomPaletteBase::Dark : ThemeManager::CustomPaletteBase::Light;
+        CollectInterfaceColours(values, path + L"interface.", colors, base);
     }
     if(variant.body) {
         if(variant.body->text) values.emplace(path + L"body.text", Colour(*variant.body->text));
@@ -119,23 +138,21 @@ inline Snapshot Interface(const ThemeManager::CustomPalette& palette, std::wstri
     std::wstring error;
     result.verified = ThemeManager::ParseCustomPalette(result.json, parsed, error) &&
         ThemeManager::SerializeCustomPalette(parsed) == compact;
-    const auto collect = [&](const wchar_t* variant, const wchar_t* base, const ThemeManager::CustomPaletteColors& colors) {
+    using Base = ThemeManager::CustomPaletteBase;
+    const auto collect = [&](const wchar_t* variant, const wchar_t* label, const ThemeManager::CustomPaletteColors& colors, Base base) {
         const auto path = std::wstring(variant) + L".interface.";
         result.parameters.emplace(variant, L"present");
-        result.parameters.emplace(path + L"base", base);
-        for(int role = 0; role < THEME_COLOR_COUNT; ++role)
-            if(colors.present[role]) result.parameters.emplace(path + ThemeManager::CustomPaletteRoleId(static_cast<ThemeColorRole>(role)),
-                Colour(colors.colors[role]));
+        result.parameters.emplace(path + L"base", label);
+        CollectInterfaceColours(result.parameters, path, colors, base);
     };
-    using Base = ThemeManager::CustomPaletteBase;
     switch(palette.base) {
-    case Base::Light: collect(L"light", L"light", palette); break;
-    case Base::Dark: collect(L"dark", L"dark", palette); break;
-    case Base::Graphite: collect(L"dark", L"graphite", palette); break;
-    case Base::Navy: collect(L"dark", L"navy", palette); break;
-    case Base::Sepia: collect(L"light", L"sepia", palette); break;
+    case Base::Light: collect(L"light", L"light", palette, Base::Light); break;
+    case Base::Dark: collect(L"dark", L"dark", palette, Base::Dark); break;
+    case Base::Graphite: collect(L"dark", L"graphite", palette, Base::Graphite); break;
+    case Base::Navy: collect(L"dark", L"navy", palette, Base::Navy); break;
+    case Base::Sepia: collect(L"light", L"sepia", palette, Base::Sepia); break;
     }
-    if(palette.systemDarkColors) collect(L"dark", L"dark", *palette.systemDarkColors);
+    if(palette.systemDarkColors) collect(L"dark", L"dark", *palette.systemDarkColors, Base::Dark);
     return result;
 }
 

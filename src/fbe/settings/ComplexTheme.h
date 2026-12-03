@@ -49,6 +49,7 @@ namespace ComplexThemes
 
     enum class Appearance { System, Light, Dark };
 
+    void CopyInterfaceColors(const Colors<THEME_COLOR_COUNT>& from, ThemeManager::CustomPaletteColors& to);
     const Variant* SelectVariant(const Theme& theme, Appearance appearance, bool windowsDark);
     bool Parse(const std::wstring& json, Theme& theme, std::wstring& error);
     bool Serialize(const Theme& theme, std::wstring& json, std::wstring& error);

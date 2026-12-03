@@ -81,6 +81,8 @@ namespace ThemeManager
 	};
 	bool IsSystemDark();
 	bool UsesSystemDarkVariant(const CustomPalette& palette);
+	constexpr COLORREF AutomaticPaletteColor = 0xfe000000UL;
+	bool SupportsAutomaticPaletteColor(ThemeColorRole role);
 	const wchar_t* CustomPaletteRoleId(ThemeColorRole role);
 	bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::wstring& error);
 	std::wstring SerializeCustomPalette(const CustomPalette& palette);

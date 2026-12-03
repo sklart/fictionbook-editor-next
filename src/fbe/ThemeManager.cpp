@@ -13,6 +13,7 @@
 #include "settings/SettingsFileTransaction.h"
 #include "../common/DeploymentContext.h"
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <array>
@@ -1393,6 +1394,23 @@ const wchar_t* CustomPaletteRoleId(ThemeColorRole role)
 	return role >= 0 && role < THEME_COLOR_COUNT ? kCustomRoleNames[role] : L"";
 }
 
+bool SupportsAutomaticPaletteColor(ThemeColorRole role)
+{
+	switch(role) {
+	case THEME_COLOR_BORDER:
+	case THEME_COLOR_SEPARATOR:
+	case THEME_COLOR_SECONDARY_TEXT:
+	case THEME_COLOR_DISABLED_TEXT:
+	case THEME_COLOR_SELECTION_TEXT:
+	case THEME_COLOR_HOVER:
+	case THEME_COLOR_PRESSED:
+	case THEME_COLOR_FOCUS:
+		return true;
+	default:
+		return false;
+	}
+}
+
 bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::wstring& error)
 {
 	error.clear();
@@ -1450,7 +1468,13 @@ bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::ws
 			size_t value = 0;
 			if(!FbeRuntimeLocalization::JsonFindObjectMember(json, colors, kCustomRoleNames[role], value)) continue;
 			std::wstring hex;
-			if(!FbeRuntimeLocalization::JsonParseString(json, value, hex) || hex.size() != 7 || hex[0] != L'#') { error = L"Invalid theme colour."; return false; }
+			if(!FbeRuntimeLocalization::JsonParseString(json, value, hex)) { error = L"Invalid theme colour."; return false; }
+			if(hex == L"automatic" && SupportsAutomaticPaletteColor(static_cast<ThemeColorRole>(role))) {
+				values.present[role] = true;
+				values.colors[role] = AutomaticPaletteColor;
+				continue;
+			}
+			if(hex.size() != 7 || hex[0] != L'#') { error = L"Invalid theme colour."; return false; }
 			int channels[3] = {};
 			for(int i = 0; i < 3; ++i) {
 				const int hi = FbeRuntimeLocalization::JsonHexValue(hex[1 + 2 * i]), lo = FbeRuntimeLocalization::JsonHexValue(hex[2 + 2 * i]);
@@ -1485,10 +1509,16 @@ std::wstring SerializeCustomPalette(const CustomPalette& palette)
 		bool first = true;
 		for(int role = 0; role < THEME_COLOR_COUNT; ++role) if(values.present[role]) {
 			wchar_t color[8] = {};
-			swprintf_s(color, L"#%02X%02X%02X", GetRValue(values.colors[role]), GetGValue(values.colors[role]), GetBValue(values.colors[role]));
+			const auto value = values.colors[role];
+			const wchar_t* encoded = L"";
+			if(value == AutomaticPaletteColor) encoded = L"automatic";
+			else if(value <= 0xffffff) {
+				swprintf_s(color, L"#%02X%02X%02X", GetRValue(value), GetGValue(value), GetBValue(value));
+				encoded = color;
+			}
 			if(!first) json += L",";
 			first = false;
-			json += L"\""; json += kCustomRoleNames[role]; json += L"\":\""; json += color; json += L"\"";
+			json += L"\""; json += kCustomRoleNames[role]; json += L"\":\""; json += encoded; json += L"\"";
 		}
 		json += L"}";
 	};
@@ -2603,6 +2633,79 @@ bool PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomP
 }
 void ResetApplyDiagnostics() { g_applyDiagnostics = {}; g_recordApplyDiagnostics = true; }
 ApplyDiagnostics GetApplyDiagnostics() { return g_applyDiagnostics; }
+namespace {
+COLORREF MixPaletteColor(COLORREF first, COLORREF second, int percent)
+{
+	const auto channel = [percent](int a, int b) { return (a * (100 - percent) + b * percent + 50) / 100; };
+	return RGB(channel(GetRValue(first), GetRValue(second)),
+		channel(GetGValue(first), GetGValue(second)), channel(GetBValue(first), GetBValue(second)));
+}
+
+double PaletteLuminance(COLORREF color)
+{
+	const auto linear = [](BYTE value) {
+		const double channel = value / 255.0;
+		return channel <= 0.04045 ? channel / 12.92 : std::pow((channel + 0.055) / 1.055, 2.4);
+	};
+	return 0.2126 * linear(GetRValue(color)) + 0.7152 * linear(GetGValue(color)) + 0.0722 * linear(GetBValue(color));
+}
+
+COLORREF EnsurePaletteContrast(COLORREF seed, COLORREF surface, double minimum)
+{
+	const double reference = PaletteLuminance(surface);
+	const auto meetsMinimum = [&](COLORREF candidate) {
+		const double luminance = PaletteLuminance(candidate);
+		return (max(luminance, reference) + 0.05) / (min(luminance, reference) + 0.05) >= minimum;
+	};
+	if(meetsMinimum(seed)) return seed;
+
+	const COLORREF endpoint = (reference + 0.05) / 0.05 >= 1.05 / (reference + 0.05) ? RGB(0, 0, 0) : RGB(255, 255, 255);
+	int first = 1, last = 100;
+	while(first < last) {
+		const int middle = (first + last) / 2;
+		if(meetsMinimum(MixPaletteColor(seed, endpoint, middle))) last = middle;
+		else first = middle + 1;
+	}
+	return MixPaletteColor(seed, endpoint, first);
+}
+
+// Only primary, non-calculable roles are read here. An Automatic role cannot
+// depend on another Automatic role.
+COLORREF DerivePaletteColor(ThemeColorRole role)
+{
+	switch(role) {
+	case THEME_COLOR_BORDER: {
+		const auto surface = Color(THEME_COLOR_CONTROL);
+		return EnsurePaletteContrast(MixPaletteColor(surface, Color(THEME_COLOR_TEXT), 36), surface, 3.0);
+	}
+	case THEME_COLOR_SEPARATOR: {
+		const auto surface = Color(THEME_COLOR_WINDOW);
+		return EnsurePaletteContrast(MixPaletteColor(surface, Color(THEME_COLOR_TEXT), 22), surface, 1.5);
+	}
+	case THEME_COLOR_SECONDARY_TEXT:
+	case THEME_COLOR_DISABLED_TEXT: {
+		const auto surface = Color(THEME_COLOR_WINDOW);
+		const bool secondary = role == THEME_COLOR_SECONDARY_TEXT;
+		return EnsurePaletteContrast(MixPaletteColor(surface, Color(THEME_COLOR_TEXT), secondary ? 72 : 50),
+			surface, secondary ? 4.5 : 3.0);
+	}
+	case THEME_COLOR_SELECTION_TEXT:
+		return EnsurePaletteContrast(Color(THEME_COLOR_TEXT), Color(THEME_COLOR_SELECTION_BACKGROUND), 4.5);
+	case THEME_COLOR_HOVER:
+	case THEME_COLOR_PRESSED: {
+		const bool hovered = role == THEME_COLOR_HOVER;
+		const int weight = IsDark() ? (hovered ? 17 : 30) : (hovered ? 10 : 22);
+		return EnsurePaletteContrast(MixPaletteColor(Color(THEME_COLOR_CONTROL), Color(THEME_COLOR_ACCENT), weight),
+			Color(THEME_COLOR_TEXT), 4.5);
+	}
+	case THEME_COLOR_FOCUS:
+		return EnsurePaletteContrast(Color(THEME_COLOR_ACCENT), Color(THEME_COLOR_CONTROL), 3.0);
+	default:
+		return Color(THEME_COLOR_TEXT);
+	}
+}
+}
+
 COLORREF Color(ThemeColorRole role)
 {
 	const CustomPalette* custom = g_previewContext ? g_previewContext->custom : (g_customPaletteActive ? &g_customPalette : NULL);
@@ -2625,7 +2728,11 @@ COLORREF Color(ThemeColorRole role)
 	}
 	if(role >= THEME_COLOR_WINDOW && role < THEME_COLOR_COUNT && custom) {
 		const CustomPaletteColors& values = UsesSystemDarkVariant(*custom) ? *custom->systemDarkColors : *custom;
-		if(values.present[role]) return values.colors[role];
+		if(values.present[role]) {
+			const auto color = values.colors[role];
+			if(color != AutomaticPaletteColor) return color;
+			if(SupportsAutomaticPaletteColor(role)) return DerivePaletteColor(role);
+		}
 	}
 	if(role >= THEME_COLOR_WINDOW && role < THEME_COLOR_COUNT && palette >= INTERFACE_PALETTE_CATPPUCCIN_LATTE && palette < INTERFACE_PALETTE_COUNT)
 		return kPopularInterfacePalettes[palette - INTERFACE_PALETTE_CATPPUCCIN_LATTE].colors[role];

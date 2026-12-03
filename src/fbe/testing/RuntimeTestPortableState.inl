@@ -25,7 +25,7 @@ static bool VerifyComplexThemeCodec()
             "light":{"interface":{"window":"#EEE9DD"},"body":{"text":"#183452","background":"automatic"},
                 "description":{"layout":"classic"},"xml":{"base":"fbe-light","colors":{"xml.tag.name":"#6249A2"}},
                 "fonts":{"bodyFamily":"","bodySize":13,"xmlFamily":"Consolas"}},
-            "dark":{"body":{"background":"#1E2229"}}
+            "dark":{"body":{"background":"#1E2229"},"interface":{"hover":"automatic"}}
         }
     })JSON";
     wchar_t examples[MAX_PATH] = {};
@@ -49,7 +49,8 @@ static bool VerifyComplexThemeCodec()
         light.descriptionLayout != DescriptionLayout::Classic || light.xml->baseId != L"fbe-light" ||
         light.xml->colors[XML_SRC_STYLE_XML_TAG_NAME] != RGB(0x62, 0x49, 0xA2) ||
         !light.fonts->bodyFamily || !light.fonts->bodyFamily->empty() || light.fonts->bodySize != 13 ||
-        theme.dark->body->text || theme.dark->xml ||
+        theme.dark->body->text || theme.dark->xml || !theme.dark->interfaceColors ||
+        (*theme.dark->interfaceColors)[THEME_COLOR_HOVER] != ThemeManager::AutomaticPaletteColor ||
         SelectVariant(theme, Appearance::System, true) != &*theme.dark ||
         SelectVariant(theme, Appearance::Light, true) != &*theme.light ||
         SelectVariant(theme, Appearance::Dark, false) != &*theme.dark) return false;
@@ -1259,8 +1260,48 @@ void CMainFrame::RunPortableStateTestScenario()
                 page.DestroyWindow();
             }
         }
+        bool complexAutomaticPassed = complexCodePassed;
+        UINT_PTR complexAutomaticAudit = 0;
+        if(complexAutomaticPassed) {
+            CSettingsGeneralPage page;
+            complexAutomaticPassed = page.Create(m_hWnd) != NULL;
+            if(complexAutomaticPassed) {
+                const CString previousPalette = _Settings.GetInterfacePalette();
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(21));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                complexAutomaticAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexAutomaticAudit"));
+                SettingsFileTransaction files;
+                CString detail;
+                const bool committed = staged && page.PrepareCommit(files, detail) && files.Commit();
+                if(committed) { page.Commit(); page.FinishCommit(); }
+                ComplexThemes::Theme saved;
+                ThemeManager::CustomPalette applied;
+                std::wstring errorDetail;
+                if(committed && ComplexThemes::LoadProfile(L"import-test", saved, errorDetail) &&
+                    saved.light && saved.light->interfaceColors &&
+                    (*saved.light->interfaceColors)[THEME_COLOR_HOVER] == ThemeManager::AutomaticPaletteColor &&
+                    (*saved.light->interfaceColors)[THEME_COLOR_PRESSED] == RGB(0xc3, 0xd5, 0xe7))
+                    complexAutomaticAudit |= 64U;
+                if(committed && ThemeManager::GetCustomPalette(applied) && applied.systemDarkColors &&
+                    applied.colors[THEME_COLOR_HOVER] == ThemeManager::AutomaticPaletteColor &&
+                    applied.systemDarkColors->colors[THEME_COLOR_HOVER] == ThemeManager::AutomaticPaletteColor) {
+                    const auto selection = _Settings.GetInterfacePalette();
+                    const auto before = ThemeManager::Color(THEME_COLOR_HOVER);
+                    _Settings.SetInterfacePalette(selection);
+                    if(ThemeManager::Color(THEME_COLOR_HOVER) == before) complexAutomaticAudit |= 128U;
+                }
+                complexAutomaticPassed = complexAutomaticAudit == 255U;
+                _Settings.SetInterfacePalette(previousPalette);
+                ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+                page.DestroyWindow();
+            }
+        }
         passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed &&
-            complexEditorSystemPassed && complexCatalogPassed && complexFontsPassed && complexCodePassed && passed;
+            complexEditorSystemPassed && complexCatalogPassed && complexFontsPassed && complexCodePassed &&
+            complexAutomaticPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -1283,6 +1324,9 @@ void CMainFrame::RunPortableStateTestScenario()
         CStringA codeAudit;
         codeAudit.Format("complex-theme-code=%d audit=%Iu\n", complexCodePassed, complexCodeAudit);
         report += codeAudit;
+        CStringA automaticAudit;
+        automaticAudit.Format("complex-theme-automatic=%d audit=%Iu\n", complexAutomaticPassed, complexAutomaticAudit);
+        report += automaticAudit;
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }
