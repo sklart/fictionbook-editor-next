@@ -570,6 +570,7 @@
     </ClInclude>
     <ClInclude Include="settings\ui\ThemeDesignerSampleParts.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\ThemeDesignerBodySample.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerCode.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\PalettePreviewClip.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\AppearancePreviewLayout.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\PalettePreviewContrast.h"><Filter>Header Files</Filter></ClInclude>

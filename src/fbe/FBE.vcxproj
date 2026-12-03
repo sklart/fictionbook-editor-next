@@ -669,6 +669,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="settings\ui\SettingsGeneralPage.h" />
     <ClInclude Include="settings\ui\ThemeDesignerSampleParts.h" />
     <ClInclude Include="settings\ui\ThemeDesignerBodySample.h" />
+    <ClInclude Include="settings\ui\ThemeDesignerCode.h" />
     <ClInclude Include="settings\ui\PalettePreviewClip.h" />
     <ClInclude Include="settings\ui\AppearancePreviewLayout.h" />
     <ClInclude Include="settings\ui\PalettePreviewContrast.h" />

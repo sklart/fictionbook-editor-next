@@ -1244,8 +1244,23 @@ void CMainFrame::RunPortableStateTestScenario()
                 page.DestroyWindow();
             }
         }
+        bool complexCodePassed = complexFontsPassed;
+        UINT_PTR complexCodeAudit = 0;
+        if(complexCodePassed) {
+            CSettingsGeneralPage page;
+            complexCodePassed = page.Create(m_hWnd) != NULL;
+            if(complexCodePassed) {
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(20));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                complexCodePassed = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                complexCodeAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexCodeAudit"));
+                page.DestroyWindow();
+            }
+        }
         passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed &&
-            complexEditorSystemPassed && complexCatalogPassed && complexFontsPassed && passed;
+            complexEditorSystemPassed && complexCatalogPassed && complexFontsPassed && complexCodePassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -1265,6 +1280,9 @@ void CMainFrame::RunPortableStateTestScenario()
         CStringA fontAudit;
         fontAudit.Format("complex-theme-fonts=%d audit=%Iu\n", complexFontsPassed, complexFontAudit);
         report += fontAudit;
+        CStringA codeAudit;
+        codeAudit.Format("complex-theme-code=%d audit=%Iu\n", complexCodePassed, complexCodeAudit);
+        report += codeAudit;
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }

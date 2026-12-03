@@ -57,6 +57,7 @@ try {
             if($text -notmatch '(?m)^complex-theme-system-editor=1\r?$') { throw "Complex theme editor settings did not follow Windows appearance: $text" }
             if($text -notmatch '(?m)^complex-theme-catalog=1\r?$') { throw "Complex theme creation, copy or delete did not round-trip: $text" }
             if($text -notmatch '(?m)^complex-theme-fonts=1(?: audit=\d+)?\r?$') { throw "Complex theme fonts did not round-trip: $text" }
+            if($text -notmatch '(?m)^complex-theme-code=1(?: audit=\d+)?\r?$') { throw "Complex theme code preview or semantic comparison failed: $text" }
             if($text -notmatch '(?m)^copy-e2e=1\r?$') { throw "Palette creation and two-colour persistence failed: $text" }
             if($text -notmatch '(?m)\btoolbar-compare=15\r?$') { throw "Preview and command toolbar image comparison failed: $text" }
             if($text -notmatch '(?m)^dpi-failure=0\r?$') { throw "Palette manager DPI simulation failed: $text" }

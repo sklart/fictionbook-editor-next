@@ -4,6 +4,7 @@
 #include "PalettePreviewClip.h"
 #include "ThemeDesignerSampleParts.h"
 #include "ThemeDesignerBodySample.h"
+#include "ThemeDesignerCode.h"
 #include "SettingsSourcePage.h"
 #include "SettingsEditorPage.h"
 #include "EditorFontFamilies.h"
@@ -538,6 +539,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_previewTabs = NULL;
     HWND m_inspectorTabs = NULL;
     CDesignerFontPanel m_fontPanel;
+    ThemeDesignerCode::Panel m_codePanel;
     HWND m_themeList = NULL;
     HWND m_complexVariant = NULL;
     HWND m_variantActions = NULL;
@@ -632,7 +634,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kComplexVariantId = 0x7e52;
     static constexpr int kVariantActionsId = 0x7e53;
     static constexpr int kInspectorTabsId = 0x7e54;
-    enum InspectorTab { ColoursTab, FontsTab };
+    enum InspectorTab { ColoursTab, FontsTab, CodeTab };
     enum PreviewView { MainWindow, ControlStates, StatusMessages, AllColours, BasicColours, Dialogs, Description, Search, Body, Xml, PreviewViewCount };
     static constexpr int kRoleRowHeight = 22;
     static constexpr int kWidePreviewWidth = 410;
@@ -1734,6 +1736,10 @@ public:
         COMMAND_HANDLER(CDesignerFontPanel::BodyId, CBN_SELCHANGE, OnFontChoice)
         COMMAND_HANDLER(CDesignerFontPanel::XmlId, CBN_SELCHANGE, OnFontChoice)
         COMMAND_HANDLER(CDesignerFontPanel::SizeId, CBN_SELCHANGE, OnFontChoice)
+        COMMAND_HANDLER(ThemeDesignerCode::Panel::ReferenceId, CBN_SELCHANGE, OnCodeComparison)
+        COMMAND_HANDLER(ThemeDesignerCode::Panel::CopyId, BN_CLICKED, OnCodeCopy)
+        COMMAND_HANDLER(ThemeDesignerCode::Panel::PreviousId, BN_CLICKED, OnCodeMove)
+        COMMAND_HANDLER(ThemeDesignerCode::Panel::NextId, BN_CLICKED, OnCodeMove)
         COMMAND_HANDLER(kRoleFilterId, EN_CHANGE, OnRoleFilterChanged)
         COMMAND_HANDLER(kChangedRolesId, BN_CLICKED, OnRoleFilterChanged)
         COMMAND_HANDLER(kResetChangesId, BN_CLICKED, OnResetChanges)
@@ -1791,9 +1797,11 @@ public:
         };
         addInspectorTab(ColoursTab, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.colours_tab", L"Colours"));
         addInspectorTab(FontsTab, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_fonts", L"Fonts"));
+        addInspectorTab(CodeTab, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.code_tab", L"Code"));
         TabCtrl_SetCurSel(m_inspectorTabs, ColoursTab);
         const HFONT dialogFont = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
         m_fontPanel.Create(m_hWnd, dialogFont);
+        m_codePanel.Create(m_hWnd, dialogFont);
         m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, kThemeListId);
         m_complexVariant = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST, kComplexVariantId);
         ::ShowWindow(m_complexVariant, SW_HIDE);
@@ -2248,8 +2256,11 @@ public:
         if(FontsPageVisible()) {
             y = m_fontPanel.Place(inspectorLeft, y, inspectorWidth, lineHeight, gap);
             RefreshFontsPanel(dpi);
-        }
-        else {
+        } else if(CodePageVisible()) {
+            const int viewerHeight = max(5 * lineHeight,
+                static_cast<int>(client.bottom) - y - 6 * (lineHeight + gap) - 2 * margin);
+            y = m_codePanel.Place(inspectorLeft, y, inspectorWidth, lineHeight, gap, viewerHeight);
+        } else {
             if(threeColumns) {
                 const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
                     max(minimumRoles, static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi) -
@@ -2480,12 +2491,14 @@ public:
     }
 
     bool FontsPageVisible() const { return TabCtrl_GetCurSel(m_inspectorTabs) == FontsTab; }
+    bool CodePageVisible() const { return TabCtrl_GetCurSel(m_inspectorTabs) == CodeTab; }
+    bool ColoursPageVisible() const { return !FontsPageVisible() && !CodePageVisible(); }
 
     void UpdateInspectorVisibility()
     {
-        const bool fonts = FontsPageVisible();
-        m_fontPanel.Show(fonts);
-        const int show = fonts ? SW_HIDE : SW_SHOWNA;
+        m_fontPanel.Show(FontsPageVisible());
+        m_codePanel.Show(CodePageVisible());
+        const int show = ColoursPageVisible() ? SW_SHOWNA : SW_HIDE;
         GetDlgItem(IDC_PALETTE_ROLE_LABEL).ShowWindow(SW_HIDE);
         for(HWND control : {GetDlgItem(IDC_PALETTE_ROLE).m_hWnd, m_roleDescription, m_hex, m_colorInfo, m_recentLabel, m_recent, GetDlgItem(IDC_PALETTE_CHOOSE_COLOR).m_hWnd,
             GetDlgItem(IDC_PALETTE_RESET_COLOR).m_hWnd, GetDlgItem(IDC_PALETTE_CONTRAST).m_hWnd})
@@ -2507,10 +2520,53 @@ public:
         m_fontPanel.Update(fonts, EditableComplexVariant() != nullptr, body, m_xmlConfig.fontName, size, font, dpi);
     }
 
+    ThemeDesignerCode::Snapshot BuiltInCode(int row) const
+    {
+        const auto named = CSettingsGeneralPage::PaletteForRow(row);
+        const auto themeId = ThemeManager::NamedPaletteId(named);
+        ThemeManager::CustomPalette palette;
+        palette.id = L"builtin-" + std::wstring(themeId);
+        CString label;
+        m_page.m_interfacePalette.GetLBText(row, label);
+        palette.name = label.GetString();
+        if(!ThemeManager::CopyNamedPaletteColors(named, palette)) {
+            palette.base = named == INTERFACE_PALETTE_GRAPHITE ? ThemeManager::CustomPaletteBase::Graphite :
+                named == INTERFACE_PALETTE_NAVY ? ThemeManager::CustomPaletteBase::Navy :
+                named == INTERFACE_PALETTE_SEPIA ? ThemeManager::CustomPaletteBase::Sepia : ThemeManager::CustomPaletteBase::Light;
+            if(named == INTERFACE_PALETTE_CLASSIC)
+                palette.systemDarkColors.emplace();
+        }
+        return ThemeDesignerCode::Interface(palette, L"builtin:" + std::wstring(themeId));
+    }
+
+    void RefreshCodePanel()
+    {
+        std::vector<ThemeDesignerCode::Snapshot> snapshots;
+        snapshots.reserve(INTERFACE_PALETTE_COUNT + m_page.m_customPalettes.size() + m_page.m_complexThemes.size());
+        for(int row = 0; row < INTERFACE_PALETTE_COUNT; ++row) snapshots.push_back(BuiltInCode(row));
+        for(const auto& palette : m_page.m_customPalettes) snapshots.push_back(ThemeDesignerCode::Interface(palette));
+        for(const auto& theme : m_page.m_complexThemes) snapshots.push_back(ThemeDesignerCode::Complex(theme));
+        m_codePanel.Update(std::move(snapshots), SelectedThemeRow());
+    }
+
     LRESULT OnInspectorTabChanged(int, LPNMHDR, BOOL&)
     {
         ClearPreviewHover();
+        if(CodePageVisible()) {
+            if(FlushThemeDetails()) {
+                RefreshThemeList();
+                RefreshCodePanel();
+            } else TabCtrl_SetCurSel(m_inspectorTabs, ColoursTab);
+        }
         FitLocalizedLayout(false);
+        return 0;
+    }
+
+    LRESULT OnCodeComparison(WORD, WORD, HWND, BOOL&) { m_codePanel.Render(); return 0; }
+    LRESULT OnCodeCopy(WORD, WORD, HWND, BOOL&) { m_codePanel.Copy(); return 0; }
+    LRESULT OnCodeMove(WORD, WORD id, HWND, BOOL&)
+    {
+        m_codePanel.MoveDifference(id == ThemeDesignerCode::Panel::NextId ? 1 : -1);
         return 0;
     }
 
@@ -2532,7 +2588,7 @@ public:
     void UpdateRolePanelVisibility()
     {
         const bool allColors = ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0) == AllColours;
-        const bool rolesVisible = !FontsPageVisible() && (m_rolesBesidePreview || allColors);
+        const bool rolesVisible = ColoursPageVisible() && (m_rolesBesidePreview || allColors);
         for(HWND control : {m_roleFilter, m_changedRoles, m_roleTree})
             ::ShowWindow(control, rolesVisible ? SW_SHOWNA : SW_HIDE);
         const bool xmlVisible = PreviewMode() == Xml && m_xmlSample.IsWindow();
@@ -3082,6 +3138,7 @@ public:
         GetDlgItem(IDC_INTERFACE_PALETTE_COPY).EnableWindow(!complex || AvailableComplexComponents() != 0);
         RefreshColorInfo();
         if(FontsPageVisible()) RefreshFontsPanel(UiMetrics::DpiForWindow(m_hWnd));
+        if(CodePageVisible()) RefreshCodePanel();
         if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
         RefreshRoleTree();
     }
@@ -3283,7 +3340,7 @@ public:
     }
     LRESULT OnPreviewSelect(UINT, WPARAM role, LPARAM group, BOOL&)
     {
-        if(FontsPageVisible()) {
+        if(!ColoursPageVisible()) {
             TabCtrl_SetCurSel(m_inspectorTabs, ColoursTab);
             FitLocalizedLayout(false);
         }
@@ -3882,6 +3939,73 @@ public:
         KillTimer(id);
         const ULONG_PTR mode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
         const bool editable = ::IsWindowEnabled(GetDlgItem(IDC_PALETTE_CHOOSE_COLOR)) != FALSE;
+        if(mode == 20) {
+            const auto draft = std::find_if(m_page.m_complexThemes.cbegin(), m_page.m_complexThemes.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.id == L"import-test"; });
+            bool valid = draft != m_page.m_complexThemes.cend();
+            UINT_PTR codeAudit = 0;
+            if(valid) {
+                SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(draft - m_page.m_complexThemes.cbegin()));
+                TabCtrl_SetCurSel(m_inspectorTabs, CodeTab);
+                BOOL handled = FALSE;
+                OnInspectorTabChanged(kInspectorTabsId, nullptr, handled);
+                const auto& editor = m_codePanel.Editor();
+                const auto read = [&]() {
+                    CStringA text;
+                    const int length = static_cast<int>(editor.Send(SCI_GETLENGTH));
+                    editor.Send(SCI_GETTEXT, length + 1, reinterpret_cast<sptr_t>(text.GetBuffer(length + 1)));
+                    text.ReleaseBuffer();
+                    return text;
+                };
+                const auto json = read();
+                const int format = json.Find("\"format\"");
+                if(format >= 0 && editor.Send(SCI_GETSTYLEAT, format + 2) == SCE_JSON_PROPERTYNAME) codeAudit |= 1U;
+                if(editor.Send(SCI_GETREADONLY) && editor.Send(SCI_GETMARGINWIDTHN, 0) > 0) codeAudit |= 2U;
+                if(GetDlgItem(ThemeDesignerCode::Panel::CopyId).IsWindowEnabled()) codeAudit |= 4U;
+                CComboBox reference(GetDlgItem(ThemeDesignerCode::Panel::ReferenceId));
+                const int alternate = reference.FindStringExact(-1, L"Import test (2)");
+                wchar_t directory[MAX_PATH] = {};
+                const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_PALETTE_EXAMPLES_DIR", directory, _countof(directory));
+                const bool capture = length > 0 && length < _countof(directory);
+                ThemeManager::CustomPalette activeCustom;
+                const bool hadCustom = ThemeManager::GetCustomPalette(activeCustom);
+                const auto named = ThemeManager::GetNamedPalette();
+                if(capture) {
+                    ThemeManager::SetNamedPalette(INTERFACE_PALETTE_CATPPUCCIN_LATTE);
+                    ThemeManager::ApplyToWindow(m_hWnd);
+                    ShowWindow(SW_MAXIMIZE);
+                    FitLocalizedLayout(false);
+                    m_codePanel.Render();
+                    valid = CapturePaletteWindow(m_hWnd, CString(directory) + L"\\theme-code.png") && valid;
+                }
+                if(alternate > 0) {
+                    reference.SetCurSel(alternate);
+                    OnCodeComparison(CBN_SELCHANGE, ThemeDesignerCode::Panel::ReferenceId, reference, handled);
+                    const auto changes = read();
+                    if(changes.Find("light.fonts.bodySize") >= 0 &&
+                        (ThemeManager::IsHighContrast() || changes.Find("dark.interface.window") >= 0)) codeAudit |= 8U;
+                    m_codePanel.MoveDifference(1);
+                    const auto next = editor.Send(SCI_GETCURRENTPOS);
+                    m_codePanel.MoveDifference(-1);
+                    if(next > 0 && editor.Send(SCI_GETCURRENTPOS) < next) codeAudit |= 16U;
+                    if(capture) valid = CapturePaletteWindow(m_hWnd, CString(directory) + L"\\theme-comparison.png") && valid;
+                }
+                if(capture) {
+                    if(hadCustom) ThemeManager::SetCustomPalette(activeCustom);
+                    else ThemeManager::SetNamedPalette(named);
+                    ThemeManager::ApplyToWindow(m_hWnd);
+                }
+                const ThemeDesignerCode::Parameters active = {{L"light.body.background", L"automatic"}, {L"dark.fonts.size", L"12"}};
+                const ThemeDesignerCode::Parameters base = {{L"light.body.background", L"#112233"}, {L"light.body.text", L"#FFEEDD"}};
+                const auto diff = ThemeDesignerCode::Compare(active, base);
+                if(diff.added == 1 && diff.removed == 1 && diff.changed == 1 && diff.text.find(L"automatic") != std::wstring::npos)
+                    codeAudit |= 32U;
+                valid = valid && codeAudit == 63U;
+            }
+            ::SetPropW(m_page.m_hWnd, L"FBE.ComplexCodeAudit", reinterpret_cast<HANDLE>(codeAudit));
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            return CloseManager(valid ? IDOK : IDCANCEL);
+        }
         if(mode == 19) {
             const auto draft = std::find_if(m_page.m_complexThemes.cbegin(), m_page.m_complexThemes.cend(),
                 [](const ComplexThemes::Theme& theme) { return theme.id == L"import-test"; });
