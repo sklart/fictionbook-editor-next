@@ -122,7 +122,7 @@ Assert-Contains $rc 'IDD_ABOUTBOX DIALOGEX 0, 0, 420, 165' 'About dimensions cha
 Assert-Contains $rc 'LTEXT           "Build",IDC_STATIC_BUILD,101,21,50,12' 'About build label must fit localized text without overlapping the name.'
 Assert-Contains $rc 'EDITTEXT        IDC_CONTRIBS,70,51,343,91' 'About contributors area must use increased height.'
 Assert-Contains $rc 'IDC_CONTRIBS,70,51,343,91,ES_MULTILINE[^\r\n]*\| WS_BORDER \|' 'About contributors frame must have a visible border.'
-Assert-Contains $rc 'IDC_TEXT_STATUS,"Static",SS_LEFT \| WS_GROUP,24,147,210,20' 'About status geometry changed.'
+Assert-Contains $rc 'IDC_TEXT_STATUS,"Static",SS_LEFT \| WS_GROUP,24,147,210,17' 'About status geometry changed.'
 Assert-Contains $rc 'IDC_WHATS_NEW,240,150,70,14' 'About What''s New button geometry changed.'
 Assert-Contains $rc 'IDC_UPDATE,315,150,49,14' 'About update button geometry changed.'
 
