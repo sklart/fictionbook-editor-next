@@ -622,8 +622,12 @@ void CMainFrame::RunPortableStateTestScenario()
         }
         {
             CSettingsGeneralPage page;
+            CSettingsEditorPage editor;
             passed = page.Create(m_hWnd) != NULL && passed;
-            if(page.m_hWnd) {
+            passed = editor.Create(m_hWnd) != NULL && passed;
+            if(page.m_hWnd && editor.m_hWnd) {
+                page.BindEditorPage(editor);
+                const auto bodyColorsBefore = editor.BodyColorSettings();
                 const COLORREF before = ThemeManager::Color(THEME_COLOR_WINDOW);
                 ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(2));
                 BOOL handled = FALSE; page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
@@ -639,15 +643,19 @@ void CMainFrame::RunPortableStateTestScenario()
                 resizeAudit = static_cast<unsigned>(reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteResizeAudit")));
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteResizeAudit");
                 passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1 &&
-                    ThemeManager::Color(THEME_COLOR_WINDOW) == before && ThemeManager::IsCustomPaletteActive() && passed;
+                    ThemeManager::Color(THEME_COLOR_WINDOW) == before && ThemeManager::IsCustomPaletteActive() &&
+                    editor.BodyColorSettings().foreground == bodyColorsBefore.foreground &&
+                    editor.BodyColorSettings().background == bodyColorsBefore.background && passed;
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiFailure");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiHeight"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiControl");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiTextWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiTextHeight"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiBoxWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiBoxHeight");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteGdiBefore"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteGdiAfter"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteUserBefore"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteUserAfter");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult");
-                page.CancelChanges(); page.DestroyWindow();
+                page.CancelChanges();
             }
+            if(page.m_hWnd) page.DestroyWindow();
+            if(editor.m_hWnd) editor.DestroyWindow();
         }
         {
             CSettingsGeneralPage page;
@@ -672,8 +680,12 @@ void CMainFrame::RunPortableStateTestScenario()
         }
         {
             CSettingsGeneralPage page;
+            CSettingsEditorPage editor;
             passed = page.Create(m_hWnd) != NULL && passed;
-            if(page.m_hWnd) {
+            passed = editor.Create(m_hWnd) != NULL && passed;
+            if(page.m_hWnd && editor.m_hWnd) {
+                page.BindEditorPage(editor);
+                const DWORD storedBodyBackground = _Settings.GetColorBG();
                 ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(3));
                 BOOL handled = FALSE; page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
                 const bool staged = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1;
@@ -689,9 +701,17 @@ void CMainFrame::RunPortableStateTestScenario()
                 hexPersisted = staged && unchangedOnDisk && committed && ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) &&
                     stored.present[THEME_COLOR_CONTROL] && stored.colors[THEME_COLOR_CONTROL] == RGB(0x42,0x68,0x91) &&
                     ThemeManager::Color(THEME_COLOR_CONTROL) == RGB(0x42,0x68,0x91);
+                if(!ThemeManager::IsHighContrast()) {
+                    passed = editor.BodyColorSettings().background == RGB(0xA0,0xB1,0xC2) &&
+                        _Settings.GetColorBG() == storedBodyBackground && passed;
+                    editor.Commit();
+                    passed = _Settings.GetColorBG() == RGB(0xA0,0xB1,0xC2) && passed;
+                    _Settings.SetColorBG(storedBodyBackground);
+                }
                 passed = hexPersisted && passed;
-                page.DestroyWindow();
             }
+            if(page.m_hWnd) page.DestroyWindow();
+            if(editor.m_hWnd) editor.DestroyWindow();
         }
         {
             CSettingsGeneralPage page;

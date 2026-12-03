@@ -99,7 +99,7 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	m_advancedPage->Create(m_hWnd);
 	stage("advanced_page");
 	m_editorPage = new CSettingsEditorPage(m_nbspDisplayLocked);
-	m_editorPage->Create(m_hWnd);
+	if(m_editorPage->Create(m_hWnd)) m_generalPage->BindEditorPage(*m_editorPage);
 	stage("editor_page");
 	m_spellingPage = new CSettingsSpellingPage(m_legacyDictionaryDirectory);
 	m_spellingPage->Create(m_hWnd);

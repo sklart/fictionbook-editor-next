@@ -8,6 +8,7 @@
 
 class CPaletteManagerDialog;
 class CPaletteChooserDialog;
+class CSettingsEditorPage;
 constexpr UINT WM_FBE_APPEARANCE_PREVIEW_LAYOUT = WM_APP + 0x14A;
 
 class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public ISettingsPage
@@ -15,6 +16,7 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	friend class CPaletteManagerDialog;
 	friend class CPaletteChooserDialog;
 	HWND m_paletteManager = NULL;
+	CSettingsEditorPage* m_editorPage = nullptr;
 	CComboBox m_language;
 	CComboBox m_interfaceTheme;
 	CComboBox m_interfacePalette;
@@ -65,6 +67,7 @@ public:
 	explicit CSettingsGeneralPage(bool darkThemeSupported = ThemeManager::IsDarkModeSupported()) : m_darkThemeSupported(darkThemeSupported) {}
 	static InterfacePalette PaletteForRow(int row);
 	static int RowForPalette(InterfacePalette palette);
+	void BindEditorPage(CSettingsEditorPage& page) { m_editorPage = &page; }
 	bool GetStagedCustomPalette(ThemeManager::CustomPalette& palette) const {
 		const int index = m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
 		if(index < 0 || index >= static_cast<int>(m_customPalettes.size())) return false;

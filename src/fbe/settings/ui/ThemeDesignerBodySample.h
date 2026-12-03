@@ -6,10 +6,14 @@
 
 namespace ThemeDesignerBodySample
 {
+enum Role { Background = THEME_COLOR_COUNT, Text, RoleEnd };
+
 inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const EditorBackgroundColors& colors,
-    const CString& face, int pointSize, UINT dpi)
+    const CString& face, int pointSize, UINT dpi, std::vector<PalettePreviewClip::Part>& parts)
 {
     const RECT page = rect(0,0,1000,600);
+    parts.clear();
+    parts.push_back({page, Background, L"", Background});
     const HBRUSH paper = ::CreateSolidBrush(colors.background);
     if(paper) {
         ::FillRect(dc, &page, paper);
@@ -25,8 +29,9 @@ inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const Ed
         L"A passage quoted from the book.|The reeds stirred in the wind.|A light still shone on the far bank.|"
         L"See note [1]|[1] Sample footnote|Illustration");
     int offset = 0;
-    const auto line = [&](RECT area, int points, LONG weight, bool italic = false, bool link = false, UINT alignment = DT_LEFT) {
-        CString caption = labels.Tokenize(L"|", offset);
+    const auto line = [&](RECT area, int points, LONG weight, bool italic = false, bool link = false, UINT alignment = DT_LEFT,
+        LPCWSTR explicitText = nullptr) {
+        const CString caption = explicitText ? CString(explicitText) : labels.Tokenize(L"|", offset);
         spec.lfHeight = -max(1, min(::MulDiv(points, dpi, 72), static_cast<int>(area.bottom - area.top) - 2));
         spec.lfWeight = weight;
         spec.lfItalic = italic;
@@ -35,6 +40,16 @@ inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const Ed
         HGDIOBJ previousFont = font ? ::SelectObject(dc, font) : nullptr;
         ::SetTextColor(dc, link ? ::GetSysColor(COLOR_HOTLIGHT) : colors.foreground);
         ::DrawTextW(dc, caption, -1, &area, alignment | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+        if(!link) {
+            SIZE extent = {};
+            if(::GetTextExtentPoint32W(dc, caption, caption.GetLength(), &extent)) {
+                const LONG width = min(area.right - area.left, extent.cx);
+                const LONG height = min(area.bottom - area.top, extent.cy);
+                const LONG left = area.left + (alignment == DT_CENTER ? (area.right - area.left - width) / 2 : 0);
+                const LONG top = (area.top + area.bottom - height) / 2;
+                parts.push_back({{left - 1, top - 1, left + width + 1, top + height + 1}, Text, L"", Background});
+            }
+        }
         if(previousFont) ::SelectObject(dc, previousFont);
         if(font) ::DeleteObject(font);
     };
@@ -70,8 +85,6 @@ inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const Ed
         ::DeleteObject(landscape);
     }
 
-    RECT nbsp = rect(80,557,650,596);
-    ::SetTextColor(dc, colors.foreground);
-    ::DrawTextW(dc, L"A\x00A0" L"B  ·  NBSP", -1, &nbsp, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+    line(rect(80,557,650,596), pointSize, FW_NORMAL, false, false, DT_LEFT, L"A\x00A0" L"B  ·  NBSP");
 }
 }

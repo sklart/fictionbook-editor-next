@@ -109,7 +109,10 @@ public:
 	CString SelectedNbspCharacter() const;
 	void GetSelectedBackground(CString& kind, CString& id) const;
 	CString SelectedBackgroundLayout() const;
-	EditorBackgroundColors ResolvePreviewColors() const;
+	EditorBackgroundColors BodyColorSettings() const { return {m_foreground.GetColor(), m_background.GetColor()}; }
+	void StageBodyColors(EditorBackgroundColors colors);
+	EditorBackgroundColors ResolvePreviewColors() const { return ResolvePreviewColors(BodyColorSettings()); }
+	EditorBackgroundColors ResolvePreviewColors(EditorBackgroundColors colors) const;
 	void RefreshAutomaticColorDefaults();
 	void UpdateCachedBackgroundBitmap(const CString& path);
 	void UpdateBackgroundPreview();

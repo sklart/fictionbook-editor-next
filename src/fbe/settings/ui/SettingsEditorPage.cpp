@@ -382,13 +382,20 @@ CString CSettingsEditorPage::SelectedBackgroundLayout() const
 	return index == 1 ? L"center" : index == 2 ? L"contain" : index == 3 ? L"cover" : L"tile";
 }
 
-EditorBackgroundColors CSettingsEditorPage::ResolvePreviewColors() const
+void CSettingsEditorPage::StageBodyColors(EditorBackgroundColors colors)
+{
+	m_foreground.SetColor(colors.foreground);
+	m_background.SetColor(colors.background);
+	RefreshAutomaticColorDefaults();
+	UpdateBackgroundPreview();
+}
+
+EditorBackgroundColors CSettingsEditorPage::ResolvePreviewColors(EditorBackgroundColors colors) const
 {
 	CString kind;
 	CString id;
 	GetSelectedBackground(kind, id);
-	return EditorBackgrounds::ResolveBodyColors(m_foreground.GetColor(), m_background.GetColor(), kind, id,
-		ThemeManager::IsHighContrast());
+	return EditorBackgrounds::ResolveBodyColors(colors.foreground, colors.background, kind, id, ThemeManager::IsHighContrast());
 }
 
 void CSettingsEditorPage::RefreshAutomaticColorDefaults()
