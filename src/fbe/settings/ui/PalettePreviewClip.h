@@ -4,7 +4,7 @@
 #include <vector>
 
 namespace PalettePreviewClip {
-struct Part { RECT rect; int role; LPCWSTR text; int background; };
+struct Part { RECT rect; int role; LPCWSTR text; int background; LPCWSTR captionKey = nullptr; };
 
 inline RECT TextBounds(HDC dc, const Part& part)
 {
