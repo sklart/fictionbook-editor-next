@@ -166,6 +166,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     CSettingsGeneralPage& m_page;
     CSettingsTooltips m_tooltips;
     HWND m_preview = NULL;
+    HWND m_previewTip = NULL;
+    CString m_previewTipText;
     HWND m_hex = NULL;
     HWND m_colorInfo = NULL;
     HWND m_previewMode = NULL;
@@ -192,11 +194,14 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     COLORREF m_currentColor = 0, m_baseColor = 0;
     CString m_baseDescription;
     int m_hoverPart = -1;
+    ULONGLONG m_previewHoverStarted = 0;
     int m_selectedPart = -1;
     bool m_layoutActive = false;
     SIZE m_minTrack = {};
     UINT m_testLayoutDpi = 0;
     static constexpr UINT kPreviewSelect = WM_APP + 0x351;
+    static constexpr UINT_PTR kPreviewHoverTimer = 1;
+    static constexpr UINT kPreviewHoverDelay = 450;
     static constexpr int kPreviewId = 0x7e41;
     static constexpr int kHexId = 0x7e42;
     static constexpr int kPreviewModeId = 0x7e43;
@@ -345,14 +350,184 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             custom ? INTERFACE_PALETTE_CLASSIC : CSettingsGeneralPage::PaletteForRow(index), custom, colors);
     }
 
-    int PreviewHitTest(POINT point) const
+    std::vector<PreviewPart> CurrentPreviewParts() const
     {
-        RECT client = {}; ::GetClientRect(m_preview, &client);
-        const int previewMode = static_cast<int>(::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0));
-        const auto parts = PreviewParts(client.right, client.bottom, previewMode);
+        RECT client = {};
+        ::GetClientRect(m_preview, &client);
+        const int mode = static_cast<int>(::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0));
+        return PreviewParts(client.right, client.bottom, mode);
+    }
+
+    static int PreviewHitTest(POINT point, const std::vector<PreviewPart>& parts)
+    {
         for(int index = static_cast<int>(parts.size()) - 1; index >= 0; --index)
             if(::PtInRect(&parts[index].rect, point)) return index;
         return -1;
+    }
+
+    int PreviewHitTest(POINT point) const { return PreviewHitTest(point, CurrentPreviewParts()); }
+
+    TOOLINFOW PreviewTipTool() const
+    {
+        TOOLINFOW tool = {sizeof(tool)};
+        tool.hwnd = m_preview;
+        tool.uId = 1;
+        tool.uFlags = TTF_TRACK | TTF_TRANSPARENT;
+        return tool;
+    }
+
+    void ClearPreviewHover()
+    {
+        if(!m_preview || m_hoverPart < 0) return;
+        ::KillTimer(m_preview, kPreviewHoverTimer);
+        if(m_previewTip) {
+            const auto tool = PreviewTipTool();
+            ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&tool));
+        }
+        InvalidatePreviewPart(m_hoverPart);
+        m_hoverPart = -1;
+    }
+
+    static HBITMAP CreatePreviewSwatch(HDC dc, COLORREF color, int size)
+    {
+        HBITMAP bitmap = ::CreateCompatibleBitmap(dc, size, size);
+        HDC memory = ::CreateCompatibleDC(dc);
+        if(!bitmap || !memory) {
+            if(memory) ::DeleteDC(memory);
+            if(bitmap) ::DeleteObject(bitmap);
+            return NULL;
+        }
+        HGDIOBJ original = ::SelectObject(memory, bitmap);
+        const RECT bounds = {0, 0, size, size};
+        HBRUSH fill = ::CreateSolidBrush(color);
+        if(fill) {
+            ::FillRect(memory, &bounds, fill);
+            ::DeleteObject(fill);
+        }
+        ::FrameRect(memory, &bounds, ::GetSysColorBrush(COLOR_WINDOWTEXT));
+        ::SelectObject(memory, original);
+        ::DeleteDC(memory);
+        return bitmap;
+    }
+
+    bool ShowPreviewTip(POINT screen, const PreviewPart& part)
+    {
+        if(!m_previewTip) return false;
+        COLORREF colors[THEME_COLOR_COUNT] = {};
+        PreviewColors(colors);
+        const COLORREF color = colors[part.role];
+        const int index = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
+        const bool custom = index >= 0 && index < static_cast<int>(m_page.m_customPalettes.size());
+        const CString origin = custom ?
+            (m_page.m_customPalettes[index].present[part.role] ?
+                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.overridden", L"(overridden)") :
+                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.inherited", L"(inherited)")) :
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.preview_builtin_value", L"(built-in)");
+        const CString instructions = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.preview_mouse", L"Left click: select colour. Right click: element colours.");
+        m_previewTipText.Format(L"#%02X%02X%02X %s\n%s", GetRValue(color), GetGValue(color), GetBValue(color),
+            origin.GetString(), instructions.GetString());
+
+        const UINT dpi = UiMetrics::DpiForWindow(m_preview);
+        HICON swatch = NULL;
+        HDC dc = ::GetDC(m_preview);
+        if(dc) {
+            const int size = UiMetrics::ScaleForDpi(16, dpi);
+            HBITMAP image = CreatePreviewSwatch(dc, color, size);
+            const size_t stride = (static_cast<size_t>(size) + 15) / 16 * 2;
+            std::vector<BYTE> opaqueMask(stride * size, 0);
+            HBITMAP mask = ::CreateBitmap(size, size, 1, 1, opaqueMask.data());
+            if(image && mask) {
+                ICONINFO info = {TRUE, 0, 0, mask, image};
+                swatch = ::CreateIconIndirect(&info);
+            }
+            if(mask) ::DeleteObject(mask);
+            if(image) ::DeleteObject(image);
+            ::ReleaseDC(m_preview, dc);
+        }
+        CString label;
+        m_page.m_paletteRole.GetLBText(part.role, label);
+        const auto titleSet = ::SendMessageW(m_previewTip, TTM_SETTITLEW, reinterpret_cast<WPARAM>(swatch), reinterpret_cast<LPARAM>(label.GetString()));
+        const bool hasSwatch = swatch && titleSet != FALSE;
+        if(swatch) ::DestroyIcon(swatch);
+        ::SendMessageW(m_previewTip, TTM_SETMAXTIPWIDTH, 0, UiMetrics::ScaleForDpi(350, dpi));
+        auto tool = PreviewTipTool();
+        tool.lpszText = const_cast<LPWSTR>(m_previewTipText.GetString());
+        ::SendMessageW(m_previewTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+        ::SendMessageW(m_previewTip, TTM_TRACKPOSITION, 0,
+            MAKELPARAM(screen.x + UiMetrics::ScaleForDpi(12, dpi), screen.y + UiMetrics::ScaleForDpi(20, dpi)));
+        ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&tool));
+        return hasSwatch;
+    }
+
+    static std::vector<int> PreviewElementRoles(const std::vector<PreviewPart>& parts, int hit)
+    {
+        const PreviewPart& part = parts[hit];
+        std::vector<int> roles = {part.role};
+        const auto add = [&](int role) {
+            if(std::find(roles.begin(), roles.end(), role) == roles.end()) roles.push_back(role);
+        };
+        add(part.background);
+        int surface = hit;
+        if(part.role != part.background) {
+            for(int i = hit - 1; i >= 0; --i) {
+                RECT overlap = {};
+                if(parts[i].role == part.background && ::IntersectRect(&overlap, &part.rect, &parts[i].rect) &&
+                    ::EqualRect(&overlap, &part.rect)) {
+                    surface = i;
+                    break;
+                }
+            }
+        }
+        // Match foreground samples that are painted inside the same surface.
+        // The entire window is itself a sample and must not collect distinct controls.
+        if(surface != 0) {
+            const PreviewPart& element = parts[surface];
+            for(int i = surface + 1; i < static_cast<int>(parts.size()); ++i) {
+                RECT overlap = {};
+                if(parts[i].role != parts[i].background && parts[i].background == element.role &&
+                    ::IntersectRect(&overlap, &element.rect, &parts[i].rect) && ::EqualRect(&overlap, &parts[i].rect))
+                    add(parts[i].role);
+            }
+        }
+        return roles;
+    }
+
+    void ShowPreviewRoleMenu(POINT screen)
+    {
+        POINT point = screen;
+        ::ScreenToClient(m_preview, &point);
+        const auto parts = CurrentPreviewParts();
+        const int hit = PreviewHitTest(point, parts);
+        if(hit < 0) return;
+        const HMENU menu = ::CreatePopupMenu();
+        if(!menu) return;
+        COLORREF colors[THEME_COLOR_COUNT] = {};
+        PreviewColors(colors);
+        HDC dc = ::GetDC(m_preview);
+        const int size = UiMetrics::ScaleForDpi(14, UiMetrics::DpiForWindow(m_preview));
+        std::vector<HBITMAP> swatches;
+        for(int role : PreviewElementRoles(parts, hit)) {
+            CString label;
+            m_page.m_paletteRole.GetLBText(role, label);
+            label.Replace(L"&", L"&&");
+            MENUITEMINFOW item = {sizeof(item)};
+            item.fMask = MIIM_ID | MIIM_STRING;
+            item.wID = static_cast<UINT>(role + 1);
+            item.dwTypeData = const_cast<LPWSTR>(label.GetString());
+            if(dc) {
+                item.hbmpItem = CreatePreviewSwatch(dc, colors[role], size);
+                if(item.hbmpItem) {
+                    swatches.push_back(item.hbmpItem);
+                    item.fMask |= MIIM_BITMAP;
+                }
+            }
+            ::InsertMenuItemW(menu, static_cast<UINT>(-1), TRUE, &item);
+        }
+        if(dc) ::ReleaseDC(m_preview, dc);
+        const UINT choice = ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, m_hWnd);
+        ::DestroyMenu(menu);
+        for(HBITMAP bitmap : swatches) ::DeleteObject(bitmap);
+        if(choice > 0) ::SendMessageW(m_hWnd, kPreviewSelect, choice - 1, 0);
     }
 
     void InvalidatePreviewPart(int index)
@@ -557,24 +732,45 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             const int part = self->PreviewHitTest(point);
             if(part != self->m_hoverPart) {
-                self->InvalidatePreviewPart(self->m_hoverPart);
+                self->ClearPreviewHover();
                 self->m_hoverPart = part;
-                RECT client = {}; ::GetClientRect(window, &client);
-                const auto parts = PreviewParts(client.right, client.bottom, static_cast<int>(::SendMessageW(self->m_previewMode, CB_GETCURSEL, 0, 0)));
-                CString label;
-                if(part >= 0 && part < static_cast<int>(parts.size())) self->m_page.m_paletteRole.GetLBText(parts[part].role, label);
-                if(!label.IsEmpty()) self->m_tooltips.UpdateText(window, label);
+                if(part >= 0) {
+                    self->m_previewHoverStarted = ::GetTickCount64();
+                    ::SetTimer(window, kPreviewHoverTimer, kPreviewHoverDelay, NULL);
+                }
                 self->InvalidatePreviewPart(part);
             }
             TRACKMOUSEEVENT track = { sizeof(track), TME_LEAVE, window, 0 }; ::TrackMouseEvent(&track);
             return 0;
         }
-        if(message == WM_MOUSELEAVE) { self->InvalidatePreviewPart(self->m_hoverPart); self->m_hoverPart = -1; return 0; }
+        if(message == WM_TIMER && wParam == kPreviewHoverTimer) {
+            if(::GetTickCount64() - self->m_previewHoverStarted < kPreviewHoverDelay) return 0;
+            ::KillTimer(window, kPreviewHoverTimer);
+            POINT screen = {};
+            if(::GetActiveWindow() == self->m_hWnd && ::GetCursorPos(&screen) && ::WindowFromPoint(screen) == window) {
+                POINT point = screen;
+                ::ScreenToClient(window, &point);
+                const auto parts = self->CurrentPreviewParts();
+                const int part = PreviewHitTest(point, parts);
+                if(part >= 0 && part == self->m_hoverPart) self->ShowPreviewTip(screen, parts[part]);
+            }
+            return 0;
+        }
+        if(message == WM_MOUSELEAVE || message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL ||
+            message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN || message == WM_CANCELMODE)
+            self->ClearPreviewHover();
+        if(message == WM_RBUTTONUP) {
+            self->ClearPreviewHover();
+            POINT screen = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            ::ClientToScreen(window, &screen);
+            self->ShowPreviewRoleMenu(screen);
+            return 0;
+        }
         if(message == WM_LBUTTONDOWN) {
             POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
-            const int part = self->PreviewHitTest(point);
-            RECT client = {}; ::GetClientRect(window, &client);
-            const auto parts = PreviewParts(client.right, client.bottom, static_cast<int>(::SendMessageW(self->m_previewMode, CB_GETCURSEL, 0, 0)));
+            self->ClearPreviewHover();
+            const auto parts = self->CurrentPreviewParts();
+            const int part = PreviewHitTest(point, parts);
             if(part >= 0 && part < static_cast<int>(parts.size())) { self->m_selectedPart = part; ::SendMessageW(self->m_hWnd, kPreviewSelect, parts[part].role, 0); }
             return 0;
         }
@@ -633,13 +829,20 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     }
 public:
     explicit CPaletteManagerDialog(CSettingsGeneralPage& page) : m_page(page) {}
-    ~CPaletteManagerDialog() { for(HICON icon : m_previewScriptIcons) ::DestroyIcon(icon); if(m_scaledFont) ::DeleteObject(m_scaledFont); }
+    ~CPaletteManagerDialog()
+    {
+        for(HICON icon : m_previewScriptIcons) ::DestroyIcon(icon);
+        if(m_scaledFont) ::DeleteObject(m_scaledFont);
+    }
     enum { IDD = IDD_SETTINGS_PALETTE_MANAGER };
     BEGIN_MSG_MAP(CPaletteManagerDialog)
         MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
         MESSAGE_HANDLER(WM_CLOSE, OnClose)
         MESSAGE_HANDLER(WM_TIMER, OnTimer)
         MESSAGE_HANDLER(WM_SIZE, OnSize)
+        MESSAGE_HANDLER(WM_ACTIVATE, OnActivate)
+        MESSAGE_HANDLER(WM_MOUSEWHEEL, OnPreviewDismiss)
+        MESSAGE_HANDLER(WM_MOUSEHWHEEL, OnPreviewDismiss)
         MESSAGE_HANDLER(WM_GETMINMAXINFO, OnGetMinMaxInfo)
         MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
         MESSAGE_HANDLER(WM_DRAWITEM, OnDrawItem)
@@ -741,7 +944,16 @@ public:
         for(int i = 0; i < m_page.m_paletteRole.GetCount(); ++i) { CString text; m_page.m_paletteRole.GetLBText(i, text); roles.AddString(text); }
         roles.SetCurSel(m_page.m_paletteRole.GetCurSel());
         m_tooltips.Initialize(m_hWnd);
-        m_tooltips.Add(m_preview, L"fbe.settings.tooltip.palette.preview", L"Choose an interface colour by clicking the preview.");
+        if(m_preview) {
+            m_previewTip = ::CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
+                TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_NOPREFIX, 0, 0, 0, 0, m_hWnd, NULL, _Module.GetModuleInstance(), NULL);
+            if(m_previewTip) {
+                auto tool = PreviewTipTool();
+                wchar_t empty[] = L"";
+                tool.lpszText = empty;
+                ::SendMessageW(m_previewTip, TTM_ADDTOOLW, 0, reinterpret_cast<LPARAM>(&tool));
+            }
+        }
         m_tooltips.Add(m_helpButton, L"fbe.settings.palette.first_use_help", L"Choose an area in the preview or a colour sample to change its appearance.");
         m_tooltips.Add(m_hex, L"fbe.settings.tooltip.palette.hex", L"Enter a colour as #RRGGBB.");
         m_tooltips.AddDisabledControlArea(m_hex, L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
@@ -760,10 +972,55 @@ public:
             if(item.first != IDC_PALETTE_IMPORT)
                 m_tooltips.AddDisabledControlArea(GetDlgItem(item.first), L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
         }
-        ThemeManager::ApplyToWindow(m_hWnd); Refresh(); CenterWindow(GetParent()); PublishAuditMetrics();
+        ThemeManager::ApplyToWindow(m_hWnd); Refresh(); CenterWindow(GetParent());
+        RestoreWindowGeometry();
+        PublishAuditMetrics();
         if(RuntimeTests::IsScenario(L"custom-palette-manage") && ::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest")) SetTimer(0x504D, 1);
         return TRUE;
     }
+    void RestoreWindowGeometry()
+    {
+        const CString path = U::GetSettingsDir() + L"PaletteEditor.ini";
+        wchar_t value[128] = {};
+        ::GetPrivateProfileStringW(L"Window", L"Placement", L"", value, _countof(value), path);
+        int left = 0, top = 0, width = 0, height = 0, maximized = 0;
+        if(swscanf_s(value, L"%d %d %d %d %d", &left, &top, &width, &height, &maximized) != 5 ||
+            width <= 0 || height <= 0 || width > 32767 || height > 32767 ||
+            left < -32767 || left > 32767 || top < -32767 || top > 32767)
+            return;
+        const POINT savedOrigin = {left, top};
+        MONITORINFO monitor = {sizeof(monitor)};
+        if(!::GetMonitorInfoW(::MonitorFromPoint(savedOrigin, MONITOR_DEFAULTTONEAREST), &monitor))
+            return;
+        const RECT& work = monitor.rcWork;
+        width = min(max(width, static_cast<int>(m_minTrack.cx)), work.right - work.left);
+        height = min(max(height, static_cast<int>(m_minTrack.cy)), work.bottom - work.top);
+        left = max(work.left, min(left, work.right - width));
+        top = max(work.top, min(top, work.bottom - height));
+        ::SetWindowPos(m_hWnd, NULL, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        if(maximized == 1) ShowWindow(SW_MAXIMIZE);
+    }
+
+    void SaveWindowGeometry()
+    {
+        WINDOWPLACEMENT placement = {sizeof(placement)};
+        if(!GetWindowPlacement(&placement)) return;
+        const bool maximized = IsZoomed() != FALSE;
+        RECT bounds = {};
+        if(maximized) {
+            bounds = placement.rcNormalPosition;
+            MONITORINFO monitor = {sizeof(monitor)};
+            if(::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor))
+                ::OffsetRect(&bounds, monitor.rcWork.left - monitor.rcMonitor.left, monitor.rcWork.top - monitor.rcMonitor.top);
+        } else if(!GetWindowRect(&bounds)) {
+            return;
+        }
+        CString value;
+        value.Format(L"%ld %ld %ld %ld %d", bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, maximized ? 1 : 0);
+        const CString path = U::GetSettingsDir() + L"PaletteEditor.ini";
+        ::WritePrivateProfileStringW(L"Window", L"Placement", value, path);
+    }
+
     void PublishAuditMetrics()
     {
         wchar_t enabled[4] = {};
@@ -789,6 +1046,7 @@ public:
     void FitLocalizedLayout(bool resizeWindow = true)
     {
         if(m_layoutActive) return;
+        resizeWindow = resizeWindow && !IsZoomed();
         m_layoutActive = true;
         const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_hWnd);
         const int margin = UiMetrics::ScaleForDpi(dpi >= 144 ? 6 : 8, dpi);
@@ -930,6 +1188,7 @@ public:
     }
     LRESULT OnDpiChanged(UINT, WPARAM value, LPARAM parameter, BOOL&)
     {
+        ClearPreviewHover();
         const UINT dpi = HIWORD(value) ? HIWORD(value) : 96;
         m_minTrack = {};
         HFONT font = UiMetrics::CreateDialogFontForDpi(dpi);
@@ -950,15 +1209,29 @@ public:
         if(m_preview) { FitLocalizedLayout(true); ::InvalidateRect(m_preview, NULL, FALSE); }
         return 0;
     }
+    LRESULT OnPreviewDismiss(UINT, WPARAM, LPARAM, BOOL& handled)
+    {
+        ClearPreviewHover();
+        handled = FALSE;
+        return 0;
+    }
+    LRESULT OnActivate(UINT, WPARAM state, LPARAM, BOOL& handled)
+    {
+        if(LOWORD(state) == WA_INACTIVE) ClearPreviewHover();
+        handled = FALSE;
+        return 0;
+    }
     LRESULT OnSize(UINT, WPARAM, LPARAM, BOOL& handled)
     {
+        ClearPreviewHover();
         if(m_preview && !m_layoutActive) FitLocalizedLayout(false);
         handled = FALSE;
         return 0;
     }
     LRESULT OnPreviewModeChanged(WORD, WORD, HWND, BOOL&)
     {
-        m_hoverPart = -1; m_selectedPart = -1;
+        ClearPreviewHover();
+        m_selectedPart = -1;
         const bool allColors = ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0) == 3;
         ::ShowWindow(m_preview, allColors ? SW_HIDE : SW_SHOW);
         ::ShowWindow(m_roleList, allColors ? SW_SHOW : SW_HIDE);
@@ -994,6 +1267,7 @@ public:
     }
     void Refresh()
     {
+        ClearPreviewHover();
         CString current; const int selected = m_page.m_interfacePalette.GetCurSel();
         if(selected >= 0) m_page.m_interfacePalette.GetLBText(selected, current);
         const int customIndex = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
@@ -1411,6 +1685,29 @@ public:
         if(m_preview) {
             RECT bounds = {}; ::GetClientRect(m_preview, &bounds);
             const auto parts = PreviewParts(bounds.right, bounds.bottom);
+            const POINT selectedText = {MulDiv(bounds.right, 100, 1000), MulDiv(bounds.bottom, 350, 600)};
+            const int selectedHit = PreviewHitTest(selectedText, parts);
+            if(selectedHit >= 0) {
+                const auto roles = PreviewElementRoles(parts, selectedHit);
+                passed = roles == std::vector<int>{THEME_COLOR_SELECTION_TEXT, THEME_COLOR_SELECTION_BACKGROUND} && passed;
+                POINT screen = selectedText;
+                ::ClientToScreen(m_preview, &screen);
+                m_hoverPart = selectedHit;
+                const bool hasSwatch = ShowPreviewTip(screen, parts[selectedHit]);
+                CString label;
+                m_page.m_paletteRole.GetLBText(THEME_COLOR_SELECTION_TEXT, label);
+                wchar_t titleText[128] = {};
+                TTGETTITLE title = {sizeof(title), 0, _countof(titleText), titleText};
+                ::SendMessageW(m_previewTip, TTM_GETTITLE, 0, reinterpret_cast<LPARAM>(&title));
+                const CString mouseInstructions = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.preview_mouse");
+                passed = hasSwatch && label == titleText &&
+                    !mouseInstructions.IsEmpty() && m_previewTipText.Find(mouseInstructions) > 0 &&
+                    m_previewTipText[0] == L'#' && passed;
+                ::SendMessageW(m_preview, WM_MOUSELEAVE, 0, 0);
+                passed = !::IsWindowVisible(m_previewTip) && m_hoverPart == -1 && passed;
+            } else {
+                passed = false;
+            }
             POINT hits[THEME_COLOR_COUNT] = {};
             bool found[THEME_COLOR_COUNT] = {};
             int remaining = THEME_COLOR_COUNT;
@@ -1672,9 +1969,16 @@ public:
         PostMessage(WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(IDCANCEL).m_hWnd));
         return 0;
     }
-    LRESULT OnOk(WORD, WORD, HWND, BOOL&) { m_page.m_paletteManager = NULL; EndDialog(IDOK); return 0; }
-    LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { m_page.m_paletteManager = NULL; EndDialog(IDCANCEL); return 0; }
-    LRESULT OnClose(UINT, WPARAM, LPARAM, BOOL&) { m_page.m_paletteManager = NULL; EndDialog(IDCANCEL); return 0; }
+    LRESULT CloseManager(INT_PTR result)
+    {
+        SaveWindowGeometry();
+        m_page.m_paletteManager = NULL;
+        EndDialog(result);
+        return 0;
+    }
+    LRESULT OnOk(WORD, WORD, HWND, BOOL&) { return CloseManager(IDOK); }
+    LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { return CloseManager(IDCANCEL); }
+    LRESULT OnClose(UINT, WPARAM, LPARAM, BOOL&) { return CloseManager(IDCANCEL); }
 };
 
 // The chooser stages a selection in the settings page only on Apply or Edit.
