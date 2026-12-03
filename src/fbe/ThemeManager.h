@@ -118,7 +118,7 @@ namespace ThemeManager
 	bool IsDarkModeSupported();
 	bool IsHighContrast();
 	COLORREF Color(ThemeColorRole role);
-	void PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors);
+	bool PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors);
 	COLORREF WindowColor();
 	COLORREF TextColor();
 	COLORREF ControlColor();

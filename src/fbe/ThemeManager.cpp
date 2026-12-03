@@ -2533,9 +2533,9 @@ bool SetCustomPalette(const CustomPalette& palette)
 	return true;
 }
 bool IsHighContrast() { return g_highContrast; }
-void PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors)
+bool PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors)
 {
-	if(!colors) return;
+	if(!colors) return false;
 	if(custom) {
 		palette = custom->base == CustomPaletteBase::Graphite ? INTERFACE_PALETTE_GRAPHITE :
 			custom->base == CustomPaletteBase::Navy ? INTERFACE_PALETTE_NAVY :
@@ -2543,8 +2543,10 @@ void PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomP
 	}
 	const PreviewContext context = { theme, palette, custom };
 	const PreviewContext* previous = g_previewContext; g_previewContext = &context;
+	const bool dark = IsDark();
 	for(int role = 0; role < THEME_COLOR_COUNT; ++role) colors[role] = Color(static_cast<ThemeColorRole>(role));
 	g_previewContext = previous;
+	return dark;
 }
 void ResetApplyDiagnostics() { g_applyDiagnostics = {}; g_recordApplyDiagnostics = true; }
 ApplyDiagnostics GetApplyDiagnostics() { return g_applyDiagnostics; }

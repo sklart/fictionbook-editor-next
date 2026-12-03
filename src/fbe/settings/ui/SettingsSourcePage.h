@@ -30,7 +30,7 @@ public:
 		MESSAGE_HANDLER(WM_NOTIFY, OnNotify)
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 	END_MSG_MAP()
-	bool Initialize(HWND placeholder);
+	bool Initialize(HWND placeholder, bool allowEditMenu = true);
 	void ApplyConfiguration(const SourceEditorConfig& config);
 	SourceEditorControl& Editor() { return m_editor; }
 	const SourceEditorControl& Editor() const { return m_editor; }

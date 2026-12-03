@@ -8056,24 +8056,8 @@ void CMainFrame::ApplyEditorViewCommandUi(EditorView prev, EditorView vt)
 
 static SourceEditorConfig BuildSourceEditorConfig()
 {
-	SourceEditorConfig config;
-	config.showEol = _Settings.XmlSrcShowEOL();
-	config.showWhitespace = _Settings.XmlSrcShowSpace();
-	config.wrap = _Settings.XmlSrcWrap();
-	config.showLineNumbers = _Settings.XMLSrcShowLineNumbers();
-	config.syntaxHighlight = _Settings.XmlSrcSyntaxHL();
-	config.showSpecialCharacters = _Settings.XmlSrcShowSpecialChars();
-	config.specialCharactersStyle = _Settings.XmlSrcSpecialCharsStyle();
+	SourceEditorConfig config = SourceEditorConfig::FromSettings(_Settings);
 	config.undoSelectionHistory = !AU::_ARGS.disable_undo_selection_history;
-	config.tagHighlight = _Settings.XmlSrcTagHL();
-	config.tagHighlightFullTag = _Settings.XmlSrcTagHighlightMode() != 0;
-	config.tagHighlightAttributes = _Settings.XmlSrcTagHighlightAttributes();
-	config.tagHighlightErrors = _Settings.XmlSrcTagHighlightErrors();
-	config.fontName = _Settings.GetSrcFont();
-	config.fontSize = static_cast<int>(_Settings.GetFontSize());
-	config.caret = _Settings.GetCaretPreferences();
-	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
-		config.colors[token] = _Settings.GetXmlSrcStyleColor(static_cast<XmlSrcStyleToken>(token));
 	return config;
 }
 

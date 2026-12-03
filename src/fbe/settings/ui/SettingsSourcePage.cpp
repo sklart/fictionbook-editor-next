@@ -13,9 +13,9 @@
 
 extern CSettings _Settings;
 
-bool CSourcePreviewHost::Initialize(HWND placeholder)
+bool CSourcePreviewHost::Initialize(HWND placeholder, bool allowEditMenu)
 {
-	if(!SubclassWindow(placeholder) || !m_editor.Create(m_hWnd)) return false;
+	if(!SubclassWindow(placeholder) || !m_editor.Create(m_hWnd, allowEditMenu)) return false;
 	static const char sample[] =
 		"<?xml version=\"1.0\"?>\r\n"
 		"<section id=\"main\">\r\n"

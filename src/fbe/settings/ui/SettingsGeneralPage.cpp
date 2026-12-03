@@ -2,6 +2,10 @@
 #include "../../testing/RuntimeTestScenarioMode.h"
 #include "SettingsGeneralPage.h"
 #include "PalettePreviewClip.h"
+#include "ThemeDesignerSampleParts.h"
+#include "ThemeDesignerBodySample.h"
+#include "SettingsSourcePage.h"
+#include "../../FindResultColors.h"
 #include "AppearancePreviewLayout.h"
 #include "PalettePreviewContrast.h"
 #include "..\\..\\Settings.h"
@@ -170,6 +174,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     CSettingsGeneralPage& m_page;
     CSettingsTooltips m_tooltips;
     HWND m_preview = NULL;
+    CSourcePreviewHost m_xmlSample;
     HWND m_previewTip = NULL;
     CString m_previewTipText;
     HWND m_hex = NULL;
@@ -248,7 +253,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kThemeTreeId = 0x7e4f;
     static constexpr int kThemePathId = 0x7e50;
     static constexpr int kPreviewTabsId = 0x7e51;
-    enum PreviewView { MainWindow, ControlStates, StatusMessages, AllColours, BasicColours, Dialogs, PreviewViewCount };
+    enum PreviewView { MainWindow, ControlStates, StatusMessages, AllColours, BasicColours, Dialogs, Description, Search, Body, Xml, PreviewViewCount };
     static constexpr int kRoleRowHeight = 22;
     static constexpr int kWidePreviewWidth = 410;
     using PreviewPart = PalettePreviewClip::Part;
@@ -264,7 +269,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         HFONT font = reinterpret_cast<HFONT>(::SendMessageW(m_resetChanges, WM_GETFONT, 0, 0));
         HGDIOBJ oldFont = font ? ::SelectObject(dc, font) : NULL;
         const RECT client = {0, 0, 800, 400}; bool valid = true;
-        for(int mode : {MainWindow, ControlStates, StatusMessages, BasicColours, Dialogs}) {
+        for(int mode : {MainWindow, ControlStates, StatusMessages, BasicColours, Dialogs, Description, Search}) {
             const auto parts = PreviewParts(client.right, client.bottom, mode);
             for(int index = 0; index < static_cast<int>(parts.size()); ++index) {
                 const int saved = ::SaveDC(dc); if(!saved) { valid = false; break; }
@@ -284,9 +289,10 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
 
     static std::vector<PreviewPart> PreviewParts(int width, int height, int mode = 0)
     {
-        auto rect = [=](int l, int t, int r, int b) -> RECT {
-            return { MulDiv(width, l, 1000), MulDiv(height, t, 600), MulDiv(width, r, 1000), MulDiv(height, b, 600) };
-        };
+        const ThemeDesignerSampleParts::Canvas rect{width, height};
+        if(mode == Description) return ThemeDesignerSampleParts::Description(rect);
+        if(mode == Search) return ThemeDesignerSampleParts::Search(rect);
+        if(mode == Body || mode == Xml) return {};
         if(mode == Dialogs) return {
             {rect(0,0,1000,600), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
             {rect(22,18,978,582), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
@@ -373,6 +379,13 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             {rect(650,400,800,440), THEME_COLOR_WARNING, L"  Warning", THEME_COLOR_WARNING},
             {rect(815,400,970,440), THEME_COLOR_SUCCESS, L"  OK", THEME_COLOR_SUCCESS},
             {rect(320,455,610,490), THEME_COLOR_DISABLED_TEXT, L"Disabled", THEME_COLOR_WINDOW},
+            {rect(630,450,975,543), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
+            {rect(634,454,971,539), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
+            {rect(634,454,971,482), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
+            {rect(641,454,964,482), THEME_COLOR_TEXT, L"Document tree", THEME_COLOR_CONTROL, L"fbe.document_tree.caption"},
+            {rect(642,484,965,510), THEME_COLOR_TEXT, L"\x25BE  FictionBook", THEME_COLOR_WINDOW},
+            {rect(650,511,966,537), THEME_COLOR_SELECTION_BACKGROUND, L"", THEME_COLOR_SELECTION_BACKGROUND},
+            {rect(660,513,960,535), THEME_COLOR_SELECTION_TEXT, L"\x25B8  section", THEME_COLOR_SELECTION_BACKGROUND},
             {rect(0,548,1000,600), THEME_COLOR_CONTROL, L"  FB2                                           UTF-8", THEME_COLOR_CONTROL}
         };
     }
@@ -442,11 +455,11 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         return mode == AllColours && m_rolesBesidePreview ? MainWindow : mode;
     }
 
-    void PreviewColors(COLORREF* colors) const
+    bool PreviewColors(COLORREF* colors) const
     {
         const int index = m_page.m_acceptedPaletteIndex;
         const auto* custom = CurrentCustomPalette();
-        ThemeManager::PreviewColors(static_cast<InterfaceTheme>(m_page.m_acceptedThemeIndex),
+        return ThemeManager::PreviewColors(static_cast<InterfaceTheme>(m_page.m_acceptedThemeIndex),
             custom ? INTERFACE_PALETTE_CLASSIC : CSettingsGeneralPage::PaletteForRow(index), custom, colors);
     }
 
@@ -460,7 +473,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static int PreviewHitTest(POINT point, const std::vector<PreviewPart>& parts)
     {
         for(int index = static_cast<int>(parts.size()) - 1; index >= 0; --index)
-            if(::PtInRect(&parts[index].rect, point)) return index;
+            if(::PtInRect(&parts[index].rect, point))
+                return parts[index].surface == PalettePreviewClip::Surface::Palette ? index : -1;
         return -1;
     }
 
@@ -580,7 +594,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             const PreviewPart& element = parts[surface];
             for(int i = surface + 1; i < static_cast<int>(parts.size()); ++i) {
                 RECT overlap = {};
-                if(parts[i].role != parts[i].background && parts[i].background == element.role &&
+                if(parts[i].surface == PalettePreviewClip::Surface::Palette &&
+                    parts[i].role != parts[i].background && parts[i].background == element.role &&
                     ::IntersectRect(&overlap, &element.rect, &parts[i].rect) && ::EqualRect(&overlap, &parts[i].rect))
                     add(parts[i].role);
             }
@@ -641,10 +656,21 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         }
     }
 
+    EditorBackgroundColors BodySampleColors() const
+    {
+        return EditorBackgrounds::ResolveBodyColors(_Settings.GetColorFG(), _Settings.GetColorBG(),
+            _Settings.GetEditorBackgroundKind(), _Settings.GetEditorBackgroundId(), ThemeManager::IsHighContrast());
+    }
+
     void PaintPreview(HDC target)
     {
         RECT client = {}; ::GetClientRect(m_preview, &client);
         if(client.right <= 0 || client.bottom <= 0) return;
+        if(PreviewMode() == Body) {
+            ThemeDesignerBodySample::Paint(target, {client.right, client.bottom}, BodySampleColors(),
+                _Settings.GetFont(), static_cast<int>(_Settings.GetFontSize()), UiMetrics::DpiForWindow(m_preview));
+            return;
+        }
         HDC dc = ::CreateCompatibleDC(target);
         HBITMAP bitmap = dc ? ::CreateCompatibleBitmap(target, client.right, client.bottom) : NULL;
         if(!dc || !bitmap) { if(bitmap) ::DeleteObject(bitmap); if(dc) ::DeleteDC(dc); return; }
@@ -652,16 +678,21 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         HFONT font = reinterpret_cast<HFONT>(::SendMessageW(m_resetChanges, WM_GETFONT, 0, 0));
         if(!font) font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
         HGDIOBJ oldFont = font ? ::SelectObject(dc, font) : NULL;
-        COLORREF colors[THEME_COLOR_COUNT] = {}; PreviewColors(colors);
+        COLORREF colors[THEME_COLOR_COUNT] = {};
+        const bool dark = PreviewColors(colors);
         ::SetBkMode(dc, TRANSPARENT);
         const int previewMode = PreviewMode();
         const auto parts = PreviewParts(client.right, client.bottom, previewMode);
         for(const auto& part : parts) {
-            HBRUSH brush = ::CreateSolidBrush(colors[part.background]);
+            const bool match = part.surface != PalettePreviewClip::Surface::Palette;
+            const auto ink = match ? FindResultColors::ResolveHighlight(ThemeManager::IsHighContrast(), dark,
+                part.surface == PalettePreviewClip::Surface::SelectedSearchMatch) : FindResultColors::Highlight{};
+            HBRUSH brush = ::CreateSolidBrush(match ? ink.background : colors[part.background]);
             if(brush) { ::FillRect(dc, &part.rect, brush); ::DeleteObject(brush); }
             if(*part.text) {
                 ::SetTextColor(dc, colors[part.role == THEME_COLOR_SELECTION_TEXT || part.role == THEME_COLOR_TEXT ||
                     part.role == THEME_COLOR_SECONDARY_TEXT || part.role == THEME_COLOR_DISABLED_TEXT ? part.role : THEME_COLOR_TEXT]);
+                if(match) ::SetTextColor(dc, ink.foreground);
                 if(part.role == THEME_COLOR_FOCUS || part.role == THEME_COLOR_ACCENT ||
                     part.role == THEME_COLOR_ERROR || part.role == THEME_COLOR_WARNING || part.role == THEME_COLOR_SUCCESS)
                     ::SetTextColor(dc, ReadableInk(colors[part.background]));
@@ -694,7 +725,8 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
                     for(int i = 0; i <= sampleIndex; ++i) localized = labels.Tokenize(L"|", offset);
                     if(!localized.IsEmpty()) caption = localized;
                 }
-                if(!part.captionKey && (part.role >= THEME_COLOR_SECONDARY_TEXT && part.role <= THEME_COLOR_SUCCESS) &&
+                if(previewMode <= BasicColours && !part.captionKey &&
+                    (part.role >= THEME_COLOR_SECONDARY_TEXT && part.role <= THEME_COLOR_SUCCESS) &&
                     sampleIndex < 0 && !scriptName && wcscmp(part.text, L"@role") != 0 && wcscmp(part.text, L"@find-script") != 0 && wcscmp(part.text, L"  \x25B8") != 0) {
                     m_page.m_paletteRole.GetLBText(part.role, localized);
                     if(!localized.IsEmpty()) caption = localized;
@@ -1028,6 +1060,7 @@ public:
         MESSAGE_HANDLER(WM_TIMER, OnTimer)
         MESSAGE_HANDLER(WM_SIZE, OnSize)
         MESSAGE_HANDLER(WM_ACTIVATE, OnActivate)
+        MESSAGE_HANDLER(WM_FBE_THEMECHANGED, OnPreviewThemeChanged)
         MESSAGE_HANDLER(WM_MOUSEWHEEL, OnPreviewDismiss)
         MESSAGE_HANDLER(WM_MOUSEHWHEEL, OnPreviewDismiss)
         MESSAGE_HANDLER(WM_GETMINMAXINFO, OnGetMinMaxInfo)
@@ -1107,7 +1140,7 @@ public:
         m_previewTabs = ::CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewTabsId)), _Module.GetModuleInstance(), NULL);
         const CString modes = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.preview_modes",
-            L"Main window|Control states|Messages and accents|All colours|Basic colours|Dialogs");
+            L"Main window|Control states|Messages and accents|All colours|Basic colours|Dialogs|Description|Find and replace|Body|XML source");
         int position = 0;
         for(int view = 0; view < PreviewViewCount; ++view) {
             CString label = modes.Tokenize(L"|", position);
@@ -1462,6 +1495,7 @@ public:
         const int canvasWidth = max(1, min(clientWidth, MulDiv(clientHeight, 1000, 600)));
         const int canvasHeight = max(1, min(clientHeight, MulDiv(canvasWidth, 600, 1000)));
         ::SetWindowPos(m_preview, NULL, previewLeft, previewY, canvasWidth + edgeWidth, canvasHeight + edgeHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        PositionXmlSample();
         const int previewBottom = y + previewHeight;
         const int inspectorLeft = threeColumns ? inspectorColumn : margin + previewWidth + gap;
         const int inspectorWidth = threeColumns ? panes.inspector : right - inspectorLeft;
@@ -1539,6 +1573,15 @@ public:
         if(suggested) ::SetWindowPos(m_hWnd, NULL, suggested->left, suggested->top,
             suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
         if(m_preview) { FitLocalizedLayout(true); ::InvalidateRect(m_preview, NULL, FALSE); }
+        if(PreviewMode() == Xml) ConfigureXmlSample();
+        return 0;
+    }
+    LRESULT OnPreviewThemeChanged(UINT, WPARAM, LPARAM, BOOL& handled)
+    {
+        ClearPreviewHover();
+        if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
+        if(PreviewMode() == Xml) ConfigureXmlSample();
+        handled = FALSE;
         return 0;
     }
     LRESULT OnPreviewDismiss(UINT, WPARAM, LPARAM, BOOL& handled)
@@ -1571,8 +1614,53 @@ public:
         return 0;
     }
 
+    void PositionXmlSample()
+    {
+        if(!m_xmlSample.IsWindow()) return;
+        RECT bounds = {};
+        ::GetWindowRect(m_preview, &bounds);
+        ::MapWindowPoints(NULL, m_hWnd, reinterpret_cast<POINT*>(&bounds), 2);
+        ::SetWindowPos(m_xmlSample, NULL, bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top,
+            SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
+    void ConfigureXmlSample()
+    {
+        if(!m_xmlSample.IsWindow()) return;
+        SourceEditorConfig config = SourceEditorConfig::FromSettings(_Settings);
+        // Keep the user's XML theme and font. Show the features being previewed
+        // even if the corresponding toggle is disabled in the editor.
+        config.showLineNumbers = true;
+        config.syntaxHighlight = true;
+        config.tagHighlight = true;
+        config.tagHighlightErrors = true;
+        config.undoSelectionHistory = false;
+        m_xmlSample.ApplyConfiguration(config);
+    }
+
+    bool EnsureXmlSample()
+    {
+        if(m_xmlSample.IsWindow()) return true;
+        const HWND placeholder = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"STATIC", nullptr, WS_CHILD | WS_CLIPCHILDREN,
+            0, 0, 1, 1, m_hWnd, nullptr, _Module.GetModuleInstance(), nullptr);
+        if(!placeholder) return false;
+        if(!m_xmlSample.Initialize(placeholder, false)) {
+            ::DestroyWindow(placeholder);
+            return false;
+        }
+        auto& editor = m_xmlSample.Editor();
+        const sptr_t caret = editor.Send(SCI_GETCURRENTPOS);
+        editor.Send(SCI_SETSEL, static_cast<uptr_t>(caret + 1), caret);
+        PositionXmlSample();
+        return true;
+    }
+
     LRESULT OnPreviewModeChanged(WORD, WORD, HWND, BOOL&)
     {
+        if(PreviewMode() == Xml) {
+            if(EnsureXmlSample()) ConfigureXmlSample();
+            else ::SendMessageW(m_previewMode, CB_SETCURSEL, MainWindow, 0);
+        }
         TabCtrl_SetCurSel(m_previewTabs, ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0));
         ClearPreviewHover();
         m_selectedPart = -1;
@@ -1596,7 +1684,9 @@ public:
         const bool rolesVisible = m_rolesBesidePreview || allColors;
         for(HWND control : {m_roleFilter, m_changedRoles, m_roleTree})
             ::ShowWindow(control, rolesVisible ? SW_SHOWNA : SW_HIDE);
-        ::ShowWindow(m_preview, rolesVisible && !m_rolesBesidePreview ? SW_HIDE : SW_SHOWNA);
+        const bool xmlVisible = PreviewMode() == Xml && m_xmlSample.IsWindow();
+        if(m_xmlSample.IsWindow()) ::ShowWindow(m_xmlSample, xmlVisible ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_preview, xmlVisible || (rolesVisible && !m_rolesBesidePreview) ? SW_HIDE : SW_SHOWNA);
     }
 
     static RoleGroup GroupForRole(int role)
@@ -1982,36 +2072,90 @@ public:
         }
         Refresh(); return 0;
     }
-    bool VerifyDialogPreview()
+    bool VerifyInteractivePreview(PreviewView view, int x, int y, ThemeColorRole expected)
     {
         const int original = static_cast<int>(::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0));
         const int role = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel();
         BOOL handled = FALSE;
         if(::IsWindowVisible(m_previewTabs)) {
-            TabCtrl_SetCurSel(m_previewTabs, Dialogs);
+            TabCtrl_SetCurSel(m_previewTabs, view);
             NMHDR notice = {m_previewTabs, kPreviewTabsId, TCN_SELCHANGE};
             ::SendMessageW(m_hWnd, WM_NOTIFY, kPreviewTabsId, reinterpret_cast<LPARAM>(&notice));
         } else {
-            ::SendMessageW(m_previewMode, CB_SETCURSEL, Dialogs, 0);
+            ::SendMessageW(m_previewMode, CB_SETCURSEL, view, 0);
             OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
         }
         RECT canvas = {};
         ::GetClientRect(m_preview, &canvas);
-        const POINT warning = {MulDiv(canvas.right, 500, 1000), MulDiv(canvas.bottom, 412, 600)};
+        const POINT sample = {MulDiv(canvas.right, x, 1000), MulDiv(canvas.bottom, y, 600)};
         const auto parts = CurrentPreviewParts();
-        const int hit = PreviewHitTest(warning, parts);
+        const int hit = PreviewHitTest(sample, parts);
         COLORREF before[THEME_COLOR_COUNT] = {}, after[THEME_COLOR_COUNT] = {};
         PreviewColors(before);
-        ::SendMessageW(m_preview, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(warning.x, warning.y));
+        ::SendMessageW(m_preview, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(sample.x, sample.y));
         PreviewColors(after);
-        const bool valid = PreviewMode() == Dialogs && TabCtrl_GetCurSel(m_previewTabs) == Dialogs &&
-            hit >= 0 && parts[hit].role == THEME_COLOR_WARNING &&
-            CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == THEME_COLOR_WARNING &&
+        const POINT fixedMatch = {MulDiv(canvas.right, 170, 1000), MulDiv(canvas.bottom, 328, 600)};
+        const bool valid = PreviewMode() == view && TabCtrl_GetCurSel(m_previewTabs) == view &&
+            hit >= 0 && parts[hit].role == expected &&
+            CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == expected &&
+            (view != Search || PreviewHitTest(fixedMatch, parts) == -1) &&
             std::equal(std::begin(before), std::end(before), std::begin(after));
         ::SendMessageW(m_previewMode, CB_SETCURSEL, original, 0);
         OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
         ::SendMessageW(m_hWnd, kPreviewSelect, role, 0);
         return valid;
+    }
+
+    bool VerifyInteractivePreviews()
+    {
+        return VerifyInteractivePreview(Dialogs, 500, 412, THEME_COLOR_WARNING) &&
+            VerifyInteractivePreview(Description, 312, 151, THEME_COLOR_BORDER) &&
+            VerifyInteractivePreview(Search, 500, 330, THEME_COLOR_SELECTION_TEXT);
+    }
+
+    bool VerifyReadOnlyPreviews()
+    {
+        const int original = static_cast<int>(::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0));
+        BOOL handled = FALSE;
+        ::SendMessageW(m_previewMode, CB_SETCURSEL, Body, 0);
+        OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
+        RECT client = {};
+        ::GetClientRect(m_preview, &client);
+        CImage image;
+        bool validBody = false;
+        if(image.Create(client.right, client.bottom, 24)) {
+            HDC dc = image.GetDC();
+            if(dc) {
+                PaintPreview(dc);
+                validBody = PreviewMode() == Body && CurrentPreviewParts().empty() &&
+                    ::GetPixel(dc, 0, 0) == BodySampleColors().background;
+                image.ReleaseDC();
+            }
+        }
+
+        ::SendMessageW(m_previewMode, CB_SETCURSEL, Xml, 0);
+        OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
+        const auto& editor = m_xmlSample.Editor();
+        bool validXml = false;
+        if(editor.IsWindow()) {
+            const auto source = SourceEditorConfig::FromSettings(_Settings);
+            const auto originalLength = editor.Send(SCI_GETLENGTH);
+            const auto anchor = editor.Send(SCI_GETANCHOR);
+            const auto caret = editor.Send(SCI_GETCURRENTPOS);
+            editor.Send(SCI_REPLACESEL, 0, reinterpret_cast<sptr_t>("unexpected edit"));
+            validXml = PreviewMode() == Xml && ::IsWindowVisible(editor.Handle()) && !::IsWindowVisible(m_preview) &&
+                editor.Send(SCI_GETREADONLY) && editor.Send(SCI_GETLENGTH) == originalLength && originalLength > 0 &&
+                editor.Send(SCI_GETMARGINWIDTHN, 0) > 0 &&
+                anchor != caret &&
+                editor.Send(SCI_STYLEGETBACK, STYLE_DEFAULT) == static_cast<sptr_t>(
+                    ThemeManager::IsHighContrast() ? ::GetSysColor(COLOR_WINDOW) : source.colors[SourceEditorColorEditorBackground]);
+            // Scintilla collapses its sample selection even when the document
+            // refuses the edit. Preserve the selection shown by this preview.
+            editor.Send(SCI_SETSEL, static_cast<uptr_t>(anchor), caret);
+        }
+        ::SendMessageW(m_previewMode, CB_SETCURSEL, original, 0);
+        OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
+        return validBody && validXml;
     }
 
     bool VerifyPaneDividers()
@@ -2030,7 +2174,7 @@ public:
             const bool haveThemes = accepted >= 0 && accepted < static_cast<int>(m_themeItems.size()) &&
                 other < static_cast<int>(m_themeItems.size()) && m_themeItems[accepted] && m_themeItems[other];
             valid = haveThemes && ::IsWindowVisible(m_themeTree) && ::IsWindowVisible(m_themePath) &&
-                !::IsWindowVisible(m_themeList) && VerifyDialogPreview();
+                !::IsWindowVisible(m_themeList) && VerifyInteractivePreviews();
             if(haveThemes) {
                 COLORREF originalColors[THEME_COLOR_COUNT] = {}, restoredColors[THEME_COLOR_COUNT] = {};
                 PreviewColors(originalColors);
@@ -2252,21 +2396,27 @@ public:
             ok = ThemeManager::SetCustomPalette(draft) && ok; ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId()); Refresh();
             SetDlgItemText(IDC_PALETTE_CURRENT, candidate.name); selectRole(THEME_COLOR_CONTROL); ok = capture(candidate.file) && ok;
         }
-        const LPCWSTR previewFiles[] = {L"interface.png", L"control-states.png", L"messages.png", L"all-colours.png", L"basic-colours.png", L"dialogs.png"};
+        const LPCWSTR previewFiles[] = {L"interface.png", L"control-states.png", L"messages.png", L"all-colours.png",
+            L"basic-colours.png", L"dialogs.png", L"description.png", L"search.png", L"body.png", L"xml.png"};
+        const LPCWSTR contentFiles[] = {L"dialog-preview-content.png", L"description-preview-content.png", L"search-preview-content.png",
+            L"body-preview-content.png", L"xml-preview-content.png"};
         for(int mode = 0; mode < static_cast<int>(_countof(previewFiles)); ++mode) {
             ::SendMessageW(m_previewMode, CB_SETCURSEL, mode, 0);
             OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
             ok = capture(previewFiles[mode]) && ok;
-            if(mode == Dialogs) {
+            if(mode >= Dialogs) {
                 RECT canvas = {};
-                ::GetClientRect(m_preview, &canvas);
+                HWND content = mode == Xml ? m_xmlSample.Editor().Handle() : m_preview;
+                ::GetClientRect(content, &canvas);
                 CImage image;
                 if(image.Create(canvas.right, canvas.bottom, 24)) {
                     HDC dc = image.GetDC();
                     if(dc) {
-                        PaintPreview(dc);
+                        if(mode == Xml)
+                            ::SendMessageW(content, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
+                        else PaintPreview(dc);
                         image.ReleaseDC();
-                        ok = SUCCEEDED(image.Save(directory + L"\\dialog-preview-content.png")) && ok;
+                        ok = SUCCEEDED(image.Save(directory + L"\\" + contentFiles[mode - Dialogs])) && ok;
                     }
                 }
             }
@@ -2333,7 +2483,7 @@ public:
             bool edited = true;
             if(mode == 5 && created) {
                 RECT bounds = {}; ::GetClientRect(m_preview, &bounds);
-                const POINT window = {MulDiv(bounds.right, 950, 1000), MulDiv(bounds.bottom, 525, 600)};
+                const POINT window = {MulDiv(bounds.right, 987, 1000), MulDiv(bounds.bottom, 525, 600)};
                 const POINT accent = {MulDiv(bounds.right, 400, 1000), MulDiv(bounds.bottom, 420, 600)};
                 ::SendMessageW(m_preview, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(window.x, window.y));
                 edited = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == THEME_COLOR_WINDOW;
@@ -2672,7 +2822,7 @@ public:
             checkpoint(128);
             ::SetWindowPos(m_hWnd, NULL, 0, 0, window.right - window.left, window.bottom - window.top,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-            passed = VerifyDialogPreview() && VerifyPaneDividers() && passed;
+            passed = VerifyInteractivePreviews() && VerifyReadOnlyPreviews() && VerifyPaneDividers() && passed;
             const DWORD gdiBefore = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
             for(int iteration = 0; iteration < 40; ++iteration) {
                 ::SendMessageW(m_hWnd, kPreviewSelect, iteration % THEME_COLOR_COUNT, 0);

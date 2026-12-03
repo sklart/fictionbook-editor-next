@@ -1,0 +1,77 @@
+#pragma once
+
+#include "../EditorBackgrounds.h"
+#include "../../RuntimeLocalization.h"
+#include "ThemeDesignerSampleParts.h"
+
+namespace ThemeDesignerBodySample
+{
+inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const EditorBackgroundColors& colors,
+    const CString& face, int pointSize, UINT dpi)
+{
+    const RECT page = rect(0,0,1000,600);
+    const HBRUSH paper = ::CreateSolidBrush(colors.background);
+    if(paper) {
+        ::FillRect(dc, &page, paper);
+        ::DeleteObject(paper);
+    }
+    ::SetBkMode(dc, TRANSPARENT);
+    ::SetTextColor(dc, colors.foreground);
+    LOGFONTW spec = {};
+    spec.lfCharSet = DEFAULT_CHARSET;
+    wcsncpy_s(spec.lfFaceName, face.GetString(), _TRUNCATE);
+    CString labels = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.sample_body",
+        L"A sample book|Chapter one|The road bent toward the river.|The lights on the shore grew brighter.|"
+        L"A passage quoted from the book.|The reeds stirred in the wind.|A light still shone on the far bank.|"
+        L"See note [1]|[1] Sample footnote|Illustration");
+    int offset = 0;
+    const auto line = [&](RECT area, int points, LONG weight, bool italic = false, bool link = false, UINT alignment = DT_LEFT) {
+        CString caption = labels.Tokenize(L"|", offset);
+        spec.lfHeight = -max(1, min(::MulDiv(points, dpi, 72), static_cast<int>(area.bottom - area.top) - 2));
+        spec.lfWeight = weight;
+        spec.lfItalic = italic;
+        spec.lfUnderline = link;
+        HFONT font = ::CreateFontIndirectW(&spec);
+        HGDIOBJ previousFont = font ? ::SelectObject(dc, font) : nullptr;
+        ::SetTextColor(dc, link ? ::GetSysColor(COLOR_HOTLIGHT) : colors.foreground);
+        ::DrawTextW(dc, caption, -1, &area, alignment | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+        if(previousFont) ::SelectObject(dc, previousFont);
+        if(font) ::DeleteObject(font);
+    };
+
+    line(rect(60,25,940,92), pointSize + 6, FW_BOLD, false, false, DT_CENTER);
+    line(rect(60,94,940,150), pointSize + 2, FW_BOLD, false, false, DT_CENTER);
+    line(rect(80,161,930,206), pointSize, FW_NORMAL);
+    line(rect(80,207,930,252), pointSize, FW_NORMAL);
+    line(rect(105,270,656,319), pointSize, FW_NORMAL, true);
+    line(rect(105,343,656,389), pointSize, FW_NORMAL, true);
+    line(rect(105,388,656,434), pointSize, FW_NORMAL, true);
+    line(rect(80,456,650,505), pointSize, FW_NORMAL, false, true);
+    line(rect(80,513,650,559), max(8, pointSize - 1), FW_NORMAL);
+    line(rect(677,500,929,548), max(8, pointSize - 1), FW_NORMAL, true, false, DT_CENTER);
+
+    const RECT picture = rect(677,269,929,498);
+    const auto point = [&](int x, int y) -> POINT {
+        const RECT scaled = rect(x, y, x, y);
+        return {scaled.left, scaled.top};
+    };
+    const POINT hills[] = {
+        point(677, 448), point(746, 352), point(803, 421), point(857, 305), point(929, 427),
+        {picture.right, picture.bottom}, {picture.left, picture.bottom}
+    };
+    const HBRUSH landscape = ::CreateSolidBrush(colors.foreground);
+    if(landscape) {
+        HGDIOBJ previousBrush = ::SelectObject(dc, landscape);
+        HGDIOBJ previousPen = ::SelectObject(dc, ::GetStockObject(NULL_PEN));
+        ::Polygon(dc, hills, static_cast<int>(_countof(hills)));
+        ::SelectObject(dc, previousPen);
+        ::SelectObject(dc, previousBrush);
+        ::FrameRect(dc, &picture, landscape);
+        ::DeleteObject(landscape);
+    }
+
+    RECT nbsp = rect(80,557,650,596);
+    ::SetTextColor(dc, colors.foreground);
+    ::DrawTextW(dc, L"A\x00A0" L"B  ·  NBSP", -1, &nbsp, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+}
+}

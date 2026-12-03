@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "SourceEditorControl.h"
+#include "../../Settings.h"
 #include "../../RuntimeLocalization.h"
 #include "../../EditorEngine.h"
 #include "../../UiMetrics.h"
@@ -28,7 +29,30 @@ void ApplyCaretPreferences(const SourceEditorControl& editor, const SourceEditor
 }
 }
 
-bool SourceEditorControl::Create(HWND parent) { RECT childBounds = {}; if(!CWindow::Create(L"Scintilla", parent, childBounds, NULL, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0)) return false; Send(SCI_USEPOPUP, SC_POPUP_NEVER); ::SetProp(m_hWnd, L"FBE.Next.SourceEditorControl", this); m_previousWindowProc = reinterpret_cast<WNDPROC>(::SetWindowLongPtr(m_hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&WindowProc))); if(m_previousWindowProc != NULL) return true; ::RemoveProp(m_hWnd, L"FBE.Next.SourceEditorControl"); DestroyWindow(); return false; }
+SourceEditorConfig SourceEditorConfig::FromSettings(const CSettings& settings)
+{
+	SourceEditorConfig config;
+	config.showEol = settings.XmlSrcShowEOL();
+	config.showWhitespace = settings.XmlSrcShowSpace();
+	config.wrap = settings.XmlSrcWrap();
+	config.showLineNumbers = settings.XMLSrcShowLineNumbers();
+	config.syntaxHighlight = settings.XmlSrcSyntaxHL();
+	config.showSpecialCharacters = settings.XmlSrcShowSpecialChars();
+	config.specialCharactersStyle = settings.XmlSrcSpecialCharsStyle();
+	config.tagHighlight = settings.XmlSrcTagHL();
+	config.tagHighlightFullTag = settings.XmlSrcTagHighlightMode() != 0;
+	config.tagHighlightAttributes = settings.XmlSrcTagHighlightAttributes();
+	config.tagHighlightErrors = settings.XmlSrcTagHighlightErrors();
+	config.fontName = settings.GetSrcFont();
+	config.fontSize = static_cast<int>(settings.GetFontSize());
+	config.caret = settings.GetCaretPreferences();
+	static_assert(static_cast<int>(SourceEditorColorCount) == static_cast<int>(XML_SRC_STYLE_TOKEN_COUNT), "Source editor styles must match settings");
+	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
+		config.colors[token] = settings.GetXmlSrcStyleColor(static_cast<XmlSrcStyleToken>(token));
+	return config;
+}
+
+bool SourceEditorControl::Create(HWND parent, bool allowEditMenu) { m_allowEditMenu = allowEditMenu; RECT childBounds = {}; if(!CWindow::Create(L"Scintilla", parent, childBounds, NULL, WS_CHILD | WS_CLIPSIBLINGS | WS_CLIPCHILDREN, 0)) return false; Send(SCI_USEPOPUP, SC_POPUP_NEVER); ::SetProp(m_hWnd, L"FBE.Next.SourceEditorControl", this); m_previousWindowProc = reinterpret_cast<WNDPROC>(::SetWindowLongPtr(m_hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(&WindowProc))); if(m_previousWindowProc != NULL) return true; ::RemoveProp(m_hWnd, L"FBE.Next.SourceEditorControl"); DestroyWindow(); return false; }
 void SourceEditorControl::Destroy() { if(IsWindow()) { if(m_previousWindowProc) ::SetWindowLongPtr(m_hWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(m_previousWindowProc)); ::RemoveProp(m_hWnd, L"FBE.Next.SourceEditorControl"); DestroyWindow(); } m_previousWindowProc = NULL; m_lineNumberDigits = -1; }
 sptr_t SourceEditorControl::Send(UINT message, uptr_t wParam, sptr_t lParam) const { return ::SendMessage(m_hWnd, message, static_cast<WPARAM>(wParam), static_cast<LPARAM>(lParam)); }
 LRESULT CALLBACK SourceEditorControl::WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
@@ -41,7 +65,7 @@ LRESULT CALLBACK SourceEditorControl::WindowProc(HWND window, UINT message, WPAR
 		return 0;
 	}
 #endif
-	if(editor != NULL && message == WM_CONTEXTMENU) { editor->ShowContextMenu(lParam); return 0; }
+	if(editor != NULL && message == WM_CONTEXTMENU) { if(editor->m_allowEditMenu) editor->ShowContextMenu(lParam); return 0; }
 	const LRESULT result = editor != NULL && editor->m_previousWindowProc != NULL ?
 		::CallWindowProc(editor->m_previousWindowProc, window, message, wParam, lParam) :
 		::DefWindowProc(window, message, wParam, lParam);

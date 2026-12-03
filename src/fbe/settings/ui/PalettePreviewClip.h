@@ -4,7 +4,15 @@
 #include <vector>
 
 namespace PalettePreviewClip {
-struct Part { RECT rect; int role; LPCWSTR text; int background; LPCWSTR captionKey = nullptr; };
+enum class Surface { Palette, SearchMatch, SelectedSearchMatch };
+struct Part {
+    RECT rect;
+    int role;
+    LPCWSTR text;
+    int background;
+    LPCWSTR captionKey = nullptr;
+    Surface surface = Surface::Palette;
+};
 
 inline RECT TextBounds(HDC dc, const Part& part)
 {
