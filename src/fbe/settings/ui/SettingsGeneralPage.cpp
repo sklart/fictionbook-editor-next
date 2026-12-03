@@ -332,7 +332,10 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kFirstXmlRole = ThemeDesignerBodySample::RoleEnd;
     static constexpr int kDesignerRoleCount = kFirstXmlRole + XML_SRC_COLOR_GROUP_COUNT;
     HTREEITEM m_roleItems[kDesignerRoleCount] = {};
-    enum RoleGroup { Basics, Interface, Menus, Trees, Controls, Interaction, Messages, BookBody, XmlSource, RoleGroupCount };
+    enum RoleGroup { Basics, Interface, Menus, Trees, Controls, Interaction, Messages, BookBody, XmlSource,
+        BookDescription, FindReplace, RoleGroupCount };
+    HTREEITEM m_contextRoleItems[2][THEME_COLOR_COUNT] = {};
+    RoleGroup m_selectedRoleGroup = RoleGroupCount;
     HTREEITEM m_roleGroups[RoleGroupCount] = {};
     bool m_roleGroupCollapsed[RoleGroupCount] = {};
     COLORREF m_roleColors[kDesignerRoleCount] = {}, m_roleBaseColors[kDesignerRoleCount] = {};
@@ -885,7 +888,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         const UINT choice = ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, m_hWnd);
         ::DestroyMenu(menu);
         for(HBITMAP bitmap : swatches) ::DeleteObject(bitmap);
-        if(choice > 0) ::SendMessageW(m_hWnd, kPreviewSelect, choice - 1, 0);
+        if(choice > 0) ::SendMessageW(m_hWnd, kPreviewSelect, choice - 1, PreviewRoleGroup());
     }
 
     void InvalidatePreviewPart(int index)
@@ -1281,7 +1284,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
             const int part = PreviewHitTest(point, parts);
             if(part >= 0) {
                 if(paintedPreview) self->m_selectedPart = part;
-                ::SendMessageW(self->m_hWnd, kPreviewSelect, parts[part].role, 0);
+                ::SendMessageW(self->m_hWnd, kPreviewSelect, parts[part].role, self->PreviewRoleGroup());
             }
             return 0;
         }
@@ -2069,21 +2072,56 @@ public:
         return IsBodyRole(role) ? BookBody : groups[role];
     }
 
+    RoleGroup PreviewRoleGroup() const
+    {
+        const int view = PreviewMode();
+        if(view == Description) return BookDescription;
+        if(view == Search) return FindReplace;
+        return RoleGroupCount;
+    }
+
+    static bool IsContextGroup(RoleGroup group) { return group == BookDescription || group == FindReplace; }
+
+    static CString ContextGroupName(RoleGroup group)
+    {
+        return group == BookDescription ?
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.description_group", L"Book description") :
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.search_group", L"Find and replace");
+    }
+
+    static bool RoleUsedInContext(int role, RoleGroup group)
+    {
+        static const auto description = ThemeDesignerSampleParts::Description({1000, 600});
+        static const auto search = ThemeDesignerSampleParts::Search({1000, 600});
+        const auto& parts = group == BookDescription ? description : search;
+        return std::any_of(parts.begin(), parts.end(), [role](const PreviewPart& part) {
+            return part.surface == PalettePreviewClip::Surface::Palette && (part.role == role || part.background == role);
+        });
+    }
+
+    HTREEITEM& RoleRow(int role, RoleGroup group)
+    {
+        return IsContextGroup(group) ? m_contextRoleItems[group - BookDescription][role] : m_roleItems[role];
+    }
+
     void SelectRoleRow(int role, bool reveal)
     {
         if(role < 0 || role >= kDesignerRoleCount) return;
-        if(!m_roleItems[role] && reveal) {
+        const RoleGroup group = IsContextGroup(m_selectedRoleGroup) && RoleUsedInContext(role, m_selectedRoleGroup) ?
+            m_selectedRoleGroup : GroupForRole(role);
+        auto& row = RoleRow(role, group);
+        if(!row && reveal) {
             m_rebuildingRoles = true;
             ::SetWindowTextW(m_roleFilter, L"");
             ::SendMessageW(m_changedRoles, BM_SETCHECK, BST_UNCHECKED, 0);
             m_rebuildingRoles = false;
             RefreshRoleTree();
         }
-        if(!m_roleItems[role]) return;
-        const HTREEITEM parent = m_roleGroups[GroupForRole(role)];
-        if(reveal) TreeView_EnsureVisible(m_roleTree, m_roleItems[role]);
+        if(!row) return;
+        const HTREEITEM parent = m_roleGroups[group];
+        if(reveal) TreeView_EnsureVisible(m_roleTree, row);
         if(TreeView_GetItemState(m_roleTree, parent, TVIS_EXPANDED) & TVIS_EXPANDED)
-            TreeView_SelectItem(m_roleTree, m_roleItems[role]);
+            TreeView_SelectItem(m_roleTree, row);
     }
 
     static HTREEITEM InsertTreeItem(HWND tree, HTREEITEM parent, CString& label, LPARAM value, int image)
@@ -2150,6 +2188,7 @@ public:
         TreeView_DeleteAllItems(m_roleTree);
         std::fill(std::begin(m_roleGroups), std::end(m_roleGroups), nullptr);
         std::fill(std::begin(m_roleItems), std::end(m_roleItems), nullptr);
+        for(auto& rows : m_contextRoleItems) std::fill(std::begin(rows), std::end(rows), nullptr);
         TreeView_SetImageList(m_roleTree, nullptr, TVSIL_NORMAL);
         m_roleImages.Destroy();
         const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_roleTree);
@@ -2157,23 +2196,27 @@ public:
         m_roleImages.Create(swatchSize, swatchSize, ILC_COLOR32, kDesignerRoleCount, 0);
         TreeView_SetImageList(m_roleTree, m_roleImages, TVSIL_NORMAL);
         HDC dc = ::GetDC(m_roleTree);
+        int icons[kDesignerRoleCount];
+        std::fill(std::begin(icons), std::end(icons), I_IMAGENONE);
 
         CString description = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.role_groups",
             L"Basic colours|Interface|Menus and toolbars|Trees and lists|Controls|Interaction states|Messages and diagnostics");
         int token = 0;
         for(int group = 0; group < RoleGroupCount; ++group) {
+            const auto context = static_cast<RoleGroup>(group);
             CString heading;
-            if(group == BookBody) heading = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.body_group", L"Book body");
+            if(IsContextGroup(context)) heading = ContextGroupName(context);
+            else if(group == BookBody) heading = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.body_group", L"Book body");
             else if(group == XmlSource) heading = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.xml_group", L"XML source");
             else heading = description.Tokenize(L"|", token);
             for(int role = 0; role < kDesignerRoleCount; ++role) {
-                if(GroupForRole(role) != group) continue;
+                if(IsContextGroup(context) ? !RoleUsedInContext(role, context) : GroupForRole(role) != group) continue;
                 const bool changed = RoleDiffersFromBase(role);
                 if(changedOnly && !changed) continue;
                 CString label = RoleLabel(role);
                 if(!filter.IsEmpty()) {
                     CString matches = label + L" " + RoleId(role) +
-                        L" " + RoleDescription(role);
+                        L" " + RoleDescription(role) + L" " + heading;
                     if(matches.MakeLower().Find(filter) < 0) continue;
                 }
                 if(!m_roleGroups[group])
@@ -2188,8 +2231,8 @@ public:
                     label += L" ";
                     label += FbeLoadRuntimeStringByKey(L"fbe.settings.palette.differs_from_base", L"• Changed");
                 }
-                int icon = I_IMAGENONE;
-                if(dc && m_roleImages.m_hImageList) {
+                int& icon = icons[role];
+                if(icon == I_IMAGENONE && dc && m_roleImages.m_hImageList) {
                     const HBITMAP bitmap = CreatePreviewSwatch(dc, color, swatchSize);
                     if(bitmap) {
                         const int position = m_roleImages.Add(bitmap, static_cast<HBITMAP>(NULL));
@@ -2197,7 +2240,7 @@ public:
                         ::DeleteObject(bitmap);
                     }
                 }
-                m_roleItems[role] = InsertTreeItem(m_roleTree, m_roleGroups[group], label, role, icon);
+                RoleRow(role, context) = InsertTreeItem(m_roleTree, m_roleGroups[group], label, role, icon);
             }
             if(m_roleGroups[group] && (m_roleTreeFiltered || !m_roleGroupCollapsed[group]))
                 TreeView_Expand(m_roleTree, m_roleGroups[group], TVE_EXPAND);
@@ -2221,7 +2264,10 @@ public:
         const LPARAM role = change->itemNew.lParam;
         if(!m_rebuildingRoles && change->itemNew.hItem && role >= 0 && role < kDesignerRoleCount) {
             BOOL handled = FALSE;
-            OnPreviewSelect(kPreviewSelect, static_cast<WPARAM>(role), 0, handled);
+            const auto parent = TreeView_GetParent(m_roleTree, change->itemNew.hItem);
+            const auto group = parent == m_roleGroups[BookDescription] ? BookDescription :
+                parent == m_roleGroups[FindReplace] ? FindReplace : RoleGroupCount;
+            OnPreviewSelect(kPreviewSelect, static_cast<WPARAM>(role), group, handled);
         }
         return 0;
     }
@@ -2392,7 +2438,13 @@ public:
             FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_setting_next.color_automatic", L"Automatic") :
             FbeLoadRuntimeStringByKey(L"fbe.settings.palette.reset_color", L"Use base colour"));
         const CString description = RoleDescription(role);
-        if(m_roleDescription) { ::SetWindowTextW(m_roleDescription, description); m_tooltips.UpdateText(m_roleDescription, description); }
+        if(m_roleDescription) {
+            CString usage = description;
+            for(RoleGroup group : {BookDescription, FindReplace})
+                if(RoleUsedInContext(role, group)) usage += L"\n" + ContextGroupName(group);
+            ::SetWindowTextW(m_roleDescription, description);
+            m_tooltips.UpdateText(m_roleDescription, usage);
+        }
         COLORREF colors[THEME_COLOR_COUNT] = {}; PreviewColors(colors);
         const auto body = BodySampleColors();
         const COLORREF current = PreviewRoleColor(role, colors);
@@ -2529,11 +2581,12 @@ public:
     LRESULT OnRoleChanged(WORD, WORD, HWND, BOOL& handled)
     {
         const int role = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel();
-        return OnPreviewSelect(kPreviewSelect, static_cast<WPARAM>(role), 0, handled);
+        return OnPreviewSelect(kPreviewSelect, static_cast<WPARAM>(role), PreviewRoleGroup(), handled);
     }
-    LRESULT OnPreviewSelect(UINT, WPARAM role, LPARAM, BOOL&)
+    LRESULT OnPreviewSelect(UINT, WPARAM role, LPARAM group, BOOL&)
     {
         if(role < kDesignerRoleCount) {
+            m_selectedRoleGroup = group == BookDescription || group == FindReplace ? static_cast<RoleGroup>(group) : RoleGroupCount;
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).SetCurSel(static_cast<int>(role));
             if(role < THEME_COLOR_COUNT) m_page.m_paletteRole.SetCurSel(static_cast<int>(role));
             SelectRoleRow(static_cast<int>(role), true);
@@ -2609,12 +2662,17 @@ public:
         const int hit = PreviewHitTest(sample, parts);
         COLORREF before[THEME_COLOR_COUNT] = {}, after[THEME_COLOR_COUNT] = {};
         PreviewColors(before);
+        const auto group = PreviewRoleGroup();
+        if(IsContextGroup(group)) ::SetWindowTextW(m_roleFilter, L"no-matching-role");
         ::SendMessageW(m_preview, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(sample.x, sample.y));
         PreviewColors(after);
         const POINT fixedMatch = {MulDiv(canvas.right, 170, 1000), MulDiv(canvas.bottom, 328, 600)};
         const bool valid = PreviewMode() == view && TabCtrl_GetCurSel(m_previewTabs) == view &&
             hit >= 0 && parts[hit].role == expected &&
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == expected &&
+            (!IsContextGroup(group) || (TreeView_GetSelection(m_roleTree) == RoleRow(expected, group) &&
+                RoleRow(expected, group) != nullptr && ::GetWindowTextLengthW(m_roleFilter) == 0 &&
+                m_tooltips.RegisteredText(m_roleDescription).Find(ContextGroupName(group)) >= 0)) &&
             (view != Search || PreviewHitTest(fixedMatch, parts) == -1) &&
             std::equal(std::begin(before), std::end(before), std::begin(after));
         ::SendMessageW(m_previewMode, CB_SETCURSEL, original, 0);

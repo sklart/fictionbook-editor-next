@@ -26,7 +26,7 @@ inline std::vector<PalettePreviewClip::Part> Description(const Canvas& rect)
         {rect(35,25,965,575), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
         {rect(39,29,961,571), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
         {rect(56,44,948,96), THEME_COLOR_TEXT, L"Book information", THEME_COLOR_WINDOW, L"fbe.dms.title_info"},
-        {rect(58,103,943,107), THEME_COLOR_SEPARATOR, L"", THEME_COLOR_SEPARATOR},
+        {rect(58,103,943,107), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
         {rect(58,123,296,178), THEME_COLOR_TEXT, L"Title", THEME_COLOR_WINDOW, L"fbe.settings.palette.sample_title"},
         {rect(312,123,942,178), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
         {rect(316,127,938,174), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
@@ -36,17 +36,20 @@ inline std::vector<PalettePreviewClip::Part> Description(const Canvas& rect)
         {rect(316,208,938,255), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
         {rect(323,214,928,250), THEME_COLOR_TEXT, L"A. Example", THEME_COLOR_WINDOW},
         {rect(58,285,296,340), THEME_COLOR_TEXT, L"Genre", THEME_COLOR_WINDOW, L"fbe.settings.palette.sample_genre"},
-        {rect(312,285,942,340), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
+        {rect(312,285,942,340), THEME_COLOR_FOCUS, L"", THEME_COLOR_FOCUS},
         {rect(316,289,938,336), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
         {rect(323,295,861,330), THEME_COLOR_TEXT, L"prose", THEME_COLOR_WINDOW},
         {rect(876,295,938,330), THEME_COLOR_TEXT, L"\x25BE", THEME_COLOR_WINDOW},
         {rect(58,365,296,422), THEME_COLOR_TEXT, L"Keywords", THEME_COLOR_WINDOW, L"fbe.dms.keywords"},
-        {rect(312,365,942,422), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
+        {rect(312,365,942,422), THEME_COLOR_WARNING, L"", THEME_COLOR_WARNING},
         {rect(316,369,938,418), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
         {rect(323,374,928,413), THEME_COLOR_TEXT, L"FB2, XML", THEME_COLOR_WINDOW},
         {rect(58,470,455,545), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
-        {rect(62,474,451,541), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
-        {rect(74,484,441,530), THEME_COLOR_TEXT, L"Add author", THEME_COLOR_CONTROL, L"fbe.description.add_author"}
+        {rect(62,474,451,541), THEME_COLOR_HOVER, L"", THEME_COLOR_HOVER},
+        {rect(74,484,441,530), THEME_COLOR_TEXT, L"Add author", THEME_COLOR_HOVER, L"fbe.description.add_author"},
+        {rect(477,470,942,545), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
+        {rect(481,474,938,541), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
+        {rect(491,484,926,530), THEME_COLOR_DISABLED_TEXT, L"Add author", THEME_COLOR_CONTROL, L"fbe.description.add_author"}
     };
 }
 
