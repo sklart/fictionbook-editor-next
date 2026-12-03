@@ -1652,11 +1652,6 @@ void CMainFrame::AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented)
 	InvalidateSelectionContext();
 	m_need_title_update=m_sel_changed=true;
 	InvalidateUi(UiDirtyAll);
-	if(_Settings.ViewDocumentTree())
-	{
-		m_document_tree.GetDocumentStructure(doc->m_body.Document());
-		m_document_tree.HighlightItemAtPos(doc->m_body.SelectionContainer());
-	}
 	// added by SeNS
 	if (_Settings.GetUseSpellChecker())
 	{
@@ -1682,6 +1677,13 @@ void CMainFrame::AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented)
 		ShowView(BODY);
 	}
 	m_view.ActivateWnd(doc->m_body);
+	// Do not consume the opening policy while replacing the previous
+	// presentation or initializing the visual modes of the new book.
+	m_document_tree_presented_generation = m_document_session.OpenGeneration();
+	if (_Settings.ViewDocumentTree()) {
+		RebuildDocumentTree();
+		m_document_tree.HighlightItemAtPos(doc->m_body.SelectionContainer());
+	}
 }
 
 CString CMainFrame::GetOpenFileName() { const DocumentFileDialogs::OpenResult result = DocumentFileDialogs::ShowOpen(m_hWnd); return result.accepted ? result.path : CString(); }
@@ -1939,7 +1941,35 @@ CMainFrame::FILE_OP_STATUS  CMainFrame::LoadFile(const wchar_t *initfilename, co
 void  CMainFrame::GetDocumentStructure() {
   if (!m_document_session.HasDocument()) return;
   m_doc_changed=false;
-  m_document_tree.GetDocumentStructure(m_doc->m_body.Document());
+  RebuildDocumentTree();
+}
+
+void CMainFrame::RebuildDocumentTree()
+{
+	auto& tree = m_document_tree.m_tree.m_tree;
+	if (!tree.IsWindow() || tree.IsScriptMode() || !m_document_session.HasDocument() || !m_doc->m_body.HasDoc())
+		return;
+	const auto generation = m_document_session.OpenGeneration();
+	const auto view = m_editor_view_state.Current();
+	const bool visible = _Settings.ViewDocumentTree() &&
+		(view == BODY || (view == DESC && _Settings.ShowTreeInDescription()));
+	const bool initial = visible && generation == m_document_tree_presented_generation &&
+		generation != m_document_tree_open_generation;
+	const auto expansion = _Settings.GetDocumentTreeExpansion();
+	const bool trace = initial && StartupTrace::Enabled();
+	const auto started = trace ? ::GetTickCount64() : 0;
+	tree.GetDocumentStructure(m_doc->m_body.Document(), initial && expansion == DocumentTreeExpansion::Full);
+	if (!initial || generation != m_document_session.OpenGeneration()) return;
+	m_document_tree_open_generation = generation;
+	const auto expandedStarted = trace ? ::GetTickCount64() : 0;
+	if (expansion != DocumentTreeExpansion::Collapsed)
+		tree.ExpandBranches(expansion == DocumentTreeExpansion::Full, true);
+	if (trace) {
+		CString details;
+		details.Format(L"number=%d; count=%u; duration-ms=%llu; elapsed-ms=%llu",
+			static_cast<int>(expansion), tree.GetCount(), expandedStarted - started, ::GetTickCount64() - expandedStarted);
+		StartupTrace::Event(L"tree-profile", L"TR100", details);
+	}
 }
 
 bool CMainFrame::GetInternalXmlScriptSourceText(CString& text) const
@@ -4636,6 +4666,9 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
   if (_Settings.ViewDocumentTree())
   {
 	  UISetCheck(ID_VIEW_TREE, 1);
+	  const auto view = m_editor_view_state.Current();
+	  if (view == BODY || (view == DESC && _Settings.ShowTreeInDescription()))
+		  RebuildDocumentTree();
   }
   else
   {
@@ -6652,11 +6685,10 @@ LRESULT CMainFrame::OnViewTree(WORD, WORD, HWND, BOOL&)
 
 	BOOL bVisible = !_Settings.ViewDocumentTree();
 	m_document_tree.ShowWindow(bVisible ? SW_SHOWNOACTIVATE : SW_HIDE);
-	if(bVisible && m_document_session.HasDocument())
-		m_document_tree.GetDocumentStructure(m_doc->m_body.Document());
 	UISetCheck(ID_VIEW_TREE, bVisible);
 	m_splitter.SetSinglePaneMode(bVisible ? SPLIT_PANE_NONE : SPLIT_PANE_RIGHT);
 	_Settings.SetViewDocumentTree(bVisible != 0 , TRUE);
+	if (bVisible) RebuildDocumentTree();
 
 	return 0;
 }
@@ -7859,7 +7891,6 @@ EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 			SourceGoTo(line, col);
 			return EditorSourceOperationResult::InvalidSource;
 		}
-		AttachDocument(m_doc);
 		m_doc->m_filename = m_bad_filename;
 		if (m_bad_filename.CompareNoCase(L"Untitled.fb2") == 0)
 		{
@@ -7872,6 +7903,7 @@ EditorSourceOperationResult CMainFrame::CommitSourceDocument()
 			m_doc->m_namevalid = true;
 		}
 		m_bad_xml = false;
+		AttachDocument(m_doc);
 	}
 	CString sourceEncoding = m_doc->EffectiveSaveEncoding();
 	if (sourceEncoding.IsEmpty()) sourceEncoding = L"utf-8";
@@ -7994,6 +8026,10 @@ void CMainFrame::ApplyEditorViewCommandUi(EditorView prev, EditorView vt)
 	const bool treeAvailable = vt == BODY || (vt == DESC && _Settings.ShowTreeInDescription());
 	UIEnable(ID_VIEW_TREE, treeAvailable);
 	UISetCheck(ID_VIEW_TREE, treeAvailable && _Settings.ViewDocumentTree());
+	if (treeAvailable && _Settings.ViewDocumentTree() &&
+		m_document_tree_presented_generation == m_document_session.OpenGeneration() &&
+		m_document_tree_open_generation != m_document_tree_presented_generation)
+		RebuildDocumentTree();
 	UISetCheck(ID_VIEW_BODY, vt == BODY); UISetCheck(ID_VIEW_DESC, vt == DESC); UISetCheck(ID_VIEW_SOURCE, vt == SOURCE);
 	UIEnable(ID_VIEW_SHOW_TEXT_CARET, vt != SOURCE);
 	if (vt == BODY && prev == SOURCE && m_editor_selection_state.BodySource().sourceToBodyTransferred && _Settings.ViewDocumentTree())
@@ -8771,6 +8807,8 @@ void CMainFrame::ApplyConfChanges(bool applyDocumentStyles, bool saveSettings)
 		m_splitter.SetSinglePaneMode(showTree ? SPLIT_PANE_NONE : SPLIT_PANE_RIGHT);
 		UIEnable(ID_VIEW_TREE, _Settings.ShowTreeInDescription());
 		UISetCheck(ID_VIEW_TREE, showTree);
+		if (showTree && m_document_tree_open_generation != m_document_session.OpenGeneration())
+			RebuildDocumentTree();
 	}
 	CWaitCursor hourglass;
 

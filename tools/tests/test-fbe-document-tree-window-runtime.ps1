@@ -21,6 +21,12 @@ $names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_SETTINGS
 $saved = @{}; foreach($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name,'Process') }
 try {
     $settingsSeed = New-IsolatedFbeSettingsSeed $iso
+    if (!$TitlesOnly) {
+        # This scenario drives the window's expand buttons from a collapsed tree.
+        $profile = [IO.File]::ReadAllText($settingsSeed)
+        $profile = $profile.Replace('</Settings>', '<DocumentTreeExpansion>collapsed</DocumentTreeExpansion></Settings>')
+        [IO.File]::WriteAllText($settingsSeed, $profile)
+    }
     $book = [Text.StringBuilder]::new()
     [void]$book.Append('<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose_contemporary</genre><author><first-name>Tree</first-name><last-name>Test</last-name></author><book-title>Nested structure</book-title><lang>en</lang></title-info><document-info><author><nickname>Tree runtime</nickname></author><id>tree-window-test</id><version>1.0</version></document-info></description><body>')
     $heads=if($TitlesOnly){1}else{12};$children=if($TitlesOnly){1}else{4};$leaves=if($TitlesOnly){1}else{2}

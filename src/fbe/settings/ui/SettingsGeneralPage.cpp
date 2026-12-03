@@ -1928,6 +1928,12 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetText(m_hWnd, IDC_DESCRIPTION_LAYOUT_LABEL, L"fbe.description.layout", L"Description layout:");
 	SetText(m_hWnd, IDC_SHOW_TREE_IN_DESCRIPTION, L"fbe.settings.tree_in_description", L"Show document tree in Description");
 	CheckDlgButton(IDC_SHOW_TREE_IN_DESCRIPTION, _Settings.ShowTreeInDescription() ? BST_CHECKED : BST_UNCHECKED);
+	SetText(m_hWnd, IDC_DOCUMENT_TREE_EXPANSION_LABEL, L"fbe.settings.document_tree.expansion", L"Expand tree when opening a book:");
+	CComboBox treeExpansion(GetDlgItem(IDC_DOCUMENT_TREE_EXPANSION));
+	treeExpansion.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.document_tree.full", L"Expand all branches"));
+	treeExpansion.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.document_tree.first_level", L"Expand only the first level"));
+	treeExpansion.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.document_tree.collapsed", L"Keep collapsed"));
+	treeExpansion.SetCurSel(static_cast<int>(_Settings.GetDocumentTreeExpansion()));
 	m_descriptionLayout.AddString(FbeLoadRuntimeStringByKey(L"fbe.description.modern", L"Modern"));
 	m_descriptionLayout.AddString(FbeLoadRuntimeStringByKey(L"fbe.description.classic", L"Classic"));
 	m_descriptionLayout.SetCurSel(_Settings.GetDescriptionLayout() == L"classic" ? 1 : 0);
@@ -2273,7 +2279,7 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
         ::ShowWindow(GetDlgItem(id), SW_HIDE);
     SetText(m_hWnd, IDC_OPTIONS_INTERFACE_GROUP, L"fbe.settings.appearance.colour_group", L"Colour scheme");
     SetText(m_hWnd, IDC_APPEARANCE_TOOLBARS_GROUP, L"fbe.settings.appearance.toolbars_group", L"Toolbars");
-    SetText(m_hWnd, IDC_APPEARANCE_DESCRIPTION_GROUP, L"fbe.settings.description_group", L"Description");
+    SetText(m_hWnd, IDC_APPEARANCE_DESCRIPTION_GROUP, L"fbe.settings.document_tree.group", L"Document tree");
     const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
     const int margin = UiMetrics::ScaleForDpi(8, dpi), gap = UiMetrics::ScaleForDpi(6, dpi);
     const int titleHeight = UiMetrics::ScaleForDpi(22, dpi);
@@ -2282,8 +2288,9 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
     ::MapWindowPoints(NULL, m_hWnd, reinterpret_cast<POINT*>(&group), 2);
     const int left = group.left + margin;
     const int labelIds[] = {IDC_INTERFACE_THEME_LABEL, IDC_INTERFACE_PALETTE_LABEL, IDC_MAIN_TOOLBAR_ICON_SIZE_LABEL,
-        IDC_SCRIPT_ICON_SIZE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL};
-    int labelWidth = 0, buttonWidth = 0; HDC dc = ::GetDC(m_hWnd);
+        IDC_SCRIPT_ICON_SIZE_LABEL, IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DOCUMENT_TREE_EXPANSION_LABEL};
+    int labelWidth = 0, buttonWidth = 0, comboWidth = UiMetrics::ScaleForDpi(130, dpi);
+    HDC dc = ::GetDC(m_hWnd);
     HFONT font = reinterpret_cast<HFONT>(::SendMessage(m_hWnd, WM_GETFONT, 0, 0));
     HGDIOBJ oldFont = dc && font ? ::SelectObject(dc, font) : NULL;
     if(dc) {
@@ -2297,9 +2304,15 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
             CString text; GetDlgItemText(id, text); SIZE extent = {};
             if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) buttonWidth = max(buttonWidth, static_cast<int>(extent.cx) + 2 * margin);
         }
+        CComboBox treeExpansion(GetDlgItem(IDC_DOCUMENT_TREE_EXPANSION));
+        for (int item = 0; item < treeExpansion.GetCount(); ++item) {
+            CString text; treeExpansion.GetLBText(item, text); SIZE extent = {};
+            if (::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent))
+                comboWidth = max(comboWidth, static_cast<int>(extent.cx) + UiMetrics::ScaleForDpi(30, dpi));
+        }
     }
     if(oldFont) ::SelectObject(dc, oldFont); if(dc) ::ReleaseDC(m_hWnd, dc);
-    const int neededWidth = max(labelWidth + gap + UiMetrics::ScaleForDpi(130, dpi), buttonWidth) + 2 * margin;
+    const int neededWidth = max(labelWidth + gap + comboWidth, buttonWidth) + 2 * margin;
     group.right = max(group.right, group.left + neededWidth);
     const int right = group.right - margin, comboLeft = left + labelWidth + gap;
     int y = group.top + titleHeight;
@@ -2347,7 +2360,10 @@ void CSettingsGeneralPage::MakeAppearanceOnly()
     const int descriptionTop = y + gap;
     y = descriptionTop + titleHeight;
     place(IDC_SHOW_TREE_IN_DESCRIPTION, left, y, right - left, line * 2);
-    y += line * 2 + margin;
+    y += line * 2;
+    place(IDC_DOCUMENT_TREE_EXPANSION_LABEL, left, y, comboLeft - left - gap, line);
+    place(IDC_DOCUMENT_TREE_EXPANSION, comboLeft, y, right - comboLeft, line * 5);
+    y += line + margin;
     place(IDC_APPEARANCE_DESCRIPTION_GROUP, group.left, descriptionTop, group.right - group.left, y - descriptionTop);
     // The experimental Description layouts are not exposed in 3.0.11.
     for(int id : {IDC_DESCRIPTION_LAYOUT_LABEL, IDC_DESCRIPTION_LAYOUT})
@@ -3171,6 +3187,9 @@ bool CSettingsGeneralPage::Validate() { return true; }
 void CSettingsGeneralPage::Commit()
 {
 	_Settings.SetShowTreeInDescription(IsDlgButtonChecked(IDC_SHOW_TREE_IN_DESCRIPTION) == BST_CHECKED);
+	const int treeExpansion = CComboBox(GetDlgItem(IDC_DOCUMENT_TREE_EXPANSION)).GetCurSel();
+	if (treeExpansion >= 0 && treeExpansion <= static_cast<int>(DocumentTreeExpansion::Collapsed))
+		_Settings.SetDocumentTreeExpansion(static_cast<DocumentTreeExpansion>(treeExpansion));
 	if(m_paletteChanged) {
 		if(m_acceptedPaletteIndex < INTERFACE_PALETTE_COUNT) _Settings.SetInterfacePalette(PaletteId(PaletteForRow(m_acceptedPaletteIndex)));
 		else {

@@ -165,6 +165,8 @@ public:
 	//CSplitterWindow		m_dummy_pane; // frame around the tree
 	//CTreeView			m_tree; // treeview itself
 	CDocumentTree		m_document_tree;
+	unsigned long long m_document_tree_open_generation = 0;
+	unsigned long long m_document_tree_presented_generation = 0;
 	CScriptCardDlg		m_script_card_window;
 
   CMultiPaneStatusBarCtrl m_status; // status bar
@@ -351,6 +353,7 @@ public:
 
   // document structure
   void	  GetDocumentStructure();
+  void    RebuildDocumentTree();
   void	  GoTo(MSHTML::IHTMLElement *elem);
   void	  GoTo(int selected_pos);
 

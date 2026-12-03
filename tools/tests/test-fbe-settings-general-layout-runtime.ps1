@@ -5,6 +5,7 @@ param(
     [string]$ArtifactDirectory,
     [switch]$ChangedPagesOnly,
     [switch]$AppearanceOnly,
+    [switch]$DocumentTreeOnly,
     [switch]$CustomPalette,
     [switch]$HotkeyTab,
     [switch]$WordsTab,
@@ -12,6 +13,7 @@ param(
     [string[]]$Locales = @('ru-RU', 'en-US', 'de-DE', 'uk-UA', 'es-ES', 'bg-BG')
 )
 $ErrorActionPreference = 'Stop'
+if ($DocumentTreeOnly) { $AppearanceOnly = $true }
 if (-not $FbeExe) { $FbeExe = Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe' }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 if (-not $ArtifactDirectory) {
@@ -409,13 +411,14 @@ try {
                         if($manageRow.Count -ne 1) { throw "$locale palette management button is missing." }
                         $manageHandle = [IntPtr]::new([Convert]::ToInt64($manageRow[0].Hwnd.Substring(2), 16))
                         $appearancePage = [SettingsGeneralLayoutWindow]::Parent($manageHandle)
-                        $appearanceTargets = [int[]]@(1161, 1828, 1839, 1826, 1821, 1824)
+                        $appearanceTargets = [int[]]@(1161, 1828, 1839, 1826, 1821, 1900, 1902)
                         if(-not [SettingsGeneralLayoutWindow]::HasTabTargets($appearancePage, $appearanceTargets)) {
                             throw "$locale appearance controls are missing from keyboard tab order."
                         }
                         if(-not [SettingsGeneralLayoutWindow]::TraverseWithTabIncludingOuter($appearancePage, $settings, [int[]]($appearanceTargets + @(1625, 1, 2)))) {
                             throw "$locale appearance focus did not reach all controls with Tab messages: $([SettingsGeneralLayoutWindow]::TabTrace)"
                         }
+                        if ($DocumentTreeOnly) { continue }
                         [SettingsGeneralLayoutWindow]::OpenPaletteManager($appearancePage)
                         $manager = [IntPtr]::Zero
                         for($attempt = 0; $attempt -lt 50 -and $manager -eq [IntPtr]::Zero; ++$attempt) {

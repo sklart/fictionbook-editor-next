@@ -194,6 +194,7 @@ class CSettings : public ISerializable, public IObjectFactory
 	DWORD		m_status_bar_panes;
 	bool		m_view_doc_tree;
 	bool		m_tree_in_description;
+	DocumentTreeExpansion m_document_tree_expansion;
 	bool		m_document_tree_scripts;
 
 	// added by SeNS
@@ -331,6 +332,8 @@ public:
 	bool ViewDocumentTree()const;
 	bool ShowTreeInDescription() const { return m_tree_in_description; }
 	void SetShowTreeInDescription(bool value) { m_tree_in_description = value; }
+	DocumentTreeExpansion GetDocumentTreeExpansion() const { return m_document_tree_expansion; }
+	void SetDocumentTreeExpansion(DocumentTreeExpansion value) { m_document_tree_expansion = value; }
 	bool DocumentTreeScripts()const;
 	bool RestoreFilePosition()const;
 

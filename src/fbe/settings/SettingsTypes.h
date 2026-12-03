@@ -19,3 +19,10 @@ enum class GenreCatalog
 	Standard,
 	Librusec,
 };
+
+enum class DocumentTreeExpansion
+{
+	Full,
+	FirstLevel,
+	Collapsed,
+};

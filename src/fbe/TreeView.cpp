@@ -593,12 +593,11 @@ LRESULT CTreeView::OnScriptPreviewScroll(UINT message, WPARAM, LPARAM, BOOL& bHa
 }
 
 
-static void MakeNode(TreeNode* parent, MSHTML::IHTMLDOMNodePtr elem)
-{
-	if (elem->nodeType != 1)
-		return;
+static void MakeNode(TreeNode* parent, MSHTML::IHTMLDOMNodePtr elem, bool useElementTraversal = true);
 
-	MSHTML::IHTMLElementPtr he(elem);
+static void MakeElementNode(TreeNode* parent, const MSHTML::IHTMLElementPtr& he,
+			   const MSHTML::IElementTraversalPtr& traversal)
+{
   /*_bstr_t		    nn(he->tagName);
   _bstr_t		    cn(he->className);
   if (U::scmp(nn,L"DIV")==0) {
@@ -666,14 +665,40 @@ static void MakeNode(TreeNode* parent, MSHTML::IHTMLDOMNodePtr elem)
 		parent = parent->Append(txt, ED->GetDTImageID(), he);
 	}
 
-	elem = elem->firstChild;
-	while((bool)elem)
+	// The tree only uses elements. On MSHTML modes with element traversal,
+	// avoid crossing COM for the text and comment nodes between them.
+	MSHTML::IHTMLElementPtr child;
+	if (traversal && SUCCEEDED(traversal->get_firstElementChild(&child)))
 	{
-		MakeNode(parent, elem);
-		elem = elem->nextSibling;
+		while (child)
+		{
+			MSHTML::IElementTraversalPtr siblingTraversal(child);
+			MakeElementNode(parent, child, siblingTraversal);
+			MSHTML::IHTMLElementPtr next;
+			if (!siblingTraversal || FAILED(siblingTraversal->get_nextElementSibling(&next)))
+			{
+				MSHTML::IHTMLDOMNodePtr node(child);
+				for (node = node->nextSibling; node; node = node->nextSibling)
+					MakeNode(parent, node, false);
+				return;
+			}
+			child = next;
+		}
+		return;
 	}
 
-	return;
+	MSHTML::IHTMLDOMNodePtr node(he);
+	for (node = node->firstChild; node; node = node->nextSibling)
+		MakeNode(parent, node, false);
+}
+
+static void MakeNode(TreeNode* parent, MSHTML::IHTMLDOMNodePtr elem, bool useElementTraversal)
+{
+	if (elem->nodeType != 1) return;
+	MSHTML::IHTMLElementPtr he(elem);
+	MSHTML::IElementTraversalPtr traversal;
+	if (useElementTraversal) traversal = he;
+	MakeElementNode(parent, he, traversal);
 }
 
 static TreeNode  *GetDocTree(const MSHTML::IHTMLDocument2Ptr& view)
@@ -691,7 +716,8 @@ static TreeNode  *GetDocTree(const MSHTML::IHTMLDocument2Ptr& view)
   return root;
 }
 
-static void  CompareTreesAndSet(TreeNode *n,CTreeItem ii,bool& fDisableRedraw) {
+static void  CompareTreesAndSet(TreeNode *n, CTreeItem ii, bool& fDisableRedraw,
+                                bool presetExpandedDescendants = false) {
   bool	fH1=ii==TVI_ROOT ? ii.m_pTreeView->GetCount()>0 : ii.HasChildren()!=0;
   // walk them one by one and check
   CTreeItem   nc=fH1 ? ii.GetChild() : CTreeItem(NULL,ii.m_pTreeView);
@@ -724,7 +750,7 @@ static void  CompareTreesAndSet(TreeNode *n,CTreeItem ii,bool& fDisableRedraw) {
     if (ic->pos)
       ic->pos->AddRef();
     nc.SetData((LPARAM)ic->pos);
-    CompareTreesAndSet(ic,nc,fDisableRedraw);
+    CompareTreesAndSet(ic, nc, fDisableRedraw, presetExpandedDescendants);
     ic=ic->next;
     nc=nc.GetNextSibling();
   }
@@ -739,17 +765,28 @@ static void  CompareTreesAndSet(TreeNode *n,CTreeItem ii,bool& fDisableRedraw) {
     nc=next;
   }
   while (ic) { // append children to ii
-    nc=ii.AddTail(ic->text,ic->img);
+    if (presetExpandedDescendants && ii != TVI_ROOT && ic->child) {
+      TVINSERTSTRUCT item = {};
+      item.hParent = ii;
+      item.hInsertAfter = TVI_LAST;
+      item.item.mask = TVIF_TEXT | TVIF_IMAGE | TVIF_SELECTEDIMAGE | TVIF_STATE;
+      item.item.pszText = const_cast<LPWSTR>(ic->text.GetString());
+      item.item.iImage = item.item.iSelectedImage = ic->img;
+      item.item.state = item.item.stateMask = TVIS_EXPANDED | TVIS_EXPANDEDONCE;
+      nc = ii.m_pTreeView->InsertItem(&item);
+    } else {
+      nc=ii.AddTail(ic->text,ic->img);
+    }
     if (ic->pos)
       ic->pos->AddRef();
     nc.SetData((LPARAM)ic->pos);
     if (ic->child)
-      CompareTreesAndSet(ic,nc,fDisableRedraw);
+      CompareTreesAndSet(ic, nc, fDisableRedraw, presetExpandedDescendants);
     ic=ic->next;
   }
 }
 
-void  CTreeView::GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& view) {
+void CTreeView::GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& view, bool presetExpandedDescendants) {
   InvalidateStructurePath();
   m_current_path.clear();
   m_current_item = NULL;
@@ -765,7 +802,7 @@ void  CTreeView::GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& view) {
     return;
   }
   bool	fDisableRedraw=false;
-  CompareTreesAndSet(root,CTreeItem(TVI_ROOT,this),fDisableRedraw);
+  CompareTreesAndSet(root, CTreeItem(TVI_ROOT, this), fDisableRedraw, presetExpandedDescendants && GetCount() == 0);
   if (fDisableRedraw)
     SetRedraw(TRUE);
   delete root;
@@ -972,19 +1009,56 @@ LRESULT CTreeView::OnDblClick(UINT /* unused: uMsg */, WPARAM wParam, LPARAM lPa
   return 0;
 }
 
-static void RecursiveExpand(CTreeItem n,bool *fEnable) {
-  for (CTreeItem   ch(n.GetChild());!ch.IsNull();ch=ch.GetNextSibling()) {
+namespace {
+class TreeExpansionRedraw {
+  CTreeView& m_tree;
+  bool m_disabled = false;
+  bool m_restoreScroll = false;
+public:
+  explicit TreeExpansionRedraw(CTreeView& tree) : m_tree(tree) {}
+  void Suspend() {
+    if (m_disabled) return;
+    m_disabled = true;
+    m_tree.SetRedraw(FALSE);
+    // Let the control size its scrollbars once, after all branch states
+    // have changed. The previous scroll policy is restored before painting.
+    m_restoreScroll = !(m_tree.GetStyle() & TVS_NOSCROLL);
+    if (m_restoreScroll) m_tree.ModifyStyle(0, TVS_NOSCROLL);
+  }
+  ~TreeExpansionRedraw() {
+    if (!m_disabled) return;
+    if (m_restoreScroll) m_tree.ModifyStyle(TVS_NOSCROLL, 0);
+    m_tree.SetRedraw(TRUE);
+    m_tree.RedrawWindow(nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME);
+  }
+};
+}
+
+static void RecursiveExpand(CTreeItem parent, bool recursive, TreeExpansionRedraw& redraw, bool initial) {
+  for (CTreeItem ch = parent.GetChild(); !ch.IsNull(); ch = ch.GetNextSibling()) {
     if (!ch.HasChildren())
       continue;
+    // On a fresh tree, set the state of hidden descendants before expanding
+    // the root with a command. The command exposes the whole visible branch.
+    if (initial && recursive) RecursiveExpand(ch, true, redraw, true);
     if (!(ch.GetState(TVIS_EXPANDED)&TVIS_EXPANDED)) {
-      if (!*fEnable) {
-	*fEnable=true;
-	ch.GetTreeView()->SetRedraw(FALSE);
+      redraw.Suspend();
+      if (initial && parent != TVI_ROOT) {
+        constexpr UINT expanded = TVIS_EXPANDED | TVIS_EXPANDEDONCE;
+        ch.SetState(expanded, expanded);
+      } else {
+        ch.Expand();
       }
-      ch.Expand();
     }
-    RecursiveExpand(ch,fEnable);
+    if (!initial && recursive) RecursiveExpand(ch, true, redraw, false);
   }
+}
+
+void CTreeView::ExpandBranches(bool recursive, bool initial)
+{
+  if (!GetCount()) return;
+  TreeExpansionRedraw redraw(*this);
+  RecursiveExpand(CTreeItem(TVI_ROOT, this), recursive, redraw, initial);
 }
 
 LRESULT CTreeView::OnChar(UINT /* unused: uMsg */, WPARAM wParam, LPARAM /* unused: lParam */, BOOL& bHandled)
@@ -993,12 +1067,7 @@ LRESULT CTreeView::OnChar(UINT /* unused: uMsg */, WPARAM wParam, LPARAM /* unus
   case VK_RETURN: // swallow
     break;
   case '*': // expand the entire tree
-    if (GetCount()>0) {
-      bool  fEnable=false;
-      RecursiveExpand(CTreeItem(TVI_ROOT,this),&fEnable);
-      if (fEnable)	 
-	SetRedraw(TRUE);
-    }
+    ExpandBranches(true);
     break;
   default: // pass to control
     bHandled=FALSE;
@@ -1543,6 +1612,11 @@ void CTreeView::SetScriptMode(bool value)
 {
 	if(m_script_mode == value) return;
 	if(value && m_drag) EndDrag();
+	if(value) {
+		for (const auto& entry : m_identity_index)
+			if (GetItemState(entry.second, TVIS_EXPANDED) & TVIS_EXPANDED)
+				m_document_expanded_before_scripts.emplace_back(entry.first);
+	}
 	if(!value) {
 		UpdateScriptInfoHover(NULL);
 		HideScriptPreview();
@@ -1557,7 +1631,18 @@ void CTreeView::SetScriptMode(bool value)
 	m_script_mode = value;
 	ApplyModeAppearance();
 	if(m_script_mode) { SetImageList(m_scriptImageList,TVSIL_NORMAL); RebuildScriptTree(); }
-	else { SetImageList(m_ImageList,TVSIL_NORMAL); UpdateAll(); }
+	else {
+		SetImageList(m_ImageList, TVSIL_NORMAL);
+		UpdateAll();
+		TreeExpansionRedraw redraw(*this);
+		for (const auto& identity : m_document_expanded_before_scripts) {
+			const auto item = m_identity_index.find(identity);
+			if (item == m_identity_index.end() || !ItemHasChildren(item->second)) continue;
+			redraw.Suspend();
+			Expand(item->second, TVE_EXPAND);
+		}
+		m_document_expanded_before_scripts.clear();
+	}
 }
 
 LRESULT CTreeView::OnInterfaceThemeChanged(UINT, WPARAM, LPARAM, BOOL&)

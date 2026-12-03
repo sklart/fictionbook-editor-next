@@ -93,6 +93,7 @@ protected:
 	std::function<void(const CString&)> m_show_script_card;
 	// Item lParams retain the COM objects for the lifetime of these keys.
 	std::map<IUnknown*, HTREEITEM> m_identity_index;
+	std::vector<CComPtr<IUnknown>> m_document_expanded_before_scripts;
   ULONGLONG				m_tree_index_lookup_count;
   ULONGLONG				m_tree_linear_fallback_count;
  // HTREEITEM				m_dragdrop_inserted_item;  
@@ -220,8 +221,10 @@ public:
   //LRESULT OnRClick(int idCtrl, LPNMHDR pnmh, BOOL& bHandled);
 
   // get document structure from view
-  void GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& v);
+  void GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& v, bool presetExpandedDescendants = false);
+  void ExpandBranches(bool recursive, bool initial = false);
   void ClearDocumentStructure() {
+    m_document_expanded_before_scripts.clear();
     if (m_script_mode) return;
     DeleteAllItems();
     m_identity_index.clear(); m_current_path.clear();

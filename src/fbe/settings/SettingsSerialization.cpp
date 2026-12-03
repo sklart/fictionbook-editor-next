@@ -92,6 +92,7 @@ const wchar_t VIEW_STATUS_BAR_KEY[]		= L"ViewStatusBar";
 const wchar_t STATUS_BAR_PANES_KEY[]		= L"StatusBarPanes";
 const wchar_t VIEW_DOCUMENT_TREE_KEY[]	= L"ViewDocumentTree";
 const wchar_t TREE_IN_DESCRIPTION_KEY[] = L"ShowTreeInDescription";
+const wchar_t DOCUMENT_TREE_EXPANSION_KEY[] = L"DocumentTreeExpansion";
 const wchar_t DOCUMENT_TREE_SCRIPTS_KEY[] = L"DocumentTreeScripts";
 const wchar_t SPLITTER_POS_KEY[]		= L"SplitterPos";
 const wchar_t FIND_RESULTS_PANE_HEIGHT_KEY[] = L"FindResultsPaneHeight";
@@ -185,6 +186,7 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(STATUS_BAR_PANES_KEY);
 	properties.push_back(VIEW_DOCUMENT_TREE_KEY);
 	properties.push_back(TREE_IN_DESCRIPTION_KEY);
+	properties.push_back(DOCUMENT_TREE_EXPANSION_KEY);
 	properties.push_back(DOCUMENT_TREE_SCRIPTS_KEY);
 	properties.push_back(SPLITTER_POS_KEY);
 	properties.push_back(FIND_RESULTS_PANE_HEIGHT_KEY);
@@ -383,6 +385,13 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 	else if(sProperty == TREE_IN_DESCRIPTION_KEY)
 	{
 		property = GetStringedProperty(&m_tree_in_description, KEY_BOOL);
+		return true;
+	}
+	else if(sProperty == DOCUMENT_TREE_EXPANSION_KEY)
+	{
+		if (m_document_tree_expansion == DocumentTreeExpansion::FirstLevel) property = L"first-level";
+		else if (m_document_tree_expansion == DocumentTreeExpansion::Collapsed) property = L"collapsed";
+		else property = L"full";
 		return true;
 	}
 	else if(sProperty == DOCUMENT_TREE_SCRIPTS_KEY)
@@ -794,6 +803,14 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 	else if(sProperty == TREE_IN_DESCRIPTION_KEY)
 	{
 		m_tree_in_description = StrToBool(sValue.GetStringValue());
+		return true;
+	}
+	else if(sProperty == DOCUMENT_TREE_EXPANSION_KEY)
+	{
+		const CString value = sValue.GetStringValue();
+		if (value == L"first-level") m_document_tree_expansion = DocumentTreeExpansion::FirstLevel;
+		else if (value == L"collapsed") m_document_tree_expansion = DocumentTreeExpansion::Collapsed;
+		else m_document_tree_expansion = DocumentTreeExpansion::Full;
 		return true;
 	}
 	else if(sProperty == DOCUMENT_TREE_SCRIPTS_KEY)

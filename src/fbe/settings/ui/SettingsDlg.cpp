@@ -566,19 +566,24 @@ bool CSettingsDlg::UpdateAppearancePreviewLayout()
 	if(!m_generalPage || !::IsWindow(m_generalPage->m_hWnd)) return false;
 	PageLayout& layout = m_pageLayouts[PageIndex(SettingsPageId::Appearance)];
 	PageControlLayout *preview = NULL, *toolbar = NULL, *description = NULL, *treeOption = NULL;
+	PageControlLayout *treeExpansionLabel = NULL, *treeExpansion = NULL;
 	for(PageControlLayout& control : layout.controls) {
 		if(control.id == IDC_APPEARANCE_ICON_PREVIEW) preview = &control;
 		else if(control.id == IDC_APPEARANCE_TOOLBARS_GROUP) toolbar = &control;
 		else if(control.id == IDC_APPEARANCE_DESCRIPTION_GROUP) description = &control;
 		else if(control.id == IDC_SHOW_TREE_IN_DESCRIPTION) treeOption = &control;
+		else if(control.id == IDC_DOCUMENT_TREE_EXPANSION_LABEL) treeExpansionLabel = &control;
+		else if(control.id == IDC_DOCUMENT_TREE_EXPANSION) treeExpansion = &control;
 	}
-	if(!preview || !toolbar || !description || !treeOption) return false;
+	if(!preview || !toolbar || !description || !treeOption || !treeExpansionLabel || !treeExpansion) return false;
 	const int desired = m_generalPage->DesiredIconPreviewHeight(m_layoutDpi);
 	const int delta = desired - (preview->rect.bottom - preview->rect.top);
 	if(!AppearancePreviewLayout::ResizePageWithoutDescription(preview->rect, toolbar->rect,
 		layout.contentSize.cy, layout.naturalContentHeight, desired)) return false;
 	::OffsetRect(&description->rect, 0, delta);
 	::OffsetRect(&treeOption->rect, 0, delta);
+	::OffsetRect(&treeExpansionLabel->rect, 0, delta);
+	::OffsetRect(&treeExpansion->rect, 0, delta);
 	return true;
 }
 
@@ -2188,10 +2193,16 @@ bool CSettingsDlg::ProbeLayout()
 			return child.Width() > 0 && child.Height() > 0 && child.left >= group.left &&
 				child.right <= group.right && child.top >= group.top && child.bottom <= group.bottom;
 		};
+		const CRect treeGroup = controlRect(m_generalPage->GetDlgItem(IDC_APPEARANCE_DESCRIPTION_GROUP));
+		const CRect treeOption = controlRect(m_generalPage->GetDlgItem(IDC_SHOW_TREE_IN_DESCRIPTION));
+		const CRect expansionLabel = controlRect(m_generalPage->GetDlgItem(IDC_DOCUMENT_TREE_EXPANSION_LABEL));
+		const HWND expansionField = m_generalPage->GetDlgItem(IDC_DOCUMENT_TREE_EXPANSION);
+		const CRect expansionBox = controlRect(expansionField);
 		passed = colourGroup.bottom <= toolbarGroup.top &&
 			!::IsWindowVisible(m_generalPage->GetDlgItem(IDC_DESCRIPTION_LAYOUT)) &&
-			insideGroup(controlRect(m_generalPage->GetDlgItem(IDC_SHOW_TREE_IN_DESCRIPTION)),
-				controlRect(m_generalPage->GetDlgItem(IDC_APPEARANCE_DESCRIPTION_GROUP))) &&
+			insideGroup(treeOption, treeGroup) && insideGroup(expansionLabel, treeGroup) &&
+			insideGroup(expansionBox, treeGroup) && treeOption.bottom <= expansionLabel.top &&
+			expansionLabel.right <= expansionBox.left && CComboBox(expansionField).GetCount() == 3 &&
 			(::GetWindowLongPtrW(m_generalPage->GetDlgItem(IDC_INTERFACE_PALETTE_COPY), GWL_STYLE) & WS_VISIBLE) == 0 &&
 			insideGroup(manage, colourGroup) &&
 			insideGroup(iconSample, toolbarGroup) &&

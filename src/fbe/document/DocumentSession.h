@@ -11,6 +11,7 @@ public:
 	const DocumentLocation& Location() const;
 	bool IsArchive() const;
 	bool HasDocument() const;
+	unsigned long long OpenGeneration() const { return m_openGeneration; }
 	void CloseDocument();
 	void NewDocument();
 	void OpenNormal(const CString& path, FictionBookFileType documentType);
@@ -24,4 +25,5 @@ public:
 
 private:
 	DocumentState m_state;
+	unsigned long long m_openGeneration = 0;
 };
