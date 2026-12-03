@@ -227,6 +227,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kRoleFilterId = 0x7e4b;
     static constexpr int kChangedRolesId = 0x7e4c;
     static constexpr int kRoleRowHeight = 34;
+    static constexpr int kWidePreviewWidth = 410;
     using PreviewPart = PalettePreviewClip::Part;
 
     static COLORREF ReadableInk(COLORREF background)
@@ -1161,7 +1162,7 @@ public:
         };
         const int minimumInspector = max(2 * buttonWidth + gap, labelWidth + UiMetrics::ScaleForDpi(140, dpi) + gap);
         const int managementWidth = max(2 * buttonWidth + gap, copyTextWidth + 2 * margin);
-        const bool threeColumns = right - margin >= managementWidth + minimumInspector + UiMetrics::ScaleForDpi(370, dpi) + 2 * gap;
+        const bool threeColumns = right - margin >= managementWidth + minimumInspector + UiMetrics::ScaleForDpi(kWidePreviewWidth, dpi) + 2 * gap;
         const int managementRight = threeColumns ? margin + managementWidth : right;
 
         GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(threeColumns ? SW_SHOWNA : SW_HIDE);
@@ -1964,6 +1965,8 @@ public:
             return 0;
         }
         bool passed = mode == 1 && !editable;
+        unsigned audit = 0;
+        const auto checkpoint = [&](unsigned bit) { if(passed) audit |= bit; };
         if(mode == 1 && !editable) {
             passed = ReadableInk(RGB(120,120,120)) == RGB(0,0,0) &&
                 ReadableInk(RGB(110,110,110)) == RGB(255,255,255) && passed;
@@ -2011,6 +2014,7 @@ public:
             passed = ::IsWindowEnabled(m_hex) && m_page.m_acceptedPaletteIndex == customRow &&
                 std::equal(std::begin(after), std::end(after), std::begin(switched)) && passed;
         }
+        checkpoint(1);
         if(m_preview) {
             RECT bounds = {}; ::GetClientRect(m_preview, &bounds);
             const auto parts = PreviewParts(bounds.right, bounds.bottom);
@@ -2037,6 +2041,7 @@ public:
             } else {
                 passed = false;
             }
+            checkpoint(2);
             POINT hits[THEME_COLOR_COUNT] = {};
             bool found[THEME_COLOR_COUNT] = {};
             int remaining = THEME_COLOR_COUNT;
@@ -2064,6 +2069,7 @@ public:
             }
             COLORREF afterSelection[THEME_COLOR_COUNT] = {}; PreviewColors(afterSelection);
             for(int role = 0; role < THEME_COLOR_COUNT; ++role) passed = beforeSelection[role] == afterSelection[role] && passed;
+            checkpoint(4);
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).SetCurSel(originalRole);
             m_page.m_paletteRole.SetCurSel(originalRole);
             if(mode == 2 && editable) {
@@ -2150,6 +2156,7 @@ public:
                     ::GetPixel(sampleDc, sample.x, sample.y) == basicColors[basicRoles[row]] && passed;
                 if(sampleDc) ::ReleaseDC(m_preview, sampleDc);
             }
+            checkpoint(8);
             ::SendMessageW(m_previewMode, CB_SETCURSEL, 3, 0);
             BOOL handled = FALSE; OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
             auto tabOrderValid = [&](bool expectRoleList) {
@@ -2181,7 +2188,7 @@ public:
             ::SendMessageW(m_roleList, LB_SETCURSEL, THEME_COLOR_WARNING - 1, 0);
             ::SendMessageW(m_roleList, WM_KEYDOWN, VK_DOWN, 0);
             ::SendMessageW(m_roleList, WM_KEYUP, VK_DOWN, 0);
-            passed = ::IsWindowVisible(m_roleList) && !::IsWindowVisible(m_preview) &&
+            passed = ::IsWindowVisible(m_roleList) && (::IsWindowVisible(m_preview) != FALSE) == m_rolesBesidePreview &&
                 ::SendMessageW(m_roleList, LB_GETCURSEL, 0, 0) == THEME_COLOR_WARNING &&
                 CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == THEME_COLOR_WARNING && passed;
             COLORREF keyboardBefore[THEME_COLOR_COUNT] = {}, keyboardAfter[THEME_COLOR_COUNT] = {};
@@ -2195,6 +2202,7 @@ public:
                 passed = ::SendMessageW(m_roleList, LB_GETCURSEL, 0, 0) == role &&
                     CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == role && passed;
             }
+            checkpoint(16);
             ::SetWindowTextW(m_roleFilter, L"selectionBackground");
             passed = ::SendMessageW(m_roleList, LB_GETCOUNT, 0, 0) == 1 &&
                 ::SendMessageW(m_roleList, LB_GETITEMDATA, 0, 0) == THEME_COLOR_SELECTION_BACKGROUND && passed;
@@ -2212,7 +2220,9 @@ public:
                 passed = keyboardBefore[role] == keyboardAfter[role] && passed;
             ::SendMessageW(m_previewMode, CB_SETCURSEL, 0, 0);
             OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
-            passed = !::IsWindowVisible(m_roleList) && ::GetNextDlgTabItem(m_hWnd, m_previewMode, FALSE) != m_roleList && tabOrderValid(false) && passed;
+            passed = (::IsWindowVisible(m_roleList) != FALSE) == m_rolesBesidePreview &&
+                ::IsWindowVisible(m_preview) && tabOrderValid(m_rolesBesidePreview) && passed;
+            checkpoint(32);
             if(previousFocus && ::IsWindow(previousFocus)) ::SetFocus(previousFocus);
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).SetCurSel(originalRole);
             m_page.m_paletteRole.SetCurSel(originalRole);
@@ -2221,6 +2231,7 @@ public:
             passed = limits.ptMinTrackSize.x == m_minTrack.cx && limits.ptMinTrackSize.y == m_minTrack.cy &&
                 m_minTrack.cx > 0 && m_minTrack.cy > 0 && passed;
             ::GetWindowRect(m_hWnd, &window); ::GetWindowRect(m_preview, &oldPreview);
+            const bool startedWide = m_rolesBesidePreview;
             auto previewKeepsProportions = [&]() {
                 RECT area = {}; ::GetClientRect(m_preview, &area);
                 const int width = area.right - area.left, height = area.bottom - area.top;
@@ -2242,8 +2253,14 @@ public:
             ::SetWindowPos(m_hWnd, NULL, 0, 0, window.right - window.left + 80, window.bottom - window.top + 60,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
             ::GetWindowRect(m_preview, &newPreview);
-            passed = newPreview.right - newPreview.left > oldPreview.right - oldPreview.left &&
-                newPreview.bottom - newPreview.top > oldPreview.bottom - oldPreview.top && passed;
+            if(startedWide == m_rolesBesidePreview) {
+                passed = newPreview.right - newPreview.left > oldPreview.right - oldPreview.left &&
+                    newPreview.bottom - newPreview.top > oldPreview.bottom - oldPreview.top && passed;
+            } else {
+                const int minimum = UiMetrics::ScaleForDpi(300, UiMetrics::DpiForWindow(m_hWnd));
+                passed = newPreview.right - newPreview.left >= minimum && previewKeepsProportions() && passed;
+            }
+            checkpoint(128);
             ::SetWindowPos(m_hWnd, NULL, 0, 0, window.right - window.left, window.bottom - window.top,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
             const DWORD gdiBefore = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
@@ -2253,6 +2270,7 @@ public:
             }
             const DWORD gdiAfter = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
             passed = gdiAfter <= gdiBefore + 2 && passed;
+            checkpoint(256);
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).SetCurSel(originalRole);
             m_page.m_paletteRole.SetCurSel(originalRole);
             RefreshColorInfo();
@@ -2267,6 +2285,7 @@ public:
                     for(int role = 0; role < THEME_COLOR_COUNT; ++role) passed = expected[role] == actual[role] && passed;
                 }
             }
+            checkpoint(512);
             if(mode == 2) {
                 const DWORD beforeDpi = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
                 const DWORD beforeDpiUser = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
@@ -2307,6 +2326,8 @@ public:
             if(mode == 2 && artifactLength > 0 && artifactLength < _countof(artifactDirectory))
                 passed = CapturePaletteExamples(artifactDirectory) && passed;
         } else passed = false;
+        checkpoint(64);
+        ::SetPropW(m_page.m_hWnd, L"FBE.PaletteInteractionAudit", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(audit)));
         ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(passed ? 1 : 2));
         PostMessage(WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(IDCANCEL).m_hWnd));
         return 0;
