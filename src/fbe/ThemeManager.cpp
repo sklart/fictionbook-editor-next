@@ -1372,7 +1372,11 @@ std::wstring EscapePaletteString(const std::wstring& text)
 	std::wstring escaped;
 	for(wchar_t c : text) {
 		if(c == L'\\' || c == L'"') { escaped += L'\\'; escaped += c; }
-		else if(c >= 0x20 && c != 0x7f) escaped += c;
+		else if(c < 0x20 || c == 0x7f) {
+			wchar_t code[7] = {}; swprintf_s(code, L"\\u%04X", static_cast<unsigned>(c));
+			escaped += code;
+		}
+		else escaped += c;
 	}
 	return escaped;
 }
@@ -1414,6 +1418,18 @@ bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::ws
 	if(candidate.id == L"classic" || candidate.id == L"graphite" || candidate.id == L"navy" || candidate.id == L"sepia") { error = L"Reserved theme id."; return false; }
 	if(!JsonStringMember(json, start, L"name", candidate.name) || candidate.name.empty() || candidate.name.size() > 100) { error = L"Invalid theme name."; return false; }
 	for(wchar_t c : candidate.name) if(c < 0x20 || c == 0x7f) { error = L"Invalid theme name."; return false; }
+	const auto readMetadata = [&](const wchar_t* key, std::wstring& value, size_t limit, bool multiline) {
+		size_t position = 0;
+		if(!FbeRuntimeLocalization::JsonFindObjectMember(json, start, key, position)) return true;
+		if(!FbeRuntimeLocalization::JsonParseString(json, position, value) || value.size() > limit) return false;
+		for(wchar_t c : value) {
+			if(multiline && (c == L'\r' || c == L'\n')) continue;
+			if(c < 0x20 || c == 0x7f) return false;
+		}
+		return true;
+	};
+	if(!readMetadata(L"author", candidate.author, 100, false) ||
+		!readMetadata(L"description", candidate.description, 1000, true)) { error = L"Invalid theme metadata."; return false; }
 	if(!JsonStringMember(json, start, L"base", base)) { error = L"Missing base theme."; return false; }
 	if(base == L"light") candidate.base = CustomPaletteBase::Light;
 	else if(base == L"dark") candidate.base = CustomPaletteBase::Dark;
@@ -1448,7 +1464,10 @@ std::wstring SerializeCustomPalette(const CustomPalette& palette)
 {
 	const wchar_t* base = palette.base == CustomPaletteBase::Dark ? L"dark" : palette.base == CustomPaletteBase::Graphite ? L"graphite" :
 		palette.base == CustomPaletteBase::Navy ? L"navy" : palette.base == CustomPaletteBase::Sepia ? L"sepia" : L"light";
-	std::wstring json = L"{\"schemaVersion\":1,\"id\":\"" + EscapePaletteString(palette.id) + L"\",\"name\":\"" + EscapePaletteString(palette.name) + L"\",\"base\":\"" + base + L"\",\"colors\":{";
+	std::wstring json = L"{\"schemaVersion\":1,\"id\":\"" + EscapePaletteString(palette.id) + L"\",\"name\":\"" + EscapePaletteString(palette.name) + L"\",\"base\":\"" + base + L"\"";
+	if(!palette.author.empty()) json += L",\"author\":\"" + EscapePaletteString(palette.author) + L"\"";
+	if(!palette.description.empty()) json += L",\"description\":\"" + EscapePaletteString(palette.description) + L"\"";
+	json += L",\"colors\":{";
 	bool first = true;
 	for(int role = 0; role < THEME_COLOR_COUNT; ++role) if(palette.present[role]) {
 		wchar_t color[8] = {}; swprintf_s(color, L"#%02X%02X%02X", GetRValue(palette.colors[role]), GetGValue(palette.colors[role]), GetBValue(palette.colors[role]));

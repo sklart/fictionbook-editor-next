@@ -169,6 +169,65 @@ public:
     LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { EndDialog(IDCANCEL); return 0; }
 };
 
+class CPaletteDetailsDialog : public CDialogImpl<CPaletteDetailsDialog>
+{
+    CSettingsGeneralPage& m_page;
+    ThemeManager::CustomPalette m_palette;
+    CString m_initialDescription;
+public:
+    CPaletteDetailsDialog(CSettingsGeneralPage& page, const ThemeManager::CustomPalette& palette)
+        : m_page(page), m_palette(palette) {}
+    enum { IDD = IDD_SETTINGS_PALETTE_DETAILS };
+    BEGIN_MSG_MAP(CPaletteDetailsDialog)
+        MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
+        COMMAND_ID_HANDLER(IDOK, OnAccept)
+        COMMAND_ID_HANDLER(IDCANCEL, OnCancel)
+    END_MSG_MAP()
+    LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
+    {
+        SetWindowText(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.properties", L"Theme properties"));
+        SetDlgItemText(IDC_PALETTE_DETAILS_NAME_LABEL, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_name", L"Name"));
+        SetDlgItemText(IDC_PALETTE_DETAILS_AUTHOR_LABEL, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_author", L"Author"));
+        SetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION_LABEL, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.property_description", L"Description"));
+        SetDlgItemText(IDOK, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.ok", L"OK"));
+        SetDlgItemText(IDCANCEL, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.cancel", L"Cancel"));
+        ::SendDlgItemMessageW(m_hWnd, IDC_PALETTE_DETAILS_NAME, EM_SETLIMITTEXT, 100, 0);
+        ::SendDlgItemMessageW(m_hWnd, IDC_PALETTE_DETAILS_AUTHOR, EM_SETLIMITTEXT, 100, 0);
+        ::SendDlgItemMessageW(m_hWnd, IDC_PALETTE_DETAILS_DESCRIPTION, EM_SETLIMITTEXT, 1000, 0);
+        SetDlgItemText(IDC_PALETTE_DETAILS_NAME, m_palette.name.c_str());
+        SetDlgItemText(IDC_PALETTE_DETAILS_AUTHOR, m_palette.author.c_str());
+        CString description(m_palette.description.c_str());
+        description.Replace(L"\r\n", L"\n");
+        description.Replace(L"\r", L"\n");
+        description.Replace(L"\n", L"\r\n");
+        m_initialDescription = description;
+        SetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION, description);
+        ThemeManager::ApplyToWindow(m_hWnd);
+        CenterWindow(GetParent());
+        return TRUE;
+    }
+    LRESULT OnAccept(WORD, WORD, HWND, BOOL&)
+    {
+        CString name, author, description;
+        GetDlgItemText(IDC_PALETTE_DETAILS_NAME, name);
+        GetDlgItemText(IDC_PALETTE_DETAILS_AUTHOR, author);
+        GetDlgItemText(IDC_PALETTE_DETAILS_DESCRIPTION, description);
+        name.Trim();
+        m_palette.name = name.GetString();
+        m_palette.author = author.GetString();
+        if(description != m_initialDescription) {
+            description.Replace(L"\r\n", L"\n");
+            m_palette.description = description.GetString();
+        }
+        if(m_page.StagePaletteDetails(m_palette.name, m_palette.author, m_palette.description)) EndDialog(IDOK);
+        else MessageBox(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.invalid_properties",
+            L"Enter a theme name and remove any control characters from the fields."),
+            FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
+        return 0;
+    }
+    LRESULT OnCancel(WORD, WORD, HWND, BOOL&) { EndDialog(IDCANCEL); return 0; }
+};
+
 class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
 {
     CSettingsGeneralPage& m_page;
@@ -1103,7 +1162,7 @@ public:
         SetWindowText(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.manage", L"Manage colour schemes..."));
         for(const auto& entry : { std::make_pair(IDC_PALETTE_IMPORT, L"fbe.settings.palette.import"),
             std::make_pair(IDC_PALETTE_EXPORT, L"fbe.settings.palette.export"),
-            std::make_pair(IDC_PALETTE_RENAME, L"fbe.settings.palette.rename"),
+            std::make_pair(IDC_PALETTE_RENAME, L"fbe.settings.palette.properties"),
             std::make_pair(IDC_PALETTE_DELETE, L"fbe.settings.palette.delete"),
             std::make_pair(IDC_PALETTE_ROLE_LABEL, L"fbe.settings.palette.role"),
             std::make_pair(IDC_PALETTE_CHOOSE_COLOR, L"fbe.settings.palette.choose_color"),
@@ -1238,7 +1297,7 @@ public:
         }
         for(const auto& item : {std::make_pair(IDC_PALETTE_IMPORT, L"fbe.settings.tooltip.general.palette_import"),
             std::make_pair(IDC_PALETTE_EXPORT, L"fbe.settings.tooltip.general.palette_export"),
-            std::make_pair(IDC_PALETTE_RENAME, L"fbe.settings.tooltip.general.palette_rename"),
+            std::make_pair(IDC_PALETTE_RENAME, L"fbe.settings.palette.properties"),
             std::make_pair(IDC_PALETTE_DELETE, L"fbe.settings.tooltip.general.palette_delete")}) {
             m_tooltips.Add(GetDlgItem(item.first), item.second, L"Manage a custom colour scheme.");
             if(item.first != IDC_PALETTE_IMPORT)
@@ -2061,7 +2120,14 @@ public:
         case IDC_INTERFACE_PALETTE_COPY: m_page.OnCopyPalette(BN_CLICKED, id, control, handled); break;
         case IDC_PALETTE_IMPORT: m_page.OnImportPalette(BN_CLICKED, id, control, handled); break;
         case IDC_PALETTE_EXPORT: m_page.OnExportPalette(BN_CLICKED, id, control, handled); break;
-        case IDC_PALETTE_RENAME: m_page.OnRenamePalette(BN_CLICKED, id, control, handled); break;
+        case IDC_PALETTE_RENAME: {
+            const int index = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
+            if(index >= 0 && index < static_cast<int>(m_page.m_customPalettes.size())) {
+                CPaletteDetailsDialog dialog(m_page, m_page.m_customPalettes[index]);
+                dialog.DoModal(m_hWnd);
+            }
+            break;
+        }
         case IDC_PALETTE_DELETE: m_page.OnDeletePalette(BN_CLICKED, id, control, handled); break;
         case IDC_PALETTE_CHOOSE_COLOR: m_page.OnChoosePaletteColor(BN_CLICKED, id, control, handled); break;
         case IDC_PALETTE_RESET_COLOR: m_page.OnResetPaletteColor(BN_CLICKED, id, control, handled); break;
@@ -4157,6 +4223,8 @@ bool CSettingsGeneralPage::StagePaletteCopy(const CString& name, bool inheritCol
 		PaletteForRow(selection) == INTERFACE_PALETTE_SEPIA ? ThemeManager::CustomPaletteBase::Sepia :
 		ThemeManager::IsDark() ? ThemeManager::CustomPaletteBase::Dark : ThemeManager::CustomPaletteBase::Light;
 	if(inheritColors) {
+		copy.author.clear();
+		copy.description.clear();
 		for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
 			copy.present[role] = false;
 			copy.colors[role] = 0;
@@ -4186,11 +4254,7 @@ bool CSettingsGeneralPage::StagePaletteColor(ThemeColorRole role, COLORREF color
 	ThemeManager::CustomPalette draft = m_customPalettes[index];
 	draft.present[role] = custom;
 	draft.colors[role] = color;
-	bool found = false;
-	for(auto& pending : m_pendingPalettes) if(pending.id == draft.id) { pending = draft; found = true; break; }
-	if(!found) m_pendingPalettes.push_back(draft);
-	m_customPalettes[index] = draft;
-	m_paletteChanged = true;
+	UpdatePaletteDraft(index, draft);
 	UpdatePaletteContrast();
 	GetDlgItem(IDC_APPEARANCE_ICON_PREVIEW).Invalidate();
 	return true;
@@ -4270,27 +4334,46 @@ bool CSettingsGeneralPage::StagePaletteRename(const CString& name)
 	const int selection = m_interfacePalette.GetCurSel();
 	const int index = selection - INTERFACE_PALETTE_COUNT;
 	if(index < 0 || index >= static_cast<int>(m_customPalettes.size())) return false;
-	const ThemeManager::CustomPalette previous = m_customPalettes[index];
-	ThemeManager::CustomPalette draft = previous; draft.name = static_cast<LPCWSTR>(name);
+	const auto& palette = m_customPalettes[index];
+	return StagePaletteDetails(name.GetString(), palette.author, palette.description);
+}
+
+bool CSettingsGeneralPage::StagePaletteDetails(const std::wstring& name, const std::wstring& author, const std::wstring& description)
+{
+	const int selection = m_interfacePalette.GetCurSel();
+	const int index = selection - INTERFACE_PALETTE_COUNT;
+	if(index < 0 || index >= static_cast<int>(m_customPalettes.size())) return false;
+	const auto& previous = m_customPalettes[index];
+	ThemeManager::CustomPalette draft = previous;
+	draft.name = name;
+	draft.author = author;
+	draft.description = description;
 	ThemeManager::CustomPalette validated; std::wstring error;
-	if(!ThemeManager::ParseCustomPalette(ThemeManager::SerializeCustomPalette(draft), validated, error) || validated.name != draft.name) return false;
-	if(previous.name == draft.name) return true;
-	const CString oldLabel(previous.name.c_str());
-	const CString label(name);
-	m_interfacePalette.DeleteString(selection);
-	const int inserted = m_interfacePalette.InsertString(selection, label);
-	if(inserted != selection) {
-		if(inserted >= 0) m_interfacePalette.DeleteString(inserted);
-		m_interfacePalette.InsertString(selection, oldLabel); m_interfacePalette.SetCurSel(selection);
-		return false;
-	}
-	m_interfacePalette.SetCurSel(selection);
-	m_customPalettes[index] = draft;
-	bool found = false;
-	for(auto& pending : m_pendingPalettes) if(pending.id == draft.id) { pending = draft; found = true; break; }
-	if(!found) m_pendingPalettes.push_back(draft);
-	m_paletteChanged = true;
+	if(!ThemeManager::ParseCustomPalette(ThemeManager::SerializeCustomPalette(draft), validated, error)) return false;
+	if(previous.name != draft.name) {
+		const CString oldLabel(previous.name.c_str());
+		const CString label(draft.name.c_str());
+		m_interfacePalette.DeleteString(selection);
+		const int inserted = m_interfacePalette.InsertString(selection, label);
+		if(inserted != selection) {
+			if(inserted >= 0) m_interfacePalette.DeleteString(inserted);
+			m_interfacePalette.InsertString(selection, oldLabel); m_interfacePalette.SetCurSel(selection);
+			return false;
+		}
+		m_interfacePalette.SetCurSel(selection);
+	} else if(previous.author == draft.author && previous.description == draft.description) return true;
+	UpdatePaletteDraft(index, draft);
 	return true;
+}
+
+void CSettingsGeneralPage::UpdatePaletteDraft(int index, const ThemeManager::CustomPalette& draft)
+{
+	auto pending = std::find_if(m_pendingPalettes.begin(), m_pendingPalettes.end(),
+		[&](const ThemeManager::CustomPalette& value) { return value.id == draft.id; });
+	if(pending == m_pendingPalettes.end()) m_pendingPalettes.push_back(draft);
+	else *pending = draft;
+	m_customPalettes[index] = draft;
+	m_paletteChanged = true;
 }
 
 bool CSettingsGeneralPage::StagePaletteDelete()

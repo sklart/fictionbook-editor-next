@@ -697,7 +697,10 @@ void CMainFrame::RunPortableStateTestScenario()
             if(page.m_hWnd) {
                 passed = ::IsWindowEnabled(page.GetDlgItem(IDC_PALETTE_RENAME)) && ::IsWindowEnabled(page.GetDlgItem(IDC_PALETTE_DELETE)) &&
                     !page.StagePaletteRename(L"") && page.StagePaletteRename(L"Renamed") && passed;
-                passed = ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) && stored.name == original.name && passed;
+                passed = !page.StagePaletteDetails(L"Renamed", std::wstring(101, L'A'), L"") &&
+                    page.StagePaletteDetails(L"Renamed", L"Автор", L"Первая строка\nВторая строка") && passed;
+                passed = ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) &&
+                    stored.name == original.name && stored.author.empty() && stored.description.empty() && passed;
                 { SettingsFileTransaction files; CString detail; passed = page.PrepareCommit(files, detail) && passed; }
                 passed = page.CancelChanges() && ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) && stored.name == original.name && passed;
                 page.DestroyWindow();
@@ -707,11 +710,13 @@ void CMainFrame::RunPortableStateTestScenario()
             CSettingsGeneralPage page;
             passed = page.Create(m_hWnd) != NULL && passed;
             if(page.m_hWnd) {
-                passed = page.StagePaletteRename(L"Renamed") && passed;
+                passed = page.StagePaletteDetails(L"Renamed", L"Автор \"Темы\"", L"Первая строка\nВторая строка \\") && passed;
                 SettingsFileTransaction files; CString detail;
                 passed = page.PrepareCommit(files, detail) && passed; page.Commit(); passed = files.Commit() && passed; page.FinishCommit();
                 passed = _Settings.GetInterfacePalette() == L"custom:restart-test" && ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) &&
-                    stored.id == original.id && stored.name == L"Renamed" && stored.colors[THEME_COLOR_WINDOW] == original.colors[THEME_COLOR_WINDOW] && passed;
+                    stored.id == original.id && stored.name == L"Renamed" && stored.colors[THEME_COLOR_WINDOW] == original.colors[THEME_COLOR_WINDOW] &&
+                    stored.author == L"Автор \"Темы\"" && stored.description == L"Первая строка\nВторая строка \\" &&
+                    stored.colors[THEME_COLOR_CONTROL] == RGB(0x42,0x68,0x91) && passed;
                 page.DestroyWindow();
             }
         }
@@ -1065,6 +1070,7 @@ void CMainFrame::RunPortableStateTestScenario()
         const std::wstring input = L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"Моя тема\",\"base\":\"sepia\",\"colors\":{\"window\":\"#F4F1EA\",\"unknown\":\"ignored\",\"selectionText\":\"#172637\"},\"unknown\":{\"path\":\"ignored\"}}";
         bool jsonPassed = ThemeManager::ParseCustomPalette(input, custom, parseError) && custom.id == L"my-theme" &&
             custom.name == L"Моя тема" && custom.base == ThemeManager::CustomPaletteBase::Sepia &&
+            custom.author.empty() && custom.description.empty() &&
             custom.present[THEME_COLOR_WINDOW] && custom.colors[THEME_COLOR_WINDOW] == RGB(244, 241, 234) &&
             !custom.present[THEME_COLOR_CONTROL] && custom.present[THEME_COLOR_SELECTION_TEXT];
         jsonPassed = ThemeManager::ParseCustomPalette(ThemeManager::SerializeCustomPalette(custom), roundTrip, parseError) &&
@@ -1072,7 +1078,9 @@ void CMainFrame::RunPortableStateTestScenario()
         for(int role = 0; role < THEME_COLOR_COUNT; ++role)
             jsonPassed = roundTrip.present[role] == custom.present[role] && (!custom.present[role] || roundTrip.colors[role] == custom.colors[role]) && jsonPassed;
         for(const wchar_t* invalid : { L"{}", L"{\"schemaVersion\":2}", L"{\"schemaVersion\":1,\"id\":\"../x\",\"name\":\"x\",\"base\":\"light\"}",
-            L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"x\",\"base\":\"light\",\"colors\":{\"text\":\"#GG0000\"}}", L"[]" })
+            L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"x\",\"base\":\"light\",\"colors\":{\"text\":\"#GG0000\"}}",
+            L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"x\",\"base\":\"light\",\"author\":{}}",
+            L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"x\",\"base\":\"light\",\"description\":\"a\\u0000b\"}", L"[]" })
             jsonPassed = !ThemeManager::ParseCustomPalette(invalid, roundTrip, parseError) && !parseError.empty() && jsonPassed;
         jsonPassed = ThemeManager::SaveCustomPaletteToProfile(custom, false, parseError) && jsonPassed;
         jsonPassed = !ThemeManager::SaveCustomPaletteToProfile(custom, false, parseError) && !parseError.empty() && jsonPassed;

@@ -69,7 +69,7 @@ namespace ThemeManager
 	enum class CustomPaletteBase { Light, Dark, Graphite, Navy, Sepia };
 	struct CustomPalette
 	{
-		std::wstring id, name;
+		std::wstring id, name, author, description;
 		CustomPaletteBase base = CustomPaletteBase::Light;
 		bool present[THEME_COLOR_COUNT] = {};
 		COLORREF colors[THEME_COLOR_COUNT] = {};

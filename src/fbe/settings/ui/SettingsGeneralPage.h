@@ -119,6 +119,8 @@ public:
 	LRESULT OnRenamePalette(WORD, WORD, HWND, BOOL&);
 	LRESULT OnDeletePalette(WORD, WORD, HWND, BOOL&);
 	bool StagePaletteRename(const CString& name);
+	bool StagePaletteDetails(const std::wstring& name, const std::wstring& author, const std::wstring& description);
+	void UpdatePaletteDraft(int index, const ThemeManager::CustomPalette& draft);
 	bool StagePaletteDelete();
 	bool StagePaletteImport(const CString& path, CString& error);
 	LRESULT OnChoosePaletteColor(WORD, WORD, HWND, BOOL&);
