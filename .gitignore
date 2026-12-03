@@ -80,3 +80,6 @@ FBE-Diagnostics-*.zip
 
 # Locally licensed spellcheck corpora; never commit source or derived files.
 /Corpora/
+
+# Python bytecode caches.
+__pycache__/
