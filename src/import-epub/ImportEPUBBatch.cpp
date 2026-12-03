@@ -20,7 +20,9 @@ namespace
     struct ConsoleImportOptions
     {
         bool importCover, importImages, importNotes, useNavigationTitles, repairEncoding, skipServicePages;
-        bool importTables, importLists, importPoemsEpigraphs, importSubtitles, splitSectionsByHeadings, preserveLinks;
+        bool importTables, importLists, importPoemsEpigraphs, importSubtitles;
+        DWORD splitSectionsByHeadings;
+        bool preserveLinks;
         bool cleanTypography, importPageBreaks, skipHiddenElements, validateResult, addDiagnosticSection, writeImportLog;
         bool saveFb2Copy, useCssSemanticClasses, removeFootnoteBacklinks, removeServiceSections, writeLogOnWarnings;
         bool saveIntermediateFb2OnError, keepTempOnError, separatorSubtitles, createTitleBlock, unifyImageNames, separateCoverName, unifyNoteNumbers, blankBeforeImages, blankAfterImages;
@@ -167,6 +169,7 @@ namespace
         ConsolePrintf(L"  --poems / --no-poems\n");
         ConsolePrintf(L"  --pagebreaks / --no-pagebreaks\n");
         ConsolePrintf(L"  --split-sections / --no-split-sections\n");
+        ConsolePrintf(L"  --section-mode <mode>  Section hierarchy: auto, flat, toc (default: auto)\n");
         ConsolePrintf(L"  --css-semantic / --no-css-semantic\n");
         ConsolePrintf(L"  --clean-typography / --no-clean-typography\n");
         ConsolePrintf(L"  --skip-hidden / --include-hidden\n");
@@ -1335,6 +1338,15 @@ namespace
             options.importOptions.splitSectionsByHeadings = true;
         else if (arg.CompareNoCase(L"--no-split-sections") == 0)
             options.importOptions.splitSectionsByHeadings = false;
+        else if (arg.CompareNoCase(L"--section-mode") == 0)
+        {
+            if (index + 1 >= argc) { ConsolePrintf(L"--section-mode requires auto, flat or toc.\n"); return false; }
+            const CStringW mode(argv[++index]);
+            if (mode.CompareNoCase(L"auto") == 0) options.importOptions.splitSectionsByHeadings = 1;
+            else if (mode.CompareNoCase(L"flat") == 0) options.importOptions.splitSectionsByHeadings = IMPORT_EPUB_SECTIONS_FLAT;
+            else if (mode.CompareNoCase(L"toc") == 0) options.importOptions.splitSectionsByHeadings = IMPORT_EPUB_SECTIONS_NAVIGATION;
+            else { ConsolePrintf(L"--section-mode requires auto, flat or toc.\n"); return false; }
+        }
         else if (arg.CompareNoCase(L"--css-semantic") == 0)
             options.importOptions.useCssSemanticClasses = true;
         else if (arg.CompareNoCase(L"--no-css-semantic") == 0)
@@ -1607,7 +1619,13 @@ namespace
         AppendBoolOption(cmd, options.importOptions.blankAfterImages, L"--blank-after-images", L"--no-blank-after-images");
         AppendBoolOption(cmd, options.importOptions.importPoemsEpigraphs, L"--poems", L"--no-poems");
         AppendBoolOption(cmd, options.importOptions.importPageBreaks, L"--pagebreaks", L"--no-pagebreaks");
-        AppendBoolOption(cmd, options.importOptions.splitSectionsByHeadings, L"--split-sections", L"--no-split-sections");
+        const DWORD sections = options.importOptions.splitSectionsByHeadings;
+        if (sections == IMPORT_EPUB_SECTIONS_FLAT || sections == IMPORT_EPUB_SECTIONS_NAVIGATION) {
+            AppendCommandArg(cmd, L"--section-mode");
+            AppendCommandArg(cmd, sections == IMPORT_EPUB_SECTIONS_FLAT ? L"flat" : L"toc");
+        } else {
+            AppendBoolOption(cmd, sections != 0, L"--split-sections", L"--no-split-sections");
+        }
         AppendBoolOption(cmd, options.importOptions.useCssSemanticClasses, L"--css-semantic", L"--no-css-semantic");
         AppendBoolOption(cmd, options.importOptions.cleanTypography, L"--clean-typography", L"--no-clean-typography");
         AppendBoolOption(cmd, options.importOptions.skipHiddenElements, L"--skip-hidden", L"--include-hidden");

@@ -1690,6 +1690,12 @@ namespace
     {
         if (!node || MsxmlGetNodeType(node) != MSXML2::NODE_ELEMENT)
             return false;
+        if (LocalName(node) == L"a" && HasCssClass(node, L"_idFootnoteAnchor")) {
+            const CStringW href = Attr(node, L"href");
+            if (href.ReverseFind(L'#') >= 0 &&
+                (href.Right(9).CompareNoCase(L"-backlink") == 0 || href.Right(9).CompareNoCase(L"_backlink") == 0))
+                return true;
+        }
         return IsEpubType(node, L"backlink") || IsRoleToken(node, L"doc-backlink") ||
             HasSemanticCssClass(node, L"backlink") || HasSemanticCssClass(node, L"backlinks") ||
             HasSemanticCssClass(node, L"fn-backref");
@@ -3226,7 +3232,7 @@ namespace
         int pseudo = 0; // 1: before, 2: after
         bool contentSet = false, contentImportant = false;
         CStringW content;
-        CStringW declarations, visibilityDeclarations, positioningDeclarations;
+        CStringW declarations, visibilityDeclarations, positioningDeclarations, verseDeclarations;
         CStringW backgroundHref, backgroundDir;
         bool backgroundSet = false, backgroundImportant = false;
         CStringW listImageHref, listImageDir;
@@ -3794,7 +3800,8 @@ namespace
             ParseCssGeneratedContent(declarations, contentSet, contentImportant, generatedContent, warning);
             CStringW positionProbe(declarations); positionProbe.MakeLower();
             const bool affectsPosition = positionProbe.Find(L"position") >= 0 || positionProbe.Find(L"top") >= 0;
-            if (affectsFont || backgroundSet || affectsVisibility || listImage.set || affectsPosition || contentSet)
+            const bool affectsVerse = positionProbe.Find(L"display") >= 0 || positionProbe.Find(L"white-space") >= 0;
+            if (affectsFont || backgroundSet || affectsVisibility || listImage.set || affectsPosition || affectsVerse || contentSet)
             {
                 int selectorPosition = 0;
                 while (selectorPosition != -1)
@@ -3853,6 +3860,7 @@ namespace
                         continue;
                     }
                     if (affectsPosition) rule.positioningDeclarations = declarations;
+                    if (affectsVerse) rule.verseDeclarations = declarations;
                     rule.hasVertical = supported.Find(L"vertical-align:") >= 0;
                     if (affectsVisibility) rule.visibilityDeclarations = declarations;
                     rule.backgroundSet = backgroundSet;
@@ -3865,7 +3873,8 @@ namespace
                     rule.listImageUnsupported = listImage.unsupported;
                     rule.listImageHref = listImage.href;
                     rule.listImageDir = baseDir;
-                    if (!supported.IsEmpty() || backgroundSet || affectsVisibility || listImage.set || affectsPosition || rule.unsupportedFont) rules.push_back(rule);
+                    if (!supported.IsEmpty() || backgroundSet || affectsVisibility || listImage.set || affectsPosition ||
+                        affectsVerse || rule.unsupportedFont) rules.push_back(rule);
                 }
             }
             position = close + 1;
@@ -5305,10 +5314,154 @@ namespace
         return true;
     }
 
+    CStringW VerseCssValue(const MSXML2::IXMLDOMNodePtr& node, const wchar_t* property)
+    {
+        CStringW result;
+        auto read = [&](const CStringW& declarations, bool important) {
+            int position = 0;
+            while (position != -1) {
+                const CStringW entry = declarations.Tokenize(L";", position);
+                const int colon = entry.Find(L':');
+                if (colon < 0 || TrimString(entry.Left(colon)).CompareNoCase(property) != 0) continue;
+                CStringW value = TrimString(entry.Mid(colon + 1));
+                if (ExtractCssImportant(value) != important) continue;
+                value.MakeLower();
+                result = value;
+            }
+        };
+        for (const bool important : {false, true}) {
+            if (g_cssFontRules)
+                for (const auto& rule : *g_cssFontRules)
+                    if (!rule.verseDeclarations.IsEmpty() && MatchesCssRule(node, rule))
+                        read(rule.verseDeclarations, important);
+            read(Attr(node, L"style"), important);
+        }
+        return result;
+    }
+
+    void CollectStanzaLines(const MSXML2::IXMLDOMNodePtr& stanza, const ConvertContext& ctx, std::vector<CStringW>& lines)
+    {
+        CStringW current;
+        const auto flush = [&] {
+            current.Trim();
+            if (!current.IsEmpty()) lines.push_back(current);
+            current.Empty();
+        };
+        CStringW whiteSpace;
+        for (auto node = stanza; node && whiteSpace.IsEmpty(); node = ParentNode(node)) {
+            whiteSpace = VerseCssValue(node, L"white-space");
+            if (whiteSpace == L"inherit" || whiteSpace == L"unset") whiteSpace.Empty();
+        }
+        const bool preserveBreaks = whiteSpace == L"pre" || whiteSpace == L"pre-wrap" || whiteSpace == L"pre-line";
+        const auto children = MsxmlGetChildNodes(stanza);
+        const long count = children ? MsxmlGetNodeListLength(children) : 0;
+        for (long i = 0; i < count; ++i) {
+            const auto child = MsxmlGetNodeListItem(children, i);
+            const auto type = MsxmlGetNodeType(child);
+            const CStringW tag = LocalName(child);
+            if (tag == L"br") { flush(); continue; }
+            if (preserveBreaks && (type == MSXML2::NODE_TEXT || type == MSXML2::NODE_CDATA_SECTION)) {
+                CStringW text = MsxmlGetNodeText(child);
+                text.Replace(L"\r\n", L"\n");
+                text.Replace(L'\r', L'\n');
+                int start = 0;
+                for (int end = text.Find(L'\n'); end >= 0; end = text.Find(L'\n', start)) {
+                    current += XmlEscape(NormalizeImportedText(text.Mid(start, end - start)));
+                    flush();
+                    start = end + 1;
+                }
+                current += XmlEscape(NormalizeImportedText(text.Mid(start)));
+            } else if (type == MSXML2::NODE_ELEMENT && (tag == L"p" || tag == L"div" ||
+                HasCssClass(child, L"line") || VerseCssValue(child, L"display") == L"block")) {
+                flush();
+                current = InlineToFb2(child, ctx);
+                flush();
+            } else {
+                current += InlineToFb2(child, ctx);
+            }
+        }
+        flush();
+    }
+
+    bool AppendStructuredPoem(const MSXML2::IXMLDOMNodePtr& node, CStringW& out, const ConvertContext& ctx)
+    {
+        enum class Part { Title, Stanza, Section, Author, Date };
+        std::vector<std::pair<Part, MSXML2::IXMLDOMNodePtr>> parts;
+        const auto appendParts = [&](const auto& self, const MSXML2::IXMLDOMNodePtr& parent, bool inHeader, unsigned depth) -> bool {
+            if (depth > 32) return false;
+            const auto children = MsxmlGetChildNodes(parent);
+            const long count = children ? MsxmlGetNodeListLength(children) : 0;
+            for (long i = 0; i < count; ++i) {
+                const auto child = MsxmlGetNodeListItem(children, i);
+                if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) {
+                    if (MsxmlGetNodeType(child) == MSXML2::NODE_TEXT && !TrimString(NodeText(child)).IsEmpty()) return false;
+                    continue;
+                }
+                if (IsHiddenElement(child)) continue;
+                const CStringW tag = LocalName(child);
+                if (tag == L"header") {
+                    if (inHeader || !self(self, child, true, depth + 1)) return false;
+                } else if (IsHeadingName(tag) || (inHeader && tag == L"p")) parts.emplace_back(Part::Title, child);
+                else if (HasCssClass(child, L"part")) parts.emplace_back(Part::Section, child);
+                else if (HasCssClass(child, L"dateline")) parts.emplace_back(Part::Date, child);
+                else if (LooksLikeTextAuthor(child)) parts.emplace_back(Part::Author, child);
+                else if (HasCssClass(child, L"stanza") || IsEpubType(child, L"stanza") || tag == L"p")
+                    parts.emplace_back(Part::Stanza, child);
+                else if ((tag != L"div" && tag != L"section") || !self(self, child, false, depth + 1)) return false;
+            }
+            return true;
+        };
+        if (HasCssClass(node, L"stanza") || IsEpubType(node, L"stanza")) parts.emplace_back(Part::Stanza, node);
+        else if (!appendParts(appendParts, node, false, 0)) return false;
+        if (std::none_of(parts.begin(), parts.end(), [](const auto& part) { return part.first == Part::Stanza; })) return false;
+
+        CStringW title, verses, section, authors, date;
+        for (const auto& [part, child] : parts) {
+            if (part == Part::Stanza) {
+                std::vector<CStringW> lines;
+                CollectStanzaLines(child, ctx, lines);
+                if (lines.empty()) continue;
+                verses += L"        <stanza>\r\n";
+                if (!section.IsEmpty()) {
+                    verses += L"          <title><p>" + section + L"</p></title>\r\n";
+                    section.Empty();
+                }
+                for (const auto& line : lines) verses += L"          <v>" + line + L"</v>\r\n";
+                verses += L"        </stanza>\r\n";
+                continue;
+            }
+            const CStringW value = TrimString(ChildrenInlineToFb2(child, ctx));
+            if (value.IsEmpty()) continue;
+            if (part == Part::Title && verses.IsEmpty())
+                title += L"<p>" + value + L"</p>";
+            else if (part == Part::Title || part == Part::Section) {
+                if (!section.IsEmpty()) return false;
+                section = value;
+            } else if (part == Part::Author) authors += L"        <text-author>" + value + L"</text-author>\r\n";
+            else if (date.IsEmpty()) date = L"        <date>" + XmlEscape(TrimString(NodeText(child))) + L"</date>\r\n";
+            else return false;
+        }
+        if (verses.IsEmpty() || !section.IsEmpty()) return false;
+        const CStringW rawRootId = RawAnchorId(node);
+        const CStringW rootId = OptionalIdAttributeFromRaw(rawRootId, ctx);
+        const auto ids = CollectRawAnchorIds(node);
+        // Keep descendant targets addressable without changing stanza/line counts.
+        for (const auto& id : ids) {
+            if (id == rawRootId) continue;
+            const CStringW attribute = OptionalIdAttributeFromRaw(id, ctx);
+            if (!attribute.IsEmpty()) out += L"      <p" + attribute + L"></p>\r\n";
+        }
+        out += L"      <poem" + rootId + L">\r\n";
+        if (!title.IsEmpty()) out += L"        <title>" + title + L"</title>\r\n";
+        out += verses + authors + date + L"      </poem>\r\n";
+        return true;
+    }
+
     void AppendPoemNode(const MSXML2::IXMLDOMNodePtr& node, CStringW& out, const ConvertContext& ctx)
     {
         if (!g_options.importPoemsEpigraphs)
             return;
+        if (AppendStructuredPoem(node, out, ctx)) return;
 
         std::vector<MSXML2::IXMLDOMNodePtr> lines;
         CollectElementsByLocalName(node, L"p", lines);
@@ -6681,17 +6834,22 @@ namespace
         if (g_options.importNotes && !ctx.collectingNotes && IsCollectedNoteNode(node, ctx))
             return;
 
-        if (name == L"section" || name == L"article")
+        if ((name == L"section" || name == L"article") &&
+            !(g_options.importPoemsEpigraphs && LooksLikePoem(node)))
         {
             CStringW content;
             const CStringW id = OptionalIdAttribute(node, ctx);
-            if (!TryConvertBodyToSplitSections(node, CStringW(), ctx, content))
+            const bool split = TryConvertBodyToSplitSections(node, CStringW(), ctx, content);
+            if (!split)
             {
                 const auto children = MsxmlGetChildNodes(node);
                 const long count = children ? MsxmlGetNodeListLength(children) : 0;
                 for (long i = 0; i < count; ++i) AppendBlockNode(MsxmlGetNodeListItem(children, i), content, ctx);
             }
-            if (!content.IsEmpty()) AppendFb2Section(out, CStringW(), content, id);
+            if (!content.IsEmpty()) {
+                if (split && id.IsEmpty()) out += content;
+                else AppendFb2Section(out, CStringW(), content, id);
+            }
             return;
         }
 
@@ -7963,6 +8121,56 @@ namespace
         return true;
     }
 
+    bool IsTechnicalChapterTitle(const CStringW& title, const CStringW& path)
+    {
+        const CStringW text = TrimString(title);
+        const CStringW filename = FileNameOnly(path);
+        const int extension = filename.ReverseFind(L'.');
+        return text.CompareNoCase(filename) == 0 ||
+            (extension > 0 && text.CompareNoCase(filename.Left(extension)) == 0 &&
+                (text.Find(L' ') < 0 || text.Find(L'_') >= 0));
+    }
+
+    CStringW RenderChapterHeading(const MSXML2::IXMLDOMNodePtr& node, const ConvertContext& ctx,
+        const CStringW& navigationTitle, CStringW& sectionContent)
+    {
+        CStringW heading = TrimString(ChildrenInlineToFb2(node, ctx));
+        if (!TrimString(NodeText(node)).IsEmpty()) return heading;
+
+        if (heading.Find(L"<image ") >= 0)
+            sectionContent += L"      <p>" + heading + L"</p>\r\n";
+        else if (!heading.IsEmpty()) return heading;
+        CStringW label = TrimString(Attr(node, L"title"));
+        if (label.IsEmpty()) label = TrimString(Attr(node, L"aria-label"));
+        if (label.IsEmpty()) label = navigationTitle;
+        return XmlEscape(label);
+    }
+
+    CStringW ChapterTitleKey(CStringW text)
+    {
+        CStringW key;
+        text.MakeLower();
+        bool separator = false;
+        for (int i = 0; i < text.GetLength(); ++i) {
+            if (IsInlineBoundarySpace(text[i]) || iswpunct(text[i])) separator = !key.IsEmpty();
+            else {
+                if (separator) key += L' ';
+                key += text[i];
+                separator = false;
+            }
+        }
+        return key;
+    }
+
+    int ChapterHeadingLevel(const MSXML2::IXMLDOMNodePtr& node)
+    {
+        const CStringW name = LocalName(node);
+        if (IsHeadingName(name)) return name[1] - L'0';
+        if (name == L"p" && (IsEpubType(node, L"title") || IsRoleToken(node, L"heading") ||
+            HasCssClass(node, L"chapter-title") || HasCssClass(node, L"chapter-heading"))) return 1;
+        return 0;
+    }
+
     bool TryConvertBodyToSplitSections(const MSXML2::IXMLDOMNodePtr& body, const CStringW& fallbackTitle, const ConvertContext& ctx, CStringW& outSection)
     {
         if (!g_options.splitSectionsByHeadings || !body)
@@ -7972,13 +8180,20 @@ namespace
         long count = children ? MsxmlGetNodeListLength(children) : 0;
 
         bool sawHeading = false;
-        for (long i = 0; i < count; ++i)
-            sawHeading = sawHeading || IsHeadingName(LocalName(MsxmlGetNodeListItem(children, i)));
+        for (long i = 0; i < count && !sawHeading; ++i) {
+            const auto child = MsxmlGetNodeListItem(children, i);
+            sawHeading = ChapterHeadingLevel(child) != 0 && !IsHiddenElement(child);
+        }
         if (!sawHeading) return false;
-        struct Section { int level; CStringW title, content, id; };
+        struct Section {
+            int level;
+            CStringW title, content, id, firstHeading, combinedHeading;
+            bool hasText = false;
+        };
         std::vector<Section> stack;
         const int initialLength = outSection.GetLength();
         CStringW preface;
+        bool prefaceHasText = false;
         auto close = [&]() {
             const Section section = stack.back();stack.pop_back();
             CStringW xml;AppendFb2Section(xml, section.title, section.content, section.id);
@@ -7987,18 +8202,33 @@ namespace
         for (long i = 0; i < count; ++i)
         {
             MSXML2::IXMLDOMNodePtr child = MsxmlGetNodeListItem(children, i);
-            CStringW name = LocalName(child);
-
-            if (child && MsxmlGetNodeType(child) == MSXML2::NODE_ELEMENT && IsHeadingName(name))
+            const int headingLevel = ChapterHeadingLevel(child);
+            if (headingLevel && !IsHiddenElement(child))
             {
-                CStringW heading = ChildrenInlineToFb2(child, ctx);
-                heading.Trim();
-                if (heading.IsEmpty())
-                    heading = XmlEscape(fallbackTitle);
-
-                const int level = name[1] - L'0';
+                const int level = g_options.sectionMode == EpubSectionMode::Automatic ? headingLevel : 1;
+                const CStringW headingKey = ChapterTitleKey(NodeText(child));
+                if (!stack.empty() && stack.back().level == level && !stack.back().hasText && !headingKey.IsEmpty()) {
+                    Section& previous = stack.back();
+                    const bool duplicate = previous.firstHeading == headingKey;
+                    const bool compound = !previous.firstHeading.IsEmpty() &&
+                        previous.combinedHeading == previous.firstHeading + L" " + headingKey;
+                    if (duplicate || compound) {
+                        CStringW markers;
+                        const CStringW id = OptionalIdAttributeAndExtraMarkersIncludingDescendant(child, ctx, markers);
+                        if (!id.IsEmpty()) previous.content += L"      <p" + id + L"></p>\r\n";
+                        previous.content += markers;
+                        const CStringW rendered = RenderChapterHeading(child, ctx, CStringW(), previous.content);
+                        if (compound && !rendered.IsEmpty()) previous.title += L"</p><p>" + rendered;
+                        previous.firstHeading.Empty();
+                        continue;
+                    }
+                }
                 while (!stack.empty() && stack.back().level >= level) close();
-                if (!preface.IsEmpty())
+                Section section = {};
+                section.level = level;
+                if (!preface.IsEmpty() && !prefaceHasText)
+                    section.content = preface;
+                else if (!preface.IsEmpty())
                 {
                     CStringW prefaceId;
                     if (outSection.GetLength() == initialLength && stack.empty() && ctx.anchorIdMap)
@@ -8010,11 +8240,18 @@ namespace
                             document->second == filenameAnchor->second)
                             prefaceId = OptionalIdAttributeFromRaw(filename, ctx);
                     }
-                    AppendFb2Section(outSection, XmlEscape(fallbackTitle), preface, prefaceId);
-                    preface.Empty();
+                    AppendFb2Section(outSection, CStringW(), preface, prefaceId);
                 }
-                Section section = {};section.level = level;section.title = heading;
-                section.id = OptionalIdAttributeAndExtraMarkersIncludingDescendant(child, ctx, section.content);
+                preface.Empty();
+                CStringW markers;
+                section.id = OptionalIdAttributeAndExtraMarkersIncludingDescendant(child, ctx, markers);
+                section.content += markers;
+                const bool firstHeading = outSection.GetLength() == initialLength && stack.empty();
+                section.title = RenderChapterHeading(child, ctx, firstHeading ? fallbackTitle : CStringW(), section.content);
+                section.firstHeading = headingKey;
+                section.combinedHeading = ChapterTitleKey(Attr(child, L"title"));
+                if (section.combinedHeading.IsEmpty()) section.combinedHeading = ChapterTitleKey(Attr(child, L"aria-label"));
+                if (section.combinedHeading.IsEmpty() && firstHeading) section.combinedHeading = ChapterTitleKey(fallbackTitle);
                 if (outSection.GetLength() == initialLength && stack.empty())
                 {
                     if (section.id.IsEmpty()) section.id = OptionalIdAttributeFromRaw(FileNameOnly(ctx.currentXhtmlPath), ctx);
@@ -8024,6 +8261,8 @@ namespace
                 continue;
             }
 
+            bool& hasText = stack.empty() ? prefaceHasText : stack.back().hasText;
+            if (!hasText) hasText = !ChapterTitleKey(NodeText(child)).IsEmpty();
             AppendBlockNode(child, stack.empty() ? preface : stack.back().content, ctx);
         }
 
@@ -8083,11 +8322,8 @@ namespace
         for (long i = 0; i < count; ++i)
         {
             MSXML2::IXMLDOMNodePtr child = MsxmlGetNodeListItem(children, i);
-            CStringW name = LocalName(child);
-            if (!titleTaken && MsxmlGetNodeType(child) == MSXML2::NODE_ELEMENT && IsHeadingName(name))
+            if (!titleTaken && ChapterHeadingLevel(child) && !IsHiddenElement(child))
             {
-                sectionTitle = ChildrenInlineToFb2(child, ctx);
-                sectionTitle.Trim();
                 CStringW headingExtraMarkers;
                 if (sectionIdAttr.IsEmpty())
                     sectionIdAttr = OptionalIdAttributeAndExtraMarkersIncludingDescendant(child, ctx, headingExtraMarkers);
@@ -8097,13 +8333,16 @@ namespace
                     if (!headingId.IsEmpty()) headingExtraMarkers = L"      <p" + headingId + L"></p>\r\n" + headingExtraMarkers;
                 }
                 content += headingExtraMarkers;
-                titleTaken = !sectionTitle.IsEmpty();
+                sectionTitle = RenderChapterHeading(child, ctx, fallbackTitle, content);
+                titleTaken = true;
                 continue;
             }
             AppendBlockNode(child, content, ctx);
         }
 
         bool suppressGenericTitle = false;
+        if (sectionTitle.IsEmpty() && !fallbackTitle.IsEmpty())
+            sectionTitle = XmlEscape(fallbackTitle);
         if (sectionTitle.IsEmpty())
         {
             std::vector<MSXML2::IXMLDOMNodePtr> titles;
@@ -8117,12 +8356,10 @@ namespace
                     repeated->second * 2 >= g_content.spineXhtmlDocuments &&
                     (documentTitle.GetLength() >= 4 || documentTitle.CompareNoCase(ctx.package->title) == 0) &&
                     ContainsNoCase(ctx.package->title, documentTitle);
-                if (!suppressGenericTitle) sectionTitle = XmlEscape(documentTitle);
+                if (!suppressGenericTitle && !IsTechnicalChapterTitle(documentTitle, xhtmlPath))
+                    sectionTitle = XmlEscape(documentTitle);
             }
         }
-
-        if (sectionTitle.IsEmpty() && !suppressGenericTitle)
-            sectionTitle = XmlEscape(fallbackTitle);
 
         const int sectionOffset = outSection.GetLength();
         const bool firstGeneratedBookTitle = !supplementary && sectionOffset == 0 && !titleTaken && ctx.package &&
@@ -8349,17 +8586,44 @@ namespace
         return inserted && output.size() < input.size();
     }
 
-    CStringW BuildBinariesXml(const EpubPackage& package, const std::set<std::wstring>& usedImageIds, CStringW& warning,
+    std::vector<std::wstring> ImagesInReadingOrder(const EpubPackage& package, const std::set<std::wstring>& usedImageIds,
+        const CStringW& body, const CStringW& notes)
+    {
+        std::vector<std::wstring> order;
+        std::set<std::wstring> pending = usedImageIds;
+        auto add = [&](const std::wstring& id) {
+            if (pending.erase(id)) order.push_back(id);
+        };
+        if (g_options.importCover) {
+            if (const auto* cover = ResolveCoverImageItem(package)) add(std::wstring(cover->id));
+        }
+        std::map<std::wstring, std::wstring> byOutputId;
+        for (const auto& id : pending) {
+            const auto mapped = g_content.binaryIds.find(id);
+            if (mapped != g_content.binaryIds.end()) byOutputId.emplace(std::wstring(XmlEscape(mapped->second)), id);
+        }
+        // All generated images use the same xlink prefix and escaped ID. Scan
+        // the two completed body fragments before allocating encoded binaries.
+        constexpr wchar_t imageHref[] = L"<image l:href=\"#";
+        for (const auto* fragment : {&body, &notes}) {
+            int position = 0;
+            while ((position = fragment->Find(imageHref, position)) >= 0) {
+                position += _countof(imageHref) - 1;
+                const int end = fragment->Find(L'"', position);
+                if (end < 0) break;
+                const auto found = byOutputId.find(std::wstring(fragment->Mid(position, end - position)));
+                if (found != byOutputId.end()) add(found->second);
+                position = end + 1;
+            }
+        }
+        order.insert(order.end(), pending.begin(), pending.end());
+        return order;
+    }
+
+    CStringW BuildBinariesXml(const EpubPackage& package, const std::vector<std::wstring>& ids, CStringW& warning,
         unsigned long long prefixReserve)
     {
         CStringW xml;
-        std::set<std::wstring> ids = usedImageIds;
-        if (g_options.importCover && !package.coverId.IsEmpty())
-        {
-            const ManifestItem* coverImage = ResolveCoverImageItem(package);
-            if (coverImage)
-                ids.emplace(coverImage->id.GetString());
-        }
 
         // ATL's geometric string growth can briefly request far more memory
         // than the final base64 data. Reserve the known raster payload once;
@@ -8396,17 +8660,17 @@ namespace
 
         unsigned optimizedPng = 0;
         unsigned long long optimizedBytesSaved = 0;
-        for (std::set<std::wstring>::const_iterator itId = ids.begin(); itId != ids.end(); ++itId)
+        for (const auto& idKey : ids)
         {
             ::swprintf_s(g_imageStageDetail, _countof(g_imageStageDetail),
                 L"image conversion, processed %u of %u, XML characters %d",
                 g_content.importedImages, static_cast<unsigned>(ids.size()), xml.GetLength());
             g_importStage = g_imageStageDetail;
-            std::map<std::wstring, ManifestItem>::const_iterator it = package.manifest.find(*itId);
+            std::map<std::wstring, ManifestItem>::const_iterator it = package.manifest.find(idKey);
             const ManifestItem* resource = it == package.manifest.end() ? nullptr : &it->second;
             if (!resource)
             {
-                const auto extra = g_content.extraImages.find(*itId);
+                const auto extra = g_content.extraImages.find(idKey);
                 if (extra != g_content.extraImages.end()) resource = &extra->second;
             }
             if (!resource) continue;
@@ -8939,24 +9203,6 @@ namespace
         return true;
     }
 
-    CStringW Fb2DocumentIdentifier(const CStringW& source)
-    {
-        if (source.GetLength() != 45 || source.Left(9).CompareNoCase(L"urn:uuid:") != 0)
-            return source;
-        const CStringW uuid = source.Mid(9);
-        for (int i = 0; i < uuid.GetLength(); ++i)
-        {
-            const wchar_t c = uuid[i];
-            if (i == 8 || i == 13 || i == 18 || i == 23)
-            {
-                if (c != L'-') return source;
-            }
-            else if (!((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f') || (c >= L'A' && c <= L'F')))
-                return source;
-        }
-        return uuid;
-    }
-
     CStringW BuildDescriptionXml(const EpubPackage& package)
     {
         CStringW xml;
@@ -9027,10 +9273,9 @@ namespace
         xml += L"      <author><nickname>ImportEPUB</nickname></author>\r\n";
         xml += L"      <program-used>FBE Next ImportEPUB plugin, FictionBook Editor Next " FBE_VERSION_WSTRING L"</program-used>\r\n";
         xml += L"      <date>" + CurrentDateIso() + L"</date>\r\n";
-        if (!package.identifier.IsEmpty())
-            xml += L"      <id>" + XmlEscape(Fb2DocumentIdentifier(package.identifier)) + L"</id>\r\n";
-        else
-            xml += L"      <id>" + GuidString() + L"</id>\r\n";
+        const CStringW documentId = GuidString();
+        if (documentId == L"00000000-0000-0000-0000-000000000000") CheckError(E_FAIL);
+        xml += L"      <id>" + documentId + L"</id>\r\n";
         xml += L"      <version>1.0</version>\r\n";
         xml += L"    </document-info>\r\n";
         const CStringW publicationYear = package.dateEvent.IsEmpty() || package.dateEvent == L"publication" ? PublicationYear(package.date) : CStringW();
@@ -9055,7 +9300,7 @@ namespace
             xml += L"    <custom-info info-type=\"EPUB source\">" + XmlEscape(package.source) + L"</custom-info>\r\n";
         if (!package.originalLanguage.IsEmpty())
             xml += L"    <custom-info info-type=\"EPUB original language\">" + XmlEscape(package.originalLanguage) + L"</custom-info>\r\n";
-        if (!package.identifier.IsEmpty() && Fb2DocumentIdentifier(package.identifier) != package.identifier)
+        if (!package.identifier.IsEmpty())
             xml += L"    <custom-info info-type=\"EPUB identifier\">" + XmlEscape(package.identifier) + L"</custom-info>\r\n";
         if (!package.date.IsEmpty() && !IsoCalendarDate(package.date).IsEmpty() && IsoCalendarDate(package.date) != package.date)
             xml += L"    <custom-info info-type=\"EPUB original date\">" + XmlEscape(package.date) + L"</custom-info>\r\n";
@@ -9286,10 +9531,144 @@ namespace
         IXMLDOMNode* moved = nullptr;CheckError(parent->appendChild(child, &moved));if (moved) moved->Release();
     }
 
+    void UnwrapDomNode(const MSXML2::IXMLDOMNodePtr& parent, const MSXML2::IXMLDOMNodePtr& wrapper)
+    {
+        for (;;) {
+            IXMLDOMNode* raw = nullptr;
+            CheckError(wrapper->get_firstChild(&raw));
+            const MSXML2::IXMLDOMNodePtr first(raw, false);
+            if (!first) break;
+            IXMLDOMNode* inserted = nullptr;
+            CheckError(parent->insertBefore(first, CComVariant(static_cast<IDispatch*>(wrapper.GetInterfacePtr())), &inserted));
+            if (inserted) inserted->Release();
+        }
+        IXMLDOMNode* removed = nullptr;
+        CheckError(parent->removeChild(wrapper, &removed));
+        if (removed) removed->Release();
+    }
+
+    MSXML2::IXMLDOMNodePtr SingleUnstyledWrapperChild(const MSXML2::IXMLDOMNodePtr& parent, const wchar_t* tag)
+    {
+        const auto list = MsxmlGetChildNodes(parent);
+        MSXML2::IXMLDOMNodePtr result;
+        for (long i = 0, count = list ? MsxmlGetNodeListLength(list) : 0; i < count; ++i) {
+            const auto node = MsxmlGetNodeListItem(list, i);
+            if (MsxmlGetNodeType(node) == MSXML2::NODE_COMMENT) continue;
+            if (MsxmlGetNodeType(node) != MSXML2::NODE_ELEMENT && TrimString(NodeText(node)).IsEmpty()) continue;
+            if (result || LocalName(node) != tag) return nullptr;
+            result = node;
+        }
+        return result;
+    }
+
+    void NormalizeChapterTitles(const MSXML2::IXMLDOMDocument2Ptr& dom, const EpubPackage& package)
+    {
+        const auto body = FindFirstElementByLocalName(MsxmlGetDocumentElement(dom), L"body");
+        std::vector<MSXML2::IXMLDOMNodePtr> sections;
+        CollectElementsByLocalName(body, L"section", sections);
+        for (const auto& section : sections) {
+            MSXML2::IXMLDOMNodePtr title;
+            const auto children = MsxmlGetChildNodes(section);
+            const long count = children ? MsxmlGetNodeListLength(children) : 0;
+            for (long i = 0; i < count; ++i) {
+                const auto child = MsxmlGetNodeListItem(children, i);
+                if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) continue;
+                const CStringW name = LocalName(child);
+                if (name == L"title") {
+                    title = child;
+                    continue;
+                }
+                if (name == L"image" || name == L"empty-line" || (name == L"p" && TrimString(NodeText(child)).IsEmpty())) continue;
+                if (name == L"section" && title) {
+                    IXMLDOMNode* raw = nullptr;
+                    CheckError(child->selectSingleNode(CComBSTR(L"*[local-name()='title']"), &raw));
+                    const MSXML2::IXMLDOMNodePtr nestedTitle(raw, false);
+                    const CStringW key = ChapterTitleKey(NodeText(title));
+                    if (nestedTitle && !key.IsEmpty() && key == ChapterTitleKey(NodeText(nestedTitle))) {
+                        raw = nullptr;
+                        CheckError(nestedTitle->selectSingleNode(CComBSTR(L".//*[@id or local-name()='a' or local-name()='image']"), &raw));
+                        const MSXML2::IXMLDOMNodePtr linked(raw, false);
+                        if (!linked) {
+                            IXMLDOMNode* removed = nullptr;
+                            CheckError(child->removeChild(nestedTitle, &removed));
+                            if (removed) removed->Release();
+                        }
+                    }
+                } else if (name == L"subtitle" && title) {
+                    const auto paragraph = FindFirstElementByLocalName(title, L"p");
+                    const CStringW key = ChapterTitleKey(NodeText(child));
+                    const CStringW id = Attr(child, L"id");
+                    IXMLDOMNode* firstElement = nullptr;
+                    CheckError(child->selectSingleNode(CComBSTR(L"*"), &firstElement));
+                    const MSXML2::IXMLDOMNodePtr complexChild(firstElement, false);
+                    if (paragraph && !complexChild && !key.IsEmpty() && key == ChapterTitleKey(NodeText(title)) &&
+                        (id.IsEmpty() || Attr(paragraph, L"id").IsEmpty())) {
+                        if (!id.IsEmpty()) {
+                            CComQIPtr<IXMLDOMElement> element(paragraph);
+                            CheckError(element->setAttribute(CComBSTR(L"id"), CComVariant(id)));
+                        }
+                        IXMLDOMNode* removed = nullptr;
+                        CheckError(section->removeChild(child, &removed));
+                        if (removed) removed->Release();
+                    }
+                }
+                break;
+            }
+        }
+        std::vector<MSXML2::IXMLDOMNodePtr> titleBlocks;
+        CollectElementsByLocalName(body, L"title", titleBlocks);
+        for (const auto& title : titleBlocks) {
+            std::vector<MSXML2::IXMLDOMNodePtr> paragraphs;
+            CollectElementsByLocalName(title, L"p", paragraphs);
+            for (const auto& paragraph : paragraphs) {
+                const auto strong = SingleUnstyledWrapperChild(paragraph, L"strong");
+                if (strong && !MsxmlGetNamedNodeMapLength(MsxmlGetAttributes(strong))) UnwrapDomNode(paragraph, strong);
+            }
+        }
+        std::vector<MSXML2::IXMLDOMNodePtr> subtitles;
+        CollectElementsByLocalName(body, L"subtitle", subtitles);
+        for (const auto& subtitle : subtitles) {
+            const auto strong = SingleUnstyledWrapperChild(subtitle, L"strong");
+            if (strong && !MsxmlGetNamedNodeMapLength(MsxmlGetAttributes(strong))) UnwrapDomNode(subtitle, strong);
+        }
+        if (!g_options.createTitleBlock) return;
+        const auto direct = MsxmlGetChildNodes(body);
+        for (long i = 0, count = direct ? MsxmlGetNodeListLength(direct) : 0; i < count; ++i) {
+            const auto item = MsxmlGetNodeListItem(direct, i);
+            if (MsxmlGetNodeType(item) != MSXML2::NODE_ELEMENT) continue;
+            if (LocalName(item) == L"section") {
+                IXMLDOMNode* raw = nullptr;
+                CheckError(item->selectSingleNode(CComBSTR(L"*[local-name()='title']"), &raw));
+                const MSXML2::IXMLDOMNodePtr title(raw, false);
+                if (title && ChapterTitleKey(NodeText(title)) == ChapterTitleKey(package.title)) {
+                    IXMLDOMNode* moved = nullptr;
+                    CheckError(body->insertBefore(title, CComVariant(static_cast<IDispatch*>(item.GetInterfacePtr())), &moved));
+                    if (moved) moved->Release();
+                }
+            }
+            break;
+        }
+    }
+
+    void NormalizeSuperscriptNoteLinks(const MSXML2::IXMLDOMNodePtr& root)
+    {
+        std::vector<MSXML2::IXMLDOMNodePtr> wrappers;
+        CollectElementsByLocalName(root, L"sup", wrappers);
+        for (const auto& wrapper : wrappers) {
+            const auto parent = ParentNode(wrapper);
+            const auto link = SingleUnstyledWrapperChild(wrapper, L"a");
+            if (MsxmlGetNamedNodeMapLength(MsxmlGetAttributes(wrapper))) continue;
+            if ((link && Attr(link, L"type") == L"note") ||
+                (LocalName(parent) == L"a" && Attr(parent, L"type") == L"note" &&
+                    SingleUnstyledWrapperChild(parent, L"sup") == wrapper))
+                UnwrapDomNode(parent, wrapper);
+        }
+    }
+
     void ApplyNavigationHierarchy(const MSXML2::IXMLDOMDocument2Ptr& dom, const EpubPackage& package,
         const std::map<std::wstring, std::wstring>& anchors, CStringW& warning)
     {
-        if (!g_options.splitSectionsByHeadings) return;
+        if (!g_options.splitSectionsByHeadings || g_options.sectionMode == EpubSectionMode::Flat) return;
         std::map<std::wstring, MSXML2::IXMLDOMNodePtr> targets;
         std::vector<MSXML2::IXMLDOMNodePtr> sections;
         CollectElementsByLocalName(FindFirstElementByLocalName(MsxmlGetDocumentElement(dom), L"body"), L"section", sections);
@@ -9517,62 +9896,78 @@ namespace
                 }
                 else if (name != L"title" && name != L"epigraph") pastEpigraphs = true;
             }
-            // A section's first body block cannot be an image unless it is
-            // followed by a non-image body block. Promote image-only paragraphs
-            // only where the resulting order satisfies that FB2 rule.
-            auto soleImage = [](const MSXML2::IXMLDOMNodePtr& paragraph) -> MSXML2::IXMLDOMNodePtr {
+            const auto paragraphImages = [](const MSXML2::IXMLDOMNodePtr& paragraph) {
+                std::vector<MSXML2::IXMLDOMNodePtr> images;
                 if (LocalName(paragraph) != L"p" || !TrimString(NodeText(paragraph)).IsEmpty() ||
-                    !Attr(paragraph, L"style").IsEmpty() || !Attr(paragraph, L"xml:lang").IsEmpty()) return nullptr;
+                    !Attr(paragraph, L"style").IsEmpty() || !Attr(paragraph, L"xml:lang").IsEmpty()) return images;
                 const auto nodes = MsxmlGetChildNodes(paragraph);
                 const long length = nodes ? MsxmlGetNodeListLength(nodes) : 0;
-                MSXML2::IXMLDOMNodePtr image;
                 for (long i = 0; i < length; ++i) {
                     const auto child = MsxmlGetNodeListItem(nodes, i);
                     const auto type = MsxmlGetNodeType(child);
                     if (type == MSXML2::NODE_ELEMENT) {
-                        if (image || LocalName(child) != L"image" || !Attr(child, L"id").IsEmpty()) return nullptr;
-                        image = child;
-                    } else if (type != MSXML2::NODE_TEXT && type != MSXML2::NODE_COMMENT) return nullptr;
+                        if (LocalName(child) != L"image" || !Attr(child, L"id").IsEmpty())
+                            return std::vector<MSXML2::IXMLDOMNodePtr>();
+                        images.push_back(child);
+                    } else if (type != MSXML2::NODE_TEXT && type != MSXML2::NODE_COMMENT)
+                        return std::vector<MSXML2::IXMLDOMNodePtr>();
                 }
-                return image;
+                return images;
             };
-            bool bodyStarted = false, headerImageUsed = false;
+            bool bodyStarted = false, headerImageUsed = false, pastAnnotation = false;
+            std::vector<MSXML2::IXMLDOMNodePtr> promoted;
+            const auto appendEmptyLine = [&](const MSXML2::IXMLDOMNodePtr& before) {
+                IXMLDOMNode* raw = nullptr;
+                CheckError(dom->createNode(CComVariant(static_cast<long>(MSXML2::NODE_ELEMENT)), CComBSTR(L"empty-line"),
+                    CComBSTR(L"http://www.gribuser.ru/xml/fictionbook/2.0"), &raw));
+                const MSXML2::IXMLDOMNodePtr line(raw, false);
+                if (before) {
+                    IXMLDOMNode* inserted = nullptr;
+                    CheckError(node->insertBefore(line, CComVariant(static_cast<IDispatch*>(before.GetInterfacePtr())), &inserted));
+                    if (inserted) inserted->Release();
+                } else AppendDomChild(node, line);
+                promoted.push_back(line);
+                bodyStarted = true;
+            };
             for (size_t i = 0; i < children.size(); ++i) {
                 const CStringW name = LocalName(children[i]);
-                if (name == L"title" || name == L"epigraph" || name == L"annotation") continue;
-                auto image = soleImage(children[i]);
-                bool followingBody = false;
-                for (size_t j = i + 1; image && !bodyStarted && j < children.size(); ++j) {
-                    const CStringW next = LocalName(children[j]);
-                    if (next == L"title" || next == L"epigraph" || next == L"annotation") continue;
-                    followingBody = !soleImage(children[j]) && next != L"image";
-                    break;
+                if (name == L"title" || name == L"epigraph" || name == L"annotation") {
+                    pastAnnotation = pastAnnotation || name == L"annotation";
+                    promoted.push_back(children[i]);
+                    continue;
                 }
-                if (image && (bodyStarted || (!headerImageUsed && followingBody))) {
+                const auto images = paragraphImages(children[i]);
+                if (!images.empty()) {
                     // FB2 permits an id on a block image. Transfer the
                     // paragraph's anchor instead of leaving an otherwise
                     // standalone picture inline merely because it is linked.
                     const CStringW paragraphId = Attr(children[i], L"id");
                     if (!paragraphId.IsEmpty()) {
-                        CComQIPtr<IXMLDOMElement> element(image);
+                        CComQIPtr<IXMLDOMElement> element(images.front());
                         if (!element) CheckError(E_NOINTERFACE);
                         CheckError(element->setAttribute(CComBSTR(L"id"), CComVariant(paragraphId)));
                     }
+                    for (const auto& image : images) {
+                        if (!bodyStarted && (headerImageUsed || pastAnnotation)) appendEmptyLine(children[i]);
+                        IXMLDOMNode* inserted = nullptr;
+                        CheckError(node->insertBefore(image, CComVariant(static_cast<IDispatch*>(children[i].GetInterfacePtr())), &inserted));
+                        if (inserted) inserted->Release();
+                        promoted.push_back(image);
+                        if (!bodyStarted) headerImageUsed = true;
+                    }
                     IXMLDOMNode* removed = nullptr;
-                    CheckError(children[i]->removeChild(image, &removed)); if (removed) removed->Release();
-                    IXMLDOMNode* replaced = nullptr;
-                    CheckError(node->replaceChild(image, children[i], &replaced)); if (replaced) replaced->Release();
-                    children[i] = image;
-                    if (bodyStarted) continue;
-                    // The first image occupies the optional section image slot.
-                    headerImageUsed = true;
+                    CheckError(node->removeChild(children[i], &removed));
+                    if (removed) removed->Release();
                     continue;
                 }
-                if (image)
-                    warning += L"Image-only paragraph retained: FB2 section ordering requires a text block at this position.\r\n";
-                if (name == L"image" && !bodyStarted) headerImageUsed = true;
-                else if (name != L"image") bodyStarted = true;
+                if (name == L"image" && !bodyStarted) {
+                    if (headerImageUsed || pastAnnotation) appendEmptyLine(children[i]);
+                    else headerImageUsed = true;
+                } else if (name != L"image") bodyStarted = true;
+                promoted.push_back(children[i]);
             }
+            if (headerImageUsed && !bodyStarted) appendEmptyLine(nullptr);
+            children.swap(promoted);
             MSXML2::IXMLDOMNodePtr title;
             bool content = false;
             for (const auto& child : children)
@@ -9671,6 +10066,32 @@ namespace
             IXMLDOMNode* moved = nullptr;CheckError(run->appendChild(child, &moved));if (moved) moved->Release();
         }
         if (run) NormalizeSectionChildren(dom, run, warning);
+    }
+
+    void FlattenMainSections(const MSXML2::IXMLDOMDocument2Ptr& dom)
+    {
+        const auto body = FindFirstElementByLocalName(MsxmlGetDocumentElement(dom), L"body");
+        std::vector<MSXML2::IXMLDOMNodePtr> sections;
+        CollectElementsByLocalName(body, L"section", sections);
+        for (const auto& section : sections) AppendDomChild(body, section);
+        for (const auto& section : sections) {
+            const auto children = MsxmlGetChildNodes(section);
+            bool hasContent = false;
+            for (long i = 0, count = MsxmlGetNodeListLength(children); i < count; ++i) {
+                const auto child = MsxmlGetNodeListItem(children, i);
+                if (MsxmlGetNodeType(child) != MSXML2::NODE_ELEMENT) continue;
+                const CStringW name = LocalName(child);
+                if (name != L"title" && name != L"epigraph" && name != L"image" && name != L"annotation") {
+                    hasContent = true;
+                    break;
+                }
+            }
+            if (hasContent) continue;
+            IXMLDOMNode* raw = nullptr;
+            CheckError(dom->createNode(CComVariant(static_cast<long>(MSXML2::NODE_ELEMENT)), CComBSTR(L"empty-line"),
+                CComBSTR(L"http://www.gribuser.ru/xml/fictionbook/2.0"), &raw));
+            AppendDomChild(section, MSXML2::IXMLDOMNodePtr(raw, false));
+        }
     }
 
     void ApplyImageSpacing(const MSXML2::IXMLDOMDocument2Ptr& dom, CStringW& warning)
@@ -9923,8 +10344,8 @@ namespace
             if (!href.IsEmpty() && href[0] == L'#') targets.emplace(href.Mid(1).GetString());
         }
         raw = nullptr;
-        CheckError(dom->selectNodes(CComBSTR(L"/*/*[local-name()='body' and not(@name)]"
-            L"//*[@id and (local-name()='p' or local-name()='section')]"), &raw));
+        CheckError(dom->selectNodes(CComBSTR(L"/*/*[local-name()='body']"
+            L"//*[@id and (local-name()='p' or local-name()='section' or local-name()='subtitle' or local-name()='image')]"), &raw));
         MSXML2::IXMLDOMNodeListPtr nodes(raw, false);
         const long nodeCount = MsxmlGetNodeListLength(nodes);
         for (long i = 0; i < nodeCount; ++i)
@@ -10057,9 +10478,12 @@ namespace
         }
 
         ApplyNavigationHierarchy(dom, package, anchors, warning);
+        NormalizeChapterTitles(dom, package);
         NormalizeSectionChildren(dom, MsxmlGetDocumentElement(dom), warning);
+        if (g_options.sectionMode == EpubSectionMode::Flat) FlattenMainSections(dom);
         if (g_options.blankBeforeImages || g_options.blankAfterImages) ApplyImageSpacing(dom, warning);
         if (g_options.importNotes && g_options.unifyNoteNumbers) ApplyUnifiedNoteNumbers(dom);
+        if (g_options.importNotes) NormalizeSuperscriptNoteLinks(MsxmlGetDocumentElement(dom));
         RemoveUnusedTechnicalIds(dom);
         // Keep the original only when the user requested an intermediate FB2
         // on error. Otherwise release it before serializing the DOM, which can
@@ -10298,7 +10722,7 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
         ctx.package = &package; ctx.currentXhtmlDir = DirectoryOf(item.absPath); ctx.currentXhtmlPath = item.absPath;
         ctx.usedImageIds = &usedImageIds; ctx.noteIds = &noteIds; ctx.usedFb2Ids = &usedFb2Ids; ctx.anchorIdMap = &anchorIdMap;
         CStringW converted;
-        if (!ConvertXhtmlFileToFb2Section(item.absPath, FileNameOnly(item.href), ctx, converted, warning, true) || converted.IsEmpty())
+        if (!ConvertXhtmlFileToFb2Section(item.absPath, CStringW(), ctx, converted, warning, true) || converted.IsEmpty())
         {
             warning += L"Could not preserve linked non-spine document: " + item.href + L"\r\n";
             continue;
@@ -10346,13 +10770,7 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
         }
 
         CStringW title = NavigationTitleForItem(package, item);
-        if (title.IsEmpty())
-        {
-            title = item.href;
-            int slash = max(title.ReverseFind(L'/'), title.ReverseFind(L'\\'));
-            if (slash >= 0)
-                title = title.Mid(slash + 1);
-        }
+        if (IsTechnicalChapterTitle(title, item.href)) title.Empty();
 
         ConvertContext ctx = {};
         ctx.package = &package;
@@ -10500,7 +10918,9 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
     }
 
     g_importStage = L"image conversion";
-    CStringW binariesXml = BuildBinariesXml(package, usedImageIds, warning,
+    const CStringW notesBody = options.importNotes ? BuildNotesBodyXml(notes) : CStringW();
+    const auto imageOrder = ImagesInReadingOrder(package, usedImageIds, body, notesBody);
+    CStringW binariesXml = BuildBinariesXml(package, imageOrder, warning,
         static_cast<unsigned long long>(body.GetLength()) + 1024ULL * 1024);
     g_importStage = L"FB2 assembly";
     const CStringW descriptionXml = BuildDescriptionXml(package);
@@ -10539,8 +10959,7 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
     }
     outFb2Xml += body;
     outFb2Xml += L"  </body>\r\n";
-    if (options.importNotes)
-        outFb2Xml += BuildNotesBodyXml(notes);
+    outFb2Xml += notesBody;
     if (!binariesXml.IsEmpty())
     {
         // Reuse the image buffer instead of allocating another full-size copy
@@ -10710,6 +11129,12 @@ namespace
             result.blankAfterImages = extended.blankAfterImages != 0;
         }
         result.splitSectionsByHeadings = source.splitSectionsByHeadings != 0;
+        if (source.version == IMPORT_EPUB_API_VERSION_6) {
+            if (source.splitSectionsByHeadings == IMPORT_EPUB_SECTIONS_FLAT)
+                result.sectionMode = EpubSectionMode::Flat;
+            else if (source.splitSectionsByHeadings == IMPORT_EPUB_SECTIONS_NAVIGATION)
+                result.sectionMode = EpubSectionMode::Navigation;
+        }
         result.preserveLinks = source.preserveLinks != 0;
         result.cleanTypography = source.cleanTypography != 0;
         result.importPageBreaks = source.importPageBreaks != 0;

@@ -56,9 +56,9 @@ does not absorb the ambiguous text. Source verification remains necessary.
 
 For a note-bearing XHTML outside `spine`, the importer also checks what remains
 after extracting the selected note subtrees. Meaningful residual text is
-preserved in a separate main-body section titled with the source's relative
-XHTML path, after the spine chapters, with an explicit warning. It is not
-silently discarded or guessed to belong to an adjacent note. Existing inline
+preserved in a separate main-body section after the spine chapters. The warning
+records the source XHTML path. Any section title comes from the source content.
+Existing inline
 formatting, links and supported images follow the normal conversion rules.
 Forward references to these residual anchors are resolved before rendering.
 Only note-bearing documents are eligible; unrelated XHTML outside `spine` is
@@ -94,17 +94,32 @@ path resolver. The importer does not scan and embed an entire Images folder.
 Media queries, responsive layout and browser viewport selection are not
 reproduced: the first available supported candidate is selected.
 
-Heading levels `h1`–`h6` and XHTML section containers preserve nesting and
-reading order. Parents containing only child sections have no filler paragraph.
+The **Section nesting** setting offers three modes:
+
+- **Automatic** (default) uses heading levels, explicit section containers and
+  reliable navigation boundaries. Ambiguous regions use a flat structure.
+- **Flat** puts all main-body sections on one level, preserving reading order.
+- **EPUB table of contents** uses the mapped NAV/NCX hierarchy wherever it fits
+  reading order.
+
+The import dialog remembers the confirmed choice. The equivalent batch switch
+is `--section-mode auto|flat|toc`. The legacy `--split-sections` and
+`--no-split-sections` switches select automatic and flat mode, respectively.
+
+Visible headings can be refined by nearby NAV/NCX entries and labels such as
+`title` and `aria-label`. When a heading consists of an image, the importer
+keeps the image and uses a reliable textual label when available. It can join a
+chapter number and name in one title and promote a genuine book title to the
+main body. Poem markup and relevant CSS preserve stanzas and verse lines.
+Parents containing only child sections have no filler paragraph.
 The EPUB 3 `toc` navigation tree (or EPUB 2 NCX `navMap`) can also join parts
 and chapters stored in different XHTML files. Fragment targets are mapped to
 existing sections; repeated TOC links do not duplicate source content.
 `page-list` and other navigation lists do not define chapter nesting. Spine
 order takes precedence: a TOC relationship is applied only at a contiguous
 reading-order boundary; conflicts produce a warning, rather than moving text.
-Absent or incomplete TOC data does not invent parent relationships. Turning
-off navigation titles or heading splitting retains their existing behavior
-and disables this TOC-based nesting.
+Absent or incomplete TOC data does not invent parent relationships. Disabling
+navigation titles also disables TOC-based nesting.
 When FB2 requires choosing between child sections and paragraph content, real
 text runs are wrapped in anonymous child sections in their original order.
 After nesting, an independent section containing only its source title is
@@ -113,6 +128,14 @@ warning. A title-only parent with children retains its actual title. Neither
 case needs filler text, blank paragraphs or disabled schema validation.
 Extraction failures are diagnostics, never a "chapter text was not extracted"
 sentence inserted into the book.
+
+Each EPUB import generates a new UUID for `document-info/id`. An ISBN goes in
+`publish-info/isbn`. Binary records follow the cover, then first use in the main
+body and additional bodies. Image-only paragraphs can become block images with
+schema-compatible spacing. The importer keeps referenced IDs and removes
+unused technical anchors. A superscript wrapper around a confirmed note marker
+can be removed without changing ordinary superscripts. EPUB backlinks follow
+the backlink removal option.
 
 XML syntax, unique IDs, image binaries and internal FB2 targets are always
 checked. The validation option additionally checks the shipped FB2 XSD through

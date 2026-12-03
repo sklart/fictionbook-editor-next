@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
@@ -191,6 +192,72 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         disabled = self.convert(body, options=['--no-poems'])
         self.assertEqual(disabled.findall('.//f:poem', NS), [])
         self.assert_once(disabled, 'He was coming from the altar', 'From their midst he summoned')
+
+    def test_explicit_verse_preserves_css_lines_and_stanzas(self):
+        body = ('<section class="poem"><h1>Verse title</h1>'
+                '<p class="stanza"><span class="verse-line">First line</span>'
+                '<span class="verse-line"><em>Second line</em></span></p>'
+                '<p class="stanza" style="white-space:pre-line">Third line\nFourth line</p></section>'
+                '<p>Ordinary prose<br/>Next prose line</p>')
+        root = self.convert(body, head='<style>.verse-line { display:block }</style>', navigation=False)
+        poem, = root.findall('.//f:poem', NS)
+        self.assertEqual([[self.text(line).strip() for line in stanza.findall('f:v', NS)]
+                          for stanza in poem.findall('f:stanza', NS)],
+                         [['First line', 'Second line'], ['Third line', 'Fourth line']])
+        self.assertIsNotNone(poem.find('.//f:v/f:emphasis', NS))
+        self.assert_once(root, 'Ordinary prose', 'Next prose line')
+
+    def test_compound_heading_with_preceding_image(self):
+        root = self.convert('<div><img src="../pic.png" alt=""/></div>'
+                            '<h1 title="Chapter 7. A new beginning">Chapter 7</h1>'
+                            '<h1 id="beginning">A new beginning</h1>'
+                            '<p><a href="#beginning">Go back</a> A separate paragraph.</p>',
+                            {'pic.png': ('pic', 'image/png', PNG)}, navigation=False)
+        title = next(title for title in root.findall('.//f:section/f:title', NS)
+                     if title.find('f:p', NS).text == 'Chapter 7')
+        self.assertEqual([self.text(p).strip() for p in title], ['Chapter 7', 'A new beginning'])
+        href = next(link.get(HREF) for link in root.findall('.//f:a', NS) if link.text == 'Go back')
+        self.assertIn(href[1:], {node.get('id') for node in root.iter()})
+        self.assertEqual(len(root.findall('f:body//f:image', NS)), 1)
+
+    def test_image_heading_label_and_flat_section_mode(self):
+        source = ('<h1 title="Drawn title"><img src="../pic.png" alt=""/></h1>'
+                  '<p>First paragraph.</p><h2>Independent heading</h2><p>Second paragraph.</p>')
+        root = self.convert(source, {'pic.png': ('pic', 'image/png', PNG)}, navigation=False, options=('--section-mode', 'flat'))
+        self.assertFalse(root.findall('f:body/f:section/f:section', NS))
+        self.assertEqual([self.text(title).strip() for title in root.findall('f:body/f:section/f:title', NS)],
+                         ['Drawn title', 'Independent heading'])
+        self.assertEqual(len(root.findall('f:body//f:image', NS)), 1)
+
+    def test_only_bold_paragraph_with_heading_semantics_becomes_title(self):
+        root = self.convert('<p class="chapter-title"><strong>Actual title</strong></p>'
+                            '<p><strong>All-bold text</strong> is a regular paragraph.</p>', navigation=False)
+        title = root.find('f:body/f:section/f:title', NS)
+        self.assertEqual(self.text(title).strip(), 'Actual title')
+        self.assertIsNone(title.find('.//f:strong', NS))
+        paragraph = root.find('f:body/f:section/f:p', NS)
+        self.assertEqual(paragraph.find('f:strong', NS).text, 'All-bold text')
+
+    def test_book_binary_order_follows_first_use(self):
+        root = self.convert('<p><img src="../b.png"/><img src="../a.png"/></p>'
+                            '<p>Text <img src="../b.png"/> between words.</p>',
+                            {'a.png': ('a', 'image/png', PNG), 'b.png': ('b', 'image/png', PNG)},
+                            navigation=False)
+        images = root.findall('f:body//f:image', NS)
+        order = list(dict.fromkeys(image.get(HREF)[1:] for image in images))
+        self.assertEqual([binary.get('id') for binary in root.findall('f:binary', NS)], order)
+        self.assertEqual(len(root.findall('f:body/f:section/f:image', NS)), 2)
+        self.assertIsNotNone(root.find('f:body/f:section/f:p/f:image', NS))
+
+    def test_only_confirmed_note_marker_loses_superscript(self):
+        source = ('<p id="return">x<sup>2</sup> and <sup><a epub:type="noteref" href="#note">3</a></sup>.</p>'
+                  '<aside epub:type="footnote" id="note"><p>'
+                  '<a class="_idFootnoteAnchor" href="#return-backlink">3</a> Footnote text.</p></aside>')
+        root = self.convert(source, navigation=False)
+        self.assertEqual([self.text(s).strip() for s in root.findall('.//f:sup', NS)], ['2'])
+        self.assertIsNotNone(root.find('.//f:a[@type="note"]', NS))
+        note = root.find('f:body[@name="notes"]/f:section/f:p', NS)
+        self.assertEqual(self.text(note).strip(), 'Footnote text.')
 
     def test_z3998_complex_poem_keeps_anchor_without_guessing(self):
         root = self.convert('<blockquote epub:type="z3998:poem"><p id="line">First line</p>'
@@ -450,7 +517,7 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         section = root.find('.//f:section[@id="body-chapter"]', NS)
         self.assertIsNotNone(section)
         self.assertIn('Front matter text', self.text(section))
-        self.assertIsNone(section.find('f:title', NS))
+        self.assertEqual(self.text(section.find('f:title', NS)).strip(), 'Front matter')
 
     def test_direct_line_breaks_preserve_visible_lines_and_inline_markup(self):
         root = self.convert('<p id="bookmark">First <strong>bold</strong><br/>Second <em>italic</em></p>'
@@ -1199,7 +1266,9 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         self.assertEqual(len(root.findall('.//f:body//f:image', NS)), 2)
         self.assert_once(root, 'Following text')
         self.assertEqual(len(root.findall('f:binary', NS)), 2)
-        self.assertIn('Image-only paragraph retained', self.diagnostics)
+        section = root.find('f:body/f:section', NS)
+        self.assertEqual(len(section.findall('f:image', NS)), 2)
+        self.assertIsNotNone(section.find('f:empty-line', NS))
 
     def test_image_paragraph_anchor_remains_resolvable(self):
         root = self.convert('<h1>Images</h1><p id="illustration"><img src="../a.png"/></p>'
@@ -1740,24 +1809,28 @@ Write-Output 'Independent FB2 XSD validation: PASS'
                             catalog['strings']['import_epub.runtime.language_conflict']['translations'].values()))
 
     def test_source_timestamp_and_uuid(self):
-        uuid = 'urn:uuid:12345678-1234-4234-9234-123456789abc'
+        source_id = 'urn:uuid:12345678-1234-4234-9234-123456789abc'
         stamp = '2020-01-02T23:45:00-05:00'
-        root = self.convert('<p>Content</p>', identifier=uuid, date=stamp)
+        root = self.convert('<p>Content</p>', identifier=source_id, date=stamp)
         date = root.find('.//f:title-info/f:date', NS)
         self.assertEqual(date.text, '2020-01-02')
         self.assertEqual(date.get('value'), '2020-01-02')
-        self.assertEqual(root.find('.//f:document-info/f:id', NS).text, uuid[9:])
+        output_id = root.find('.//f:document-info/f:id', NS).text
+        self.assertEqual(uuid.UUID(output_id).version, 4)
+        self.assertNotEqual(output_id, source_id[9:])
         custom = {n.get('info-type'): n.text for n in root.findall('.//f:custom-info', NS)}
         self.assertEqual(custom['EPUB original date'], stamp)
-        self.assertEqual(custom['EPUB identifier'], uuid)
+        self.assertEqual(custom['EPUB identifier'], source_id)
 
-    def test_non_uuid_identifier_is_not_rewritten(self):
+    def test_source_identifiers_are_preserved_as_metadata(self):
         for identifier in ('urn:uuid:not-a-uuid', 'isbn:1234567890',
                            'urn:uuid:12345678-1234-4234-9234-123456789abg'):
             with self.subTest(identifier=identifier):
                 root = self.convert('<p>Content</p>', identifier=identifier)
-                self.assertEqual(root.find('.//f:document-info/f:id', NS).text, identifier)
-                self.assertFalse(any(n.get('info-type') == 'EPUB identifier' for n in root.findall('.//f:custom-info', NS)))
+                output_id = root.find('.//f:document-info/f:id', NS).text
+                self.assertEqual(uuid.UUID(output_id).version, 4)
+                metadata = {n.get('info-type'): n.text for n in root.findall('.//f:custom-info', NS)}
+                self.assertEqual(metadata['EPUB identifier'], identifier)
 
     def test_epub2_publication_and_creation_dates_keep_their_meaning(self):
         root = self.convert('<p>Content</p>', version='2.0', navigation=False,

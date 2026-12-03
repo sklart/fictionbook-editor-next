@@ -6510,41 +6510,98 @@
       }
     },
     "import_epub.option.split_headings": {
-      "source": "Create sections from headings",
+      "source": "Section nesting",
       "component": "import-epub.options",
       "resourceId": "IDS_IMPORT_OPTIONS_OPT_SPLIT_HEADINGS",
       "translations": {
-        "en-US": "Create sections from headings",
-        "ru-RU": "Создавать секции по заголовкам",
-        "uk-UA": "Створювати секції за заголовками",
-        "de-DE": "Abschnitte aus Überschriften erstellen",
-        "fr-FR": "Créer des sections à partir des titres",
-        "es-ES": "Crear secciones desde encabezados",
-        "it-IT": "Crea sezioni dai titoli",
-        "pl-PL": "Twórz sekcje z nagłówków",
-        "pt-PT": "Criar secções a partir de títulos",
-        "nl-NL": "Secties maken uit koppen",
-        "cs-CZ": "Vytvářet sekce z nadpisů",
-        "bg-BG": "Създаване на раздели от заглавия"
+        "en-US": "Section nesting",
+        "ru-RU": "Вложенность разделов",
+        "uk-UA": "Вкладеність розділів",
+        "de-DE": "Abschnittshierarchie",
+        "fr-FR": "Hiérarchie des sections",
+        "es-ES": "Jerarquía de secciones",
+        "it-IT": "Gerarchia delle sezioni",
+        "pl-PL": "Hierarchia sekcji",
+        "pt-PT": "Hierarquia das secções",
+        "nl-NL": "Sectiehiërarchie",
+        "cs-CZ": "Hierarchie oddílů",
+        "bg-BG": "Йерархия на разделите"
       }
     },
     "import_epub.tooltip.split_headings": {
-      "source": "Creates separate FB2 sections from multiple headings inside one XHTML file.",
+      "source": "Choose automatic nesting, a single level, or the EPUB table of contents.",
       "component": "import-epub.tooltip",
       "resourceId": "IDS_IMPORT_OPTIONS_TT_SPLIT_HEADINGS",
       "translations": {
-        "en-US": "Creates separate FB2 sections from multiple headings inside one XHTML file.",
-        "ru-RU": "Создаёт отдельные FB2 section из нескольких заголовков внутри одного XHTML-файла.",
-        "uk-UA": "Створює окремі FB2 section з кількох заголовків усередині одного XHTML-файлу.",
-        "de-DE": "Erstellt separate FB2-Abschnitte aus mehreren Überschriften innerhalb einer XHTML-Datei.",
-        "fr-FR": "Crée des sections FB2 séparées à partir de plusieurs titres dans un même fichier XHTML.",
-        "es-ES": "Crea secciones FB2 separadas a partir de varios encabezados dentro de un archivo XHTML.",
-        "it-IT": "Crea sezioni FB2 separate da più titoli all’interno di un file XHTML.",
-        "pl-PL": "Tworzy osobne sekcje FB2 z wielu nagłówków w jednym pliku XHTML.",
-        "pt-PT": "Cria secções FB2 separadas a partir de vários títulos dentro de um ficheiro XHTML.",
-        "nl-NL": "Maakt aparte FB2-secties van meerdere koppen binnen één XHTML-bestand.",
-        "cs-CZ": "Vytváří samostatné sekce FB2 z více nadpisů v jednom souboru XHTML.",
-        "bg-BG": "Създава отделни FB2 section от няколко заглавия в един XHTML файл."
+        "en-US": "Choose automatic nesting, a single level, or the EPUB table of contents.",
+        "ru-RU": "Выберите автоматическую вложенность, один уровень или структуру по оглавлению EPUB.",
+        "uk-UA": "Виберіть автоматичну вкладеність, один рівень або структуру за змістом EPUB.",
+        "de-DE": "Automatische Hierarchie, eine Ebene oder EPUB-Inhaltsverzeichnis wählen.",
+        "fr-FR": "Choisir la hiérarchie automatique, un seul niveau ou la table des matières EPUB.",
+        "es-ES": "Elija la jerarquía automática, un nivel o el índice del EPUB.",
+        "it-IT": "Scegli la gerarchia automatica, un solo livello o il sommario EPUB.",
+        "pl-PL": "Wybierz hierarchię automatyczną, jeden poziom lub spis treści EPUB.",
+        "pt-PT": "Escolha hierarquia automática, um nível ou o índice do EPUB.",
+        "nl-NL": "Kies automatische hiërarchie, één niveau of de EPUB-inhoudsopgave.",
+        "cs-CZ": "Zvolte automatickou hierarchii, jednu úroveň nebo obsah EPUB.",
+        "bg-BG": "Изберете автоматична йерархия, едно ниво или съдържанието на EPUB."
+      }
+    },
+    "import_epub.option.sections_auto": {
+      "source": "Automatic",
+      "component": "import-epub.options",
+      "resourceId": "IDS_IMPORT_OPTIONS_SECTIONS_AUTO",
+      "translations": {
+        "en-US": "Automatic",
+        "ru-RU": "Автоматическая",
+        "uk-UA": "Автоматична",
+        "de-DE": "Automatisch",
+        "fr-FR": "Automatique",
+        "es-ES": "Automática",
+        "it-IT": "Automatica",
+        "pl-PL": "Automatyczna",
+        "pt-PT": "Automática",
+        "nl-NL": "Automatisch",
+        "cs-CZ": "Automatická",
+        "bg-BG": "Автоматична"
+      }
+    },
+    "import_epub.option.sections_flat": {
+      "source": "Flat",
+      "component": "import-epub.options",
+      "resourceId": "IDS_IMPORT_OPTIONS_SECTIONS_FLAT",
+      "translations": {
+        "en-US": "Flat",
+        "ru-RU": "Плоская",
+        "uk-UA": "Плоска",
+        "de-DE": "Eine Ebene",
+        "fr-FR": "Un seul niveau",
+        "es-ES": "Un solo nivel",
+        "it-IT": "Un solo livello",
+        "pl-PL": "Jeden poziom",
+        "pt-PT": "Um nível",
+        "nl-NL": "Eén niveau",
+        "cs-CZ": "Jedna úroveň",
+        "bg-BG": "Едно ниво"
+      }
+    },
+    "import_epub.option.sections_toc": {
+      "source": "Follow EPUB table of contents",
+      "component": "import-epub.options",
+      "resourceId": "IDS_IMPORT_OPTIONS_SECTIONS_TOC",
+      "translations": {
+        "en-US": "Follow EPUB table of contents",
+        "ru-RU": "По оглавлению EPUB",
+        "uk-UA": "За змістом EPUB",
+        "de-DE": "Nach EPUB-Inhaltsverzeichnis",
+        "fr-FR": "Selon la table des matières EPUB",
+        "es-ES": "Según el índice del EPUB",
+        "it-IT": "Secondo il sommario EPUB",
+        "pl-PL": "Według spisu treści EPUB",
+        "pt-PT": "Segundo o índice do EPUB",
+        "nl-NL": "Volgens de EPUB-inhoudsopgave",
+        "cs-CZ": "Podle obsahu EPUB",
+        "bg-BG": "Според съдържанието на EPUB"
       }
     },
     "import_epub.option.links": {

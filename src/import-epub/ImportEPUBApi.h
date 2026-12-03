@@ -17,6 +17,11 @@ extern "C" {
 #define IMPORT_EPUB_API_VERSION_6 6u
 #define IMPORT_EPUB_SVG_BACKEND_CCH 128u
 
+// Explicit modes for V6 callers. Values 0 and 1 retain the existing boolean
+// contract of splitSectionsByHeadings, and the struct layout stays unchanged.
+#define IMPORT_EPUB_SECTIONS_FLAT 0x46424501u
+#define IMPORT_EPUB_SECTIONS_NAVIGATION 0x46424502u
+
 typedef struct ImportEpubOptionsV1
 {
     DWORD cbSize;
