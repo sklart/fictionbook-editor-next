@@ -139,6 +139,8 @@ public:
 	bool StagePaletteDelete();
 	bool StagePaletteImport(const CString& path, CString& error);
 	bool StageComplexImport(const CString& path, CString& error);
+	bool ComplexThemeNameInUse(const CString& name, const std::wstring& exceptId = {}) const;
+	bool StageComplexCreate(const CString& name, const ComplexThemes::Theme* source, bool dark);
 	const std::vector<ComplexThemes::Theme>& ComplexThemeCatalog() const { return m_complexThemes; }
 	void CommitComplexAppearanceLinks();
 	LRESULT OnChoosePaletteColor(WORD, WORD, HWND, BOOL&);

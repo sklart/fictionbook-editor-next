@@ -66,9 +66,12 @@ static bool VerifyComplexThemeCodec()
         LR"JSON({"dark":{"xml":{"base":"../escape"}}}})JSON",
         LR"JSON({"dark":{"xml":{"base":"\ud800"}}}})JSON",
         LR"JSON({"dark":{"body":[{"text":"#112233"}]}}})JSON",
-        LR"JSON({"dark":{"interface":{}}}})JSON" }) {
+        LR"JSON({}})JSON" }) {
         if(Parse(prefix + invalid, restored, error) || error.empty() || restored.id != theme.id) return false;
     }
+    if(!Parse(prefix + LR"JSON({"dark":{"interface":{}}}})JSON", restored, error) ||
+        !restored.dark || !restored.dark->interfaceColors ||
+        (*restored.dark->interfaceColors)[THEME_COLOR_WINDOW]) return false;
     const std::wstring deep = prefix + std::wstring(3000, L'{') + std::wstring(3000, L'}');
     if(Parse(deep, restored, error) || Parse(std::wstring(65537, L' '), restored, error)) return false;
     if(!Parse(prefix + LR"JSON({"light":{"body":{"text":"#F1F2F3"}}}})JSON", restored, error) ||
@@ -1170,7 +1173,53 @@ void CMainFrame::RunPortableStateTestScenario()
             ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", nullptr);
             SendMessage(WM_SETTINGCHANGE, 0, 0);
         }
-        passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed && complexEditorSystemPassed && passed;
+        bool complexCatalogPassed = complexEditorSystemPassed;
+        CStringA catalogAudit;
+        for(const int mode : {15, 16, 17, 18}) {
+            if(!complexCatalogPassed) break;
+            CSettingsGeneralPage page;
+            complexCatalogPassed = page.Create(m_hWnd) != NULL;
+            if(!complexCatalogPassed) break;
+            const size_t originalCount = ComplexThemes::ListProfile().size();
+            const auto& catalog = page.ComplexThemeCatalog();
+            const auto created = std::find_if(catalog.cbegin(), catalog.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.name == L"Created complex test"; });
+            if(created != catalog.cend())
+                _Settings.SetComplexAppearanceId(ComplexAppearanceComponent::Body, created->id.c_str());
+            const CString originalId = _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body);
+            ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mode)));
+            BOOL handled = FALSE;
+            page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+            const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+            ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+            const size_t expectedCount = mode == 16 ? originalCount + 2 : mode == 18 ? originalCount - 1 : originalCount;
+            const bool diskUnchanged = ComplexThemes::ListProfile().size() == originalCount;
+            SettingsFileTransaction files;
+            CString detail;
+            const bool prepared = page.PrepareCommit(files, detail);
+            if(prepared) page.CommitComplexAppearanceLinks();
+            const bool committed = prepared && files.Commit();
+            if(committed) page.FinishCommit();
+            const auto saved = ComplexThemes::ListProfile();
+            const auto savedCopy = std::find_if(saved.cbegin(), saved.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.name == L"Copied complex test"; });
+            const bool copyIntact = mode == 15 || (savedCopy != saved.cend() && savedCopy->light && savedCopy->dark &&
+                (ThemeManager::IsHighContrast() || (*savedCopy->dark->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0x24, 0x31, 0x40)));
+            const bool links = _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body) == (mode == 18 ? CString() : originalId);
+            const bool removed = std::none_of(saved.cbegin(), saved.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.name == L"Created complex test"; });
+            complexCatalogPassed = staged && diskUnchanged && committed && catalog.size() == expectedCount &&
+                saved.size() == expectedCount && copyIntact && links && removed == (mode == 15 || mode == 18);
+            CStringA auditRow;
+            auditRow.Format("complex-catalog-mode=%d staged=%d window-variants=%Iu draft=%Iu disk=%Iu expected=%Iu commit=%d copy=%d links=%d removed=%d\n",
+                mode, staged, reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexCatalogVariantAudit")),
+                catalog.size(), saved.size(), expectedCount, committed, copyIntact, links, removed);
+            catalogAudit += auditRow;
+            _Settings.SetComplexAppearanceId(ComplexAppearanceComponent::Body, {});
+            page.DestroyWindow();
+        }
+        passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed &&
+            complexEditorSystemPassed && complexCatalogPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -1185,6 +1234,8 @@ void CMainFrame::RunPortableStateTestScenario()
         report += complexEditPassed ? "complex-theme-edit=1\n" : "complex-theme-edit=0\n";
         report += complexSystemPassed ? "complex-theme-system-interface=1\n" : "complex-theme-system-interface=0\n";
         report += complexEditorSystemPassed ? "complex-theme-system-editor=1\n" : "complex-theme-system-editor=0\n";
+        report += complexCatalogPassed ? "complex-theme-catalog=1\n" : "complex-theme-catalog=0\n";
+        if(!complexCatalogPassed) report += catalogAudit;
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }

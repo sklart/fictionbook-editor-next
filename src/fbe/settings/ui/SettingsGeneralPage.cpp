@@ -108,9 +108,14 @@ class CPaletteCopyDialog : public CDialogImpl<CPaletteCopyDialog>
     CSettingsGeneralPage& m_page;
     CString m_name;
     bool m_inheritColors;
+    CString m_title, m_prompt;
+    std::function<bool(const CString&)> m_accept;
 public:
     explicit CPaletteCopyDialog(CSettingsGeneralPage& page, bool inheritColors = false)
         : m_page(page), m_name(inheritColors ? CString() : page.SuggestedPaletteCopyName()), m_inheritColors(inheritColors) {}
+    CPaletteCopyDialog(CSettingsGeneralPage& page, const CString& title, const CString& prompt,
+        std::function<bool(const CString&)> accept)
+        : m_page(page), m_inheritColors(false), m_title(title), m_prompt(prompt), m_accept(std::move(accept)) {}
     enum { IDD = IDD_SETTINGS_PALETTE_COPY };
     BEGIN_MSG_MAP(CPaletteCopyDialog)
         MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
@@ -123,10 +128,11 @@ public:
         // This dialog supplies its own action labels; the generic system-dialog
         // localizer must not replace Create with the standard OK caption.
         ::SetPropW(m_hWnd, L"FBE_SKIP_SYSTEM_DIALOG_LOCALIZATION", reinterpret_cast<HANDLE>(1));
-        SetWindowText(m_inheritColors ?
+        SetWindowText(m_accept ? m_title : m_inheritColors ?
             FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_theme", L"New theme") :
             FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create_own", L"Create your own theme"));
-        SetDlgItemText(IDC_PALETTE_COPY_PROMPT, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_name", L"Name of the new interface palette:"));
+        SetDlgItemText(IDC_PALETTE_COPY_PROMPT, m_accept ? m_prompt :
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_name", L"Name of the new interface palette:"));
         SetDlgItemText(IDC_PALETTE_COPY_NAME, m_name);
         SetDlgItemText(IDOK, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create", L"Create"));
         SetDlgItemText(IDCANCEL, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.cancel", L"Cancel"));
@@ -175,7 +181,7 @@ public:
     LRESULT OnCreate(WORD, WORD, HWND, BOOL&)
     {
         GetDlgItemText(IDC_PALETTE_COPY_NAME, m_name); m_name.Trim();
-        if(!m_page.StagePaletteCopy(m_name, m_inheritColors)) {
+        if(!(m_accept ? m_accept(m_name) : m_page.StagePaletteCopy(m_name, m_inheritColors))) {
             MessageBox(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_invalid_or_duplicate", L"Enter a unique, non-empty name of up to 100 characters without control characters."),
                 FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
             ::SetFocus(GetDlgItem(IDC_PALETTE_COPY_NAME));
@@ -368,6 +374,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_previewTabs = NULL;
     HWND m_themeList = NULL;
     HWND m_complexVariant = NULL;
+    HWND m_variantActions = NULL;
     int m_complexIndex = -1;
     int m_themePaletteRows = -1;
     std::vector<ComplexThemes::Theme> m_startComplex;
@@ -457,6 +464,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kThemePathId = 0x7e50;
     static constexpr int kPreviewTabsId = 0x7e51;
     static constexpr int kComplexVariantId = 0x7e52;
+    static constexpr int kVariantActionsId = 0x7e53;
     enum PreviewView { MainWindow, ControlStates, StatusMessages, AllColours, BasicColours, Dialogs, Description, Search, Body, Xml, PreviewViewCount };
     static constexpr int kRoleRowHeight = 22;
     static constexpr int kWidePreviewWidth = 410;
@@ -1560,6 +1568,7 @@ public:
         COMMAND_HANDLER(kThemeListId, CBN_SELCHANGE, OnThemeSelected)
         COMMAND_HANDLER(kThemeListId, CBN_SELENDOK, OnThemeSelected)
         COMMAND_HANDLER(kComplexVariantId, CBN_SELCHANGE, OnComplexVariantSelected)
+        COMMAND_HANDLER(kVariantActionsId, BN_CLICKED, OnVariantActions)
         NOTIFY_HANDLER(kThemeTreeId, TVN_SELCHANGEDW, OnThemeTreeSelection)
         COMMAND_HANDLER(kThemePathId, STN_CLICKED, OnOpenThemeFolder)
         COMMAND_HANDLER(kNewThemeId, BN_CLICKED, OnNewTheme)
@@ -1603,6 +1612,9 @@ public:
         m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, kThemeListId);
         m_complexVariant = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST, kComplexVariantId);
         ::ShowWindow(m_complexVariant, SW_HIDE);
+        m_variantActions = makeThemeControl(L"BUTTON",
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.variant_actions", L"Variants…"), BS_PUSHBUTTON, kVariantActionsId);
+        ::ShowWindow(m_variantActions, SW_HIDE);
         CComboBox variants(m_complexVariant);
         variants.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.interface_theme.automatic", L"Automatic — follow Windows"));
         variants.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.interface_theme.light", L"Light"));
@@ -1707,7 +1719,7 @@ public:
         if(m_builtinNote) ::SendMessageW(m_builtinNote, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_helpButton) ::SendMessageW(m_helpButton, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         if(m_helpText) ::SendMessageW(m_helpText, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
-        for(HWND control : {m_themeList, m_themeTree, m_themePath, m_newTheme, m_themeFolder, m_roleFilter, m_changedRoles})
+        for(HWND control : {m_themeList, m_themeTree, m_themePath, m_newTheme, m_themeFolder, m_variantActions, m_roleFilter, m_changedRoles})
             ::SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         FitLocalizedLayout();
         CComboBox roles(GetDlgItem(IDC_PALETTE_ROLE).m_hWnd);
@@ -1850,7 +1862,7 @@ public:
         if(dc) {
             TEXTMETRICW metrics = {}; if(::GetTextMetricsW(dc, &metrics)) fontHeight = metrics.tmHeight;
             for(int id : {IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE,
-                IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, kResetChangesId, kNewThemeId, kThemeFolderId, IDOK, IDCANCEL}) {
+                IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, kResetChangesId, kNewThemeId, kThemeFolderId, kVariantActionsId, IDOK, IDCANCEL}) {
                 CString text; GetDlgItemText(id, text); SIZE extent = {};
                 if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) buttonTextWidth = max(buttonTextWidth, static_cast<int>(extent.cx));
             }
@@ -1905,18 +1917,22 @@ public:
 
         const bool complex = CurrentComplexTheme() != nullptr;
         GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(threeColumns && !complex ? SW_SHOWNA : SW_HIDE);
-        GetDlgItem(IDC_PALETTE_DELETE).ShowWindow(!complex ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_complexVariant, complex ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_variantActions, complex ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_themeTree, threeColumns ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_themePath, threeColumns ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_themeList, threeColumns ? SW_HIDE : SW_SHOWNA);
         if(threeColumns) {
             const int themeTreeHeight = max(4 * lineHeight,
-                min(UiMetrics::ScaleForDpi(450, dpi), static_cast<int>(client.bottom) - 9 * (lineHeight + gap) - 3 * margin));
+                min(UiMetrics::ScaleForDpi(450, dpi), static_cast<int>(client.bottom) - (complex ? 10 : 9) * (lineHeight + gap) - 3 * margin));
             place(kThemeTreeId, margin, y, managementWidth, themeTreeHeight); y += themeTreeHeight + gap;
             place(IDC_PALETTE_CURRENT, margin, y, managementWidth, lineHeight);
             if(complex) place(kComplexVariantId, margin, y, managementWidth, 5 * lineHeight);
             y += lineHeight + gap;
+            if(complex) {
+                place(kVariantActionsId, margin, y, managementWidth, lineHeight);
+                y += lineHeight + gap;
+            }
             place(kThemePathId, margin, y, managementWidth, lineHeight); y += lineHeight + gap;
             place(kNewThemeId, margin, y, (managementWidth - gap) / 2, lineHeight);
             place(kThemeFolderId, margin + (managementWidth + gap) / 2, y, (managementWidth - gap) / 2, lineHeight);
@@ -1934,10 +1950,13 @@ public:
             const int x = margin + (action % perRow) * (actionWidth + gap);
             const int top = y + (action / perRow) * (lineHeight + gap);
             place(ids[action], x, top, actionWidth, lineHeight);
-            if(complex && !threeColumns && ids[action] == IDC_PALETTE_DELETE)
-                place(kComplexVariantId, x, top, actionWidth, 5 * lineHeight);
         }
         y += static_cast<int>(_countof(ids)) / perRow * (lineHeight + gap);
+        if(complex && !threeColumns) {
+            place(kComplexVariantId, margin, y, managementRight - margin - buttonWidth - gap, 5 * lineHeight);
+            place(kVariantActionsId, managementRight - buttonWidth, y, buttonWidth, lineHeight);
+            y += lineHeight + gap;
+        }
         const int managementBottom = y + (threeColumns ? lineHeight + gap : 0);
         if(threeColumns) y = margin;
         const int workHeight = monitor.rcWork.bottom - monitor.rcWork.top - (window.bottom - window.top - client.bottom);
@@ -2517,15 +2536,7 @@ public:
             values.description == PaletteDetails::DisplayDescription(theme->description)) return true;
         CString title = values.name;
         title.Trim();
-        if(title.CompareNoCase(theme->name.c_str()) != 0) {
-            for(int row = 0; row < m_page.m_interfacePalette.GetCount(); ++row) {
-                CString existing;
-                m_page.m_interfacePalette.GetLBText(row, existing);
-                if(existing.Trim().CompareNoCase(title) == 0) return false;
-            }
-            for(const auto& item : m_page.m_complexThemes)
-                if(item.id != theme->id && CString(item.name.c_str()).Trim().CompareNoCase(title) == 0) return false;
-        }
+        if(title.CompareNoCase(theme->name.c_str()) != 0 && m_page.ComplexThemeNameInUse(title, theme->id)) return false;
         auto candidate = *theme;
         candidate.name = title.GetString();
         candidate.author = values.author.GetString();
@@ -2611,19 +2622,106 @@ public:
             SelectTheme(static_cast<int>(change->itemNew.lParam));
         return 0;
     }
+    UINT TrackButtonMenu(CMenu& menu, HWND button)
+    {
+        RECT bounds = {};
+        ::GetWindowRect(button, &bounds);
+        return ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_RIGHTBUTTON,
+            bounds.left, bounds.bottom, m_hWnd);
+    }
+
+    void SelectComplexAppearance(ComplexThemes::Appearance appearance)
+    {
+        CComboBox(m_complexVariant).SetCurSel(static_cast<int>(appearance));
+        BOOL handled = FALSE;
+        OnComplexVariantSelected(CBN_SELCHANGE, kComplexVariantId, m_complexVariant, handled);
+    }
+
+    bool ChangeVariant(bool dark, bool remove)
+    {
+        const auto* current = CurrentComplexTheme();
+        if(!current) return false;
+        auto& theme = m_page.m_complexThemes[m_complexIndex];
+        auto& variant = dark ? theme.dark : theme.light;
+        if(remove) {
+            if(!theme.light || !theme.dark) return false;
+            variant.reset();
+        } else {
+            if(variant) return false;
+            variant.emplace().interfaceColors.emplace();
+        }
+        SelectComplexAppearance(dark != remove ? ComplexThemes::Appearance::Dark : ComplexThemes::Appearance::Light);
+        return true;
+    }
+
+    LRESULT OnVariantActions(WORD, WORD, HWND, BOOL&)
+    {
+        if(!FlushThemeDetails()) return 0;
+        const auto* theme = CurrentComplexTheme();
+        if(!theme) return 0;
+        CMenu menu;
+        if(!menu.CreatePopupMenu()) return 0;
+        if(!theme->light) menu.AppendMenu(MF_STRING, 1, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.add_light", L"Add light variant"));
+        if(!theme->dark) menu.AppendMenu(MF_STRING, 2, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.add_dark", L"Add dark variant"));
+        if(theme->light && theme->dark) {
+            menu.AppendMenu(MF_STRING, 3, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.remove_light", L"Remove light variant"));
+            menu.AppendMenu(MF_STRING, 4, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.remove_dark", L"Remove dark variant"));
+        }
+        const UINT choice = TrackButtonMenu(menu, m_variantActions);
+        if(choice) ChangeVariant(choice == 2 || choice == 4, choice >= 3);
+        return 0;
+    }
+
     LRESULT OnNewTheme(WORD, WORD, HWND, BOOL&)
     {
         if(!FlushThemeDetails()) return 0;
-        CPaletteCopyDialog dialog(m_page, true);
-        if(dialog.DoModal(m_hWnd) == IDOK) {
-            m_complexIndex = -1;
+        const auto* source = CurrentComplexTheme();
+        CMenu menu;
+        if(!menu.CreatePopupMenu()) return 0;
+        const auto interfaceTitle = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_interface", L"New interface scheme…");
+        const auto complexTitle = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_complex", L"New complex theme…");
+        const auto copyTitle = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_complex", L"Copy complex theme…");
+        menu.AppendMenu(MF_STRING, 1, interfaceTitle);
+        menu.AppendMenu(MF_STRING, 2, complexTitle);
+        if(source) menu.AppendMenu(MF_STRING, 3, copyTitle);
+        const UINT choice = TrackButtonMenu(menu, m_newTheme);
+        if(choice == 1) {
+            CPaletteCopyDialog dialog(m_page, true);
+            if(dialog.DoModal(m_hWnd) == IDOK) {
+                m_complexIndex = -1;
+                UpdateXmlColors();
+                ConfigureXmlSample();
+                Refresh();
+                FitLocalizedLayout(false);
+            }
+        } else if(choice == 2 || choice == 3) {
+            const bool dark = choice == 3 ? CurrentComplexVariantIsDark() : ThemeManager::IsSystemDark();
+            CPaletteCopyDialog dialog(m_page, choice == 2 ? complexTitle : copyTitle,
+                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_name", L"Name of the complex theme:"),
+                [&](const CString& name) { return m_page.StageComplexCreate(name, choice == 3 ? source : nullptr, dark); });
+            if(dialog.DoModal(m_hWnd) == IDOK) {
+                SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(m_page.m_complexThemes.size()) - 1);
+                SelectComplexAppearance(dark ? ComplexThemes::Appearance::Dark : ComplexThemes::Appearance::Light);
+            }
+        }
+        return 0;
+    }
+    void DeleteSelectedComplexTheme()
+    {
+        const int index = m_complexIndex;
+        m_page.m_complexThemes.erase(m_page.m_complexThemes.begin() + index);
+        m_complexIndex = -1;
+        m_detailsId.clear();
+        if(!m_page.m_complexThemes.empty())
+            SelectTheme(m_page.m_interfacePalette.GetCount() + min(index, static_cast<int>(m_page.m_complexThemes.size()) - 1));
+        else {
             UpdateXmlColors();
             ConfigureXmlSample();
             Refresh();
             FitLocalizedLayout(false);
         }
-        return 0;
     }
+
     LRESULT OnOpenThemeFolder(WORD, WORD, HWND, BOOL&)
     {
         std::wstring error;
@@ -2723,7 +2821,7 @@ public:
             }
             current += L"   "; current += FbeLoadRuntimeStringByKey(L"fbe.settings.palette.base_color", L"Base:");
             if(m_page.m_customPalettes[customIndex].systemDarkColors) {
-                key = L"fbe.settings.interface_theme.auto";
+                key = L"fbe.settings.interface_theme.automatic";
                 fallback = L"Follow Windows";
             }
             current += L" "; current += FbeLoadRuntimeStringByKey(key, fallback);
@@ -2733,7 +2831,7 @@ public:
         m_tooltips.UpdateText(GetDlgItem(IDC_PALETTE_CURRENT), current);
         GetDlgItem(IDC_PALETTE_EXPORT).EnableWindow(editable || complex);
         GetDlgItem(IDC_PALETTE_RENAME).EnableWindow(editable || complex);
-        GetDlgItem(IDC_PALETTE_DELETE).EnableWindow(editable);
+        GetDlgItem(IDC_PALETTE_DELETE).EnableWindow(editable || complex);
         if(complex)
             SetText(m_hWnd, IDC_INTERFACE_PALETTE_COPY, L"fbe.settings.palette.complex_apply", L"Apply…");
         else SetText(m_hWnd, IDC_INTERFACE_PALETTE_COPY, L"fbe.settings.palette.create_own", L"Create your own theme");
@@ -2972,6 +3070,12 @@ public:
                     MessageBox(message, caption, MB_OK | MB_ICONERROR);
                 }
             }
+            return 0;
+        }
+        if(id == IDC_PALETTE_DELETE && CurrentComplexTheme()) {
+            const CString question = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_delete_confirm", L"Delete the selected complex theme?");
+            if(MessageBox(question, CurrentComplexTheme()->name.c_str(), MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES)
+                DeleteSelectedComplexTheme();
             return 0;
         }
         if(id == IDC_PALETTE_RENAME) {
@@ -3529,6 +3633,48 @@ public:
         KillTimer(id);
         const ULONG_PTR mode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
         const bool editable = ::IsWindowEnabled(GetDlgItem(IDC_PALETTE_CHOOSE_COLOR)) != FALSE;
+        if(mode == 15 || mode == 16) {
+            const size_t count = m_page.m_complexThemes.size();
+            bool valid = m_page.StageComplexCreate(L"Created complex test", nullptr, false);
+            if(valid) {
+                SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(count));
+                const auto* theme = CurrentComplexTheme();
+                RECT button = {};
+                const bool initial = theme && theme->light && !theme->dark &&
+                    (::GetWindowLongPtrW(m_variantActions, GWL_STYLE) & WS_VISIBLE) &&
+                    ::GetWindowRect(m_variantActions, &button) && button.right - button.left > 1;
+                const bool variants = theme && !ChangeVariant(false, true) && ChangeVariant(true, false) &&
+                    !ChangeVariant(true, false) && ChangeVariant(false, true) && !ChangeVariant(true, true) &&
+                    ChangeVariant(false, false);
+                valid = initial && variants;
+                const UINT_PTR stage = (initial ? 1U : 0U) | (variants ? 2U : 0U);
+                ::SetPropW(m_page.m_hWnd, L"FBE.ComplexCatalogVariantAudit", reinterpret_cast<HANDLE>(stage));
+                const auto createdId = theme ? theme->id : std::wstring();
+                const COLORREF background = RGB(0x24, 0x31, 0x40);
+                SelectComplexAppearance(ComplexThemes::Appearance::Dark);
+                if(!ThemeManager::IsHighContrast()) valid = StageSelectedColor(THEME_COLOR_WINDOW, background) && valid;
+                valid = valid && !m_page.StageComplexCreate(L"Created complex test", theme, false) &&
+                    m_page.StageComplexCreate(L"Copied complex test", theme, false);
+                if(valid) {
+                    const auto& copied = m_page.m_complexThemes.back();
+                    valid = copied.id != createdId && copied.light && copied.dark &&
+                        (ThemeManager::IsHighContrast() || (*copied.dark->interfaceColors)[THEME_COLOR_WINDOW] == background);
+                }
+            }
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            return CloseManager(valid && mode == 16 ? IDOK : IDCANCEL);
+        }
+        if(mode == 17 || mode == 18) {
+            const auto draft = std::find_if(m_page.m_complexThemes.cbegin(), m_page.m_complexThemes.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.name == L"Created complex test"; });
+            const bool valid = draft != m_page.m_complexThemes.cend();
+            if(valid) {
+                SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(draft - m_page.m_complexThemes.cbegin()));
+                DeleteSelectedComplexTheme();
+            }
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            return CloseManager(valid && mode == 18 ? IDOK : IDCANCEL);
+        }
         if(mode == 13 || mode == 14) {
             SelectTheme(m_page.m_interfacePalette.GetCount());
             CString error;
@@ -5562,6 +5708,41 @@ bool CSettingsGeneralPage::StagePaletteImport(const CString& path, CString& erro
 	return true;
 }
 
+bool CSettingsGeneralPage::ComplexThemeNameInUse(const CString& name, const std::wstring& exceptId) const
+{
+    CString display(name);
+    display.Trim();
+    for(int row = 0; row < m_interfacePalette.GetCount(); ++row) {
+        CString existing;
+        m_interfacePalette.GetLBText(row, existing);
+        if(existing.Trim().CompareNoCase(display) == 0) return true;
+    }
+    return std::any_of(m_complexThemes.begin(), m_complexThemes.end(), [&](const ComplexThemes::Theme& theme) {
+        return theme.id != exceptId && CString(theme.name.c_str()).Trim().CompareNoCase(display) == 0;
+    });
+}
+
+bool CSettingsGeneralPage::StageComplexCreate(const CString& name, const ComplexThemes::Theme* source, bool dark)
+{
+    if(ComplexThemeNameInUse(name)) return false;
+    GUID guid = {};
+    wchar_t buffer[40] = {};
+    if(FAILED(::CoCreateGuid(&guid)) || !::StringFromGUID2(guid, buffer, _countof(buffer))) return false;
+    CString id(buffer);
+    id.Trim(L"{}");
+    id.MakeLower();
+    ComplexThemes::Theme theme;
+    if(source) theme = *source;
+    else (dark ? theme.dark : theme.light).emplace().interfaceColors.emplace();
+    theme.id = L"complex-" + std::wstring(id.GetString());
+    theme.name = name.GetString();
+    std::wstring json, error;
+    if(!ComplexThemes::Serialize(theme, json, error) ||
+        ComplexThemes::GetProfileIdStatus(theme.id) != ComplexThemes::ProfileIdStatus::Available) return false;
+    m_complexThemes.push_back(std::move(theme));
+    return true;
+}
+
 bool CSettingsGeneralPage::StageComplexImport(const CString& path, CString& error)
 {
 	ComplexThemes::Theme imported;
@@ -5571,24 +5752,13 @@ bool CSettingsGeneralPage::StageComplexImport(const CString& path, CString& erro
 		return std::any_of(m_complexThemes.begin(), m_complexThemes.end(),
 			[&](const ComplexThemes::Theme& theme) { return theme.id == id; });
 	};
-	const auto nameUsed = [&](const std::wstring& name) {
-		CString display(name.c_str()); display.Trim();
-		for(int row = 0; row < m_interfacePalette.GetCount(); ++row) {
-			CString previous; m_interfacePalette.GetLBText(row, previous);
-			if(previous.Trim().CompareNoCase(display) == 0) return true;
-		}
-		return std::any_of(m_complexThemes.begin(), m_complexThemes.end(), [&](const ComplexThemes::Theme& theme) {
-			CString previous(theme.name.c_str());
-			return previous.Trim().CompareNoCase(display) == 0;
-		});
-	};
 	const auto originalId = imported.id;
 	const auto originalName = imported.name;
 	for(int copy = 1; copy <= 10000; ++copy) {
 		const auto status = ComplexThemes::GetProfileIdStatus(imported.id);
 		if(status == ComplexThemes::ProfileIdStatus::Unavailable) break;
 		const bool changeId = status == ComplexThemes::ProfileIdStatus::Reserved || idUsed(imported.id);
-		const bool changeName = nameUsed(imported.name);
+		const bool changeName = ComplexThemeNameInUse(imported.name.c_str());
 		if(!changeId && !changeName) {
 			m_complexThemes.push_back(std::move(imported));
 			return true;
@@ -5813,12 +5983,19 @@ LRESULT CSettingsGeneralPage::OnCopyPalette(WORD, WORD, HWND, BOOL&)
 
 bool CSettingsGeneralPage::PrepareCommit(SettingsFileTransaction& files, CString& error)
 {
-	for(size_t i = 0; i < m_complexThemes.size(); ++i) {
+	for(const auto& original : m_loadedComplexThemes) {
+		const auto draft = std::find_if(m_complexThemes.cbegin(), m_complexThemes.cend(),
+			[&](const ComplexThemes::Theme& theme) { return theme.id == original.id; });
 		std::wstring detail;
-		const bool prepared = i < m_loadedComplexThemes.size() ?
-			ComplexThemes::PrepareProfileUpdate(m_complexThemes[i], m_loadedComplexThemes[i], files, detail) :
-			ComplexThemes::PrepareProfileImport(m_complexThemes[i], files, detail);
+		const bool prepared = draft == m_complexThemes.cend() ? ComplexThemes::PrepareProfileDelete(original, files, detail) :
+			ComplexThemes::PrepareProfileUpdate(*draft, original, files, detail);
 		if(!prepared) { error = detail.c_str(); return false; }
+	}
+	for(const auto& draft : m_complexThemes) {
+		if(std::any_of(m_loadedComplexThemes.cbegin(), m_loadedComplexThemes.cend(),
+			[&](const ComplexThemes::Theme& original) { return draft.id == original.id; })) continue;
+		std::wstring detail;
+		if(!ComplexThemes::PrepareProfileImport(draft, files, detail)) { error = detail.c_str(); return false; }
 	}
 	for(const auto& id : m_deletedPaletteIds) {
 		std::wstring detail;
@@ -5834,10 +6011,22 @@ bool CSettingsGeneralPage::PrepareCommit(SettingsFileTransaction& files, CString
 
 void CSettingsGeneralPage::CommitComplexAppearanceLinks()
 {
-	for(size_t i = 0; i < m_pendingAppearanceLinks.size(); ++i)
-		if(const auto& pending = m_pendingAppearanceLinks[i])
-			_Settings.SetComplexAppearanceId(static_cast<ComplexAppearanceComponent>(i),
-				pending->id.IsEmpty() || !pending->matchesIndependentDraft() ? CString() : pending->id);
+	for(size_t i = 0; i < m_pendingAppearanceLinks.size(); ++i) {
+		const auto component = static_cast<ComplexAppearanceComponent>(i);
+		if(const auto& pending = m_pendingAppearanceLinks[i]) {
+			const bool available = !pending->id.IsEmpty() && std::any_of(m_complexThemes.cbegin(), m_complexThemes.cend(),
+				[&](const ComplexThemes::Theme& theme) { return theme.id == pending->id.GetString(); });
+			_Settings.SetComplexAppearanceId(component,
+				available && pending->matchesIndependentDraft() ? pending->id : CString());
+		}
+		const CString linkedId = _Settings.GetComplexAppearanceId(component);
+		if(linkedId.IsEmpty()) continue;
+		const bool wasLoaded = std::any_of(m_loadedComplexThemes.cbegin(), m_loadedComplexThemes.cend(),
+			[&](const ComplexThemes::Theme& original) { return original.id == linkedId.GetString(); });
+		if(wasLoaded && std::none_of(m_complexThemes.cbegin(), m_complexThemes.cend(),
+			[&](const ComplexThemes::Theme& draft) { return draft.id == linkedId.GetString(); }))
+			_Settings.SetComplexAppearanceId(component, {});
+	}
 }
 
 void CSettingsGeneralPage::FinishCommit()

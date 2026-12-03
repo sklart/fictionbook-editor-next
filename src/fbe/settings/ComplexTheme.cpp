@@ -41,11 +41,12 @@ namespace
         explicit Reader(const std::wstring& text) : m_text(text) {}
 
         template<class Member>
-        bool Object(Member readMember)
+        bool Object(Member readMember, bool allowEmpty = false)
         {
             // Only objects declared by the schema are entered. Member handlers
             // are finite and never recurse into arbitrary JSON values.
-            if(!Take(L'{') || Take(L'}')) return false;
+            if(!Take(L'{')) return false;
+            if(Take(L'}')) return allowEmpty;
             std::set<std::wstring> keys;
             do {
                 std::wstring key;
@@ -109,13 +110,13 @@ namespace
     const wchar_t* XmlRole(size_t i) { return XmlSourceThemes::StyleTokenId(static_cast<XmlSrcStyleToken>(i)); }
 
     template<size_t Count>
-    bool ReadColors(Reader& reader, Colors<Count>& colors, const wchar_t* (*roleId)(size_t))
+    bool ReadColors(Reader& reader, Colors<Count>& colors, const wchar_t* (*roleId)(size_t), bool allowEmpty = false)
     {
         return reader.Object([&](const std::wstring& name) {
             for(size_t i = 0; i < Count; ++i)
                 if(name == roleId(i)) return reader.Color(colors[i]);
             return false;
-        });
+        }, allowEmpty);
     }
 
     bool ReadBody(Reader& reader, Body& body)
@@ -152,7 +153,8 @@ namespace
     bool ReadVariant(Reader& reader, Variant& variant)
     {
         return reader.Object([&](const std::wstring& key) {
-            if(key == L"interface") return ReadColors(reader, variant.interfaceColors.emplace(), InterfaceRole);
+            // An empty interface component selects the variant's inherited palette.
+            if(key == L"interface") return ReadColors(reader, variant.interfaceColors.emplace(), InterfaceRole, true);
             if(key == L"body") return ReadBody(reader, variant.body.emplace());
             if(key == L"xml") return ReadXml(reader, variant.xml.emplace());
             if(key == L"fonts") return ReadFonts(reader, variant.fonts.emplace());
@@ -442,6 +444,23 @@ bool PrepareProfileImport(const Theme& theme, SettingsFileTransaction& files, st
     return PrepareExport(directory + L"\\" + ProfileFileName(theme.id), theme, false, files, error);
 }
 
+static bool FindUnchangedProfileTheme(const Theme& original, const std::wstring& originalJson,
+    CString& path, std::wstring& error)
+{
+    CString directory;
+    if(!ThemeManager::GetProfilePaletteDirectory(directory, false, error)) return false;
+    path = directory + L"\\" + ProfileFileName(original.id);
+    const DWORD attributes = ::GetFileAttributesW(path);
+    Theme current;
+    std::wstring currentJson;
+    if(attributes == INVALID_FILE_ATTRIBUTES || (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
+        !Load(path, current, error) || !Serialize(current, currentJson, error) || currentJson != originalJson) {
+        error = L"The complex theme has changed on disk.";
+        return false;
+    }
+    return true;
+}
+
 bool PrepareProfileUpdate(const Theme& theme, const Theme& original, SettingsFileTransaction& files, std::wstring& error)
 {
     if(theme.id != original.id || !ValidId(theme.id)) {
@@ -452,18 +471,18 @@ bool PrepareProfileUpdate(const Theme& theme, const Theme& original, SettingsFil
     if(!Serialize(theme, updatedJson, error) || !Serialize(original, originalJson, error)) return false;
     if(updatedJson == originalJson) return true;
 
-    CString directory;
-    if(!ThemeManager::GetProfilePaletteDirectory(directory, false, error)) return false;
-    const CString path = directory + L"\\" + ProfileFileName(theme.id);
-    const DWORD attributes = ::GetFileAttributesW(path);
-    Theme current;
-    std::wstring currentJson;
-    if(attributes == INVALID_FILE_ATTRIBUTES || (attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) ||
-        !Load(path, current, error) || !Serialize(current, currentJson, error) || currentJson != originalJson) {
-        error = L"The complex theme has changed on disk.";
-        return false;
-    }
-    return PrepareExport(path, theme, true, files, error);
+    CString path;
+    return FindUnchangedProfileTheme(original, originalJson, path, error) &&
+        PrepareExport(path, theme, true, files, error);
+}
+
+bool PrepareProfileDelete(const Theme& original, SettingsFileTransaction& files, std::wstring& error)
+{
+    std::wstring json;
+    CString path;
+    if(!Serialize(original, json, error) || !FindUnchangedProfileTheme(original, json, path, error)) return false;
+    files.Add(path);
+    return true;
 }
 
 bool LoadProfile(const std::wstring& id, Theme& theme, std::wstring& error)
