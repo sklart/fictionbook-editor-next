@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$FbeExe, [ValidateRange(30,300)][int]$TimeoutSeconds = 180,
-    [switch]$Automatic, [string]$ImportedFb2)
+    [switch]$Automatic, [string]$ImportedFb2, [string]$ImportPackage, [switch]$NewDocument)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $isolation=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'normal-recovery'
@@ -9,16 +9,19 @@ try {
  $file=Join-Path $root 'book.fb2'; $a=Join-Path $root 'create.txt'; $b=Join-Path $root 'verify.txt'; [IO.File]::WriteAllText($file,'<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><first-name>Runtime</first-name><last-name>Test</last-name></author><book-title>Runtime</book-title><lang>en</lang></title-info><document-info><author><nickname>FBE</nickname></author><program-used>FBE</program-used><date value="2026-01-01">1</date><id>1</id><version>1.0</version></document-info></description><body><section><p>x</p></section></body></FictionBook>',[Text.UTF8Encoding]::new($false))
  $environment=@{}
  foreach($name in 'FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_RECOVERY_SAVE_PATH',
-     'FBE_NEXT_TEST_RECOVERY_IMPORT','FBE_NEXT_TEST_RECOVERY_WAIT_FOR_CRASH') {
+     'FBE_NEXT_TEST_RECOVERY_IMPORT','FBE_NEXT_TEST_RECOVERY_WAIT_FOR_CRASH',
+     'FBE_NEXT_TEST_RECOVERY_PACKAGE','FBE_NEXT_TEST_RECOVERY_NEW_SOURCE') {
   $environment[$name]=[Environment]::GetEnvironmentVariable($name,'Process')
  }
  try {
   $env:FBE_NEXT_TEST_MODE='1'
   $env:FBE_NEXT_TEST_SCENARIO=if($Automatic){'normal-recovery-create-typing'}else{'normal-recovery-create'}
   $env:FBE_NEXT_TEST_RECOVERY_IMPORT=if($ImportedFb2){(Resolve-Path -LiteralPath $ImportedFb2).Path}else{$null}
+  $env:FBE_NEXT_TEST_RECOVERY_PACKAGE=if($ImportPackage){(Resolve-Path -LiteralPath $ImportPackage).Path}else{$null}
+  $env:FBE_NEXT_TEST_RECOVERY_NEW_SOURCE=if($NewDocument){$file}else{$null}
   $env:FBE_NEXT_TEST_RECOVERY_WAIT_FOR_CRASH='1'
   $arguments='--portable -b "{0}"' -f $a
-  if(!$ImportedFb2){ $arguments+=' "{0}"' -f $file }
+  if(!$ImportedFb2 -and !$ImportPackage -and !$NewDocument){ $arguments+=' "{0}"' -f $file }
   $process=Start-Process $FbeExe -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru
   try {
    $deadline=[DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
@@ -35,6 +38,7 @@ try {
    $null=Stop-IsolatedRuntimeProcess $process
    $process.Dispose()
   }
+  [xml]$snapshot=Get-Content -LiteralPath (Join-Path $isolation.DataPath 'Recovery/Recovery.fb2') -Raw -Encoding UTF8
   $env:FBE_NEXT_TEST_SCENARIO='normal-recovery-verify'
   $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH=Join-Path $root 'restored-as.fb2'
   $process=Start-Process $FbeExe -ArgumentList ('--portable -b "{0}"' -f $b) -WorkingDirectory $root -WindowStyle Hidden -PassThru
@@ -43,14 +47,19 @@ try {
   foreach($marker in 'payload=1','identity=1','dirty=1','retained=1','write_failed=1','preserved=1','saved=1','cleaned=1','reopened=1') {
    if($exitCode -ne 0 -or $state -notmatch [regex]::Escape($marker)) { throw "Normal recovery regression in $marker`n$state" }
   }
-  if($ImportedFb2){
-   [xml]$before=Get-Content -LiteralPath $env:FBE_NEXT_TEST_RECOVERY_IMPORT -Raw -Encoding UTF8
+  if($ImportedFb2 -or $ImportPackage){
+   [xml]$before=if($ImportedFb2){Get-Content -LiteralPath $env:FBE_NEXT_TEST_RECOVERY_IMPORT -Raw -Encoding UTF8}else{$snapshot}
    [xml]$after=Get-Content -LiteralPath $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH -Raw -Encoding UTF8
    $ns=[Xml.XmlNamespaceManager]::new($before.NameTable)
    $ns.AddNamespace('f','http://www.gribuser.ru/xml/fictionbook/2.0')
-   foreach($xpath in '/f:FictionBook/f:description/f:document-info/f:id','//f:binary','//f:a[@type="note"]'){
-    $previous=@($before.SelectNodes($xpath,$ns) | ForEach-Object { $_.InnerText -replace '\s','' })
-    $current=@($after.SelectNodes($xpath,$ns) | ForEach-Object { $_.InnerText -replace '\s','' })
+   $ns.AddNamespace('l','http://www.w3.org/1999/xlink')
+   foreach($xpath in '/f:FictionBook/f:description/f:document-info/f:id',
+       '//f:binary/@id','//f:binary','//f:image/@l:href',
+       '//f:a[@type="note"]/@l:href','//f:a[@type="note"]',
+       '//f:body[@name="notes" or @name="comments"]//f:section/@id',
+       '//f:body[@name="notes" or @name="comments"]'){
+    $previous=@($before.SelectNodes($xpath,$ns) | ForEach-Object { $_.InnerText -replace '\s+',' ' })
+    $current=@($after.SelectNodes($xpath,$ns) | ForEach-Object { $_.InnerText -replace '\s+',' ' })
     if(($previous -join '|') -cne ($current -join '|')){ throw "Save As changed recovered content at $xpath" }
    }
   }

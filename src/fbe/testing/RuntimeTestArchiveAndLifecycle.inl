@@ -147,7 +147,7 @@ if (IsFbeTestScenario(L"recovery-redo-links-probe")) {
       m_recovery_last_edit_tick=0; const ULONGLONG before=g_recoveryDiagnostics.written;
       wchar_t forcedMode[4] = {};
       if (::GetEnvironmentVariableW(L"FBE_NEXT_RECOVERY_FORCED",forcedMode,_countof(forcedMode))==1 && forcedMode[0]==L'1') { BOOL handled=FALSE; OnQueryEndSession(0,0,0,handled); }
-      else TryAutoRecovery();
+      else if (!finishAutomaticRecovery()) CheckError(E_FAIL);
       const bool writtenNow=g_recoveryDiagnostics.written==before+1;
       CStringA row;row.Format("clean-before=%d binary-written=%d dirty-after=%d\n",cleanBefore,writtenNow,DocChanged());
       output.Write(row,static_cast<DWORD>(row.GetLength()),&written);output.Close();::PostQuitMessage(cleanBefore && writtenNow ? 0 : 1);return 0;
@@ -180,7 +180,8 @@ if (IsFbeTestScenario(L"recovery-redo-links-probe")) {
       CString scriptText(script); if (binaryNoop) scriptText.Replace(L"CQgHBg==", L"AAECA/7/");
       CheckError(window->execScript(_bstr_t(scriptText),_bstr_t(L"JScript")));
       m_recovery_last_edit_tick=0;
-      const ULONGLONG before=g_recoveryDiagnostics.written; TryAutoRecovery();
+      const ULONGLONG before=g_recoveryDiagnostics.written;
+      if (!finishAutomaticRecovery()) CheckError(E_FAIL);
       const bool secondWritten=g_recoveryDiagnostics.written==before+1;
       CStringA row; row.Format("first-saved=1 second-written=%d\n",secondWritten);
       output.Write(row,static_cast<DWORD>(row.GetLength()),&written); output.Close(); ::PostQuitMessage(secondWritten != binaryNoop ? 0 : 1); return 0;
@@ -2443,8 +2444,32 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 	{
 		wchar_t importPath[MAX_PATH] = {};
 		const DWORD importLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_IMPORT", importPath, _countof(importPath));
+		wchar_t package[MAX_PATH] = {};
+		const DWORD packageLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_PACKAGE", package, _countof(package));
+		wchar_t sourceSeed[MAX_PATH] = {};
+		const DWORD seedLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RECOVERY_NEW_SOURCE", sourceSeed, _countof(sourceSeed));
 		bool prepared = true;
-		if (importLength) {
+		if (packageLength && packageLength < _countof(package)) {
+			const bool isEpub = CString(package).Right(5).CompareNoCase(L".epub") == 0;
+			const wchar_t* pluginId = isEpub ? L"import-epub" : L"import-fb3";
+			const wchar_t* inputVariable = isEpub ? L"FBE_NEXT_TEST_IMPORT_EPUB_PATH" : L"FBE_NEXT_TEST_IMPORT_FB3_PATH";
+			int index = 0;
+			for (; index < m_plugins.ImportPlugins().GetSize(); ++index) {
+				const auto* plugin = m_plugins.Manager().FindPlugin(m_plugins.ImportPlugins()[index]);
+				if (plugin && plugin->id == pluginId) break;
+			}
+			const auto generation = m_document_session.OpenGeneration();
+			if (index < m_plugins.ImportPlugins().GetSize()) {
+				m_doc->MarkSavePoint();
+				::SetEnvironmentVariableW(inputVariable, package);
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", pluginId);
+				SendMessage(WM_COMMAND, ID_IMPORT_BASE + index);
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", testTypingRecovery ? L"normal-recovery-create-typing" : L"normal-recovery-create");
+				::SetEnvironmentVariableW(inputVariable, nullptr);
+			}
+			prepared = m_document_session.OpenGeneration() != generation && !m_doc->m_namevalid &&
+				m_document_session.Location().storagePath.IsEmpty();
+		} else if (importLength) {
 			const auto imported = FB::Doc::CreateDetachedScriptingXml();
 			DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
 			prepared = importLength < _countof(importPath) && imported->load(_variant_t(importPath)) == VARIANT_TRUE &&
@@ -2455,11 +2480,20 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			}
 		}
 		ShowView(SOURCE);
+		if (seedLength) {
+			std::wstring seed;
+			prepared = !m_doc->m_namevalid && !packageLength && !importLength && seedLength < _countof(sourceSeed) &&
+				FbeRuntimeLocalization::ReadUtf8TextFile(sourceSeed, seed);
+			if (prepared) {
+				const CStringA utf8(CW2A(seed.c_str(), CP_UTF8));
+				m_source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(utf8.GetString()));
+			}
+		}
 		const sptr_t length = m_source.SendMessage(SCI_GETLENGTH);
 		std::vector<char> source(static_cast<size_t>(length) + 1);
 		m_source.SendMessage(SCI_GETTEXT, length + 1, reinterpret_cast<LPARAM>(source.data()));
 		char* marker = strstr(source.data(), "Runtime");
-		if (prepared && importLength) {
+		if (prepared && (importLength || packageLength)) {
 			marker = strstr(source.data(), "</book-title>");
 			if (marker) {
 				const auto offset = static_cast<sptr_t>(marker - source.data());
@@ -2563,6 +2597,63 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
 		output.Close();
 		::PostQuitMessage(started && changedDocument && discarded && absent ? 0 : 1);
+		return 0;
+	}
+	if (IsFbeTestScenario(L"recovery-binary-crash-create") || IsFbeTestScenario(L"recovery-binary-revision") || IsFbeTestScenario(L"recovery-binary-reverted"))
+	{
+		const bool reverted = IsFbeTestScenario(L"recovery-binary-reverted");
+		wchar_t directory[32768] = {};
+		::GetEnvironmentVariableW(L"FBE_NEXT_SCRIPT_API_ROOT", directory, _countof(directory));
+		const CString root(directory);
+		_Settings.SetScriptsFolder(root);
+		DWORD written = 0;
+		auto report = [&](const char* text) { output.Write(text, static_cast<DWORD>(strlen(text)), &written); output.Flush(); };
+		auto probeDocument = [&](const char* label, MSHTML::IHTMLDocument2Ptr doc) {
+			CComPtr<IDispatch> script; DISPID id = DISPID_UNKNOWN; LPOLESTR name = const_cast<LPOLESTR>(L"apiRunCmd");
+			const HRESULT scriptHr = doc ? doc->get_Script(&script) : E_POINTER;
+			const HRESULT nameHr = script ? script->GetIDsOfNames(IID_NULL, &name, 1, LOCALE_SYSTEM_DEFAULT, &id) : E_POINTER;
+			MSHTML::IHTMLDocument4Ptr doc4(doc);
+			_bstr_t url(doc4 ? doc4->URLUnencoded : L""), ready(doc ? doc->readyState : L"");
+			MSHTML::IHTMLDocument3Ptr doc3(doc); const bool userCmd = doc3 && doc3->getElementById(L"userCmd");
+			CStringA row; row.Format("probe-%s-script=0x%08lX name=0x%08lX url=%s ready=%s userCmd=%d\n", label, static_cast<unsigned long>(scriptHr), static_cast<unsigned long>(nameHr), CStringA(CW2A(static_cast<const wchar_t*>(url), CP_UTF8)).GetString(), CStringA(CW2A(static_cast<const wchar_t*>(ready), CP_UTF8)).GetString(), userCmd); report(row);
+		};
+		probeDocument("body", m_doc->m_body.Document());
+		probeDocument("browser", MSHTML::IHTMLDocument2Ptr(m_doc->m_editor.Browser()->Document));
+		m_doc->RunScript(root + L"\\first.js");
+		m_recovery_last_edit_tick = 0; // Only remove the typing delay, never the generation check.
+		const ULONGLONG beforeFirst = g_recoveryDiagnostics.written;
+		const bool firstWritten = finishAutomaticRecovery() && g_recoveryDiagnostics.written == beforeFirst + 1;
+		CStringA first; first.Format("first-written=%d generation=%llu saved=%llu\n", firstWritten, m_recovery_generation, m_recovery_saved_generation); report(first);
+		m_doc->RunScript(root + L"\\binary.js");
+		CComVariant result;
+		const bool binaryChanged = SUCCEEDED(m_doc->InvokeFunc(L"CompatResult", nullptr, 0, result, true)) &&
+			result.vt == VT_BSTR && wcscmp(result.bstrVal, L"PASS") == 0;
+		bool binaryReverted = !reverted;
+		if (reverted) {
+			m_doc->RunScript(root + L"\\revert.js");
+			result.Clear();
+			binaryReverted = SUCCEEDED(m_doc->InvokeFunc(L"CompatResult", nullptr, 0, result, true)) &&
+				result.vt == VT_BSTR && wcscmp(result.bstrVal, L"PASS") == 0;
+		}
+		m_recovery_last_edit_tick = 0;
+		const ULONGLONG beforeSecond = g_recoveryDiagnostics.written;
+		const bool recoveryFinished = finishAutomaticRecovery();
+		const ULONGLONG secondWrites = g_recoveryDiagnostics.written - beforeSecond;
+		const bool secondWritten = recoveryFinished && secondWrites == 1;
+		CStringA second; second.Format("binary-changed=%d second-written=%d generation=%llu saved=%llu\nbinary-reverted=%d\n", binaryChanged, secondWritten, m_recovery_generation, m_recovery_saved_generation, binaryReverted); report(second);
+		m_doc->RunScript(root + L"\\noop.js");
+		m_recovery_last_edit_tick = 0;
+		const ULONGLONG beforeNoop = g_recoveryDiagnostics.written;
+		const bool noExtraWrite = finishAutomaticRecovery() && g_recoveryDiagnostics.written == beforeNoop;
+		CStringA last; last.Format("noop-no-extra-write=%d\n", noExtraWrite); report(last);
+		const bool ready = firstWritten && binaryChanged && binaryReverted && (reverted ? secondWrites == 0 : secondWritten) && noExtraWrite;
+		if (IsFbeTestScenario(L"recovery-binary-crash-create") && ready) {
+			report("crash-ready=1\n");
+			output.Close();
+			::Sleep(INFINITE); // The isolated test harness terminates this process.
+		}
+		output.Close();
+		::PostQuitMessage(ready ? 0 : 1);
 		return 0;
 	}
 	if (IsFbeTestScenario(L"normal-recovery-verify"))

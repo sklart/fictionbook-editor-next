@@ -273,6 +273,17 @@ __declspec(noinline) LRESULT CMainFrame::RunLegacyRuntimeScenarios(UINT, WPARAM,
 __declspec(noinline) LRESULT CMainFrame::RunRuntimeArchiveScenarios(CAtlFile& output, bool& scenarioHandled)
 {
     scenarioHandled = true;
+    const auto finishAutomaticRecovery = [&] {
+        bool success = TryAutoRecovery();
+        const ULONGLONG deadline = ::GetTickCount64() + 10000;
+        while (success && m_backgroundRecoveryIdentity != GUID_NULL && ::GetTickCount64() < deadline) {
+            MSG message = {};
+            ::PeekMessageW(&message, nullptr, 0, 0, PM_NOREMOVE);
+            ::Sleep(10);
+            success = TryAutoRecovery();
+        }
+        return success && m_backgroundRecoveryIdentity == GUID_NULL;
+    };
 #include "RuntimeTestFb2Operations.inl"
 #include "RuntimeTestArchiveAndLifecycle.inl"
     scenarioHandled = false;
