@@ -733,15 +733,14 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         TOOLINFOW tool = {sizeof(tool)};
         tool.hwnd = m_preview;
         tool.uId = 1;
-        tool.uFlags = TTF_TRACK | TTF_TRANSPARENT;
+        tool.uFlags = TTF_TRACK | TTF_ABSOLUTE | TTF_TRANSPARENT;
         return tool;
     }
 
     void ClearPreviewHover()
     {
-        if(!m_preview || m_hoverPart < 0) return;
         if(m_hoverWindow) ::KillTimer(m_hoverWindow, kPreviewHoverTimer);
-        if(m_previewTip) {
+        if(m_previewTip && ::IsWindowVisible(m_previewTip)) {
             const auto tool = PreviewTipTool();
             ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&tool));
         }
@@ -812,9 +811,29 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         auto tool = PreviewTipTool();
         tool.lpszText = const_cast<LPWSTR>(m_previewTipText.GetString());
         ::SendMessageW(m_previewTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
-        ::SendMessageW(m_previewTip, TTM_TRACKPOSITION, 0,
-            MAKELPARAM(screen.x + UiMetrics::ScaleForDpi(12, dpi), screen.y + UiMetrics::ScaleForDpi(20, dpi)));
+        const int offsetX = UiMetrics::ScaleForDpi(12, dpi), offsetY = UiMetrics::ScaleForDpi(20, dpi);
+        MONITORINFO monitor = {sizeof(monitor)};
+        const bool hasWorkArea = ::GetMonitorInfoW(::MonitorFromPoint(screen, MONITOR_DEFAULTTONEAREST), &monitor) != FALSE;
+        const auto fit = [&](int width, int height) -> POINT {
+            POINT fitted = {screen.x + offsetX, screen.y + offsetY};
+            if(!hasWorkArea) return fitted;
+            const auto& work = monitor.rcWork;
+            if(fitted.x + width > work.right) fitted.x = screen.x - offsetX - width;
+            if(fitted.y + height > work.bottom) fitted.y = screen.y - offsetY - height;
+            fitted.x = max(work.left, min(fitted.x, work.right - width));
+            fitted.y = max(work.top, min(fitted.y, work.bottom - height));
+            return fitted;
+        };
+        const auto size = ::SendMessageW(m_previewTip, TTM_GETBUBBLESIZE, 0, reinterpret_cast<LPARAM>(&tool));
+        POINT position = fit(LOWORD(size), HIWORD(size));
+        ::SendMessageW(m_previewTip, TTM_TRACKPOSITION, 0, MAKELPARAM(position.x, position.y));
         ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&tool));
+        RECT actual = {};
+        if(hasWorkArea && ::GetWindowRect(m_previewTip, &actual)) {
+            position = fit(actual.right - actual.left, actual.bottom - actual.top);
+            if(position.x != actual.left || position.y != actual.top)
+                ::SetWindowPos(m_previewTip, nullptr, position.x, position.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
         return hasSwatch;
     }
 
@@ -1532,7 +1551,8 @@ public:
         m_tooltips.Initialize(m_hWnd);
         if(m_preview) {
             m_previewTip = ::CreateWindowExW(WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT,
-                TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_NOPREFIX, 0, 0, 0, 0, m_hWnd, NULL, _Module.GetModuleInstance(), NULL);
+                TOOLTIPS_CLASSW, NULL, WS_POPUP | TTS_NOPREFIX | TTS_NOANIMATE | TTS_NOFADE,
+                0, 0, 0, 0, m_hWnd, NULL, _Module.GetModuleInstance(), NULL);
             if(m_previewTip) {
                 auto tool = PreviewTipTool();
                 wchar_t empty[] = L"";
@@ -3100,11 +3120,6 @@ public:
         const int hit = PreviewHitTest(point, parts);
         if(hit >= 0) {
             ::ClientToScreen(m_preview, &point);
-            m_hoverPart = hit;
-            InvalidatePreviewPart(hit);
-            if(ShowPreviewTip(point, parts[hit]))
-                CapturePaletteWindow(m_previewTip, directory + L"\\hover-tooltip.png");
-            ClearPreviewHover();
             PreviewMenuCapture menu = {directory + L"\\role-menu.png"};
             if(::SetPropW(m_hWnd, L"FBE.PreviewMenuCapture", &menu)) {
                 constexpr UINT_PTR screenshotTimer = 0x7e99;
@@ -3273,6 +3288,18 @@ public:
                     m_previewTipText[0] == L'#' && passed;
                 ::SendMessageW(m_preview, WM_MOUSELEAVE, 0, 0);
                 passed = !::IsWindowVisible(m_previewTip) && m_hoverPart == -1 && passed;
+                MONITORINFO monitor = {sizeof(monitor)};
+                if(::GetMonitorInfoW(::MonitorFromPoint(screen, MONITOR_DEFAULTTONEAREST), &monitor)) {
+                    const auto& work = monitor.rcWork;
+                    const POINT anchors[] = {{work.left + 1, work.top + 1}, {work.right - 2, work.bottom - 2}};
+                    for(const auto anchor : anchors) {
+                        RECT tip = {};
+                        passed = ShowPreviewTip(anchor, parts[selectedHit]) && ::GetWindowRect(m_previewTip, &tip) &&
+                            tip.left >= work.left && tip.right <= work.right && tip.top >= work.top && tip.bottom <= work.bottom &&
+                            !::PtInRect(&tip, anchor) && passed;
+                        ClearPreviewHover();
+                    }
+                } else passed = false;
             } else {
                 passed = false;
             }
