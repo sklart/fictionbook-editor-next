@@ -2,12 +2,12 @@
 param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
     [ValidateSet('portable','installed')][string]$Mode = 'portable',
     [ValidateSet('ru-RU','en-US','de-DE','uk-UA','fr-FR','es-ES','it-IT','pl-PL','pt-PT','nl-NL','cs-CZ','bg-BG')][string]$Locale = 'ru-RU',
-    [switch]$CoreOnly, [switch]$WarningOnly, [switch]$ManageOnly, [switch]$PopularOnly)
+    [switch]$CoreOnly, [switch]$WarningOnly, [switch]$ManageOnly, [switch]$PopularOnly, [switch]$CodeClipboardOnly)
 $ErrorActionPreference = 'Stop'
-if(@(@($CoreOnly, $WarningOnly, $ManageOnly, $PopularOnly) | Where-Object { $_ }).Count -gt 1) { throw 'Choose only one focused mode.' }
+if(@(@($CoreOnly, $WarningOnly, $ManageOnly, $PopularOnly, $CodeClipboardOnly) | Where-Object { $_ }).Count -gt 1) { throw 'Choose only one focused mode.' }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'named-palette-core'
-$names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_TEST_COMPLEX_THEME_EXAMPLES')
+$names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_TEST_COMPLEX_THEME_EXAMPLES','FBE_NEXT_TEST_THEME_CODE_CLIPBOARD')
 $saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 $passed = $false
 try {
@@ -18,7 +18,8 @@ try {
     if($WarningOnly) { $settingsXml = $settingsXml.Replace('</Settings>', '<InterfacePalette>custom:restart-test</InterfacePalette></Settings>') }
     [IO.File]::WriteAllText($seed, $settingsXml, [Text.UTF8Encoding]::new($false))
     $env:FBE_NEXT_TEST_MODE = '1'
-    if(!$ManageOnly -and !$WarningOnly) {
+    $env:FBE_NEXT_TEST_THEME_CODE_CLIPBOARD = if($CodeClipboardOnly) { '1' } else { $null }
+    if(!$ManageOnly -and !$WarningOnly -and !$CodeClipboardOnly) {
         $env:FBE_NEXT_TEST_COMPLEX_THEME_EXAMPLES = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../docs/examples/complex-themes')).Path
     }
     $settingsRoot = Join-Path $iso.DataPath 'Settings'
@@ -29,7 +30,7 @@ try {
     [IO.File]::WriteAllText($fixture, '<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author><book-title>Palette test</book-title><lang>en</lang></title-info><document-info><id>palette-test</id><version>1.0</version></document-info></description><body><section><title><p>Heading</p></title><p>Palette <emphasis>document</emphasis> test.</p></section></body></FictionBook>', [Text.UTF8Encoding]::new($false))
     $fixtureHash = (Get-FileHash -LiteralPath $fixture -Algorithm SHA256).Hash
     $missingRuns = 0
-    $scenarios = if($CoreOnly) { @('named-palette-core-runtime') } elseif($WarningOnly) { @('custom-palette-settings-missing','custom-palette-settings-missing') } elseif($ManageOnly) { @('custom-palette-settings-write','custom-palette-manage') } elseif($PopularOnly) { @('popular-palette-catalog-write','popular-palette-read') } else { @('named-palette-core-runtime','custom-palette-copy','named-palette-settings-write','named-palette-settings-read','popular-palette-write','popular-palette-read','custom-palette-settings-write','custom-palette-manage','custom-palette-edit','custom-palette-settings-read','custom-palette-settings-missing','custom-palette-settings-missing') }
+    $scenarios = if($CodeClipboardOnly) { @('custom-palette-manage') } elseif($CoreOnly) { @('named-palette-core-runtime') } elseif($WarningOnly) { @('custom-palette-settings-missing','custom-palette-settings-missing') } elseif($ManageOnly) { @('custom-palette-settings-write','custom-palette-manage') } elseif($PopularOnly) { @('popular-palette-catalog-write','popular-palette-read') } else { @('named-palette-core-runtime','custom-palette-copy','named-palette-settings-write','named-palette-settings-read','popular-palette-write','popular-palette-read','custom-palette-settings-write','custom-palette-manage','custom-palette-edit','custom-palette-settings-read','custom-palette-settings-missing','custom-palette-settings-missing') }
     foreach($scenario in $scenarios) {
         if($scenario -eq 'custom-palette-settings-missing' -and ++$missingRuns -eq 2) {
             $themeDirectory = Join-Path $settingsRoot 'InterfaceThemes'
@@ -44,6 +45,10 @@ try {
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $scenario -Report $report -TimeoutSeconds 120
         $text = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<missing report>' }
         if($code -ne 0 -or $text -notmatch '(?m)^result=pass\r?$') { throw "Named palette core failed ($Mode/$scenario): $text" }
+        if($CodeClipboardOnly) {
+            if($text -notmatch '(?m)^theme-code-clipboard=1\r?$') { throw "Theme Designer Clipboard failed: $text" }
+            continue
+        }
         if($scenario -eq 'named-palette-core-runtime') {
             if($text -notmatch '(?m)^complex-theme-codec=1\r?$') { throw "Complex theme codec verification failed: $text" }
             Write-Host "Complex theme codec and reference examples: PASS ($Mode)."
@@ -69,7 +74,8 @@ try {
         if($scenario -eq 'custom-palette-settings-missing' -and $text -notmatch ("(?m)^interface-language=" + $expectedLanguageId + "\r?$")) { throw "Requested interface language not active ($Mode/$scenario): $text" }
     }
     $passed = $true
-    if($WarningOnly) { Write-Host "Missing and invalid palette warnings: PASS ($Mode/$Locale)." }
+    if($CodeClipboardOnly) { Write-Host "Theme Designer Unicode Clipboard and reimport: PASS ($Mode/$Locale)." }
+    elseif($WarningOnly) { Write-Host "Missing and invalid palette warnings: PASS ($Mode/$Locale)." }
     elseif($CoreOnly) { Write-Host "Named palette core and system control colours: PASS ($Mode)." }
     elseif($ManageOnly) { Write-Host "Palette management and cancellation: PASS ($Mode/$Locale)." }
     elseif($PopularOnly) { Write-Host "Built-in palette roles, text contrast and persistence: PASS ($Mode/$Locale)." }

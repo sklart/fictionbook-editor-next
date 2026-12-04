@@ -604,6 +604,73 @@
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
             return CloseManager(valid ? IDOK : IDCANCEL);
         }
+        if(mode == 22) {
+            UINT_PTR audit = 0;
+            USEROBJECTFLAGS station = {};
+            if(::GetUserObjectInformationW(::GetProcessWindowStation(), UOI_FLAGS, &station,
+                sizeof(station), nullptr) && !(station.dwFlags & WSF_VISIBLE)) {
+                audit |= 1U;
+                const auto draft = std::find_if(m_page.m_complexThemes.cbegin(), m_page.m_complexThemes.cend(),
+                    [](const ComplexThemes::Theme& theme) { return theme.id == L"clipboard-test"; });
+                if(draft != m_page.m_complexThemes.cend()) {
+                    SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(draft - m_page.m_complexThemes.cbegin()));
+                    TabCtrl_SetCurSel(m_inspectorTabs, CodeTab);
+                    BOOL handled = FALSE;
+                    OnInspectorTabChanged(kInspectorTabsId, nullptr, handled);
+                    const auto& editor = m_codePanel.Editor();
+                    const auto length = static_cast<int>(editor.Send(SCI_GETLENGTH));
+                    CStringA text;
+                    editor.Send(SCI_GETTEXT, length + 1, reinterpret_cast<sptr_t>(text.GetBuffer(length + 1)));
+                    text.ReleaseBuffer(length);
+                    CString shown(CA2W(text, CP_UTF8));
+                    shown.Replace(L"\r\n", L"\n");
+                    if(editor.Send(SCI_GETREADONLY)) audit |= 2U;
+
+                    const auto sequence = ::GetClipboardSequenceNumber();
+                    GetDlgItem(ThemeDesignerCode::Panel::CopyId).SendMessage(BM_CLICK);
+                    CString copied;
+                    if(::GetClipboardSequenceNumber() != sequence && ::OpenClipboard(m_hWnd)) {
+                        const HGLOBAL data = ::GetClipboardData(CF_UNICODETEXT);
+                        const auto* characters = data ? static_cast<const wchar_t*>(::GlobalLock(data)) : nullptr;
+                        if(characters) {
+                            const auto size = ::GlobalSize(data) / sizeof(wchar_t);
+                            const auto* end = wmemchr(characters, L'\0', size);
+                            if(end && end - characters <= INT_MAX)
+                                copied.SetString(characters, static_cast<int>(end - characters));
+                            ::GlobalUnlock(data);
+                        }
+                        ::CloseClipboard();
+                    }
+                    CString normalized(copied);
+                    normalized.Replace(L"\r\n", L"\n");
+                    if(!copied.IsEmpty() && normalized == shown) audit |= 4U;
+                    ComplexThemes::Theme parsed;
+                    std::wstring detail;
+                    if(ComplexThemes::Parse(copied.GetString(), parsed, detail) && parsed.id == draft->id &&
+                        parsed.name == draft->name && parsed.author == draft->author && parsed.description == draft->description)
+                        audit |= 8U;
+
+                    const CString path = U::GetSettingsDir() + L"theme-code-roundtrip.fbestyle";
+                    const CStringA utf8(CW2A(copied, CP_UTF8));
+                    CAtlFile file;
+                    if(!utf8.IsEmpty() && SUCCEEDED(file.Create(path, GENERIC_WRITE, 0, CREATE_NEW))) {
+                        const bool written = SUCCEEDED(file.Write(utf8, static_cast<DWORD>(utf8.GetLength())));
+                        file.Close();
+                        CString error;
+                        if(written && m_page.StageComplexImport(path, error)) {
+                            const auto& imported = m_page.m_complexThemes.back();
+                            if(imported.id == L"clipboard-test-2" && imported.name == parsed.name + L" (2)" &&
+                                imported.author == parsed.author && imported.description == parsed.description &&
+                                imported.light && imported.light->body && imported.light->body->text == RGB(0x12, 0x34, 0x56))
+                                audit |= 16U;
+                        }
+                        ::DeleteFileW(path);
+                    }
+                }
+            }
+            ::SetPropW(m_page.m_hWnd, L"FBE.ComplexCodeClipboardAudit", reinterpret_cast<HANDLE>(audit));
+            return CloseManager(IDCANCEL);
+        }
         if(mode == 20) {
             const auto draft = std::find_if(m_page.m_complexThemes.cbegin(), m_page.m_complexThemes.cend(),
                 [](const ComplexThemes::Theme& theme) { return theme.id == L"import-test"; });

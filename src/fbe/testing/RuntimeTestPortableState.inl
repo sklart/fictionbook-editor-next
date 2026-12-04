@@ -547,6 +547,38 @@ void CMainFrame::RunPortableStateTestScenario()
         PostMessage(WM_CLOSE); return;
     }
     if(IsFbeTestScenario(L"custom-palette-manage")) {
+        wchar_t clipboardOnly[2] = {};
+        if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_THEME_CODE_CLIPBOARD", clipboardOnly, _countof(clipboardOnly)) == 1 &&
+            clipboardOnly[0] == L'1') {
+            ComplexThemes::Theme theme;
+            theme.id = L"clipboard-test";
+            theme.name = L"Тема для проверки";
+            theme.author = L"Автор";
+            theme.description = L"Проверка буфера обмена";
+            theme.light.emplace().body.emplace().text = RGB(0x12, 0x34, 0x56);
+            const CString path = U::GetSettingsDir() + L"theme-code-fixture.fbestyle";
+            std::wstring exportError;
+            CSettingsGeneralPage page;
+            CString importError;
+            UINT_PTR audit = 0;
+            if(page.Create(m_hWnd) && ComplexThemes::Export(path, theme, false, exportError)) {
+                if(page.StageComplexImport(path, importError)) {
+                    ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(22));
+                    BOOL handled = FALSE;
+                    page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, nullptr, handled);
+                    audit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexCodeClipboardAudit"));
+                    ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                }
+                ::DeleteFileW(path);
+            }
+            if(page.m_hWnd) page.DestroyWindow();
+            const bool passed = audit == 31U;
+            CStringA report;
+            report.Format("theme-code-clipboard=%d\naudit=%Iu\nresult=%s\n", passed ? 1 : 0, audit, passed ? "pass" : "fail");
+            WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
+            PostMessage(WM_CLOSE);
+            return;
+        }
         bool passed = _Settings.GetInterfacePalette() == L"custom:restart-test" && ThemeManager::IsCustomPaletteActive();
         UINT_PTR dpiFailure = 0, dpiWidth = 0, dpiHeight = 0, dpiControl = 0, dpiTextWidth = 0, dpiTextHeight = 0, dpiBoxWidth = 0, dpiBoxHeight = 0;
         UINT_PTR dpiGdiBefore = 0, dpiGdiAfter = 0, dpiUserBefore = 0, dpiUserAfter = 0;
