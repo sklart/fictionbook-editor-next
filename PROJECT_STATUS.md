@@ -132,8 +132,8 @@
 - `https://github.com/evpobr/fictionbookeditor` — дополнительный upstream/reference для `ExportHTML` и возможной сверки `FBV`.
 - `https://github.com/hunspell/hunspell` — источник Hunspell.
 - `third_party/pcre2` — исходники PCRE2 10.49.
-- `third_party/scintilla` — исходники Scintilla 5.6.9.
-- `third_party/lexilla` — исходники Lexilla 5.5.5.
+- `third_party/scintilla` — исходники Scintilla 5.7.0.
+- `third_party/lexilla` — исходники Lexilla 5.6.0.
 - `third_party/hunspell` — интегрированные исходники Hunspell 1.7.4.
 - `third_party/uac` — полный комплект NSIS UAC plugin 0.2.4c, перенесённый из ранее скачанного `UAC.zip`.
 - `tools/upx/upx.exe` — локальная копия UPX 5.3.0.
@@ -425,8 +425,8 @@
 - Основная архитектура приложения: Win32.
 - Shell DLL: Win32 и x64.
 - PCRE2: 10.49.
-- Scintilla: 5.6.9.
-- Lexilla: 5.5.5.
+- Scintilla: 5.7.0.
+- Lexilla: 5.6.0.
 - NSIS UAC plugin: 0.2.4c.
 - UPX: 5.3.0; для modern shell DLL не применяется.
 - Hunspell: 1.7.4.

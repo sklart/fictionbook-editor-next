@@ -737,8 +737,8 @@ foreach ($entry in $requiredFileDescriptions.GetEnumerator()) {
 }
 
 $editorVersions = @{
-    "Scintilla.dll" = "5.6.9"
-    "Lexilla.dll" = "5.5.5"
+    "Scintilla.dll" = "5.7.0"
+    "Lexilla.dll" = "5.6.0"
 }
 foreach ($name in $editorVersions.Keys) {
     $path = Join-Path $outputDir $name
