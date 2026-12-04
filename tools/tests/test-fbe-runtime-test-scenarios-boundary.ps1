@@ -15,6 +15,7 @@ foreach($part in $scenarioParts) {
 $modeHeader = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\testing\RuntimeTestScenarioMode.h')
 $mainHeader = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\mainfrm.h')
 $scriptOwner = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\scripts\ScriptUiController.h')
+$scriptOwnerSource = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\scripts\ScriptUiController.cpp')
 $pluginOwner = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\plugins\PluginUiController.h')
 $lifecycleHeader = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\document\DocumentLifecycleController.h')
 $loaderSource = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\document\DocumentLoader.cpp')
@@ -67,8 +68,13 @@ foreach($forbidden in @('m_script_menu', 'm_script_visuals', 'm_last_script', 'm
     if($mainHeader -match $forbidden) { throw "CMainFrame must not own extension state: $forbidden" }
 }
 if($mainSource -match 'g_pluginManager') { throw 'Bundled plugin manager must not have process-global lifetime.' }
-foreach($required in @('class\s+UiController', 'MenuBuilder\s+m_menu', 'VisualResources\s+m_visuals', 'CString\s+m_lastUid', 'LastScriptUid\s*\(', 'SetLastScript\s*\(')) {
+foreach($required in @('class\s+UiController', 'MenuBuilder\s+m_menu', 'CString\s+m_lastUid', 'LastScriptUid\s*\(', 'SetLastScript\s*\(')) {
     if($scriptOwner -notmatch $required) { throw "Script owner is missing: $required" }
+}
+$initializeScripts = [regex]::Match($scriptOwnerSource, '(?s)bool UiController::Initialize\s*\(.*?\n\}').Value
+if($scriptOwner -match '\bVisualResources\s+\w+\s*;' -or
+    $initializeScripts -notmatch '\bVisualResources\s+visuals\s*;[\s\S]*?\bvisuals\.Load\s*\(') {
+    throw 'Visual resource loading must stay scoped to script UI initialization.'
 }
 foreach($required in @('PluginManager\s+m_manager', 'CSimpleArray<CLSID>\s+m_importPlugins', 'CSimpleArray<CLSID>\s+m_exportPlugins')) {
     if($pluginOwner -notmatch $required) { throw "Plugin owner is missing: $required" }
