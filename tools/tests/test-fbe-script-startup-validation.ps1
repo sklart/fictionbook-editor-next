@@ -28,7 +28,7 @@ Require $serialization 'm_check_scripts_on_startup = StrToBool' 'setting is rest
 Require $advanced 'IDC_CHECK_SCRIPTS_ON_STARTUP' 'advanced settings checkbox'
 Require $advanced 'SetCheckScriptsOnStartup\(checkScriptsOnStartup, true\)' 'checkbox commits immediately to persistent settings'
 
-$discover = [regex]::Match($frame, '(?s)FbeLoadRuntimeStringByKey\(L"fbe\.menu\.scripts\.empty", L"No scripts"\),\s*\[this\]\(const CString& path\)\s*\{(?<body>[^}]+)\}\s*,').Groups['body'].Value
+$discover = [regex]::Match($frame, '(?s)FbeLoadRuntimeStringByKey\(L"fbe\.menu\.scripts\.empty", L"No scripts"\),\s*menuBitmapSize\s*,\s*\[this\]\(const CString& path\)\s*\{(?<body>[^}]+)\}\s*,').Groups['body'].Value
 Require $discover '^\s*if\s*\(\s*!_Settings\.CheckScriptsOnStartup\(\)\s*\|\|\s*FbeScripts::IsDocumentController\(path\)\s*\)\s*return true;' 'OFF and Document Controllers bypass the startup parser'
 Require $discover '(?s)return true;\s*FbeScriptDiagnostics::ScopedDialogSuppression suppressDialogs;\s*ScriptDiscoveryRuntime runtime\(this\);\s*return runtime\.Started\(\) && SUCCEEDED\(ScriptLoad\(path\)\) && ScriptFindFunc\(L"Run"\);' 'ON validates syntax and Run only in a live script context with startup dialogs suppressed'
 Require $diagnostics 'class ScopedDialogSuppression' 'scoped diagnostic suppression'
