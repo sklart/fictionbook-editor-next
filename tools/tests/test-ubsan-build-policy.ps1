@@ -24,7 +24,7 @@ foreach($project in Get-ChildItem (Join-Path $root src) -Recurse -Filter '*.vcxp
     if(-not $data.Properties.OutDir.StartsWith((Join-Path $root 'out\ubsan\'),[StringComparison]::OrdinalIgnoreCase) -or -not $data.Properties.IntDir.StartsWith((Join-Path $root 'build\ubsan\'),[StringComparison]::OrdinalIgnoreCase) -or $data.Properties.LinkIncremental -ne 'false') { throw 'UBSan output isolation failed.' }
     foreach($item in @($data.Items.ClCompile)) {
         if($item.AdditionalOptions -notmatch '(^|\s)-fsanitize=undefined(\s|$)' -or $item.AdditionalOptions -notmatch '-fno-sanitize-recover=undefined' -or $item.AdditionalOptions -match '-fsanitize=(?!undefined\b)|-fno-sanitize=|/fsanitize=address' -or $item.WholeProgramOptimization -ne 'false') { throw "Incorrect UBSan TU flags: $($project.Name)/$($item.Identity)" }
-        if($project.BaseName -in @('ImportEPUB','ImportEPUBBatch','ImportEPUBLunaSVG') -and $item.TreatWChar_tAsBuiltInType -ne 'false') { throw 'Importer/adapter function pointer wchar_t types must agree.' }
+        if($project.BaseName -in @('ImportEPUB','FBEConvert','ImportEPUBLunaSVG') -and $item.TreatWChar_tAsBuiltInType -ne 'false') { throw 'Importer/adapter function pointer wchar_t types must agree.' }
         ++$checks
     }
 }

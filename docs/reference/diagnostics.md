@@ -265,8 +265,8 @@ Hang-файлы и относящиеся к ним метаданные не у
 Если применялся batch-режим, приложите точную команду и его журнал. Например:
 
 ```text
-ImportEPUBBatch.exe "input.epub" "output.fb2"
-ExportEPUBBatch.exe "input.fb2" "output.epub"
+FBEConvertCLI.exe import "input.epub" --output-file "output.fb2" --report "import.json"
+FBEConvertCLI.exe export "input.fb2" --format epub --output-file "output.epub" --report "export.json"
 ```
 
 ## Ошибки Проводника Windows

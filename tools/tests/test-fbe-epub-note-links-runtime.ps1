@@ -2,11 +2,11 @@
 [CmdletBinding()]
 param(
     [string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
-    [string]$Batch = (Join-Path $PSScriptRoot '../../out/Release/ImportEPUBBatch.exe')
+    [string]$ConvertExecutable = (Join-Path (Split-Path $FbeExe) 'FBEConvertCLI.exe')
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$batchPath = (Resolve-Path -LiteralPath $Batch).Path
+$converter = (Resolve-Path -LiteralPath $ConvertExecutable).Path
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $scratch = New-IsolatedFbeScratchDirectory -Name 'epub-note-links'
 $directory = $scratch.Root
@@ -38,10 +38,10 @@ try {
     $schema.Schemas.Compile()
     foreach($mode in @('original','unified')) {
         $imported = Join-Path $directory "$mode.fb2"; $saved = Join-Path $directory "$mode-saved.fb2"
-        $options = @()
-        if($mode -eq 'unified') { $options += '--unify-note-numbers' }
-        & $batchPath $epub $imported @options
-        if($LASTEXITCODE -ne 0) { throw "EPUB note import failed: $mode" }
+        $unify = [int]($mode -eq 'unified')
+
+        & $converter import $epub --output-file $imported --epub-preset full --set "import-epub.UnifyNoteNumbers=$unify" --no-report
+        if($LASTEXITCODE -notin 0,1) { throw "EPUB note import failed: $mode" }
         & (Join-Path $PSScriptRoot 'test-fbe-epub-save-reopen-runtime.ps1') -FbeExe $FbeExe -InputFb2 $imported -OutputFb2 $saved
         foreach($path in @($imported, $saved)) {
             $reader = [Xml.XmlReader]::Create($path, $schema)

@@ -59,7 +59,7 @@ $batchOutputDir = if ($BatchOutputDirectory) {
 } else {
     $outputDir
 }
-$batchNames = @("ExportDOCXBatch.exe", "ExportEPUBBatch.exe", "ImportEPUBBatch.exe", "ImportFB3Batch.exe", "ExportFB3Batch.exe", "ExportDOCXBatch.pdb", "ExportEPUBBatch.pdb", "ImportEPUBBatch.pdb", "ImportFB3Batch.pdb", "ExportFB3Batch.pdb")
+$batchNames = @("FBEConvertCLI.exe", "FBEConvertCLI.pdb")
 $pluginDllNames = @("ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ImportFB3.dll", "ExportFB3.dll")
 $pluginSymbolNames = @("ExportHTML.pdb", "ExportDOCX.pdb", "ExportEPUB.pdb", "ImportEPUB.pdb", "ImportEPUBLunaSVG.pdb", "ImportFB3.pdb", "ExportFB3.pdb")
 function Get-ReleaseOutputPath([string]$Name) {
@@ -87,7 +87,7 @@ $runTables = $RunTableTests -or $FullValidation
     -BatchDirectory $batchOutputDir
 & (Join-Path $repoRoot 'tools\tests\test-development-plugin-layout.ps1') `
     -Configuration $Configuration -OutputDirectory $outputDir -BatchOutputDirectory $batchOutputDir
-& (Join-Path $repoRoot 'tools\tests\test-batch-interactive-launch.ps1')
+& (Join-Path $repoRoot 'tools\tests\test-conversion-plan.ps1')
 
 $requiredFiles = @(
     "FBE.exe",
@@ -100,11 +100,7 @@ $requiredFiles = @(
     "ImportEPUBLunaSVG.dll",
     "ImportFB3.dll",
     "ExportFB3.dll",
-    "ExportDOCXBatch.exe",
-    "ExportEPUBBatch.exe",
-    "ImportEPUBBatch.exe",
-    "ImportFB3Batch.exe",
-    "ExportFB3Batch.exe",
+    "FBEConvertCLI.exe",
     "FBShell.dll",
     "Scintilla.dll",
     "Lexilla.dll"
@@ -127,11 +123,7 @@ $requiredSymbols = @(
     "ImportEPUBLunaSVG.pdb",
     "ImportFB3.pdb",
     "ExportFB3.pdb",
-    "ExportDOCXBatch.pdb",
-    "ExportEPUBBatch.pdb",
-    "ImportEPUBBatch.pdb",
-    "ImportFB3Batch.pdb",
-    "ExportFB3Batch.pdb",
+    "FBEConvertCLI.pdb",
     "FBShell.pdb"
 )
 
@@ -408,7 +400,7 @@ if (-not $SkipEarlyRuntimeSuites) {
 & (Join-Path $repoRoot "tools\tests\test-export-epub-cyrillic.ps1") -Configuration $Configuration
 & (Join-Path $repoRoot 'tools\tests\test-import-epub-batch-dll-abi.ps1') `
     -DllPath (Join-Path $outputDir 'Plugins\ImportEPUB.dll') `
-    -BatchPath (Join-Path $batchOutputDir 'ImportEPUBBatch.exe') `
+    -ConvertExecutable (Join-Path $outputDir 'FBEConvertCLI.exe') `
     -SmokeEpubPath (Join-Path $repoRoot 'out\tests\export-epub-cyrillic\fb2-metadata-cyrillic-smoke.epub')
 & (Join-Path $repoRoot "tools\tests\test-export-epub-xhtml11.ps1") -Configuration $Configuration
 & (Join-Path $repoRoot "tools\tests\test-plugin-mojibake.ps1")
@@ -424,15 +416,17 @@ if ($Configuration -eq 'Release') {
     & (Join-Path $repoRoot 'tools\tests\test-fb3-package.ps1')
 }
 & (Join-Path $repoRoot 'tools\tests\test-fb3-editor-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -BatchOutputDirectory $batchOutputDir
+& (Join-Path $repoRoot 'tools\tests\test-fbe-convert.ps1') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
+& (Join-Path $repoRoot 'tools\tests\test-fbe-batch-conversion-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
 & (Join-Path $repoRoot "tools\tests\test-export-html-v2-runtime.ps1") -Configuration $Configuration
-& (Join-Path $repoRoot "tools\tests\test-export-epub-v2-runtime.ps1") -Configuration $Configuration -BatchExecutable (Join-Path $batchOutputDir "ExportEPUBBatch.exe")
+& (Join-Path $repoRoot "tools\tests\test-export-epub-v2-runtime.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir
 & (Join-Path $repoRoot "tools\tests\test-export-epub-zip-core.ps1") -Configuration $Configuration
-& (Join-Path $repoRoot "tools\tests\test-export-epub-preflight-log.ps1") -BatchExecutable (Join-Path $batchOutputDir "ExportEPUBBatch.exe") -DllPath (Join-Path $outputDir "Plugins\ExportEPUB.dll")
+& (Join-Path $repoRoot "tools\tests\test-export-epub-preflight-log.ps1") -ConvertExecutable (Join-Path $outputDir "FBEConvertCLI.exe")
 & (Join-Path $repoRoot "tools\tests\test-export-docx-v2-runtime.ps1") -Configuration $Configuration
 & (Join-Path $repoRoot "tools\tests\test-import-epub-v2-runtime.ps1") -Configuration $Configuration
-& (Join-Path $repoRoot 'tools\tests\test-import-epub-fidelity.ps1') -BatchPath (Join-Path $batchOutputDir 'ImportEPUBBatch.exe')
-& (Join-Path $repoRoot 'tools\tests\test-import-epub-secure-zip.ps1') -BatchPath (Join-Path $batchOutputDir 'ImportEPUBBatch.exe')
-& (Join-Path $repoRoot "tools\tests\test-prerelease-epub-import.ps1") -Importer (Join-Path $batchOutputDir "ImportEPUBBatch.exe")
+& (Join-Path $repoRoot 'tools\tests\test-import-epub-fidelity.ps1') -ConvertExecutable (Join-Path $outputDir 'FBEConvertCLI.exe')
+& (Join-Path $repoRoot 'tools\tests\test-import-epub-secure-zip.ps1') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
+& (Join-Path $repoRoot "tools\tests\test-prerelease-epub-import.ps1") -Importer (Join-Path $outputDir "FBEConvertCLI.exe")
 & (Join-Path $repoRoot "tools\tests\test-prerelease-serialization.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-xml-script-backend-contract.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-xml-script-backend-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
@@ -578,7 +572,7 @@ $sharedReleaseFiles = @(
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") `
     -Configuration $Configuration `
     -OutputDirectory $batchOutputDir `
-    -IncludeNames @("ExportDOCXBatch.exe", "ExportEPUBBatch.exe", "ImportEPUBBatch.exe", "ImportFB3Batch.exe", "ExportFB3Batch.exe")
+    -IncludeNames @("FBEConvertCLI.exe")
 
 $editorRuntimeDir = Join-Path $repoRoot "out\editor-runtime"
 & (Join-Path $repoRoot "tools\tests\check-win7-imports.ps1") `
@@ -694,7 +688,7 @@ foreach ($name in $requiredSymbols) {
     }
 }
 
-foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "ExportDOCXBatch.exe", "ExportEPUBBatch.exe", "ImportEPUBBatch.exe", "FBShell.dll")) {
+foreach ($name in @("FBE.exe", "FBV.exe", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "FBEConvertCLI.exe", "FBShell.dll")) {
     $path = Get-ReleaseOutputPath $name
     $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)
 
@@ -715,9 +709,7 @@ $requiredFileDescriptions = @{
     "ExportEPUB.dll" = "FictionBook Editor EPUB export plugin"
     "ImportEPUB.dll" = "FictionBook Editor EPUB import plugin"
     "ImportEPUBLunaSVG.dll" = "FictionBook Editor EPUB SVG cover converter"
-    "ExportDOCXBatch.exe" = "FictionBook Editor DOCX batch export utility"
-    "ExportEPUBBatch.exe" = "FictionBook Editor EPUB batch export utility"
-    "ImportEPUBBatch.exe" = "FictionBook Editor EPUB batch import utility"
+    "FBEConvertCLI.exe" = "FictionBook Editor Next conversion utility"
     "FBShell.dll" = "FictionBook Editor shell property handler"
 }
 

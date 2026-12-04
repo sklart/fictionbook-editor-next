@@ -23,6 +23,8 @@
 #include "document\DocumentSavePlan.h"
 #include "document\DocumentSaveController.h"
 #include "document\ui\DocumentFileDialogs.h"
+#include "plugins/BatchConversionDialog.h"
+#include "../common/conversion/ConversionSettingsDialog.h"
 #include "archive\ui\ArchiveOpenCoordinator.h"
 
 #include "MainFrm.h"
@@ -799,6 +801,8 @@ static const RuntimeMenuCommandBinding kMainFrameMenuCommandBindings[] = {
 	{ ID_FILE_QUALITY_CHECK, L"fbe.menu.idr_mainframe.file.quality_check" },
 	{ ID_FILE_MERGE_FB2, L"fbe.menu.idr_mainframe.file.merge_fb2" },
 	{ ID_FILE_SPLIT_FB2, L"fbe.menu.idr_mainframe.file.split_fb2" },
+	{ ID_FILE_BATCH_IMPORT, L"fbe.batch_conversion.import_menu" },
+	{ ID_FILE_BATCH_EXPORT, L"fbe.batch_conversion.export_menu" },
 	{ ID_FILE_RESTART, L"fbe.menu.idr_mainframe.file.restart" },
 	{ ID_APP_EXIT, L"fbe.menu.idr_mainframe.file.exit" },
 	{ ID_EDIT_UNDO, L"fbe.menu.idr_mainframe.edit.undo" },
@@ -1495,7 +1499,7 @@ static int AddFb2FileToolbarIcon(HIMAGELIST list, HINSTANCE module, UINT resourc
 static void UpdateFb2FileMenuIcons(CMainCommandBar& bar, HINSTANCE module, UINT dpi)
 {
 	const int size = UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi));
-	for(const auto& image : kFb2FileCommandImages) {
+	const auto registerIcon = [&](const Fb2FileCommandImage& image) {
 		CIcon source(static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(image.resource),
 			IMAGE_ICON, size, size, LR_DEFAULTCOLOR)));
 		CBitmap bitmap(CreateFb2FileCommandBitmap(source, size, true));
@@ -1511,7 +1515,7 @@ static void UpdateFb2FileMenuIcons(CMainCommandBar& bar, HINSTANCE module, UINT 
 		if(bar.m_hImageList) ::ImageList_GetIconSize(bar.m_hImageList, &width, &height);
 		CIcon standard(static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(image.resource),
 			IMAGE_ICON, width, height, LR_DEFAULTCOLOR)));
-		if(standard.IsNull()) continue;
+		if(standard.IsNull()) return;
 		if(ThemeManager::IsHighContrast() && width == height) {
 			CBitmap contrast(CreateFb2FileCommandBitmap(standard, width, true));
 			if(!contrast.IsNull()) {
@@ -1525,7 +1529,10 @@ static void UpdateFb2FileMenuIcons(CMainCommandBar& bar, HINSTANCE module, UINT 
 			}
 		}
 		if(!bar.ReplaceIcon(standard, image.command)) bar.AddIcon(standard, image.command);
-	}
+	};
+	for(const auto& image : kFb2FileCommandImages) registerIcon(image);
+	registerIcon({ ID_FILE_BATCH_IMPORT, IDI_BATCH_CONVERSION });
+	registerIcon({ ID_FILE_BATCH_EXPORT, IDI_BATCH_CONVERSION });
 }
 
 static bool HasDocumentStyleConfigurationChanged(const EditorConfigurationSnapshot& before,
@@ -4393,6 +4400,12 @@ void CMainFrame::InitializeBundledPlugins()
 			CIcon icon(PluginUiController::LoadMenuIcon(plugin, width, height));
 			if(!icon.IsNull()) m_MenuBar.AddIcon(icon, command);
 		});
+	if (menus.importPosition >= 0)
+		::AppendMenuW(::GetSubMenu(file, menus.importPosition), MF_STRING, ID_FILE_BATCH_IMPORT,
+			FbeLoadRuntimeStringByKey(L"fbe.batch_conversion.import_menu", L"Batch import..."));
+	if (menus.exportPosition >= 0)
+		::AppendMenuW(::GetSubMenu(file, menus.exportPosition), MF_STRING, ID_FILE_BATCH_EXPORT,
+			FbeLoadRuntimeStringByKey(L"fbe.batch_conversion.export_menu", L"Batch export..."));
 	StartupTrace::Event(L"plugin", L"P140", L"import plugins initialized");
 	StartupTrace::Event(L"plugin", L"P150", L"export plugins initialized");
 }
@@ -6570,6 +6583,8 @@ LRESULT CMainFrame::OnDropFiles(UINT, WPARAM wParam, LPARAM, BOOL&)
     const UINT count = ::DragQueryFileW(drop.handle, 0xFFFFFFFF, nullptr, 0);
     std::vector<CString> paths;
     bool hasDocument = false;
+    bool hasFolder = false;
+    int importer = -1;
     for (UINT index = 0; index < count; ++index)
     {
       const UINT length = ::DragQueryFileW(drop.handle, index, nullptr, 0);
@@ -6578,11 +6593,37 @@ LRESULT CMainFrame::OnDropFiles(UINT, WPARAM wParam, LPARAM, BOOL&)
       const UINT copied = ::DragQueryFileW(drop.handle, index, buffer, length + 1);
       path.ReleaseBuffer(copied);
       if (path.IsEmpty()) continue;
-      hasDocument = hasDocument || IsSupportedFictionBookFile(path) ||
-        DetectDocumentContainerKind(path) != DocumentContainerKind::None;
+      const DWORD attributes = ::GetFileAttributesW(path);
+      if (attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+        hasFolder = true;
+      } else {
+        hasDocument = hasDocument || IsSupportedFictionBookFile(path) ||
+          DetectDocumentContainerKind(path) != DocumentContainerKind::None;
+        if (importer < 0 && attributes != INVALID_FILE_ATTRIBUTES) {
+          const CString extension(ATLPath::FindExtension(path));
+          for (int candidate = 0; candidate < m_plugins.ImportPlugins().GetSize(); ++candidate) {
+            const auto* plugin = m_plugins.Manager().FindPlugin(m_plugins.ImportPlugins()[candidate]);
+            if (plugin && !extension.IsEmpty() &&
+              (extension.CompareNoCase(plugin->extension) == 0 ||
+                std::any_of(plugin->alternateFormats.begin(), plugin->alternateFormats.end(),
+                  [&](const auto& alternate) { return extension.CompareNoCase(alternate.extension.c_str()) == 0; }))) {
+              importer = candidate;
+              break;
+            }
+          }
+        }
+      }
       paths.push_back(path);
     }
     if (paths.empty()) return 0;
+    if (hasFolder || (importer >= 0 && paths.size() > 1)) {
+      ShowBatchConversionDialog(false, paths);
+      return 0;
+    }
+    if (importer >= 0 && !hasDocument) {
+      ImportBook(importer, paths.front());
+      return 0;
+    }
     if (hasDocument)
     {
       // A document drop keeps its established open/MRU behavior only when
@@ -6601,7 +6642,12 @@ LRESULT CMainFrame::OnDropFiles(UINT, WPARAM wParam, LPARAM, BOOL&)
       }
       return 0;
     }
-    if (!m_doc) return 0;
+    if (!m_doc) {
+      U::MessageBox(m_hWnd, FbeLoadRuntimeStringByKey(L"fbe.batch_conversion.unsupported_drop",
+        L"The dropped files cannot be opened or imported.") + L"\n" + paths.front(),
+        L"FictionBook Editor", MB_OK | MB_ICONWARNING);
+      return 0;
+    }
     const std::vector<ImageImportFileType> types = ImageImportFileTypes();
     MSHTML::IHTMLTxtRangePtr insertionRange(m_doc->m_body.Document()->selection->createRange());
     CComPtr<IOleUndoManager> undoManager;
@@ -7018,36 +7064,72 @@ void ShowFb3PluginMessage(HWND owner, const CString& text, UINT icon)
 }
 
 LRESULT CMainFrame::OnToolsImport(WORD, WORD wID, HWND, BOOL&) {
-  wID-=ID_IMPORT_BASE;
-  if (wID<m_plugins.ImportPlugins().GetSize()) {
-    const CLSID& pluginClsid = m_plugins.ImportPlugins()[wID];
-    PluginNoticeIcons noticeIcons(m_hWnd, m_plugins.Manager().FindPlugin(pluginClsid));
-    const PluginImportResult execution = m_plugin_execution.Import(m_plugins.Manager(),
-      pluginClsid, m_hWnd, _Settings.GetInterfaceLanguageName());
-    if (execution.Cancelled()) return 0;
-    if (!execution.Succeeded()) {
-      if (!execution.error.IsEmpty()) ShowFb3PluginMessage(m_hWnd, execution.error, MB_ICONERROR);
-      else if (execution.failure != PluginExecutionFailure::InterfaceUnavailable &&
-        execution.failure != PluginExecutionFailure::ResultStream)
-        U::ReportError(execution.hr);
-      return 0;
-    }
-    try {
-      if (!execution.document) {
-        U::MessageBox(MB_OK|MB_ICONERROR, IDS_ERRMSGBOX_CAPTION, IDS_IMPORT_XML_ERR_MSG);
-      } else if (DiscardChanges()) {
-        DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
-        if (lifecycle.Import(execution.document, execution.suggestedFilename).Succeeded()) {
-          PresentImportedDocument();
-          if (!execution.suggestedFilename.IsEmpty()) U::SetCurrentDirectoryToFile(execution.suggestedFilename);
-          m_plugins.SetLastCommand(wID + ID_IMPORT_BASE);
-          ShowFb3PluginMessage(m_hWnd, execution.warning, MB_ICONWARNING);
-        } else U::ReportError(E_FAIL);
-      }
-    } catch (_com_error& e) { U::ReportError(e); }
-    catch (const std::bad_alloc&) { U::ReportError(E_OUTOFMEMORY); }
-  }
+  ImportBook(wID - ID_IMPORT_BASE);
   return 0;
+}
+
+LRESULT CMainFrame::OnBatchConversion(WORD, WORD command, HWND, BOOL&) {
+  ShowBatchConversionDialog(command == ID_FILE_BATCH_EXPORT);
+  return 0;
+}
+
+void CMainFrame::ShowBatchConversionDialog(bool exporting, const std::vector<CString>& paths) {
+  std::vector<std::filesystem::path> inputs;
+  for (const auto& path : paths) inputs.emplace_back(path.GetString());
+  const auto formats = FbeConversion::AvailableFormats(m_plugins.Manager().GetPlugins());
+  FbeConversion::ShowBatchConversion(m_hWnd,
+    exporting ? FbeConversion::Direction::Export : FbeConversion::Direction::Import,
+    formats, std::move(inputs), U::GetProgDirFile(L"FBEConvertCLI.exe").GetString(),
+    [this, exporting](const FbeConversion::Format& format) {
+      return FindBatchFormatSettings(exporting, format.id);
+    });
+}
+
+std::function<HRESULT(HWND)> CMainFrame::FindBatchFormatSettings(bool exporting, const std::wstring& format) {
+  auto& manager = m_plugins.Manager();
+  const auto* descriptor = FbeConversion::FindConverter(manager.GetPlugins(),
+    exporting ? FbeConversion::Direction::Export : FbeConversion::Direction::Import, format);
+  if (!descriptor) return {};
+  IUnknownPtr instance;
+  if (FAILED(manager.CreateInstance(descriptor->clsid, instance))) return {};
+  const CComQIPtr<IFBEConversionSettingsDialog> settings(instance);
+  if (!settings) return {};
+  const auto result = manager.NegotiateApi(descriptor->clsid, instance);
+  return [settings, descriptor, result](HWND owner) {
+    if (FAILED(result)) return result;
+    PluginNoticeIcons icons(owner, descriptor);
+    return settings->ShowConversionSettings(static_cast<LONGLONG>(reinterpret_cast<INT_PTR>(owner)));
+  };
+}
+
+void CMainFrame::ImportBook(int pluginIndex, LPCWSTR sourcePath) {
+  if (pluginIndex < 0 || pluginIndex >= m_plugins.ImportPlugins().GetSize()) return;
+  const CLSID& pluginClsid = m_plugins.ImportPlugins()[pluginIndex];
+  PluginNoticeIcons noticeIcons(m_hWnd, m_plugins.Manager().FindPlugin(pluginClsid));
+  const PluginImportResult execution = m_plugin_execution.Import(m_plugins.Manager(),
+    pluginClsid, m_hWnd, _Settings.GetInterfaceLanguageName(), sourcePath);
+  if (execution.Cancelled()) return;
+  if (!execution.Succeeded()) {
+    if (!execution.error.IsEmpty()) ShowFb3PluginMessage(m_hWnd, execution.error, MB_ICONERROR);
+    else if (execution.failure != PluginExecutionFailure::InterfaceUnavailable &&
+      execution.failure != PluginExecutionFailure::ResultStream)
+      U::ReportError(execution.hr);
+    return;
+  }
+  try {
+    if (!execution.document) {
+      U::MessageBox(MB_OK|MB_ICONERROR, IDS_ERRMSGBOX_CAPTION, IDS_IMPORT_XML_ERR_MSG);
+    } else if (DiscardChanges()) {
+      DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);
+      if (lifecycle.Import(execution.document, execution.suggestedFilename).Succeeded()) {
+        PresentImportedDocument();
+        if (!execution.suggestedFilename.IsEmpty()) U::SetCurrentDirectoryToFile(execution.suggestedFilename);
+        m_plugins.SetLastCommand(static_cast<UINT>(pluginIndex + ID_IMPORT_BASE));
+        ShowFb3PluginMessage(m_hWnd, execution.warning, MB_ICONWARNING);
+      } else U::ReportError(E_FAIL);
+    }
+  } catch (_com_error& error) { U::ReportError(error); }
+  catch (const std::bad_alloc&) { U::ReportError(E_OUTOFMEMORY); }
 }
 
 void CMainFrame::PresentImportedDocument()

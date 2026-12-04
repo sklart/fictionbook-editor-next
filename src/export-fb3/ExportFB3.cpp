@@ -5,6 +5,7 @@
 
 #include "FBE.h"
 #include "../common/ModernFileDialog.h"
+#include "../common/conversion/ExplicitExportTarget.h"
 #include "resource.h"
 #include "../common/fb3/Fb3Export.h"
 #include "../common/fb3/Fb3PluginDiagnostics.h"
@@ -35,6 +36,14 @@ fs::path RuntimeDirectory() {
 }
 
 HRESULT SelectDestination(IFBEPluginHost* host, BSTR source, fs::path& destination) {
+    CComBSTR suppliedTarget;
+    const auto targetResult = FbeConversion::ReadExportTarget(host, suppliedTarget);
+    if (FAILED(targetResult)) return targetResult;
+    if (targetResult == S_OK) {
+        destination = static_cast<BSTR>(suppliedTarget);
+        return S_OK;
+    }
+
     wchar_t mode[2] = {}, scenario[16] = {};
     if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", mode, _countof(mode)) == 1 && mode[0] == L'1' &&
         ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", scenario, _countof(scenario)) > 0 && wcscmp(scenario, L"export-fb3") == 0) {
@@ -98,7 +107,7 @@ public:
     }
     STDMETHOD(GetCapabilities)(ULONGLONG* value) override {
         if (!value) return E_POINTER;
-        *value = 0;
+        *value = FbeConversion::ExplicitExportTargetCapability;
         return S_OK;
     }
     STDMETHOD(Export)(IFBEPluginHost* host, BSTR sourceFileName, IFBEDocumentSnapshot* document) override;

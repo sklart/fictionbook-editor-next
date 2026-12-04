@@ -429,19 +429,9 @@ FBE Next предлагает **светлую и тёмную темы прил
 </details>
 
 <details>
-<summary><strong>Пакетные конвертеры</strong> — 3 изображения</summary>
+<summary><strong>Пакетный импорт и экспорт</strong></summary>
 
-<img src="docs/screenshots/ExportDOCXBatch.png" alt="Пакетный экспорт DOCX" width="620">
-
-*Пакетный экспорт DOCX*.
-
-<img src="docs/screenshots/ExportEPUBBatch.png" alt="Пакетный экспорт EPUB" width="620">
-
-*Пакетный экспорт EPUB*.
-
-<img src="docs/screenshots/ImportEPUBBatch.png" alt="Пакетный импорт EPUB" width="620">
-
-*Пакетный импорт EPUB*.
+Редактор импортирует пакеты EPUB и FB3 в FB2 и экспортирует книги FB2 в EPUB, FB3, DOCX, HTML и MHT. Те же операции доступны в `FBEConvertCLI.exe`. Список форматов, параметры и примеры приведены в [справке по пакетной конвертации](docs/reference/conversion.md).
 
 </details>
 

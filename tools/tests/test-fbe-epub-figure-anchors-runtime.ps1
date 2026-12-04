@@ -2,11 +2,11 @@
 [CmdletBinding()]
 param(
     [string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
-    [string]$Batch = (Join-Path $PSScriptRoot '../../out/Release/ImportEPUBBatch.exe')
+    [string]$ConvertExecutable = (Join-Path (Split-Path $FbeExe) 'FBEConvertCLI.exe')
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-$batchPath = (Resolve-Path -LiteralPath $Batch).Path
+$converter = (Resolve-Path -LiteralPath $ConvertExecutable).Path
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $scratch = New-IsolatedFbeScratchDirectory -Name 'figure-anchors'
 $directory = $scratch.Root
@@ -33,8 +33,8 @@ try {
     } finally { $archive.Dispose(); $stream.Dispose() }
     $imported = Join-Path $directory 'imported.fb2'
     $saved = Join-Path $directory 'saved.fb2'
-    & $batchPath $epub $imported
-    if($LASTEXITCODE -ne 0) { throw 'Figure EPUB import failed.' }
+    & $converter import $epub --output-file $imported --epub-preset full --no-report
+    if($LASTEXITCODE -notin 0,1) { throw 'Figure EPUB import failed.' }
     & (Join-Path $PSScriptRoot 'test-fbe-epub-save-reopen-runtime.ps1') -FbeExe $FbeExe -InputFb2 $imported -OutputFb2 $saved
     $schema = [Xml.XmlReaderSettings]::new(); $schema.ValidationType = [Xml.ValidationType]::Schema
     $schema.Schemas.XmlResolver = [Xml.XmlUrlResolver]::new()

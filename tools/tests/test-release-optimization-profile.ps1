@@ -11,14 +11,12 @@ if ($commonProps -notmatch 'ForceImportAfterCppProps' -or $commonProps -notmatch
 
 $speedProjects = @(
     @{ Path = 'src\fbe\FBE.vcxproj'; TlogRoot = 'build\obj\fbe\Release'; Target = 'FBE.exe' },
+    @{ Path = 'src\fbe-convert\FBEConvert.vcxproj'; TlogRoot = 'build\obj\FBEConvert\Win32\Release'; Target = 'FBEConvertCLI.exe' },
     @{ Path = 'src\fbv\FBV.vcxproj'; TlogRoot = 'build\obj\fbv\Win32\Release'; Target = 'FBV.exe' },
     @{ Path = 'src\export-html\ExportHTML.vcxproj'; TlogRoot = 'build\obj\export-html\Win32\Release'; Target = 'ExportHTML.dll' },
     @{ Path = 'src\export-docx\ExportDOCX.vcxproj'; TlogRoot = 'build\obj\export-docx\Win32\Release'; Target = 'ExportDOCX.dll' },
-    @{ Path = 'src\export-docx\ExportDOCXBatch.vcxproj'; TlogRoot = 'build\obj\ExportDOCXBatch\Win32\Release'; Target = 'ExportDOCXBatch.exe' },
     @{ Path = 'src\export-epub\ExportEPUB.vcxproj'; TlogRoot = 'build\obj\export-epub\Win32\Release'; Target = 'ExportEPUB.dll' },
-    @{ Path = 'src\export-epub\ExportEPUBBatch.vcxproj'; TlogRoot = 'build\obj\export-epub-batch\Win32\Release'; Target = 'ExportEPUBBatch.exe' },
     @{ Path = 'src\import-epub\ImportEPUB.vcxproj'; TlogRoot = 'build\obj\import-epub\Win32\Release'; Target = 'ImportEPUB.dll' },
-    @{ Path = 'src\import-epub\ImportEPUBBatch.vcxproj'; TlogRoot = 'build\obj\ImportEPUBBatch\Win32\Release'; Target = 'ImportEPUBBatch.exe' },
     @{ Path = 'src\import-epub\ImportEPUBLunaSVG.vcxproj'; TlogRoot = 'build\obj\ImportEPUBLunaSVG\Win32\Release'; Target = 'ImportEPUBLunaSVG.dll' }
 )
 $shellProject = @{ Path = 'src\fbshell\FBShell.vcxproj'; TlogRoot = 'build\obj\fbshell\Release'; Target = 'FBShell.dll' }

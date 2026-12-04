@@ -106,6 +106,7 @@ namespace
         std::map<std::wstring, unsigned> spineDocumentTitleCounts;
         unsigned spineXhtmlDocuments = 0;
         std::set<std::wstring> warnedInlineCss;
+        std::set<std::wstring> warnedCssDeclarations;
         std::set<std::wstring> warnedCssAtRules;
         std::set<std::wstring> warnedOrphanClosingTags;
         std::set<std::wstring> warnedUnmappedPoems;
@@ -875,7 +876,8 @@ namespace
                 loadHr = dom->loadXML(repairedText, &loaded);
                 if (SUCCEEDED(loadHr) && loaded == VARIANT_TRUE &&
                     g_content.warnedOrphanClosingTags.emplace(path.GetString()).second)
-                    g_content.warnings += L"Ignored unmatched closing HTML tag in: " + path + L"\r\n";
+                    g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_UNMATCHED_HTML_TAG,
+                        L"Ignored unmatched closing HTML tag in:") + L" " + path + L"\r\n";
             }
         }
         if (FAILED(loadHr) || loaded != VARIANT_TRUE)
@@ -893,7 +895,8 @@ namespace
         if (htmlMode) {
             g_content.unrecoveredXhtmlDocuments.erase(path.GetString());
             if (g_content.repairedXhtmlDocuments.emplace(path.GetString()).second) {
-                g_content.warnings += L"Recovered malformed XHTML by conservative normalization: " + path + L"\r\n";
+                g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_XHTML_RECOVERED,
+                    L"Recovered malformed XHTML by conservative normalization:") + L" " + path + L"\r\n";
                 if (decodedCodePage && decodedCodePage != CP_UTF8) {
                     CStringW detail;
                     detail.Format(L"Decoded HTML using code page %u (declared or fallback): %s\r\n", decodedCodePage, path.GetString());
@@ -1331,7 +1334,12 @@ namespace
             }
         }
         extractDir = tempRoot + L"\\epub";
-        return ExtractSecureEpubZip(epubPath, extractDir, errorText) && ValidateExtractedDirectoryTree(extractDir, errorText);
+        bool invalidDirectory = false;
+        if (!ExtractSecureEpubZip(epubPath, extractDir, errorText, invalidDirectory)) {
+            if (invalidDirectory) errorText = LoadImportRuntimeString(IDS_IMPORT_RUNTIME_INVALID_ZIP_DIRECTORY, errorText);
+            return false;
+        }
+        return ValidateExtractedDirectoryTree(extractDir, errorText);
     }
 
     HRESULT CreateMsxmlDom(MSXML2::IXMLDOMDocument2Ptr& dom)
@@ -2482,15 +2490,13 @@ namespace
 
         const CStringW moduleDir = DirectoryOfCurrentModule();
         CStringW adapterPath = CombinePathLocal(moduleDir, L"ImportEPUBLunaSVG.dll");
-        // ImportEPUB.dll is shipped in Plugins, where the first probe finds
-        // its helper.  ImportEPUBBatch.exe intentionally remains in the
-        // program directory, so its identical importer code also probes the
-        // packaged Plugins directory without relying on the current directory.
+        // Packaged plug-ins normally find the adapter in the same directory.
+        // Resolve both paths relative to the importer module.
         if (!FileExists(adapterPath))
             adapterPath = CombinePathLocal(CombinePathLocal(moduleDir, L"Plugins"), L"ImportEPUBLunaSVG.dll");
         if (!FileExists(adapterPath))
         {
-            warning += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_SVG_ADAPTER_MISSING, L"SVG not converted: ImportEPUBLunaSVG.dll is missing near ImportEPUB.dll/ImportEPUBBatch.exe. A bitmap placeholder will be created: ") + svgPath + L"\r\n";
+            warning += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_SVG_ADAPTER_MISSING, L"SVG not converted: ImportEPUBLunaSVG.dll is missing next to ImportEPUB.dll. A bitmap placeholder will be created: ") + svgPath + L"\r\n";
             return false;
         }
 
@@ -2529,7 +2535,7 @@ namespace
     bool RenderSvgToPngFile(const CStringW& svgPath, const CStringW& pngPath, CStringW& warning)
     {
         // SVG rasterization is intentionally optional. ImportEPUB does not link to LunaSVG directly:
-        // it looks for ImportEPUBLunaSVG.dll next to ImportEPUB.dll / ImportEPUBBatch.exe.
+        // it looks for ImportEPUBLunaSVG.dll next to ImportEPUB.dll.
         // If the helper DLL is absent or fails, the importer creates a visible placeholder bitmap.
         return TryRenderSvgToPngWithLunaSvgAdapter(svgPath, pngPath, warning);
     }
@@ -3599,7 +3605,8 @@ namespace
                 if (value == L"super" || value == L"sub" || value == L"baseline" || value == L"initial" || value == L"unset")
                     supported += key + L":" + value + (important ? L"!important;" : L";");
                 else
-                    warning += L"Unsupported CSS vertical-align declaration: " + value + L"\r\n";
+                    warning += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_CSS_VERTICAL_ALIGN,
+                        L"Unsupported CSS vertical-align declaration:") + L" " + value + L"\r\n";
                 continue;
             }
             int weight = 0;
@@ -3696,8 +3703,10 @@ namespace
         }
     }
 
-    void ParseCssFontRules(CStringW css, const CStringW& baseDir, std::vector<CssFontRule>& rules, CStringW& warning, int nesting = 0)
+    void ParseCssFontRules(CStringW css, const CStringW& source, std::vector<CssFontRule>& rules,
+        CStringW& warning, bool reportDeclarations, int nesting = 0)
     {
+        const auto baseDir = DirectoryOf(source);
         wchar_t commentQuote = 0;
         for (int index = 0; index < css.GetLength(); ++index)
         {
@@ -3754,7 +3763,8 @@ namespace
                 if (blockOpen >= 0) { mediaCondition = css.Mid(nameEnd, blockOpen - nameEnd); mediaCondition.Trim(); }
                 if (finished && ruleName == L"@media" && mediaCondition.CompareNoCase(L"all") == 0 && blockOpen >= 0 && nesting < 16)
                 {
-                    ParseCssFontRules(css.Mid(blockOpen + 1, position - blockOpen - 2), baseDir, rules, warning, nesting + 1);
+                    ParseCssFontRules(css.Mid(blockOpen + 1, position - blockOpen - 2),
+                        source, rules, warning, reportDeclarations, nesting + 1);
                     continue;
                 }
                 if (g_content.warnedCssAtRules.emplace(ruleName.GetString()).second)
@@ -3788,7 +3798,11 @@ namespace
             bool affectsFont = false;
             CStringW declarationWarning;
             const CStringW supported = SupportedCssFontDeclarations(declarations, declarationWarning, &affectsFont);
-            warning += declarationWarning;
+            if (reportDeclarations && !declarationWarning.IsEmpty()) {
+                selectors.Trim();
+                const CStringW entry = source + L" [" + selectors + L"] — " + declarationWarning;
+                if (g_content.warnedCssDeclarations.emplace(entry.GetString()).second) warning += entry;
+            }
             bool backgroundSet = false, backgroundImportant = false;
             CStringW backgroundHref;
             ParseCssBackground(declarations, backgroundSet, backgroundImportant, backgroundHref);
@@ -3889,7 +3903,8 @@ namespace
         std::vector<CssFontRule> rules_;
     public:
         ScopedCssFontRules(const MSXML2::IXMLDOMDocument2Ptr& doc, const CStringW& path,
-            const ConvertContext& ctx, CStringW& warning) : previous_(g_cssFontRules), previousHasVertical_(g_cssHasVerticalRules), previousHasUnsupported_(g_cssHasUnsupportedRules)
+            const ConvertContext& ctx, CStringW& warning, bool reportDeclarations = true)
+            : previous_(g_cssFontRules), previousHasVertical_(g_cssHasVerticalRules), previousHasUnsupported_(g_cssHasUnsupportedRules)
         {
             const auto head = FindFirstElementByLocalName(MsxmlGetDocumentElement(doc), L"head");
             const auto children = MsxmlGetChildNodes(head);
@@ -3905,7 +3920,8 @@ namespace
                     warning += L"Unsupported CSS media condition; stylesheet was not applied: " + media + L"\r\n";
                     continue;
                 }
-                if (name.CompareNoCase(L"style") == 0) ParseCssFontRules(MsxmlGetNodeText(child), DirectoryOf(path), rules_, warning);
+                if (name.CompareNoCase(L"style") == 0)
+                    ParseCssFontRules(MsxmlGetNodeText(child), path, rules_, warning, reportDeclarations);
                 else if (name.CompareNoCase(L"link") == 0 && ContainsNoCase(Attr(child, L"rel"), L"stylesheet"))
                 {
                     const CStringW href = Attr(child, L"href");
@@ -3924,7 +3940,7 @@ namespace
                     CStringW text;
                     if (!stylesheet || !ReadTextFileBytes(stylesheet->absPath, bytes) || !DecodeTextFileBytes(bytes, text))
                         warning += L"Stylesheet could not be loaded from the EPUB manifest: " + href + L"\r\n";
-                    else ParseCssFontRules(text, DirectoryOf(stylesheet->absPath), rules_, warning);
+                    else ParseCssFontRules(text, stylesheet->absPath, rules_, warning, reportDeclarations);
                 }
             }
             std::stable_sort(rules_.begin(), rules_.end(), [](const CssFontRule& a, const CssFontRule& b) {
@@ -4836,7 +4852,8 @@ namespace
         }
 
         ++g_content.missingSourceAnchors;
-        g_content.warnings += L"Unresolved internal fragment: " + ctx.currentXhtmlPath + L"#" + rawFragment + L"\r\n";
+        g_content.warnings += LoadImportRuntimeString(IDS_IMPORT_RUNTIME_UNRESOLVED_FRAGMENT,
+            L"Unresolved internal fragment:") + L" " + ctx.currentXhtmlPath + L"#" + rawFragment + L"\r\n";
         return CStringW();
     }
 
@@ -7413,7 +7430,7 @@ namespace
             ConvertContext scanContext = {}; scanContext.package = &package; scanContext.currentXhtmlPath = item.absPath;
             CStringW scanWarnings;
             const auto previousCssWarnings = g_content.warnedCssAtRules;
-            ScopedCssFontRules scanCss(doc->second, item.absPath, scanContext, scanWarnings);
+            ScopedCssFontRules scanCss(doc->second, item.absPath, scanContext, scanWarnings, false);
             g_content.warnedCssAtRules = previousCssWarnings;
             std::vector<MSXML2::IXMLDOMNodePtr> links;
             CollectElementsByLocalName(MsxmlGetDocumentElement(doc->second), L"a", links);
@@ -10997,9 +11014,8 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
                 const CStringW recovery = ChangeExtension(epubPath, L".failed-import.fb2");
                 if (WriteUtf8TextFile(recovery, outFb2Xml)) log.AddFormat(L"Saved intermediate FB2 for diagnostics: %s", recovery);
             }
-            CStringW summary;
-            summary.Format(L"FB2 validation failed; missing generated link targets: %d. Detailed diagnostics are available in the import log if it could be written.\r\n", g_content.missingGeneratedTargets);
-            errorText = inventory + summary;
+            errorText = validationWarning;
+            errorText.Replace(extractDir + L"\\", L"");
             log.SaveIfRequested(epubPath, true);return false;
         }
     }
@@ -11029,17 +11045,9 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
             L"Sections: %d; missing source resources: %d; missing source anchors: %d; service links retained as text: %d; missing FB2 targets: %d.")),
             importedSections, g_content.missingSourceResources, g_content.missingSourceAnchors,
             g_content.skippedServiceLinks, g_content.missingGeneratedTargets);
-        CStringW markupCounts;
-        markupCounts.Format(static_cast<LPCWSTR>(LoadImportRuntimeString(IDS_IMPORT_RUNTIME_MARKUP_COUNTS,
-            L"XHTML documents recovered: %d; not recovered: %d.")),
-            static_cast<int>(g_content.repairedXhtmlDocuments.size()), static_cast<int>(g_content.unrecoveredXhtmlDocuments.size()));
-        CStringW fidelityCounts;
-        fidelityCounts.Format(static_cast<LPCWSTR>(LoadImportRuntimeString(IDS_IMPORT_RUNTIME_FIDELITY_COUNTS,
-            L"Rewritten internal links: %d; marked backlinks removed: %d, retained: %d, retained as text: %d; elements with detected fidelity limitations: %d.")),
-            static_cast<int>(g_content.mappedLinkElements.size()), static_cast<int>(g_content.removedBacklinkElements.size()),
-            static_cast<int>(g_content.retainedBacklinkElements.size()), static_cast<int>(g_content.textOnlyBacklinkElements.size()),
-            static_cast<int>(g_content.fidelityLossElements.size()));
-        errorText = inventory + diagnosticCounts + L"\r\n" + markupCounts + L"\r\n" + fidelityCounts + L"\r\nImport completed with warnings. Detailed diagnostics are available in the import log when enabled.\r\n";
+        errorText = warning;
+        errorText.Replace(extractDir + L"\\", L"");
+        errorText.TrimRight();
         log.Add(L"[WARNING] " + diagnosticCounts);
     }
     log.Add(warning.IsEmpty() ? L"Import completed." : L"Import completed with warnings.");

@@ -9,7 +9,7 @@ namespace FileCloseSaveDialogProbe {
 struct State {
     bool active = false;
     std::atomic<bool> ready{false};
-    CString target, suggestion;
+    CString target, suggestion, folder;
     DWORD options = 0;
     unsigned overwrites = 0;
     IFileDialog* dialog = nullptr;
@@ -52,6 +52,14 @@ private:
         if(!state.active||!state.dialog) return;
         PWSTR name=nullptr;
         if(SUCCEEDED(state.dialog->GetFileName(&name))) {state.suggestion=name;::CoTaskMemFree(name);}
+        CComPtr<IShellItem> folder;
+        if (SUCCEEDED(state.dialog->GetFolder(&folder))) {
+            PWSTR path = nullptr;
+            if (SUCCEEDED(folder->GetDisplayName(SIGDN_FILESYSPATH, &path))) {
+                state.folder = path;
+                ::CoTaskMemFree(path);
+            }
+        }
         state.dialog->GetOptions(&state.options);
         if(!state.target.IsEmpty()) state.dialog->SetFileName(state.target);
         state.ready=true;

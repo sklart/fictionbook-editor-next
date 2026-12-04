@@ -1,5 +1,8 @@
 #include "stdafx.h"
 #include "../common/PluginSettingsStore.h"
+#include "../common/conversion/ExplicitImportSource.h"
+#include "../common/conversion/ConversionSettingsDialog.h"
+#include "../common/conversion/ConversionProfile.h"
 #include "MsxmlImport.h"
 #include "ImportEPUBPlugin.h"
 #include "ImportEPUBGuids.h"
@@ -20,7 +23,8 @@ class ATL_NO_VTABLE CImportEPUBPlugin :
     public CComCoClass<CImportEPUBPlugin, &CLSID_ImportEPUBPlugin>,
     public IFBEImportPlugin,
     public IFBEPluginInfo2,
-    public IFBEImportPlugin2
+    public IFBEImportPlugin2,
+    public IFBEConversionSettingsDialog
 {
 public:
     CImportEPUBPlugin() = default;
@@ -31,6 +35,7 @@ public:
         COM_INTERFACE_ENTRY(IFBEImportPlugin)
         COM_INTERFACE_ENTRY(IFBEPluginInfo2)
         COM_INTERFACE_ENTRY(IFBEImportPlugin2)
+        COM_INTERFACE_ENTRY(IFBEConversionSettingsDialog)
     END_COM_MAP()
 
     // IFBEImportPlugin
@@ -38,6 +43,7 @@ public:
     STDMETHOD(GetPluginId)(BSTR* value) override;
     STDMETHOD(GetPluginVersion)(BSTR* value) override;
     STDMETHOD(GetApiVersion)(ULONG* value) override;
+    STDMETHOD(ShowConversionSettings)(LONGLONG owner) override;
     STDMETHOD(GetCapabilities)(ULONGLONG* value) override;
     STDMETHOD(Import)(IFBEPluginHost* host, BSTR* suggestedFileName, IStream** fb2Xml) override;
 };
@@ -465,8 +471,17 @@ STDMETHODIMP CImportEPUBPlugin::GetApiVersion(ULONG* value)
 STDMETHODIMP CImportEPUBPlugin::GetCapabilities(ULONGLONG* value)
 {
     if (!value) return E_POINTER;
-    *value = 0;
+    *value = FbeConversion::ExplicitImportSourceCapability;
     return S_OK;
+}
+
+STDMETHODIMP CImportEPUBPlugin::ShowConversionSettings(LONGLONG owner)
+{
+    InitImportEpubRuntimeStrings();
+    EpubImportOptions options;
+    const auto result = ShowImportOptionsDialog(reinterpret_cast<HWND>(static_cast<INT_PTR>(owner)), options);
+    if (result == ImportOptionsDialogResult::Confirmed) return S_OK;
+    return result == ImportOptionsDialogResult::Cancelled ? HRESULT_FROM_WIN32(ERROR_CANCELLED) : E_FAIL;
 }
 
 STDMETHODIMP CImportEPUBPlugin::Import(IFBEPluginHost* host, BSTR* suggestedFileName, IStream** fb2Xml)
@@ -496,17 +511,34 @@ STDMETHODIMP CImportEPUBPlugin::Import(IFBEPluginHost* host, BSTR* suggestedFile
     if (FAILED(hr)) return ReportImportFailure(host, hr, L"Could not obtain the plugin owner window");
     HWND owner = reinterpret_cast<HWND>(static_cast<INT_PTR>(ownerValue));
     EpubImportOptions options;
-    LoadImportOptions(options);
+    CComBSTR suppliedSettings;
+    hr = FbeConversion::ReadProfileOverride(host, suppliedSettings);
+    if (FAILED(hr)) return ReportImportFailure(host, hr, L"Could not read the EPUB import profile");
+    LoadImportOptions(options, nullptr, suppliedSettings);
     wchar_t fileDialogProbe[2] = {};
     if(FbePluginSettings::RuntimeDialogProbeRequested() &&
         ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PLUGIN_FILE_DIALOG", fileDialogProbe, _countof(fileDialogProbe)) == 0)
         return ShowImportOptionsDialog(owner, options) == ImportOptionsDialogResult::Confirmed ? S_OK : HRESULT_FROM_WIN32(ERROR_CANCELLED);
     CStringW epubPath;
+    CComBSTR suppliedSource;
+    BOOL showOptions = FALSE;
+    const auto sourceResult = FbeConversion::ReadImportSource(host, suppliedSource, showOptions);
+    if (FAILED(sourceResult)) return ReportImportFailure(host, sourceResult, L"Could not obtain the EPUB source");
+    const bool explicitSource = sourceResult == S_OK;
     bool optionsDialogFailed = false;
     wchar_t mode[4] = {}, scenario[32] = {}, testPath[MAX_PATH] = {};
     const bool headless = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", mode, _countof(mode)) == 1 && wcscmp(mode, L"1") == 0 &&
         ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", scenario, _countof(scenario)) > 0 && wcscmp(scenario, L"import-epub") == 0;
-    if (headless) {
+    if (explicitSource) {
+        if (!suppliedSource.Length()) return E_INVALIDARG;
+        epubPath = static_cast<BSTR>(suppliedSource);
+        if (showOptions) {
+            const auto response = ShowImportOptionsDialog(owner, options);
+            if (response == ImportOptionsDialogResult::Cancelled) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
+            if (response == ImportOptionsDialogResult::Error)
+                return ReportImportFailure(host, E_FAIL, L"Could not open EPUB import settings");
+        }
+    } else if (headless) {
         if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_EPUB_CANCEL", mode, _countof(mode)) == 1 && wcscmp(mode, L"1") == 0)
             return HRESULT_FROM_WIN32(ERROR_CANCELLED);
         if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_EPUB_PATH", testPath, _countof(testPath)) == 0)
@@ -534,11 +566,22 @@ STDMETHODIMP CImportEPUBPlugin::Import(IFBEPluginHost* host, BSTR* suggestedFile
         error = L"Test-only recoverable EPUB conversion failure";
     const bool converted = !forceRecoverableFailure && BuildFb2XmlFromEpub(epubPath, options, xml, error);
     if (!converted) {
+        if (explicitSource && !showOptions) return ReportImportFailure(host, E_FAIL, error);
         xml = BuildDiagnosticFb2Xml(epubPath, error);
         if (xml.IsEmpty()) return ReportImportFailure(host, E_FAIL, L"ImportEPUB could not create diagnostic FB2");
         host->ReportMessage(1, CComBSTR(L"import-diagnostic"), CComBSTR(error));
     }
     else if (!error.IsEmpty()) host->ReportMessage(1, CComBSTR(L"import-warning"), CComBSTR(error));
+    if (converted && explicitSource && !showOptions) {
+        const auto stats = GetLastEpubImportRuntimeStats();
+        if (stats.svgImages) {
+            CStringW summary;
+            summary.Format(L"SVG: %d found, %d converted, %d placeholders, %d skipped%s%s",
+                stats.svgImages, stats.svgConverted, stats.svgPlaceholders, stats.svgSkipped,
+                stats.svgBackend.IsEmpty() ? L"" : L"; backend: ", stats.svgBackend.GetString());
+            host->ReportMessage(0, CComBSTR(L"epub-svg-stats"), CComBSTR(summary));
+        }
+    }
     const int bytes = ::WideCharToMultiByte(CP_UTF8, 0, xml, xml.GetLength(), nullptr, 0, nullptr, nullptr);
     if (bytes <= 0) return ReportImportFailure(host, E_FAIL, L"Could not convert FB2 text to UTF-8");
     CComPtr<IStream> stream;

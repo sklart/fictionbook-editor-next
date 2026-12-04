@@ -1,4 +1,4 @@
-"""Run a small, isolated sample from an inventory against the real batch tool."""
+"""Run a small, isolated sample from an inventory through FBEConvertCLI."""
 import argparse
 import hashlib
 import importlib.util
@@ -22,11 +22,11 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--root', type=Path, required=True)
     p.add_argument('--inventory', type=Path, required=True)
-    p.add_argument('--batch', type=Path, required=True)
+    p.add_argument('--converter', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--timeout', type=int, default=120)
     args = p.parse_args()
-    root, output, batch = args.root.resolve(strict=True), args.output.resolve(), args.batch.resolve(strict=True)
+    root, output, converter = args.root.resolve(strict=True), args.output.resolve(), args.converter.resolve(strict=True)
     if output == root or root in output.parents or output.exists():
         p.error('output must be a new directory outside the source')
     conn = sqlite3.connect(f'{args.inventory.resolve().as_uri()}?mode=ro', uri=True)
@@ -60,12 +60,14 @@ def main():
         result = {'source_relative_path': relative, 'source_sha256': expected,
                   'selection': flag, 'historical': json.loads(history), 'status': 'NOT RUN'}
         try:
-            proc = subprocess.run([str(batch), str(copied), str(fb2), '--stats'],
+            command = [str(converter), 'import', str(copied), '--output-file', str(fb2), '--epub-preset', 'full',
+                       '--detailed', '--timeout', str(args.timeout), '--report', str(case / 'conversion.json')]
+            proc = subprocess.run(command,
                                   cwd=case, capture_output=True, timeout=args.timeout)
             (case / 'stdout.txt').write_bytes(proc.stdout)
             (case / 'stderr.txt').write_bytes(proc.stderr)
             result['exit_code'] = proc.returncode
-            result['status'] = 'REVIEW' if proc.returncode == 0 and fb2.exists() else 'IMPORT ERROR'
+            result['status'] = 'REVIEW' if proc.returncode in (0, 1) and fb2.exists() else 'IMPORT ERROR'
             if fb2.exists():
                 result['fb2_size'] = fb2.stat().st_size
                 result['fb2_sha256'] = sha256(fb2)

@@ -32,10 +32,10 @@ try {
         foreach ($marker in @([string][char]0x00D0,[string][char]0x00D1)) { if ($xml.Contains($marker)) { throw 'DOCX contains mojibake.' } }
     } finally { $zip.Dispose() }
     if($IncludeBatch) {
-        $batch=Join-Path $RuntimeDirectory 'ExportDOCXBatch.exe'
+        $batch=Join-Path $RuntimeDirectory 'FBEConvertCLI.exe'
         $fixture=Join-Path $PSScriptRoot 'fb2-metadata-cyrillic-smoke.fb2'
         $batchOutput=Join-Path $objectDir ('batch-'+[guid]::NewGuid().ToString('N')+'.docx')
-        & $batch $fixture $batchOutput -Quiet
+        & $batch export $fixture --format docx --output-file $batchOutput --no-report
         if($LASTEXITCODE -ne 0) { throw 'DOCX batch conversion failed.' }
         $batchZip=[IO.Compression.ZipFile]::OpenRead($batchOutput)
         try {

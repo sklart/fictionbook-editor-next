@@ -7,6 +7,5 @@
   <ItemGroup>
     <ClCompile Include="$(FbeRepoRoot)\src\common\fb3\Fb3Export.cpp" />
     <ClCompile Include="$(FbeRepoRoot)\src\common\fb3\Fb3Schema.cpp" />
-    <ClCompile Include="$(FbeRepoRoot)\src\common\fb3\Fb3Batch.cpp" />
   </ItemGroup>
 </Project>

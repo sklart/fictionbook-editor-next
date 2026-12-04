@@ -162,13 +162,17 @@ bool OpenDirectoryNoReparse(const CStringW& path, Handles& handles) {
 }
 
 static bool ExtractZip(const CStringW& source, const CStringW& destination, const SecureZipLimits& limits,
-    bool epub, CStringW& error) {
+    bool epub, CStringW& error, bool* invalidDirectory = nullptr) {
     error.Empty();
     Handles sourceLock;
     HANDLE sourceHandle = ::CreateFileW(source, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (sourceHandle == INVALID_HANDLE_VALUE) { error = L"Cannot open EPUB ZIP archive."; return false; }
     sourceLock.values.push_back(sourceHandle);
-    if (!ValidateZipDirectory(source)) { error = L"Invalid or incomplete EPUB ZIP directory."; return false; }
+    if (!ValidateZipDirectory(source)) {
+        if (invalidDirectory) *invalidDirectory = true;
+        error = L"Invalid or incomplete EPUB ZIP directory.";
+        return false;
+    }
     const auto maxEntryBytes = limits.entryBytes;
     const auto maxTotalBytes = limits.totalBytes;
     const auto maxEntries = limits.entries;
@@ -257,8 +261,10 @@ static bool ExtractZip(const CStringW& source, const CStringW& destination, cons
     return true;
 }
 
-bool ExtractSecureEpubZip(const CStringW& source, const CStringW& destination, CStringW& error) {
-    return ExtractZip(source, destination, {8ULL << 30, 32ULL << 30, 100000}, true, error);
+bool ExtractSecureEpubZip(const CStringW& source, const CStringW& destination, CStringW& error,
+    bool& invalidDirectory) {
+    invalidDirectory = false;
+    return ExtractZip(source, destination, {8ULL << 30, 32ULL << 30, 100000}, true, error, &invalidDirectory);
 }
 
 bool ExtractSecureZip(const CStringW& source, const CStringW& destination, const SecureZipLimits& limits,

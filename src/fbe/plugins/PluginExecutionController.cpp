@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "PluginExecutionController.h"
 #include "PluginApiV2.h"
+#include "../../common/conversion/ExplicitImportSource.h"
 #include "../StartupTrace.h"
 
 namespace
@@ -32,7 +33,7 @@ PluginExecutionResult Cancelled(const CLSID& clsid)
 }
 
 PluginImportResult PluginExecutionController::Import(PluginManager& manager,
-	const CLSID& clsid, HWND owner, const CString& interfaceLanguage) const
+	const CLSID& clsid, HWND owner, const CString& interfaceLanguage, LPCWSTR importPath) const
 {
 	PluginImportResult result; result.clsid = clsid;
 	TracePluginExecution(L"Import", clsid, L"begin", S_OK, 0);
@@ -45,8 +46,18 @@ PluginImportResult PluginExecutionController::Import(PluginManager& manager,
 	if (FAILED(hr)) { result.failure = PluginExecutionFailure::ApiNegotiation; result.hr = hr; return result; }
 	CComQIPtr<IFBEImportPlugin2> plugin(instance);
 	if (!plugin) { result.failure = PluginExecutionFailure::InterfaceUnavailable; result.hr = E_NOINTERFACE; TracePluginExecution(L"Import", clsid, L"QueryInterfaceV2", result.hr, 0); return result; }
+	if (importPath && *importPath) {
+		const CComQIPtr<IFBEPluginInfo2> info(instance);
+		ULONGLONG capabilities = 0;
+		if (!info || FAILED(info->GetCapabilities(&capabilities))
+			|| !(capabilities & FbeConversion::ExplicitImportSourceCapability)) {
+			result.failure = PluginExecutionFailure::PluginCall;
+			result.hr = E_NOTIMPL;
+			return result;
+		}
+	}
 	CComPtr<IFBEPluginHost> host;
-	hr = FbePluginApiV2::CreateHost(owner, interfaceLanguage, &host);
+	hr = FbePluginApiV2::CreateHost(owner, interfaceLanguage, &host, importPath);
 	if (FAILED(hr)) { TracePluginExecution(L"Import", clsid, L"CreateHost", hr, 0); result.failure = PluginExecutionFailure::HostCreation; result.hr = hr; return result; }
 	CComBSTR suggestedFilename; CComPtr<IStream> stream;
 	hr = plugin->Import(host, &suggestedFilename, &stream);

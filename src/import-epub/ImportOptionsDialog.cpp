@@ -725,12 +725,34 @@ namespace
     };
 }
 
-void LoadImportOptions(EpubImportOptions& options, FbePluginSettings::Revision* revision)
+void LoadImportOptions(EpubImportOptions& options, FbePluginSettings::Revision* revision, LPCWSTR overrides)
 {
     // Start with code defaults so new options added in future versions get sane values.
     options = EpubImportOptions();
 
-    FbePluginSettings::Store key(L"import-epub", kSettingsKey);
+    CStringW preset;
+    if (overrides && *overrides) {
+        FbePluginSettings::Store supplied(L"import-epub", kSettingsKey, overrides, false);
+        preset = FbePluginSettings::ReadString(supplied, L"Preset");
+        if (FAILED(supplied.Error())) _com_issue_error(supplied.Error());
+    }
+    if (preset == L"text" || preset == L"minimal") {
+        options.importCover = false;
+        options.importImages = false;
+        options.importTables = false;
+        options.importPageBreaks = false;
+        if (preset == L"minimal") {
+            options.importNotes = false;
+            options.importLists = false;
+            options.importPoemsEpigraphs = false;
+            options.importSubtitles = false;
+            options.preserveLinks = false;
+            options.useCssSemanticClasses = false;
+        }
+    } else if (!preset.IsEmpty() && preset != L"full") {
+        _com_issue_error(E_INVALIDARG);
+    }
+    FbePluginSettings::Store key(L"import-epub", kSettingsKey, overrides, preset.IsEmpty());
     if(FAILED(key.Error())) _com_issue_error(key.Error());
 
     LoadBoolValue(key, L"ImportCover", options.importCover);

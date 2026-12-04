@@ -296,11 +296,7 @@ $symbolNames = @(
     "ImportEPUBLunaSVG.pdb",
     "ImportFB3.pdb",
     "ExportFB3.pdb",
-    "ExportDOCXBatch.pdb",
-    "ExportEPUBBatch.pdb",
-    "ImportEPUBBatch.pdb",
-    "ImportFB3Batch.pdb",
-    "ExportFB3Batch.pdb",
+    "FBEConvertCLI.pdb",
     "FBShell.pdb"
 )
 
@@ -315,11 +311,7 @@ $pluginSymbolNames = @(
 )
 
 $batchSymbolNames = @(
-    "ExportDOCXBatch.pdb",
-    "ExportEPUBBatch.pdb",
-    "ImportEPUBBatch.pdb",
-    "ImportFB3Batch.pdb",
-    "ExportFB3Batch.pdb"
+    "FBEConvertCLI.pdb"
 )
 
 foreach ($name in $symbolNames) {

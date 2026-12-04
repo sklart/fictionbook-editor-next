@@ -68,7 +68,7 @@ public:
     PageLayout m_pageLayouts[4];
     void SetSplitSupported(bool value) { m_splitSupported = value; m_generalPage.SetSplitSupported(value); }
 
-    void LoadSettings();
+    void LoadSettings(LPCWSTR overrides = nullptr);
     HRESULT Persist(const HtmlExportSettings& settings);
     INT_PTR Open(HWND owner);
 

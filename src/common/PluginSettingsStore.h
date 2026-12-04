@@ -54,6 +54,7 @@ class Store {
     std::wstring path, registryPath;
     std::string original;
     std::map<std::wstring, Value, NameLess> values;
+    std::map<std::wstring, Value, NameLess> overrides;
     CRegKey registry;
     HRESULT error = S_OK;
     static HRESULT LastError() { const DWORD code = ::GetLastError(); return HRESULT_FROM_WIN32(code ? code : ERROR_WRITE_FAULT); }
@@ -82,7 +83,7 @@ class Store {
         }
         return result + L'"';
     }
-    bool Parse(const std::wstring& text) {
+    bool Parse(const std::wstring& text, std::map<std::wstring, Value, NameLess>& entries) {
         size_t pos = 0; bool version = false, settings = false;
         if(!Take(text, pos, L'{')) return false;
         do {
@@ -97,13 +98,13 @@ class Store {
                     do {
                         Value value;
                         if(!FbeRuntimeLocalization::JsonParseString(text, pos, name) || name.empty() || name.find(L'\0') != std::wstring::npos ||
-                            !Take(text, pos, L':') || values.count(name)) return false;
+                            !Take(text, pos, L':') || entries.count(name)) return false;
                         FbeRuntimeLocalization::JsonSkipWhitespace(text, pos);
                         value.string = pos < text.size() && text[pos] == L'"';
                         if(value.string) {
                             if(!FbeRuntimeLocalization::JsonParseString(text, pos, value.text) || value.text.find(L'\0') != std::wstring::npos) return false;
                         } else if(!Number(text, pos, value.number)) return false;
-                        values.emplace(name, value);
+                        entries.emplace(name, value);
                     } while(Take(text, pos, L','));
                     if(!Take(text, pos, L'}')) return false;
                 }
@@ -137,7 +138,13 @@ class Store {
         return ERROR_SUCCESS;
     }
 public:
-    Store(LPCWSTR fileName, LPCWSTR key) : portable(!DeploymentContext::RegistryPersistenceAllowed()), registryPath(key) {
+    Store(LPCWSTR fileName, LPCWSTR key, LPCWSTR overrideSettings = nullptr, bool useStoredSettings = true)
+        : portable(!DeploymentContext::RegistryPersistenceAllowed()), registryPath(key) {
+        if (overrideSettings && *overrideSettings && !Parse(overrideSettings, overrides)) {
+            error = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+            return;
+        }
+        if (!useStoredSettings) return;
         const std::wstring testRoot = DeploymentContext::TestRegistryPath();
         if(!portable && !DeploymentContext::TestSettingsDirectory().empty() && testRoot.empty()) {
             error = E_ACCESSDENIED; return;
@@ -153,7 +160,7 @@ public:
         std::wstring text(static_cast<size_t>(count), L'\0');
         ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, original.data(), static_cast<int>(original.size()), &text[0], count);
         if(!text.empty() && text[0] == 0xfeff) text.erase(0, 1);
-        if(!Parse(text)) error = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+        if(!Parse(text, values)) error = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
     }
     HRESULT Error() const { return error; }
     Revision CaptureRevision() const { return {path, original}; }
@@ -165,20 +172,32 @@ public:
     }
     const std::wstring& Path() const { return path; }
     LONG QueryDWORDValue(LPCWSTR name, DWORD& value) {
+        const auto supplied = overrides.find(name);
+        if (supplied != overrides.end()) {
+            if (supplied->second.string) return Fail(ERROR_INVALID_DATA);
+            value = supplied->second.number;
+            return ERROR_SUCCESS;
+        }
         if(!portable) return registry.QueryDWORDValue(name, value);
         const auto entry = values.find(name); if(entry == values.end()) return ERROR_FILE_NOT_FOUND;
         if(entry->second.string) return Fail(ERROR_INVALID_DATA);
         value = entry->second.number; return ERROR_SUCCESS;
     }
     LONG QueryStringValue(LPCWSTR name, LPWSTR buffer, ULONG* count) {
-        if(!portable) return registry.QueryStringValue(name, buffer, count);
-        const auto entry = values.find(name); if(entry == values.end()) return ERROR_FILE_NOT_FOUND;
-        if(!entry->second.string) return Fail(ERROR_INVALID_DATA);
-        const ULONG needed = static_cast<ULONG>(entry->second.text.size() + 1);
+        const auto supplied = overrides.find(name);
+        const Value* entry = supplied != overrides.end() ? &supplied->second : nullptr;
+        if (!entry) {
+            if(!portable) return registry.QueryStringValue(name, buffer, count);
+            const auto saved = values.find(name);
+            if (saved == values.end()) return ERROR_FILE_NOT_FOUND;
+            entry = &saved->second;
+        }
+        if(!entry->string) return Fail(ERROR_INVALID_DATA);
+        const ULONG needed = static_cast<ULONG>(entry->text.size() + 1);
         const ULONG capacity = *count; *count = needed;
         if(!buffer) return ERROR_SUCCESS;
         if(capacity < needed) return ERROR_MORE_DATA;
-        memcpy(buffer, entry->second.text.c_str(), needed * sizeof(wchar_t)); return ERROR_SUCCESS;
+        memcpy(buffer, entry->text.c_str(), needed * sizeof(wchar_t)); return ERROR_SUCCESS;
     }
     LONG SetDWORDValue(LPCWSTR name, DWORD value) {
         const LONG ready = Writable(); if(ready != ERROR_SUCCESS) return Fail(ready);

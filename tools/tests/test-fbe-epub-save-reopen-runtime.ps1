@@ -12,18 +12,28 @@ if ($inputPath -eq $outputPath -or (Test-Path -LiteralPath $outputPath)) { throw
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name epub-save-reopen
 $passed = $false
-$names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_EPUB_SAVE_PATH')
-$old = @{}; foreach ($name in $names) { $old[$name] = [Environment]::GetEnvironmentVariable($name) }
+$desktop = $null
+$scenario = 'epub-save-reopen-runtime'
 try {
     $null = New-IsolatedFbeSettingsSeed -Isolation $iso -StartupScriptsDirectory (Join-Path $iso.Root empty-scripts)
-    $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = 'epub-save-reopen-runtime'; $env:FBE_NEXT_TEST_EPUB_SAVE_PATH = $outputPath
+    if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+    }
+    $desktop = [FbeHiddenWindowsDesktop]::new()
+    $activeDesktop = [FbeHiddenWindowsDesktop]::InputDesktopName()
+    $environment = @{
+        FBE_NEXT_TEST_MODE = '1'
+        FBE_NEXT_TEST_SCENARIO = $scenario
+        FBE_NEXT_TEST_EPUB_SAVE_PATH = $outputPath
+    }
     $report = Join-Path $iso.Root report.txt
-    $process = Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Runtime -WindowStyle Hidden -ArgumentList @('--portable','-b',('"' + $report + '"'),('"' + $inputPath + '"')) -PassThru
-    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds 180
+    $process = $desktop.Start($iso.Exe, $iso.Runtime, [string[]]@('--portable','-b',$report,$inputPath), $environment)
+    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $scenario -Report $report -TimeoutSeconds 180
+    if ([FbeHiddenWindowsDesktop]::InputDesktopName() -ne $activeDesktop) { throw 'The input desktop changed during the scenario.' }
     $text = Get-Content -LiteralPath $report -Raw
     if ($code -ne 0 -or $text -notmatch '(?m)^saved=1\r?$' -or $text -notmatch '(?m)^reopened=1\r?$') { throw "Save/reopen failed: $text" }
     $passed = $true; Write-Host 'FBE save and reopen passed.'
 } finally {
-    foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $old[$name]) }
+    if ($desktop) { $desktop.Dispose() }
     Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
 }

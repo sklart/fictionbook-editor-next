@@ -1,4 +1,6 @@
 #include "StdAfx.h"
+#include "../common/conversion/ExplicitExportTarget.h"
+#include "../common/conversion/ConversionProfile.h"
 #include "../common/PluginSettingsStore.h"
 #include "../common/PluginOptionsTabs.h"
 #include "../common/PluginWindowPlacement.h"
@@ -2571,10 +2573,11 @@ void WriteBoolSetting(FbePluginSettings::Store& key, const wchar_t* name, bool v
 DWORD ReadDwordSetting(FbePluginSettings::Store& key, const wchar_t* name, DWORD fallback) { return FbePluginSettings::ReadDword(key, name, fallback); }
 void WriteDwordSetting(FbePluginSettings::Store& key, const wchar_t* name, DWORD value) { key.SetDWORDValue(name, value); }
 
-ExportPluginSettings LoadExportSettings(FbePluginSettings::Revision* revision = nullptr)
+ExportPluginSettings LoadExportSettings(FbePluginSettings::Revision* revision = nullptr,
+    LPCWSTR overrides = nullptr, DWORD* epubVersion = nullptr)
 {
     ExportPluginSettings settings;
-    FbePluginSettings::Store key(L"export-epub", SETTINGS_KEY);
+    FbePluginSettings::Store key(L"export-epub", SETTINGS_KEY, overrides);
     if(FAILED(key.Error())) _com_issue_error(key.Error());
     {
         settings.includeNcxFallbackInEpub3 = ReadBoolSetting(key, L"IncludeNcxFallbackInEpub3", settings.includeNcxFallbackInEpub3);
@@ -2597,6 +2600,7 @@ ExportPluginSettings LoadExportSettings(FbePluginSettings::Revision* revision = 
         settings.removeUnusedImages = ReadBoolSetting(key, L"RemoveUnusedImages", settings.removeUnusedImages);
         settings.warnLargeXhtmlKb = ReadDwordSetting(key, L"WarnLargeXhtmlKb", settings.warnLargeXhtmlKb);
         settings.maxTocDepth = ReadDwordSetting(key, L"MaxTocDepth", settings.maxTocDepth);
+        if (epubVersion) *epubVersion = ReadDwordSetting(key, L"EpubVersion", 3);
         if (settings.warnLargeXhtmlKb < 64) settings.warnLargeXhtmlKb = 64;
         if (settings.warnLargeXhtmlKb > 8192) settings.warnLargeXhtmlKb = 8192;
         if(FAILED(key.Error())) _com_issue_error(key.Error());
@@ -3655,7 +3659,15 @@ void WriteExportLog(const CString& outPath,
 STDMETHODIMP CExportEPUBPlugin::GetPluginId(BSTR* value) { if (!value) return E_POINTER; *value = SysAllocString(L"export-epub"); return *value ? S_OK : E_OUTOFMEMORY; }
 STDMETHODIMP CExportEPUBPlugin::GetPluginVersion(BSTR* value) { if (!value) return E_POINTER; *value = SysAllocString(FBE_VERSION_WSTRING); return *value ? S_OK : E_OUTOFMEMORY; }
 STDMETHODIMP CExportEPUBPlugin::GetApiVersion(ULONG* value) { if (!value) return E_POINTER; *value = 2; return S_OK; }
-STDMETHODIMP CExportEPUBPlugin::GetCapabilities(ULONGLONG* value) { if (!value) return E_POINTER; *value = 0; return S_OK; }
+STDMETHODIMP CExportEPUBPlugin::GetCapabilities(ULONGLONG* value) { if (!value) return E_POINTER; *value = FbeConversion::ExplicitExportTargetCapability; return S_OK; }
+
+STDMETHODIMP CExportEPUBPlugin::ShowConversionSettings(LONGLONG owner)
+{
+    InitExportEpubRuntimeStrings(_AtlBaseModule.GetModuleInstance());
+    ExportPluginSettings settings;
+    return AskExportOptions(reinterpret_cast<HWND>(static_cast<INT_PTR>(owner)), settings, fbe::epub::EpubVersion::Epub3)
+        ? S_OK : HRESULT_FROM_WIN32(ERROR_CANCELLED);
+}
 
 STDMETHODIMP CExportEPUBPlugin::Export(IFBEPluginHost* host, BSTR filename, IFBEDocumentSnapshot* document)
 {
@@ -3668,7 +3680,7 @@ STDMETHODIMP CExportEPUBPlugin::Export(IFBEPluginHost* host, BSTR filename, IFBE
     source->put_async(VARIANT_FALSE); source->put_validateOnParse(VARIANT_FALSE); VARIANT_BOOL loaded = VARIANT_FALSE;
     hr = source->load(_variant_t((IUnknown*)stream), &loaded); if (FAILED(hr) || loaded != VARIANT_TRUE) { host->ReportMessage(2, CComBSTR(L"xml-load"), CComBSTR(L"snapshot XML could not be loaded")); return FAILED(hr) ? hr : E_FAIL; }
     CComPtr<IFBEProgressSink> progress; if (SUCCEEDED(host->GetProgressSink(&progress))) progress->Report(0, 1, CComBSTR(L"export-epub"));
-    hr = ExportCore(static_cast<long>(owner), filename, source);
+    hr = ExportCore(static_cast<long>(owner), filename, source, host);
     if (SUCCEEDED(hr) && progress) progress->Report(1, 1, CComBSTR(L"export-epub"));
     if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED)) host->ReportMessage(2, CComBSTR(L"export-failed"), CComBSTR(L"ExportEPUB failed"));
     return hr;
@@ -3680,7 +3692,7 @@ HRESULT CExportEPUBPlugin::Export(long hWnd, BSTR filename, IDispatch* doc)
     return FAILED(result) ? S_FALSE : result;
 }
 
-HRESULT CExportEPUBPlugin::ExportCore(long hWnd, BSTR filename, IDispatch* doc)
+HRESULT CExportEPUBPlugin::ExportCore(long hWnd, BSTR filename, IDispatch* doc, IFBEPluginHost* host)
 {
     wchar_t testMode[4] = {}, testScenario[32] = {}, testFlag[4] = {};
     const bool headlessTest = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 && testMode[0] == L'1' &&
@@ -3690,6 +3702,14 @@ HRESULT CExportEPUBPlugin::ExportCore(long hWnd, BSTR filename, IDispatch* doc)
     InitExportEpubRuntimeStrings(_AtlBaseModule.GetModuleInstance());
 
     const HWND owner = reinterpret_cast<HWND>(static_cast<LONG_PTR>(hWnd));
+    CComBSTR suppliedTarget;
+    const auto targetResult = host ? FbeConversion::ReadExportTarget(host, suppliedTarget) : S_FALSE;
+    if (FAILED(targetResult)) return targetResult;
+    const bool nonInteractive = targetResult == S_OK;
+    const auto reportError = [&](const std::wstring& text) {
+        if (nonInteractive) host->ReportMessage(2, CComBSTR(L"epub-export"), CComBSTR(text.c_str()));
+        else ShowExportError(owner, text);
+    };
 
     try {
         IXMLDOMDocument2Ptr source(doc);
@@ -3697,14 +3717,22 @@ HRESULT CExportEPUBPlugin::ExportCore(long hWnd, BSTR filename, IDispatch* doc)
             SetupNamespaces(source);
         }
 
-        ExportPluginSettings settings = LoadExportSettings();
+        CComBSTR suppliedSettings;
+        const auto profile = FbeConversion::ReadProfileOverride(host, suppliedSettings);
+        if (FAILED(profile)) return profile;
+        DWORD selectedVersion = 3;
+        ExportPluginSettings settings = LoadExportSettings(nullptr, suppliedSettings,
+            nonInteractive ? &selectedVersion : nullptr);
+        if (selectedVersion != 2 && selectedVersion != 3) return E_INVALIDARG;
 
-        if(FbePluginSettings::RuntimeDialogProbeRequested())
+        if(!nonInteractive && FbePluginSettings::RuntimeDialogProbeRequested())
             return AskExportOptions(owner, settings, fbe::epub::EpubVersion::Epub3) ? S_OK : HRESULT_FROM_WIN32(ERROR_CANCELLED);
 
         CString outPath;
-        fbe::epub::EpubVersion version = fbe::epub::EpubVersion::Epub3;
-        if (!AskOutputFile(owner, filename, source, settings, outPath, version)) {
+        fbe::epub::EpubVersion version = selectedVersion == 2 ? fbe::epub::EpubVersion::Epub2 : fbe::epub::EpubVersion::Epub3;
+        if (nonInteractive) {
+            outPath = static_cast<BSTR>(suppliedTarget);
+        } else if (!AskOutputFile(owner, filename, source, settings, outPath, version)) {
             return HRESULT_FROM_WIN32(ERROR_CANCELLED);
         }
 
@@ -3714,12 +3742,16 @@ HRESULT CExportEPUBPlugin::ExportCore(long hWnd, BSTR filename, IDispatch* doc)
         ApplyPostBuildSettings(book, settings);
         if (book.chapters.empty()) {
             CString msg(LoadExportEpubString(IDS_ERROR_NO_CHAPTERS, L"No chapters to export."));
-            ShowError(owner, msg);
+            if (nonInteractive) reportError(msg.GetString());
+            else ShowError(owner, msg);
             return E_FAIL;
         }
 
         const PreflightResult preflight = RunPreflight(book, settings, unresolvedLinks);
-        if (settings.showPreflightWarnings && !preflight.warnings.empty()) {
+        if (nonInteractive) {
+            for (const auto& warning : preflight.warnings)
+                host->ReportMessage(1, CComBSTR(L"epub-preflight"), CComBSTR(warning.c_str()));
+        } else if (settings.showPreflightWarnings && !preflight.warnings.empty()) {
             ShowPreflightWarnings(owner, preflight);
         }
 
@@ -3734,19 +3766,19 @@ HRESULT CExportEPUBPlugin::ExportCore(long hWnd, BSTR filename, IDispatch* doc)
         opt.labels.notesTitle = static_cast<LPCWSTR>(LoadResourceString(IDS_EXPORT_LANDMARK_NOTES, L"Notes"));
         std::wstring error;
         if (!fbe::epub::EpubExporter().Export(book, std::filesystem::path((LPCWSTR)outPath), opt, &error)) {
-            if (!headlessTest) ShowExportError(owner, error);
+            if (nonInteractive || !headlessTest) reportError(error);
             return E_FAIL;
         }
 
         if (settings.writeDiagnosticLog) {
             WriteExportLog(outPath, book, opt, preflight);
         }
-        if (settings.showSummaryAfterExport) {
+        if (!nonInteractive && settings.showSummaryAfterExport) {
             ShowExportSummary(owner, outPath, book, opt, preflight);
         }
-        if (settings.openFileAfterExport) {
+        if (!nonInteractive && settings.openFileAfterExport) {
             OpenPathWithShell(owner, outPath);
-        } else if (settings.openFolderAfterExport) {
+        } else if (!nonInteractive && settings.openFolderAfterExport) {
             OpenFolderWithShell(owner, outPath);
         }
     }
@@ -3754,15 +3786,15 @@ HRESULT CExportEPUBPlugin::ExportCore(long hWnd, BSTR filename, IDispatch* doc)
         std::wstring msg = e.Description().length() > 0
             ? static_cast<const wchar_t*>(e.Description())
             : std::wstring(e.ErrorMessage());
-        ShowExportError(owner, msg);
+        reportError(msg);
         return e.Error();
     }
     catch (const std::exception& e) {
-        ShowExportError(owner, fbe::epub::WideFromUtf8(e.what()));
+        reportError(fbe::epub::WideFromUtf8(e.what()));
         return E_FAIL;
     }
     catch (...) {
-        ShowExportError(owner, L"Unknown exception");
+        reportError(L"Unknown exception");
         return E_FAIL;
     }
 

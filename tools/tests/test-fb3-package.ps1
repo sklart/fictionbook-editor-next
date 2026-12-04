@@ -41,7 +41,7 @@ try {
         (Join-Path $root 'src/common/fb3/Fb3Package.cpp') (Join-Path $root 'src/common/fb3/Fb3Import.cpp') `
         (Join-Path $root 'src/common/fb3/Fb3Image.cpp') `
         (Join-Path $root 'src/common/fb3/Fb3Schema.cpp') `
-        (Join-Path $root 'src/common/fb3/Fb3Export.cpp') (Join-Path $root 'src/common/fb3/Fb3Batch.cpp') `
+        (Join-Path $root 'src/common/fb3/Fb3Export.cpp') `
         (Join-Path $root 'src/common/fb2/Fb2BinaryInspector.cpp') `
         (Join-Path $root 'src/import-epub/SecureEpubZip.cpp') `
         /link (Join-Path $archive 'lib/archive.lib') (Join-Path $zlib 'lib/zs.lib') (Join-Path $svg 'lunasvg.lib') `
@@ -178,12 +178,35 @@ try {
     $protectedHash = (Get-FileHash -LiteralPath $exported).Hash
     $badLinkFb2 = Join-Path $scratch.Root 'bad-link.fb2'
     $originalFb2 = Get-Content -LiteralPath (Join-Path $scratch.Root 'convert.fb2') -Raw -Encoding UTF8
-    [IO.File]::WriteAllText($badLinkFb2, $originalFb2.Replace('href="#fb3-anchor-inner"', 'href="#missing-fb2-anchor"'))
+    [IO.File]::WriteAllText($badLinkFb2, $originalFb2.Replace('href="#fb3-anchor-inner"', 'href="ftp://example.org/"'))
     & $exe export-invalid-link $badLinkFb2 $runtime $exported
     if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $exported).Hash -ne $protectedHash -or
         @(Get-ChildItem -LiteralPath $scratch.Root -Force -Filter '.fb3-export-*.tmp').Count) {
         throw 'Failed FB3 export changed the existing output or leaked temporary data.'
     }
+    $repairFb2 = Join-Path $scratch.Root 'source-with-legacy-metadata.fb2'
+    $repairFb3 = Join-Path $scratch.Root 'source-with-legacy-metadata.fb3'
+    $genre = [regex]::new('<genre(?:\s[^>]*)?>[^<]+</genre>')
+    [IO.File]::WriteAllText($repairFb2, $genre.Replace(
+        $originalFb2.Replace('href="#fb3-anchor-inner"', 'href="#missing-fb2-anchor"'),
+        '<genre>foreign_edu</genre>', 1))
+    $repairLog = (& $exe export $repairFb2 $runtime $repairFb3) -join [Environment]::NewLine
+    if ($LASTEXITCODE -ne 0 -or $repairLog -notmatch '\[link-target\].*#missing-fb2-anchor' -or
+        $repairLog -notmatch '\[source-genre-unknown\].*foreign_edu') {
+        throw "FB3 export failed to report the missing source link and unknown genre. $repairLog"
+    }
+    $repairPackage = [IO.Compression.ZipFile]::OpenRead($repairFb3)
+    try {
+        $descReader = [IO.StreamReader]::new($repairPackage.GetEntry('fb3/description.xml').Open())
+        try { [xml]$repairDesc = $descReader.ReadToEnd() } finally { $descReader.Dispose() }
+        $bodyReader = [IO.StreamReader]::new($repairPackage.GetEntry('fb3/body.xml').Open())
+        try { [xml]$repairBody = $bodyReader.ReadToEnd() } finally { $bodyReader.Dispose() }
+        if (!$repairDesc.SelectSingleNode('//*[local-name()="subject" and text()="foreign_edu"]') -or
+            $repairBody.DocumentElement.InnerText -notmatch 'Внутренняя ссылка' -or
+            $repairBody.SelectSingleNode('//*[local-name()="a" and text()="Внутренняя ссылка"]')) {
+            throw 'FB3 export failed to preserve the genre code or flatten the broken link to text.'
+        }
+    } finally { $repairPackage.Dispose() }
     $validBody = $book['Text/sample.xml']
     $validImage = $book['Images/a.png']
     $book['Images/a.png'] = [Convert]::FromBase64String('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l4sAAAAASUVORK5CYII=')

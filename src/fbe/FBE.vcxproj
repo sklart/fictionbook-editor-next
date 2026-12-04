@@ -365,6 +365,11 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClCompile Include="ScriptsToolbarCustomizeDlg.cpp" />
 	<ClCompile Include="ScriptToolbarManagerDlg.cpp" />
 	<ClCompile Include="plugins\PluginManager.cpp" />
+	<ClCompile Include="plugins\BatchConversionDialog.cpp" />
+	<ClCompile Include="..\common\conversion\ConversionPlan.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+	<ClCompile Include="..\common\conversion\ConversionRun.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+	<ClCompile Include="..\common\conversion\ConversionReport.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+	<ClCompile Include="..\common\conversion\ConversionWorker.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
 	<ClCompile Include="settings\EditorBackgrounds.cpp" />
 	<ClCompile Include="plugins\PluginApiV2.cpp" />
     <ClCompile Include="XmlSourceThemes.cpp" />

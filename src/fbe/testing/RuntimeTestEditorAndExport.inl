@@ -553,6 +553,170 @@
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close();
 		::PostQuitMessage(passed ? 0 : 1); return 0;
 	}
+	if (IsFbeTestScenario(L"batch-conversion-runtime"))
+	{
+		std::wstring location(32768, L'\0');
+		const auto length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_CONVERSION_ROOT",
+			location.data(), static_cast<DWORD>(location.size()));
+		bool passed = false;
+		if (length && length < location.size()) {
+			location.resize(length);
+			const std::filesystem::path root(location);
+			const auto worker = U::GetProgDirFile(L"FBEConvertCLI.exe");
+			const auto formats = FbeConversion::AvailableFormats(m_plugins.Manager().GetPlugins());
+			const auto palette = ThemeManager::GetNamedPalette();
+			PluginOptionsProbe::captures = location;
+			const auto capture = [](HWND dialog) { return PluginOptionsProbe::Capture(dialog, L"batch-conversion"); };
+			const auto previous = m_doc;
+			const bool dirty = DocChanged();
+			const auto answerEpubOptions = [](HWND owner, WORD answer, bool expectDiscard,
+				const std::function<HRESULT()>& run) -> HRESULT {
+				struct Dialogs {
+					HWND owner;
+					WORD answer;
+					bool expectDiscard;
+					bool optionsSeen = false;
+					bool discardSeen = false;
+				} dialogs{owner, answer, expectDiscard};
+				static Dialogs* active = nullptr;
+				active = &dialogs;
+				const auto timer = ::SetTimer(nullptr, 0, 25, [](HWND, UINT, UINT_PTR, DWORD) {
+					::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+						auto& probe = *reinterpret_cast<Dialogs*>(data);
+						if (::GetWindow(window, GW_OWNER) != probe.owner || !::GetDlgItem(window, IDCANCEL))
+							return TRUE;
+						const HWND tabs = PluginOptionsProbe::Tab(window);
+						if (tabs && TabCtrl_GetItemCount(tabs) == 5 && !probe.optionsSeen) {
+							probe.optionsSeen = true;
+							::PostMessageW(window, WM_COMMAND, probe.answer, 0);
+						} else if (probe.optionsSeen && probe.expectDiscard && !probe.discardSeen
+							&& ::GetDlgItem(window, IDYES) && ::GetDlgItem(window, IDNO)) {
+							probe.discardSeen = true;
+							::PostMessageW(window, WM_COMMAND, IDCANCEL, 0);
+						}
+						return TRUE;
+					}, reinterpret_cast<LPARAM>(active));
+				});
+				if (!timer) { active = nullptr; return E_FAIL; }
+				const auto result = run();
+				::KillTimer(nullptr, timer);
+				active = nullptr;
+				return dialogs.optionsSeen && dialogs.discardSeen == expectDiscard ? result : E_FAIL;
+			};
+			PluginOptionsProbe::prefix = L"export-light";
+			const bool exported = ThemeManager::SetNamedPalette(INTERFACE_PALETTE_CATPPUCCIN_LATTE)
+				&& FbeConversion::TestBatchConversion(m_hWnd, FbeConversion::Direction::Export, formats,
+					root / L"fixture.fb2", root / L"exported", worker.GetString(),
+					[this](const FbeConversion::Format& format) { return FindBatchFormatSettings(true, format.id); }, capture);
+			PluginOptionsProbe::prefix = L"import-dark";
+			const bool imported = ThemeManager::SetNamedPalette(INTERFACE_PALETTE_GRAPHITE)
+				&& FbeConversion::TestBatchConversion(m_hWnd, FbeConversion::Direction::Import, formats,
+					root / L"imports", root / L"imported", worker.GetString(),
+					[this, &answerEpubOptions](const FbeConversion::Format& format) -> FbeConversion::ShowFormatSettings {
+						auto show = FindBatchFormatSettings(false, format.id);
+						if (format.id != L"epub" || !show) return show;
+						return [show, &answerEpubOptions](HWND owner) {
+							return answerEpubOptions(owner, IDCANCEL, false, [&] { return show(owner); });
+						};
+					}, capture);
+			PluginOptionsProbe::captures.clear();
+			ThemeManager::SetNamedPalette(palette);
+			const bool menuIcons = m_MenuBar.m_arrCommand.Find(ID_FILE_BATCH_IMPORT) >= 0
+				&& m_MenuBar.m_arrCommand.Find(ID_FILE_BATCH_EXPORT) >= 0;
+			const bool batchPreservedDocument = m_doc == previous && DocChanged() == dirty;
+			bool dropPreservedEdits = false, dropImported = false, mixedDropPreservedEdits = false;
+			if (exported && imported && batchPreservedDocument) {
+				const auto epub = (root / L"imports" / L"fixture.epub").wstring();
+				const auto dropPaths = [&](const std::vector<std::wstring>& paths) -> HRESULT {
+					size_t characters = 1;
+					for (const auto& path : paths) characters += path.size() + 1;
+					const auto bytes = characters * sizeof(wchar_t);
+					HGLOBAL memory = ::GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DROPFILES) + bytes);
+					auto* drop = memory ? static_cast<DROPFILES*>(::GlobalLock(memory)) : nullptr;
+					if (!drop) {
+						if (memory) ::GlobalFree(memory);
+						return E_OUTOFMEMORY;
+					}
+					drop->pFiles = sizeof(DROPFILES);
+					drop->fWide = TRUE;
+					auto* files = reinterpret_cast<wchar_t*>(reinterpret_cast<BYTE*>(drop) + sizeof(DROPFILES));
+					for (const auto& path : paths) {
+						std::copy(path.begin(), path.end(), files);
+						files += path.size() + 1;
+					}
+					::GlobalUnlock(memory);
+					BOOL handled = FALSE;
+					OnDropFiles(WM_DROPFILES, reinterpret_cast<WPARAM>(memory), 0, handled);
+					return S_OK;
+				};
+				const auto dropEpub = [&]() { return dropPaths({epub}); };
+				// Without the explicit drop path, the plug-in's test file picker cancels.
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", L"import-epub");
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_EPUB_CANCEL", L"1");
+				ShowView(SOURCE);
+				constexpr char edit[] = "\n<!-- Unsaved EPUB drop test -->";
+				m_source.SendMessage(SCI_APPENDTEXT, sizeof(edit) - 1, reinterpret_cast<LPARAM>(edit));
+				const auto unsaved = FbeScripts::SourceBytes(m_source);
+				dropPreservedEdits = DocChanged() && SUCCEEDED(answerEpubOptions(m_hWnd, IDOK, true, dropEpub))
+					&& m_doc == previous && DocChanged() && FbeScripts::SourceBytes(m_source) == unsaved;
+				const std::vector<std::wstring> mixed{(root / L"fixture.fb2").wstring(), epub,
+					(root / L"imports" / L"вторая.fb3").wstring()};
+				struct BatchDropProbe {
+					HWND owner;
+					const std::vector<std::wstring>& paths;
+					bool matched = false;
+				} probe{m_hWnd, mixed};
+				static BatchDropProbe* activeDrop = nullptr;
+				activeDrop = &probe;
+				const auto timer = ::SetTimer(nullptr, 0, 25, [](HWND, UINT, UINT_PTR, DWORD) {
+					::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+						auto& state = *reinterpret_cast<BatchDropProbe*>(data);
+						if (::GetWindow(window, GW_OWNER) != state.owner) return TRUE;
+						CListViewCtrl books(::GetDlgItem(window, IDC_CONVERT_BOOKS));
+						if (!books.IsWindow()) return TRUE;
+						const wchar_t* expected[] = {L"", L"EPUB", L"FB3"};
+						constexpr int expectedCount = _countof(expected);
+						state.matched = books.GetItemCount() == expectedCount;
+						for (int row = 0; state.matched && row < expectedCount; ++row) {
+							CString format, path;
+							books.GetItemText(row, 1, format);
+							books.GetItemText(row, 3, path);
+							state.matched = format == expected[row] && path == state.paths[row].c_str();
+						}
+						::PostMessageW(window, WM_COMMAND, IDCANCEL, 0);
+						return FALSE;
+					}, reinterpret_cast<LPARAM>(activeDrop));
+				});
+				if (timer) {
+					mixedDropPreservedEdits = SUCCEEDED(dropPaths(mixed)) && probe.matched
+						&& m_doc == previous && DocChanged() && FbeScripts::SourceBytes(m_source) == unsaved;
+					::KillTimer(nullptr, timer);
+				}
+				activeDrop = nullptr;
+				m_doc->MarkSavePoint();
+				m_source.SendMessage(SCI_SETSAVEPOINT);
+				const auto expectedFilename = root / L"imports" / L"fixture.fb2";
+				dropImported = dropPreservedEdits && SUCCEEDED(answerEpubOptions(m_hWnd, IDOK, false, dropEpub))
+					&& m_doc != previous && !m_doc->m_namevalid && DocChanged()
+					&& m_doc->m_filename.CompareNoCase(expectedFilename.c_str()) == 0;
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", L"batch-conversion-runtime");
+				::SetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_EPUB_CANCEL", nullptr);
+			}
+			passed = exported && imported && menuIcons && batchPreservedDocument && dropPreservedEdits
+				&& dropImported && mixedDropPreservedEdits;
+			CStringA details;
+			details.Format("epub_drop_preserved_edits=%d\nepub_drop_imported=%d\nmixed_drop_preserved_edits=%d\n",
+				dropPreservedEdits, dropImported, mixedDropPreservedEdits);
+			DWORD detailsWritten = 0;
+			output.Write(details, static_cast<DWORD>(details.GetLength()), &detailsWritten);
+		}
+		const CStringA report(passed ? "result=PASS\n" : "result=FAIL\n");
+		DWORD lengthWritten = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &lengthWritten);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"fb3-editor-runtime"))
 	{
 		const auto commandFor = [&](const auto& plugins, WORD base, LPCWSTR id) -> WORD {
@@ -567,7 +731,9 @@
 		wchar_t savedPath[32768] = {}, exportedPath[32768] = {};
 		const DWORD savedLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SAVE_PATH", savedPath, _countof(savedPath));
 		const DWORD exportedLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_EXPORT_FB3_PATH", exportedPath, _countof(exportedPath));
-		bool imported = false, edited = false, saved = false, reopened = false, exported = false;
+		wchar_t importPath[32768] = {};
+		const DWORD importLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_FB3_PATH", importPath, _countof(importPath));
+		bool imported = false, dropped = false, edited = false, saved = false, reopened = false, exported = false;
 		struct ScenarioGuard { ~ScenarioGuard() { ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", L"fb3-editor-runtime"); } } guard;
 		if (import && exportCommand && savedLength && savedLength < _countof(savedPath) && exportedLength && exportedLength < _countof(exportedPath)) {
 			m_doc->MarkSavePoint(); m_source.SendMessage(SCI_SETSAVEPOINT);
@@ -575,6 +741,30 @@
 			SendMessage(WM_COMMAND, import);
 			imported = m_document_session.HasDocument() && !m_doc->m_namevalid && DocChanged();
 			if (imported) {
+				m_doc->MarkSavePoint();
+				m_source.SendMessage(SCI_SETSAVEPOINT);
+				if (importLength && importLength < _countof(importPath)) {
+					const auto bytes = (static_cast<size_t>(importLength) + 2) * sizeof(wchar_t);
+					HGLOBAL memory = ::GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(DROPFILES) + bytes);
+					auto* drop = memory ? static_cast<DROPFILES*>(::GlobalLock(memory)) : nullptr;
+					if (drop) {
+						drop->pFiles = sizeof(DROPFILES);
+						drop->fWide = TRUE;
+						auto* paths = reinterpret_cast<wchar_t*>(reinterpret_cast<BYTE*>(drop) + sizeof(DROPFILES));
+						wcscpy_s(paths, static_cast<size_t>(importLength) + 2, importPath);
+						::GlobalUnlock(memory);
+						// The file-selection fallback cancels in this test without an environment path.
+						::SetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_FB3_PATH", nullptr);
+						BOOL handled = FALSE;
+						OnDropFiles(WM_DROPFILES, reinterpret_cast<WPARAM>(memory), 0, handled);
+						::SetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_FB3_PATH", importPath);
+						dropped = m_document_session.HasDocument() && !m_doc->m_namevalid && DocChanged();
+					} else if (memory) {
+						::GlobalFree(memory);
+					}
+				}
+			}
+			if (dropped) {
 				ShowView(SOURCE);
 				constexpr char marker[] = "FB3_RUNTIME_ORIGINAL";
 				const auto source = FbeScripts::SourceBytes(m_source);
@@ -598,9 +788,9 @@
 				}
 			}
 		}
-		const bool passed = imported && edited && saved && reopened && exported;
+		const bool passed = imported && dropped && edited && saved && reopened && exported;
 		CStringA report;
-		report.Format("imported=%d\nedited=%d\nsaved=%d\nreopened=%d\nexported=%d\nresult=%s\n", imported, edited, saved, reopened, exported, passed ? "PASS" : "FAIL");
+		report.Format("imported=%d\ndropped=%d\nedited=%d\nsaved=%d\nreopened=%d\nexported=%d\nresult=%s\n", imported, dropped, edited, saved, reopened, exported, passed ? "PASS" : "FAIL");
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close();
 		::PostQuitMessage(passed ? 0 : 1); return 0;
 	}
@@ -626,14 +816,16 @@
 				pluginCaption(menu, position) == FbeLoadRuntimeStringByKey(key);
 		};
 		const bool pluginCount = installedImport && installedExport &&
-			::GetMenuItemCount(installedImport) == 2 && ::GetMenuItemCount(installedExport) == 4;
+			::GetMenuItemCount(installedImport) == 3 && ::GetMenuItemCount(installedExport) == 5;
 		const bool pluginIds = pluginCount &&
 			pluginItemMatches(installedImport, 0, ID_IMPORT_BASE, L"fbe.plugin.import_epub.menu") &&
 			pluginItemMatches(installedImport, 1, ID_IMPORT_BASE + 1, L"fbe.plugin.import_fb3.menu") &&
 			pluginItemMatches(installedExport, 0, ID_EXPORT_BASE, L"fbe.plugin.export_html.menu") &&
 			pluginItemMatches(installedExport, 1, ID_EXPORT_BASE + 1, L"fbe.plugin.export_docx.menu") &&
 			pluginItemMatches(installedExport, 2, ID_EXPORT_BASE + 2, L"fbe.plugin.export_epub.menu") &&
-			pluginItemMatches(installedExport, 3, ID_EXPORT_BASE + 3, L"fbe.plugin.export_fb3.menu");
+			pluginItemMatches(installedExport, 3, ID_EXPORT_BASE + 3, L"fbe.plugin.export_fb3.menu") &&
+			pluginItemMatches(installedImport, 2, ID_FILE_BATCH_IMPORT, L"fbe.batch_conversion.import_menu") &&
+			pluginItemMatches(installedExport, 4, ID_FILE_BATCH_EXPORT, L"fbe.batch_conversion.export_menu");
 		const bool pluginDescriptors = m_plugins.ImportPlugins().GetSize() == 2 &&
 			m_plugins.ExportPlugins().GetSize() == 4 &&
 			m_plugins.Manager().GetPlugins().size() == 6 &&

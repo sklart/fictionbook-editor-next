@@ -2,16 +2,16 @@
   "schemaVersion": 1,
   "core": {
     "required": [
-      "FBE.exe", "FBV.exe", "html.xsl", "ExportDOCXBatch.exe",
-      "ExportEPUBBatch.exe", "ImportEPUBBatch.exe", "Scintilla.dll", "Lexilla.dll",
+      "FBE.exe", "FBV.exe", "html.xsl", "FBEConvertCLI.exe", "Scintilla.dll", "Lexilla.dll",
       "Plugins\\plugins.json", "Plugins\\ExportHTML.dll", "Plugins\\ExportDOCX.dll",
       "Plugins\\ExportEPUB.dll", "Plugins\\ImportEPUB.dll", "Plugins\\ImportEPUBLunaSVG.dll",
-      "Plugins\\ImportFB3.dll", "Plugins\\ExportFB3.dll", "ImportFB3Batch.exe", "ExportFB3Batch.exe",
+      "Plugins\\ImportFB3.dll", "Plugins\\ExportFB3.dll",
       "FB3Schemas\\fb3_body.xsd", "FB3Schemas\\fb3_descr.xsd", "FB3Schemas\\fb3_descr_classes.xsd",
       "FB3Schemas\\fb3_general.xsd", "FB3Schemas\\fb3_links.xsd", "FB3Schemas\\fb3_relations.xsd", "FB3Schemas\\license.txt",
       "Resources\\Words.xml", "Resources\\easter_egg.dll",
       "Help\\help-common.css",
       "Help\\scripting-api.md",
+      "Help\\conversion.md",
       "Help\\scripting-api.css",
       "Help\\scripting-api.js",
       "Help\\examples\\batch-processing.batch.js",
@@ -57,7 +57,7 @@
       "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-LICENSES\\Theme-palettes-MIT.txt", "THIRD-PARTY-LICENSES\\Fluent-UI-System-Icons-MIT.txt", "THIRD-PARTY-LICENSES\\Dictionary-de_DE.txt", "THIRD-PARTY-LICENSES\\Dictionary-en_US.txt", "THIRD-PARTY-LICENSES\\Dictionary-ru_RU.txt", "THIRD-PARTY-LICENSES\\Dictionary-uk_UA.txt"
     ],
     "optional": [],
-    "forbidden": ["FBShell.dll", "FBShell64.dll", "FBE.Sequence.propdesc", "InstallerTools", "Utilities\\ArchHandler", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "Lang\\ru-RU\\res_rus.dll", "Lang\\uk-UA\\res_ukr.dll", "Lang\\ru-RU\\res_rus.pdb", "Lang\\uk-UA\\res_ukr.pdb", "dict", "EditorBackgrounds", "ArchiveMruRuntimeData"],
+    "forbidden": ["FBShell.dll", "FBShell64.dll", "FBE.Sequence.propdesc", "InstallerTools", "Utilities\\ArchHandler", "ExportHTML.dll", "ExportDOCX.dll", "ExportEPUB.dll", "ImportEPUB.dll", "ImportEPUBLunaSVG.dll", "Lang\\ru-RU\\res_rus.dll", "Lang\\uk-UA\\res_ukr.dll", "Lang\\ru-RU\\res_rus.pdb", "Lang\\uk-UA\\res_ukr.pdb", "dict", "EditorBackgrounds", "ArchiveMruRuntimeData", "ExportDOCXBatch.exe", "ExportEPUBBatch.exe", "ImportEPUBBatch.exe", "ImportFB3Batch.exe", "ExportFB3Batch.exe", "FBEConvert.exe"],
     "runtimeDirectories": ["Backgrounds", "Dict", "Help", "HTML", "Lang", "Plugins", "Resources", "ScriptCards", "Scripts", "Themes", "TreeCmd", "Utilities"]
   },
   "integration": {

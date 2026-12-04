@@ -20,9 +20,9 @@ $projects = @(
     "src\export-epub\ExportEPUB.vcxproj",
     "src\import-epub\ImportEPUB.vcxproj",
     "src\import-epub\ImportEPUBLunaSVG.vcxproj",
-    "src\export-docx\ExportDOCXBatch.vcxproj",
-    "src\export-epub\ExportEPUBBatch.vcxproj",
-    "src\import-epub\ImportEPUBBatch.vcxproj"
+    "src\export-fb3\ExportFB3.vcxproj",
+    "src\import-fb3\ImportFB3.vcxproj",
+    "src\fbe-convert\FBEConvert.vcxproj"
 )
 
 foreach ($relativePath in $projects) {

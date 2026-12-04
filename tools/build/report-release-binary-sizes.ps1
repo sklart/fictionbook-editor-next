@@ -17,9 +17,7 @@ $binaries = @(
     @{ Label = 'Plugins\ExportEPUB.dll'; Root = $releaseRoot; Path = 'Plugins\ExportEPUB.dll' },
     @{ Label = 'Plugins\ImportEPUB.dll'; Root = $releaseRoot; Path = 'Plugins\ImportEPUB.dll' },
     @{ Label = 'Plugins\ImportEPUBLunaSVG.dll'; Root = $releaseRoot; Path = 'Plugins\ImportEPUBLunaSVG.dll' },
-    @{ Label = 'ExportDOCXBatch.exe'; Root = $batchRoot; Path = 'ExportDOCXBatch.exe' },
-    @{ Label = 'ExportEPUBBatch.exe'; Root = $batchRoot; Path = 'ExportEPUBBatch.exe' },
-    @{ Label = 'ImportEPUBBatch.exe'; Root = $batchRoot; Path = 'ImportEPUBBatch.exe' }
+    @{ Label = 'FBEConvertCLI.exe'; Root = $batchRoot; Path = 'FBEConvertCLI.exe' }
 )
 if ($Reference -and -not (Test-Path -LiteralPath $Reference -PathType Container)) { throw "Reference directory does not exist: $Reference" }
 

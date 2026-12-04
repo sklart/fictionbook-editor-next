@@ -7,9 +7,13 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+}
 foreach ($mode in $Modes) {
     $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name "fb3-$mode"
     $passed = $false
+    $desktop = $null
     try {
         $null = New-IsolatedFbeSettingsSeed $iso
         $source = Join-Path $iso.Root 'Исходная.fb2'
@@ -24,15 +28,12 @@ foreach ($mode in $Modes) {
 '@)
         $sourceHash = (Get-FileHash -LiteralPath $source).Hash
         $inputFolder = Join-Path $iso.Root 'input'
-        $export = Join-Path $iso.Runtime 'ExportFB3Batch.exe'
-        $import = Join-Path $iso.Runtime 'ImportFB3Batch.exe'
+        $converter = Join-Path $iso.Runtime 'FBEConvertCLI.exe'
         if ($BatchOutputDirectory) {
-            foreach ($name in 'ImportFB3Batch.exe', 'ExportFB3Batch.exe') {
-                Copy-Item -LiteralPath (Join-Path $BatchOutputDirectory $name) -Destination $iso.Runtime -Force
-            }
+            Copy-Item -LiteralPath (Join-Path $BatchOutputDirectory 'FBEConvertCLI.exe') -Destination $converter -Force
         }
-        & $export $source --output $inputFolder
-        if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the editor FB3 fixture.' }
+        & $converter export $source --format fb3 --output $inputFolder --no-report
+        if ($LASTEXITCODE -notin 0,1) { throw 'Could not prepare the editor FB3 fixture.' }
         $inputPackage = Join-Path $inputFolder 'Исходная.fb3'
         $before = (Get-FileHash -LiteralPath $inputPackage).Hash
         $saved = Join-Path $iso.Root 'Сохранена.fb2'
@@ -47,14 +48,16 @@ foreach ($mode in $Modes) {
             FBE_NEXT_TEST_EXPORT_FB3_PATH = $exported
             FBE_NEXT_TEST_SAVE_PATH = $saved
         }
-        $process = Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Runtime -ArgumentList @("--$mode", '-b', $report, $source) `
-            -Environment $environment -WindowStyle Hidden -PassThru
+        $desktop = [FbeHiddenWindowsDesktop]::new()
+        $process = $desktop.Start($iso.Exe, $iso.Runtime, [string[]]@("--$mode", '-b', $report, $source), $environment)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario "fb3-editor/$mode" -Report $report -TimeoutSeconds 55
         $reportText = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { 'missing report' }
-        if ($code -ne 0 -or $reportText -notmatch 'result=PASS') { throw "FB3 $mode editor runtime failed (exit=$code): $reportText" }
+        if ($code -ne 0 -or $reportText -notmatch '(?m)^dropped=1\r?$' -or $reportText -notmatch '(?m)^result=PASS\r?$') {
+            throw "FB3 $mode editor runtime failed (exit=$code): $reportText"
+        }
         $reimport = Join-Path $iso.Root 'reimport'
-        & $import $exported --output $reimport
-        if ($LASTEXITCODE -ne 0) { throw 'Editor FB3 export could not be reimported.' }
+        & $converter import $exported --output $reimport --no-report
+        if ($LASTEXITCODE -notin 0,1) { throw 'Editor FB3 export could not be reimported.' }
         [xml]$reimportedBook = Get-Content -LiteralPath (Join-Path $reimport 'Экспортирована.fb2') -Raw -Encoding UTF8
         $ns = [Xml.XmlNamespaceManager]::new($reimportedBook.NameTable)
         $ns.AddNamespace('f', 'http://www.gribuser.ru/xml/fictionbook/2.0')
@@ -81,6 +84,7 @@ foreach ($mode in $Modes) {
         Write-Host $reportText
         $passed = $true
     } finally {
-        Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed -PreserveContents
+        try { Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed -PreserveContents }
+        finally { if ($desktop) { $desktop.Dispose() } }
     }
 }

@@ -40,12 +40,12 @@ foreach ($suite in @('test-search-core-suite.ps1')) {
         throw "The '$suite' suite must be invoked once in build and once in the default local verifier."
     }
 }
-foreach ($project in @('src/import-fb3/ImportFB3Batch.vcxproj', 'src/export-fb3/ExportFB3Batch.vcxproj')) {
+foreach ($project in @('src/fbe-convert/FBEConvert.vcxproj')) {
     [xml]$batchProject = Get-Content -LiteralPath (Join-Path $root $project) -Raw
     $output = @($batchProject.Project.PropertyGroup.OutDir | Where-Object { $_.InnerText -ceq '$(BatchOutputDirectory)' })
     if ($output.Count -ne 1 -or ($output[0].GetAttribute('Condition') -replace '\s+', '') -cne
         '(''$(BatchOutputDirectory)''!='''')and''$(FbeSanitizer)''==''None''') {
-        throw "FB3 batch project must honor BatchOutputDirectory without overriding sanitizer outputs: $project"
+        throw "FBEConvert must honor BatchOutputDirectory without overriding sanitizer outputs: $project"
     }
 }
 

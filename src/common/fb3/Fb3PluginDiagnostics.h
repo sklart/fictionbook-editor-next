@@ -21,6 +21,7 @@ inline std::wstring DiagnosticSummary(HINSTANCE module, std::wstring_view code, 
         {L"source-fragment", FB3_MSG_SOURCE_FRAGMENT},
         {L"source-cover", FB3_MSG_SOURCE_COVER},
         {L"source-metadata", FB3_MSG_SOURCE_METADATA},
+        {L"source-genre-unknown", FB3_MSG_SOURCE_GENRE_UNKNOWN},
         {L"list-layout", FB3_MSG_LIST_LAYOUT},
         {L"link-target", FB3_MSG_LINK_TARGET},
         {L"note-groups", FB3_MSG_NOTE_GROUPS},
@@ -44,11 +45,11 @@ inline void ReportPluginDiagnostics(IFBEPluginHost& host, HINSTANCE module, cons
     try {
         if (diagnostics.empty()) return;
         const auto russian = IsRussianUi(host);
-        std::set<std::wstring_view> shown;
+        std::set<std::pair<std::wstring_view, std::wstring_view>> shown;
         for (const auto& diagnostic : diagnostics) {
             const auto code = std::wstring(prefix) + diagnostic.code;
             host.ReportMessage(0, ATL::CComBSTR(code.c_str()), ATL::CComBSTR(FormatDiagnostic(diagnostic).c_str()));
-            if (diagnostic.severity != Severity::Warning || !shown.insert(diagnostic.code).second) continue;
+            if (diagnostic.severity != Severity::Warning || !shown.emplace(diagnostic.code, diagnostic.location).second) continue;
             std::wstring summary = DiagnosticSummary(module, diagnostic.code, diagnostic.severity, russian);
             if (!diagnostic.element.empty()) summary += L" <" + diagnostic.element + L">";
             if (!diagnostic.location.empty()) summary += L" [" + diagnostic.location.substr(0, 96) + L"]";

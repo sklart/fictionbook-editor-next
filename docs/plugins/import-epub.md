@@ -2,7 +2,7 @@
 
 In 3.0.11, a new profile converts star separators to subtitles, creates a metadata title block when needed, uses consistent image names and a separate cover name, and numbers notes in reading order. Explicit saved choices and batch switches override these defaults. The importer supports direct-child CSS selectors and uses a 70% threshold for Russian or English when the body sample is sufficient.
 
-`ImportEPUB.dll` imports EPUB into the FBE FB2 DOM. `ImportEPUBBatch.exe` provides single-file and corpus EPUB-to-FB2 conversion. Build with `tools/build/build.ps1`: plug-in DLLs are under `out/Release/Plugins`; batch executables use the configured batch-output directory.
+`ImportEPUB.dll` imports EPUB into the FBE FB2 DOM. Use `FBEConvertCLI.exe import` for command-line EPUB-to-FB2 conversion. The `tools/build/build.ps1` script places the executable next to FBE and the plug-in under `Plugins`.
 
 Import logs are written next to the source EPUB. The first uses
 `book.ImportEPUB.log`; if that name exists, a new numbered name such as
@@ -154,7 +154,7 @@ GUIDs or structure layouts have changed.
 
 ### Short content regression
 
-After building Release Win32 `ImportEPUB` and `ImportEPUBBatch` with strict
+After building Release Win32 `ImportEPUB` and `FBEConvertCLI` with strict
 first-party warnings, run:
 
 ```powershell
@@ -202,7 +202,7 @@ remembered independently of confirmation; see [settings storage](README.md#гд�
 
 ## Batch utility
 
-Run `ImportEPUBBatch.exe --help` for the exact interface. It supports one EPUB or `--batch` directories, recursive and tree-preserving output, overwrite or resume behavior, CSV/HTML reports, profiles (`full`, `text`, `minimal`), and individual switches for covers, images, notes, tables, lists, links, semantic CSS, service pages and validation. `--svg keep|png|jpg|skip` selects SVG mode.
+Run `FBEConvertCLI.exe --help` for current options. Use `--epub-preset full|text|minimal` for predefined settings or `--profile` and `--set` for individual options. The `import-epub.SvgConversionMode` setting uses `0` to keep SVG, `1` for PNG, `2` for JPEG and `3` to skip SVG. See the [conversion guide](../reference/conversion.md) for examples.
 
 Manual corpus helpers live in `tools/tests/manual/import-epub`. They accept explicit input paths and write default results below `out/manual/import-epub`. The regression checker verifies failed rows, binary images, SVG conversion, note links, tables and duplicate IDs from a batch CSV report.
 

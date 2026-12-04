@@ -27,12 +27,18 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ImportEPUB", "src\import-ep
 		{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D} = {A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}
 	EndProjectSection
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "FBEConvert", "src\fbe-convert\FBEConvert.vcxproj", "{BC569DBF-AB4E-4990-88E4-AB330284975B}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Win32 = Debug|Win32
 		Release|Win32 = Release|Win32
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{BC569DBF-AB4E-4990-88E4-AB330284975B}.Debug|Win32.ActiveCfg = Debug|Win32
+		{BC569DBF-AB4E-4990-88E4-AB330284975B}.Debug|Win32.Build.0 = Debug|Win32
+		{BC569DBF-AB4E-4990-88E4-AB330284975B}.Release|Win32.ActiveCfg = Release|Win32
+		{BC569DBF-AB4E-4990-88E4-AB330284975B}.Release|Win32.Build.0 = Release|Win32
 		{A4E47388-15F1-4B6E-930E-E631BC69D441}.Debug|Win32.ActiveCfg = Debug|Win32
 		{A4E47388-15F1-4B6E-930E-E631BC69D441}.Debug|Win32.Build.0 = Debug|Win32
 		{A4E47388-15F1-4B6E-930E-E631BC69D441}.Release|Win32.ActiveCfg = Release|Win32

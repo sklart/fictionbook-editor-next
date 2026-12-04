@@ -7,15 +7,13 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $projects = @(
     'src\contracts\FBEContracts.vcxproj',
     'src\fbe\FBE.vcxproj',
+    'src\fbe-convert\FBEConvert.vcxproj',
     'src\fbshell\FBShell.vcxproj',
     'src\fbv\FBV.vcxproj',
     'src\export-html\ExportHTML.vcxproj',
     'src\export-docx\ExportDOCX.vcxproj',
-    'src\export-docx\ExportDOCXBatch.vcxproj',
     'src\export-epub\ExportEPUB.vcxproj',
-    'src\export-epub\ExportEPUBBatch.vcxproj',
     'src\import-epub\ImportEPUB.vcxproj',
-    'src\import-epub\ImportEPUBBatch.vcxproj',
     'src\import-epub\ImportEPUBLunaSVG.vcxproj'
 )
 
@@ -62,7 +60,7 @@ foreach ($case in @(
     @{ Project = 'src\contracts\FBEContracts.vcxproj'; Configuration = 'Release'; Platform = 'Win32' },
     @{ Project = 'src\fbe\FBE.vcxproj'; Configuration = 'Release'; Platform = 'Win32' },
     @{ Project = 'src\fbshell\FBShell.vcxproj'; Configuration = 'Release'; Platform = 'x64' },
-    @{ Project = 'src\export-epub\ExportEPUBBatch.vcxproj'; Configuration = 'Release'; Platform = 'x64' },
+    @{ Project = 'src\fbe-convert\FBEConvert.vcxproj'; Configuration = 'Release'; Platform = 'Win32' },
     @{ Project = 'src\import-epub\ImportEPUBLunaSVG.vcxproj'; Configuration = 'Release'; Platform = 'Win32' }
 )) {
     $output = & $msbuild (Join-Path $repoRoot $case.Project) "/p:Configuration=$($case.Configuration)" "/p:Platform=$($case.Platform)" '/getProperty:PlatformToolset;VCToolsVersion;VCToolsInstallDir;FbeRepoRoot;SolutionDir;FbeLanguageStandard;OutDir;TargetDir' /nologo

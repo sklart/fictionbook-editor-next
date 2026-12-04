@@ -4701,42 +4701,99 @@
         "bg-BG": "Раздели: %d; липсващи изходни ресурси: %d; липсващи изходни котви: %d; служебни връзки, запазени като текст: %d; липсващи цели във FB2: %d."
       }
     },
-    "import_epub.runtime.fidelity_counts": {
+    "import_epub.runtime.xhtml_recovered": {
       "component": "import-epub.runtime",
-      "resourceId": "IDS_IMPORT_RUNTIME_FIDELITY_COUNTS",
-      "source": "Перенаправлено внутренних ссылок: %d; обратных ссылок удалено: %d, сохранено: %d, оставлено текстом: %d; элементов с обнаруженной потерей оформления или семантики: %d.",
+      "resourceId": "IDS_IMPORT_RUNTIME_XHTML_RECOVERED",
+      "source": "Исправлена некорректная разметка XHTML:",
       "translations": {
-        "en-US": "Rewritten internal links: %d; marked backlinks removed: %d, retained: %d, retained as text: %d; elements with detected fidelity limitations: %d.",
-        "ru-RU": "Перенаправлено внутренних ссылок: %d; обратных ссылок удалено: %d, сохранено: %d, оставлено текстом: %d; элементов с обнаруженной потерей оформления или семантики: %d.",
-        "uk-UA": "Перенаправлено внутрішніх посилань: %d; зворотних посилань видалено: %d, збережено: %d, залишено текстом: %d; елементів із виявленою втратою оформлення або семантики: %d.",
-        "de-DE": "Interne Links umgeschrieben: %d; Rückverweise entfernt: %d, erhalten: %d, als Text erhalten: %d; Elemente mit erkannten Einschränkungen: %d.",
-        "fr-FR": "Liens internes réécrits : %d ; liens retour supprimés : %d, conservés : %d, conservés en texte : %d ; éléments avec perte détectée : %d.",
-        "es-ES": "Enlaces internos reescritos: %d; enlaces de retorno eliminados: %d, conservados: %d, conservados como texto: %d; elementos con pérdidas detectadas: %d.",
-        "it-IT": "Collegamenti interni riscritti: %d; collegamenti di ritorno rimossi: %d, mantenuti: %d, mantenuti come testo: %d; elementi con perdite rilevate: %d.",
-        "pl-PL": "Przepisane łącza wewnętrzne: %d; odnośniki powrotne usunięte: %d, zachowane: %d, zachowane jako tekst: %d; elementy z wykrytą utratą: %d.",
-        "pt-PT": "Ligações internas reescritas: %d; ligações de retorno removidas: %d, mantidas: %d, mantidas como texto: %d; elementos com perdas detetadas: %d.",
-        "nl-NL": "Interne links herschreven: %d; teruglinks verwijderd: %d, behouden: %d, als tekst behouden: %d; elementen met vastgesteld verlies: %d.",
-        "cs-CZ": "Přepsané vnitřní odkazy: %d; zpětné odkazy odstraněny: %d, zachovány: %d, zachovány jako text: %d; prvky se zjištěnou ztrátou: %d.",
-        "bg-BG": "Пренасочени вътрешни връзки: %d; обратни връзки премахнати: %d, запазени: %d, запазени като текст: %d; елементи с установена загуба: %d."
+        "en-US": "Recovered malformed XHTML by conservative normalization:",
+        "ru-RU": "Исправлена некорректная разметка XHTML:",
+        "uk-UA": "Виправлено некоректну розмітку XHTML:",
+        "de-DE": "Fehlerhaftes XHTML wurde korrigiert:",
+        "fr-FR": "Balisage XHTML incorrect réparé :",
+        "es-ES": "Se reparó el marcado XHTML incorrecto:",
+        "it-IT": "Markup XHTML non valido corretto:",
+        "pl-PL": "Naprawiono nieprawidłowy kod XHTML:",
+        "pt-PT": "Marcação XHTML incorreta corrigida:",
+        "nl-NL": "Ongeldige XHTML-opmaak hersteld:",
+        "cs-CZ": "Chybný zápis XHTML byl opraven:",
+        "bg-BG": "Поправена е невалидна XHTML маркировка:"
       }
     },
-    "import_epub.runtime.markup_counts": {
+    "import_epub.runtime.unmatched_html_tag": {
       "component": "import-epub.runtime",
-      "resourceId": "IDS_IMPORT_RUNTIME_MARKUP_COUNTS",
-      "source": "Документов XHTML восстановлено: %d; не удалось восстановить: %d.",
+      "resourceId": "IDS_IMPORT_RUNTIME_UNMATCHED_HTML_TAG",
+      "source": "Пропущен закрывающий тег HTML без парного открывающего тега в файле:",
       "translations": {
-        "en-US": "XHTML documents recovered: %d; not recovered: %d.",
-        "ru-RU": "Документов XHTML восстановлено: %d; не удалось восстановить: %d.",
-        "uk-UA": "Документів XHTML відновлено: %d; не вдалося відновити: %d.",
-        "de-DE": "XHTML-Dokumente wiederhergestellt: %d; nicht wiederhergestellt: %d.",
-        "fr-FR": "Documents XHTML récupérés : %d ; non récupérés : %d.",
-        "es-ES": "Documentos XHTML recuperados: %d; no recuperados: %d.",
-        "it-IT": "Documenti XHTML recuperati: %d; non recuperati: %d.",
-        "pl-PL": "Odzyskane dokumenty XHTML: %d; nieodzyskane: %d.",
-        "pt-PT": "Documentos XHTML recuperados: %d; não recuperados: %d.",
-        "nl-NL": "Herstelde XHTML-documenten: %d; niet hersteld: %d.",
-        "cs-CZ": "Obnovené dokumenty XHTML: %d; neobnovené: %d.",
-        "bg-BG": "Възстановени XHTML документи: %d; невъзстановени: %d."
+        "en-US": "Ignored unmatched closing HTML tag in:",
+        "ru-RU": "Пропущен закрывающий тег HTML без парного открывающего тега в файле:",
+        "uk-UA": "Пропущено закривальний тег HTML без парного відкривального тегу у файлі:",
+        "de-DE": "HTML-Endtag ohne passenden Starttag ignoriert in:",
+        "fr-FR": "Balise HTML fermante sans balise ouvrante ignorée dans :",
+        "es-ES": "Se ignoró una etiqueta HTML de cierre sin apertura en:",
+        "it-IT": "Tag HTML di chiusura senza apertura ignorato in:",
+        "pl-PL": "Pominięto znacznik zamykający HTML bez otwarcia w pliku:",
+        "pt-PT": "Etiqueta HTML de fecho sem abertura ignorada em:",
+        "nl-NL": "HTML-sluittag zonder bijbehorende openingstag genegeerd in:",
+        "cs-CZ": "Koncová značka HTML bez počáteční značky byla přeskočena v souboru:",
+        "bg-BG": "Пропуснат е затварящ HTML таг без отварящ таг във файла:"
+      }
+    },
+    "import_epub.runtime.unresolved_fragment": {
+      "component": "import-epub.runtime",
+      "resourceId": "IDS_IMPORT_RUNTIME_UNRESOLVED_FRAGMENT",
+      "source": "Не найден якорь внутренней ссылки:",
+      "translations": {
+        "en-US": "Unresolved internal fragment:",
+        "ru-RU": "Не найден якорь внутренней ссылки:",
+        "uk-UA": "Не знайдено якір внутрішнього посилання:",
+        "de-DE": "Anker des internen Links nicht gefunden:",
+        "fr-FR": "Ancre du lien interne introuvable :",
+        "es-ES": "No se encontró el anclaje del enlace interno:",
+        "it-IT": "Ancoraggio del collegamento interno non trovato:",
+        "pl-PL": "Nie znaleziono kotwicy odsyłacza wewnętrznego:",
+        "pt-PT": "Não foi encontrada a âncora da ligação interna:",
+        "nl-NL": "Anker van interne link niet gevonden:",
+        "cs-CZ": "Kotva interního odkazu nebyla nalezena:",
+        "bg-BG": "Котвата на вътрешната връзка не е намерена:"
+      }
+    },
+    "import_epub.runtime.invalid_zip_directory": {
+      "component": "import-epub.runtime",
+      "resourceId": "IDS_IMPORT_RUNTIME_INVALID_ZIP_DIRECTORY",
+      "source": "Оглавление ZIP-архива EPUB повреждено или неполно.",
+      "translations": {
+        "en-US": "Invalid or incomplete EPUB ZIP directory.",
+        "ru-RU": "Оглавление ZIP-архива EPUB повреждено или неполно.",
+        "uk-UA": "Каталог ZIP-архіву EPUB пошкоджений або неповний.",
+        "de-DE": "Das ZIP-Verzeichnis des EPUB ist ungültig oder unvollständig.",
+        "fr-FR": "Le répertoire ZIP de l’EPUB est invalide ou incomplet.",
+        "es-ES": "El directorio ZIP del EPUB no es válido o está incompleto.",
+        "it-IT": "La directory ZIP dell’EPUB non è valida o è incompleta.",
+        "pl-PL": "Katalog ZIP pliku EPUB jest nieprawidłowy lub niekompletny.",
+        "pt-PT": "O diretório ZIP do EPUB é inválido ou está incompleto.",
+        "nl-NL": "De ZIP-inhoudsopgave van het EPUB-bestand is ongeldig of onvolledig.",
+        "cs-CZ": "Adresář archivu ZIP v souboru EPUB je neplatný nebo neúplný.",
+        "bg-BG": "Каталогът на ZIP архива на EPUB е невалиден или непълен."
+      }
+    },
+    "import_epub.runtime.css_vertical_align": {
+      "component": "import-epub.runtime",
+      "resourceId": "IDS_IMPORT_RUNTIME_CSS_VERTICAL_ALIGN",
+      "source": "Значение CSS vertical-align не поддерживается:",
+      "translations": {
+        "en-US": "Unsupported CSS vertical-align declaration:",
+        "ru-RU": "Значение CSS vertical-align не поддерживается:",
+        "uk-UA": "Значення CSS vertical-align не підтримується:",
+        "de-DE": "Nicht unterstützter Wert für CSS vertical-align:",
+        "fr-FR": "Valeur CSS vertical-align non prise en charge :",
+        "es-ES": "Valor de CSS vertical-align no compatible:",
+        "it-IT": "Valore CSS vertical-align non supportato:",
+        "pl-PL": "Nieobsługiwana wartość CSS vertical-align:",
+        "pt-PT": "Valor de CSS vertical-align não suportado:",
+        "nl-NL": "Niet-ondersteunde waarde voor CSS vertical-align:",
+        "cs-CZ": "Nepodporovaná hodnota CSS vertical-align:",
+        "bg-BG": "Неподдържана стойност на CSS vertical-align:"
       }
     },
     "import_epub.runtime.import_warnings_title": {
@@ -6092,22 +6149,22 @@
       }
     },
     "import_epub.tooltip.svg_combo": {
-      "source": "PNG is recommended. ImportEPUB does not contain LunaSVG itself: it looks for ImportEPUBLunaSVG.dll next to ImportEPUB.dll or ImportEPUBBatch.exe. If the DLL is missing, a PNG/JPEG placeholder with the SVG file name is created.",
+      "source": "PNG is recommended. ImportEPUB does not contain LunaSVG itself: it looks for ImportEPUBLunaSVG.dll next to ImportEPUB.dll. If the DLL is missing, a PNG/JPEG placeholder with the SVG file name is created.",
       "component": "import-epub.tooltip",
       "resourceId": "IDS_IMPORT_OPTIONS_TOOLTIP_SVG_COMBO",
       "translations": {
-        "en-US": "PNG is recommended. ImportEPUB does not contain LunaSVG itself: it looks for ImportEPUBLunaSVG.dll next to ImportEPUB.dll or ImportEPUBBatch.exe. If the DLL is missing, a PNG/JPEG placeholder with the SVG file name is created.",
-        "ru-RU": "Рекомендуется PNG. ImportEPUB сам не содержит LunaSVG: он ищет ImportEPUBLunaSVG.dll рядом с ImportEPUB.dll или ImportEPUBBatch.exe. При отсутствии DLL создаётся PNG/JPEG-заглушка с именем SVG-файла.",
-        "uk-UA": "Рекомендовано PNG. ImportEPUB не містить LunaSVG всередині: він шукає ImportEPUBLunaSVG.dll поруч із ImportEPUB.dll або ImportEPUBBatch.exe. Якщо DLL немає, створюється PNG/JPEG-заглушка з іменем SVG-файлу.",
-        "de-DE": "PNG wird empfohlen. ImportEPUB enthält LunaSVG nicht selbst: es sucht ImportEPUBLunaSVG.dll neben ImportEPUB.dll oder ImportEPUBBatch.exe. Fehlt die DLL, wird ein PNG/JPEG-Platzhalter mit dem SVG-Dateinamen erstellt.",
-        "fr-FR": "PNG est recommandé. ImportEPUB n’intègre pas LunaSVG : il cherche ImportEPUBLunaSVG.dll à côté de ImportEPUB.dll ou ImportEPUBBatch.exe. Si la DLL est absente, un espace réservé PNG/JPEG avec le nom du fichier SVG est créé.",
-        "es-ES": "Se recomienda PNG. ImportEPUB no incluye LunaSVG: busca ImportEPUBLunaSVG.dll junto a ImportEPUB.dll o ImportEPUBBatch.exe. Si falta la DLL, se crea un marcador PNG/JPEG con el nombre del archivo SVG.",
-        "it-IT": "PNG è consigliato. ImportEPUB non include LunaSVG: cerca ImportEPUBLunaSVG.dll accanto a ImportEPUB.dll o ImportEPUBBatch.exe. Se la DLL manca, viene creato un segnaposto PNG/JPEG con il nome del file SVG.",
-        "pl-PL": "Zalecany jest PNG. ImportEPUB nie zawiera LunaSVG: szuka ImportEPUBLunaSVG.dll obok ImportEPUB.dll lub ImportEPUBBatch.exe. Jeśli brakuje DLL, tworzony jest zastępczy PNG/JPEG z nazwą pliku SVG.",
-        "pt-PT": "PNG é recomendado. O ImportEPUB não contém LunaSVG: procura ImportEPUBLunaSVG.dll junto de ImportEPUB.dll ou ImportEPUBBatch.exe. Se a DLL faltar, é criado um marcador PNG/JPEG com o nome do ficheiro SVG.",
-        "nl-NL": "PNG wordt aanbevolen. ImportEPUB bevat LunaSVG niet zelf: het zoekt naar ImportEPUBLunaSVG.dll naast ImportEPUB.dll of ImportEPUBBatch.exe. Als de DLL ontbreekt, wordt een PNG/JPEG-plaatsvervanger met de SVG-bestandsnaam gemaakt.",
-        "cs-CZ": "Doporučuje se PNG. ImportEPUB neobsahuje LunaSVG přímo: hledá ImportEPUBLunaSVG.dll vedle ImportEPUB.dll nebo ImportEPUBBatch.exe. Pokud DLL chybí, vytvoří se zástupný PNG/JPEG s názvem souboru SVG.",
-        "bg-BG": "Препоръчва се PNG. ImportEPUB не съдържа LunaSVG: търси ImportEPUBLunaSVG.dll до ImportEPUB.dll или ImportEPUBBatch.exe. Ако DLL липсва, се създава PNG/JPEG заместител с името на SVG файла."
+        "en-US": "PNG is recommended. ImportEPUB does not contain LunaSVG itself: it looks for ImportEPUBLunaSVG.dll next to ImportEPUB.dll. If the DLL is missing, a PNG/JPEG placeholder with the SVG file name is created.",
+        "ru-RU": "Рекомендуется PNG. ImportEPUB сам не содержит LunaSVG: он ищет ImportEPUBLunaSVG.dll рядом с ImportEPUB.dll. При отсутствии DLL создаётся PNG/JPEG-заглушка с именем SVG-файла.",
+        "uk-UA": "Рекомендовано PNG. ImportEPUB не містить LunaSVG всередині: він шукає ImportEPUBLunaSVG.dll поруч із ImportEPUB.dll. Якщо DLL немає, створюється PNG/JPEG-заглушка з іменем SVG-файлу.",
+        "de-DE": "PNG wird empfohlen. ImportEPUB enthält LunaSVG nicht selbst: es sucht ImportEPUBLunaSVG.dll neben ImportEPUB.dll. Fehlt die DLL, wird ein PNG/JPEG-Platzhalter mit dem SVG-Dateinamen erstellt.",
+        "fr-FR": "PNG est recommandé. ImportEPUB n’intègre pas LunaSVG : il cherche ImportEPUBLunaSVG.dll à côté de ImportEPUB.dll. Si la DLL est absente, un espace réservé PNG/JPEG avec le nom du fichier SVG est créé.",
+        "es-ES": "Se recomienda PNG. ImportEPUB no incluye LunaSVG: busca ImportEPUBLunaSVG.dll junto a ImportEPUB.dll. Si falta la DLL, se crea un marcador PNG/JPEG con el nombre del archivo SVG.",
+        "it-IT": "PNG è consigliato. ImportEPUB non include LunaSVG: cerca ImportEPUBLunaSVG.dll accanto a ImportEPUB.dll. Se la DLL manca, viene creato un segnaposto PNG/JPEG con il nome del file SVG.",
+        "pl-PL": "Zalecany jest PNG. ImportEPUB nie zawiera LunaSVG: szuka ImportEPUBLunaSVG.dll obok ImportEPUB.dll. Jeśli brakuje DLL, tworzony jest zastępczy PNG/JPEG z nazwą pliku SVG.",
+        "pt-PT": "PNG é recomendado. O ImportEPUB não contém LunaSVG: procura ImportEPUBLunaSVG.dll junto de ImportEPUB.dll. Se a DLL faltar, é criado um marcador PNG/JPEG com o nome do ficheiro SVG.",
+        "nl-NL": "PNG wordt aanbevolen. ImportEPUB bevat LunaSVG niet zelf: het zoekt naar ImportEPUBLunaSVG.dll naast ImportEPUB.dll. Als de DLL ontbreekt, wordt een PNG/JPEG-plaatsvervanger met de SVG-bestandsnaam gemaakt.",
+        "cs-CZ": "Doporučuje se PNG. ImportEPUB neobsahuje LunaSVG přímo: hledá ImportEPUBLunaSVG.dll vedle ImportEPUB.dll. Pokud DLL chybí, vytvoří se zástupný PNG/JPEG s názvem souboru SVG.",
+        "bg-BG": "Препоръчва се PNG. ImportEPUB не съдържа LunaSVG: търси ImportEPUBLunaSVG.dll до ImportEPUB.dll. Ако DLL липсва, се създава PNG/JPEG заместител с името на SVG файла."
       }
     },
     "import_epub.tooltip.defaults": {
@@ -6871,41 +6928,41 @@
       }
     },
     "import_epub.option.save_fb2": {
-      "source": "Save FB2 copy next to EPUB",
+      "source": "Save a diagnostic copy of the conversion result (.imported.fb2)",
       "component": "import-epub.options",
       "resourceId": "IDS_IMPORT_OPTIONS_OPT_SAVE_FB2",
       "translations": {
-        "en-US": "Save FB2 copy next to EPUB",
-        "ru-RU": "Сохранять FB2-копию рядом с EPUB",
-        "uk-UA": "Зберігати FB2-копію поруч із EPUB",
-        "de-DE": "FB2-Kopie neben EPUB speichern",
-        "fr-FR": "Enregistrer une copie FB2 près de l’EPUB",
-        "es-ES": "Guardar copia FB2 junto al EPUB",
-        "it-IT": "Salva copia FB2 accanto all’EPUB",
-        "pl-PL": "Zapisz kopię FB2 obok EPUB",
-        "pt-PT": "Guardar cópia FB2 junto ao EPUB",
-        "nl-NL": "FB2-kopie naast EPUB opslaan",
-        "cs-CZ": "Uložit kopii FB2 vedle EPUB",
-        "bg-BG": "Запазване на FB2 копие до EPUB"
+        "en-US": "Save a diagnostic copy of the conversion result (.imported.fb2)",
+        "ru-RU": "Сохранять диагностическую копию результата конвертации (.imported.fb2)",
+        "uk-UA": "Зберігати діагностичну копію результату перетворення (.imported.fb2)",
+        "de-DE": "Diagnosekopie des Konvertierungsergebnisses speichern (.imported.fb2)",
+        "fr-FR": "Enregistrer une copie de diagnostic du résultat de la conversion (.imported.fb2)",
+        "es-ES": "Guardar una copia de diagnóstico del resultado de la conversión (.imported.fb2)",
+        "it-IT": "Salva una copia diagnostica del risultato della conversione (.imported.fb2)",
+        "pl-PL": "Zapisz kopię diagnostyczną wyniku konwersji (.imported.fb2)",
+        "pt-PT": "Guardar uma cópia de diagnóstico do resultado da conversão (.imported.fb2)",
+        "nl-NL": "Diagnostische kopie van het conversieresultaat opslaan (.imported.fb2)",
+        "cs-CZ": "Uložit diagnostickou kopii výsledku převodu (.imported.fb2)",
+        "bg-BG": "Запазване на диагностично копие на резултата от конвертирането (.imported.fb2)"
       }
     },
     "import_epub.tooltip.save_fb2": {
-      "source": "Saves the imported FB2 next to the source EPUB for checking and comparison.",
+      "source": "Saves the converter output next to the EPUB before the editor processes it, for checking and comparison.",
       "component": "import-epub.tooltip",
       "resourceId": "IDS_IMPORT_OPTIONS_TT_SAVE_FB2",
       "translations": {
-        "en-US": "Saves the imported FB2 next to the source EPUB for checking and comparison.",
-        "ru-RU": "Сохраняет импортированный FB2 рядом с исходным EPUB для проверки и сравнения.",
-        "uk-UA": "Зберігає імпортований FB2 поруч із вихідним EPUB для перевірки та порівняння.",
-        "de-DE": "Speichert die importierte FB2-Datei neben dem Quell-EPUB zur Prüfung und zum Vergleich.",
-        "fr-FR": "Enregistre le FB2 importé à côté de l’EPUB source pour vérification et comparaison.",
-        "es-ES": "Guarda el FB2 importado junto al EPUB de origen para comprobarlo y compararlo.",
-        "it-IT": "Salva il FB2 importato accanto all’EPUB sorgente per controllo e confronto.",
-        "pl-PL": "Zapisuje zaimportowany FB2 obok źródłowego EPUB do sprawdzenia i porównania.",
-        "pt-PT": "Guarda o FB2 importado junto do EPUB de origem para verificação e comparação.",
-        "nl-NL": "Slaat de geïmporteerde FB2 naast de bron-EPUB op voor controle en vergelijking.",
-        "cs-CZ": "Uloží importovaný FB2 vedle zdrojového EPUB pro kontrolu a porovnání.",
-        "bg-BG": "Запазва импортирания FB2 до изходния EPUB за проверка и сравнение."
+        "en-US": "Saves the converter output next to the EPUB before the editor processes it, for checking and comparison.",
+        "ru-RU": "Сохраняет результат конвертера до обработки редактором рядом с исходным EPUB для проверки и сравнения.",
+        "uk-UA": "Зберігає результат конвертера до обробки редактором поруч із вихідним EPUB для перевірки та порівняння.",
+        "de-DE": "Speichert das Ergebnis des Konverters vor der Verarbeitung im Editor neben der EPUB-Datei zur Prüfung und zum Vergleich.",
+        "fr-FR": "Enregistre le résultat du convertisseur à côté de l’EPUB, avant le traitement par l’éditeur, pour vérification et comparaison.",
+        "es-ES": "Guarda el resultado del conversor junto al EPUB antes de que el editor lo procese, para comprobarlo y compararlo.",
+        "it-IT": "Salva il risultato del convertitore accanto all’EPUB, prima che l’editor lo elabori, per controlli e confronti.",
+        "pl-PL": "Zapisuje wynik konwertera obok pliku EPUB przed przetworzeniem przez edytor, w celu sprawdzenia i porównania.",
+        "pt-PT": "Guarda o resultado do conversor junto do EPUB antes de ser processado pelo editor, para verificação e comparação.",
+        "nl-NL": "Slaat het conversieresultaat naast het EPUB-bestand op voordat de editor het verwerkt, voor controle en vergelijking.",
+        "cs-CZ": "Uloží výsledek převodu vedle souboru EPUB před zpracováním v editoru, aby jej bylo možné zkontrolovat a porovnat.",
+        "bg-BG": "Запазва резултата от конвертора до EPUB файла преди обработката в редактора, за проверка и сравнение."
       }
     },
     "import_epub.option.css_semantics": {
@@ -9096,20 +9153,20 @@
     "import_epub.runtime.svg_adapter_missing": {
       "component": "import-epub.runtime",
       "resourceId": "IDS_IMPORT_RUNTIME_SVG_ADAPTER_MISSING",
-      "source": "SVG не преобразован: рядом с ImportEPUB.dll/ImportEPUBBatch.exe не найдена дополнительная библиотека ImportEPUBLunaSVG.dll. Будет создана растровая заглушка: ",
+      "source": "SVG не преобразован: рядом с ImportEPUB.dll не найдена дополнительная библиотека ImportEPUBLunaSVG.dll. Будет создана растровая заглушка: ",
       "translations": {
-        "en-US": "SVG was not converted: optional ImportEPUBLunaSVG.dll was not found next to ImportEPUB.dll/ImportEPUBBatch.exe. A raster placeholder will be created: ",
-        "ru-RU": "SVG не преобразован: рядом с ImportEPUB.dll/ImportEPUBBatch.exe не найдена дополнительная библиотека ImportEPUBLunaSVG.dll. Будет создана растровая заглушка: ",
-        "uk-UA": "SVG не перетворено: поруч із ImportEPUB.dll/ImportEPUBBatch.exe не знайдено додаткову бібліотеку ImportEPUBLunaSVG.dll. Буде створено растрову заглушку: ",
-        "de-DE": "SVG wurde nicht konvertiert: die optionale ImportEPUBLunaSVG.dll wurde neben ImportEPUB.dll/ImportEPUBBatch.exe nicht gefunden. Ein Raster-Platzhalter wird erstellt: ",
-        "fr-FR": "SVG non converti : la bibliothèque facultative ImportEPUBLunaSVG.dll est introuvable à côté de ImportEPUB.dll/ImportEPUBBatch.exe. Un espace réservé raster sera créé : ",
-        "es-ES": "SVG no convertido: no se encontró la biblioteca opcional ImportEPUBLunaSVG.dll junto a ImportEPUB.dll/ImportEPUBBatch.exe. Se creará un marcador raster: ",
-        "it-IT": "SVG non convertito: la libreria opzionale ImportEPUBLunaSVG.dll non è stata trovata accanto a ImportEPUB.dll/ImportEPUBBatch.exe. Verrà creato un segnaposto raster: ",
-        "pl-PL": "SVG nie został przekonwertowany: nie znaleziono opcjonalnej biblioteki ImportEPUBLunaSVG.dll obok ImportEPUB.dll/ImportEPUBBatch.exe. Zostanie utworzony rastrowy symbol zastępczy: ",
-        "pt-PT": "SVG não convertido: a biblioteca opcional ImportEPUBLunaSVG.dll não foi encontrada junto de ImportEPUB.dll/ImportEPUBBatch.exe. Será criado um marcador raster: ",
-        "nl-NL": "SVG is niet geconverteerd: optionele ImportEPUBLunaSVG.dll is niet gevonden naast ImportEPUB.dll/ImportEPUBBatch.exe. Er wordt een rasterplaatsvervanger gemaakt: ",
-        "cs-CZ": "SVG nebylo převedeno: volitelná knihovna ImportEPUBLunaSVG.dll nebyla nalezena vedle ImportEPUB.dll/ImportEPUBBatch.exe. Bude vytvořen rastrový zástupný obrázek: ",
-        "bg-BG": "SVG не е преобразуван: незадължителната библиотека ImportEPUBLunaSVG.dll не е намерена до ImportEPUB.dll/ImportEPUBBatch.exe. Ще бъде създаден растерен заместител: "
+        "en-US": "SVG was not converted: optional ImportEPUBLunaSVG.dll was not found next to ImportEPUB.dll. A raster placeholder will be created: ",
+        "ru-RU": "SVG не преобразован: рядом с ImportEPUB.dll не найдена дополнительная библиотека ImportEPUBLunaSVG.dll. Будет создана растровая заглушка: ",
+        "uk-UA": "SVG не перетворено: поруч із ImportEPUB.dll не знайдено додаткову бібліотеку ImportEPUBLunaSVG.dll. Буде створено растрову заглушку: ",
+        "de-DE": "SVG wurde nicht konvertiert: die optionale ImportEPUBLunaSVG.dll wurde neben ImportEPUB.dll nicht gefunden. Ein Raster-Platzhalter wird erstellt: ",
+        "fr-FR": "SVG non converti : la bibliothèque facultative ImportEPUBLunaSVG.dll est introuvable à côté de ImportEPUB.dll. Un espace réservé raster sera créé : ",
+        "es-ES": "SVG no convertido: no se encontró la biblioteca opcional ImportEPUBLunaSVG.dll junto a ImportEPUB.dll. Se creará un marcador raster: ",
+        "it-IT": "SVG non convertito: la libreria opzionale ImportEPUBLunaSVG.dll non è stata trovata accanto a ImportEPUB.dll. Verrà creato un segnaposto raster: ",
+        "pl-PL": "SVG nie został przekonwertowany: nie znaleziono opcjonalnej biblioteki ImportEPUBLunaSVG.dll obok ImportEPUB.dll. Zostanie utworzony rastrowy symbol zastępczy: ",
+        "pt-PT": "SVG não convertido: a biblioteca opcional ImportEPUBLunaSVG.dll não foi encontrada junto de ImportEPUB.dll. Será criado um marcador raster: ",
+        "nl-NL": "SVG is niet geconverteerd: optionele ImportEPUBLunaSVG.dll is niet gevonden naast ImportEPUB.dll. Er wordt een rasterplaatsvervanger gemaakt: ",
+        "cs-CZ": "SVG nebylo převedeno: volitelná knihovna ImportEPUBLunaSVG.dll nebyla nalezena vedle ImportEPUB.dll. Bude vytvořen rastrový zástupný obrázek: ",
+        "bg-BG": "SVG не е преобразуван: незадължителната библиотека ImportEPUBLunaSVG.dll не е намерена до ImportEPUB.dll. Ще бъде създаден растерен заместител: "
       }
     },
     "import_epub.runtime.svg_adapter_load_failed": {

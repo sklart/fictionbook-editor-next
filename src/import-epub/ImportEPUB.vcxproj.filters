@@ -18,7 +18,6 @@
     <ClCompile Include="dllmain.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="EpubImport.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="SecureEpubZip.cpp"><Filter>Source Files</Filter></ClCompile>
-    <ClCompile Include="ImportEPUBBatch.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="ImportEPUBPlugin.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="ImportOptionsDialog.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="Registry.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -45,7 +44,6 @@
     <None Include="ImportEPUBLunaSVG.vcxproj.filters"><Filter>Resource Files</Filter></None>
     <None Include="ImportEPUBLunaSVG.def"><Filter>Resource Files</Filter></None>
     <None Include="targetver.h"><Filter>Header Files</Filter></None>
-    <None Include="ImportEPUBBatch.vcxproj"><Filter>Resource Files</Filter></None>
       <None Include="..\..\third_party\lunasvg\README_IMPORT_EPUB_BUILD.txt"><Filter>Resource Files</Filter></None>
     <None Include="..\..\third_party\lunasvg\LICENSE"><Filter>Resource Files</Filter></None>
     <None Include="..\..\third_party\lunasvg\plutovg\LICENSE"><Filter>Resource Files</Filter></None>

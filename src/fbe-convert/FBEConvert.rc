@@ -1,0 +1,38 @@
+#include <winres.h>
+#include "../version.h"
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+101 ICON "res\\Terminal.ico"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION FBE_VERSION_NUMBER
+ PRODUCTVERSION FBE_VERSION_NUMBER
+ FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+#ifdef _DEBUG
+ FILEFLAGS VS_FF_DEBUG
+#else
+ FILEFLAGS 0
+#endif
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "sklart"
+            VALUE "FileDescription", "FictionBook Editor Next command-line converter"
+            VALUE "FileVersion", FBE_VERSION_STRING
+            VALUE "InternalName", "FBEConvertCLI"
+            VALUE "OriginalFilename", "FBEConvertCLI.exe"
+            VALUE "ProductName", "FictionBook Editor Next"
+            VALUE "ProductVersion", FBE_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

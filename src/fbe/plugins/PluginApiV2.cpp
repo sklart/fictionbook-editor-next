@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "PluginApiV2.h"
+#include "../../common/conversion/ExplicitImportSource.h"
 #include "..\\StartupTrace.h"
 #include "..\\..\\version.h"
 
@@ -18,12 +19,24 @@ public:
     BEGIN_COM_MAP(PluginCancellationToken) COM_INTERFACE_ENTRY(IFBECancellationToken) END_COM_MAP()
     STDMETHOD(IsCancellationRequested)(BOOL* cancelled) { if (!cancelled) return E_POINTER; *cancelled = FALSE; return S_OK; }
 };
-class ATL_NO_VTABLE PluginHost : public CComObjectRootEx<CComSingleThreadModel>, public IFBEPluginHost
+class ATL_NO_VTABLE PluginHost : public CComObjectRootEx<CComSingleThreadModel>,
+    public IFBEPluginHost, public IFBEExplicitImportSource
 {
 public:
     HWND m_owner = NULL; CString m_locale; CComPtr<IFBEProgressSink> m_progress; CComPtr<IFBECancellationToken> m_cancellation;
-    CString m_warnings, m_errors;
-    BEGIN_COM_MAP(PluginHost) COM_INTERFACE_ENTRY(IFBEPluginHost) END_COM_MAP()
+    CString m_warnings, m_errors, m_importPath;
+    BEGIN_COM_MAP(PluginHost)
+        COM_INTERFACE_ENTRY(IFBEPluginHost)
+        COM_INTERFACE_ENTRY(IFBEExplicitImportSource)
+    END_COM_MAP()
+    STDMETHOD(GetImportSource)(BSTR* path, BOOL* showOptions) {
+        if (!path || !showOptions) return E_POINTER;
+        *path = nullptr;
+        *showOptions = TRUE;
+        if (m_importPath.IsEmpty()) return S_FALSE;
+        *path = m_importPath.AllocSysString();
+        return *path ? S_OK : E_OUTOFMEMORY;
+    }
     STDMETHOD(GetHostVersion)(BSTR* version) { if (!version) return E_POINTER; wchar_t value[64] = {}; ::MultiByteToWideChar(CP_ACP, 0, FBE_VERSION_STRING, -1, value, _countof(value)); *version = ::SysAllocString(value); return *version ? S_OK : E_OUTOFMEMORY; }
     STDMETHOD(GetUiLocale)(BSTR* locale) { if (!locale) return E_POINTER; *locale = m_locale.AllocSysString(); return *locale ? S_OK : E_OUTOFMEMORY; }
     STDMETHOD(GetOwnerWindow)(LONGLONG* hwnd) { if (!hwnd) return E_POINTER; *hwnd = static_cast<LONGLONG>(reinterpret_cast<INT_PTR>(m_owner)); return S_OK; }
@@ -57,11 +70,11 @@ public:
     STDMETHOD(GetEncoding)(BSTR* encoding) { if (!encoding) return E_POINTER; *encoding = m_encoding.AllocSysString(); return *encoding ? S_OK : E_OUTOFMEMORY; }
 };
 }
-HRESULT FbePluginApiV2::CreateHost(HWND owner, LPCWSTR locale, IFBEPluginHost** host) {
+HRESULT FbePluginApiV2::CreateHost(HWND owner, LPCWSTR locale, IFBEPluginHost** host, LPCWSTR importPath) {
     if (!host) return E_POINTER; *host = NULL; CComObject<PluginProgressSink>* progress = NULL; HRESULT hr = CComObject<PluginProgressSink>::CreateInstance(&progress); if (FAILED(hr)) return hr; progress->AddRef();
     CComObject<PluginCancellationToken>* cancellation = NULL; hr = CComObject<PluginCancellationToken>::CreateInstance(&cancellation); if (FAILED(hr)) { progress->Release(); return hr; } cancellation->AddRef();
     CComObject<PluginHost>* result = NULL; hr = CComObject<PluginHost>::CreateInstance(&result); if (FAILED(hr)) { cancellation->Release(); progress->Release(); return hr; }
-    result->AddRef(); result->m_owner = owner; result->m_locale = locale ? locale : L""; result->m_progress.Attach(progress); result->m_cancellation.Attach(cancellation); *host = result; StartupTrace::Event(L"plugin", L"P210", L"plugin-host-created"); return S_OK;
+    result->AddRef(); result->m_owner = owner; result->m_locale = locale ? locale : L""; result->m_importPath = importPath ? importPath : L""; result->m_progress.Attach(progress); result->m_cancellation.Attach(cancellation); *host = result; StartupTrace::Event(L"plugin", L"P210", L"plugin-host-created"); return S_OK;
 }
 CString FbePluginApiV2::ReportedMessage(IFBEPluginHost* host, LONG severity) {
     // Only hosts created by CreateHost are used by the controller.

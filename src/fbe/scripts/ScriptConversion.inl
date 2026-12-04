@@ -1,4 +1,7 @@
 #include "../../common/ExportFileTransaction.h"
+#include "../../common/conversion/ConversionProfile.h"
+#include "../../common/conversion/ConversionWorker.h"
+#include "../../common/conversion/PluginCatalog.h"
 
 namespace {
 namespace ScriptConversion {
@@ -38,31 +41,21 @@ bool ExistingFile(const CString& path)
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
 
-struct Converter {
-    LPCWSTR from, to, program, dependency;
-};
-
-constexpr Converter Converters[] = {
-    {L".fb3", L".fb2", L"ImportFB3Batch.exe", L"FB3Schemas\\fb3_body.xsd"},
-    {L".epub", L".fb2", L"ImportEPUBBatch.exe", L"Plugins\\ImportEPUB.dll"},
-    {L".fb2", L".fb3", L"ExportFB3Batch.exe", L"FB3Schemas\\fb3_body.xsd"},
-    {L".fb2", L".epub", L"ExportEPUBBatch.exe", L"Plugins\\ExportEPUB.dll"},
-};
-
-bool Available(const Converter& converter)
+std::vector<FbeConversion::PluginDescriptor> Catalog()
 {
-    return ExistingFile(U::GetProgDirFile(converter.program)) &&
-        ExistingFile(U::GetProgDirFile(converter.dependency));
+    if (!ExistingFile(U::GetProgDirFile(L"FBEConvertCLI.exe"))) return {};
+    return FbeConversion::ReadPluginCatalog(U::GetProgDirFile(L"Plugins\\plugins.json").GetString());
 }
 
 CString Formats(bool importing)
 {
     CString json = L"{\"schemaVersion\":1,\"formats\":[\"fb2\",\"fbd\"";
     if (importing) json += L",\"zip\",\"rar\"";
-    for (const auto& converter : Converters) {
-        const bool usesNative = !wcscmp(importing ? converter.to : converter.from, L".fb2");
-        if (usesNative && Available(converter))
-            json += L"," + JsonString((importing ? converter.from : converter.to) + 1);
+    const auto catalog = Catalog();
+    const auto direction = importing ? FbeConversion::Direction::Import : FbeConversion::Direction::Export;
+    for (const auto* format : {L"fb3", L"epub"}) {
+        if (FbeConversion::FindConverter(catalog, direction, format))
+            json += L"," + JsonString(format);
     }
     return json + L"]}";
 }
@@ -73,8 +66,6 @@ CString Extension(const CString& path)
     extension.MakeLower();
     return extension;
 }
-
-CString Quoted(const CString& value) { return L"\"" + value + L"\""; }
 
 class Workspace {
     CString directory;
@@ -97,7 +88,6 @@ public:
         for (const auto& path : files) ::DeleteFileW(path);
         ::RemoveDirectoryW(directory);
     }
-    const CString& Directory() const { return directory; }
     CString File(const CString& leaf)
     {
         const CString path = directory + L"\\" + leaf;
@@ -106,58 +96,34 @@ public:
     }
 };
 
-void Run(const CString& executable, const CString& arguments, CString& diagnostic)
-{
-    STARTUPINFOW startup = {};
-    startup.cb = sizeof(startup);
-    PROCESS_INFORMATION process = {};
-    CString command = Quoted(executable) + L" " + arguments;
-    if (FbeScripts::ScriptCancellationRequested()) CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
-    auto* buffer = command.GetBuffer();
-    const BOOL created = ::CreateProcessW(executable, buffer, nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
-        nullptr, U::GetProgDir(), &startup, &process);
-    const HRESULT launch = created ? S_OK : HRESULT_FROM_WIN32(::GetLastError());
-    command.ReleaseBuffer();
-    CheckError(launch);
-    ATL::CHandle child(process.hProcess), thread(process.hThread);
-    DWORD wait = WAIT_TIMEOUT;
-    while ((wait = ::WaitForSingleObject(child, 100)) == WAIT_TIMEOUT) {
-        if (!FbeScripts::ScriptCancellationRequested()) continue;
-        if (::TerminateProcess(child, ERROR_CANCELLED)) ::WaitForSingleObject(child, INFINITE);
-        CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
-    }
-    if (wait != WAIT_OBJECT_0) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
-    DWORD status = 0;
-    if (!::GetExitCodeProcess(child, &status)) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
-    if (status) {
-        diagnostic.Format(L"%s returned process status %lu.", ::PathFindFileNameW(executable), status);
-        CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
-    }
-}
-
 CString Convert(const CString& source, const CString& target, const Options& options, Workspace& work, CString& diagnostic)
 {
+    using namespace FbeConversion;
     const CString from = Extension(source);
-    const auto converter = std::find_if(std::begin(Converters), std::end(Converters),
-        [&](const Converter& item) { return from == item.from && target == item.to; });
-    if (converter == std::end(Converters) || !Available(*converter)) CheckError(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
-    CString path, arguments;
-    if (from == L".fb3" || target == L".fb3") {
-        CString name(::PathFindFileNameW(source));
-        name = name.Left(name.GetLength() - from.GetLength()) + target;
-        path = work.File(name);
-        arguments = Quoted(source) + L" --output " + Quoted(work.Directory());
-    } else {
-        path = work.File(L"converted" + target);
-        if (from == L".epub") {
-            arguments = Quoted(source) + L" " + Quoted(path);
-            if (!options.epubProfile.IsEmpty()) arguments += L" --profile " + options.epubProfile;
-        } else {
-            arguments = L"--input " + Quoted(source) + L" --output " + Quoted(path);
-            if (!options.epubVersion.IsEmpty()) arguments += L" --version " + options.epubVersion;
-        }
+    const bool importing = target == L".fb2";
+    const CString format = importing ? from : target;
+    const auto catalog = Catalog();
+    if ((!importing && from != L".fb2") || (format != L".fb3" && format != L".epub")
+        || !FindConverter(catalog, importing ? Direction::Import : Direction::Export, format.Mid(1).GetString())) {
+        CheckError(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
     }
-    Run(U::GetProgDirFile(converter->program), arguments, diagnostic);
+    const CString path = work.File(L"converted" + target);
+    Job job;
+    job.source = source.GetString();
+    job.destination = path.GetString();
+    job.sourceFormat = from.Mid(1).GetString();
+    job.targetFormat = target.Mid(1).GetString();
+    std::wstring settings;
+    if (from == L".epub" && !options.epubProfile.IsEmpty())
+        settings = L"{\"schemaVersion\":1,\"values\":{\"Preset\":" + ProfileString(options.epubProfile.GetString()) + L"}}";
+    if (target == L".epub" && !options.epubVersion.IsEmpty())
+        settings = L"{\"schemaVersion\":1,\"values\":{\"EpubVersion\":" + std::wstring(options.epubVersion.GetString()) + L"}}";
+    const auto result = RunIsolatedConversion(U::GetProgDirFile(L"FBEConvertCLI.exe").GetString(),
+        job, false, FbeScripts::ScriptCancellationRequested, settings);
+    diagnostic = result.message.c_str();
+    if (result.outcome == Outcome::Cancelled) CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+    if (result.outcome != Outcome::Success && result.outcome != Outcome::Warning)
+        CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
     if (!ExistingFile(path)) CheckError(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
     return path;
 }

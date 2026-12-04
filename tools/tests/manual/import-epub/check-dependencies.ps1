@@ -23,7 +23,7 @@ function Report-File([string]$Directory, [string]$Name, [bool]$Required) {
 
 Report-File $PluginOutputDirectory 'ImportEPUB.dll' $true
 Report-File $PluginOutputDirectory 'ImportEPUBLunaSVG.dll' $false
-Report-File $BatchOutputDirectory 'ImportEPUBBatch.exe' $true
+Report-File $BatchOutputDirectory 'FBEConvertCLI.exe' $true
 foreach ($name in @('plutovg.lib', 'lunasvg.lib')) {
     $path = Join-Path $repoRoot "build\lib\lunasvg\Win32\Release\$name"
     if (Test-Path -LiteralPath $path -PathType Leaf) { $lines.Add("OK: $path") } else { $lines.Add("OPTIONAL MISSING: $path") }

@@ -25,9 +25,9 @@ UINT OptionsWindowDpi(HWND window)
 }
 }
 
-void CHtmlExportOptionsDialog::LoadSettings()
+void CHtmlExportOptionsDialog::LoadSettings(LPCWSTR overrides)
 {
-    FbePluginSettings::Store store(L"export-html", L"Software\\FBETeam\\FictionBook Editor Next\\PluginSettings\\ExportHTML");
+    FbePluginSettings::Store store(L"export-html", L"Software\\FBETeam\\FictionBook Editor Next\\PluginSettings\\ExportHTML", overrides);
     if(FAILED(store.Error())) _com_issue_error(store.Error());
     HtmlExportSettingsStore::Load(store, m_settings);
     if(FAILED(store.Error())) _com_issue_error(store.Error());

@@ -1,4 +1,0 @@
-#include <winres.h>
-#include "resource.h"
-
-IDI_MAINICON ICON "res\\ExportFB3.ico"

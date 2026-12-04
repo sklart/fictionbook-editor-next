@@ -1,8 +1,8 @@
 // Optional SVG rasterizer adapter for ImportEPUB.
 //
-// This DLL is deliberately separate from ImportEPUB.dll and ImportEPUBBatch.exe.
+// This DLL is packaged separately from ImportEPUB.dll.
 // The main importer loads ImportEPUBLunaSVG.dll dynamically only when it exists
-// next to the plugin/utility. If this DLL is absent or cannot render a SVG,
+// next to the importer. If this DLL is absent or cannot render an SVG,
 // ImportEPUB creates a visible placeholder image instead of leaving a dangling
 // FB2 <image> reference.
 //

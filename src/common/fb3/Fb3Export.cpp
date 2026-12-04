@@ -1,5 +1,4 @@
 #include "Fb3Export.h"
-#include "Fb3Batch.h"
 #include "Fb3ContactFields.h"
 #include "Fb3Image.h"
 #include "Fb3Package.h"
@@ -121,6 +120,18 @@ Text PersonIdentity(const Node& node) {
     return identity;
 }
 
+std::string Utf8(View text) {
+    if (text.empty()) return {};
+    if (text.size() > INT_MAX) Fail(L"Text exceeds the supported size.");
+    const int length = static_cast<int>(text.size());
+    const auto bytes = ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), length, nullptr, 0, nullptr, nullptr);
+    if (bytes <= 0) Fail(L"Cannot encode text as UTF-8.");
+    std::string utf8(static_cast<size_t>(bytes), '\0');
+    if (::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data(), length, utf8.data(), bytes, nullptr, nullptr) != bytes)
+        Fail(L"Cannot encode text as UTF-8.");
+    return utf8;
+}
+
 Text StableUuid(const Text& key) {
     // UUIDv5, with a fixed namespace unique to this converter.
     constexpr std::uint8_t ns[]{0x5a,0x28,0x9b,0xd2,0x10,0xe2,0x4e,0x36,0x98,0xef,0xc4,0xad,0x7a,0xba,0xa9,0x14};
@@ -163,19 +174,62 @@ Text SchemaIsbn(View input) {
     return {};
 }
 
-void ValidateInput(const CComPtr<IXMLDOMDocument2>& document, const fs::path& schema) {
-    CComPtr<IXMLDOMSchemaCollection2> schemas;
-    if (FAILED(schemas.CoCreateInstance(__uuidof(XMLSchemaCache60))) ||
-        FAILED(schemas->add(CComBSTR(Fb2Namespace), CComVariant(fs::absolute(schema).c_str()))) ||
-        FAILED(document->putref_schemas(CComVariant(static_cast<IDispatch*>(schemas))))) Fail(L"Cannot load the installed FictionBook 2 schema.");
+Text SourceValidationError(const CComPtr<IXMLDOMDocument2>& document) {
     CComPtr<IXMLDOMParseError> error;
     long code = 0;
     if (FAILED(document->validate(&error)) || !error || FAILED(error->get_errorCode(&code))) Fail(L"Cannot validate the source FB2 document.");
     if (code) {
         CComBSTR reason;
         error->get_reason(&reason);
-        Fail(L"Source FB2 schema validation failed: " + FromBstr(reason));
+        return L"Source FB2 schema validation failed: " + FromBstr(reason);
     }
+    return {};
+}
+
+Diagnostics ValidateInput(const CComPtr<IXMLDOMDocument2>& document, const Node& root, const fs::path& schema) {
+    CComPtr<IXMLDOMSchemaCollection2> schemas;
+    if (FAILED(schemas.CoCreateInstance(__uuidof(XMLSchemaCache60))) ||
+        FAILED(schemas->add(CComBSTR(Fb2Namespace), CComVariant(fs::absolute(schema).c_str()))) ||
+        FAILED(document->putref_schemas(CComVariant(static_cast<IDispatch*>(schemas))))) Fail(L"Cannot load the installed FictionBook 2 schema.");
+    auto error = SourceValidationError(document);
+    if (error.empty()) return {};
+
+    const auto genreSchema = schema.parent_path() / L"FictionBookGenres.xsd";
+    const auto genreDocument = LoadXmlBytes(genreSchema.native(), ReadFb2File(genreSchema));
+    CComPtr<IXMLDOMElement> genreRoot;
+    if (FAILED(genreDocument->get_documentElement(&genreRoot)) || !genreRoot) Fail(std::move(error));
+    std::set<Text> known;
+    for (const auto& type : Children(Node(genreRoot), L"simpleType")) {
+        if (Attr(type, L"name") != L"genreType") continue;
+        for (const auto& entry : Children(Child(type, L"restriction"), L"enumeration"))
+            known.insert(Attr(entry, L"value"));
+    }
+    if (known.empty()) Fail(std::move(error));
+
+    // Validate the private snapshot with a known genre token, then restore the
+    // original value for the free-form FB3 subject.
+    std::vector<std::pair<Node, Text>> adjusted;
+    const auto title = Child(Child(root, L"description"), L"title-info");
+    for (const auto& genre : Children(title, L"genre")) {
+        auto value = Content(genre);
+        const auto first = value.find_first_not_of(L" \t\r\n");
+        if (first == Text::npos || !Children(genre).empty()) continue;
+        const auto token = value.substr(first, value.find_last_not_of(L" \t\r\n") - first + 1);
+        if (known.count(token)) continue;
+        if (FAILED(genre->put_text(CComBSTR(known.begin()->c_str())))) Fail(std::move(error));
+        adjusted.emplace_back(genre, std::move(value));
+    }
+    if (adjusted.empty()) Fail(std::move(error));
+    error = SourceValidationError(document);
+    if (!error.empty()) Fail(std::move(error));
+
+    Diagnostics diagnostics;
+    for (const auto& [genre, value] : adjusted) {
+        if (FAILED(genre->put_text(CComBSTR(value.c_str())))) Fail(L"Cannot restore FB2 genre metadata.");
+        diagnostics.push_back({Severity::Warning, L"source-genre-unknown",
+            L"An unrecognized FB2 genre was kept as an FB3 subject: " + value, L"genre", value});
+    }
+    return diagnostics;
 }
 
 class ZipWriter {
@@ -245,11 +299,12 @@ enum class Context { Section, Note, Reduced, Annotation, Description };
 
 class Exporter {
 public:
-    explicit Exporter(const Node& root) : m_root(root) {}
+    Exporter(const Node& root, const CComPtr<IXMLDOMDocument2>& document, Diagnostics diagnostics)
+        : m_root(root), m_document(document), m_diagnostics(std::move(diagnostics)) {}
     Diagnostics Convert(ZipWriter& zip);
 private:
-    void Warn(Text message, const wchar_t* code = L"layout", Text element = {}) {
-        if (m_messages.insert(message).second) m_diagnostics.push_back({Severity::Warning, code, std::move(message), std::move(element), {}});
+    void Warn(Text message, const wchar_t* code = L"layout", Text element = {}, Text location = {}) {
+        if (m_messages.insert(message).second) m_diagnostics.push_back({Severity::Warning, code, std::move(message), std::move(element), std::move(location)});
     }
     void Info(Text message, const wchar_t* code, Text element) {
         if (m_messages.insert(message).second) m_diagnostics.push_back({Severity::Info, code, std::move(message), std::move(element), {}});
@@ -272,6 +327,7 @@ private:
     void Metadata(Xml& xml, const Node& description);
     void Body(Xml& xml, const Nodes& bodies);
     Node m_root;
+    CComPtr<IXMLDOMDocument2> m_document;
     Text m_bookId, m_cover;
     size_t m_ordinal = 0;
     std::map<Text, Resource, std::less<>> m_resources;
@@ -349,10 +405,20 @@ void Exporter::Inline(Xml& xml, const Node& node, Context context) {
                     return;
                 }
                 const bool note = Attr(child, L"type") == L"note";
+                const auto id = href.substr(1);
+                Node sourceTarget;
+                if (FAILED(m_document->nodeFromID(CComBSTR(id.c_str()), &sourceTarget)))
+                    Fail(L"Cannot look up the FB2 link target " + href);
+                if (!sourceTarget) {
+                    Warn(L"FB2 has no target for " + href + L"; preserved the link text.",
+                        L"link-target", L"a", href);
+                    Inline(xml, child, context);
+                    return;
+                }
                 xml.Start(note ? L"note" : L"a");
                 if (note) xml.Attribute(L"autotext", L"keep");
                 xml.value += note ? L" href=\"" : L" l:href=\"#";
-                m_references.push_back({href.substr(1), xml.value.size(), note});
+                m_references.push_back({id, xml.value.size(), note});
                 xml.value += L"\">";
                 Inline(xml, child, context);
                 xml.End(note ? L"note" : L"a");
@@ -925,15 +991,15 @@ std::vector<std::uint8_t> ReadFb2File(const fs::path& source) {
 Diagnostics ExportBook(const std::vector<std::uint8_t>& fb2, const fs::path& destination,
     const fs::path& runtimeDirectory, bool replaceExisting, const std::function<void()>& beforePublish) {
     const auto document = LoadFb2Snapshot(fb2);
-    ValidateInput(document, runtimeDirectory / L"FictionBook.xsd");
     CComPtr<IXMLDOMElement> root;
     CComBSTR ns;
     if (FAILED(document->get_documentElement(&root)) || !root || FAILED(root->get_namespaceURI(&ns)) || ns != Fb2Namespace)
         Fail(L"The source document is not FictionBook 2.");
+    auto sourceDiagnostics = ValidateInput(document, Node(root), runtimeDirectory / L"FictionBook.xsd");
     const auto target = fs::absolute(destination).lexically_normal();
     Output output(target);
     ZipWriter zip(output.Path());
-    auto diagnostics = Exporter(Node(root)).Convert(zip);
+    auto diagnostics = Exporter(Node(root), document, std::move(sourceDiagnostics)).Convert(zip);
     zip.Close();
     {
         const Package package(output.Path());

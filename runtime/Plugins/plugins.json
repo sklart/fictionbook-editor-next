@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "plugins": [
-    { "id": "import-epub", "type": "Import", "module": "ImportEPUB.dll", "icon": "ImportEPUB.dll,-101", "clsid": "{3C19F5A2-2EC8-4EC7-B7A9-F4910B4CDD82}", "menu": "Import EPUB", "menuKey": "fbe.plugin.import_epub.menu", "activation": "local-com" },
-    { "id": "export-html", "type": "Export", "module": "ExportHTML.dll", "icon": "ExportHTML.dll,-104", "clsid": "{C3098839-EF69-4DE5-B27D-1E80051CA843}", "menu": "Export HTML", "menuKey": "fbe.plugin.export_html.menu", "activation": "local-com" },
-    { "id": "export-docx", "type": "Export", "module": "ExportDOCX.dll", "icon": "ExportDOCX.dll,-104", "clsid": "{09B5ABFF-177E-4C03-98D0-9EF4E1C9DB56}", "menu": "Export DOCX", "menuKey": "fbe.plugin.export_docx.menu", "activation": "local-com" },
-    { "id": "export-epub", "type": "Export", "module": "ExportEPUB.dll", "icon": "ExportEPUB.dll,-108", "clsid": "{36FCFB2D-C3D8-4B81-ABC1-5A09CA846515}", "menu": "Export EPUB", "menuKey": "fbe.plugin.export_epub.menu", "activation": "local-com" },
-    { "id": "import-fb3", "type": "Import", "module": "ImportFB3.dll", "icon": "ImportFB3.dll,-101", "clsid": "{AEC1A7A4-5853-4C44-9EF7-F47F507A7915}", "menu": "FictionBook 3 (.fb3)...", "menuKey": "fbe.plugin.import_fb3.menu", "activation": "local-com" },
-    { "id": "export-fb3", "type": "Export", "module": "ExportFB3.dll", "icon": "ExportFB3.dll,-101", "clsid": "{ADDDAA13-7CFA-49A6-8C88-672A7ED842E9}", "menu": "FictionBook 3 (.fb3)...", "menuKey": "fbe.plugin.export_fb3.menu", "activation": "local-com" }
+    { "id": "import-epub", "type": "Import", "format": "epub", "extension": ".epub", "module": "ImportEPUB.dll", "icon": "ImportEPUB.dll,-101", "clsid": "{3C19F5A2-2EC8-4EC7-B7A9-F4910B4CDD82}", "menu": "Import EPUB", "menuKey": "fbe.plugin.import_epub.menu", "activation": "local-com" },
+    { "id": "export-html", "type": "Export", "format": "html", "extension": ".html", "module": "ExportHTML.dll", "icon": "ExportHTML.dll,-104", "clsid": "{C3098839-EF69-4DE5-B27D-1E80051CA843}", "menu": "Export HTML", "menuKey": "fbe.plugin.export_html.menu", "activation": "local-com" },
+    { "id": "export-docx", "type": "Export", "format": "docx", "extension": ".docx", "module": "ExportDOCX.dll", "icon": "ExportDOCX.dll,-104", "clsid": "{09B5ABFF-177E-4C03-98D0-9EF4E1C9DB56}", "menu": "Export DOCX", "menuKey": "fbe.plugin.export_docx.menu", "activation": "local-com" },
+    { "id": "export-epub", "type": "Export", "format": "epub", "extension": ".epub", "module": "ExportEPUB.dll", "icon": "ExportEPUB.dll,-108", "clsid": "{36FCFB2D-C3D8-4B81-ABC1-5A09CA846515}", "menu": "Export EPUB", "menuKey": "fbe.plugin.export_epub.menu", "activation": "local-com" },
+    { "id": "import-fb3", "type": "Import", "format": "fb3", "extension": ".fb3", "module": "ImportFB3.dll", "icon": "ImportFB3.dll,-101", "clsid": "{AEC1A7A4-5853-4C44-9EF7-F47F507A7915}", "menu": "FictionBook 3 (.fb3)...", "menuKey": "fbe.plugin.import_fb3.menu", "activation": "local-com" },
+    { "id": "export-fb3", "type": "Export", "format": "fb3", "extension": ".fb3", "module": "ExportFB3.dll", "icon": "ExportFB3.dll,-101", "clsid": "{ADDDAA13-7CFA-49A6-8C88-672A7ED842E9}", "menu": "FictionBook 3 (.fb3)...", "menuKey": "fbe.plugin.export_fb3.menu", "activation": "local-com" }
   ]
 }

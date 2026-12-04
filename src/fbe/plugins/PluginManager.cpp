@@ -7,30 +7,6 @@
 #include "FBE.h"
 #include "..\\..\\common\\RuntimeLocalizationCommon.h"
 
-namespace {
-bool ReadString(const std::wstring& json, size_t object, const wchar_t* name, CString& value) {
-	size_t start = 0; std::wstring result;
-	if (!FbeRuntimeLocalization::JsonFindObjectMember(json, object, name, start) ||
-		!FbeRuntimeLocalization::JsonParseString(json, start, result) || result.empty()) return false;
-	value = result.c_str(); return true;
-}
-bool SafeModuleName(const CString& value) {
-	return !value.IsEmpty() && value.Find(L"..") < 0 && value.FindOneOf(L"\\\\/:") < 0 && value.Right(4).CompareNoCase(L".dll") == 0;
-}
-bool SameGuid(const CLSID& first, const CLSID& second) { return ::InlineIsEqualGUID(first, second) != FALSE; }
-bool IsRegularFile(const CString& path) {
-	const DWORD attributes = ::GetFileAttributes(path);
-	return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
-}
-bool IsSchemaVersionOne(const std::wstring& json, size_t valueStart) {
-	// JSON number grammar is deliberately not coerced: v1 is the integer token 1.
-	if (valueStart >= json.size() || json[valueStart] != L'1') return false;
-	size_t end = valueStart + 1;
-	FbeRuntimeLocalization::JsonSkipWhitespace(json, end);
-	return end < json.size() && (json[end] == L',' || json[end] == L'}');
-}
-}
-
 PluginManager::PluginManager() {}
 PluginManager::~PluginManager() {
 	for (std::map<CString, HMODULE>::iterator it = m_modules.begin(); it != m_modules.end(); ++it)
@@ -42,48 +18,12 @@ void PluginManager::Trace(const wchar_t* event, const CString& detail) const {
 	StartupTrace::Event(L"plugin", L"P200", message);
 }
 void PluginManager::DiscoverBundledPlugins() {
-	m_plugins.clear();
-	std::wstring json; const CString manifest = U::GetProgDirFile(L"Plugins\\plugins.json");
-	if (!FbeRuntimeLocalization::ReadUtf8TextFile(manifest, json)) { Trace(L"manifest-invalid"); return; }
-	size_t schema = 0; FbeRuntimeLocalization::JsonSkipWhitespace(json, schema);
-	if (!FbeRuntimeLocalization::JsonFindObjectMember(json, schema, L"schemaVersion", schema) ||
-		!IsSchemaVersionOne(json, schema)) { Trace(L"unsupported-schema"); return; }
-	size_t array = 0;
-	if (!FbeRuntimeLocalization::JsonFindObjectMember(json, 0, L"plugins", array)) { Trace(L"manifest-invalid"); return; }
-	FbeRuntimeLocalization::JsonSkipWhitespace(json, array);
-	if (array >= json.size() || json[array++] != L'[') { Trace(L"manifest-invalid"); return; }
-	for (;;) {
-		FbeRuntimeLocalization::JsonSkipWhitespace(json, array);
-		if (array >= json.size() || json[array] == L']') break;
-		const size_t object = array;
-		if (!FbeRuntimeLocalization::JsonSkipValue(json, array)) { m_plugins.clear(); Trace(L"manifest-invalid"); return; }
-		PluginDescriptor entry = {};
-		const bool fields = ReadString(json, object, L"id", entry.id) && ReadString(json, object, L"type", entry.type) &&
-			ReadString(json, object, L"module", entry.module) && ReadString(json, object, L"clsid", entry.clsidText) &&
-			ReadString(json, object, L"menu", entry.menu) && ReadString(json, object, L"menuKey", entry.menuKey) &&
-			ReadString(json, object, L"activation", entry.activation);
-		ReadString(json, object, L"icon", entry.icon); // Optional; only explicitly supplied plug-in icons are used.
-		const bool validClsid = ::CLSIDFromString(const_cast<LPOLESTR>(static_cast<LPCWSTR>(entry.clsidText)), &entry.clsid) == S_OK;
-		bool duplicate = false;
-		for (size_t i = 0; validClsid && i < m_plugins.size(); ++i)
-			duplicate |= m_plugins[i].id == entry.id || m_plugins[i].module.CompareNoCase(entry.module) == 0 || SameGuid(m_plugins[i].clsid, entry.clsid);
-		if (!fields || (entry.type != L"Import" && entry.type != L"Export") || entry.activation != L"local-com" ||
-			!SafeModuleName(entry.module) || !validClsid || duplicate) {
-			Trace(duplicate ? L"duplicate-plugin-skipped" : L"plugin-skipped", entry.id); }
-		else {
-			entry.modulePath = U::GetProgDirFile(L"Plugins\\") + entry.module;
-			if (!IsRegularFile(entry.modulePath)) Trace(L"module-missing", entry.module);
-			else { m_plugins.push_back(entry); Trace(L"plugin-discovered", entry.id); }
-		}
-		FbeRuntimeLocalization::JsonSkipWhitespace(json, array);
-		if (array < json.size() && json[array] == L',') { ++array; continue; }
-		if (array < json.size() && json[array] == L']') break;
-		m_plugins.clear(); Trace(L"manifest-invalid"); return;
-	}
-	Trace(L"manifest-loaded");
+	const CString manifest = U::GetProgDirFile(L"Plugins\\plugins.json");
+	m_plugins = FbeConversion::ReadPluginCatalog(manifest.GetString(),
+		[this](const wchar_t* event, const CString& detail) { Trace(event, detail); });
 }
 const PluginDescriptor* PluginManager::FindPlugin(const CLSID& clsid) const {
-	for (size_t i = 0; i < m_plugins.size(); ++i) if (SameGuid(m_plugins[i].clsid, clsid)) return &m_plugins[i];
+	for (size_t i = 0; i < m_plugins.size(); ++i) if (::InlineIsEqualGUID(m_plugins[i].clsid, clsid)) return &m_plugins[i];
 	return NULL;
 }
 HRESULT PluginManager::CreateInstance(const CLSID& clsid, IUnknownPtr& instance) {

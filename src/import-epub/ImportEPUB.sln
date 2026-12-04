@@ -4,8 +4,6 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ImportEPUB", "ImportEPUB.vcxproj", "{6E0C0E4E-6C7A-4D7B-A534-5D2554C4C89F}"
 EndProject
-Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ImportEPUBBatch", "ImportEPUBBatch.vcxproj", "{9F0ED6D7-AC98-41C6-BF9B-7215639DE032}"
-EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "plutovg", "..\..\third_party\lunasvg\plutovg.vcxproj", "{72B3C5D0-9C3B-4A2E-A70C-01D2B91312AA}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "lunasvg", "..\..\third_party\lunasvg\lunasvg.vcxproj", "{2C7F38EF-A8F1-4A49-BD06-F74A317008A9}"
@@ -29,10 +27,6 @@ Global
         {6E0C0E4E-6C7A-4D7B-A534-5D2554C4C89F}.Debug|Win32.Build.0 = Debug|Win32
         {6E0C0E4E-6C7A-4D7B-A534-5D2554C4C89F}.Release|Win32.ActiveCfg = Release|Win32
         {6E0C0E4E-6C7A-4D7B-A534-5D2554C4C89F}.Release|Win32.Build.0 = Release|Win32
-        {9F0ED6D7-AC98-41C6-BF9B-7215639DE032}.Debug|Win32.ActiveCfg = Debug|Win32
-        {9F0ED6D7-AC98-41C6-BF9B-7215639DE032}.Debug|Win32.Build.0 = Debug|Win32
-        {9F0ED6D7-AC98-41C6-BF9B-7215639DE032}.Release|Win32.ActiveCfg = Release|Win32
-        {9F0ED6D7-AC98-41C6-BF9B-7215639DE032}.Release|Win32.Build.0 = Release|Win32
         {72B3C5D0-9C3B-4A2E-A70C-01D2B91312AA}.Debug|Win32.ActiveCfg = Debug|Win32
         {72B3C5D0-9C3B-4A2E-A70C-01D2B91312AA}.Debug|Win32.Build.0 = Debug|Win32
         {72B3C5D0-9C3B-4A2E-A70C-01D2B91312AA}.Release|Win32.ActiveCfg = Release|Win32

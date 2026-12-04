@@ -59,7 +59,7 @@ class PluginExecutionController
 {
 public:
 	PluginImportResult Import(PluginManager& manager, const CLSID& clsid,
-		HWND owner, const CString& interfaceLanguage) const;
+		HWND owner, const CString& interfaceLanguage, LPCWSTR importPath = nullptr) const;
 	PluginExecutionResult Export(PluginManager& manager,
 		const PluginExportRequest& request) const;
 };
