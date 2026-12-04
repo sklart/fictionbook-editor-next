@@ -244,20 +244,19 @@ private:
     {
         auto preferences = Preferences();
         using FbePluginSettings::ReadDword;
-        if (m_direction == Direction::Export) {
-            const auto placement = ReadDword(preferences, L"Placement", 0);
-            const auto conflict = ReadDword(preferences, L"Conflict", 0);
-            m_placement.SetCurSel(placement <= static_cast<DWORD>(Placement::PreserveTree) ? static_cast<int>(placement) : 0);
-            m_conflict.SetCurSel(conflict <= static_cast<DWORD>(Conflict::Replace) ? static_cast<int>(conflict) : 0);
-            CheckDlgButton(IDC_CONVERT_RECURSIVE, ReadDword(preferences, L"Recursive", 1) ? BST_CHECKED : BST_UNCHECKED);
-            const auto folder = FbePluginSettings::PortableFilePath(
-                FbePluginSettings::ReadString(preferences, L"OutputDirectory"), false);
-            m_directory = folder.GetString();
-            SetDlgItemText(IDC_CONVERT_DESTINATION, folder);
-            for (int item = 0; item < m_formatList.GetItemCount(); ++item) {
-                const auto key = L"Format." + m_formats[m_formatList.GetItemData(item)].id;
-                m_formatList.SetCheckState(item, ReadDword(preferences, key.c_str(), item == 0 ? 1 : 0) != 0);
-            }
+        const auto placement = ReadDword(preferences, L"Placement", 0);
+        const auto conflict = ReadDword(preferences, L"Conflict", 0);
+        m_placement.SetCurSel(placement <= static_cast<DWORD>(Placement::PreserveTree) ? static_cast<int>(placement) : 0);
+        m_conflict.SetCurSel(conflict <= static_cast<DWORD>(Conflict::Replace) ? static_cast<int>(conflict) : 0);
+        CheckDlgButton(IDC_CONVERT_RECURSIVE, ReadDword(preferences, L"Recursive", 1) ? BST_CHECKED : BST_UNCHECKED);
+        const auto folder = FbePluginSettings::PortableFilePath(
+            FbePluginSettings::ReadString(preferences, L"OutputDirectory"), false);
+        m_directory = folder.GetString();
+        SetDlgItemText(IDC_CONVERT_DESTINATION, folder);
+        for (int item = 0; item < m_formatList.GetItemCount(); ++item) {
+            const auto key = L"Format." + m_formats[m_formatList.GetItemData(item)].id;
+            const bool checkedByDefault = m_direction == Direction::Import || item == 0;
+            m_formatList.SetCheckState(item, ReadDword(preferences, key.c_str(), checkedByDefault) != 0);
         }
         RECT current{};
         GetWindowRect(&current);
@@ -282,47 +281,49 @@ private:
         const int dpi = static_cast<int>(UiMetrics::DpiForWindow(m_hWnd));
         preferences.SetDWORDValue(L"Width", static_cast<DWORD>(::MulDiv(window.right - window.left, 96, dpi)));
         preferences.SetDWORDValue(L"Height", static_cast<DWORD>(::MulDiv(window.bottom - window.top, 96, dpi)));
-        if (m_direction == Direction::Export) {
-            preferences.SetDWORDValue(L"Placement", static_cast<DWORD>(m_placement.GetCurSel()));
-            preferences.SetDWORDValue(L"Conflict", static_cast<DWORD>(m_conflict.GetCurSel()));
-            preferences.SetDWORDValue(L"Recursive", IsDlgButtonChecked(IDC_CONVERT_RECURSIVE) == BST_CHECKED);
-            preferences.SetStringValue(L"OutputDirectory", FbePluginSettings::PortableFilePath(m_directory.c_str(), true));
-            for (int item = 0; item < m_formatList.GetItemCount(); ++item) {
-                const auto key = L"Format." + m_formats[m_formatList.GetItemData(item)].id;
-                preferences.SetDWORDValue(key.c_str(), m_formatList.GetCheckState(item) ? 1 : 0);
-            }
+        preferences.SetDWORDValue(L"Placement", static_cast<DWORD>(m_placement.GetCurSel()));
+        preferences.SetDWORDValue(L"Conflict", static_cast<DWORD>(m_conflict.GetCurSel()));
+        preferences.SetDWORDValue(L"Recursive", IsDlgButtonChecked(IDC_CONVERT_RECURSIVE) == BST_CHECKED);
+        preferences.SetStringValue(L"OutputDirectory", FbePluginSettings::PortableFilePath(m_directory.c_str(), true));
+        for (int item = 0; item < m_formatList.GetItemCount(); ++item) {
+            const auto key = L"Format." + m_formats[m_formatList.GetItemData(item)].id;
+            preferences.SetDWORDValue(key.c_str(), m_formatList.GetCheckState(item) ? 1 : 0);
         }
         return preferences.Commit();
     }
 
     bool TestPreferences()
     {
-        const auto placement = static_cast<int>(Placement::PreserveTree);
-        const auto conflict = static_cast<int>(Conflict::Rename);
+        const bool exporting = m_direction == Direction::Export;
+        const auto placement = static_cast<int>(exporting ? Placement::PreserveTree : Placement::Directory);
+        const auto conflict = static_cast<int>(exporting ? Conflict::Rename : Conflict::Replace);
+        const auto* selectedFormat = exporting ? L"html" : L"fb3";
         CRect window;
         GetWindowRect(&window);
         if (m_test->savePreferences) {
-            const int increase = m_direction == Direction::Export ? 36 : 52;
+            if (!m_inputs.empty() || !m_directory.empty() || m_placement.GetCurSel() != 0
+                || m_conflict.GetCurSel() != 0 || IsDlgButtonChecked(IDC_CONVERT_RECURSIVE) != BST_CHECKED) {
+                EndDialog(IDCANCEL);
+                return false;
+            }
+            const int increase = exporting ? 36 : 52;
             SetWindowPos(nullptr, 0, 0, window.Width() + increase, window.Height() + increase,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
             GetWindowRect(&window);
             m_test->savedSize = window.Size();
-            if (m_direction == Direction::Export) {
-                m_placement.SetCurSel(placement);
-                m_conflict.SetCurSel(conflict);
-                CheckDlgButton(IDC_CONVERT_RECURSIVE, BST_UNCHECKED);
-                m_directory = m_test->outputFolder;
-                for (int item = 0; item < m_formatList.GetItemCount(); ++item)
-                    m_formatList.SetCheckState(item, m_formats[m_formatList.GetItemData(item)].id == L"html");
-            }
+            m_placement.SetCurSel(placement);
+            m_conflict.SetCurSel(conflict);
+            CheckDlgButton(IDC_CONVERT_RECURSIVE, BST_UNCHECKED);
+            m_directory = m_test->outputFolder;
+            for (int item = 0; item < m_formatList.GetItemCount(); ++item)
+                m_formatList.SetCheckState(item, m_formats[m_formatList.GetItemData(item)].id == selectedFormat);
             PostMessage(WM_COMMAND, IDCANCEL);
             return false;
         }
         if (std::abs(window.Width() - m_test->savedSize.cx) > 1
             || std::abs(window.Height() - m_test->savedSize.cy) > 1) return false;
-        if (m_direction == Direction::Import) return true;
         for (int item = 0; item < m_formatList.GetItemCount(); ++item) {
-            if ((m_formatList.GetCheckState(item) != FALSE) != (m_formats[m_formatList.GetItemData(item)].id == L"html"))
+            if ((m_formatList.GetCheckState(item) != FALSE) != (m_formats[m_formatList.GetItemData(item)].id == selectedFormat))
                 return false;
         }
         return m_placement.GetCurSel() == placement && m_conflict.GetCurSel() == conflict
@@ -569,7 +570,7 @@ private:
         ModernFileDialog::Request request;
         request.pickFolders = request.pathMustExist = true;
         const auto result = ModernFileDialog::Show(m_hWnd, request);
-        return result.paths.empty() ? fs::path() : result.paths.front();
+        return result.paths.empty() ? fs::path() : fs::path(result.paths.front());
     }
 
     LRESULT SelectFolder(WORD, WORD, HWND, BOOL&) { AddPath(PickFolder()); RefreshInputs(); return 0; }

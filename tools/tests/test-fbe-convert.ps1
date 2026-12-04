@@ -154,7 +154,7 @@ if ($importJobs.Count -ne 5 -or $importJobs[0].status -ne 'error' -or
 }
 foreach ($locked in $lockedFb3,$lockedEpub) {
     $lockedJob = $importJobs | Where-Object source -CEQ $locked
-    if ($lockedJob.status -ne 'error' -or $lockedJob.message -notmatch '\(32\) \(HRESULT -2147024864\)$') {
+    if ($lockedJob.status -ne 'error' -or $lockedJob.message -notmatch '(?m)\(32\) \(HRESULT -2147024864\)\r?$') {
         throw "A sharing violation must be reported as a file access failure: $locked"
     }
 }

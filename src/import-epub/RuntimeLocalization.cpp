@@ -145,6 +145,7 @@ static const RuntimeStringBinding g_runtimeStringBindings[] = {
     { IDS_IMPORT_RUNTIME_INTERNAL_LINK_MISSING_ID, L"import_epub.runtime.internal_link_missing_id" },
     { IDS_IMPORT_RUNTIME_LANGUAGE_CONFLICT, L"import_epub.runtime.language_conflict" },
     { IDS_IMPORT_RUNTIME_DIAGNOSTIC_COUNTS, L"import_epub.runtime.diagnostic_counts" },
+    { IDS_IMPORT_RUNTIME_DIAGNOSTIC_COPY_FAILED, L"import_epub.runtime.diagnostic_copy_failed" },
     { IDS_IMPORT_RUNTIME_XHTML_RECOVERED, L"import_epub.runtime.xhtml_recovered" },
     { IDS_IMPORT_RUNTIME_UNMATCHED_HTML_TAG, L"import_epub.runtime.unmatched_html_tag" },
     { IDS_IMPORT_RUNTIME_UNRESOLVED_FRAGMENT, L"import_epub.runtime.unresolved_fragment" },

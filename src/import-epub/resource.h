@@ -189,6 +189,7 @@
 #define IDS_IMPORT_RUNTIME_UNRESOLVED_FRAGMENT 485
 #define IDS_IMPORT_RUNTIME_INVALID_ZIP_DIRECTORY 486
 #define IDS_IMPORT_RUNTIME_CSS_VERTICAL_ALIGN 487
+#define IDS_IMPORT_RUNTIME_DIAGNOSTIC_COPY_FAILED 488
 
 // Resource identifier required by Windows shell to display VersionInfo.
 // Without this define, VS_VERSION_INFO in .rc can become a named resource

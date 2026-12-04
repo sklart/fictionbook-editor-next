@@ -334,31 +334,34 @@ namespace
         return out;
     }
 
-    bool WriteUtf8TextFile(const CStringW& path, const CStringW& text,
-                           DWORD creation = CREATE_ALWAYS, DWORD* creationError = nullptr)
+    bool WriteNewUtf8TextFile(const CStringW& path, const CStringW& text,
+                              DWORD* creationError = nullptr, bool flush = false)
     {
         if (creationError) *creationError = ERROR_SUCCESS;
-        int bytesRequired = WideCharToMultiByte(CP_UTF8, 0, text.GetString(), text.GetLength(), nullptr, 0, nullptr, nullptr);
-        if (bytesRequired < 0)
+        const int bytesRequired = WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.GetString(), text.GetLength(), nullptr, 0, nullptr, nullptr);
+        if (!bytesRequired && !text.IsEmpty())
             return false;
 
         std::vector<char> bytes(static_cast<size_t>(bytesRequired) + 3);
         bytes[0] = static_cast<char>(0xEF);
         bytes[1] = static_cast<char>(0xBB);
         bytes[2] = static_cast<char>(0xBF);
-        if (bytesRequired > 0)
-            WideCharToMultiByte(CP_UTF8, 0, text.GetString(), text.GetLength(), bytes.data() + 3, bytesRequired, nullptr, nullptr);
+        if (bytesRequired > 0 && WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.GetString(), text.GetLength(),
+            bytes.data() + 3, bytesRequired, nullptr, nullptr) != bytesRequired)
+            return false;
 
-        HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, nullptr, creation, FILE_ATTRIBUTE_NORMAL, nullptr);
+        HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, nullptr);
         if (h == INVALID_HANDLE_VALUE)
         {
             if (creationError) *creationError = GetLastError();
             return false;
         }
         DWORD written = 0;
-        BOOL ok = WriteFile(h, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr);
-        CloseHandle(h);
-        return ok && written == bytes.size();
+        const bool ok = WriteFile(h, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr)
+            && written == bytes.size() && (!flush || FlushFileBuffers(h));
+        const bool closed = CloseHandle(h) != FALSE;
+        if (!ok || !closed) ::DeleteFileW(path);
+        return ok && closed;
     }
 
 
@@ -942,7 +945,7 @@ namespace
                 if (number) suffix.Format(L".%u", number);
                 const CStringW logPath = logBase + suffix + L".ImportEPUB.log";
                 DWORD error = ERROR_SUCCESS;
-                if (WriteUtf8TextFile(logPath, text, CREATE_NEW, &error)) return;
+                if (WriteNewUtf8TextFile(logPath, text, &error)) return;
                 if (error != ERROR_FILE_EXISTS && error != ERROR_ALREADY_EXISTS) return;
             }
         }
@@ -1130,6 +1133,37 @@ namespace
         if (bits)
             result.AppendChar(alphabet[(value << (6 - bits)) & 63]);
         return result;
+    }
+
+    bool PublishDiagnosticCopy(const CStringW& source, LPCWSTR suffix, const CStringW& xml, CStringW& destination)
+    {
+        const auto token = CompactGuidString();
+        if (token.IsEmpty()) return false;
+        const int slash = max(source.ReverseFind(L'\\'), source.ReverseFind(L'/'));
+        const CStringW temporary = source.Left(slash + 1) + L".fbe-epub-" + token + L".tmp";
+        if (!WriteNewUtf8TextFile(temporary, xml, nullptr, true)) return false;
+        struct RemoveTemporary {
+            const CStringW& path;
+            bool pending = true;
+            ~RemoveTemporary() { if (pending) ::DeleteFileW(path); }
+        } cleanup{temporary};
+
+        const auto stem = ChangeExtension(source, L"");
+        for (unsigned index = 1; index <= 10000; ++index)
+        {
+            destination = stem;
+            if (index > 1) destination.AppendFormat(L".%u", index);
+            destination += suffix;
+            if (::MoveFileExW(temporary, destination, MOVEFILE_WRITE_THROUGH)) {
+                cleanup.pending = false;
+                return true;
+            }
+            const DWORD error = ::GetLastError();
+            if (error != ERROR_FILE_EXISTS && error != ERROR_ALREADY_EXISTS &&
+                (error != ERROR_ACCESS_DENIED || ::GetFileAttributesW(destination) == INVALID_FILE_ATTRIBUTES))
+                return false;
+        }
+        return false;
     }
 
     bool DeleteDirectoryTree(const CStringW& dir)
@@ -10995,6 +11029,20 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
     titleBlock.Empty();
     outFb2Xml += L"</FictionBook>\r\n";
 
+    const auto saveDiagnostic = [&](LPCWSTR suffix, CStringW& messages) {
+        CStringW published;
+        if (PublishDiagnosticCopy(epubPath, suffix, outFb2Xml, published)) {
+            log.AddFormat(L"Saved FB2 copy for diagnostics: %s", published);
+            return;
+        }
+        auto notice = LoadImportRuntimeString(IDS_IMPORT_RUNTIME_DIAGNOSTIC_COPY_FAILED,
+            L"Could not save an FB2 diagnostic copy:");
+        notice += L" " + ChangeExtension(epubPath, suffix);
+        if (!messages.IsEmpty()) messages += L"\r\n";
+        messages += notice;
+        log.Add(notice);
+    };
+
     // XML, section shape and reference integrity are always checked. The schema
     // check additionally follows the user's existing validation option.
     {
@@ -11009,34 +11057,19 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
         }
         if (!valid)
         {
-            if (options.saveIntermediateFb2OnError && !outFb2Xml.IsEmpty())
-            {
-                const CStringW recovery = ChangeExtension(epubPath, L".failed-import.fb2");
-                if (WriteUtf8TextFile(recovery, outFb2Xml)) log.AddFormat(L"Saved intermediate FB2 for diagnostics: %s", recovery);
-            }
             errorText = validationWarning;
+            if (options.saveIntermediateFb2OnError && !outFb2Xml.IsEmpty())
+                saveDiagnostic(L".failed-import.fb2", errorText);
             errorText.Replace(extractDir + L"\\", L"");
             log.SaveIfRequested(epubPath, true);return false;
         }
     }
 
     if (options.saveIntermediateFb2OnError && !warning.IsEmpty() && !outFb2Xml.IsEmpty())
-    {
-        CStringW failedCopyPath = ChangeExtension(epubPath, L".failed-import.fb2");
-        if (WriteUtf8TextFile(failedCopyPath, outFb2Xml))
-            log.AddFormat(L"Saved intermediate FB2 for diagnostics: %s", failedCopyPath);
-        else
-            log.AddFormat(L"Failed to save intermediate FB2: %s", failedCopyPath);
-    }
+        saveDiagnostic(L".failed-import.fb2", warning);
 
     if (options.saveFb2Copy)
-    {
-        CStringW fb2CopyPath = ChangeExtension(epubPath, L".imported.fb2");
-        if (WriteUtf8TextFile(fb2CopyPath, outFb2Xml))
-            log.AddFormat(L"Saved FB2 copy: %s", fb2CopyPath);
-        else
-            log.AddFormat(L"Failed to save FB2 copy: %s", fb2CopyPath);
-    }
+        saveDiagnostic(L".imported.fb2", warning);
 
     if (!warning.IsEmpty())
     {

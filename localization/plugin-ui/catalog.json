@@ -4701,6 +4701,25 @@
         "bg-BG": "Раздели: %d; липсващи изходни ресурси: %d; липсващи изходни котви: %d; служебни връзки, запазени като текст: %d; липсващи цели във FB2: %d."
       }
     },
+    "import_epub.runtime.diagnostic_copy_failed": {
+      "component": "import-epub.runtime",
+      "resourceId": "IDS_IMPORT_RUNTIME_DIAGNOSTIC_COPY_FAILED",
+      "source": "Не удалось сохранить диагностическую копию FB2:",
+      "translations": {
+        "en-US": "Could not save an FB2 diagnostic copy:",
+        "ru-RU": "Не удалось сохранить диагностическую копию FB2:",
+        "uk-UA": "Не вдалося зберегти діагностичну копію FB2:",
+        "de-DE": "Die FB2-Diagnosekopie konnte nicht gespeichert werden:",
+        "fr-FR": "Impossible d’enregistrer la copie de diagnostic FB2 :",
+        "es-ES": "No se pudo guardar la copia de diagnóstico FB2:",
+        "it-IT": "Impossibile salvare la copia diagnostica FB2:",
+        "pl-PL": "Nie można zapisać kopii diagnostycznej FB2:",
+        "pt-PT": "Não foi possível guardar a cópia de diagnóstico FB2:",
+        "nl-NL": "Kan de FB2-diagnosekopie niet opslaan:",
+        "cs-CZ": "Diagnostickou kopii FB2 se nepodařilo uložit:",
+        "bg-BG": "Диагностичното копие на FB2 не можа да бъде запазено:"
+      }
+    },
     "import_epub.runtime.xhtml_recovered": {
       "component": "import-epub.runtime",
       "resourceId": "IDS_IMPORT_RUNTIME_XHTML_RECOVERED",

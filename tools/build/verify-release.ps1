@@ -417,6 +417,7 @@ if ($Configuration -eq 'Release') {
 }
 & (Join-Path $repoRoot 'tools\tests\test-fb3-editor-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -BatchOutputDirectory $batchOutputDir
 & (Join-Path $repoRoot 'tools\tests\test-fbe-convert.ps1') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
+& (Join-Path $repoRoot 'tools\tests\test-epub-diagnostic-copies.ps1') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
 & (Join-Path $repoRoot 'tools\tests\test-fbe-batch-conversion-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
 & (Join-Path $repoRoot "tools\tests\test-export-html-v2-runtime.ps1") -Configuration $Configuration
 & (Join-Path $repoRoot "tools\tests\test-export-epub-v2-runtime.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir
