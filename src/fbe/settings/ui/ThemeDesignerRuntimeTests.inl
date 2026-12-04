@@ -1468,7 +1468,12 @@
             checkpoint(128);
             ::SetWindowPos(m_hWnd, NULL, 0, 0, window.right - window.left, window.bottom - window.top,
                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-            passed = VerifyInteractivePreviews() && VerifyReadOnlyPreviews() && VerifyPaneDividers() && passed;
+            const bool links = VerifyInteractivePreviews();
+            const bool readOnly = VerifyReadOnlyPreviews();
+            const bool dividers = VerifyPaneDividers();
+            const UINT_PTR previewChecks = (links ? 1U : 0U) | (readOnly ? 2U : 0U) | (dividers ? 4U : 0U);
+            ::SetPropW(m_page.m_hWnd, L"FBE.PalettePreviewChecks", reinterpret_cast<HANDLE>(previewChecks));
+            passed = previewChecks == 7U && passed;
             const DWORD gdiBefore = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
             for(int iteration = 0; iteration < 40; ++iteration) {
                 ::SendMessageW(m_hWnd, kPreviewSelect, iteration % THEME_COLOR_COUNT, 0);

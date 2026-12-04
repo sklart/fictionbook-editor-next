@@ -546,6 +546,49 @@ void CMainFrame::RunPortableStateTestScenario()
             passed ? "custom-palette-settings-write=1\nresult=pass\n" : "custom-palette-settings-write=0\nresult=fail\n");
         PostMessage(WM_CLOSE); return;
     }
+    if(IsFbeTestScenario(L"complex-theme-transfer")) {
+        wchar_t source[MAX_PATH] = {}, destination[MAX_PATH] = {};
+        const auto sourceLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_THEME_TRANSFER_SOURCE", source, _countof(source));
+        const auto destinationLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_THEME_TRANSFER_DESTINATION", destination, _countof(destination));
+        const bool importing = sourceLength != 0;
+        const CString id(L"paper-and-ink");
+        const ComplexAppearanceComponent components[] = {ComplexAppearanceComponent::Body,
+            ComplexAppearanceComponent::Description, ComplexAppearanceComponent::Xml, ComplexAppearanceComponent::Fonts};
+        bool imported = !importing;
+        CString detail;
+        if(importing && sourceLength < _countof(source)) {
+            CSettingsGeneralPage page;
+            SettingsFileTransaction files;
+            if(page.Create(m_hWnd) && page.StageComplexImport(source, detail) &&
+                page.PrepareCommit(files, detail) && files.Commit()) {
+                page.FinishCommit();
+                for(const auto component : components) _Settings.SetComplexAppearanceId(component, id);
+                imported = _Settings.TrySave(detail);
+            }
+            if(page.m_hWnd) page.DestroyWindow();
+        }
+        bool linked = std::all_of(std::begin(components), std::end(components), [&](const auto component) {
+            return _Settings.GetComplexAppearanceId(component) == id;
+        });
+        ComplexThemes::Theme saved;
+        std::wstring codecError;
+        const bool loaded = ComplexThemes::LoadProfile(id.GetString(), saved, codecError);
+        const auto* active = ComplexThemes::SelectVariant(saved, ComplexThemes::Appearance::System, ThemeManager::IsSystemDark());
+        linked = linked && active && active->body && active->fonts && active->xml &&
+            active->body->background == _Settings.GetColorBG() && active->fonts->bodySize == static_cast<int>(_Settings.GetFontSize()) &&
+            _Settings.GetSrcFontSize() == _Settings.GetFontSize() && _Settings.GetDescriptionLayout() == L"modern" &&
+            active->xml->colors[XML_SRC_STYLE_XML_TAG_NAME] == _Settings.XmlEditorConfig().colors[SourceEditorColorXmlTagName];
+        const bool exported = destinationLength > 0 && destinationLength < _countof(destination) &&
+            loaded && saved.light && saved.dark && ComplexThemes::Export(destination, saved, false, codecError);
+        const bool passed = imported && linked && exported;
+        CStringA report;
+        report.Format("theme-mode=%s\ntheme-import=%d\ntheme-links=%d\ntheme-export=%d\nresult=%s\n",
+            DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable ? "portable" : "installed",
+            imported, linked, exported, passed ? "pass" : "fail");
+        WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
+        PostMessage(WM_CLOSE);
+        return;
+    }
     if(IsFbeTestScenario(L"custom-palette-manage")) {
         wchar_t clipboardOnly[2] = {};
         if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_THEME_CODE_CLIPBOARD", clipboardOnly, _countof(clipboardOnly)) == 1 &&
@@ -585,6 +628,7 @@ void CMainFrame::RunPortableStateTestScenario()
         bool hexPersisted = false, copyE2e = false;
         unsigned copySteps = 0, copyDialogSteps = 0, copyFontDetail = 0, resizeAudit = 0, toolbarCompare = 0;
         UINT_PTR builtinAudit = 0, customAudit = 0;
+        UINT_PTR previewChecks = 0;
         CStringA builtinDpiDetail;
         const bool dirtyBefore = DocChanged();
         CString bodyBefore;
@@ -813,6 +857,7 @@ void CMainFrame::RunPortableStateTestScenario()
                 customAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteInteractionAudit"));
                 resizeAudit = static_cast<unsigned>(reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteResizeAudit")));
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteResizeAudit");
+                previewChecks = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PalettePreviewChecks"));
                 passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1 &&
                     ThemeManager::Color(THEME_COLOR_WINDOW) == before && ThemeManager::IsCustomPaletteActive() &&
                     editor.BodyColorSettings().foreground == bodyColorsBefore.foreground &&
@@ -1415,6 +1460,11 @@ void CMainFrame::RunPortableStateTestScenario()
         CStringA report; report.Format("custom-palette-manage=%d\ndocument-preserved=%d\nhex-persisted=%d\ncopy-e2e=%d\ninterface-language=%lu\ndpi-failure=%Iu\ndpi-size=%Iux%Iu\ndpi-control=%Iu\ndpi-text=%Iux%Iu box=%Iux%Iu\ndpi-gdi=%Iu:%Iu\ndpi-user=%Iu:%Iu\nresult=%s\n", passed ? 1 : 0, documentPreserved ? 1 : 0, hexPersisted ? 1 : 0, copyE2e ? 1 : 0, static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), dpiFailure, dpiWidth, dpiHeight, dpiControl, dpiTextWidth, dpiTextHeight, dpiBoxWidth, dpiBoxHeight, dpiGdiBefore, dpiGdiAfter, dpiUserBefore, dpiUserAfter, passed ? "pass" : "fail");
         CStringA copyDetail; copyDetail.Format("copy-steps=%u dialog-steps=%u font-detail=%u resize-audit=%u toolbar-compare=%u\n", copySteps, copyDialogSteps, copyFontDetail, resizeAudit, toolbarCompare); report += copyDetail;
         CStringA interaction; interaction.Format("interaction-audit=%Iu:%Iu\n", builtinAudit, customAudit); report += interaction;
+        if(previewChecks != 7U) {
+            CStringA detail;
+            detail.Format("preview-checks=%Iu\n", previewChecks);
+            report += detail;
+        }
         report += builtinDpiDetail;
         report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
         if(!complexImportPassed) report += complexImportAudit;
