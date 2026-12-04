@@ -37,6 +37,10 @@ struct VisualResource
 class VisualResources
 {
 public:
-	VisualResource Load(const CString& directory, const CString& baseName, bool folder) const;
+	VisualResource Load(const CString& directory, const CString& baseName, bool folder, int menuSize);
+
+private:
+	WTL::CIcon m_folderIcon;
+	WTL::CIcon m_scriptIcon;
 };
 }

@@ -6,33 +6,6 @@
 #include "..\\UiMetrics.h"
 #include "../ThemeManager.h"
 namespace {
-void AdaptSubtitleGlyph(HBITMAP bitmap)
-{
-	if(!ThemeManager::IsDark() || ThemeManager::IsHighContrast()) return;
-	DIBSECTION data = {};
-	if(::GetObject(bitmap, sizeof(data), &data) != sizeof(data) || !data.dsBm.bmBits || data.dsBm.bmBitsPixel != 32) return;
-	DWORD* pixels = static_cast<DWORD*>(data.dsBm.bmBits);
-	const COLORREF foreground = ThemeManager::TextColor();
-	const int count = data.dsBm.bmWidth * abs(data.dsBmih.biHeight);
-	for(int i = 0; i < count; ++i) {
-		const DWORD pixel = pixels[i], alpha = pixel >> 24;
-		if(!alpha) continue;
-		DWORD red = (((pixel >> 16) & 255) + 4 * ((GetRValue(foreground) * alpha + 127) / 255) + 2) / 5;
-		DWORD green = (((pixel >> 8) & 255) + 4 * ((GetGValue(foreground) * alpha + 127) / 255) + 2) / 5;
-		DWORD blue = ((pixel & 255) + 4 * ((GetBValue(foreground) * alpha + 127) / 255) + 2) / 5;
-		const DWORD sourceRed = (pixel >> 16) & 255, sourceGreen = (pixel >> 8) & 255, sourceBlue = pixel & 255;
-		const DWORD sourceMargin = (alpha * 10 + 127) / 255;
-		if(sourceGreen > sourceRed + sourceMargin && sourceGreen > sourceBlue + sourceMargin) {
-			const DWORD brightForeground = (std::max)(static_cast<DWORD>(220), static_cast<DWORD>((std::max)({GetRValue(foreground), GetGValue(foreground), GetBValue(foreground)})));
-			green = (std::max)((brightForeground * alpha + 127) / 255, (std::max)(green, (std::max)(red, blue)));
-			const DWORD margin = (alpha * 24 + 127) / 255;
-			const DWORD ceiling = green > margin ? green - margin : 0;
-			red = (std::min)(red, ceiling); blue = (std::min)(blue, ceiling);
-		}
-		pixels[i] = (alpha << 24) | (red << 16) | (green << 8) | blue;
-	}
-}
-
 void AdaptMonochromeGlyph(HBITMAP bitmap, bool formattingGlyph)
 {
 	if(!ThemeManager::IsDark() || ThemeManager::IsHighContrast()) return;
@@ -95,8 +68,6 @@ HBITMAP ScaleAlphaBitmap(HBITMAP alpha, int sourceSize, int targetSize)
 	::DeleteObject(alpha);
 	return scaled;
 }
-
-HBITMAP ScaleHighResolutionAlphaBitmap(HBITMAP alpha, int sourceSize, int targetSize) { return ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap(alpha, sourceSize, targetSize); }
 
 HBITMAP ScaleLegacyToolbarAlphaBitmap(HBITMAP alpha, int sourceSize, int targetSize)
 {
@@ -199,12 +170,13 @@ bool ToolbarFactory::CreateCommandToolbarImages(CImageList& ownedImages, UINT to
 		while(toolbarData->Items()[commandSlot] == 0) ++commandSlot;
 		const WORD command = toolbarData->Items()[commandSlot++];
 		HBITMAP alpha = CreateAlphaBitmapCell(source, sourceSize, index);
-		if(toolbarResourceId == IDR_MAINFRAME && command == ID_STYLE_SUBTITLE) AdaptSubtitleGlyph(alpha);
-		if(toolbarResourceId == IDR_MAINFRAME) AdaptMonochromeGlyph(alpha,
-			command == ID_EDIT_BOLD || command == ID_EDIT_ITALIC || command == ID_EDIT_STRIK ||
-			command == ID_EDIT_SUP || command == ID_EDIT_SUB || command == ID_EDIT_CODE);
+		const bool formattingGlyph = command == ID_EDIT_BOLD || command == ID_EDIT_ITALIC || command == ID_EDIT_STRIK ||
+			command == ID_EDIT_SUP || command == ID_EDIT_SUB || command == ID_EDIT_CODE;
+		if(toolbarResourceId == IDR_MAINFRAME && command == ID_STYLE_SUBTITLE) ThemeManager::AdaptSubtitleGlyph(alpha);
+		if(toolbarResourceId == IDR_MAINFRAME) AdaptMonochromeGlyph(alpha, formattingGlyph);
+		const bool thinGlyph = toolbarResourceId == IDR_MAINFRAME && (formattingGlyph || command == ID_STYLE_SUBTITLE);
 		HBITMAP scaled = lastScriptHighResolution || documentTreeHighResolution || toolbarResourceId == IDR_MAINFRAME
-			? ScaleHighResolutionAlphaBitmap(alpha, sourceSize, imageSize)
+			? ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap(alpha, sourceSize, imageSize, thinGlyph)
 			: sourceSize == 24 && baseImageSize == 24
 			? ScaleLegacyToolbarAlphaBitmap(alpha, sourceSize, imageSize)
 			: ScaleAlphaBitmap(alpha, sourceSize, imageSize);

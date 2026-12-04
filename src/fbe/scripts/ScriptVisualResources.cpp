@@ -37,7 +37,7 @@ void VisualResource::SetMenuBitmapSize(int size)
 	}
 }
 
-VisualResource VisualResources::Load(const CString& directory, const CString& baseName, bool folder) const
+VisualResource VisualResources::Load(const CString& directory, const CString& baseName, bool folder, int menuSize)
 {
 	VisualResource result;
 	const CString base = directory + baseName;
@@ -55,14 +55,18 @@ VisualResource VisualResources::Load(const CString& directory, const CString& ba
 			result.icon = static_cast<HICON>(::LoadImage(NULL, result.iconFile, IMAGE_ICON, 0, 0, LR_LOADFROMFILE));
 		if(result.icon == NULL)
 		{
-			SHFILEINFOW info = {};
-			const DWORD attributes = folder ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
-			::SHGetFileInfo(folder ? L"folder" : L"script.js", attributes, &info, sizeof(info),
-				SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
-			result.icon = info.hIcon;
+			WTL::CIcon& fallback = folder ? m_folderIcon : m_scriptIcon;
+			if(fallback.IsNull()) {
+				SHFILEINFOW info = {};
+				const DWORD attributes = folder ? FILE_ATTRIBUTE_DIRECTORY : FILE_ATTRIBUTE_NORMAL;
+				::SHGetFileInfo(folder ? L"folder" : L"script.js", attributes, &info, sizeof(info),
+					SHGFI_ICON | SHGFI_SMALLICON | SHGFI_USEFILEATTRIBUTES);
+				fallback.Attach(info.hIcon);
+			}
+			if(!fallback.IsNull()) result.icon = ::CopyIcon(fallback);
 		}
 	}
-	result.SetMenuBitmapSize(16);
+	result.SetMenuBitmapSize(menuSize);
 	return result;
 }
 }

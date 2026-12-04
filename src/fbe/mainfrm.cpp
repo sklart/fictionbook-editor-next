@@ -347,7 +347,7 @@ void RegisterCommandBarNativeMenuBitmaps(CMainCommandBar& bar, UINT dpi, const P
 		::DestroyIcon(icon);
 		if(bitmap == NULL) continue;
 		g_ownedNativeMenuBitmaps[command] = bitmap;
-		ThemeManager::RegisterNativeMenuBitmap(command, bitmap, !pluginIcon);
+		ThemeManager::RegisterNativeMenuBitmap(command, bitmap, !pluginIcon, pluginIcon);
 	}
 }
 void ApplyMainRebarTheme(CReBarCtrl& rebar)
@@ -1741,6 +1741,7 @@ void CMainFrame::AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented)
 	m_need_title_update=m_sel_changed=true;
 	InvalidateUi(UiDirtyAll);
 	// added by SeNS
+	StartupTrace::Event(L"document", L"SP100", L"spelling setup started");
 	if (_Settings.GetUseSpellChecker())
 	{
 		if (!m_Speller) m_Speller = new CSpeller(U::GetProgDir()+L"Dict\\");
@@ -1754,6 +1755,7 @@ void CMainFrame::AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented)
 		m_Speller->SetCheckRussianYoUsage(_Settings.GetCheckRussianYoUsage());
 		m_Speller->SetHighlightMisspells(_Settings.GetHighlightMisspells());
 	} else if (m_Speller) m_Speller->SetEnabled(false);
+	StartupTrace::Event(L"document", L"SP110", L"spelling setup completed");
 	if (bodyAlreadyPresented) {
 		// apiLoadFB2 has already shown Body. Toggling Description would lay
 		// out the entire visual document twice before the user can edit it.
@@ -4030,9 +4032,33 @@ private:
 
 void CMainFrame::InitializeExtensionUi()
 {
+	if (!m_bundledCardSync.joinable()) {
+		// Opening a card already synchronizes that file under its profile mutex.
+		// Provision the remaining defaults without blocking the editor startup.
+		const auto synchronize = []() {
+			StartupTrace::Event(L"plugin", L"P102", L"bundled script card synchronization started");
+			try {
+				ScriptCards::SynchronizeBundledCards();
+				StartupTrace::Event(L"plugin", L"P101", L"bundled script cards synchronized");
+			} catch (...) {
+				StartupTrace::Warning(L"plugin", L"P103", L"bundled script card synchronization did not finish");
+			}
+		};
+		try {
+			m_bundledCardSync = std::thread([synchronize]() {
+				const HRESULT initialized = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+				synchronize();
+				if (SUCCEEDED(initialized)) ::CoUninitialize();
+			});
+		}
+		catch (const std::system_error&) { synchronize(); }
+	}
 	InitializeScripts();
+	StartupTrace::Event(L"plugin", L"P131", L"script UI initialized");
 	InitializeBundledPlugins();
+	StartupTrace::Event(L"plugin", L"P151", L"bundled plugins initialized");
 	RegisterCommandBarNativeMenuBitmaps(m_MenuBar, UiMetrics::DpiForWindow(m_hWnd), m_plugins);
+	StartupTrace::Event(L"plugin", L"P152", L"native menu bitmaps initialized");
 	InitializeRecentDocumentsMenu();
 }
 
@@ -4274,11 +4300,11 @@ bool CMainFrame::InitializeScriptsFromDefinitions(const std::vector<ScriptToolba
 			}
 	}
 	StartupTrace::Event(L"plugin", L"P100", L"script directory resolved");
-	ScriptCards::SynchronizeBundledCards();
 	CString serializedCommandIds;
 	HMENU mainMenu = m_MenuBar.GetMenu();
+	const int menuBitmapSize = UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_hWnd)));
 	if(m_scripts.Initialize(_Settings.GetScriptsFolder(), _Settings.GetScriptCommandIds(), serializedCommandIds, ::GetSubMenu(mainMenu, 6),
-		FbeLoadRuntimeStringByKey(L"fbe.menu.scripts.empty", L"No scripts"),
+		FbeLoadRuntimeStringByKey(L"fbe.menu.scripts.empty", L"No scripts"), menuBitmapSize,
 		[this](const CString& path) {
 			if(!_Settings.CheckScriptsOnStartup() || FbeScripts::IsDocumentController(path)) return true;
 			FbeScriptDiagnostics::ScopedDialogSuppression suppressDialogs;
@@ -4288,10 +4314,10 @@ bool CMainFrame::InitializeScriptsFromDefinitions(const std::vector<ScriptToolba
 		[this](const ScriptDescriptor& script, const FbeScripts::VisualResource& visual, UINT command) {
 			if(!script.isFolder) AddTbButton(m_ScriptsToolbar, script.name, command, TBSTATE_ENABLED, script.path, visual.icon, visual.bitmap);
 			if(visual.bitmap != NULL) m_MenuBar.AddBitmap(visual.bitmap, command); else if(visual.icon != NULL) m_MenuBar.AddIcon(visual.icon, command);
-			ThemeManager::RegisterNativeMenuBitmap(command, visual.NativeMenuBitmap());
+			ThemeManager::RegisterNativeMenuBitmap(command, visual.NativeMenuBitmap(), false, true);
 		},
 		[this](ScriptDescriptor& script) { InitScriptHotkey(script); })) _Settings.SetScriptCommandIds(serializedCommandIds);
-	RefreshScriptMenuBitmaps(UiMetrics::DpiForWindow(m_hWnd));
+	StartupTrace::Event(L"plugin", L"P116", L"script catalog and menu initialized");
 	// Recover assignments of scripts that disappeared from the preceding scan.
 	// Current in-memory choices take precedence over the persisted snapshot.
 	_Settings.LoadHotkeyGroups();
@@ -4306,6 +4332,7 @@ bool CMainFrame::InitializeScriptsFromDefinitions(const std::vector<ScriptToolba
 								hotkey.m_accel.key = previous.m_accel.key;
 							}
 	RebuildRuntimeHotkeys();
+	StartupTrace::Event(L"plugin", L"P118", L"script toolbar restoration started");
 	for(size_t toolbarIndex = 0; toolbarIndex < m_scriptToolbars.Items().size(); ++toolbarIndex)
 		if(m_scriptToolbars.Items()[toolbarIndex].definition.id != L"scripts-main" && m_scriptToolbars.Items()[toolbarIndex].definition.visible && !CreateScriptToolbarRuntime(m_scriptToolbars.Items()[toolbarIndex]))
 		{
@@ -4334,6 +4361,7 @@ bool CMainFrame::InitializeScriptsFromDefinitions(const std::vector<ScriptToolba
 		}
 	}
 	if(!ReorderScriptToolbarRuntimeBands(definitions)) { DestroyScriptToolbarRuntimeControls(); return false; }
+	StartupTrace::Event(L"plugin", L"P119", L"script toolbars restored");
 	StartupTrace::Event(L"plugin", L"P120", L"scripts collected");
 	StartupTrace::Event(L"plugin", L"P130", L"scripts sorted");
 	ApplyMainRebarTheme(m_rebar);
@@ -5680,7 +5708,7 @@ void CMainFrame::RefreshScriptMenuBitmaps(UINT dpi)
 		auto& visual = m_scripts.Menu().VisualAt(i);
 		if(!visual.menuCommand) continue;
 		visual.SetMenuBitmapSize(size);
-		ThemeManager::RegisterNativeMenuBitmap(visual.menuCommand, visual.NativeMenuBitmap());
+		ThemeManager::RegisterNativeMenuBitmap(visual.menuCommand, visual.NativeMenuBitmap(), false, true);
 	}
 }
 
@@ -6412,6 +6440,7 @@ static bool RunSourceRegexDiagnosticsForTest(CFBEView* view, CWindow source)
 
 CMainFrame::~CMainFrame()
 {
+	if (m_bundledCardSync.joinable()) m_bundledCardSync.join();
 	ReleaseScriptResources();
 	delete m_doc;
 	delete m_sci_find_dlg;
@@ -8302,7 +8331,7 @@ static SourceEditorConfig BuildSourceEditorConfig()
 
 LRESULT CMainFrame::OnFileValidate(WORD, WORD, HWND, BOOL&) {
   if (!IsSourceActive() && !m_doc->CheckVisualNestingForConversion()) return 0;
-  int col,line;
+  int col = 0, line = 0;
   bool fv;
   CString validationError;
   ClearSourceValidationAnnotations();
@@ -8326,8 +8355,8 @@ LRESULT CMainFrame::OnFileValidate(WORD, WORD, HWND, BOOL&) {
   if (!fv) {
 		SetValidationStatus(FBEStatusBar::ValidationStatus::Invalid);
     ShowView(SOURCE);
+    if (!IsSourceActive()) return 0;
     ShowSourceValidationAnnotation(line, col, validationError);
-    // have to jump through the hoops to move to required column
     SourceGoTo(line, col);
   }
   return 0;
@@ -8833,12 +8862,17 @@ void CMainFrame::ClearSelection()
 
 void CMainFrame::SourceGoTo(int line, int col)
 {
-	int	pos=m_source.SendMessage(SCI_POSITIONFROMLINE,line-1);
-    while (col--)
-      pos=m_source.SendMessage(SCI_POSITIONAFTER,pos);
-    m_source.SendMessage(SCI_SETSELECTIONSTART,pos);
-    m_source.SendMessage(SCI_SETSELECTIONEND,pos);
-    m_source.SendMessage(SCI_SCROLLCARET);
+	if (line <= 0) return;
+	const auto sourceLine = (std::min<sptr_t>)(line - 1, m_source.SendMessage(SCI_GETLINECOUNT) - 1);
+	const auto start = m_source.SendMessage(SCI_POSITIONFROMLINE, sourceLine);
+	const auto end = m_source.SendMessage(SCI_GETLINEENDPOSITION, sourceLine);
+	// MSXML reports a one-based UTF-16 column. Scintilla positions are UTF-8 bytes.
+	const auto position = m_source.SendMessage(SCI_POSITIONRELATIVECODEUNITS, start, col > 1 ? col - 1 : 0);
+	if (!m_source.SendMessage(SCI_GETLINEVISIBLE, sourceLine))
+		m_source.SendMessage(SCI_ENSUREVISIBLEENFORCEPOLICY, sourceLine);
+	m_source.SetFocus();
+	m_source.SendMessage(SCI_SETEMPTYSELECTION, position < 0 ? end : (std::min)(position, end));
+	m_source.SendMessage(SCI_SCROLLCARET);
 }
 
 bool CMainFrame::CheckFileTimeStamp()

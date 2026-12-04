@@ -52,6 +52,31 @@ try {
             $subtitleIndex = [Array]::IndexOf($buttons, 'ID_STYLE_SUBTITLE')
             if($subtitleIndex -lt 0) { throw 'Subtitle command missing from the toolbar resource.' }
             Add-Type -AssemblyName System.Drawing
+            $reference = [Drawing.Bitmap]::new((Join-Path $ArtifactDirectory 'toolbar-standard-96.bmp'))
+            $rendered = [Drawing.Bitmap]::new($darkSheet)
+            try {
+                function Has-Stroke([Drawing.Color]$Pixel, [Drawing.Color]$Background) {
+                    ([Math]::Abs($Pixel.R - $Background.R) + [Math]::Abs($Pixel.G - $Background.G) +
+                        [Math]::Abs($Pixel.B - $Background.B)) -gt 100
+                }
+                foreach($command in @('ID_EDIT_BOLD','ID_EDIT_CODE')) {
+                    $index = [Array]::IndexOf($buttons, $command)
+                    if($index -lt 0) { throw "Missing toolbar glyph: $command" }
+                    $originalBackground = $reference.GetPixel($index * 24, 0)
+                    $darkBackground = $rendered.GetPixel($index * 32, 0)
+                    $direct = 0; $inverted = 0
+                    for($y = 0; $y -lt 32; ++$y) {
+                        for($x = 0; $x -lt 32; ++$x) {
+                            $referenceX = $index * 24 + [int][Math]::Floor($x * 0.75)
+                            $referenceY = [int][Math]::Floor($y * 0.75)
+                            $stroke = Has-Stroke ($rendered.GetPixel($index * 32 + $x, $y)) $darkBackground
+                            if($stroke -ne (Has-Stroke ($reference.GetPixel($referenceX, $referenceY)) $originalBackground)) { ++$direct }
+                            if($stroke -ne (Has-Stroke ($reference.GetPixel($referenceX, 23 - $referenceY)) $originalBackground)) { ++$inverted }
+                        }
+                    }
+                    if($direct -ge $inverted) { throw "Dark toolbar glyph is vertically reversed ($command, direct=$direct, inverted=$inverted)." }
+                }
+            } finally { $reference.Dispose(); $rendered.Dispose() }
             $namedSheets = @(Get-ChildItem -LiteralPath $ArtifactDirectory -Filter 'toolbar-32-named-*-96.bmp')
             $darkPalettes = @('graphite', 'navy', 'catppuccin-mocha', 'solarized-dark',
                 'everforest-dark-medium', 'rose-pine-moon', 'dracula', 'catppuccin-frappe',
@@ -73,7 +98,7 @@ try {
                         $bestContrast = [Math]::Max($bestContrast, ([Math]::Max($value, $background) + 0.05) / ([Math]::Min($value, $background) + 0.05))
                     }
                 } }
-                if($greenPixels -lt 5 -or $bestContrast -lt 3.0) { throw "Dark subtitle icon is not recognizably green and readable in $imagePath (pixels=$greenPixels, contrast=$bestContrast)." }
+                if($greenPixels -lt 5 -or $bestContrast -lt 4.5) { throw "Dark subtitle icon is not recognizably green and readable in $imagePath (pixels=$greenPixels, contrast=$bestContrast)." }
               } finally { $bitmap.Dispose() }
             }
         }

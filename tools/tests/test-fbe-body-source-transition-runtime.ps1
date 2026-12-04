@@ -5,7 +5,8 @@ param(
     [int]$TimeoutSeconds = 90,
     [ValidateRange(6, 20000)]
     [int]$ParagraphCount = 6,
-    [switch]$Clipboard
+    [switch]$Clipboard,
+    [switch]$ValidationOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,6 +16,9 @@ $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'ci-runtime'
 $FbeExe = $isolation.Exe
 $isolationPassed = $false
 try {
+if ($ValidationOnly) {
+    $null = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'validation-scripts')
+}
 $FbeExe = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($FbeExe)
 if(-not (Test-Path -LiteralPath $FbeExe -PathType Leaf)) { throw "Не найден FBE: $FbeExe" }
 $directory = Join-Path $isolation.Root 'transition-fixture'
@@ -57,7 +61,8 @@ try {
     @($prefix, ($lateFiller -join ''), '</section></body></FictionBook>') | Set-Content -LiteralPath $fixture -Encoding utf8
     $oldMode, $oldScenario, $oldClipboard = $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO, $env:FBE_NEXT_TEST_SOURCE_CLIPBOARD
     try {
-        $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = 'body-source-transition-runtime'
+        $env:FBE_NEXT_TEST_MODE = '1'
+        $env:FBE_NEXT_TEST_SCENARIO = if ($ValidationOnly) { 'validation-navigation-runtime' } else { 'body-source-transition-runtime' }
         $env:FBE_NEXT_TEST_SOURCE_CLIPBOARD = if ($Clipboard) { '1' } else { $null }
         $timer = [Diagnostics.Stopwatch]::StartNew()
         $process = Start-Process -FilePath $FbeExe -ArgumentList @('-b', $report, $fixture) -PassThru
@@ -66,6 +71,16 @@ try {
         if($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $report)) { $diagnostics = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<report missing>' }; throw "FBE BODY/SOURCE transition scenario failed: exit $($process.ExitCode).`n$diagnostics" }
     } finally { $env:FBE_NEXT_TEST_MODE=$oldMode; $env:FBE_NEXT_TEST_SCENARIO=$oldScenario; $env:FBE_NEXT_TEST_SOURCE_CLIPBOARD=$oldClipboard }
     $rows = @{}; foreach($line in Get-Content -LiteralPath $report) { $parts = $line -split '='; if($parts.Count -eq 2) { $rows[$parts[0]] = $parts[1] } }
+    if ($ValidationOnly) {
+        foreach($key in @('body-error-before-selection','body-error-after-selection','body-error-after-cleared-selection',
+            'description-error-with-selection','description-error-without-selection','source-fixture-and-history',
+            'source-error-after-selection','source-error-before-caret-folded')) {
+            if($rows[$key] -ne '1') { throw "FB2 validation navigation check failed: $key (value '$($rows[$key])')." }
+        }
+        Get-Content -LiteralPath $report
+        $isolationPassed = $true
+        return
+    }
     foreach($key in @('source_checkpoint_current','checkpoint_reused','checkpoint_forced','body_checkpoint_current','body_browser_fits','folded_selection_restored','source_focus_after_selection','source_typing_after_selection','source_typing_undo','source_backspace','source_backspace_undo','source_delete','source_delete_undo','source_delete_redo','source_delete_restored','source_arrow_collapse')) { if($rows[$key] -ne '1') { throw "BODY/SOURCE checkpoint/layout check failed: $key (value '$($rows[$key])')." } }
     foreach($key in @('source_active','source_current','body_without_change','valid_edit','edited_source','cycles','invalid_rejected','invalid_preserved','selection_saved','title_selection','title_caret_selection','annotation_selection','unicode_inline_selection','inline_selection','repeated_text_selection','tag_boundary_selection','paragraph_pair_selection','nested_section_selection','collapsed_caret_selection','body_to_source_selection','description_to_source_no_selection')) { if($rows[$key] -ne '1') { throw "BODY/SOURCE transition check failed: $key (value '$($rows[$key])')." } }
     foreach($key in @('allocation_failure_preserved_source','allocation_failure_preserved_history','allocation_failure_rebuilt_snapshot')) {

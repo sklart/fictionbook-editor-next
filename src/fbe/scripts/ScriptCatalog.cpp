@@ -1,6 +1,5 @@
 #include "stdafx.h"
 #include "ScriptCatalog.h"
-#include "..\\utils\\utils.h"
 #include <algorithm>
 
 namespace
@@ -80,9 +79,12 @@ void Catalog::DiscoverFolder(const CString& root, const CString& path, const CSt
 		if (data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
 		{
 			const CString folderPath = full + L"\\";
-			if (!U::HasScriptsEndpoint(folderPath, const_cast<TCHAR*>(static_cast<LPCTSTR>(mask)))) continue;
-			ScriptDescriptor item = {}; item.path = folderPath; item.relativePath = NormalizedRelativePath(root, full); item.parentId = parentId; item.id.Format(L"%s_%d", static_cast<LPCWSTR>(parentId), sequence++); SetNameAndOrder(data.cFileName, item.name, item.order); item.isFolder = true; item.commandId = -1;
-			m_items.push_back(item); DiscoverFolder(root, folderPath, mask, item.id);
+			ScriptDescriptor item = {}; item.path = folderPath; item.relativePath = NormalizedRelativePath(root, full); item.parentId = parentId; item.id.Format(L"%s_%d", static_cast<LPCWSTR>(parentId), sequence); SetNameAndOrder(data.cFileName, item.name, item.order); item.isFolder = true; item.commandId = -1;
+			const size_t folder = m_items.size();
+			m_items.push_back(item);
+			DiscoverFolder(root, folderPath, mask, item.id);
+			if (m_items.size() == folder + 1) m_items.pop_back();
+			else ++sequence;
 		}
 		else if (::PathMatchSpec(data.cFileName, mask))
 		{

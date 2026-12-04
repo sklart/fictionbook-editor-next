@@ -4,6 +4,8 @@ param(
     [string]$EvidenceDirectory,
     [int[]]$ParagraphCounts = @(100, 3000, 12000),
     [string]$InputFb2,
+    [switch]$PopulatedProfile,
+    [switch]$AfterThemeChange,
     [switch]$AllowMissingStageMeasurements,
     [ValidateRange(1,600)][int]$TimeoutSeconds = 180
 )
@@ -17,6 +19,7 @@ $exe = (Resolve-Path -LiteralPath $FbeExe).Path
 $inputFixture = if ($InputFb2) { (Resolve-Path -LiteralPath $InputFb2).Path } else { $null }
 if ($inputFixture) { $ParagraphCounts = @(1) }
 $oldMode = $env:FBE_NEXT_TEST_MODE; $oldScenario = $env:FBE_NEXT_TEST_SCENARIO; $oldStage = $env:FBE_SETTINGS_PERF_STAGE_FILE
+$oldThemeChange = $env:FBE_SETTINGS_PERF_THEME_CHANGE
 $summary = [Collections.Generic.List[object]]::new()
 try {
     foreach ($count in $ParagraphCounts) {
@@ -24,7 +27,14 @@ try {
         $isolation = New-IsolatedFbeRuntime -FbeExe $exe -Name settings-search-perf
         $passed = $false
         try {
-            $null = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'empty-scripts')
+            $seed = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'empty-scripts')
+            if ($PopulatedProfile) {
+                $profile = [IO.File]::ReadAllText($seed).Replace('</Settings>', '<InterfacePalette>sepia</InterfacePalette><InterfaceIconScale>150</InterfaceIconScale></Settings>')
+                [IO.File]::WriteAllText($seed, $profile, [Text.UTF8Encoding]::new($false))
+                $userThemes = Join-Path $isolation.DataPath 'Themes'
+                $null = New-Item -ItemType Directory -Path $userThemes
+                Get-ChildItem (Join-Path $isolation.Root 'Themes') -Filter '*.fbetheme' -File | Copy-Item -Destination $userThemes
+            }
             $fixture = Join-Path $isolation.Root 'fixture.fb2'
             $xml = [Text.StringBuilder]::new()
             [void]$xml.Append('<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><nickname>Fixture</nickname></author><book-title>Performance fixture</book-title><lang>en</lang></title-info><document-info><id>settings-search-perf</id><version>1.0</version></document-info></description><body><section>')
@@ -40,6 +50,7 @@ try {
             $env:FBE_SETTINGS_PERF_STAGE_FILE = Join-Path $evidence "settings-stages-$count.tsv"
             [IO.File]::WriteAllText($env:FBE_SETTINGS_PERF_STAGE_FILE, "stage`telapsed_ms`r`n", [Text.Encoding]::ASCII)
             $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = 'community-settings-search-performance'
+            $env:FBE_SETTINGS_PERF_THEME_CHANGE = if ($AfterThemeChange) { '1' } else { $null }
             $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList @('--portable','-b',$report,$fixture) -WindowStyle Hidden -PassThru
             $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds $TimeoutSeconds
             if ($exitCode -ne 0) { throw "Runtime measurement failed, exit $exitCode; report $report" }
@@ -59,5 +70,5 @@ try {
         } finally { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed }
     }
     $summary | Export-Csv -LiteralPath (Join-Path $evidence 'summary.csv') -NoTypeInformation
-    [ordered]@{ ExeSha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash; OS=[Environment]::OSVersion.VersionString; Processor=(Get-CimInstance Win32_Processor).Name; ProcessMode='isolated portable'; FirstSample='first invocation in process'; WarmSamples=5; FixtureType=if ($inputFixture) { 'supplied FB2 copy' } else { 'synthetic' }; Note='No cold OS cache guarantee.' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'environment.json') -Encoding UTF8
-} finally { $env:FBE_NEXT_TEST_MODE=$oldMode; $env:FBE_NEXT_TEST_SCENARIO=$oldScenario; $env:FBE_SETTINGS_PERF_STAGE_FILE=$oldStage }
+    [ordered]@{ ExeSha256=(Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash; OS=[Environment]::OSVersion.VersionString; Processor=(Get-CimInstance Win32_Processor).Name; ProcessMode='isolated portable'; FirstSample='first invocation in process'; WarmSamples=5; FixtureType=if ($inputFixture) { 'supplied FB2 copy' } else { 'synthetic' }; PopulatedProfile=[bool]$PopulatedProfile; AfterThemeChange=[bool]$AfterThemeChange; Note='No cold OS cache guarantee.' } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'environment.json') -Encoding UTF8
+} finally { $env:FBE_NEXT_TEST_MODE=$oldMode; $env:FBE_NEXT_TEST_SCENARIO=$oldScenario; $env:FBE_SETTINGS_PERF_STAGE_FILE=$oldStage; $env:FBE_SETTINGS_PERF_THEME_CHANGE=$oldThemeChange }

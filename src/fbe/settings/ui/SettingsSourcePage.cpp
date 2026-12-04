@@ -230,6 +230,13 @@ static void FinalizeThemeMetadata(const CString& sourceId, const DWORD* colors,
 LRESULT CSettingsSourcePage::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled)
 {
 	CAxDialogImpl<CSettingsSourcePage>::OnInitDialog(uMsg, wParam, lParam, bHandled);
+	if(!m_deferControls) InitializeControls();
+	return 1;
+}
+
+void CSettingsSourcePage::InitializeControls()
+{
+	if(m_controlsInitialized) return;
 	FbeApplyRuntimeDialogLocalization(m_hWnd, IDD_SETTINGS_SOURCE);
 	::SetDlgItemText(m_hWnd, IDC_SOURCE_MATCHED_TAGS_GROUP, ThemeString(L"fbe.settings.source.matched_tags", L"Matched tags"));
 	::SetDlgItemText(m_hWnd, IDC_SOURCE_INVISIBLE_GROUP, ThemeString(L"fbe.settings.source.invisible", L"Invisible characters"));
@@ -370,6 +377,7 @@ LRESULT CSettingsSourcePage::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lPara
 	UpdateCaretDependencies();
 
 	XmlSourceThemes::BeginSettingsEdit();
+	m_controlsInitialized = true;
 	const CString currentThemeId = _Settings.GetXmlSrcThemeId();
 	m_draftThemeId = m_openingThemeId = currentThemeId;
 	m_themeSelectionHistory.push_back(currentThemeId);
@@ -389,7 +397,6 @@ LRESULT CSettingsSourcePage::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lPara
 	UpdateSourceColorTooltips();
 	UpdateSourceThemeDisplay();
 	UpdateTagHighlightDependencies();
-	return 1;
 }
 
 void CSettingsSourcePage::EnsurePreview()
@@ -542,7 +549,10 @@ LRESULT CSettingsSourcePage::OnClickedCancel(WORD /* unused: wNotifyCode */, WOR
 	return ForwardSettingsDialogCommand(m_hWnd, IDCANCEL);
 }
 
-CSettingsSourcePage::~CSettingsSourcePage() { XmlSourceThemes::EndSettingsEdit(); }
+CSettingsSourcePage::~CSettingsSourcePage()
+{
+	if(m_controlsInitialized) XmlSourceThemes::EndSettingsEdit();
+}
 bool CSettingsSourcePage::Validate() { return true; }
 bool CSettingsSourcePage::PrepareCommit(SettingsFileTransaction& files, CString& error)
 {

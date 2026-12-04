@@ -33,6 +33,11 @@ try {
         $text = if(Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<missing report>' }
         Write-Host $text
         if($exitCode -ne 0 -or $text -notmatch '(?m)^result=pass\r?$') { throw "Theme policy runtime failed ($Mode/$scenario), exit=$exitCode" }
+        if($scenario -eq 'interface-theme-policy-runtime') {
+            foreach($check in @('theme-keyboard-accept','theme-keyboard-cancel','theme-mouse-accept')) {
+                if($text -notmatch "(?m)^${check}=1\r?$") { throw "Native ComboBox check failed ($Mode/$check): $text" }
+            }
+        }
         if($scenario -eq 'interface-theme-policy-runtime' -and $CheckVisibleTooltip -and $text -notmatch '(?m)^visible-tooltip-tested=1\r?$') { throw "Visible tooltip was not tested: $text" }
         if($text -notmatch ("(?m)^interface-language=" + $expectedLanguageId + "\r?$")) { throw "Requested interface language not active ($Mode/$scenario): $text" }
     }

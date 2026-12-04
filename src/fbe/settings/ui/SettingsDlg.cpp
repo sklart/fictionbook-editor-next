@@ -97,8 +97,6 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	m_advancedPage = new CSettingsAdvancedPage;
 	m_advancedPage->Create(m_hWnd);
 	stage("advanced_page");
-	m_editorPage = new CSettingsEditorPage(m_nbspDisplayLocked);
-	m_editorPage->Create(m_hWnd);
 	stage("editor_page");
 	m_spellingPage = new CSettingsSpellingPage(m_legacyDictionaryDirectory);
 	m_spellingPage->Create(m_hWnd);
@@ -106,7 +104,7 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	m_imagesPage = new CSettingsImagesPage;
 	m_imagesPage->Create(m_hWnd);
 	stage("images_page");
-	m_sourcePage = new CSettingsSourcePage;
+	m_sourcePage = new CSettingsSourcePage(true);
 	m_sourcePage->Create(m_hWnd);
 	stage("source_page");
 	m_hotkeysPage = new CSettingsHotkeysDlg;
@@ -119,7 +117,7 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	// interface palette before any page becomes visible, preventing the light
 	// system background from flashing before a later theme refresh.
 	const HWND pagesToTheme[] = {
-		m_generalPage->m_hWnd, m_commonPage->m_hWnd, m_advancedPage->m_hWnd, m_editorPage->m_hWnd,
+		m_generalPage->m_hWnd, m_commonPage->m_hWnd, m_advancedPage->m_hWnd,
 		m_spellingPage->m_hWnd, m_imagesPage->m_hWnd, m_sourcePage->m_hWnd,
 		m_hotkeysPage->m_hWnd, m_wordsPage->m_hWnd
 	};
@@ -132,7 +130,6 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 
 	m_pages[PageIndex(SettingsPageId::General)] = m_commonPage;
 	m_pages[PageIndex(SettingsPageId::Appearance)] = m_generalPage;
-	m_pages[PageIndex(SettingsPageId::Editor)] = m_editorPage;
 	m_pages[PageIndex(SettingsPageId::Source)] = m_sourcePage;
 	m_pages[PageIndex(SettingsPageId::Images)] = m_imagesPage;
 	m_pages[PageIndex(SettingsPageId::Spelling)] = m_spellingPage;
@@ -141,8 +138,6 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	m_pages[PageIndex(SettingsPageId::Advanced)] = m_advancedPage;
 	m_pageLifecycle[PageIndex(SettingsPageId::General)] = m_commonPage;
 	m_pageLifecycle[PageIndex(SettingsPageId::Appearance)] = m_generalPage;
-	m_pageLifecycle[PageIndex(SettingsPageId::Editor)] = m_editorPage;
-	m_pageLifecycle[PageIndex(SettingsPageId::Source)] = m_sourcePage;
 	m_pageLifecycle[PageIndex(SettingsPageId::Images)] = m_imagesPage;
 	m_pageLifecycle[PageIndex(SettingsPageId::Spelling)] = m_spellingPage;
 	m_pageLifecycle[PageIndex(SettingsPageId::Keyboard)] = m_hotkeysPage;
@@ -205,6 +200,8 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 	if(RuntimeTests::IsScenario(L"main-toolbar-size-dialog-runtime")) SetTimer(0x5442535a, 1);
 	if (IsSettingsDialogRuntimeTest())
 	{
+		if(!EnsureEditorPage()) { EndDialog(IDCANCEL); return FALSE; }
+		InitializeSourcePage();
 		::SetPropW(::GetParent(m_hWnd), L"FBE_CARET_INITIAL_SYSTEM",
 			reinterpret_cast<HANDLE>(_Settings.GetCaretPreferences().mode == TextCaretMode::System ? 1 : 2));
 		// Test-only automation still commits through the normal global OK path.
@@ -222,10 +219,10 @@ LRESULT CSettingsDlg::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL
 		SetTimer(0x53455454, 1);
 	}
 	// Creating child pages can move focus to a control on a hidden page.
-	// Establish the modal dialog's initial focus once, after all pages/layouts
-	// are ready; FALSE prevents the dialog manager from assigning it again.
+	// Keep initial focus on navigation. FALSE prevents the dialog manager
+	// from assigning it again.
 	m_navigation.SetFocus();
-	if(RuntimeTests::IsScenario(L"popular-palette-write") || RuntimeTests::IsScenario(L"interface-high-contrast-runtime"))
+	if(measure || RuntimeTests::IsScenario(L"popular-palette-write") || RuntimeTests::IsScenario(L"interface-high-contrast-runtime"))
 		::SetPropW(m_hWnd, L"FBE_THEME_TEST_SETTINGS_READY", reinterpret_cast<HANDLE>(1));
 	stage("layout_and_focus");
 	if (measure)
@@ -662,6 +659,7 @@ int CSettingsDlg::PageIndex(SettingsPageId page)
 void CSettingsDlg::SelectPage(SettingsPageId page)
 {
 	const int index = PageIndex(page);
+	if(page == SettingsPageId::Editor && !EnsureEditorPage()) return;
 	if(index < 0 || index >= _countof(m_pages) || !m_pages[index])
 		return;
 	if(m_currentPage != SettingsPageId::Count && m_pages[PageIndex(m_currentPage)] != m_pages[index])
@@ -671,14 +669,45 @@ void CSettingsDlg::SelectPage(SettingsPageId page)
 		m_pages[PageIndex(m_currentPage)]->ShowWindow(SW_HIDE);
 	}
 	m_currentPage = page;
-	if(page == SettingsPageId::Source && m_editorPage && m_sourcePage) {
-		m_sourcePage->SetPreviewFontSize(m_editorPage->CurrentPreviewFontSize());
+	if(page == SettingsPageId::Source && m_sourcePage) {
+		InitializeSourcePage();
+		const int fontSize = m_editorPage ? m_editorPage->CurrentPreviewFontSize() : static_cast<int>(_Settings.GetFontSize());
+		m_sourcePage->SetPreviewFontSize(fontSize);
 		m_sourcePage->EnsurePreview();
 	}
 	CRect rect = GetPageRect();
 	m_pages[index]->MoveWindow(rect, FALSE);
 	LayoutPage(index);
 	m_pages[index]->ShowWindow(SW_SHOW);
+}
+
+bool CSettingsDlg::EnsureEditorPage()
+{
+	if(m_editorPage) return true;
+	const HWND focus = ::GetFocus();
+	m_editorPage = new CSettingsEditorPage(m_nbspDisplayLocked);
+	if(!m_editorPage->Create(m_hWnd)) {
+		delete m_editorPage;
+		m_editorPage = NULL;
+		return false;
+	}
+	const HWND window = m_editorPage->m_hWnd;
+	::SetWindowLongPtrW(window, GWL_EXSTYLE, ::GetWindowLongPtrW(window, GWL_EXSTYLE) | WS_EX_CONTROLPARENT);
+	ThemeManager::ApplyToWindow(window);
+	const int index = PageIndex(SettingsPageId::Editor);
+	m_pages[index] = m_editorPage;
+	m_pageLifecycle[index] = m_editorPage;
+	CapturePageLayout(index);
+	if(focus) ::SetFocus(focus);
+	return true;
+}
+
+void CSettingsDlg::InitializeSourcePage()
+{
+	const int index = PageIndex(SettingsPageId::Source);
+	if(m_pageLifecycle[index]) return;
+	m_sourcePage->InitializeControls();
+	m_pageLifecycle[index] = m_sourcePage;
 }
 
 void CSettingsDlg::LayoutControls(int width, int height)
@@ -714,49 +743,52 @@ void CSettingsDlg::LayoutControls(int width, int height)
 void CSettingsDlg::CapturePageLayouts()
 {
 	for(int index = 0; index < PageIndex(SettingsPageId::Count); ++index)
+		CapturePageLayout(index);
+}
+
+void CSettingsDlg::CapturePageLayout(int index)
+{
+	const HWND page = m_pages[index] ? m_pages[index]->m_hWnd : NULL;
+	if(!page) return;
+	RECT client = {};
+	::GetClientRect(page, &client);
+	PageLayout& layout = m_pageLayouts[index];
+	layout.templateSize = CSize(client.right, client.bottom);
+	int right = 0, bottom = 0;
+	for(HWND child = ::GetWindow(page, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT))
 	{
-		const HWND page = m_pages[index] ? m_pages[index]->m_hWnd : NULL;
-		if(!page) continue;
-		RECT client = {};
-		::GetClientRect(page, &client);
-		PageLayout& layout = m_pageLayouts[index];
-		layout.templateSize = CSize(client.right, client.bottom);
-		int right = 0, bottom = 0;
-		for(HWND child = ::GetWindow(page, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT))
+		// The palette editor controls remain owned by its single model but are
+		// hidden here and exposed through the separate management dialog.
+		if(index == PageIndex(SettingsPageId::Appearance) &&
+			(::GetWindowLongPtrW(child, GWL_STYLE) & WS_VISIBLE) == 0) continue;
+		RECT rect = {};
+		::GetWindowRect(child, &rect);
+		::MapWindowPoints(NULL, page, reinterpret_cast<POINT*>(&rect), 2);
+		layout.controls.push_back({ child, CRect(rect), ::GetDlgCtrlID(child) });
+		// A combo's window rectangle includes its closed dropdown list. Only
+		// the visible selection field needs to fit in the page viewport.
+		RECT visible = rect;
+		wchar_t className[16] = {};
+		if(::GetClassNameW(child, className, _countof(className)) &&
+			_wcsicmp(className, L"ComboBox") == 0)
 		{
-			// The palette editor controls remain owned by its single model but are
-			// hidden here and exposed through the separate management dialog.
-			if(index == PageIndex(SettingsPageId::Appearance) &&
-				(::GetWindowLongPtrW(child, GWL_STYLE) & WS_VISIBLE) == 0) continue;
-			RECT rect = {};
-			::GetWindowRect(child, &rect);
-			::MapWindowPoints(NULL, page, reinterpret_cast<POINT*>(&rect), 2);
-			layout.controls.push_back({ child, CRect(rect), ::GetDlgCtrlID(child) });
-			// A combo's window rectangle includes its closed dropdown list. Only
-			// the visible selection field needs to fit in the page viewport.
-			RECT visible = rect;
-			wchar_t className[16] = {};
-			if(::GetClassNameW(child, className, _countof(className)) &&
-				_wcsicmp(className, L"ComboBox") == 0)
+			COMBOBOXINFO combo = { sizeof(combo) };
+			if(::GetComboBoxInfo(child, &combo))
 			{
-				COMBOBOXINFO combo = { sizeof(combo) };
-				if(::GetComboBoxInfo(child, &combo))
-				{
-					POINT fieldBottom = { 0, max(combo.rcItem.bottom, combo.rcButton.bottom) };
-					::ScreenToClient(page, &fieldBottom);
-					visible.bottom = min(visible.bottom, fieldBottom.y +
-						UiMetrics::ScaleForDpi(2, UiMetrics::DpiForWindow(page)));
-				}
+				POINT fieldBottom = { 0, max(combo.rcItem.bottom, combo.rcButton.bottom) };
+				::ScreenToClient(page, &fieldBottom);
+				visible.bottom = min(visible.bottom, fieldBottom.y +
+					UiMetrics::ScaleForDpi(2, UiMetrics::DpiForWindow(page)));
 			}
-			right = max(right, visible.right);
-			bottom = max(bottom, visible.bottom);
 		}
-		const int padding = UiMetrics::ScaleForDpi(8, UiMetrics::DpiForWindow(page));
-		layout.contentSize = CSize(right + padding, bottom + padding);
-		layout.naturalContentHeight = layout.contentSize.cy;
-		::SetWindowLongPtrW(page, GWL_STYLE, ::GetWindowLongPtrW(page, GWL_STYLE) | WS_VSCROLL | WS_HSCROLL);
-		::SetWindowSubclass(page, PageSubclassProc, static_cast<UINT_PTR>(index), reinterpret_cast<DWORD_PTR>(this));
+		right = max(right, visible.right);
+		bottom = max(bottom, visible.bottom);
 	}
+	const int padding = UiMetrics::ScaleForDpi(8, UiMetrics::DpiForWindow(page));
+	layout.contentSize = CSize(right + padding, bottom + padding);
+	layout.naturalContentHeight = layout.contentSize.cy;
+	::SetWindowLongPtrW(page, GWL_STYLE, ::GetWindowLongPtrW(page, GWL_STYLE) | WS_VSCROLL | WS_HSCROLL);
+	::SetWindowSubclass(page, PageSubclassProc, static_cast<UINT_PTR>(index), reinterpret_cast<DWORD_PTR>(this));
 }
 
 void CSettingsDlg::UpdateSourcePreviewContentHeight()

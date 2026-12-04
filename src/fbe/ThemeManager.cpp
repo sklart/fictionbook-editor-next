@@ -8,6 +8,7 @@
 #include "UiMetrics.h"
 #include "Settings.h"
 #include "scripts/ScriptMenuBitmap.h"
+#include "toolbars/ToolbarBitmapScaling.h"
 #include "../common/ModernFileDialog.h"
 #include "../common/RuntimeLocalizationCommon.h"
 #include "../common/win32/FontPreviewCoverage.h"
@@ -36,8 +37,8 @@ HHOOK g_themeCbtHook = NULL;
 HBRUSH g_windowBrush = NULL;
 HBRUSH g_controlBrush = NULL;
 HBRUSH g_brushes[THEME_COLOR_COUNT] = {};
-std::map<UINT, HBITMAP> g_nativeMenuBitmaps;
-std::set<UINT> g_darkOnlyNativeMenuBitmaps;
+struct NativeMenuBitmap { HBITMAP image; bool darkOnly; bool preserveColors; };
+std::map<UINT, NativeMenuBitmap> g_nativeMenuBitmaps;
 ULONGLONG g_nativeMenuGeneration = 0;
 const wchar_t kAppliedThemeGenerationProperty[] = L"FBE.AppliedThemeGeneration";
 const wchar_t kNativeFileDialogProperty[] = L"FBE.NativeFileDialog";
@@ -99,20 +100,11 @@ void AdvanceThemeGeneration()
 void AdaptNativeMenuGlyph(HBITMAP bitmap, UINT command)
 {
 	if(!ThemeManager::IsDark() || ThemeManager::IsHighContrast()) return;
+	if(command == ID_STYLE_SUBTITLE) { ThemeManager::AdaptSubtitleGlyph(bitmap); return; }
 	DIBSECTION section = {};
 	if(::GetObject(bitmap, sizeof(section), &section) != sizeof(section) || !section.dsBm.bmBits || section.dsBm.bmBitsPixel != 32) return;
 	DWORD* pixels = static_cast<DWORD*>(section.dsBm.bmBits);
 	const int count = section.dsBm.bmWidth * abs(section.dsBmih.biHeight);
-	if(command == ID_STYLE_SUBTITLE) {
-		// This legacy glyph is a very dark green line. Preserve the hue while
-		// bringing its premultiplied channels above the dark menu surface.
-		for(int i = 0; i < count; ++i) {
-			const DWORD p = pixels[i], a = p >> 24;
-			const DWORD r = (std::min)(a, ((p >> 16) & 255) * 3), g = (std::min)(a, ((p >> 8) & 255) * 3), b = (std::min)(a, (p & 255) * 3);
-			pixels[i] = (a << 24) | (r << 16) | (g << 8) | b;
-		}
-		return;
-	}
 	int visible = 0, dark = 0; bool coloured = false; unsigned peak = 0, hueMask = 0;
 	for(int i = 0; i < count; ++i) {
 		const DWORD p = pixels[i], a = p >> 24;
@@ -148,6 +140,26 @@ void AdaptNativeMenuGlyph(HBITMAP bitmap, UINT command)
 	}
 }
 
+HBITMAP CopyNativeMenuBitmapTopDown(HBITMAP bitmap, int size)
+{
+	HDC dc = ::CreateCompatibleDC(NULL);
+	if(!dc) return NULL;
+	BITMAPINFO info = {};
+	info.bmiHeader.biSize = sizeof(info.bmiHeader);
+	info.bmiHeader.biWidth = size;
+	info.bmiHeader.biHeight = -size;
+	info.bmiHeader.biPlanes = 1;
+	info.bmiHeader.biBitCount = 32;
+	void* pixels = NULL;
+	HBITMAP copy = ::CreateDIBSection(dc, &info, DIB_RGB_COLORS, &pixels, NULL, 0);
+	if(copy && (!pixels || ::GetDIBits(dc, bitmap, 0, size, pixels, &info, DIB_RGB_COLORS) != size)) {
+		::DeleteObject(copy);
+		copy = NULL;
+	}
+	::DeleteDC(dc);
+	return copy;
+}
+
 // Native MIIM_BITMAP state must not escape into WTL's legacy MIIM_TYPE
 // owner-draw conversion (the editor deliberately disables Vista menus).
 class ScopedNativeMenuBitmaps
@@ -165,9 +177,8 @@ public:
 			MENUITEMINFO info = {}; info.cbSize = sizeof(info); info.fMask = MIIM_ID | MIIM_BITMAP | MIIM_FTYPE;
 			if(!::GetMenuItemInfo(menu, index, TRUE, &info)) continue;
 			const UINT command = info.wID;
-			const std::map<UINT, HBITMAP>::const_iterator bitmap = g_nativeMenuBitmaps.find(command);
-			const bool darkOnly = g_darkOnlyNativeMenuBitmaps.find(command) != g_darkOnlyNativeMenuBitmaps.end();
-			if(bitmap != g_nativeMenuBitmaps.end() && (!darkOnly || (!ThemeManager::IsHighContrast() && (manualScale || ThemeManager::IsDark()))))
+			const auto bitmap = g_nativeMenuBitmaps.find(command);
+			if(bitmap != g_nativeMenuBitmaps.end() && (!bitmap->second.darkOnly || (!ThemeManager::IsHighContrast() && (manualScale || ThemeManager::IsDark()))))
 			{
 				if(!(info.fType & MFT_OWNERDRAW))
 				{
@@ -175,19 +186,25 @@ public:
 					// popup is running. Keep the displayed pixels alive independently.
 					CBitmap copy;
 					DIBSECTION source = {};
-					if((manualScale || ThemeManager::UsesPaletteSurface()) && ::GetObject(bitmap->second, sizeof(source), &source) == sizeof(source) &&
+					if((manualScale || ThemeManager::UsesPaletteSurface()) && ::GetObject(bitmap->second.image, sizeof(source), &source) == sizeof(source) &&
 						source.dsBm.bmBitsPixel == 32 && source.dsBm.bmWidth > 0 && source.dsBm.bmWidth <= 256 &&
 						source.dsBm.bmWidth == abs(source.dsBmih.biHeight) && source.dsBm.bmWidth != targetSize) {
 						const int width = source.dsBm.bmWidth;
-						std::vector<BYTE> mask(static_cast<size_t>(((width + 15) / 16) * 2) * width, 0);
-						CBitmap mono(::CreateBitmap(width, width, 1, 1, mask.data()));
-						ICONINFO iconInfo = {}; iconInfo.fIcon = TRUE; iconInfo.hbmColor = bitmap->second; iconInfo.hbmMask = mono;
-						HICON icon = mono.IsNull() ? NULL : ::CreateIconIndirect(&iconInfo);
-						if(icon) { copy.Attach(FbeScripts::Detail::CreateMenuBitmap(icon, targetSize)); ::DestroyIcon(icon); }
+						const bool thinGlyph = command == ID_STYLE_SUBTITLE || command == ID_EDIT_ADD_TITLE;
+						if(bitmap->second.preserveColors || thinGlyph) {
+							const HBITMAP image = CopyNativeMenuBitmapTopDown(bitmap->second.image, width);
+							copy.Attach(ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap(image, width, targetSize, thinGlyph));
+						} else {
+							std::vector<BYTE> mask(static_cast<size_t>(((width + 15) / 16) * 2) * width, 0);
+							CBitmap mono(::CreateBitmap(width, width, 1, 1, mask.data()));
+							ICONINFO iconInfo = {}; iconInfo.fIcon = TRUE; iconInfo.hbmColor = bitmap->second.image; iconInfo.hbmMask = mono;
+							HICON icon = mono.IsNull() ? NULL : ::CreateIconIndirect(&iconInfo);
+							if(icon) { copy.Attach(FbeScripts::Detail::CreateMenuBitmap(icon, targetSize)); ::DestroyIcon(icon); }
+						}
 					}
-					if(copy.IsNull()) copy.Attach(static_cast<HBITMAP>(::CopyImage(bitmap->second, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION)));
+					if(copy.IsNull()) copy.Attach(static_cast<HBITMAP>(::CopyImage(bitmap->second.image, IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION)));
 					if(copy.IsNull()) continue;
-					AdaptNativeMenuGlyph(copy, command);
+					if(!bitmap->second.preserveColors) AdaptNativeMenuGlyph(copy, command);
 					m_saved.push_back({menu, command, info.hbmpItem, copy, g_nativeMenuGeneration});
 					info.fMask = MIIM_BITMAP; info.hbmpItem = copy.Detach();
 					::SetMenuItemInfo(menu, index, TRUE, &info);
@@ -2372,11 +2389,26 @@ UINT TrackPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner)
 	return ::TrackPopupMenuEx(menu, flags | TPM_RETURNCMD, x, y, owner, NULL);
 }
 
-void RegisterNativeMenuBitmap(UINT command, HBITMAP bitmap, bool darkOnly)
+void AdaptSubtitleGlyph(HBITMAP bitmap)
+{
+	if(!IsDark() || IsHighContrast()) return;
+	DIBSECTION section = {};
+	if(::GetObject(bitmap, sizeof(section), &section) != sizeof(section) || !section.dsBm.bmBits || section.dsBm.bmBitsPixel != 32) return;
+	DWORD* pixels = static_cast<DWORD*>(section.dsBm.bmBits);
+	const int count = section.dsBm.bmWidth * abs(section.dsBmih.biHeight);
+	for(int i = 0; i < count; ++i) {
+		const DWORD coverage = pixels[i] >> 24;
+		// Strengthen the stroke core, with negligible amplification at the edge.
+		const DWORD alpha = coverage + ((255 - coverage) * coverage * coverage + 32512) / 65025;
+		const DWORD red = (146 * alpha + 127) / 255, green = (235 * alpha + 127) / 255, blue = (165 * alpha + 127) / 255;
+		pixels[i] = (alpha << 24) | (red << 16) | (green << 8) | blue;
+	}
+}
+
+void RegisterNativeMenuBitmap(UINT command, HBITMAP bitmap, bool darkOnly, bool preserveColors)
 {
 	if(command != 0 && bitmap != NULL) {
-		g_nativeMenuBitmaps[command] = bitmap;
-		if(darkOnly) g_darkOnlyNativeMenuBitmaps.insert(command); else g_darkOnlyNativeMenuBitmaps.erase(command);
+		g_nativeMenuBitmaps[command] = {bitmap, darkOnly, preserveColors};
 		++g_nativeMenuGeneration;
 	}
 }
@@ -2384,12 +2416,11 @@ void RegisterNativeMenuBitmap(UINT command, HBITMAP bitmap, bool darkOnly)
 HBITMAP NativeMenuBitmap(UINT command)
 {
 	const auto entry = g_nativeMenuBitmaps.find(command);
-	return entry == g_nativeMenuBitmaps.end() ? NULL : entry->second;
+	return entry == g_nativeMenuBitmaps.end() ? NULL : entry->second.image;
 }
 
 void UnregisterNativeMenuBitmap(UINT command)
 {
-	g_darkOnlyNativeMenuBitmaps.erase(command);
 	if(g_nativeMenuBitmaps.erase(command)) ++g_nativeMenuGeneration;
 }
 

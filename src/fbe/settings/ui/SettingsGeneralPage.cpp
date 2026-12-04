@@ -2736,6 +2736,8 @@ LRESULT CSettingsGeneralPage::OnInterfaceThemeChanged(WORD notification, WORD, H
 		const bool keepDropdown = !m_cancellingThemeDropdown && notification != CBN_SELENDOK && m_interfaceTheme.GetDroppedState() != FALSE;
 		const bool hadFocus = ::GetFocus() == m_interfaceTheme.m_hWnd;
 		m_acceptedThemeIndex = selection;
+		// Focus changes can send SELENDCANCEL after the accepted selection.
+		if(notification == CBN_SELENDOK) m_themeDropdownStart = -1;
 		if(!m_cancellingThemeDropdown && (notification == CBN_SELENDOK || !m_interfaceTheme.GetDroppedState())) {
 			m_preserveUnavailableDark = false;
 			UpdateThemeNotice();
@@ -2763,14 +2765,15 @@ LRESULT CSettingsGeneralPage::OnThemeDropdown(WORD, WORD, HWND, BOOL&)
 LRESULT CSettingsGeneralPage::OnThemeDropdownCancel(WORD, WORD, HWND, BOOL&)
 {
 	if(m_closing) return 0;
-	if(m_themeDropdownStart < INTERFACE_THEME_AUTOMATIC || m_themeDropdownStart > INTERFACE_THEME_DARK) return 0;
-	m_interfaceTheme.SetCurSel(m_themeDropdownStart);
+	const int start = m_themeDropdownStart;
+	if(start < INTERFACE_THEME_AUTOMATIC || start > INTERFACE_THEME_DARK) return 0;
+	m_themeDropdownStart = -1;
+	m_interfaceTheme.SetCurSel(start);
 	m_preserveUnavailableDark = m_themePreservedBeforeDropdown;
 	BOOL handled = FALSE;
 	m_cancellingThemeDropdown = true;
 	OnInterfaceThemeChanged(CBN_SELCHANGE, IDC_INTERFACE_THEME, m_interfaceTheme, handled);
 	m_cancellingThemeDropdown = false;
-	m_themeDropdownStart = -1;
 	UpdateThemeNotice();
 	return 0;
 }

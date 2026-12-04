@@ -1546,72 +1546,63 @@ void CMainFrame::RunPortableStateTestScenario()
             // Sample a real, non-owner-drawn settings combo and its popup.
             // Both the unfocused field and the list use the control surface.
             ShowWindow(SW_SHOWNORMAL); ::SetForegroundWindow(m_hWnd);
-            // This standalone page is a child of the editor, unlike the real
-            // modal settings sheet. Raise it above the MSHTML sibling before
-            // reading screen pixels; otherwise GetPixel can read the book.
             passed = ::SetWindowPos(page.m_hWnd, HWND_TOP, 0, 0, 0, 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW) != FALSE && passed;
             HWND ordinaryCombo = page.GetDlgItem(IDC_MAIN_TOOLBAR_ICON_SIZE);
             passed = ordinaryCombo && ::IsWindowVisible(ordinaryCombo) &&
                 ::SendMessage(ordinaryCombo, CB_GETCOUNT, 0, 0) > 0 && passed;
+            // Render the live control offscreen so overlapping windows cannot
+            // affect the sampled background, including for a disabled field.
+            auto sampleControl = [](HWND window, POINT first, POINT second = POINT{-1, -1}, bool popup = false) {
+                std::pair<COLORREF, COLORREF> pixels{CLR_INVALID, CLR_INVALID};
+                RECT bounds = {};
+                if(!::GetClientRect(window, &bounds) || !::PtInRect(&bounds, first)) return pixels;
+                CImage image;
+                if(!image.Create(bounds.right, bounds.bottom, 32)) return pixels;
+                HDC dc = image.GetDC();
+                if(dc) {
+                    ::PatBlt(dc, 0, 0, bounds.right, bounds.bottom, BLACKNESS);
+                    if(popup) ::PrintWindow(window, dc, PW_CLIENTONLY);
+                    else ::SendMessageW(window, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT | PRF_ERASEBKGND);
+                    pixels.first = ::GetPixel(dc, first.x, first.y);
+                    if(::PtInRect(&bounds, second)) pixels.second = ::GetPixel(dc, second.x, second.y);
+                    image.ReleaseDC();
+                }
+                return pixels;
+            };
             for(InterfacePalette light : {INTERFACE_PALETTE_SEPIA, INTERFACE_PALETTE_SOLARIZED_LIGHT, INTERFACE_PALETTE_CATPPUCCIN_LATTE}) {
                 ::SendMessage(paletteChoice, CB_SETCURSEL, CSettingsGeneralPage::RowForPalette(light), 0);
                 page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, paletteChoice, handled);
                 passed = ThemeManager::SetNamedPalette(light) && passed;
                 ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
                 ::SetFocus(choice); // Measure the unfocused field, outside the selection highlight.
-                ::RedrawWindow(page.m_hWnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
-                // The page was just raised above an MSHTML sibling. Paint the
-                // measured HWND itself before reading its actual screen DC.
-                ::RedrawWindow(ordinaryCombo, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
-                RECT comboRect = {}; ::GetClientRect(ordinaryCombo, &comboRect);
-                HDC comboDc = ::GetDC(ordinaryCombo);
-                const COLORREF comboPixel = comboDc && comboRect.right > 60 ? ::GetPixel(comboDc, comboRect.right - 40, comboRect.bottom / 2) : CLR_INVALID;
-                if(comboDc) ::ReleaseDC(ordinaryCombo, comboDc);
+                RECT comboRect = {};
+                ::GetClientRect(ordinaryCombo, &comboRect);
+                const POINT fieldPoint{comboRect.right - 40, comboRect.bottom / 2};
                 COMBOBOXINFO ordinaryInfo = {}; ordinaryInfo.cbSize = sizeof(ordinaryInfo);
-                COLORREF listPixel = CLR_INVALID, arrowPixel = CLR_INVALID, ownerArrowPixel = CLR_INVALID;
+                COLORREF comboPixel = CLR_INVALID, arrowPixel = CLR_INVALID, listPixel = CLR_INVALID;
                 if(::GetComboBoxInfo(ordinaryCombo, &ordinaryInfo) && ordinaryInfo.hwndList) {
-					HDC arrowDc = ::GetDC(ordinaryCombo);
-					if(arrowDc) {
-						const int x=ordinaryInfo.rcButton.left+2, y=ordinaryInfo.rcButton.top+2;
-						RECT clip={}, screen={}; ::GetClipBox(arrowDc,&clip); ::GetWindowRect(ordinaryCombo,&screen);
-						POINT point={x,y}; ::ClientToScreen(ordinaryCombo,&point); const HWND atPoint=::WindowFromPoint(point);
-						wchar_t atClass[128]={}; if(atPoint) ::GetClassNameW(atPoint,atClass,_countof(atClass));
-						arrowPixel=::GetPixel(arrowDc,x,y);
-						passed = atPoint == ordinaryCombo && ::PtVisible(arrowDc,x,y) != FALSE && passed;
-						comboPixelDiagnostics.AppendFormat("combo-arrow-observation=point:%d,%d visible:%d own-window:%d class:%ls client:%ld,%ld,%ld,%ld screen:%ld,%ld,%ld,%ld button:%ld,%ld,%ld,%ld clip:%ld,%ld,%ld,%ld window-color:%lu\n",
-							x,y,::PtVisible(arrowDc,x,y)?1:0,atPoint==ordinaryCombo?1:0,atClass,
-							comboRect.left,comboRect.top,comboRect.right,comboRect.bottom,screen.left,screen.top,screen.right,screen.bottom,
-							ordinaryInfo.rcButton.left,ordinaryInfo.rcButton.top,ordinaryInfo.rcButton.right,ordinaryInfo.rcButton.bottom,
-							clip.left,clip.top,clip.right,clip.bottom,static_cast<unsigned long>(ThemeManager::WindowColor()));
-						::ReleaseDC(ordinaryCombo, arrowDc);
-					}
-                    ::SendMessage(ordinaryCombo, CB_SHOWDROPDOWN, TRUE, 0);
-                    ::RedrawWindow(ordinaryInfo.hwndList, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW);
-                    RECT listRect = {}; ::GetClientRect(ordinaryInfo.hwndList, &listRect);
-                    HDC listDc = ::GetDC(ordinaryInfo.hwndList);
-                    if(listDc && listRect.right > 20 && listRect.bottom > 10) listPixel = ::GetPixel(listDc, listRect.right - 15, 5);
-                    if(listDc) ::ReleaseDC(ordinaryInfo.hwndList, listDc);
-                    ::SendMessage(ordinaryCombo, CB_SHOWDROPDOWN, FALSE, 0);
+                    const auto pixels = sampleControl(ordinaryCombo, fieldPoint, {ordinaryInfo.rcButton.left + 2, ordinaryInfo.rcButton.top + 2});
+                    comboPixel = pixels.first;
+                    arrowPixel = pixels.second;
+                    ::SendMessageW(ordinaryCombo, CB_SHOWDROPDOWN, TRUE, 0);
+                    RECT listRect = {};
+                    ::GetClientRect(ordinaryInfo.hwndList, &listRect);
+                    listPixel = sampleControl(ordinaryInfo.hwndList, {listRect.right - 15, 5}, {-1, -1}, true).first;
+                    ::SendMessageW(ordinaryCombo, CB_SHOWDROPDOWN, FALSE, 0);
                 }
                 const COLORREF comboExpected = ThemeManager::ControlColor();
                 const COLORREF listExpected = ThemeManager::ControlColor();
-				COLORREF ownerFieldPixel = CLR_INVALID;
-				COMBOBOXINFO ownerInfo = {}; ownerInfo.cbSize = sizeof(ownerInfo);
-				if(::GetComboBoxInfo(paletteChoice, &ownerInfo)) {
-					::RedrawWindow(paletteChoice, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
-					HDC ownerDc = ::GetDC(paletteChoice);
-					if(ownerDc) {
-						ownerArrowPixel = ::GetPixel(ownerDc, ownerInfo.rcButton.left + 2, ownerInfo.rcButton.top + 2);
-						ownerFieldPixel = ::GetPixel(ownerDc, ownerInfo.rcItem.right - 8, ownerInfo.rcItem.bottom - 3);
-						::ReleaseDC(paletteChoice, ownerDc);
-					}
-				}
+                COLORREF ownerArrowPixel = CLR_INVALID, ownerFieldPixel = CLR_INVALID;
+                COMBOBOXINFO ownerInfo = {}; ownerInfo.cbSize = sizeof(ownerInfo);
+                if(::GetComboBoxInfo(paletteChoice, &ownerInfo)) {
+                    const auto pixels = sampleControl(paletteChoice, {ownerInfo.rcButton.left + 2, ownerInfo.rcButton.top + 2},
+                        {ownerInfo.rcItem.right - 8, ownerInfo.rcItem.bottom - 3});
+                    ownerArrowPixel = pixels.first;
+                    ownerFieldPixel = pixels.second;
+                }
                 ::EnableWindow(ordinaryCombo, FALSE);
-                ::RedrawWindow(page.m_hWnd, NULL, NULL, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
-                comboDc = ::GetDC(ordinaryCombo);
-                const COLORREF disabledPixel = comboDc && comboRect.right > 60 ? ::GetPixel(comboDc, comboRect.right - 40, comboRect.bottom / 2) : CLR_INVALID;
-                if(comboDc) ::ReleaseDC(ordinaryCombo, comboDc);
+                const COLORREF disabledPixel = sampleControl(ordinaryCombo, fieldPoint).first;
                 ::EnableWindow(ordinaryCombo, TRUE);
                 comboPixelDiagnostics.AppendFormat("combo-palette=%d\ncombo-actual=%lu\ncombo-expected=%lu\ncombo-list-actual=%lu\ncombo-list-expected=%lu\ncombo-disabled=%lu\n",
                     static_cast<int>(light), static_cast<unsigned long>(comboPixel), static_cast<unsigned long>(comboExpected),
@@ -1634,7 +1625,65 @@ void CMainFrame::RunPortableStateTestScenario()
             passed = page.CancelChanges() && passed;
             page.DestroyWindow();
         }
-        _Settings.SetInterfaceTheme(INTERFACE_THEME_DARK, true);
+        _Settings.SetInterfaceTheme(INTERFACE_THEME_AUTOMATIC);
+        _Settings.SetInterfacePalette(L"classic");
+        const bool automaticDark = ThemeManager::IsDark();
+        CSettingsGeneralPage inputPage(true);
+        const bool inputPageCreated = inputPage.Create(m_hWnd) != NULL;
+        bool keyboardAccepted = false, keyboardCancelled = false, mouseAccepted = false;
+        if(inputPageCreated) {
+            inputPage.ConfigureInterfaceTheme(true);
+            ::SetWindowPos(inputPage, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+            const HWND choice = inputPage.GetDlgItem(IDC_INTERFACE_THEME);
+            auto selected = [choice]() { return ::SendMessageW(choice, CB_GETCURSEL, 0, 0); };
+            auto key = [choice](WPARAM value) {
+                ::SendMessageW(choice, WM_KEYDOWN, value, 0);
+                ::SendMessageW(choice, WM_KEYUP, value, 0);
+            };
+            auto notifyFocusLoss = [&]() {
+                ::SetFocus(inputPage.GetDlgItem(IDC_INTERFACE_PALETTE));
+                inputPage.SendMessage(WM_COMMAND, MAKEWPARAM(IDC_INTERFACE_THEME, CBN_SELENDCANCEL), reinterpret_cast<LPARAM>(choice));
+            };
+            ::SetFocus(choice);
+            ::SendMessageW(choice, CB_SHOWDROPDOWN, TRUE, 0);
+            key(VK_DOWN);
+            key(VK_RETURN);
+            notifyFocusLoss();
+            const bool lightSelected = selected() == INTERFACE_THEME_LIGHT;
+            inputPage.Commit();
+            keyboardAccepted = lightSelected && _Settings.GetInterfaceTheme() == INTERFACE_THEME_LIGHT &&
+                ThemeManager::GetSelectedTheme() == INTERFACE_THEME_LIGHT && !ThemeManager::IsDark();
+
+            ::SetFocus(choice);
+            ::SendMessageW(choice, CB_SHOWDROPDOWN, TRUE, 0);
+            key(VK_DOWN);
+            const bool pendingDark = selected() == INTERFACE_THEME_DARK;
+            key(VK_ESCAPE);
+            keyboardCancelled = pendingDark && selected() == INTERFACE_THEME_LIGHT &&
+                !::SendMessageW(choice, CB_GETDROPPEDSTATE, 0, 0) && _Settings.GetInterfaceTheme() == INTERFACE_THEME_LIGHT;
+
+            ::SendMessageW(choice, CB_SHOWDROPDOWN, TRUE, 0);
+            COMBOBOXINFO info = {}; info.cbSize = sizeof(info);
+            RECT item = {};
+            if(::GetComboBoxInfo(choice, &info) && info.hwndList &&
+                ::SendMessageW(info.hwndList, LB_GETITEMRECT, INTERFACE_THEME_DARK, reinterpret_cast<LPARAM>(&item)) != LB_ERR) {
+                const LPARAM point = MAKELPARAM((item.left + item.right) / 2, (item.top + item.bottom) / 2);
+                ::SendMessageW(info.hwndList, WM_MOUSEMOVE, 0, point);
+                ::SendMessageW(info.hwndList, WM_LBUTTONDOWN, MK_LBUTTON, point);
+                ::SendMessageW(info.hwndList, WM_LBUTTONUP, 0, point);
+                notifyFocusLoss();
+                const bool darkSelected = selected() == INTERFACE_THEME_DARK && !::SendMessageW(choice, CB_GETDROPPEDSTATE, 0, 0);
+                inputPage.Commit();
+                mouseAccepted = darkSelected && _Settings.GetInterfaceTheme() == INTERFACE_THEME_DARK &&
+                    ThemeManager::GetSelectedTheme() == INTERFACE_THEME_DARK &&
+                    ThemeManager::IsDark() == ThemeManager::IsDarkModeSupported();
+            }
+            inputPage.DestroyWindow();
+        }
+        passed = keyboardAccepted && keyboardCancelled && mouseAccepted && passed;
+        comboPixelDiagnostics.AppendFormat("theme-automatic-dark=%d\ntheme-keyboard-accept=%d\ntheme-keyboard-cancel=%d\ntheme-mouse-accept=%d\n",
+            automaticDark, keyboardAccepted, keyboardCancelled, mouseAccepted);
+        _Settings.Save();
         CStringA report; report.Format("interface-language=%lu\ncontrolled-theme-choice-policy=%d\nvisible-tooltip-tested=%d\nresult=%s\n", static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), passed, checkVisibleTooltip, passed ? "pass" : "fail");
         report += comboPixelDiagnostics;
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);

@@ -134,6 +134,9 @@ private:
 	void SelectPage(SettingsPageId page);
 	void LayoutControls(int width, int height);
 	void CapturePageLayouts();
+	void CapturePageLayout(int index);
+	bool EnsureEditorPage();
+	void InitializeSourcePage();
 	void UpdateSourcePreviewContentHeight();
 	void LayoutPage(int index);
 	bool LayoutPagePass(int index);

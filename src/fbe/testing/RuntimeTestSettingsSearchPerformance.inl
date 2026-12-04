@@ -7,13 +7,19 @@ if (IsFbeTestScenario(L"community-settings-search-performance"))
 	auto now = []() { LARGE_INTEGER value = {}; ::QueryPerformanceCounter(&value); return value.QuadPart * 1000.0 / frequency.QuadPart; };
 	CStringA report("operation\trepeat\tpage\telapsed_ms\tvalid\r\n");
 	bool passed = true;
+	const bool changeTheme = ::GetEnvironmentVariableW(L"FBE_SETTINGS_PERF_THEME_CHANGE", NULL, 0) != 0;
 	for (int repeat = 0; repeat < 6; ++repeat)
 	{
+		if (changeTheme && repeat == 1) {
+			_Settings.SetInterfacePalette(L"classic");
+			_Settings.SetInterfaceTheme(ThemeManager::IsDark() || !ThemeManager::IsDarkModeSupported() ? INTERFACE_THEME_LIGHT : INTERFACE_THEME_DARK);
+		}
 		settingsRows.Empty(); settingsOk = false;
 		::QueryPerformanceCounter(&openedAt);
 		const UINT_PTR timer = ::SetTimer(NULL, 0, 1, [](HWND, UINT, UINT_PTR id, DWORD) {
-			::KillTimer(NULL, id);
 			const HWND dialog = ::GetActiveWindow();
+			if (!dialog || !::GetPropW(dialog, L"FBE_THEME_TEST_SETTINGS_READY")) return;
+			::KillTimer(NULL, id);
 			const HWND navigation = ::GetDlgItem(dialog, IDC_SETTINGS_NAV);
 			LARGE_INTEGER current = {}; ::QueryPerformanceCounter(&current);
 			const double opening = (current.QuadPart - openedAt.QuadPart) * 1000.0 / frequency.QuadPart;
