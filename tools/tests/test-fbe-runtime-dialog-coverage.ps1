@@ -71,7 +71,7 @@ foreach ($resource in $consumers.Keys) {
 
 $batchDialog = Get-Content -Raw -LiteralPath (Join-Path $repoRoot $consumers.IDD_BATCH_CONVERSION.File)
 $editorResources = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\FBE.rc')
-$batchResource = [regex]::Match($editorResources, '(?ms)^IDD_BATCH_CONVERSION\s+DIALOGEX\b.*?^END[ \t]*$')
+$batchResource = [regex]::Match($editorResources, '(?ms)^IDD_BATCH_CONVERSION\s+DIALOGEX\b.*?^END[ \t]*\r?$')
 if (-not $batchResource.Success) { throw 'Batch conversion dialog resource is missing.' }
 foreach ($control in [regex]::Matches($batchResource.Value, '(?m)^\s*(?:DEFPUSHBUTTON|PUSHBUTTON|LTEXT|CONTROL)\s+"[^"]+",\s*(\w+)')) {
     $id = $control.Groups[1].Value
