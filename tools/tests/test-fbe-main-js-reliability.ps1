@@ -333,8 +333,15 @@ FinishBodyTransform=savedFinishBody;
 FinishDocumentTransform=savedFinishDocument;
 assert(elements.fbw_body.innerHTML=="RECOVERED_BODY" && elements.fbw_desc.innerHTML=="RECOVERED DESCRIPTION", "a valid document after XSL recovery replaces the editor DOM");
 elements.fbw_desc.all.diID.value="kept-id";
+elements.fbw_desc.all.diProgs={value:"Original program"};
+elements.fbw_desc.all.diVersion={value:""};
 assert(apiLoadFB2("C:\\books\\blank.fb2", "english")=="utf-8" && elements.fbw_desc.all.diID.value=="kept-id", "ordinary book named blank.fb2 keeps its ID");
-assert(apiLoadFB2("C:\\missing-xsl\\blank.fb2", "english")=="utf-8" && elements.fbw_desc.all.diID.value=="test-id", "actual New template receives a new ID");
+assert(apiLoadFB2("C:\\missing-xsl\\blank.fb2", "english")=="utf-8" &&
+       elements.fbw_desc.all.diID.value=="kept-id" && elements.fbw_desc.all.diProgs.value=="Original program" &&
+       elements.fbw_desc.all.diVersion.value=="", "opening the shipped template as an existing book keeps its metadata");
+assert(apiLoadFB2("C:\\missing-xsl\\blank.fb2", "english", null, false, "FBE test build")=="utf-8" &&
+       elements.fbw_desc.all.diID.value=="test-id" && elements.fbw_desc.all.diProgs.value=="FBE test build" &&
+       elements.fbw_desc.all.diVersion.value=="1.0", "the explicit New document request initializes metadata");
 
 // A successful template is immutable after assignment.  Reuse it only for the
 // same stylesheet path and language; another language receives its own DOM and
