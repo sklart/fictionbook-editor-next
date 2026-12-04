@@ -6,6 +6,8 @@
 namespace ThemeDesignerBodySample
 {
 enum Role { Background = THEME_COLOR_COUNT, Text, RoleEnd };
+// Preview frame elements use positive identifiers.
+inline constexpr int VerseSelectionElement = -1;
 
 inline HFONT CreateSampleFont(const CString& face, int pointSize, UINT dpi, LONG height, LONG weight, bool italic, bool link)
 {
@@ -119,9 +121,11 @@ inline void Paint(HDC dc, const RECT& page, const Layout& layout, int offset, co
                 const LONG height = min(area.bottom - area.top, extent.cy);
                 const LONG left = area.left + (alignment == DT_CENTER ? (area.right - area.left - width) / 2 : 0);
                 const LONG top = (area.top + area.bottom - height) / 2;
-                parts.push_back({{left - 1, top - 1, left + width + 1, top + height + 1},
+                auto part = PalettePreviewClip::Part{{left - 1, top - 1, left + width + 1, top + height + 1},
                     selected ? THEME_COLOR_SELECTION_TEXT : static_cast<int>(Text), L"",
-                    selected ? THEME_COLOR_SELECTION_BACKGROUND : static_cast<int>(Background)});
+                    selected ? THEME_COLOR_SELECTION_BACKGROUND : static_cast<int>(Background)};
+                if(selected) part.element = VerseSelectionElement;
+                parts.push_back(part);
             }
         }
         if(previousFont) ::SelectObject(dc, previousFont);
@@ -169,7 +173,8 @@ inline void Paint(HDC dc, const RECT& page, const Layout& layout, int offset, co
         ::FillRect(dc, &selection, selectedBrush);
         ::DeleteObject(selectedBrush);
     }
-    parts.push_back({selection, THEME_COLOR_SELECTION_BACKGROUND, L"", THEME_COLOR_SELECTION_BACKGROUND});
+    parts.push_back(ThemeDesignerSampleParts::ForElement(VerseSelectionElement,
+        {selection, THEME_COLOR_SELECTION_BACKGROUND, L"", THEME_COLOR_SELECTION_BACKGROUND}));
     line(Sea, selection, pointSize, FW_NORMAL, false, false, DT_LEFT, true);
     RECT dwelling = next(row, verseLeft, verseRight);
     dwelling.left += line(Dwelling, dwelling, pointSize, FW_NORMAL) + gap;

@@ -246,13 +246,28 @@
         const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_PALETTE_EXAMPLES_DIR", directory, _countof(directory));
         const bool capture = length > 0 && length < _countof(directory);
         const bool topFrame = !capture || CaptureDesignerPreview(CString(directory) + L"\\body-compact-top.png");
+        scroll(SB_PAGEDOWN);
+        const bool selectionPainted = paint();
+        const auto selectionParts = CurrentPreviewParts();
+        const auto rolesMatch = [&](int role, int other) {
+            for(int index = 0; index < static_cast<int>(selectionParts.size()); ++index) {
+                if(selectionParts[index].element == ThemeDesignerBodySample::VerseSelectionElement &&
+                    selectionParts[index].role == role)
+                    return PreviewElementRoles(selectionParts, index) == std::vector<int>{role, other};
+            }
+            return false;
+        };
+        const bool selectionMenu = selectionPainted &&
+            rolesMatch(THEME_COLOR_SELECTION_BACKGROUND, THEME_COLOR_SELECTION_TEXT) &&
+            rolesMatch(THEME_COLOR_SELECTION_TEXT, THEME_COLOR_SELECTION_BACKGROUND);
+        if(!selectionMenu) TraceThemeDesignerTest(2, "body-scroll-selection-menu");
         scroll(SB_BOTTOM);
         const bool bottomPainted = paint();
         SCROLLINFO bottom = {sizeof(bottom), SIF_POS};
         const bool atBottom = bottomPainted && ::GetScrollInfo(m_bodyScrollBar, SB_CTL, &bottom) &&
             bottom.nPos == m_bodyScrollLimit && bottom.nPos > 0;
         if(!atBottom) TraceThemeDesignerTest(2, "body-scroll-end-position");
-        bool valid = top && topFrame && atBottom;
+        bool valid = top && topFrame && selectionMenu && atBottom;
         const auto parts = CurrentPreviewParts();
         const auto text = std::find_if(parts.rbegin(), parts.rend(), [](const PreviewPart& part) {
             return part.role == ThemeDesignerBodySample::Text;
