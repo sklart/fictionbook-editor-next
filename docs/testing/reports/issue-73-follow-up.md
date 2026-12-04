@@ -111,6 +111,16 @@
 - **FAIL** для Build на `e9bb0de6`. Шаг предварительной проверки остановился до компиляции. Статический тест искал обработчик проверки скриптов сразу после текста пустого меню, но между ними появился аргумент размера значка. Шаблон теста теперь учитывает этот аргумент. Проверки отключённой валидации, обхода контроллеров документа и поиска `Run` сохранены. Исправленный тест и оставшиеся статические проверки того же шага прошли локально. [Журнал предварительной проверки](https://github.com/sklart/fictionbook-editor-next/actions/runs/47279683091/job/144861941626).
 - **PASS** для Documentation checks на `e9bb0de6`. [Прогон](https://github.com/sklart/fictionbook-editor-next/actions/runs/47279683253).
 
+Проверяемая ревизия `ce98ea87`. После `e9bb0de6` обновлены статический тест и этот отчёт.
+
+| Проверка | Результат | GitHub Actions |
+| --- | --- | --- |
+| Build | Предварительная проверка PASS, основное задание выполняется | [Прогон Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168383) |
+| AddressSanitizer | Выполняется | [Прогон AddressSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168411) |
+| UndefinedBehaviorSanitizer | Выполняется | [Прогон UndefinedBehaviorSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168342) |
+| Documentation checks | PASS | [Прогон Documentation checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168407) |
+| Check embedded scripts | PASS на `a0dcd5c5`. Пути из фильтра сценария с этой ревизии не менялись | [Прогон Check embedded scripts](https://github.com/sklart/fictionbook-editor-next/actions/runs/47233556801) |
+
 ## Отдельный этап ручной приёмки
 
 | Сценарий | Критерий приёмки | Статус |
