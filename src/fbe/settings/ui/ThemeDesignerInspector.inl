@@ -17,7 +17,8 @@
         m_codePanel.Show(CodePageVisible());
         const int show = ColoursPageVisible() ? SW_SHOWNA : SW_HIDE;
         GetDlgItem(IDC_PALETTE_ROLE_LABEL).ShowWindow(SW_HIDE);
-        for(HWND control : {GetDlgItem(IDC_PALETTE_ROLE).m_hWnd, m_roleDescription, m_hex, m_colorInfo, m_recentLabel, m_recent, GetDlgItem(IDC_PALETTE_CHOOSE_COLOR).m_hWnd,
+        GetDlgItem(IDC_PALETTE_ROLE).ShowWindow(SW_HIDE);
+        for(HWND control : {m_roleDescription, m_hex, m_colorInfo, m_recentLabel, m_recent, GetDlgItem(IDC_PALETTE_CHOOSE_COLOR).m_hWnd,
             GetDlgItem(IDC_PALETTE_RESET_COLOR).m_hWnd, GetDlgItem(IDC_PALETTE_CONTRAST).m_hWnd})
             ::ShowWindow(control, show);
         ::ShowWindow(m_variantColors, ColoursPageVisible() && HasBothVariants() ? SW_SHOWNA : SW_HIDE);
@@ -99,7 +100,6 @@
         if(row == 0) variant->descriptionLayout.reset();
         else if(row == 1) variant->descriptionLayout = ComplexThemes::DescriptionLayout::Modern;
         else if(row == 2) variant->descriptionLayout = ComplexThemes::DescriptionLayout::Classic;
-        m_selectedPart = -1;
         Refresh();
         return 0;
     }
@@ -115,14 +115,13 @@
         ConfigureXmlSample();
         RefreshFontsPanel(UiMetrics::DpiForWindow(m_hWnd));
         GetDlgItem(IDC_INTERFACE_PALETTE_COPY).EnableWindow(AvailableComplexComponents() != 0);
-        if(m_preview) ::InvalidateRect(m_preview, nullptr, FALSE);
+        InvalidatePreviewGeometry();
         return 0;
     }
 
     bool RolePanelVisible() const
     {
-        const bool allColors = ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0) == AllColours;
-        return ColoursPageVisible() && (m_rolesBesidePreview || allColors);
+        return ColoursPageVisible();
     }
 
     void UpdateRolePanelVisibility()
@@ -133,7 +132,7 @@
             ::ShowWindow(control, rolesVisible ? SW_SHOWNA : SW_HIDE);
         const bool xmlVisible = PreviewMode() == Xml && m_xmlSample.IsWindow();
         if(m_xmlSample.IsWindow()) ::ShowWindow(m_xmlSample, xmlVisible ? SW_SHOWNA : SW_HIDE);
-        ::ShowWindow(m_preview, xmlVisible || (rolesVisible && !m_rolesBesidePreview) ? SW_HIDE : SW_SHOWNA);
+        ::ShowWindow(m_preview, SW_SHOWNA);
     }
 
     static RoleGroup GroupForRole(int role)
@@ -347,6 +346,12 @@
             const auto parent = TreeView_GetParent(m_roleTree, change->itemNew.hItem);
             const auto group = parent == m_roleGroups[BookDescription] ? BookDescription :
                 parent == m_roleGroups[FindReplace] ? FindReplace : RoleGroupCount;
+            const int context = group == FindReplace ? Search :
+                role == THEME_COLOR_ERROR || role == THEME_COLOR_WARNING || role == THEME_COLOR_SUCCESS ? Dialogs : -1;
+            if(change->action != TVC_UNKNOWN && context != m_previewContext) {
+                m_previewContext = context;
+                UpdatePreviewMode();
+            }
             OnPreviewSelect(kPreviewSelect, static_cast<WPARAM>(role), group, handled);
         }
         return 0;
@@ -359,14 +364,17 @@
 
     COLORREF ResolvedVariantColor(const ComplexThemes::Variant& variant, bool dark, int role) const
     {
-        if(IsBodyRole(role)) return BodyRoleColor(ResolveBodyDraft(BodyVariantOverrides(&variant)), role);
+        if(IsBodyRole(role)) return BodyRoleColor(ResolveBodyDraft(BodyVariantOverrides(&variant), &variant, dark), role);
         if(IsXmlRole(role)) {
             const auto token = XmlRepresentative(role);
             if(ThemeManager::IsHighContrast()) return XmlRoleColor(m_xmlConfig, role);
             if(variant.xml && variant.xml->colors[token]) return *variant.xml->colors[token];
             const CString id = XmlBaseId(variant);
-            if(!id.IsEmpty()) return XmlBaseColor(id, static_cast<XmlSrcStyleToken>(token));
-            const auto config = m_page.m_sourcePage ? m_page.m_sourcePage->SelectedPreviewConfiguration(m_xmlDraft) : _Settings.XmlEditorConfig();
+            COLORREF colors[THEME_COLOR_COUNT] = {};
+            const bool effectiveDark = PreviewInterfaceVariant(colors, &variant, dark);
+            if(!id.IsEmpty()) return XmlBaseColor(id, static_cast<XmlSrcStyleToken>(token), effectiveDark);
+            const auto config = m_page.m_sourcePage ? m_page.m_sourcePage->SelectedPreviewConfiguration(m_xmlDraft, effectiveDark) :
+                _Settings.XmlEditorConfig(effectiveDark);
             return config.colors[token];
         }
         COLORREF colors[THEME_COLOR_COUNT] = {};
@@ -422,9 +430,9 @@
         CString info, contrast;
         if(bodyRole) {
             m_baseColor = AutomaticBodyRoleColor(role);
-            info.Format(L"%s  #%02X%02X%02X  %s",
+            info.Format(L"%s  #%02X%02X%02X",
                 FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_setting_next.color_automatic", L"Automatic").GetString(),
-                GetRValue(m_baseColor), GetGValue(m_baseColor), GetBValue(m_baseColor), RoleOrigin(role).GetString());
+                GetRValue(m_baseColor), GetGValue(m_baseColor), GetBValue(m_baseColor));
             if(EditorBackgrounds::HasLowTextContrast(body.foreground, body.background))
                 contrast = FbeLoadRuntimeStringByKey(L"fbe.settings.editor.low_contrast", L"Preview — low text contrast");
         } else if(xmlRole) {
@@ -467,6 +475,7 @@
         else info = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.base_color", L"Base:");
         if(!bodyRole && !xmlRole && !CurrentComplexTheme()) m_page.GetDlgItemText(IDC_PALETTE_CONTRAST, contrast);
         SetDlgItemText(IDC_PALETTE_CONTRAST, contrast);
+        m_tooltips.UpdateText(GetDlgItem(IDC_PALETTE_CONTRAST), contrast);
         m_baseDescription = info;
         RefreshVariantColors(role);
         if(m_colorInfo) ::InvalidateRect(m_colorInfo, NULL, FALSE);

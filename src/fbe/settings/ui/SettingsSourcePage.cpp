@@ -191,21 +191,16 @@ static DWORD ResolveSourceColor(const CColorButton& button, const CString& theme
 	return color == CLR_DEFAULT ? GetThemeDefaultColor(themeId, group) : color;
 }
 
-static DWORD GetThemeTokenColor(const CString& themeId, XmlSrcStyleToken token)
-{
-	DWORD color = 0;
-	if(XmlSourceThemes::GetThemeColor(themeId, token, color))
-		return color;
-	return CSettings::GetXmlSrcThemeColor(XmlSourceThemes::GetPaletteForThemeId(themeId), token);
-}
-
 static DWORD ResolveSourceTokenColor(const CString& themeId, XmlSrcStyleToken token,
-	const CSettingsSourcePage::ColorOverrides& colors)
+	const CSettingsSourcePage::ColorOverrides& colors, bool dark = ThemeManager::IsDark())
 {
 	const XmlSrcColorGroup group = CSettings::GetXmlSrcColorGroup(token);
 	if(group < XML_SRC_COLOR_GROUP_COUNT && colors[group] != CLR_DEFAULT)
 		return colors[group];
-	return GetThemeTokenColor(themeId, token);
+	DWORD color = 0;
+	if(XmlSourceThemes::GetThemeColor(themeId, token, color))
+		return color;
+	return CSettings::GetXmlSrcThemeColor(XmlSourceThemes::GetPaletteForThemeId(themeId), token, dark);
 }
 
 static bool IsDarkThemeBackground(DWORD color)
@@ -1005,6 +1000,11 @@ bool CSettingsSourcePage::StageThemeColors(const CString& name, const DWORD* col
 
 SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const ColorOverrides& colors) const
 {
+	return SelectedPreviewConfiguration(colors, ThemeManager::IsDark());
+}
+
+SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const ColorOverrides& colors, bool dark) const
+{
 	SourceEditorConfig config;
 	config.showEol = m_src_eol.GetCheck() != 0;
 	config.showWhitespace = m_src_whitespace.GetCheck() != 0;
@@ -1028,6 +1028,6 @@ SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const Color
 	static_assert(SourceEditorColorCount == XML_SRC_STYLE_TOKEN_COUNT, "XML source colors must match the editor configuration");
 	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
 		config.colors[token] = ResolveSourceTokenColor(themeId,
-			static_cast<XmlSrcStyleToken>(token), colors);
+			static_cast<XmlSrcStyleToken>(token), colors, dark);
 	return config;
 }

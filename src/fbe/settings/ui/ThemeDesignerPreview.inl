@@ -26,9 +26,40 @@
     {
         const ThemeDesignerSampleParts::Canvas rect{width, height};
         using ThemeDesignerSampleParts::ForElement;
-        if(mode == Description) return ThemeDesignerSampleParts::Description(rect, UsesClassicDescription());
+        if(UsesPreviewFrame(mode)) {
+            const auto frame = PreviewFrameAt(width, height, mode);
+            auto parts = FrameParts(width, height, mode);
+            const ThemeDesignerSampleParts::Canvas workspace{
+                max(0L, frame.work.right - frame.work.left), max(0L, frame.work.bottom - frame.work.top),
+                frame.work.left, frame.work.top};
+            if(mode == Description || mode == Search || mode == Dialogs) {
+                auto content = mode == Description ?
+                    ThemeDesignerSampleParts::DescriptionForm(frame.work, frame.menu.bottom - frame.menu.top, UsesClassicDescription()) :
+                    ThemeDesignerSampleParts::Search(workspace);
+                if(mode == Dialogs) {
+                    const LONG left = frame.work.left + 12, right = frame.work.right - 12, top = frame.work.top + 16;
+                    const LONG line = frame.menu.bottom - frame.menu.top;
+                    content = {
+                        {{left, top, right, top + line}, THEME_COLOR_CONTROL, L"Validation", THEME_COLOR_CONTROL, L"fbe.menu.idr_mainframe.file.validate"},
+                        {{left, top + line, right, top + 2 * line}, THEME_COLOR_WARNING, L"Missing book title",
+                            THEME_COLOR_WARNING, L"fbe.fb2_operations.engine_missing_title"},
+                        {{left, top + 2 * line, right, top + 3 * line}, THEME_COLOR_ERROR, L"Invalid language code",
+                            THEME_COLOR_ERROR, L"fbe.quality.rule.metadata-invalid-lang"},
+                        {{left, top + 3 * line, right, top + 4 * line}, THEME_COLOR_SUCCESS, L"Document is valid",
+                            THEME_COLOR_SUCCESS, L"fbe.status.no_errors"}
+                    };
+                }
+                for(auto& part : content) {
+                    RECT clipped = {};
+                    if(::IntersectRect(&clipped, &part.rect, &frame.work)) {
+                        part.rect = clipped;
+                        parts.push_back(part);
+                    }
+                }
+            }
+            return parts;
+        }
         if(mode == Search) return ThemeDesignerSampleParts::Search(rect);
-        if(mode == Body || mode == Xml) return {};
         if(mode == Dialogs) return {
             {rect(0,0,1000,600), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
             {rect(22,18,978,582), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
@@ -145,7 +176,7 @@
         if(slash < 0) return;
         directory = directory.Left(slash + 1) + L"Scripts\\";
         const wchar_t* names[] = { L"01_Регистр.ico", L"02_Примечания.ico", L"03_Комментарии.ico", L"06_Чистка.ico" };
-        const int size = UiMetrics::ScaleForDpi(16, dpi);
+        const int size = UiMetrics::ScaleForDpi(_Settings.GetScriptIconSize(), _Settings.InterfaceIconDpi(dpi));
         for(const wchar_t* name : names) {
             HICON icon = static_cast<HICON>(::LoadImageW(NULL, directory + name, IMAGE_ICON, size, size, LR_LOADFROMFILE));
             if(icon) {
@@ -186,31 +217,6 @@
     {
         RECT client = {}; ::GetClientRect(m_preview, &client);
         if(client.right <= 0 || client.bottom <= 0) return;
-        if(PreviewMode() == Body) {
-            const auto body = BodySampleColors();
-            CString font = _Settings.GetFont();
-            int size = static_cast<int>(_Settings.GetFontSize());
-            if(const auto* variant = CurrentComplexVariant(); variant && variant->fonts) {
-                if(variant->fonts->bodyFamily)
-                    font = variant->fonts->bodyFamily->empty() ? DEFAULT_FONT : variant->fonts->bodyFamily->c_str();
-                size = variant->fonts->bodySize.value_or(size);
-            }
-            ThemeDesignerBodySample::Paint(target, {client.right, client.bottom}, body,
-                font, size, UiMetrics::DpiForWindow(m_preview), m_bodyParts);
-            const int selected = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel();
-            if(IsBodyRole(selected) || m_hoverPart >= 0) {
-                HBRUSH outline = ::CreateSolidBrush(ReadableInk(body.background));
-                if(outline) {
-                    if(m_selectedPart >= 0 && m_selectedPart < static_cast<int>(m_bodyParts.size()) &&
-                        m_bodyParts[m_selectedPart].role == selected)
-                        ::FrameRect(target, &m_bodyParts[m_selectedPart].rect, outline);
-                    if(m_hoverPart >= 0 && m_hoverPart < static_cast<int>(m_bodyParts.size()))
-                        ::FrameRect(target, &m_bodyParts[m_hoverPart].rect, outline);
-                    ::DeleteObject(outline);
-                }
-            }
-            return;
-        }
         HDC dc = ::CreateCompatibleDC(target);
         HBITMAP bitmap = dc ? ::CreateCompatibleBitmap(target, client.right, client.bottom) : NULL;
         if(!dc || !bitmap) { if(bitmap) ::DeleteObject(bitmap); if(dc) ::DeleteDC(dc); return; }
@@ -222,7 +228,9 @@
         const bool dark = PreviewColors(colors);
         ::SetBkMode(dc, TRANSPARENT);
         const int previewMode = PreviewMode();
-        const auto parts = PreviewParts(client.right, client.bottom, previewMode);
+        const bool sharedFrame = UsesPreviewFrame(previewMode);
+        const auto frame = PreviewFrameAt(client.right, client.bottom, previewMode);
+        auto parts = PreviewParts(client.right, client.bottom, previewMode);
         for(const auto& part : parts) {
             const bool match = part.surface != PalettePreviewClip::Surface::Palette;
             const auto ink = match ? FindResultColors::ResolveHighlight(ThemeManager::IsHighContrast(), dark,
@@ -237,6 +245,24 @@
                     part.role == THEME_COLOR_ERROR || part.role == THEME_COLOR_WARNING || part.role == THEME_COLOR_SUCCESS)
                     ::SetTextColor(dc, ReadableInk(colors[part.background]));
                 RECT text = part.rect; text.left += 4;
+                if(part.treeIcon >= 0) {
+                    const UINT dpi = UiMetrics::DpiForWindow(m_preview);
+                    const int indent = UiMetrics::ScaleForDpi(18, dpi);
+                    const int size = min(static_cast<int>(text.bottom - text.top),
+                        UiMetrics::ScaleForDpi(16, _Settings.InterfaceIconDpi(dpi)));
+                    text.left += part.treeDepth * indent;
+                    if(part.treeExpander) {
+                        RECT arrow = {text.left, text.top, text.left + indent, text.bottom};
+                        ::DrawTextW(dc, part.treeExpander, -1, &arrow, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+                    }
+                    text.left += indent;
+                    if(m_previewTreeIcons && size > 0) {
+                        CIcon icon(m_previewTreeIcons.GetIcon(part.treeIcon, ILD_TRANSPARENT));
+                        if(!icon.IsNull()) ::DrawIconEx(dc, text.left, (text.top + text.bottom - size) / 2,
+                            icon, size, size, 0, NULL, DI_NORMAL);
+                    }
+                    text.left += size + UiMetrics::ScaleForDpi(3, dpi);
+                }
                 CString localized;
                 LPCWSTR caption = part.text;
                 if(wcscmp(part.text, L"@role") == 0) {
@@ -265,6 +291,22 @@
                     for(int i = 0; i <= sampleIndex; ++i) localized = labels.Tokenize(L"|", offset);
                     if(!localized.IsEmpty()) caption = localized;
                 }
+                if(sharedFrame && sampleIndex == 0) {
+                    constexpr LPCWSTR menus[][2] = {
+                        {L"fbe.menu.idr_mainframe.popup.file", L"File"}, {L"fbe.menu.idr_mainframe.popup.edit", L"Edit"},
+                        {L"fbe.menu.idr_mainframe.popup.view", L"View"}, {L"fbe.menu.idr_mainframe.popup.insert", L"Insert"},
+                        {L"fbe.menu.idr_mainframe.popup.style", L"Style"}, {L"fbe.menu.idr_mainframe.popup.tools", L"Tools"},
+                        {L"fbe.menu.idr_mainframe.popup.scripts", L"Scripts"}, {L"fbe.menu.idr_mainframe.popup.help", L"Help"}
+                    };
+                    localized.Empty();
+                    for(const auto& item : menus) {
+                        CString label = FbeLoadRuntimeStringByKey(item[0], item[1]);
+                        label.Remove(L'&');
+                        if(!localized.IsEmpty()) localized += L"   ";
+                        localized += label;
+                    }
+                    caption = localized;
+                }
                 if(previewMode <= BasicColours && !part.captionKey &&
                     (part.role >= THEME_COLOR_SECONDARY_TEXT && part.role <= THEME_COLOR_SUCCESS) &&
                     sampleIndex < 0 && !scriptName && wcscmp(part.text, L"@role") != 0 && wcscmp(part.text, L"@find-script") != 0 && wcscmp(part.text, L"  \x25B8") != 0) {
@@ -292,12 +334,60 @@
                 ::DrawTextW(dc, caption, -1, &text, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
             }
         }
-        if(previewMode == 0) {
+        if(previewMode == Body) {
+            const auto body = BodySampleColors();
+            CString face = _Settings.GetFont();
+            int size = static_cast<int>(_Settings.GetFontSize());
+            if(const auto* variant = CurrentComplexVariant(); variant && variant->fonts) {
+                if(variant->fonts->bodyFamily)
+                    face = variant->fonts->bodyFamily->empty() ? DEFAULT_FONT : variant->fonts->bodyFamily->c_str();
+                size = variant->fonts->bodySize.value_or(size);
+            }
+            RECT work = frame.work;
+            if(work.right > work.left && work.bottom > work.top) {
+                std::vector<PreviewPart> bodyParts;
+                if(m_bookIllustration.IsNull()) {
+                    const auto illustration = ThemeDesignerBookSample::Illustration();
+                    CComPtr<IStream> stream;
+                    if(illustration.bytes) stream.Attach(::SHCreateMemStream(illustration.bytes, illustration.size));
+                    if(stream) m_bookIllustration.Load(stream);
+                }
+                const UINT dpi = UiMetrics::DpiForWindow(m_preview);
+                auto layout = ThemeDesignerBodySample::Measure(dc, work.right - work.left, face, size, dpi, m_bookIllustration);
+                const LONG height = work.bottom - work.top;
+                RECT bar = work;
+                bar.left = bar.right;
+                if(layout.Height() > height && m_bodyScrollBar) {
+                    const LONG width = min(work.right - work.left - 1, static_cast<LONG>(UiMetrics::ScaleForDpi(17, dpi)));
+                    work.right -= width;
+                    bar.left = work.right;
+                    layout = ThemeDesignerBodySample::Measure(dc, work.right - work.left, face, size, dpi, m_bookIllustration);
+                }
+                UpdateBodyScrollBar(bar, layout.Height(), height, layout.row);
+                const int saved = ::SaveDC(dc);
+                ::IntersectClipRect(dc, work.left, work.top, work.right, work.bottom);
+                ThemeDesignerBodySample::Paint(dc, work, layout, m_bodyScroll, body, face, size, dpi,
+                    colors[THEME_COLOR_SELECTION_BACKGROUND], colors[THEME_COLOR_SELECTION_TEXT], m_bookIllustration, bodyParts);
+                ::RestoreDC(dc, saved);
+                for(auto& part : bodyParts) {
+                    RECT clipped = {};
+                    if(::IntersectRect(&clipped, &part.rect, &work)) {
+                        part.rect = clipped;
+                        parts.push_back(part);
+                    }
+                }
+            }
+            m_bodyParts = parts;
+        }
+        if(sharedFrame || previewMode == MainWindow) {
             HPEN pen = ::CreatePen(PS_SOLID, 1, colors[THEME_COLOR_TEXT]);
             if(pen) {
                 HGDIOBJ oldPen = ::SelectObject(dc, pen), oldBrush = ::SelectObject(dc, ::GetStockObject(NULL_BRUSH));
                 for(int index = 0; index < 3; ++index) {
-                    const RECT button = PreviewCaptionButton(client.right, client.bottom, index);
+                    const int titleHeight = frame.title.bottom;
+                    const int right = client.right - (2 - index) * titleHeight;
+                    const RECT button = sharedFrame ? RECT{right - titleHeight, 0, right, titleHeight} :
+                        PreviewCaptionButton(client.right, client.bottom, index);
                     const int centerX = (button.left + button.right) / 2, centerY = (button.top + button.bottom) / 2;
                     const int radius = max(2, min(button.right - button.left, button.bottom - button.top) / 5);
                     if(index == 0) {
@@ -313,19 +403,23 @@
                 ::SelectObject(dc, oldBrush); ::SelectObject(dc, oldPen); ::DeleteObject(pen);
             }
         }
-        if(previewMode == 0 && m_previewIcons.m_hImageList) {
-            const int size = UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(m_preview));
-            const int top = MulDiv(client.bottom, 118, 600), bottom = MulDiv(client.bottom, 180, 600);
+        if((sharedFrame || previewMode == MainWindow) && m_previewIcons.m_hImageList) {
+            const int size = sharedFrame ? frame.commandSize : UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(m_preview));
+            const int top = sharedFrame ? frame.commands.top : MulDiv(client.bottom, 118, 600);
+            const int bottom = sharedFrame ? frame.commands.bottom : MulDiv(client.bottom, 180, 600);
             const int gap = max(2, size / 5), left = gap * 2;
             const int saved = ::SaveDC(dc);
             ::IntersectClipRect(dc, 0, top, client.right, bottom);
-            for(int index = 0; index < min(6, m_previewIcons.GetImageCount()); ++index)
+            const int capacity = max(0, (client.right - left + gap) / (size + gap));
+            const int limit = sharedFrame ? capacity : min(6, capacity);
+            for(int index = 0; index < min(limit, m_previewIcons.GetImageCount()); ++index)
                 m_previewIcons.Draw(dc, index, CPoint(left + index * (size + gap), top + (bottom - top - size) / 2), ILD_TRANSPARENT);
             ::RestoreDC(dc, saved);
         }
-        if(previewMode == 0 && !m_previewScriptIcons.empty()) {
-            const int size = UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(m_preview));
-            const int top = MulDiv(client.bottom, 188, 600), bottom = MulDiv(client.bottom, 238, 600);
+        if((sharedFrame || previewMode == MainWindow) && !m_previewScriptIcons.empty()) {
+            const int size = sharedFrame ? frame.scriptSize : UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(m_preview));
+            const int top = sharedFrame ? frame.scripts.top : MulDiv(client.bottom, 188, 600);
+            const int bottom = sharedFrame ? frame.scripts.bottom : MulDiv(client.bottom, 238, 600);
             const int gap = max(2, size / 5), left = gap * 2;
             const int saved = ::SaveDC(dc); ::IntersectClipRect(dc, 0, top, client.right, bottom);
             for(size_t index = 0; index < m_previewScriptIcons.size(); ++index)
@@ -372,7 +466,7 @@
             // Later parts are visually on top. Their pixels, including their
             // text, must never be covered by a frame for an underlying part.
             PalettePreviewClip::Apply(dc, client, parts, index);
-            const COLORREF background = colors[part.background];
+            const COLORREF background = IsBodyRole(part.background) ? BodySampleColors().background : colors[part.background];
             const COLORREF contrast = ReadableInk(background);
             COLORREF color = isSelected ? contrast : colors[THEME_COLOR_ACCENT];
             if(!isSelected && abs(static_cast<int>(GetRValue(color)) - GetRValue(background)) +
@@ -402,4 +496,192 @@
         ::BitBlt(target, 0, 0, client.right, client.bottom, dc, 0, 0, SRCCOPY);
         if(oldFont) ::SelectObject(dc, oldFont);
         ::SelectObject(dc, oldBitmap); ::DeleteObject(bitmap); ::DeleteDC(dc);
+    }
+    void LoadAttributePreviewRows()
+    {
+        const HWND owner = ::GetAncestor(m_page.m_hWnd, GA_ROOTOWNER);
+        if(!owner) return;
+        const HWND rebar = ::FindWindowExW(owner, nullptr, REBARCLASSNAMEW, nullptr);
+        if(!rebar) return;
+        const auto bandCount = ::SendMessageW(rebar, RB_GETBANDCOUNT, 0, 0);
+        for(LRESULT band = 0; band < bandCount; ++band) {
+            REBARBANDINFOW info = {};
+            info.cbSize = sizeof(info);
+            info.fMask = RBBIM_CHILD | RBBIM_STYLE;
+            if(!::SendMessageW(rebar, RB_GETBANDINFOW, band, reinterpret_cast<LPARAM>(&info)) ||
+                (info.fStyle & RBBS_HIDDEN) || !info.hwndChild)
+                continue;
+            const HWND bar = info.hwndChild;
+            if(!::GetDlgItem(bar, IDC_HREF) && !::GetDlgItem(bar, IDC_IDT) && !::GetDlgItem(bar, IDC_COLSPAN)) continue;
+            RECT area = {};
+            if(!::GetClientRect(bar, &area) || area.bottom <= 0) continue;
+            const UINT dpi = UiMetrics::DpiForWindow(bar);
+            const auto logical = [dpi](LONG value) { return ::MulDiv(value, 96, dpi); };
+            AttributePreviewRow row{logical(area.bottom), {}};
+            for(HWND child = ::GetWindow(bar, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+                RECT bounds = {};
+                if(!::GetWindowRect(child, &bounds)) continue;
+                ::MapWindowPoints(HWND_DESKTOP, bar, reinterpret_cast<POINT*>(&bounds), 2);
+                wchar_t className[64] = {};
+                ::GetClassNameW(child, className, _countof(className));
+                const bool field = _wcsicmp(className, WC_COMBOBOXW) == 0;
+                const LONG_PTR style = ::GetWindowLongPtrW(child, GWL_STYLE);
+                const LONG_PTR comboStyle = style & 3;
+                const bool dropDown = field && (comboStyle == CBS_DROPDOWN || comboStyle == CBS_DROPDOWNLIST);
+                CString caption;
+                // Read only static labels. Attribute values belong to the
+                // open document and are deliberately omitted from the sample.
+                if(!field && (style & SS_CENTERIMAGE) && (style & SS_NOPREFIX))
+                    CWindow(child).GetWindowText(caption);
+                if(field || !caption.IsEmpty()) {
+                    row.controls.push_back({{logical(bounds.left), logical(bounds.top),
+                        logical(bounds.right), logical(bounds.bottom)}, caption, field, dropDown});
+                }
+            }
+            if(!row.controls.empty()) m_attributePreviewRows.push_back(std::move(row));
+        }
+    }
+
+    struct PreviewFrame
+    {
+        RECT title, menu, commands, scripts, attributes, tree, work, status;
+        int commandSize, scriptSize;
+        size_t attributeCount;
+    };
+
+    PreviewFrame PreviewFrameAt(int width, int height, int mode = -1) const
+    {
+        const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_preview);
+        const auto scale = [dpi](int value) { return UiMetrics::ScaleForDpi(value, dpi); };
+        const UINT iconDpi = _Settings.InterfaceIconDpi(dpi);
+        const int commandSize = UiMetrics::ScaleForDpi(_Settings.GetMainToolbarIconSize(), iconDpi);
+        const int scriptSize = UiMetrics::ScaleForDpi(_Settings.GetScriptIconSize(), iconDpi);
+        const int title = scale(28), menu = title + scale(23);
+        const int commands = menu + commandSize + scale(8);
+        const int scripts = commands + scriptSize + scale(8);
+        const int status = max(scripts, height - scale(22));
+        int attributes = scripts;
+        size_t attributeCount = 0;
+        for(const auto& row : m_attributePreviewRows) {
+            const int next = attributes + scale(row.logicalHeight);
+            if(next > status - scale(220)) break;
+            attributes = next;
+            ++attributeCount;
+        }
+        if(mode < 0) mode = PreviewMode();
+        const bool showTree = _Settings.ViewDocumentTree() &&
+            (mode == Body || (mode == Description && _Settings.ShowTreeInDescription()));
+        const int tree = showTree ? min(width / 3, scale(165)) : 0;
+        const int workLeft = tree > 0 ? tree + scale(1) : 0;
+        return {{0, 0, width, title}, {0, title, width, menu}, {0, menu, width, commands},
+            {0, commands, width, scripts}, {0, scripts, width, attributes}, {0, attributes, tree, status},
+            {workLeft, attributes, width, status}, {0, status, width, height}, commandSize, scriptSize, attributeCount};
+    }
+
+    void AppendAttributePreviewParts(std::vector<PreviewPart>& parts, const PreviewFrame& frame) const
+    {
+        const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_preview);
+        const auto scale = [dpi](LONG value) { return ::MulDiv(value, dpi, 96); };
+        LONG top = frame.attributes.top;
+        int element = 100;
+        for(size_t index = 0; index < frame.attributeCount; ++index) {
+            const auto& row = m_attributePreviewRows[index];
+            const LONG bottom = top + scale(row.logicalHeight);
+            parts.push_back({{0, top, frame.attributes.right, bottom}, THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL});
+            parts.push_back({{0, bottom - 1, frame.attributes.right, bottom}, THEME_COLOR_SEPARATOR, L"", THEME_COLOR_SEPARATOR});
+            for(const auto& control : row.controls) {
+                const int group = ++element;
+                const auto& logical = control.logicalBounds;
+                const RECT bounds = {scale(logical.left), top + scale(logical.top), scale(logical.right), top + scale(logical.bottom)};
+                if(bounds.right > frame.attributes.right) continue;
+                if(!control.isField) {
+                    parts.push_back({bounds, THEME_COLOR_DISABLED_TEXT, control.caption, THEME_COLOR_CONTROL});
+                    continue;
+                }
+                parts.push_back(ThemeDesignerSampleParts::ForElement(group, {bounds, THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER}));
+                const RECT field = {bounds.left + 1, bounds.top + 1, bounds.right - 1, bounds.bottom - 1};
+                parts.push_back(ThemeDesignerSampleParts::ForElement(group, {field, THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW}));
+                if(control.hasDropDown) {
+                    const RECT button = {max(field.left, field.right - scale(16)), field.top, field.right, field.bottom};
+                    parts.push_back(ThemeDesignerSampleParts::ForElement(group, {button, THEME_COLOR_DISABLED_TEXT, L"\x25BE", THEME_COLOR_CONTROL}));
+                }
+            }
+            top = bottom;
+        }
+    }
+
+    bool UsesPreviewFrame(int mode) const
+    {
+        return PreviewTabIndex(mode) >= 0 || m_previewContext != -1;
+    }
+
+    std::vector<PreviewPart> FrameParts(int width, int height, int mode) const
+    {
+        const auto frame = PreviewFrameAt(width, height, mode);
+        const auto band = [&frame](int top, int height) -> RECT {
+            return {frame.tree.left + 5, frame.tree.top + top, frame.tree.right - 2,
+                min(frame.tree.bottom, frame.tree.top + top + height)};
+        };
+        const int row = frame.menu.bottom - frame.menu.top;
+        const RECT border = {frame.tree.right, frame.tree.top, frame.work.left, frame.tree.bottom};
+        std::vector<PreviewPart> parts = {
+            {{0, 0, width, height}, THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
+            {frame.title, THEME_COLOR_CONTROL, L"FBE Next", THEME_COLOR_CONTROL},
+            {frame.menu, THEME_COLOR_TEXT, L"File   Edit   View   Insert   Scripts", THEME_COLOR_WINDOW},
+            {frame.commands, THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
+            {frame.scripts, THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
+            {frame.status, THEME_COLOR_TEXT, L"FB2       UTF-8", THEME_COLOR_CONTROL}
+        };
+        AppendAttributePreviewParts(parts, frame);
+        if(frame.tree.right > frame.tree.left) {
+            parts.insert(parts.end(), {
+                {frame.tree, THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
+                {border, THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
+                {band(0, row), THEME_COLOR_TEXT, L"Document tree", THEME_COLOR_CONTROL, L"fbe.document_tree.caption"},
+                {band(row, row), THEME_COLOR_TEXT, L"Elements", THEME_COLOR_CONTROL, L"fbe.document_tree.menu.elements"}
+            });
+            // Descriptor names and icons follow ElementDescMnr.cpp. When an
+            // element is hidden, the editor promotes its visible children.
+            struct Node { LPCWSTR descriptor; LPCWSTR caption; int icon; int parent; bool enabledByDefault = true; };
+            const Node nodes[] = {
+                {L"Annotation", L"<annotation>", 12, -1},
+                {L"History", L"<history>", 15, -1},
+                {L"Body", L"<body>", 0, -1},
+                {L"Section", ThemeDesignerBookSample::Title, 0, 2},
+                {L"Subtitle", L"<subtitle>", 6, 3},
+                {L"Poem", L"<poem>", 3, 3},
+                {L"Stanza", L"<stanza>", 3, 5},
+                {L"Image", ThemeDesignerBookSample::ImageName, 21, 3},
+                {L"Cite", L"<cite>", 9, 3, false},
+                {L"Body", L"notes", 0, -1},
+                {L"Section", L"<section>", 0, 9}
+            };
+            bool visible[_countof(nodes)] = {}, expanded[_countof(nodes)] = {};
+            int depth[_countof(nodes)] = {};
+            for(int index = 0; index < static_cast<int>(_countof(nodes)); ++index) {
+                const auto& node = nodes[index];
+                visible[index] = _Settings.GetDocTreeItemState(node.descriptor, node.enabledByDefault);
+                if(!visible[index]) continue;
+                int parent = node.parent;
+                while(parent >= 0 && !visible[parent]) parent = nodes[parent].parent;
+                if(parent >= 0) {
+                    depth[index] = depth[parent] + 1;
+                    expanded[parent] = true;
+                }
+            }
+            int nextRow = 2;
+            for(int index = 0; index < static_cast<int>(_countof(nodes)); ++index) {
+                if(!visible[index]) continue;
+                const RECT bounds = band(nextRow++ * row, row);
+                if(bounds.bottom <= bounds.top) break;
+                const bool selected = index == 2;
+                PreviewPart part = {bounds, selected ? THEME_COLOR_SELECTION_TEXT : THEME_COLOR_TEXT,
+                    nodes[index].caption, selected ? THEME_COLOR_SELECTION_BACKGROUND : THEME_COLOR_WINDOW};
+                part.treeIcon = nodes[index].icon;
+                part.treeDepth = depth[index];
+                part.treeExpander = expanded[index] ? L"\x25BE" : nullptr;
+                parts.push_back(part);
+            }
+        }
+        return parts;
     }

@@ -151,6 +151,7 @@ END_MSG_MAP()
 		const CString& description, CString& error);
 	SourceEditorConfig SelectedPreviewConfiguration() const { return SelectedPreviewConfiguration(SelectedColorOverrides()); }
 	SourceEditorConfig SelectedPreviewConfiguration(const ColorOverrides& colors) const;
+	SourceEditorConfig SelectedPreviewConfiguration(const ColorOverrides& colors, bool dark) const;
 	CaretPreferences SelectedCaretPreferences() const;
 	void UpdateCaretDependencies();
 	void UpdateSpecialCharactersDependencies();

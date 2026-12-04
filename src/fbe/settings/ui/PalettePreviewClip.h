@@ -14,6 +14,9 @@ struct Part {
     Surface surface = Surface::Palette;
     int sourceColor = -1;
     int element = 0;
+    int treeIcon = -1;
+    int treeDepth = 0;
+    LPCWSTR treeExpander = nullptr;
 };
 
 inline RECT TextBounds(HDC dc, const Part& part)

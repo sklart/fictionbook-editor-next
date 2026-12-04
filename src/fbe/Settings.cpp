@@ -142,10 +142,15 @@ DWORD CSettings::GetXmlSrcDefaultColor(DWORD palette, XmlSrcColorGroup group)
 
 DWORD CSettings::GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token)
 {
+	return GetXmlSrcThemeColor(palette, token, ThemeManager::IsDark());
+}
+
+DWORD CSettings::GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token, bool dark)
+{
 	if(palette == XML_SRC_COLOR_PALETTE_SYSTEM)
 	{
 		// Source → Automatic follows the effective FBE interface theme.
-		palette = ThemeManager::IsDark()
+		palette = dark
 			? XML_SRC_COLOR_PALETTE_FBE_DARK
 			: XML_SRC_COLOR_PALETTE_FBE_LIGHT;
 	}
@@ -221,6 +226,11 @@ XmlSrcColorGroup CSettings::GetXmlSrcColorGroup(XmlSrcStyleToken token)
 
 DWORD CSettings::GetXmlSrcStyleColor(XmlSrcStyleToken token)const
 {
+	return GetXmlSrcStyleColor(token, ThemeManager::IsDark());
+}
+
+DWORD CSettings::GetXmlSrcStyleColor(XmlSrcStyleToken token, bool dark) const
+{
 	if(const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Xml);
 		variant && variant->xml && token >= 0 && token < XML_SRC_STYLE_TOKEN_COUNT)
 	{
@@ -231,7 +241,7 @@ DWORD CSettings::GetXmlSrcStyleColor(XmlSrcStyleToken token)const
 			if(base == XmlSourceThemes::NormalizeThemeId(base)) {
 				DWORD color = 0;
 				if(XmlSourceThemes::GetThemeColor(base, token, color)) return color;
-				return GetXmlSrcThemeColor(XML_SRC_COLOR_PALETTE_SYSTEM, token);
+				return GetXmlSrcThemeColor(XML_SRC_COLOR_PALETTE_SYSTEM, token, dark);
 			}
 		}
 	}
@@ -243,10 +253,15 @@ DWORD CSettings::GetXmlSrcStyleColor(XmlSrcStyleToken token)const
 	DWORD color = 0;
 	if(XmlSourceThemes::GetThemeColor(GetXmlSrcThemeId(), token, color))
 		return color;
-	return GetXmlSrcThemeColor(m_xml_src_color_palette, token);
+	return GetXmlSrcThemeColor(m_xml_src_color_palette, token, dark);
 }
 
 SourceEditorConfig CSettings::XmlEditorConfig() const
+{
+	return XmlEditorConfig(ThemeManager::IsDark());
+}
+
+SourceEditorConfig CSettings::XmlEditorConfig(bool dark) const
 {
 	SourceEditorConfig config;
 	config.showEol = XmlSrcShowEOL();
@@ -265,7 +280,7 @@ SourceEditorConfig CSettings::XmlEditorConfig() const
 	config.caret = GetCaretPreferences();
 	static_assert(static_cast<int>(SourceEditorColorCount) == static_cast<int>(XML_SRC_STYLE_TOKEN_COUNT), "Source editor styles must match settings");
 	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
-		config.colors[token] = GetXmlSrcStyleColor(static_cast<XmlSrcStyleToken>(token));
+		config.colors[token] = GetXmlSrcStyleColor(static_cast<XmlSrcStyleToken>(token), dark);
 	return config;
 }
 

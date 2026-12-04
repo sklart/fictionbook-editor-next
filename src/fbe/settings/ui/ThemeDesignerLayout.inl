@@ -67,7 +67,7 @@
             wchar_t kind[32] = {}; ::GetClassNameW(child, kind, _countof(kind));
             const bool button = _wcsicmp(kind, L"Button") == 0, label = _wcsicmp(kind, L"Static") == 0;
             if(!button && !label) continue;
-            const int length = ::GetWindowTextLengthW(child); if(length <= 0 || child == m_themePath) continue;
+            const int length = ::GetWindowTextLengthW(child); if(length <= 0) continue;
             CString text; ::GetWindowTextW(child, text.GetBuffer(length + 1), length + 1); text.ReleaseBuffer();
             RECT bounds = {}; ::GetClientRect(child, &bounds);
             const int inset = max(2, static_cast<int>(UiMetrics::DpiForWindow(child) / 48));
@@ -139,7 +139,7 @@
         const int right = width - margin;
         int y = margin;
         auto place = [&](int id, int x, int top, int w, int h) {
-            ::SetWindowPos(GetDlgItem(id), NULL, x, top, max(1, w), max(1, h), SWP_NOZORDER | SWP_NOACTIVATE);
+            ::SetWindowPos(GetDlgItem(id), NULL, x, top, max(1, w), max(1, h), SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
         };
         const int minimumInspector = max(2 * buttonWidth + gap, labelWidth + UiMetrics::ScaleForDpi(140, dpi) + gap);
         const int minimumThemes = max(2 * buttonWidth + gap, copyTextWidth + 2 * margin);
@@ -165,11 +165,10 @@
         ::ShowWindow(m_complexVariant, complex ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_variantActions, complex ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_themeTree, threeColumns ? SW_SHOWNA : SW_HIDE);
-        ::ShowWindow(m_themePath, threeColumns ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_themeList, threeColumns ? SW_HIDE : SW_SHOWNA);
         if(threeColumns) {
             const int themeTreeHeight = max(4 * lineHeight,
-                min(UiMetrics::ScaleForDpi(450, dpi), static_cast<int>(client.bottom) - (complex ? 10 : 9) * (lineHeight + gap) - 3 * margin));
+                static_cast<int>(client.bottom) - (complex ? 10 : 9) * (lineHeight + gap) - 3 * margin);
             place(kThemeTreeId, margin, y, managementWidth, themeTreeHeight); y += themeTreeHeight + gap;
             place(IDC_PALETTE_CURRENT, margin, y, managementWidth, lineHeight);
             if(complex) place(kComplexVariantId, margin, y, managementWidth, 5 * lineHeight);
@@ -178,7 +177,6 @@
                 place(kVariantActionsId, margin, y, managementWidth, lineHeight);
                 y += lineHeight + gap;
             }
-            place(kThemePathId, margin, y, managementWidth, lineHeight); y += lineHeight + gap;
             place(kNewThemeId, margin, y, (managementWidth - gap) / 2, lineHeight);
             place(kThemeFolderId, margin + (managementWidth + gap) / 2, y, (managementWidth - gap) / 2, lineHeight);
         } else {
@@ -188,7 +186,7 @@
             place(kThemeFolderId, actionsLeft + buttonWidth + gap, y, buttonWidth, lineHeight);
         }
         y += lineHeight + gap;
-        const int ids[] = { IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE };
+        const int ids[] = { kCloneThemeId, IDC_PALETTE_DELETE, IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT };
         const int perRow = threeColumns ? 2 : 4;
         const int actionWidth = (managementRight - margin - (perRow - 1) * gap) / perRow;
         for(int action = 0; action < static_cast<int>(_countof(ids)); ++action) {
@@ -233,26 +231,21 @@
             ::SetWindowPos(m_builtinNote, NULL, previewLeft, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
             previewY += height + gap;
         }
-        if(threeColumns) place(IDC_INTERFACE_PALETTE_COPY, margin, managementBottom - lineHeight - gap, managementWidth, lineHeight);
-        else {
+        if(threeColumns && complex) place(IDC_INTERFACE_PALETTE_COPY, margin, managementBottom - lineHeight - gap, managementWidth, lineHeight);
+        else if(complex) {
             place(IDC_INTERFACE_PALETTE_COPY, previewLeft, previewY, previewWidth, lineHeight);
             previewY += lineHeight + gap;
         }
         const int helpWidth = lineHeight;
         const int selectorWidth = max(1, previewWidth - helpWidth - gap);
-        const bool tabsVisible = threeColumns && m_previewTabs;
-        const HWND activeSelector = tabsVisible ? m_previewTabs : m_previewMode;
-        const HWND hiddenSelector = tabsVisible ? m_previewMode : m_previewTabs;
-        const bool transferFocus = hiddenSelector && ::GetFocus() == hiddenSelector;
-        ::ShowWindow(hiddenSelector, SW_HIDE);
-        ::ShowWindow(activeSelector, SW_SHOWNA);
-        ::SetWindowPos(activeSelector, NULL, previewLeft, previewY, selectorWidth, 8 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
-        if(transferFocus) ::SetFocus(activeSelector);
+        ::ShowWindow(m_previewMode, SW_HIDE);
+        ::ShowWindow(m_previewTabs, SW_SHOWNA);
+        ::SetWindowPos(m_previewTabs, NULL, previewLeft, previewY, selectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
         ::SetWindowPos(m_helpButton, NULL, previewLeft + previewWidth - helpWidth, previewY, helpWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
         int selectorHeight = lineHeight;
-        if(tabsVisible) {
+        if(m_previewTabs) {
             RECT activeTab = {};
-            for(int view = 0; view < PreviewViewCount; ++view) {
+            for(int view = 0; view < TabCtrl_GetItemCount(m_previewTabs); ++view) {
                 RECT item = {};
                 if(TabCtrl_GetItemRect(m_previewTabs, view, &item)) activeTab.bottom = max(activeTab.bottom, item.bottom);
             }
@@ -278,28 +271,18 @@
             ::SetWindowPos(m_helpText, NULL, previewLeft, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
             previewY += height + gap;
         }
-        // The preview artwork uses a 1000:600 coordinate system. Keep that
-        // aspect ratio when the dialog is resized so its controls do not
-        // stretch independently in the horizontal and vertical directions.
         const int previewAvailableHeight = max(1, y + previewHeight - previewY);
-        RECT edge = {0, 0, 100, 100};
-        ::AdjustWindowRectEx(&edge, static_cast<DWORD>(::GetWindowLongPtrW(m_preview, GWL_STYLE)), FALSE,
-            static_cast<DWORD>(::GetWindowLongPtrW(m_preview, GWL_EXSTYLE)));
-        const int edgeWidth = max(0, static_cast<int>(edge.right - edge.left - 100));
-        const int edgeHeight = max(0, static_cast<int>(edge.bottom - edge.top - 100));
-        const int clientWidth = max(1, previewWidth - edgeWidth);
-        const int clientHeight = max(1, previewAvailableHeight - edgeHeight);
-        const int canvasWidth = max(1, min(clientWidth, MulDiv(clientHeight, 1000, 600)));
-        const int canvasHeight = max(1, min(clientHeight, MulDiv(canvasWidth, 600, 1000)));
-        ::SetWindowPos(m_preview, NULL, previewLeft, previewY, canvasWidth + edgeWidth, canvasHeight + edgeHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        const UINT previewFlags = SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS;
+        ::SetWindowPos(m_preview, NULL, previewLeft, previewY, previewWidth, previewAvailableHeight, previewFlags);
         PositionXmlSample();
         const int previewBottom = y + previewHeight;
         const int inspectorLeft = threeColumns ? inspectorColumn : margin + previewWidth + gap;
         const int inspectorWidth = threeColumns ? panes.inspector : right - inspectorLeft;
         m_rolesBesidePreview = threeColumns;
         const int detailsHeight = 4 * lineHeight + 3 * gap;
-        const int minimumRoles = UiMetrics::ScaleForDpi(90, dpi);
+        const int minimumRoles = UiMetrics::ScaleForDpi(threeColumns ? 90 : 44, dpi);
         const int variantRowHeight = HasBothVariants() ? lineHeight + gap : 0;
+        const int contrastHeight = (threeColumns ? 4 : 2) * fontHeight + 2 * margin;
         const int inspectorTail = 9 * (lineHeight + gap) + 4 * fontHeight + 4 * margin + variantRowHeight;
         const bool inlineDetails = threeColumns && detailsLabelWidth + UiMetrics::ScaleForDpi(100, dpi) < inspectorWidth &&
             client.bottom >= y + detailsHeight + minimumRoles + inspectorTail;
@@ -316,7 +299,10 @@
                 y += height + gap;
             }
         }
-        place(kInspectorTabsId, inspectorLeft, y, inspectorWidth, lineHeight);
+        GetDlgItem(IDC_PALETTE_RENAME).ShowWindow(inlineDetails ? SW_HIDE : SW_SHOWNA);
+        const int propertiesWidth = inlineDetails ? 0 : min(buttonWidth, inspectorWidth / 2);
+        if(propertiesWidth) place(IDC_PALETTE_RENAME, inspectorLeft + inspectorWidth - propertiesWidth, y, propertiesWidth, lineHeight);
+        place(kInspectorTabsId, inspectorLeft, y, inspectorWidth - propertiesWidth - (propertiesWidth ? gap : 0), lineHeight);
         y += lineHeight + gap;
         if(FontsPageVisible()) {
             RefreshFontsPanel(dpi);
@@ -326,17 +312,10 @@
                 static_cast<int>(client.bottom) - y - 6 * (lineHeight + gap) - 2 * margin);
             y = m_codePanel.Place(inspectorLeft, y, inspectorWidth, lineHeight, gap, viewerHeight);
         } else {
-            if(threeColumns) {
-                const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
-                    max(minimumRoles, static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi) -
-                        (inlineDetails ? detailsHeight : 0) - variantRowHeight));
-                PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap, changedRolesWidth);
-                y += rolePanelHeight + gap;
-            } else {
-                PlaceRoleTree(previewLeft, previewY, previewWidth, y + previewHeight - previewY, lineHeight, gap, changedRolesWidth);
-            }
-            RECT combo = {}; ::GetWindowRect(GetDlgItem(IDC_PALETTE_ROLE), &combo);
-            place(IDC_PALETTE_ROLE, inspectorLeft, y, inspectorWidth, combo.bottom - combo.top); y += lineHeight + gap;
+            const int belowRoles = 7 * (lineHeight + gap) + contrastHeight + 2 * margin + variantRowHeight;
+            const int rolePanelHeight = max(minimumRoles, static_cast<int>(client.bottom) - y - belowRoles);
+            PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap, changedRolesWidth);
+            y += rolePanelHeight + gap;
             ::SetWindowPos(m_roleDescription, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
             ::SetWindowPos(m_hex, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
             ::SetWindowPos(m_colorInfo, NULL, inspectorLeft, y, inspectorWidth, 2 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += 2 * lineHeight + gap;
@@ -348,8 +327,8 @@
             ::SetWindowPos(m_recent, NULL, inspectorLeft + inspectorWidth / 2, y, inspectorWidth - inspectorWidth / 2, 7 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
             place(IDC_PALETTE_CHOOSE_COLOR, inspectorLeft, y, (inspectorWidth - gap) / 2, lineHeight);
             place(IDC_PALETTE_RESET_COLOR, inspectorLeft + (inspectorWidth + gap) / 2, y, (inspectorWidth - gap) / 2, lineHeight); y += lineHeight + gap;
-            place(IDC_PALETTE_CONTRAST, inspectorLeft, y, inspectorWidth, 4 * fontHeight + 2 * margin);
-            y += 4 * fontHeight + 2 * margin;
+            place(IDC_PALETTE_CONTRAST, inspectorLeft, y, inspectorWidth, contrastHeight);
+            y += contrastHeight;
         }
         UpdateInspectorVisibility();
         y = max(max(previewBottom, managementBottom), y) + margin;
@@ -369,6 +348,9 @@
             ::SetWindowPos(m_hWnd, NULL, 0, 0, targetWidth, targetHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         }
         m_layoutActive = false;
+        // All artwork is positioned relative to the current client size. GDI
+        // must not retain the old layout in the overlapping client region.
+        InvalidatePreviewGeometry();
     }
     LRESULT OnGetMinMaxInfo(UINT, WPARAM, LPARAM parameter, BOOL& handled)
     {
@@ -395,7 +377,8 @@
             m_scaledFont = font;
         }
         m_previewIcons.Destroy();
-        ToolbarFactory::CreateCommandToolbarImages(m_previewIcons, IDR_MAINFRAME, dpi, 16);
+        ToolbarFactory::CreateCommandToolbarImages(m_previewIcons, IDR_MAINFRAME, _Settings.InterfaceIconDpi(dpi),
+            _Settings.GetMainToolbarIconSize());
         LoadPreviewScriptIcons(dpi);
         if(m_roleTree) {
             ::SendMessageW(m_roleTree, TVM_SETITEMHEIGHT, UiMetrics::ScaleForDpi(kRoleRowHeight, dpi), 0);
@@ -404,7 +387,7 @@
         const RECT* suggested = reinterpret_cast<const RECT*>(parameter);
         if(suggested) ::SetWindowPos(m_hWnd, NULL, suggested->left, suggested->top,
             suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
-        if(m_preview) { FitLocalizedLayout(true); ::InvalidateRect(m_preview, NULL, FALSE); }
+        if(m_preview) FitLocalizedLayout(true);
         if(PreviewMode() == Xml) ConfigureXmlSample();
         return 0;
     }

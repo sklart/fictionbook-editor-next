@@ -130,14 +130,24 @@ bool EditorBackgrounds::GetBuiltInRecommendedColors(const CString& id, COLORREF&
 EditorBackgroundColors EditorBackgrounds::ResolveBodyColors(DWORD configuredForeground, DWORD configuredBackground,
 	const CString& backgroundKind, const CString& backgroundId, bool highContrast)
 {
+	const bool dark = ThemeManager::IsDark();
+	const EditorBackgroundColors automaticColors = {
+		dark ? ThemeManager::TextColor() : ::GetSysColor(COLOR_WINDOWTEXT),
+		dark ? ThemeManager::WindowColor() : ::GetSysColor(COLOR_WINDOW)
+	};
+	return ResolveBodyColors(configuredForeground, configuredBackground, backgroundKind, backgroundId, highContrast, automaticColors);
+}
+
+EditorBackgroundColors EditorBackgrounds::ResolveBodyColors(DWORD configuredForeground, DWORD configuredBackground,
+	const CString& backgroundKind, const CString& backgroundId, bool highContrast, EditorBackgroundColors automaticColors)
+{
 	// High Contrast changes only the effective display palette. Keep the
 	// configured values untouched so leaving it restores explicit colors.
 	if(highContrast)
 		return { ::GetSysColor(COLOR_WINDOWTEXT), ::GetSysColor(COLOR_WINDOW) };
-	const bool dark = ThemeManager::IsDark() && !highContrast;
 	EditorBackgroundColors colors = {
-		configuredForeground == CLR_DEFAULT ? (dark ? ThemeManager::TextColor() : ::GetSysColor(COLOR_WINDOWTEXT)) : static_cast<COLORREF>(configuredForeground),
-		configuredBackground == CLR_DEFAULT ? (dark ? ThemeManager::WindowColor() : ::GetSysColor(COLOR_WINDOW)) : static_cast<COLORREF>(configuredBackground)
+		configuredForeground == CLR_DEFAULT ? automaticColors.foreground : static_cast<COLORREF>(configuredForeground),
+		configuredBackground == CLR_DEFAULT ? automaticColors.background : static_cast<COLORREF>(configuredBackground)
 	};
 	if(backgroundKind == L"builtin")
 	{

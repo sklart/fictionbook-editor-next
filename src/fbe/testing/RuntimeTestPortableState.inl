@@ -657,6 +657,7 @@ void CMainFrame::RunPortableStateTestScenario()
         unsigned copySteps = 0, copyDialogSteps = 0, copyFontDetail = 0, resizeAudit = 0, toolbarCompare = 0;
         UINT_PTR builtinAudit = 0, customAudit = 0;
         UINT_PTR previewChecks = 0;
+        bool directDesignerEntry = false;
         UINT_PTR liveTipDelay = 0;
         CStringA builtinDpiDetail;
         const bool dirtyBefore = DocChanged();
@@ -668,6 +669,67 @@ void CMainFrame::RunPortableStateTestScenario()
                 documentReady = true;
             }
         } catch(const _com_error&) {}
+        wchar_t referenceDirectory[MAX_PATH] = {};
+        const DWORD referenceLength = ::GetEnvironmentVariableW(L"FBE_NEXT_THEME_REAL_FRAMES_DIR",
+            referenceDirectory, _countof(referenceDirectory));
+        if(documentReady && referenceLength > 0 && referenceLength < _countof(referenceDirectory)) {
+            const EditorView originalView = m_editor_view_state.Current();
+            const auto originalAppearance = ThemeManager::GetSelectedTheme();
+            const auto originalPalette = ThemeManager::GetNamedPalette();
+            ThemeManager::CustomPalette originalCustom;
+            const bool hadCustom = ThemeManager::GetCustomPalette(originalCustom);
+            if(ThemeManager::IsDarkModeSupported()) {
+                ThemeManager::SetSelectedTheme(INTERFACE_THEME_DARK);
+                ThemeManager::SetNamedPalette(INTERFACE_PALETTE_CATPPUCCIN_MOCHA);
+                ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+            }
+            const auto captureView = [&](EditorView view, LPCWSTR filename) {
+                ShowView(view);
+                if(m_editor_view_state.Current() != view) return false;
+                ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+                RECT frame = {}, client = {};
+                const HWND active = m_view.GetActiveWnd();
+                if(!::GetWindowRect(m_hWnd, &frame) || !::GetClientRect(active, &client)) return false;
+                CImage image;
+                if(!image.Create(frame.right - frame.left, frame.bottom - frame.top, 24)) return false;
+                HDC dc = image.GetDC();
+                if(!dc) return false;
+                ::SendMessageW(m_hWnd, WM_PRINT, reinterpret_cast<WPARAM>(dc),
+                    PRF_NONCLIENT | PRF_CLIENT | PRF_ERASEBKGND | PRF_CHILDREN);
+                POINT origin = {};
+                ::ClientToScreen(active, &origin);
+                const int saved = ::SaveDC(dc);
+                if(saved) {
+                    ::SetViewportOrgEx(dc, origin.x - frame.left, origin.y - frame.top, nullptr);
+                    ::IntersectClipRect(dc, 0, 0, client.right, client.bottom);
+                    if(view == SOURCE) {
+                        ::SendMessageW(active, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
+                    } else {
+                        // The live MSHTML control can supply its document drawing without a compositor.
+                        const auto html = m_doc->m_body.Document();
+                        const CComQIPtr<IViewObject> rendering(html.GetInterfacePtr());
+                        if(rendering) {
+                            const RECTL bounds = {0, 0, client.right, client.bottom};
+                            rendering->Draw(DVASPECT_CONTENT, -1, nullptr, nullptr, nullptr, dc, &bounds, nullptr, nullptr, 0);
+                        }
+                    }
+                    ::RestoreDC(dc, saved);
+                }
+                image.ReleaseDC();
+                return SUCCEEDED(image.Save(CString(referenceDirectory) + L"\\" + filename));
+            };
+            const bool descriptionFrame = captureView(DESC, L"fbe-description.png");
+            const bool bodyFrame = captureView(BODY, L"fbe-body.png");
+            const bool sourceFrame = captureView(SOURCE, L"fbe-xml.png");
+            ShowView(originalView);
+            ThemeManager::SetSelectedTheme(originalAppearance);
+            if(hadCustom) ThemeManager::SetCustomPalette(originalCustom);
+            else ThemeManager::SetNamedPalette(originalPalette);
+            ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+            CStringA referenceReport;
+            referenceReport.Format("description=%d\nbody=%d\nxml=%d\n", descriptionFrame, bodyFrame, sourceFrame);
+            WritePortableStateTestText(CString(referenceDirectory) + L"\\capture.txt", referenceReport);
+        }
         ThemeManager::CustomPalette original, stored; std::wstring error;
         passed = ThemeManager::LoadCustomPaletteFromProfile(L"restart-test", original, error) && passed;
         bool settingsDesignerPassed = false;
@@ -779,16 +841,13 @@ void CMainFrame::RunPortableStateTestScenario()
                 const int initial = CSettingsGeneralPage::RowForPalette(INTERFACE_PALETTE_CATPPUCCIN_MOCHA);
                 ::SendMessageW(palette, CB_SETCURSEL, initial, 0);
                 page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, palette, handled);
-                const int accepted = static_cast<int>(::SendMessageW(palette, CB_GETCURSEL, 0, 0));
-                ::SetPropW(page.m_hWnd, L"FBE.PaletteChooserTest", reinterpret_cast<HANDLE>(1));
-                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
-                passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteChooserResult")) == 1 &&
-                    ::SendMessageW(palette, CB_GETCURSEL, 0, 0) == accepted && passed;
-                ::SetPropW(page.m_hWnd, L"FBE.PaletteChooserTest", reinterpret_cast<HANDLE>(2));
-                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
-                passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteChooserResult")) == 1 && passed;
-                ::RemovePropW(page.m_hWnd, L"FBE.PaletteChooserTest");
-                ::RemovePropW(page.m_hWnd, L"FBE.PaletteChooserResult");
+                const HWND manage = page.GetDlgItem(IDC_PALETTE_MANAGE);
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(24));
+                ::SendMessageW(page.m_hWnd, WM_COMMAND, MAKEWPARAM(IDC_PALETTE_MANAGE, BN_CLICKED), reinterpret_cast<LPARAM>(manage));
+                directDesignerEntry =
+                    reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteDirectEntryResult")) == 1 &&
+                    ::SendMessageW(palette, CB_GETCURSEL, 0, 0) == initial;
+                passed = directDesignerEntry && passed;
                 page.CancelChanges(); page.DestroyWindow();
             }
         }
@@ -1632,6 +1691,7 @@ void CMainFrame::RunPortableStateTestScenario()
         passed = documentPreserved && passed;
         CStringA report; report.Format("custom-palette-manage=%d\ndocument-preserved=%d\nhex-persisted=%d\ncopy-e2e=%d\ninterface-language=%lu\ndpi-failure=%Iu\ndpi-size=%Iux%Iu\ndpi-control=%Iu\ndpi-text=%Iux%Iu box=%Iux%Iu\ndpi-gdi=%Iu:%Iu\ndpi-user=%Iu:%Iu\nresult=%s\n", passed ? 1 : 0, documentPreserved ? 1 : 0, hexPersisted ? 1 : 0, copyE2e ? 1 : 0, static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), dpiFailure, dpiWidth, dpiHeight, dpiControl, dpiTextWidth, dpiTextHeight, dpiBoxWidth, dpiBoxHeight, dpiGdiBefore, dpiGdiAfter, dpiUserBefore, dpiUserAfter, passed ? "pass" : "fail");
         CStringA copyDetail; copyDetail.Format("copy-steps=%u dialog-steps=%u font-detail=%u resize-audit=%u toolbar-compare=%u\n", copySteps, copyDialogSteps, copyFontDetail, resizeAudit, toolbarCompare); report += copyDetail;
+        report += directDesignerEntry ? "theme-designer-direct=1\n" : "theme-designer-direct=0\n";
         CStringA interaction; interaction.Format("interaction-audit=%Iu:%Iu\n", builtinAudit, customAudit); report += interaction;
         if(previewChecks != 7U) {
             CStringA detail;

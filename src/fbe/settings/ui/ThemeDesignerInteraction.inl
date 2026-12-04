@@ -7,17 +7,25 @@
         return tool;
     }
 
-    void ClearPreviewHover()
+    void ClearPreviewHover(bool repaint = true)
     {
         if(m_hoverWindow) ::KillTimer(m_hoverWindow, kPreviewHoverTimer);
         if(m_previewTip && ::IsWindowVisible(m_previewTip)) {
             const auto tool = PreviewTipTool();
             ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&tool));
         }
-        if(m_hoverWindow == m_preview) InvalidatePreviewPart(m_hoverPart);
+        if(repaint && m_hoverWindow == m_preview) InvalidatePreviewPart(m_hoverPart);
         m_hoverWindow = nullptr;
         m_hoverPart = -1;
         m_hoverSourceColor = -1;
+    }
+
+    void InvalidatePreviewGeometry()
+    {
+        ClearPreviewHover(false);
+        m_selectedPart = -1;
+        m_bodyParts.clear();
+        if(m_preview) ::InvalidateRect(m_preview, nullptr, FALSE);
     }
 
     static HBITMAP CreatePreviewSwatch(HDC dc, COLORREF color, int size)
@@ -212,12 +220,85 @@
         }
     }
 
+    void UpdateBodyScrollBar(const RECT& bounds, int content, int page, int line)
+    {
+        m_bodyScrollLimit = max(0, content - page);
+        m_bodyScrollPage = page;
+        m_bodyScrollLine = line;
+        m_bodyScroll = min(m_bodyScroll, m_bodyScrollLimit);
+        if(!m_bodyScrollBar) return;
+        const bool visible = (::GetWindowLongPtrW(m_bodyScrollBar, GWL_STYLE) & WS_VISIBLE) != 0;
+        if(bounds.right <= bounds.left) {
+            if(visible) ::ShowWindow(m_bodyScrollBar, SW_HIDE);
+            return;
+        }
+        RECT current = {};
+        ::GetWindowRect(m_bodyScrollBar, &current);
+        ::MapWindowPoints(HWND_DESKTOP, m_preview, reinterpret_cast<POINT*>(&current), 2);
+        if(!visible || !::EqualRect(&bounds, &current))
+            ::SetWindowPos(m_bodyScrollBar, nullptr, bounds.left, bounds.top, bounds.right - bounds.left,
+                bounds.bottom - bounds.top, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        SCROLLINFO info = {sizeof(info), SIF_RANGE | SIF_PAGE | SIF_POS | SIF_DISABLENOSCROLL};
+        info.nMax = max(0, content - 1);
+        info.nPage = static_cast<UINT>(page);
+        info.nPos = m_bodyScroll;
+        ::SetScrollInfo(m_bodyScrollBar, SB_CTL, &info, TRUE);
+    }
+
+    void ScrollBodyTo(int position)
+    {
+        position = max(0, min(position, m_bodyScrollLimit));
+        if(position == m_bodyScroll) return;
+        m_bodyScroll = position;
+        InvalidatePreviewGeometry();
+        ::UpdateWindow(m_preview);
+    }
+
+    bool ScrollBodyWheel(WPARAM wParam, LPARAM lParam)
+    {
+        if(PreviewMode() != Body || !m_bodyScrollLimit || !m_preview) return false;
+        POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+        ::ScreenToClient(m_preview, &point);
+        RECT client = {};
+        ::GetClientRect(m_preview, &client);
+        const RECT work = PreviewFrameAt(client.right, client.bottom, Body).work;
+        if(!::PtInRect(&work, point)) return false;
+        UINT lines = 3;
+        ::SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
+        const int distance = lines == WHEEL_PAGESCROLL ? m_bodyScrollPage :
+            min(m_bodyScrollPage, static_cast<int>(min(lines, 120U)) * m_bodyScrollLine);
+        m_bodyWheelRemainder += GET_WHEEL_DELTA_WPARAM(wParam);
+        const int steps = m_bodyWheelRemainder / WHEEL_DELTA;
+        m_bodyWheelRemainder %= WHEEL_DELTA;
+        ScrollBodyTo(m_bodyScroll - steps * distance);
+        return true;
+    }
+
     static LRESULT CALLBACK PreviewProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR data)
     {
         auto* self = reinterpret_cast<CPaletteManagerDialog*>(data);
         const bool paintedPreview = window == self->m_preview;
+        if(paintedPreview && message == WM_SIZE) self->InvalidatePreviewGeometry();
         if(paintedPreview && message == WM_PAINT) { PAINTSTRUCT paint = {}; HDC dc = ::BeginPaint(window, &paint); self->PaintPreview(dc); ::EndPaint(window, &paint); return 0; }
+        if(paintedPreview && message == WM_PRINTCLIENT && wParam) { self->PaintPreview(reinterpret_cast<HDC>(wParam)); return 0; }
         if(paintedPreview && message == WM_ERASEBKGND) return 1;
+        if(paintedPreview && message == WM_MOUSEWHEEL && self->ScrollBodyWheel(wParam, lParam)) return 0;
+        if(paintedPreview && self->m_bodyScrollBar && message == WM_VSCROLL &&
+            reinterpret_cast<HWND>(lParam) == self->m_bodyScrollBar) {
+            int position = self->m_bodyScroll;
+            switch(LOWORD(wParam)) {
+            case SB_LINEUP: position -= self->m_bodyScrollLine; break;
+            case SB_LINEDOWN: position += self->m_bodyScrollLine; break;
+            case SB_PAGEUP: position -= self->m_bodyScrollPage; break;
+            case SB_PAGEDOWN: position += self->m_bodyScrollPage; break;
+            case SB_TOP: position = 0; break;
+            case SB_BOTTOM: position = self->m_bodyScrollLimit; break;
+            case SB_THUMBTRACK:
+            case SB_THUMBPOSITION: position = HIWORD(wParam); break;
+            }
+            self->ScrollBodyTo(position);
+            return 0;
+        }
         if(message == WM_MOUSEMOVE) {
             POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             const auto parts = self->PartsAtPoint(window, point);
@@ -265,6 +346,12 @@
         if(message == WM_LBUTTONDOWN) {
             POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
             self->ClearPreviewHover();
+            if(!paintedPreview) {
+                const auto& editor = self->m_xmlSample.Editor();
+                const auto foldMargin = editor.Send(SCI_GETMARGINWIDTHN, 0) + editor.Send(SCI_GETMARGINWIDTHN, 1);
+                if(point.x >= foldMargin && point.x < foldMargin + editor.Send(SCI_GETMARGINWIDTHN, 2))
+                    return ::DefSubclassProc(window, message, wParam, lParam);
+            }
             const auto parts = self->PartsAtPoint(window, point);
             const int part = PreviewHitTest(point, parts);
             if(part >= 0) {

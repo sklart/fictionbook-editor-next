@@ -333,8 +333,11 @@ public:
 	static XmlSrcColorGroup GetXmlSrcColorGroup(XmlSrcStyleToken token);
 	static DWORD GetXmlSrcDefaultColor(DWORD palette, XmlSrcColorGroup group);
 	static DWORD GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token);
+	static DWORD GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token, bool dark);
 	DWORD GetXmlSrcStyleColor(XmlSrcStyleToken token)const;
+	DWORD GetXmlSrcStyleColor(XmlSrcStyleToken token, bool dark) const;
 	SourceEditorConfig XmlEditorConfig() const;
+	SourceEditorConfig XmlEditorConfig(bool dark) const;
 	bool XmlSrcTagHL()const;
 	DWORD XmlSrcTagHighlightMode()const;
 	bool XmlSrcTagHighlightAttributes()const;

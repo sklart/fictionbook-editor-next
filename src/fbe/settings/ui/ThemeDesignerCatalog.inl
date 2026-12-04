@@ -166,15 +166,12 @@
     LRESULT OnNewTheme(WORD, WORD, HWND, BOOL&)
     {
         if(!FlushThemeDetails()) return 0;
-        const auto* source = CurrentComplexTheme();
         CMenu menu;
         if(!menu.CreatePopupMenu()) return 0;
         const auto interfaceTitle = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_interface", L"New interface scheme…");
         const auto complexTitle = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_complex", L"New complex theme…");
-        const auto copyTitle = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_complex", L"Copy complex theme…");
         menu.AppendMenu(MF_STRING, 1, interfaceTitle);
         menu.AppendMenu(MF_STRING, 2, complexTitle);
-        if(source) menu.AppendMenu(MF_STRING, 3, copyTitle);
         const UINT choice = TrackButtonMenu(menu, m_newTheme);
         if(choice == 1) {
             CPaletteCopyDialog dialog(m_page, true);
@@ -185,16 +182,28 @@
                 Refresh();
                 FitLocalizedLayout(false);
             }
-        } else if(choice == 2 || choice == 3) {
-            const bool dark = choice == 3 ? CurrentComplexVariantIsDark() : ThemeManager::IsSystemDark();
-            CPaletteCopyDialog dialog(m_page, choice == 2 ? complexTitle : copyTitle,
-                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_name", L"Name of the complex theme:"),
-                [&](const CString& name) { return m_page.StageComplexCreate(name, choice == 3 ? source : nullptr, dark); });
-            if(dialog.DoModal(m_hWnd) == IDOK) {
-                SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(m_page.m_complexThemes.size()) - 1);
-                SelectComplexAppearance(dark ? ComplexThemes::Appearance::Dark : ComplexThemes::Appearance::Light);
-            }
+        } else if(choice == 2) CreateComplexTheme(nullptr, complexTitle, ThemeManager::IsSystemDark());
+        return 0;
+    }
+
+    void CreateComplexTheme(const ComplexThemes::Theme* source, const CString& title, bool dark)
+    {
+        CPaletteCopyDialog dialog(m_page, title,
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_name", L"Name of the complex theme:"),
+            [&](const CString& name) { return m_page.StageComplexCreate(name, source, dark); });
+        if(dialog.DoModal(m_hWnd) == IDOK) {
+            SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(m_page.m_complexThemes.size()) - 1);
+            SelectComplexAppearance(dark ? ComplexThemes::Appearance::Dark : ComplexThemes::Appearance::Light);
         }
+    }
+
+    LRESULT OnCloneTheme(WORD code, WORD, HWND control, BOOL& handled)
+    {
+        const auto* source = CurrentComplexTheme();
+        if(!source) return OnAction(code, IDC_INTERFACE_PALETTE_COPY, control, handled);
+        if(FlushThemeDetails())
+            CreateComplexTheme(source, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_complex", L"Copy complex theme…"),
+                CurrentComplexVariantIsDark());
         return 0;
     }
     void DeleteSelectedComplexTheme()

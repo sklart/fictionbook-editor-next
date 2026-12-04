@@ -17,6 +17,7 @@
 #include <functional>
 #include <algorithm>
 #include <cmath>
+#include <windowsx.h>
 
 extern CSettings _Settings;
 
@@ -74,6 +75,28 @@ const wchar_t* PaletteId(int index)
 	return ThemeManager::NamedPaletteId(static_cast<InterfacePalette>(index));
 }
 
+// Control IDs in the standard Choose Color dialog template.
+constexpr int kColorLuminosity = 705;
+constexpr int kColorSpectrum = 710;
+
+UINT_PTR CALLBACK MakeSpectrumVisible(HWND dialog, UINT message, WPARAM, LPARAM position)
+{
+	if(message != WM_LBUTTONDOWN) return 0;
+	const HWND spectrum = ::GetDlgItem(dialog, kColorSpectrum);
+	RECT area = {};
+	if(!spectrum || !::GetWindowRect(spectrum, &area)) return 0;
+	::MapWindowPoints(HWND_DESKTOP, dialog, reinterpret_cast<POINT*>(&area), 2);
+	const POINT click = {GET_X_LPARAM(position), GET_Y_LPARAM(position)};
+	if(!::PtInRect(&area, click)) return 0;
+
+	BOOL valid = FALSE;
+	const UINT luminosity = ::GetDlgItemInt(dialog, kColorLuminosity, &valid, FALSE);
+	// At either end of the slider, changing hue and saturation still yields
+	// white or black. Give a deliberate spectrum click a visible starting point.
+	if(valid && (luminosity == 0 || luminosity == 240))
+		::SendMessageW(dialog, ::RegisterWindowMessageW(SETRGBSTRING), 0, RGB(128, 128, 128));
+	return 0;
+}
 }
 
 bool CSettingsGeneralPage::ChooseThemeColor(HWND owner, COLORREF& color)
@@ -83,7 +106,8 @@ bool CSettingsGeneralPage::ChooseThemeColor(HWND owner, COLORREF& color)
 	chooser.hwndOwner = owner;
 	chooser.rgbResult = color;
 	chooser.lpCustColors = customColors;
-	chooser.Flags = CC_RGBINIT | CC_FULLOPEN;
+	chooser.Flags = CC_RGBINIT | CC_FULLOPEN | CC_ENABLEHOOK;
+	chooser.lpfnHook = MakeSpectrumVisible;
 	if(!::ChooseColorW(&chooser)) return false;
 	color = chooser.rgbResult;
 	return true;
@@ -177,7 +201,7 @@ LRESULT CSettingsGeneralPage::OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
 	SetText(m_hWnd, IDC_INTERFACE_THEME_LABEL, L"fbe.dialog.idd_options.interface_theme", L"Interface theme:");
 	SetText(m_hWnd, IDC_INTERFACE_PALETTE_LABEL, L"fbe.settings.interface_palette", L"Interface palette:");
 	SetText(m_hWnd, IDC_INTERFACE_PALETTE_COPY, L"fbe.settings.palette.copy", L"Create copy...");
-	SetText(m_hWnd, IDC_PALETTE_MANAGE, L"fbe.settings.palette.configure", L"Configure colour schemes...");
+	SetText(m_hWnd, IDC_PALETTE_MANAGE, L"fbe.settings.palette.configure", L"Theme Designer...");
 	SetText(m_hWnd, IDC_PALETTE_IMPORT, L"fbe.settings.palette.import", L"Import...");
 	SetText(m_hWnd, IDC_PALETTE_EXPORT, L"fbe.settings.palette.export", L"Export...");
 	SetText(m_hWnd, IDC_PALETTE_RENAME, L"fbe.settings.palette.rename", L"Rename...");
