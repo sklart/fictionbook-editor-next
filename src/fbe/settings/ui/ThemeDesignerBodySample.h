@@ -30,7 +30,7 @@ inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const Ed
         L"See note [1]|[1] Sample footnote|Illustration");
     int offset = 0;
     const auto line = [&](RECT area, int points, LONG weight, bool italic = false, bool link = false, UINT alignment = DT_LEFT,
-        LPCWSTR explicitText = nullptr) {
+        LPCWSTR explicitText = nullptr) -> LONG {
         const CString caption = explicitText ? CString(explicitText) : labels.Tokenize(L"|", offset);
         spec.lfHeight = -max(1, min(::MulDiv(points, dpi, 72), static_cast<int>(area.bottom - area.top) - 2));
         spec.lfWeight = weight;
@@ -38,12 +38,15 @@ inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const Ed
         spec.lfUnderline = link;
         HFONT font = ::CreateFontIndirectW(&spec);
         HGDIOBJ previousFont = font ? ::SelectObject(dc, font) : nullptr;
-        ::SetTextColor(dc, link ? ::GetSysColor(COLOR_HOTLIGHT) : colors.foreground);
+        // The editor styles its superscript a.note in main.css and main_fast.css.
+        const COLORREF noteInk = ThemeManager::IsHighContrast() ? ::GetSysColor(COLOR_HOTLIGHT) : RGB(0, 0, 255);
+        ::SetTextColor(dc, link ? noteInk : colors.foreground);
         ::DrawTextW(dc, caption, -1, &area, alignment | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-        if(!link) {
-            SIZE extent = {};
-            if(::GetTextExtentPoint32W(dc, caption, caption.GetLength(), &extent)) {
-                const LONG width = min(area.right - area.left, extent.cx);
+        SIZE extent = {};
+        LONG width = 0;
+        if(::GetTextExtentPoint32W(dc, caption, caption.GetLength(), &extent)) {
+            width = min(area.right - area.left, extent.cx);
+            if(!link && width > 0) {
                 const LONG height = min(area.bottom - area.top, extent.cy);
                 const LONG left = area.left + (alignment == DT_CENTER ? (area.right - area.left - width) / 2 : 0);
                 const LONG top = (area.top + area.bottom - height) / 2;
@@ -52,6 +55,7 @@ inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const Ed
         }
         if(previousFont) ::SelectObject(dc, previousFont);
         if(font) ::DeleteObject(font);
+        return width;
     };
 
     line(rect(60,25,940,92), pointSize + 6, FW_BOLD, false, false, DT_CENTER);
@@ -61,7 +65,18 @@ inline void Paint(HDC dc, const ThemeDesignerSampleParts::Canvas& rect, const Ed
     line(rect(105,270,656,319), pointSize, FW_NORMAL, true);
     line(rect(105,343,656,389), pointSize, FW_NORMAL, true);
     line(rect(105,388,656,434), pointSize, FW_NORMAL, true);
-    line(rect(80,456,650,505), pointSize, FW_NORMAL, false, true);
+    RECT note = rect(80,456,650,505);
+    const CString noteText = labels.Tokenize(L"|", offset);
+    const int reference = noteText.Right(3) == L"[1]" ? noteText.GetLength() - 3 : -1;
+    if(reference < 0) line(note, pointSize, FW_NORMAL, false, false, DT_LEFT, noteText);
+    else {
+        const CString caption = noteText.Left(reference);
+        note.left += line(note, pointSize, FW_NORMAL, false, false, DT_LEFT, caption);
+        if(note.left < note.right) {
+            ::OffsetRect(&note, 0, -(note.bottom - note.top) / 5);
+            line(note, max(1, MulDiv(pointSize, 3, 4)), FW_NORMAL, false, true, DT_LEFT, L"[1]");
+        }
+    }
     line(rect(80,513,650,559), max(8, pointSize - 1), FW_NORMAL);
     line(rect(677,500,929,548), max(8, pointSize - 1), FW_NORMAL, true, false, DT_CENTER);
 

@@ -1130,6 +1130,12 @@
                     m_previewTipText[0] == L'#' && passed;
                 ::SendMessageW(m_preview, WM_MOUSELEAVE, 0, 0);
                 passed = !::IsWindowVisible(m_previewTip) && m_hoverPart == -1 && passed;
+                for(const UINT message : {WM_ENTERSIZEMOVE, WM_MOVE, WM_CANCELMODE}) {
+                    m_hoverPart = selectedHit;
+                    const bool shown = ShowPreviewTip(screen, parts[selectedHit]);
+                    ::SendMessageW(m_hWnd, message, 0, 0);
+                    passed = shown && !::IsWindowVisible(m_previewTip) && m_hoverPart == -1 && passed;
+                }
                 MONITORINFO monitor = {sizeof(monitor)};
                 if(::GetMonitorInfoW(::MonitorFromPoint(screen, MONITOR_DEFAULTTONEAREST), &monitor)) {
                     const auto& work = monitor.rcWork;
