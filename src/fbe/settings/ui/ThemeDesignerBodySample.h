@@ -78,8 +78,10 @@ inline Layout Measure(HDC dc, LONG width, const CString& face, int pointSize, UI
     const LONG row = ::GetTextMetricsW(dc, &metrics) ? max(em + 2, metrics.tmHeight) : em + 2;
     const LONG titleRow = ::MulDiv(row, 130, 100) + 2;
     const LONG readingWidth = max(0L, width - 2 * margin);
+    // The editor displays this block image at its intrinsic pixel width.
+    // The preview only scales it down to fit a narrower viewport.
     const LONG pictureWidth = illustration.IsNull() ? 0 :
-        min(readingWidth, static_cast<LONG>(::MulDiv(illustration.GetWidth(), dpi, 96)));
+        min(readingWidth, static_cast<LONG>(illustration.GetWidth()));
     const LONG pictureHeight = pictureWidth > 0 ? ::MulDiv(pictureWidth, illustration.GetHeight(), illustration.GetWidth()) : 0;
     Layout layout = {readingWidth, em, row, titleRow, margin, gap, pictureWidth, pictureHeight, {}, {}, {}};
 
