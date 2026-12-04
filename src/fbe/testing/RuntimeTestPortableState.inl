@@ -670,6 +670,39 @@ void CMainFrame::RunPortableStateTestScenario()
         } catch(const _com_error&) {}
         ThemeManager::CustomPalette original, stored; std::wstring error;
         passed = ThemeManager::LoadCustomPaletteFromProfile(L"restart-test", original, error) && passed;
+        bool settingsDesignerPassed = false;
+        {
+            CSettingsDlg settings;
+            if(settings.Create(m_hWnd)) {
+                const auto findControl = [&](int id) {
+                    struct Control { int id; HWND window; } control{id, NULL};
+                    ::EnumChildWindows(settings.m_hWnd, [](HWND window, LPARAM data) -> BOOL {
+                        auto& target = *reinterpret_cast<Control*>(data);
+                        if(::GetDlgCtrlID(window) != target.id) return TRUE;
+                        target.window = window;
+                        return FALSE;
+                    }, reinterpret_cast<LPARAM>(&control));
+                    return control.window;
+                };
+                const HWND navigation = settings.GetDlgItem(IDC_SETTINGS_NAV);
+                const HWND manage = findControl(IDC_PALETTE_MANAGE);
+                const HWND xmlFont = findControl(IDC_SRCFONT);
+                if(navigation && manage && xmlFont) {
+                    const auto appearance = static_cast<WPARAM>(SettingsPageId::Appearance);
+                    ::SendMessageW(navigation, LB_SETCURSEL, appearance, 0);
+                    settings.SendMessage(WM_COMMAND, MAKEWPARAM(IDC_SETTINGS_NAV, LBN_SELCHANGE), reinterpret_cast<LPARAM>(navigation));
+                    const bool pagesDeferred = !findControl(IDC_NBSP_CHAR) && ::SendMessageW(xmlFont, CB_GETCOUNT, 0, 0) == 0;
+                    const HWND page = ::GetParent(manage);
+                    ::SetPropW(page, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(23));
+                    ::SendMessageW(page, WM_COMMAND, MAKEWPARAM(IDC_PALETTE_MANAGE, BN_CLICKED), reinterpret_cast<LPARAM>(manage));
+                    ::RemovePropW(page, L"FBE.PaletteManagerTest");
+                    settingsDesignerPassed = ::RemovePropW(page, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1) &&
+                        pagesDeferred && findControl(IDC_NBSP_CHAR) && ::SendMessageW(xmlFont, CB_GETCOUNT, 0, 0) > 0;
+                }
+                settings.DestroyWindow();
+            }
+        }
+        passed = settingsDesignerPassed && passed;
         {
             CSettingsGeneralPage page;
             passed = page.Create(m_hWnd) != NULL && passed;
@@ -1270,6 +1303,8 @@ void CMainFrame::RunPortableStateTestScenario()
             ThemeManager::RefreshSystemTheme();
         }
         bool complexEditorSystemPassed = complexSystemPassed;
+        bool themedSelectionPreserved = false, themedCaretPreserved = false, themedHistoryPreserved = false;
+        CStringA themeHistoryAudit;
         if(complexEditorSystemPassed) {
             const auto bodyBackground = _Settings.GetStoredColorBG();
             const auto storedSize = _Settings.GetStoredFontSize();
@@ -1325,13 +1360,120 @@ void CMainFrame::RunPortableStateTestScenario()
                         return style && style->styleSheet && CString(static_cast<LPCWSTR>(style->styleSheet->cssText)).Find(family) >= 0;
                     } catch(const _com_error&) { return false; }
                 };
-                SendMessage(WM_SETTINGCHANGE, 0, 0);
-                const bool light = verifySettings(_Settings, false) && verifySettings(reloaded, false) && stylesheetContains(L"Arial");
-                ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"1");
-                SendMessage(WM_SETTINGCHANGE, 0, 0);
-                const bool wantDark = ThemeManager::IsDarkModeSupported();
-                const bool dark = verifySettings(_Settings, wantDark) && verifySettings(reloaded, wantDark) &&
-                    stylesheetContains(wantDark ? L"Georgia" : L"Arial");
+                bool light = false, dark = false;
+                const auto applyLight = [&]() {
+                    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"0");
+                    SendMessage(WM_SETTINGCHANGE, 0, 0);
+                    light = verifySettings(_Settings, false) && verifySettings(reloaded, false) && stylesheetContains(L"Arial");
+                };
+                const auto applyDark = [&]() {
+                    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"1");
+                    SendMessage(WM_SETTINGCHANGE, 0, 0);
+                    const bool wantDark = ThemeManager::IsDarkModeSupported();
+                    dark = verifySettings(_Settings, wantDark) && verifySettings(reloaded, wantDark) &&
+                        stylesheetContains(wantDark ? L"Georgia" : L"Arial");
+                };
+                MSHTML::IHTMLElementPtr book;
+                CString initial;
+                bool edited = false, variantsApplied = false;
+                const bool originallyDirty = DocChanged();
+                try {
+                    if(m_doc && m_doc->m_body.Document()) {
+                        auto& view = m_doc->m_body;
+                        MSHTML::IHTMLDocument2Ptr document = view.Document();
+                        book = MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body");
+                        MSHTML::IHTMLElementCollectionPtr paragraphs;
+                        if(book) paragraphs = MSHTML::IHTMLElement2Ptr(book)->getElementsByTagName(L"P");
+                        MSHTML::IHTMLElementPtr paragraph = paragraphs && paragraphs->length ?
+                            MSHTML::IHTMLElementPtr(paragraphs->item(_variant_t(0L), _variant_t())) : nullptr;
+                        if(!paragraph || !view.MarkupServices()) CheckError(E_FAIL);
+                        const auto html = [&]() { return CString(static_cast<LPCWSTR>(book->innerHTML)); };
+                        const auto atStart = [&]() {
+                            MSHTML::IHTMLTxtRangePtr range = MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange();
+                            range->moveToElementText(paragraph);
+                            range->collapse(VARIANT_TRUE);
+                            return range;
+                        };
+                        const auto insert = [&](LPCWSTR text) {
+                            FbeDom::MarkupUndoUnitScope unit(view.MarkupServices(), L"Theme document preservation probe");
+                            edited = true;
+                            atStart()->text = text;
+                            unit.Close();
+                        };
+                        const auto hasHistory = [&]() {
+                            OLECMD commands[] = {{IDM_UNDO, 0}, {IDM_REDO, 0}};
+                            view.QueryStatus(commands, _countof(commands));
+                            return (commands[0].cmdf & OLECMDF_ENABLED) != 0 && (commands[1].cmdf & OLECMDF_ENABLED) != 0;
+                        };
+                        initial = html();
+                        insert(L"A");
+                        const CString firstEdit = html();
+                        insert(L"B");
+                        const CString secondEdit = html();
+                        view.OnUndo(0, 0, view, handled);
+                        view.SetFocus();
+                        auto expected = atStart();
+                        expected->moveEnd(L"character", 2);
+                        expected->select();
+                        const bool seededHistory = hasHistory();
+                        const bool seeded = firstEdit != initial && secondEdit != firstEdit && html() == firstEdit &&
+                            DocChanged() && seededHistory;
+                        themeHistoryAudit.AppendFormat("theme-history-seed=%d:%d:%d:%d:%d\n", firstEdit != initial,
+                            secondEdit != firstEdit, html() == firstEdit, DocChanged(), seededHistory);
+
+                        const auto editorStateUnchanged = [&](const char* phase) {
+                            MSHTML::IHTMLTxtRangePtr actual(document->selection->createRange());
+                            const long start = actual ? expected->compareEndPoints(L"StartToStart", actual) : -2L;
+                            const long end = actual ? expected->compareEndPoints(L"EndToEnd", actual) : -2L;
+                            const bool content = html() == firstEdit, dirty = DocChanged();
+                            themeHistoryAudit.AppendFormat("theme-history-%s=%ld:%ld:%d:%d\n", phase, start, end, content, dirty);
+                            return seeded && start == 0 && end == 0 && content && dirty;
+                        };
+                        const bool selectionSet = editorStateUnchanged("selection-before");
+                        applyLight();
+                        themedSelectionPreserved = editorStateUnchanged("selection-after") && selectionSet;
+                        view.SetFocus();
+                        expected = atStart();
+                        const bool caretMoved = expected->move(L"character", 2) == 2;
+                        expected->select();
+                        const auto caretPosition = [&]() {
+                            MSHTML::IHTMLTxtRangePtr caret(document->selection->createRange());
+                            if(!caret || caret->parentElement() != paragraph || caret->compareEndPoints(L"StartToEnd", caret) != 0)
+                                return -1;
+                            auto prefix = atStart();
+                            if(prefix->compareEndPoints(L"StartToStart", caret) >= 0) return 0;
+                            prefix->setEndPoint(L"EndToStart", caret);
+                            return static_cast<int>(prefix->text.length());
+                        };
+                        const int caretBefore = caretPosition();
+                        applyDark();
+                        const int caretAfter = caretPosition();
+                        const bool caretContent = html() == firstEdit, caretDirty = DocChanged();
+                        themeHistoryAudit.AppendFormat("theme-history-caret=%d:%d:%d:%d\n", caretBefore, caretAfter, caretContent, caretDirty);
+                        themedCaretPreserved = seeded && caretMoved && caretBefore > 0 && caretBefore == caretAfter && caretContent && caretDirty;
+                        variantsApplied = true;
+                        if(seeded && hasHistory()) {
+                            view.OnRedo(0, 0, view, handled);
+                            const bool redone = html() == secondEdit;
+                            view.OnUndo(0, 0, view, handled);
+                            const bool firstUndone = html() == firstEdit;
+                            view.OnUndo(0, 0, view, handled);
+                            themedHistoryPreserved = redone && firstUndone && html() == initial;
+                        }
+                    }
+                } catch(const _com_error& error) {
+                    themeHistoryAudit.AppendFormat("theme-history-error=0x%08lX\n", static_cast<unsigned long>(error.Error()));
+                }
+                if(edited) {
+                    try {
+                        if(CString(static_cast<LPCWSTR>(book->innerHTML)) != initial) book->innerHTML = initial.GetString();
+                        if(!originallyDirty) m_doc->MarkSavePoint();
+                    } catch(const _com_error&) {}
+                }
+                if(!variantsApplied) {
+                    applyLight();
+                    applyDark();
+                }
                 auto independentBody = editor.BodyColorSettings();
                 independentBody.background = RGB(0x19, 0x32, 0x52);
                 editor.StageBodyColors(independentBody);
@@ -1341,6 +1483,7 @@ void CMainFrame::RunPortableStateTestScenario()
                     _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body).IsEmpty() &&
                     !_Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Xml).IsEmpty();
                 complexEditorSystemPassed = staged && unchangedBeforeCommit && committed && loaded && light && dark && detached &&
+                    themedSelectionPreserved && themedCaretPreserved && themedHistoryPreserved &&
                     palette == _Settings.GetInterfacePalette() && storedSize == _Settings.GetStoredFontSize();
                 _Settings.SetColorBG(bodyBackground);
                 for(size_t i = 0; i < ComplexAppearanceComponentCount; ++i)
@@ -1510,6 +1653,11 @@ void CMainFrame::RunPortableStateTestScenario()
         report += editAudit;
         report += complexSystemPassed ? "complex-theme-system-interface=1\n" : "complex-theme-system-interface=0\n";
         report += complexEditorSystemPassed ? "complex-theme-system-editor=1\n" : "complex-theme-system-editor=0\n";
+        report += themedSelectionPreserved ? "theme-selection-preserved=1\n" : "theme-selection-preserved=0\n";
+        report += themedCaretPreserved ? "theme-caret-preserved=1\n" : "theme-caret-preserved=0\n";
+        report += themedHistoryPreserved ? "theme-history-preserved=1\n" : "theme-history-preserved=0\n";
+        if(!themedSelectionPreserved || !themedCaretPreserved || !themedHistoryPreserved) report += themeHistoryAudit;
+        report += settingsDesignerPassed ? "theme-settings-designer=1\n" : "theme-settings-designer=0\n";
         report += complexCatalogPassed ? "complex-theme-catalog=1\n" : "complex-theme-catalog=0\n";
         if(!complexCatalogPassed) report += catalogAudit;
         CStringA fontAudit;

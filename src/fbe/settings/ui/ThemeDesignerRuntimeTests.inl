@@ -1285,9 +1285,14 @@
                 TTGETTITLE title = {sizeof(title), 0, _countof(titleText), titleText};
                 ::SendMessageW(m_previewTip, TTM_GETTITLE, 0, reinterpret_cast<LPARAM>(&title));
                 const CString mouseInstructions = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.preview_mouse");
+                COLORREF tipColors[THEME_COLOR_COUNT] = {};
+                PreviewColors(tipColors);
+                const COLORREF selectedColor = tipColors[THEME_COLOR_SELECTION_TEXT];
+                CString expectedTip;
+                expectedTip.Format(L"#%02X%02X%02X %s\n%s", GetRValue(selectedColor), GetGValue(selectedColor), GetBValue(selectedColor),
+                    RoleOrigin(THEME_COLOR_SELECTION_TEXT).GetString(), mouseInstructions.GetString());
                 passed = hasSwatch && ::IsWindowVisible(m_previewTip) && label == titleText &&
-                    !mouseInstructions.IsEmpty() && m_previewTipText.Find(mouseInstructions) > 0 &&
-                    m_previewTipText[0] == L'#' && passed;
+                    !mouseInstructions.IsEmpty() && m_previewTipText == expectedTip && passed;
                 ::SendMessageW(m_preview, WM_MOUSELEAVE, 0, 0);
                 passed = !::IsWindowVisible(m_previewTip) && m_hoverPart == -1 && passed;
                 wchar_t measureHover[2] = {};

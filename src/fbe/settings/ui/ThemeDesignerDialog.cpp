@@ -2022,9 +2022,14 @@ public:
 INT_PTR CSettingsGeneralPage::ShowPaletteManagement()
 {
     INT_PTR result = IDCANCEL;
+    const auto prepareEditor = [this]() {
+        if(!m_editorPage || !m_sourcePage)
+            ::SendMessageW(::GetParent(m_hWnd), WM_FBE_PREPARE_THEME_DESIGNER, reinterpret_cast<WPARAM>(m_hWnd), 0);
+    };
     // The existing editor-specific harness exercises its own dialog directly.
     const auto testMode = reinterpret_cast<UINT_PTR>(::GetPropW(m_hWnd, L"FBE.PaletteManagerTest"));
     if(testMode && RuntimeTests::IsScenario(L"custom-palette-manage")) {
+        prepareEditor();
         TraceThemeDesignerTest(testMode, "open");
         CPaletteManagerDialog dialog(*this);
         result = dialog.DoModal(m_hWnd);
@@ -2033,6 +2038,7 @@ INT_PTR CSettingsGeneralPage::ShowPaletteManagement()
         CPaletteChooserDialog chooser(*this);
         result = chooser.DoModal(m_hWnd);
         if(result == CPaletteChooserDialog::EditResult) {
+            prepareEditor();
             CPaletteManagerDialog editor(*this);
             result = editor.DoModal(m_hWnd);
         }

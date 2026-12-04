@@ -1422,8 +1422,6 @@ LRESULT CSettingsGeneralPage::OnDeletePalette(WORD, WORD, HWND, BOOL&)
 
 LRESULT CSettingsGeneralPage::OnManagePalettes(WORD, WORD, HWND, BOOL&)
 {
-    if(!m_editorPage || !m_sourcePage)
-        ::SendMessageW(::GetParent(m_hWnd), WM_FBE_PREPARE_THEME_DESIGNER, reinterpret_cast<WPARAM>(m_hWnd), 0);
     const auto customBefore = m_customPalettes, pendingBefore = m_pendingPalettes;
     const auto complexBefore = m_complexThemes;
     const auto newBefore = m_newPaletteIds, deletedBefore = m_deletedPaletteIds;
