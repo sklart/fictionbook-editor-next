@@ -117,7 +117,7 @@
 | --- | --- | --- |
 | Build | Предварительная проверка и компиляция Win32 Release PASS, регрессионные проверки выполняются | [Прогон Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168383) |
 | AddressSanitizer | PASS, сборка Win32 и адресные проверки | [Прогон AddressSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168411) |
-| UndefinedBehaviorSanitizer | Выполняется | [Прогон UndefinedBehaviorSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168342) |
+| UndefinedBehaviorSanitizer | PASS, сборка Win32 и адресные проверки | [Прогон UndefinedBehaviorSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168342) |
 | Documentation checks | PASS | [Прогон Documentation checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168407) |
 | Check embedded scripts | PASS на `a0dcd5c5`. Пути из фильтра сценария с этой ревизии не менялись | [Прогон Check embedded scripts](https://github.com/sklart/fictionbook-editor-next/actions/runs/47233556801) |
 
