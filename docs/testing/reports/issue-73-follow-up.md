@@ -115,11 +115,15 @@
 
 | Проверка | Результат | GitHub Actions |
 | --- | --- | --- |
-| Build | Предварительная проверка и компиляция Win32 Release PASS, регрессионные проверки выполняются | [Прогон Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168383) |
+| Build | FAIL. Сценарий NBSP `CheckHistoryGuard` превысил таймаут в 120 секунд | [Журнал Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168383/job/144864478517) |
 | AddressSanitizer | PASS, сборка Win32 и адресные проверки | [Прогон AddressSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168411) |
 | UndefinedBehaviorSanitizer | PASS, сборка Win32 и адресные проверки | [Прогон UndefinedBehaviorSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168342) |
 | Documentation checks | PASS | [Прогон Documentation checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168407) |
 | Check embedded scripts | PASS на `a0dcd5c5`. Пути из фильтра сценария с этой ревизии не менялись | [Прогон Check embedded scripts](https://github.com/sklart/fictionbook-editor-next/actions/runs/47233556801) |
+
+Предварительная проверка и компиляция Win32 Release прошли. В блоке `NBSP and Undo` прошли обычные сценарии ввода NBSP, Undo/Redo и проверки сохранённого XML. Таймаут возник в отдельном сценарии `-Modes square -Context plain -CheckHistoryGuard`. Дальнейшие шаги основного задания, включая `verify-release.ps1`, были пропущены. [Диагностические артефакты](https://github.com/sklart/fictionbook-editor-next/actions/runs/47280168383#artifacts).
+
+Таймаут воспроизведён локально тем же адресным сценарием. Автоматизация ждёт поле NBSP, чтобы проверить его и закрыть диалог настроек. С отложенным созданием страницы «Редактор» это поле появляется после выбора страницы. В диагностическом запуске на том же бинарном файле выбор страницы через навигацию позволил тесту завершиться. Прошли все 14 проверок защиты истории и независимая валидация сохранённого FB2. Для автоматического прохождения сценария тесту нужно явно выбрать страницу «Редактор» перед проверкой поля. Итоговый Build сохраняет `FAIL`.
 
 ## Отдельный этап ручной приёмки
 
