@@ -36,6 +36,7 @@ void CSettings::SetDefaults()
 	m_fast_mode				= false;
 	m_font					= DEFAULT_FONT;
 	m_srcfont				= DEFAULT_SRCFONT;
+	m_src_font_size			= 0;
 	m_editor_background_kind = L"none";
 	m_editor_background_id.Empty();
 	m_editor_background_custom_path.Empty();

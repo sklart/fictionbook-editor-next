@@ -24,7 +24,7 @@ static bool VerifyComplexThemeCodec()
         "variants":{
             "light":{"interface":{"window":"#EEE9DD"},"body":{"text":"#183452","background":"automatic"},
                 "description":{"layout":"classic"},"xml":{"base":"fbe-light","colors":{"xml.tag.name":"#6249A2"}},
-                "fonts":{"bodyFamily":"","bodySize":13,"xmlFamily":"Consolas"}},
+                "fonts":{"bodyFamily":"","bodySize":13,"xmlFamily":"Consolas","xmlSize":19}},
             "dark":{"body":{"background":"#1E2229"},"interface":{"hover":"automatic"}}
         }
     })JSON";
@@ -68,6 +68,7 @@ static bool VerifyComplexThemeCodec()
         light.descriptionLayout != DescriptionLayout::Classic || light.xml->baseId != L"fbe-light" ||
         light.xml->colors[XML_SRC_STYLE_XML_TAG_NAME] != RGB(0x62, 0x49, 0xA2) ||
         !light.fonts->bodyFamily || !light.fonts->bodyFamily->empty() || light.fonts->bodySize != 13 ||
+        light.fonts->xmlSize != 19 ||
         theme.dark->body->text || theme.dark->xml || !theme.dark->interfaceColors ||
         (*theme.dark->interfaceColors)[THEME_COLOR_HOVER] != ThemeManager::AutomaticPaletteColor ||
         SelectVariant(theme, Appearance::System, true) != &*theme.dark ||
@@ -82,6 +83,7 @@ static bool VerifyComplexThemeCodec()
         LR"JSON({"dark":{"interface":{"window":"automatic"}}}})JSON",
         LR"JSON({"dark":{"xml":{"colors":{"xml.badToken":"#112233"}}}}})JSON",
         LR"JSON({"light":{"fonts":{"bodySize":013}}}})JSON",
+        LR"JSON({"light":{"fonts":{"xmlSize":73}}}})JSON",
         LR"JSON({"dark":{"description":{"layout":"compact"}}}})JSON",
         LR"JSON({"dark":{"xml":{"base":"../escape"}}}})JSON",
         LR"JSON({"dark":{"xml":{"base":"\ud800"}}}})JSON",
@@ -966,6 +968,7 @@ void CMainFrame::RunPortableStateTestScenario()
             source.light->fonts.emplace().bodyFamily = L"Arial";
             source.light->fonts->bodySize = 21;
             source.light->fonts->xmlFamily = L"Consolas";
+            source.light->fonts->xmlSize = 17;
             source.dark->descriptionLayout = ComplexThemes::DescriptionLayout::Classic;
             source.dark->fonts.emplace().bodyFamily = L"Georgia";
             source.dark->fonts->bodySize = 23;
@@ -1035,7 +1038,7 @@ void CMainFrame::RunPortableStateTestScenario()
                     } else {
                         complexApplyPassed = ::SendMessageW(palette, CB_GETCOUNT, 0, 0) == count + 1 &&
                             ::SendDlgItemMessageW(page, IDC_DESCRIPTION_LAYOUT, CB_GETCURSEL, 0, 0) == 1 &&
-                            editor.CurrentPreviewFontSize() == 21 && xml.fontSize == 21 && xml.fontName == L"Consolas" &&
+                            editor.CurrentPreviewFontSize() == 21 && xml.fontSize == 17 && xml.fontName == L"Consolas" &&
                             xml.colors[SourceEditorColorXmlTagName] == RGB(0x5C,0x32,0x80) && complexApplyPassed;
                         SettingsFileTransaction files;
                         CString detail;
@@ -1183,7 +1186,8 @@ void CMainFrame::RunPortableStateTestScenario()
                     const auto xml = settings.XmlEditorConfig();
                     return settings.GetColorBG() == (dark ? (hc ? RGB(0x26, 0x2c, 0x34) : CLR_DEFAULT) : RGB(0xfa, 0xf5, 0xe8)) &&
                         settings.GetDescriptionLayout() == (dark ? L"modern" : L"classic") &&
-                        settings.GetFont() == (dark ? L"Georgia" : L"Arial") && xml.fontSize == (dark ? 23 : 21) &&
+                        settings.GetFont() == (dark ? L"Georgia" : L"Arial") && settings.GetFontSize() == (dark ? 23U : 21U) &&
+                        xml.fontSize == (dark ? 23 : 17) &&
                         xml.fontName == (dark ? L"Courier New" : L"Consolas") &&
                         xml.colors[SourceEditorColorXmlTagName] == (dark ?
                             (hc ? RGB(0xca, 0xb7, 0xff) : RGB(0xc8, 0x98, 0x32)) : RGB(0x5c, 0x32, 0x80));
@@ -1290,6 +1294,7 @@ void CMainFrame::RunPortableStateTestScenario()
                 complexFontsPassed = committed && ComplexThemes::LoadProfile(L"import-test", saved, codecError) &&
                     saved.light && saved.light->fonts && saved.light->fonts->bodyFamily == L"Arial" &&
                     saved.light->fonts->xmlFamily && saved.light->fonts->xmlFamily->empty() && saved.light->fonts->bodySize == 25 &&
+                    saved.light->fonts->xmlSize == 19 &&
                     saved.dark && saved.dark->fonts && saved.dark->fonts->bodyFamily == L"Georgia";
                 page.DestroyWindow();
             }

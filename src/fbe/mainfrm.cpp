@@ -1296,6 +1296,7 @@ struct EditorConfigurationSnapshot
 	CString customDictionary;
 	CString nbsp;
 	DWORD fontSize;
+	DWORD sourceFontSize;
 	DWORD foreground;
 	DWORD background;
 	CString editorBackgroundKind;
@@ -1329,7 +1330,7 @@ struct EditorConfigurationSnapshot
 	{
 		return font == other.font && sourceFont == other.sourceFont &&
 			customDictionary == other.customDictionary && nbsp == other.nbsp &&
-			fontSize == other.fontSize && foreground == other.foreground &&
+			fontSize == other.fontSize && sourceFontSize == other.sourceFontSize && foreground == other.foreground &&
 			background == other.background && editorBackgroundKind == other.editorBackgroundKind &&
 			editorBackgroundId == other.editorBackgroundId && editorBackgroundCustomPath == other.editorBackgroundCustomPath &&
 			editorBackgroundLayout == other.editorBackgroundLayout && caret == other.caret && sourceColorPalette == other.sourceColorPalette &&
@@ -1359,6 +1360,7 @@ static EditorConfigurationSnapshot CaptureEditorConfigurationSnapshot()
 	snapshot.customDictionary = _Settings.GetCustomDict();
 	snapshot.nbsp = _Settings.GetNBSPChar();
 	snapshot.fontSize = _Settings.GetFontSize();
+	snapshot.sourceFontSize = _Settings.GetSrcFontSize();
 	snapshot.foreground = _Settings.GetColorFG();
 	snapshot.background = _Settings.GetColorBG();
 	snapshot.editorBackgroundKind = _Settings.GetEditorBackgroundKind();

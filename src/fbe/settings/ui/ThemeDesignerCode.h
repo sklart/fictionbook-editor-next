@@ -82,6 +82,7 @@ inline void CollectVariant(Parameters& values, const wchar_t* name, const Comple
         if(variant.fonts->xmlFamily)
             values.emplace(path + L"fonts.xmlFamily", variant.fonts->xmlFamily->empty() ? L"\"\"" : L"\"" + *variant.fonts->xmlFamily + L"\"");
         if(variant.fonts->bodySize) values.emplace(path + L"fonts.bodySize", std::to_wstring(*variant.fonts->bodySize));
+        if(variant.fonts->xmlSize) values.emplace(path + L"fonts.xmlSize", std::to_wstring(*variant.fonts->xmlSize));
     }
 }
 

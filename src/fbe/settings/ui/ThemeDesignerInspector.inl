@@ -35,7 +35,7 @@
             size = fonts->bodySize.value_or(size);
         }
         const auto font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
-        m_fontPanel.Update(fonts, EditableComplexVariant() != nullptr, body, m_xmlConfig.fontName, size, font, dpi);
+        m_fontPanel.Update(fonts, EditableComplexVariant() != nullptr, body, m_xmlConfig.fontName, size, m_xmlConfig.fontSize, font, dpi);
     }
 
     ThemeDesignerCode::Snapshot BuiltInCode(int row) const
@@ -106,7 +106,7 @@
         auto* variant = EditableComplexVariant();
         if(!variant || !FontsPageVisible()) return 0;
         auto fonts = m_fontPanel.Read();
-        if(fonts.bodyFamily || fonts.xmlFamily || fonts.bodySize) variant->fonts = std::move(fonts);
+        if(fonts.bodyFamily || fonts.xmlFamily || fonts.bodySize || fonts.xmlSize) variant->fonts = std::move(fonts);
         else variant->fonts.reset();
         UpdateXmlColors();
         ConfigureXmlSample();

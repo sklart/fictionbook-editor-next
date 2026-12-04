@@ -88,6 +88,7 @@ const wchar_t TEXT_CARET_COLOR_KEY[] = L"TextCaretColor";
 const wchar_t TEXT_CARET_CUSTOM_COLOR_KEY[] = L"TextCaretCustomColor";
 const wchar_t TEXT_CARET_BLINK_KEY[] = L"TextCaretBlink";
 const wchar_t SRC_FONT_KEY[]			= L"SrcFont";
+const wchar_t SRC_FONT_SIZE_KEY[] = L"SrcFontSize";
 const wchar_t VIEW_STATUS_BAR_KEY[]		= L"ViewStatusBar";
 const wchar_t STATUS_BAR_PANES_KEY[]		= L"StatusBarPanes";
 const wchar_t VIEW_DOCUMENT_TREE_KEY[]	= L"ViewDocumentTree";
@@ -187,6 +188,7 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(TEXT_CARET_CUSTOM_COLOR_KEY);
 	properties.push_back(TEXT_CARET_BLINK_KEY);
 	properties.push_back(SRC_FONT_KEY);
+	properties.push_back(SRC_FONT_SIZE_KEY);
 	properties.push_back(VIEW_STATUS_BAR_KEY);
 	properties.push_back(STATUS_BAR_PANES_KEY);
 	properties.push_back(VIEW_DOCUMENT_TREE_KEY);
@@ -383,6 +385,11 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 	else if(sProperty == SRC_FONT_KEY)
 	{
 		property = m_srcfont;
+		return true;
+	}
+	else if(sProperty == SRC_FONT_SIZE_KEY)
+	{
+		property = GetStringedProperty(&m_src_font_size, KEY_ULONG);
 		return true;
 	}
 	else if(sProperty == VIEW_STATUS_BAR_KEY)
@@ -808,6 +815,12 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 	else if(sProperty == SRC_FONT_KEY)
 	{
 		m_srcfont = sValue.GetStringValue();
+		return true;
+	}
+	else if(sProperty == SRC_FONT_SIZE_KEY)
+	{
+		const int size = StrToInt(sValue.GetStringValue());
+		m_src_font_size = size >= 6 && size <= 72 ? static_cast<DWORD>(size) : 0;
 		return true;
 	}
 	else if(sProperty == VIEW_STATUS_BAR_KEY)

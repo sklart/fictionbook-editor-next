@@ -177,6 +177,7 @@ class CSettings : public ISerializable, public IObjectFactory
 	DWORD		m_font_size;
 	CString		m_font;
 	CString		m_srcfont;
+	DWORD		m_src_font_size = 0;
 	CString		m_editor_background_kind;
 	CString		m_editor_background_id;
 	CString		m_editor_background_custom_path;
@@ -362,6 +363,7 @@ public:
 	DWORD	GetFontSize()const;
 	CString	GetFont()const;
 	CString	GetSrcFont()const;
+	DWORD	GetSrcFontSize() const;
 	CString GetEditorBackgroundKind()const;
 	CString GetEditorBackgroundId()const;
 	CString GetEditorBackgroundCustomPath()const;
@@ -422,6 +424,7 @@ public:
 	DWORD GetStoredFontSize() const { return m_font_size; }
 	CString GetStoredFont() const { return m_font; }
 	CString GetStoredSrcFont() const { return m_srcfont; }
+	DWORD GetStoredSrcFontSize() const { return m_src_font_size; }
 	DWORD GetEffectiveInterfaceLanguageID()const;
 	CString GetInterfaceLocaleName()const;
 	CString GetLocalizedGenresFileName()const;
@@ -470,6 +473,7 @@ public:
 	void	SetFastMode(bool mode,  bool apply = false);
 	void	SetFont(const CString& font, bool apply = false);
 	void	SetSrcFont(const CString& font, bool apply = false);
+	void	SetSrcFontSize(DWORD size);
 	void SetEditorBackgroundKind(const CString& value, bool apply = false);
 	void SetEditorBackgroundId(const CString& value, bool apply = false);
 	void SetEditorBackgroundCustomPath(const CString& value, bool apply = false);

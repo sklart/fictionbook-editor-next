@@ -261,7 +261,7 @@ SourceEditorConfig CSettings::XmlEditorConfig() const
 	config.tagHighlightAttributes = XmlSrcTagHighlightAttributes();
 	config.tagHighlightErrors = XmlSrcTagHighlightErrors();
 	config.fontName = GetSrcFont();
-	config.fontSize = static_cast<int>(GetFontSize());
+	config.fontSize = static_cast<int>(GetSrcFontSize());
 	config.caret = GetCaretPreferences();
 	static_assert(static_cast<int>(SourceEditorColorCount) == static_cast<int>(XML_SRC_STYLE_TOKEN_COUNT), "Source editor styles must match settings");
 	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
@@ -342,6 +342,16 @@ CString CSettings::GetSrcFont()const
 	if(variant && variant->fonts && variant->fonts->xmlFamily)
 		return variant->fonts->xmlFamily->empty() ? DEFAULT_SRCFONT : variant->fonts->xmlFamily->c_str();
 	return m_srcfont;
+}
+DWORD CSettings::GetSrcFontSize() const
+{
+	const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Fonts);
+	if(variant && variant->fonts) {
+		if(variant->fonts->xmlSize) return *variant->fonts->xmlSize;
+		// A legacy theme's single size applied to both editor surfaces.
+		if(variant->fonts->bodySize) return *variant->fonts->bodySize;
+	}
+	return m_src_font_size ? m_src_font_size : m_font_size;
 }
 DWORD CSettings::XmlSrcTagHighlightMode()const { return m_xml_src_tagHL_mode; }
 bool CSettings::XmlSrcTagHighlightAttributes()const { return m_xml_src_tagHL_attributes; }
@@ -969,6 +979,13 @@ void CSettings::SetSrcFont(const CString& font, bool apply)
 	m_srcfont = font;
 	if(apply)
 		Save();
+}
+
+void CSettings::SetSrcFontSize(DWORD size)
+{
+	if(size < 6 || size > 72) size = 0;
+	if(m_src_font_size != size) SetComplexAppearanceId(ComplexAppearanceComponent::Fonts, {});
+	m_src_font_size = size;
 }
 void CSettings::SetXmlSrcTagHighlightMode(DWORD mode, bool apply) { m_xml_src_tagHL_mode = mode ? 1 : 0; if(apply) Save(); }
 void CSettings::SetXmlSrcTagHighlightAttributes(bool enabled, bool apply) { m_xml_src_tagHL_attributes = enabled; if(apply) Save(); }

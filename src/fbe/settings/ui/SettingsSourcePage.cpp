@@ -253,6 +253,7 @@ LRESULT CSettingsSourcePage::OnInitDialog(UINT uMsg, WPARAM wParam, LPARAM lPara
 	m_srcfonts = GetDlgItem(IDC_SRCFONT);
 	FontPreviewCombo::Attach(m_srcfonts);
 	m_previewFontSize = static_cast<int>(_Settings.GetStoredFontSize());
+	m_draftFontSize = _Settings.GetStoredSrcFontSize();
 	EditorFontFamilies::Fill(m_srcfonts, _Settings.GetStoredSrcFont());
 	m_src_wrap = GetDlgItem(IDC_WRAP); m_src_hl = GetDlgItem(IDC_SYNTAXHL); m_src_taghl = GetDlgItem(IDC_TAGHL);
 	m_src_taghl_attributes = GetDlgItem(IDC_OPTIONS_SOURCE_TAG_HIGHLIGHT_ATTRIBUTES); m_src_taghl_errors = GetDlgItem(IDC_OPTIONS_SOURCE_TAG_HIGHLIGHT_ERRORS);
@@ -553,6 +554,7 @@ void CSettingsSourcePage::Commit()
 {
 	_Settings.SetXmlSrcShowSpecialChars(IsDlgButtonChecked(IDC_OPTIONS_SOURCE_SHOW_SPECIAL_CHARS) == BST_CHECKED);
 	_Settings.SetSrcFont(U::GetWindowText(m_srcfonts));
+	_Settings.SetSrcFontSize(m_draftFontSize);
 	_Settings.SetXmlSrcWrap(m_src_wrap.GetCheck() != 0); _Settings.SetXmlSrcSyntaxHL(m_src_hl.GetCheck() != 0); _Settings.SetXmlSrcTagHL(m_src_taghl.GetCheck() != 0); _Settings.SetXmlSrcTagHighlightMode(m_tag_highlight_mode.GetCurSel() == 1 ? 1 : 0); _Settings.SetXmlSrcTagHighlightAttributes(m_src_taghl_attributes.GetCheck() != 0); _Settings.SetXmlSrcTagHighlightErrors(m_src_taghl_errors.GetCheck() != 0); _Settings.SetXmlSrcShowEOL(m_src_eol.GetCheck() != 0); _Settings.SetXmlSrcShowSpace(m_src_whitespace.GetCheck() != 0); _Settings.SetXMLSrcShowLineNumbers(m_src_line_numbers.GetCheck() != 0);
 	const int specialCharsStyle = m_special_chars_style.GetCurSel();
 	_Settings.SetXmlSrcSpecialCharsStyle(specialCharsStyle == XML_SRC_SPECIAL_CHARS_TEXT_LABELS ? XML_SRC_SPECIAL_CHARS_TEXT_LABELS : XML_SRC_SPECIAL_CHARS_WORD_LIKE);
@@ -969,6 +971,13 @@ void CSettingsSourcePage::StageFontFamily(const CString& family)
 	InvalidateSourcePreview();
 }
 
+void CSettingsSourcePage::StageFontSize(DWORD size)
+{
+	if(m_draftFontSize == size) return;
+	m_draftFontSize = size;
+	InvalidateSourcePreview();
+}
+
 bool CSettingsSourcePage::StageThemeColors(const CString& name, const DWORD* colors,
 	const CString& author, const CString& description, CString& error)
 {
@@ -1003,7 +1012,7 @@ SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const Color
 	const int fontIndex = m_srcfonts.GetCurSel();
 	if(fontIndex != CB_ERR) m_srcfonts.GetLBText(fontIndex, config.fontName);
 	if(config.fontName.IsEmpty()) config.fontName = _Settings.GetStoredSrcFont();
-	config.fontSize = m_previewFontSize;
+	config.fontSize = m_draftFontSize ? static_cast<int>(m_draftFontSize) : m_previewFontSize;
 	config.caret = SelectedCaretPreferences();
 	const CString themeId = GetSelectedThemeId(m_source_palette, m_source_theme_ids);
 	static_assert(SourceEditorColorCount == XML_SRC_STYLE_TOKEN_COUNT, "XML source colors must match the editor configuration");

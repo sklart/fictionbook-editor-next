@@ -29,7 +29,7 @@ namespace ComplexThemes
     struct Fonts
     {
         std::optional<std::wstring> bodyFamily, xmlFamily;
-        std::optional<int> bodySize;
+        std::optional<int> bodySize, xmlSize;
     };
 
     struct Variant

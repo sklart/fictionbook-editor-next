@@ -296,12 +296,13 @@ public:
 
 class CDesignerFontPanel
 {
-    std::array<HWND, 4> m_labels = {};
+    std::array<HWND, 3> m_labels = {};
+    std::array<HWND, 2> m_sizeLabels = {};
     std::array<HWND, 3> m_samples = {};
     std::array<HFONT, 3> m_fonts = {};
     std::array<int, 2> m_missing = {CB_ERR, CB_ERR};
     std::array<CComboBox, 2> m_families;
-    CComboBox m_size;
+    std::array<CComboBox, 2> m_sizes;
     CStatic m_system, m_note;
     bool m_loadedFamilies = false;
     enum Family { BodyFamily, XmlFamily };
@@ -355,7 +356,7 @@ class CDesignerFontPanel
     }
 
 public:
-    enum { BodyId = 0x7e55, XmlId = 0x7e56, SizeId = 0x7e57 };
+    enum { BodyId = 0x7e55, XmlId = 0x7e56, SizeId = 0x7e57, XmlSizeId = 0x7e5c };
 
     ~CDesignerFontPanel()
     {
@@ -373,18 +374,21 @@ public:
         m_labels[0] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_interface", L"Interface font"), SS_LEFT);
         m_labels[1] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.body_group", L"Book body"), SS_LEFT);
         m_labels[2] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.xml_group", L"XML source"), SS_LEFT);
-        m_labels[3] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_shared_size", L"Editor size (pt)"), SS_LEFT);
+        const CString sizeLabel = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_shared_size", L"Size (pt)");
+        for(HWND& label : m_sizeLabels) label = control(L"STATIC", sizeLabel, SS_LEFT);
         m_system = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_system", L"System"), SS_LEFT);
         const DWORD comboStyle = CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL;
         m_families[BodyFamily] = control(WC_COMBOBOXW, L"", comboStyle, BodyId);
         m_families[XmlFamily] = control(WC_COMBOBOXW, L"", comboStyle, XmlId);
-        m_size = control(WC_COMBOBOXW, L"", comboStyle, SizeId);
-        m_size.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_inherit", L"Inherit editor setting"));
-        for(int size = 6; size <= 72; ++size) {
-            CString label; label.Format(L"%d", size);
-            if(size == DEFAULT_EDITOR_FONT_SIZE)
-                label = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_default", L"Default") + L" (" + label + L")";
-            m_size.AddString(label);
+        m_sizes[BodyFamily] = control(WC_COMBOBOXW, L"", comboStyle, SizeId);
+        m_sizes[XmlFamily] = control(WC_COMBOBOXW, L"", comboStyle, XmlSizeId);
+        for(auto& sizes : m_sizes) {
+            sizes.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_size_inherit", L"Inherit"));
+            for(int size = 6; size <= 72; ++size) {
+                CString label;
+                label.Format(L"%d", size);
+                sizes.AddString(label);
+            }
         }
         for(HWND& sample : m_samples)
             sample = control(L"STATIC", L"АБВ абв 0123 &<>\nABC abc 4567 #@!", SS_LEFT | SS_NOPREFIX);
@@ -395,9 +399,10 @@ public:
     {
         const int command = show ? SW_SHOWNA : SW_HIDE;
         for(HWND control : m_labels) ::ShowWindow(control, command);
+        for(HWND control : m_sizeLabels) ::ShowWindow(control, command);
         for(HWND control : m_samples) ::ShowWindow(control, command);
         for(auto& combo : m_families) combo.ShowWindow(command);
-        m_size.ShowWindow(command);
+        for(auto& combo : m_sizes) combo.ShowWindow(command);
         m_system.ShowWindow(command);
         m_note.ShowWindow(command);
     }
@@ -411,19 +416,25 @@ public:
         place(m_labels[0], y, line); y += line;
         place(m_system, y, line); y += line;
         place(m_samples[0], y, 2 * line); y += 2 * line + gap;
+        const int sizeWidth = min(width / 2, 6 * line);
+        const int sizeX = x + width - sizeWidth;
+        const int familyWidth = max(1, width - sizeWidth - gap);
+        const UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
         for(size_t family = 0; family < m_families.size(); ++family) {
-            place(m_labels[family + 1], y, line); y += line;
-            place(m_families[family], y, 8 * line); y += line;
+            ::SetWindowPos(m_labels[family + 1], NULL, x, y, familyWidth, line, flags);
+            ::SetWindowPos(m_sizeLabels[family], NULL, sizeX, y, sizeWidth, line, flags);
+            y += line;
+            ::SetWindowPos(m_families[family], NULL, x, y, familyWidth, 8 * line, flags);
+            ::SetWindowPos(m_sizes[family], NULL, sizeX, y, sizeWidth, 8 * line, flags);
+            y += line;
             place(m_samples[family + 1], y, 2 * line + gap); y += 2 * (line + gap);
         }
-        place(m_labels[3], y, line); y += line;
-        place(m_size, y, 8 * line); y += line + gap;
         place(m_note, y, 3 * line);
         return y + 3 * line;
     }
 
     void Update(const ComplexThemes::Fonts* fonts, bool editable, const CString& bodyFace, const CString& xmlFace,
-        int size, HFONT interfaceFont, UINT dpi)
+        int bodySize, int xmlSize, HFONT interfaceFont, UINT dpi)
     {
         if(!m_loadedFamilies) {
             for(auto& combo : m_families) AddFamilyChoices(combo);
@@ -431,12 +442,13 @@ public:
         }
         SelectFamily(BodyFamily, fonts ? fonts->bodyFamily : std::nullopt);
         SelectFamily(XmlFamily, fonts ? fonts->xmlFamily : std::nullopt);
-        m_size.SetCurSel(fonts && fonts->bodySize ? *fonts->bodySize - 5 : 0);
+        m_sizes[BodyFamily].SetCurSel(fonts && fonts->bodySize ? *fonts->bodySize - 5 : 0);
+        m_sizes[XmlFamily].SetCurSel(fonts && fonts->xmlSize ? *fonts->xmlSize - 5 : 0);
         for(auto& combo : m_families) combo.EnableWindow(editable);
-        m_size.EnableWindow(editable);
+        for(auto& combo : m_sizes) combo.EnableWindow(editable);
         if(interfaceFont) ::SendMessageW(m_samples[0], WM_SETFONT, reinterpret_cast<WPARAM>(interfaceFont), TRUE);
-        SetSample(1, m_missing[BodyFamily] == CB_ERR ? bodyFace : CString(DEFAULT_FONT), size, dpi);
-        SetSample(2, m_missing[XmlFamily] == CB_ERR ? xmlFace : CString(DEFAULT_SRCFONT), size, dpi);
+        SetSample(1, m_missing[BodyFamily] == CB_ERR ? bodyFace : CString(DEFAULT_FONT), bodySize, dpi);
+        SetSample(2, m_missing[XmlFamily] == CB_ERR ? xmlFace : CString(DEFAULT_SRCFONT), xmlSize, dpi);
         CString note;
         if(m_missing[BodyFamily] != CB_ERR || m_missing[XmlFamily] != CB_ERR)
             note = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_missing", L"An unavailable font uses a fallback. The theme retains its name.");
@@ -450,8 +462,10 @@ public:
         ComplexThemes::Fonts fonts;
         fonts.bodyFamily = ReadFamily(BodyFamily);
         fonts.xmlFamily = ReadFamily(XmlFamily);
-        const int row = m_size.GetCurSel();
-        if(row > 0) fonts.bodySize = row + 5;
+        const int bodyRow = m_sizes[BodyFamily].GetCurSel();
+        const int xmlRow = m_sizes[XmlFamily].GetCurSel();
+        if(bodyRow > 0) fonts.bodySize = bodyRow + 5;
+        if(xmlRow > 0) fonts.xmlSize = xmlRow + 5;
         return fonts;
     }
 };
@@ -580,7 +594,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     static constexpr int kComplexVariantId = 0x7e52;
     static constexpr int kVariantActionsId = 0x7e53;
     static constexpr int kInspectorTabsId = 0x7e54;
-    static constexpr int kDescriptionLayoutChoiceId = 0x7e55;
+    static constexpr int kDescriptionLayoutChoiceId = 0x7e5d;
     enum InspectorTab { ColoursTab, FontsTab, CodeTab };
     enum PreviewView { MainWindow, ControlStates, StatusMessages, AllColours, BasicColours, Dialogs, Description, Search, Body, Xml, PreviewViewCount };
     static constexpr int kRoleRowHeight = 22;
@@ -614,7 +628,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
         if(variant->descriptionLayout) available |= Components::Description;
         if(variant->xml && source) available |= Components::Xml;
         if(variant->fonts && ((editor && (variant->fonts->bodyFamily || variant->fonts->bodySize)) ||
-            (source && variant->fonts->xmlFamily))) available |= Components::Fonts;
+            (source && (variant->fonts->xmlFamily || variant->fonts->xmlSize)))) available |= Components::Fonts;
         return available;
     }
 
@@ -1141,6 +1155,7 @@ public:
         COMMAND_HANDLER(CDesignerFontPanel::BodyId, CBN_SELCHANGE, OnFontChoice)
         COMMAND_HANDLER(CDesignerFontPanel::XmlId, CBN_SELCHANGE, OnFontChoice)
         COMMAND_HANDLER(CDesignerFontPanel::SizeId, CBN_SELCHANGE, OnFontChoice)
+        COMMAND_HANDLER(CDesignerFontPanel::XmlSizeId, CBN_SELCHANGE, OnFontChoice)
         COMMAND_HANDLER(ThemeDesignerCode::Panel::ReferenceId, CBN_SELCHANGE, OnCodeComparison)
         COMMAND_HANDLER(ThemeDesignerCode::Panel::CopyId, BN_CLICKED, OnCodeCopy)
         COMMAND_HANDLER(ThemeDesignerCode::Panel::PreviousId, BN_CLICKED, OnCodeMove)
@@ -1480,7 +1495,7 @@ public:
             if(variant->fonts) {
                 if(variant->fonts->xmlFamily)
                     m_xmlConfig.fontName = variant->fonts->xmlFamily->empty() ? DEFAULT_SRCFONT : variant->fonts->xmlFamily->c_str();
-                m_xmlConfig.fontSize = variant->fonts->bodySize.value_or(m_xmlConfig.fontSize);
+                m_xmlConfig.fontSize = variant->fonts->xmlSize.value_or(variant->fonts->bodySize.value_or(m_xmlConfig.fontSize));
             }
         }
     }
@@ -1691,7 +1706,11 @@ public:
             if(editor && fonts.bodySize) editor->StageBodyFontSize(*fonts.bodySize);
             if(source && fonts.xmlFamily)
                 source->StageFontFamily(fonts.xmlFamily->empty() ? DEFAULT_SRCFONT : fonts.xmlFamily->c_str());
-            if(source && editor && fonts.bodySize) source->SetPreviewFontSize(*fonts.bodySize);
+            if(source && fonts.xmlSize) source->StageFontSize(*fonts.xmlSize);
+            if(source && editor && fonts.bodySize) {
+                if(!fonts.xmlSize) source->StageFontSize(0);
+                source->SetPreviewFontSize(*fonts.bodySize);
+            }
         }
         StageEditorDrafts(!(components & Components::Xml));
         StageAppearanceLinks(components, watchWindows ? CString(theme->id.c_str()) : CString());
@@ -1737,9 +1756,10 @@ public:
             const CString body = editor ? editor->SelectedFontFamily() : _Settings.GetStoredFont();
             const CString xml = source ? source->SelectedFontFamily() : _Settings.GetStoredSrcFont();
             const DWORD size = editor ? static_cast<DWORD>(editor->CurrentPreviewFontSize()) : _Settings.GetStoredFontSize();
-            stage(ComplexAppearanceComponent::Fonts, [body, xml, size] {
+            const DWORD xmlSize = source ? source->SelectedFontSize() : _Settings.GetStoredSrcFontSize();
+            stage(ComplexAppearanceComponent::Fonts, [body, xml, size, xmlSize] {
                 return _Settings.GetStoredFont() == body && _Settings.GetStoredSrcFont() == xml &&
-                    _Settings.GetStoredFontSize() == size;
+                    _Settings.GetStoredFontSize() == size && _Settings.GetStoredSrcFontSize() == xmlSize;
             });
         }
     }

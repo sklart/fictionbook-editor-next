@@ -62,6 +62,7 @@ class CSettingsSourcePage : public CAxDialogImpl<CSettingsSourcePage>, public IS
     bool m_source_color_custom[XML_SRC_COLOR_GROUP_COUNT];
 	CSourcePreviewHost m_preview;
 	int m_previewFontSize = 10;
+	DWORD m_draftFontSize = 0;
 	CComboBox m_caretMode, m_caretWidth, m_caretColor, m_caretBlink;
 	CColorButton m_caretCustomColor;
 	bool m_updatingSourceColors = false;
@@ -138,8 +139,10 @@ END_MSG_MAP()
 	ColorOverrides SelectedColorOverrides() const;
 	CString SelectedThemeId() const;
 	CString SelectedFontFamily() const;
+	DWORD SelectedFontSize() const { return m_draftFontSize; }
 	void StageColorOverrides(const ColorOverrides& colors);
 	void StageFontFamily(const CString& family);
+	void StageFontSize(DWORD size);
 	bool StageThemeColors(const CString& name, const DWORD* colors, const CString& author,
 		const CString& description, CString& error);
 	SourceEditorConfig SelectedPreviewConfiguration() const { return SelectedPreviewConfiguration(SelectedColorOverrides()); }

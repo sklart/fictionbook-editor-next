@@ -687,8 +687,8 @@
                 if(row == CB_ERR) return false;
                 CComboBox combo(GetDlgItem(control));
                 combo.SetCurSel(row);
-                BOOL handled = FALSE;
-                OnFontChoice(CBN_SELCHANGE, static_cast<WORD>(control), combo, handled);
+                ::SendMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(control, CBN_SELCHANGE),
+                    reinterpret_cast<LPARAM>(combo.m_hWnd));
                 return true;
             };
             bool valid = variant && variant->fonts &&
@@ -706,8 +706,11 @@
                 if(select(CDesignerFontPanel::BodyId, 0) && !variant->fonts->bodyFamily) fontAudit |= 16U;
                 if(select(CDesignerFontPanel::BodyId, family.FindStringExact(1, L"Arial"))) fontAudit |= 32U;
                 if(select(CDesignerFontPanel::XmlId, 1) && m_xmlConfig.fontName == DEFAULT_SRCFONT) fontAudit |= 64U;
-                if(m_xmlConfig.fontSize == 25 && _Settings.GetFont() == originalFont) fontAudit |= 128U;
-                valid = fontAudit == 255U;
+                if(select(CDesignerFontPanel::XmlSizeId, 0) && m_xmlConfig.fontSize == 25 &&
+                    _Settings.GetFont() == originalFont) fontAudit |= 128U;
+                if(select(CDesignerFontPanel::XmlSizeId, 14) && m_xmlConfig.fontSize == 19 &&
+                    variant->fonts->bodySize == 25 && variant->fonts->xmlSize == 19) fontAudit |= 1024U;
+                valid = fontAudit == (255U | 1024U);
                 wchar_t directory[MAX_PATH] = {};
                 const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_PALETTE_EXAMPLES_DIR", directory, _countof(directory));
                 if(length > 0 && length < _countof(directory)) {

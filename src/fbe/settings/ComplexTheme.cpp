@@ -148,6 +148,7 @@ namespace
         return reader.Object([&](const std::wstring& key) {
             if(key == L"bodyFamily") return reader.Text(fonts.bodyFamily.emplace(), LF_FACESIZE - 1);
             if(key == L"bodySize") return reader.Number(fonts.bodySize.emplace(), 6, 72);
+            if(key == L"xmlSize") return reader.Number(fonts.xmlSize.emplace(), 6, 72);
             if(key == L"xmlFamily") return reader.Text(fonts.xmlFamily.emplace(), LF_FACESIZE - 1);
             return false;
         });
@@ -271,6 +272,7 @@ namespace
         if(variant.fonts) object.Object(L"fonts", [&](Writer& fonts) {
             if(variant.fonts->bodyFamily) fonts.Text(L"bodyFamily", *variant.fonts->bodyFamily);
             if(variant.fonts->bodySize) fonts.Number(L"bodySize", *variant.fonts->bodySize);
+            if(variant.fonts->xmlSize) fonts.Number(L"xmlSize", *variant.fonts->xmlSize);
             if(variant.fonts->xmlFamily) fonts.Text(L"xmlFamily", *variant.fonts->xmlFamily);
         });
     }
