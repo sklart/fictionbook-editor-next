@@ -25,6 +25,7 @@
     std::vector<PreviewPart> PreviewParts(int width, int height, int mode = 0) const
     {
         const ThemeDesignerSampleParts::Canvas rect{width, height};
+        using ThemeDesignerSampleParts::ForElement;
         if(mode == Description) return ThemeDesignerSampleParts::Description(rect, UsesClassicDescription());
         if(mode == Search) return ThemeDesignerSampleParts::Search(rect);
         if(mode == Body || mode == Xml) return {};
@@ -35,9 +36,9 @@
             {rect(26,22,974,88), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
             {rect(44,30,960,78), THEME_COLOR_TEXT, L"Find", THEME_COLOR_CONTROL, L"fbe.dialog.idd_find.caption"},
             {rect(50,108,950,156), THEME_COLOR_TEXT, L"Find what", THEME_COLOR_WINDOW, L"fbe.dialog.idd_find.find_what"},
-            {rect(50,165,950,228), THEME_COLOR_FOCUS, L"", THEME_COLOR_FOCUS},
-            {rect(54,169,946,224), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
-            {rect(61,173,937,220), THEME_COLOR_TEXT, L"FB2", THEME_COLOR_CONTROL},
+            ForElement(1, {rect(50,165,950,228), THEME_COLOR_FOCUS, L"", THEME_COLOR_FOCUS}),
+            ForElement(1, {rect(54,169,946,224), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL}),
+            ForElement(1, {rect(61,173,937,220), THEME_COLOR_TEXT, L"FB2", THEME_COLOR_CONTROL}),
             {rect(50,248,492,298), THEME_COLOR_TEXT, L"Match case", THEME_COLOR_WINDOW, L"fbe.dialog.idd_find.match_case"},
             {rect(514,248,950,298), THEME_COLOR_DISABLED_TEXT, L"Whole word", THEME_COLOR_WINDOW, L"fbe.dialog.idd_find.whole_word"},
             {rect(50,315,492,363), THEME_COLOR_TEXT, L"Up", THEME_COLOR_WINDOW, L"fbe.dialog.idd_find.up"},
@@ -46,12 +47,12 @@
             {rect(357,382,642,446), THEME_COLOR_WARNING, L"Warning", THEME_COLOR_WARNING, L"fbe.quality.severity.warning"},
             {rect(664,382,950,446), THEME_COLOR_ERROR, L"Error", THEME_COLOR_ERROR, L"fbe.quality.severity.error"},
             {rect(54,460,946,464), THEME_COLOR_SEPARATOR, L"", THEME_COLOR_SEPARATOR},
-            {rect(450,485,682,552), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
-            {rect(454,489,678,548), THEME_COLOR_HOVER, L"", THEME_COLOR_HOVER},
-            {rect(467,495,671,542), THEME_COLOR_TEXT, L"Find next", THEME_COLOR_HOVER, L"fbe.dialog.idd_find.find_next"},
-            {rect(718,485,950,552), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
-            {rect(722,489,946,548), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
-            {rect(735,495,934,542), THEME_COLOR_TEXT, L"Cancel", THEME_COLOR_CONTROL, L"fbe.dialog.idd_find.cancel"}
+            ForElement(2, {rect(450,485,682,552), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER}),
+            ForElement(2, {rect(454,489,678,548), THEME_COLOR_HOVER, L"", THEME_COLOR_HOVER}),
+            ForElement(2, {rect(467,495,671,542), THEME_COLOR_TEXT, L"Find next", THEME_COLOR_HOVER, L"fbe.dialog.idd_find.find_next"}),
+            ForElement(3, {rect(718,485,950,552), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER}),
+            ForElement(3, {rect(722,489,946,548), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL}),
+            ForElement(3, {rect(735,495,934,542), THEME_COLOR_TEXT, L"Cancel", THEME_COLOR_CONTROL, L"fbe.dialog.idd_find.cancel"})
         };
         if(mode == BasicColours) {
             std::vector<PreviewPart> parts = {{rect(0,0,1000,600), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW}};
@@ -94,9 +95,9 @@
             {rect(5,251,294,540), THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW},
             {rect(5,251,294,284), THEME_COLOR_CONTROL, L"Scripts", THEME_COLOR_CONTROL},
             {rect(5,284,294,287), THEME_COLOR_SEPARATOR, L"", THEME_COLOR_SEPARATOR},
-            {rect(12,287,288,330), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
-            {rect(16,291,284,326), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
-            {rect(24,294,277,323), THEME_COLOR_SECONDARY_TEXT, L"@find-script", THEME_COLOR_CONTROL},
+            ForElement(1, {rect(12,287,288,330), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER}),
+            ForElement(1, {rect(16,291,284,326), THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL}),
+            ForElement(1, {rect(24,294,277,323), THEME_COLOR_SECONDARY_TEXT, L"@find-script", THEME_COLOR_CONTROL}),
             {rect(75,336,284,373), THEME_COLOR_SELECTION_BACKGROUND, L"", THEME_COLOR_SELECTION_BACKGROUND},
             {rect(80,339,275,370), THEME_COLOR_SELECTION_TEXT, L"@script0", THEME_COLOR_SELECTION_BACKGROUND},
             {rect(75,375,284,412), THEME_COLOR_HOVER, L"", THEME_COLOR_HOVER},
@@ -105,9 +106,9 @@
             {rect(80,456,275,487), THEME_COLOR_TEXT, L"@script3", THEME_COLOR_WINDOW},
             {rect(320,252,975,294), THEME_COLOR_CONTROL, L"  ID:             \x25BE", THEME_COLOR_CONTROL},
             {rect(320,300,975,340), THEME_COLOR_TEXT, L"Document", THEME_COLOR_WINDOW},
-            {rect(320,346,610,388), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER},
-            {rect(324,350,606,384), THEME_COLOR_PRESSED, L"", THEME_COLOR_PRESSED},
-            {rect(330,350,420,384), THEME_COLOR_TEXT, L"  OK", THEME_COLOR_PRESSED},
+            ForElement(2, {rect(320,346,610,388), THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER}),
+            ForElement(2, {rect(324,350,606,384), THEME_COLOR_PRESSED, L"", THEME_COLOR_PRESSED}),
+            ForElement(2, {rect(330,350,420,384), THEME_COLOR_TEXT, L"  OK", THEME_COLOR_PRESSED}),
             {rect(630,346,960,388), THEME_COLOR_FOCUS, L"  Focus", THEME_COLOR_FOCUS},
             {rect(320,400,470,440), THEME_COLOR_ACCENT, L"  Accent", THEME_COLOR_ACCENT},
             {rect(485,400,635,440), THEME_COLOR_ERROR, L"  Error", THEME_COLOR_ERROR},

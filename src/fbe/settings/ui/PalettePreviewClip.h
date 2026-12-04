@@ -13,6 +13,7 @@ struct Part {
     LPCWSTR captionKey = nullptr;
     Surface surface = Surface::Palette;
     int sourceColor = -1;
+    int element = 0;
 };
 
 inline RECT TextBounds(HDC dc, const Part& part)

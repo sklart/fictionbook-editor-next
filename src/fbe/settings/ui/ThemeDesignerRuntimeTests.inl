@@ -39,9 +39,28 @@
 
     bool VerifyInteractivePreviews()
     {
+        const auto verifyRoles = [&](PreviewView view, POINT point, std::vector<int> expected) {
+            const auto parts = PreviewParts(1000, 600, view);
+            const int hit = PreviewHitTest(point, parts);
+            if(hit < 0) return false;
+            auto roles = PreviewElementRoles(parts, hit);
+            if(roles.empty() || roles.front() != expected.front()) return false;
+            std::sort(roles.begin(), roles.end());
+            std::sort(expected.begin(), expected.end());
+            return roles == expected;
+        };
         return VerifyInteractivePreview(Dialogs, 500, 412, THEME_COLOR_WARNING) &&
             VerifyInteractivePreview(Description, 312, 151, UsesClassicDescription() ? THEME_COLOR_FOCUS : THEME_COLOR_BORDER) &&
-            VerifyInteractivePreview(Search, 500, 330, THEME_COLOR_SELECTION_TEXT);
+            VerifyInteractivePreview(Search, 500, 330, THEME_COLOR_SELECTION_TEXT) &&
+            verifyRoles(MainWindow, {700, 520}, {THEME_COLOR_SELECTION_TEXT, THEME_COLOR_SELECTION_BACKGROUND}) &&
+            verifyRoles(Dialogs, {500, 168}, {THEME_COLOR_FOCUS, THEME_COLOR_CONTROL, THEME_COLOR_TEXT}) &&
+            verifyRoles(Dialogs, {500, 171}, {THEME_COLOR_CONTROL, THEME_COLOR_TEXT, THEME_COLOR_FOCUS}) &&
+            verifyRoles(Dialogs, {500, 190}, {THEME_COLOR_TEXT, THEME_COLOR_CONTROL, THEME_COLOR_FOCUS}) &&
+            verifyRoles(Dialogs, {500, 520}, {THEME_COLOR_TEXT, THEME_COLOR_HOVER, THEME_COLOR_BORDER}) &&
+            verifyRoles(Description, {500, 395}, {THEME_COLOR_TEXT, THEME_COLOR_WINDOW, THEME_COLOR_WARNING}) &&
+            verifyRoles(Description, {700, 500}, {THEME_COLOR_DISABLED_TEXT, THEME_COLOR_CONTROL, THEME_COLOR_BORDER}) &&
+            verifyRoles(Search, {500, 115}, {THEME_COLOR_TEXT, THEME_COLOR_CONTROL, THEME_COLOR_BORDER}) &&
+            verifyRoles(Search, {500, 330}, {THEME_COLOR_SELECTION_TEXT, THEME_COLOR_SELECTION_BACKGROUND});
     }
 
     bool VerifyReadOnlyPreviews()
@@ -551,6 +570,18 @@
             RefreshThemeDetails(true);
         }
         if(restoredAfterCapture) ShowWindow(SW_RESTORE);
+        const auto captureMenu = [&](POINT screen, LPCWSTR name) {
+            PreviewMenuCapture menu = {directory + L"\\" + name};
+            if(::SetPropW(m_hWnd, L"FBE.PreviewMenuCapture", &menu)) {
+                constexpr UINT_PTR screenshotTimer = 0x7e99;
+                if(::SetTimer(m_hWnd, screenshotTimer, 50, CapturePreviewPopup)) {
+                    ShowPreviewRoleMenu(screen);
+                    ::KillTimer(m_hWnd, screenshotTimer);
+                }
+                ::RemovePropW(m_hWnd, L"FBE.PreviewMenuCapture");
+            }
+            return menu.captured;
+        };
         RECT canvas = {};
         ::GetClientRect(m_preview, &canvas);
         const auto parts = CurrentPreviewParts();
@@ -565,16 +596,16 @@
             if(ShowPreviewTip(point, tipPart))
                 CapturePreviewTip(directory + L"\\hover-tooltip.png", PreviewRoleColor(tipPart.role, colors));
             ClearPreviewHover();
-            PreviewMenuCapture menu = {directory + L"\\role-menu.png"};
-            if(::SetPropW(m_hWnd, L"FBE.PreviewMenuCapture", &menu)) {
-                constexpr UINT_PTR screenshotTimer = 0x7e99;
-                if(::SetTimer(m_hWnd, screenshotTimer, 50, CapturePreviewPopup)) {
-                    ShowPreviewRoleMenu(point);
-                    ::KillTimer(m_hWnd, screenshotTimer);
-                }
-                ::RemovePropW(m_hWnd, L"FBE.PreviewMenuCapture");
-            }
+            captureMenu(point, L"role-menu.png");
         }
+        ::SendMessageW(m_previewMode, CB_SETCURSEL, Dialogs, 0);
+        OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
+        ::GetClientRect(m_preview, &canvas);
+        POINT field = {MulDiv(canvas.right, 500, 1000), MulDiv(canvas.bottom, 190, 600)};
+        ::ClientToScreen(m_preview, &field);
+        captureMenu(field, L"field-role-menu.png");
+        ::SendMessageW(m_previewMode, CB_SETCURSEL, MainWindow, 0);
+        OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
         if(ThemeManager::IsDarkModeSupported()) {
             const int accepted = m_page.m_acceptedPaletteIndex;
             const int selected = m_page.m_interfacePalette.GetCurSel();

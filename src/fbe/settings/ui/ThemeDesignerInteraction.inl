@@ -117,6 +117,12 @@
             if(std::find(roles.begin(), roles.end(), role) == roles.end()) roles.push_back(role);
         };
         add(part.background);
+        if(part.element) {
+            for(const auto& item : parts)
+                if(item.element == part.element && item.surface == PalettePreviewClip::Surface::Palette)
+                    add(item.role);
+            return roles;
+        }
         int surface = hit;
         if(part.role != part.background) {
             for(int i = hit - 1; i >= 0; --i) {
