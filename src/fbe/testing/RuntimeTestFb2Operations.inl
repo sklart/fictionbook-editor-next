@@ -12,6 +12,43 @@ if (IsFbeTestScenario(L"fb2-operations-split-history-restored")) {
     ::PostQuitMessage(passed ? 0 : 1);
     return 0;
 }
+if (IsFbeTestScenario(L"fb2-operations-localized-layout")) {
+    constexpr wchar_t environment[] = L"FBE_NEXT_UI_LOCALE";
+    struct RestoreLocale {
+        wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
+        RestoreLocale() { ::GetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", name, _countof(name)); }
+        ~RestoreLocale() {
+            ::SetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", name[0] ? name : nullptr);
+            FbeResetRuntimeLocalization();
+        }
+    } restoreLocale;
+    constexpr LPCWSTR locales[] = {L"en-US", L"ru-RU", L"uk-UA", L"de-DE", L"fr-FR", L"es-ES",
+        L"it-IT", L"pl-PL", L"pt-PT", L"nl-NL", L"cs-CZ", L"bg-BG"};
+    const InterfacePalette originalPalette = ThemeManager::GetNamedPalette();
+    bool passed = ThemeManager::SetNamedPalette(INTERFACE_PALETTE_GRAPHITE);
+    for (const auto locale : locales) {
+        const auto started = ::GetTickCount64();
+        const bool localeSet = ::SetEnvironmentVariableW(environment, locale) != FALSE;
+        FbeResetRuntimeLocalization();
+        std::wstring mergeFailure, splitFailure;
+        const bool mergeFits = localeSet && Fb2Operations::TestDialogLayout(m_hWnd, false, mergeFailure);
+        const bool splitFits = localeSet && Fb2Operations::TestDialogLayout(m_hWnd, true, splitFailure);
+        const bool fits = FbeIsRuntimeLocaleInstalled(locale) && mergeFits && splitFits;
+        CStringA evidence;
+        evidence.Format("fb2-dialog-localized-layout-%ls=%d\nlocale-layout-ms=%llu\n",
+            locale, fits, ::GetTickCount64() - started);
+        if (!mergeFits) evidence += CStringA("merge=") + CStringA(mergeFailure.c_str()) + "\n";
+        if (!splitFits) evidence += CStringA("split=") + CStringA(splitFailure.c_str()) + "\n";
+        output.Write(evidence, static_cast<DWORD>(evidence.GetLength()));
+        passed = passed && fits;
+    }
+    ThemeManager::SetNamedPalette(originalPalette);
+    const CStringA evidence = passed ? "result=PASS\n" : "result=FAIL\n";
+    output.Write(evidence, static_cast<DWORD>(evidence.GetLength()));
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
 if (IsFbeTestScenario(L"fb2-operations-runtime")) {
     using namespace Fb2Operations;
     bool passed = true;
@@ -541,30 +578,6 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             TestFolderDialog(m_hWnd, prefix + L".quick-folder", sourcePath, invalidSource,
                 prefix + L".broken-link.fb2", zipInputPath, schema, capture));
         PluginOptionsProbe::captures.clear();
-        {
-            constexpr wchar_t environment[] = L"FBE_NEXT_UI_LOCALE";
-            struct RestoreLocale {
-                wchar_t name[LOCALE_NAME_MAX_LENGTH]{};
-                RestoreLocale() { ::GetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", name, _countof(name)); }
-                ~RestoreLocale() {
-                    ::SetEnvironmentVariableW(L"FBE_NEXT_UI_LOCALE", name[0] ? name : nullptr);
-                    FbeResetRuntimeLocalization();
-                }
-            } restoreLocale;
-            constexpr LPCWSTR locales[] = {L"en-US", L"ru-RU", L"uk-UA", L"de-DE", L"fr-FR", L"es-ES",
-                L"it-IT", L"pl-PL", L"pt-PT", L"nl-NL", L"cs-CZ", L"bg-BG"};
-            for (const auto locale : locales) {
-                CheckError(::SetEnvironmentVariableW(environment, locale) ? S_OK : HRESULT_FROM_WIN32(::GetLastError()));
-                FbeResetRuntimeLocalization();
-                std::wstring mergeFailure, splitFailure;
-                const bool mergeFits = TestDialogLayout(m_hWnd, false, mergeFailure);
-                const bool splitFits = TestDialogLayout(m_hWnd, true, splitFailure);
-                const CStringA prefixLocale = CStringA("fb2-dialog-localized-layout-") + CStringA(locale);
-                check(prefixLocale, FbeIsRuntimeLocaleInstalled(locale) && mergeFits && splitFits);
-                if (!mergeFits) write(prefixLocale + "-merge=" + CStringA(mergeFailure.c_str()) + "\n");
-                if (!splitFits) write(prefixLocale + "-split=" + CStringA(splitFailure.c_str()) + "\n");
-            }
-        }
         ThemeManager::SetNamedPalette(originalPalette);
         const auto externalSource = prefix + L".second-source.fb2";
         Load({{}, secondXml})->save(externalSource.c_str());

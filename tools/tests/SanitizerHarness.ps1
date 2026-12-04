@@ -90,7 +90,19 @@ function Invoke-SanitizerCase {
         $trace=@($monitor.Snapshot())
         $workerExit=@($trace | Where-Object Id -eq $workerId)[0].ExitCode
         $children=@($trace | Where-Object { $_.Id -ne $workerId -and ($_.Instrumented -or $_.Name -in $NativeNames) })
-        $childFailures=@($children | Where-Object { $_.ExitCode -notin $ExpectedChildExitCodes })
+        # Exit 3 remains an ASan abort unless the batch CLI check proved that
+        # exactly this instrumented child completed its cancellation protocol.
+        $cancelledBatchId=0
+        if($Name -eq 'release.fbe-fb2-operations-runtime.1' -and $workerExit -eq 0) {
+            $receipts=@(Select-String -LiteralPath $stdout -Pattern '^fb2-cli-cancelled-pid=([1-9][0-9]*)$')
+            if($receipts.Count -eq 1) {
+                $cancelledBatchId=[uint32]$receipts[0].Matches[0].Groups[1].Value
+            }
+        }
+        $childFailures=@($children | Where-Object {
+            $_.ExitCode -notin $ExpectedChildExitCodes -and
+                -not ($_.Id -eq $cancelledBatchId -and $_.ExitCode -eq 3 -and $_.Name -eq 'FBE.exe' -and $_.Instrumented)
+        })
         $uninstrumented=@($children | Where-Object { $_.Name -in @('FBE.exe','FBV.exe','ExportDOCXBatch.exe','ExportEPUBBatch.exe','ImportEPUBBatch.exe') -and -not $_.Instrumented })
         $logs=@(Get-ChildItem -LiteralPath $directoryPath -File | Where-Object { $_.Name -like 'asan.*' -or $_.Name -like 'ubsan.*' -or $_.Extension -eq '.log' })
         $pattern=if($Sanitizer -eq 'Address') {'ERROR:\s*(AddressSanitizer|LeakSanitizer)|AddressSanitizer:|AddressSanitizer failed|ASan runtime|Sanitizer CHECK failed|Shadow memory range interleaves'} else {'runtime error:|UndefinedBehaviorSanitizer|(?m)^\s*ubsan\b|Sanitizer CHECK failed'}

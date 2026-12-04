@@ -54,6 +54,9 @@ $abi=$catalog.tests | Where-Object id -eq 'release.import-epub-batch-dll-abi'
 if(1 -notin $abi.sanitizer.expectedChildExitCodes -or 3 -in $abi.sanitizer.expectedChildExitCodes) { throw 'Missing-plugin exit must be expected without accepting an ASan abort.' }
 $secureZip = @($catalog.tests | Where-Object id -eq 'release.import-epub-secure-zip')[0]
 if(1 -notin $secureZip.sanitizer.expectedChildExitCodes -or 3 -in $secureZip.sanitizer.expectedChildExitCodes) { throw 'Rejected ZIP exit must be expected without accepting an ASan abort.' }
+$fb2Operations=$catalog.tests | Where-Object id -eq 'release.fbe-fb2-operations-runtime'
+if(1 -notin $fb2Operations.sanitizer.expectedChildExitCodes -or 2 -notin $fb2Operations.sanitizer.expectedChildExitCodes -or
+    3 -in $fb2Operations.sanitizer.expectedChildExitCodes) { throw 'FB2 batch refusals expect exits 1 and 2, never a global exit 3.' }
 foreach($pair in @(@('release.fbe-cite-poem-undo-production',1),@('release.fbe-save-decision-runtime',73),@('release.fbe-themed-message-runtime',73))) {
     $entry=$catalog.tests | Where-Object id -eq $pair[0]
     if($pair[1] -notin $entry.sanitizer.expectedChildExitCodes -or 3 -in $entry.sanitizer.expectedChildExitCodes) { throw "Wrong expected native exit metadata: $($pair[0])" }
