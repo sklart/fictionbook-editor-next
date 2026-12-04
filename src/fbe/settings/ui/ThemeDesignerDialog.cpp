@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "../../testing/RuntimeTestScenarioMode.h"
+#include "../../StartupTrace.h"
 #include "SettingsGeneralPage.h"
 #include "PalettePreviewClip.h"
 #include "ThemeDesignerSampleParts.h"
@@ -31,6 +32,13 @@ extern CSettings _Settings;
 
 namespace
 {
+void TraceThemeDesignerTest(UINT_PTR mode, LPCSTR phase)
+{
+    CStringA breadcrumb;
+    breadcrumb.Format("theme-designer mode=%Iu phase=%s tick=%I64u", mode, phase, ::GetTickCount64());
+    StartupTrace::AppendTestStartupBreadcrumb(breadcrumb);
+}
+
 void SetText(HWND window, int controlId, LPCWSTR key, LPCWSTR fallback)
 {
 	::SetDlgItemText(window, controlId, FbeLoadRuntimeStringByKey(key, fallback));
@@ -1401,7 +1409,11 @@ public:
         ThemeManager::ApplyToWindow(m_hWnd); Refresh(); CenterWindow(GetParent());
         RestoreWindowGeometry();
         PublishAuditMetrics();
-        if(RuntimeTests::IsScenario(L"custom-palette-manage") && ::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest")) SetTimer(0x504D, 1);
+        const auto testMode = reinterpret_cast<UINT_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
+        if(testMode && RuntimeTests::IsScenario(L"custom-palette-manage")) {
+            TraceThemeDesignerTest(testMode, "ready");
+            SetTimer(0x504D, 1);
+        }
         return TRUE;
     }
 #include "ThemeDesignerLayout.inl"
@@ -2007,9 +2019,12 @@ INT_PTR CSettingsGeneralPage::ShowPaletteManagement()
 {
     INT_PTR result = IDCANCEL;
     // The existing editor-specific harness exercises its own dialog directly.
-    if(RuntimeTests::IsScenario(L"custom-palette-manage") && ::GetPropW(m_hWnd, L"FBE.PaletteManagerTest")) {
+    const auto testMode = reinterpret_cast<UINT_PTR>(::GetPropW(m_hWnd, L"FBE.PaletteManagerTest"));
+    if(testMode && RuntimeTests::IsScenario(L"custom-palette-manage")) {
+        TraceThemeDesignerTest(testMode, "open");
         CPaletteManagerDialog dialog(*this);
         result = dialog.DoModal(m_hWnd);
+        TraceThemeDesignerTest(testMode, "closed");
     } else {
         CPaletteChooserDialog chooser(*this);
         result = chooser.DoModal(m_hWnd);
