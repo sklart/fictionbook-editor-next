@@ -70,6 +70,8 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	void FitLocalizedLayout();
 	void UpdatePaletteColorControls();
 	void UpdatePaletteContrast();
+	INT_PTR ShowPaletteManagement();
+	static bool ChooseThemeColor(HWND owner, COLORREF& color);
 	UINT PreviewIconDpi(UINT systemDpi) const;
 	bool PaletteItemAvailable(int index) const;
 	static LRESULT CALLBACK ThemeComboSubclassProc(HWND, UINT, WPARAM, LPARAM, UINT_PTR, DWORD_PTR);

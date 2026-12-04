@@ -31,8 +31,8 @@ $consumers = @{
     IDD_SPELL_CHECK = @{ File = 'src\fbe\Speller.cpp'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_SPELL_CHECK\)' }
     IDD_WORDS = @{ File = 'src\fbe\Words.cpp'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_WORDS\)' }
     IDD_SETTINGS_IMAGES = @{ File = 'src\fbe\settings\ui\SettingsImagesPage.cpp'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_SETTINGS_IMAGES\)' }
-    IDD_SETTINGS_GENERAL = @{ File = 'src\fbe\settings\ui\SettingsGeneralPage.cpp'; AdditionalFiles = @('src\fbe\settings\ui\ThemeDesignerCode.h', 'src\fbe\settings\ui\ThemeDesignerBodySample.h', 'src\fbe\settings\ui\ThemeDesignerSampleParts.h'); Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_SETTINGS_GENERAL\)' }
-    IDD_SETTINGS_PALETTE_DETAILS = @{ File = 'src\fbe\settings\ui\SettingsGeneralPage.cpp'; Invocation = 'SetWindowText\(FbeLoadRuntimeStringByKey\(L"fbe\.settings\.palette\.properties"' }
+    IDD_SETTINGS_GENERAL = @{ File = 'src\fbe\settings\ui\SettingsGeneralPage.cpp'; AdditionalFiles = @('src\fbe\settings\ui\ThemeDesignerDialog.cpp', 'src\fbe\settings\ui\ThemeDesignerCode.h', 'src\fbe\settings\ui\ThemeDesignerBodySample.h', 'src\fbe\settings\ui\ThemeDesignerSampleParts.h'); Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_SETTINGS_GENERAL\)' }
+    IDD_SETTINGS_PALETTE_DETAILS = @{ File = 'src\fbe\settings\ui\ThemeDesignerDialog.cpp'; Invocation = 'SetWindowText\(FbeLoadRuntimeStringByKey\(L"fbe\.settings\.palette\.properties"' }
     IDD_SETTINGS_EDITOR = @{ File = 'src\fbe\settings\ui\SettingsEditorPage.cpp'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_SETTINGS_EDITOR\)' }
     IDD_SETTINGS_SPELLING = @{ File = 'src\fbe\settings\ui\SettingsSpellingPage.cpp'; AdditionalFiles = @('src\fbe\settings\ui\SettingsDlg.cpp'); Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_SETTINGS_SPELLING\)' }
     IDD_SETTINGS_SOURCE = @{ File = 'src\fbe\settings\ui\SettingsSourcePage.cpp'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_SETTINGS_SOURCE\)' }

@@ -286,6 +286,7 @@
     <ClCompile Include="settings\ui\SettingsGeneralPage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="settings\ui\ThemeDesignerDialog.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="settings\ui\SettingsEditorPage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
