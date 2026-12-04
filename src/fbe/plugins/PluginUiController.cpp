@@ -55,7 +55,9 @@ void PluginUiController::Initialize(HMENU importMenu, HMENU exportMenu,
 	const std::function<void(const PluginDescriptor&, UINT, const CString&)>& registerHotkey,
 	const std::function<void(const PluginDescriptor&, UINT)>& addMenuIcon)
 {
-	m_manager.DiscoverBundledPlugins();
+	// Bundled commands belong to the frame, even when script discovery runs
+	// again. Preserve the catalogue used by the existing menu command IDs.
+	if(m_manager.GetPlugins().empty()) m_manager.DiscoverBundledPlugins();
 	InitializeType(importMenu, L"Import", ID_IMPORT_BASE, m_importPlugins, menuText, registerHotkey, addMenuIcon);
 	InitializeType(exportMenu, L"Export", ID_EXPORT_BASE, m_exportPlugins, menuText, registerHotkey, addMenuIcon);
 }
@@ -65,7 +67,7 @@ void PluginUiController::InitializeType(HMENU menu, const TCHAR* type, UINT comm
 	const std::function<void(const PluginDescriptor&, UINT, const CString&)>& registerHotkey,
 	const std::function<void(const PluginDescriptor&, UINT)>& addMenuIcon)
 {
-	if(menu == NULL) return;
+	if(menu == NULL || list.GetSize() > 0) return;
 	const int capacity = static_cast<int>((commandBase == ID_IMPORT_BASE ? ID_PLUGIN_IMPORT_LAST : ID_PLUGIN_EXPORT_LAST) - commandBase + 1);
 	const std::vector<PluginDescriptor>& plugins = m_manager.GetPlugins();
 	for(size_t index = 0; index < plugins.size() && list.GetSize() < capacity; ++index)

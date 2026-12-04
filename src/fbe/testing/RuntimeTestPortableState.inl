@@ -6061,10 +6061,18 @@ void CMainFrame::RunPortableStateTestScenario()
 	{
 		_Settings.SetCheckScriptsOnStartup(true, true);
 		const DWORD before = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
-		InitializeExtensionUi();
-		InitializeExtensionUi();
-		InitializeExtensionUi();
-		const DWORD after = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+		const int importCount = m_plugins.ImportPlugins().GetSize();
+		const int exportCount = m_plugins.ExportPlugins().GetSize();
+		DWORD after = before;
+		bool gdiStable = true, pluginCommandsStable = true;
+		for(int reload = 0; reload < 3; ++reload)
+		{
+			InitializeExtensionUi();
+			after = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+			gdiStable = gdiStable && after <= before;
+			pluginCommandsStable = pluginCommandsStable && m_plugins.ImportPlugins().GetSize() == importCount &&
+				m_plugins.ExportPlugins().GetSize() == exportCount;
+		}
 		bool validRun = false, invalidRejected = true, noRunRejected = true;
 		for (int index = 0; index < m_scripts.Menu().Count(); ++index)
 		{
@@ -6075,9 +6083,9 @@ void CMainFrame::RunPortableStateTestScenario()
 			if (script.relativePath == L"no-run.js") noRunRejected = false;
 		}
 		CStringA report;
-		const bool passed = after <= before && validRun && invalidRejected && noRunRejected;
-		report.Format("phase=scripts-reload\ngdi-before=%lu\ngdi-after=%lu\ngdi-stable=%d\nvalid-run=%d\ninvalid-js-rejected=%d\nno-run-rejected=%d\nresult=%s\n",
-			before, after, after <= before, validRun, invalidRejected, noRunRejected, passed ? "pass" : "fail");
+		const bool passed = gdiStable && pluginCommandsStable && validRun && invalidRejected && noRunRejected;
+		report.Format("phase=scripts-reload\ngdi-before=%lu\ngdi-after=%lu\ngdi-stable=%d\nplugin-commands-stable=%d\nvalid-run=%d\ninvalid-js-rejected=%d\nno-run-rejected=%d\nresult=%s\n",
+			before, after, gdiStable, pluginCommandsStable, validRun, invalidRejected, noRunRejected, passed ? "pass" : "fail");
 		WritePortableStateTestText(reportPath, report);
 	}
 	else if (legacyHotkeyRead)
