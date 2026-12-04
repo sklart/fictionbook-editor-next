@@ -35,6 +35,7 @@
             size = fonts->bodySize.value_or(size);
         }
         const auto font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
+        m_fontPanel.EnsureControls(m_hWnd, font, m_inspectorTabs);
         m_fontPanel.Update(fonts, EditableComplexVariant() != nullptr, body, m_xmlConfig.fontName, size, m_xmlConfig.fontSize, font, dpi);
     }
 
@@ -59,6 +60,8 @@
 
     void RefreshCodePanel()
     {
+        const auto font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
+        m_codePanel.EnsureControls(m_hWnd, font, m_inspectorTabs);
         std::vector<ThemeDesignerCode::Snapshot> snapshots;
         snapshots.reserve(INTERFACE_PALETTE_COUNT + m_page.m_customPalettes.size() + m_page.m_complexThemes.size());
         for(int row = 0; row < INTERFACE_PALETTE_COUNT; ++row) snapshots.push_back(BuiltInCode(row));
@@ -116,10 +119,16 @@
         return 0;
     }
 
-    void UpdateRolePanelVisibility()
+    bool RolePanelVisible() const
     {
         const bool allColors = ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0) == AllColours;
-        const bool rolesVisible = ColoursPageVisible() && (m_rolesBesidePreview || allColors);
+        return ColoursPageVisible() && (m_rolesBesidePreview || allColors);
+    }
+
+    void UpdateRolePanelVisibility()
+    {
+        const bool rolesVisible = RolePanelVisible();
+        if(rolesVisible && m_roleTreeDirty) RefreshRoleTree();
         for(HWND control : {m_roleFilter, m_changedRoles, m_roleTree})
             ::ShowWindow(control, rolesVisible ? SW_SHOWNA : SW_HIDE);
         const bool xmlVisible = PreviewMode() == Xml && m_xmlSample.IsWindow();
@@ -173,6 +182,7 @@
     void SelectRoleRow(int role, bool reveal)
     {
         if(role < 0 || role >= kDesignerRoleCount) return;
+        if(reveal && m_roleTreeDirty) RefreshRoleTree();
         const RoleGroup group = IsContextGroup(m_selectedRoleGroup) && RoleUsedInContext(role, m_selectedRoleGroup) ?
             m_selectedRoleGroup : GroupForRole(role);
         auto& row = RoleRow(role, group);
@@ -217,6 +227,7 @@
     void RefreshRoleTree()
     {
         if(m_rebuildingRoles || !m_roleTree) return;
+        m_roleTreeDirty = false;
         PreviewColors(m_roleColors);
         const auto* custom = CurrentCustomPalette();
         if(const auto* variant = CurrentComplexVariant(); variant && variant->interfaceColors) PreviewColors(m_roleBaseColors, true);

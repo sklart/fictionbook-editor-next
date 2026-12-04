@@ -375,12 +375,17 @@ public:
         for(HFONT font : m_fonts) if(font) ::DeleteObject(font);
     }
 
-    void Create(HWND owner, HFONT font)
+    void EnsureControls(HWND owner, HFONT font, HWND previous)
     {
+        if(m_system) return;
         const auto control = [&](LPCWSTR type, const CString& caption, DWORD style, int id = 0) {
             HWND child = ::CreateWindowExW(0, type, caption, WS_CHILD | style, 0, 0, 1, 1, owner,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetModuleInstance(), NULL);
+            if(!child) return child;
+            ::SetWindowPos(child, previous, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            previous = child;
             ::SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            ThemeManager::ApplyToWindow(child);
             return child;
         };
         m_labels[0] = control(L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_interface", L"Interface font"), SS_LEFT);
@@ -401,6 +406,7 @@ public:
 
     void Show(bool show)
     {
+        if(!m_system) return;
         const int command = show ? SW_SHOWNA : SW_HIDE;
         for(HWND control : m_labels) ::ShowWindow(control, command);
         for(HWND control : m_sizeLabels) ::ShowWindow(control, command);
@@ -528,6 +534,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_changedRoles = NULL;
     bool m_rolesBesidePreview = false;
     bool m_rebuildingRoles = false;
+    bool m_roleTreeDirty = false;
     bool m_roleTreeFiltered = false;
     CImageList m_roleImages;
     static constexpr int kFirstXmlRole = ThemeDesignerBodySample::RoleEnd;
@@ -1190,6 +1197,12 @@ public:
     LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL&)
     {
         m_page.m_paletteManager = m_hWnd;
+        const auto testMode = reinterpret_cast<UINT_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
+        LARGE_INTEGER opening[9] = {};
+        const auto mark = [&](size_t stage) {
+            if(testMode == 23) ::QueryPerformanceCounter(&opening[stage]);
+        };
+        mark(0);
         m_bodyStart = m_page.m_editorPage ? m_page.m_editorPage->BodyColorSettings() :
             EditorBackgroundColors{_Settings.GetColorFG(), _Settings.GetColorBG()};
         m_bodyDraft = m_bodyStart;
@@ -1235,8 +1248,6 @@ public:
         addInspectorTab(CodeTab, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.code_tab", L"Code"));
         TabCtrl_SetCurSel(m_inspectorTabs, ColoursTab);
         const HFONT dialogFont = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
-        m_fontPanel.Create(m_hWnd, dialogFont);
-        m_codePanel.Create(m_hWnd, dialogFont);
         m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, kThemeListId);
         m_complexVariant = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST, kComplexVariantId);
         ::ShowWindow(m_complexVariant, SW_HIDE);
@@ -1277,8 +1288,10 @@ public:
         m_preview = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_NOTIFY,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewId)), _Module.GetModuleInstance(), NULL);
         if(m_preview) ::SetWindowSubclass(m_preview, PreviewProc, 1, reinterpret_cast<DWORD_PTR>(this));
+        mark(1);
         ToolbarFactory::CreateCommandToolbarImages(m_previewIcons, IDR_MAINFRAME, UiMetrics::DpiForWindow(m_hWnd), 16);
         LoadPreviewScriptIcons(UiMetrics::DpiForWindow(m_hWnd));
+        mark(2);
         m_previewMode = ::CreateWindowExW(0, WC_COMBOBOXW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
             0, 0, 1, 200, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPreviewModeId)), _Module.GetModuleInstance(), NULL);
         m_previewTabs = ::CreateWindowExW(0, WC_TABCONTROLW, L"", WS_CHILD | WS_TABSTOP | TCS_MULTILINE | TCS_FOCUSONBUTTONDOWN,
@@ -1363,7 +1376,9 @@ public:
         if(m_helpText) ::SendMessageW(m_helpText, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
         for(HWND control : {m_themeList, m_themeTree, m_themePath, m_newTheme, m_themeFolder, m_variantActions, m_inspectorTabs, m_roleFilter, m_changedRoles})
             ::SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+        mark(3);
         FitLocalizedLayout();
+        mark(4);
         CComboBox roles(GetDlgItem(IDC_PALETTE_ROLE).m_hWnd);
         for(int i = 0; i < m_page.m_paletteRole.GetCount(); ++i) { CString text; m_page.m_paletteRole.GetLBText(i, text); roles.AddString(text); }
         roles.AddString(RoleLabel(ThemeDesignerBodySample::Background));
@@ -1411,12 +1426,26 @@ public:
             if(item.first != IDC_PALETTE_IMPORT)
                 m_tooltips.AddDisabledControlArea(GetDlgItem(item.first), L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
         }
-        ThemeManager::ApplyToWindow(m_hWnd); Refresh(); CenterWindow(GetParent());
+        mark(5);
+        ThemeManager::ApplyToWindow(m_hWnd);
+        mark(6);
+        Refresh();
+        mark(7);
+        CenterWindow(GetParent());
         RestoreWindowGeometry();
         PublishAuditMetrics();
-        const auto testMode = reinterpret_cast<UINT_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
+        mark(8);
         if(testMode && RuntimeTests::IsScenario(L"custom-palette-manage")) {
             TraceThemeDesignerTest(testMode, "ready");
+            if(testMode == 23) {
+                LARGE_INTEGER hz = {};
+                ::QueryPerformanceFrequency(&hz);
+                CStringA timing("theme-designer-init");
+                const char* names[] = {"first-controls", "icons", "remaining-controls", "layout", "tooltips", "theme", "refresh", "restore"};
+                for(size_t stage = 0; stage < _countof(names); ++stage)
+                    timing.AppendFormat(" %s=%.3f", names[stage], (opening[stage + 1].QuadPart - opening[stage].QuadPart) * 1000.0 / hz.QuadPart);
+                StartupTrace::AppendTestStartupBreadcrumb(timing.GetString());
+            }
             SetTimer(0x504D, 1);
         }
         return TRUE;
@@ -1635,7 +1664,8 @@ public:
         if(FontsPageVisible()) RefreshFontsPanel(UiMetrics::DpiForWindow(m_hWnd));
         if(CodePageVisible()) RefreshCodePanel();
         if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
-        RefreshRoleTree();
+        m_roleTreeDirty = true;
+        if(RolePanelVisible()) RefreshRoleTree();
     }
 #include "ThemeDesignerRuntimeTests.inl"
 

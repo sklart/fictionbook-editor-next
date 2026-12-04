@@ -319,8 +319,8 @@
         place(kInspectorTabsId, inspectorLeft, y, inspectorWidth, lineHeight);
         y += lineHeight + gap;
         if(FontsPageVisible()) {
-            y = m_fontPanel.Place(inspectorLeft, y, inspectorWidth, lineHeight, gap);
             RefreshFontsPanel(dpi);
+            y = m_fontPanel.Place(inspectorLeft, y, inspectorWidth, lineHeight, gap);
         } else if(CodePageVisible()) {
             const int viewerHeight = max(5 * lineHeight,
                 static_cast<int>(client.bottom) - y - 6 * (lineHeight + gap) - 2 * margin);

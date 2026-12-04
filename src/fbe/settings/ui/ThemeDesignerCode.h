@@ -270,12 +270,17 @@ class Panel
 public:
     enum { ReferenceId = 0x7e58, CopyId = 0x7e59, PreviousId = 0x7e5a, NextId = 0x7e5b };
 
-    void Create(HWND owner, HFONT font)
+    void EnsureControls(HWND owner, HFONT font, HWND previous)
     {
+        if(m_reference) return;
         const auto control = [&](LPCWSTR type, const CString& caption, DWORD style, int id) {
             HWND child = ::CreateWindowExW(0, type, caption, WS_CHILD | style, 0, 0, 1, 1, owner,
                 reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), _Module.GetModuleInstance(), NULL);
+            if(!child) return child;
+            ::SetWindowPos(child, previous, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+            previous = child;
             ::SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            ThemeManager::ApplyToWindow(child);
             return child;
         };
         m_reference = control(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, ReferenceId);
