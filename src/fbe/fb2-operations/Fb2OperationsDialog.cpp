@@ -2374,7 +2374,7 @@ class Dialog
     void AcceptUnlinks();
     void StartExport();
     void ConfirmExport();
-    void StartJob(Job type, std::function<void(const Cancel&)> task);
+    void StartJob(Job type, std::function<void(const Cancel&)>&& task);
     void Poll();
     void CancelOrClose();
     void RememberSplitPattern(int id);
@@ -4839,7 +4839,7 @@ void Dialog::ChooseDestination()
     }
 }
 
-void Dialog::StartJob(Job type, std::function<void(const Cancel&)> task)
+void Dialog::StartJob(Job type, std::function<void(const Cancel&)>&& task)
 {
     EndOutlineDrag();
     cancelled = false;
@@ -4851,6 +4851,8 @@ void Dialog::StartJob(Job type, std::function<void(const Cancel&)> task)
     analyzed.clear();
     analyzedRevisions.clear();
     job = type;
+    // The worker owns the callable. Avoid passing a type-erased callable by
+    // value through the x86 calling convention before handing it to the thread.
     auto work = [this, task = std::move(task), failed = Tr(L"failed", L"The operation could not be completed.")] {
         const HRESULT initialized = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
         try
@@ -6613,7 +6615,9 @@ bool Dialog::TestBatch(HWND owner, const std::wstring& folder, const std::wstrin
         };
         Profile profile;
         profile.sort = BookSort::SeriesNumber;
-        probe.StartBatchPlan(profile, BatchGrouping::Folder, inputs, destination);
+        // The worker must keep its own inputs after the caller's copies expire.
+        probe.StartBatchPlan(Profile(profile), BatchGrouping::Folder,
+            std::wstring(inputs), std::wstring(destination));
         if (!wait() || !probe.batchReady || probe.batchJobs.size() != 3) return;
         const auto& first = probe.batchJobs[0];
         const auto& second = probe.batchJobs[1];
