@@ -81,7 +81,13 @@
         m_layoutActive = true;
         const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_hWnd);
         const int margin = UiMetrics::ScaleForDpi(dpi >= 144 ? 6 : 8, dpi);
-        const int gap = UiMetrics::ScaleForDpi(dpi >= 144 ? 2 : 3, dpi);
+        RECT client = {}, window = {}; ::GetClientRect(m_hWnd, &client); ::GetWindowRect(m_hWnd, &window);
+        MONITORINFO monitor = {sizeof(monitor)};
+        ::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor);
+        if(m_testLayoutDpi) monitor.rcWork = m_testWorkArea;
+        const int workHeight = monitor.rcWork.bottom - monitor.rcWork.top - (window.bottom - window.top - client.bottom);
+        const bool compact = dpi >= 144 && workHeight < UiMetrics::ScaleForDpi(360, dpi);
+        const int gap = max(1, UiMetrics::ScaleForDpi(dpi >= 144 ? 2 : 3, dpi) - (compact ? 1 : 0));
         HDC dc = ::GetDC(m_hWnd);
         HFONT font = reinterpret_cast<HFONT>(::SendMessageW(m_resetChanges, WM_GETFONT, 0, 0));
         if(!font) font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
@@ -119,10 +125,6 @@
         // dialog below a small work area. Preserve text padding while allowing
         // the rows to use a slightly more compact minimum.
         const int lineHeight = max(UiMetrics::ScaleForDpi(dpi >= 144 ? 18 : 20, dpi), fontHeight + 2 * gap);
-        RECT client = {}, window = {}; ::GetClientRect(m_hWnd, &client); ::GetWindowRect(m_hWnd, &window);
-        MONITORINFO monitor = { sizeof(monitor) };
-        ::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor);
-        if(m_testLayoutDpi) monitor.rcWork = m_testWorkArea;
         const int screenWidth = monitor.rcWork.right - monitor.rcWork.left - (window.right - window.left - client.right);
         const int desiredWidth = max(UiMetrics::ScaleForDpi(760, dpi), max(static_cast<int>(client.right), max(2 * buttonWidth + 3 * margin,
             labelWidth + UiMetrics::ScaleForDpi(140, dpi) + 3 * margin)));
@@ -195,7 +197,6 @@
         }
         const int managementBottom = y + (threeColumns ? lineHeight + gap : 0);
         if(threeColumns) y = margin;
-        const int workHeight = monitor.rcWork.bottom - monitor.rcWork.top - (window.bottom - window.top - client.bottom);
         const int availablePreviewHeight = workHeight - y - lineHeight - 2 * margin;
         // Reserve room for the explanatory text as well as a usable preview.
         // Otherwise the built-in scheme and first-use help can leave a tiny

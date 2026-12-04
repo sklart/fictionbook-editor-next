@@ -1020,6 +1020,7 @@
             CString error;
             bool valid = m_page.StageComplexImport(path, error);
             if(mode == 8) valid = m_page.StageComplexImport(path, error) && valid;
+            UINT_PTR importAudit = valid ? 1U : 0U;
             if(valid) {
                 SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(m_page.m_complexThemes.size()) - 1);
                 const auto* theme = CurrentComplexTheme();
@@ -1046,20 +1047,23 @@
                 selectVariant(ComplexThemes::Appearance::Dark);
                 const bool darkSnapshot = snapshot(L"complex-import-dark.png");
                 PreviewColors(dark);
-                valid = lightSnapshot && darkSnapshot && theme && theme->light && theme->dark &&
+                if(lightSnapshot && darkSnapshot) importAudit |= 2U;
+                if(theme && theme->light && theme->dark &&
                     theme->id == (mode == 8 ? L"import-test-2" : L"import-test") &&
                     theme->name == (mode == 8 ? L"Import test (2)" : L"Import test") &&
-                    m_page.m_complexThemes.size() == count + (mode == 8 ? 2 : 1) &&
-                    ::IsWindowVisible(m_complexVariant) &&
-                    (::IsWindowEnabled(m_hex) != FALSE) == !ThemeManager::IsHighContrast() &&
-                    (ThemeManager::IsHighContrast() || (light[THEME_COLOR_WINDOW] == RGB(0xE2,0xF0,0xDB) &&
+                    m_page.m_complexThemes.size() == count + (mode == 8 ? 2 : 1)) importAudit |= 4U;
+                if(::IsWindowVisible(m_complexVariant) &&
+                    (::IsWindowEnabled(m_hex) != FALSE) == !ThemeManager::IsHighContrast()) importAudit |= 8U;
+                if(ThemeManager::IsHighContrast() || (light[THEME_COLOR_WINDOW] == RGB(0xE2,0xF0,0xDB) &&
                         dark[THEME_COLOR_WINDOW] == RGB(0x28,0x32,0x48) && lightBody == RGB(0xFA,0xF5,0xE8) &&
-                        BodySampleColors().background == RGB(0x26,0x2C,0x34))) &&
-                    lightXml == RGB(0x5C,0x32,0x80) &&
-                    m_xmlConfig.colors[SourceEditorColorXmlTagName] == RGB(0xCA,0xB7,0xFF) &&
-                    _Settings.GetInterfacePalette() == oldInterface && _Settings.GetColorBG() == oldBody &&
-                    _Settings.GetXmlSrcThemeId() == oldXml;
+                        BodySampleColors().background == RGB(0x26,0x2C,0x34))) importAudit |= 16U;
+                if(lightXml == RGB(0x5C,0x32,0x80) &&
+                    m_xmlConfig.colors[SourceEditorColorXmlTagName] == RGB(0xCA,0xB7,0xFF)) importAudit |= 32U;
+                if(_Settings.GetInterfacePalette() == oldInterface && _Settings.GetColorBG() == oldBody &&
+                    _Settings.GetXmlSrcThemeId() == oldXml) importAudit |= 64U;
+                valid = importAudit == 127U;
             }
+            ::SetPropW(m_page.m_hWnd, L"FBE.ComplexImportAudit", reinterpret_cast<HANDLE>(importAudit));
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
             PostMessage(WM_COMMAND, MAKEWPARAM(mode == 8 ? IDOK : IDCANCEL, BN_CLICKED), 0);
             return 0;

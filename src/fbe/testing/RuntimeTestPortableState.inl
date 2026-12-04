@@ -996,6 +996,7 @@ void CMainFrame::RunPortableStateTestScenario()
         }
         passed = darkCopyPassed && passed;
         bool complexImportPassed = true;
+        CStringA complexImportAudit;
         const CString complexInput = U::GetSettingsDir() + L"complex-import.fbestyle";
         {
             ComplexThemes::Theme source;
@@ -1029,11 +1030,17 @@ void CMainFrame::RunPortableStateTestScenario()
             const bool dialogPassed = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
             ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
             const auto draftCount = page.ComplexThemeCatalog().size();
-            complexImportPassed = dialogPassed && draftCount == (mode == 8 ? 2U : 0U) && ComplexThemes::ListProfile().empty() && complexImportPassed;
+            const bool diskUnchanged = ComplexThemes::ListProfile().empty();
+            complexImportPassed = dialogPassed && draftCount == (mode == 8 ? 2U : 0U) && diskUnchanged && complexImportPassed;
             SettingsFileTransaction files; CString detail;
             const bool committed = page.PrepareCommit(files, detail) && files.Commit();
             if(committed) page.FinishCommit();
             const auto saved = ComplexThemes::ListProfile();
+            CStringA auditRow;
+            auditRow.Format("complex-import-mode=%d dialog=%d audit=%Iu draft=%Iu unchanged=%d committed=%d saved=%Iu\n",
+                mode, dialogPassed, reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexImportAudit")),
+                draftCount, diskUnchanged, committed, saved.size());
+            complexImportAudit += auditRow;
             complexImportPassed = committed && saved.size() == draftCount && complexImportPassed;
             for(const auto& item : saved)
                 complexImportPassed = item.light && item.dark && complexImportPassed;
@@ -1410,6 +1417,7 @@ void CMainFrame::RunPortableStateTestScenario()
         CStringA interaction; interaction.Format("interaction-audit=%Iu:%Iu\n", builtinAudit, customAudit); report += interaction;
         report += builtinDpiDetail;
         report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
+        if(!complexImportPassed) report += complexImportAudit;
         report += complexApplyPassed ? "complex-theme-apply=1\n" : "complex-theme-apply=0\n";
         report += complexEditPassed ? "complex-theme-edit=1\n" : "complex-theme-edit=0\n";
         CStringA editAudit;
