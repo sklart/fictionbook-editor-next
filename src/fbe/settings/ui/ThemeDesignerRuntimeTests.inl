@@ -574,7 +574,7 @@
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteDpiWidth", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(frame.right - frame.left)));
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteDpiHeight", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(frame.bottom - frame.top)));
             ::RemovePropW(m_page.m_hWnd, L"FBE.PaletteDpiControl");
-            for(const auto& item : fonts) if(::IsWindowVisible(item.first)) {
+            for(const auto& item : fonts) if(PreviewControlShown(item.first)) {
                 RECT bounds = {}; ::GetWindowRect(item.first, &bounds);
                 ::MapWindowPoints(NULL, m_hWnd, reinterpret_cast<POINT*>(&bounds), 2);
                 if(bounds.left < 0 || bounds.top < 0 || bounds.right > client.right || bounds.bottom > client.bottom)
@@ -590,12 +590,7 @@
                     RECT measured = {0, 0, max(1, static_cast<int>(bounds.right - bounds.left)), 0};
                     const bool contrastLabel = ::GetDlgCtrlID(item.first) == IDC_PALETTE_CONTRAST;
                     const bool wrap = contrastLabel || item.first == m_builtinNote || item.first == m_helpText;
-                    if(contrastLabel) {
-                        text = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_low", L"Warning: some text may be difficult to read against its background.");
-                        CString suggestion;
-                        suggestion.Format(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_suggestion", L"Try text %s on background %s."), L"#000000", L"#FFFFFF");
-                        text += L" (1.00:1)\n"; text += suggestion;
-                    }
+                    if(contrastLabel) text = ContrastLayoutSample();
                     if(dc) ::DrawTextW(dc, text, text.GetLength(), &measured, DT_CALCRECT | (wrap ? DT_WORDBREAK : DT_SINGLELINE));
                     if(oldFont) ::SelectObject(dc, oldFont); if(dc) ::ReleaseDC(item.first, dc);
                     const int inset = button ? UiMetrics::ScaleForDpi(12, dpi) : 0;

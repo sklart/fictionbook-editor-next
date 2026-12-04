@@ -81,6 +81,16 @@
             ::SetPropW(child, L"FBE_AUDIT_TEXT_HEIGHT", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(measured.bottom + 1)));
         }
     }
+    static CString ContrastLayoutSample()
+    {
+        CString warning = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_low",
+            L"Warning: some text may be difficult to read against its background.");
+        CString suggestion;
+        suggestion.Format(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_suggestion",
+            L"Try text %s on background %s."), L"#000000", L"#FFFFFF");
+        return warning + L" (1.00:1)\n" + suggestion;
+    }
+
     void FitLocalizedLayout(bool resizeWindow = true)
     {
         if(m_layoutActive) return;
@@ -282,8 +292,18 @@
         const int detailsHeight = 4 * lineHeight + 3 * gap;
         const int minimumRoles = UiMetrics::ScaleForDpi(threeColumns ? 90 : 44, dpi);
         const int variantRowHeight = HasBothVariants() ? lineHeight + gap : 0;
-        const int contrastHeight = (threeColumns ? 4 : 2) * fontHeight + 2 * margin;
-        const int inspectorTail = 9 * (lineHeight + gap) + 4 * fontHeight + 4 * margin + variantRowHeight;
+        int contrastHeight = (threeColumns ? 4 : 2) * fontHeight + 2 * margin;
+        HDC contrastDc = ::GetDC(m_hWnd);
+        if(contrastDc) {
+            const HGDIOBJ previousFont = font ? ::SelectObject(contrastDc, font) : nullptr;
+            RECT measure = {0, 0, max(1, inspectorWidth), 0};
+            const CString warning = ContrastLayoutSample();
+            ::DrawTextW(contrastDc, warning, warning.GetLength(), &measure, DT_CALCRECT | DT_WORDBREAK);
+            contrastHeight = max(contrastHeight, static_cast<int>(measure.bottom));
+            if(previousFont) ::SelectObject(contrastDc, previousFont);
+            ::ReleaseDC(m_hWnd, contrastDc);
+        }
+        const int inspectorTail = 9 * (lineHeight + gap) + contrastHeight + 2 * margin + variantRowHeight;
         const bool inlineDetails = threeColumns && detailsLabelWidth + UiMetrics::ScaleForDpi(100, dpi) < inspectorWidth &&
             client.bottom >= y + detailsHeight + minimumRoles + inspectorTail;
         for(int i = 0; i < _countof(PaletteDetails::fields); ++i) {
