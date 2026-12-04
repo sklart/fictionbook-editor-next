@@ -19,4 +19,4 @@ jobs:
 
       - name: Check third-party libraries and dictionaries
         shell: pwsh
-        run: .\tools\build\check-third-party-updates.ps1 -WarnOnUpdate
+        run: .\tools\build\check-third-party-updates.ps1 -FailOnUpdate

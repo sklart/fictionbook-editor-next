@@ -83,3 +83,68 @@ finally {
 }
 
 Write-Host 'Third-party update report links and single-warning output passed.'
+
+# Exercise the command and its process exit code with deterministic source results.
+$testRoot = Join-Path $root ('build/tests/update-report-' + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $testRoot | Out-Null
+$script = Join-Path $testRoot 'check-third-party-updates.ps1'
+$summary = Join-Path $testRoot 'summary.md'
+$hostExe = (Get-Process -Id $PID).Path
+$previousSummary = $env:GITHUB_STEP_SUMMARY
+try {
+    foreach ($file in 'check-third-party-updates.ps1', 'ThirdPartyUpdateReport.ps1') {
+        Copy-Item -LiteralPath (Join-Path $root "tools/build/$file") -Destination $testRoot
+    }
+    @'
+function Get-DependencyEntry([string]$Name) {
+    [pscustomobject]@{ Name=$Name; DisplayName=$Name; Repository='ScintillaOrg/lexilla'; Kind='Library' }
+}
+function Get-DependencyStatusDisplay([string]$Status) { $Status }
+function Get-DependencyUpdateInfo($Dependency) {
+    if ($Dependency.Name -eq 'Error') { throw 'Synthetic network error | timed out' }
+    [pscustomobject]@{
+        Name=$Dependency.Name; DisplayName=$Dependency.DisplayName; Repository=$Dependency.Repository
+        LocalVersion='5.5.5'; RemoteVersion='5.6.0'; RemoteTag='rel-5-6-0'; Status=$Dependency.Name
+    }
+}
+'@ | Set-Content -LiteralPath (Join-Path $testRoot 'ThirdPartySources.ps1') -Encoding UTF8
+    Set-Content -LiteralPath (Join-Path $testRoot 'DictionarySources.ps1') -Value ''
+    $env:GITHUB_ACTIONS = 'true'
+    $env:GITHUB_STEP_SUMMARY = $summary
+
+    $successHeading = '## {0} All dependencies are up to date' -f [char]0x2705
+    $updatesHeading = '## {0}{1} Third-party updates available' -f [char]0x26A0,[char]0xFE0F
+    $reviewHeading = '## {0}{1} Manual review required' -f [char]0x26A0,[char]0xFE0F
+    $errorHeading = '## {0} Third-party update check failed' -f [char]0x274C
+    $versionLink = '[5.6.0](https://github.com/ScintillaOrg/lexilla/releases)'
+    foreach ($case in @(
+        @{ Items='UpToDate,NotInstalled'; Mode='-FailOnUpdate'; Exit=0; Notices=0; Heading=$successHeading; Expected='Optional/not installed: NotInstalled' },
+        @{ Items='UpdateAvailable'; Mode='-FailOnUpdate'; Exit=2; Notices=1; Heading=$updatesHeading; Expected=$versionLink },
+        @{ Items='NeedsReview'; Mode='-FailOnUpdate'; Exit=2; Notices=1; Heading=$reviewHeading; Expected='### Manual review required: **1**' },
+        @{ Items='Error'; Mode='-FailOnUpdate'; Exit=1; Notices=0; Heading=$errorHeading; Expected='Synthetic network error &#124; timed out' },
+        @{ Items='UpdateAvailable,Error'; Mode='-FailOnUpdate'; Exit=1; Notices=1; Heading=$errorHeading; Expected=@($versionLink,'### Check errors: **1**') },
+        @{ Items='UpdateAvailable,NeedsReview'; Mode='-WarnOnUpdate'; Exit=0; Notices=2; Heading=$updatesHeading; Expected='### Manual review required: **1**' }
+    )) {
+        Set-Content -LiteralPath $summary -Value '' -NoNewline
+        # A PowerShell command string preserves the array parameter passed to the child script.
+        $command = "& '$($script.Replace("'", "''"))' $($case.Mode) -Dependency $($case.Items); exit `$LASTEXITCODE"
+        $output = @(& $hostExe -NoProfile -Command $command)
+        $exitCode = $LASTEXITCODE
+        if ($exitCode -ne $case.Exit) { throw "Wrong exit code for $($case.Items): $exitCode." }
+        if (@($output | Where-Object { $_ -like '::warning title=Third-party *' }).Count -ne $case.Notices) {
+            throw "Wrong annotations for $($case.Items)."
+        }
+        $markdown = Get-Content -LiteralPath $summary -Encoding UTF8 -Raw
+        if (!$markdown.StartsWith($case.Heading)) { throw "Wrong Summary heading for $($case.Items)." }
+        foreach ($expectedText in $case.Expected) {
+            if (!$markdown.Contains($expectedText)) { throw "Missing Summary text for $($case.Items): $expectedText" }
+        }
+        Write-Host "$($case.Mode) $($case.Items): exit $exitCode, annotations and Summary passed."
+    }
+}
+finally {
+    $env:GITHUB_ACTIONS = $previousActions
+    $env:GITHUB_STEP_SUMMARY = $previousSummary
+    Get-ChildItem -LiteralPath $testRoot -File | Remove-Item
+    Remove-Item -LiteralPath $testRoot
+}
