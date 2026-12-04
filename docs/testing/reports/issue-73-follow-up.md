@@ -1,5 +1,7 @@
 # FBE Next. Доработки по Issue №73
 
+**IMPLEMENTATION READY — MANUAL ACCEPTANCE PENDING**
+
 Исходная ревизия `7bd6af10`. [Issue №73](https://github.com/sklart/fictionbook-editor-next/issues/73), [предыдущий отчёт](fbe-3.0.12-follow-up.md).
 
 ## Переключение тем интерфейса
@@ -134,6 +136,18 @@
 Адресный тест навигации по ошибке теперь формирует выделение или каретку в поле заголовка активного «Описания» в обоих сценариях этого представления. Это убирает вмешательство теста в фокус через диапазон общего HTML-документа. На строгой сборке снова прошли все семь сценариев, включая проверку фокуса после обработки очереди сообщений.
 
 Проверка настроек дважды воспроизвела сбой автоматической подачи Ctrl+F при первом открытии диалога. Другие проверки каретки в том же открытии прошли. Тест теперь выставляет состояние Ctrl после смены фокуса непосредственно перед каждым сообщением клавиши `F` и проверяет, что сообщение поставлено в очередь. Клавиша проходит через штатный модальный цикл. Адресный сценарий `-Part Settings` прошёл оба открытия на строгой сборке.
+
+### Итоговые результаты GitHub Actions
+
+| Проверка | Ревизия | Итог | GitHub Actions |
+| --- | --- | --- | --- |
+| Build | `614b6330` | PASS | [Прогон Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/47298007575) |
+| AddressSanitizer | `614b6330` | PASS | [Прогон AddressSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47298007580) |
+| UndefinedBehaviorSanitizer | `614b6330` | PASS | [Прогон UndefinedBehaviorSanitizer](https://github.com/sklart/fictionbook-editor-next/actions/runs/47298007577) |
+| Documentation checks | `614b6330` | PASS | [Прогон Documentation checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/47298007601) |
+| Check embedded scripts | `a0dcd5c5` | PASS на последней ревизии для путей из фильтра сценария | [Прогон Check embedded scripts](https://github.com/sklart/fictionbook-editor-next/actions/runs/47233556801) |
+
+В Build прошли основное задание `build` с `verify-release.ps1` и зависимое задание `description-paste`. По журналу подтверждены `CheckHistoryGuard` с независимой XSD-валидацией, контракт аннотаций, переход к ошибке из «Описания» без выделения и оба открытия диалога в тесте Ctrl+F. [Журнал основного задания](https://github.com/sklart/fictionbook-editor-next/actions/runs/47298007575/job/144923411614), [журнал `description-paste`](https://github.com/sklart/fictionbook-editor-next/actions/runs/47298007575/job/144960100876).
 
 ## Отдельный этап ручной приёмки
 
