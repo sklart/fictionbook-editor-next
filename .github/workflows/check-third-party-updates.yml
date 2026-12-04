@@ -18,7 +18,9 @@ jobs:
           submodules: false
 
       - name: Check third-party libraries and dictionaries
-        shell: pwsh
+        # -Command coalesces nonzero exits from the step script to 1.
+        shell: pwsh -NoLogo -NoProfile -File {0}
         run: |
+          $ErrorActionPreference = 'Stop'
           .\tools\build\check-third-party-updates.ps1 -FailOnUpdate
           exit $LASTEXITCODE

@@ -88,6 +88,7 @@ Write-Host 'Third-party update report links and single-warning output passed.'
 $testRoot = Join-Path $root ('build/tests/update-report-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $testRoot | Out-Null
 $script = Join-Path $testRoot 'check-third-party-updates.ps1'
+$step = Join-Path $testRoot 'step.ps1'
 $summary = Join-Path $testRoot 'summary.md'
 $hostExe = (Get-Process -Id $PID).Path
 $previousSummary = $env:GITHUB_STEP_SUMMARY
@@ -126,9 +127,10 @@ function Get-DependencyUpdateInfo($Dependency) {
         @{ Items='UpdateAvailable,NeedsReview'; Mode='-WarnOnUpdate'; Exit=0; Notices=2; Heading=$updatesHeading; Expected='### Manual review required: **1**' }
     )) {
         Set-Content -LiteralPath $summary -Value '' -NoNewline
-        # A PowerShell command string preserves the array parameter passed to the child script.
-        $command = "& '$($script.Replace("'", "''"))' $($case.Mode) -Dependency $($case.Items); exit `$LASTEXITCODE"
-        $output = @(& $hostExe -NoProfile -Command $command)
+        # Use the same -File runner as Actions so exit 2 reaches the caller unchanged.
+        $command = "& '$($script.Replace("'", "''"))' $($case.Mode) -Dependency $($case.Items)"
+        Set-Content -LiteralPath $step -Value @($command, 'exit $LASTEXITCODE')
+        $output = @(& $hostExe -NoProfile -File $step)
         $exitCode = $LASTEXITCODE
         if ($exitCode -ne $case.Exit) { throw "Wrong exit code for $($case.Items): $exitCode." }
         if (@($output | Where-Object { $_ -like '::warning title=Third-party *' }).Count -ne $case.Notices) {
