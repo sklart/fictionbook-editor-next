@@ -101,20 +101,27 @@ if(IsFbeTestScenario(L"fb2-file-icons-runtime") || IsFbeTestScenario(L"fb2-file-
         ScriptsToolbarTarget target = {};
         target.toolbar = m_CmdToolbar;
         target.items = layout;
+        target.items.erase(std::remove_if(target.items.begin(), target.items.end(), [split](const PortableToolbarItem& item) {
+            return item.command == static_cast<int>(split);
+        }), target.items.end());
         ScriptsToolbarCommand splitCommand = {};
         splitCommand.command = ID_FILE_SPLIT_FB2;
         splitCommand.name = GetRuntimeToolbarToolTipText(split);
         CScriptsToolbarCustomizeDlg customize(m_CmdToolbar, {splitCommand}, defaults, _Settings, {target},
             [](const CString&, const std::vector<PortableToolbarItem>&) { return true; }, false, CString());
-        bool spacedRows = false;
+        bool spacedRows = false, availableCommand = false;
         if(largeIcons && customize.Create(m_hWnd)) {
             const int expected = UiMetrics::ScaleForDpi(32, dpi) +
                 UiMetrics::ScaleForDpi(8, UiMetrics::DpiForWindow(customize));
             const HWND list = customize.GetDlgItem(IDC_SCRIPTS_TOOLBAR_CURRENT);
             spacedRows = ::SendMessageW(list, LB_GETITEMHEIGHT, 0, 0) == expected;
+            const HWND availableList = customize.GetDlgItem(IDC_SCRIPTS_TOOLBAR_AVAILABLE);
+            availableCommand = ::SendMessageW(availableList, LB_FINDSTRINGEXACT, static_cast<WPARAM>(-1),
+                reinterpret_cast<LPARAM>(splitCommand.name.GetString())) != LB_ERR;
             customize.DestroyWindow();
         }
         check("customize_command_icon_spacing", spacedRows);
+        check("customize_available_command", availableCommand);
         _Settings.SetMainToolbarIconSize(oldSize);
         ThemeManager::SetNamedPalette(original);
         check("restore_dpi", graphics(UiMetrics::DpiForWindow(m_hWnd)));
