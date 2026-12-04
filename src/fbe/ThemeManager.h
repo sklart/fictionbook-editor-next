@@ -159,6 +159,7 @@ namespace ThemeManager
 	// attached recursively immediately before an FBE native popup is shown.
 	void RegisterNativeMenuBitmap(UINT command, HBITMAP bitmap, bool darkOnly = false, bool preserveColors = false);
 	void AdaptSubtitleGlyph(HBITMAP bitmap);
+	void AdaptSubtitleGlyph(HBITMAP bitmap, bool darkPalette);
 	HBITMAP NativeMenuBitmap(UINT command);
 	void UnregisterNativeMenuBitmap(UINT command);
 	// FBE-owned replacement for ordinary confirmation and error message boxes.

@@ -2480,7 +2480,12 @@ UINT TrackPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner)
 
 void AdaptSubtitleGlyph(HBITMAP bitmap)
 {
-	if(!IsDark() || IsHighContrast()) return;
+	AdaptSubtitleGlyph(bitmap, IsDark() && !IsHighContrast());
+}
+
+void AdaptSubtitleGlyph(HBITMAP bitmap, bool darkPalette)
+{
+	if(!darkPalette) return;
 	DIBSECTION section = {};
 	if(::GetObject(bitmap, sizeof(section), &section) != sizeof(section) || !section.dsBm.bmBits || section.dsBm.bmBitsPixel != 32) return;
 	DWORD* pixels = static_cast<DWORD*>(section.dsBm.bmBits);

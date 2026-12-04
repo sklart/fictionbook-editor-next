@@ -94,10 +94,11 @@ inline std::vector<PalettePreviewClip::Part> Search(const Canvas& rect)
     };
 }
 
-inline std::vector<PalettePreviewClip::Part> ClassicDescriptionForm(RECT workspace, LONG row)
+inline std::vector<PalettePreviewClip::Part> ClassicDescriptionForm(RECT workspace, LONG row, LONG fontEm)
 {
-    const LONG gap = max(3L, row / 5);
-    const LONG left = workspace.left + gap, right = min(workspace.right - gap, left + 36 * row);
+    // main.css / main_fast.css: 0.4em form padding and a 61.5em fieldset.
+    const LONG gap = max(2L, ::MulDiv(fontEm, 4, 10));
+    const LONG left = workspace.left + gap, right = min(workspace.right - gap, left + ::MulDiv(fontEm, 615, 10));
     const LONG inside = left + gap, end = right - gap;
     const LONG top = workspace.top + gap, pitch = row + gap;
     std::vector<PalettePreviewClip::Part> parts = {{workspace, THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL}};
@@ -111,9 +112,12 @@ inline std::vector<PalettePreviewClip::Part> ClassicDescriptionForm(RECT workspa
         if(*caption)
             parts.push_back(ForElement(element, {{x + 1, y + 1, edge - (combo ? row : 1), y + row - 1},
                 THEME_COLOR_TEXT, caption, fill, key}));
-        if(combo)
-            parts.push_back(ForElement(element, {{edge - row, y + 1, edge - 1, y + row - 1},
+        if(combo) {
+            const LONG arrow = max(x + 1, edge - row);
+            parts.push_back(ForElement(element, {{arrow, y + 1, arrow + 1, y + row - 1}, THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER}));
+            parts.push_back(ForElement(element, {{arrow + 1, y + 1, edge - 1, y + row - 1},
                 THEME_COLOR_TEXT, L"\x25BE", THEME_COLOR_CONTROL}));
+        }
     };
     const auto group = [&](LONG x, LONG y, LONG edge, LONG bottom, LPCWSTR caption, LPCWSTR key) {
         const RECT border = {x, y + row / 2, edge, bottom};
@@ -187,13 +191,14 @@ inline std::vector<PalettePreviewClip::Part> ClassicDescriptionForm(RECT workspa
     return parts;
 }
 
-inline std::vector<PalettePreviewClip::Part> DescriptionForm(RECT workspace, LONG rowHeight, bool classic)
+inline std::vector<PalettePreviewClip::Part> DescriptionForm(RECT workspace, UINT dpi, bool classic)
 {
-    const LONG classicRow = max(16L, 3 * rowHeight / 4);
+    const LONG fontEm = ::MulDiv(classic ? 8 : 9, dpi, 72);
+    const LONG classicRow = max(static_cast<LONG>(::MulDiv(16, dpi, 96)), fontEm + ::MulDiv(5, dpi, 96));
     if(classic && workspace.right - workspace.left >= 25 * classicRow &&
         workspace.bottom - workspace.top >= 17 * classicRow)
-        return ClassicDescriptionForm(workspace, classicRow);
-    if(classic) rowHeight = classicRow;
+        return ClassicDescriptionForm(workspace, classicRow, fontEm);
+    const LONG rowHeight = classic ? classicRow : max(fontEm + 2, static_cast<LONG>(::MulDiv(23, dpi, 96)));
     const LONG gap = max(3L, rowHeight / 5);
     const LONG border = max(1L, rowHeight / 24);
     const LONG outsideLeft = workspace.left + 2 * gap, outsideRight = workspace.right - 2 * gap;
@@ -253,9 +258,13 @@ inline std::vector<PalettePreviewClip::Part> DescriptionForm(RECT workspace, LON
         if(*value)
             parts.push_back(ForElement(element, {{x + gap, y + border, end - gap - (choice ? rowHeight : 0), bottom - border},
                 THEME_COLOR_TEXT, value, THEME_COLOR_WINDOW}));
-        if(choice)
-            parts.push_back(ForElement(element, {{end - rowHeight, y + border, end - border, bottom - border},
+        if(choice) {
+            const LONG arrow = max(x + border, end - rowHeight);
+            parts.push_back(ForElement(element, {{arrow, y + border, arrow + border, bottom - border},
+                THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER}));
+            parts.push_back(ForElement(element, {{arrow + border, y + border, end - border, bottom - border},
                 THEME_COLOR_TEXT, L"\x25BE", THEME_COLOR_CONTROL}));
+        }
     };
     const Field cover = {L"Cover", L"fbe.description.change_cover", L"", true};
     const int classicOrder[] = {2, 1, 0, 4, 5, 3};

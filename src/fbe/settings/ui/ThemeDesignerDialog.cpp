@@ -22,6 +22,7 @@
 #include "..\\..\\ThemeManager.h"
 #include "..\\..\\UiMetrics.h"
 #include "../../toolbars/ToolbarFactory.h"
+#include "../../scripts/ScriptVisualResources.h"
 #include "..\\..\\RuntimeLocalization.h"
 #include "..\\..\\res1.h"
 #include "..\\..\\apputils.h"
@@ -583,8 +584,10 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_helpButton = NULL;
     HWND m_helpText = NULL;
     CImageList m_previewIcons;
+    ToolbarFactory::GlyphPalette m_previewIconPalette = {};
+    int m_previewIconPixels = 0;
     CImageList m_previewTreeIcons;
-    std::vector<HICON> m_previewScriptIcons;
+    CImageListManaged m_previewScriptIcons;
     std::vector<CString> m_previewScriptNames;
     HFONT m_scaledFont = NULL;
     std::vector<COLORREF> m_recentColors;
@@ -1176,7 +1179,6 @@ public:
         m_roleImages.Destroy();
         m_previewIcons.Destroy();
         m_previewTreeIcons.Destroy();
-        for(HICON icon : m_previewScriptIcons) ::DestroyIcon(icon);
         if(m_scaledFont) ::DeleteObject(m_scaledFont);
     }
     enum { IDD = IDD_SETTINGS_PALETTE_MANAGER };
@@ -1336,8 +1338,6 @@ public:
         }
         LoadAttributePreviewRows();
         mark(1);
-        ToolbarFactory::CreateCommandToolbarImages(m_previewIcons, IDR_MAINFRAME,
-            _Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_hWnd)), _Settings.GetMainToolbarIconSize());
         m_previewTreeIcons.CreateFromImage(IDB_STRUCTURE, 16, 0, RGB(255, 0, 255), IMAGE_BITMAP);
         LoadPreviewScriptIcons(UiMetrics::DpiForWindow(m_hWnd));
         mark(2);
@@ -1829,6 +1829,7 @@ public:
 
     LRESULT CloseManager(INT_PTR result)
     {
+        ClearPreviewHover(false);
         SaveWindowGeometry();
         m_page.m_paletteManager = NULL;
         EndDialog(result);

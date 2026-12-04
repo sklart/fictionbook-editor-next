@@ -150,27 +150,11 @@ LRESULT CMainFrame::OnCommandToolbarCustomDraw(int, LPNMHDR pnmh, BOOL& bHandled
 			HIMAGELIST imageList = m_CmdToolbar.GetImageList();
 			if (imageIndex < 0 || imageList == NULL)
 				return CDRF_DODEFAULT;
-			int imageWidth = 0, imageHeight = 0;
-			if(!::ImageList_GetIconSize(imageList, &imageWidth, &imageHeight) || imageWidth <= 0 || imageHeight <= 0)
-				return CDRF_DODEFAULT;
-
 			const RECT& rect = customDraw->nmcd.rc;
 			if(ThemeManager::UsesPaletteSurface()) ::FillRect(customDraw->nmcd.hdc, &rect, ThemeManager::ControlBrush());
 			else ::DrawThemeParentBackground(m_CmdToolbar.m_hWnd, customDraw->nmcd.hdc, &rect);
-			IMAGELISTDRAWPARAMS draw = {};
-			draw.cbSize = sizeof(draw);
-			draw.himl = imageList;
-			draw.i = imageIndex;
-			draw.hdcDst = customDraw->nmcd.hdc;
-			draw.x = rect.left + (rect.right - rect.left - imageWidth) / 2;
-			draw.y = rect.top + (rect.bottom - rect.top - imageHeight) / 2;
-			draw.cx = imageWidth;
-			draw.cy = imageHeight;
-			draw.rgbBk = CLR_NONE;
-			draw.rgbFg = CLR_NONE;
-			draw.fStyle = ILD_TRANSPARENT;
-			draw.fState = ILS_SATURATE;
-			return ::ImageList_DrawIndirect(&draw) ? CDRF_SKIPDEFAULT : CDRF_DODEFAULT;
+			return ToolbarFactory::DrawToolbarImage(imageList, imageIndex, customDraw->nmcd.hdc, rect, true)
+				? CDRF_SKIPDEFAULT : CDRF_DODEFAULT;
 		}
 	}
 

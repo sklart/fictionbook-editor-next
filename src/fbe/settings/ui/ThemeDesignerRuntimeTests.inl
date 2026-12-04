@@ -1,10 +1,101 @@
+    bool PreviewTipHasCurrentTool() const
+    {
+        TOOLINFOW active = {sizeof(active)};
+        return m_previewTip && ::SendMessageW(m_previewTip, TTM_GETCURRENTTOOLW, 0,
+            reinterpret_cast<LPARAM>(&active)) && active.hwnd == m_preview && active.uId == PreviewTipTool().uId;
+    }
+
+    static bool PreviewTipVisibilityTestAvailable()
+    {
+        USEROBJECTFLAGS station = {};
+        if(!::GetUserObjectInformationW(::GetProcessWindowStation(), UOI_FLAGS, &station, sizeof(station), nullptr))
+            return true; // An unknown environment must still satisfy the visibility check.
+        if(!(station.dwFlags & WSF_VISIBLE)) return false;
+        const HDESK input = ::OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+        if(!input) return true;
+        wchar_t currentName[256] = {}, inputName[256] = {};
+        const bool different = ::GetUserObjectInformationW(::GetThreadDesktop(::GetCurrentThreadId()), UOI_NAME,
+            currentName, sizeof(currentName), nullptr) &&
+            ::GetUserObjectInformationW(input, UOI_NAME, inputName, sizeof(inputName), nullptr) &&
+            wcscmp(currentName, inputName) != 0;
+        ::CloseDesktop(input);
+        return !different;
+    }
+
+    static bool PreviewControlShown(HWND control)
+    {
+        return (::GetWindowLongPtrW(control, GWL_STYLE) & WS_VISIBLE) != 0;
+    }
+
+    bool VerifyPreviewTipActivity(HWND surface, POINT point, const PreviewPart& part)
+    {
+        POINT screen = point;
+        if(!::ClientToScreen(surface, &screen)) return false;
+        ClearPreviewHover();
+        ::SendMessageW(surface, WM_MOUSEMOVE, 0, MAKELPARAM(point.x, point.y));
+        const int expectedHover = surface == m_preview ? PreviewHitTest(point, PartsAtPoint(surface, point)) : part.role;
+        const bool hit = expectedHover >= 0 && m_hoverPart == expectedHover && m_hoverWindow == surface &&
+            m_hoverSourceColor == part.sourceColor;
+        const bool started = ShowPreviewTip(screen, part) && PreviewTipHasCurrentTool();
+        ::SendMessageW(surface, WM_MOUSELEAVE, 0, 0);
+        return hit && started && !PreviewTipHasCurrentTool() && !m_hoverWindow && m_hoverPart == -1;
+    }
+
+    bool VerifyPreviewToolbarPalettes()
+    {
+        if(ThemeManager::IsHighContrast()) return true;
+        struct OwnedImages : CImageList { ~OwnedImages() { Destroy(); } };
+        const auto commands = ToolbarFactory::ToolbarImageCommands(IDR_MAINFRAME);
+        const auto measure = [](HIMAGELIST images, int index, int size) {
+            CImage tile;
+            std::vector<COLORREF> pixels;
+            if(!tile.Create(size, size, 24)) return pixels;
+            HDC dc = tile.GetDC();
+            if(!dc) return pixels;
+            const RECT rect = {0, 0, size, size};
+            ::FillRect(dc, &rect, static_cast<HBRUSH>(::GetStockObject(BLACK_BRUSH)));
+            if(ToolbarFactory::DrawToolbarImage(images, index, dc, rect, false)) {
+                for(int y = 0; y < size; ++y)
+                    for(int x = 0; x < size; ++x) pixels.push_back(::GetPixel(dc, x, y));
+            }
+            tile.ReleaseDC();
+            return pixels;
+        };
+        constexpr COLORREF lightInk = RGB(235, 230, 245);
+        for(const int size : {16, 20, 24, 32}) {
+            OwnedImages light, dark;
+            if(!ToolbarFactory::CreateCommandToolbarImages(light, IDR_MAINFRAME, 96, size, {false, RGB(0, 0, 0)}) ||
+                !ToolbarFactory::CreateCommandToolbarImages(dark, IDR_MAINFRAME, 96, size, {true, lightInk})) return false;
+            for(const UINT command : {ID_FILE_OPEN, ID_EDIT_BOLD, ID_EDIT_ITALIC, ID_EDIT_SUP, ID_EDIT_SUB}) {
+                const auto item = std::find(commands.begin(), commands.end(), command);
+                if(item == commands.end()) return false;
+                const int index = static_cast<int>(item - commands.begin());
+                const auto original = measure(light, index, size);
+                const auto adapted = measure(dark, index, size);
+                if(original.empty() || adapted.empty() || ((original == adapted) != (command == ID_FILE_OPEN))) return false;
+            }
+        }
+        const UINT dpi = _Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_preview));
+        const int base = _Settings.GetMainToolbarIconSize();
+        const int size = UiMetrics::ScaleForDpi(base, dpi);
+        const ToolbarFactory::GlyphPalette app = {ThemeManager::IsDark(), ThemeManager::TextColor()};
+        RefreshPreviewCommandImages(app.dark, app.foreground);
+        OwnedImages editor;
+        if(!ToolbarFactory::CreateCommandToolbarImages(editor, IDR_MAINFRAME, dpi, base)) return false;
+        for(int index = 0; index < editor.GetImageCount(); ++index) {
+            const auto actual = measure(m_previewIcons, index, size);
+            if(actual.empty() || actual != measure(editor, index, size)) return false;
+        }
+        return true;
+    }
+
     bool VerifyInteractivePreview(PreviewView view, int x, int y, ThemeColorRole expected)
     {
         const int original = static_cast<int>(::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0));
         const int role = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel();
         BOOL handled = FALSE;
         const int tab = PreviewTabIndex(view);
-        if(tab >= 0 && ::IsWindowVisible(m_previewTabs)) {
+        if(tab >= 0 && PreviewControlShown(m_previewTabs)) {
             TabCtrl_SetCurSel(m_previewTabs, tab);
             NMHDR notice = {m_previewTabs, kPreviewTabsId, TCN_SELCHANGE};
             ::SendMessageW(m_hWnd, WM_NOTIFY, kPreviewTabsId, reinterpret_cast<LPARAM>(&notice));
@@ -27,11 +118,12 @@
         PreviewColors(before);
         const auto group = PreviewRoleGroup();
         if(IsContextGroup(group)) ::SetWindowTextW(m_roleFilter, L"no-matching-role");
+        const bool tip = view != Description || (hit >= 0 && VerifyPreviewTipActivity(m_preview, sample, parts[hit]));
         ::SendMessageW(m_preview, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(sample.x, sample.y));
         PreviewColors(after);
         const POINT fixedMatch = {MulDiv(canvas.right, 170, 1000), MulDiv(canvas.bottom, 328, 600)};
         const bool valid = PreviewMode() == view && (tab < 0 || TabCtrl_GetCurSel(m_previewTabs) == tab) &&
-            hit >= 0 && parts[hit].role == expected &&
+            hit >= 0 && parts[hit].role == expected && tip &&
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == expected &&
             (!IsContextGroup(group) || (TreeView_GetSelection(m_roleTree) == RoleRow(expected, group) &&
                 RoleRow(expected, group) != nullptr && ::GetWindowTextLengthW(m_roleFilter) == 0 &&
@@ -91,11 +183,18 @@
             HDC dc = image.GetDC();
             if(dc) {
                 PaintPreview(dc);
-                const auto parts = CurrentPreviewParts();
+                auto parts = CurrentPreviewParts();
                 const auto workspace = PreviewFrameAt(client.right, client.bottom).work;
-                const auto bodyText = std::find_if(parts.begin(), parts.end(), [](const PreviewPart& part) {
+                const auto isBodyText = [](const PreviewPart& part) {
                     return part.role == ThemeDesignerBodySample::Text;
-                });
+                };
+                auto bodyText = std::find_if(parts.begin(), parts.end(), isBodyText);
+                if(bodyText == parts.end() && m_bodyScrollLimit > 0) {
+                    ScrollBodyTo(m_bodyScrollLimit);
+                    PaintPreview(dc);
+                    parts = CurrentPreviewParts();
+                    bodyText = std::find_if(parts.begin(), parts.end(), isBodyText);
+                }
                 validBody = PreviewMode() == Body && bodyText != parts.end() &&
                     ::GetPixel(dc, workspace.left + 2, workspace.top + 2) == BodySampleColors().background;
                 if(bodyText != parts.end()) {
@@ -104,10 +203,7 @@
                     const int hit = PreviewHitTest(point, parts);
                     const bool link = hit > 0 && parts[hit].role == ThemeDesignerBodySample::Text &&
                         PreviewElementRoles(parts, hit) == std::vector<int>{ThemeDesignerBodySample::Text, ThemeDesignerBodySample::Background};
-                    POINT screen = point;
-                    ::ClientToScreen(m_preview, &screen);
-                    validBody = link && ShowPreviewTip(screen, parts[hit]) && validBody;
-                    ClearPreviewHover();
+                    validBody = link && VerifyPreviewTipActivity(m_preview, point, parts[hit]) && validBody;
                     ::SendMessageW(m_preview, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(point.x, point.y));
                     validBody = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == ThemeDesignerBodySample::Text &&
                         m_roleItems[ThemeDesignerBodySample::Text] && validBody;
@@ -121,6 +217,7 @@
                             BodySampleColors().foreground == AutomaticBodyRoleColor(ThemeDesignerBodySample::Text) && validBody;
                     }
                 }
+                ScrollBodyTo(0);
                 image.ReleaseDC();
             }
         }
@@ -179,10 +276,7 @@
                     const int hit = PreviewHitTest(point, parts);
                     if(hit < 0 || parts[hit].role != tagRole) continue;
                     hitTag = true;
-                    POINT screen = point;
-                    ::ClientToScreen(editor.Handle(), &screen);
-                    validXml = ShowPreviewTip(screen, parts[hit]) && validXml;
-                    ClearPreviewHover();
+                    validXml = VerifyPreviewTipActivity(editor.Handle(), point, parts[hit]) && validXml;
                     ::SendMessageW(editor.Handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(point.x, point.y));
                     validXml = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == tagRole &&
                         m_roleItems[tagRole] && editor.Send(SCI_GETANCHOR) == anchor && editor.Send(SCI_GETCURRENTPOS) == caret && validXml;
@@ -247,8 +341,19 @@
         const bool capture = length > 0 && length < _countof(directory);
         const bool topFrame = !capture || CaptureDesignerPreview(CString(directory) + L"\\body-compact-top.png");
         scroll(SB_PAGEDOWN);
-        const bool selectionPainted = paint();
-        const auto selectionParts = CurrentPreviewParts();
+        bool selectionPainted = paint();
+        auto selectionParts = CurrentPreviewParts();
+        const auto selectionVisible = [](const PreviewPart& part) {
+            return part.element == ThemeDesignerBodySample::VerseSelectionElement && part.role == THEME_COLOR_SELECTION_TEXT;
+        };
+        while(selectionPainted && m_bodyScroll < m_bodyScrollLimit &&
+            std::none_of(selectionParts.begin(), selectionParts.end(), selectionVisible)) {
+            const int before = m_bodyScroll;
+            scroll(SB_LINEDOWN);
+            if(m_bodyScroll <= before) break;
+            selectionPainted = paint();
+            selectionParts = CurrentPreviewParts();
+        }
         const auto rolesMatch = [&](int role, int other) {
             for(int index = 0; index < static_cast<int>(selectionParts.size()); ++index) {
                 if(selectionParts[index].element == ThemeDesignerBodySample::VerseSelectionElement &&
@@ -1646,13 +1751,17 @@
                 expectedTip.Format(L"#%02X%02X%02X %s\n%s", GetRValue(selectedColor), GetGValue(selectedColor), GetBValue(selectedColor),
                     RoleOrigin(THEME_COLOR_SELECTION_TEXT).GetString(), mouseInstructions.GetString());
                 checkInteraction(hasSwatch, "hover-swatch");
-                checkInteraction(::IsWindowVisible(m_previewTip) != FALSE, "hover-tooltip-visibility");
+                checkInteraction(PreviewTipHasCurrentTool(), "hover-tooltip-current-tool");
+                const bool canCheckVisibility = PreviewTipVisibilityTestAvailable();
+                if(canCheckVisibility) checkInteraction(::IsWindowVisible(m_previewTip) != FALSE, "hover-tooltip-visibility");
+                else TraceThemeDesignerTest(mode, "hover-tooltip-visibility PENDING MANUAL (no input desktop)");
                 checkInteraction(label == titleText && !mouseInstructions.IsEmpty() && m_previewTipText == expectedTip,
                     "hover-tooltip-content");
                 ::SendMessageW(m_preview, WM_MOUSELEAVE, 0, 0);
-                checkInteraction(!::IsWindowVisible(m_previewTip) && m_hoverPart == -1, "hover-tooltip-mouseleave");
+                checkInteraction(!PreviewTipHasCurrentTool() && !::IsWindowVisible(m_previewTip) && !m_hoverWindow &&
+                    m_hoverPart == -1, "hover-tooltip-mouseleave");
                 wchar_t measureHover[2] = {};
-                if(mode == 2 && ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MEASURE_THEME_HOVER", measureHover,
+                if(canCheckVisibility && mode == 2 && ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MEASURE_THEME_HOVER", measureHover,
                     _countof(measureHover)) == 1 && measureHover[0] == L'1') {
                     const UINT_PTR delay = VerifyLivePreviewTipDelay(selectedText);
                     ::SetPropW(m_page.m_hWnd, L"FBE.PaletteLiveTipDelay", reinterpret_cast<HANDLE>(delay));
@@ -1662,7 +1771,7 @@
                     m_hoverPart = selectedHit;
                     const bool shown = ShowPreviewTip(screen, parts[selectedHit]);
                     ::SendMessageW(m_hWnd, message, 0, 0);
-                    checkInteraction(shown && !::IsWindowVisible(m_previewTip) && m_hoverPart == -1,
+                    checkInteraction(shown && !PreviewTipHasCurrentTool() && !::IsWindowVisible(m_previewTip) && m_hoverPart == -1,
                         "hover-tooltip-window-event");
                 }
                 MONITORINFO monitor = {sizeof(monitor)};
@@ -1754,7 +1863,7 @@
                     const int sampleY = index == 0 ? y + radius / 2 : index == 1 ? y - radius : y;
                     captionButtons = ::GetPixel(dc, x, sampleY) == colors[THEME_COLOR_TEXT] && captionButtons;
                 }
-                bool scriptToolbar = dc && m_previewScriptIcons.size() >= 3 &&
+                bool scriptToolbar = dc && m_previewScriptIcons && m_previewScriptIcons.GetImageCount() >= 3 &&
                     ::GetPixel(dc, MulDiv(bounds.right, 900, 1000), MulDiv(bounds.bottom, 210, 600)) == colors[THEME_COLOR_CONTROL];
                 if(scriptToolbar) {
                     const int size = UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(m_preview));
@@ -1773,6 +1882,7 @@
                     "preview-control-color");
                 checkInteraction(captionButtons, "preview-caption-buttons");
                 checkInteraction(scriptToolbar, "preview-script-toolbar");
+                checkInteraction(VerifyPreviewToolbarPalettes(), "preview-toolbar-palette-matching");
                 ::SendMessageW(m_hWnd, kPreviewSelect, THEME_COLOR_ACCENT, 0);
                 ::SendMessageW(m_recent, CB_SETCURSEL, 0, 0);
                 BOOL recentHandled = FALSE; OnRecentChanged(CBN_SELCHANGE, kRecentId, m_recent, recentHandled);
@@ -1808,7 +1918,7 @@
             checkpoint(8);
             ::SendMessageW(m_previewMode, CB_SETCURSEL, 3, 0);
             BOOL handled = FALSE; OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
-            const HWND selector = ::IsWindowVisible(m_previewTabs) ? m_previewTabs : m_previewMode;
+            const HWND selector = m_previewTabs;
             auto tabOrderValid = [&](bool expectRoleList) {
                 std::vector<HWND> forward, backward;
                 auto collect = [&](bool reverse, std::vector<HWND>& order) {
@@ -1825,35 +1935,43 @@
                 if(!collect(false, forward) || !collect(true, backward) || forward.size() != backward.size() ||
                     !std::equal(forward.begin(), forward.end(), backward.rbegin())) return false;
                 for(HWND required : {GetDlgItem(IDOK).m_hWnd, GetDlgItem(IDCANCEL).m_hWnd, m_hex, m_resetChanges})
-                    if(::IsWindowVisible(required) && ::IsWindowEnabled(required) && std::find(forward.begin(), forward.end(), required) == forward.end()) return false;
+                    if(PreviewControlShown(required) && ::IsWindowEnabled(required) &&
+                        std::find(forward.begin(), forward.end(), required) == forward.end()) return false;
                 return (std::find(forward.begin(), forward.end(), m_roleTree) != forward.end()) == expectRoleList;
             };
-            passed = tabOrderValid(true) && passed;
+            checkInteraction(tabOrderValid(true), "keyboard-tab-order");
+            checkInteraction(::GetNextDlgTabItem(m_hWnd, selector, FALSE) == m_roleFilter, "keyboard-tab-target");
             const HWND previousFocus = ::GetFocus();
-            ::SetFocus(selector);
-            MSG tab = {}; tab.hwnd = selector; tab.message = WM_KEYDOWN; tab.wParam = VK_TAB;
-            const bool tabHandled = ::IsDialogMessageW(m_hWnd, &tab) != FALSE;
-            passed = tabHandled && ::GetFocus() == m_roleFilter && passed;
+            if(PreviewTipVisibilityTestAvailable()) {
+                ::SetFocus(selector);
+                MSG tab = {}; tab.hwnd = selector; tab.message = WM_KEYDOWN; tab.wParam = VK_TAB;
+                const bool tabHandled = ::IsDialogMessageW(m_hWnd, &tab) != FALSE;
+                checkInteraction(tabHandled && ::GetFocus() == m_roleFilter, "keyboard-tab-to-filter");
+            }
             ::SetFocus(m_roleTree);
-            passed = ::IsWindowVisible(m_roleTree) && ::IsWindowVisible(m_preview) && passed;
+            checkInteraction(PreviewControlShown(m_roleTree) && PreviewControlShown(m_preview), "keyboard-panels-visible");
             COLORREF keyboardBefore[THEME_COLOR_COUNT] = {}, keyboardAfter[THEME_COLOR_COUNT] = {};
             PreviewColors(keyboardBefore);
+            bool keyboardRoles = true;
             for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
                 const HTREEITEM item = m_roleItems[role];
                 const HTREEITEM previous = TreeView_GetPrevVisible(m_roleTree, item);
-                if(!item || !previous) { passed = false; continue; }
+                if(!item || !previous) { keyboardRoles = false; continue; }
                 TreeView_SelectItem(m_roleTree, previous);
                 ::SendMessageW(m_roleTree, WM_KEYDOWN, VK_DOWN, 0);
                 ::SendMessageW(m_roleTree, WM_KEYUP, VK_DOWN, 0);
-                passed = TreeView_GetSelection(m_roleTree) == item &&
-                    CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == role && passed;
+                keyboardRoles = TreeView_GetSelection(m_roleTree) == item &&
+                    CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == role && keyboardRoles;
             }
+            checkInteraction(keyboardRoles, "keyboard-role-navigation");
             TreeView_Expand(m_roleTree, m_roleGroups[Trees], TVE_COLLAPSE);
             RefreshRoleTree();
-            passed = !(TreeView_GetItemState(m_roleTree, m_roleGroups[Trees], TVIS_EXPANDED) & TVIS_EXPANDED) && passed;
+            checkInteraction(!(TreeView_GetItemState(m_roleTree, m_roleGroups[Trees], TVIS_EXPANDED) & TVIS_EXPANDED),
+                "keyboard-tree-collapse");
             ::SendMessageW(m_hWnd, kPreviewSelect, THEME_COLOR_SELECTION_TEXT, 0);
-            passed = TreeView_GetSelection(m_roleTree) == m_roleItems[THEME_COLOR_SELECTION_TEXT] &&
-                (TreeView_GetItemState(m_roleTree, m_roleGroups[Trees], TVIS_EXPANDED) & TVIS_EXPANDED) && passed;
+            checkInteraction(TreeView_GetSelection(m_roleTree) == m_roleItems[THEME_COLOR_SELECTION_TEXT] &&
+                (TreeView_GetItemState(m_roleTree, m_roleGroups[Trees], TVIS_EXPANDED) & TVIS_EXPANDED),
+                "keyboard-tree-reveal-role");
             const auto roleCount = [&]() {
                 return std::count_if(std::begin(m_roleItems), std::end(m_roleItems), [](HTREEITEM item) { return item != nullptr; });
             };
@@ -1879,7 +1997,8 @@
             m_previewContext = -1;
             ::SendMessageW(m_previewMode, CB_SETCURSEL, 0, 0);
             OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
-            passed = ::IsWindowVisible(m_roleTree) && ::IsWindowVisible(m_preview) && tabOrderValid(true) && passed;
+            checkInteraction(PreviewControlShown(m_roleTree) && PreviewControlShown(m_preview) && tabOrderValid(true),
+                "keyboard-reflow-tab-order");
             checkpoint(32);
             if(previousFocus && ::IsWindow(previousFocus)) ::SetFocus(previousFocus);
             CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).SetCurSel(originalRole);

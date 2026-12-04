@@ -34,7 +34,8 @@
                 frame.work.left, frame.work.top};
             if(mode == Description || mode == Search || mode == Dialogs) {
                 auto content = mode == Description ?
-                    ThemeDesignerSampleParts::DescriptionForm(frame.work, frame.menu.bottom - frame.menu.top, UsesClassicDescription()) :
+                    ThemeDesignerSampleParts::DescriptionForm(frame.work,
+                        m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_preview), UsesClassicDescription()) :
                     ThemeDesignerSampleParts::Search(workspace);
                 if(mode == Dialogs) {
                     const LONG left = frame.work.left + 12, right = frame.work.right - 12, top = frame.work.top + 16;
@@ -167,24 +168,38 @@
 
     void LoadPreviewScriptIcons(UINT dpi)
     {
-        for(HICON icon : m_previewScriptIcons) ::DestroyIcon(icon);
-        m_previewScriptIcons.clear();
+        m_previewScriptIcons.Destroy();
         m_previewScriptNames.clear();
         wchar_t path[MAX_PATH] = {};
         if(!::GetModuleFileNameW(NULL, path, _countof(path))) return;
         CString directory(path); const int slash = directory.ReverseFind(L'\\');
         if(slash < 0) return;
         directory = directory.Left(slash + 1) + L"Scripts\\";
-        const wchar_t* names[] = { L"01_Регистр.ico", L"02_Примечания.ico", L"03_Комментарии.ico", L"06_Чистка.ico" };
+        const wchar_t* names[] = { L"01_Регистр", L"02_Примечания", L"03_Комментарии", L"06_Чистка" };
         const int size = UiMetrics::ScaleForDpi(_Settings.GetScriptIconSize(), _Settings.InterfaceIconDpi(dpi));
+        if(!m_previewScriptIcons.Create(size, size, ILC_COLOR32, _countof(names), 1)) return;
+        FbeScripts::VisualResources resources;
         for(const wchar_t* name : names) {
-            HICON icon = static_cast<HICON>(::LoadImageW(NULL, directory + name, IMAGE_ICON, size, size, LR_LOADFROMFILE));
-            if(icon) {
-                m_previewScriptIcons.push_back(icon);
-                CString label(name); label = label.Mid(3); label = label.Left(label.GetLength() - 4);
-                m_previewScriptNames.push_back(label);
-            }
+            const auto visual = resources.Load(directory, name, false, size);
+            if(ToolbarFactory::AddScriptToolbarImage(m_previewScriptIcons, directory + name + L".js",
+                visual.icon, visual.bitmap, size) >= 0) m_previewScriptNames.push_back(CString(name).Mid(3));
         }
+    }
+
+    void RefreshPreviewCommandImages(bool dark, COLORREF foreground)
+    {
+        const UINT dpi = _Settings.InterfaceIconDpi(UiMetrics::DpiForWindow(m_preview));
+        const int base = _Settings.GetMainToolbarIconSize();
+        const int pixels = UiMetrics::ScaleForDpi(base, dpi);
+        const ToolbarFactory::GlyphPalette glyphs = {dark && !ThemeManager::IsHighContrast(), foreground};
+        if(m_previewIcons && m_previewIconPixels == pixels && m_previewIconPalette.dark == glyphs.dark &&
+            (!glyphs.dark || m_previewIconPalette.foreground == glyphs.foreground)) return;
+        CImageList images;
+        if(!ToolbarFactory::CreateCommandToolbarImages(images, IDR_MAINFRAME, dpi, base, glyphs)) return;
+        m_previewIcons.Destroy();
+        m_previewIcons.Attach(images.Detach());
+        m_previewIconPalette = glyphs;
+        m_previewIconPixels = pixels;
     }
 
     const ComplexThemes::Theme* CurrentComplexTheme() const
@@ -229,6 +244,7 @@
         ::SetBkMode(dc, TRANSPARENT);
         const int previewMode = PreviewMode();
         const bool sharedFrame = UsesPreviewFrame(previewMode);
+        if(sharedFrame || previewMode == MainWindow) RefreshPreviewCommandImages(dark, colors[THEME_COLOR_TEXT]);
         const auto frame = PreviewFrameAt(client.right, client.bottom, previewMode);
         auto parts = PreviewParts(client.right, client.bottom, previewMode);
         for(const auto& part : parts) {
@@ -407,27 +423,32 @@
             const int size = sharedFrame ? frame.commandSize : UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(m_preview));
             const int top = sharedFrame ? frame.commands.top : MulDiv(client.bottom, 118, 600);
             const int bottom = sharedFrame ? frame.commands.bottom : MulDiv(client.bottom, 180, 600);
-            const int gap = max(2, size / 5), left = gap * 2;
             const int saved = ::SaveDC(dc);
             ::IntersectClipRect(dc, 0, top, client.right, bottom);
-            const int capacity = max(0, (client.right - left + gap) / (size + gap));
+            const int capacity = PreviewToolbarCapacity(client.right, size);
             const int limit = sharedFrame ? capacity : min(6, capacity);
-            for(int index = 0; index < min(limit, m_previewIcons.GetImageCount()); ++index)
-                m_previewIcons.Draw(dc, index, CPoint(left + index * (size + gap), top + (bottom - top - size) / 2), ILD_TRANSPARENT);
+            const auto& commands = PreviewToolbarCommands();
+            for(int index = 0; index < min(limit, min(m_previewIcons.GetImageCount(), static_cast<int>(commands.size()))); ++index) {
+                const RECT cell = PreviewToolbarCell(index, size, top, bottom);
+                const bool disabled = sharedFrame && previewMode != Body &&
+                    (commands[index] == ID_EDIT_INS_IMAGE || commands[index] == ID_EDIT_INS_INLINEIMAGE);
+                ToolbarFactory::DrawToolbarImage(m_previewIcons, index, dc, cell, disabled);
+            }
             ::RestoreDC(dc, saved);
         }
-        if((sharedFrame || previewMode == MainWindow) && !m_previewScriptIcons.empty()) {
+        if((sharedFrame || previewMode == MainWindow) && m_previewScriptIcons) {
             const int size = sharedFrame ? frame.scriptSize : UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(m_preview));
             const int top = sharedFrame ? frame.scripts.top : MulDiv(client.bottom, 188, 600);
             const int bottom = sharedFrame ? frame.scripts.bottom : MulDiv(client.bottom, 238, 600);
             const int gap = max(2, size / 5), left = gap * 2;
             const int saved = ::SaveDC(dc); ::IntersectClipRect(dc, 0, top, client.right, bottom);
-            for(size_t index = 0; index < m_previewScriptIcons.size(); ++index)
-                ::DrawIconEx(dc, left + static_cast<int>(index) * (size + gap), top + (bottom - top - size) / 2,
-                    m_previewScriptIcons[index], size, size, 0, NULL, DI_NORMAL);
+            for(int index = 0; index < m_previewScriptIcons.GetImageCount(); ++index) {
+                const int x = left + index * (size + gap);
+                ToolbarFactory::DrawToolbarImage(m_previewScriptIcons, index, dc, {x, top, x + size, bottom}, false);
+            }
             ::RestoreDC(dc, saved);
         }
-        if(previewMode == 0 && !m_previewScriptIcons.empty()) {
+        if(previewMode == 0 && m_previewScriptIcons) {
             const int rowTop[] = {336, 375, 414, 453}, rowBottom[] = {373, 412, 451, 490};
             const int iconX = MulDiv(client.right, 48, 1000);
             const int glyphX = MulDiv(client.right, 24, 1000);
@@ -436,7 +457,7 @@
             HPEN pen = ::CreatePen(PS_SOLID, 1, colors[THEME_COLOR_SECONDARY_TEXT]);
             HGDIOBJ oldPen = pen ? ::SelectObject(dc, pen) : NULL;
             HGDIOBJ oldBrush = ::SelectObject(dc, ::GetStockObject(NULL_BRUSH));
-            for(int row = 0; row < 4 && row < static_cast<int>(m_previewScriptIcons.size()); ++row) {
+            for(int row = 0; row < 4 && row < m_previewScriptIcons.GetImageCount(); ++row) {
                 const int top = MulDiv(client.bottom, rowTop[row], 600), bottom = MulDiv(client.bottom, rowBottom[row], 600);
                 const int iconSize = max(1, min(UiMetrics::ScaleForDpi(16, UiMetrics::DpiForWindow(m_preview)), bottom - top - 2));
                 const int middle = (top + bottom) / 2;
@@ -446,7 +467,8 @@
                     ::MoveToEx(dc, glyphX - radius + 2, middle, NULL); ::LineTo(dc, glyphX + radius - 1, middle);
                     ::MoveToEx(dc, glyphX, middle - radius + 2, NULL); ::LineTo(dc, glyphX, middle + radius - 1);
                 }
-                ::DrawIconEx(dc, iconX, middle - iconSize / 2, m_previewScriptIcons[row], iconSize, iconSize, 0, NULL, DI_NORMAL);
+                ToolbarFactory::DrawToolbarImage(m_previewScriptIcons, row, dc,
+                    {iconX, middle - iconSize / 2, iconX + iconSize, middle + (iconSize + 1) / 2}, false);
             }
             ::SelectObject(dc, oldBrush); if(oldPen) ::SelectObject(dc, oldPen); if(pen) ::DeleteObject(pen);
             ::RestoreDC(dc, saved);
@@ -615,6 +637,25 @@
         return PreviewTabIndex(mode) >= 0 || m_previewContext != -1;
     }
 
+    static const std::vector<UINT>& PreviewToolbarCommands()
+    {
+        static const auto commands = ToolbarFactory::ToolbarImageCommands(IDR_MAINFRAME);
+        return commands;
+    }
+
+    static int PreviewToolbarCapacity(int width, int iconSize)
+    {
+        const int gap = max(2, iconSize / 5);
+        return max(0, (width - gap) / (iconSize + gap));
+    }
+
+    static RECT PreviewToolbarCell(int index, int iconSize, int top, int bottom)
+    {
+        const int gap = max(2, iconSize / 5);
+        const int left = gap * 2 + index * (iconSize + gap);
+        return {left, top, left + iconSize, bottom};
+    }
+
     std::vector<PreviewPart> FrameParts(int width, int height, int mode) const
     {
         const auto frame = PreviewFrameAt(width, height, mode);
@@ -632,6 +673,23 @@
             {frame.scripts, THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL},
             {frame.status, THEME_COLOR_TEXT, L"FB2       UTF-8", THEME_COLOR_CONTROL}
         };
+        const UINT activeCommand = mode == Description ? ID_VIEW_DESC : mode == Body ? ID_VIEW_BODY :
+            mode == Xml ? ID_VIEW_SOURCE : 0;
+        const auto& commands = PreviewToolbarCommands();
+        const auto active = std::find(commands.begin(), commands.end(), activeCommand);
+        if(active != commands.end()) {
+            const int index = static_cast<int>(active - commands.begin());
+            if(index < PreviewToolbarCapacity(width, frame.commandSize)) {
+                RECT button = PreviewToolbarCell(index, frame.commandSize, frame.commands.top, frame.commands.bottom);
+                ::InflateRect(&button, max(2, frame.commandSize / 5) / 2, -1);
+                constexpr int element = 90;
+                parts.push_back(ThemeDesignerSampleParts::ForElement(element,
+                    {button, THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER}));
+                ::InflateRect(&button, -1, -1);
+                parts.push_back(ThemeDesignerSampleParts::ForElement(element,
+                    {button, THEME_COLOR_PRESSED, L"", THEME_COLOR_PRESSED}));
+            }
+        }
         AppendAttributePreviewParts(parts, frame);
         if(frame.tree.right > frame.tree.left) {
             parts.insert(parts.end(), {

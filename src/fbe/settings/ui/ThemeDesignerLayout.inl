@@ -376,9 +376,6 @@
             if(m_scaledFont) ::DeleteObject(m_scaledFont);
             m_scaledFont = font;
         }
-        m_previewIcons.Destroy();
-        ToolbarFactory::CreateCommandToolbarImages(m_previewIcons, IDR_MAINFRAME, _Settings.InterfaceIconDpi(dpi),
-            _Settings.GetMainToolbarIconSize());
         LoadPreviewScriptIcons(dpi);
         if(m_roleTree) {
             ::SendMessageW(m_roleTree, TVM_SETITEMHEIGHT, UiMetrics::ScaleForDpi(kRoleRowHeight, dpi), 0);

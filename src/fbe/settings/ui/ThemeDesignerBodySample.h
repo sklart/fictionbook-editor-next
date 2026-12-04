@@ -34,7 +34,10 @@ inline std::vector<CString> WrapParagraph(HDC dc, CString text, LONG width)
         }
         // Prefer ordinary spaces as break points.
         const int space = text.Left(fit + 1).ReverseFind(L' ');
-        const int count = space > 0 ? space : max(1, fit);
+        // A nonbreaking space is part of the word. Clip an overlong word
+        // rather than splitting a phrase joined with NBSP.
+        const int nextSpace = space > 0 ? -1 : text.Find(L' ', max(1, fit));
+        const int count = space > 0 ? space : nextSpace > 0 ? nextSpace : length;
         lines.push_back(text.Left(count));
         text = text.Mid(count);
         text.TrimLeft(L' ');
@@ -45,48 +48,48 @@ inline std::vector<CString> WrapParagraph(HDC dc, CString text, LONG width)
 struct Layout
 {
     LONG width;
-    LONG verseWidth;
+    LONG em;
     LONG row;
+    LONG titleRow;
     LONG padding;
     LONG gap;
     LONG pictureWidth;
     LONG pictureHeight;
-    bool compact;
     std::vector<CString> annotation, history, note;
 
     LONG Height() const
     {
         const auto paragraphs = static_cast<LONG>(annotation.size() + history.size() + note.size());
-        return width > 0 ? 2 * padding + (9 + paragraphs + (pictureHeight > 0)) * row +
-            (compact ? 5 : 8) * gap + pictureHeight : 0;
+        return width > 0 ? 2 * padding + (8 + paragraphs + (pictureHeight > 0)) * row +
+            titleRow + 6 * gap + pictureHeight : 0;
     }
 };
 
 inline Layout Measure(HDC dc, LONG width, const CString& face, int pointSize, UINT dpi, const CImage& illustration)
 {
-    const LONG margin = max(4, ::MulDiv(16, dpi, 96));
-    const LONG gap = max(2, ::MulDiv(5, dpi, 96));
-    const LONG row = max(10, ::MulDiv(pointSize, dpi, 72) + gap);
-    const LONG readingWidth = max(0L, min(width - 2 * margin, static_cast<LONG>(::MulDiv(720, dpi, 96))));
-    const bool compact = readingWidth < ::MulDiv(480, dpi, 96);
+    // Both editor stylesheets use a 0.2em body inset, 0.5em block gaps,
+    // and a 130% title. Use the actual GDI font height for the document face.
+    const LONG em = max(1, ::MulDiv(pointSize, dpi, 72));
+    const LONG margin = max(2L, em / 5);
+    const LONG gap = max(2L, em / 2);
+    HFONT font = CreateSampleFont(face, pointSize, dpi, em + 2, FW_NORMAL, false, false);
+    HGDIOBJ previousFont = font ? ::SelectObject(dc, font) : nullptr;
+    TEXTMETRICW metrics = {};
+    const LONG row = ::GetTextMetricsW(dc, &metrics) ? max(em + 2, metrics.tmHeight) : em + 2;
+    const LONG titleRow = ::MulDiv(row, 130, 100) + 2;
+    const LONG readingWidth = max(0L, width - 2 * margin);
     const LONG pictureWidth = illustration.IsNull() ? 0 :
-        min(readingWidth, static_cast<LONG>(::MulDiv(330, dpi, 96)));
+        min(readingWidth, static_cast<LONG>(::MulDiv(illustration.GetWidth(), dpi, 96)));
     const LONG pictureHeight = pictureWidth > 0 ? ::MulDiv(pictureWidth, illustration.GetHeight(), illustration.GetWidth()) : 0;
-    const LONG verseWidth = min(readingWidth, static_cast<LONG>(::MulDiv(410, dpi, 96)));
-    Layout layout = {readingWidth, verseWidth, row, compact ? gap : margin, gap, pictureWidth, pictureHeight, compact, {}, {}, {}};
-    if(readingWidth <= 0) return layout;
+    Layout layout = {readingWidth, em, row, titleRow, margin, gap, pictureWidth, pictureHeight, {}, {}, {}};
 
     using namespace ThemeDesignerBookSample;
-    HFONT font = CreateSampleFont(face, pointSize, dpi, row, FW_NORMAL, false, false);
-    HGDIOBJ previousFont = font ? ::SelectObject(dc, font) : nullptr;
-    layout.annotation = WrapParagraph(dc, Annotation, max(1L, readingWidth - gap));
-    layout.history = WrapParagraph(dc, History, max(1L, readingWidth - gap));
-    if(previousFont) ::SelectObject(dc, previousFont);
-    if(font) ::DeleteObject(font);
-
-    font = CreateSampleFont(face, max(8, pointSize - 1), dpi, row, FW_NORMAL, true, false);
-    previousFont = font ? ::SelectObject(dc, font) : nullptr;
-    layout.note = WrapParagraph(dc, CString(L"[1] ") + Note, verseWidth);
+    const LONG indent = min(readingWidth / 5, ::MulDiv(em, 34, 10));
+    if(readingWidth > 0) {
+        layout.annotation = WrapParagraph(dc, Annotation, max(1L, readingWidth - indent));
+        layout.history = WrapParagraph(dc, History, max(1L, readingWidth - indent));
+        layout.note = WrapParagraph(dc, CString(L"[1] ") + Note, max(1L, readingWidth - indent));
+    }
     if(previousFont) ::SelectObject(dc, previousFont);
     if(font) ::DeleteObject(font);
     return layout;
@@ -136,7 +139,13 @@ inline void Paint(HDC dc, const RECT& page, const Layout& layout, int offset, co
     const LONG gap = layout.gap, row = layout.row, readingWidth = layout.width;
     if(readingWidth <= 0) return;
     const LONG left = (page.left + page.right - readingWidth) / 2, right = left + readingWidth;
-    const bool compact = layout.compact;
+    const LONG em = layout.em;
+    const bool highContrast = ThemeManager::IsHighContrast();
+    const auto ink = [&](COLORREF css) { return highContrast ? colors.foreground : css; };
+    const auto fill = [&](const RECT& area, COLORREF color) {
+        const HBRUSH brush = ::CreateSolidBrush(color);
+        if(brush) { ::FillRect(dc, &area, brush); ::DeleteObject(brush); }
+    };
     LONG y = page.top + layout.padding - offset;
     auto next = [&](LONG height, LONG x, LONG end) {
         const RECT area = {x, y, end, y + height};
@@ -144,29 +153,29 @@ inline void Paint(HDC dc, const RECT& page, const Layout& layout, int offset, co
         return area;
     };
     using namespace ThemeDesignerBookSample;
+    const LONG paragraphLeft = left + min(readingWidth / 5, ::MulDiv(em, 34, 10));
     const auto metadata = [&](const std::vector<CString>& paragraph, COLORREF marker, COLORREF ink) {
         const RECT rule = {left, y, left + 1, y + row * static_cast<LONG>(paragraph.size())};
-        const bool highContrast = ThemeManager::IsHighContrast();
-        const HBRUSH border = ::CreateSolidBrush(highContrast ? colors.foreground : marker);
-        if(border) {
-            ::FillRect(dc, &rule, border);
-            ::DeleteObject(border);
-        }
+        fill(rule, highContrast ? colors.foreground : marker);
         for(const auto& text : paragraph)
-            line(text, next(row, left + gap, right), pointSize, FW_NORMAL, false, false, DT_LEFT, false,
+            line(text, next(row, paragraphLeft, right), pointSize, FW_NORMAL, false, false, DT_LEFT, false,
                 highContrast ? colors.foreground : ink);
     };
     // These are the annotation and history treatments used by the editor CSS.
     metadata(layout.annotation, RGB(0, 204, 153), RGB(102, 51, 255));
+    y += gap;
     metadata(layout.history, RGB(255, 21, 21), RGB(255, 21, 21));
     y += gap;
-    line(Title, next(compact ? row : row + gap * 2, left, right),
-        pointSize + (compact ? 1 : 6), FW_BOLD, false, false, DT_CENTER);
-    line(Author, next(compact ? row : row + gap, left, right), pointSize, FW_NORMAL, true, false, DT_CENTER);
-    line(Subtitle, next(row, left, right), pointSize, FW_BOLD, false, false, DT_CENTER);
+    const RECT title = next(layout.titleRow, left, right);
+    if(!highContrast) fill(title, RGB(0, 128, 128));
+    line(Title, title, MulDiv(pointSize, 130, 100), FW_NORMAL, false, false, DT_CENTER, false, ink(RGB(255, 255, 255)));
+    line(Author, next(row, paragraphLeft, right), pointSize, FW_NORMAL, true, false, DT_LEFT, false, ink(RGB(0, 0, 224)));
+    line(Subtitle, next(row, left, right), pointSize, FW_BOLD, false, false, DT_CENTER, false, ink(RGB(0, 51, 0)));
     y += gap;
-    const LONG verseLeft = (left + right - layout.verseWidth) / 2, verseRight = verseLeft + layout.verseWidth;
-    line(Verse, next(row, verseLeft, verseRight), pointSize, FW_NORMAL);
+    const LONG verseLeft = left + min(readingWidth / 5, ::MulDiv(em, 42, 10)), verseRight = right;
+    const LONG stanza = y;
+    const COLORREF verseInk = ink(RGB(0, 102, 0));
+    line(Verse, next(row, verseLeft, verseRight), pointSize, FW_NORMAL, false, false, DT_LEFT, false, verseInk);
     const RECT selection = next(row, verseLeft, verseRight);
     const HBRUSH selectedBrush = ::CreateSolidBrush(selectedBackground);
     if(selectedBrush) {
@@ -177,12 +186,14 @@ inline void Paint(HDC dc, const RECT& page, const Layout& layout, int offset, co
         {selection, THEME_COLOR_SELECTION_BACKGROUND, L"", THEME_COLOR_SELECTION_BACKGROUND}));
     line(Sea, selection, pointSize, FW_NORMAL, false, false, DT_LEFT, true);
     RECT dwelling = next(row, verseLeft, verseRight);
-    dwelling.left += line(Dwelling, dwelling, pointSize, FW_NORMAL) + gap;
+    dwelling.left += line(Dwelling, dwelling, pointSize, FW_NORMAL, false, false, DT_LEFT, false, verseInk);
     if(dwelling.left < dwelling.right) {
         ::OffsetRect(&dwelling, 0, -row / 5);
         line(L"[1]", dwelling, max(1, MulDiv(pointSize, 3, 4)), FW_NORMAL, false, true);
     }
-    line(Years, next(row, verseLeft, verseRight), pointSize, FW_NORMAL);
+    line(Years, next(row, verseLeft, verseRight), pointSize, FW_NORMAL, false, false, DT_LEFT, false, verseInk);
+    fill({left + 1, stanza, left + 2, y}, ink(RGB(0, 0, 0)));
+    fill({left + 2 + layout.padding, stanza, left + 3 + layout.padding, y}, ink(RGB(255, 20, 147)));
     y += gap;
     if(layout.pictureHeight > 0) {
         const LONG pictureLeft = (left + right - layout.pictureWidth) / 2;
@@ -193,17 +204,13 @@ inline void Paint(HDC dc, const RECT& page, const Layout& layout, int offset, co
         line(Illustrator, next(row, left, right), max(8, pointSize - 1), FW_NORMAL, true, false, DT_CENTER);
     }
     y += gap;
-    const LONG quoteLeft = min(verseRight - 1, verseLeft + gap * 2);
-    const RECT rule = {verseLeft, y, verseLeft + 1, y + 2 * row};
-    const HBRUSH border = ::CreateSolidBrush(colors.foreground);
-    if(border) {
-        ::FillRect(dc, &rule, border);
-        ::DeleteObject(border);
-    }
-    line(Quote, next(row, quoteLeft, verseRight), pointSize, FW_NORMAL, true);
-    line(QuoteEnd, next(row, quoteLeft, verseRight), pointSize, FW_NORMAL, true);
+    const LONG quoteLeft = left + min(readingWidth / 4, 5 * em);
+    const COLORREF quoteInk = ink(RGB(102, 0, 0));
+    fill({left, y, left + 1, y + 2 * row}, quoteInk);
+    line(Quote, next(row, quoteLeft, right), pointSize, FW_NORMAL, false, false, DT_LEFT, false, quoteInk);
+    line(QuoteEnd, next(row, quoteLeft, right), pointSize, FW_NORMAL, false, false, DT_LEFT, false, quoteInk);
     y += gap;
     for(const auto& text : layout.note)
-        line(text, next(row, verseLeft, verseRight), max(8, pointSize - 1), FW_NORMAL, true);
+        line(text, next(row, paragraphLeft, right), pointSize, FW_NORMAL);
 }
 }

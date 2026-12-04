@@ -10,7 +10,7 @@
     void ClearPreviewHover(bool repaint = true)
     {
         if(m_hoverWindow) ::KillTimer(m_hoverWindow, kPreviewHoverTimer);
-        if(m_previewTip && ::IsWindowVisible(m_previewTip)) {
+        if(m_previewTip) {
             const auto tool = PreviewTipTool();
             ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&tool));
         }
@@ -320,6 +320,10 @@
             return 0;
         }
         if(message == WM_TIMER && wParam == kPreviewHoverTimer) {
+            if(self->m_hoverWindow != window) {
+                ::KillTimer(window, kPreviewHoverTimer);
+                return 0;
+            }
             if(::GetTickCount64() - self->m_previewHoverStarted < kPreviewHoverDelay) return 0;
             ::KillTimer(window, kPreviewHoverTimer);
             POINT screen = {};
