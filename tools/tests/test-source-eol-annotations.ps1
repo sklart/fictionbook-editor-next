@@ -36,10 +36,13 @@ Assert-Contains $mainFrame 'SCI_EOLANNOTATIONSETTEXT' 'EOL annotation text'
 Assert-Contains $mainFrame 'SCI_EOLANNOTATIONSETSTYLE' 'EOL annotation style'
 Assert-Contains $mainFrame 'SCI_EOLANNOTATIONSETVISIBLE' 'EOL annotation visibility'
 Assert-Contains $mainFrame 'SCI_EOLANNOTATIONCLEARALL' 'EOL annotation clearing'
+Assert-Contains $mainFrameHeader 'NOTIFY_CODE_HANDLER\(SCN_MODIFIED,\s*OnSciModified\)' 'source modification notification routing'
+$sourceModified = [regex]::Match($mainFrameHeader, 'LRESULT\s+OnSciModified\s*\([^)]*\)\s*\{[\s\S]*?(?=\r?\n\s*LRESULT\s+OnSciMarginClick)')
+if (-not $sourceModified.Success) { throw 'Missing OnSciModified implementation.' }
+Assert-Contains $sourceModified.Value 'if\s*\(\s*notification\.modificationType\s*&\s*\(SC_MOD_INSERTTEXT\s*\|\s*SC_MOD_DELETETEXT\)\s*\)\s*\{\s*ClearSourceValidationAnnotations\(\);' 'annotation clear after source insertion or deletion'
+
 $sourceUpdate = [regex]::Match($mainFrameHeader, 'LRESULT\s+OnSciUpdateUI\s*\([^)]*\)\s*\{[\s\S]*?(?=\r?\n\s*LRESULT\s+OnGoToMatchTag)')
 if (-not $sourceUpdate.Success) { throw 'Missing OnSciUpdateUI implementation.' }
-$textUpdate = 'if\s*\(\s*scn\.updated\s*&\s*SC_UPDATE_TEXT\s*\)\s*\{\s*'
-$searchHighlights = '(?:if\s*\(\s*m_doc\s*&&\s*IsSourceActive\(\)\s*\)\s*m_doc->m_body\.ClearSearchHighlights\(\);\s*)?'
-Assert-Contains $sourceUpdate.Value ($textUpdate + $searchHighlights + 'ClearSourceValidationAnnotations\(\);') 'annotation clear after source edit'
+if ($sourceUpdate.Value -match 'ClearSourceValidationAnnotations\(') { throw 'Queued UI updates must preserve source validation annotations.' }
 
 Write-Host 'Source EOL validation annotation contract passed.'

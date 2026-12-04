@@ -260,7 +260,6 @@ LRESULT CSettingsDlg::OnTimer(UINT, WPARAM timerId, LPARAM, BOOL&)
 		}
 		if(m_uiProbeStage==0) {
 			::GetKeyboardState(m_uiProbeKeyboard);
-			BYTE keys[256]={};keys[VK_CONTROL]=0x80;::SetKeyboardState(keys);
 			SelectPage(SettingsPageId::Keyboard);m_navigation.SetFocus();
 		} else {
 			const HWND expected=m_uiProbeStage==3?m_hotkeysPage->m_editHotkey.m_hWnd:m_hotkeysPage->m_search.m_hWnd;
@@ -281,8 +280,10 @@ LRESULT CSettingsDlg::OnTimer(UINT, WPARAM timerId, LPARAM, BOOL&)
 		}
 		// Return to DoModal: the queued key must pass through the real modal
 		// dialog manager, rather than calling a message filter from the test.
+		BYTE keys[256]={};keys[VK_CONTROL]=0x80;
+		m_uiModalKeysPassed=::SetKeyboardState(keys)&&m_uiModalKeysPassed;
 		++m_uiProbeStage;
-		::PostMessageW(::GetFocus(),WM_KEYDOWN,'F',1);
+		m_uiModalKeysPassed=::PostMessageW(::GetFocus(),WM_KEYDOWN,'F',1)&&m_uiModalKeysPassed;
 		SetTimer(timerId,100);
 		return 0;
 	}

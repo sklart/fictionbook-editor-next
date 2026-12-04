@@ -1340,11 +1340,15 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			MSHTML::IHTMLBodyElementPtr body(document->body);
 			if (!bad || !target || !body) { check(name, false); return; }
 			bad->id = L"invalid XML id";
-			if (view == DESC) ShowView(DESC);
-			if (view == DESC && !collapsed) {
-				MSHTML::IHTMLInputElementPtr title(document3->getElementById(L"tiTitle"));
+			if (view == DESC) {
+				ShowView(DESC);
+				MSHTML::IHTMLElementPtr title(document3->getElementById(L"tiTitle"));
 				if (!title) { check(name, false); return; }
-				title->select();
+				MSHTML::IHTMLElement2Ptr(title)->focus();
+				MSHTML::IHTMLTxtRangePtr range(MSHTML::IHTMLInputElementPtr(title)->createTextRange());
+				if (collapsed) range->collapse(VARIANT_TRUE);
+				range->select();
+				drainMessages();
 			} else {
 				MSHTML::IHTMLTxtRangePtr range(body->createTextRange());
 				if (view == BODY) range->moveToElementText(target);
