@@ -1,6 +1,6 @@
-    void PlaceRoleTree(int x, int y, int width, int height, int lineHeight, int gap)
+    void PlaceRoleTree(int x, int y, int width, int height, int lineHeight, int gap, int changedRolesWidth)
     {
-        const int changedWidth = min(width / 2, UiMetrics::ScaleForDpi(150, UiMetrics::DpiForWindow(m_hWnd)));
+        const int changedWidth = min(changedRolesWidth, max(1, width - gap - width / 4));
         const UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
         ::SetWindowPos(m_roleFilter, NULL, x, y, max(1, width - changedWidth - gap), lineHeight, flags);
         ::SetWindowPos(m_changedRoles, NULL, x + width - changedWidth, y, max(1, changedWidth), lineHeight, flags);

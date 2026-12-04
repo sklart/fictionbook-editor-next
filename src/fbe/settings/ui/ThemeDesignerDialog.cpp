@@ -572,6 +572,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     bool m_layoutActive = false;
     SIZE m_minTrack = {};
     UINT m_testLayoutDpi = 0;
+    RECT m_testWorkArea = {0, 0, 1366, 728};
     static constexpr UINT kPreviewSelect = WM_APP + 0x351;
     static constexpr UINT_PTR kPreviewHoverTimer = 1;
     static constexpr UINT kPreviewHoverDelay = 450;

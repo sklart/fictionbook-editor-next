@@ -87,6 +87,7 @@
         if(!font) font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
         HGDIOBJ oldFont = dc && font ? ::SelectObject(dc, font) : NULL;
         int buttonTextWidth = 0, copyTextWidth = 0, labelWidth = 0, detailsLabelWidth = 0, descriptionLabelWidth = 0;
+        int changedRolesWidth = UiMetrics::ScaleForDpi(24, dpi);
         int fontHeight = UiMetrics::ScaleForDpi(16, dpi);
         if(dc) {
             TEXTMETRICW metrics = {}; if(::GetTextMetricsW(dc, &metrics)) fontHeight = metrics.tmHeight;
@@ -97,6 +98,10 @@
             }
             CString copyText; GetDlgItemText(IDC_INTERFACE_PALETTE_COPY, copyText); SIZE copyExtent = {};
             if(::GetTextExtentPoint32W(dc, copyText, copyText.GetLength(), &copyExtent)) copyTextWidth = copyExtent.cx;
+            CString changedRolesText; CWindow(m_changedRoles).GetWindowText(changedRolesText);
+            SIZE changedRolesExtent = {};
+            if(::GetTextExtentPoint32W(dc, changedRolesText, changedRolesText.GetLength(), &changedRolesExtent))
+                changedRolesWidth += changedRolesExtent.cx;
             CString text; GetDlgItemText(IDC_PALETTE_ROLE_LABEL, text); SIZE extent = {};
             if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) labelWidth = extent.cx;
             CWindow(m_descriptionLayoutLabel).GetWindowText(text);
@@ -117,7 +122,7 @@
         RECT client = {}, window = {}; ::GetClientRect(m_hWnd, &client); ::GetWindowRect(m_hWnd, &window);
         MONITORINFO monitor = { sizeof(monitor) };
         ::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor);
-        if(m_testLayoutDpi) monitor.rcWork = { 0, 0, 1366, 728 };
+        if(m_testLayoutDpi) monitor.rcWork = m_testWorkArea;
         const int screenWidth = monitor.rcWork.right - monitor.rcWork.left - (window.right - window.left - client.right);
         const int desiredWidth = max(UiMetrics::ScaleForDpi(760, dpi), max(static_cast<int>(client.right), max(2 * buttonWidth + 3 * margin,
             labelWidth + UiMetrics::ScaleForDpi(140, dpi) + 3 * margin)));
@@ -317,10 +322,10 @@
                 const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
                     max(minimumRoles, static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi) -
                         (inlineDetails ? detailsHeight : 0) - variantRowHeight));
-                PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap);
+                PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap, changedRolesWidth);
                 y += rolePanelHeight + gap;
             } else {
-                PlaceRoleTree(previewLeft, previewY, previewWidth, y + previewHeight - previewY, lineHeight, gap);
+                PlaceRoleTree(previewLeft, previewY, previewWidth, y + previewHeight - previewY, lineHeight, gap, changedRolesWidth);
             }
             RECT combo = {}; ::GetWindowRect(GetDlgItem(IDC_PALETTE_ROLE), &combo);
             place(IDC_PALETTE_ROLE, inspectorLeft, y, inspectorWidth, combo.bottom - combo.top); y += lineHeight + gap;

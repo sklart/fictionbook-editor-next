@@ -45,6 +45,17 @@
         return bitmap;
     }
 
+    static POINT FitPreviewTip(POINT screen, SIZE offset, SIZE bubble, const RECT* work)
+    {
+        POINT fitted = {screen.x + offset.cx, screen.y + offset.cy};
+        if(!work) return fitted;
+        if(fitted.x + bubble.cx > work->right) fitted.x = screen.x - offset.cx - bubble.cx;
+        if(fitted.y + bubble.cy > work->bottom) fitted.y = screen.y - offset.cy - bubble.cy;
+        fitted.x = max(work->left, min(fitted.x, work->right - bubble.cx));
+        fitted.y = max(work->top, min(fitted.y, work->bottom - bubble.cy));
+        return fitted;
+    }
+
     bool ShowPreviewTip(POINT screen, const PreviewPart& part)
     {
         if(!m_previewTip) return false;
@@ -81,26 +92,17 @@
         auto tool = PreviewTipTool();
         tool.lpszText = const_cast<LPWSTR>(m_previewTipText.GetString());
         ::SendMessageW(m_previewTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
-        const int offsetX = UiMetrics::ScaleForDpi(12, dpi), offsetY = UiMetrics::ScaleForDpi(20, dpi);
+        const SIZE offset = {UiMetrics::ScaleForDpi(12, dpi), UiMetrics::ScaleForDpi(20, dpi)};
         MONITORINFO monitor = {sizeof(monitor)};
-        const bool hasWorkArea = ::GetMonitorInfoW(::MonitorFromPoint(screen, MONITOR_DEFAULTTONEAREST), &monitor) != FALSE;
-        const auto fit = [&](int width, int height) -> POINT {
-            POINT fitted = {screen.x + offsetX, screen.y + offsetY};
-            if(!hasWorkArea) return fitted;
-            const auto& work = monitor.rcWork;
-            if(fitted.x + width > work.right) fitted.x = screen.x - offsetX - width;
-            if(fitted.y + height > work.bottom) fitted.y = screen.y - offsetY - height;
-            fitted.x = max(work.left, min(fitted.x, work.right - width));
-            fitted.y = max(work.top, min(fitted.y, work.bottom - height));
-            return fitted;
-        };
+        const auto* work = ::GetMonitorInfoW(::MonitorFromPoint(screen, MONITOR_DEFAULTTONEAREST), &monitor) ?
+            &monitor.rcWork : nullptr;
         const auto size = ::SendMessageW(m_previewTip, TTM_GETBUBBLESIZE, 0, reinterpret_cast<LPARAM>(&tool));
-        POINT position = fit(LOWORD(size), HIWORD(size));
+        POINT position = FitPreviewTip(screen, offset, {LOWORD(size), HIWORD(size)}, work);
         ::SendMessageW(m_previewTip, TTM_TRACKPOSITION, 0, MAKELPARAM(position.x, position.y));
         ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&tool));
         RECT actual = {};
-        if(hasWorkArea && ::GetWindowRect(m_previewTip, &actual)) {
-            position = fit(actual.right - actual.left, actual.bottom - actual.top);
+        if(work && ::GetWindowRect(m_previewTip, &actual)) {
+            position = FitPreviewTip(screen, offset, {actual.right - actual.left, actual.bottom - actual.top}, work);
             if(position.x != actual.left || position.y != actual.top)
                 ::SetWindowPos(m_previewTip, nullptr, position.x, position.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }

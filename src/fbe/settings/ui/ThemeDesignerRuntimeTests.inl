@@ -229,7 +229,7 @@
         return valid;
     }
 
-    bool VerifySimulatedDpiLayout()
+    bool VerifySimulatedDpiLayout(LONG workWidth = 1366, LONG workHeight = 728)
     {
         RECT original = {}; ::GetWindowRect(m_hWnd, &original);
         const HFONT dialogFont = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
@@ -238,6 +238,13 @@
             fonts.emplace_back(child, reinterpret_cast<HFONT>(::SendMessageW(child, WM_GETFONT, 0, 0)));
         bool valid = true;
         UINT failedDpi = 0;
+        const auto previousWorkArea = m_testWorkArea;
+        m_testWorkArea = {0, 0, workWidth, workHeight};
+        if(workWidth > previousWorkArea.right) {
+            m_testLayoutDpi = 96;
+            ::SetWindowPos(m_hWnd, nullptr, 0, 0, MulDiv(workWidth, 4, 5), MulDiv(workHeight, 4, 5),
+                SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOMOVE);
+        }
         for(UINT dpi : {96U, 120U, 144U, 192U}) {
             HFONT font = UiMetrics::CreateDialogFontForDpi(dpi);
             if(!font) { valid = false; failedDpi = dpi; break; }
@@ -245,7 +252,7 @@
             for(const auto& item : fonts) ::SendMessageW(item.first, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
             m_testLayoutDpi = dpi; FitLocalizedLayout(true);
             RECT frame = {}, client = {}; ::GetWindowRect(m_hWnd, &frame); ::GetClientRect(m_hWnd, &client);
-            bool fits = frame.right - frame.left <= 1366 && frame.bottom - frame.top <= 728;
+            bool fits = frame.right - frame.left <= workWidth && frame.bottom - frame.top <= workHeight;
             const int previousRole = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel();
             for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
                 ::SendMessageW(m_hWnd, kPreviewSelect, role, 0);
@@ -304,10 +311,12 @@
             ::DeleteObject(font);
             if(!fits) { valid = false; failedDpi = dpi; break; }
         }
+        m_testWorkArea = previousWorkArea;
         m_testLayoutDpi = 0; m_minTrack = {};
         ::SetWindowPos(m_hWnd, NULL, original.left, original.top, original.right - original.left, original.bottom - original.top, SWP_NOZORDER | SWP_NOACTIVATE);
         FitLocalizedLayout(true);
         ::SetPropW(m_page.m_hWnd, L"FBE.PaletteDpiFailure", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(failedDpi)));
+        ::SetPropW(m_page.m_hWnd, L"FBE.PaletteDpiWorkWidth", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(workWidth)));
         return valid;
     }
     static bool CapturePaletteWindow(HWND window, const CString& path)
@@ -1146,7 +1155,7 @@
                 FbeLoadRuntimeStringByKey(L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.") && passed;
             const bool builtinVisible = m_builtinNote && (::GetWindowLongPtrW(m_builtinNote, GWL_STYLE) & WS_VISIBLE);
             if(m_helpText && !helpInitiallyVisible) ::SendMessageW(m_helpButton, BM_CLICK, 0, 0);
-            const bool dpiLayoutPassed = VerifySimulatedDpiLayout();
+            const bool dpiLayoutPassed = VerifySimulatedDpiLayout() && VerifySimulatedDpiLayout(2560, 1400);
             if(m_helpText && !helpInitiallyVisible) ::SendMessageW(m_helpButton, BM_CLICK, 0, 0);
             passed = builtinVisible && dpiLayoutPassed && passed;
         }
@@ -1218,6 +1227,12 @@
                         ClearPreviewHover();
                     }
                 } else passed = false;
+                const RECT negativeWork = {-2560, -1440, 0, -40};
+                const SIZE offset = {24, 40}, bubble = {440, 130};
+                const auto topLeft = FitPreviewTip({-2559, -1439}, offset, bubble, &negativeWork);
+                const auto bottomRight = FitPreviewTip({-2, -42}, offset, bubble, &negativeWork);
+                passed = topLeft.x == -2535 && topLeft.y == -1399 &&
+                    bottomRight.x == -466 && bottomRight.y == -212 && passed;
             } else {
                 passed = false;
             }
