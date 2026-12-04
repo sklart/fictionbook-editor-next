@@ -163,15 +163,21 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 				const UINT_PTR timer = ::SetTimer(NULL, 0, 50, [](HWND, UINT, UINT_PTR timerId, DWORD) {
 					::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
 						if (::GetWindow(window, GW_OWNER) != guardOwner || !::IsWindowVisible(window)) return TRUE;
+						const HWND navigation = ::GetDlgItem(window, IDC_SETTINGS_NAV);
+						const HWND cancel = ::GetDlgItem(window, IDCANCEL);
+						if (!navigation || !cancel) return TRUE;
+						::KillTimer(NULL, static_cast<UINT_PTR>(data));
+						const WPARAM editorPage = static_cast<WPARAM>(SettingsPageId::Editor);
+						const bool selected = ::SendMessage(navigation, LB_SETCURSEL, editorPage, 0) != LB_ERR;
+						if (selected)
+							::SendMessage(window, WM_COMMAND, MAKEWPARAM(IDC_SETTINGS_NAV, LBN_SELCHANGE), reinterpret_cast<LPARAM>(navigation));
 						HWND control = NULL;
 						::EnumChildWindows(window, [](HWND child, LPARAM output) -> BOOL {
 							if (::GetDlgCtrlID(child) != IDC_NBSP_CHAR) return TRUE;
 							*reinterpret_cast<HWND*>(output) = child; return FALSE;
 						}, reinterpret_cast<LPARAM>(&control));
-						if (!control || !::GetDlgItem(window, IDCANCEL)) return TRUE;
-						dialogFound = true; dialogLocked = !::IsWindowEnabled(control);
-						::KillTimer(NULL, static_cast<UINT_PTR>(data));
-						::PostMessageW(window, WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), reinterpret_cast<LPARAM>(::GetDlgItem(window, IDCANCEL)));
+						dialogFound = true; dialogLocked = selected && control && ::IsWindowVisible(control) && !::IsWindowEnabled(control);
+						::PostMessageW(window, WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), reinterpret_cast<LPARAM>(cancel));
 						return FALSE;
 					}, static_cast<LPARAM>(timerId));
 				});
@@ -230,9 +236,9 @@ if (IsFbeTestScenario(L"nbsp-input-runtime"))
 					guardSwitch = _Settings.GetNBSPChar() == L"\u00a0" && text() == expectedAfterSwitch &&
 						CString(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml)) == afterRedoXml && !HasNbspDisplayHistory();
 					if (guardSwitch) {
-						MSHTML::IHTMLTxtRangePtr editRange(MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange());
-						editRange->moveToElementText(paragraph()); editRange->collapse(VARIANT_FALSE); editRange->select();
 						m_doc->m_body.SetFocus(); pump();
+						MSHTML::IHTMLTxtRangePtr editRange(MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange());
+						editRange->moveToElementText(paragraph()); editRange->collapse(VARIANT_FALSE); editRange->select(); pump();
 						const HWND editFocus = ::GetFocus();
 						guardEdit = editFocus && (editFocus == m_doc->m_body.m_hWnd || ::IsChild(m_doc->m_body.m_hWnd, editFocus));
 						if (guardEdit) {
