@@ -1,0 +1,270 @@
+    TOOLINFOW PreviewTipTool() const
+    {
+        TOOLINFOW tool = {sizeof(tool)};
+        tool.hwnd = m_preview;
+        tool.uId = 1;
+        tool.uFlags = TTF_TRACK | TTF_ABSOLUTE | TTF_TRANSPARENT;
+        return tool;
+    }
+
+    void ClearPreviewHover()
+    {
+        if(m_hoverWindow) ::KillTimer(m_hoverWindow, kPreviewHoverTimer);
+        if(m_previewTip && ::IsWindowVisible(m_previewTip)) {
+            const auto tool = PreviewTipTool();
+            ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, FALSE, reinterpret_cast<LPARAM>(&tool));
+        }
+        if(m_hoverWindow == m_preview) InvalidatePreviewPart(m_hoverPart);
+        m_hoverWindow = nullptr;
+        m_hoverPart = -1;
+        m_hoverSourceColor = -1;
+    }
+
+    static HBITMAP CreatePreviewSwatch(HDC dc, COLORREF color, int size)
+    {
+        BITMAPINFO info = {};
+        info.bmiHeader.biSize = sizeof(info.bmiHeader);
+        info.bmiHeader.biWidth = size;
+        info.bmiHeader.biHeight = -size;
+        info.bmiHeader.biPlanes = 1;
+        info.bmiHeader.biBitCount = 32;
+        void* bits = nullptr;
+        HBITMAP bitmap = ::CreateDIBSection(dc, &info, DIB_RGB_COLORS, &bits, NULL, 0);
+        if(!bitmap) return NULL;
+        const auto opaquePixel = [](COLORREF value) -> DWORD {
+            return 0xff000000UL | (static_cast<DWORD>(GetRValue(value)) << 16) |
+                (static_cast<DWORD>(GetGValue(value)) << 8) | GetBValue(value);
+        };
+        auto* pixel = static_cast<DWORD*>(bits);
+        const DWORD border = opaquePixel(ReadableInk(color));
+        const DWORD interior = opaquePixel(color);
+        for(int y = 0; y < size; ++y) {
+            for(int x = 0; x < size; ++x)
+                *pixel++ = x == 0 || y == 0 || x == size - 1 || y == size - 1 ? border : interior;
+        }
+        return bitmap;
+    }
+
+    bool ShowPreviewTip(POINT screen, const PreviewPart& part)
+    {
+        if(!m_previewTip) return false;
+        COLORREF colors[THEME_COLOR_COUNT] = {};
+        PreviewColors(colors);
+        const COLORREF color = PreviewRoleColor(part.role, colors, part.sourceColor);
+        const CString origin = RoleOrigin(part.role);
+        const CString instructions = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.preview_mouse", L"Left click selects the colour. Right click shows the element colours.");
+        m_previewTipText.Format(L"#%02X%02X%02X %s\n%s", GetRValue(color), GetGValue(color), GetBValue(color),
+            origin.GetString(), instructions.GetString());
+
+        const UINT dpi = UiMetrics::DpiForWindow(m_preview);
+        HICON swatch = NULL;
+        HDC dc = ::GetDC(m_preview);
+        if(dc) {
+            const int size = UiMetrics::ScaleForDpi(16, dpi);
+            HBITMAP image = CreatePreviewSwatch(dc, color, size);
+            const size_t stride = (static_cast<size_t>(size) + 15) / 16 * 2;
+            std::vector<BYTE> opaqueMask(stride * size, 0);
+            HBITMAP mask = ::CreateBitmap(size, size, 1, 1, opaqueMask.data());
+            if(image && mask) {
+                ICONINFO info = {TRUE, 0, 0, mask, image};
+                swatch = ::CreateIconIndirect(&info);
+            }
+            if(mask) ::DeleteObject(mask);
+            if(image) ::DeleteObject(image);
+            ::ReleaseDC(m_preview, dc);
+        }
+        const CString label = RoleLabel(part.role);
+        const auto titleSet = ::SendMessageW(m_previewTip, TTM_SETTITLEW, reinterpret_cast<WPARAM>(swatch), reinterpret_cast<LPARAM>(label.GetString()));
+        const bool hasSwatch = swatch && titleSet != FALSE;
+        if(swatch) ::DestroyIcon(swatch);
+        ::SendMessageW(m_previewTip, TTM_SETMAXTIPWIDTH, 0, UiMetrics::ScaleForDpi(350, dpi));
+        auto tool = PreviewTipTool();
+        tool.lpszText = const_cast<LPWSTR>(m_previewTipText.GetString());
+        ::SendMessageW(m_previewTip, TTM_UPDATETIPTEXTW, 0, reinterpret_cast<LPARAM>(&tool));
+        const int offsetX = UiMetrics::ScaleForDpi(12, dpi), offsetY = UiMetrics::ScaleForDpi(20, dpi);
+        MONITORINFO monitor = {sizeof(monitor)};
+        const bool hasWorkArea = ::GetMonitorInfoW(::MonitorFromPoint(screen, MONITOR_DEFAULTTONEAREST), &monitor) != FALSE;
+        const auto fit = [&](int width, int height) -> POINT {
+            POINT fitted = {screen.x + offsetX, screen.y + offsetY};
+            if(!hasWorkArea) return fitted;
+            const auto& work = monitor.rcWork;
+            if(fitted.x + width > work.right) fitted.x = screen.x - offsetX - width;
+            if(fitted.y + height > work.bottom) fitted.y = screen.y - offsetY - height;
+            fitted.x = max(work.left, min(fitted.x, work.right - width));
+            fitted.y = max(work.top, min(fitted.y, work.bottom - height));
+            return fitted;
+        };
+        const auto size = ::SendMessageW(m_previewTip, TTM_GETBUBBLESIZE, 0, reinterpret_cast<LPARAM>(&tool));
+        POINT position = fit(LOWORD(size), HIWORD(size));
+        ::SendMessageW(m_previewTip, TTM_TRACKPOSITION, 0, MAKELPARAM(position.x, position.y));
+        ::SendMessageW(m_previewTip, TTM_TRACKACTIVATE, TRUE, reinterpret_cast<LPARAM>(&tool));
+        RECT actual = {};
+        if(hasWorkArea && ::GetWindowRect(m_previewTip, &actual)) {
+            position = fit(actual.right - actual.left, actual.bottom - actual.top);
+            if(position.x != actual.left || position.y != actual.top)
+                ::SetWindowPos(m_previewTip, nullptr, position.x, position.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        return hasSwatch;
+    }
+
+    static std::vector<int> PreviewElementRoles(const std::vector<PreviewPart>& parts, int hit)
+    {
+        const PreviewPart& part = parts[hit];
+        std::vector<int> roles = {part.role};
+        const auto add = [&](int role) {
+            if(std::find(roles.begin(), roles.end(), role) == roles.end()) roles.push_back(role);
+        };
+        add(part.background);
+        int surface = hit;
+        if(part.role != part.background) {
+            for(int i = hit - 1; i >= 0; --i) {
+                RECT overlap = {};
+                if(parts[i].role == part.background && ::IntersectRect(&overlap, &part.rect, &parts[i].rect) &&
+                    ::EqualRect(&overlap, &part.rect)) {
+                    surface = i;
+                    break;
+                }
+            }
+        }
+        // Match foreground samples that are painted inside the same surface.
+        // The entire window is itself a sample and must not collect distinct controls.
+        if(surface != 0) {
+            const PreviewPart& element = parts[surface];
+            for(int i = surface + 1; i < static_cast<int>(parts.size()); ++i) {
+                RECT overlap = {};
+                if(parts[i].surface == PalettePreviewClip::Surface::Palette &&
+                    parts[i].role != parts[i].background && parts[i].background == element.role &&
+                    ::IntersectRect(&overlap, &element.rect, &parts[i].rect) && ::EqualRect(&overlap, &parts[i].rect))
+                    add(parts[i].role);
+            }
+        }
+        return roles;
+    }
+
+    void ShowPreviewRoleMenu(POINT screen, HWND surface = nullptr)
+    {
+        if(!surface) surface = m_preview;
+        POINT point = screen;
+        ::ScreenToClient(surface, &point);
+        const auto parts = PartsAtPoint(surface, point);
+        const int hit = PreviewHitTest(point, parts);
+        if(hit < 0) return;
+        const HMENU menu = ::CreatePopupMenu();
+        if(!menu) return;
+        COLORREF colors[THEME_COLOR_COUNT] = {};
+        PreviewColors(colors);
+        HDC dc = ::GetDC(m_preview);
+        const int size = UiMetrics::ScaleForDpi(14, UiMetrics::DpiForWindow(m_preview));
+        std::vector<HBITMAP> swatches;
+        auto roles = PreviewElementRoles(parts, hit);
+        if(surface != m_preview && CurrentComplexTheme() && !ThemeManager::IsHighContrast()) {
+            const auto& editor = m_xmlSample.Editor();
+            const auto position = editor.Send(SCI_CHARPOSITIONFROMPOINTCLOSE, point.x, point.y);
+            for(const auto color : XmlIndicatorColors(editor, position)) {
+                const int role = XmlInspectorRole(color);
+                if(std::find(roles.begin(), roles.end(), role) == roles.end()) roles.push_back(role);
+            }
+        }
+        for(int role : roles) {
+            CString label = RoleLabel(role);
+            label.Replace(L"&", L"&&");
+            MENUITEMINFOW item = {sizeof(item)};
+            item.fMask = MIIM_ID | MIIM_STRING;
+            item.wID = static_cast<UINT>(role + 1);
+            item.dwTypeData = const_cast<LPWSTR>(label.GetString());
+            if(dc) {
+                item.hbmpItem = CreatePreviewSwatch(dc,
+                    PreviewRoleColor(role, colors, role == parts[hit].role ? parts[hit].sourceColor : -1), size);
+                if(item.hbmpItem) {
+                    swatches.push_back(item.hbmpItem);
+                    item.fMask |= MIIM_BITMAP;
+                }
+            }
+            ::InsertMenuItemW(menu, static_cast<UINT>(-1), TRUE, &item);
+        }
+        if(dc) ::ReleaseDC(m_preview, dc);
+        const UINT choice = ThemeManager::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, screen.x, screen.y, m_hWnd);
+        ::DestroyMenu(menu);
+        for(HBITMAP bitmap : swatches) ::DeleteObject(bitmap);
+        if(choice > 0) ::SendMessageW(m_hWnd, kPreviewSelect, choice - 1, PreviewRoleGroup());
+    }
+
+    void InvalidatePreviewPart(int index)
+    {
+        RECT client = {}; ::GetClientRect(m_preview, &client);
+        const auto parts = CurrentPreviewParts();
+        if(index >= 0 && index < static_cast<int>(parts.size())) {
+            const RECT r = parts[index].rect;
+            const int edge = 2;
+            const RECT strips[] = {{r.left, r.top, r.right, min(r.bottom, r.top + edge)},
+                {r.left, max(r.top, r.bottom - edge), r.right, r.bottom},
+                {r.left, r.top, min(r.right, r.left + edge), r.bottom},
+                {max(r.left, r.right - edge), r.top, r.right, r.bottom}};
+            for(const RECT& strip : strips) ::InvalidateRect(m_preview, &strip, FALSE);
+        }
+    }
+
+    static LRESULT CALLBACK PreviewProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR data)
+    {
+        auto* self = reinterpret_cast<CPaletteManagerDialog*>(data);
+        const bool paintedPreview = window == self->m_preview;
+        if(paintedPreview && message == WM_PAINT) { PAINTSTRUCT paint = {}; HDC dc = ::BeginPaint(window, &paint); self->PaintPreview(dc); ::EndPaint(window, &paint); return 0; }
+        if(paintedPreview && message == WM_ERASEBKGND) return 1;
+        if(message == WM_MOUSEMOVE) {
+            POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            const auto parts = self->PartsAtPoint(window, point);
+            const int part = PreviewHitTest(point, parts);
+            const int sourceColor = part >= 0 ? parts[part].sourceColor : -1;
+            const int hoverKey = !paintedPreview && part >= 0 ? parts[part].role : part;
+            if(hoverKey != self->m_hoverPart || sourceColor != self->m_hoverSourceColor || window != self->m_hoverWindow) {
+                self->ClearPreviewHover();
+                self->m_hoverPart = hoverKey;
+                self->m_hoverSourceColor = sourceColor;
+                if(part >= 0) {
+                    self->m_hoverWindow = window;
+                    self->m_previewHoverStarted = ::GetTickCount64();
+                    ::SetTimer(window, kPreviewHoverTimer, kPreviewHoverDelay, NULL);
+                }
+                if(paintedPreview) self->InvalidatePreviewPart(part);
+            }
+            TRACKMOUSEEVENT track = { sizeof(track), TME_LEAVE, window, 0 }; ::TrackMouseEvent(&track);
+            return 0;
+        }
+        if(message == WM_TIMER && wParam == kPreviewHoverTimer) {
+            if(::GetTickCount64() - self->m_previewHoverStarted < kPreviewHoverDelay) return 0;
+            ::KillTimer(window, kPreviewHoverTimer);
+            POINT screen = {};
+            if(::GetActiveWindow() == self->m_hWnd && ::GetCursorPos(&screen) && ::WindowFromPoint(screen) == window) {
+                POINT point = screen;
+                ::ScreenToClient(window, &point);
+                const auto parts = self->PartsAtPoint(window, point);
+                const int part = PreviewHitTest(point, parts);
+                if(part >= 0 && (paintedPreview ? part : parts[part].role) == self->m_hoverPart &&
+                    parts[part].sourceColor == self->m_hoverSourceColor) self->ShowPreviewTip(screen, parts[part]);
+            }
+            return 0;
+        }
+        if(message == WM_MOUSELEAVE || message == WM_MOUSEWHEEL || message == WM_MOUSEHWHEEL ||
+            message == WM_RBUTTONDOWN || message == WM_MBUTTONDOWN || message == WM_CANCELMODE)
+            self->ClearPreviewHover();
+        if(message == WM_RBUTTONUP) {
+            self->ClearPreviewHover();
+            POINT screen = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
+            ::ClientToScreen(window, &screen);
+            self->ShowPreviewRoleMenu(screen, window);
+            return 0;
+        }
+        if(message == WM_LBUTTONDOWN) {
+            POINT point = { GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam) };
+            self->ClearPreviewHover();
+            const auto parts = self->PartsAtPoint(window, point);
+            const int part = PreviewHitTest(point, parts);
+            if(part >= 0) {
+                if(paintedPreview) self->m_selectedPart = part;
+                ::SendMessageW(self->m_hWnd, kPreviewSelect, parts[part].role, self->PreviewRoleGroup());
+            }
+            return 0;
+        }
+        if(message == WM_NCDESTROY) ::RemoveWindowSubclass(window, PreviewProc, 1);
+        return ::DefSubclassProc(window, message, wParam, lParam);
+    }

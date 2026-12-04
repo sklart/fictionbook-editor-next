@@ -572,6 +572,12 @@
     <ClInclude Include="settings\ui\ThemeDesignerSampleParts.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\ThemeDesignerBodySample.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\ThemeDesignerCode.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerLayout.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerPreview.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerInteraction.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerInspector.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerCatalog.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerRuntimeTests.inl"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\PalettePreviewClip.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\AppearancePreviewLayout.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\PalettePreviewContrast.h"><Filter>Header Files</Filter></ClInclude>

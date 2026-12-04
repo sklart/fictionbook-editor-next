@@ -1,0 +1,397 @@
+    void RestoreWindowGeometry()
+    {
+        const CString path = U::GetSettingsDir() + L"PaletteEditor.ini";
+        wchar_t value[128] = {};
+        ::GetPrivateProfileStringW(L"Window", L"PaneWidths", L"", value, _countof(value), path);
+        int themeWidth = 0, inspectorWidth = 0;
+        if(swscanf_s(value, L"%d %d", &themeWidth, &inspectorWidth) == 2 &&
+            themeWidth >= 0 && themeWidth <= 16384 && inspectorWidth >= 0 && inspectorWidth <= 16384) {
+            m_panePreference[0] = themeWidth;
+            m_panePreference[1] = inspectorWidth;
+        }
+        ::GetPrivateProfileStringW(L"Window", L"Placement", L"", value, _countof(value), path);
+        int left = 0, top = 0, width = 0, height = 0, maximized = 0;
+        if(swscanf_s(value, L"%d %d %d %d %d", &left, &top, &width, &height, &maximized) != 5 ||
+            width <= 0 || height <= 0 || width > 32767 || height > 32767 ||
+            left < -32767 || left > 32767 || top < -32767 || top > 32767)
+            return;
+        const POINT savedOrigin = {left, top};
+        MONITORINFO monitor = {sizeof(monitor)};
+        if(!::GetMonitorInfoW(::MonitorFromPoint(savedOrigin, MONITOR_DEFAULTTONEAREST), &monitor))
+            return;
+        const RECT& work = monitor.rcWork;
+        width = min(max(width, static_cast<int>(m_minTrack.cx)), work.right - work.left);
+        height = min(max(height, static_cast<int>(m_minTrack.cy)), work.bottom - work.top);
+        left = max(work.left, min(left, work.right - width));
+        top = max(work.top, min(top, work.bottom - height));
+        ::SetWindowPos(m_hWnd, NULL, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        if(maximized == 1) ShowWindow(SW_MAXIMIZE);
+        FitLocalizedLayout(false);
+    }
+
+    void SaveWindowGeometry()
+    {
+        WINDOWPLACEMENT placement = {sizeof(placement)};
+        if(!GetWindowPlacement(&placement)) return;
+        const bool maximized = IsZoomed() != FALSE;
+        RECT bounds = {};
+        if(maximized) {
+            bounds = placement.rcNormalPosition;
+            MONITORINFO monitor = {sizeof(monitor)};
+            if(::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor))
+                ::OffsetRect(&bounds, monitor.rcWork.left - monitor.rcMonitor.left, monitor.rcWork.top - monitor.rcMonitor.top);
+        } else if(!GetWindowRect(&bounds)) {
+            return;
+        }
+        CString value;
+        value.Format(L"%ld %ld %ld %ld %d", bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, maximized ? 1 : 0);
+        const CString path = U::GetSettingsDir() + L"PaletteEditor.ini";
+        ::WritePrivateProfileStringW(L"Window", L"Placement", value, path);
+        value.Format(L"%d %d", m_panePreference[0], m_panePreference[1]);
+        ::WritePrivateProfileStringW(L"Window", L"PaneWidths", value, path);
+    }
+
+    void PublishAuditMetrics()
+    {
+        wchar_t enabled[4] = {};
+        if(::GetEnvironmentVariableW(L"FBE_NEXT_SETTINGS_LAYOUT_AUDIT", enabled, _countof(enabled)) != 1 || enabled[0] != L'1') return;
+        for(HWND child = ::GetWindow(m_hWnd, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT)) {
+            if(child == m_paneDividers[0] || child == m_paneDividers[1]) continue;
+            wchar_t kind[32] = {}; ::GetClassNameW(child, kind, _countof(kind));
+            const bool button = _wcsicmp(kind, L"Button") == 0, label = _wcsicmp(kind, L"Static") == 0;
+            if(!button && !label) continue;
+            const int length = ::GetWindowTextLengthW(child); if(length <= 0 || child == m_themePath) continue;
+            CString text; ::GetWindowTextW(child, text.GetBuffer(length + 1), length + 1); text.ReleaseBuffer();
+            RECT bounds = {}; ::GetClientRect(child, &bounds);
+            const int inset = max(2, static_cast<int>(UiMetrics::DpiForWindow(child) / 48));
+            RECT measured = {0, 0, max(1, static_cast<int>(bounds.right) - 2 * inset), 0};
+            HDC dc = ::GetDC(child); if(!dc) continue;
+            HFONT font = reinterpret_cast<HFONT>(::SendMessageW(child, WM_GETFONT, 0, 0));
+            HGDIOBJ previous = font ? ::SelectObject(dc, font) : NULL;
+            ::DrawTextW(dc, text, text.GetLength(), &measured, DT_CALCRECT | (label ? DT_WORDBREAK : DT_SINGLELINE));
+            if(previous) ::SelectObject(dc, previous); ::ReleaseDC(child, dc);
+            ::SetPropW(child, L"FBE_AUDIT_TEXT_WIDTH", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(measured.right + 1)));
+            ::SetPropW(child, L"FBE_AUDIT_TEXT_HEIGHT", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(measured.bottom + 1)));
+        }
+    }
+    void FitLocalizedLayout(bool resizeWindow = true)
+    {
+        if(m_layoutActive) return;
+        resizeWindow = resizeWindow && !IsZoomed();
+        m_layoutActive = true;
+        const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_hWnd);
+        const int margin = UiMetrics::ScaleForDpi(dpi >= 144 ? 6 : 8, dpi);
+        const int gap = UiMetrics::ScaleForDpi(dpi >= 144 ? 2 : 3, dpi);
+        HDC dc = ::GetDC(m_hWnd);
+        HFONT font = reinterpret_cast<HFONT>(::SendMessageW(m_resetChanges, WM_GETFONT, 0, 0));
+        if(!font) font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
+        HGDIOBJ oldFont = dc && font ? ::SelectObject(dc, font) : NULL;
+        int buttonTextWidth = 0, copyTextWidth = 0, labelWidth = 0, detailsLabelWidth = 0, descriptionLabelWidth = 0;
+        int fontHeight = UiMetrics::ScaleForDpi(16, dpi);
+        if(dc) {
+            TEXTMETRICW metrics = {}; if(::GetTextMetricsW(dc, &metrics)) fontHeight = metrics.tmHeight;
+            for(int id : {IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE,
+                IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR, kResetChangesId, kNewThemeId, kThemeFolderId, kVariantActionsId, IDOK, IDCANCEL}) {
+                CString text; GetDlgItemText(id, text); SIZE extent = {};
+                if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) buttonTextWidth = max(buttonTextWidth, static_cast<int>(extent.cx));
+            }
+            CString copyText; GetDlgItemText(IDC_INTERFACE_PALETTE_COPY, copyText); SIZE copyExtent = {};
+            if(::GetTextExtentPoint32W(dc, copyText, copyText.GetLength(), &copyExtent)) copyTextWidth = copyExtent.cx;
+            CString text; GetDlgItemText(IDC_PALETTE_ROLE_LABEL, text); SIZE extent = {};
+            if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) labelWidth = extent.cx;
+            CWindow(m_descriptionLayoutLabel).GetWindowText(text);
+            if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent)) descriptionLabelWidth = extent.cx + gap;
+            for(int id : PaletteDetails::labels) {
+                GetDlgItemText(id, text);
+                if(::GetTextExtentPoint32W(dc, text, text.GetLength(), &extent))
+                    detailsLabelWidth = max(detailsLabelWidth, static_cast<int>(extent.cx) + margin);
+            }
+        }
+        if(oldFont) ::SelectObject(dc, oldFont); if(dc) ::ReleaseDC(m_hWnd, dc);
+        labelWidth += margin; // Leave room for text overhang and static-control padding.
+        const int buttonWidth = max(UiMetrics::ScaleForDpi(95, dpi), buttonTextWidth + 2 * margin);
+        // At high DPI a 20-DIP minimum for every inspector row can push the
+        // dialog below a small work area. Preserve text padding while allowing
+        // the rows to use a slightly more compact minimum.
+        const int lineHeight = max(UiMetrics::ScaleForDpi(dpi >= 144 ? 18 : 20, dpi), fontHeight + 2 * gap);
+        RECT client = {}, window = {}; ::GetClientRect(m_hWnd, &client); ::GetWindowRect(m_hWnd, &window);
+        MONITORINFO monitor = { sizeof(monitor) };
+        ::GetMonitorInfoW(::MonitorFromWindow(m_hWnd, MONITOR_DEFAULTTONEAREST), &monitor);
+        if(m_testLayoutDpi) monitor.rcWork = { 0, 0, 1366, 728 };
+        const int screenWidth = monitor.rcWork.right - monitor.rcWork.left - (window.right - window.left - client.right);
+        const int desiredWidth = max(UiMetrics::ScaleForDpi(760, dpi), max(static_cast<int>(client.right), max(2 * buttonWidth + 3 * margin,
+            labelWidth + UiMetrics::ScaleForDpi(140, dpi) + 3 * margin)));
+        const int width = resizeWindow ? min(desiredWidth, max(1, screenWidth)) : max(1, static_cast<int>(client.right));
+        const int right = width - margin;
+        int y = margin;
+        auto place = [&](int id, int x, int top, int w, int h) {
+            ::SetWindowPos(GetDlgItem(id), NULL, x, top, max(1, w), max(1, h), SWP_NOZORDER | SWP_NOACTIVATE);
+        };
+        const int minimumInspector = max(2 * buttonWidth + gap, labelWidth + UiMetrics::ScaleForDpi(140, dpi) + gap);
+        const int minimumThemes = max(2 * buttonWidth + gap, copyTextWidth + 2 * margin);
+        const int dividerWidth = UiMetrics::ScaleForDpi(9, dpi);
+        const int minimumPreview = UiMetrics::ScaleForDpi(kWidePreviewWidth, dpi);
+        const auto panes = AppearancePreviewLayout::CalculateDesignerPanes(right - margin, dividerWidth,
+            {minimumThemes, minimumInspector, minimumPreview},
+            UiMetrics::ScaleForDpi(m_panePreference[0], dpi),
+            UiMetrics::ScaleForDpi(m_panePreference[1] ? m_panePreference[1] : 340, dpi));
+        const bool threeColumns = panes.preview > 0;
+        const int managementWidth = panes.themes;
+        const int managementRight = threeColumns ? margin + managementWidth : right;
+        m_paneWidth[0] = panes.themes;
+        m_paneWidth[1] = panes.inspector;
+        m_paneMinimum[0] = minimumThemes;
+        m_paneMinimum[1] = minimumInspector;
+        const int excess = max(0, panes.preview - minimumPreview);
+        m_paneMaximum[0] = panes.themes + excess;
+        m_paneMaximum[1] = panes.inspector + excess;
+
+        const bool complex = CurrentComplexTheme() != nullptr;
+        GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(threeColumns && !complex ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_complexVariant, complex ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_variantActions, complex ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_themeTree, threeColumns ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_themePath, threeColumns ? SW_SHOWNA : SW_HIDE);
+        ::ShowWindow(m_themeList, threeColumns ? SW_HIDE : SW_SHOWNA);
+        if(threeColumns) {
+            const int themeTreeHeight = max(4 * lineHeight,
+                min(UiMetrics::ScaleForDpi(450, dpi), static_cast<int>(client.bottom) - (complex ? 10 : 9) * (lineHeight + gap) - 3 * margin));
+            place(kThemeTreeId, margin, y, managementWidth, themeTreeHeight); y += themeTreeHeight + gap;
+            place(IDC_PALETTE_CURRENT, margin, y, managementWidth, lineHeight);
+            if(complex) place(kComplexVariantId, margin, y, managementWidth, 5 * lineHeight);
+            y += lineHeight + gap;
+            if(complex) {
+                place(kVariantActionsId, margin, y, managementWidth, lineHeight);
+                y += lineHeight + gap;
+            }
+            place(kThemePathId, margin, y, managementWidth, lineHeight); y += lineHeight + gap;
+            place(kNewThemeId, margin, y, (managementWidth - gap) / 2, lineHeight);
+            place(kThemeFolderId, margin + (managementWidth + gap) / 2, y, (managementWidth - gap) / 2, lineHeight);
+        } else {
+            const int actionsLeft = managementRight - 2 * buttonWidth - gap;
+            place(kThemeListId, margin, y, actionsLeft - gap - margin, 12 * lineHeight);
+            place(kNewThemeId, actionsLeft, y, buttonWidth, lineHeight);
+            place(kThemeFolderId, actionsLeft + buttonWidth + gap, y, buttonWidth, lineHeight);
+        }
+        y += lineHeight + gap;
+        const int ids[] = { IDC_PALETTE_IMPORT, IDC_PALETTE_EXPORT, IDC_PALETTE_RENAME, IDC_PALETTE_DELETE };
+        const int perRow = threeColumns ? 2 : 4;
+        const int actionWidth = (managementRight - margin - (perRow - 1) * gap) / perRow;
+        for(int action = 0; action < static_cast<int>(_countof(ids)); ++action) {
+            const int x = margin + (action % perRow) * (actionWidth + gap);
+            const int top = y + (action / perRow) * (lineHeight + gap);
+            place(ids[action], x, top, actionWidth, lineHeight);
+        }
+        y += static_cast<int>(_countof(ids)) / perRow * (lineHeight + gap);
+        if(complex && !threeColumns) {
+            place(kComplexVariantId, margin, y, managementRight - margin - buttonWidth - gap, 5 * lineHeight);
+            place(kVariantActionsId, managementRight - buttonWidth, y, buttonWidth, lineHeight);
+            y += lineHeight + gap;
+        }
+        const int managementBottom = y + (threeColumns ? lineHeight + gap : 0);
+        if(threeColumns) y = margin;
+        const int workHeight = monitor.rcWork.bottom - monitor.rcWork.top - (window.bottom - window.top - client.bottom);
+        const int availablePreviewHeight = workHeight - y - lineHeight - 2 * margin;
+        // Reserve room for the explanatory text as well as a usable preview.
+        // Otherwise the built-in scheme and first-use help can leave a tiny
+        // thumbnail even though the monitor has space for a larger dialog.
+        const int previewHeight = resizeWindow ? max(UiMetrics::ScaleForDpi(120, dpi), min(UiMetrics::ScaleForDpi(360, dpi), availablePreviewHeight)) :
+            max(UiMetrics::ScaleForDpi(120, dpi), static_cast<int>(client.bottom) - y - lineHeight - 2 * margin);
+        const int inspectorColumn = managementRight + dividerWidth;
+        const int previewWidth = threeColumns ? panes.preview :
+            min((right - margin) * 2 / 3,
+                max(max(UiMetrics::ScaleForDpi(220, dpi), copyTextWidth + 2 * margin), right - margin - minimumInspector - gap));
+        const int previewLeft = threeColumns ? right - previewWidth : margin;
+        auto staticHeight = [&](HWND control) {
+            CString caption; const int length = ::GetWindowTextLengthW(control);
+            if(length > 0) { ::GetWindowTextW(control, caption.GetBuffer(length + 1), length + 1); caption.ReleaseBuffer(); }
+            RECT measured = {0, 0, previewWidth, 0}; HDC textDc = ::GetDC(control);
+            if(textDc) {
+                HFONT textFont = reinterpret_cast<HFONT>(::SendMessageW(control, WM_GETFONT, 0, 0));
+                HGDIOBJ previous = textFont ? ::SelectObject(textDc, textFont) : NULL;
+                ::DrawTextW(textDc, caption, caption.GetLength(), &measured, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+                if(previous) ::SelectObject(textDc, previous); ::ReleaseDC(control, textDc);
+            }
+            return max(lineHeight, static_cast<int>(measured.bottom) + gap);
+        };
+        int previewY = y;
+        if(m_builtinNote && (::GetWindowLongPtrW(m_builtinNote, GWL_STYLE) & WS_VISIBLE)) {
+            const int height = staticHeight(m_builtinNote);
+            ::SetWindowPos(m_builtinNote, NULL, previewLeft, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
+            previewY += height + gap;
+        }
+        if(threeColumns) place(IDC_INTERFACE_PALETTE_COPY, margin, managementBottom - lineHeight - gap, managementWidth, lineHeight);
+        else {
+            place(IDC_INTERFACE_PALETTE_COPY, previewLeft, previewY, previewWidth, lineHeight);
+            previewY += lineHeight + gap;
+        }
+        const int helpWidth = lineHeight;
+        const int selectorWidth = max(1, previewWidth - helpWidth - gap);
+        const bool tabsVisible = threeColumns && m_previewTabs;
+        const HWND activeSelector = tabsVisible ? m_previewTabs : m_previewMode;
+        const HWND hiddenSelector = tabsVisible ? m_previewMode : m_previewTabs;
+        const bool transferFocus = hiddenSelector && ::GetFocus() == hiddenSelector;
+        ::ShowWindow(hiddenSelector, SW_HIDE);
+        ::ShowWindow(activeSelector, SW_SHOWNA);
+        ::SetWindowPos(activeSelector, NULL, previewLeft, previewY, selectorWidth, 8 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        if(transferFocus) ::SetFocus(activeSelector);
+        ::SetWindowPos(m_helpButton, NULL, previewLeft + previewWidth - helpWidth, previewY, helpWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        int selectorHeight = lineHeight;
+        if(tabsVisible) {
+            RECT activeTab = {};
+            for(int view = 0; view < PreviewViewCount; ++view) {
+                RECT item = {};
+                if(TabCtrl_GetItemRect(m_previewTabs, view, &item)) activeTab.bottom = max(activeTab.bottom, item.bottom);
+            }
+            selectorHeight = max(lineHeight, static_cast<int>(activeTab.bottom));
+            ::SetWindowPos(m_previewTabs, NULL, 0, 0, selectorWidth, selectorHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        previewY += selectorHeight + gap;
+        if(m_descriptionLayoutLabel && m_descriptionLayoutChoice) {
+            const bool showDescription = DescriptionChoiceVisible();
+            ::ShowWindow(m_descriptionLayoutLabel, showDescription ? SW_SHOWNA : SW_HIDE);
+            m_descriptionLayoutChoice.ShowWindow(showDescription ? SW_SHOWNA : SW_HIDE);
+            if(showDescription) {
+                const int descriptionWidth = min(previewWidth / 2, descriptionLabelWidth);
+                const UINT flags = SWP_NOZORDER | SWP_NOACTIVATE;
+                ::SetWindowPos(m_descriptionLayoutLabel, nullptr, previewLeft, previewY, descriptionWidth, lineHeight, flags);
+                m_descriptionLayoutChoice.SetWindowPos(nullptr, previewLeft + descriptionWidth + gap, previewY,
+                    max(1, previewWidth - descriptionWidth - gap), 5 * lineHeight, flags);
+                previewY += lineHeight + gap;
+            }
+        }
+        if(m_helpText && (::GetWindowLongPtrW(m_helpText, GWL_STYLE) & WS_VISIBLE)) {
+            const int height = staticHeight(m_helpText);
+            ::SetWindowPos(m_helpText, NULL, previewLeft, previewY, previewWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
+            previewY += height + gap;
+        }
+        // The preview artwork uses a 1000:600 coordinate system. Keep that
+        // aspect ratio when the dialog is resized so its controls do not
+        // stretch independently in the horizontal and vertical directions.
+        const int previewAvailableHeight = max(1, y + previewHeight - previewY);
+        RECT edge = {0, 0, 100, 100};
+        ::AdjustWindowRectEx(&edge, static_cast<DWORD>(::GetWindowLongPtrW(m_preview, GWL_STYLE)), FALSE,
+            static_cast<DWORD>(::GetWindowLongPtrW(m_preview, GWL_EXSTYLE)));
+        const int edgeWidth = max(0, static_cast<int>(edge.right - edge.left - 100));
+        const int edgeHeight = max(0, static_cast<int>(edge.bottom - edge.top - 100));
+        const int clientWidth = max(1, previewWidth - edgeWidth);
+        const int clientHeight = max(1, previewAvailableHeight - edgeHeight);
+        const int canvasWidth = max(1, min(clientWidth, MulDiv(clientHeight, 1000, 600)));
+        const int canvasHeight = max(1, min(clientHeight, MulDiv(canvasWidth, 600, 1000)));
+        ::SetWindowPos(m_preview, NULL, previewLeft, previewY, canvasWidth + edgeWidth, canvasHeight + edgeHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+        PositionXmlSample();
+        const int previewBottom = y + previewHeight;
+        const int inspectorLeft = threeColumns ? inspectorColumn : margin + previewWidth + gap;
+        const int inspectorWidth = threeColumns ? panes.inspector : right - inspectorLeft;
+        m_rolesBesidePreview = threeColumns;
+        const int detailsHeight = 4 * lineHeight + 3 * gap;
+        const int minimumRoles = UiMetrics::ScaleForDpi(90, dpi);
+        const int variantRowHeight = HasBothVariants() ? lineHeight + gap : 0;
+        const int inspectorTail = 9 * (lineHeight + gap) + 4 * fontHeight + 4 * margin + variantRowHeight;
+        const bool inlineDetails = threeColumns && detailsLabelWidth + UiMetrics::ScaleForDpi(100, dpi) < inspectorWidth &&
+            client.bottom >= y + detailsHeight + minimumRoles + inspectorTail;
+        for(int i = 0; i < _countof(PaletteDetails::fields); ++i) {
+            auto field = GetDlgItem(PaletteDetails::fields[i]);
+            const bool hadFocus = field.m_hWnd == ::GetFocus();
+            GetDlgItem(PaletteDetails::labels[i]).ShowWindow(inlineDetails ? SW_SHOWNA : SW_HIDE);
+            field.ShowWindow(inlineDetails ? SW_SHOWNA : SW_HIDE);
+            if(!inlineDetails && hadFocus) GetDlgItem(IDC_PALETTE_RENAME).SetFocus();
+            if(inlineDetails) {
+                const int height = i == 2 ? 2 * lineHeight : lineHeight;
+                place(PaletteDetails::labels[i], inspectorLeft, y, detailsLabelWidth, lineHeight);
+                place(PaletteDetails::fields[i], inspectorLeft + detailsLabelWidth, y, inspectorWidth - detailsLabelWidth, height);
+                y += height + gap;
+            }
+        }
+        place(kInspectorTabsId, inspectorLeft, y, inspectorWidth, lineHeight);
+        y += lineHeight + gap;
+        if(FontsPageVisible()) {
+            y = m_fontPanel.Place(inspectorLeft, y, inspectorWidth, lineHeight, gap);
+            RefreshFontsPanel(dpi);
+        } else if(CodePageVisible()) {
+            const int viewerHeight = max(5 * lineHeight,
+                static_cast<int>(client.bottom) - y - 6 * (lineHeight + gap) - 2 * margin);
+            y = m_codePanel.Place(inspectorLeft, y, inspectorWidth, lineHeight, gap, viewerHeight);
+        } else {
+            if(threeColumns) {
+                const int rolePanelHeight = min(UiMetrics::ScaleForDpi(225, dpi),
+                    max(minimumRoles, static_cast<int>(client.bottom) - UiMetrics::ScaleForDpi(340, dpi) -
+                        (inlineDetails ? detailsHeight : 0) - variantRowHeight));
+                PlaceRoleTree(inspectorLeft, y, inspectorWidth, rolePanelHeight, lineHeight, gap);
+                y += rolePanelHeight + gap;
+            } else {
+                PlaceRoleTree(previewLeft, previewY, previewWidth, y + previewHeight - previewY, lineHeight, gap);
+            }
+            RECT combo = {}; ::GetWindowRect(GetDlgItem(IDC_PALETTE_ROLE), &combo);
+            place(IDC_PALETTE_ROLE, inspectorLeft, y, inspectorWidth, combo.bottom - combo.top); y += lineHeight + gap;
+            ::SetWindowPos(m_roleDescription, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
+            ::SetWindowPos(m_hex, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
+            ::SetWindowPos(m_colorInfo, NULL, inspectorLeft, y, inspectorWidth, 2 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += 2 * lineHeight + gap;
+            if(variantRowHeight) {
+                ::SetWindowPos(m_variantColors, NULL, inspectorLeft, y, inspectorWidth, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+                y += variantRowHeight;
+            }
+            ::SetWindowPos(m_recentLabel, NULL, inspectorLeft, y, inspectorWidth / 2, lineHeight, SWP_NOZORDER | SWP_NOACTIVATE);
+            ::SetWindowPos(m_recent, NULL, inspectorLeft + inspectorWidth / 2, y, inspectorWidth - inspectorWidth / 2, 7 * lineHeight, SWP_NOZORDER | SWP_NOACTIVATE); y += lineHeight + gap;
+            place(IDC_PALETTE_CHOOSE_COLOR, inspectorLeft, y, (inspectorWidth - gap) / 2, lineHeight);
+            place(IDC_PALETTE_RESET_COLOR, inspectorLeft + (inspectorWidth + gap) / 2, y, (inspectorWidth - gap) / 2, lineHeight); y += lineHeight + gap;
+            place(IDC_PALETTE_CONTRAST, inspectorLeft, y, inspectorWidth, 4 * fontHeight + 2 * margin);
+            y += 4 * fontHeight + 2 * margin;
+        }
+        UpdateInspectorVisibility();
+        y = max(max(previewBottom, managementBottom), y) + margin;
+        for(int pane = 0; pane < 2; ++pane) {
+            ::ShowWindow(m_paneDividers[pane], threeColumns ? SW_SHOWNA : SW_HIDE);
+            if(threeColumns) place(kFirstDividerId + pane, pane == 0 ? managementRight : previewLeft - dividerWidth,
+                margin, dividerWidth, y - 2 * margin);
+        }
+        place(kResetChangesId, margin, y, buttonWidth, lineHeight);
+        place(IDOK, right - 2 * buttonWidth - gap, y, buttonWidth, lineHeight);
+        place(IDCANCEL, right - buttonWidth, y, buttonWidth, lineHeight); y += lineHeight + margin;
+        if(resizeWindow) {
+            const int targetWidth = width + window.right - window.left - client.right;
+            const int targetHeight = y + window.bottom - window.top - client.bottom;
+            m_minTrack.cx = min(targetWidth, monitor.rcWork.right - monitor.rcWork.left);
+            m_minTrack.cy = min(targetHeight, monitor.rcWork.bottom - monitor.rcWork.top);
+            ::SetWindowPos(m_hWnd, NULL, 0, 0, targetWidth, targetHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        m_layoutActive = false;
+    }
+    LRESULT OnGetMinMaxInfo(UINT, WPARAM, LPARAM parameter, BOOL& handled)
+    {
+        auto* limits = reinterpret_cast<MINMAXINFO*>(parameter);
+        if(limits && m_minTrack.cx > 0 && m_minTrack.cy > 0) {
+            limits->ptMinTrackSize.x = m_minTrack.cx; limits->ptMinTrackSize.y = m_minTrack.cy;
+            handled = TRUE;
+            return 0;
+        }
+        handled = FALSE;
+        return 0;
+    }
+    LRESULT OnDpiChanged(UINT, WPARAM value, LPARAM parameter, BOOL&)
+    {
+        ClearPreviewHover();
+        const UINT dpi = HIWORD(value) ? HIWORD(value) : 96;
+        m_minTrack = {};
+        HFONT font = UiMetrics::CreateDialogFontForDpi(dpi);
+        if(font) {
+            ::SendMessageW(m_hWnd, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            for(HWND child = ::GetWindow(m_hWnd, GW_CHILD); child; child = ::GetWindow(child, GW_HWNDNEXT))
+                ::SendMessageW(child, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+            if(m_scaledFont) ::DeleteObject(m_scaledFont);
+            m_scaledFont = font;
+        }
+        m_previewIcons.Destroy();
+        ToolbarFactory::CreateCommandToolbarImages(m_previewIcons, IDR_MAINFRAME, dpi, 16);
+        LoadPreviewScriptIcons(dpi);
+        if(m_roleTree) {
+            ::SendMessageW(m_roleTree, TVM_SETITEMHEIGHT, UiMetrics::ScaleForDpi(kRoleRowHeight, dpi), 0);
+            RefreshRoleTree();
+        }
+        const RECT* suggested = reinterpret_cast<const RECT*>(parameter);
+        if(suggested) ::SetWindowPos(m_hWnd, NULL, suggested->left, suggested->top,
+            suggested->right - suggested->left, suggested->bottom - suggested->top, SWP_NOZORDER | SWP_NOACTIVATE);
+        if(m_preview) { FitLocalizedLayout(true); ::InvalidateRect(m_preview, NULL, FALSE); }
+        if(PreviewMode() == Xml) ConfigureXmlSample();
+        return 0;
+    }
