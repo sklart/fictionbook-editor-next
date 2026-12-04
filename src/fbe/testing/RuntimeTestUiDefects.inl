@@ -521,10 +521,34 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
     PluginOptionsProbe::captures=captures.data();PluginOptionsProbe::dialog=m_hWnd;
     auto showTools=[&](HMENU menu,const std::wstring& name) {
         PluginOptionsProbe::prefix=name;::RemovePropW(m_hWnd,L"FBE.MenuCapture");
-        // Theme and locale changes can deactivate the test window. A popup
-        // opened without an active owner can close before its capture timer.
-        ::SetForegroundWindow(m_hWnd);
-        ::SetActiveWindow(m_hWnd);
+        // The stress loop applies several synchronous changes in one dispatch.
+        // Return to the message pump before testing a popup on an inactive frame.
+        // Use the existing capture budget, including the time spent activating it.
+        const auto started = ::GetTickCount64();
+        const HWND previousForeground = ::GetForegroundWindow();
+        wchar_t previousForegroundClass[64] = {};
+        ::GetClassNameW(previousForeground, previousForegroundClass, _countof(previousForegroundClass));
+        bool activated = false;
+        do {
+            MSG pending = {};
+            while(::PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE)) {
+                if(pending.message == WM_QUIT) {
+                    ::PostQuitMessage(static_cast<int>(pending.wParam));
+                    check("menu_owner_active", false);
+                    return;
+                }
+                ::TranslateMessage(&pending);
+                ::DispatchMessageW(&pending);
+                if(::GetTickCount64() - started >= 1000) break;
+            }
+            ::SetForegroundWindow(m_hWnd);
+            ::SetActiveWindow(m_hWnd);
+            activated = ::GetForegroundWindow() == m_hWnd && ::GetActiveWindow() == m_hWnd;
+            if(!activated) ::MsgWaitForMultipleObjectsEx(0, nullptr, 15, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        } while(!activated && ::GetTickCount64() - started < 1000);
+        report.AppendFormat("menu_owner_before=%ls activation_ms=%llu\n", previousForegroundClass, ::GetTickCount64()-started);
+        check("menu_owner_active", activated);
+        if(!activated) return;
         struct MenuProbe { ULONGLONG started; unsigned ticks=0, visible=0; static void CALLBACK Tick(HWND,UINT,UINT_PTR,DWORD) {
             auto* self=reinterpret_cast<MenuProbe*>(::GetPropW(PluginOptionsProbe::dialog,L"FBE.MenuCaptureProbe"));
             if(!self) { ::EndMenu(); return; }
@@ -537,7 +561,7 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
                 }return TRUE;
             },reinterpret_cast<LPARAM>(self));
             if(::GetPropW(PluginOptionsProbe::dialog,L"FBE.MenuCapture") || ::GetTickCount64()-self->started>2000) ::EndMenu();
-        }} probe={::GetTickCount64()};
+        }} probe={started};
         ::SetPropW(m_hWnd,L"FBE.MenuCaptureProbe",&probe);
         const UINT_PTR timer=::SetTimer(NULL,0,120,MenuProbe::Tick);check("menu_timer",timer!=0);
         RECT bounds={};m_MenuBar.GetWindowRect(&bounds);
