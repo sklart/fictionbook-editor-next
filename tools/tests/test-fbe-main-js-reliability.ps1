@@ -334,7 +334,8 @@ FinishDocumentTransform=savedFinishDocument;
 assert(elements.fbw_body.innerHTML=="RECOVERED_BODY" && elements.fbw_desc.innerHTML=="RECOVERED DESCRIPTION", "a valid document after XSL recovery replaces the editor DOM");
 elements.fbw_desc.all.diID.value="kept-id";
 assert(apiLoadFB2("C:\\books\\blank.fb2", "english")=="utf-8" && elements.fbw_desc.all.diID.value=="kept-id", "ordinary book named blank.fb2 keeps its ID");
-assert(apiLoadFB2("C:\\missing-xsl\\blank.fb2", "english")=="utf-8" && elements.fbw_desc.all.diID.value=="test-id", "actual New template receives a new ID");
+elements.fbw_desc.all.diProgs={value:""};
+assert(apiLoadFB2("C:\\missing-xsl\\blank.fb2", "english", null, false, "FictionBook Editor test")=="utf-8" && elements.fbw_desc.all.diID.value=="test-id" && elements.fbw_desc.all.diProgs.value=="FictionBook Editor test", "actual New template receives a new ID and program");
 
 // A successful template is immutable after assignment.  Reuse it only for the
 // same stylesheet path and language; another language receives its own DOM and
