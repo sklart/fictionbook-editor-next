@@ -12,12 +12,17 @@ if (IsFbeTestScenario(L"community-settings-search-performance"))
 		settingsRows.Empty(); settingsOk = false;
 		::QueryPerformanceCounter(&openedAt);
 		const UINT_PTR timer = ::SetTimer(NULL, 0, 1, [](HWND, UINT, UINT_PTR id, DWORD) {
+			HWND dialog = nullptr;
+			::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+				if(!::IsWindowVisible(window) || !::GetDlgItem(window, IDC_SETTINGS_NAV)) return TRUE;
+				*reinterpret_cast<HWND*>(data) = window;
+				return FALSE;
+			}, reinterpret_cast<LPARAM>(&dialog));
+			if(!dialog) return;
 			::KillTimer(NULL, id);
-			const HWND dialog = ::GetActiveWindow();
 			const HWND navigation = ::GetDlgItem(dialog, IDC_SETTINGS_NAV);
 			LARGE_INTEGER current = {}; ::QueryPerformanceCounter(&current);
 			const double opening = (current.QuadPart - openedAt.QuadPart) * 1000.0 / frequency.QuadPart;
-			if (!navigation) return;
 			const LRESULT pageCount = ::SendMessage(navigation, LB_GETCOUNT, 0, 0);
 			settingsOk = pageCount == 9;
 			settingsRows.AppendFormat("settings_open\t%d\t%d\t%.3f\t%d\r\n", 0, -1, opening, settingsOk ? 1 : 0);
