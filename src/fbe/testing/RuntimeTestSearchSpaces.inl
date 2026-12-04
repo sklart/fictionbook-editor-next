@@ -763,6 +763,11 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			if (persisted) press(persisted, IDC_FIND_DISTINGUISH_SPACES, true);
 			check("search-option-saved-before-restart", persisted &&
 				(_Settings.GetSearchOptions() & CFBEView::FRF_DISTINGUISH_SPACES) != 0);
+			m_doc->MarkSavePoint();
+			OnFileClose(0, ID_FILE_CLOSE, nullptr, handled);
+			pump();
+			check("close-book-dismisses-search-dialog", persisted && !::IsWindow(persisted) &&
+				!m_document_session.HasDocument());
 		}
 	}
 	catch (const _com_error& error) {

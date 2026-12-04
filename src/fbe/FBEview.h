@@ -520,6 +520,7 @@ protected:
 	CString m_search_navigation_notice;
 	CSearchHighlightOverlay* m_search_highlight_overlay;
 	CSearchHighlightOverlay* m_nbsp_overlay = nullptr;
+	bool m_destroying_overlays = false;
 	bool m_nbspRefreshPending = false;
 	bool m_search_highlights_active = false;
 	bool m_search_overlay_app_active = true;

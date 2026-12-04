@@ -44,7 +44,7 @@
 using FbeTable::Grid;
 
 class CSearchHighlightOverlay;
-static void DestroySearchHighlightOverlay(CSearchHighlightOverlay* overlay);
+static void DestroySearchHighlightOverlay(CSearchHighlightOverlay*& ownedOverlay);
 extern const IID DIID_FBEHTMLElementEvents2 = __uuidof(MSHTML::HTMLElementEvents2);
 extern const IID DIID_FBEHTMLWindowEvents2 = __uuidof(MSHTML::HTMLWindowEvents2);
 
@@ -763,6 +763,7 @@ LRESULT CFBEView::OnCreate(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& /* unu
 
 CFBEView::~CFBEView()
 {
+	m_destroying_overlays = true;
 	// Run removes the module's loop registration before destroying the frame;
 	// the loop itself outlives the frame and all its documents.
 	if (m_pasteIdleLoop) m_pasteIdleLoop->RemoveIdleHandler(this);
@@ -770,7 +771,6 @@ CFBEView::~CFBEView()
 	ResetPendingDrop();
 	DestroySearchHighlightOverlay(m_search_highlight_overlay);
 	DestroySearchHighlightOverlay(m_nbsp_overlay);
-	m_search_highlight_overlay = NULL;
 	if(HasDoc())
 	{
 		// Init can fail after acquiring the document but before all event sinks and
@@ -983,8 +983,10 @@ private:
 	wchar_t m_glyph = 0;
 };
 
-static void DestroySearchHighlightOverlay(CSearchHighlightOverlay* overlay)
+static void DestroySearchHighlightOverlay(CSearchHighlightOverlay*& ownedOverlay)
 {
+	CSearchHighlightOverlay* overlay = ownedOverlay;
+	ownedOverlay = nullptr;
 	if (overlay && overlay->IsWindow())
 		overlay->DestroyWindow();
 	delete overlay;
@@ -3778,6 +3780,7 @@ void CFBEView::ClearSearchHighlights()
 
 void CFBEView::RepositionSearchOverlay()
 {
+	if (m_destroying_overlays) return;
 	if (m_search_highlight_overlay)
 		m_search_highlight_overlay->Reposition(m_search_overlay_app_active);
 	if (m_nbsp_overlay)
@@ -3793,7 +3796,7 @@ void CFBEView::SetSearchOverlayApplicationActive(bool active)
 
 void CFBEView::QueueNbspMarkerRefresh()
 {
-	if (!m_normalize || m_nbspRefreshPending || !IsWindow()) return;
+	if (m_destroying_overlays || !m_normalize || m_nbspRefreshPending || !IsWindow()) return;
 	if (!m_nbsp_overlay && !FbeNbsp::IsDisplayGlyph(_Settings.GetNBSPChar().GetString()[0])) return;
 	m_nbspRefreshPending = PostMessage(AU::WM_REFRESH_NBSP_MARKERS) != FALSE;
 }
@@ -3801,6 +3804,7 @@ void CFBEView::QueueNbspMarkerRefresh()
 LRESULT CFBEView::OnRefreshNbspMarkers(UINT, WPARAM, LPARAM, BOOL&)
 {
 	m_nbspRefreshPending = false;
+	if (m_destroying_overlays) return 0;
 	const auto glyph = _Settings.GetNBSPChar().GetString()[0];
 	try {
 		if (FbeNbsp::IsDisplayGlyph(glyph) && m_search_overlay_app_active && IsWindowVisible() && Document()) {
@@ -3851,6 +3855,7 @@ void CFBEView::CancelPendingSearchReplacement()
 
 void CFBEView::RefreshSourceSearchPoint()
 {
+	if (m_destroying_overlays) return;
 	CWindow source(m_source_search_window);
 	if (!source || m_source_search_position < 0) return;
 	if (!source.IsWindow() || source.SendMessage(SCI_GETSELECTIONSTART) != m_source_search_position ||
@@ -4001,7 +4006,7 @@ static bool SearchRangeClientRect(const MSHTML::IHTMLTxtRangePtr& range, bool po
 
 void CFBEView::RefreshSearchHighlights()
 {
-	if (m_source_search_window) return;
+	if (m_destroying_overlays || m_source_search_window) return;
 	try
 	{
 		// Geometry extraction crosses the COM boundary and is particularly costly
