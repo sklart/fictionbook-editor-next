@@ -143,6 +143,41 @@
         return validBody && validXml;
     }
 
+    UINT_PTR VerifyLivePreviewTipDelay(POINT client)
+    {
+        POINT screen = client;
+        POINT previous = {};
+        if(!::ClientToScreen(m_preview, &screen) || !::GetCursorPos(&previous)) return 0;
+        ::SetActiveWindow(m_hWnd);
+        if(::WindowFromPoint(screen) != m_preview || !::SetCursorPos(screen.x, screen.y)) return 0;
+        ClearPreviewHover();
+        ::SendMessageW(m_preview, WM_MOUSEMOVE, 0, MAKELPARAM(client.x, client.y));
+        const auto started = m_previewHoverStarted;
+        const auto deadline = started + 1800;
+        bool quit = false;
+        while(m_hoverWindow == m_preview && !::IsWindowVisible(m_previewTip) && ::GetTickCount64() < deadline) {
+            MSG pending = {};
+            while(::PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE)) {
+                if(pending.message == WM_QUIT) {
+                    ::PostQuitMessage(static_cast<int>(pending.wParam));
+                    quit = true;
+                    break;
+                }
+                ::TranslateMessage(&pending);
+                ::DispatchMessageW(&pending);
+            }
+            if(quit) break;
+            if(!::IsWindowVisible(m_previewTip)) ::MsgWaitForMultipleObjectsEx(0, nullptr, 10, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        }
+        const UINT_PTR elapsed = !quit && ::IsWindowVisible(m_previewTip) ?
+            static_cast<UINT_PTR>(::GetTickCount64() - started) : 0;
+        ::SendMessageW(m_preview, WM_MOUSEWHEEL, 0, 0);
+        const bool hidden = !::IsWindowVisible(m_previewTip) && !m_hoverWindow;
+        ClearPreviewHover();
+        ::SetCursorPos(previous.x, previous.y);
+        return hidden ? elapsed : 0U;
+    }
+
     bool VerifyPaneDividers()
     {
         RECT original = {};
@@ -154,21 +189,25 @@
         const int expandedHeight = monitor.rcWork.bottom - monitor.rcWork.top;
         ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, expandedHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
         bool valid = true;
+        const auto check = [&](bool passed, LPCSTR phase) {
+            if(!passed) TraceThemeDesignerTest(2, phase);
+            valid = passed && valid;
+        };
         if(m_rolesBesidePreview) {
             const int accepted = m_page.m_acceptedPaletteIndex;
             const int other = accepted == 0 ? 1 : 0;
             const bool haveThemes = accepted >= 0 && accepted < static_cast<int>(m_themeItems.size()) &&
                 other < static_cast<int>(m_themeItems.size()) && m_themeItems[accepted] && m_themeItems[other];
-            valid = haveThemes && ::IsWindowVisible(m_themeTree) && ::IsWindowVisible(m_themePath) &&
-                !::IsWindowVisible(m_themeList) && VerifyInteractivePreviews();
+            check(haveThemes && ::IsWindowVisible(m_themeTree) && ::IsWindowVisible(m_themePath) &&
+                !::IsWindowVisible(m_themeList) && VerifyInteractivePreviews(), "pane-wide-theme-controls");
             if(haveThemes) {
                 COLORREF originalColors[THEME_COLOR_COUNT] = {}, restoredColors[THEME_COLOR_COUNT] = {};
                 PreviewColors(originalColors);
                 const HTREEITEM acceptedParent = TreeView_GetParent(m_themeTree, m_themeItems[accepted]);
                 const HTREEITEM builtinRoot = TreeView_GetRoot(m_themeTree);
                 const HTREEITEM customRoot = TreeView_GetNextSibling(m_themeTree, builtinRoot);
-                valid = acceptedParent == (accepted < INTERFACE_PALETTE_COUNT ? builtinRoot : customRoot) &&
-                    builtinRoot && customRoot && valid;
+                check(acceptedParent == (accepted < INTERFACE_PALETTE_COUNT ? builtinRoot : customRoot) &&
+                    builtinRoot && customRoot, "pane-theme-groups");
                 const auto name = GetDlgItem(IDC_PALETTE_DETAILS_NAME);
                 const auto author = GetDlgItem(IDC_PALETTE_DETAILS_AUTHOR);
                 const auto description = GetDlgItem(IDC_PALETTE_DETAILS_DESCRIPTION);
@@ -181,31 +220,42 @@
                     ::GetWindowRect(m_preview, &preview);
                     ::GetWindowRect(description, &field);
                     ::GetWindowRect(m_roleFilter, &filter);
-                    valid = author.IsWindowVisible() && description.IsWindowVisible() &&
-                        field.right < preview.left && field.bottom <= filter.top && valid;
-                    ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, UiMetrics::ScaleForDpi(300, UiMetrics::DpiForWindow(m_hWnd)),
+                    check(author.IsWindowVisible() && description.IsWindowVisible() &&
+                        field.right < preview.left && field.bottom <= filter.top, "pane-wide-details-bounds");
+                    const int compactHeight = UiMetrics::ScaleForDpi(300, UiMetrics::DpiForWindow(m_hWnd));
+                    // Let the test exercise compact reflow on systems that enforce the minimum during SetWindowPos.
+                    const LONG savedMinHeight = m_minTrack.cy;
+                    m_minTrack.cy = min(savedMinHeight, static_cast<LONG>(compactHeight));
+                    ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, compactHeight,
                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-                    valid = !name.IsWindowVisible() && PaletteDetails::Values::Read(m_hWnd).description == edited.description && valid;
+                    m_minTrack.cy = savedMinHeight;
+                    RECT compact = {};
+                    ::GetWindowRect(m_hWnd, &compact);
+                    check(!name.IsWindowVisible() && PaletteDetails::Values::Read(m_hWnd).description == edited.description,
+                        compact.bottom - compact.top > compactHeight ? "pane-compact-details-clamped" : "pane-compact-details");
                     ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, expandedHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
                 }
+                TraceThemeDesignerTest(2, "theme-switch-start");
                 TreeView_SelectItem(m_themeTree, m_themeItems[other]);
-                valid = m_page.m_acceptedPaletteIndex == other && valid;
-                if(verifyDetails) valid = (name.GetStyle() & ES_READONLY) && valid;
+                ::UpdateWindow(m_preview);
+                TraceThemeDesignerTest(2, "theme-switch-ready");
+                check(m_page.m_acceptedPaletteIndex == other, "pane-select-built-in");
+                if(verifyDetails) check((name.GetStyle() & ES_READONLY) != 0, "pane-built-in-details-read-only");
                 TreeView_SelectItem(m_themeTree, m_themeItems[accepted]);
                 if(verifyDetails) {
                     const auto values = PaletteDetails::Values::Read(m_hWnd);
                     const auto* palette = CurrentCustomPalette();
-                    valid = name.IsWindowVisible() && !(name.GetStyle() & ES_READONLY) && palette &&
+                    check(name.IsWindowVisible() && !(name.GetStyle() & ES_READONLY) && palette &&
                         values.name == L"Проверка оформления" && values.author == L"Автор" &&
                         values.description == L"Первая строка\r\nВторая строка" &&
-                        palette->description == L"Первая строка\nВторая строка" && valid;
+                        palette->description == L"Первая строка\nВторая строка", "pane-custom-details-preserved");
                     originalDetails.Show(m_hWnd, false);
-                    valid = FlushThemeDetails() && valid;
+                    check(FlushThemeDetails(), "pane-flush-theme-details");
                     Refresh();
                 }
                 PreviewColors(restoredColors);
-                valid = m_page.m_acceptedPaletteIndex == accepted &&
-                    std::equal(std::begin(originalColors), std::end(originalColors), std::begin(restoredColors)) && valid;
+                check(m_page.m_acceptedPaletteIndex == accepted &&
+                    std::equal(std::begin(originalColors), std::end(originalColors), std::begin(restoredColors)), "pane-theme-restored");
             }
             for(int pane = 0; pane < 2; ++pane) {
                 HWND divider = m_paneDividers[pane];
@@ -213,11 +263,11 @@
                 const int otherWidth = m_paneWidth[1 - pane];
                 const bool canGrow = oldWidth < m_paneMaximum[pane];
                 const bool canShrink = oldWidth > m_paneMinimum[pane];
-                valid = ::IsWindowVisible(divider) && valid;
+                check(::IsWindowVisible(divider) != FALSE, "pane-divider-visible");
                 if(canGrow || canShrink) {
                     ::SendMessageW(divider, WM_KEYDOWN, canGrow ? VK_RIGHT : VK_LEFT, 0);
-                    valid = (canGrow ? m_paneWidth[pane] > oldWidth : m_paneWidth[pane] < oldWidth) &&
-                        m_paneWidth[1 - pane] == otherWidth && valid;
+                    check((canGrow ? m_paneWidth[pane] > oldWidth : m_paneWidth[pane] < oldWidth) &&
+                        m_paneWidth[1 - pane] == otherWidth, pane == 0 ? "pane-theme-divider-step" : "pane-inspector-divider-step");
                 }
             }
         }
@@ -558,6 +608,24 @@
         if(id != 0x504D) return 0;
         KillTimer(id);
         const ULONG_PTR mode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
+        if(mode == 23) {
+            TraceThemeDesignerTest(mode, "preview-start");
+            ::SendMessageW(m_previewMode, CB_SETCURSEL, 1, 0);
+            ::SendMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(kPreviewModeId, CBN_SELCHANGE), reinterpret_cast<LPARAM>(m_previewMode));
+            RECT area = {};
+            ::GetClientRect(m_preview, &area);
+            CImage image;
+            HDC dc = image.Create(area.right, area.bottom, 24) ? image.GetDC() : nullptr;
+            if(dc) {
+                PaintPreview(dc);
+                image.ReleaseDC();
+            }
+            const bool valid = dc && ::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0) == 1;
+            TraceThemeDesignerTest(mode, "preview-ready");
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
+            PostMessage(WM_COMMAND, MAKEWPARAM(IDCANCEL, BN_CLICKED), 0);
+            return 0;
+        }
         const bool editable = ::IsWindowEnabled(GetDlgItem(IDC_PALETTE_CHOOSE_COLOR)) != FALSE;
         if(mode == 21) {
             const auto draft = std::find_if(m_page.m_complexThemes.cbegin(), m_page.m_complexThemes.cend(),
@@ -1026,9 +1094,12 @@
                 const auto* theme = CurrentComplexTheme();
                 COLORREF light[THEME_COLOR_COUNT] = {}, dark[THEME_COLOR_COUNT] = {};
                 const auto selectVariant = [&](ComplexThemes::Appearance appearance) {
+                    TraceThemeDesignerTest(mode, "variant-switch-start");
                     ::SendMessageW(m_complexVariant, CB_SETCURSEL, static_cast<int>(appearance), 0);
                     ::SendMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(kComplexVariantId, CBN_SELCHANGE),
                         reinterpret_cast<LPARAM>(m_complexVariant));
+                    ::UpdateWindow(m_preview);
+                    TraceThemeDesignerTest(mode, "variant-switch-ready");
                 };
                 wchar_t directory[MAX_PATH] = {};
                 const DWORD directoryLength = ::GetEnvironmentVariableW(L"FBE_NEXT_PALETTE_EXAMPLES_DIR", directory, _countof(directory));
@@ -1200,6 +1271,12 @@
                 passed = roles == std::vector<int>{THEME_COLOR_SELECTION_TEXT, THEME_COLOR_SELECTION_BACKGROUND} && passed;
                 POINT screen = selectedText;
                 ::ClientToScreen(m_preview, &screen);
+                TraceThemeDesignerTest(mode, "hover-start");
+                ::SendMessageW(m_preview, WM_MOUSEMOVE, 0, MAKELPARAM(selectedText.x, selectedText.y));
+                ::UpdateWindow(m_preview);
+                TraceThemeDesignerTest(mode, "hover-ready");
+                passed = m_hoverWindow == m_preview && m_hoverPart == selectedHit && passed;
+                ClearPreviewHover();
                 m_hoverPart = selectedHit;
                 const bool hasSwatch = ShowPreviewTip(screen, parts[selectedHit]);
                 CString label;
@@ -1213,6 +1290,13 @@
                     m_previewTipText[0] == L'#' && passed;
                 ::SendMessageW(m_preview, WM_MOUSELEAVE, 0, 0);
                 passed = !::IsWindowVisible(m_previewTip) && m_hoverPart == -1 && passed;
+                wchar_t measureHover[2] = {};
+                if(mode == 2 && ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MEASURE_THEME_HOVER", measureHover,
+                    _countof(measureHover)) == 1 && measureHover[0] == L'1') {
+                    const UINT_PTR delay = VerifyLivePreviewTipDelay(selectedText);
+                    ::SetPropW(m_page.m_hWnd, L"FBE.PaletteLiveTipDelay", reinterpret_cast<HANDLE>(delay));
+                    passed = delay >= kPreviewHoverDelay && delay < 1500U && passed;
+                }
                 for(const UINT message : {WM_ENTERSIZEMOVE, WM_MOVE, WM_CANCELMODE}) {
                     m_hoverPart = selectedHit;
                     const bool shown = ShowPreviewTip(screen, parts[selectedHit]);
@@ -1346,15 +1430,16 @@
             const int basicRoles[] = {THEME_COLOR_WINDOW, THEME_COLOR_CONTROL, THEME_COLOR_TEXT,
                 THEME_COLOR_ACCENT, THEME_COLOR_SELECTION_BACKGROUND, THEME_COLOR_BORDER};
             COLORREF basicColors[THEME_COLOR_COUNT] = {}; PreviewColors(basicColors);
+            CImage basicPreview;
+            HDC sampleDc = basicPreview.Create(bounds.right, bounds.bottom, 24) ? basicPreview.GetDC() : nullptr;
             for(int row = 0; row < static_cast<int>(_countof(basicRoles)); ++row) {
                 const POINT sample = {MulDiv(bounds.right, 100, 1000), MulDiv(bounds.bottom, 55 + row * 98, 600)};
                 ::SendMessageW(m_preview, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(sample.x, sample.y));
-                ::RedrawWindow(m_preview, NULL, NULL, RDW_INVALIDATE | RDW_UPDATENOW);
-                HDC sampleDc = ::GetDC(m_preview);
+                if(sampleDc) PaintPreview(sampleDc);
                 passed = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == basicRoles[row] && sampleDc &&
                     ::GetPixel(sampleDc, sample.x, sample.y) == basicColors[basicRoles[row]] && passed;
-                if(sampleDc) ::ReleaseDC(m_preview, sampleDc);
             }
+            if(sampleDc) basicPreview.ReleaseDC();
             checkpoint(8);
             ::SendMessageW(m_previewMode, CB_SETCURSEL, 3, 0);
             BOOL handled = FALSE; OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
@@ -1408,7 +1493,10 @@
                 return std::count_if(std::begin(m_roleItems), std::end(m_roleItems), [](HTREEITEM item) { return item != nullptr; });
             };
             checkpoint(16);
+            TraceThemeDesignerTest(mode, "filter-start");
             ::SetWindowTextW(m_roleFilter, L"selectionBackground");
+            ::UpdateWindow(m_roleTree);
+            TraceThemeDesignerTest(mode, "filter-ready");
             passed = roleCount() == 1 && m_roleItems[THEME_COLOR_SELECTION_BACKGROUND] &&
                 TreeView_GetParent(m_roleTree, m_roleItems[THEME_COLOR_SELECTION_BACKGROUND]) == m_roleGroups[Trees] && passed;
             ::SendMessageW(m_hWnd, kPreviewSelect, THEME_COLOR_TEXT, 0);

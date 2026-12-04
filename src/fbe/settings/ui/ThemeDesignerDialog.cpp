@@ -34,8 +34,12 @@ namespace
 {
 void TraceThemeDesignerTest(UINT_PTR mode, LPCSTR phase)
 {
+    LARGE_INTEGER timestamp = {}, frequency = {};
+    ::QueryPerformanceCounter(&timestamp);
+    ::QueryPerformanceFrequency(&frequency);
     CStringA breadcrumb;
-    breadcrumb.Format("theme-designer mode=%Iu phase=%s tick=%I64u", mode, phase, ::GetTickCount64());
+    breadcrumb.Format("theme-designer mode=%Iu phase=%s tick=%I64u qpc=%I64d frequency=%I64d",
+        mode, phase, ::GetTickCount64(), timestamp.QuadPart, frequency.QuadPart);
     StartupTrace::AppendTestStartupBreadcrumb(breadcrumb);
 }
 
@@ -312,7 +316,7 @@ class CDesignerFontPanel
     std::array<CComboBox, 2> m_families;
     std::array<CComboBox, 2> m_sizes;
     CStatic m_system, m_note;
-    bool m_loadedFamilies = false;
+    bool m_loadedChoices = false;
     enum Family { BodyFamily, XmlFamily };
 
     static void AddFamilyChoices(CComboBox& combo)
@@ -390,14 +394,6 @@ public:
         m_families[XmlFamily] = control(WC_COMBOBOXW, L"", comboStyle, XmlId);
         m_sizes[BodyFamily] = control(WC_COMBOBOXW, L"", comboStyle, SizeId);
         m_sizes[XmlFamily] = control(WC_COMBOBOXW, L"", comboStyle, XmlSizeId);
-        for(auto& sizes : m_sizes) {
-            sizes.AddString(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_size_inherit", L"Inherit"));
-            for(int size = 6; size <= 72; ++size) {
-                CString label;
-                label.Format(L"%d", size);
-                sizes.AddString(label);
-            }
-        }
         for(HWND& sample : m_samples)
             sample = control(L"STATIC", L"АБВ абв 0123 &<>\nABC abc 4567 #@!", SS_LEFT | SS_NOPREFIX);
         m_note = control(L"STATIC", L"", SS_LEFT);
@@ -444,9 +440,16 @@ public:
     void Update(const ComplexThemes::Fonts* fonts, bool editable, const CString& bodyFace, const CString& xmlFace,
         int bodySize, int xmlSize, HFONT interfaceFont, UINT dpi)
     {
-        if(!m_loadedFamilies) {
+        if(!m_loadedChoices) {
             for(auto& combo : m_families) AddFamilyChoices(combo);
-            m_loadedFamilies = true;
+            const CString inherit = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.font_size_inherit", L"Inherit");
+            for(auto& sizes : m_sizes) sizes.AddString(inherit);
+            for(int size = 6; size <= 72; ++size) {
+                CString label;
+                label.Format(L"%d", size);
+                for(auto& sizes : m_sizes) sizes.AddString(label);
+            }
+            m_loadedChoices = true;
         }
         SelectFamily(BodyFamily, fonts ? fonts->bodyFamily : std::nullopt);
         SelectFamily(XmlFamily, fonts ? fonts->xmlFamily : std::nullopt);
@@ -1125,6 +1128,8 @@ public:
     explicit CPaletteManagerDialog(CSettingsGeneralPage& page) : m_page(page) {}
     ~CPaletteManagerDialog()
     {
+        m_roleImages.Destroy();
+        m_previewIcons.Destroy();
         for(HICON icon : m_previewScriptIcons) ::DestroyIcon(icon);
         if(m_scaledFont) ::DeleteObject(m_scaledFont);
     }
@@ -1571,7 +1576,6 @@ public:
         ClearPreviewHover();
         m_selectedPart = -1;
         UpdateRolePanelVisibility();
-        RefreshRoleTree();
         if(m_preview) ::InvalidateRect(m_preview, NULL, FALSE);
         return 0;
     }

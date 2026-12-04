@@ -590,6 +590,34 @@ void CMainFrame::RunPortableStateTestScenario()
         return;
     }
     if(IsFbeTestScenario(L"custom-palette-manage")) {
+        wchar_t measureDesigner[2] = {};
+        if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MEASURE_THEME_DESIGNER", measureDesigner, _countof(measureDesigner)) == 1 &&
+            measureDesigner[0] == L'1') {
+            CSettingsGeneralPage page;
+            bool passed = page.Create(m_hWnd) != nullptr;
+            CStringA report("repeat\tgdi\tuser\tprivate_bytes\r\n");
+            if(passed) {
+                page.MakeAppearanceOnly();
+                for(int repeat = 0; repeat < 6; ++repeat) {
+                    ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(23));
+                    BOOL handled = FALSE;
+                    page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, nullptr, handled);
+                    passed = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1) && passed;
+                    ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                    const HANDLE process = ::GetCurrentProcess();
+                    PROCESS_MEMORY_COUNTERS_EX memory = {};
+                    memory.cb = sizeof(memory);
+                    passed = ::GetProcessMemoryInfo(process, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), memory.cb) && passed;
+                    report.AppendFormat("%d\t%lu\t%lu\t%Iu\r\n", repeat, ::GetGuiResources(process, GR_GDIOBJECTS),
+                        ::GetGuiResources(process, GR_USEROBJECTS), memory.PrivateUsage);
+                }
+                page.DestroyWindow();
+            }
+            report += passed ? "result=pass\r\n" : "result=fail\r\n";
+            WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
+            PostMessage(WM_CLOSE);
+            return;
+        }
         wchar_t clipboardOnly[2] = {};
         if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_THEME_CODE_CLIPBOARD", clipboardOnly, _countof(clipboardOnly)) == 1 &&
             clipboardOnly[0] == L'1') {
@@ -629,6 +657,7 @@ void CMainFrame::RunPortableStateTestScenario()
         unsigned copySteps = 0, copyDialogSteps = 0, copyFontDetail = 0, resizeAudit = 0, toolbarCompare = 0;
         UINT_PTR builtinAudit = 0, customAudit = 0;
         UINT_PTR previewChecks = 0;
+        UINT_PTR liveTipDelay = 0;
         CStringA builtinDpiDetail;
         const bool dirtyBefore = DocChanged();
         CString bodyBefore;
@@ -858,6 +887,7 @@ void CMainFrame::RunPortableStateTestScenario()
                 resizeAudit = static_cast<unsigned>(reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteResizeAudit")));
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteResizeAudit");
                 previewChecks = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PalettePreviewChecks"));
+                liveTipDelay = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteLiveTipDelay"));
                 passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1 &&
                     ThemeManager::Color(THEME_COLOR_WINDOW) == before && ThemeManager::IsCustomPaletteActive() &&
                     editor.BodyColorSettings().foreground == bodyColorsBefore.foreground &&
@@ -1463,6 +1493,11 @@ void CMainFrame::RunPortableStateTestScenario()
         if(previewChecks != 7U) {
             CStringA detail;
             detail.Format("preview-checks=%Iu\n", previewChecks);
+            report += detail;
+        }
+        if(liveTipDelay) {
+            CStringA detail;
+            detail.Format("hover-delay-ms=%Iu\n", liveTipDelay);
             report += detail;
         }
         report += builtinDpiDetail;

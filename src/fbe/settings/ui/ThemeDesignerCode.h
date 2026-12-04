@@ -218,6 +218,21 @@ class Panel
         return encoded;
     }
 
+    bool EnsureEditor()
+    {
+        if(m_editor.IsWindow()) return true;
+        if(!m_editor.Create(m_status.GetParent(), false)) return false;
+        m_editor.ModifyStyle(0, WS_TABSTOP);
+        m_editor.SetWindowPos(m_status, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        m_editor.Send(SCI_SETCODEPAGE, SC_CP_UTF8);
+        m_editor.Send(SCI_SETUNDOCOLLECTION, 0);
+        m_editor.Send(SCI_SETREADONLY, 1);
+        m_editor.Send(SCI_SETWRAPMODE, SC_WRAP_WORD);
+        m_editor.Send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
+        ThemeManager::ApplyToWindow(m_editor.Handle());
+        return true;
+    }
+
     void Style(bool compare)
     {
         const auto background = ThemeManager::WindowColor();
@@ -268,14 +283,6 @@ public:
         m_previous = control(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.code_previous", L"Previous"), BS_PUSHBUTTON | WS_TABSTOP, PreviousId);
         m_next = control(L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.code_next", L"Next"), BS_PUSHBUTTON | WS_TABSTOP, NextId);
         m_status = control(L"STATIC", L"", SS_LEFT, 0);
-        if(m_editor.Create(owner, false)) {
-            m_editor.ModifyStyle(0, WS_TABSTOP);
-            m_editor.Send(SCI_SETCODEPAGE, SC_CP_UTF8);
-            m_editor.Send(SCI_SETUNDOCOLLECTION, 0);
-            m_editor.Send(SCI_SETREADONLY, 1);
-            m_editor.Send(SCI_SETWRAPMODE, SC_WRAP_WORD);
-            m_editor.Send(SCI_SETMARGINTYPEN, 0, SC_MARGIN_NUMBER);
-        }
     }
 
     ~Panel() { m_editor.Destroy(); }
@@ -328,7 +335,7 @@ public:
 
     void Render()
     {
-        if(m_current < 0 || !m_editor.IsWindow()) return;
+        if(m_current < 0 || !EnsureEditor()) return;
         const auto& current = m_snapshots[m_current];
         m_raw = current.json;
         CString status = current.verified ?

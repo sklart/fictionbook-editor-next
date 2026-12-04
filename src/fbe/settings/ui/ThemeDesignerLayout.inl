@@ -24,8 +24,10 @@
         height = min(max(height, static_cast<int>(m_minTrack.cy)), work.bottom - work.top);
         left = max(work.left, min(left, work.right - width));
         top = max(work.top, min(top, work.bottom - height));
+        m_layoutActive = true;
         ::SetWindowPos(m_hWnd, NULL, left, top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
         if(maximized == 1) ShowWindow(SW_MAXIMIZE);
+        m_layoutActive = false;
         FitLocalizedLayout(false);
     }
 
@@ -46,9 +48,14 @@
         CString value;
         value.Format(L"%ld %ld %ld %ld %d", bounds.left, bounds.top, bounds.right - bounds.left, bounds.bottom - bounds.top, maximized ? 1 : 0);
         const CString path = U::GetSettingsDir() + L"PaletteEditor.ini";
-        ::WritePrivateProfileStringW(L"Window", L"Placement", value, path);
+        const auto writeChanged = [&](LPCWSTR key) {
+            wchar_t stored[128] = {};
+            ::GetPrivateProfileStringW(L"Window", key, L"", stored, _countof(stored), path);
+            if(value != stored) ::WritePrivateProfileStringW(L"Window", key, value, path);
+        };
+        writeChanged(L"Placement");
         value.Format(L"%d %d", m_panePreference[0], m_panePreference[1]);
-        ::WritePrivateProfileStringW(L"Window", L"PaneWidths", value, path);
+        writeChanged(L"PaneWidths");
     }
 
     void PublishAuditMetrics()
