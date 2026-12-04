@@ -363,6 +363,7 @@ foreach ($commandRouteOperation in @('insert-row-above','insert-row-below','dele
 & (Join-Path $repoRoot "tools\tests\test-fbe-empty-image-placeholder-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-js-globals.ps1")
 & (Join-Path $repoRoot "tools\tests\test-fbe-main-js-reliability.ps1")
+& (Join-Path $repoRoot "tools\tests\test-fbe-new-document-metadata-runtime.ps1") -FbeExe (Join-Path $outputDir "FBE.exe")
 & (Join-Path $repoRoot "tools\tests\test-fbe-main-js-binary-behavior.ps1")
 & (Join-Path $repoRoot "tools\tests\test-css-regression.ps1")
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
