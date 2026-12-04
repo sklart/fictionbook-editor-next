@@ -75,7 +75,4 @@ void EditorViewPresentationHost::CompleteEditorViewPresentation(EditorView previ
 	m_context.source.SendMessage(SCI_GOTOPOS, m_context.selection.BodySource().sourceStart);
 	m_context.source.SendMessage(SCI_SETSEL, m_context.selection.BodySource().sourceStart, m_context.selection.BodySource().sourceEnd);
 	m_context.source.SendMessage(SCI_SCROLLCARET);
-	::PostMessage(m_context.source, SCI_GOTOPOS, m_context.selection.BodySource().sourceStart, 0);
-	::PostMessage(m_context.source, SCI_SETSEL, m_context.selection.BodySource().sourceStart, m_context.selection.BodySource().sourceEnd);
-	::PostMessage(m_context.source, SCI_SCROLLCARET, 0, 0);
 }

@@ -5,6 +5,7 @@
 #include "ScriptExecutionContext.h"
 #include "../toolbars/PortableToolbarLayout.h"
 #include "..\resource.h"
+#include "../StartupTrace.h"
 
 namespace FbeScripts
 {
@@ -62,7 +63,7 @@ const ScriptDescriptor* UiController::LastScript() const
 }
 
 bool UiController::Initialize(const CString& folder, const CString& persistedCommandIds, CString& updatedCommandIds,
-	HMENU scriptsMenu, const CString& noScriptsText,
+	HMENU scriptsMenu, const CString& noScriptsText, int menuBitmapSize,
 	const std::function<bool(const CString&)>& isRunnable,
 	const std::function<void(const ScriptDescriptor&, const VisualResource&, UINT)>& addVisual,
 	const std::function<void(ScriptDescriptor&)>& registerHotkey)
@@ -77,14 +78,32 @@ bool UiController::Initialize(const CString& folder, const CString& persistedCom
 		m_registryLoaded = true;
 	}
 	Catalog catalog; ++m_discoveryCount; if(!catalog.Discover(folder, L"*.js", &m_registry)) return false;
+	StartupTrace::Event(L"plugin", L"P110", L"script catalog discovered");
 	const std::vector<ScriptDescriptor>& candidates = catalog.Items();
+	const bool trace = StartupTrace::Enabled();
+	VisualResources visuals;
+	ULONGLONG validationMs = 0, visualsMs = 0;
+	size_t accepted = 0;
 	for(size_t index = 0; index < candidates.size(); ++index)
 	{
 		const ScriptDescriptor& candidate = candidates[index];
-		if(!candidate.isFolder && !isRunnable(candidate.path)) continue;
+		const ULONGLONG started = trace ? ::GetTickCount64() : 0;
+		const bool runnable = candidate.isFolder || isRunnable(candidate.path);
+		const ULONGLONG validated = trace ? ::GetTickCount64() : 0;
+		validationMs += validated - started;
+		if(!runnable) continue;
 		CString directory, picture;
 		ResolveVisualPathParts(candidate, directory, picture);
-		VisualResource visual = m_visuals.Load(directory, picture, candidate.isFolder); m_menu.Add(candidate, static_cast<VisualResource&&>(visual));
+		VisualResource visual = visuals.Load(directory, picture, candidate.isFolder, menuBitmapSize);
+		m_menu.Add(candidate, std::move(visual));
+		if(trace) visualsMs += ::GetTickCount64() - validated;
+		++accepted;
+	}
+	if(trace) {
+		CString timing;
+		timing.Format(L"script-candidates=%Iu; script-accepted=%Iu; script-validation-ms=%I64u; script-visuals-ms=%I64u",
+			candidates.size(), accepted, validationMs, visualsMs);
+		StartupTrace::Event(L"plugin", L"P113", timing);
 	}
 	const bool changed = m_menu.AssignCommandIds(ScriptCommandCount, persistedCommandIds, updatedCommandIds);
 	while(::GetMenuItemCount(scriptsMenu) > 0) {

@@ -13,6 +13,7 @@ class CPaletteChooserDialog;
 class CSettingsEditorPage;
 class CSettingsSourcePage;
 constexpr UINT WM_FBE_APPEARANCE_PREVIEW_LAYOUT = WM_APP + 0x14A;
+constexpr UINT WM_FBE_PREPARE_THEME_DESIGNER = WM_APP + 0x14B;
 
 class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public ISettingsPage
 {

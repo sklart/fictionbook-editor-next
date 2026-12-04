@@ -7,6 +7,7 @@
 
 #include "stdafx.h"
 #include <dlgs.h>
+#include <thread>
 #include "resource.h"
 #include "res1.h"
 #include "RuntimeLocalization.h"
@@ -297,6 +298,7 @@ public:
   bool			  m_is_fail;
 
 	FbeScripts::UiController m_scripts;
+	std::thread m_bundledCardSync;
 	bool m_testFailNextInitializeScripts;
 	int m_testFailAfterCustomToolbarCreates;
 	std::vector<CString> m_scriptToolbarMenuIds;
@@ -1189,7 +1191,12 @@ public:
       bHandled=FALSE;
       return 0;
     }
-    SciModified(*(SCNotification*)hdr);
+    const auto& notification = *reinterpret_cast<const SCNotification*>(hdr);
+    SciModified(notification);
+    if (notification.modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT)) {
+      ClearSourceValidationAnnotations();
+      if (IsSourceActive()) ResetValidationStatus();
+    }
 	m_need_title_update = true;
 	MarkRecoveryDirty();
 	InvalidateUi(UiDirtySource | UiDirtyToolbar | UiDirtyStatus);
@@ -1225,8 +1232,6 @@ public:
     if (scn.updated & SC_UPDATE_TEXT)
     {
 		if (m_doc && IsSourceActive()) m_doc->m_body.ClearSearchHighlights();
-		ClearSourceValidationAnnotations();
-        ResetValidationStatus();
     }
 	if (scn.updated & (SC_UPDATE_SELECTION | SC_UPDATE_TEXT))
 	{

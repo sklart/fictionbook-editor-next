@@ -51,7 +51,7 @@ inline std::wstring Details(const wchar_t* text)
     if(Allowed(L"|process started|process shutdown|FictionBook Editor diagnostic trace started|",input)) return input;
     const std::wstring keys = L"|hr|win32|error|result|number|line|column|count|duration|duration-ms|elapsed|elapsed-ms|bytes|size|PID|TID|present|loaded|elevated|process-arch|native-arch|acp|oemcp|system-lcid|ui-language|source-present|description-present|message-present|file-present|file-name-length|excep.source-length|excep.description-length|errorInfo.source-length|errorInfo.description-length|excep.wCode|excep.scode|excep.helpContext|";
     const std::wstring binaryKeys = L"|binary_store_entries|binary_store_rebuilds|binary_store_reconciliations|binary_lookup_count|binary_lookup_misses|binary_size_calculations|binary_size_cache_hits|binary_dimensions_calculations|binary_dimensions_cache_hits|binary_legacy_invalidations|";
-    static const std::wstring performanceKeys = L"|source-private-bytes|source-working-set-bytes|source-committed-bytes|source-reserved-bytes|source-largest-free-region-bytes|duration-us|";
+    static const std::wstring performanceKeys = L"|source-private-bytes|source-working-set-bytes|source-committed-bytes|source-reserved-bytes|source-largest-free-region-bytes|duration-us|script-candidates|script-accepted|script-validation-ms|script-visuals-ms|";
     size_t begin = 0;
     while (begin < input.size()) {
         const size_t end = input.find(L';', begin);

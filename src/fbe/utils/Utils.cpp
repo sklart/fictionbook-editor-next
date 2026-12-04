@@ -1648,51 +1648,6 @@ void InitSettingsHotkeyGroups()
 		else return false;
 	}
 
-	bool HasFilesWithExt(const CString& path, const TCHAR* mask)
-	{
-		WIN32_FIND_DATA fd;
-		HANDLE hFind = FindFirstFile(path + mask, &fd);
-		if(hFind != INVALID_HANDLE_VALUE && !(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-		{
-			FindClose(hFind);
-			return true;
-		}
-		else return false;
-	}
-
-	bool HasScriptsEndpoint(const CString& path, TCHAR* ext)
-	{
-		bool found = false;
-		WIN32_FIND_DATA fd;
-		HANDLE hFind = FindFirstFile(path + L"*.*", &fd);
-		if(hFind == INVALID_HANDLE_VALUE)
-		{
-			return false;
-		}
-		else
-		{
-			if(HasFilesWithExt(path, ext))
-			{
-				FindClose(hFind);
-				return true;
-			}
-			else
-			{
-				FindNextFile(hFind, &fd);
-				do				
-				{
-					if(wcscmp(fd.cFileName, L".") && wcscmp(fd.cFileName, L"..") && (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-					{
-						found = HasScriptsEndpoint((path + fd.cFileName) + L"\\", ext);						
-					}					
-				} while (FindNextFile(hFind, &fd));
-
-				FindClose(hFind);
-			}
-		}
-		return found;
-	}
-
 	// true when the file name starts with a numeric version prefix
 	bool CheckScriptsVersion(const wchar_t* tested)
 	{

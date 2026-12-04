@@ -43,11 +43,11 @@ if ($bitmapScaler -notmatch '(?s)HBITMAP CreateAlphaBitmapCell\(.*?biBitCount = 
     $factory -notmatch 'return ToolbarBitmapScaling::CreateAlphaBitmapCell\(source, cellSize, cellIndex\)') {
 	throw 'Command and table toolbar bitmap conversion must create 32-bit alpha pixels using only the exact magenta transparency key.'
 }
-if ($factory -notmatch '(?s)bool ToolbarFactory::CreateCommandToolbarImages\(.*?documentTreeNativeSize = documentTreeHighResolution.*?sourceSize = lastScriptHighResolution \? 48 : documentTreeHighResolution \? \(documentTreeNativeSize \? imageSize : 48\).*?ownedImages\.Create\(imageSize, imageSize, ILC_COLOR32,.*?documentTreeResources\[\] = \{ IDR_DOCUMENT_TREE, IDB_DOCUMENT_TREE_30, IDB_DOCUMENT_TREE_36, IDB_DOCUMENT_TREE_42, IDB_DOCUMENT_TREE_HIRES \}.*?CreateAlphaBitmapCell\(source, sourceSize, index\).*?lastScriptHighResolution \|\| documentTreeHighResolution.*?ScaleHighResolutionAlphaBitmap\(alpha, sourceSize, imageSize\).*?ScaleLegacyToolbarAlphaBitmap\(alpha, sourceSize, imageSize\).*?ImageList_Add\(') {
+if ($factory -notmatch '(?s)bool ToolbarFactory::CreateCommandToolbarImages\(.*?documentTreeNativeSize = documentTreeHighResolution.*?sourceSize = lastScriptHighResolution \? 48 : documentTreeHighResolution \? \(documentTreeNativeSize \? imageSize : 48\).*?ownedImages\.Create\(imageSize, imageSize, ILC_COLOR32,.*?documentTreeResources\[\] = \{ IDR_DOCUMENT_TREE, IDB_DOCUMENT_TREE_30, IDB_DOCUMENT_TREE_36, IDB_DOCUMENT_TREE_42, IDB_DOCUMENT_TREE_HIRES \}.*?CreateAlphaBitmapCell\(source, sourceSize, index\).*?lastScriptHighResolution \|\| documentTreeHighResolution.*?ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap\(alpha, sourceSize, imageSize, thinGlyph\).*?ScaleLegacyToolbarAlphaBitmap\(alpha, sourceSize, imageSize\).*?ImageList_Add\(') {
     throw 'Command-toolbar images must select native-size document icons and scale cells through the shared ARGB pipeline.'
 }
 if ($factory -notmatch 'lastScriptHighResolution \|\| documentTreeHighResolution \|\| toolbarResourceId == IDR_MAINFRAME' -or
-    $factory -notmatch 'return ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap\(alpha, sourceSize, targetSize\)') {
+    $factory -notmatch 'thinGlyph = toolbarResourceId == IDR_MAINFRAME && \(formattingGlyph \|\| command == ID_STYLE_SUBTITLE\)') {
     throw 'The main toolbar must use the shared scaler at all icon sizes, including fractional DPI.'
 }
 if ($factory -match 'ImageList_LoadImage|ImageList_GetIcon|ImageList_AddIcon|ILC_COLOR32 \| ILC_MASK') {

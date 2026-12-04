@@ -97,6 +97,7 @@ BEGIN_MSG_MAP(CSettingsDlg)
 	MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 	MESSAGE_HANDLER(WM_FBE_SOURCE_PREVIEW_LAYOUT, OnSourcePreviewLayout)
 	MESSAGE_HANDLER(WM_FBE_APPEARANCE_PREVIEW_LAYOUT, OnAppearancePreviewLayout)
+	MESSAGE_HANDLER(WM_FBE_PREPARE_THEME_DESIGNER, OnPrepareThemeDesigner)
 	COMMAND_HANDLER(IDOK, BN_CLICKED, OnClickedOK)
 	COMMAND_HANDLER(IDCANCEL, BN_CLICKED, OnClickedCancel)
 	COMMAND_HANDLER(IDC_SETTINGS_NAV, LBN_SELCHANGE, OnNavigationChanged)
@@ -128,12 +129,16 @@ END_MSG_MAP()
 	LRESULT OnDestroy(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& bHandled);
 	LRESULT OnSourcePreviewLayout(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnAppearancePreviewLayout(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnPrepareThemeDesigner(UINT, WPARAM, LPARAM, BOOL&);
 	bool UpdateAppearancePreviewLayout();
 
 private:
 	void SelectPage(SettingsPageId page);
 	void LayoutControls(int width, int height);
 	void CapturePageLayouts();
+	void CapturePageLayout(int index);
+	bool EnsureEditorPage();
+	void InitializeSourcePage();
 	void UpdateSourcePreviewContentHeight();
 	void LayoutPage(int index);
 	bool LayoutPagePass(int index);

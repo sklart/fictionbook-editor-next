@@ -15,7 +15,7 @@ if($builder -notmatch 'NextFolderCommand\(\)' -or $builderHeader -notmatch 'm_ne
 if($builder -notmatch 'script\.commandId\s*=\s*-1' -or $builder -notmatch '!script\.isFolder \|\| item\.wID != 0') { throw 'Folders must remain outside persistent command IDs and remain accessible on menu-ID exhaustion.' }
 if($main -notmatch 'm_MenuBar\.AddIcon\(visual\.icon, command\)' -or $main -notmatch 'm_MenuBar\.AddBitmap\(visual\.bitmap, command\)') { throw 'Folder and script pictures must use their individual menu ID.' }
 if($header -notmatch 'ID_SCRIPT_BASE\s+9000' -or $header -notmatch 'ID_EDIT_INS_SYMBOL\s+10000') { throw 'Unexpected dynamic ID range boundary.' }
-foreach($required in @('ResolveVisualPathParts', "while\(!path\.IsEmpty\(\) && \(path\[path\.GetLength\(\) - 1\] == L'\\\\'", 'directory = slash >= 0 \? path\.Left\(slash \+ 1\) : CString\(\)', 'baseName = slash >= 0 \? path\.Mid\(slash \+ 1\) : path', 'm_visuals\.Load\(directory, picture, candidate\.isFolder\)')) {
+foreach($required in @('ResolveVisualPathParts', "while\(!path\.IsEmpty\(\) && \(path\[path\.GetLength\(\) - 1\] == L'\\\\'", 'directory = slash >= 0 \? path\.Left\(slash \+ 1\) : CString\(\)', 'baseName = slash >= 0 \? path\.Mid\(slash \+ 1\) : path', 'visuals\.Load\(directory, picture, candidate\.isFolder, menuBitmapSize\)')) {
     if($controller -notmatch $required) { throw "Folder visual resolution lost trailing-slash guard: $required" }
 }
 if($visuals.IndexOf('const CString bitmapPath') -gt $visuals.IndexOf('const CString iconPath')) { throw 'Visual resource priority must keep BMP before ICO.' }

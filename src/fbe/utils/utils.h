@@ -154,8 +154,6 @@ namespace U // place all utilities into their own namespace
   CString GetProgDirFile(const CString& filename);
   CString GetCBString(HWND hCB,int idx);
   bool    HasSubFolders(const CString&);
-  bool    HasFilesWithExt(const CString&, const TCHAR*);
-  bool    HasScriptsEndpoint(const CString&, TCHAR*);
   bool    CheckScriptsVersion(const wchar_t*);
   WORD    StringToKeycode(CString);
   WORD    VKToFVirt(WORD);

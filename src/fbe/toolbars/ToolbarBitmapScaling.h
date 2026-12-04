@@ -1,6 +1,7 @@
 #pragma once
 
 #include <windows.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -54,7 +55,7 @@ inline HBITMAP CreateAlphaBitmapCell(HBITMAP source, int cellSize, int cellIndex
 	return target;
 }
 
-inline HBITMAP ScaleHighResolutionAlphaBitmap(HBITMAP alpha, int sourceSize, int targetSize)
+inline HBITMAP ScaleHighResolutionAlphaBitmap(HBITMAP alpha, int sourceSize, int targetSize, bool areaCoverage = false)
 {
 	if(alpha == NULL || sourceSize <= 0 || targetSize <= 0) return NULL;
 	if(targetSize == sourceSize) return alpha;
@@ -69,6 +70,30 @@ inline HBITMAP ScaleHighResolutionAlphaBitmap(HBITMAP alpha, int sourceSize, int
 	if(scaled == NULL || targetBits == NULL) { if(scaled) ::DeleteObject(scaled); ::DeleteObject(alpha); return NULL; }
 	const DWORD* sourcePixels = static_cast<const DWORD*>(sourceInfo.dsBm.bmBits);
 	DWORD* targetPixels = static_cast<DWORD*>(targetBits);
+	if(areaCoverage) {
+		// Thin glyphs need coverage of the destination pixel, not the softer
+		// interpolation between source centres used for shaded artwork.
+		const double step = static_cast<double>(sourceSize) / targetSize;
+		for(int y = 0; y < targetSize; ++y) for(int x = 0; x < targetSize; ++x) {
+			const double left = x * step, right = (x + 1) * step;
+			const double top = y * step, bottom = (y + 1) * step;
+			double channels[4] = {};
+			for(int sy = static_cast<int>(top); sy < sourceSize && sy < bottom; ++sy)
+				for(int sx = static_cast<int>(left); sx < sourceSize && sx < right; ++sx) {
+					const double coverage = ((std::min)(right, sx + 1.0) - (std::max)(left, static_cast<double>(sx))) *
+						((std::min)(bottom, sy + 1.0) - (std::max)(top, static_cast<double>(sy)));
+					const DWORD sample = sourcePixels[sy * sourceSize + sx];
+					for(int channel = 0; channel < 4; ++channel)
+						channels[channel] += ((sample >> (channel * 8)) & 0xFF) * coverage;
+				}
+			DWORD pixel = 0;
+			for(int channel = 0; channel < 4; ++channel)
+				pixel |= static_cast<DWORD>((std::min)(255.0, channels[channel] / (step * step) + 0.5)) << (channel * 8);
+			targetPixels[y * targetSize + x] = pixel;
+		}
+		::DeleteObject(alpha);
+		return scaled;
+	}
 	// The source and destination both contain premultiplied ARGB. Average each
 	// channel directly to keep antialiased edges clear against both themes.
 	for(int y = 0; y < targetSize; ++y) for(int x = 0; x < targetSize; ++x)

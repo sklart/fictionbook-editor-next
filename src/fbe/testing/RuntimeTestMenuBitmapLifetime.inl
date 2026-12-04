@@ -67,13 +67,13 @@
     check("native_menu_replacement_gdi_balanced",replaceBefore==replaceAfter&&::GetObjectType(ThemeManager::NativeMenuBitmap(ID_EDIT_PASTE_TEXT))==OBJ_BITMAP);
     struct BitmapLifetimeProbe {
         HWND frame;HMENU menu,child;UINT command;HBITMAP previous,source,replacement;
-        bool called=false,copyAlive=false,replacementAlive=false,folderCopyAlive=false,scaledOnPopup=false,darkOnlyCorrect=false,scaledAlphaCorrect=false;
+        bool called=false,copyAlive=false,replacementAlive=false,folderCopyAlive=false,scaledOnPopup=false,darkOnlyCorrect=false,scaledAlphaCorrect=false,scriptInkPreserved=false;
         DWORD gdiWhileOpen=0,gdiAfterReplacement=0;
-        static HBITMAP Bitmap() {
+        static HBITMAP Bitmap(DWORD ink = 0xff48a080) {
             BITMAPINFO info={};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=4;info.bmiHeader.biHeight=-4;
             info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;void* pixels=NULL;
             HBITMAP bitmap=::CreateDIBSection(NULL,&info,DIB_RGB_COLORS,&pixels,NULL,0);
-            if(bitmap&&pixels)for(int i=0;i<16;++i)static_cast<DWORD*>(pixels)[i]=i==0?0:0xff48a080;
+            if(bitmap&&pixels)for(int i=0;i<16;++i)static_cast<DWORD*>(pixels)[i]=i==0?0:ink;
             return bitmap;
         }
         static void CALLBACK Tick(HWND,UINT,UINT_PTR timer,DWORD) {
@@ -96,6 +96,7 @@
                 bool transparent=false,visible=false,valid=true;
                 for(int i=0;i<count;++i) {const DWORD p=pixels[i],a=p>>24;transparent|=a==0;visible|=a!=0;if(((p>>16)&255)>a||((p>>8)&255)>a||(p&255)>a)valid=false;}
                 self->scaledAlphaCorrect=transparent&&visible&&valid;
+                self->scriptInkPreserved=std::find(pixels,pixels+count,0xff303030u)!=pixels+count;
             }
             MENUITEMINFO folder={};folder.cbSize=sizeof(folder);folder.fMask=MIIM_BITMAP;
             self->folderCopyAlive=::GetMenuItemInfoW(self->menu,1,TRUE,&folder)&&folder.hbmpItem&&::GetObjectType(folder.hbmpItem)==OBJ_BITMAP;
@@ -122,7 +123,7 @@
     RECT warmBounds={};GetWindowRect(&warmBounds);ThemeManager::TrackPopupMenu(warmup,TPM_NONOTIFY,warmBounds.left+40,warmBounds.top+40,m_hWnd);
     ::KillTimer(NULL,warmTimer);::DestroyMenu(warmup);
     const DWORD before=::GetGuiResources(::GetCurrentProcess(),GR_GDIOBJECTS);
-    BitmapLifetimeProbe lifetime={m_hWnd,::CreatePopupMenu(),::CreatePopupMenu(),0xdff0,BitmapLifetimeProbe::Bitmap(),BitmapLifetimeProbe::Bitmap(),NULL};
+    BitmapLifetimeProbe lifetime={m_hWnd,::CreatePopupMenu(),::CreatePopupMenu(),0xdff0,BitmapLifetimeProbe::Bitmap(),BitmapLifetimeProbe::Bitmap(0xff303030),NULL};
     check("bitmap_lifetime_setup",lifetime.menu&&lifetime.child&&lifetime.previous&&lifetime.source);
     ::AppendMenuW(lifetime.menu,MF_STRING,lifetime.command,L"Refresh lifetime probe");
     ::AppendMenuW(lifetime.child,MF_STRING,lifetime.command,L"Old script");
@@ -132,7 +133,7 @@
     MENUITEMINFO folderItem={};folderItem.cbSize=sizeof(folderItem);folderItem.fMask=MIIM_ID;folderItem.wID=0xdff2;
     ::SetMenuItemInfoW(lifetime.menu,1,TRUE,&folderItem);ThemeManager::RegisterNativeMenuBitmap(folderItem.wID,lifetime.source);
     MENUITEMINFO item={};item.cbSize=sizeof(item);item.fMask=MIIM_BITMAP;item.hbmpItem=lifetime.previous;
-    ::SetMenuItemInfoW(lifetime.menu,0,TRUE,&item);ThemeManager::RegisterNativeMenuBitmap(lifetime.command,lifetime.source);
+    ::SetMenuItemInfoW(lifetime.menu,0,TRUE,&item);ThemeManager::RegisterNativeMenuBitmap(lifetime.command,lifetime.source,false,true);
     const DWORD setupGdi=::GetGuiResources(::GetCurrentProcess(),GR_GDIOBJECTS);
     {
         PaletteMenuSnapshot snapshot;
@@ -157,6 +158,7 @@
     check("folder_popup_bitmap_applied",lifetime.folderCopyAlive);
     check("native_popup_scales_bitmap",lifetime.scaledOnPopup);
     check("native_popup_scaled_alpha",lifetime.scaledAlphaCorrect);
+    check("native_popup_preserves_script_ink",lifetime.scriptInkPreserved);
     check("native_bridge_preserves_light_menu",lifetime.darkOnlyCorrect);
     ::GetMenuItemInfoW(lifetime.menu,0,TRUE,&item);check("destroyed_bitmap_not_restored",item.hbmpItem==NULL);
     ::GetMenuItemInfoW(lifetime.menu,1,TRUE,&item);check("shifted_item_bitmap_restored",item.hbmpItem==NULL);

@@ -1276,6 +1276,147 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		::PostQuitMessage(initiallyClean && failureRolledBack && canceledClean && generated && dirty && undoAfter && undoRestored && undoSourceCurrent && (redoStatus.cmdf & OLECMDF_ENABLED) && redoRestored && secondGenerated && undoFailureValuePreserved && undoFailureHistoryPreserved && secondUndone && failureHistoryPreserved && secondRedone && firstRetained && sourceCurrent && saved && cleanAfterSave && persisted ? 0 : 1);
 		return 0;
 	}
+	if (IsFbeTestScenario(L"validation-navigation-runtime"))
+	{
+		CStringA report;
+		bool passed = true;
+		auto drainMessages = []() {
+			MSG pending = {};
+			while (::PeekMessageW(&pending, NULL, 0, 0, PM_REMOVE)) {
+				if (pending.message == WM_QUIT) { ::PostQuitMessage(static_cast<int>(pending.wParam)); break; }
+				::TranslateMessage(&pending);
+				::DispatchMessageW(&pending);
+			}
+		};
+		auto check = [&](const char* name, bool value) {
+			report.AppendFormat("%s=%d\n", name, value);
+			passed = value && passed;
+		};
+		auto sourcePosition = [&](int line, int column) -> sptr_t {
+			if (line <= 0 || column <= 0 || line > m_source.SendMessage(SCI_GETLINECOUNT)) return -1;
+			const auto start = m_source.SendMessage(SCI_POSITIONFROMLINE, line - 1);
+			const auto end = m_source.SendMessage(SCI_GETLINEENDPOSITION, line - 1);
+			const std::string text = FbeScripts::SourceBytes(m_source).substr(start, end - start);
+			const CStringW utf16(CA2W(text.c_str(), CP_UTF8));
+			const CStringW prefix = utf16.Left(column - 1);
+			return start + ::WideCharToMultiByte(CP_UTF8, 0, prefix, prefix.GetLength(), NULL, 0, NULL, NULL);
+		};
+		auto validate = [&](const char* name, EditorView view, bool folded, int relative) {
+			int line = 0, column = 0;
+			const bool invalid = view == SOURCE ? !m_doc->SetXMLAndValidate(m_source, true, line, column) : !m_doc->Validate(line, column);
+			const bool dirty = DocChanged();
+			const std::string before = view == SOURCE ? FbeScripts::SourceBytes(m_source) : std::string();
+			const auto undo = m_source.SendMessage(SCI_GETUNDOCURRENT);
+			const auto actions = m_source.SendMessage(SCI_GETUNDOACTIONS);
+			const auto saved = m_source.SendMessage(SCI_GETUNDOSAVEPOINT);
+			const auto selection = m_source.SendMessage(SCI_GETCURRENTPOS);
+			const bool wasFolded = folded && line > 1 && !m_source.SendMessage(SCI_GETLINEVISIBLE, line - 1);
+			SendMessage(WM_COMMAND, ID_FILE_VALIDATE, 0);
+			const auto immediate = m_source.SendMessage(SCI_GETCURRENTPOS);
+			drainMessages();
+			const auto expected = sourcePosition(line, column);
+			const auto caret = m_source.SendMessage(SCI_GETCURRENTPOS);
+			report.AppendFormat("%s-position=line:%d,column:%d,expected:%Id,immediate:%Id,final:%Id\n", name, line, column, expected, immediate, caret);
+			const bool history = view != SOURCE || (before == FbeScripts::SourceBytes(m_source) &&
+				undo == m_source.SendMessage(SCI_GETUNDOCURRENT) && actions == m_source.SendMessage(SCI_GETUNDOACTIONS) &&
+				saved == m_source.SendMessage(SCI_GETUNDOSAVEPOINT));
+			const bool direction = relative == 0 || (relative < 0 ? expected < selection : expected > selection);
+			const bool focused = ::GetFocus() == m_source.m_hWnd;
+			const bool visible = m_source.SendMessage(SCI_GETLINEVISIBLE, line - 1) != 0;
+			const bool annotated = m_source.SendMessage(SCI_EOLANNOTATIONGETTEXT, line - 1) > 0;
+			const bool dirtyPreserved = DocChanged() == dirty;
+			report.AppendFormat("%s-state=invalid:%d,source:%d,focus:%d,visible:%d,annotation:%d,folded:%d,dirty:%d,history:%d,direction:%d\n",
+				name, invalid, IsSourceActive(), focused, visible, annotated, wasFolded, dirtyPreserved, history, direction);
+			check(name, invalid && IsSourceActive() && expected >= 0 && immediate == expected && caret == expected &&
+				m_source.SendMessage(SCI_GETANCHOR) == expected && focused && visible && annotated && (!folded || wasFolded) &&
+				dirtyPreserved && history && direction);
+		};
+		auto visualError = [&](const char* name, EditorView view, const wchar_t* badId, bool collapsed) {
+			ShowView(BODY);
+			MSHTML::IHTMLDocument2Ptr document(m_doc->m_body.Document());
+			MSHTML::IHTMLDocument3Ptr document3(document);
+			MSHTML::IHTMLElementPtr bad(document3->getElementById(badId));
+			MSHTML::IHTMLElementPtr target(document3->getElementById(L"body-source-repeat"));
+			MSHTML::IHTMLBodyElementPtr body(document->body);
+			if (!bad || !target || !body) { check(name, false); return; }
+			bad->id = L"invalid XML id";
+			if (view == DESC) ShowView(DESC);
+			if (view == DESC && !collapsed) {
+				MSHTML::IHTMLInputElementPtr title(document3->getElementById(L"tiTitle"));
+				if (!title) { check(name, false); return; }
+				title->select();
+			} else {
+				MSHTML::IHTMLTxtRangePtr range(body->createTextRange());
+				if (view == BODY) range->moveToElementText(target);
+				if (collapsed) range->collapse(VARIANT_TRUE);
+				range->select();
+			}
+			MSHTML::IHTMLElementPtr root(document3->getElementById(L"fbw_body"));
+			const CString html = root ? CString(static_cast<LPCWSTR>(root->innerHTML)) : CString();
+			CComPtr<IOleUndoManager> manager;
+			IServiceProviderPtr services(document);
+			if (services) services->QueryService(SID_SOleUndoManager, IID_IOleUndoManager, reinterpret_cast<void**>(&manager));
+			auto countHistory = [&](bool redo) {
+				CComPtr<IEnumOleUndoUnits> units;
+				if (!manager || FAILED(redo ? manager->EnumRedoable(&units) : manager->EnumUndoable(&units)) || !units) return -1;
+				int count = 0;
+				for (CComPtr<IOleUndoUnit> unit; units->Next(1, &unit, NULL) == S_OK; unit.Release()) ++count;
+				return count;
+			};
+			const int undo = countHistory(false), redo = countHistory(true);
+			const bool dirty = DocChanged();
+			validate(name, view, false, 0);
+			const CStringA stateName = CStringA(name) + "-visual-state";
+			check(stateName, root && !html.IsEmpty() && CString(static_cast<LPCWSTR>(root->innerHTML)) == html &&
+				undo >= 0 && redo >= 0 && countHistory(false) == undo && countHistory(true) == redo && DocChanged() == dirty);
+			ShowView(BODY);
+			bad->id = badId;
+		};
+		visualError("body-error-before-selection", BODY, L"body-source-unicode", false);
+		visualError("body-error-after-selection", BODY, L"body-source-caret", false);
+		visualError("body-error-after-cleared-selection", BODY, L"body-source-caret", true);
+		visualError("description-error-with-selection", DESC, L"body-source-caret", false);
+		visualError("description-error-without-selection", DESC, L"body-source-caret", true);
+		ShowView(SOURCE);
+		const std::string malformed = u8"<FictionBook xmlns=\"http://www.gribuser.ru/xml/fictionbook/2.0\">\r\n"
+			"<description><title-info><genre>prose</genre><author><first-name>T</first-name><last-name>T</last-name></author>"
+			"<book-title>Validation</book-title><lang>en</lang></title-info><document-info>"
+			"<author><first-name>T</first-name><last-name>T</last-name></author><date>2026</date><id>validation-test</id>"
+			"<version>1.0</version></document-info></description>\r\n<body><section>\r\n"
+			"<p>MARKER \u0416\U0001F642</wrong>\r\n</section></body></FictionBook>";
+		m_source.SendMessage(SCI_SELECTALL);
+		m_source.SendMessage(SCI_BEGINUNDOACTION);
+		m_source.SendMessage(SCI_REPLACESEL, 0, reinterpret_cast<LPARAM>(malformed.c_str()));
+		m_source.SendMessage(SCI_ENDUNDOACTION);
+		m_source.SendMessage(SCI_BEGINUNDOACTION);
+		m_source.SendMessage(SCI_APPENDTEXT, 1, reinterpret_cast<LPARAM>(" "));
+		m_source.SendMessage(SCI_ENDUNDOACTION);
+		m_source.SendMessage(SCI_UNDO);
+		drainMessages();
+		check("source-fixture-and-history", FbeScripts::SourceBytes(m_source) == malformed &&
+			m_source.SendMessage(SCI_CANUNDO) && m_source.SendMessage(SCI_CANREDO));
+		const auto marker = malformed.find("MARKER");
+		const auto targetLine = m_source.SendMessage(SCI_LINEFROMPOSITION, marker);
+		m_source.SendMessage(SCI_SETSEL, marker, marker + 2);
+		validate("source-error-after-selection", SOURCE, false, 1);
+		m_source.SendMessage(SCI_SETEMPTYSELECTION, m_source.SendMessage(SCI_GETLENGTH));
+		auto foldParent = m_source.SendMessage(SCI_GETFOLDPARENT, targetLine);
+		if (foldParent < 0 && targetLine > 0) {
+			foldParent = targetLine - 1;
+			m_source.SendMessage(SCI_SETFOLDLEVEL, foldParent, SC_FOLDLEVELBASE | SC_FOLDLEVELHEADERFLAG);
+			m_source.SendMessage(SCI_SETFOLDLEVEL, targetLine, SC_FOLDLEVELBASE + 1);
+		}
+		if (foldParent >= 0) {
+			m_source.SendMessage(SCI_SETFOLDEXPANDED, foldParent, 0);
+			m_source.SendMessage(SCI_HIDELINES, foldParent + 1, targetLine);
+		}
+		validate("source-error-before-caret-folded", SOURCE, true, -1);
+		DWORD written = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Flush(); output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"body-source-transition-runtime"))
 	{
 		FB::Doc* const originalDocument = m_doc;

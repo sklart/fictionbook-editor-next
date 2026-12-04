@@ -66,9 +66,13 @@ class CSettingsSourcePage : public CAxDialogImpl<CSettingsSourcePage>, public IS
 	CComboBox m_caretMode, m_caretWidth, m_caretColor, m_caretBlink;
 	CColorButton m_caretCustomColor;
 	bool m_updatingSourceColors = false;
+	bool m_deferControls = false;
+	bool m_controlsInitialized = false;
+	void InitializeControls();
 
 public:
 	enum { IDD = IDD_SETTINGS_SOURCE };
+	explicit CSettingsSourcePage(bool deferControls = false) : m_deferControls(deferControls) {}
 	void SetPreviewFontSize(int size);
 	int PreviewLineHeight() const;
 	void EnsurePreview();
