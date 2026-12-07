@@ -17,6 +17,7 @@ on:
       - '.github/workflows/static-analysis.yml'
       - '.github/workflows/run-static-analysis.yml'
       - 'tools/quality/static_analysis.py'
+      - 'src/fbe/testing/RuntimeTestArchiveAndLifecycle.inl'
   pull_request:
     paths:
       - 'src/**'
