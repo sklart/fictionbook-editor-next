@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import datetime as dt
+from functools import lru_cache
 import hashlib
 import json
 import os
@@ -14,9 +15,10 @@ import xml.etree.ElementTree as ET
 from source_scope import first_party_path
 
 CLANG_DIAGNOSTIC = re.compile(r"^(.+?):(\d+):(\d+): (warning|error|fatal error): (.*?)(?: \[([^]]+)\])?$")
+LINE_MARKER = re.compile(rb'^#\s+\d+\s+("(?:[^"\\]|\\.)*")')
 CPP_INFRASTRUCTURE = {
     "missingInclude", "missingIncludeSystem", "syntaxError", "internalError",
-    "preprocessorErrorDirective", "cppcheckError", "failedToParse",
+    "preprocessorErrorDirective", "cppcheckError", "failedToParse", "internalAstError",
 }
 CPP_DEFECTS = {
     "accessMoved", "arrayIndexOutOfBounds", "bufferAccessOutOfBounds", "danglingLifetime",
@@ -35,9 +37,14 @@ def category(rule, severity):
     return "maintainability"
 
 
+@lru_cache(maxsize=256)
+def source_lines(path):
+    return path.read_text(encoding="utf-8-sig", errors="replace").splitlines()
+
+
 def finding(root, filename, row, column, severity, rule, message, low=False):
     row = int(row)
-    lines = (root / filename).read_text(encoding="utf-8-sig", errors="replace").splitlines()
+    lines = source_lines(root / filename)
     context = lines[row - 1].strip() if 0 < row <= len(lines) else ""
     identity = "\n".join((filename, rule, " ".join(message.split()), " ".join(context.split())))
     return dict(id=hashlib.sha256(identity.encode()).hexdigest()[:24], file=filename, line=row,
@@ -84,10 +91,11 @@ def parse_cppcheck(root, stderr):
 
 def sarif(tool, version, records):
     rules = sorted({item["rule"] for item in records})
+    levels = {"error": "error", "security": "error", "information": "note", "style": "note"}
     return {"version": "2.1.0", "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
             "runs": [{"tool": {"driver": {"name": tool, "version": version,
                                          "rules": [{"id": rule} for rule in rules]}},
-                      "results": [{"ruleId": item["rule"], "level": "warning",
+                      "results": [{"ruleId": item["rule"], "level": levels.get(item["severity"], "warning"),
                                    "message": {"text": item["message"]},
                                    "partialFingerprints": {"stableSourceContext": item["id"]},
                                    "locations": [{"physicalLocation": {
@@ -106,24 +114,49 @@ def invoke(command, cwd):
                           encoding="utf-8", errors="replace", timeout=10800)
 
 
-def cppcheck_database(database, output):
-    entries = json.loads((database / "compile_commands.json").read_text(encoding="utf-8"))
-    toolset = os.environ.get("VCToolsVersion", "")
-    match = re.match(r"14\.(\d+)\.(\d+)", toolset)
-    if not match:
-        raise ValueError(f"Cppcheck needs the Win32 MSVC environment, found VCToolsVersion={toolset}")
-    msvc = f"19{match[1]}"
-    for entry in entries:
-        flags = [f"-D_MSC_VER={msvc}", f"-D_MSC_FULL_VER={msvc}{match[2]}", "-D_M_IX86=600"]
-        for flag in entry["arguments"][1:]:
-            if flag.startswith(("/imsvc", "/external:I")):
-                flags.append("-I" + flag.removeprefix("/imsvc").removeprefix("/external:I"))
-            elif flag not in ("--driver-mode=cl", "--target=i686-pc-windows-msvc"):
-                flags.append(flag)
-        entry["arguments"] = [entry["arguments"][0], *flags]
-    target = output / "cppcheck-compile-commands.json"
-    save(target, entries)
-    return target
+def cppcheck_unit(root, command, entry, directory):
+    source = Path(entry["file"])
+    snapshot = directory / source.name
+    expected = first_party_path(root, source)
+    if expected is None:
+        raise ValueError(f"Unexpected Cppcheck input: {source}")
+
+    @lru_cache(maxsize=None)
+    def original_source(quoted_file):
+        filename = json.loads(quoted_file)
+        if filename.startswith("<"):
+            return None
+        return first_party_path(root, filename, entry["directory"])
+
+    # Clang only preprocesses SDK/ATL macros with the recorded Win32 flags.
+    # Cppcheck parses and analyzes the remaining first-party source itself.
+    selected, saw_source = None, False
+    with snapshot.open("wb") as target, (directory / "preprocessor.log").open("wb") as errors:
+        with subprocess.Popen([*entry["arguments"], "/E"], cwd=entry["directory"],
+                              stdout=subprocess.PIPE, stderr=errors) as compiler:
+            for line in compiler.stdout:
+                marker = LINE_MARKER.match(line) if line.startswith(b"#") else None
+                if marker:
+                    selected = original_source(marker.group(1))
+                    saw_source |= selected == expected
+                if selected:
+                    # Expansion of __pragma(warning) can appear between do/while tokens.
+                    target.write(b"\n" if line.startswith(b"#pragma warning") else line)
+            if compiler.wait():
+                return [], [f"Win32 preprocessing failed for {expected}: {directory / 'preprocessor.log'}"]
+    if not saw_source:
+        return [], [f"No first-party source survived preprocessing for {expected}"]
+    standard = "--std=c89" if source.suffix.lower() == ".c" else "--std=c++17"
+    result = invoke([*command, standard, str(snapshot)], root)
+    (directory / "cppcheck.xml").write_text(result.stderr, encoding="utf-8")
+    (directory / "cppcheck.log").write_text(result.stdout, encoding="utf-8")
+    try:
+        findings, errors = parse_cppcheck(root, result.stderr)
+    except (ValueError, ET.ParseError) as error:
+        findings, errors = [], [str(error)]
+    if result.returncode:
+        errors.append(f"Cppcheck exit {result.returncode}")
+    return findings, [f"{expected}: {error}" for error in errors]
 
 
 def run(args):
@@ -155,23 +188,26 @@ def run(args):
                     if result.returncode:
                         infrastructure.append(f"clang-tidy exit {result.returncode} at batch {index}")
         else:
-            database = cppcheck_database(args.database, output)
-            cache = output / "cppcheck-state"
-            cache.mkdir(exist_ok=True)
-            command = [str(args.executable), "--project=" + str(database),
-                       "--platform=win32W", "--library=windows", "--inconclusive",
-                       # Model the SDK attribute probe without adding any CPU
-                       # or SDK feature that is absent from the Win32 build.
-                       "-D__has_cpp_attribute(x)=0", "--max-configs=1", "-j" + str(args.jobs),
-                       "--cppcheck-build-dir=" + str(cache),
+            entries = json.loads((args.database / "compile_commands.json").read_text(encoding="utf-8"))
+            command = [str(args.executable), "--platform=win32W", "--library=windows", "--inconclusive",
                        "--enable=warning,style,performance,portability,information", "--xml", "--xml-version=2"]
-            result = invoke(command, root)
-            (output / "cppcheck.xml").write_text(result.stderr, encoding="utf-8")
-            (output / "cppcheck.log").write_text(result.stdout, encoding="utf-8")
-            records, errors = parse_cppcheck(root, result.stderr)
-            infrastructure.extend(errors)
-            if result.returncode:
-                infrastructure.append(f"cppcheck exit {result.returncode}")
+            units = output / "cppcheck-units"
+
+            def analyze(unit):
+                index, entry = unit
+                directory = units / f"{index:04}"
+                directory.mkdir(parents=True, exist_ok=True)
+                try:
+                    return cppcheck_unit(root, command, entry, directory)
+                except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+                    return [], [f"{entry['file']}: {error}"]
+                finally:
+                    (directory / Path(entry["file"]).name).unlink(missing_ok=True)
+
+            with ThreadPoolExecutor(max_workers=args.jobs) as workers:
+                for findings, errors in workers.map(analyze, enumerate(entries)):
+                    records.extend(findings)
+                    infrastructure.extend(errors)
     except (OSError, ValueError, ET.ParseError, subprocess.TimeoutExpired) as error:
         infrastructure.append(str(error))
     current = {item["id"]: item for item in records}
@@ -184,6 +220,7 @@ def run(args):
             previous = {item["id"]: item for item in baseline["findings"]}
     new = [current[key] for key in sorted(current.keys() - previous.keys())]
     resolved = [previous[key] for key in sorted(previous.keys() - current.keys())] if args.full else None
+    serious = [item for item in current.values() if item["category"] == "defect" and item["confidence"] == "normal"]
     new_serious = [item for item in new if item["category"] == "defect" and item["confidence"] == "normal"]
     if args.fail_on_new and not args.baseline:
         infrastructure.append("Enforcing new diagnostics requires an approved baseline")
@@ -201,11 +238,17 @@ def run(args):
                   lowConfidence=sum(item["confidence"] == "low" for item in current.values()))
     save(output / "summary.json", result)
     save(output / "findings.sarif", sarif(args.tool, version, current.values()))
+    examples = sorted(serious, key=lambda item: (item["severity"] != "error", item["file"], item["line"]))[:12]
     summary = (f"### {args.tool} · {status}\n\n"
                f"- {len(provenance)} translation units, {len(current)} diagnostics, {len(infrastructure)} infrastructure errors\n"
                f"- {len(new)} new, {len(resolved) if resolved is not None else 'not evaluated for this scope'} resolved\n"
+               f"- {len(serious)} potential defects with normal confidence, {len(new_serious)} new\n"
                f"- {result['lowConfidence']} low confidence\n\n"
                + "\n".join(f"- {name}: {count}" for name, count in sorted(result["byComponent"].items())) + "\n")
+    if examples:
+        summary += "\n#### Potential defects to review\n\n"
+        summary += "".join(f"- `{item['file']}:{item['line']}` · `{item['rule']}`\n" for item in examples)
+        summary += "\nSee the JSON and SARIF artifacts for full messages and source positions.\n"
     (output / "summary.md").write_text(summary, encoding="utf-8")
     print(summary)
     for error in infrastructure[:10]:

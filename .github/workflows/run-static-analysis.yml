@@ -60,6 +60,5 @@ jobs:
           name: ${{ inputs.tool }}-analysis
           path: |
             out/tests/static-analysis/
-            !out/tests/static-analysis/**/cppcheck-state/**
             !out/tests/static-analysis/**/compilation/type-libraries/**
           if-no-files-found: error
