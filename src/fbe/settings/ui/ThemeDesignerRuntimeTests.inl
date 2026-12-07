@@ -513,30 +513,56 @@
         const auto groupFor = [&](int row) { return TreeView_GetParent(m_themeTree, m_themeItems[row]); };
         bool valid = !m_catalogThemes.empty() &&
             ImageList_GetImageCount(m_themeImages) == static_cast<int>(m_catalogThemes.size());
-        int swatchWidth = 0, swatchHeight = 0;
-        CImage swatch;
-        HDC swatchDC = nullptr;
-        if(ImageList_GetIconSize(m_themeImages, &swatchWidth, &swatchHeight) &&
-            swatch.Create(swatchWidth, swatchHeight, 24)) swatchDC = swatch.GetDC();
-        valid = swatchDC && valid;
+        CClientDC swatchDC(m_themeTree);
+        IMAGEINFO swatchAtlas = {};
+        BITMAP dimensions = {};
+        BITMAPINFO dib = {};
+        std::vector<DWORD> pixels;
+        if(ImageList_GetImageInfo(m_themeImages, 0, &swatchAtlas) &&
+            ::GetObjectW(swatchAtlas.hbmImage, sizeof(dimensions), &dimensions) && dimensions.bmWidth > 0 && dimensions.bmHeight > 0) {
+            pixels.resize(static_cast<size_t>(dimensions.bmWidth) * dimensions.bmHeight);
+            dib.bmiHeader.biSize = sizeof(dib.bmiHeader);
+            dib.bmiHeader.biWidth = dimensions.bmWidth;
+            dib.bmiHeader.biHeight = -dimensions.bmHeight;
+            dib.bmiHeader.biPlanes = 1;
+            dib.bmiHeader.biBitCount = 32;
+            if(::GetDIBits(swatchDC, swatchAtlas.hbmImage, 0, dimensions.bmHeight, pixels.data(), &dib, DIB_RGB_COLORS)
+                != dimensions.bmHeight) pixels.clear();
+        }
+        const auto check = [&](bool passed, LPCSTR phase) {
+            if(!passed && valid) TraceThemeDesignerTest(2, phase);
+            valid = passed && valid;
+        };
+        check(!pixels.empty(), "catalog-thumbnail-image-data");
         for(int row = 0; row < static_cast<int>(m_catalogThemes.size()); ++row) {
             const auto& theme = m_catalogThemes[row];
             const auto group = m_catalogGroups.find(CatalogGroupId(theme.family, theme.kind));
-            if(group == m_catalogGroups.end() || group->second != groupFor(row)) valid = false;
+            check(group != m_catalogGroups.end() && group->second == groupFor(row), "catalog-tree-category");
             const int item = CatalogComboIndex(row);
             CString caption;
-            if(item == CB_ERR) valid = false;
+            if(item == CB_ERR) check(false, "catalog-combo-missing-row");
             else {
                 list.GetLBText(item, caption);
-                valid = caption == theme.label && valid;
+                check(caption == theme.label, "catalog-combo-caption");
             }
-            if(swatchDC) {
-                ::PatBlt(swatchDC, 0, 0, swatchWidth, swatchHeight, BLACKNESS);
-                bool colorsMatch = ImageList_Draw(m_themeImages, row, swatchDC, 0, 0, ILD_NORMAL) &&
-                    ::GetPixel(swatchDC, 2, 2) == theme.window[0];
-                if(theme.kind == DualTheme)
-                    colorsMatch = ::GetPixel(swatchDC, swatchWidth / 2 + 2, 2) == theme.window[1] && colorsMatch;
-                valid = colorsMatch && valid;
+            if(!pixels.empty()) {
+                IMAGEINFO info = {};
+                bool matches = ImageList_GetImageInfo(m_themeImages, row, &info) && info.hbmImage == swatchAtlas.hbmImage;
+                const RECT bounds = info.rcImage;
+                const int sides = theme.kind == DualTheme ? 2 : 1;
+                for(int side = 0; side < sides && matches; ++side) {
+                    const LONG width = bounds.right - bounds.left;
+                    const LONG left = bounds.left + width * side / sides;
+                    const LONG right = bounds.left + width * (side + 1) / sides;
+                    unsigned matchesWindow = 0;
+                    for(LONG y = bounds.top + 1; y < bounds.bottom - 1; ++y)
+                        for(LONG x = left + 1; x < right - 1; ++x) {
+                            const DWORD pixel = pixels[static_cast<size_t>(y) * dimensions.bmWidth + x];
+                            if(RGB(pixel >> 16, pixel >> 8, pixel) == theme.window[side]) ++matchesWindow;
+                        }
+                    matches = matchesWindow >= 3;
+                }
+                check(matches, "catalog-thumbnail-window-colours");
             }
             if(row < INTERFACE_PALETTE_COUNT) {
                 const auto named = CSettingsGeneralPage::PaletteForRow(row);
@@ -559,28 +585,28 @@
                 valid = theme.family == UserTheme && theme.kind == paletteKind && valid;
             }
         }
-        if(swatchDC) swatch.ReleaseDC();
         if(selected < 0 || selected >= static_cast<int>(m_themeItems.size())) return false;
         const auto group = groupFor(selected);
         const auto item = m_themeItems[selected];
         const auto appearance = m_complexAppearance;
         TreeView_Expand(m_themeTree, group, TVE_COLLAPSE);
         RefreshThemeList();
-        valid = !(TreeView_GetItemState(m_themeTree, group, TVIS_EXPANDED) & TVIS_EXPANDED) &&
-            selected == SelectedThemeRow() && m_complexAppearance == appearance && valid;
+        check(!(TreeView_GetItemState(m_themeTree, group, TVIS_EXPANDED) & TVIS_EXPANDED) &&
+            selected == SelectedThemeRow() && m_complexAppearance == appearance, "catalog-preserved-state");
         TreeView_Expand(m_themeTree, group, TVE_EXPAND);
         TreeView_SelectItem(m_themeTree, item);
         const int complexRootIndex = CatalogComboIndex(-2 - ComplexTheme);
         if(m_page.m_complexThemes.empty()) {
             const auto root = m_catalogGroups.find(-2 - ComplexTheme);
             const auto empty = root == m_catalogGroups.end() ? nullptr : TreeView_GetChild(m_themeTree, root->second);
-            valid = empty && !TreeView_SelectItem(m_themeTree, empty) && complexRootIndex != CB_ERR &&
-                static_cast<int>(list.GetItemData(complexRootIndex + 1)) == kEmptyCatalogGroup && valid;
+            if(empty) TreeView_SelectItem(m_themeTree, empty);
+            check(empty && TreeView_GetSelection(m_themeTree) != empty && complexRootIndex != CB_ERR &&
+                static_cast<int>(list.GetItemData(complexRootIndex + 1)) == kEmptyCatalogGroup, "catalog-empty-placeholder");
         }
         BOOL handled = FALSE;
         list.SetCurSel(CatalogComboIndex(-2 - BuiltInTheme));
         OnThemeSelected(CBN_SELCHANGE, kThemeListId, m_themeList, handled);
-        valid = static_cast<int>(list.GetItemData(list.GetCurSel())) >= 0 && valid;
+        check(static_cast<int>(list.GetItemData(list.GetCurSel())) >= 0, "catalog-keyboard-selection");
         SelectTheme(selected);
         RefreshThemeList();
         if(!valid) TraceThemeDesignerTest(2, "catalog-model-or-navigation");
