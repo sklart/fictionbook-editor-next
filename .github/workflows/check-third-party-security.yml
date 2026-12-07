@@ -1,0 +1,41 @@
+name: Check third-party security
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 3 * * *'
+  push:
+    paths: &dependency-paths
+      - '.gitmodules'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'third_party/**'
+      - 'tools/upx/**'
+      - 'tools/quality/toolchain.json'
+      - 'tools/quality/check-security.ps1'
+      - 'tools/quality/prepare-tool.ps1'
+      - 'tools/build/ThirdPartySources.ps1'
+      - '.github/workflows/check-third-party-security.yml'
+  pull_request:
+    paths: *dependency-paths
+
+permissions:
+  contents: read
+
+jobs:
+  osv:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Scan recorded dependencies and verify the advisory canary
+        shell: pwsh
+        run: ./tools/quality/check-security.ps1 -VerifyCanary
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: third-party-security
+          path: out/tests/third-party-security/
+          if-no-files-found: error
