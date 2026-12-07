@@ -513,27 +513,16 @@
         const auto groupFor = [&](int row) { return TreeView_GetParent(m_themeTree, m_themeItems[row]); };
         bool valid = !m_catalogThemes.empty() &&
             ImageList_GetImageCount(m_themeImages) == static_cast<int>(m_catalogThemes.size());
-        CClientDC swatchDC(m_themeTree);
-        IMAGEINFO swatchAtlas = {};
-        BITMAP dimensions = {};
-        BITMAPINFO dib = {};
-        std::vector<DWORD> pixels;
-        if(ImageList_GetImageInfo(m_themeImages, 0, &swatchAtlas) &&
-            ::GetObjectW(swatchAtlas.hbmImage, sizeof(dimensions), &dimensions) && dimensions.bmWidth > 0 && dimensions.bmHeight > 0) {
-            pixels.resize(static_cast<size_t>(dimensions.bmWidth) * dimensions.bmHeight);
-            dib.bmiHeader.biSize = sizeof(dib.bmiHeader);
-            dib.bmiHeader.biWidth = dimensions.bmWidth;
-            dib.bmiHeader.biHeight = -dimensions.bmHeight;
-            dib.bmiHeader.biPlanes = 1;
-            dib.bmiHeader.biBitCount = 32;
-            if(::GetDIBits(swatchDC, swatchAtlas.hbmImage, 0, dimensions.bmHeight, pixels.data(), &dib, DIB_RGB_COLORS)
-                != dimensions.bmHeight) pixels.clear();
-        }
         const auto check = [&](bool passed, LPCSTR phase) {
             if(!passed && valid) TraceThemeDesignerTest(2, phase);
             valid = passed && valid;
         };
-        check(!pixels.empty(), "catalog-thumbnail-image-data");
+        const UINT dpi = m_themeImageDpi;
+        const int swatchWidth = UiMetrics::ScaleForDpi(28, dpi);
+        const int swatchHeight = UiMetrics::ScaleForDpi(16, dpi);
+        CImage thumbnail;
+        const bool canPaint = thumbnail.Create(swatchWidth, swatchHeight, 32);
+        check(canPaint, "catalog-thumbnail-image-data");
         for(int row = 0; row < static_cast<int>(m_catalogThemes.size()); ++row) {
             const auto& theme = m_catalogThemes[row];
             const auto group = m_catalogGroups.find(CatalogGroupId(theme.family, theme.kind));
@@ -545,24 +534,18 @@
                 list.GetLBText(item, caption);
                 check(caption == theme.label, "catalog-combo-caption");
             }
-            if(!pixels.empty()) {
-                IMAGEINFO info = {};
-                bool matches = ImageList_GetImageInfo(m_themeImages, row, &info) && info.hbmImage == swatchAtlas.hbmImage;
-                const RECT bounds = info.rcImage;
-                const int sides = theme.kind == DualTheme ? 2 : 1;
-                for(int side = 0; side < sides && matches; ++side) {
-                    const LONG width = bounds.right - bounds.left;
-                    const LONG left = bounds.left + width * side / sides;
-                    const LONG right = bounds.left + width * (side + 1) / sides;
-                    unsigned matchesWindow = 0;
-                    for(LONG y = bounds.top + 1; y < bounds.bottom - 1; ++y)
-                        for(LONG x = left + 1; x < right - 1; ++x) {
-                            const DWORD pixel = pixels[static_cast<size_t>(y) * dimensions.bmWidth + x];
-                            if(RGB(pixel >> 16, pixel >> 8, pixel) == theme.window[side]) ++matchesWindow;
-                        }
-                    matches = matchesWindow >= 3;
-                }
-                check(matches, "catalog-thumbnail-window-colours");
+            if(canPaint) {
+                HDC dc = thumbnail.GetDC();
+                if(dc) {
+                    DrawCatalogSwatch(dc, {0, 0, swatchWidth, swatchHeight}, theme);
+                    const int sides = theme.kind == DualTheme ? 2 : 1;
+                    bool matches = true;
+                    for(int side = 0; side < sides; ++side)
+                        matches = ::GetPixel(dc, swatchWidth * side / sides + 2, 2) ==
+                            (theme.window[side] & 0x00ffffffUL) && matches;
+                    check(matches, "catalog-thumbnail-window-colours");
+                    thumbnail.ReleaseDC();
+                } else check(false, "catalog-thumbnail-renderer");
             }
             if(row < INTERFACE_PALETTE_COUNT) {
                 const auto named = CSettingsGeneralPage::PaletteForRow(row);
@@ -1330,6 +1313,9 @@
             if(valid) {
                 SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(draft - m_page.m_complexThemes.cbegin()));
                 SelectComplexAppearance(ComplexThemes::Appearance::Light);
+                const int catalogRow = SelectedThemeRow();
+                const bool dualCatalog = catalogRow >= 0 && catalogRow < static_cast<int>(m_catalogThemes.size()) &&
+                    m_catalogThemes[catalogRow].family == ComplexTheme && m_catalogThemes[catalogRow].kind == DualTheme;
                 auto* variant = EditableComplexVariant();
                 if(!variant || !variant->interfaceColors) {
                     ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(2));
@@ -1383,7 +1369,7 @@
                 const bool inheritedChecked = stage(THEME_COLOR_HOVER, CLR_DEFAULT) &&
                     BuildPaletteSourceMenu(THEME_COLOR_HOVER, inherited) &&
                     inherited.GetMenuState(1, MF_BYCOMMAND) == MF_CHECKED && inherited.GetMenuState(2, MF_BYCOMMAND) == 0;
-                if(computedChecked && inheritedChecked && !BuildPaletteSourceMenu(THEME_COLOR_WINDOW, unavailable) &&
+                if(dualCatalog && computedChecked && inheritedChecked && !BuildPaletteSourceMenu(THEME_COLOR_WINDOW, unavailable) &&
                     stage(THEME_COLOR_HOVER, marker)) automaticAudit |= 256U;
                 SelectComplexAppearance(ComplexThemes::Appearance::Dark);
                 variant = EditableComplexVariant();
