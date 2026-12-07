@@ -430,6 +430,8 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClCompile Include="settings\SettingsDefaults.cpp" />
 	<ClCompile Include="settings\SettingsSerialization.cpp" />
 	<ClCompile Include="settings\SettingsStore.cpp" />
+	<ClCompile Include="settings\ProfileArchive.cpp" />
+	<ClCompile Include="settings\ProfileTransfer.cpp" />
 	<ClCompile Include="settings\hotkeys\HotkeyStore.cpp" />
 	<ClCompile Include="settings\hotkeys\HotkeyDefaults.cpp" />
     <ClCompile Include="settings\hotkeys\HotkeyExport.cpp" />
@@ -659,6 +661,9 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClInclude Include="settings\SettingsNormalization.h" />
 	<ClInclude Include="settings\SettingsDefaults.h" />
 	<ClInclude Include="settings\SettingsFileTransaction.h" />
+	<ClInclude Include="settings\ProfileArchive.h" />
+	<ClInclude Include="settings\ProfileTransfer.h" />
+	<ClInclude Include="settings\ui\ProfileTransferDialog.h" />
 	<ClInclude Include="settings\SettingsEditSession.h" />
 	<ClInclude Include="testing\SettingsFollowupProbe.inl" />
     <ClInclude Include="settings\SettingsTypes.h" />

@@ -1,0 +1,25 @@
+#pragma once
+
+#include "ProfileArchive.h"
+#include <bitset>
+
+class CSettings;
+
+namespace FbeProfile {
+
+using Selection = std::bitset<static_cast<size_t>(Component::Invalid)>;
+
+struct AssignmentReport {
+    unsigned missingScripts = 0, missingIcons = 0, missingCards = 0;
+};
+
+Selection AvailableComponents(const Archive& profile);
+void KeepComponents(Archive& profile, Selection selected);
+HRESULT CaptureProfile(CSettings& settings, Archive& profile, Selection selected);
+HRESULT ReadFolderProfile(CSettings& settings, const CString& settingsXml, Archive& profile, CString& skipped);
+HRESULT QueueProfile(const Archive& profile, CSettings& settings, CString& backup);
+HRESULT ApplyQueuedProfile(CSettings& settings);
+size_t CountDestinationConflicts(const Archive& profile);
+HRESULT InspectAssignments(const Archive& profile, const CString& currentScripts, AssignmentReport& report);
+
+}

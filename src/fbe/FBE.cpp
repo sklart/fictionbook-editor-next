@@ -9,6 +9,7 @@
 
 #include "utils.h"
 #include "Settings.h"
+#include "settings/ProfileTransfer.h"
 #include "apputils.h"
 
 #include "FBEView.h"
@@ -766,7 +767,15 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPTSTR lp
 
   // initialize registry settings
   StartupTrace::AppendTestStartupBreadcrumb("settings-init-start");
-  U::InitSettings();
+  {
+    const HRESULT profileApply = FbeProfile::ApplyQueuedProfile(_Settings);
+    U::InitSettings();
+    if (FAILED(profileApply)) {
+      StartupTrace::HResult(L"settings", L"PROFILE", profileApply, L"Queued profile import failed");
+      U::MessageBox(nullptr, FbeLoadRuntimeStringByKey(L"fbe.profile.apply_failed", L"Could not apply the queued profile. The backup remains available."),
+          FbeLoadRuntimeStringByKey(L"fbe.profile.title", L"FBE Next profile"), MB_OK | MB_ICONWARNING);
+    }
+  }
   StartupTrace::Event(L"startup", L"S140", L"settings initialized");
 	StartupTrace::AppendTestStartupBreadcrumb("settings-init-complete");
   if (PrintGenreCatalog()) { _Module.Term(); ::OleUninitialize(); StartupTrace::Finish(); return 0; }

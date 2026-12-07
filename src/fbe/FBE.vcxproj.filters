@@ -278,6 +278,8 @@
 	<ClCompile Include="settings\SettingsDefaults.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
 	<ClCompile Include="settings\SettingsSerialization.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
 	<ClCompile Include="settings\SettingsStore.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
+	<ClCompile Include="settings\ProfileArchive.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
+	<ClCompile Include="settings\ProfileTransfer.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
 	<ClCompile Include="settings\hotkeys\HotkeyStore.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
 	<ClCompile Include="settings\hotkeys\HotkeyDefaults.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
     <ClCompile Include="settings\hotkeys\HotkeyExport.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
@@ -556,6 +558,9 @@
 	<ClInclude Include="settings\SettingsNormalization.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="settings\SettingsDefaults.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="settings\SettingsFileTransaction.h"><Filter>Header Files\Settings</Filter></ClInclude>
+	<ClInclude Include="settings\ProfileArchive.h"><Filter>Header Files\Settings</Filter></ClInclude>
+	<ClInclude Include="settings\ProfileTransfer.h"><Filter>Header Files\Settings</Filter></ClInclude>
+	<ClInclude Include="settings\ui\ProfileTransferDialog.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="settings\SettingsEditSession.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="testing\SettingsFollowupProbe.inl"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="testing\RuntimeTestSearchSpaces.inl"><Filter>Header Files</Filter></ClInclude>

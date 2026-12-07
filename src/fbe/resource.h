@@ -896,6 +896,14 @@
 #define IDC_CONVERT_DETAILS                  6071
 #define IDC_CONVERT_DETAILS_TEXT             6072
 #define ID_HELP_SCRIPTING_API                 58005
+#define ID_PROFILE_EXPORT                     58145
+#define ID_PROFILE_IMPORT                     58146
+#define ID_PROFILE_BACKUP                     58147
+#define ID_PROFILE_RESTORE                    58148
+#define ID_PROFILE_OPEN_FOLDER                58149
+#define IDD_PROFILE_TRANSFER                   364
+#define IDC_PROFILE_DESCRIPTION                6610
+#define IDC_PROFILE_COMPONENTS                 6611
 #define IDC_STATIC_WORDS_NEW_WORD       1626
 #define IDC_ARCHIVE_ENTRY_LIST           1638
 #define IDC_ARCHIVE_ENTRY_MESSAGE        1639

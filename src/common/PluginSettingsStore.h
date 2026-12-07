@@ -11,6 +11,10 @@
 // Value-only settings shared by the four bundled plug-ins. Opening a store
 // never creates a registry key or a file; writes require an explicit Commit.
 namespace FbePluginSettings {
+inline std::wstring ProfileOverridePath(const std::wstring& name)
+{
+    return DeploymentContext::SettingsDirectory() + L"Plugins\\" + name + L".profile.json";
+}
 struct Revision { std::wstring path; std::string bytes; };
 inline bool RuntimeDialogProbeRequested() {
     wchar_t mode[2] = {}, probe[2] = {};
@@ -150,8 +154,20 @@ public:
             error = E_ACCESSDENIED; return;
         }
         if(!testRoot.empty()) registryPath = testRoot + L"\\" + key;
-        if(!portable) { registry.Open(HKEY_CURRENT_USER, registryPath.c_str(), KEY_READ); return; }
-        path = DeploymentContext::SettingsDirectory() + L"Plugins\\" + fileName + L".json";
+        if(!portable) {
+            path = ProfileOverridePath(fileName);
+            const auto attributes = ::GetFileAttributesW(path.c_str());
+            if(attributes == INVALID_FILE_ATTRIBUTES) {
+                path.clear();
+                registry.Open(HKEY_CURRENT_USER, registryPath.c_str(), KEY_READ);
+                return;
+            }
+            if(attributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT)) {
+                error = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+                return;
+            }
+            portable = true;
+        } else path = DeploymentContext::SettingsDirectory() + L"Plugins\\" + fileName + L".json";
         const HRESULT read = ReadFile(path, original);
         if(read == S_FALSE) return;
         if(FAILED(read)) { error = read; return; }

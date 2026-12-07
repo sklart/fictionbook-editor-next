@@ -107,6 +107,16 @@ static void TestMetadata()
 	Require(FbeScripts::ScriptToolbarPersistence::Load(saved) && saved.scripts[0].relativePath == L"saved.js", "missing registry lost metadata");
 	Require(ScriptToolbarItemText::UnavailableLabel(saved.scripts[0], L"Недоступный скрипт").Find(L"saved.js") >= 0, "unavailable label missing path");
 	Require(ScriptToolbarItemText::UnavailableDetails(saved.scripts[0], L"Недоступный скрипт").Find(scripts[0].uid) >= 0, "unavailable tooltip missing UID");
+	// A partial profile copy can leave the destination with a different script catalog.
+	Require(CreateDirectoryW(Settings() + L"other", nullptr) ||
+		GetLastError() == ERROR_ALREADY_EXISTS, "alternate script directory");
+	ScriptRegistry partial;
+	const auto sameName = Resolve(partial, Script(L"other\\saved.js"));
+	Require(sameName[0].uid != scripts[0].uid, "partial transfer rebound assignment by leaf name");
+	PortableToolbarLayout unresolved;
+	Require(FbeScripts::ScriptToolbarPersistence::Load(unresolved) && !unresolved.scripts.empty() &&
+		unresolved.scripts[0].scriptUid == scripts[0].uid && unresolved.scripts[0].relativePath == L"saved.js",
+		"partial transfer lost the orphaned assignment");
 	ScriptRegistry recovered; auto returned = Resolve(recovered, Script(L"saved.js"));
 	Require(returned[0].uid == scripts[0].uid, "assignment did not recover deleted registry");
 	Require(FbeScripts::ScriptToolbarPersistence::Save(saved), "unavailable save");
