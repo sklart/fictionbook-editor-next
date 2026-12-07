@@ -35,7 +35,10 @@ try {
         throw 'Coverage build provenance differs from the current revision.'
     }
     $changes = @(& git -C $root -c diff.ignoreSubmodules=all status --porcelain -- src runtime tools/msbuild)
-    if ($LASTEXITCODE -or $build.sourceChanges.Count -or $changes.Count) { throw 'Use the committed source and build policy for coverage.' }
+    if ($LASTEXITCODE -or $build.sourceChanges.Count -or $changes.Count) {
+        $changed = @($build.sourceChanges) + $changes | Sort-Object -Unique
+        throw "Cannot verify committed source and build policy for coverage. Changed paths: $($changed -join '; ')"
+    }
     $report.toolchain = $build.toolchain
     $report.excluded = $build.uninstrumented
     foreach ($module in $build.modules) {
@@ -115,7 +118,7 @@ try {
     $report.unidentifiedProfiles = @($rawByModule.Keys | Where-Object { $_ -notin $moduleNames })
     if ($report.unidentifiedProfiles.Count) { $caseFailures = $true }
     $cov = $build.toolchain.reportTool
-    $filter = '--ignore-filename-regex=(?i)([/\\](third_party|build)[/\\]|[/\\]Program Files( \(x86\))?[/\\]|[/\\]fbe[/\\]extras[/\\]|[/\\]tools[/\\]msbuild[/\\]|(ExportEPUB|ExportDOCX)_i\.[ch]$)'
+    $filter = '--ignore-filename-regex=(^|[/\\])([Tt][Hh][Ii][Rr][Dd]_[Pp][Aa][Rr][Tt][Yy]|[Bb][Uu][Ii][Ll][Dd])[/\\]|[Pp]rogram [Ff]iles|[/\\]fbe[/\\]extras[/\\]|(ExportEPUB|ExportDOCX)_i\.[ch]$|[/\\]tools[/\\]msbuild[/\\]'
     $metrics = @('lines','functions','regions','branches')
     $html = (New-Item -ItemType Directory -Force (Join-Path $run 'html')).FullName
     $htmlIndex = @('<!doctype html><meta charset="utf-8"><title>FBE Next Code Coverage</title><h1>FBE Next Code Coverage</h1><ul>')
@@ -139,17 +142,33 @@ try {
         $exportLog = Join-Path $moduleDirectory 'export.log'
         & $cov export $binary @profileOptions -summary-only 2> $exportLog | Set-Content -LiteralPath $json -Encoding utf8NoBOM
         if ($LASTEXITCODE) { throw "LLVM coverage JSON export failed for $name." }
-        if (Select-String -LiteralPath $exportLog -Pattern 'mismatched data' -Quiet) { $caseFailures = $true }
+        $dummy = @()
+        if (Select-String -LiteralPath $exportLog -Pattern 'mismatched data' -Quiet) {
+            $debugLog = Join-Path $moduleDirectory 'hash-mismatches.log'
+            & $cov export $binary @profileOptions --summary-only --dump 2> $debugLog | Out-Null
+            if ($LASTEXITCODE) { throw "LLVM coverage mismatch audit failed for $name." }
+            $audit = & python (Join-Path $PSScriptRoot 'check-coverage-placeholders.py') $binary $debugLog
+            $auditExit = $LASTEXITCODE
+            if ($audit) {
+                $audit | Set-Content -LiteralPath (Join-Path $moduleDirectory 'hash-mismatches.json') -Encoding utf8
+                $dummy = @((ConvertFrom-Json $audit).dummyMappings)
+            }
+            if ($auditExit) { $caseFailures = $true }
+        }
         "### $($module.path)" | Add-Content -LiteralPath $textReport -Encoding utf8
         & $cov report $binary @profileOptions 2> (Join-Path $moduleDirectory 'text.log') |
             Add-Content -LiteralPath $textReport -Encoding utf8
         if ($LASTEXITCODE) { throw "LLVM coverage text export failed for $name." }
-        & $cov show $binary @profileOptions -format=html -show-branches=count "-output-dir=$html/$name" 2> (Join-Path $moduleDirectory 'html.log')
-        if ($LASTEXITCODE) { throw "LLVM coverage HTML export failed for $name." }
+        $htmlLog = Join-Path $moduleDirectory 'html.log'
+        # Windows paths which differ only by case can otherwise race for one view.
+        & $cov show $binary @profileOptions -format=html -show-branches=count --num-threads=1 "-output-dir=$html/$name" 2> $htmlLog
+        if ($LASTEXITCODE -or (Select-String -LiteralPath $htmlLog -Pattern '^error:' -Quiet)) {
+            throw "LLVM coverage HTML export failed for $name. See $htmlLog."
+        }
         $htmlIndex += ('<li><a href="{0}/index.html">{1}</a></li>' -f $name,$module.path)
         $data = (Get-Content -Raw -LiteralPath $json | ConvertFrom-Json).data[0]
         $sourceStats += $data.files
-        $report.modules += @{path=$module.path; covered=$data.totals; profiles=$moduleProfiles.Count
+        $report.modules += @{path=$module.path; covered=$data.totals; profiles=$moduleProfiles.Count; dummyMappings=$dummy.Count
             evidence=if ($moduleProfiles.Count) {'recorded profiles'} else {'no runtime profiles'}}
     }
     ($htmlIndex + '</ul>') | Set-Content -LiteralPath (Join-Path $html 'index.html') -Encoding utf8
@@ -160,6 +179,10 @@ try {
         $report.totals[$metric] = @{count=$count; covered=$covered; percent=if ($count) {100*$covered/$count} else {0}}
     }
     $owned = (Join-Path $root 'src') + [IO.Path]::DirectorySeparatorChar
+    $unexpectedSources = @($sourceStats | Where-Object {
+        ![IO.Path]::GetFullPath($_.filename, $root).StartsWith($owned,[StringComparison]::OrdinalIgnoreCase)
+    })
+    if ($unexpectedSources.Count) { throw "Out-of-scope coverage source: $($unexpectedSources[0].filename)" }
     $report.subsystems = @(foreach ($group in ($sourceStats | Where-Object {
         [IO.Path]::GetFullPath($_.filename, $root).StartsWith($owned,[StringComparison]::OrdinalIgnoreCase)
     } | Group-Object { ([IO.Path]::GetFullPath($_.filename, $root).Substring($owned.Length) -split '[/\\]')[0] })) {
@@ -200,6 +223,8 @@ try {
             if ($report.totals) { "- $($metric): $([math]::Round($report.totals.$metric.percent,2))%" }
         }
         foreach ($module in $report.modules | Where-Object evidence -eq 'no runtime profiles') { "- Unexercised: $($module.path)" }
+        $placeholders = ($report.modules | ForEach-Object { $_.dummyMappings } | Measure-Object -Sum).Sum
+        if ($placeholders) { "- Verified LLVM placeholder mappings: $placeholders" }
         if ($report.error) { "- $($report.error)" }
     ) | Set-Content -LiteralPath $summary -Encoding utf8
     Get-Content -LiteralPath $summary | Write-Host

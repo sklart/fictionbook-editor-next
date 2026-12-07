@@ -255,7 +255,9 @@
       <Project>{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
-    <Midl Include="ExportEPUB.idl" />
+    <Midl Include="ExportEPUB.idl">
+      <OutputDirectory Condition="'$(FbeEngineeringMode)' != ''">$(IntDir)</OutputDirectory>
+    </Midl>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <Target Name="RejectUnsupportedExportPluginPlatform" BeforeTargets="PrepareForBuild" Condition="'$(Platform)' != 'Win32'">
