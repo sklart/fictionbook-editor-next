@@ -2132,9 +2132,10 @@ HRESULT Doc::ValidateForScripting(BSTR sourceOverride, bool& valid, int& line, i
 	return ValidateScriptingDocument(this, fileType, sourceOverride, valid, line, column, message);
 }
 
-HRESULT Doc::ValidateScriptingXml(BSTR source, bool& valid, int& line, int& column, CString& message)
+HRESULT Doc::ValidateScriptingXml(BSTR source, bool& valid, int& line, int& column, CString& message,
+    FictionBookFileType type)
 {
-	return ValidateScriptingDocument(nullptr, FictionBookFileType::Fb2, source, valid, line, column, message);
+	return ValidateScriptingDocument(nullptr, type, source, valid, line, column, message);
 }
 
 HRESULT Doc::ValidateScriptingDocument(Doc* owner, FictionBookFileType fileType, BSTR sourceOverride,

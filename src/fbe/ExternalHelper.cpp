@@ -55,9 +55,10 @@ const wchar_t* const ScriptingMethods[] = {
  L"SetBookMetadata", L"RenameElementId", L"GenerateUniqueElementId", L"RenumberNotes",
  L"GetImportFormats", L"GetExportFormats", L"ImportDocument", L"ExportDocument", L"ConvertFile",
  L"NormalizeDocumentStructure", L"MergeSections", L"RenameBinary", L"SetCoverImage", L"RemoveCoverImage",
- L"ShowForm", L"ShowTable", L"ShowTextReport", L"ShowPreview"
+ L"ShowForm", L"ShowTable", L"ShowTextReport", L"ShowPreview",
+ L"SelectFile", L"SelectFiles", L"CloseDocument"
 };
-static_assert(100 + _countof(ScriptingMethods) - 1 == FbeScripts::ShowPreview);
+static_assert(100 + _countof(ScriptingMethods) - 1 == FbeScripts::CloseDocument);
 constexpr DISPID RestoreBodySpacesDispid = 1006;
 constexpr DISPID BinaryMetadataDispid = 1007;
 constexpr DISPID ReportBatchDialogDispid = 1008;
@@ -80,7 +81,7 @@ const wchar_t* BatchRestrictedMethod(DISPID id)
      (id >= 164 && id <= 168 && id != 167) || id == SaveDocument || id == SaveDocumentAs ||
      id == RunDocumentScript || id == RunDocumentScriptEx || id == ImportDocument || id == ExportDocument ||
      (id >= OpenDocument && id <= ExitApplication && id != IsDocumentOpen) ||
-     (id >= ShowForm && id <= ShowPreview)) return ScriptingMethods[id - 100];
+     (id >= ShowForm && id <= CloseDocument)) return ScriptingMethods[id - 100];
  return nullptr;
 }
 
@@ -383,11 +384,11 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 	if ((dispid >= 100 && dispid < 100 + static_cast<DISPID>(_countof(ScriptingMethods))) ||
 		(dispid >= 1000 && dispid <= 1003) || dispid == ScriptBooleanArgumentDispid) {
 		HRESULT result;
-		try { result = InvokeScriptingExtension(dispid, flags, parameters, resultValue, argumentError); }
+		try { result = InvokeScriptingExtension(dispid, flags, parameters, resultValue, exceptionInfo, argumentError); }
 		catch (const _com_error& error) { result = error.Error(); }
 		catch (const std::bad_alloc&) { result = E_OUTOFMEMORY; }
 		catch (const CAtlException& error) { result = error.m_hr; }
-		if (FAILED(result) && dispid >= 100 && dispid < 100 + static_cast<DISPID>(_countof(ScriptingMethods)) && dispid != 145 && ScriptingMethods[dispid - 100])
+		if (FAILED(result) && result != DISP_E_EXCEPTION && dispid >= 100 && dispid < 100 + static_cast<DISPID>(_countof(ScriptingMethods)) && dispid != 145 && ScriptingMethods[dispid - 100])
 			FbeScripts::RecordApiFailure(ScriptingMethods[dispid - 100], result);
 		return result;
 	}

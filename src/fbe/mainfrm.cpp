@@ -56,6 +56,7 @@ extern CSettings _Settings;
 #include "scripts/ScriptDocumentSave.h"
 #include "KeyboardLayoutSelection.h"
 #include "RuntimeLocalization.h"
+#include "settings/ui/ProfileTransferDialog.h"
 #include "ImageImport.h"
 #include "FictionBookFileType.h"
 #include "Fb2QualityChecker.h"
@@ -875,6 +876,11 @@ static const RuntimeMenuCommandBinding kMainFrameMenuCommandBindings[] = {
 	{ ID_TOOLS_CLEAR_DIAGNOSTIC_LOGS, L"fbe.menu.idr_mainframe.tools.clear_diagnostic_logs" },
 	{ ID_TOOLS_CREATE_DIAGNOSTIC_PACKAGE, L"fbe.menu.idr_mainframe.tools.create_diagnostic_package" },
 	{ ID_HELP_SCRIPTING_API, L"fbe.menu.idr_mainframe.help.scripting_api" },
+	{ ID_PROFILE_EXPORT, L"fbe.menu.idr_mainframe.profile.export" },
+	{ ID_PROFILE_IMPORT, L"fbe.menu.idr_mainframe.profile.import" },
+	{ ID_PROFILE_BACKUP, L"fbe.menu.idr_mainframe.profile.backup" },
+	{ ID_PROFILE_RESTORE, L"fbe.menu.idr_mainframe.profile.restore" },
+	{ ID_PROFILE_OPEN_FOLDER, L"fbe.menu.idr_mainframe.profile.open_folder" },
 	{ ID_APP_ABOUT, L"fbe.menu.idr_mainframe.help.about" },
 };
 
@@ -1262,6 +1268,10 @@ static void ApplyRuntimeMainFrameMenuLocalization(HMENU menu)
 		if(diagnosticsPosition >= 0)
 			SetRuntimeMenuItemTextByPosition(helpMenu, diagnosticsPosition, L"fbe.menu.idr_mainframe.popup.diagnostics");
 	}
+
+	const int profilePosition = FindTopLevelMenuPositionByCommand(menu, ID_PROFILE_EXPORT);
+	if(profilePosition >= 0)
+		SetRuntimeMenuItemTextByPosition(menu, profilePosition, L"fbe.menu.idr_mainframe.popup.profile");
 
 	HMENU fileMenu = ::GetSubMenu(menu, 0);
 	if(fileMenu != NULL)
@@ -3852,6 +3862,32 @@ std::vector<PortableToolbarItem> MergeUnavailableScriptToolbarItems(const std::v
 }
 }
 
+CString CMainFrame::CaptureToolbarBandSettings()
+{
+    CString settings;
+    REBARBANDINFO info = {};
+    info.cbSize = sizeof(info);
+    info.fMask = RBBIM_ID | RBBIM_SIZE | RBBIM_STYLE;
+    const int count = m_rebar.GetBandCount();
+    for (int i = 0; i < count; ++i) {
+        m_rebar.GetBandInfo(i, &info);
+        CString key;
+        for (const auto& toolbar : m_scriptToolbars.Items()) {
+            if (toolbar.definition.id != L"scripts-main" && toolbar.rebarBandId == info.wID) {
+                key = toolbar.definition.id;
+                break;
+            }
+        }
+        key.Replace(L"%", L"%25");
+        key.Replace(L";", L"%3B");
+        CString band;
+        band.Format(L"%d,%d,%d", static_cast<int>(info.wID), static_cast<int>(info.fStyle), static_cast<int>(info.cx));
+        if (!key.IsEmpty()) band += L"," + key;
+        settings += band + L";";
+    }
+    return settings;
+}
+
 void CMainFrame::SavePortableToolbarLayout()
 {
 	PortableToolbarLayout layout;
@@ -4306,7 +4342,9 @@ void CMainFrame::InitializeRecentDocumentsMenu()
 	m_recentDocuments.List().SetMenuHandle(sub);
 	RefreshMruEmptyStateText(m_recentDocuments.List());
 	m_recentDocuments.List().SetMaxEntries(m_recentDocuments.List().m_nMaxEntries_Max - 1);
-	if (DeploymentContext::RegistryPersistenceAllowed()) m_recentDocuments.List().ReadFromRegistry(_Settings.GetKeyPath());
+	if (DeploymentContext::RegistryPersistenceAllowed() &&
+		::GetFileAttributesW(U::GetSettingsDir() + L"MRU.xml") == INVALID_FILE_ATTRIBUTES)
+		m_recentDocuments.List().ReadFromRegistry(_Settings.GetKeyPath());
 	else FbeRecentDocuments::ReadPortableMru(m_recentDocuments.List());
 	m_recentDocuments.List().SetMaxEntries(m_recentDocuments.List().m_nMaxEntries_Max - 1);
 	FbeRecentDocuments::RemoveLegacyArchiveMruEntries(m_recentDocuments.List());
@@ -5025,29 +5063,9 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
 	_Settings.SetWindowPosition(wpl);
 	if (DeploymentContext::RegistryPersistenceAllowed())
 		FbeRecentDocuments::WriteRegistryMruWithoutArchive(m_recentDocuments.List(), _Settings.GetKeyPath());
-	else
+	if (!DeploymentContext::RegistryPersistenceAllowed() ||
+		::GetFileAttributesW(U::GetSettingsDir() + L"MRU.xml") != INVALID_FILE_ATTRIBUTES)
 		FbeRecentDocuments::WritePortableMru(m_recentDocuments.List());
-    // save toolbars state
-    CString tbs;
-    REBARBANDINFO  rbi;
-    memset(&rbi,0,sizeof(rbi));
-    rbi.cbSize=sizeof(rbi);
-    rbi.fMask=RBBIM_ID|RBBIM_SIZE|RBBIM_STYLE;
-    int	  num_bands=m_rebar.GetBandCount();
-    for (int i=0;i<num_bands;++i) {
-      m_rebar.GetBandInfo(i,&rbi);
-	  CString key;
-	  for(const auto& runtime : m_scriptToolbars.Items())
-		if(runtime.definition.id != L"scripts-main" && runtime.rebarBandId == rbi.wID) { key = runtime.definition.id; break; }
-	  key.Replace(L"%", L"%25");
-	  key.Replace(L";", L"%3B");
-      CString	bi;
-      bi.Format(_T("%d,%d,%d"), static_cast<int>(rbi.wID), static_cast<int>(rbi.fStyle), static_cast<int>(rbi.cx));
-	  if(!key.IsEmpty()) bi += L"," + key;
-	  bi += L";";
-      tbs+=bi;
-    }
-
 	// Save toolbar layout
 	if (DeploymentContext::RegistryPersistenceAllowed())
 	{
@@ -5055,7 +5073,8 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
 	}
 	SavePortableToolbarLayout();
 
-    _Settings.SetToolbarsSettings(tbs);
+	CString toolbarBands = CaptureToolbarBandSettings();
+	_Settings.SetToolbarsSettings(toolbarBands);
 	_Settings.SaveHotkeyGroups();
 	_Settings.Save();
 	_Settings.SaveWords();
@@ -7169,6 +7188,121 @@ LRESULT CMainFrame::OnToolsOptions(WORD, WORD, HWND, BOOL&)
 	return 0;
 }
 
+LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
+{
+    const auto text = [](LPCWSTR key, LPCWSTR fallback) { return FbeLoadRuntimeStringByKey(key, fallback); };
+    const auto label = text(L"fbe.profile.title", L"FBE Next profile");
+    const auto showError = [&](HRESULT error) {
+        CString message = text(L"fbe.profile.failed", L"The profile operation could not be completed.");
+        message += L"\r\n" + CString(_com_error(error).ErrorMessage());
+        U::MessageBox(m_hWnd, message, label, MB_OK | MB_ICONWARNING);
+    };
+    const auto assignmentSummary = [&](const FbeProfile::AssignmentReport& assignments) {
+        CString summary;
+        if (assignments.missingScripts || assignments.missingIcons || assignments.missingCards)
+            summary.Format(text(L"fbe.profile.assignment_preview", L"Missing scripts: %u. Icons: %u. Cards: %u."),
+                assignments.missingScripts, assignments.missingIcons, assignments.missingCards);
+        return summary;
+    };
+    if (command == ID_PROFILE_OPEN_FOLDER) {
+        const auto result = reinterpret_cast<INT_PTR>(::ShellExecuteW(m_hWnd, L"open",
+            DeploymentContext::SettingsDirectory().c_str(), nullptr, nullptr, SW_SHOWNORMAL));
+        if (result <= 32) showError(HRESULT_FROM_WIN32(result));
+        return 0;
+    }
+    if (m_automation_controller_token || !FbeScripts::ExecutionContexts().empty()) return 0;
+    const bool exporting = command == ID_PROFILE_EXPORT || command == ID_PROFILE_BACKUP;
+    const bool backup = command == ID_PROFILE_BACKUP || command == ID_PROFILE_RESTORE;
+    const CString title = exporting ?
+        (backup ? text(L"fbe.profile.backup", L"Create profile backup") : text(L"fbe.profile.export", L"Export FBE Next profile")) :
+        (backup ? text(L"fbe.profile.restore", L"Restore profile backup") : text(L"fbe.profile.import", L"Import FBE Next profile"));
+    try {
+        FbeProfile::Archive profile;
+        FbeProfile::Selection all;
+        all.set();
+        CString description = text(L"fbe.profile.choose", L"Choose the components to transfer.");
+        CString skipped;
+        const CString zipLabel = text(L"fbe.profile.zip", L"FBE profile ZIP");
+        const CString settingsLabel = L"FBE Settings.xml";
+        const COMDLG_FILTERSPEC filters[] = {{zipLabel, L"*.zip"}, {settingsLabel, L"Settings.xml"}};
+        ModernFileDialog::Request request;
+        request.title = title.GetString();
+        request.save = exporting;
+        request.fileMustExist = !exporting;
+        request.pathMustExist = true;
+        request.overwritePrompt = exporting;
+        request.initialFileName = backup ? L"FBE-profile-backup.zip" : L"FBE-profile.zip";
+        request.defaultExtension = L"zip";
+        request.filters = filters;
+        request.filterCount = command == ID_PROFILE_IMPORT ? _countof(filters) : 1;
+        const auto flush = [&]() {
+            CString toolbarBands = CaptureToolbarBandSettings();
+            _Settings.SetToolbarsSettings(toolbarBands);
+            CString reason;
+            if (!_Settings.TrySave(reason)) CheckError(HRESULT_FROM_WIN32(ERROR_WRITE_FAULT));
+            _Settings.SaveHotkeyGroups();
+            SavePortableToolbarLayout();
+            FbeRecentDocuments::WritePortableMru(m_recentDocuments.List());
+        };
+        HRESULT result = S_OK;
+        if (exporting) {
+            flush();
+            result = FbeProfile::CaptureProfile(_Settings, profile, all);
+        } else {
+            request.initialFileName.clear();
+            const auto source = ModernFileDialog::Show(m_hWnd, request);
+            if (source.outcome == ModernFileDialog::Outcome::Cancelled) return 0;
+            if (source.outcome != ModernFileDialog::Outcome::Accepted) CheckError(source.error);
+            const auto& path = source.paths.front();
+            const bool folder = command == ID_PROFILE_IMPORT &&
+                _wcsicmp(::PathFindExtensionW(path.c_str()), L".xml") == 0;
+            result = folder ? FbeProfile::ReadFolderProfile(_Settings, path.c_str(), profile, skipped) :
+                FbeProfile::ReadArchive(path.c_str(), profile);
+            if (SUCCEEDED(result)) {
+                CString summary;
+                summary.Format(text(L"fbe.profile.preview", L"Source FBE %s. Existing destinations: %u."),
+                    profile.editorVersion.c_str(), static_cast<unsigned>(FbeProfile::CountDestinationConflicts(profile, _Settings.GetScriptsFolder())));
+                description += L"\r\n" + summary;
+                FbeProfile::AssignmentReport assignments;
+                CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments));
+                summary = assignmentSummary(assignments);
+                if (!summary.IsEmpty()) description += L"\r\n" + summary;
+                if (!skipped.IsEmpty()) {
+                    if (skipped.GetLength() > 150) skipped = skipped.Left(149) + L"…";
+                    description += L"\r\n" + text(L"fbe.profile.skipped", L"Unsupported in this profile: ") + skipped;
+                }
+            }
+        }
+        CheckError(result);
+        const auto available = FbeProfile::AvailableComponents(profile);
+        if (available.none()) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+        CProfileTransferDialog dialog(title, description, available);
+        if (dialog.DoModal(m_hWnd) != IDOK) return 0;
+        FbeProfile::KeepComponents(profile, dialog.selected);
+        FbeProfile::AssignmentReport selectedAssignments;
+        if (!exporting) CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), selectedAssignments));
+        if (exporting) {
+            const auto destination = ModernFileDialog::Show(m_hWnd, request);
+            if (destination.outcome == ModernFileDialog::Outcome::Cancelled) return 0;
+            if (destination.outcome != ModernFileDialog::Outcome::Accepted) CheckError(destination.error);
+            CheckError(FbeProfile::WriteArchive(destination.paths.front().c_str(), profile, true));
+            U::MessageBox(m_hWnd, text(L"fbe.profile.exported", L"The profile archive was saved."), label, MB_OK | MB_ICONINFORMATION);
+        } else {
+            flush();
+            CString snapshot;
+            CheckError(FbeProfile::QueueProfile(profile, _Settings, snapshot));
+            CString message = text(L"fbe.profile.restart", L"The profile is ready. Close all FBE Next windows and restart the editor to apply it.");
+            const CString summary = assignmentSummary(selectedAssignments);
+            if (!summary.IsEmpty()) message += L"\r\n\r\n" + summary;
+            if (!snapshot.IsEmpty()) message += L"\r\n\r\n" + text(L"fbe.profile.automatic_backup", L"Backup of the current profile: ") + snapshot;
+            U::MessageBox(m_hWnd, message, label, MB_OK | MB_ICONINFORMATION);
+        }
+    } catch (const _com_error& error) { showError(error.Error()); }
+    catch (const CAtlException& error) { showError(error.m_hr); }
+    catch (const std::bad_alloc&) { showError(E_OUTOFMEMORY); }
+    return 0;
+}
+
 LRESULT CMainFrame::OnToolsOpenDiagnosticLog(WORD, WORD, HWND, BOOL&)
 {
 	if(!m_diagnostic_commands.OpenCurrentLog())
@@ -7296,11 +7430,13 @@ void CMainFrame::RunScriptCommand(const CString& path, std::shared_ptr<FbeScript
 	if (m_automation_controller_token || !FbeScripts::ExecutionContexts().empty()) return;
 	// Copy before entering either host. MSHTML may pump messages and refresh the menu.
 	const CString scriptPath(path);
-	if (FbeScripts::IsDocumentController(scriptPath)) {
+	const bool classic = ScriptCards::UsesClassicController(scriptPath);
+	if (FbeScripts::IsDocumentController(scriptPath) || classic) {
 		HRESULT result = E_FAIL;
 		try {
 			FbeScripts::ScriptExecutionScope scope(scriptPath, nullptr, true);
 			FbeScripts::ExecutionContexts().back().progressResources = std::move(initialProgress);
+			FbeScripts::ExecutionContexts().back().classicCompatibility = classic;
 			m_automation_controller_token = FbeScripts::CurrentExecutionContext()->token;
 			struct Controller { long& token; ~Controller() { token = 0; } } controller{m_automation_controller_token};
 			result = RunDocumentController(*this, scriptPath);

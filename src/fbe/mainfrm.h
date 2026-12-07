@@ -307,6 +307,7 @@ public:
 	std::vector<CString> m_scriptToolbarMenuIds;
 	void ReleaseScriptResources();
 	void RestorePortableToolbarLayout(HWND toolbar, bool scriptsToolbar);
+	CString CaptureToolbarBandSettings();
 	void SavePortableToolbarLayout();
 	void DestroyScriptToolbarRuntimeControls();
 	void DestroyScriptToolbarRuntime(ScriptToolbarRuntime& runtime);
@@ -701,6 +702,7 @@ public:
 
 		// help menu
 		COMMAND_ID_HANDLER(ID_HELP_SCRIPTING_API, OnHelpScriptingApi)
+		COMMAND_RANGE_HANDLER(ID_PROFILE_EXPORT, ID_PROFILE_OPEN_FOLDER, OnProfileCommand)
 		COMMAND_ID_HANDLER(ID_APP_ABOUT, OnAppAbout)
 
 		// navigation commands
@@ -1074,6 +1076,7 @@ public:
 	}
 
   LRESULT OnHelpScriptingApi(WORD, WORD, HWND, BOOL&);
+  LRESULT OnProfileCommand(WORD, WORD, HWND, BOOL&);
   LRESULT OnAppAbout(WORD, WORD, HWND, BOOL&);
 
   LRESULT OnSelectCtl(WORD, WORD, HWND, BOOL&);

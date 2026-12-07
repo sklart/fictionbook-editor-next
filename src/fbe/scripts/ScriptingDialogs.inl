@@ -87,6 +87,21 @@ inline CString Error(LPCWSTR code, HRESULT error, bool input)
         input ? L"\"accepted\":false," : L"", code, static_cast<unsigned long>(error), static_cast<LPCWSTR>(JsonEscape(message)));
     return json;
 }
+inline ModernFileDialog::Result Pick(HWND owner, DISPID method, const Options& options)
+{
+    ModernFileDialog::Request request;
+    request.save = method == 116; request.pickFolders = method == 117;
+    request.allowMultiSelect = options.multiSelect;
+    request.fileMustExist = !request.save && !request.pickFolders;
+    request.pathMustExist = true;
+    request.overwritePrompt = request.save; request.strictInitialFolder = true;
+    request.title = options.title; request.initialFolder = options.initialDirectory;
+    request.initialFileName = options.initialFileName; request.defaultExtension = options.defaultExtension;
+    std::vector<COMDLG_FILTERSPEC> filters;
+    for (const auto& filter : options.filters) filters.push_back({ filter.first.c_str(), filter.second.c_str() });
+    request.filters = filters.empty() ? NULL : filters.data(); request.filterCount = static_cast<UINT>(filters.size());
+    return ModernFileDialog::Show(owner, request);
+}
 inline CString Show(HWND owner, DISPID method, BSTR source)
 {
     const bool input = method == 118;
@@ -103,17 +118,7 @@ inline CString Show(HWND owner, DISPID method, BSTR source)
             static_cast<LPCWSTR>(JsonEscape(response == IDYES ? value : CString())));
         return json;
     }
-    ModernFileDialog::Request request;
-    request.save = method == 116; request.pickFolders = method == 117;
-    request.allowMultiSelect = options.multiSelect;
-    request.fileMustExist = method == 115; request.pathMustExist = true;
-    request.overwritePrompt = request.save; request.strictInitialFolder = true;
-    request.title = options.title; request.initialFolder = options.initialDirectory;
-    request.initialFileName = options.initialFileName; request.defaultExtension = options.defaultExtension;
-    std::vector<COMDLG_FILTERSPEC> filters;
-    for (const auto& filter : options.filters) filters.push_back({ filter.first.c_str(), filter.second.c_str() });
-    request.filters = filters.empty() ? NULL : filters.data(); request.filterCount = static_cast<UINT>(filters.size());
-    const ModernFileDialog::Result selected = ModernFileDialog::Show(owner, request);
+    const ModernFileDialog::Result selected = Pick(owner, method, options);
     if (selected.outcome == ModernFileDialog::Outcome::Cancelled) return L"{\"status\":\"cancelled\"}";
     if (selected.outcome != ModernFileDialog::Outcome::Accepted) return Error(L"dialog-failed", selected.error, false);
     CString json(L"{\"status\":\"ok\",");
@@ -126,5 +131,79 @@ inline CString Show(HWND owner, DISPID method, BSTR source)
         json += L"]}";
     } else json += L"\"path\":\"" + JsonEscape(CString(selected.paths.front().c_str())) + L"\"}";
     return json;
+}
+
+inline bool ParseClassicFilters(const CString& source, Options& options)
+{
+    if (source.IsEmpty()) return true;
+    int start = 0;
+    while (start < source.GetLength()) {
+        const int separator = source.Find(L'|', start);
+        if (separator <= start) return false;
+        const int next = source.Find(L'|', separator + 1);
+        const int end = next < 0 ? source.GetLength() : next;
+        if (end == separator + 1 || separator - start > 256 || end - separator - 1 > 256 ||
+            options.filters.size() >= 32 || next == source.GetLength() - 1) return false;
+        options.filters.emplace_back(
+            std::wstring(source.GetString() + start, separator - start),
+            std::wstring(source.GetString() + separator + 1, end - separator - 1));
+        start = end + 1;
+    }
+    return true;
+}
+
+inline HRESULT InvokeSelection(HWND owner, DISPID method, WORD flags, DISPPARAMS* parameters,
+    VARIANT* result, UINT* argumentError)
+{
+    if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
+    if (parameters && parameters->cNamedArgs) return DISP_E_NONAMEDARGS;
+    const UINT count = parameters ? parameters->cArgs : 0;
+    const UINT limit = method == 116 ? 4u : method == 117 ? 2u : 3u;
+    if (count > limit) return DISP_E_BADPARAMCOUNT;
+    if (count && !parameters->rgvarg) return E_POINTER;
+    CComVariant arguments[4];
+    CString text[4];
+    for (UINT i = 0; i < count; ++i) {
+        CheckError(::VariantCopyInd(&arguments[i], &parameters->rgvarg[count - 1 - i]));
+        if (arguments[i].vt != VT_BSTR) {
+            if (argumentError) *argumentError = count - 1 - i;
+            return DISP_E_TYPEMISMATCH;
+        }
+        text[i].SetString(arguments[i].bstrVal, ::SysStringLen(arguments[i].bstrVal));
+    }
+
+    CComVariant value;
+    CString first(text[0]);
+    first.TrimLeft();
+    if ((method == 116 || method == 117) && count == 1 && first.Left(1) == L"{") {
+        value = Show(owner, method, arguments[0].bstrVal);
+    } else {
+        for (UINT i = 0; i < count; ++i)
+            if (text[i].GetLength() > 32767 || wcslen(text[i]) != static_cast<size_t>(text[i].GetLength()))
+                return E_INVALIDARG;
+        Options options;
+        options.title = text[0];
+        options.initialDirectory = text[1];
+        options.initialFileName = text[3];
+        options.multiSelect = method == SelectFiles;
+        if (options.initialFileName.FindOneOf(L"\\/:") >= 0 || !ParseClassicFilters(text[2], options))
+            return E_INVALIDARG;
+        if (!::IsWindow(owner)) return E_UNEXPECTED;
+        const auto selected = Pick(owner, method, options);
+        if (selected.outcome != ModernFileDialog::Outcome::Cancelled &&
+            selected.outcome != ModernFileDialog::Outcome::Accepted) return selected.error;
+        if (options.multiSelect) {
+            value.parray = ::SafeArrayCreateVector(VT_VARIANT, 0, static_cast<ULONG>(selected.paths.size()));
+            if (!value.parray) return E_OUTOFMEMORY;
+            value.vt = VT_ARRAY | VT_VARIANT;
+            for (LONG i = 0; i < static_cast<LONG>(selected.paths.size()); ++i) {
+                CComVariant path(selected.paths[i].c_str());
+                CheckError(::SafeArrayPutElement(value.parray, &i, &path));
+            }
+        } else {
+            value = selected.paths.empty() ? L"" : selected.paths.front().c_str();
+        }
+    }
+    return result ? value.Detach(result) : S_OK;
 }
 } }

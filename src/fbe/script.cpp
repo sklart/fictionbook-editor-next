@@ -358,6 +358,40 @@ public:
 
 static ScriptCB	  *g_CB;
 
+namespace {
+CComVariant CurrentAutomationDocument(HWND host)
+{
+    XmlScriptApiRequest request(XmlScriptApiOperation::AutomationHtmlDocument);
+    ::SendMessageW(host, AU::WM_XML_SCRIPT_API, 0, reinterpret_cast<LPARAM>(&request));
+    return std::move(request.returnValue);
+}
+}
+
+class AutomationDocument : public CComObjectRoot, public IDispatch {
+public:
+    HWND host = nullptr;
+
+    BEGIN_COM_MAP(AutomationDocument)
+        COM_INTERFACE_ENTRY(IDispatch)
+    END_COM_MAP()
+
+    STDMETHOD(GetTypeInfoCount)(UINT* count) { if (!count) return E_POINTER; *count = 0; return S_OK; }
+    STDMETHOD(GetTypeInfo)(UINT, LCID, ITypeInfo**) { return E_NOTIMPL; }
+    STDMETHOD(GetIDsOfNames)(REFIID iid, LPOLESTR* names, UINT count, LCID lcid, DISPID* ids)
+    {
+        const auto current = CurrentAutomationDocument(host);
+        return current.vt == VT_DISPATCH ? current.pdispVal->GetIDsOfNames(iid, names, count, lcid, ids) :
+            HRESULT_FROM_WIN32(ERROR_NO_DATA);
+    }
+    STDMETHOD(Invoke)(DISPID id, REFIID iid, LCID lcid, WORD flags, DISPPARAMS* args,
+        VARIANT* result, EXCEPINFO* exception, UINT* argumentError)
+    {
+        const auto current = CurrentAutomationDocument(host);
+        return current.vt == VT_DISPATCH ? current.pdispVal->Invoke(id, iid, lcid, flags, args, result, exception, argumentError) :
+            HRESULT_FROM_WIN32(ERROR_NO_DATA);
+    }
+};
+
 class AutomationWindow : public CComObjectRoot, public IDispatch {
     HWND m_host = nullptr;
     CComPtr<IDispatch> m_external;
@@ -398,9 +432,8 @@ public:
             CComVariant value(m_external.p);
             return result ? value.Detach(result) : S_OK;
         }
-        XmlScriptApiRequest request(XmlScriptApiOperation::AutomationHtmlDocument);
-        ::SendMessageW(m_host, AU::WM_XML_SCRIPT_API, 0, reinterpret_cast<LPARAM>(&request));
-        return result ? request.returnValue.Detach(result) : S_OK;
+        auto document = CurrentAutomationDocument(m_host);
+        return result ? document.Detach(result) : S_OK;
     }
 };
 
@@ -408,9 +441,10 @@ class ScriptSite : public IActiveScriptSite {
   ULONG	m_refs;
   CMainFrame* m_frame;
   CComPtr<IDispatch> m_automationWindow;
+  CComPtr<IDispatch> m_automationDocument;
 public:
-	ScriptSite(CMainFrame* mainframe, IDispatch* automationWindow = nullptr)
-		: m_refs(1), m_frame(mainframe), m_automationWindow(automationWindow) { }
+	ScriptSite(CMainFrame* mainframe, IDispatch* automationWindow = nullptr, IDispatch* automationDocument = nullptr)
+		: m_refs(1), m_frame(mainframe), m_automationWindow(automationWindow), m_automationDocument(automationDocument) { }
   ~ScriptSite() = default;
 
   // IUnknown
@@ -443,8 +477,9 @@ public:
       *ppUnk = NULL;
       if (mask & SCRIPTINFO_IUNKNOWN) {
         if (m_automationWindow) {
-          if (wcscmp(name, L"window") != 0) return TYPE_E_ELEMENTNOTFOUND;
-          *ppUnk = m_automationWindow;
+          if (wcscmp(name, L"window") == 0) *ppUnk = m_automationWindow;
+          else if (wcscmp(name, L"document") == 0 && m_automationDocument) *ppUnk = m_automationDocument;
+          else return TYPE_E_ELEMENTNOTFOUND;
           (*ppUnk)->AddRef();
           return S_OK;
         }
@@ -840,13 +875,21 @@ HRESULT ScriptLoad(const wchar_t* filename)
 
 HRESULT RunDocumentController(CMainFrame& frame, const CString& path)
 {
+    const bool classic = FbeScripts::UsesClassicCompatibility();
     CComObject<AutomationWindow>* window = nullptr;
     HRESULT hr = CComObject<AutomationWindow>::CreateInstance(&window);
     if (FAILED(hr)) return hr;
     CComPtr<IDispatch> windowLifetime(window);
     if (FAILED(hr = window->Initialize(frame))) return hr;
+    CComPtr<IDispatch> documentLifetime;
+    if (classic) {
+        CComObject<AutomationDocument>* document = nullptr;
+        if (FAILED(hr = CComObject<AutomationDocument>::CreateInstance(&document))) return hr;
+        documentLifetime = document;
+        document->host = frame;
+    }
     CComPtr<IActiveScriptSite> site;
-    site.Attach(new (std::nothrow) ScriptSite(&frame, window));
+    site.Attach(new (std::nothrow) ScriptSite(&frame, window, documentLifetime));
     if (!site) return E_OUTOFMEMORY;
     struct Engine {
         CComPtr<IActiveScript> script;
@@ -863,8 +906,42 @@ HRESULT RunDocumentController(CMainFrame& frame, const CString& path)
     if (!parser) return E_NOINTERFACE;
     if (FAILED(hr = parser->InitNew())) return hr;
     if (FAILED(hr = engine.script->AddNamedItem(L"window", SCRIPTITEM_ISVISIBLE))) return hr;
+    if (classic && FAILED(hr = engine.script->AddNamedItem(L"document", SCRIPTITEM_ISVISIBLE))) return hr;
     if (FAILED(hr = engine.script->SetScriptState(SCRIPTSTATE_STARTED))) return hr;
-    if (FAILED(hr = LoadScript(engine.script, path, true))) return hr;
+    if (classic) {
+        static constexpr auto helpers = LR"js(
+            function MsgBox(message) { window.external.MsgBox(String(message)); }
+            function AskYesNo(message) { return window.external.AskYesNo(String(message)); }
+            function InputBox(message, value, result) {
+                result.$ = window.external.InputBox(message, "FBE script message", value);
+                return window.external.GetModalResult();
+            }
+            function alert(message) { MsgBox(message); }
+            function confirm(message) { return AskYesNo(message); }
+            var apiRunCmd = (function (defaultMsgBox) {
+                return function (path) {
+                    var api = window.external;
+                    path = String(path);
+                    if (!/^(?:[A-Za-z]:[\\/]|\\\\)/.test(path))
+                        path = api.CombinePath(api.GetCurrentScriptDirectory(), path);
+                    var collect = MsgBox !== defaultMsgBox;
+                    var run = JSON.parse(api.RunDocumentScriptEx(path, collect ? '{"collectMessages":true}' : '{}'));
+                    var messages = run.messages || [];
+                    for (var i = 0; i < messages.length; ++i) MsgBox(messages[i]);
+                    if (run.status !== "ok")
+                        throw new Error(1, run.errors.length ? run.errors[0].message : run.status);
+                    return true;
+                };
+            })(MsgBox);
+        )js";
+        EXCEPINFO exception = {};
+        hr = parser->ParseScriptText(helpers, nullptr, nullptr, nullptr, 0, 0, SCRIPTTEXT_ISVISIBLE, nullptr, &exception);
+        ::SysFreeString(exception.bstrSource);
+        ::SysFreeString(exception.bstrDescription);
+        ::SysFreeString(exception.bstrHelpFile);
+        if (FAILED(hr)) return hr;
+    }
+    if (FAILED(hr = LoadScript(engine.script, path, !classic))) return hr;
     CComPtr<IDispatch> globals;
     if (FAILED(hr = engine.script->GetScriptDispatch(nullptr, &globals))) return hr;
     return CComDispatchDriver(globals).Invoke0(L"Run");

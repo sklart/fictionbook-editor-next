@@ -12,6 +12,7 @@
 #include "XmlScriptApi.h"
 #include "scripts/BorrowedVariant.h"
 #include "scripts/DocumentAutomation.h"
+#include "scripts/ScriptExecutionContext.h"
 #include "source/SourceViewDiagnostics.h"
 #include "..\\common\\ModernFileDialog.h"
 
@@ -61,8 +62,8 @@ class ExternalHelper :
   static CComAutoCriticalSection s_embeddedTypeInfoLock;
   static CComPtr<ITypeInfo> s_embeddedTypeInfo;
   static HRESULT GetEmbeddedTypeInfo(ITypeInfo** resultTypeInfo);
-  HRESULT InvokeScriptingExtension(DISPID dispid, WORD flags, DISPPARAMS* parameters, VARIANT* result, UINT* argumentError);
-  HRESULT InvokeDocumentAutomation(DISPID dispid, WORD flags, DISPPARAMS* parameters, VARIANT* result, UINT* argumentError);
+  HRESULT InvokeScriptingExtension(DISPID dispid, WORD flags, DISPPARAMS* parameters, VARIANT* result, EXCEPINFO* exceptionInfo, UINT* argumentError);
+  HRESULT InvokeDocumentAutomation(DISPID dispid, WORD flags, DISPPARAMS* parameters, VARIANT* result, EXCEPINFO* exceptionInfo, UINT* argumentError);
   CString DocumentFilePath() const;
 
 public:
@@ -250,6 +251,14 @@ public:
 
 	STDMETHOD(MsgBox)(BSTR message)
 	{
+		const auto* context = FbeScripts::CurrentExecutionContext();
+		if (context && context->batchInvocation && context->batchInvocation->collectMessages) {
+			try {
+				context->batchInvocation->messages.emplace_back(message, ::SysStringLen(message));
+				return S_OK;
+			} catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+			catch (const CAtlException& error) { return error.m_hr; }
+		}
 		if (IsFbeRuntimeTestScenario(L"scripting-stage3b")) {
 			StartupTrace::Event(L"script", L"XH370", CString(message).Left(512));
 			return S_OK;

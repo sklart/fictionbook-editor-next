@@ -20,7 +20,7 @@ COMPATIBILITY_METHODS = (
     "getxmldocument", "getxml", "setxmldocument", "setxml", "savedocument",
     "savedocumentas", "savedocumentcopy", "opendocument", "newdocument", "validatedocument",
     "validatexmldocument", "validatexml", "isdocumentmodified", "getdocumentencoding",
-    "setdocumentencoding",
+    "setdocumentencoding", "selectfolder", "selectfile", "selectsavefile", "closedocument",
 )
 
 
@@ -33,7 +33,7 @@ class ScriptingApiHelpTests(unittest.TestCase):
         cls.locales = tuple(json.loads(read("localization/regex-help-html.json")))
         methods = expected_methods(read("src/contracts/fbe.idl"), read("src/fbe/ExternalHelper.cpp"))
         cls.anchors = {f"api-{name.lower()}" for name in methods}
-        cls.new_methods = {name.lower() for name, dispid in methods.items() if 186 <= dispid <= 246}
+        cls.new_methods = {name.lower() for name, dispid in methods.items() if 186 <= dispid <= 249}
         cls.manifest = json.loads(read("packaging/package-manifest.json"))
         cls.categories = json.loads(read("localization/scripting-api-categories.json"))
         cls.temp = tempfile.TemporaryDirectory()
@@ -269,7 +269,7 @@ class ScriptingApiHelpTests(unittest.TestCase):
                 table = section.split("<tbody>", 1)[1].split("</tbody>", 1)[0]
                 rows = re.findall(r'<tr><td><a href="#api-(\w+)">.*?</td><td>([^<]+)</td><td>(.+?)</td></tr>', table)
                 self.assertEqual(COMPATIBILITY_METHODS, tuple(name for name, _, _ in rows))
-                self.assertEqual([2, 2, 5, 6], sorted(
+                self.assertEqual([2, 2, 4, 5, 6], sorted(
                     sum(category == other for _, other, _ in rows) for category in {row[1] for row in rows}
                 ))
                 for left, right in pairs:
@@ -305,7 +305,7 @@ class ScriptingApiHelpTests(unittest.TestCase):
         localized = dict(zip(editions[1::2], editions[2::2], strict=True))
         english_source, _ = english_edition(localized["en-US"], editions[0], methods(editions[0]))
         english = methods(english_source, "Purpose:", ENGLISH_FIELDS)
-        self.assertEqual(len(self.new_methods), 61)
+        self.assertEqual(len(self.new_methods), 64)
         for locale in set(self.locales) - {"ru-RU", "en-US"}:
             compact = dict(re.findall(r"(?m)^- \[\x60\w+\x60\]\(#api-(\w+)\) — (.+)$", localized[locale]))
             with self.subTest(locale=locale):

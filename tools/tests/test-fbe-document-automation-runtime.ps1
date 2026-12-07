@@ -1,5 +1,10 @@
 [CmdletBinding()]
-param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'))
+param(
+    [string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
+    [switch]$HiddenDesktop,
+    [string]$TaKirScript,
+    [string]$TaKirBook
+)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 # This targeted test only owns the launches below and their fixtures.
@@ -7,10 +12,22 @@ $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'document-automation' -Aband
 $passed = $false
 $cycle = $null
 $crossVolume = ''
+$desktop = $null
+function Start-AutomationTestProcess {
+    param([string[]]$ProcessArguments)
+    if ($desktop) { return $desktop.Start($iso.Exe, $iso.Root, $ProcessArguments, $null) }
+    Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList $ProcessArguments -WindowStyle Hidden -PassThru
+}
 $variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_AUTOMATION_SCRIPT', 'FBE_NEXT_TEST_AUTOMATION_SAVE_FAULT', 'FBE_NEXT_TEST_SETTINGS_DIRECTORY', 'FBE_NEXT_TRACE')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
+    if ($HiddenDesktop) {
+        if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+            Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+        }
+        $desktop = [FbeHiddenWindowsDesktop]::new()
+    }
     $root = Join-Path $iso.Root 'batch'
     $null = New-IsolatedFbeSettingsSeed -Isolation $iso -StartupScriptsDirectory $root
     $books = @{}
@@ -31,6 +48,8 @@ try {
         $books[$file] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
     }
     '<broken>' | Set-Content -LiteralPath (Join-Path $root 'повреждена.fb2') -Encoding utf8
+    $fixture.Replace('@@TITLE@@', 'Encoding').Replace('Текст книги', 'Encoding sample') |
+        Set-Content -LiteralPath (Join-Path $root 'encoding.fb2') -Encoding utf8
     Compress-Archive -LiteralPath (Join-Path $root 'Книга 01.fb2') -DestinationPath (Join-Path $root 'single.zip')
     $archiveSources = @((Join-Path $root 'Книга 01.fb2'), (Join-Path $root 'Книга 02.fb2'))
     Compress-Archive -LiteralPath $archiveSources -DestinationPath (Join-Path $root 'multiple.zip')
@@ -56,9 +75,25 @@ function Run() {
     if (!api.SetScriptResult(args)) throw new Error("outer result");
 }
 '@ | Set-Content -LiteralPath (Join-Path $root 'child-outer.js') -Encoding utf8
+    @'
+function Run() {
+    var api = window.external;
+    if (api.GetScriptArguments() === '{"inner":true}') {
+        MsgBox("Nested");
+        throw new Error("After nested message");
+    }
+    MsgBox("First\nстрока");
+    var inner = api.RunDocumentScriptEx(api.GetCurrentScriptPath(),
+        '{"arguments":{"inner":true},"collectMessages":true}');
+    if (inner.indexOf('"status":"error"') < 0 || inner.indexOf('After nested message') < 0 ||
+        inner.indexOf('"messages":["Nested"]') < 0)
+        throw new Error("Nested message result: " + inner);
+    api.MsgBox("Last");
+}
+'@ | Set-Content -LiteralPath (Join-Path $root 'child-messages.js') -Encoding utf8
     'function Run() { throw new Error("test child failure"); }' |
         Set-Content -LiteralPath (Join-Path $root 'child-error.js') -Encoding utf8
-    function Write-ReviewedBatchScript([string]$name, [string]$code, [string]$compatibility) {
+    function Write-ReviewedBatchScript([string]$name, [string]$code, [string]$compatibility, [string]$executionMode) {
         $utf8 = [Text.UTF8Encoding]::new($false)
         $hash = [Security.Cryptography.SHA256]::Create()
         try { $revision = [BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes($code))).Replace('-', '').ToLowerInvariant() }
@@ -71,6 +106,7 @@ function Run() {
             batchCompatibility = $compatibility
             sourceRevision = @{ algorithm = 'sha256-exclude-fbe-card-v1'; sha256 = $revision; reviewStatus = 'reviewed' }
         }
+        if ($executionMode) { $card.executionMode = $executionMode }
         $block = "/*<FBE-SCRIPT-CARD version=`"1`">`r`n" + ($card | ConvertTo-Json -Compress -Depth 6) +
             "`r`n</FBE-SCRIPT-CARD>*/`r`n"
         [IO.File]::WriteAllText((Join-Path $root $name), $block + $code, $utf8)
@@ -87,6 +123,73 @@ function Run() {
 }
 '@ 'safe'
     Write-ReviewedBatchScript 'child-dialog.js' 'function Run() { window.external.ShowMessage("Forbidden", "Probe"); }' 'safe'
+    $classicA = $fixture.Replace('@@TITLE@@', 'Classic A')
+    $classicB = $fixture.Replace('@@TITLE@@', 'Classic B').Replace('id="test"', 'id="second"')
+    $classicA | Set-Content -LiteralPath (Join-Path $root 'classic-a.fb2') -Encoding utf8
+    $classicB | Set-Content -LiteralPath (Join-Path $root 'classic-b.fb2') -Encoding utf8
+    $classicA.Replace('<genre>prose</genre>', '<unknown/>') |
+        Set-Content -LiteralPath (Join-Path $root 'classic-invalid.fb2') -Encoding utf8
+    'function Run() { document.getElementById("second").firstChild.innerText = "Edited by classic child"; MsgBox("classic child message"); }' |
+        Set-Content -LiteralPath (Join-Path $root 'classic-child.js') -Encoding utf8
+    foreach ($name in 'classic-copy.fb2', 'classic-out.fb2') {
+        'destination existed' | Set-Content -LiteralPath (Join-Path $root $name) -Encoding utf8
+    }
+    Write-ReviewedBatchScript 'classic.js' @'
+function Run() {
+    var api = window.external;
+    var base = api.GetCurrentScriptDirectory();
+    var report = api.CombinePath(base, "classic-result.txt");
+    function path(name) { return api.CombinePath(base, name); }
+    function check(ok, phase) { if (!ok) throw new Error(phase); }
+    function throwsWithDescription(operation, phase) {
+        try { operation(); }
+        catch (e) {
+            check(e.description && e.message, phase + " exception details");
+            return e.description;
+        }
+        throw new Error(phase + " did not throw");
+    }
+    try {
+        check(api.IsBatchMode() && api.GetCurrentScriptName() === "classic.js", "plain .js controller");
+        check(api.HasScriptingMethod("SelectFile") && api.HasScriptingMethod("SelectFiles") &&
+              api.HasScriptingMethod("CloseDocument"), "new method names");
+        check(typeof api.OpenDocument("batch\\classic-a.fb2") === "undefined", "relative path and void open");
+        check(document.getElementById("test") && api.ValidateDocument() && !api.IsDocumentModified(), "first book");
+        var old = window.document;
+        var schemaError = throwsWithDescription(function () { api.OpenDocument("batch\\classic-invalid.fb2"); }, "strict open");
+        check(schemaError.indexOf("validation") >= 0 && schemaError.indexOf("line") >= 0 && schemaError.indexOf("column") >= 0 &&
+              window.document === old && document.getElementById("test"), "strict open preserves previous book");
+        throwsWithDescription(function () { api.ValidateXML("<wrong>"); }, "malformed XML");
+        check(typeof api.OpenDocument(path("classic-b.fb2")) === "undefined" && window.document !== old &&
+              document.getElementById("second") && !document.getElementById("test"), "live document after switch");
+        var oldMessage = MsgBox, messages = [];
+        MsgBox = function (message) { messages.push(message); };
+        try { check(apiRunCmd(path("classic-child.js")), "apiRunCmd executes child"); }
+        finally { MsgBox = oldMessage; }
+        check(messages.length === 1 && messages[0] === "classic child message" && api.IsDocumentModified() &&
+              api.GetXML().indexOf("Edited by classic child") >= 0, "apiRunCmd runs on the second book");
+        throwsWithDescription(function () { api.CloseDocument(); }, "close refuses unsaved edits");
+        throwsWithDescription(function () { api.NewDocument(); }, "new refuses unsaved edits");
+        check(typeof api.SaveDocumentCopy("batch\\classic-copy.fb2") === "undefined" && api.IsDocumentModified() &&
+              api.GetDocumentFilePath() === path("classic-b.fb2"), "overwrite copy keeps path and dirty status");
+        check(typeof api.SaveDocumentAs("batch\\classic-out.fb2") === "undefined" && !api.IsDocumentModified() &&
+              api.GetDocumentFilePath() === path("classic-out.fb2"), "overwrite save as changes path");
+        var dom = api.GetXMLDocument();
+        dom.selectSingleNode("//fb:book-title").text = "Changed classic title";
+        check(api.ValidateXMLDocument(dom) && typeof api.SetXMLDocument(dom) === "undefined" &&
+              api.IsDocumentModified() && api.CanUndo(), "XML update is undoable");
+        check(typeof api.SetDocumentEncoding("utf-8") === "undefined" &&
+              typeof api.SaveDocument() === "undefined" && !api.IsDocumentModified(), "classic save");
+        check(typeof api.CloseDocument() === "undefined" &&
+              !api.IsDocumentModified() && api.GetDocumentFilePath() === "" && api.IsDocumentOpen(), "clean Untitled");
+        check(typeof api.NewDocument() === "undefined" && api.ExitApplication(), "controller continues after close and new");
+        api.WriteTextFile(report, "PASS");
+    } catch (e) {
+        api.WriteTextFile(report, (e.description || e.message || String(e)) + " | " +
+            api.GetLastScriptingError() + " | " + api.GetLastSourceDiagnostic());
+    }
+}
+'@ 'unknown' 'classic-286'
     $filesRoot = Join-Path $root 'Проверка файлов'
     $nestedDirectory = New-Item -ItemType Directory -Force -Path (Join-Path $filesRoot 'Вложение')
     [IO.File]::WriteAllText((Join-Path $filesRoot 'А б.txt'), 'abc', [Text.UTF8Encoding]::new($false))
@@ -126,7 +229,6 @@ function Run() {
     }
     function file(name) { return api.CombinePath(root, name); }
     function title(doc) {
-        doc.setProperty("SelectionNamespaces", "xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
         return doc.selectSingleNode("//fb:book-title");
     }
     function checksFileOperations() {
@@ -306,6 +408,12 @@ function Run() {
                 managed = JSON.parse(api.RunDocumentScriptEx(childId));
                 check(managed.status === "ok" && typeof managed.result.step === "undefined" &&
                       api.IsBatchMode() && api.GetScriptArguments() === '{}', "batch context isolation");
+                managed = JSON.parse(api.RunDocumentScriptEx(file("child-messages.js"), '{"collectMessages":true}'));
+                check(managed.status === "ok" && managed.messages.length === 2 &&
+                      managed.messages[0] === "First\nстрока" && managed.messages[1] === "Last",
+                      "collected messages and restoration after nested error " + JSON.stringify(managed));
+                check(JSON.parse(api.RunDocumentScriptEx(file("child-messages.js"),
+                      '{"interactive":false,"collectMessages":true}')).status === "error", "conflicting interaction options");
                 check(JSON.parse(api.RunDocumentScriptEx(file("child-error.js"))).status === "error" &&
                       JSON.parse(api.RunDocumentScriptEx(file("child-error.js"), '{"interactive":false}')).status === "needs-interaction",
                       "batch failure and interaction");
@@ -347,6 +455,26 @@ function Run() {
             ++counter;
         }
         check(counter === 10 && oldDocument !== window.document, "loop state");
+        var encodings = [
+            ["utf-8", "Ё € 漢"], ["utf-16", "Ё € 漢"], ["windows-1251", "Ё"],
+            ["windows-1252", "€"], ["iso-8859-1", "é"], ["iso-8859-2", "Ł"],
+            ["iso-8859-5", "Ж"], ["iso-8859-15", "€"], ["koi8-r", "Я"]
+        ];
+        for (var n = 0; n < encodings.length; ++n) {
+            var encodingName = encodings[n][0];
+            var sample = encodings[n][1];
+            var encodedPath = file(encodingName + ".fb2");
+            check(api.OpenDocument(file("encoding.fb2")), "encoding source " + encodingName);
+            var snapshot = api.GetXMLDocument();
+            title(snapshot).text = sample;
+            check(api.SetXMLDocument(snapshot), "apply sample in " + encodingName);
+            check(api.SetDocumentEncoding(encodingName.toUpperCase()) &&
+                  api.GetDocumentEncoding().toLowerCase() === encodingName, "select " + encodingName);
+            check(api.SaveDocumentAs(encodedPath), "save in " + encodingName);
+            check(api.OpenDocument(encodedPath) && api.ValidateDocument() &&
+                  api.GetDocumentEncoding().toLowerCase() === encodingName && title(api.GetXMLDocument()).text === sample &&
+                  api.GetXML().indexOf("AQIDBA==") >= 0, "round trip in " + encodingName);
+        }
         check(api.OpenDocument(file("single.zip")) && api.ValidateDocument(), "single archive");
         var location = JSON.parse(api.GetDocumentLocation());
         check(location.storagePath === file("single.zip") && location.container === "zip" &&
@@ -355,6 +483,8 @@ function Run() {
             api.GetLastScriptingError().indexOf("archive-entry-required") >= 0, "ambiguous archive");
         check(api.CloseCurrentDocument(), "close archive");
         check(api.OpenDocument(file("metadata.fb2")), "open formatted metadata fixture");
+        check(api.GetXMLDocument().selectSingleNode("//fb:annotation//fb:a/@xlink:href").text === "#test",
+            "detached XML XPath namespaces");
         var metadata = JSON.parse(api.GetBookMetadata()).metadata;
         function checkMetadata(m) {
             check(m.series.length === 5 && m.seriesTree.length === 2 &&
@@ -492,7 +622,7 @@ function Run() {
     $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY = Join-Path $iso.DataPath 'Settings'
     $env:FBE_NEXT_TRACE = '1'
     $report = Join-Path $iso.Root 'native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation' -Report $report -TimeoutSeconds 75
     $scriptReport = Join-Path $root 'script-result.txt'
     $details = if (Test-Path -LiteralPath $scriptReport) { Get-Content -Raw -LiteralPath $scriptReport } else { 'missing script result' }
@@ -505,6 +635,77 @@ function Run() {
     [xml]$result = [Text.Encoding]::GetEncoding(1251).GetString([IO.File]::ReadAllBytes((Join-Path $root 'done1.fb2')))
     if ($result.FictionBook.description.'title-info'.'book-title' -cne 'Готово 1' -or $result.FictionBook.binary.'#text' -cnotmatch 'AQIDBA==') {
         throw 'Cyrillic text or embedded binary changed on save'
+    }
+    $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'classic.js'
+    $report = Join-Path $iso.Root 'classic-native-result.txt'
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
+    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'classic-document-automation' -Report $report -TimeoutSeconds 75
+    $classicReport = Join-Path $root 'classic-result.txt'
+    $details = if (Test-Path -LiteralPath $classicReport) { Get-Content -Raw -LiteralPath $classicReport } else { 'missing script result' }
+    if ($code -ne 0 -or $details -ne 'PASS' -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
+        throw "Classic automation failed (exit=$code): $details"
+    }
+    [xml]$classicCopy = Get-Content -Raw -LiteralPath (Join-Path $root 'classic-copy.fb2')
+    [xml]$classicOutput = Get-Content -Raw -LiteralPath (Join-Path $root 'classic-out.fb2')
+    if ($classicCopy.FictionBook.body.section.p -cne 'Edited by classic child' -or
+        $classicOutput.FictionBook.description.'title-info'.'book-title' -cne 'Changed classic title' -or
+        (Get-Content -Raw -LiteralPath (Join-Path $root 'classic-b.fb2')) -notmatch 'Текст книги') {
+        throw 'Classic save, copy or source file contents are incorrect'
+    }
+    if ($TaKirScript -or $TaKirBook) {
+        if (!$HiddenDesktop -or !$TaKirScript -or !$TaKirBook) {
+            throw 'Pass both TaKir inputs and -HiddenDesktop.'
+        }
+        $takirRoot = Join-Path $iso.Root 'takir'
+        $booksDir = (New-Item -ItemType Directory -Path (Join-Path $takirRoot 'books') -Force).FullName
+        $takirOriginal = Join-Path $booksDir 'incoming.fb2'
+        Copy-Item -LiteralPath $TaKirBook -Destination $takirOriginal
+        $takirOriginalHash = (Get-FileHash -LiteralPath $takirOriginal -Algorithm SHA256).Hash
+        $classicA | Set-Content -LiteralPath (Join-Path $booksDir 'sample.fb2') -Encoding utf8
+        'function Run() { MsgBox("TaKir child marker"); }' |
+            Set-Content -LiteralPath (Join-Path $root 'takir-child.js') -Encoding utf8
+        $takirSource = Get-Content -Raw -LiteralPath $TaKirScript -Encoding utf8
+        if ($takirSource -notmatch 'var _scriptVersion = "2\.5"' -or
+            $takirSource -notmatch 'var _cleanupScripts = \[' -or
+            $takirSource -notmatch 'if \(_runCleanup == 1 && scriptsDir == ""\)') {
+            throw 'The acceptance contour expects the TaKir 2.5 controller.'
+        }
+        # Use the sender's batch logic with sandbox paths and a deterministic child script.
+        $takirSource = $takirSource -replace '(?m)^var _rootDir = .*;',
+            ('var _rootDir = ' + (ConvertTo-Json -Compress -InputObject $takirRoot).Replace('$', '$$') + ';')
+        $takirSource = $takirSource.Replace('var _addDate = 1;', 'var _addDate = 0;').
+            Replace('var _showStatistics = 1;', 'var _showStatistics = 0;').
+            Replace('if (_runCleanup == 1 && scriptsDir == "")',
+                'scriptsDir = api.GetCurrentScriptDirectory(); if (_runCleanup == 1 && scriptsDir == "")')
+        $takirSource = $takirSource -replace '(?ms)^var _cleanupScripts = \[.*?^\];',
+            'var _cleanupScripts = ["takir-child.js"];'
+        $takirSource += @'
+
+var runTaKir = Run;
+Run = function () {
+    MsgBox = function () {};
+    runTaKir();
+    window.external.ExitApplication();
+};
+'@
+        Write-ReviewedBatchScript 'takir.js' $takirSource 'unknown' 'classic-286'
+        $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'takir.js'
+        $report = Join-Path $iso.Root 'takir-native-result.txt'
+        $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
+        $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'takir-2.5' -Report $report -TimeoutSeconds 75
+        $takirLog = Get-ChildItem -LiteralPath $takirRoot -Filter '*.txt' -File | Select-Object -First 1
+        $details = if ($takirLog) { Get-Content -Raw -LiteralPath $takirLog.FullName } else { 'missing TaKir report' }
+        if ($code -ne 0 -or $details -notmatch 'Обработано копий: 2' -or
+            $details -notmatch 'Сообщений от скриптов: 2' -or $details -notmatch 'Ошибок: 0' -or
+            (Get-FileHash -LiteralPath $takirOriginal -Algorithm SHA256).Hash -ne $takirOriginalHash) {
+            throw "TaKir automation failed (exit=$code): $details"
+        }
+        foreach ($name in 'incoming_DONE.fb2', 'sample_DONE.fb2') {
+            $copy = [Xml.XmlDocument]::new()
+            $copy.Load((Join-Path $booksDir $name))
+            if ($copy.DocumentElement.LocalName -ne 'FictionBook') { throw "Invalid TaKir output: $name" }
+        }
+        Write-Host 'PASS: TaKir 2.5 controller, two books, two collected messages and original SHA-256'
     }
 
     $sourceController = Join-Path $root 'source.batch.js'
@@ -547,7 +748,7 @@ function Run() {
             Replace('@@TRANSITION@@', $transitions[$transition]) | Set-Content -LiteralPath $scriptPath -Encoding utf8
         $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = $scriptPath
         $report = Join-Path $iso.Root "source-$transition-native-result.txt"
-        $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report, $sourceBook) -WindowStyle Hidden -PassThru
+        $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report, $sourceBook)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario "document-automation-source-$transition" -Report $report -TimeoutSeconds 75
         $details = if (Test-Path -LiteralPath $sourceReport) { Get-Content -Raw -LiteralPath $sourceReport } else { 'missing script result' }
         if ($code -ne 0 -or $details -ne 'PASS' -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
@@ -593,7 +794,7 @@ function Run() {
         }
         try {
             $report = Join-Path $iso.Root "$phase-native-result.txt"
-            $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report, $phaseBook) -WindowStyle Hidden -PassThru
+            $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report, $phaseBook)
             $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $phase -Report $report -TimeoutSeconds 75
         } finally { if ($lockedSource) { $lockedSource.Dispose() } }
         $details = if (Test-Path -LiteralPath $phaseResult) { Get-Content -Raw -LiteralPath $phaseResult } else { 'missing script result' }
@@ -620,7 +821,7 @@ function Run() {
     $recheck.Replace('@@FIXTURE@@', (ConvertTo-Json -Compress -InputObject (Join-Path $root 'done3.fb2'))) |
         Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
     $report = Join-Path $iso.Root 'recheck-native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-exit-recheck' -Report $report -TimeoutSeconds 75
     if ($code -ne 0 -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
         throw "Exit recheck did not reject changes made after the request (exit=$code)"
@@ -649,7 +850,7 @@ function Run() {
     $report = Join-Path $iso.Root 'example-native-result.txt'
     $locked = [IO.File]::Open((Join-Path $input '05 locked.fb2'), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     try {
-        $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+        $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-example' -Report $report -TimeoutSeconds 75
     } finally { $locked.Dispose() }
     if ($code -ne 0 -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
@@ -685,7 +886,7 @@ function Run() {
         $report = Join-Path $iso.Root "$name-native-result.txt"
         [IO.File]::WriteAllText($controller, $configuredExample, [Text.UTF8Encoding]::new($true))
         $previousReports = @(Get-ChildItem -LiteralPath $exampleRoot -Filter '*.txt' | Select-Object -ExpandProperty FullName)
-        $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+        $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $name -Report $report -TimeoutSeconds 75
         $logs = @(Get-ChildItem -LiteralPath $exampleRoot -Filter '*.txt' | Where-Object FullName -NotIn $previousReports)
         if ($logs.Count -ne 1 -or $code -notin 0,1) { throw "Batch probe $name produced no report (exit=$code)" }
@@ -772,7 +973,7 @@ function Run() {
 }
 '@.Replace('@@ROOT@@', $quotedRoot) | Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
     $report = Join-Path $iso.Root 'api-dialogs-native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-dialogs' -Report $report -TimeoutSeconds 75
     $dialogResult = Get-Content -Raw -LiteralPath (Join-Path $root 'api-dialogs-result.txt')
     if ($code -ne 0 -or $dialogResult -cne 'PASS') { throw "Scripting dialogs failed: $dialogResult" }
@@ -825,7 +1026,7 @@ function Run() {
 '@.Replace('@@ROOT@@', $quotedRoot).Replace('@@COUNT@@', [string]$paragraphCount) |
         Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
     $report = Join-Path $iso.Root 'search-scale-native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-search-scale' -Report $report -TimeoutSeconds 75
     $scale = Get-Content -Raw -LiteralPath (Join-Path $root 'search-scale-result.txt')
     if ($code -ne 0) { throw "Search comparison failed: $scale" }
@@ -833,6 +1034,7 @@ function Run() {
     $passed = $true
     Write-Host 'PASS: 10 books, synchronous MSHTML replacement, XML DOM, atomic failure, dirty-state, Windows-1251, deferred exit, batch report and original SHA-256'
 } finally {
+    if ($desktop) { $desktop.Dispose() }
     foreach ($name in $variables) { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
     if ($cycle -and (Test-Path -LiteralPath $cycle)) { [IO.Directory]::Delete($cycle, $false) }
     if ($crossVolume -and (Test-Path -LiteralPath $crossVolume)) {

@@ -31,6 +31,111 @@ void ReadXmlDiagnostic(const MSXML2::IXMLDOMDocument2Ptr& xml, XmlScriptApiReque
     request.message = static_cast<LPCWSTR>(_bstr_t(error->reason));
 }
 
+enum class OpenValidation { Normal, Strict, Repair };
+
+OpenValidation AutomationOpenValidation(const XmlScriptApiRequest& request)
+{
+    if (request.classicCompatibility) return OpenValidation::Strict;
+    if (request.arguments.size() < 3) return OpenValidation::Normal;
+    const auto value = request.arguments[2].bstrVal;
+    const CString mode(value, ::SysStringLen(value));
+    if (mode == L"normal") return OpenValidation::Normal;
+    if (mode == L"strict") return OpenValidation::Strict;
+    if (mode == L"repair") return OpenValidation::Repair;
+    CheckError(E_INVALIDARG);
+    return OpenValidation::Normal;
+}
+
+std::vector<unsigned char> CheckedSourceBytes(IStream* input)
+{
+    STATSTG stat = {};
+    CheckError(input->Stat(&stat, STATFLAG_NONAME));
+    if (stat.cbSize.QuadPart > 512ULL * 1024 * 1024) CheckError(HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE));
+    LARGE_INTEGER start = {};
+    CheckError(input->Seek(start, STREAM_SEEK_SET, nullptr));
+    std::vector<unsigned char> bytes(static_cast<size_t>(stat.cbSize.QuadPart));
+    ULONG read = 0;
+    CheckError(input->Read(bytes.data(), static_cast<ULONG>(bytes.size()), &read));
+    if (read != bytes.size()) CheckError(HRESULT_FROM_WIN32(ERROR_READ_FAULT));
+    return bytes;
+}
+
+bool ReorderMetadataSection(const MSXML2::IXMLDOMNodePtr& section, const MSXML2::IXMLDOMNodeListPtr& order)
+{
+    std::map<std::wstring, long> ranks;
+    for (long i = 0; i < order->length; ++i)
+        ranks.emplace(static_cast<LPCWSTR>(_bstr_t(order->item[i]->text)), i);
+
+    std::vector<MSXML2::IXMLDOMNodePtr> children;
+    std::vector<std::pair<long, MSXML2::IXMLDOMNodePtr>> elements;
+    for (auto child = section->firstChild; child; child = child->nextSibling) {
+        children.push_back(child);
+        if (child->nodeType != MSXML2::NODE_ELEMENT) continue;
+        const auto rank = ranks.find(static_cast<LPCWSTR>(_bstr_t(child->baseName)));
+        if (rank == ranks.end() || _bstr_t(child->namespaceURI) != _bstr_t(L"http://www.gribuser.ru/xml/fictionbook/2.0"))
+            return false;
+        elements.emplace_back(rank->second, child);
+    }
+    const auto lowerRank = [](const auto& a, const auto& b) { return a.first < b.first; };
+    if (std::is_sorted(elements.begin(), elements.end(), lowerRank)) return false;
+    std::stable_sort(elements.begin(), elements.end(), lowerRank);
+    auto element = elements.begin();
+    // Keep every non-element in its original slot. Move existing nodes, including their attributes and descendants.
+    for (const auto& child : children)
+        section->appendChild(child->nodeType == MSXML2::NODE_ELEMENT ? (element++)->second : child);
+    return true;
+}
+
+CString ReorderFictionBookMetadata(const MSXML2::IXMLDOMDocument2Ptr& book)
+{
+    const auto schema = FB::Doc::CreateDetachedScriptingXml();
+    if (schema->load(_variant_t(U::GetProgDirFile(L"FictionBook.xsd"))) != VARIANT_TRUE)
+        CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+    schema->setProperty(L"SelectionNamespaces", _variant_t(L"xmlns:xs='http://www.w3.org/2001/XMLSchema'"));
+    book->setProperty(L"SelectionNamespaces", _variant_t(L"xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'"));
+    const CString metadataSequence =
+        L"/xs:schema/xs:element[@name='FictionBook']/xs:complexType/xs:sequence"
+        L"/xs:element[@name='description']/xs:complexType/xs:sequence";
+    const CString titleOrder = L"/xs:schema/xs:complexType[@name='title-infoType']/xs:sequence/xs:element/@name";
+    CString sections;
+    for (const auto name : {L"title-info", L"src-title-info", L"document-info", L"publish-info"}) {
+        const CString bookPath = CString(L"/fb:FictionBook/fb:description/fb:") + name;
+        const auto section = book->selectSingleNode(static_cast<LPCWSTR>(bookPath));
+        if (!section) continue;
+        const CString schemaPath = name == std::wstring_view(L"title-info") || name == std::wstring_view(L"src-title-info")
+            ? titleOrder : metadataSequence + L"/xs:element[@name='" + name + L"']/xs:complexType/xs:sequence/xs:element/@name";
+        const auto order = schema->selectNodes(static_cast<LPCWSTR>(schemaPath));
+        if (ReorderMetadataSection(section, order)) {
+            if (!sections.IsEmpty()) sections += L", ";
+            sections += name;
+        }
+    }
+    return sections;
+}
+
+void RepairMetadataForOpen(const MSXML2::IXMLDOMDocument2Ptr& xml, FictionBookFileType type, XmlScriptApiRequest& request)
+{
+    const CString original = request.message;
+    const int originalLine = request.line, originalColumn = request.column;
+    const CString sections = ReorderFictionBookMetadata(xml);
+    if (sections.IsEmpty()) {
+        request.message = L"No supported metadata reordering applies. Original validation: " + original;
+        CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+    }
+    CString initial;
+    initial.Format(L"Original validation (line %d, column %d): ", originalLine, originalColumn);
+    initial += original;
+    CheckError(FB::Doc::ValidateScriptingXml(_bstr_t(xml->xml), request.valid,
+        request.line, request.column, request.message, type));
+    if (!request.valid) {
+        request.message = initial + L"\nReordered in memory: " + sections + L". Revalidation failed: " + request.message;
+        CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+    }
+    request.line = originalLine;
+    request.column = originalColumn;
+    request.message = initial + L"\nReordered: " + sections + L". XSD revalidation passed.";
+}
+
 MSXML2::IXMLDOMDocument2Ptr ParseAutomationXml(BSTR text, XmlScriptApiRequest& request)
 {
     auto xml = FB::Doc::CreateDetachedScriptingXml();
@@ -289,27 +394,39 @@ bool ParseScriptInvocation(const std::vector<CComVariant>& args, FbeScripts::Bat
         const auto text = json.substr(start, cursor - start);
         if (key == L"arguments" && text.front() == L'{') invocation.arguments = text.c_str();
         else if (key == L"interactive" && (text == L"true" || text == L"false")) interactive = text == L"true";
+        else if (key == L"collectMessages" && (text == L"true" || text == L"false"))
+            invocation.collectMessages = text == L"true";
         else CheckError(E_INVALIDARG);
         if (Take(json, cursor, L'}')) break;
         if (!Take(json, cursor, L',')) CheckError(E_INVALIDARG);
     }
+    if (!interactive && invocation.collectMessages) CheckError(E_INVALIDARG);
     return interactive;
 }
 
 CString ScriptRunJson(const wchar_t* status, ULONGLONG duration, const wchar_t* changed,
-    const CString& result, HRESULT error, const CString& message)
+    const FbeScripts::BatchScriptInvocation& invocation, HRESULT error, const CString& message)
 {
     CString json;
     json.Format(L"{\"schemaVersion\":1,\"status\":\"%s\",\"durationMs\":%llu,\"documentChanged\":%s,\"result\":",
         status, duration, changed);
-    json += result;
+    json += invocation.result;
     json += L",\"errors\":[";
     if (!message.IsEmpty()) {
         CString code;
         code.Format(L"0x%08lX", static_cast<unsigned long>(error));
         json += CString(L"{\"hresult\":") + JsonString(code) + L",\"message\":" + JsonString(message) + L"}";
     }
-    return json + L"]}";
+    json += L"]";
+    if (invocation.collectMessages) {
+        json += L",\"messages\":[";
+        for (size_t i = 0; i < invocation.messages.size(); ++i) {
+            if (i) json += L",";
+            json += JsonString(invocation.messages[i]);
+        }
+        json += L"]";
+    }
+    return json + L"}";
 }
 }
 
@@ -710,7 +827,8 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                     if (!script.isFolder && script.uid.CompareNoCase(requested) == 0) { scriptPath = script.path; break; }
                 if (scriptPath.IsEmpty()) CheckError(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
             }
-            if (scriptPath.Right(3).CompareNoCase(L".js") || IsDocumentController(scriptPath)) CheckError(E_INVALIDARG);
+            if (scriptPath.Right(3).CompareNoCase(L".js") || IsDocumentController(scriptPath) ||
+                ScriptCards::UsesClassicController(scriptPath)) CheckError(E_INVALIDARG);
             const DWORD attrs = ::GetFileAttributesW(scriptPath);
             if (attrs == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
             if (attrs & FILE_ATTRIBUTE_DIRECTORY) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
@@ -764,7 +882,7 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 L"cancelled" : L"error";
             message = invocation.errorMessage.IsEmpty() ? CString(failure.ErrorMessage()) : invocation.errorMessage;
         }
-        request.returnValue = ScriptRunJson(status, ::GetTickCount64() - start, changed, invocation.result, error, message);
+        request.returnValue = ScriptRunJson(status, ::GetTickCount64() - start, changed, invocation, error, message);
     } else if (method == IsDocumentOpen) {
         request.returnValue = open;
     } else if (method == ExitApplication) {
@@ -784,7 +902,10 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
         m_document_close_active = true;
         struct Transition { bool& active; ~Transition() { active = false; } } transition{m_document_close_active};
         DocumentOpenSource source;
+        CComPtr<IStream> checkedInput;
+        bool repaired = false;
         if (method == OpenDocument) {
+            const auto validation = AutomationOpenValidation(request);
             const CString path = AutomationFilePath(args[0].bstrVal);
             const DWORD attributes = ::GetFileAttributesW(path);
             if (attributes == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
@@ -808,7 +929,9 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 if (extension.CompareNoCase(L".fb2") && extension.CompareNoCase(L".fbd"))
                     CheckError(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
                 source = DocumentOpenSource::Normal(path);
-                CheckError(::SHCreateStreamOnFileEx(path, STGM_READ | STGM_SHARE_DENY_NONE, 0, FALSE, nullptr, &input));
+                const DWORD share = validation != OpenValidation::Normal ? STGM_SHARE_DENY_WRITE : STGM_SHARE_DENY_NONE;
+                CheckError(::SHCreateStreamOnFileEx(path, STGM_READ | share, 0, FALSE, nullptr, &input));
+                if (request.classicCompatibility) checkedInput = input;
             }
             const auto xml = FB::Doc::CreateDetachedScriptingXml();
             if (xml->load(_variant_t(static_cast<IUnknown*>(input.p))) != VARIANT_TRUE) {
@@ -820,6 +943,29 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 _bstr_t(root->namespaceURI) != _bstr_t(L"http://www.gribuser.ru/xml/fictionbook/2.0")) {
                 request.message = L"The document has no FictionBook root element.";
                 CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+            }
+            if (validation != OpenValidation::Normal) {
+                const auto type = DetectFictionBookFileType(source.IsArchive() ? source.location.entryPath : path);
+                if (!request.classicCompatibility && type != FictionBookFileType::Fb2) {
+                    request.message = L"XSD opening modes require an FB2 document.";
+                    CheckError(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
+                }
+                CheckError(FB::Doc::ValidateScriptingXml(_bstr_t(xml->xml), request.valid,
+                    request.line, request.column, request.message, type));
+                if (!request.valid) {
+                    if (validation != OpenValidation::Repair) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+                    RepairMetadataForOpen(xml, type, request);
+                    source.rawBytes = FbeScripts::DocumentSave::Bytes(xml, true);
+                    repaired = true;
+                } else if (!source.IsArchive() && !request.classicCompatibility) {
+                    source.rawBytes = CheckedSourceBytes(input);
+                }
+                if (repaired && open && DocChanged() && (mode == SaveMode::Save || mode == SaveMode::Prompt) &&
+                    FbeScripts::DocumentSave::SameFile(m_doc->m_filename, source.location.storagePath)) {
+                    request.valid = false;
+                    request.message = L"Save or discard the current edits before reopening the same file with repair.";
+                    CheckError(HRESULT_FROM_WIN32(ERROR_REQUEST_ABORTED));
+                }
             }
         }
         CheckError(ResolveAutomationSaveMode(mode, &request.fileCommitted));
@@ -840,6 +986,10 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             ResetSourceForNewDocument();
             AttachDocument(m_doc, true);
             ResetStatusForDocument();
+            if (repaired) {
+                m_doc->ResetSavePoint();
+                MarkRecoveryDirty();
+            }
         }
         request.returnValue = true;
     } else if (method == ValidateXML || method == ValidateXMLDocument || method == SetXML || method == SetXMLDocument) {
@@ -919,6 +1069,9 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             else {
                 const auto doc = ParseAutomationXml(_bstr_t(xml), request);
                 if (!doc) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+                doc->setProperty(L"SelectionNamespaces", _variant_t(
+                    L"xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0' "
+                    L"xmlns:xlink='http://www.w3.org/1999/xlink'"));
                 request.returnValue = static_cast<IDispatch*>(doc.GetInterfacePtr());
             }
             request.valid = true;
@@ -935,7 +1088,8 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             if (IsSourceActive() || m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
             CheckError(CheckAutomationTransition());
             const auto path = AutomationFilePath(args[0].bstrVal);
-            if (path.Right(3).CompareNoCase(L".js") || IsDocumentController(path)) CheckError(E_INVALIDARG);
+            if (path.Right(3).CompareNoCase(L".js") || IsDocumentController(path) ||
+                ScriptCards::UsesClassicController(path)) CheckError(E_INVALIDARG);
             const DWORD attrs = ::GetFileAttributesW(path);
             if (attrs == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
             if (attrs & FILE_ATTRIBUTE_DIRECTORY) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));

@@ -17,12 +17,12 @@ if (IsFbeTestScenario(L"scripting-dialogs"))
                 static_cast<LPCSTR>(CW2A(FbeScripts::SettingsStore::LastFailureOperation(), CP_UTF8)));
             details += error;
         }
-        for (int index = 0; passed && index < 7; ++index) {
+        for (int index = 0; passed && index < 11; ++index) {
             CString caption; caption.Format(L"FBE API45 %lu case %d", ::GetCurrentProcessId(), index);
             bool found = false, owned = false, focused = false, positioned = false;
             std::thread driver([&]() {
                 HWND dialog = NULL, button = NULL;
-                const UINT buttonId = index == 4 || index == 6 ? IDCANCEL : (index == 5 ? IDYES : IDOK);
+                const UINT buttonId = index == 4 || index == 6 || index >= 9 ? IDCANCEL : (index == 5 ? IDYES : IDOK);
                 for (int retry = 0; retry < 600 && !(button && focused); ++retry) {
                     dialog = ::FindWindowW(L"#32770", caption);
                     DWORD process = 0; if (dialog) ::GetWindowThreadProcessId(dialog, &process);
@@ -50,6 +50,7 @@ if (IsFbeTestScenario(L"scripting-dialogs"))
             if (result.vt == VT_BSTR) details = CW2A(result.bstrVal, CP_UTF8);
             passed = correct && found && owned && focused && positioned;
             if (index == 2) passed = passed && ::GetFileAttributesW(CString(root) + L"\\новый результат.txt") == INVALID_FILE_ATTRIBUTES;
+            if (index == 7) passed = passed && ::GetFileAttributesW(CString(root) + L"\\classic.txt") == INVALID_FILE_ATTRIBUTES;
             CStringA row; row.Format("case=%d correct=%d found=%d owner=%d focus=%d monitor=%d\r\n", index, correct, found, owned, focused, positioned);
             DWORD written = 0; output.Write(row, static_cast<DWORD>(row.GetLength()), &written); output.Flush();
         }
