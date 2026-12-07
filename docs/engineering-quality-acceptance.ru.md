@@ -20,7 +20,7 @@
 | Изоляция обычного Release | PASS | PE-проверка обычного Release прошла. Переименованные EXE с покрытием и Tracy и переименованная клиентская DLL Tracy отклонены без манифеста. Проверку прямых импортов Win7 прошли все 13 EXE и DLL в Portable и все 16 входных бинарников NSIS, включая вложенные плагины. Для FBV зафиксировано предупреждение об UCRT. |
 | Остальные проверки дистрибутива | PASS | Core, Portable и вход NSIS прошли штатные проверки. Собраны ZIP и установщик. Сценарий установки и запуск под Windows 7 не выполнялись. |
 | История поиска и замены | PASS | Обычная Win32 Release. Сценарии portable и installed успешно выполнены в изолированных профилях на неактивном рабочем столе. |
-| Повторная проверка в GitHub Actions | NOT RUN | Оба задания матрицы Static Code Analysis выполняются на `cf6e189b`. Повтор покрытия ожидает исполнителя. Итоговая проверка отчётов CI ещё предстоит. |
+| Итоговая проверка отчётов GitHub Actions | NOT RUN | На `a319d3ed` запущены оба анализатора и покрытие. Контрольная проба покрытия Win32 прошла, начат сбор покрытия редактора. |
 
 ## Контрольные проверки
 
@@ -47,9 +47,11 @@ Clang-Tidy и Cppcheck распознали контрольное разыме�
 - [Static Code Analysis, попытка ручного запуска](https://github.com/sklart/fictionbook-editor-next/actions/runs/47899906743)
 - [Static Code Analysis, повтор через push](https://github.com/sklart/fictionbook-editor-next/actions/runs/47900970765)
 - [Static Code Analysis, два задания матрицы](https://github.com/sklart/fictionbook-editor-next/actions/runs/47903629646)
+- [Static Code Analysis, прогон на a319d3ed](https://github.com/sklart/fictionbook-editor-next/actions/runs/47904535203)
 - [Code Coverage, первый прогон](https://github.com/sklart/fictionbook-editor-next/actions/runs/47891516215)
 - [Code Coverage, повтор после изоляции выходов MIDL](https://github.com/sklart/fictionbook-editor-next/actions/runs/47895716154)
 - [Code Coverage, повтор после исправления диагностического вывода LLVM](https://github.com/sklart/fictionbook-editor-next/actions/runs/47899693684)
+- [Code Coverage, прогон на a319d3ed](https://github.com/sklart/fictionbook-editor-next/actions/runs/47904535318)
 - [Check third-party security](https://github.com/sklart/fictionbook-editor-next/actions/runs/47891516094)
 
 Запуски первых ревизий статического анализа и второй ревизии покрытия
@@ -90,6 +92,10 @@ Clang-Tidy и Cppcheck распознали контрольное разыме�
 На `cbb02651` набор файлов Portable и размер каждого файла совпали
 с исходной сборкой. При проверке этапов упаковки PE-маркеров и файлов
 средств диагностики в дистрибутиве не найдено.
+Сравнение через `llvm-readobj --coff-imports` подтвердило совпадение архитектур,
+таблиц прямого и отложенного импорта у всех 13 бинарников Portable и 16
+бинарников во входных файлах NSIS. Данные сравнения сохранены в
+`out/engineering-quality-package/win7-import-parity.json`.
 
 ## OSV
 
