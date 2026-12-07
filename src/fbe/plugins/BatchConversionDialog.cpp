@@ -223,7 +223,10 @@ private:
 
     LRESULT BookDoubleClicked(int, LPNMHDR notification, BOOL&)
     {
-        ShowDetails(reinterpret_cast<const NMITEMACTIVATE*>(notification)->iItem);
+        // NM_DBLCLK guarantees the item index only for the icon and first-column label.
+        LVHITTESTINFO hit{};
+        hit.pt = reinterpret_cast<const NMITEMACTIVATE*>(notification)->ptAction;
+        ShowDetails(ListView_SubItemHitTest(m_list, &hit));
         return 0;
     }
 
@@ -838,20 +841,33 @@ private:
             if (result.job.source.filename() != L"damaged.epub" || result.execution.outcome != Outcome::Error)
                 continue;
             const int row = static_cast<int>(index);
-            m_list.SetItemState(row, LVIS_SELECTED, LVIS_SELECTED);
-            if (!GetDlgItem(IDC_CONVERT_DETAILS).IsWindowEnabled()) return false;
-            bool visible = false;
+            RECT statusCell{};
+            if (!m_list.EnsureVisible(row, FALSE) || !m_list.GetSubItemRect(row, 2, LVIR_BOUNDS, &statusCell))
+                return false;
+            m_list.SetItemState(-1, 0, LVIS_SELECTED);
+            int inspected = 0;
             m_test->inspectDetails = [&](HWND dialog) {
                 CString message;
                 CWindow(dialog).GetDlgItemText(IDC_CONVERT_DETAILS_TEXT, message);
-                visible = message.Find(L"damaged.epub") >= 0
-                    && message.Find(L"Оглавление ZIP-архива EPUB повреждено или неполно.") >= 0;
+                if (message.Find(L"damaged.epub") >= 0
+                    && message.Find(L"Оглавление ZIP-архива EPUB повреждено или неполно.") >= 0)
+                    ++inspected;
                 ::PostMessageW(dialog, WM_COMMAND, IDOK, 0);
             };
-            SendMessage(WM_COMMAND, IDC_CONVERT_DETAILS);
+            NMITEMACTIVATE click{};
+            click.hdr = {m_list.m_hWnd, IDC_CONVERT_BOOKS, NM_DBLCLK};
+            click.iItem = -1;
+            click.iSubItem = 2;
+            click.ptAction = {(statusCell.left + statusCell.right) / 2, (statusCell.top + statusCell.bottom) / 2};
+            SendMessage(WM_NOTIFY, IDC_CONVERT_BOOKS, reinterpret_cast<LPARAM>(&click));
+            const bool openedByDoubleClick = inspected == 1;
+
+            m_list.SetItemState(row, LVIS_SELECTED, LVIS_SELECTED);
+            const bool detailsEnabled = GetDlgItem(IDC_CONVERT_DETAILS).IsWindowEnabled();
+            if (detailsEnabled) SendMessage(WM_COMMAND, IDC_CONVERT_DETAILS);
             m_test->inspectDetails = {};
             m_list.SetItemState(row, 0, LVIS_SELECTED);
-            return visible;
+            return openedByDoubleClick && detailsEnabled && inspected == 2;
         }
         return false;
     }
