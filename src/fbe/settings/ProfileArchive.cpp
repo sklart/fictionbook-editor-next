@@ -116,7 +116,7 @@ std::wstring Hash(const Entry& file)
 
 std::set<Component> CheckFiles(const std::vector<Entry>& files)
 {
-    if (files.empty() || files.size() > MaxFiles) CheckError(InvalidArchive);
+    if (files.size() > MaxFiles) CheckError(InvalidArchive);
     std::set<std::wstring, WindowsNameLess> paths;
     std::set<Component> components;
     size_t total = 0;
@@ -150,7 +150,14 @@ std::string MakeManifest(const Archive& profile, const std::set<Component>& comp
         first = false;
         json += L"{\"path\":" + JsonString(file.path) + L",\"sha256\":" + JsonString(Hash(file)) + L"}";
     }
-    json += L"]}";
+    json += L"]";
+    if (profile.backupComponents)
+        json += L",\"backupComponents\":" + CString(std::to_wstring(profile.backupComponents).c_str()) +
+            L",\"originalScripts\":" + JsonString(profile.originalScripts);
+    if (profile.restoreComponents)
+        json += L",\"restoreComponents\":" + CString(std::to_wstring(profile.restoreComponents).c_str()) +
+            L",\"removeMissing\":" + (profile.removeMissing ? L"true" : L"false");
+    json += L"}";
     auto encoded = Utf8(std::wstring_view(json.GetString(), json.GetLength()));
     if (encoded.size() > MaxManifest) CheckError(InvalidArchive);
     return encoded;
@@ -168,7 +175,33 @@ void VerifyManifest(const Entry& manifest, Archive& profile, const std::set<Comp
     using namespace FbeScripts;
     const CComBSTR input(count, text.data());
     const auto data = ReadJsonObject(BatchJson(input, 8, MaxManifest));
-    if (data.size() != 4 || data.at(L"formatVersion") != L"1") CheckError(InvalidArchive);
+    const bool backup = data.count(L"backupComponents") != 0;
+    const bool restoring = data.count(L"restoreComponents") != 0;
+    if (data.size() != 4u + (backup ? 2u : 0u) + (restoring ? 2u : 0u) ||
+        data.at(L"formatVersion") != L"1") CheckError(InvalidArchive);
+    const auto mask = [&](const wchar_t* key) {
+        const auto& value = data.at(key);
+        const int parsed = _wtoi(value.c_str());
+        if (parsed < 1 || parsed >= (1 << static_cast<unsigned>(Component::Invalid)) ||
+            value != std::to_wstring(parsed)) CheckError(InvalidArchive);
+        return static_cast<unsigned>(parsed);
+    };
+    if (backup) {
+        profile.backupComponents = mask(L"backupComponents");
+        for (const auto component : components)
+            if (!(profile.backupComponents & (1u << static_cast<unsigned>(component)))) CheckError(InvalidArchive);
+        const auto path = ReadJsonText(data.at(L"originalScripts"));
+        if (path.GetLength() >= MAX_PATH || wcslen(path.GetString()) != static_cast<size_t>(path.GetLength()))
+            CheckError(InvalidArchive);
+        profile.originalScripts = path.GetString();
+    }
+    if (restoring) {
+        profile.restoreComponents = mask(L"restoreComponents");
+        const auto& remove = data.at(L"removeMissing");
+        if ((backup && (profile.restoreComponents & ~profile.backupComponents)) ||
+            (remove != L"true" && remove != L"false") || (remove == L"true" && !backup)) CheckError(InvalidArchive);
+        profile.removeMissing = remove == L"true";
+    }
     const CString version = ReadJsonText(data.at(L"fbeVersion"));
     if (version.IsEmpty() || version.GetLength() > 64) CheckError(InvalidArchive);
 
@@ -260,6 +293,11 @@ Component EntryComponent(const std::wstring& path)
     if ((Begins(path, L"Scripts/") || Begins(path, L"HTML/")) && ScriptResource(extension))
         return Component::Scripts;
     if (Begins(path, L"ScriptCards/") && extension == L".json") return Component::ScriptIdentity;
+    constexpr std::wstring_view externalCards = L"ScriptCards/_external/";
+    if (Begins(path, externalCards) && path.size() == externalCards.size() + 64 + 18 &&
+        path.substr(path.size() - 18) == L".json.fbe-external" &&
+        path.find_first_not_of(L"0123456789abcdef", externalCards.size()) == externalCards.size() + 64)
+        return Component::ScriptIdentity;
     if (Begins(path, L"ScriptCardsForScripts/") && extension == L".json" &&
         Extension(path.substr(0, path.size() - 5)) == L".js") return Component::ScriptIdentity;
     if (Begins(path, L"Dictionaries/") && (extension == L".dic" || extension == L".aff"))
@@ -274,6 +312,7 @@ try {
     if (profile.editorVersion.empty() || profile.editorVersion.size() > 64 ||
         profile.editorVersion.find(L'\0') != std::wstring::npos) return E_INVALIDARG;
     const auto components = CheckFiles(profile.files);
+    if (components.empty() && !profile.backupComponents) return InvalidArchive;
     const auto manifest = MakeManifest(profile, components);
     const CString temporary = SettingsFileTransaction::Temporary(destination);
     if (temporary.IsEmpty()) return HRESULT_FROM_WIN32(::GetLastError());
@@ -327,6 +366,7 @@ try {
     if (manifest.bytes.empty() || archive_read_close(reader.get()) != ARCHIVE_OK) return InvalidArchive;
     const auto components = CheckFiles(candidate.files);
     VerifyManifest(manifest, candidate, components);
+    if (components.empty() && !candidate.backupComponents) return InvalidArchive;
     profile = std::move(candidate);
     return S_OK;
 } catch (const _com_error&) { return InvalidArchive; }

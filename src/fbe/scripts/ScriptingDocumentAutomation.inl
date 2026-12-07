@@ -452,7 +452,7 @@ HRESULT CMainFrame::ResolveAutomationSaveMode(FbeScripts::SaveMode mode, bool* f
     if (mode == SaveMode::Abort) return HRESULT_FROM_WIN32(ERROR_REQUEST_ABORTED);
     if (mode == SaveMode::Prompt) {
         HRESULT result = S_OK;
-        DiscardChanges(&result);
+        DiscardChanges(&result, fileCommitted);
         return result;
     }
     XmlScriptApiRequest save(XmlScriptApiOperation::ScriptingDocumentOperation);
@@ -904,9 +904,15 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
         DocumentOpenSource source;
         CComPtr<IStream> checkedInput;
         bool repaired = false;
-        if (method == OpenDocument) {
+        bool reopening = false;
+        CString path;
+        const auto prepareOpen = [&](const CString& inputPath, bool allowRepair) {
             const auto validation = AutomationOpenValidation(request);
-            const CString path = AutomationFilePath(args[0].bstrVal);
+            source = {};
+            request.valid = false;
+            request.line = request.column = 0;
+            request.message.Empty();
+            const auto& path = inputPath;
             const DWORD attributes = ::GetFileAttributesW(path);
             if (attributes == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
             if (attributes & FILE_ATTRIBUTE_DIRECTORY) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
@@ -931,7 +937,7 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 source = DocumentOpenSource::Normal(path);
                 const DWORD share = validation != OpenValidation::Normal ? STGM_SHARE_DENY_WRITE : STGM_SHARE_DENY_NONE;
                 CheckError(::SHCreateStreamOnFileEx(path, STGM_READ | share, 0, FALSE, nullptr, &input));
-                if (request.classicCompatibility) checkedInput = input;
+                if (request.classicCompatibility && !reopening) checkedInput = input;
             }
             const auto xml = FB::Doc::CreateDetachedScriptingXml();
             if (xml->load(_variant_t(static_cast<IUnknown*>(input.p))) != VARIANT_TRUE) {
@@ -953,22 +959,35 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 CheckError(FB::Doc::ValidateScriptingXml(_bstr_t(xml->xml), request.valid,
                     request.line, request.column, request.message, type));
                 if (!request.valid) {
-                    if (validation != OpenValidation::Repair) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+                    if (validation != OpenValidation::Repair || !allowRepair) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
                     RepairMetadataForOpen(xml, type, request);
                     source.rawBytes = FbeScripts::DocumentSave::Bytes(xml, true);
                     repaired = true;
-                } else if (!source.IsArchive() && !request.classicCompatibility) {
+                } else if (!source.IsArchive() && (!request.classicCompatibility || reopening)) {
                     source.rawBytes = CheckedSourceBytes(input);
                 }
-                if (repaired && open && DocChanged() && (mode == SaveMode::Save || mode == SaveMode::Prompt) &&
-                    FbeScripts::DocumentSave::SameFile(m_doc->m_filename, source.location.storagePath)) {
-                    request.valid = false;
-                    request.message = L"Save or discard the current edits before reopening the same file with repair.";
-                    CheckError(HRESULT_FROM_WIN32(ERROR_REQUEST_ABORTED));
-                }
+            }
+        };
+        if (method == OpenDocument) {
+            const CString requested(args[0].bstrVal, ::SysStringLen(args[0].bstrVal));
+            if (!ExtendedDialogs::ValidText(requested, MAX_PATH - 1) || requested.IsEmpty())
+                CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
+            path = AutomationFilePath(_bstr_t(AbsoluteScriptPath(requested)));
+            reopening = open && DocChanged() && (mode == SaveMode::Save || mode == SaveMode::Prompt) &&
+                DocumentSave::SameFile(m_document_session.Location().storagePath, path);
+            prepareOpen(path, true);
+            if (reopening && repaired) {
+                request.valid = false;
+                request.message = L"Save or discard the current edits before reopening the same file with repair.";
+                CheckError(HRESULT_FROM_WIN32(ERROR_REQUEST_ABORTED));
             }
         }
         CheckError(ResolveAutomationSaveMode(mode, &request.fileCommitted));
+        if (reopening && request.fileCommitted) {
+            // Atomic saves can replace a file behind a hard-link alias.
+            const auto savedPath = m_document_session.Location().storagePath;
+            prepareOpen(DocumentSave::SameFile(path, savedPath) ? path : savedPath, false);
+        }
         SilentDocumentOperation silent;
         FbeScriptDiagnostics::ScopedDialogSuppression quiet;
         DocumentLifecycleController lifecycle(*this, m_doc, m_document_session, m_view);

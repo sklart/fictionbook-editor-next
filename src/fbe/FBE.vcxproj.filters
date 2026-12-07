@@ -396,6 +396,7 @@
 	<ClInclude Include="scripts\ScriptCatalog.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="scripts\ScriptRegistry.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="scripts\ScriptCardBlock.h"><Filter>Header Files</Filter></ClInclude>
+	<ClInclude Include="scripts\ScriptHtmlResources.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="scripts\ScriptCardDlg.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="scripts\ScriptCardParser.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="scripts\ScriptCardPreviewPopup.h"><Filter>Header Files</Filter></ClInclude>

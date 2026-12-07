@@ -3653,7 +3653,7 @@ XML API поддерживает версию 1.0. Отсутствие encoding
 
 ### `OpenDocument(path[, mode[, validation]])`
 
-**Назначение:** Открывает FB2, FBD или архив ZIP/RAR по абсолютному локальному или UNC-пути. При отказе прежняя книга остаётся открытой.
+**Назначение:** Открывает FB2, FBD или архив ZIP/RAR по локальному или UNC-пути. Относительный путь отсчитывается от рабочего каталога. При отказе прежняя книга остаётся открытой.
 
 **Сигнатура и параметры:** `window.external.OpenDocument(path[, mode[, validation]])`.
 
@@ -3669,7 +3669,7 @@ DISPID **169** · API 1.6.0.
 - `strict` — проверка FB2 по комплектной XSD до смены книги.
 - `repair` — проверка FB2, сортировка элементов в `title-info`, `src-title-info`, `document-info` и `publish-info` по XSD при нарушении порядка и повторная проверка. Исправленная книга открывается с несохранёнными изменениями. При отказе прежняя книга и её правки сохраняются.
 
-Передайте `undefined` вторым аргументом, чтобы выбрать проверку и сохранить режим `abort`. Сразу после вызова `GetLastSourceDiagnostic()` возвращает исходное нарушение, изменённые разделы и результат повторной проверки, если она выполнялась. `OpenDocument()` не записывает исправления в исходный файл. `ValidateXML()` и `ValidateXMLDocument()` по-прежнему проверяют переданный XML без исправлений. В классическом режиме вызов `OpenDocument(path)` сохраняет правила 2.8.6.
+Передайте `undefined` вторым аргументом, чтобы выбрать проверку и сохранить режим `abort`. Сразу после вызова `GetLastSourceDiagnostic()` возвращает исходное нарушение, изменённые разделы и результат повторной проверки, если она выполнялась. `OpenDocument()` не записывает исправления в исходный файл. `ValidateXML()` и `ValidateXMLDocument()` по-прежнему проверяют переданный XML без исправлений. В классическом режиме вызов `OpenDocument(path)` сохраняет правила 2.8.6. Если при повторном открытии той же книги правки записаны на диск, редактор загружает сохранённые данные. Если для входного файла уже подготовлено исправление, сначала отдельно сохраните или отбросьте текущие правки.
 
 См. также · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
@@ -3681,7 +3681,7 @@ function Run() {
 }
 ```
 
-**Ожидаемый результат:** Открывает FB2, FBD или архив ZIP/RAR по абсолютному локальному или UNC-пути. При отказе прежняя книга остаётся открытой.
+**Ожидаемый результат:** Открывает FB2, FBD или архив ZIP/RAR по локальному или UNC-пути. Относительный путь отсчитывается от рабочего каталога. При отказе прежняя книга остаётся открытой.
 
 <a id="api-closecurrentdocument"></a>
 
@@ -10353,7 +10353,7 @@ The XML API supports XML 1.0. Omitting encoding retains the current encoding. Su
 
 ### `OpenDocument(path[, mode[, validation]])`
 
-**Purpose:** Opens FB2, FBD or a ZIP/RAR archive by absolute local or UNC path. Failure leaves the previous book open.
+**Purpose:** Opens FB2, FBD or a ZIP/RAR archive by local or UNC path. Relative paths are resolved from the working directory. Failure leaves the previous book open.
 
 **Signature and parameters:** `window.external.OpenDocument(path[, mode[, validation]])`.
 
@@ -10369,7 +10369,7 @@ The second argument controls unsaved changes and accepts `abort` (default), `sav
 - `strict` validates the FB2 against the bundled XSD before switching books.
 - `repair` validates the FB2, sorts elements in `title-info`, `src-title-info`, `document-info` and `publish-info` if they are out of XSD order, and validates again. A repaired book opens with unsaved changes. Failure preserves the previous book and its edits.
 
-Pass `undefined` as the second argument to select validation and retain `abort`. Read `GetLastSourceDiagnostic()` immediately after opening for the original violation, sections changed and the revalidation result when applicable. `OpenDocument()` keeps the source file intact. `ValidateXML()` and `ValidateXMLDocument()` validate the supplied XML without applying repairs. In classic mode, `OpenDocument(path)` follows the 2.8.6 contract.
+Pass `undefined` as the second argument to select validation and retain `abort`. Read `GetLastSourceDiagnostic()` immediately after opening for the original violation, sections changed and the revalidation result when applicable. `OpenDocument()` keeps the source file intact. `ValidateXML()` and `ValidateXMLDocument()` validate the supplied XML without applying repairs. In classic mode, `OpenDocument(path)` follows the 2.8.6 contract. Reopening the same book after saving its edits loads the saved data. When the input already needs repair, save or discard the current edits separately before reopening.
 
 See also · [`NewDocument()`](#en-api-newdocument), [`CloseCurrentDocument()`](#en-api-closecurrentdocument), [`RunDocumentScript()`](#en-api-rundocumentscript), [`RunDocumentScriptEx()`](#en-api-rundocumentscriptex).
 
@@ -10381,7 +10381,7 @@ function Run() {
 }
 ```
 
-**Expected result:** Opens FB2, FBD or a ZIP/RAR archive by absolute local or UNC path. Failure leaves the previous book open.
+**Expected result:** Opens FB2, FBD or a ZIP/RAR archive by local or UNC path. Relative paths are resolved from the working directory. Failure leaves the previous book open.
 
 <a id="en-api-closecurrentdocument"></a>
 

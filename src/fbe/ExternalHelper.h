@@ -57,6 +57,8 @@ class ExternalHelper :
   HWND m_xmlScriptHost;
   GUID m_binaryDocumentIdentity = GUID_NULL;
   bool m_automationController = false;
+  CComPtr<IDispatch> m_automationDocument;
+  HRESULT ChangeClassicUndoUnit(IDispatch* document, BSTR name, bool begin);
   XmlScriptApiRequest m_lastSourceDiagnostic;
   static __declspec(thread) bool s_traceScriptActive;
   static CComAutoCriticalSection s_embeddedTypeInfoLock;
@@ -87,6 +89,7 @@ public:
   }
   void SetXmlScriptHost(HWND host) { m_xmlScriptHost = host; }
   void SetAutomationController() { m_automationController = true; }
+  void SetAutomationDocument(IDispatch* document) { m_automationDocument = document; }
   void SetBinaryDocumentIdentity(const GUID& identity) { m_binaryDocumentIdentity = identity; }
   STDMETHOD(GetTypeInfoCount)(UINT* typeInfoCount);
   STDMETHOD(GetTypeInfo)(UINT typeInfo, LCID lcid, ITypeInfo** resultTypeInfo);
@@ -134,6 +137,7 @@ public:
     return S_OK;
   }
   STDMETHOD(BeginUndoUnit)(IDispatch *obj,BSTR name) {
+    if (FbeScripts::UsesClassicCompatibility()) return ChangeClassicUndoUnit(obj, name, true);
     if (!obj) return E_POINTER;
     MSHTML::IMarkupServices   *srv;
     HRESULT hr=obj->QueryInterface(&srv);
@@ -144,6 +148,7 @@ public:
     return hr;
   }
   STDMETHOD(EndUndoUnit)(IDispatch *obj) {
+    if (FbeScripts::UsesClassicCompatibility()) return ChangeClassicUndoUnit(obj, nullptr, false);
     if (!obj) return E_POINTER;
     MSHTML::IMarkupServices   *srv;
     HRESULT hr=obj->QueryInterface(&srv);

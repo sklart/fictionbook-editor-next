@@ -1838,7 +1838,7 @@ bool	CMainFrame::DocChanged() {
 		(IsSourceActive() ? m_source_view_session.IsModified() : m_doc->DocChanged());
 }
 
-bool	CMainFrame::DiscardChanges(HRESULT* reason) {
+bool	CMainFrame::DiscardChanges(HRESULT* reason, bool* fileCommitted) {
   if (reason) *reason = S_OK;
   if (!m_document_session.HasDocument()) return true;
   U::SaveFileSelectedPos(m_doc->m_filename, m_doc->GetSelectedPos());
@@ -1850,6 +1850,7 @@ bool	CMainFrame::DiscardChanges(HRESULT* reason) {
     case IDYES:
 		{
 			const auto saved = SaveFile(false);
+			if (fileCommitted) *fileCommitted = saved == OK;
 			const bool ret = saved == OK && !DocChanged();
 			if (reason && !ret) {
 				const HRESULT error = saved == FAIL ? m_doc->GetLastSaveError() : S_OK;
@@ -2117,6 +2118,39 @@ LRESULT CMainFrame::OnXmlScriptApi(UINT, WPARAM, LPARAM data, BOOL&)
 			request->resultText = FbeScripts::AbsoluteScriptPath(m_doc->m_filename);
 		return 1;
 	}
+    if (request->operation == XmlScriptApiOperation::AutomationUndo) {
+        try {
+            if (!FbeScripts::UsesClassicCompatibility() || !m_document_session.HasDocument() || IsSourceActive())
+                CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+            // MSHTML can wrap the child script's document in a different
+            // dispatch object. Its page helper carries the native document identity.
+            if (!request->classicCompatibility &&
+                !::IsEqualGUID(request->binaryDocumentIdentity, m_doc->ClipboardIdentity())) {
+                CComPtr<IDispatch> document(static_cast<IDispatch*>(m_doc->m_body.Document().GetInterfacePtr()));
+                if (!document || !document.IsEqualObject(request->arguments[0].pdispVal)) {
+                    request->message = L"Undo requires the current editor document.";
+                    CheckError(E_INVALIDARG);
+                }
+            }
+            auto& resources = FbeScripts::DocumentResources();
+            if (request->scriptingMethod == 1) {
+                CheckError(CheckAutomationTransition());
+                resources.classicUndo = std::make_unique<FbeScripts::DocumentUpdate>(m_doc->m_body.MarkupServices(),
+                    m_doc->m_body.m_hWnd, false, request->arguments[1].bstrVal, false);
+            } else {
+                if (!resources.classicUndo) {
+                    request->message = L"This script has no open Undo unit for the current document.";
+                    CheckError(HRESULT_FROM_WIN32(ERROR_INVALID_STATE));
+                }
+                auto owned = std::move(resources.classicUndo);
+                owned->Close();
+            }
+            request->succeeded = true;
+        } catch (const _com_error& error) { request->error = error.Error(); }
+        catch (const std::bad_alloc&) { request->error = E_OUTOFMEMORY; }
+        catch (const CAtlException& error) { request->error = error.m_hr; }
+        return 1;
+    }
 	if (request->operation == XmlScriptApiOperation::AutomationHtmlDocument) {
 		if (m_document_session.HasDocument() && m_doc->m_body.HasDoc())
 			request->returnValue = static_cast<IDispatch*>(m_doc->m_body.Document().GetInterfacePtr());
@@ -7247,7 +7281,7 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         HRESULT result = S_OK;
         if (exporting) {
             flush();
-            result = FbeProfile::CaptureProfile(_Settings, profile, all);
+            result = FbeProfile::CaptureProfile(_Settings, profile, all, backup);
         } else {
             request.initialFileName.clear();
             const auto source = ModernFileDialog::Show(m_hWnd, request);
@@ -7289,8 +7323,16 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             U::MessageBox(m_hWnd, text(L"fbe.profile.exported", L"The profile archive was saved."), label, MB_OK | MB_ICONINFORMATION);
         } else {
             flush();
+            auto mode = command == ID_PROFILE_RESTORE ? FbeProfile::RestoreMode::Overlay : FbeProfile::RestoreMode::Import;
+            if (mode == FbeProfile::RestoreMode::Overlay && profile.backupComponents) {
+                const CString confirmation = text(L"fbe.profile.restore_exact",
+                    L"Delete managed files in the selected components that are missing from the backup? Choose No to keep those files.");
+                const auto decision = U::MessageBox(m_hWnd, confirmation, title, MB_YESNOCANCEL | MB_DEFBUTTON2 | MB_ICONQUESTION);
+                if (decision == IDYES) mode = FbeProfile::RestoreMode::Exact;
+                else if (decision != IDNO) return 0;
+            }
             CString snapshot;
-            CheckError(FbeProfile::QueueProfile(profile, _Settings, snapshot));
+            CheckError(FbeProfile::QueueProfile(std::move(profile), _Settings, snapshot, mode));
             CString message = text(L"fbe.profile.restart", L"The profile is ready. Close all FBE Next windows and restart the editor to apply it.");
             const CString summary = assignmentSummary(selectedAssignments);
             if (!summary.IsEmpty()) message += L"\r\n\r\n" + summary;

@@ -12,6 +12,7 @@
 #include <vector>
 #include <new>
 #include "scripts/ScriptExecutionContext.h"
+#include "scripts/ScriptHtmlResources.h"
 #include "scripts/ScriptJson.h"
 #include "scripts/ScriptModalState.h"
 #include "scripts/ScriptSettingsStore.h"
@@ -63,6 +64,7 @@ constexpr DISPID RestoreBodySpacesDispid = 1006;
 constexpr DISPID BinaryMetadataDispid = 1007;
 constexpr DISPID ReportBatchDialogDispid = 1008;
 constexpr DISPID ScriptBooleanArgumentDispid = 1009;
+constexpr DISPID ResolveScriptDialogDispid = 1010;
 
 const wchar_t* BatchRestrictedMethod(DISPID id)
 {
@@ -100,6 +102,7 @@ DISPID ScriptingMethodId(LPCWSTR name)
  if (_wcsicmp(name, L"_GetBinaryMetadata") == 0) return BinaryMetadataDispid;
  if (_wcsicmp(name, L"_ReportBatchDialog") == 0) return ReportBatchDialogDispid;
  if (_wcsicmp(name, L"_GetScriptBooleanArgument") == 0) return ScriptBooleanArgumentDispid;
+ if (_wcsicmp(name, L"_ResolveScriptDialog") == 0) return ResolveScriptDialogDispid;
  return DISPID_UNKNOWN;
 }
 }
@@ -350,6 +353,19 @@ HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags
 			return E_ACCESSDENIED;
 		}
 	}
+	if (dispid == ResolveScriptDialogDispid) {
+        if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
+        if (!parameters || parameters->cArgs != 1 || parameters->cNamedArgs) return DISP_E_BADPARAMCOUNT;
+        if (!parameters->rgvarg) return E_POINTER;
+        if (!FbeScripts::CurrentExecutionContext()) return E_UNEXPECTED;
+        const auto& argument = parameters->rgvarg[0];
+        if (argument.vt != VT_BSTR || !argument.bstrVal) return DISP_E_TYPEMISMATCH;
+        try {
+            CComVariant value(FbeScripts::ResolveScriptDialogUrl(CString(argument.bstrVal, ::SysStringLen(argument.bstrVal))));
+            return resultValue ? value.Detach(resultValue) : S_OK;
+        } catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+        catch (const CAtlException& error) { return error.m_hr; }
+    }
 	if (dispid == RestoreBodySpacesDispid)
 		return InvokeRestoreBodySpaces(flags, parameters);
 	if (dispid == BinaryMetadataDispid) {
@@ -447,6 +463,24 @@ static CString GetCurrentDocumentFilePath(const CString* filename, const bool* n
 	std::vector<wchar_t> path(static_cast<size_t>(required));
 	const DWORD written = ::GetFullPathName(*filename, required, path.data(), NULL);
 	return written > 0 && written < required ? CString(path.data()) : CString();
+}
+
+HRESULT ExternalHelper::ChangeClassicUndoUnit(IDispatch* document, BSTR name, bool begin)
+{
+    if (!document || !::IsWindow(m_xmlScriptHost)) return E_INVALIDARG;
+    try {
+        XmlScriptApiRequest request(XmlScriptApiOperation::AutomationUndo);
+        request.classicCompatibility = m_automationDocument && m_automationDocument.IsEqualObject(document);
+        request.binaryDocumentIdentity = m_binaryDocumentIdentity;
+        request.arguments.emplace_back(document);
+        request.arguments.emplace_back(name);
+        request.scriptingMethod = begin ? 1 : 2;
+        if (!::SendMessageW(m_xmlScriptHost, AU::WM_XML_SCRIPT_API, 0, reinterpret_cast<LPARAM>(&request))) return E_UNEXPECTED;
+        if (FAILED(request.error) && !request.message.IsEmpty())
+            return AtlReportError(GUID_NULL, request.message, GUID_NULL, request.error);
+        return request.error;
+    } catch (const CAtlException& error) { return error.m_hr; }
+    catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 }
 
 CString ExternalHelper::DocumentFilePath() const

@@ -18,6 +18,10 @@ struct Entry {
 struct Archive {
     std::wstring editorVersion;
     std::vector<Entry> files;
+    unsigned backupComponents = 0;
+    std::wstring originalScripts;
+    unsigned restoreComponents = 0;
+    bool removeMissing = false;
 };
 
 Component EntryComponent(const std::wstring& path);

@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "scripts/ScriptCardBlock.h"
+#include "scripts/ScriptHtmlResources.h"
 
 
 #include <exception>
@@ -395,6 +396,7 @@ public:
 class AutomationWindow : public CComObjectRoot, public IDispatch {
     HWND m_host = nullptr;
     CComPtr<IDispatch> m_external;
+    ExternalHelper* m_helper = nullptr;
 public:
     BEGIN_COM_MAP(AutomationWindow)
         COM_INTERFACE_ENTRY(IDispatch)
@@ -407,10 +409,13 @@ public:
         if (FAILED(hr)) return hr;
         m_host = host;
         m_external = static_cast<IDispatch*>(helper);
+        m_helper = helper;
         helper->SetXmlScriptHost(host);
         helper->SetAutomationController();
         return S_OK;
     }
+    void SetAutomationDocument(IDispatch* document) { m_helper->SetAutomationDocument(document); }
+
     STDMETHOD(GetTypeInfoCount)(UINT* count) { if (!count) return E_POINTER; *count = 0; return S_OK; }
     STDMETHOD(GetTypeInfo)(UINT, LCID, ITypeInfo**) { return E_NOTIMPL; }
     STDMETHOD(GetIDsOfNames)(REFIID iid, LPOLESTR* names, UINT count, LCID, DISPID* ids)
@@ -419,6 +424,8 @@ public:
         if (count != 1) return DISP_E_UNKNOWNNAME;
         if (_wcsicmp(names[0], L"external") == 0) *ids = 1;
         else if (_wcsicmp(names[0], L"document") == 0) *ids = 2;
+        else if (FbeScripts::UsesClassicCompatibility() && _wcsicmp(names[0], L"showModalDialog") == 0) *ids = 3;
+        else if (FbeScripts::UsesClassicCompatibility() && _wcsicmp(names[0], L"showModelessDialog") == 0) *ids = 4;
         else { *ids = DISPID_UNKNOWN; return DISP_E_UNKNOWNNAME; }
         return S_OK;
     }
@@ -426,6 +433,43 @@ public:
         VARIANT* result, EXCEPINFO*, UINT*)
     {
         if (iid != IID_NULL) return DISP_E_UNKNOWNINTERFACE;
+        if (id == 3 || id == 4) {
+            if (!(flags & DISPATCH_METHOD) || !FbeScripts::UsesClassicCompatibility()) return DISP_E_MEMBERNOTFOUND;
+            if (auto* invocation = FbeScripts::NoninteractiveInvocation()) {
+                if (invocation->interaction.IsEmpty()) invocation->interaction = id == 3 ? L"showModalDialog" : L"showModelessDialog";
+                return E_ACCESSDENIED;
+            }
+            if (!args || args->cArgs < 1 || args->cArgs > 3 || args->cNamedArgs) return DISP_E_BADPARAMCOUNT;
+            if (!args->rgvarg) return E_POINTER;
+            try {
+                const auto document = CurrentAutomationDocument(m_host);
+                const MSHTML::IHTMLDocument2Ptr html(document.pdispVal);
+                if (!html) return HRESULT_FROM_WIN32(ERROR_NO_DATA);
+                const auto window = html->parentWindow;
+                if (!window) return E_UNEXPECTED;
+                VARIANT* raw = args->rgvarg + args->cArgs - 1;
+                CComVariant url;
+                CheckError(::VariantCopyInd(&url, raw));
+                CheckError(url.ChangeType(VT_BSTR));
+                const _bstr_t resolved = static_cast<LPCWSTR>(
+                    FbeScripts::ResolveScriptDialogUrl(CString(url.bstrVal, ::SysStringLen(url.bstrVal))));
+                VARIANT* value = args->cArgs > 1 ? raw - 1 : nullptr;
+                VARIANT* features = args->cArgs > 2 ? raw - 2 : nullptr;
+                CComVariant returned;
+                if (id == 3)
+                    CheckError(window->raw_showModalDialog(resolved, value, features, &returned));
+                else {
+                    const MSHTML::IHTMLWindow3Ptr modeless(window);
+                    if (!modeless) return E_NOINTERFACE;
+                    CComPtr<MSHTML::IHTMLWindow2> opened;
+                    CheckError(modeless->raw_showModelessDialog(resolved, value, features, &opened));
+                    returned = static_cast<IDispatch*>(opened.p);
+                }
+                return result ? returned.Detach(result) : S_OK;
+            } catch (const _com_error& error) { return error.Error(); }
+            catch (const CAtlException& error) { return error.m_hr; }
+            catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+        }
         if (!(flags & DISPATCH_PROPERTYGET) || (id != 1 && id != 2)) return DISP_E_MEMBERNOTFOUND;
         if (args && args->cArgs) return DISP_E_BADPARAMCOUNT;
         if (id == 1) {
@@ -887,6 +931,7 @@ HRESULT RunDocumentController(CMainFrame& frame, const CString& path)
         if (FAILED(hr = CComObject<AutomationDocument>::CreateInstance(&document))) return hr;
         documentLifetime = document;
         document->host = frame;
+        window->SetAutomationDocument(document);
     }
     CComPtr<IActiveScriptSite> site;
     site.Attach(new (std::nothrow) ScriptSite(&frame, window, documentLifetime));

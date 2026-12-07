@@ -11,6 +11,7 @@
 #include "../scripts/ScriptJson.h"
 #include "../scripts/ScriptCardBlock.h"
 #include "../scripts/ScriptCardParser.h"
+#include "../scripts/ScriptHtmlResources.h"
 #include "../StartupTrace.h"
 #include "EditorBackgrounds.h"
 
@@ -36,12 +37,26 @@ const std::map<Component, std::wstring> SettingsParts = {
     {Component::Dictionaries, L"Settings/DictionaryPreferences.xml"}
 };
 
+fs::path ProfileDataRoot()
+{
+    auto data = fs::path(DeploymentContext::MutableContentRoot()).lexically_normal();
+    auto program = fs::path(DeploymentContext::ExecutableDirectory()).lexically_normal();
+    if (!data.has_filename()) data = data.parent_path();
+    if (!program.has_filename()) program = program.parent_path();
+    // DataPath can name "." or one of the packaged resource folders.
+    if (!program.empty() && (!_wcsicmp(data.c_str(), program.c_str()) ||
+        !_wcsicmp(data.c_str(), (program / L"Scripts").c_str()) ||
+        !_wcsicmp(data.c_str(), (program / L"HTML").c_str())))
+        data = program / L"Data";
+    return data;
+}
+
 struct Location {
     fs::path settings = DeploymentContext::SettingsDirectory();
-    fs::path data = DeploymentContext::MutableContentRoot();
-    fs::path scripts = DeploymentContext::UserScriptsDirectory();
+    fs::path data = ProfileDataRoot();
+    fs::path scripts = data / L"Scripts";
 
-    fs::path Html() const { return scripts / L"HTML"; }
+    fs::path Html() const { return FbeScripts::UserHtmlDirectory(scripts); }
     fs::path Pending() const { return settings / L"Profile.pending.zip"; }
 };
 
@@ -95,6 +110,7 @@ class Capture {
     Archive& m_profile;
     Selection m_selected;
     size_t m_bytes = 0;
+    std::set<CString> m_htmlPaths;
 public:
     Capture(Archive& profile, Selection selected) : m_profile(profile), m_selected(selected) {}
 
@@ -109,7 +125,13 @@ public:
 
     void File(const fs::path& physical, const std::wstring& logical)
     {
-        if (Selected(m_selected, EntryComponent(logical)) && QueryRegularFile(physical)) Add(logical, ReadBytes(physical));
+        if (!Selected(m_selected, EntryComponent(logical)) || !QueryRegularFile(physical)) return;
+        if (logical.rfind(L"HTML/", 0) == 0) {
+            CString key(logical.c_str());
+            key.MakeUpper();
+            if (!m_htmlPaths.insert(key).second) return;
+        }
+        Add(logical, ReadBytes(physical));
     }
 
     void Tree(const fs::path& physical, const std::wstring& logical, bool skipHtml = false)
@@ -379,11 +401,28 @@ void Apply(const Archive& profile, CSettings& settings, const fs::path& pending)
     SettingsFileTransaction files;
     std::map<CString, const Entry*> destinations;
     bool settingsChanged = false;
-    const auto components = AvailableComponents(profile);
+    const auto components = profile.restoreComponents ? Selection(profile.restoreComponents) : AvailableComponents(profile);
+    const bool restoreScripts = profile.restoreComponents && profile.backupComponents && Selected(components, Component::Scripts);
     const auto scriptsSetting = target->selectSingleNode(L"/FBE/Settings[@ID='0']/ScriptsFolder");
-    const auto scripts = Selected(components, Component::Scripts) ? location.scripts :
-        fs::path((scriptsSetting ? FbeSettings::ResolveScriptsFolderPath(CString(static_cast<LPCWSTR>(_bstr_t(scriptsSetting->text)))) :
-            settings.GetScriptsFolder()).GetString());
+    const CString storedScripts = restoreScripts ? CString(profile.originalScripts.c_str()) :
+        (scriptsSetting ? CString(static_cast<LPCWSTR>(_bstr_t(scriptsSetting->text))) : settings.GetDefaultScriptsFolderStored());
+    const fs::path scripts = Selected(components, Component::Scripts) && !restoreScripts ? location.scripts :
+        fs::path(FbeSettings::ResolveScriptsFolderPath(storedScripts).GetString());
+    if (restoreScripts && (scripts.empty() || !fs::is_directory(ExtendedProfilePath(scripts)))) {
+        if (ExtendedProfilePath(scripts) != ExtendedProfilePath(location.scripts))
+            CheckError(HRESULT_FROM_WIN32(ERROR_PATH_NOT_FOUND));
+    }
+    if (profile.removeMissing) {
+        const auto properties = target->selectNodes(L"/FBE/Settings[@ID='0']/*");
+        for (long index = properties->length; index > 0; --index) {
+            const auto node = properties->item[index - 1];
+            const CString name(static_cast<LPCWSTR>(_bstr_t(node->nodeName)));
+            if (known.count(name) && Selected(components, PropertyComponent(name))) {
+                node->parentNode->removeChild(node);
+                settingsChanged = true;
+            }
+        }
+    }
     AssignmentReport assignments;
     CheckError(InspectAssignments(profile, settings.GetScriptsFolder(), assignments));
     for (const auto& file : profile.files) {
@@ -422,10 +461,28 @@ void Apply(const Archive& profile, CSettings& settings, const fs::path& pending)
         }
         settingsChanged = true;
     }
+    if (profile.removeMissing) {
+        Archive current;
+        CheckError(CaptureProfile(settings, current, components, true));
+        for (const auto& file : current.files) {
+            const auto component = EntryComponent(file.path);
+            const auto section = SettingsParts.find(component);
+            if ((section != SettingsParts.end() && file.path == section->second) ||
+                file.path.rfind(ScriptCardBinding, 0) == 0) continue;
+            const auto path = Destination(location, file.path, scripts);
+            const auto normalized = ExtendedProfilePath(path);
+            CString key(normalized.c_str());
+            key.MakeUpper();
+            if (!destinations.count(key) && QueryRegularFile(path)) {
+                EnsureDirectories(path.parent_path());
+                files.Add(normalized.c_str());
+            }
+        }
+    }
     if (Selected(components, Component::Scripts)) {
         const auto folder = DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable ?
             location.scripts.lexically_relative(DeploymentContext::ExecutableDirectory()) : location.scripts;
-        SetProperty(target, L"ScriptsFolder", folder.c_str());
+        SetProperty(target, L"ScriptsFolder", restoreScripts ? storedScripts.GetString() : folder.c_str());
         SetProperty(target, L"CheckScriptsOnStartup", L"0");
         settingsChanged = true;
     }
@@ -438,7 +495,7 @@ void Apply(const Archive& profile, CSettings& settings, const fs::path& pending)
 
 Selection AvailableComponents(const Archive& profile)
 {
-    Selection available;
+    Selection available(profile.backupComponents);
     for (const auto& file : profile.files) {
         const auto component = EntryComponent(file.path);
         if (component != Component::Invalid) available.set(static_cast<size_t>(component));
@@ -451,15 +508,21 @@ void KeepComponents(Archive& profile, Selection selected)
     if ((Selected(selected, Component::Toolbars) || Selected(selected, Component::Hotkeys)) &&
         Selected(AvailableComponents(profile), Component::ScriptIdentity))
         selected.set(static_cast<size_t>(Component::ScriptIdentity));
+    profile.backupComponents &= static_cast<unsigned>(selected.to_ulong());
     profile.files.erase(std::remove_if(profile.files.begin(), profile.files.end(), [&](const Entry& file) {
         return !Selected(selected, EntryComponent(file.path));
     }), profile.files.end());
 }
 
-HRESULT CaptureProfile(CSettings& settings, Archive& profile, Selection selected)
+HRESULT CaptureProfile(CSettings& settings, Archive& profile, Selection selected, bool backup)
 try {
     const Location location;
     Archive result{CString(FBE_VERSION_STRING).GetString(), {}};
+    if (backup) {
+        result.backupComponents = static_cast<unsigned>(selected.to_ulong());
+        const auto stored = settings.GetScriptsFolderStored();
+        result.originalScripts = (stored.IsEmpty() ? settings.GetDefaultScriptsFolderStored() : stored).GetString();
+    }
     Capture capture(result, selected);
     const auto settingsPath = location.settings / L"Settings.xml";
     if (QueryRegularFile(settingsPath)) ExportSettings(capture, ReadBytes(settingsPath), KnownProperties(settings));
@@ -477,11 +540,13 @@ try {
     }
     if (Selected(selected, Component::Scripts)) {
         const fs::path scripts(settings.GetScriptsFolder().GetString());
-        if (!scripts.empty()) {
+        if (backup) {
+            capture.Tree(location.scripts, L"Scripts");
+            capture.Tree(location.Html(), L"HTML");
+        } else if (!scripts.empty()) {
             capture.Tree(scripts, L"Scripts", true);
-            const fs::path html = scripts / L"HTML";
-            if (fs::exists(html)) capture.Tree(html, L"HTML");
-            else capture.Tree(fs::path(DeploymentContext::ExecutableDirectory()) / L"HTML", L"HTML");
+            for (const auto& html : FbeScripts::ScriptHtmlDirectories(scripts, DeploymentContext::ExecutableDirectory()))
+                capture.Tree(html, L"HTML");
         }
     }
     if (Selected(selected, Component::ScriptIdentity)) {
@@ -510,7 +575,7 @@ try {
     }
     if (Selected(selected, Component::Plugins)) ExportPlugins(capture, location);
     profile = std::move(result);
-    return profile.files.empty() ? S_FALSE : S_OK;
+    return profile.files.empty() && !profile.backupComponents ? S_FALSE : S_OK;
 } catch (const _com_error& error) { return error.Error(); }
 catch (const CAtlException& error) { return error.m_hr; }
 catch (const fs::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_READ_FAULT); }
@@ -532,9 +597,15 @@ try {
     ExportSettings(capture, bytes, known, !next);
     auto program = settingsDir;
     if (_wcsicmp(settingsDir.filename().c_str(), L"Data") == 0) program = settingsDir.parent_path();
-    if (next && _wcsicmp(settingsDir.filename().c_str(), L"Settings") == 0 &&
-        fs::exists(settingsDir.parent_path().parent_path() / L"portable.ini"))
-        program = settingsDir.parent_path().parent_path();
+    if (next && _wcsicmp(settingsDir.filename().c_str(), L"Settings") == 0) {
+        const auto candidate = settingsDir.parent_path().parent_path();
+        const auto marker = candidate / L"portable.ini";
+        if (QueryRegularFile(marker)) {
+            wchar_t dataFolder[MAX_PATH] = {};
+            ::GetPrivateProfileStringW(L"Portable", L"DataPath", L"Data", dataFolder, _countof(dataFolder), marker.c_str());
+            if (_wcsicmp(settingsDir.parent_path().filename().c_str(), dataFolder) == 0) program = candidate;
+        }
+    }
     capture.File(settingsDir / L"Hotkeys.xml", L"Settings/Hotkeys.xml");
     capture.File(settingsDir / L"Words.xml", L"Settings/Words.xml");
     if (next) {
@@ -550,8 +621,8 @@ try {
     const auto userScripts = userData / L"Scripts";
     const auto scriptRoot = next && fs::exists(userScripts) ? userScripts : program / L"Scripts";
     capture.Tree(scriptRoot, L"Scripts", true);
-    const auto scriptHtml = scriptRoot / L"HTML";
-    capture.Tree(fs::exists(scriptHtml) ? scriptHtml : program / L"HTML", L"HTML");
+    for (const auto& html : FbeScripts::ScriptHtmlDirectories(scriptRoot, program))
+        capture.Tree(html, L"HTML");
     if (next) capture.Tree(userData / L"Dictionaries", L"Dictionaries");
     const auto nodes = doc->selectNodes(L"/FBE/Settings[@ID='0']/*");
     for (long i = 0; i < nodes->length; ++i) {
@@ -569,14 +640,19 @@ catch (const CAtlException& error) { return error.m_hr; }
 catch (const fs::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_READ_FAULT); }
 catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 
-HRESULT QueueProfile(const Archive& profile, CSettings& settings, CString& backup)
+HRESULT QueueProfile(Archive profile, CSettings& settings, CString& backup, RestoreMode mode)
 try {
     const Location location;
     EnsureDirectories(location.settings);
     const CHandle lock(LockProfile(location));
     if (fs::exists(location.Pending())) return HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
+    profile.restoreComponents = mode == RestoreMode::Import ? 0u :
+        static_cast<unsigned>(AvailableComponents(profile).to_ulong());
+    profile.removeMissing = mode == RestoreMode::Exact;
+    if (profile.removeMissing && !profile.backupComponents) return InvalidProfile;
+    if (mode == RestoreMode::Import) profile.backupComponents = 0;
     Archive current;
-    const auto saved = CaptureProfile(settings, current, Selection().set());
+    const auto saved = CaptureProfile(settings, current, Selection().set(), true);
     if (FAILED(saved)) StartupTrace::HResult(L"settings", L"PROFILE", saved, L"Could not capture the current profile");
     CheckError(saved);
     if (saved == S_OK) {

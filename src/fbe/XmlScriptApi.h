@@ -15,7 +15,8 @@ enum class XmlScriptApiOperation
 	ScriptingDocumentOperation,
 	ValidateCurrentDocument,
 	AutomationDocumentPath,
-	AutomationHtmlDocument
+	AutomationHtmlDocument,
+	AutomationUndo
 };
 
 struct XmlScriptApiRequest

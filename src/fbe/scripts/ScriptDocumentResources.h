@@ -68,13 +68,24 @@ struct SelectionBookmark {
 struct ScriptDocumentResources : ScriptResourceLifetime {
     std::vector<SelectionBookmark> bookmarks;
     std::vector<std::unique_ptr<DocumentUpdate>> updates;
+    std::unique_ptr<DocumentUpdate> classicUndo;
     ~ScriptDocumentResources() { while (!updates.empty()) updates.pop_back(); }
 };
 inline bool HasDocumentUpdates()
 {
     for (const auto& context : ExecutionContexts()) {
-        if (context.documentResources && !static_cast<ScriptDocumentResources*>(context.documentResources.get())->updates.empty()) return true;
+        if (context.documentResources) {
+            const auto& resources = *static_cast<ScriptDocumentResources*>(context.documentResources.get());
+            if (!resources.updates.empty() || resources.classicUndo) return true;
+        }
     }
+    return false;
+}
+inline bool HasClassicUndoUnit()
+{
+    for (const auto& context : ExecutionContexts())
+        if (context.documentResources &&
+            static_cast<ScriptDocumentResources*>(context.documentResources.get())->classicUndo) return true;
     return false;
 }
 inline ScriptDocumentResources& DocumentResources()

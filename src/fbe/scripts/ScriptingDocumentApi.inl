@@ -70,6 +70,7 @@
                     request->returnValue = json;
                 }
             } else if (method == 125) {
+                if (FbeScripts::HasClassicUndoUnit()) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
                 bool suspendRedraw = false;
                 const std::wstring options(args[1].bstrVal, ::SysStringLen(args[1].bstrVal)); size_t cursor = 0;
                 using namespace FbeRuntimeLocalization;

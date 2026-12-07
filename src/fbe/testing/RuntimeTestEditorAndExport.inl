@@ -29,7 +29,10 @@
             } else result = FbeProfile::ReadArchive(source, profile);
             FbeProfile::AssignmentReport assignments;
             if (result == S_OK) result = FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments);
-            if (result == S_OK) result = FbeProfile::QueueProfile(profile, _Settings, backup);
+            wchar_t restore[4] = {};
+            const auto mode = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RESTORE_EXACT", restore, _countof(restore)) == 1
+                && restore[0] == L'1' ? FbeProfile::RestoreMode::Exact : FbeProfile::RestoreMode::Import;
+            if (result == S_OK) result = FbeProfile::QueueProfile(std::move(profile), _Settings, backup, mode);
         }
         const bool passed = result == S_OK && !backup.IsEmpty();
         CStringA report;

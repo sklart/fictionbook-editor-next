@@ -2565,7 +2565,24 @@ function installBatchDialogGuards(guards)
 	}
 }
 
-function apiRunCmd(path, htmlFolder, charset, reportFailure, captureFailure, noninteractive)
+function installScriptHtmlDialogs(guards)
+{
+    function resolveDialog(original) {
+        return function(url, values, features) {
+            var resolved = typeof url == "string" ? window.external._ResolveScriptDialog(url) : url;
+            return original(resolved, values, features);
+        };
+    }
+    var names = ["showModalDialog", "showModelessDialog"];
+    for (var i = 0; i < names.length; ++i) {
+        var name = names[i], original = window[name];
+        if (typeof original == "undefined") continue;
+        guards.push({ name: name, original: original });
+        window[name] = resolveDialog(original);
+    }
+}
+
+function apiRunCmd(path, charset, reportFailure, captureFailure, noninteractive)
 {
 	var executionToken=window.external._EnterScriptContext(String(path));
 	var previousCapture = capturedScriptError;
@@ -2574,6 +2591,7 @@ function apiRunCmd(path, htmlFolder, charset, reportFailure, captureFailure, non
 	if (captureFailure) capturedScriptError = { message: "" };
 	try {
 	if (noninteractive) installBatchDialogGuards(dialogGuards);
+	else installScriptHtmlDialogs(dialogGuards);
 
 	var messageTemplate=GetLocalizedStringOrDefault("fbe.script.run_failed", "The script\n\n{path}\n\ncould not be started because it could not be loaded successfully.\n\nThe file may no longer be at its expected path.");
 	var scriptPath=String(path==null ? "" : path);

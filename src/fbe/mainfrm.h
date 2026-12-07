@@ -392,7 +392,7 @@ public:
   CString GetOpenFileName();
   CString GetSaveFileName(CString& encoding, HRESULT& error);
   bool	  SaveToFile(const CString& filename);
-  bool	  DiscardChanges(HRESULT* reason = nullptr);
+  bool	  DiscardChanges(HRESULT* reason = nullptr, bool* fileCommitted = nullptr);
 
 	FILE_OP_STATUS	  SaveFile(bool askname);
 	void CommitSuccessfulSave();

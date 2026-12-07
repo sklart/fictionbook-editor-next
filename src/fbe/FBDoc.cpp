@@ -869,24 +869,6 @@ HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure, FbeScripts::Batch
 	TraceDocumentEvent(L"D300", L"script execution started", CString(filePath));
 	CComVariant vtResult;
 
-	// Пользовательский набор может лежать вне штатного runtime. В этом случае
-	// вспомогательные HTML-окна должны искаться рядом с выбранной папкой Scripts.
-	CString htmlFolder = _Settings.GetScriptsFolder();
-	htmlFolder.TrimRight(L"\\/");
-	int separator = htmlFolder.ReverseFind(L'\\');
-	const int slash = htmlFolder.ReverseFind(L'/');
-	if (slash > separator)
-		separator = slash;
-	if (separator >= 0)
-		htmlFolder = htmlFolder.Left(separator + 1) + L"HTML\\";
-	else
-		htmlFolder.Empty();
-
-	const DWORD attributes = htmlFolder.IsEmpty() ? INVALID_FILE_ATTRIBUTES : ::GetFileAttributes(htmlFolder);
-	if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0)
-		htmlFolder = U::GetProgDirFile(L"HTML\\");
-	StartupTrace::Event(L"script", L"C200", L"script HTML folder selected");
-
 	// MSHTML loads user commands through a script element. Its page charset
 	// cannot reliably identify a legacy ANSI file, especially after an ASCII
 	// metadata card. An explicit charset is needed only for non-UTF-8 input.
@@ -917,9 +899,8 @@ HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure, FbeScripts::Batch
 		::CloseHandle(scriptFile);
 	}
 	// InvokeN passes arguments in reverse order.
-	CComVariant params[6];
-	params[5] = filePath;
-	params[4] = htmlFolder;
+	CComVariant params[5];
+	params[4] = filePath;
 	params[3] = scriptCharset;
 	params[2] = reportFailure;
 	params[1] = invocation != nullptr;

@@ -105,6 +105,32 @@ if (IsFbeTestScenario(L"document-automation-runtime")) {
                     if (!button) ::Sleep(20);
                 }
             });
+        } else if (leaf == L"reopen.batch.js") {
+            const DWORD editorThread = ::GetCurrentThreadId();
+            driver = std::thread([&stopDriver, editorThread]() {
+                HWND previous = nullptr;
+                const WORD answers[] = {IDYES, IDNO, IDCANCEL, IDYES, IDNO, IDCANCEL, IDYES, IDNO, IDCANCEL};
+                for (const auto answer : answers) {
+                    if (stopDriver) break;
+                    while (!stopDriver && previous && ::IsWindowVisible(previous)) ::Sleep(15);
+                    struct Probe { WORD answer; HWND found = nullptr; } probe{answer};
+                    while (!stopDriver && !probe.found) {
+                        ::EnumThreadWindows(editorThread, [](HWND window, LPARAM data) -> BOOL {
+                            auto& probe = *reinterpret_cast<Probe*>(data);
+                            wchar_t name[64] = {};
+                            ::GetClassNameW(window, name, _countof(name));
+                            if (!::IsWindowVisible(window) || (wcscmp(name, L"FBEThemedMessageDialog") && wcscmp(name, L"#32770")) ||
+                                !::GetDlgItem(window, IDYES) || !::GetDlgItem(window, IDNO) || !::GetDlgItem(window, IDCANCEL)) return TRUE;
+                            probe.found = window;
+                            ::PostMessageW(window, WM_COMMAND, MAKEWPARAM(probe.answer, BN_CLICKED),
+                                reinterpret_cast<LPARAM>(::GetDlgItem(window, probe.answer)));
+                            return FALSE;
+                        }, reinterpret_cast<LPARAM>(&probe));
+                        if (!probe.found) ::Sleep(15);
+                    }
+                    previous = probe.found;
+                }
+            });
         } else if (leaf == L"api-dialogs.batch.js") {
             const DWORD editorThread = ::GetCurrentThreadId();
             wchar_t folder[MAX_PATH] = {}, points[12] = {};

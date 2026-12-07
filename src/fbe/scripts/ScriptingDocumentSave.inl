@@ -115,7 +115,7 @@
                         if (protectBinaries) m_doc->ProtectSavedBinaries(binaryBefore);
                         CommitSuccessfulSave();
                         if (protectBinaries) m_doc->ArmScriptDescriptionCheck();
-                        U::SetCurrentDirectoryToFile(path);
+                        if (!request->classicCompatibility) U::SetCurrentDirectoryToFile(path);
                     } else DocumentSaveController::WriteSnapshot(bytes, path, options.overwrite);
                     if (method <= 165) {
                         m_need_title_update = true;InvalidateUi(UiDirtyDocument | UiDirtyStatus | UiDirtyToolbar);
