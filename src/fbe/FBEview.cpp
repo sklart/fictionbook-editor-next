@@ -3,6 +3,7 @@
 /////////////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "document/NbspDisplay.h"
 #include "CaretFocusDiagnostics.h"
 #include "structure/BodyStructuralEditor.h"
@@ -3222,6 +3223,7 @@ LRESULT CFBEView::OnTableSelectionCommand(UINT, WPARAM param, LPARAM, BOOL& hand
 
 LRESULT CFBEView::OnUndo(WORD, WORD, HWND, BOOL&)
 {
+    FBE_TRACE_ZONE("Editor.UndoRedo");
 	LRESULT result = ExecCommand(IDM_UNDO);
 	::SendMessage(m_frame, WM_COMMAND, static_cast<WPARAM>(MAKELONG(0, IDN_TREE_RESTORE)), 0);
 	return result;
@@ -4350,6 +4352,7 @@ static bool ReplaceAllRuntimeFault(const wchar_t* fault)
 
 int CFBEView::ReplaceAllSearchCore(CString* errorText, HWND dialog)
 {
+    FBE_TRACE_ZONE("Search.ReplaceAll");
 	if (errorText != NULL)
 		errorText->Empty();
 	const std::uint64_t generation = SearchDocumentGeneration();
@@ -5767,6 +5770,7 @@ bool CFBEView::CanReuseDocumentSearch(const AU::Search::SearchQuery& query, std:
 
 bool CFBEView::DoFindAll(bool showResults, CString* errorText, HWND dialog)
 {
+    FBE_TRACE_ZONE("Search.FindAll");
 	try
 	{
 		m_find_results_completion_status.Empty();

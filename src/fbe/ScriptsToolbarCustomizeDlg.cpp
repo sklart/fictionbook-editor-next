@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../common/diagnostics/CoverageLambda.h"
 #include "toolbars/ScriptToolbarItemText.h"
 #include "ScriptsToolbarCustomizeDlg.h"
 #include "Settings.h"
@@ -220,7 +221,7 @@ void CScriptsToolbarCustomizeDlg::PopulateAvailable(const std::vector<DWORD_PTR>
 	std::vector<size_t> ordered;
 	for(size_t i = 0; i < m_available.size(); ++i) ordered.push_back(i);
 	std::stable_sort(ordered.begin(), ordered.end(), [this](size_t left, size_t right) {
-		auto directory = [](CString path) {
+		auto directory = FBE_COVERAGE_LAMBDA(CString path) {
 			path.Replace(L'/', L'\\');
 			const int slash = path.ReverseFind(L'\\');
 			return slash < 0 ? CString() : path.Left(slash);

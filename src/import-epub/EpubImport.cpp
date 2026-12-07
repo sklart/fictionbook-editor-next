@@ -1,5 +1,6 @@
 ﻿#include "stdafx.h"
 #include "MsxmlImport.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "EpubImport.h"
 #include "ImportEPUBApi.h"
 #include "resource.h"
@@ -10592,6 +10593,7 @@ EpubImportRuntimeStats GetLastEpubImportRuntimeStats()
 
 bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& options, CStringW& outFb2Xml, CStringW& errorText)
 {
+    FBE_TRACE_ZONE("EPUB.Import");
     g_importStage = L"initialization";
     g_options = options;
     g_runtimeStats = EpubImportRuntimeStats();

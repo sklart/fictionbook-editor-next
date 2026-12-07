@@ -1,4 +1,5 @@
 #include "../common/conversion/ConversionReport.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "../common/conversion/ConversionProfile.h"
 #include "../common/conversion/ConversionWorker.h"
 #include "../common/conversion/ConvertFile.h"
@@ -353,6 +354,7 @@ bool ApplySettings(std::wstring& profile, const std::vector<std::wstring>& setti
 
 int Run(int argc, wchar_t** argv)
 {
+    FBE_TRACE_ZONE("Batch.Convert");
     Apartment com;
     if (FAILED(com.hr)) return Failed;
     if (argc == 1) { ShowInteractiveLaunchHelp(); return Success; }

@@ -74,7 +74,7 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
             L"xmlns:f='http://www.gribuser.ru/xml/fictionbook/2.0' xmlns:l='http://www.w3.org/1999/xlink'");
         return document->selectNodes(xpath.c_str())->length;
     };
-    auto substitute = [](std::wstring value, const wchar_t* from, const wchar_t* to) {
+    auto substitute = FBE_COVERAGE_LAMBDA(std::wstring value, const wchar_t* from, const wchar_t* to) {
         const auto position = value.find(from);
         if (position == std::wstring::npos) throw _com_error(E_UNEXPECTED);
         value.replace(position, wcslen(from), to);
@@ -972,7 +972,7 @@ if (IsFbeTestScenario(L"fb2-operations-runtime")) {
         check("merge-conflicting-css-rejected", rejected([&] {
             Merge({{{}, substitute(firstXml, L"color: navy", L"color: red")}, inputs.back()}, 0);
         }));
-        const auto titledAuxiliary = [](std::wstring text, const std::wstring& heading) {
+        const auto titledAuxiliary = FBE_COVERAGE_LAMBDA(std::wstring text, const std::wstring& heading) {
             const std::wstring opening = L"<body name=\"notes\">";
             text.replace(text.find(opening), opening.size(),
                 L"<body name=\"appendix\" xml:lang=\"en\"><title><p>" + heading +

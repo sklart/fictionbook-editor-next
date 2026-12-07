@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../common/diagnostics/TraceZone.h"
 #include "DocumentLoader.h"
 #include "../StartupTrace.h"
 #include "DocumentOpenSource.h"
@@ -14,6 +15,7 @@ DocumentOpenSource DocumentOpenSource::Normal(const CString& path)
 
 bool DocumentLoader::Load(FB::Doc& document, HWND parent, const DocumentOpenSource& source)
 {
+    FBE_TRACE_ZONE("FB2.OpenDocument");
 	StartupTrace::ScopedOperation operation(StartupTrace::Operation::Load);
 	const bool loaded = !source.rawBytes.empty()
 		? document.Load(parent, source.location.storagePath,

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../common/diagnostics/CoverageLambda.h"
 #include "BodyStructuralEditor.h"
 #include "StructuralTrace.h"
 #include "../dom/MarkupUndoUnitScope.h"
@@ -61,7 +62,7 @@ StructuralOperationResult BodyStructuralEditor::InsertCite(bool checkOnly, CiteP
 		if (!parent) return StructuralOperationResult::NotApplicable();
 		Before(L"start-range-created"); MSHTML::IHTMLTxtRangePtr start(range->duplicate()); start->collapse(VARIANT_TRUE); After(L"start-range-created");
 		MSHTML::IHTMLTxtRangePtr finishRange(range->duplicate()); finishRange->collapse(VARIANT_FALSE);
-		auto ancestor = [](MSHTML::IHTMLElementPtr node, const wchar_t* tag, const wchar_t* cls) -> MSHTML::IHTMLElementPtr {
+		auto ancestor = FBE_COVERAGE_LAMBDA(MSHTML::IHTMLElementPtr node, const wchar_t* tag, const wchar_t* cls) -> MSHTML::IHTMLElementPtr {
 			while (node && (U::scmp(node->tagName, tag) || (cls && U::scmp(node->className, cls)))) node = node->parentElement;
 			return node;
 		};

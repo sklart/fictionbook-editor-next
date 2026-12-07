@@ -29,4 +29,6 @@
           Condition="'$(FbeSanitizer)' == 'Address'" />
   <Import Project="$(MSBuildThisFileDirectory)FBE.UndefinedSanitizer.targets"
           Condition="'$(FbeSanitizer)' == 'Undefined'" />
+  <Import Project="$(MSBuildThisFileDirectory)FBE.Engineering.targets"
+          Condition="'$(FbeEngineeringMode)' != '' and '$(ConfigurationType)' != 'Utility'" />
 </Project>

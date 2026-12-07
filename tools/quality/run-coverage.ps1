@@ -1,0 +1,208 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('Selected','Short','Full')][string]$Contour = 'Short',
+    [string[]]$Id,
+    [switch]$UseExistingBuild,
+    [switch]$IncludeHiddenDesktopTests,
+    [string]$LlvmRoot,
+    [string]$RuntimeDirectory,
+    [string]$Baseline
+)
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$outputDir = Join-Path $root 'out/coverage/Release'
+$run = (New-Item -ItemType Directory -Force (Join-Path $root ('out/coverage/results/' + [Guid]::NewGuid().ToString('N')))).FullName
+$report = [ordered]@{
+    schemaVersion=1; contour=$Contour; status='FAIL'; utc=[DateTime]::UtcNow.ToString('o')
+    revision=$null; toolchain=$null; scope=$null; cases=@(); modules=@(); excluded=@(); totals=$null; subsystems=@(); baselineDifference=$null
+}
+$summary = Join-Path $run 'summary.md'
+$previousProfile = $env:LLVM_PROFILE_FILE
+try {
+    if ($Contour -eq 'Selected' -and !$Id) { throw 'The Selected contour requires at least one test ID.' }
+    if ($Contour -ne 'Selected' -and $Id) { throw 'Specify IDs with the Selected contour.' }
+    if ($Contour -eq 'Full' -and $env:GITHUB_ACTIONS -ne 'true') { throw 'The full catalog includes GUI tests. Run Full on the isolated GitHub Actions runner.' }
+    if (!$UseExistingBuild) {
+        $arguments = @('-NoLogo','-NoProfile','-File',(Join-Path $root 'tools/build/build.ps1'),'-EnableCoverage')
+        if ($LlvmRoot) { $arguments += @('-LlvmRoot',$LlvmRoot) }
+        if ($RuntimeDirectory) { $arguments += @('-CoverageRuntimeDirectory',$RuntimeDirectory) }
+        & pwsh @arguments
+        if ($LASTEXITCODE) { throw "Coverage build failed ($LASTEXITCODE)." }
+    }
+    $build = Get-Content -Raw -LiteralPath (Join-Path $outputDir 'fbe-coverage.json') | ConvertFrom-Json
+    $report.revision = (& git -C $root rev-parse HEAD).Trim()
+    if ($LASTEXITCODE -or $build.mode -ne 'coverage' -or $build.publishable -or $report.revision -cne $build.commit) {
+        throw 'Coverage build provenance differs from the current revision.'
+    }
+    $changes = @(& git -C $root -c diff.ignoreSubmodules=all status --porcelain -- src runtime tools/msbuild)
+    if ($LASTEXITCODE -or $build.sourceChanges.Count -or $changes.Count) { throw 'Use the committed source and build policy for coverage.' }
+    $report.toolchain = $build.toolchain
+    $report.excluded = $build.uninstrumented
+    foreach ($module in $build.modules) {
+        if ((Get-FileHash -LiteralPath (Join-Path $outputDir $module.path)).Hash -cne $module.sha256) {
+            throw "Coverage binary changed after build: $($module.path)"
+        }
+    }
+
+    . (Join-Path $root 'tools/tests/SanitizerCatalog.ps1')
+    $catalog = ((& (Join-Path $root 'tools/tests/get-release-test-catalog.ps1') -AsJson -Validate) | ConvertFrom-Json).tests
+    $headless = @($catalog | Where-Object { $_.sanitizer.eligible -and !@($_.requirements | Where-Object { $_ }) })
+    $shortGui = @('release.fbe-binary-production-roundtrip','release.fbe-file-close-runtime',
+        'release.fbe-fb2-operations-runtime','release.fbe-inline-style-undo-runtime','release.fbe-link-navigation-runtime','release.search-core-suite')
+    $approvedHidden = @(
+        @{id='stabilization.scripting'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-script-stabilization.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"}
+        @{id='stabilization.profile'; command="& (Join-Path `$repoRoot 'tools/tests/test-profile-transfer-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"}
+    )
+    $entries = switch ($Contour) {
+        'Selected' {
+            $eligible = if ($env:GITHUB_ACTIONS -eq 'true') { @($catalog | Where-Object { $_.sanitizer.eligible -and 'release.import-epub-registration' -ne $_.id }) } else { $headless }
+            $unknown = @($Id | Where-Object { $_ -notin $eligible.id -and (!$IncludeHiddenDesktopTests -or $_ -notin $approvedHidden.id) })
+            if ($unknown.Count) { throw "Unavailable or unsafe coverage tests in this environment: $($unknown -join ', ')" }
+            $eligible | Where-Object id -in $Id
+        }
+        'Short' {
+            $catalog | Where-Object {
+                $_.id -eq 'release.fbe-convert' -or ($env:GITHUB_ACTIONS -eq 'true' -and $_.id -in $shortGui)
+            }
+        }
+        'Full' {
+            $catalog | Where-Object { $_.sanitizer.eligible -and $_.id -ne 'release.import-epub-registration' }
+        }
+    }
+    $matrices = Get-FbeSanitizerMatrices -RepositoryRoot $root
+    $cases = @(foreach ($entry in $entries) {
+        $variant = 0
+        foreach ($command in (Get-FbeSanitizerCommands -Entry $entry -Matrices $matrices)) {
+            $requiredModules = @(
+                if ($command -match "'FBE\.exe'") { 'FBE' }
+                if ($command -match "'FBEConvertCLI\.exe'") { 'FBEConvertCLI' }
+            )
+            @{ name=$entry.id+'.'+(++$variant); command=$command; requiredModules=$requiredModules }
+        }
+    })
+    if ($IncludeHiddenDesktopTests -or $env:GITHUB_ACTIONS -eq 'true') {
+        foreach ($case in $approvedHidden) {
+            if ($Contour -ne 'Selected' -or $case.id -in $Id) { $cases += @{name=$case.id;command=$case.command;requiredModules=@('FBE')} }
+        }
+    }
+    Assert-FbeSanitizerRegistrationIsolation -Cases $cases
+    if (!$cases.Count) { throw 'No coverage cases selected.' }
+    $report.scope = if ($env:GITHUB_ACTIONS -eq 'true') { 'isolated CI' } elseif ($IncludeHiddenDesktopTests) { 'console and hidden desktop' } else { 'console only' }
+    & (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -PlatformToolset v143 -VcVarsVersion '14.44'
+    $raw = @()
+    $caseFailures = $false
+    foreach ($case in $cases) {
+        $caseDir = (New-Item -ItemType Directory -Force (Join-Path $run $case.name)).FullName
+        $caseFile = Join-Path $caseDir 'case.json'
+        @{command=$case.command;outputDirectory=$outputDir;sanitizer='Coverage'} |
+            ConvertTo-Json | Set-Content -LiteralPath $caseFile -Encoding utf8
+        $env:LLVM_PROFILE_FILE = Join-Path $caseDir '%p-%m.profraw'
+        & pwsh -NoLogo -NoProfile -File (Join-Path $root 'tools/tests/SanitizerWorker.ps1') -CaseFile $caseFile *> (Join-Path $caseDir 'test.log')
+        $code = $LASTEXITCODE
+        $profileFiles = @(Get-ChildItem -LiteralPath $caseDir -Filter '*.profraw')
+        $profiles = @($profileFiles | Where-Object Length -gt 0)
+        $profileModules = @($profiles | ForEach-Object { ($_.Name -split '-',2)[0] })
+        $missing = @($case.requiredModules | Where-Object { $_ -notin $profileModules })
+        $complete = $code -eq 0 -and $profiles.Count -gt 0 -and $profiles.Count -eq $profileFiles.Count -and !$missing.Count
+        $caseFailures = $caseFailures -or !$complete
+        $raw += $profiles
+        $report.cases += @{name=$case.name; exitCode=$code; rawProfiles=$profiles.Count;
+            emptyProfiles=$profileFiles.Count-$profiles.Count; missingModules=$missing; complete=$complete}
+    }
+    if (!$raw.Count) { throw 'No nonempty raw coverage profiles.' }
+    $moduleNames = @($build.modules | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.path) })
+    $rawByModule = $raw | Group-Object { ($_.Name -split '-',2)[0] } -AsHashTable
+    $report.unidentifiedProfiles = @($rawByModule.Keys | Where-Object { $_ -notin $moduleNames })
+    if ($report.unidentifiedProfiles.Count) { $caseFailures = $true }
+    $cov = $build.toolchain.reportTool
+    $filter = '--ignore-filename-regex=(?i)([/\\](third_party|build)[/\\]|[/\\]Program Files( \(x86\))?[/\\]|[/\\]fbe[/\\]extras[/\\]|[/\\]tools[/\\]msbuild[/\\]|(ExportEPUB|ExportDOCX)_i\.[ch]$)'
+    $metrics = @('lines','functions','regions','branches')
+    $html = (New-Item -ItemType Directory -Force (Join-Path $run 'html')).FullName
+    $htmlIndex = @('<!doctype html><meta charset="utf-8"><title>FBE Next Code Coverage</title><h1>FBE Next Code Coverage</h1><ul>')
+    $sourceStats = @()
+    $textReport = Join-Path $run 'coverage.txt'
+    foreach ($module in $build.modules) {
+        $name = [IO.Path]::GetFileNameWithoutExtension($module.path)
+        $moduleDirectory = (New-Item -ItemType Directory -Force (Join-Path $run "modules/$name")).FullName
+        $binary = Join-Path $outputDir $module.path
+        $moduleProfiles = @($rawByModule[$name] | Where-Object { $_ })
+        $profileOptions = @('-empty-profile',$filter)
+        if ($moduleProfiles.Count) {
+            $list = Join-Path $moduleDirectory 'profiles.txt'
+            $moduleProfiles.FullName | Set-Content -LiteralPath $list -Encoding utf8NoBOM
+            $profdata = Join-Path $moduleDirectory 'coverage.profdata'
+            & $build.toolchain.profileMerger merge -sparse --failure-mode=any "--input-files=$list" -o $profdata 2> (Join-Path $moduleDirectory 'profdata.log')
+            if ($LASTEXITCODE) { throw "Coverage profiles for $name were unreadable or incompatible." }
+            $profileOptions[0] = "-instr-profile=$profdata"
+        }
+        $json = Join-Path $moduleDirectory 'coverage.json'
+        $exportLog = Join-Path $moduleDirectory 'export.log'
+        & $cov export $binary @profileOptions -summary-only 2> $exportLog | Set-Content -LiteralPath $json -Encoding utf8NoBOM
+        if ($LASTEXITCODE) { throw "LLVM coverage JSON export failed for $name." }
+        if (Select-String -LiteralPath $exportLog -Pattern 'mismatched data' -Quiet) { $caseFailures = $true }
+        "### $($module.path)" | Add-Content -LiteralPath $textReport -Encoding utf8
+        & $cov report $binary @profileOptions 2> (Join-Path $moduleDirectory 'text.log') |
+            Add-Content -LiteralPath $textReport -Encoding utf8
+        if ($LASTEXITCODE) { throw "LLVM coverage text export failed for $name." }
+        & $cov show $binary @profileOptions -format=html -show-branches=count "-output-dir=$html/$name" 2> (Join-Path $moduleDirectory 'html.log')
+        if ($LASTEXITCODE) { throw "LLVM coverage HTML export failed for $name." }
+        $htmlIndex += ('<li><a href="{0}/index.html">{1}</a></li>' -f $name,$module.path)
+        $data = (Get-Content -Raw -LiteralPath $json | ConvertFrom-Json).data[0]
+        $sourceStats += $data.files
+        $report.modules += @{path=$module.path; covered=$data.totals; profiles=$moduleProfiles.Count
+            evidence=if ($moduleProfiles.Count) {'recorded profiles'} else {'no runtime profiles'}}
+    }
+    ($htmlIndex + '</ul>') | Set-Content -LiteralPath (Join-Path $html 'index.html') -Encoding utf8
+    $report.totals = [ordered]@{}
+    foreach ($metric in $metrics) {
+        $count = [long]($report.modules | ForEach-Object { $_.covered.$metric.count } | Measure-Object -Sum).Sum
+        $covered = [long]($report.modules | ForEach-Object { $_.covered.$metric.covered } | Measure-Object -Sum).Sum
+        $report.totals[$metric] = @{count=$count; covered=$covered; percent=if ($count) {100*$covered/$count} else {0}}
+    }
+    $owned = (Join-Path $root 'src') + [IO.Path]::DirectorySeparatorChar
+    $report.subsystems = @(foreach ($group in ($sourceStats | Where-Object {
+        [IO.Path]::GetFullPath($_.filename, $root).StartsWith($owned,[StringComparison]::OrdinalIgnoreCase)
+    } | Group-Object { ([IO.Path]::GetFullPath($_.filename, $root).Substring($owned.Length) -split '[/\\]')[0] })) {
+        $stats = [ordered]@{name=$group.Name}
+        foreach ($metric in $metrics) {
+            $stats[$metric] = @{
+                covered=($group.Group | ForEach-Object { $_.summary.$metric.covered } | Measure-Object -Sum).Sum
+                count=($group.Group | ForEach-Object { $_.summary.$metric.count } | Measure-Object -Sum).Sum
+            }
+        }
+        $stats
+    })
+    if ($Baseline) {
+        $prior = Get-Content -Raw -LiteralPath (Resolve-Path -LiteralPath $Baseline) | ConvertFrom-Json
+        if ($prior.status -ne 'PASS' -or $prior.contour -ne $Contour -or $prior.scope -ne $report.scope -or
+            ($prior.cases.name -join '|') -cne ($report.cases.name -join '|')) {
+            throw 'Coverage baseline must have passed with the same scope and cases.'
+        }
+        $report.baselineDifference = [ordered]@{revision=$prior.revision}
+        foreach ($metric in $metrics) {
+            $report.baselineDifference[$metric] = [math]::Round($report.totals[$metric].percent - $prior.totals.$metric.percent, 2)
+        }
+    }
+    if ($caseFailures) { throw 'A case failed, a profile was missing or unidentified, or LLVM reported mismatched counters. Measurements are partial.' }
+    $report.status = 'PASS'
+} catch {
+    $report.error = $_.Exception.Message
+    throw
+} finally {
+    $env:LLVM_PROFILE_FILE = $previousProfile
+    $report | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $run 'summary.json') -Encoding utf8
+    @(
+        "### Code Coverage · $($report.status)"
+        ''
+        "- Revision: $($report.revision)"
+        "- Contour: $Contour ($($report.scope))"
+        foreach ($metric in 'lines','functions','regions','branches') {
+            if ($report.totals) { "- $($metric): $([math]::Round($report.totals.$metric.percent,2))%" }
+        }
+        foreach ($module in $report.modules | Where-Object evidence -eq 'no runtime profiles') { "- Unexercised: $($module.path)" }
+        if ($report.error) { "- $($report.error)" }
+    ) | Set-Content -LiteralPath $summary -Encoding utf8
+    Get-Content -LiteralPath $summary | Write-Host
+    if ($env:GITHUB_STEP_SUMMARY) { Get-Content -LiteralPath $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
+    Write-Host "Coverage artifacts: $run"
+}

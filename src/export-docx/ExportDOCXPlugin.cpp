@@ -1,6 +1,7 @@
 // PVS-Studio: WTL message-map macros intentionally assign bHandled inside generated code.
 //-V::1048
 #include "stdafx.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "../common/conversion/ExplicitExportTarget.h"
 #include "../common/conversion/ConversionProfile.h"
 #include "../common/win32/FontPreviewCombo.h"
@@ -3955,6 +3956,7 @@ HRESULT CExportDOCXPlugin::Export(long hWnd, BSTR filename, IDispatch *doc)
 
 HRESULT CExportDOCXPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc, IFBEPluginHost* host)
 {
+    FBE_TRACE_ZONE("DOCX.Export");
     InitExportDocxRuntimeStrings();
     CComBSTR suppliedTarget;
     const auto targetResult = host ? FbeConversion::ReadExportTarget(host, suppliedTarget) : S_FALSE;

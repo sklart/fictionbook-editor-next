@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <_FbePlugin Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(MSBuildProjectName)', '^(Import|Export)'))">Plugins\</_FbePlugin>
+    <OutDir>$(FbeRepoRoot)\out\$(FbeEngineeringMode)\$(Configuration)\$(_FbePlugin)</OutDir>
+    <IntDir>$(FbeRepoRoot)\build\$(FbeEngineeringMode)\obj\$(MSBuildProjectName)\$(Platform)\$(Configuration)\</IntDir>
+    <EnableUpx>false</EnableUpx>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <ForcedIncludeFiles>$(MSBuildThisFileDirectory)EngineeringBuildMarker.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <PreprocessorDefinitions Condition="'$(FbeEngineeringMode)' == 'coverage'">FBE_COVERAGE_DIAGNOSTIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions Condition="'$(FbeEngineeringMode)' == 'tracy'">FBE_TRACY_DIAGNOSTIC;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <PropertyGroup Condition="'$(FbeEngineeringMode)' == 'coverage'">
+    <FbeBuildstampCompiler>&quot;$(FbeClangCl)&quot;</FbeBuildstampCompiler>
+    <FbeSanitizerCompileOptions>--target=i686-pc-windows-msvc &quot;/clang:-resource-dir=$(FbeLlvmResourceDirectory)&quot; -fprofile-instr-generate -fcoverage-mapping /Zi</FbeSanitizerCompileOptions>
+    <FbeSanitizerBuildstampOptions>/Fd&quot;$(IntDir)buildstamp.pdb&quot;</FbeSanitizerBuildstampOptions>
+  </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)FBE.UndefinedSanitizer.targets"
+          Condition="'$(FbeEngineeringMode)' == 'coverage'" />
+  <ItemGroup Condition="'$(FbeEngineeringMode)' == 'coverage'">
+    <ClCompile Include="$(MSBuildThisFileDirectory)CoverageProfile.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>$(FbeLanguageStandard)</LanguageStandard>
+      <PreprocessorDefinitions>FBE_COVERAGE_MODULE=$(TargetName);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemGroup>
+  <ItemDefinitionGroup Condition="'$(FbeEngineeringMode)' == 'tracy'">
+    <ClCompile>
+      <PreprocessorDefinitions>TRACY_IMPORTS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <ForcedIncludeFiles>$(MSBuildThisFileDirectory)TracyBuildOptions.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <AdditionalIncludeDirectories>$(FbeTracyPublicDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(FbeTracyImportLibrary);%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <Target Name="ValidateFbeEngineeringMode" BeforeTargets="PrepareForBuild">
+    <Error Condition="'$(FbeEngineeringMode)' != 'coverage' and '$(FbeEngineeringMode)' != 'tracy'" Text="Unknown FBE engineering mode: $(FbeEngineeringMode)" />
+    <Error Condition="'$(Platform)|$(Configuration)|$(PlatformToolset)|$(FbeLanguageStandard)|$(FbeSanitizer)' != 'Win32|Release|v143|stdcpp17|None' or '$(FbeStrictWarnings)' == 'true' or '$(BatchOutputDirectory)' != ''"
+           Text="Engineering diagnostics require Win32 Release v143 C++17 with isolated output and no sanitizer." />
+    <Error Condition="'$(FbeEngineeringMode)' == 'coverage' and (!Exists('$(FbeClangCl)') or !Exists('$(FbeLldLink)') or !Exists('$(FbeLlvmRuntimeDirectory)\clang_rt.profile-i386.lib'))"
+           Text="Coverage requires native clang-cl, lld-link and the matching i386 profile runtime." />
+    <Error Condition="'$(FbeEngineeringMode)' == 'tracy' and (!Exists('$(FbeTracyPublicDirectory)\tracy\Tracy.hpp') or !Exists('$(FbeTracyImportLibrary)'))"
+           Text="Tracy diagnostics require the pinned headers and shared Win32 client import library." />
+  </Target>
+</Project>

@@ -1,0 +1,44 @@
+name: Code Coverage
+
+on:
+  workflow_dispatch:
+    inputs:
+      contour:
+        description: Runtime test contour
+        type: choice
+        options: [Short, Full]
+        default: Short
+  schedule:
+    - cron: '35 3 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  coverage:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Probe i386 profiling in an EXE and DLL
+        shell: pwsh
+        run: |
+          $native = ./tools/quality/resolve-coverage-toolchain.ps1
+          ./tools/quality/test-coverage-compiler.ps1 -LlvmRoot $native.llvmRoot -RuntimeDirectory $native.runtimeDirectory
+      - name: Build and collect first-party coverage
+        shell: pwsh
+        env:
+          COVERAGE_CONTOUR: ${{ inputs.contour || 'Short' }}
+        run: ./tools/quality/run-coverage.ps1 -Contour $env:COVERAGE_CONTOUR
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: code-coverage
+          path: |
+            out/coverage/results/
+            out/coverage/probe/probe.json
+            out/coverage/probe/probe.txt
+            out/coverage/Release/fbe-coverage.json
+          if-no-files-found: error

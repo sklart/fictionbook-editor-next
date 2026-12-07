@@ -1,4 +1,5 @@
 #pragma once
+#include "../../common/diagnostics/CoverageLambda.h"
 
 #include "../search/SearchDocumentAdapter.h"
 
@@ -33,7 +34,7 @@ inline std::vector<RECT> MeasureViewport(MSHTML::IHTMLDocument2Ptr document,
 	if (!body) return {};
 	const auto probe = body->createTextRange();
 	if (!probe) return {};
-	const auto isBlock = [](MSHTML::IHTMLElementPtr element) {
+	const auto isBlock = FBE_COVERAGE_LAMBDA(MSHTML::IHTMLElementPtr element) {
 		const _bstr_t name(element->tagName);
 		const auto tag = static_cast<LPCWSTR>(name);
 		return tag && (wcscmp(tag, L"P") == 0 || wcscmp(tag, L"TD") == 0 || wcscmp(tag, L"TH") == 0);

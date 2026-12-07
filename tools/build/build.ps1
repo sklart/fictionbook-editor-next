@@ -22,6 +22,9 @@ param(
     [string]$Sanitizer = 'None',
 
     [string]$LlvmRoot,
+    [string]$CoverageRuntimeDirectory,
+    [switch]$EnableCoverage,
+    [switch]$EnableTracy,
 
     [switch]$SkipUpx,
 
@@ -171,12 +174,12 @@ function Get-FirstPartyToolchainFingerprint {
     $fingerprint = [ordered]@{
         schemaVersion = 1
         sanitizer = $Sanitizer
-        compiler = $(if ($Sanitizer -eq 'Undefined') { 'clang-cl' } else { 'MSVC' })
-        compilerVersion = $(if ($Sanitizer -eq 'Undefined') { $ubsanToolchain.compilerVersion } else { $env:VCToolsVersion })
-        compilerPath = $(if ($Sanitizer -eq 'Undefined') { $ubsanToolchain.compilerPath } else { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/cl.exe' })
-        linker = $(if ($Sanitizer -eq 'Undefined') { $ubsanToolchain.linker } else { 'MSVC LINK' })
-        linkerVersion = $(if ($Sanitizer -eq 'Undefined') { $ubsanToolchain.linkerVersion } else { $env:VCToolsVersion })
-        linkerPath = $(if ($Sanitizer -eq 'Undefined') { $ubsanToolchain.linkerPath } else { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/link.exe' })
+        compiler = $(if ($clangToolchain) { 'clang-cl' } else { 'MSVC' })
+        compilerVersion = $(if ($clangToolchain) { $clangToolchain.compilerVersion } else { $env:VCToolsVersion })
+        compilerPath = $(if ($clangToolchain) { $clangToolchain.compilerPath } else { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/cl.exe' })
+        linker = $(if ($clangToolchain) { $clangToolchain.linker } else { 'MSVC LINK' })
+        linkerVersion = $(if ($clangToolchain) { $clangToolchain.linkerVersion } else { $env:VCToolsVersion })
+        linkerPath = $(if ($clangToolchain) { $clangToolchain.linkerPath } else { Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/link.exe' })
         configuration = $Configuration
         platform = $Platform
         platformToolset = $PlatformToolset
@@ -188,6 +191,8 @@ function Get-FirstPartyToolchainFingerprint {
     if ($Sanitizer -eq 'Undefined') {
         $fingerprint.vendorIgnorelistSha256 = (Get-FileHash -LiteralPath (Join-Path $repoRoot 'tools/msbuild/ubsan.ignorelist')).Hash
     }
+    if ($EnableCoverage) { $fingerprint.coverageRuntimeSha256 = $clangToolchain.runtimeSha256 }
+    if ($EnableTracy) { $fingerprint.tracySourceSha256 = $tracy.sourceSha256 }
     return $fingerprint
 }
 
@@ -217,6 +222,16 @@ function Test-FirstPartyToolchainFingerprint {
 }
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+if ($EnableCoverage -and $EnableTracy) { throw 'Select coverage or Tracy separately.' }
+$engineeringMode = if ($EnableCoverage) { 'coverage' } elseif ($EnableTracy) { 'tracy' }
+if ($engineeringMode) {
+    if ($Sanitizer -ne 'None' -or $Configuration -ne 'Release' -or $PlatformToolset -ne 'v143' -or
+        $FbeLanguageStandard -ne 'stdcpp17' -or $BatchOutputDirectory -or $StrictFirstPartyWarnings) {
+        throw 'Engineering diagnostics require Win32 Release v143 C++17 with isolated output and no sanitizer.'
+    }
+    $SkipUpx = $true
+    $SkipVersionSync = $true
+}
 if (("$env:CL $env:_CL_") -match '(?i)[/-]fsanitize[=:](address|undefined)') {
     throw 'Use -Sanitizer Address or Undefined instead of injecting sanitizer flags through CL/_CL_; vendor and production outputs must stay isolated.'
 }
@@ -229,13 +244,20 @@ if ($Sanitizer -ne 'None') {
 }
 $sanitizerFolder = if ($Sanitizer -eq 'Address') { 'asan' } elseif ($Sanitizer -eq 'Undefined') { 'ubsan' } else { $null }
 $ubsanToolchain = $null
+$clangToolchain = $null
 if ($Sanitizer -eq 'Undefined') {
     $ubsanToolchain = & (Join-Path $PSScriptRoot 'Resolve-UbsanToolchain.ps1') -LlvmRoot $LlvmRoot
+    $clangToolchain = $ubsanToolchain
     Write-Host $ubsanToolchain.versionText
     Write-Host "UBSan target=$($ubsanToolchain.target); architecture=$($ubsanToolchain.architecture); runtime=$($ubsanToolchain.runtimeLibrary)"
 }
-$commonOutput = if ($sanitizerFolder) { Join-Path $repoRoot "out/$sanitizerFolder/$Configuration" } else { Join-Path $repoRoot "out/$Configuration" }
-$provenanceDirectory = if ($sanitizerFolder) { Join-Path $repoRoot "out/$sanitizerFolder/build-provenance" } else { Join-Path $repoRoot 'out/build-provenance' }
+if ($EnableCoverage) {
+    $clangToolchain = & (Join-Path $repoRoot 'tools/quality/resolve-coverage-toolchain.ps1') -LlvmRoot $LlvmRoot -RuntimeDirectory $CoverageRuntimeDirectory
+    Write-Host "Coverage compiler $($clangToolchain.compilerVersion); i386 runtime $($clangToolchain.runtimeSha256)"
+}
+$diagnosticFolder = if ($engineeringMode) { $engineeringMode } else { $sanitizerFolder }
+$commonOutput = if ($diagnosticFolder) { Join-Path $repoRoot "out/$diagnosticFolder/$Configuration" } else { Join-Path $repoRoot "out/$Configuration" }
+$provenanceDirectory = if ($diagnosticFolder) { Join-Path $repoRoot "out/$diagnosticFolder/build-provenance" } else { Join-Path $repoRoot 'out/build-provenance' }
 $trackedEditorRuntimeSnapshot = Get-TrackedEditorRuntimeDllSnapshot -RepositoryRoot $repoRoot
 $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
 
@@ -250,9 +272,12 @@ if (-not $SkipVersionSync) {
 # Universal release always uses the Win7-compatible VC 14.44 toolset.
 $vsEnvironmentArguments = @{ Arch = "x86"; HostArch = "x64"; PlatformToolset = $PlatformToolset; VcVarsVersion = "14.44" }
 & (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") @vsEnvironmentArguments
-$compilerProvenanceArguments=@{Compiler=$(if($ubsanToolchain){'clang-cl'}else{'MSVC'});CompilerVersion=$(if($ubsanToolchain){$ubsanToolchain.compilerVersion}else{$env:VCToolsVersion})}
+$compilerProvenanceArguments=@{Compiler=$(if($clangToolchain){'clang-cl'}else{'MSVC'});CompilerVersion=$(if($clangToolchain){$clangToolchain.compilerVersion}else{$env:VCToolsVersion})}
 
-if ($Sanitizer -eq 'Undefined') { & (Join-Path $PSScriptRoot 'prepare-ubsan-type-libraries.ps1') }
+if ($clangToolchain) { & (Join-Path $PSScriptRoot 'prepare-ubsan-type-libraries.ps1') }
+if ($EnableTracy) {
+    $tracy = & (Join-Path $repoRoot 'tools/quality/build-tracy-client.ps1')
+}
 
 $pcre2BuildScript = Join-Path $repoRoot "tools\build\build-pcre2.ps1"
 $pcre2BuildArgs = @(
@@ -395,9 +420,9 @@ else {
 }
 Write-Host "Подготовка generated Hunspell project/header..."
 & (Join-Path $repoRoot "tools\build\build-hunspell.ps1") -Configuration $Configuration -PlatformToolset $PlatformToolset -PrepareOnly
-if ($Sanitizer -eq 'Undefined') {
+if ($clangToolchain) {
     & (Join-Path $repoRoot 'tools\build\build-hunspell.ps1') -Configuration $Configuration -PlatformToolset $PlatformToolset -ForLld
-    if ($LASTEXITCODE) { throw 'UBSan no-LTCG Hunspell dependency build failed.' }
+    if ($LASTEXITCODE) { throw 'The Clang diagnostic no-LTCG Hunspell dependency build failed.' }
 }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($ReusePreparedImageStack) {
@@ -462,10 +487,16 @@ $properties = @(
 )
 $properties += "/p:FbeLanguageStandard=$FbeLanguageStandard"
 $properties += "/p:FbeSanitizer=$Sanitizer"
-if ($Sanitizer -eq 'Undefined') {
-    $properties += "/p:FbeClangCl=$($ubsanToolchain.compilerPath)"
-    $properties += "/p:FbeLldLink=$($ubsanToolchain.linkerPath)"
-    $properties += "/p:FbeLlvmRuntimeDirectory=$($ubsanToolchain.runtimeDirectory)"
+if ($clangToolchain) {
+    $properties += "/p:FbeClangCl=$($clangToolchain.compilerPath)"
+    $properties += "/p:FbeLldLink=$($clangToolchain.linkerPath)"
+    $properties += "/p:FbeLlvmRuntimeDirectory=$($clangToolchain.runtimeDirectory)"
+}
+if ($engineeringMode) { $properties += "/p:FbeEngineeringMode=$engineeringMode" }
+if ($EnableCoverage) { $properties += "/p:FbeLlvmResourceDirectory=$($clangToolchain.resourceDirectory)" }
+if ($EnableTracy) {
+    $properties += "/p:FbeTracyPublicDirectory=$($tracy.publicDirectory)"
+    $properties += "/p:FbeTracyImportLibrary=$($tracy.importLibrary)"
 }
 $buildCommit = (& git -C $repoRoot rev-parse --short=12 HEAD 2>$null | Select-Object -First 1)
 if(-not $buildCommit) { $buildCommit = 'unknown' }
@@ -499,9 +530,24 @@ if ($SkipUpx) {
 
 $firstPartyToolchainFingerprint = Get-FirstPartyToolchainFingerprint
 $firstPartyToolchainFingerprintDirectory = Join-Path $repoRoot 'build\toolchain'
-$firstPartyToolchainFingerprintPath = Join-Path $firstPartyToolchainFingerprintDirectory ("first-party-{0}-{1}-{2}.json" -f $Configuration, $Platform, $Sanitizer)
+$fingerprintMode = if ($engineeringMode) { $engineeringMode } else { $Sanitizer }
+$firstPartyToolchainFingerprintPath = Join-Path $firstPartyToolchainFingerprintDirectory ("first-party-{0}-{1}-{2}.json" -f $Configuration, $Platform, $fingerprintMode)
 $cleanFirstPartyOutputs = -not (Test-FirstPartyToolchainFingerprint -Path $firstPartyToolchainFingerprintPath -Expected $firstPartyToolchainFingerprint)
-if ($cleanFirstPartyOutputs) {
+if ($cleanFirstPartyOutputs -and $engineeringMode) {
+    # The canonical MIDL files are shared across modes. Discard only the
+    # diagnostic intermediate tree when its compiler fingerprint changes.
+    $diagnosticObjects = Join-Path $repoRoot "build\$engineeringMode\obj"
+    if ((Test-Path -LiteralPath $firstPartyToolchainFingerprintPath) -and (Test-Path -LiteralPath $diagnosticObjects)) {
+        $resolvedObjects = (Resolve-Path -LiteralPath $diagnosticObjects).Path
+        $expectedObjects = [IO.Path]::GetFullPath($diagnosticObjects)
+        if ($resolvedObjects -cne $expectedObjects -or
+            ((Get-Item -LiteralPath $resolvedObjects).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw 'Unexpected diagnostic intermediate directory.'
+        }
+        Remove-Item -LiteralPath $resolvedObjects -Recurse -Force
+    }
+}
+elseif ($cleanFirstPartyOutputs) {
     Write-Host 'Toolchain first-party outputs do not match the selected VS instance; cleaning only solution-generated intermediates.'
     & $msbuild (Join-Path $repoRoot "FBE.sln") /m /nr:false /t:Clean `
         $properties /v:minimal /nologo
@@ -634,4 +680,9 @@ if ($Sanitizer -eq 'Address') {
 
 if ($Sanitizer -eq 'Undefined') {
     & (Join-Path $PSScriptRoot 'complete-sanitizer-build.ps1') -Sanitizer Undefined -OutputDirectory $commonOutput -LlvmRoot $(Split-Path (Split-Path $ubsanToolchain.compilerPath))
+}
+
+if ($engineeringMode) {
+    if ($EnableTracy) { Copy-Item -LiteralPath $tracy.client -Destination $commonOutput -Force }
+    & (Join-Path $repoRoot 'tools/quality/write-diagnostic-manifest.ps1') -Mode $engineeringMode -OutputDirectory $commonOutput -Toolchain $(if ($EnableCoverage) { $clangToolchain } else { $tracy })
 }

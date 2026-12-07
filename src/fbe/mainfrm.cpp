@@ -2,6 +2,8 @@
 //
 /////////////////////////////////////////////////////////////////////////////
 #include "stdafx.h"
+#include "../common/diagnostics/TraceZone.h"
+#include "../common/diagnostics/CoverageLambda.h"
 #include "settings/ui/EditorFontFamilies.h"
 #include <oleacc.h>
 #include "scripts/ScriptExecutionContext.h"
@@ -7828,6 +7830,7 @@ LRESULT CMainFrame::OnTreeReturn(WORD, WORD, HWND, BOOL&)
 
 LRESULT CMainFrame::OnTreeUpdate(WORD, WORD, HWND, BOOL&)
 {
+    FBE_TRACE_ZONE("Tree.Refresh");
   GetDocumentStructure();
   return 0;
 }
@@ -8379,6 +8382,7 @@ void CMainFrame::PresentEditorViewChangeFailure(const EditorViewChangeResult& re
 
 void CMainFrame::ShowView(EditorView vt)
 {
+    FBE_TRACE_ZONE("Editor.SwitchView");
     if (!m_document_session.HasDocument()) return;
 	const EditorView previous = m_editor_view_state.Current();
 	if (previous == vt) m_hasDeferredPasteView = false;
@@ -8578,6 +8582,7 @@ void CMainFrame::ShowSourceValidationAnnotation(int line, int column, const CStr
 
 bool CMainFrame::SciUpdateUI(bool gotoTag)
 {
+    FBE_TRACE_ZONE("Editor.UpdateSourceUI");
 	UpdateStatusBar();
 	const SourceEditorConfig config = BuildSourceEditorConfig();
 	if (gotoTag) UIEnable(ID_GOTO_MATCHTAG, m_source.GotoMatchingTag());
