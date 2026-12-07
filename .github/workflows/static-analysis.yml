@@ -19,6 +19,8 @@ on:
       - 'tools/quality/*static-analysis*'
       - 'tools/quality/static_analysis.py'
       - 'tools/quality/export_compdb.py'
+      - 'tools/quality/prepare-tool.ps1'
+      - 'tools/quality/toolchain.json'
   pull_request:
     paths:
       - 'src/**'
@@ -48,6 +50,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Prepare pinned LLVM
+        shell: pwsh
+        run: ./tools/quality/prepare-tool.ps1 -Tool llvm
       - name: Verify the analyzer with controlled inputs
         shell: pwsh
         env:
