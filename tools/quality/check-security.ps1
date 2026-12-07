@@ -4,9 +4,17 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if (!$OutputDirectory) { $OutputDirectory = Join-Path $root 'out/tests/third-party-security' }
 $out = (New-Item -ItemType Directory -Force $OutputDirectory).FullName
-if (!$Scanner) { $Scanner = & (Join-Path $PSScriptRoot 'prepare-tool.ps1') -Tool osv }
-$scannerVersion = (& $Scanner --version) -join [Environment]::NewLine
-if ($LASTEXITCODE) { throw 'Cannot determine OSV-Scanner version.' }
+. (Join-Path $PSScriptRoot 'SecurityReport.ps1')
+$commit = & git -C $root rev-parse HEAD
+$scannerVersion = ''
+try {
+    if (!$Scanner) { $Scanner = & (Join-Path $PSScriptRoot 'prepare-tool.ps1') -Tool osv }
+    $scannerVersion = (& $Scanner --version) -join [Environment]::NewLine
+    if ($LASTEXITCODE) { throw 'Cannot determine OSV-Scanner version.' }
+} catch {
+    exit (Write-FbeSecurityReport -Directory $out -Commit $commit -ScannerVersion $scannerVersion `
+        -Canary 'NOT RUN' -Errors @($_.Exception.Message))
+}
 
 function Invoke-NpmScan([string]$Lockfile, [string]$Stem) {
     $target = Join-Path $out "$Stem.json"
@@ -151,29 +159,5 @@ foreach ($item in (Get-Content -Raw (Join-Path $PSScriptRoot 'toolchain.json') |
         reason='Release asset checksum is pinned. An applicable OSV identity has not been verified.'
     })
 }
-$incomplete = @($components | Where-Object { $_.required -and $_.status -notin 'checked','vulnerable' })
-$affected = @($components | Where-Object status -eq 'vulnerable')
-$exitCode = if ($errors.Count) { 3 } elseif ($incomplete.Count) { 2 } elseif ($affected.Count) { 1 } else { 0 }
-$result = [ordered]@{
-    schemaVersion=1; status=if ($exitCode) {'FAIL'}else{'PASS'}; commit=(& git -C $root rev-parse HEAD)
-    scanner=$scannerVersion; utc=[DateTime]::UtcNow.ToString('o'); canary=$canary
-    reasons=@(if($errors.Count){'scanner-error'}; if($incomplete.Count){'incomplete'}; if($affected.Count){'vulnerabilities'})
-    errors=@($errors); components=@($components)
-}
-$result | ConvertTo-Json -Depth 50 | Set-Content -LiteralPath (Join-Path $out 'summary.json') -Encoding utf8
-$summary = @(
-    "### Check third-party security · $($result.status)"
-    ''
-    "- Controlled vulnerable lockfile: $canary"
-    "- Checked: $(@($components | Where-Object status -eq 'checked').Count)"
-    "- With advisories: $($affected.Count)"
-    "- Required but unverified: $($incomplete.Count)"
-    "- Scanner errors: $($errors.Count)"
-    ''
-    foreach ($item in $affected) { "- $($item.component): $($item.issues.id -join ', ')" }
-    foreach ($item in $incomplete) { "- $($item.component): $($item.status). $($item.reason)" }
-)
-$summary | Set-Content -LiteralPath (Join-Path $out 'summary.md') -Encoding utf8
-$summary | Write-Host
-if ($env:GITHUB_STEP_SUMMARY) { $summary | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8 }
-exit $exitCode
+exit (Write-FbeSecurityReport -Directory $out -Commit $commit -ScannerVersion $scannerVersion `
+    -Canary $canary -Components @($components) -Errors @($errors))

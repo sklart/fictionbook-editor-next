@@ -10,12 +10,6 @@ on:
         default: Short
   schedule:
     - cron: '35 3 * * 0'
-  push:
-    branches: [engineering-quality-1.0]
-    paths:
-      - '.github/workflows/coverage.yml'
-      - 'tools/quality/run-coverage.ps1'
-      - 'tools/quality/check-coverage-placeholders.py'
 
 permissions:
   contents: read

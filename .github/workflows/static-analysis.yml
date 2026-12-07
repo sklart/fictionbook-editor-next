@@ -11,17 +11,6 @@ on:
         type: string
   schedule:
     - cron: '15 2 * * 1'
-  push:
-    branches: [engineering-quality-1.0]
-    paths:
-      - '.github/workflows/static-analysis.yml'
-      - '.clang-tidy'
-      - 'tools/quality/*static-analysis*'
-      - 'tools/quality/static_analysis.py'
-      - 'tools/quality/export_compdb.py'
-      - 'tools/quality/test-static-analyzer.ps1'
-      - 'tools/quality/prepare-tool.ps1'
-      - 'tools/quality/toolchain.json'
   pull_request:
     paths:
       - 'src/**'

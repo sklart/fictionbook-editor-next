@@ -13,6 +13,8 @@ on:
       - 'tools/upx/**'
       - 'tools/quality/toolchain.json'
       - 'tools/quality/check-security.ps1'
+      - 'tools/quality/SecurityReport.ps1'
+      - 'tools/quality/test-security-report.ps1'
       - 'tools/quality/prepare-tool.ps1'
       - 'tools/build/ThirdPartySources.ps1'
       - '.github/workflows/check-third-party-security.yml'
@@ -30,9 +32,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - name: Verify the exit-code contract
+        shell: pwsh -NoLogo -NoProfile -File {0}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./tools/quality/test-security-report.ps1
+          exit $LASTEXITCODE
       - name: Scan recorded dependencies and verify the advisory canary
-        shell: pwsh
-        run: ./tools/quality/check-security.ps1 -VerifyCanary
+        # The default -Command wrapper collapses a nonzero script exit to 1.
+        shell: pwsh -NoLogo -NoProfile -File {0}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./tools/quality/check-security.ps1 -VerifyCanary
+          exit $LASTEXITCODE
       - uses: actions/upload-artifact@v7
         if: always()
         with:
