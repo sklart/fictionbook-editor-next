@@ -164,15 +164,21 @@ def run(args):
     output.mkdir(parents=True, exist_ok=True)
     records, infrastructure = [], []
     version = ""
+    commit = ""
     command = []
     provenance = []
     try:
+        revision = invoke(["git", "rev-parse", "HEAD"], root)
+        if revision.returncode or not revision.stdout.strip():
+            raise ValueError("Could not identify the analyzed Git revision.")
+        commit = revision.stdout.strip()
         provenance = json.loads((args.database / "compilation-inputs.json").read_text(encoding="utf-8"))
         version_result = invoke([str(args.executable), "--version"], root)
-        version_lines = version_result.stdout.strip().splitlines()
-        if version_result.returncode or not version_lines:
-            raise ValueError(f"{args.tool} --version exited {version_result.returncode}")
-        version = version_lines[-1]
+        version_match = re.search(r"^\s*(?:LLVM version|Cppcheck)\s+(\d+(?:\.\d+)+)",
+                                  version_result.stdout, re.MULTILINE)
+        if version_result.returncode or not version_match:
+            raise ValueError(f"Could not identify {args.tool} version (exit {version_result.returncode})")
+        version = version_match[1]
         if args.tool == "clang-tidy":
             files = sorted({item["file"] for item in provenance})
             # Keep each command below the Windows command line size limit.
@@ -208,6 +214,9 @@ def run(args):
                 for findings, errors in workers.map(analyze, enumerate(entries)):
                     records.extend(findings)
                     infrastructure.extend(errors)
+        revision = invoke(["git", "rev-parse", "HEAD"], root)
+        if revision.returncode or revision.stdout.strip() != commit:
+            infrastructure.append("Git revision changed while the analysis was running.")
     except (OSError, ValueError, ET.ParseError, subprocess.TimeoutExpired) as error:
         infrastructure.append(str(error))
     current = {item["id"]: item for item in records}
@@ -229,7 +238,7 @@ def run(args):
     compilation_inputs = sorted(set((Path(item["file"]).resolve().relative_to(root).as_posix(), item["project"])
                                     for item in provenance))
     result = dict(schemaVersion=1, status=status, tool=args.tool, version=version,
-                  commit=invoke(["git", "rev-parse", "HEAD"], root).stdout.strip(),
+                  commit=commit,
                   utc=dt.datetime.now(dt.timezone.utc).isoformat(), configuration=args.configuration,
                   arguments=command, full=args.full, units=len(provenance), compilationInputs=compilation_inputs,
                   infrastructure=infrastructure,
