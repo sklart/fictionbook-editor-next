@@ -53,7 +53,7 @@ class LongArchive(m.Fidelity):
    z.writestr('OEBPS/book.opf',f'<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Fixture</dc:title><dc:language>en</dc:language><dc:identifier id="uid">test</dc:identifier></metadata><manifest><item id="c" href="{longpath}" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="c"/></spine></package>')
    z.writestr('OEBPS/'+longpath,f'<!DOCTYPE html [<!ENTITY xxe SYSTEM "{secret.as_uri()}">]><html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter</title></head><body><p>Safe &xxe;</p></body></html>')
   env=os.environ.copy();env['TEMP']=env['TMP']=str(scratch)
-  result=subprocess.run([str(m.BATCH),str(epub),str(output)],capture_output=True,timeout=30,env=env)
+  result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env)
   self.assertEqual(result.returncode,0,result.stdout+result.stderr)
   text=''.join(m.ET.parse(output).getroot().itertext())
   self.assertIn('Safe',text)
@@ -70,8 +70,8 @@ class LongArchive(m.Fidelity):
     z.writestr('OEBPS/'+'a'*90+'/'+'b'*90+'/'+'c'*90+'/ok.txt','ok')
     z.writestr('OEBPS/'+'a'*90+'/'+'b'*90+'/'+'c'*90+'/../../../../outside.txt','attack')
    env=os.environ.copy();env['TEMP']=env['TMP']=str(scratch)
-   result=subprocess.run([str(m.BATCH),str(epub),str(output)],capture_output=True,timeout=30,env=env)
-   self.assertNotEqual(result.returncode,0)
+   result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env)
+   self.assertEqual(result.returncode,5)
    self.assertFalse(output.exists())
    self.assertEqual(sentinel.read_bytes(),b'unchanged')
    self.assertEqual([],list(scratch.iterdir()),'Failed extraction was not cleaned up')
@@ -104,7 +104,7 @@ class LongArchive(m.Fidelity):
   env=os.environ.copy();env['TEMP']=env['TMP']=requested
   env['FBE_NEXT_TEST_MODE']='1';env['FBE_NEXT_TEST_EPUB_DELAY_ENTRY']='chapter.xhtml'
   env['FBE_NEXT_TEST_EPUB_ROOT_REPORT']=str(root/'actual-extraction-root.txt')
-  result=subprocess.run([str(m.BATCH),str(epub),str(output)],capture_output=True,timeout=30,env=env)
+  result=subprocess.run(m.import_command(epub,output),capture_output=True,timeout=30,env=env)
   self.assertEqual(result.returncode,0,result.stdout+result.stderr)
   actual=(root/'actual-extraction-root.txt').read_text(encoding='utf-8')
   self.assertTrue(actual.casefold().startswith((expected+'\\').casefold()),f'Extraction did not use the requested TEMP directory: {actual!r}')
@@ -122,7 +122,7 @@ class LongArchive(m.Fidelity):
     z.writestr('OEBPS/'+'x'*100+'/'+'y'*100+'/item.xhtml','<p>unexpected</p>')
    env=os.environ.copy();env['TEMP']=env['TMP']=str(scratch)
    env['FBE_NEXT_TEST_MODE']='1';env['FBE_NEXT_TEST_EPUB_DELAY_ENTRY']='item.xhtml';env['FBE_NEXT_TEST_EPUB_ROOT_REPORT']=str(report)
-   proc=subprocess.Popen([str(m.BATCH),str(epub),str(output)],stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
+   proc=subprocess.Popen(m.import_command(epub,output),stdout=subprocess.PIPE,stderr=subprocess.PIPE,env=env)
    link=None
    try:
     deadline=time.monotonic()+10
@@ -132,7 +132,7 @@ class LongArchive(m.Fidelity):
     result=subprocess.run(['cmd.exe','/d','/c','mklink','/J',link,str(outside)],capture_output=True,timeout=10)
     self.assertEqual(result.returncode,0,result.stdout+result.stderr)
     out,err=proc.communicate(timeout=30)
-    self.assertNotEqual(proc.returncode,0,out+err)
+    self.assertEqual(proc.returncode,5,out+err)
     self.assertFalse(output.exists())
     self.assertEqual(sentinel.read_bytes(),b'unchanged')
    finally:
@@ -145,7 +145,7 @@ class LongArchive(m.Fidelity):
    self.assertEqual([],list(scratch.iterdir()))
 if __name__=='__main__':
  parser=argparse.ArgumentParser()
- parser.add_argument('--batch',type=Path,required=True)
+ parser.add_argument('--converter',type=Path,required=True)
  args,rest=parser.parse_known_args()
- m.BATCH=args.batch.resolve()
+ m.CONVERTER=args.converter.resolve()
  unittest.main(argv=[__file__,*rest],defaultTest=['LongArchive.test_long_archive_and_cleanup', 'LongArchive.test_long_unicode_archive_and_cleanup', 'LongArchive.test_encoded_escape_with_long_temporary_path', 'LongArchive.test_long_resource_relative_parent_and_image_bytes', 'LongArchive.test_valid_xml_without_recovery_warning', 'LongArchive.test_long_xml_stream_preserves_malformed_html_fallback', 'LongArchive.test_long_xml_stream_does_not_load_external_entity', 'LongArchive.test_traversal_and_failure_cleanup_with_long_temporary_path', 'LongArchive.test_temporary_root_over_max_path', 'LongArchive.test_volume_guid_temporary_root', 'LongArchive.test_long_volume_guid_temporary_root', 'LongArchive.test_reparse_race_in_long_extraction_path'])

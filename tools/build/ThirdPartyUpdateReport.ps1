@@ -46,3 +46,68 @@ function Write-ThirdPartyUpdateNotice {
         Write-Warning $message
     }
 }
+
+function ConvertTo-ThirdPartySummaryCell {
+    param([string]$Text)
+
+    if ([string]::IsNullOrWhiteSpace($Text)) { return '-' }
+    $encoded = [System.Net.WebUtility]::HtmlEncode(($Text -replace '[\r\n]+', ' '))
+    return $encoded.Replace('|', '&#124;').Replace('[', '&#91;').Replace(']', '&#93;').Replace('`', '&#96;')
+}
+
+function Write-ThirdPartyUpdateSummary {
+    param([Parameter(Mandatory)][hashtable]$ByStatus)
+
+    if (!$env:GITHUB_STEP_SUMMARY) { return }
+
+    $updates = $ByStatus['UpdateAvailable']
+    $reviews = $ByStatus['NeedsReview']
+    $errors = $ByStatus['Error']
+    $notInstalled = $ByStatus['NotInstalled']
+    $current = $ByStatus['UpToDate'].Count
+    $localNewer = $ByStatus['LocalNewer'].Count
+    $total = $updates.Count + $reviews.Count + $errors.Count + $notInstalled.Count + $current + $localNewer
+
+    $summary = @(
+        if ($errors.Count) { '## {0} Third-party update check failed' -f [char]0x274C }
+        elseif ($updates.Count) { '## {0}{1} Third-party updates available' -f [char]0x26A0,[char]0xFE0F }
+        elseif ($reviews.Count) { '## {0}{1} Manual review required' -f [char]0x26A0,[char]0xFE0F }
+        else { '## {0} All dependencies are up to date' -f [char]0x2705 }
+        ''
+        "Processed: **$total** | Up to date: **$current** | Local newer: **$localNewer** | Optional/not installed: **$($notInstalled.Count)**"
+        ''
+        foreach ($section in @(
+            @{ Title='Updates available'; Items=$updates },
+            @{ Title='Manual review required'; Items=$reviews }
+        )) {
+            if (!$section.Items.Count) { continue }
+            '### {0}: **{1}**' -f $section.Title,$section.Items.Count
+            ''
+            '| Dependency | Local | Latest |'
+            '| --- | --- | --- |'
+            foreach ($item in $section.Items) {
+                $name = ConvertTo-ThirdPartySummaryCell $item.DisplayName
+                $local = ConvertTo-ThirdPartySummaryCell $item.LocalVersion
+                $latest = ConvertTo-ThirdPartySummaryCell $item.RemoteVersion
+                $page = Get-ThirdPartyUpdatesPage -Item $item
+                if ($page) { $latest = "[$latest]($page)" }
+                '| {0} | {1} | {2} |' -f $name,$local,$latest
+            }
+            ''
+        }
+        if ($errors.Count) {
+            "### Check errors: **$($errors.Count)**"
+            ''
+            '| Dependency | Error |'
+            '| --- | --- |'
+            foreach ($item in $errors) {
+                '| {0} | {1} |' -f (ConvertTo-ThirdPartySummaryCell $item.DisplayName),(ConvertTo-ThirdPartySummaryCell $item.Error)
+            }
+            ''
+        }
+        if ($notInstalled.Count) {
+            'Optional/not installed: ' + (($notInstalled | ForEach-Object { ConvertTo-ThirdPartySummaryCell $_.DisplayName }) -join ', ')
+        }
+    )
+    Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $summary -Encoding utf8
+}

@@ -229,6 +229,9 @@ public:
   void ResetSourceForNewDocument();
   void PresentNewDocument();
   void PresentImportedDocument();
+  void ImportBook(int pluginIndex, LPCWSTR sourcePath = nullptr);
+  void ShowBatchConversionDialog(bool exporting, const std::vector<CString>& paths = {});
+  std::function<HRESULT(HWND)> FindBatchFormatSettings(bool exporting, const std::wstring& format);
   void PresentScriptClosedDocument();
   bool m_closed_document_ui = false;
   DWORD			  m_last_tree_update;
@@ -630,6 +633,8 @@ public:
 
 		COMMAND_RANGE_HANDLER(ID_PLUGIN_EXPORT_FIRST, ID_PLUGIN_EXPORT_LAST, OnToolsExport)
 		COMMAND_RANGE_HANDLER(ID_PLUGIN_IMPORT_FIRST, ID_PLUGIN_IMPORT_LAST, OnToolsImport)
+		COMMAND_ID_HANDLER(ID_FILE_BATCH_IMPORT, OnBatchConversion)
+		COMMAND_ID_HANDLER(ID_FILE_BATCH_EXPORT, OnBatchConversion)
 		COMMAND_ID_HANDLER(ID_LAST_PLUGIN, OnLastPlugin)
 
 		COMMAND_RANGE_HANDLER(ID_FILE_MRU_FIRST,ID_FILE_MRU_LAST,OnFileOpenMRU)
@@ -959,6 +964,7 @@ public:
 	LRESULT OnFileFb2Operations(WORD, WORD, HWND, BOOL&);
 	LRESULT OnFileRestart(WORD, WORD, HWND, BOOL&) { RestartProgram(); return 0; }
 	LRESULT OnToolsImport(WORD, WORD, HWND, BOOL&);
+  LRESULT OnBatchConversion(WORD, WORD, HWND, BOOL&);
 	LRESULT OnToolsExport(WORD, WORD, HWND, BOOL&);
 	LRESULT OnLastPlugin(WORD, WORD, HWND, BOOL&);
 

@@ -1,9 +1,9 @@
-﻿[CmdletBinding()] param([string]$Configuration = 'Release', [string]$RuntimeDirectory, [string]$BatchExecutable, [ValidateRange(1,20)][int]$RepeatCount = 1)
+﻿[CmdletBinding()] param([string]$Configuration = 'Release', [string]$RuntimeDirectory, [string]$ConvertExecutable, [ValidateRange(1,20)][int]$RepeatCount = 1)
 $ErrorActionPreference = 'Stop'; $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if (-not $RuntimeDirectory) { $RuntimeDirectory = Join-Path $root "out\$Configuration" }
-if (-not $BatchExecutable) { $BatchExecutable = Join-Path $RuntimeDirectory "ExportEPUBBatch.exe" }
-$batch = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($BatchExecutable)
-if (-not (Test-Path -LiteralPath $batch -PathType Leaf)) { throw "Missing ExportEPUBBatch.exe: $batch" }
+if (-not $ConvertExecutable) { $ConvertExecutable = Join-Path $RuntimeDirectory "FBEConvertCLI.exe" }
+$batch = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ConvertExecutable)
+if (-not (Test-Path -LiteralPath $batch -PathType Leaf)) { throw "Missing FBEConvertCLI.exe: $batch" }
 $dll = Join-Path $RuntimeDirectory "Plugins\ExportEPUB.dll"; if (-not (Test-Path -LiteralPath $dll)) { throw "Missing ExportEPUB.dll: $dll" }
 & (Join-Path $root 'tools\build\Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143
 $apiDirectory = & (Join-Path $PSScriptRoot 'ensure-fbe-api.ps1') -Configuration $Configuration
@@ -45,9 +45,9 @@ try {
     $fixture=Join-Path $PSScriptRoot 'fb2-metadata-cyrillic-smoke.fb2'
     $before=(Get-FileHash -LiteralPath $epub3 -Algorithm SHA256).Hash
     $held=[IO.File]::Open($epub3,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read)
-    try { & $batch --input $fixture --output $epub3 --overwrite --dll $dll; $batchCode=$LASTEXITCODE } finally {$held.Dispose()}
-    if($batchCode -eq 0 -or (Get-FileHash -LiteralPath $epub3 -Algorithm SHA256).Hash -cne $before){throw 'Batch overwrite failure damaged existing EPUB'}
-    & $batch --input $fixture --output $epub3 --overwrite --dll $dll
+    try { & $batch export $fixture --format epub --output-file $epub3 --overwrite --no-report; $batchCode=$LASTEXITCODE } finally {$held.Dispose()}
+    if($batchCode -ne 5 -or (Get-FileHash -LiteralPath $epub3 -Algorithm SHA256).Hash -cne $before){throw 'Batch overwrite failure damaged existing EPUB'}
+    & $batch export $fixture --format epub --output-file $epub3 --overwrite --no-report
     if($LASTEXITCODE -ne 0){throw 'Batch successful overwrite failed'}
     $batchZip=[IO.Compression.ZipFile]::OpenRead($epub3)
     try {if(-not $batchZip.GetEntry('OEBPS/content.opf') -or -not $batchZip.GetEntry('mimetype')){throw 'Batch overwrite produced incomplete EPUB'}} finally {$batchZip.Dispose()}

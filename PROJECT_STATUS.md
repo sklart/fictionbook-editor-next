@@ -45,11 +45,7 @@
   Строгий режим применяется только в изолированных regression-fixture до
   поэтапного выноса оставшихся строк в локализации.
 
-- В Win7 portable-пакете пакетные конвертеры `ExportDOCXBatch`,
-  `ExportEPUBBatch` и `ImportEPUBBatch` дополнительно пересобираются с
-  API-уровнем Windows 7. Это исключает импорт `CreateFile2` EPUB-конвертером;
-  запуск Batch EXE двойным щелчком показывает подсказку вместо мгновенно
-  исчезающего консольного окна.
+- Пакетный импорт и экспорт используют `FBEConvertCLI.exe` и установленные DLL-конвертеры. Штатные команды одиночного импорта и экспорта доступны через меню редактора.
 
 - Выполнен первый этап issue #1: на вкладке «Настройки FBE Next» можно выбрать классическую, контрастную или тёмную XML-палитру Scintilla. Выбор сохраняется, классическая палитра оставлена значением по умолчанию; элементы подключены к JSON-локализации и русской/украинской resource DLL. Исправлены конфликт идентификаторов новых контролов и две причины COM-ошибки `0x80070057` при переходе в режим «Код»: неверный вариант Active Scripting и неподдерживаемый MSXML6 `put_text` элемента `<binary>`. Настройка отдельных цветов, import/export палитр и FB2-семантические стили остаются следующими этапами.
 
@@ -132,8 +128,8 @@
 - `https://github.com/evpobr/fictionbookeditor` — дополнительный upstream/reference для `ExportHTML` и возможной сверки `FBV`.
 - `https://github.com/hunspell/hunspell` — источник Hunspell.
 - `third_party/pcre2` — исходники PCRE2 10.49.
-- `third_party/scintilla` — исходники Scintilla 5.6.9.
-- `third_party/lexilla` — исходники Lexilla 5.5.5.
+- `third_party/scintilla` — исходники Scintilla 5.7.0.
+- `third_party/lexilla` — исходники Lexilla 5.6.0.
 - `third_party/hunspell` — интегрированные исходники Hunspell 1.7.4.
 - `third_party/uac` — полный комплект NSIS UAC plugin 0.2.4c, перенесённый из ранее скачанного `UAC.zip`.
 - `tools/upx/upx.exe` — локальная копия UPX 5.3.0.
@@ -425,8 +421,8 @@
 - Основная архитектура приложения: Win32.
 - Shell DLL: Win32 и x64.
 - PCRE2: 10.49.
-- Scintilla: 5.6.9.
-- Lexilla: 5.5.5.
+- Scintilla: 5.7.0.
+- Lexilla: 5.6.0.
 - NSIS UAC plugin: 0.2.4c.
 - UPX: 5.3.0; для modern shell DLL не применяется.
 - Hunspell: 1.7.4.

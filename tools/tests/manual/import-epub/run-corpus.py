@@ -50,7 +50,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('--root', type=Path, required=True)
     p.add_argument('--inventory', type=Path, required=True)
-    p.add_argument('--batch', type=Path, required=True)
+    p.add_argument('--converter', type=Path, required=True)
     p.add_argument('--schema', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--timeout', type=int, default=180)
@@ -63,7 +63,7 @@ def main():
     p.add_argument('--shard-count', type=int, default=1)
     p.add_argument('--shard-index', type=int, default=0)
     args = p.parse_args()
-    root, batch, output = args.root.resolve(strict=True), args.batch.resolve(strict=True), args.output.resolve()
+    root, batch, output = args.root.resolve(strict=True), args.converter.resolve(strict=True), args.output.resolve()
     if output == root or root in output.parents or output.exists():
         p.error('output must be a new directory outside the source tree')
     if (args.timeout < 1 or args.limit < 0 or args.max_analysis_mib < 1 or
@@ -134,14 +134,16 @@ def main():
             shutil.copyfile(source, copy)
             if sha256(copy) != sha:
                 raise ValueError('source hash changed since inventory or copy failed')
-            proc = subprocess.run([str(batch), str(copy), str(target), '--stats'], cwd=case,
+            command = [str(batch), 'import', str(copy), '--output-file', str(target), '--epub-preset', 'full',
+                       '--detailed', '--timeout', str(args.timeout), '--report', str(case / 'conversion.json')]
+            proc = subprocess.run(command, cwd=case,
                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=args.timeout,
                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             (case / 'stdout.txt').write_bytes(proc.stdout)
             (case / 'stderr.txt').write_bytes(proc.stderr)
             record['exit_code'] = proc.returncode
             record['import_attempted'] = True
-            record['status'] = 'REVIEW' if proc.returncode == 0 and target.exists() else 'IMPORT ERROR'
+            record['status'] = 'REVIEW' if proc.returncode in (0, 1) and target.exists() else 'IMPORT ERROR'
             if target.exists():
                 record['fb2_size'] = target.stat().st_size
                 record['fb2_sha256'] = sha256(target)

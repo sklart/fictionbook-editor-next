@@ -1,4 +1,6 @@
 #include "stdafx.h"
+#include "../common/conversion/ExplicitExportTarget.h"
+#include "../common/conversion/ConversionProfile.h"
 #include "ExportHTMLPlugin.h"
 
 #include "utils.h"
@@ -114,7 +116,15 @@ STDMETHODIMP CExportHTMLPlugin::GetPluginVersion(BSTR* value)
 	if (!value) return E_POINTER; *value = ::SysAllocString(FBE_VERSION_WSTRING); return *value ? S_OK : E_OUTOFMEMORY;
 }
 STDMETHODIMP CExportHTMLPlugin::GetApiVersion(ULONG* value) { if (!value) return E_POINTER; *value = 2; return S_OK; }
-STDMETHODIMP CExportHTMLPlugin::GetCapabilities(ULONGLONG* value) { if (!value) return E_POINTER; *value = 0; return S_OK; }
+STDMETHODIMP CExportHTMLPlugin::GetCapabilities(ULONGLONG* value) { if (!value) return E_POINTER; *value = FbeConversion::ExplicitExportTargetCapability; return S_OK; }
+
+STDMETHODIMP CExportHTMLPlugin::ShowConversionSettings(LONGLONG owner)
+{
+	InitExportHtmlRuntimeStrings();
+	CHtmlExportOptionsDialog dialog;
+	return dialog.Open(reinterpret_cast<HWND>(static_cast<INT_PTR>(owner))) == IDOK
+		? S_OK : HRESULT_FROM_WIN32(ERROR_CANCELLED);
+}
 
 STDMETHODIMP CExportHTMLPlugin::Export(IFBEPluginHost* host, BSTR filename, IFBEDocumentSnapshot* document)
 {
@@ -130,7 +140,7 @@ STDMETHODIMP CExportHTMLPlugin::Export(IFBEPluginHost* host, BSTR filename, IFBE
 	IXMLDOMDocument2Ptr source(U::CreateDocument(false)); VARIANT_BOOL loaded = VARIANT_FALSE;
 	hr = source->load(_variant_t((IUnknown*)stream), &loaded); if (FAILED(hr) || loaded != VARIANT_TRUE) { host->ReportMessage(2, CComBSTR(L"xml-load"), CComBSTR(L"snapshot XML could not be loaded")); return FAILED(hr) ? hr : E_FAIL; }
 	CComPtr<IFBEProgressSink> progress; if (SUCCEEDED(host->GetProgressSink(&progress))) progress->Report(0, 1, CComBSTR(L"export-html"));
-	hr = ExportCore(static_cast<long>(ownerValue), filename, source);
+	hr = ExportCore(static_cast<long>(ownerValue), filename, source, host);
 	if (SUCCEEDED(hr) && progress) progress->Report(1, 1, CComBSTR(L"export-html"));
 	if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
 		host->ReportMessage(2, CComBSTR(L"export-failed"), CComBSTR(L"ExportHTML failed"));
@@ -145,7 +155,7 @@ HRESULT CExportHTMLPlugin::Export(long hWnd, BSTR filename, IDispatch* doc)
 	return FAILED(result) ? S_FALSE : result;
 }
 
-HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
+HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc, IFBEPluginHost* host)
 {
 	wchar_t testModeValue[4] = {}, testCancel[4] = {}, testFail[4] = {}, testScenarioValue[32] = {};
 	const bool exportHtmlTest = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_MODE", testModeValue, _countof(testModeValue)) == 1 && testModeValue[0] == L'1' &&
@@ -156,12 +166,28 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 		::GetEnvironmentVariable(L"FBE_NEXT_TEST_EXPORT_HTML_CANCEL", testCancel, _countof(testCancel)) == 1 && testCancel[0] == L'1')
 		return HRESULT_FROM_WIN32(ERROR_CANCELLED);
 	InitExportHtmlRuntimeStrings();
+	CComBSTR suppliedTarget;
+	const auto targetResult = host ? FbeConversion::ReadExportTarget(host, suppliedTarget) : S_FALSE;
+	if (FAILED(targetResult)) return targetResult;
+	const bool nonInteractive = targetResult == S_OK;
+	const auto reportError = [&](LPCWSTR text) {
+		if (nonInteractive) host->ReportMessage(2, CComBSTR(L"html-export"), CComBSTR(text));
+		else ShowExportHtmlTaskDialog(::GetActiveWindow(), IDR_EXPORTHTML, text, NULL, TDCBF_OK_BUTTON, TD_ERROR_ICON);
+	};
+	const auto confirmWarning = [&](LPCWSTR text) {
+		if (nonInteractive) {
+			host->ReportMessage(1, CComBSTR(L"html-export"), CComBSTR(text));
+			return true;
+		}
+		return ShowExportHtmlTaskDialog(::GetActiveWindow(), IDR_EXPORTHTML, text, NULL,
+			TDCBF_YES_BUTTON | TDCBF_NO_BUTTON, TD_WARNING_ICON) == IDYES;
+	};
 
 	CString strMessage;
 	HtmlExportSettings exportSettings;
 
 	try {
-		if(FbePluginSettings::RuntimeDialogProbeRequested()) {
+		if(!nonInteractive && FbePluginSettings::RuntimeDialogProbeRequested()) {
 			CHtmlExportOptionsDialog options;
 			options.LoadSettings();
 			if(options.Open((HWND)hWnd) != IDOK) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
@@ -200,7 +226,24 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 			testModeEnabled[0] == L'1' && ::GetEnvironmentVariable(L"FBE_NEXT_TEST_SCENARIO", dialogTestScenario, _countof(dialogTestScenario)) == wcslen(L"export-html") &&
 			wcscmp(dialogTestScenario, L"export-html") == 0;
 		const DWORD testOutputLength = deterministicTestExport ? ::GetEnvironmentVariable(L"FBE_NEXT_TEST_EXPORT_HTML_PATH", testOutput, _countof(testOutput)) : 0;
-		if (testOutputLength > 0 && testOutputLength < _countof(testOutput)) {
+		if (nonInteractive) {
+			if (suppliedTarget.Length() >= _countof(dlg.m_szFileName))
+				return HRESULT_FROM_WIN32(ERROR_FILENAME_EXCED_RANGE);
+			CHtmlExportOptionsDialog options;
+			CComBSTR suppliedSettings;
+			const auto profile = FbeConversion::ReadProfileOverride(host, suppliedSettings);
+			if (FAILED(profile)) return profile;
+			options.LoadSettings(suppliedSettings);
+			exportSettings = options.m_settings;
+			if (_wcsicmp(::PathFindExtensionW(suppliedTarget), L".mht") == 0) return E_INVALIDARG;
+			dlg.m_ofn.nFilterIndex = exportSettings.batchFormat == static_cast<int>(ExportHtmlFormatMode::MHT)
+				? static_cast<UINT>(ExportHtmlFormatMode::Standalone)
+				: static_cast<UINT>(exportSettings.batchFormat);
+			dlg.m_template = exportSettings.templatePath;
+			dlg.m_customCss = exportSettings.customCss;
+			dlg.m_usingCustomTemplate = exportSettings.usingCustomTemplate;
+			::wcscpy_s(dlg.m_szFileName, static_cast<BSTR>(suppliedTarget));
+		} else if (testOutputLength > 0 && testOutputLength < _countof(testOutput)) {
 			wchar_t testExportMode[8] = {};
 			const DWORD testModeLength = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_EXPORT_HTML_MODE", testExportMode, _countof(testExportMode));
 			dlg.m_ofn.nFilterIndex = static_cast<UINT>(testModeLength
@@ -270,8 +313,7 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 		if (!LoadUtf8TextFile(dlg.m_customCss, customCss)) {
 			strMessage = FormatExportHtmlString(IDS_ERROR_OPEN_FILE, (LPCTSTR)dlg.m_customCss,
 				(LPCTSTR)U::Win32ErrMsg(::GetLastError()));
-			ShowExportHtmlTaskDialog(::GetActiveWindow(), IDR_EXPORTHTML, (LPCTSTR)strMessage,
-				(LPCTSTR)NULL, TDCBF_OK_BUTTON, TD_ERROR_ICON);
+			reportError(strMessage);
 			return E_FAIL;
 		}
 
@@ -281,12 +323,18 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 		// nodes through key('binary-by-id', ...), so use the regular DOM that the
 		// processor contract expects.
 		IXMLDOMDocument2Ptr	    tdoc(U::CreateDocument(false));
-		if (!U::LoadXml(tdoc, dlg.m_template))
+		if (nonInteractive) {
+			CheckError(tdoc->put_async(VARIANT_FALSE));
+			VARIANT_BOOL templateLoaded = VARIANT_FALSE;
+			CheckError(tdoc->load(_variant_t(dlg.m_template.GetString()), &templateLoaded));
+			if (templateLoaded != VARIANT_TRUE) {
+				reportError(FormatExportHtmlString(IDS_ERROR_OPEN_FILE, dlg.m_template.GetString(), L""));
+				return E_FAIL;
+			}
+		} else if (!U::LoadXml(tdoc, dlg.m_template))
 			return E_FAIL;
 		if (fEmbeddedImages && dlg.m_usingCustomTemplate && !SupportsEmbeddedImages(tdoc)) {
-			ShowExportHtmlTaskDialog(::GetActiveWindow(), IDR_EXPORTHTML,
-				LoadExportHtmlString(IDS_ERROR_EMBEDDED_IMAGES_TEMPLATE),
-				NULL, TDCBF_OK_BUTTON, TD_ERROR_ICON);
+			reportError(LoadExportHtmlString(IDS_ERROR_EMBEDDED_IMAGES_TEMPLATE));
 			return E_FAIL;
 		}
 		IXSLTemplatePtr	    tmpl(U::CreateTemplate());
@@ -308,7 +356,7 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 
 		// Standalone = 1, ExternalImages = 2, MHT = 3, HtmlOnly = 4.
 		HtmlExportWriter::Options writerOptions;
-		writerOptions.targetPath = fSplit ? SplitIndexPath(dlg.m_szFileName) : std::wstring(dlg.m_szFileName);
+		writerOptions.targetPath = fSplit && !nonInteractive ? SplitIndexPath(dlg.m_szFileName) : std::wstring(dlg.m_szFileName);
 		writerOptions.mime = fMIME;
 		writerOptions.externalImages = fExternalImages;
 		writerOptions.standalone = fEmbeddedImages;
@@ -316,7 +364,7 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 		writerOptions.externalImagesFolderMode = fExternalImages ? exportSettings.externalImagesFolderMode : 0;
 		writerOptions.externalImagesFolderName = fExternalImages ? std::wstring((LPCWSTR)exportSettings.externalImagesFolderName) : std::wstring();
 		HtmlExportWriter::Callbacks writerCallbacks;
-		writerCallbacks.reportFailure = [](HtmlExportWriter::Failure failure, const std::wstring& path, DWORD error) {
+		writerCallbacks.reportFailure = [&](HtmlExportWriter::Failure failure, const std::wstring& path, DWORD error) {
 			CString message;
 			switch (failure) {
 			case HtmlExportWriter::Failure::CreateImagesDirectory:
@@ -334,9 +382,10 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 				message = FormatExportHtmlString(IDS_ERROR_WRITE_FILE, path.c_str(), (LPCTSTR)U::Win32ErrMsg(error));
 				break;
 			}
-			ShowExportHtmlTaskDialog(::GetActiveWindow(), IDR_EXPORTHTML, message, NULL, TDCBF_OK_BUTTON, TD_ERROR_ICON);
+			reportError(message);
 		};
-        writerCallbacks.confirmImageOverwrite = [](const std::wstring& path) {
+        writerCallbacks.confirmImageOverwrite = [&](const std::wstring& path) {
+            if (nonInteractive) return false;
             wchar_t testConfirm[4] = {};
             if (::GetEnvironmentVariable(L"FBE_NEXT_TEST_EXPORT_HTML_CONFIRM_OVERWRITE", testConfirm, _countof(testConfirm)) == 1)
                 return testConfirm[0] == L'1';
@@ -362,8 +411,9 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 		CheckError(proc->transform(&Done));
 		if (fSplit) {
 			HtmlSplitExport::Plan splitPlan;
-			if (!HtmlSplitExport::BuildPlan(ReadUtf8Stream(transformOutput), splitPlan)) return E_FAIL;
-            writerResult = writer.WriteSplitDocument(L"index.html", splitPlan.indexHtml);
+			const std::wstring index = nonInteractive ? ::PathFindFileNameW(dlg.m_szFileName) : L"index.html";
+			if (!HtmlSplitExport::BuildPlan(ReadUtf8Stream(transformOutput), splitPlan, index, nonInteractive)) return E_FAIL;
+            writerResult = writer.WriteSplitDocument(index, splitPlan.indexHtml);
             if (writerResult == S_FALSE) return HRESULT_FROM_WIN32(ERROR_CANCELLED);
             if (FAILED(writerResult)) return writerResult;
 			for (const HtmlSplitExport::SectionDocument& section : splitPlan.sections) {
@@ -380,14 +430,11 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 			if (HtmlExportWriterHelpers::IsStandaloneWarningRequired(
 				static_cast<unsigned long long>(standaloneStat.cbSize.QuadPart),
 				static_cast<unsigned long long>(exportSettings.standaloneWarningMiB)) &&
-				ShowExportHtmlTaskDialog(::GetActiveWindow(), IDR_EXPORTHTML,
-					FormatExportHtmlString(IDS_WARNING_STANDALONE_SIZE, exportSettings.standaloneWarningMiB), NULL,
-					TDCBF_YES_BUTTON | TDCBF_NO_BUTTON, TD_WARNING_ICON) != IDYES)
+				!confirmWarning(FormatExportHtmlString(IDS_WARNING_STANDALONE_SIZE, exportSettings.standaloneWarningMiB)))
 				return HRESULT_FROM_WIN32(ERROR_CANCELLED);
 			const std::vector<std::wstring> dependencies = HtmlExportResourceAudit::FindExternalDependencies(ReadUtf8Stream(standaloneOutput));
-			if (!dependencies.empty() && ShowExportHtmlTaskDialog(::GetActiveWindow(), IDR_EXPORTHTML,
-				FormatExportHtmlString(IDS_WARNING_EXTERNAL_RESOURCES, static_cast<int>(dependencies.size())), NULL,
-				TDCBF_YES_BUTTON | TDCBF_NO_BUTTON, TD_WARNING_ICON) != IDYES)
+			if (!dependencies.empty() && !confirmWarning(
+				FormatExportHtmlString(IDS_WARNING_EXTERNAL_RESOURCES, static_cast<int>(dependencies.size()))))
 				return HRESULT_FROM_WIN32(ERROR_CANCELLED);
 			writerResult = writer.WriteStandaloneToTarget();
 			if (FAILED(writerResult)) return writerResult;
@@ -401,7 +448,8 @@ HRESULT CExportHTMLPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
 	}
 	catch (_com_error& e)
 	{
-		U::ReportError(e);
+		if (nonInteractive) reportError(e.ErrorMessage());
+		else U::ReportError(e);
 		return e.Error();
 	}
 	return S_OK;

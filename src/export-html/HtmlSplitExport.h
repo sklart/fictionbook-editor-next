@@ -15,5 +15,6 @@ struct Plan {
     std::map<std::wstring, std::wstring> anchorFiles;
 };
 // Plans split output from the canonical HTML emitted by html.xsl.
-bool BuildPlan(const std::wstring& fullHtml, Plan& plan);
+bool BuildPlan(const std::wstring& fullHtml, Plan& plan, const std::wstring& indexName = L"index.html",
+    bool prefixSections = false);
 }

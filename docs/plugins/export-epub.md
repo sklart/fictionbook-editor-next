@@ -2,7 +2,7 @@
 
 A new profile exports the explicit FB2 cover. If the book has no cover, the first illustration stays in the text. Users can enable the first-image fallback in export settings. A separate title page remains optional.
 
-`ExportEPUB.dll` exports FBE FB2 documents to EPUB; `ExportEPUBBatch.exe` supports repeatable corpus conversion. Use `tools/build/build.ps1` for builds. The plug-in is emitted to `out/Release/Plugins` and the batch executable to the chosen batch-output directory.
+`ExportEPUB.dll` exports FBE FB2 documents to EPUB. Use `FBEConvertCLI.exe export --format epub` for command-line conversion. The `tools/build/build.ps1` script places the executable next to FBE and the plug-in under `Plugins`.
 
 ## Formats and capabilities
 
@@ -20,6 +20,6 @@ see [settings storage](README.md#где-сохраняются-настройк�
 
 ## Batch use and diagnostics
 
-Run `ExportEPUBBatch.exe -Help` for current options. It is suitable for single-file or recursive corpus processing and produces reports suitable for automation. Keep corpus inputs, logs and packages under user-selected folders or `out/`, never in `src`.
+Run `FBEConvertCLI.exe --help` for current options, including recursive traversal, EPUB version and reporting. See the [conversion guide](../reference/conversion.md) for examples.
 
 The exporter handles malformed or missing image content types defensively, avoids invalid paragraph nesting around images, and records preflight warnings rather than silently creating broken EPUB links.

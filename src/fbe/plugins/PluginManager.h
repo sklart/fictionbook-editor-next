@@ -2,12 +2,9 @@
 
 #include <vector>
 #include <map>
+#include "../../common/conversion/PluginCatalog.h"
 
-struct PluginDescriptor
-{
-	CString id, type, module, modulePath, clsidText, menu, menuKey, activation, icon;
-	CLSID clsid;
-};
+using PluginDescriptor = FbeConversion::PluginDescriptor;
 
 // Owns the bundled manifest and its locally loaded modules for FBE's lifetime.
 class PluginManager

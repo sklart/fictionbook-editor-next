@@ -214,7 +214,9 @@ Var DetectedCurrentInstallLocation
 Var DetectedAllUsersInstallLocation
 Var SessionCurrentInstallLocation
 Var SessionAllUsersInstallLocation
+!ifdef FBE_DEPLOYMENT_TEST_SCOPE_TRANSITIONS
 Var ScopeTransitionResult
+!endif
 Var InstalledStateSaved
 Var SavedInstallScope
 Var SavedInstallDirectory
@@ -1170,6 +1172,7 @@ Function un.CleanupLegacyArchHandlerUserRegistration
   DeleteRegKey HKCU "Software\FictionBook Editor\ArchHandler"
 FunctionEnd
 
+!ifdef FBE_DEPLOYMENT_TEST_SCOPE_PROBE
 Function WriteDeploymentScopeTestProbe
   !ifdef FBE_DEPLOYMENT_TEST_SCOPE_TRANSITIONS
     Call VerifyScopePathTransitions
@@ -1202,7 +1205,6 @@ Function WriteDeploymentScopeTestProbe
   FileClose $0
 FunctionEnd
 
-!ifdef FBE_DEPLOYMENT_TEST_SCOPE_PROBE
 ; MUI pages remain declared above; these no-op callbacks let the probe compile
 ; without parsing production payload and integration sections below.
 Function ComponentsPageLeave
@@ -1257,6 +1259,7 @@ Function RestoreInstalledModeState
   StrCpy $InstalledStateSaved "0"
 FunctionEnd
 !endif
+!ifdef FBE_DEPLOYMENT_TEST_SCOPE_TRANSITIONS
 Function VerifyScopePathTransitions
   ; Current User custom path -> All Users -> Current User.
   StrCpy $SessionCurrentInstallLocation "C:\NSIS-test\Current-custom"
@@ -1293,6 +1296,7 @@ transition_failed:
   StrCpy $INSTDIR "$EXEDIR"
   Return
 FunctionEnd
+!endif
 !else
 Section !$(Main) MainSection_id
   SectionIn RO
@@ -1307,10 +1311,12 @@ nthere:
   Call CapturePreviousShellState
   Call ComponentsPageLeave
 
-  !insertmacro UnregisterPreviousBundledPluginIfOwned "{3C19F5A2-2EC8-4EC7-B7A9-F4910B4CDD82}" "ImportEPUB.dll"
-  !insertmacro UnregisterPreviousBundledPluginIfOwned "{C3098839-EF69-4DE5-B27D-1E80051CA843}" "ExportHTML.dll"
-  !insertmacro UnregisterPreviousBundledPluginIfOwned "{09B5ABFF-177E-4C03-98D0-9EF4E1C9DB56}" "ExportDOCX.dll"
-  !insertmacro UnregisterPreviousBundledPluginIfOwned "{36FCFB2D-C3D8-4B81-ABC1-5A09CA846515}" "ExportEPUB.dll"
+  ${If} $DeploymentMode == "installed"
+    !insertmacro UnregisterPreviousBundledPluginIfOwned "{3C19F5A2-2EC8-4EC7-B7A9-F4910B4CDD82}" "ImportEPUB.dll"
+    !insertmacro UnregisterPreviousBundledPluginIfOwned "{C3098839-EF69-4DE5-B27D-1E80051CA843}" "ExportHTML.dll"
+    !insertmacro UnregisterPreviousBundledPluginIfOwned "{09B5ABFF-177E-4C03-98D0-9EF4E1C9DB56}" "ExportDOCX.dll"
+    !insertmacro UnregisterPreviousBundledPluginIfOwned "{36FCFB2D-C3D8-4B81-ABC1-5A09CA846515}" "ExportEPUB.dll"
+  ${EndIf}
   Delete "$INSTDIR\ImportEPUB.dll"
   Delete "$INSTDIR\ExportHTML.dll"
   Delete "$INSTDIR\ExportDOCX.dll"
@@ -1326,6 +1332,14 @@ nthere:
   File "${INPUTDIR}\ukr.xsl"
   File "${INPUTDIR}\html.xsl"
   File "${INPUTDIR}\FBE.exe"
+  File "${INPUTDIR}\FBEConvertCLI.exe"
+  ; Remove the older conversion utilities, including the preview executable.
+  Delete "$INSTDIR\FBEConvert.exe"
+  Delete "$INSTDIR\ExportDOCXBatch.exe"
+  Delete "$INSTDIR\ExportEPUBBatch.exe"
+  Delete "$INSTDIR\ImportEPUBBatch.exe"
+  Delete "$INSTDIR\ImportFB3Batch.exe"
+  Delete "$INSTDIR\ExportFB3Batch.exe"
   File "${INPUTDIR}\FictionBook.xsd"
   Delete "$INSTDIR\Help\regex-help.css"
   SetOutPath "$INSTDIR\Help"
@@ -1706,22 +1720,6 @@ SectionGroup /e !$(PluginsGroup) PluginsGroup_id
 		SectionEnd
 	SectionGroupEnd
 
-	Section /o $(Plugin_BatchConverters) BatchConverters_id
-		SetOutPath "$INSTDIR"
-		File "${INPUTDIR}\ExportDOCXBatch.exe"
-		File "${INPUTDIR}\ExportEPUBBatch.exe"
-		File "${INPUTDIR}\ImportEPUBBatch.exe"
-		File "${INPUTDIR}\ImportFB3Batch.exe"
-		File "${INPUTDIR}\ExportFB3Batch.exe"
-
-		; Консольные batch-конвертеры используют те же библиотеки, что и GUI-плагины.
-		; Копируем зависимости здесь тоже, чтобы секция была самодостаточной, даже если
-		; пользователь не выбрал соответствующие GUI-плагины.
-		SetOutPath "$INSTDIR\Plugins"
-		File "${INPUTDIR}\Plugins\ExportDOCX.dll"
-		File "${INPUTDIR}\Plugins\ExportEPUB.dll"
-		File "${INPUTDIR}\Plugins\ImportEPUB.dll"
-	SectionEnd
 SectionGroupEnd
 
 Section !$(Scripts) Scripts_id
@@ -1872,7 +1870,6 @@ FunctionEnd
   !insertmacro MUI_DESCRIPTION_TEXT ${ExportHTML_Plugin_id} $(DESC_Plugin_ExportHTML)
   !insertmacro MUI_DESCRIPTION_TEXT ${ExportDOCX_Plugin_id} $(DESC_Plugin_ExportDOCX)
   !insertmacro MUI_DESCRIPTION_TEXT ${ExportEPUB_Plugin_id} $(DESC_Plugin_ExportEPUB)
-  !insertmacro MUI_DESCRIPTION_TEXT ${BatchConverters_id} $(DESC_Plugin_BatchConverters)
   !insertmacro MUI_DESCRIPTION_TEXT ${Scripts_id} $(DESC_Scripts)
   !insertmacro MUI_DESCRIPTION_TEXT ${Dictionaries_id} $(DESC_Dictionaries)
   !insertmacro MUI_DESCRIPTION_TEXT ${LanguagePacksGroup_id} $(DESC_LanguagePacksGroup)
@@ -2189,6 +2186,8 @@ fbd_uninstall_done:
   Delete "$INSTDIR\res_rus.dll"
   Delete "$INSTDIR\res_ukr.dll"
   Delete "$INSTDIR\FBE.exe"
+  Delete "$INSTDIR\FBEConvertCLI.exe"
+  Delete "$INSTDIR\FBEConvert.exe"
 
 ; Delete program settings only after the explicit, unchecked opt-in page.
   ${If} $UninstallUserData == "1"

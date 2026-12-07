@@ -242,7 +242,7 @@ if (IsFbeTestScenario(L"file-close-runtime")) {
             const auto existingBytes=bytes(existing),epubBytes=bytes(epubPath);
             auto nativeSave=[&](const CString& target,bool cancel,int overwriteAnswer,WORD command=ID_FILE_SAVE){
                 auto& probe=FileCloseSaveDialogProbe::Current();
-                probe.active=true;probe.ready=false;probe.target=target;probe.suggestion.Empty();probe.options=0;probe.overwrites=0;
+                probe.active=true;probe.ready=false;probe.target=target;probe.suggestion.Empty();probe.folder.Empty();probe.options=0;probe.overwrites=0;
                 std::atomic<bool> stop(false);bool found=false,confirmation=false;CStringA dialogTrace;const DWORD thread=::GetCurrentThreadId();
                 std::thread driver([&](){
                     HWND save=nullptr,answered=nullptr;bool submitted=false,rejected=false;
@@ -316,7 +316,11 @@ if (IsFbeTestScenario(L"file-close-runtime")) {
                 const CString imported(static_cast<LPCWSTR>(m_doc->CreateDOMForAnalysis()->xml));
                 nativeSave(CString(),true,IDNO);
                 // The Shell can hide the registered extension in its edit field.
-                require(FileCloseSaveDialogProbe::Current().suggestion.Find(L"import-source")>=0,"Save As uses plugin suggestion");
+                const auto& saveProbe = FileCloseSaveDialogProbe::Current();
+                require(saveProbe.suggestion == L"import-source" || saveProbe.suggestion == L"import-source.fb2",
+                    "Save As shows only the suggested name");
+                const CString importFolder = epubPath.Left(epubPath.ReverseFind(L'\\'));
+                require(saveProbe.folder.CompareNoCase(importFolder) == 0, "Save As starts in the source folder");
                 require(!m_doc->m_namevalid&&DocChanged()&&m_document_session.Location().storagePath.IsEmpty()&&bytes(existing)==existingBytes,"cancel preserved new identity and existing FB2 bytes");
                 require(nativeSave(existing,false,IDNO),"existing FB2 prompts before overwrite");
                 require(bytes(existing)==existingBytes&&!m_doc->m_namevalid&&DocChanged(),"declined overwrite preserved FB2 and import");

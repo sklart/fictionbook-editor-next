@@ -1,4 +1,4 @@
-"""Exercise the experimental EPUB ZIP reader through the production batch API."""
+"""Exercise the EPUB ZIP reader through FBEConvert."""
 import argparse
 import io
 import os
@@ -13,9 +13,9 @@ import zipfile
 import zlib
 
 parser = argparse.ArgumentParser()
-parser.add_argument('--batch', type=Path, required=True)
+parser.add_argument('--converter', type=Path, required=True)
 args, rest = parser.parse_known_args()
-BATCH = args.batch.resolve()
+CONVERTER = args.converter.resolve()
 
 
 class SecureZip(unittest.TestCase):
@@ -92,8 +92,9 @@ class SecureZip(unittest.TestCase):
                 self.assertEqual(data.count(b'badXname.txt'), 2)
                 epub.write_bytes(data.replace(b'badXname.txt', b'bad\x00name.txt', 1))
             env = {**os.environ, 'TEMP': str(temp), 'TMP': str(temp), 'FBE_NEXT_TEST_MODE': '1'}
-            result = subprocess.run([str(BATCH), str(epub), str(output), '--stats'], env=env, capture_output=True, timeout=90)
-            self.assertEqual(result.returncode == 0, expect_success, result.stdout.decode(errors='replace') + result.stderr.decode(errors='replace'))
+            result = subprocess.run([str(CONVERTER), 'import', str(epub), str(output), '--no-report'],
+                                    env=env, capture_output=True, timeout=90)
+            self.assertEqual(result.returncode in (0, 1), expect_success, result.stdout.decode(errors='replace') + result.stderr.decode(errors='replace'))
             if expect_success:
                 self.assertIn('Сохранённый текст.', output.read_text(encoding='utf-8-sig'))
             else:
@@ -122,8 +123,9 @@ class SecureZip(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='epub-7z-') as directory:
             root = Path(directory); epub = root / 'input.epub'; output = root / 'output.fb2'
             epub.write_bytes(b'7z\xbc\xaf\x27\x1c' + bytes(32))
-            result = subprocess.run([str(BATCH), str(epub), str(output)], capture_output=True, timeout=20)
-            self.assertNotEqual(result.returncode, 0)
+            result = subprocess.run([str(CONVERTER), 'import', str(epub), str(output), '--no-report'],
+                                    capture_output=True, timeout=20)
+            self.assertNotIn(result.returncode, (0, 1))
             self.assertIn(b'7z:', result.stdout + result.stderr)
             self.assertFalse(output.exists())
     def test_corrupt_crc(self): self.run_case(damage=True)

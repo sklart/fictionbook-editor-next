@@ -40,6 +40,7 @@ struct HtmlExportSettings
 	int externalImagesFolderMode = 0; // automatic, custom name
 	int standaloneWarningMiB = 50;
 	int notePlacement = 0;     // source structure, end of book, end of section
+	int batchFormat = 1;      // Matches ExportHtmlFormatMode.
 };
 
 class HtmlExportSettingsStore

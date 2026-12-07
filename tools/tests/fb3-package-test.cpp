@@ -63,7 +63,7 @@ int wmain(int argc, wchar_t** argv) {
             (!badNote || error.message.find(L"Unresolved or ambiguous FB3 note:") == 0) &&
             (!badSchema || error.message.find(L"FB3 schema validation failed for ") == 0) &&
             (!mismatchedId || error.message == L"The FB3 description and body have different book IDs.") &&
-            (!badExportLink || error.message.find(L"Unresolved FB2 internal link or note #") == 0);
+            (!badExportLink || error.message.find(L"Unsafe FB2 hyperlink ") == 0);
         result = expected || !rightError ? 1 : 0;
     } catch (const ATL::CAtlException& error) {
         std::fprintf(stderr, "Unexpected ATL failure: 0x%08lX\n", static_cast<unsigned long>(error.m_hr));

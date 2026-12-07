@@ -4,7 +4,7 @@ function Get-FbeSanitizerMetadata {
     $tokens=$null; $errors=$null
     $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $RepositoryRoot $Entry.path),[ref]$tokens,[ref]$errors)
     $parameters=@($ast.ParamBlock.Parameters | ForEach-Object { $_.Name.VariablePath.UserPath })
-    $binaryParameters=@($parameters | Where-Object { $_ -in @('FbeExe','FbeExecutable','BatchPath','BatchExecutable','Importer','RuntimeDirectory','DllPath') })
+    $binaryParameters=@($parameters | Where-Object { $_ -in @('FbeExe','FbeExecutable','FbeConvertExe','BatchPath','BatchExecutable','ConvertExecutable','Importer','RuntimeDirectory','DllPath') })
     $reason=$null
     if(-not $binaryParameters.Count) { $reason='No runtime artifact override: source/contract, standalone unit, or production/package-only check.' }
     if($Entry.id -match 'performance|benchmark') { $reason='Release performance thresholds are not sanitizer pass/fail criteria.' }
@@ -14,13 +14,16 @@ function Get-FbeSanitizerMetadata {
     if($Entry.id -match '^release\.(fbd-production-roundtrip|fbe-binary-production-roundtrip|fbe-clipboard-fallback-runtime|fbe-file-close-runtime|fbe-new-document-safety-runtime|plugin-settings-runtime)$') { $contours+= 'FAST' }
     $expected=@(0)
     if($Entry.id -match '^release\.(runtime-paths-cli|fbe-cli-argument-parsing|prerelease-serialization)$') { $expected+=2 }
-    if($Entry.id -match '^release\.(export-epub-v2-runtime|import-epub-fidelity|prerelease-epub-import)$') { $expected+=@(1,2) }
+    if($Entry.id -match '^release\.(export-epub-v2-runtime|export-epub-preflight-log|import-epub-fidelity|prerelease-epub-import)$') { $expected+=@(1,2) }
+    if($Entry.id -in 'release.export-epub-v2-runtime','release.import-epub-fidelity') { $expected+=5 }
+    if($Entry.id -eq 'release.import-epub-batch-dll-abi') { $expected+=@(1,5) }
+    if($Entry.id -eq 'release.fbe-convert') { $expected+=@(1,2,5) }
+    if($Entry.id -eq 'release.fbe-batch-conversion-runtime') { $expected+=1 }
     # The CLI test explicitly validates refused publication and invalid folders.
     if($Entry.id -eq 'release.fbe-fb2-operations-runtime') { $expected+=@(1,2) }
-    if($Entry.id -eq 'release.import-epub-batch-dll-abi') { $expected+=1 }
     # The secure ZIP suite intentionally invokes the batch importer with
     # rejected archives and verifies failure and absence of output itself.
-    if($Entry.id -eq 'release.import-epub-secure-zip') { $expected+=1 }
+    if($Entry.id -eq 'release.import-epub-secure-zip') { $expected+=@(1,5) }
     if($Entry.id -eq 'release.fbe-cite-poem-undo-production') { $expected+=1 }
     if($Entry.id -match '^release\.fbe-table-failure-safety(?:\.|$)') { $expected+=1 }
     if($Entry.id -match '^release\.fbe-(save-decision|themed-message)-runtime$') { $expected+=73 }
@@ -75,6 +78,7 @@ function Get-FbeSanitizerCommands {
             switch($parameter) {
                 {$_ -in 'FbeExe','FbeExecutable'} { $command+=' -'+$parameter+' (Join-Path $outputDir ''FBE.exe'')' }
                 'RuntimeDirectory' { $command+=' -RuntimeDirectory $outputDir' }
+                {$_ -in 'ConvertExecutable','FbeConvertExe'} { $command+=' -'+$parameter+' (Join-Path $outputDir ''FBEConvertCLI.exe'')' }
                 'DllPath' {
                     $plugin=if($Entry.id -match 'import-epub') { 'ImportEPUB' } else { 'ExportEPUB' }
                     $command+=' -DllPath (Join-Path $outputDir ''Plugins/'+$plugin+'.dll'')'

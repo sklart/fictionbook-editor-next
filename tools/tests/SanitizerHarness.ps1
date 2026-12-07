@@ -38,7 +38,7 @@ function Complete-SanitizerStack {
 function Invoke-SanitizerCase {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Worker,
         [string[]]$WorkerArguments=@(), [Parameter(Mandatory)][string]$Directory,
-        [string]$Executable, [int]$TimeoutSeconds=600, [int[]]$ExpectedChildExitCodes=@(0), [string[]]$NativeNames=@('FBE.exe','FBV.exe','ExportDOCXBatch.exe','ExportEPUBBatch.exe','ImportEPUBBatch.exe','powershell.exe'), [switch]$OfflineSymbolization, [ValidateSet('Address','Undefined')][string]$Sanitizer='Address')
+        [string]$Executable, [int]$TimeoutSeconds=600, [int[]]$ExpectedChildExitCodes=@(0), [string[]]$NativeNames=@('FBE.exe','FBEConvertCLI.exe','FBV.exe','powershell.exe'), [switch]$OfflineSymbolization, [ValidateSet('Address','Undefined')][string]$Sanitizer='Address')
     Import-SanitizerProcessMonitor
     if($Sanitizer -eq 'Address' -and 3 -in $ExpectedChildExitCodes) { throw 'Exit 3 is reserved for ASan abort and cannot be an expected application exit.' }
     New-Item -ItemType Directory -Force $Directory | Out-Null
@@ -103,7 +103,7 @@ function Invoke-SanitizerCase {
             $_.ExitCode -notin $ExpectedChildExitCodes -and
                 -not ($_.Id -eq $cancelledBatchId -and $_.ExitCode -eq 3 -and $_.Name -eq 'FBE.exe' -and $_.Instrumented)
         })
-        $uninstrumented=@($children | Where-Object { $_.Name -in @('FBE.exe','FBV.exe','ExportDOCXBatch.exe','ExportEPUBBatch.exe','ImportEPUBBatch.exe') -and -not $_.Instrumented })
+        $uninstrumented=@($children | Where-Object { $_.Name -in @('FBE.exe','FBEConvertCLI.exe','FBV.exe') -and -not $_.Instrumented })
         $logs=@(Get-ChildItem -LiteralPath $directoryPath -File | Where-Object { $_.Name -like 'asan.*' -or $_.Name -like 'ubsan.*' -or $_.Extension -eq '.log' })
         $pattern=if($Sanitizer -eq 'Address') {'ERROR:\s*(AddressSanitizer|LeakSanitizer)|AddressSanitizer:|AddressSanitizer failed|ASan runtime|Sanitizer CHECK failed|Shadow memory range interleaves'} else {'runtime error:|UndefinedBehaviorSanitizer|(?m)^\s*ubsan\b|Sanitizer CHECK failed'}
         $diagnostics=@($logs | Where-Object { Select-String -LiteralPath $_.FullName -Pattern $pattern -Quiet })

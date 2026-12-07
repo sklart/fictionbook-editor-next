@@ -71,6 +71,7 @@ template<class Key> void LoadSettings(Key& registry, HtmlExportSettings& setting
 	settings.externalImagesFolderName = FbePluginSettings::ReadString(registry, L"ExternalImagesFolderName", L"");
 	settings.standaloneWarningMiB = ReadInt(registry, L"StandaloneWarningMiB", 50, 0, 10240);
 	settings.notePlacement = ReadInt(registry, L"NotePlacement", 0, 0, 2);
+	settings.batchFormat = ReadInt(registry, L"HtmlFormat", 1, 1, 4);
 }
 
 template<class Key> void SaveSettings(Key& registry, const HtmlExportSettings& settings)

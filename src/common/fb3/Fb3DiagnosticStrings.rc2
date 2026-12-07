@@ -24,4 +24,6 @@ BEGIN
     (FB3_MSG_INVALID_DOCUMENT + FB3_MSG_RU_OFFSET), "Преобразование прервано. Проверьте структуру книги и файлы пакета."
     FB3_MSG_LAYOUT, "Some markup or formatting was adapted during conversion."
     (FB3_MSG_LAYOUT + FB3_MSG_RU_OFFSET), "При переносе изменены отдельные элементы разметки или оформления."
+    FB3_MSG_SOURCE_GENRE_UNKNOWN, "The genre is absent from the FB2 schema. Its code was kept in the FB3 metadata."
+    (FB3_MSG_SOURCE_GENRE_UNKNOWN + FB3_MSG_RU_OFFSET), "Жанра нет в схеме FB2. Его код сохранён в метаданных FB3."
 END

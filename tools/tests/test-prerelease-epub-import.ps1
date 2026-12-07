@@ -2,7 +2,7 @@
 param([string]$Importer)
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
-if(-not $Importer){$Importer=Join-Path $repo 'out/Release/ImportEPUBBatch.exe'}
+if(-not $Importer){$Importer=Join-Path $repo 'out/Release/FBEConvertCLI.exe'}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -TypeDefinition @'
 using System;
@@ -72,7 +72,7 @@ function Invoke-Import([string]$path,[string]$name,[bool]$success,[switch]$Repar
     $process=[Diagnostics.Process]::new()
     $process.StartInfo.FileName=$Importer
     $process.StartInfo.WorkingDirectory=$repo
-    $process.StartInfo.Arguments='"{0}" "{1}" --no-images --no-cover --no-notes --no-validate' -f $path,$output
+    $process.StartInfo.Arguments='import "{0}" "{1}" --no-report --set import-epub.ImportImages=0 --set import-epub.ImportCover=0 --set import-epub.ImportNotes=0 --set import-epub.ValidateResult=0' -f $path,$output
     $process.StartInfo.UseShellExecute=$false;$process.StartInfo.CreateNoWindow=$true
     $process.StartInfo.RedirectStandardOutput=$true;$process.StartInfo.RedirectStandardError=$true
     $process.StartInfo.EnvironmentVariables['TMP'] = $importTemp
@@ -99,10 +99,10 @@ function Invoke-Import([string]$path,[string]$name,[bool]$success,[switch]$Repar
     $process.WaitForExit();[IO.File]::WriteAllText($log,$stdout.Result);[IO.File]::WriteAllText($log+'.stderr',$stderr.Result)
     $code=$process.ExitCode
     if($success) {
-        if($code -ne 0 -or -not [IO.File]::Exists($output)){throw "Valid import failed ($code): $log"}
+        if($code -notin 0,1 -or -not [IO.File]::Exists($output)){throw "Valid import failed ($code): $log"}
         $text=[IO.File]::ReadAllText($output)
         if(-not $text.Contains('FIRST_REQUIRED_CHAPTER') -or -not $text.Contains('LAST_REQUIRED_CHAPTER')){throw 'Required chapter was silently lost'}
-    } elseif($code -eq 0 -or [IO.File]::Exists($output)){throw "Unsafe/incomplete EPUB accepted: $name"}
+    } elseif($code -in 0,1 -or [IO.File]::Exists($output)){throw "Unsafe/incomplete EPUB accepted: $name"}
     } finally {
         if(-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
         $process.Dispose()

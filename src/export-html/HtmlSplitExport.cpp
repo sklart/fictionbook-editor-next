@@ -118,7 +118,7 @@ void RewriteLocalLinks(std::wstring& html, const std::wstring& currentFile, cons
 }
 }
 namespace HtmlSplitExport {
-bool BuildPlan(const std::wstring& fullHtml, Plan& plan)
+bool BuildPlan(const std::wstring& fullHtml, Plan& plan, const std::wstring& indexName, bool prefixSections)
 {
     plan = Plan();
     const size_t bodyStart = FindInsensitive(fullHtml, L"<body");
@@ -151,19 +151,24 @@ bool BuildPlan(const std::wstring& fullHtml, Plan& plan)
     const std::wstring documentEnd = fullHtml.substr(bodyEnd);
     plan.indexHtml = prefix + fullHtml.substr(sections.back().last, bodyEnd - sections.back().last) + documentEnd;
     std::set<std::wstring> names;
+    names.insert(ToLower(indexName));
+    const std::wstring sectionPrefix = prefixSections
+        ? SafeFileStem(indexName.substr(0, indexName.find_last_of(L'.'))) + L"-section-" : L"section-";
     for (size_t index = 0; index < sections.size(); ++index) {
         const std::wstring fragment = fullHtml.substr(sections[index].first, sections[index].last - sections[index].first);
         const std::wstring stem = SafeFileStem(SectionTitle(fragment));
-        std::wstring name = L"section-" + std::to_wstring(index + 1) + L"-" + stem + L".html";
-        for (unsigned int suffix = 2; names.find(ToLower(name)) != names.end(); ++suffix) name = L"section-" + std::to_wstring(index + 1) + L"-" + stem + L"-" + std::to_wstring(suffix) + L".html";
+        const auto base = sectionPrefix + std::to_wstring(index + 1) + L"-" + stem;
+        std::wstring name = base + L".html";
+        for (unsigned int suffix = 2; names.find(ToLower(name)) != names.end(); ++suffix)
+            name = base + L"-" + std::to_wstring(suffix) + L".html";
         names.insert(ToLower(name));
         SectionDocument output; output.fileName = name; output.html = prefix + fragment + documentEnd;
         AddAnchors(output.html, output.fileName, plan.anchorFiles);
         plan.sections.push_back(output);
     }
-    AddAnchors(plan.indexHtml, L"index.html", plan.anchorFiles);
+    AddAnchors(plan.indexHtml, indexName, plan.anchorFiles);
     for (SectionDocument& section : plan.sections) RewriteLocalLinks(section.html, section.fileName, plan.anchorFiles);
-    RewriteLocalLinks(plan.indexHtml, L"index.html", plan.anchorFiles);
+    RewriteLocalLinks(plan.indexHtml, indexName, plan.anchorFiles);
     return true;
 }
 }

@@ -1,6 +1,8 @@
 // PVS-Studio: WTL message-map macros intentionally assign bHandled inside generated code.
 //-V::1048
 #include "stdafx.h"
+#include "../common/conversion/ExplicitExportTarget.h"
+#include "../common/conversion/ConversionProfile.h"
 #include "../common/win32/FontPreviewCombo.h"
 #include "../common/RuntimeLocalizationCommon.h"
 #include "../common/PluginSettingsStore.h"
@@ -745,8 +747,9 @@ void NormalizeSettings(DocxExportSettings& s) {
     s.notesEndFallback = (s.notesMode == 2);
 }
 
-void LoadDocxSettings(DocxExportSettings& s, FbePluginSettings::Revision* revision = nullptr) {
-    FbePluginSettings::Store store(L"export-docx", kSettingsRegPath);
+void LoadDocxSettings(DocxExportSettings& s, FbePluginSettings::Revision* revision = nullptr,
+    LPCWSTR overrides = nullptr) {
+    FbePluginSettings::Store store(L"export-docx", kSettingsRegPath, overrides);
     if(FAILED(store.Error())) _com_issue_error(store.Error());
     s.exportImages = FbePluginSettings::ReadDword(store, L"ExportImages", s.exportImages ? 1 : 0) != 0;
     s.exportCover = FbePluginSettings::ReadDword(store, L"ExportCover", s.exportCover ? 1 : 0) != 0;
@@ -3874,8 +3877,22 @@ STDMETHODIMP CExportDOCXPlugin::GetApiVersion(ULONG *value)
 STDMETHODIMP CExportDOCXPlugin::GetCapabilities(ULONGLONG *value)
 {
     if (!value) return E_POINTER;
-    *value = 0;
+    *value = FbeConversion::ExplicitExportTargetCapability;
     return S_OK;
+}
+
+STDMETHODIMP CExportDOCXPlugin::ShowConversionSettings(LONGLONG owner)
+{
+    InitExportDocxRuntimeStrings();
+    try {
+        DocxExportSettings settings;
+        LoadDocxSettings(settings);
+        CDocxSettingsDialog dialog(settings);
+        return dialog.DoModal(reinterpret_cast<HWND>(static_cast<INT_PTR>(owner))) == IDOK
+            ? S_OK : HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    } catch (const _com_error& error) {
+        return error.Error();
+    }
 }
 
 STDMETHODIMP CExportDOCXPlugin::Export(IFBEPluginHost *host, BSTR filename, IFBEDocumentSnapshot *document)
@@ -3920,7 +3937,7 @@ STDMETHODIMP CExportDOCXPlugin::Export(IFBEPluginHost *host, BSTR filename, IFBE
     CComPtr<IDispatch> dispatch;
     hr = source->QueryInterface(IID_PPV_ARGS(&dispatch));
     if (SUCCEEDED(hr))
-        hr = ExportCore(static_cast<long>(owner), filename, dispatch);
+        hr = ExportCore(static_cast<long>(owner), filename, dispatch, host);
 
     if (SUCCEEDED(hr)) {
         if (progress) progress->Report(1, 1, CComBSTR(L"exported"));
@@ -3936,9 +3953,13 @@ HRESULT CExportDOCXPlugin::Export(long hWnd, BSTR filename, IDispatch *doc)
     return FAILED(result) ? S_FALSE : result;
 }
 
-HRESULT CExportDOCXPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
+HRESULT CExportDOCXPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc, IFBEPluginHost* host)
 {
     InitExportDocxRuntimeStrings();
+    CComBSTR suppliedTarget;
+    const auto targetResult = host ? FbeConversion::ReadExportTarget(host, suppliedTarget) : S_FALSE;
+    if (FAILED(targetResult)) return targetResult;
+    const bool nonInteractive = targetResult == S_OK;
 
     if (IsExportDocxHeadlessTest()) {
         wchar_t value[4] = {};
@@ -3954,9 +3975,12 @@ HRESULT CExportDOCXPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
         if (source == NULL) return E_INVALIDARG;
 
         DocxExportSettings settings;
-        LoadDocxSettings(settings);
+        CComBSTR suppliedSettings;
+        const auto profile = FbeConversion::ReadProfileOverride(host, suppliedSettings);
+        if (FAILED(profile)) return profile;
+        LoadDocxSettings(settings, nullptr, suppliedSettings);
 
-        if(FbePluginSettings::RuntimeDialogProbeRequested()) {
+        if(!nonInteractive && FbePluginSettings::RuntimeDialogProbeRequested()) {
             CDocxSettingsDialog dialog(settings);
             return dialog.DoModal(hwndParent) == IDOK ? S_OK : HRESULT_FROM_WIN32(ERROR_CANCELLED);
         }
@@ -3967,7 +3991,9 @@ HRESULT CExportDOCXPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
         outName += _T(".docx");
 
         CString outputPath;
-        if (IsExportDocxHeadlessTest()) {
+        if (nonInteractive) {
+            outputPath = static_cast<BSTR>(suppliedTarget);
+        } else if (IsExportDocxHeadlessTest()) {
             wchar_t testPath[MAX_PATH] = {};
             if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_EXPORT_DOCX_PATH", testPath, _countof(testPath)) == 0)
                 return E_FAIL;
@@ -4014,7 +4040,7 @@ HRESULT CExportDOCXPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
             const DWORD error = ::GetLastError();
             CString msg;
 			msg.Format(IDS_ERROR_OPEN_FILE, static_cast<LPCTSTR>(outputPath), static_cast<LPCTSTR>(U::Win32ErrMsg(error)));
-            if (!IsExportDocxHeadlessTest())
+            if (!nonInteractive && !IsExportDocxHeadlessTest())
                 AtlTaskDialog(hwndParent, static_cast<UINT>(IDR_EXPORTDOCX), static_cast<LPCTSTR>(msg), static_cast<LPCTSTR>(NULL), TDCBF_OK_BUTTON, TD_ERROR_ICON);
             return error ? HRESULT_FROM_WIN32(error) : E_FAIL;
         }
@@ -4039,19 +4065,22 @@ HRESULT CExportDOCXPlugin::ExportCore(long hWnd, BSTR filename, IDispatch *doc)
             if (!warnings.IsEmpty()) {
                 CStringW msg = LoadDocxString(IDS_DOCX_WARNING_DOCX_CREATED_WITH_WARNINGS, L"DOCX was created, but internal validation found warnings:\r\n");
                 msg += warnings;
-                AtlTaskDialog(hwndParent, static_cast<UINT>(IDR_EXPORTDOCX), static_cast<LPCTSTR>(msg), static_cast<LPCTSTR>(NULL), TDCBF_OK_BUTTON, TD_WARNING_ICON);
+                if (nonInteractive) host->ReportMessage(1, CComBSTR(L"docx-validation"), CComBSTR(warnings));
+                else AtlTaskDialog(hwndParent, static_cast<UINT>(IDR_EXPORTDOCX), static_cast<LPCTSTR>(msg), static_cast<LPCTSTR>(NULL), TDCBF_OK_BUTTON, TD_WARNING_ICON);
             }
         }
-        if (settings.openAfterExport) {
+        if (!nonInteractive && settings.openAfterExport) {
             ::ShellExecuteW(hwndParent, L"open", outputPath, NULL, NULL, SW_SHOWNORMAL);
         }
     }
     catch (_com_error& e) {
-        U::ReportError(e);
+        if (nonInteractive) host->ReportMessage(2, CComBSTR(L"docx-export"), CComBSTR(e.ErrorMessage()));
+        else U::ReportError(e);
         return e.Error();
     }
     catch (...) {
-        AtlTaskDialog(hwndParent, static_cast<UINT>(IDR_EXPORTDOCX), _T("Unexpected DOCX export error."), static_cast<LPCTSTR>(NULL), TDCBF_OK_BUTTON, TD_ERROR_ICON);
+        if (!nonInteractive)
+            AtlTaskDialog(hwndParent, static_cast<UINT>(IDR_EXPORTDOCX), _T("Unexpected DOCX export error."), static_cast<LPCTSTR>(NULL), TDCBF_OK_BUTTON, TD_ERROR_ICON);
         return E_FAIL;
     }
     return S_OK;

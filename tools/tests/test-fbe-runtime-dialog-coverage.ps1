@@ -1,13 +1,21 @@
 ﻿<# Ensures every catalog text is either bound by the generic dialog layer or
    consumed by an existing explicit runtime-localization implementation. #>
 [CmdletBinding()]
-param()
+param([string]$RuntimeDirectory)
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $catalog = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'localization\app-ui\fbe-small-dialogs.json') | ConvertFrom-Json
 $bindingSource = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\RuntimeLocalization.cpp')
 $mainFrameSource = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\mainfrm.cpp')
+
+if ($RuntimeDirectory) {
+    $runtimeStrings = @{}
+    foreach ($language in $catalog.targetLanguages) {
+        $file = Join-Path $RuntimeDirectory "Lang/$language/fbe.json"
+        $runtimeStrings[$language] = (Get-Content -Raw -LiteralPath $file | ConvertFrom-Json).strings
+    }
+}
 
 # Each DIALOGEX must be connected to a concrete initialization path.  Generic
 # bindings are valid only when that dialog actually calls the generic helper;
@@ -25,6 +33,7 @@ $consumers = @{
     IDD_FIND = @{ File = 'src\fbe\SearchReplace.h'; AdditionalFiles = @('src\fbe\FBEview.cpp', 'src\fbe\search\SearchPresetCatalog.cpp', 'src\fbe\search\RegexQuickReference.h', 'src\fbe\search\ui\RegexQuickReferencePopup.cpp', 'src\fbe\search\ui\RegexHelpLauncher.cpp'); Invocation = 'SetRuntimeDialogTitle' }
     IDD_REPLACE = @{ File = 'src\fbe\SearchReplace.h'; Invocation = 'SetRuntimeDialogTitle' }
     IDD_FIND_RESULTS = @{ File = 'src\fbe\FindResultsPane.cpp'; Invocation = 'FbeLoadRuntimeStringByKey' }
+    IDD_BATCH_CONVERSION = @{ File = 'src\fbe\plugins\BatchConversionDialog.cpp'; AdditionalFiles = @('src\common\conversion\ConversionReport.cpp', 'src\fbe\mainfrm.cpp'); Invocation = 'FbeLoadRuntimeStringByKey\(full,\s*fallback\)' }
     IDD_FB2_QUALITY_RESULTS = @{ File = 'src\fbe\Fb2QualityChecker.cpp'; AdditionalFiles = @('src\fbe\mainfrm.cpp'); Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_SCRIPTS_TOOLBAR_CUSTOMIZE = @{ File = 'src\fbe\ScriptsToolbarCustomizeDlg.cpp'; AdditionalFiles = @('src\fbe\mainfrm.cpp'); Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD\)' }
     IDD_SCRIPT_TOOLBAR_MANAGER = @{ File = 'src\fbe\ScriptToolbarManagerDlg.cpp'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD\)' }
@@ -59,6 +68,23 @@ foreach ($resource in $consumers.Keys) {
         throw "$resource does not invoke its declared runtime localization consumer: $($consumer.File)"
     }
     $consumers[$resource].Text = $consumerText
+}
+
+$batchDialog = Get-Content -Raw -LiteralPath (Join-Path $repoRoot $consumers.IDD_BATCH_CONVERSION.File)
+$editorResources = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'src\fbe\FBE.rc')
+$batchResource = [regex]::Match($editorResources, '(?ms)^IDD_BATCH_CONVERSION\s+DIALOGEX\b.*?^END[ \t]*\r?$')
+if (-not $batchResource.Success) { throw 'Batch conversion dialog resource is missing.' }
+foreach ($control in [regex]::Matches($batchResource.Value, '(?m)^\s*(?:DEFPUSHBUTTON|PUSHBUTTON|LTEXT|CONTROL)\s+"[^"]+",\s*(\w+)')) {
+    $id = $control.Groups[1].Value
+    if ($batchDialog -cnotmatch ('SetDlgItemText\(' + [regex]::Escape($id) + ',[^;]*\bText\(L"')) {
+        throw "Batch conversion control $id has no localized text binding."
+    }
+}
+foreach ($binding in [regex]::Matches($batchDialog, '\bText\(L"([^\"]+)",')) {
+    $key = 'fbe.batch_conversion.' + $binding.Groups[1].Value
+    if ($catalog.strings.$key.resource -cne 'IDD_BATCH_CONVERSION') {
+        throw "Batch conversion text has no dialog catalog entry: $key"
+    }
 }
 
 # Retain translations used by older Settings UI without treating them as live
@@ -166,6 +192,25 @@ foreach ($entry in $catalog.strings.PSObject.Properties) {
     $escapedKey = [regex]::Escape($key)
     $genericBindingPattern = '\{\s*' + [regex]::Escape($value.resource) + ',\s*[^,]+,\s*L"' + $escapedKey + '"\s*\}'
     $genericBinding = $bindingSource -match $genericBindingPattern
+    $batchConversionBinding = $false
+    if ($value.resource -eq 'IDD_BATCH_CONVERSION' -and $key -cmatch '^fbe\.batch_conversion\.(.+)$') {
+        $suffix = $Matches[1]
+        $suffixText = [regex]::Escape($suffix)
+        $batchConversionBinding = $consumerText.Contains('CString(L"fbe.batch_conversion.") + key') -and
+            ($consumerText -cmatch ('\bText\(L"' + $suffixText + '",') -or
+             ($suffix.StartsWith('report.') -and $consumerText.Contains('std::wstring(L"fbe.batch_conversion.") + key') -and
+              ($consumerText -cmatch ('std::pair\{L"' + $suffixText + '",') -or
+               ($consumerText.Contains('std::wstring(L"report.") + code') -and
+                $consumerText -cmatch ('case Issue::\w+: return L"' + [regex]::Escape($suffix.Substring(7)) + '";')))))
+        foreach ($language in $catalog.targetLanguages) {
+            if ([string]::IsNullOrWhiteSpace($value.translations.$language)) {
+                throw "Batch conversion key $key has no translation for $language."
+            }
+            if ($RuntimeDirectory -and $runtimeStrings[$language].$key -cne $value.translations.$language) {
+                throw "Packaged runtime translation differs from the catalog: $key ($language)."
+            }
+        }
+    }
     # Built-in editor background labels are manifest-driven.  Their stable
     # localization keys are validated against backgrounds.json by the asset
     # contract; the page deliberately must not duplicate the preset list.
@@ -216,7 +261,7 @@ foreach ($entry in $catalog.strings.PSObject.Properties) {
     $retainedDescriptionPlural = $key -eq 'fbe.description.binary_files' -and
         (Test-DescriptionPluralReplacement $consumerText) -and
         $null -ne $catalog.strings.PSObject.Properties['fbe.description.binary_file_forms']
-    if (-not $genericBinding -and -not $manifestDrivenBackgroundPreset -and -not $dynamicSearchPresetKey -and
+    if (-not $genericBinding -and -not $batchConversionBinding -and -not $manifestDrivenBackgroundPreset -and -not $dynamicSearchPresetKey -and
         -not $dynamicQualityRuleKey -and -not $dynamicQualityHelpKey -and -not $dynamicFb2OperationKey -and -not $nativeOverwritePrompt -and
         -not $retainedReplacement -and -not $retiredDescriptionAction -and -not $dynamicDescriptionKey -and -not $retainedDescriptionPlural -and -not $paletteStartupWarning -and -not $toolbarRestoreWarning -and -not $nbspHistoryWarning -and -not $consumerText.Contains($key)) {
         throw "JSON dialog key has no binding in its concrete runtime consumer: $key ($($value.resource))."

@@ -143,10 +143,6 @@
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="EpubImport.cpp" />
     <ClCompile Include="SecureEpubZip.cpp" />
-    <ClCompile Include="ImportEPUBBatch.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">true</ExcludedFromBuild>
-    </ClCompile>
     <ClCompile Include="ImportEPUBPlugin.cpp" />
     <ClCompile Include="ImportOptionsDialog.cpp" />
     <ClCompile Include="Registry.cpp" />
@@ -180,7 +176,6 @@
     <None Include="ImportEPUBLunaSVG.vcxproj.filters" />
     <None Include="ImportEPUBLunaSVG.def" />
     <None Include="targetver.h" />
-    <None Include="ImportEPUBBatch.vcxproj" />
     <Image Include="res\ImportEPUB.ico" />
   </ItemGroup>
 

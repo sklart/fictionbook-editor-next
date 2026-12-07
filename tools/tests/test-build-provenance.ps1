@@ -50,7 +50,7 @@ try {
     Write-Host 'Build provenance stale ImportEPUB regression passed.'
     New-Item -ItemType Directory -Force -Path $runtime,$batch | Out-Null
     foreach ($name in @('Scintilla.dll','Lexilla.dll')) { Set-Content -LiteralPath (Join-Path $runtime $name) -Value "fixture:$name" -Encoding ASCII }
-    foreach ($name in @('ExportDOCXBatch.exe','ExportEPUBBatch.exe','ImportEPUBBatch.exe','ImportFB3Batch.exe','ExportFB3Batch.exe')) { Set-Content -LiteralPath (Join-Path $batch $name) -Value "fixture:$name" -Encoding ASCII }
+    Set-Content -LiteralPath (Join-Path $batch 'FBEConvertCLI.exe') -Value 'fixture:FBEConvertCLI.exe' -Encoding ASCII
     & (Join-Path $root 'tools\build\build-provenance.ps1') -Action Write -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance
     & (Join-Path $root 'tools\build\build-provenance.ps1') -Action Validate -Kind Runtime -ProfileDirectory $runtime -BatchDirectory $batch -ProvenanceDirectory $provenance
     Add-Content -LiteralPath (Join-Path $runtime 'Scintilla.dll') -Value 'tampered' -Encoding ASCII

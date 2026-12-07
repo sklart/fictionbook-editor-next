@@ -148,7 +148,7 @@ function Set-IsolatedRuntimeStage {
 function Get-IsolatedRuntimeProcesses {
     param([Parameter(Mandatory)]$Isolation, [switch]$AllowFallback)
     $ownedRoot = [IO.Path]::GetFullPath($Isolation.Root).TrimEnd('\') + '\'
-    $helpers = @('FBE', 'cl', 'link', 'ImportEPUBBatch', 'ExportEPUBBatch', 'ExportDOCXBatch')
+    $helpers = @('FBE', 'FBEConvertCLI', 'cl', 'link')
     $helperImages = @($helpers | ForEach-Object { "$_.exe" })
     # Failure to enumerate processes must never be interpreted as an empty list.
     try {

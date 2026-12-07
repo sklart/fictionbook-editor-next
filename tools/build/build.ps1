@@ -533,6 +533,15 @@ Export-EditorBackgroundAssets -OutputDirectory $commonOutput
 $bundledPluginDlls = @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'ImportEPUB.dll', 'ImportEPUBLunaSVG.dll', 'ImportFB3.dll', 'ExportFB3.dll')
 $bundledPluginSymbols = @('ExportHTML.pdb', 'ExportDOCX.pdb', 'ExportEPUB.pdb', 'ImportEPUB.pdb', 'ImportEPUBLunaSVG.pdb', 'ImportFB3.pdb', 'ExportFB3.pdb')
 $pluginOutput = Join-Path $commonOutput 'Plugins'
+$obsoleteConverters = @('ExportDOCXBatch', 'ExportEPUBBatch', 'ImportEPUBBatch', 'ImportFB3Batch', 'ExportFB3Batch', 'FBEConvert')
+foreach ($directory in @($commonOutput, $BatchOutputDirectory) | Where-Object { $_ } | Select-Object -Unique) {
+    foreach ($name in $obsoleteConverters) {
+        foreach ($extension in '.exe', '.pdb') {
+            $obsolete = Join-Path $directory ($name + $extension)
+            if (Test-Path -LiteralPath $obsolete -PathType Leaf) { Remove-Item -LiteralPath $obsolete -Force }
+        }
+    }
+}
 foreach ($name in $bundledPluginDlls + $bundledPluginSymbols + @('ImportEPUB.lib', 'ImportEPUB.exp')) {
     Remove-Item -LiteralPath (Join-Path $commonOutput $name) -Force -ErrorAction SilentlyContinue
     if ($name -in ($bundledPluginDlls + $bundledPluginSymbols)) {
@@ -563,9 +572,6 @@ Invoke-RequiredProjectBuild -ProjectPath (Join-Path $repoRoot "src\import-epub\I
 # Эти проекты не входят в FBE.sln. Остальные результаты даёт единственный
 # solution Build; повторный Rebuild доступен только локально по явному ключу.
 foreach ($requiredProject in @(
-    "src\export-docx\ExportDOCXBatch.vcxproj",
-    "src\export-epub\ExportEPUBBatch.vcxproj",
-    "src\import-epub\ImportEPUBBatch.vcxproj",
     # The SVG adapter links these two libraries but does not declare MSBuild
     # project references to them.  Build them explicitly so a clean CI runner
     # never attempts to link ImportEPUBLunaSVG.dll before its libraries exist.
@@ -573,11 +579,15 @@ foreach ($requiredProject in @(
     "third_party\lunasvg\lunasvg.vcxproj",
     "src\import-epub\ImportEPUBLunaSVG.vcxproj",
     "src\import-fb3\ImportFB3.vcxproj",
-    "src\import-fb3\ImportFB3Batch.vcxproj",
-    "src\export-fb3\ExportFB3.vcxproj",
-    "src\export-fb3\ExportFB3Batch.vcxproj"
+    "src\export-fb3\ExportFB3.vcxproj"
 )) {
     Invoke-RequiredProjectBuild -ProjectPath (Join-Path $repoRoot $requiredProject)
+}
+
+if ($BatchOutputDirectory -and $BatchOutputDirectory -ne $commonOutput) {
+    foreach ($name in 'FBEConvertCLI.exe', 'FBEConvertCLI.pdb') {
+        Copy-Item -LiteralPath (Join-Path $BatchOutputDirectory $name) -Destination (Join-Path $commonOutput $name) -Force
+    }
 }
 
 Copy-EditorRuntimeToDevelopmentOutput `

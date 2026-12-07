@@ -184,8 +184,12 @@
 #define IDS_IMPORT_OPTIONS_SECTIONS_TOC 7812
 #define IDS_IMPORT_RUNTIME_IMAGE_SPACING_SKIPPED 479
 #define IDS_IMPORT_RUNTIME_DIAGNOSTIC_COUNTS 480
-#define IDS_IMPORT_RUNTIME_MARKUP_COUNTS 481
-#define IDS_IMPORT_RUNTIME_FIDELITY_COUNTS 482
+#define IDS_IMPORT_RUNTIME_XHTML_RECOVERED 483
+#define IDS_IMPORT_RUNTIME_UNMATCHED_HTML_TAG 484
+#define IDS_IMPORT_RUNTIME_UNRESOLVED_FRAGMENT 485
+#define IDS_IMPORT_RUNTIME_INVALID_ZIP_DIRECTORY 486
+#define IDS_IMPORT_RUNTIME_CSS_VERTICAL_ALIGN 487
+#define IDS_IMPORT_RUNTIME_DIAGNOSTIC_COPY_FAILED 488
 
 // Resource identifier required by Windows shell to display VersionInfo.
 // Without this define, VS_VERSION_INFO in .rc can become a named resource
@@ -208,18 +212,12 @@
 
 // -----------------------------------------------------------------------------
 // Version resource strings.
-// Keep DLL and batch utility metadata separate so Explorer and diagnostics show
-// the correct file identity for each binary.
+// File metadata identifies each DLL in Explorer and diagnostics.
 // -----------------------------------------------------------------------------
 #define IMEPUB_DLL_FILE_DESCRIPTION      "FictionBook Editor EPUB import plugin"
 #define IMEPUB_DLL_INTERNAL_NAME         "ImportEPUB"
 #define IMEPUB_DLL_ORIGINAL_FILENAME     "ImportEPUB.dll"
 #define IMEPUB_DLL_PRODUCT_NAME          "FictionBook Editor EPUB import plugin"
-
-#define IMEPUB_BATCH_FILE_DESCRIPTION    "FictionBook Editor EPUB batch import utility"
-#define IMEPUB_BATCH_INTERNAL_NAME       "ImportEPUBBatch"
-#define IMEPUB_BATCH_ORIGINAL_FILENAME   "ImportEPUBBatch.exe"
-#define IMEPUB_BATCH_PRODUCT_NAME        "FictionBook Editor EPUB batch import utility"
 
 #define IMEPUB_LUNASVG_FILE_DESCRIPTION  "FictionBook Editor EPUB SVG cover converter"
 #define IMEPUB_LUNASVG_INTERNAL_NAME     "ImportEPUBLunaSVG"

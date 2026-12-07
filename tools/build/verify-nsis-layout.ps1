@@ -59,10 +59,16 @@ foreach ($name in @('ExportHTML.dll', 'ExportDOCX.dll', 'ExportEPUB.dll', 'Impor
         throw "MakeInstaller.nsi должен устанавливать $name в Plugins."
     }
 }
-foreach ($name in @('ImportFB3Batch.exe', 'ExportFB3Batch.exe', 'FB3Schemas\fb3_body.xsd', 'FB3Schemas\fb3_descr.xsd',
+foreach ($name in @('FBEConvertCLI.exe', 'FB3Schemas\fb3_body.xsd', 'FB3Schemas\fb3_descr.xsd',
     'FB3Schemas\fb3_descr_classes.xsd', 'FB3Schemas\fb3_general.xsd', 'FB3Schemas\fb3_links.xsd', 'FB3Schemas\fb3_relations.xsd', 'FB3Schemas\license.txt')) {
     if ($nsiText -notmatch [regex]::Escape(('File "${INPUTDIR}\' + $name + '"'))) {
         throw "MakeInstaller.nsi должен устанавливать $name."
+    }
+}
+foreach ($obsolete in 'ExportDOCXBatch.exe', 'ExportEPUBBatch.exe', 'ImportEPUBBatch.exe', 'ImportFB3Batch.exe', 'ExportFB3Batch.exe', 'FBEConvert.exe') {
+    if ($nsiText.Contains(('File "${INPUTDIR}\' + $obsolete + '"')) -or
+        !$nsiText.Contains(('Delete "$INSTDIR\' + $obsolete + '"'))) {
+        throw "Установщик должен удалить устаревший $obsolete при обновлении."
     }
 }
 if ($nsiText -match [regex]::Escape('Section /o "Legacy COM compatibility"')) {

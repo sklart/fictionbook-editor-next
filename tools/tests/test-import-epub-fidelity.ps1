@@ -1,14 +1,14 @@
 [CmdletBinding()]
-param([string]$BatchPath)
+param([string]$ConvertExecutable)
 $ErrorActionPreference='Stop'
-if (!$BatchPath) { $BatchPath = Join-Path $PSScriptRoot '../../out/Release/ImportEPUBBatch.exe' }
-if (!(Test-Path -LiteralPath $BatchPath -PathType Leaf)) {throw "Missing ImportEPUBBatch.exe: $BatchPath"}
+if (!$ConvertExecutable) { $ConvertExecutable = Join-Path $PSScriptRoot '../../out/Release/FBEConvertCLI.exe' }
+if (!(Test-Path -LiteralPath $ConvertExecutable -PathType Leaf)) {throw "Missing FBEConvertCLI.exe: $ConvertExecutable"}
 $launcher=Get-Command py.exe -ErrorAction SilentlyContinue
 if ($launcher) {
-    & $launcher.Source -3 (Join-Path $PSScriptRoot 'test-import-epub-fidelity.py') --batch $BatchPath -v
+    & $launcher.Source -3 (Join-Path $PSScriptRoot 'test-import-epub-fidelity.py') --converter $ConvertExecutable -v
 } elseif ($env:FBE_TEST_PYTHON) {
     if (!(Test-Path -LiteralPath $env:FBE_TEST_PYTHON -PathType Leaf)) { throw 'FBE_TEST_PYTHON must name a Python 3 executable.' }
-    & $env:FBE_TEST_PYTHON (Join-Path $PSScriptRoot 'test-import-epub-fidelity.py') --batch $BatchPath -v
+    & $env:FBE_TEST_PYTHON (Join-Path $PSScriptRoot 'test-import-epub-fidelity.py') --converter $ConvertExecutable -v
 } else {
     throw 'The short EPUB fixtures require py.exe or a Python 3 executable in FBE_TEST_PYTHON.'
 }

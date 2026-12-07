@@ -38,7 +38,7 @@ Save/Save As, EPUB import/export и DOCX export, затем закрыть и о
 
 - FBE, FBV, FBShell;
 - ExportHTML, ExportDOCX, ExportEPUB, ImportEPUB, ImportEPUBLunaSVG;
-- ExportDOCXBatch, ExportEPUBBatch, ImportEPUBBatch.
+- FBEConvertCLI и запускаемые им процессы конвертации.
 
 Включены их C/C++ translation units, generated COM stubs и buildstamp.c.
 MIDL source outputs остаются в штатном `build/generated/.../fbe-api`; sanitizer

@@ -45,7 +45,15 @@ function Resolve-ItemsToCheck {
     return @($resolved)
 }
 
-$items = Resolve-ItemsToCheck -Selected $Dependency
+try {
+    $items = Resolve-ItemsToCheck -Selected $Dependency
+}
+catch {
+    $checkError = [pscustomobject]@{ DisplayName='Dependency selection'; Error=$_.Exception.Message }
+    Write-ThirdPartyUpdateSummary -ByStatus @{ Error=@($checkError) }
+    Write-Error $checkError.Error -ErrorAction Continue
+    exit 1
+}
 $results = foreach ($entry in $items) {
     try {
         if ($entry.Kind -eq 'Dictionary') { Get-DictionaryUpdateInfo -DictionaryEntry $entry }
@@ -70,25 +78,20 @@ $results |
         @{Name='Source';Expression={$_.RemoteSource}} |
     Format-Table -AutoSize
 
-$errors = @($results | Where-Object { $_.Status -eq 'Error' })
-if ($errors.Count -gt 0) {
-    Write-Host ''
-    Write-Host 'Check errors:'
-    foreach ($item in $errors) { Write-Warning ("{0}: {1}" -f $item.DisplayName,$item.Error) }
-    exit 1
-}
-
-$updates = @($results | Where-Object { $_.Status -eq 'UpdateAvailable' })
-$reviews = @($results | Where-Object { $_.Status -eq 'NeedsReview' })
-$notInstalled = @($results | Where-Object { $_.Status -eq 'NotInstalled' })
+$byStatus = $results | Group-Object -Property Status -AsHashTable -AsString
+if ($null -eq $byStatus) { $byStatus = @{} }
+$errors = $byStatus['Error']
+$updates = $byStatus['UpdateAvailable']
+$reviews = $byStatus['NeedsReview']
+$notInstalled = $byStatus['NotInstalled']
 
 Write-Host ''
 if ($updates.Count -gt 0) { Write-Host ('Updates available: {0}' -f (($updates.DisplayName) -join ', ')) }
-else { Write-Host 'No upstream updates found for installed dependencies.' }
+elseif (!$errors.Count -and !$reviews.Count) { Write-Host 'No upstream updates found for installed dependencies.' }
 
 if ($reviews.Count -gt 0) {
     $reviewSummary = 'Manual review required: {0}' -f (($reviews.DisplayName) -join ', ')
-    if ($WarnOnUpdate) { Write-Host $reviewSummary }
+    if ($WarnOnUpdate -or $FailOnUpdate) { Write-Host $reviewSummary }
     else { Write-Warning $reviewSummary }
 }
 
@@ -100,7 +103,7 @@ if ($Dependency -contains 'all') {
     Write-Host 'Not version-checked snapshot: UAC plugin helper (https://nsis.sourceforge.io/UAC_plug-in).'
 }
 
-if ($WarnOnUpdate) {
+if ($WarnOnUpdate -or $FailOnUpdate) {
     foreach ($item in $updates) {
         Write-ThirdPartyUpdateNotice -Item $item
     }
@@ -108,6 +111,14 @@ if ($WarnOnUpdate) {
     foreach ($item in $reviews) {
         Write-ThirdPartyUpdateNotice -Item $item -ManualReview
     }
+}
+
+Write-ThirdPartyUpdateSummary -ByStatus $byStatus
+
+if ($errors.Count -gt 0) {
+    Write-Host 'Check errors:'
+    foreach ($item in $errors) { Write-Warning ("{0}: {1}" -f $item.DisplayName,$item.Error) }
+    exit 1
 }
 
 if ($FailOnUpdate -and ($updates.Count -gt 0 -or $reviews.Count -gt 0)) {

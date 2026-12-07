@@ -37,7 +37,7 @@ function Get-CommonSourcePath([string]$Directory, [string]$Name) {
 $commonNames = @('FBE.exe','FBV.exe','Resources\easter_egg.dll','ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll','html.xsl')
 $pluginNames = @('ExportHTML.dll','ExportDOCX.dll','ExportEPUB.dll','ImportEPUB.dll','ImportEPUBLunaSVG.dll','ImportFB3.dll','ExportFB3.dll')
 $profileNames = @('Scintilla.dll','Lexilla.dll')
-if ($Kind -ne 'CommonCore') { $profileNames += @('ExportDOCXBatch.exe','ExportEPUBBatch.exe','ImportEPUBBatch.exe','ImportFB3Batch.exe','ExportFB3Batch.exe') }
+if ($Kind -ne 'CommonCore') { $profileNames += 'FBEConvertCLI.exe' }
 
 if ($Action -eq 'Write') {
     $artifacts = [ordered]@{}
@@ -46,7 +46,7 @@ if ($Action -eq 'Write') {
     }
     else {
         foreach ($name in $profileNames) {
-            $source = if ($name -like '*Batch.exe') { Get-SourcePath $BatchDirectory $name } else { Get-SourcePath $ProfileDirectory $name }
+            $source = if ($name -eq 'FBEConvertCLI.exe') { Get-SourcePath $BatchDirectory $name } else { Get-SourcePath $ProfileDirectory $name }
             $artifacts[$name] = Get-FileDigest $source $name
         }
     }
@@ -67,10 +67,13 @@ if ($actualSanitizer -ne $Sanitizer) { throw "Provenance sanitizer mismatch: exp
 if ($Kind -eq 'CommonCore' -and !$manifest.artifacts.PSObject.Properties['Resources\easter_egg.dll']) {
     throw 'Build provenance is missing Resources\easter_egg.dll. Run the authoritative full build pipeline.'
 }
+if ($Kind -ne 'CommonCore' -and !$manifest.artifacts.PSObject.Properties['FBEConvertCLI.exe']) {
+    throw 'Build provenance is missing FBEConvertCLI.exe. Run the authoritative full build pipeline.'
+}
 foreach ($property in $manifest.artifacts.PSObject.Properties) {
     $name = $property.Name
     $source = if ($Kind -eq 'CommonCore') { Get-CommonSourcePath $CommonDirectory $name }
-        elseif ($name -like '*Batch.exe') { Get-SourcePath $BatchDirectory $name }
+        elseif ($name -eq 'FBEConvertCLI.exe') { Get-SourcePath $BatchDirectory $name }
         else { Get-SourcePath $ProfileDirectory $name }
     $actual = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash
     if ($actual -ne $property.Value.sha256) {

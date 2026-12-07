@@ -57,13 +57,19 @@ foreach ($project in $pluginProjects) {
     }
 }
 
-# Batch utilities are executable tools, not plugins.  They and their symbols
-# deliberately stay in their configured development output directory while
-# their DLL probes use the sibling Plugins directory first.
-foreach ($name in @('ExportDOCXBatch.exe','ExportEPUBBatch.exe','ImportEPUBBatch.exe','ImportFB3Batch.exe','ExportFB3Batch.exe',
-    'ExportDOCXBatch.pdb','ExportEPUBBatch.pdb','ImportEPUBBatch.pdb','ImportFB3Batch.pdb','ExportFB3Batch.pdb')) {
-    if (-not (Test-Path -LiteralPath (Join-Path $BatchOutputDirectory $name) -PathType Leaf)) {
-        throw "Batch converter artifact is missing from development output directory: $name"
+# FBEConvert runs from the development payload with its sibling Plugins directory.
+foreach ($name in 'FBEConvertCLI.exe', 'FBEConvertCLI.pdb') {
+    foreach ($directory in @($OutputDirectory, $BatchOutputDirectory) | Select-Object -Unique) {
+        if (!(Test-Path -LiteralPath (Join-Path $directory $name) -PathType Leaf)) {
+            throw "Conversion artifact is missing: $directory\$name"
+        }
+    }
+}
+foreach ($name in 'ExportDOCXBatch.exe','ExportEPUBBatch.exe','ImportEPUBBatch.exe','ImportFB3Batch.exe','ExportFB3Batch.exe', 'FBEConvert.exe') {
+    foreach ($directory in @($OutputDirectory, $BatchOutputDirectory) | Select-Object -Unique) {
+        if (Test-Path -LiteralPath (Join-Path $directory $name) -PathType Leaf) {
+            throw "Obsolete converter remains in the development payload: $name"
+        }
     }
 }
 

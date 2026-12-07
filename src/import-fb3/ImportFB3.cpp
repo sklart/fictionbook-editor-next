@@ -8,6 +8,7 @@
 
 #include "FBE.h"
 #include "../common/ModernFileDialog.h"
+#include "../common/conversion/ExplicitImportSource.h"
 #include "resource.h"
 #include "../common/fb3/Fb3Import.h"
 #include "../common/fb3/Fb3PluginDiagnostics.h"
@@ -37,6 +38,16 @@ std::filesystem::path SchemaPath() {
 }
 
 HRESULT SelectSource(IFBEPluginHost* host, std::filesystem::path& source) {
+    CComBSTR suppliedSource;
+    BOOL showOptions = FALSE;
+    const auto sourceResult = FbeConversion::ReadImportSource(host, suppliedSource, showOptions);
+    if (FAILED(sourceResult)) return sourceResult;
+    if (sourceResult == S_OK) {
+        if (!suppliedSource.Length()) return E_INVALIDARG;
+        source = static_cast<BSTR>(suppliedSource);
+        return S_OK;
+    }
+
     wchar_t mode[2] = {}, scenario[16] = {};
     if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODE", mode, _countof(mode)) == 1 && mode[0] == L'1' &&
         ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", scenario, _countof(scenario)) > 0 &&
@@ -115,7 +126,7 @@ public:
     }
     STDMETHOD(GetCapabilities)(ULONGLONG* value) override {
         if (!value) return E_POINTER;
-        *value = 0;
+        *value = FbeConversion::ExplicitImportSourceCapability;
         return S_OK;
     }
     STDMETHOD(Import)(IFBEPluginHost* host, BSTR* suggestedFileName, IStream** fb2Xml) override;

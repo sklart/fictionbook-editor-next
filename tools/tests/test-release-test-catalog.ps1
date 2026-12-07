@@ -94,7 +94,7 @@ if (@($catalog.tests | Where-Object { $_.id -like 'release.fbe-table-structural-
 $huge = $catalog.tests | Where-Object id -eq 'release.fbe-table-production-roundtrip.huge'
 if ($huge.invocations.command -notmatch '-Huge') { throw 'Catalog loses the -Huge argument of the table stress scenario.' }
 $importAbi = $catalog.tests | Where-Object id -eq 'release.import-epub-batch-dll-abi'
-if ($importAbi.invocations.command -notmatch '-DllPath' -or $importAbi.invocations.command -notmatch '-BatchPath' -or $importAbi.invocations.command -notmatch '-SmokeEpubPath') {
+if ($importAbi.invocations.command -notmatch '-DllPath' -or $importAbi.invocations.command -notmatch '-ConvertExecutable' -or $importAbi.invocations.command -notmatch '-SmokeEpubPath') {
     throw 'Catalog loses continued arguments of the ImportEPUB ABI scenario.'
 }
 $pcre2Tests = @($catalog.tests | Where-Object { $_.id -in @('release.pcre2-wrapper', 'release.pcre2-replace', 'release.pcre2-cache') })

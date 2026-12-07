@@ -1,6 +1,7 @@
-"""Short EPUB 2/3 content regressions through the production batch/DLL boundary."""
+"""EPUB 2/3 content regressions through FBEConvert and the import plug-in."""
 import argparse
 import base64
+import csv
 import importlib.util
 import json
 import os
@@ -21,8 +22,61 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[2]
 NS = {'f': 'http://www.gribuser.ru/xml/fictionbook/2.0'}
 HREF = '{http://www.w3.org/1999/xlink}href'
+EPUB_OPTIONS = {
+    '--blank-after-images': ('BlankAfterImages', 1),
+    '--blank-before-images': ('BlankBeforeImages', 1),
+    '--diagnostic-section': ('AddDiagnosticSection', 1),
+    '--include-hidden': ('SkipHiddenElements', 0),
+    '--keep-footnote-backlinks': ('RemoveFootnoteBacklinks', 0),
+    '--keep-service-pages': ('SkipServicePages', 0),
+    '--keep-service-sections': ('RemoveServiceSections', 0),
+    '--no-clean-typography': ('CleanTypography', 0),
+    '--no-cover': ('ImportCover', 0),
+    '--no-images': ('ImportImages', 0),
+    '--no-links': ('PreserveLinks', 0),
+    '--no-notes': ('ImportNotes', 0),
+    '--no-pagebreaks': ('ImportPageBreaks', 0),
+    '--no-poems': ('ImportPoemsEpigraphs', 0),
+    '--no-separate-cover-name': ('SeparateCoverName', 0),
+    '--no-separator-subtitles': ('SeparatorSubtitles', 0),
+    '--no-split-sections': ('SectionMode', 1),
+    '--no-title-block': ('CreateTitleBlock', 0),
+    '--no-unify-image-names': ('UnifyImageNames', 0),
+    '--no-unify-note-numbers': ('UnifyNoteNumbers', 0),
+    '--no-validate': ('ValidateResult', 0),
+    '--pagebreaks': ('ImportPageBreaks', 1),
+    '--remove-service-sections': ('RemoveServiceSections', 1),
+    '--separate-cover-name': ('SeparateCoverName', 1),
+    '--separator-subtitles': ('SeparatorSubtitles', 1),
+    '--skip-service-pages': ('SkipServicePages', 1),
+    '--title-block': ('CreateTitleBlock', 1),
+    '--unify-image-names': ('UnifyImageNames', 1),
+    '--unify-note-numbers': ('UnifyNoteNumbers', 1),
+}
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a3ioAAAAASUVORK5CYII=')
 JPEG = base64.b64decode('/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD50ooor8MP9Uz/2Q==')
+
+
+def import_command(source, output, *, directory=False, log=False, svg=None, options=(), report=None):
+    command = [str(CONVERTER), 'import', str(source), '--output' if directory else '--output-file',
+               str(output), '--epub-preset', 'full', '--detailed']
+    if report:
+        command.extend(('--report', str(report)))
+    else:
+        command.append('--no-report')
+    settings = {'WriteImportLog': int(log)}
+    if svg:
+        settings['SvgConversionMode'] = {'keep': 0, 'png': 1, 'jpg': 2, 'skip': 3}[svg]
+    choices = iter(options)
+    for choice in choices:
+        if choice == '--section-mode':
+            settings['SectionMode'] = {'automatic': 0, 'flat': 1, 'navigation': 2}[next(choices)]
+        else:
+            name, value = EPUB_OPTIONS[choice]
+            settings[name] = value
+    for name, value in settings.items():
+        command.extend(('--set', f'import-epub.{name}={value}'))
+    return command
 
 
 class Fidelity(unittest.TestCase):
@@ -117,16 +171,16 @@ Write-Output 'Independent FB2 XSD validation: PASS'
             for path, content in (raw or {}).items():
                 z.writestr(path, content)
         output = folder / 'case.fb2'
-        result = subprocess.run([str(BATCH), str(epub), str(output), '--log', '--stats', '--svg', svg, *options],
+        result = subprocess.run(import_command(epub, output, log=True, svg=svg, options=options),
                                 capture_output=True, encoding='utf-8', errors='replace', timeout=45,
                                 env={**os.environ, 'TEMP': str(extraction_temp), 'TMP': str(extraction_temp), **(test_env or {})})
-        logs = '\n'.join(p.read_text(encoding='utf-8-sig') for p in folder.glob('*.log'))
+        self.detailed_log = '\n'.join(p.read_text(encoding='utf-8-sig') for p in folder.glob('*.log'))
         self.public_diagnostics = result.stdout + result.stderr
-        self.diagnostics = self.public_diagnostics + logs
+        self.diagnostics = self.public_diagnostics + self.detailed_log
         if fail:
-            self.assertNotEqual(result.returncode, 0, self.diagnostics)
+            self.assertEqual(result.returncode, 5, self.diagnostics)
             return None
-        self.assertEqual(result.returncode, 0, self.diagnostics)
+        self.assertIn(result.returncode, (0, 1), self.diagnostics)
         root = ET.parse(output).getroot()
         self.outputs.append(output)
         ids = [n.attrib['id'] for n in root.iter() if 'id' in n.attrib]
@@ -869,11 +923,11 @@ Write-Output 'Independent FB2 XSD validation: PASS'
             source, output = Path(folder) / 'input.epub', Path(folder) / 'output.fb2'
             source.write_bytes(archive)
             try:
-                result = subprocess.run([str(BATCH), str(source), str(output)], capture_output=True,
+                result = subprocess.run(import_command(source, output), capture_output=True,
                                         timeout=10, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
             except subprocess.TimeoutExpired:
                 self.fail('7z file disguised as EPUB hung instead of returning an error')
-            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.returncode, 5)
             self.assertIn(b'7z', result.stdout + result.stderr)
             self.assertFalse(output.exists())
 
@@ -2291,9 +2345,11 @@ Write-Output 'Independent FB2 XSD validation: PASS'
 
     def test_missing_source_resource_remains_diagnosable(self):
         root = self.convert('<h1>Chapter</h1><p><a href="missing.xhtml#gone">Broken reference</a></p>')
-        self.assertIn('Unresolved internal link', self.diagnostics)
-        self.assertIn('Links to missing EPUB resources: 1', self.diagnostics)
-        self.assertRegex(self.public_diagnostics, r'(?m)^.*: 1; [^;]+: 1; [^;]+: 0;')
+        self.assertRegex(self.public_diagnostics, r'Unresolved internal link: .*chapter\.xhtml -> missing\.xhtml#gone')
+        self.assertIn('Links to missing EPUB resources: 1', self.detailed_log)
+        counts = 'Sections: 1; missing source resources: 1; missing source anchors: 0;'
+        self.assertIn(counts, self.detailed_log)
+        self.assertNotIn(counts, self.public_diagnostics)
         links = [a.get(HREF) for a in root.findall('.//f:a', NS)]
         self.assertIn('missing.xhtml#gone', links)
 
@@ -2327,16 +2383,17 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         self.assertLess(len(text), 500)
         self.assertIn('Links to missing EPUB resources: 20', self.diagnostics)
 
-    def test_unresolved_links_summarize_warning_and_keep_log(self):
+    def test_unresolved_links_show_locations_and_keep_counts_in_log(self):
         links = ''.join(f'<a href="#missing{i}">Link{i}</a>' for i in range(20))
         root = self.convert('<h1>Chapter</h1><p>' + links + '</p>')
         self.assertIn('Link19', self.text(root))
-        self.assertIn('Links to missing EPUB anchors: 20', self.diagnostics)
-        self.assertRegex(self.public_diagnostics, r'(?m)^.*: 1; [^;]+: 0; [^;]+: 20;')
-        self.assertLess(len(self.public_diagnostics), 1000)
-        self.assertNotIn('missing19', self.public_diagnostics)
-        self.assertIn('missing19', self.diagnostics)
-        self.assertTrue(list(self.last_folder.glob('*.log')))
+        locations = re.findall(r'(?m)^Unresolved internal fragment: [^\n]*chapter\.xhtml#(missing\d+)$',
+                               self.public_diagnostics)
+        self.assertEqual(locations, [f'missing{i}' for i in range(20)])
+        self.assertIn('Links to missing EPUB anchors: 20', self.detailed_log)
+        counts = 'Sections: 1; missing source resources: 0; missing source anchors: 20;'
+        self.assertIn(counts, self.detailed_log)
+        self.assertNotIn(counts, self.public_diagnostics)
 
     def test_diagnostic_counts_distinct_links_and_loss_elements(self):
         body = ('<h1>Chapter</h1><p><a href="chapter.xhtml#target">one</a> '
@@ -2375,10 +2432,10 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         shutil.copyfile(folder / 'case.epub', folder / 'second.epub')
         output = folder / 'batch-output'; output.mkdir()
         report = folder / 'batch.csv'
-        result = subprocess.run([str(BATCH), '--batch', str(folder), str(output), '--log', '--report', str(report)],
+        result = subprocess.run(import_command(folder, output, directory=True, log=True, report=report),
                                 capture_output=True, encoding='utf-8', errors='replace', timeout=90,
                                 env={**os.environ, 'TEMP': str(folder / 'temp'), 'TMP': str(folder / 'temp')})
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         for source in ('case', 'second'):
             log = (folder / (source + '.ImportEPUB.log')).read_text(encoding='utf-8-sig')
             self.assertIn('Rewritten internal links: 2', log)
@@ -2390,22 +2447,32 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         self.assertIn('Elements with detected fidelity limitations: 2', self.diagnostics)
         self.assertIn('Unsupported CSS vertical-align', self.diagnostics)
 
-    def test_warning_counts_reach_existing_csv_and_html_reports(self):
-        self.convert('<p>Text <a href="#missing">Broken</a></p>')
+    def test_problem_locations_reach_csv_and_html_reports(self):
+        self.convert('<p class="broken">Text <a href="#missing">Broken</a></p>',
+                     head='<style>.broken { vertical-align: 42px; }</style>')
         folder = self.last_folder
         output = folder / 'batch-output'; output.mkdir()
         report = folder / 'report.csv'
-        result = subprocess.run([str(BATCH), '--batch', str(folder), str(output), '--stats', '--report', str(report)],
-                                capture_output=True, encoding='utf-8', errors='replace', timeout=90,
-                                env={**os.environ, 'TEMP': str(folder / 'temp'), 'TMP': str(folder / 'temp')})
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        csv = report.read_text(encoding='utf-8-sig')
-        html = report.with_suffix('.html').read_text(encoding='utf-8-sig')
-        self.assertTrue(csv.startswith('Source;Output;Status;ElapsedMs;Sections;Paragraphs;'))
-        for text in (csv, html):
-            self.assertIn('OK_WITH_WARNINGS', text)
-            self.assertTrue('missing source anchors: 1' in text or 'отсутствующих исходных якорей: 1' in text, text)
-            self.assertTrue('elements with detected fidelity limitations:' in text or 'элементов с обнаруженной потерей оформления или семантики:' in text, text)
+        html_report = report.with_suffix('.html')
+        for report_file in (report, html_report):
+            command = import_command(folder, output, directory=True, report=report_file)
+            result = subprocess.run([*command, '--overwrite'], capture_output=True, encoding='utf-8',
+                                    errors='replace', timeout=90,
+                                    env={**os.environ, 'TEMP': str(folder / 'temp'), 'TMP': str(folder / 'temp')})
+            self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        with report.open(encoding='utf-8-sig', newline='') as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['status'], 'warning')
+        html = html_report.read_text(encoding='utf-8-sig')
+        self.assertIn('<td data-status="warning">', html)
+        for text in (rows[0]['message'], html):
+            self.assertIn('chapter.xhtml#missing', text)
+            self.assertIn('chapter.xhtml [.broken]', text)
+            self.assertIn('42px', text)
+            self.assertNotIn('XHTML documents recovered:', text)
+            self.assertNotIn('Документов XHTML восстановлено:', text)
+            self.assertNotIn('Notes references:', text)
 
     def test_unresolved_local_fragment_retains_text_and_warning(self):
         for options in ([], ['--no-validate']):
@@ -2762,7 +2829,7 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         for index, text in enumerate(('First unique body.', 'Second unique body.')):
             self.convert(f'<p>{text}</p>', navigation=False)
             shutil.copyfile(self.last_folder / 'case.epub', inputs / f'book-{index}.epub')
-        result = subprocess.run([str(BATCH), '--batch', str(inputs), str(outputs), '--no-report'],
+        result = subprocess.run(import_command(inputs, outputs, directory=True),
                                 capture_output=True, encoding='utf-8', errors='replace', timeout=45)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         for index, expected in enumerate(('First unique body.', 'Second unique body.')):
@@ -4100,19 +4167,21 @@ Write-Output 'Independent FB2 XSD validation: PASS'
 
 
 if __name__ == '__main__':
+    # These regression fixtures assert English diagnostic text.
+    os.environ['FBE_NEXT_UI_LOCALE'] = 'en-US'
     parser = argparse.ArgumentParser()
-    parser.add_argument('--batch', type=Path, default=ROOT / 'out/Release/ImportEPUBBatch.exe')
+    parser.add_argument('--converter', type=Path, default=ROOT / 'out/Release/FBEConvertCLI.exe')
     args, rest = parser.parse_known_args()
-    BATCH = args.batch.resolve()
+    CONVERTER = args.converter.resolve()
     log_spec = importlib.util.spec_from_file_location('epub_log_preservation', Path(__file__).with_name('test-import-epub-log-preservation.py'))
     log_tests = importlib.util.module_from_spec(log_spec)
     log_spec.loader.exec_module(log_tests)
-    log_tests.BATCH = BATCH
+    log_tests.CONVERTER = CONVERTER
     ImportLogPreservation = log_tests.ImportLogPreservation
     long_spec = importlib.util.spec_from_file_location('epub_long_path', Path(__file__).with_name('test-import-epub-long-path.py'))
     long_tests = importlib.util.module_from_spec(long_spec)
     long_spec.loader.exec_module(long_tests)
-    long_tests.m.BATCH = BATCH
+    long_tests.m.CONVERTER = CONVERTER
 
     def load_tests(loader, tests, pattern):
         # LongArchive inherits the large Fidelity suite for its helpers. Add

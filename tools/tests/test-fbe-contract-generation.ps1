@@ -31,7 +31,7 @@ foreach ($needle in @('Midl Include="fbe.idl"', '$(FbeApiOutputDirectory)FBE.h',
         throw "FBEContracts project does not declare expected generated output: $needle"
     }
 }
-foreach ($consumer in @('src\fbe\FBE.vcxproj', 'src\import-epub\ImportEPUB.vcxproj', 'src\import-epub\ImportEPUBBatch.vcxproj', 'src\export-html\ExportHTML.vcxproj', 'src\export-docx\ExportDOCX.vcxproj', 'src\export-epub\ExportEPUB.vcxproj')) {
+foreach ($consumer in @('src\fbe\FBE.vcxproj', 'src\import-epub\ImportEPUB.vcxproj', 'src\fbe-convert\FBEConvert.vcxproj', 'src\export-html\ExportHTML.vcxproj', 'src\export-docx\ExportDOCX.vcxproj', 'src\export-epub\ExportEPUB.vcxproj')) {
     $consumerText = Get-Content -Raw -LiteralPath (Join-Path $repoRoot $consumer)
     if (-not $consumerText.Contains('{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}')) {
         throw "Contract consumer does not reference FBEContracts: $consumer"
