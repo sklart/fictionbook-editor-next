@@ -28,6 +28,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Probe i386 profiling in an EXE and DLL
         shell: pwsh
         run: |
@@ -44,6 +47,7 @@ jobs:
           name: code-coverage
           path: |
             out/coverage/results/
+            !out/coverage/results/**/*.profraw
             out/coverage/probe/probe.json
             out/coverage/probe/probe.txt
             out/coverage/Release/fbe-coverage.json

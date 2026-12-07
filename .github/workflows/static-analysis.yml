@@ -13,6 +13,12 @@ on:
     - cron: '15 2 * * 1'
   push:
     branches: [engineering-quality-1.0]
+    paths:
+      - '.github/workflows/static-analysis.yml'
+      - '.clang-tidy'
+      - 'tools/quality/*static-analysis*'
+      - 'tools/quality/static_analysis.py'
+      - 'tools/quality/export_compdb.py'
   pull_request:
     paths:
       - 'src/**'
