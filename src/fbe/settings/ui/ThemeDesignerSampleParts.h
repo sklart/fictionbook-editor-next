@@ -191,12 +191,11 @@ inline std::vector<PalettePreviewClip::Part> ClassicDescriptionForm(RECT workspa
     return parts;
 }
 
-inline std::vector<PalettePreviewClip::Part> DescriptionForm(RECT workspace, UINT dpi, bool classic)
+inline std::vector<PalettePreviewClip::Part> DescriptionForm(RECT workspace, UINT dpi, bool classic, LONG frameWidth)
 {
     const LONG fontEm = ::MulDiv(classic ? 8 : 9, dpi, 72);
     const LONG classicRow = max(static_cast<LONG>(::MulDiv(16, dpi, 96)), fontEm + ::MulDiv(5, dpi, 96));
-    if(classic && workspace.right - workspace.left >= 25 * classicRow &&
-        workspace.bottom - workspace.top >= 17 * classicRow)
+    if(classic && frameWidth >= 25 * classicRow)
         return ClassicDescriptionForm(workspace, classicRow, fontEm);
     const LONG rowHeight = classic ? classicRow : max(fontEm + 2, static_cast<LONG>(::MulDiv(23, dpi, 96)));
     const LONG gap = max(3L, rowHeight / 5);
@@ -222,23 +221,21 @@ inline std::vector<PalettePreviewClip::Part> DescriptionForm(RECT workspace, UIN
         {L"Keywords", L"fbe.dms.keywords", L"Пушкин, сказки, поэзия", false}
     };
     const LONG pitch = rowHeight + gap;
-    const bool showCover = top + (static_cast<LONG>(_countof(fields)) + 2) * pitch + rowHeight <= workspace.bottom;
-    const LONG afterFields = top + (static_cast<LONG>(_countof(fields)) + (showCover ? 2 : 1)) * pitch;
-    const bool buttonInHeader = afterFields + rowHeight > workspace.bottom;
+    const LONG afterFields = top + (static_cast<LONG>(_countof(fields)) + 2) * pitch;
     const LONG buttonWidth = min(6 * rowHeight, (right - left) / 2);
-    const LONG buttonLeft = buttonInHeader ? right - buttonWidth : left;
-    const LONG buttonTop = buttonInHeader ? top : afterFields;
-    const LONG headingRight = buttonInHeader ? buttonLeft - gap : right;
+    const LONG buttonLeft = left;
+    const LONG buttonTop = afterFields;
+    const LONG headingRight = right;
     std::vector<PalettePreviewClip::Part> parts = {{workspace, THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL}};
     if(classic) {
-        const LONG frameBottom = min(workspace.bottom, afterFields + (buttonInHeader ? 0 : rowHeight) + gap);
+        const LONG frameBottom = afterFields + rowHeight + gap;
         const RECT outer = {left - gap, top + rowHeight / 2, right + gap, frameBottom};
         const RECT inner = {outer.left + border, outer.top + border, outer.right - border, outer.bottom - border};
         parts.push_back({outer, THEME_COLOR_BORDER, L"", THEME_COLOR_BORDER});
         parts.push_back({inner, THEME_COLOR_CONTROL, L"", THEME_COLOR_CONTROL});
     }
     if(sectionNavigation) {
-        const RECT navigation = {outsideLeft, top, navigationRight, workspace.bottom - gap};
+        const RECT navigation = {outsideLeft, top, navigationRight, afterFields + rowHeight};
         parts.push_back({navigation, THEME_COLOR_WINDOW, L"", THEME_COLOR_WINDOW});
         parts.push_back({{navigation.left, top, navigation.right, top + rowHeight}, THEME_COLOR_SELECTION_TEXT,
             L"Book information", THEME_COLOR_SELECTION_BACKGROUND, L"fbe.dms.title_info"});
@@ -272,7 +269,6 @@ inline std::vector<PalettePreviewClip::Part> DescriptionForm(RECT workspace, UIN
     const auto& order = classic ? classicOrder : modernOrder;
     LONG y = top + pitch;
     for(int index : order) {
-        if(index == 5 && !showCover) continue;
         const auto& item = index == 5 ? cover : fields[index];
         const int element = index == 5 ? 7 : index + 1;
         const LONG end = y + rowHeight;

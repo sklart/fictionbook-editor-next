@@ -31,6 +31,7 @@
 #include <functional>
 #include <algorithm>
 #include <cmath>
+#include <map>
 
 extern CSettings _Settings;
 
@@ -513,6 +514,9 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_bodyScrollBar = NULL;
     int m_bodyScroll = 0, m_bodyWheelRemainder = 0;
     int m_bodyScrollLimit = 0, m_bodyScrollPage = 0, m_bodyScrollLine = 0;
+    int m_descriptionScroll = 0, m_descriptionWheelRemainder = 0;
+    int m_descriptionScrollLimit = 0, m_descriptionScrollPage = 0, m_descriptionScrollLine = 0;
+
     struct AttributePreviewControl { RECT logicalBounds; CString caption; bool isField; bool hasDropDown; };
     struct AttributePreviewRow { LONG logicalHeight; std::vector<AttributePreviewControl> controls; };
     std::vector<AttributePreviewRow> m_attributePreviewRows;
@@ -533,7 +537,23 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
     HWND m_complexVariant = NULL;
     HWND m_variantActions = NULL;
     int m_complexIndex = -1;
-    int m_themePaletteRows = -1;
+    enum ThemeFamily { BuiltInTheme, UserTheme, ComplexTheme, ThemeFamilyCount };
+    enum ThemeKind { SystemTheme, LightTheme, DarkTheme, DualTheme, ContrastTheme, ThemeKindCount };
+    static constexpr int kEmptyCatalogGroup = -100;
+    struct CatalogTheme
+    {
+        CString label;
+        ThemeFamily family;
+        ThemeKind kind;
+        COLORREF window[2] = {}, text[2] = {};
+    };
+    std::vector<CatalogTheme> m_catalogThemes;
+    std::map<int, HTREEITEM> m_catalogGroups;
+    std::map<int, bool> m_catalogExpanded;
+    CImageList m_themeImages;
+    UINT m_themeImageDpi = 0;
+    int m_themeComboSelection = CB_ERR;
+    int m_themeSynchronizedRow = -1;
     std::vector<ComplexThemes::Theme> m_startComplex;
     ComplexThemes::Appearance m_complexAppearance = ComplexThemes::Appearance::System;
     HWND m_themeTree = NULL;
@@ -1191,6 +1211,7 @@ public:
     ~CPaletteManagerDialog()
     {
         m_roleImages.Destroy();
+        m_themeImages.Destroy();
         m_previewIcons.Destroy();
         m_previewTreeIcons.Destroy();
         if(m_scaledFont) ::DeleteObject(m_scaledFont);
@@ -1244,6 +1265,10 @@ public:
         COMMAND_HANDLER(kHelpButtonId, BN_CLICKED, OnHelp)
         COMMAND_HANDLER(kThemeListId, CBN_SELCHANGE, OnThemeSelected)
         COMMAND_HANDLER(kThemeListId, CBN_SELENDOK, OnThemeSelected)
+        COMMAND_HANDLER(kThemeListId, CBN_SELENDCANCEL, OnThemeSelected)
+        COMMAND_HANDLER(kThemeListId, CBN_DROPDOWN, OnThemeSelected)
+        MESSAGE_HANDLER(WM_DRAWITEM, OnDrawCatalogItem)
+        NOTIFY_HANDLER(kThemeTreeId, TVN_SELCHANGINGW, OnThemeTreeChanging)
         COMMAND_HANDLER(kComplexVariantId, CBN_SELCHANGE, OnComplexVariantSelected)
         COMMAND_HANDLER(kVariantActionsId, BN_CLICKED, OnVariantActions)
         NOTIFY_HANDLER(kThemeTreeId, TVN_SELCHANGEDW, OnThemeTreeSelection)
@@ -1305,7 +1330,7 @@ public:
         addInspectorTab(CodeTab, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.code_tab", L"Code"));
         TabCtrl_SetCurSel(m_inspectorTabs, ColoursTab);
         const HFONT dialogFont = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));
-        m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL, kThemeListId);
+        m_themeList = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS | WS_VSCROLL, kThemeListId);
         m_complexVariant = makeThemeControl(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST, kComplexVariantId);
         ::ShowWindow(m_complexVariant, SW_HIDE);
         m_variantActions = makeThemeControl(L"BUTTON",
@@ -1487,7 +1512,6 @@ public:
         m_tooltips.Add(m_roleDescription, L"fbe.settings.tooltip.palette.preview", L"Choose an interface colour by clicking the preview.");
         m_tooltips.Add(GetDlgItem(IDC_PALETTE_CONTRAST), L"", L"Colour contrast");
         m_tooltips.Add(m_variantColors, L"fbe.settings.palette.current_color", L"Current");
-        m_tooltips.Add(GetDlgItem(IDC_PALETTE_CURRENT), L"fbe.settings.tooltip.general.interface_palette", L"Selected colour scheme.");
         for(int id : {IDC_PALETTE_ROLE, IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_CHOOSE_COLOR}) {
             m_tooltips.Add(GetDlgItem(id), L"fbe.settings.tooltip.general.palette_color", L"Edit a colour in a custom palette.");
             m_tooltips.AddDisabledControlArea(GetDlgItem(id), L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
@@ -1542,7 +1566,7 @@ public:
     LRESULT OnPreviewDismiss(UINT message, WPARAM wParam, LPARAM lParam, BOOL& handled)
     {
         ClearPreviewHover();
-        handled = message == WM_MOUSEWHEEL && ScrollBodyWheel(wParam, lParam);
+        handled = message == WM_MOUSEWHEEL && ScrollPreviewWheel(wParam, lParam);
         return 0;
     }
     LRESULT OnActivate(UINT, WPARAM state, LPARAM, BOOL& handled)
@@ -1781,7 +1805,7 @@ public:
         }
         const int tab = PreviewTabIndex(static_cast<int>(::SendMessageW(m_previewMode, CB_GETCURSEL, 0, 0)));
         if(tab >= 0) TabCtrl_SetCurSel(m_previewTabs, tab);
-        if(PreviewMode() != Body && m_bodyScrollBar) ::ShowWindow(m_bodyScrollBar, SW_HIDE);
+        if(PreviewMode() != Body && PreviewMode() != Description && m_bodyScrollBar) ::ShowWindow(m_bodyScrollBar, SW_HIDE);
         RefreshDescriptionChoice();
         if(m_descriptionLayoutChoice &&
             !!(::GetWindowLongPtrW(m_descriptionLayoutChoice, GWL_STYLE) & WS_VISIBLE) != DescriptionChoiceVisible())
@@ -1799,8 +1823,6 @@ public:
         RefreshThemeDetails();
         RefreshDescriptionChoice();
         RefreshXmlRoleList();
-        CString current; const int selected = m_page.m_interfacePalette.GetCurSel();
-        if(selected >= 0) m_page.m_interfacePalette.GetLBText(selected, current);
         const int customIndex = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
         const auto* complex = CurrentComplexTheme();
         const bool editable = !complex && customIndex >= 0 && customIndex < static_cast<int>(m_page.m_customPalettes.size());
@@ -1814,25 +1836,6 @@ public:
                 FitLocalizedLayout(false);
             }
         }
-        if(editable) {
-            LPCWSTR key = L"fbe.settings.interface_theme.light", fallback = L"Light";
-            switch(m_page.m_customPalettes[customIndex].base) {
-            case ThemeManager::CustomPaletteBase::Dark: key = L"fbe.settings.interface_theme.dark"; fallback = L"Dark"; break;
-            case ThemeManager::CustomPaletteBase::Graphite: key = L"fbe.settings.palette.graphite"; fallback = L"Graphite"; break;
-            case ThemeManager::CustomPaletteBase::Navy: key = L"fbe.settings.palette.navy"; fallback = L"Dark blue"; break;
-            case ThemeManager::CustomPaletteBase::Sepia: key = L"fbe.settings.palette.sepia"; fallback = L"Sepia"; break;
-            default: break;
-            }
-            current += L"   "; current += FbeLoadRuntimeStringByKey(L"fbe.settings.palette.base_color", L"Base:");
-            if(m_page.m_customPalettes[customIndex].systemDarkColors) {
-                key = L"fbe.settings.interface_theme.automatic";
-                fallback = L"Follow Windows";
-            }
-            current += L" "; current += FbeLoadRuntimeStringByKey(key, fallback);
-        }
-        if(complex) current = complex->name.c_str();
-        SetDlgItemText(IDC_PALETTE_CURRENT, current);
-        m_tooltips.UpdateText(GetDlgItem(IDC_PALETTE_CURRENT), current);
         GetDlgItem(IDC_PALETTE_EXPORT).EnableWindow(editable || complex);
         GetDlgItem(IDC_PALETTE_RENAME).EnableWindow(editable || complex);
         GetDlgItem(IDC_PALETTE_DELETE).EnableWindow(editable || complex);

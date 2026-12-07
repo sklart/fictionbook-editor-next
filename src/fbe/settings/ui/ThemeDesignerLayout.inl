@@ -142,6 +142,12 @@
         // dialog below a small work area. Preserve text padding while allowing
         // the rows to use a slightly more compact minimum.
         const int lineHeight = max(UiMetrics::ScaleForDpi(dpi >= 144 ? 18 : 20, dpi), fontHeight + 2 * gap);
+        if(m_themeList) {
+            CComboBox list(m_themeList);
+            list.SetItemHeight(0, lineHeight);
+            list.SetItemHeight(-1, lineHeight - 4);
+        }
+        if(!m_catalogThemes.empty() && m_themeImageDpi != dpi) RefreshThemeList();
         const int screenWidth = monitor.rcWork.right - monitor.rcWork.left - (window.right - window.left - client.right);
         const int desiredWidth = max(UiMetrics::ScaleForDpi(760, dpi), max(static_cast<int>(client.right), max(2 * buttonWidth + 3 * margin,
             labelWidth + UiMetrics::ScaleForDpi(140, dpi) + 3 * margin)));
@@ -176,19 +182,18 @@
         m_paneMaximum[1] = threeColumns ? panes.inspector + excess : compactWidth - compactPreviewMinimum;
 
         const bool complex = CurrentComplexTheme() != nullptr;
-        GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(threeColumns && !complex ? SW_SHOWNA : SW_HIDE);
+        GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(SW_HIDE);
         ::ShowWindow(m_complexVariant, complex ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_variantActions, complex ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_themeTree, threeColumns ? SW_SHOWNA : SW_HIDE);
         ::ShowWindow(m_themeList, threeColumns ? SW_HIDE : SW_SHOWNA);
         if(threeColumns) {
             const int themeTreeHeight = max(4 * lineHeight,
-                static_cast<int>(client.bottom) - (complex ? 10 : 9) * (lineHeight + gap) - 3 * margin);
+                static_cast<int>(client.bottom) - (complex ? 10 : 8) * (lineHeight + gap) - 3 * margin);
             place(kThemeTreeId, margin, y, managementWidth, themeTreeHeight); y += themeTreeHeight + gap;
-            place(IDC_PALETTE_CURRENT, margin, y, managementWidth, lineHeight);
-            if(complex) place(kComplexVariantId, margin, y, managementWidth, 5 * lineHeight);
-            y += lineHeight + gap;
             if(complex) {
+                place(kComplexVariantId, margin, y, managementWidth, 5 * lineHeight);
+                y += lineHeight + gap;
                 place(kVariantActionsId, margin, y, managementWidth, lineHeight);
                 y += lineHeight + gap;
             }

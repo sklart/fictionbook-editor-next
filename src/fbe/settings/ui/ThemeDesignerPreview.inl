@@ -1,3 +1,37 @@
+    struct DescriptionViewport
+    {
+        RECT work, scrollbar;
+        int contentHeight;
+        std::vector<PreviewPart> parts;
+    };
+
+    DescriptionViewport LayoutDescription(RECT work, UINT dpi) const
+    {
+        RECT scrollbar = work;
+        scrollbar.left = scrollbar.right;
+        const auto measure = [&](RECT bounds) {
+            return ThemeDesignerSampleParts::DescriptionForm(bounds, dpi, UsesClassicDescription(), work.right - work.left);
+        };
+        const auto height = [&](const std::vector<PreviewPart>& parts) {
+            LONG bottom = work.top;
+            for(size_t i = 1; i < parts.size(); ++i)
+                if(!::IsRectEmpty(&parts[i].rect)) bottom = max(bottom, parts[i].rect.bottom);
+            return static_cast<int>(bottom - work.top) + UiMetrics::ScaleForDpi(4, dpi);
+        };
+        auto parts = measure(work);
+        const int content = height(parts);
+        if(m_bodyScrollBar && content > work.bottom - work.top && work.bottom > work.top && work.right > work.left + 1) {
+            const LONG width = min(work.right - work.left - 1, static_cast<LONG>(UiMetrics::ScaleForDpi(17, dpi)));
+            RECT narrower = work;
+            narrower.right -= width;
+            auto narrowerParts = measure(narrower);
+            const int narrowerHeight = height(narrowerParts);
+            scrollbar.left = narrower.right;
+            return {narrower, scrollbar, narrowerHeight, std::move(narrowerParts)};
+        }
+        return {work, scrollbar, content, std::move(parts)};
+    }
+
     bool VerifyPreviewFrameClipping() const
     {
         HDC dc = ::CreateCompatibleDC(NULL); if(!dc) return false;
@@ -22,7 +56,8 @@
         if(oldFont) ::SelectObject(dc, oldFont); ::DeleteDC(dc); return valid;
     }
 
-    std::vector<PreviewPart> PreviewParts(int width, int height, int mode = 0) const
+    std::vector<PreviewPart> PreviewParts(int width, int height, int mode = 0,
+        const DescriptionViewport* description = nullptr) const
     {
         const ThemeDesignerSampleParts::Canvas rect{width, height};
         using ThemeDesignerSampleParts::ForElement;
@@ -32,11 +67,23 @@
             const ThemeDesignerSampleParts::Canvas workspace{
                 max(0L, frame.work.right - frame.work.left), max(0L, frame.work.bottom - frame.work.top),
                 frame.work.left, frame.work.top};
-            if(mode == Description || mode == Search || mode == Dialogs) {
-                auto content = mode == Description ?
-                    ThemeDesignerSampleParts::DescriptionForm(frame.work,
-                        m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_preview), UsesClassicDescription()) :
-                    ThemeDesignerSampleParts::Search(workspace);
+            if(mode == Description) {
+                const auto own = description ? DescriptionViewport{} : LayoutDescription(frame.work,
+                    m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_preview));
+                const auto& layout = description ? *description : own;
+                const int offset = layout.scrollbar.left < layout.scrollbar.right ?
+                    min(m_descriptionScroll, max(0, layout.contentHeight - static_cast<int>(layout.work.bottom - layout.work.top))) : 0;
+                for(size_t index = 0; index < layout.parts.size(); ++index) {
+                    auto part = layout.parts[index];
+                    if(index != 0) ::OffsetRect(&part.rect, 0, -offset);
+                    RECT clipped = {};
+                    if(::IntersectRect(&clipped, &part.rect, &layout.work)) {
+                        part.rect = clipped;
+                        parts.push_back(part);
+                    }
+                }
+            } else if(mode == Search || mode == Dialogs) {
+                auto content = ThemeDesignerSampleParts::Search(workspace);
                 if(mode == Dialogs) {
                     const LONG left = frame.work.left + 12, right = frame.work.right - 12, top = frame.work.top + 16;
                     const LONG line = frame.menu.bottom - frame.menu.top;
@@ -246,7 +293,15 @@
         const bool sharedFrame = UsesPreviewFrame(previewMode);
         if(sharedFrame || previewMode == MainWindow) RefreshPreviewCommandImages(dark, colors[THEME_COLOR_TEXT]);
         const auto frame = PreviewFrameAt(client.right, client.bottom, previewMode);
-        auto parts = PreviewParts(client.right, client.bottom, previewMode);
+        DescriptionViewport description = {};
+        if(previewMode == Description) {
+            const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_preview);
+            description = LayoutDescription(frame.work, dpi);
+            const int page = static_cast<int>(description.work.bottom - description.work.top);
+            UpdatePreviewScrollBar(description.scrollbar, description.contentHeight, page,
+                UiMetrics::ScaleForDpi(23, dpi), true);
+        }
+        auto parts = PreviewParts(client.right, client.bottom, previewMode, previewMode == Description ? &description : nullptr);
         for(const auto& part : parts) {
             const bool match = part.surface != PalettePreviewClip::Surface::Palette;
             const auto ink = match ? FindResultColors::ResolveHighlight(ThemeManager::IsHighContrast(), dark,
@@ -379,7 +434,7 @@
                     bar.left = work.right;
                     layout = ThemeDesignerBodySample::Measure(dc, work.right - work.left, face, size, dpi, m_bookIllustration);
                 }
-                UpdateBodyScrollBar(bar, layout.Height(), height, layout.row);
+                UpdatePreviewScrollBar(bar, layout.Height(), height, layout.row, false);
                 const int saved = ::SaveDC(dc);
                 ::IntersectClipRect(dc, work.left, work.top, work.right, work.bottom);
                 ThemeDesignerBodySample::Paint(dc, work, layout, m_bodyScroll, body, face, size, dpi,

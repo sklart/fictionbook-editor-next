@@ -220,12 +220,14 @@
         }
     }
 
-    void UpdateBodyScrollBar(const RECT& bounds, int content, int page, int line)
+    void UpdatePreviewScrollBar(const RECT& bounds, int content, int page, int line, bool description)
     {
-        m_bodyScrollLimit = max(0, content - page);
-        m_bodyScrollPage = page;
-        m_bodyScrollLine = line;
-        m_bodyScroll = min(m_bodyScroll, m_bodyScrollLimit);
+        int& position = description ? m_descriptionScroll : m_bodyScroll;
+        int& limit = description ? m_descriptionScrollLimit : m_bodyScrollLimit;
+        (description ? m_descriptionScrollPage : m_bodyScrollPage) = page;
+        (description ? m_descriptionScrollLine : m_bodyScrollLine) = line;
+        limit = bounds.right > bounds.left ? max(0, content - page) : 0;
+        position = min(position, limit);
         if(!m_bodyScrollBar) return;
         const bool visible = (::GetWindowLongPtrW(m_bodyScrollBar, GWL_STYLE) & WS_VISIBLE) != 0;
         if(bounds.right <= bounds.left) {
@@ -241,36 +243,45 @@
         SCROLLINFO info = {sizeof(info), SIF_RANGE | SIF_PAGE | SIF_POS | SIF_DISABLENOSCROLL};
         info.nMax = max(0, content - 1);
         info.nPage = static_cast<UINT>(page);
-        info.nPos = m_bodyScroll;
+        info.nPos = position;
         ::SetScrollInfo(m_bodyScrollBar, SB_CTL, &info, TRUE);
     }
 
-    void ScrollBodyTo(int position)
+    void ScrollPreviewTo(int position, bool description)
     {
-        position = max(0, min(position, m_bodyScrollLimit));
-        if(position == m_bodyScroll) return;
-        m_bodyScroll = position;
+        int& offset = description ? m_descriptionScroll : m_bodyScroll;
+        const int limit = description ? m_descriptionScrollLimit : m_bodyScrollLimit;
+        position = max(0, min(position, limit));
+        if(position == offset) return;
+        offset = position;
         InvalidatePreviewGeometry();
         ::UpdateWindow(m_preview);
     }
 
-    bool ScrollBodyWheel(WPARAM wParam, LPARAM lParam)
+    void ScrollBodyTo(int position) { ScrollPreviewTo(position, false); }
+
+    bool ScrollPreviewWheel(WPARAM wParam, LPARAM lParam)
     {
-        if(PreviewMode() != Body || !m_bodyScrollLimit || !m_preview) return false;
+        const int view = PreviewMode();
+        const bool description = view == Description;
+        const int limit = description ? m_descriptionScrollLimit : m_bodyScrollLimit;
+        if((!description && view != Body) || !limit || !m_preview) return false;
         POINT point = {GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam)};
         ::ScreenToClient(m_preview, &point);
         RECT client = {};
         ::GetClientRect(m_preview, &client);
-        const RECT work = PreviewFrameAt(client.right, client.bottom, Body).work;
+        const RECT work = PreviewFrameAt(client.right, client.bottom, view).work;
         if(!::PtInRect(&work, point)) return false;
         UINT lines = 3;
         ::SystemParametersInfoW(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
-        const int distance = lines == WHEEL_PAGESCROLL ? m_bodyScrollPage :
-            min(m_bodyScrollPage, static_cast<int>(min(lines, 120U)) * m_bodyScrollLine);
-        m_bodyWheelRemainder += GET_WHEEL_DELTA_WPARAM(wParam);
-        const int steps = m_bodyWheelRemainder / WHEEL_DELTA;
-        m_bodyWheelRemainder %= WHEEL_DELTA;
-        ScrollBodyTo(m_bodyScroll - steps * distance);
+        const int page = description ? m_descriptionScrollPage : m_bodyScrollPage;
+        const int line = description ? m_descriptionScrollLine : m_bodyScrollLine;
+        const int distance = lines == WHEEL_PAGESCROLL ? page : min(page, static_cast<int>(min(lines, 120U)) * line);
+        int& remainder = description ? m_descriptionWheelRemainder : m_bodyWheelRemainder;
+        remainder += GET_WHEEL_DELTA_WPARAM(wParam);
+        const int steps = remainder / WHEEL_DELTA;
+        remainder %= WHEEL_DELTA;
+        ScrollPreviewTo((description ? m_descriptionScroll : m_bodyScroll) - steps * distance, description);
         return true;
     }
 
@@ -282,21 +293,24 @@
         if(paintedPreview && message == WM_PAINT) { PAINTSTRUCT paint = {}; HDC dc = ::BeginPaint(window, &paint); self->PaintPreview(dc); ::EndPaint(window, &paint); return 0; }
         if(paintedPreview && message == WM_PRINTCLIENT && wParam) { self->PaintPreview(reinterpret_cast<HDC>(wParam)); return 0; }
         if(paintedPreview && message == WM_ERASEBKGND) return 1;
-        if(paintedPreview && message == WM_MOUSEWHEEL && self->ScrollBodyWheel(wParam, lParam)) return 0;
+        if(paintedPreview && message == WM_MOUSEWHEEL && self->ScrollPreviewWheel(wParam, lParam)) return 0;
         if(paintedPreview && self->m_bodyScrollBar && message == WM_VSCROLL &&
             reinterpret_cast<HWND>(lParam) == self->m_bodyScrollBar) {
-            int position = self->m_bodyScroll;
+            const bool description = self->PreviewMode() == Description;
+            const int line = description ? self->m_descriptionScrollLine : self->m_bodyScrollLine;
+            const int page = description ? self->m_descriptionScrollPage : self->m_bodyScrollPage;
+            int position = description ? self->m_descriptionScroll : self->m_bodyScroll;
             switch(LOWORD(wParam)) {
-            case SB_LINEUP: position -= self->m_bodyScrollLine; break;
-            case SB_LINEDOWN: position += self->m_bodyScrollLine; break;
-            case SB_PAGEUP: position -= self->m_bodyScrollPage; break;
-            case SB_PAGEDOWN: position += self->m_bodyScrollPage; break;
+            case SB_LINEUP: position -= line; break;
+            case SB_LINEDOWN: position += line; break;
+            case SB_PAGEUP: position -= page; break;
+            case SB_PAGEDOWN: position += page; break;
             case SB_TOP: position = 0; break;
-            case SB_BOTTOM: position = self->m_bodyScrollLimit; break;
+            case SB_BOTTOM: position = description ? self->m_descriptionScrollLimit : self->m_bodyScrollLimit; break;
             case SB_THUMBTRACK:
             case SB_THUMBPOSITION: position = HIWORD(wParam); break;
             }
-            self->ScrollBodyTo(position);
+            self->ScrollPreviewTo(position, description);
             return 0;
         }
         if(message == WM_MOUSEMOVE) {

@@ -98,12 +98,67 @@
         return 0;
     }
 
+    int CatalogComboIndex(int row) const
+    {
+        CComboBox list(m_themeList);
+        for(int index = 0; index < list.GetCount(); ++index)
+            if(static_cast<int>(list.GetItemData(index)) == row) return index;
+        return CB_ERR;
+    }
+
+    static LRESULT CALLBACK FilterCatalogClick(HWND window, UINT message, WPARAM wParam, LPARAM lParam,
+        UINT_PTR subclass, DWORD_PTR data)
+    {
+        if(message == WM_NCDESTROY) ::RemoveWindowSubclass(window, FilterCatalogClick, subclass);
+        if(message == WM_LBUTTONDOWN || message == WM_LBUTTONUP || message == WM_MOUSEMOVE) {
+            const LRESULT hit = ::SendMessageW(window, LB_ITEMFROMPOINT, 0, lParam);
+            if(!HIWORD(hit) && static_cast<int>(::SendMessageW(reinterpret_cast<HWND>(data),
+                CB_GETITEMDATA, LOWORD(hit), 0)) < 0) return 0;
+        }
+        return ::DefSubclassProc(window, message, wParam, lParam);
+    }
+
     LRESULT OnThemeSelected(WORD notification, WORD, HWND, BOOL&)
     {
-        const CComboBox list(m_themeList);
-        if(notification != CBN_SELCHANGE || !list.GetDroppedState())
-            SelectTheme(list.GetCurSel());
+        CComboBox list(m_themeList);
+        if(notification == CBN_DROPDOWN) {
+            COMBOBOXINFO info = {sizeof(info)};
+            if(::GetComboBoxInfo(list, &info))
+                ::SetWindowSubclass(info.hwndList, FilterCatalogClick, 1, reinterpret_cast<DWORD_PTR>(m_themeList));
+            return 0;
+        }
+        if(notification == CBN_SELENDCANCEL) {
+            m_themeComboSelection = CatalogComboIndex(SelectedThemeRow());
+            list.SetCurSel(m_themeComboSelection);
+            return 0;
+        }
+        int index = list.GetCurSel();
+        int row = static_cast<int>(list.GetItemData(index));
+        if(row < 0 && notification == CBN_SELCHANGE && index != CB_ERR) {
+            const int step = index >= m_themeComboSelection ? 1 : -1;
+            const auto nextLeaf = [&](int direction) {
+                for(int next = index + direction; next >= 0 && next < list.GetCount(); next += direction)
+                    if(static_cast<int>(list.GetItemData(next)) >= 0) return next;
+                return CB_ERR;
+            };
+            const int next = nextLeaf(step);
+            index = next != CB_ERR ? next : nextLeaf(-step);
+            row = static_cast<int>(list.GetItemData(index));
+            list.SetCurSel(row >= 0 ? index : m_themeComboSelection);
+        } else if(row < 0 && notification == CBN_SELENDOK) {
+            m_themeComboSelection = CatalogComboIndex(SelectedThemeRow());
+            list.SetCurSel(m_themeComboSelection);
+        }
+        if(row >= 0) {
+            m_themeComboSelection = index;
+            if(notification == CBN_SELENDOK || !list.GetDroppedState()) SelectTheme(row);
+        }
         return 0;
+    }
+
+    LRESULT OnThemeTreeChanging(int, LPNMHDR header, BOOL&)
+    {
+        return reinterpret_cast<const NMTREEVIEWW*>(header)->itemNew.lParam == kEmptyCatalogGroup;
     }
 
     LRESULT OnThemeTreeSelection(int, LPNMHDR header, BOOL&)
@@ -257,65 +312,258 @@
                 FbeLoadRuntimeStringByKey(L"fbe.settings.validation.caption", L"Settings"), MB_OK | MB_ICONWARNING);
         return 0;
     }
+    static int CatalogGroupId(ThemeFamily family, ThemeKind kind)
+    {
+        return -10 - family * ThemeKindCount - kind;
+    }
+
+    CatalogTheme ResolveCatalogTheme(int row, int palettes) const
+    {
+        CatalogTheme entry = {};
+        COLORREF colors[THEME_COLOR_COUNT] = {};
+        const auto copy = [&](int side) {
+            entry.window[side] = colors[THEME_COLOR_WINDOW];
+            entry.text[side] = colors[THEME_COLOR_TEXT];
+        };
+        if(row >= palettes) {
+            const auto& theme = m_page.m_complexThemes[row - palettes];
+            entry.label = theme.name.c_str();
+            entry.family = ComplexTheme;
+            entry.kind = theme.light && theme.dark ? DualTheme : theme.dark ? DarkTheme : LightTheme;
+            PreviewInterfaceVariant(colors, theme.light ? &*theme.light : theme.dark ? &*theme.dark : nullptr, !theme.light);
+            copy(0);
+            if(entry.kind == DualTheme) {
+                PreviewInterfaceVariant(colors, &*theme.dark, true);
+                copy(1);
+            }
+            return entry;
+        }
+        m_page.m_interfacePalette.GetLBText(row, entry.label);
+        const int customIndex = row - INTERFACE_PALETTE_COUNT;
+        if(customIndex >= 0 && customIndex < static_cast<int>(m_page.m_customPalettes.size())) {
+            auto palette = m_page.m_customPalettes[customIndex];
+            entry.family = UserTheme;
+            using Base = ThemeManager::CustomPaletteBase;
+            entry.kind = palette.systemDarkColors ? DualTheme :
+                (palette.base == Base::Dark || palette.base == Base::Graphite || palette.base == Base::Navy) ? DarkTheme : LightTheme;
+            auto darkColors = palette.systemDarkColors;
+            palette.systemDarkColors.reset();
+            ThemeManager::PreviewColors(entry.kind == DarkTheme ? INTERFACE_THEME_DARK : INTERFACE_THEME_LIGHT,
+                INTERFACE_PALETTE_CLASSIC, &palette, colors);
+            copy(0);
+            if(darkColors) {
+                static_cast<ThemeManager::CustomPaletteColors&>(palette) = *darkColors;
+                palette.base = Base::Dark;
+                ThemeManager::PreviewColors(INTERFACE_THEME_DARK, INTERFACE_PALETTE_CLASSIC, &palette, colors);
+                copy(1);
+            }
+        } else {
+            const auto named = CSettingsGeneralPage::PaletteForRow(row);
+            entry.family = BuiltInTheme;
+            entry.kind = named == INTERFACE_PALETTE_CLASSIC ? SystemTheme :
+                (named == INTERFACE_PALETTE_HIGH_CONTRAST_LIGHT || named == INTERFACE_PALETTE_HIGH_CONTRAST_DARK) ? ContrastTheme :
+                ThemeManager::NamedPaletteIsDark(named) ? DarkTheme : LightTheme;
+            ThemeManager::PreviewColors(INTERFACE_THEME_AUTOMATIC, named, nullptr, colors);
+            copy(0);
+        }
+        return entry;
+    }
+
+    static void DrawCatalogSwatch(HDC dc, RECT bounds, const CatalogTheme& theme)
+    {
+        const int sides = theme.kind == DualTheme ? 2 : 1;
+        const LONG width = bounds.right - bounds.left;
+        for(int side = 0; side < sides; ++side) {
+            RECT half = bounds;
+            half.left += width * side / sides;
+            half.right = bounds.left + width * (side + 1) / sides;
+            ::SetDCBrushColor(dc, theme.window[side]);
+            ::FillRect(dc, &half, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+            ::SetTextColor(dc, theme.text[side]);
+            ::SetBkMode(dc, TRANSPARENT);
+            ::DrawTextW(dc, L"A", 1, &half, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        }
+        ::SetDCBrushColor(dc, RGB(128, 128, 128));
+        ::FrameRect(dc, &bounds, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+    }
+
+    void UpdateCatalogImages(UINT dpi)
+    {
+        m_themeImageDpi = dpi;
+        TreeView_SetImageList(m_themeTree, nullptr, TVSIL_NORMAL);
+        m_themeImages.Destroy();
+        const int width = UiMetrics::ScaleForDpi(28, dpi);
+        const int height = UiMetrics::ScaleForDpi(16, dpi);
+        CImage bitmap;
+        if(!bitmap.Create(width, height, 32) ||
+            !m_themeImages.Create(width, height, ILC_COLOR32, static_cast<int>(m_catalogThemes.size()), 1)) return;
+        CFont font(UiMetrics::CreateDialogFontForDpi(dpi));
+        for(const auto& entry : m_catalogThemes) {
+            HDC dc = bitmap.GetDC();
+            if(!dc) break;
+            const auto previousFont = font.m_hFont ? ::SelectObject(dc, font) : nullptr;
+            DrawCatalogSwatch(dc, {0, 0, width, height}, entry);
+            if(previousFont) ::SelectObject(dc, previousFont);
+            ::GdiFlush();
+            bitmap.ReleaseDC();
+            // The image list blends 32-bit images using the alpha bytes left untouched by GDI.
+            for(int y = 0; y < height; ++y) {
+                auto* pixels = static_cast<DWORD*>(bitmap.GetPixelAddress(0, y));
+                for(int x = 0; x < width; ++x) pixels[x] |= 0xff000000UL;
+            }
+            ImageList_Add(m_themeImages, bitmap, nullptr);
+        }
+        TreeView_SetImageList(m_themeTree, m_themeImages, TVSIL_NORMAL);
+    }
+
+    LRESULT OnDrawCatalogItem(UINT, WPARAM, LPARAM param, BOOL& handled)
+    {
+        const auto& item = *reinterpret_cast<const DRAWITEMSTRUCT*>(param);
+        if(item.CtlID != kThemeListId) { handled = FALSE; return 0; }
+        const int row = static_cast<int>(item.itemData);
+        const bool leaf = item.itemID != static_cast<UINT>(-1) && row >= 0 &&
+            row < static_cast<int>(m_catalogThemes.size());
+        const bool selected = leaf && (item.itemState & ODS_SELECTED);
+        const int saved = ::SaveDC(item.hDC);
+        RECT bounds = item.rcItem;
+        ::SetDCBrushColor(item.hDC, ThemeManager::Color(selected ? THEME_COLOR_SELECTION_BACKGROUND : THEME_COLOR_WINDOW));
+        ::FillRect(item.hDC, &bounds, static_cast<HBRUSH>(::GetStockObject(DC_BRUSH)));
+        if(item.itemID != static_cast<UINT>(-1)) {
+            const UINT dpi = m_themeImageDpi ? m_themeImageDpi : UiMetrics::DpiForWindow(m_hWnd);
+            const bool edit = (item.itemState & ODS_COMBOBOXEDIT) != 0;
+            const int inset = leaf ? (edit ? 4 : 20) : row <= -10 ? 12 : 4;
+            bounds.left += UiMetrics::ScaleForDpi(inset, dpi);
+            if(leaf) {
+                const int height = min(static_cast<int>(bounds.bottom - bounds.top), UiMetrics::ScaleForDpi(16, dpi));
+                const LONG y = (bounds.top + bounds.bottom - height) / 2;
+                const LONG right = bounds.left + UiMetrics::ScaleForDpi(28, dpi);
+                DrawCatalogSwatch(item.hDC, {bounds.left, y, right, y + height}, m_catalogThemes[row]);
+                bounds.left = right + UiMetrics::ScaleForDpi(5, dpi);
+            }
+            CString label;
+            CComboBox(m_themeList).GetLBText(item.itemID, label);
+            ::SetTextColor(item.hDC, ThemeManager::Color(selected ? THEME_COLOR_SELECTION_TEXT : THEME_COLOR_TEXT));
+            ::SetBkMode(item.hDC, TRANSPARENT);
+            ::DrawTextW(item.hDC, label, label.GetLength(), &bounds, DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+            if(leaf && (item.itemState & ODS_FOCUS)) ::DrawFocusRect(item.hDC, &item.rcItem);
+        }
+        ::RestoreDC(item.hDC, saved);
+        return TRUE;
+    }
+
+    void RebuildCatalog()
+    {
+        CComboBox list(m_themeList);
+        for(const auto& group : m_catalogGroups)
+            m_catalogExpanded[group.first] = (TreeView_GetItemState(m_themeTree, group.second, TVIS_EXPANDED) & TVIS_EXPANDED) != 0;
+        list.ResetContent();
+        TreeView_DeleteAllItems(m_themeTree);
+        m_catalogGroups.clear();
+        m_themeItems.assign(m_catalogThemes.size(), nullptr);
+        const auto insert = [&](HTREEITEM parent, LPCWSTR caption, int id, int image = I_IMAGENONE) {
+            CString label(caption);
+            const int index = list.AddString(label);
+            if(index >= 0) list.SetItemData(index, id);
+            return InsertTreeItem(m_themeTree, parent, label, id, image);
+        };
+        const LPCWSTR roots[] = {
+            L"fbe.settings.palette.group.builtin", L"fbe.settings.palette.group.custom", L"fbe.settings.palette.group.complex"
+        };
+        const LPCWSTR rootLabels[] = {L"Built-in themes", L"Custom themes", L"Complex themes"};
+        const LPCWSTR groups[] = {
+            L"fbe.settings.palette.group.system", L"fbe.settings.palette.group.light", L"fbe.settings.palette.group.dark",
+            L"fbe.settings.palette.group.dual", L"fbe.settings.palette.group.contrast"
+        };
+        const LPCWSTR groupLabels[] = {L"System", L"Light", L"Dark", L"Light and dark variants", L"High contrast"};
+        for(int family = 0; family < ThemeFamilyCount; ++family) {
+            const int rootId = -2 - family;
+            const auto root = insert(TVI_ROOT, FbeLoadRuntimeStringByKey(roots[family], rootLabels[family]), rootId);
+            m_catalogGroups[rootId] = root;
+            bool empty = true;
+            for(int kind = 0; kind < ThemeKindCount; ++kind) {
+                HTREEITEM group = nullptr;
+                for(int row = 0; row < static_cast<int>(m_catalogThemes.size()); ++row) {
+                    const auto& entry = m_catalogThemes[row];
+                    if(entry.family != family || entry.kind != kind) continue;
+                    if(!group) {
+                        const int id = CatalogGroupId(entry.family, entry.kind);
+                        group = insert(root, FbeLoadRuntimeStringByKey(groups[kind], groupLabels[kind]), id);
+                        m_catalogGroups[id] = group;
+                    }
+                    m_themeItems[row] = insert(group, entry.label, row, row);
+                    empty = false;
+                }
+            }
+            if(empty && family != BuiltInTheme) {
+                const CString label = family == UserTheme ?
+                    FbeLoadRuntimeStringByKey(L"fbe.settings.palette.group.empty_custom", L"No custom themes.") :
+                    FbeLoadRuntimeStringByKey(L"fbe.settings.palette.group.empty_complex", L"No complex themes.");
+                insert(root, label, kEmptyCatalogGroup);
+            }
+        }
+        for(const auto& group : m_catalogGroups)
+            if(m_catalogExpanded.find(group.first) == m_catalogExpanded.end() || m_catalogExpanded[group.first])
+                TreeView_Expand(m_themeTree, group.second, TVE_EXPAND);
+    }
+
     void RefreshThemeList()
     {
         CComboBox list(m_themeList);
         const int palettes = m_page.m_interfacePalette.GetCount();
         const int count = palettes + static_cast<int>(m_page.m_complexThemes.size());
-        const auto labelAt = [&](int row) {
-            CString label;
-            if(row < palettes) m_page.m_interfacePalette.GetLBText(row, label);
-            else label = m_page.m_complexThemes[row - palettes].name.c_str();
-            return label;
-        };
+        const UINT dpi = m_testLayoutDpi ? m_testLayoutDpi : UiMetrics::DpiForWindow(m_hWnd);
+        bool rebuild = count != static_cast<int>(m_catalogThemes.size());
+        bool updateImages = rebuild || dpi != m_themeImageDpi;
+        std::vector<CatalogTheme> entries;
+        for(int row = 0; row < count; ++row) {
+            auto entry = ResolveCatalogTheme(row, palettes);
+            if(!rebuild) {
+                const auto& before = m_catalogThemes[row];
+                rebuild = entry.label != before.label || entry.family != before.family || entry.kind != before.kind;
+                updateImages = updateImages || rebuild || !std::equal(entry.window, entry.window + 2, before.window)
+                    || !std::equal(entry.text, entry.text + 2, before.text);
+            }
+            entries.push_back(std::move(entry));
+        }
+        m_catalogThemes = std::move(entries);
         m_syncingThemes = true;
-        if(count != list.GetCount() || palettes != m_themePaletteRows) {
-            m_themePaletteRows = palettes;
-            list.ResetContent();
-            TreeView_DeleteAllItems(m_themeTree);
-            CString builtin = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.group.builtin", L"Built-in themes");
-            CString custom = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.group.custom", L"Custom themes");
-            HTREEITEM builtinRoot = InsertTreeItem(m_themeTree, TVI_ROOT, builtin, -1, I_IMAGENONE);
-            HTREEITEM customRoot = InsertTreeItem(m_themeTree, TVI_ROOT, custom, -1, I_IMAGENONE);
-            HTREEITEM complexRoot = nullptr;
-            if(palettes < count) {
-                CString complex = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.group.complex", L"Complex themes");
-                complexRoot = InsertTreeItem(m_themeTree, TVI_ROOT, complex, -1, I_IMAGENONE);
-            }
-            m_themeItems.clear();
-            for(int row = 0; row < count; ++row) {
-                CString label = labelAt(row);
-                list.AddString(label);
-                HTREEITEM root = row >= palettes ? complexRoot : row >= INTERFACE_PALETTE_COUNT ? customRoot : builtinRoot;
-                m_themeItems.push_back(root ? InsertTreeItem(m_themeTree, root, label, row, I_IMAGENONE) : nullptr);
-            }
-            if(builtinRoot) TreeView_Expand(m_themeTree, builtinRoot, TVE_EXPAND);
-            if(customRoot) TreeView_Expand(m_themeTree, customRoot, TVE_EXPAND);
-            if(complexRoot) TreeView_Expand(m_themeTree, complexRoot, TVE_EXPAND);
-        } else {
-            for(int row = 0; row < count; ++row) {
-                CString label = labelAt(row), current;
-                list.GetLBText(row, current);
-                if(label == current) continue;
-                list.DeleteString(row);
-                list.InsertString(row, label);
-                if(row < static_cast<int>(m_themeItems.size()) && m_themeItems[row]) {
-                    TVITEMW item = {};
-                    item.hItem = m_themeItems[row];
-                    item.mask = TVIF_TEXT;
-                    item.pszText = const_cast<LPWSTR>(label.GetString());
-                    TreeView_SetItem(m_themeTree, &item);
-                }
-            }
+        if(rebuild) RebuildCatalog();
+        if(updateImages) {
+            UpdateCatalogImages(dpi);
+            list.Invalidate();
         }
         const int accepted = SelectedThemeRow();
-        list.SetCurSel(accepted);
-        if(accepted >= 0 && accepted < static_cast<int>(m_themeItems.size()) &&
-            m_themeItems[accepted] && TreeView_GetSelection(m_themeTree) != m_themeItems[accepted]) {
-            TreeView_EnsureVisible(m_themeTree, m_themeItems[accepted]);
+        m_themeComboSelection = CatalogComboIndex(accepted);
+        list.SetCurSel(m_themeComboSelection);
+        if((rebuild || m_themeSynchronizedRow != accepted) && accepted >= 0 && accepted < count) {
             TreeView_SelectItem(m_themeTree, m_themeItems[accepted]);
+            if(rebuild && m_themeSynchronizedRow == accepted) {
+                for(const auto& group : m_catalogGroups) {
+                    const auto state = m_catalogExpanded.find(group.first);
+                    if(state != m_catalogExpanded.end() && !state->second)
+                        TreeView_Expand(m_themeTree, group.second, TVE_COLLAPSE);
+                }
+            } else TreeView_EnsureVisible(m_themeTree, m_themeItems[accepted]);
+        } else if(accepted >= 0 && accepted < count) {
+            const auto group = TreeView_GetParent(m_themeTree, m_themeItems[accepted]);
+            const auto root = TreeView_GetParent(m_themeTree, group);
+            if((TreeView_GetItemState(m_themeTree, group, TVIS_EXPANDED) & TVIS_EXPANDED) &&
+                (TreeView_GetItemState(m_themeTree, root, TVIS_EXPANDED) & TVIS_EXPANDED) &&
+                TreeView_GetSelection(m_themeTree) != m_themeItems[accepted])
+                TreeView_SelectItem(m_themeTree, m_themeItems[accepted]);
         }
+        m_themeSynchronizedRow = accepted;
         m_syncingThemes = false;
+    }
+    bool BuildPaletteSourceMenu(int role, CMenu& menu) const
+    {
+        if(!ThemeManager::SupportsAutomaticPaletteColor(static_cast<ThemeColorRole>(role)) || !menu.CreatePopupMenu())
+            return false;
+        const auto value = InterfaceOverride(role);
+        return menu.AppendMenu(MF_STRING | (!value ? MF_CHECKED : 0), 1,
+                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.source_inherit", L"Inherit from the base theme")) &&
+            menu.AppendMenu(MF_STRING | (value == ThemeManager::AutomaticPaletteColor ? MF_CHECKED : 0), 2,
+                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.source_calculate", L"Calculate automatically"));
     }
     LRESULT OnAction(WORD, WORD id, HWND control, BOOL&)
     {
@@ -380,17 +628,10 @@
             return 0;
         }
         const int selected = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel();
-        if(id == IDC_PALETTE_RESET_COLOR && ThemeManager::SupportsAutomaticPaletteColor(static_cast<ThemeColorRole>(selected))) {
-            const auto value = InterfaceOverride(selected);
-            CMenu menu;
-            if(menu.CreatePopupMenu()) {
-                menu.AppendMenu(MF_STRING | (!value ? MF_CHECKED : 0), 1,
-                    FbeLoadRuntimeStringByKey(L"fbe.settings.palette.reset_color", L"Use base colour"));
-                menu.AppendMenu(MF_STRING | (value == ThemeManager::AutomaticPaletteColor ? MF_CHECKED : 0), 2,
-                    FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_setting_next.color_automatic", L"Automatic"));
-                const UINT choice = TrackButtonMenu(menu, GetDlgItem(IDC_PALETTE_RESET_COLOR));
-                if(choice && StageSelectedColor(selected, choice == 2 ? ThemeManager::AutomaticPaletteColor : CLR_DEFAULT)) Refresh();
-            }
+        CMenu sourceMenu;
+        if(id == IDC_PALETTE_RESET_COLOR && BuildPaletteSourceMenu(selected, sourceMenu)) {
+            const UINT choice = TrackButtonMenu(sourceMenu, GetDlgItem(IDC_PALETTE_RESET_COLOR));
+            if(choice && StageSelectedColor(selected, choice == 2 ? ThemeManager::AutomaticPaletteColor : CLR_DEFAULT)) Refresh();
             return 0;
         }
         if((CurrentComplexTheme() || IsBodyRole(selected) || IsXmlRole(selected)) &&

@@ -1687,7 +1687,7 @@ void CMainFrame::RunPortableStateTestScenario()
                     _Settings.SetInterfacePalette(selection);
                     if(ThemeManager::Color(THEME_COLOR_HOVER) == before) complexAutomaticAudit |= 128U;
                 }
-                complexAutomaticPassed = complexAutomaticAudit == 255U;
+                complexAutomaticPassed = complexAutomaticAudit == 511U;
                 _Settings.SetInterfacePalette(previousPalette);
                 ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
                 page.DestroyWindow();

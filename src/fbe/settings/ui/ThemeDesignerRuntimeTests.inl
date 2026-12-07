@@ -223,6 +223,7 @@
         }
 
         const bool validBodyScroll = VerifyBodyPreviewScroll();
+        const bool validDescriptionScroll = VerifyDescriptionScroll();
         ::SendMessageW(m_previewMode, CB_SETCURSEL, Xml, 0);
         OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
         const auto& editor = m_xmlSample.Editor();
@@ -296,7 +297,80 @@
         if(!validBody) TraceThemeDesignerTest(2, "read-only-body-failed");
         if(!validXml) TraceThemeDesignerTest(2, "read-only-xml-failed");
         if(!validBodyScroll) TraceThemeDesignerTest(2, "body-scroll-failed");
-        return validBody && validBodyScroll && validXml;
+        return validBody && validBodyScroll && validDescriptionScroll && validXml;
+    }
+
+    bool VerifyDescriptionScroll()
+    {
+        if(CurrentComplexTheme() || !m_page.m_descriptionLayout.IsWindow()) return false;
+        RECT original = {}, client = {};
+        if(!::GetWindowRect(m_preview, &original) || !::GetClientRect(m_preview, &client)) return false;
+        BOOL handled = FALSE;
+        const int originalLayout = m_page.m_descriptionLayout.GetCurSel();
+        ::SendMessageW(m_previewMode, CB_SETCURSEL, Description, 0);
+        OnPreviewModeChanged(CBN_SELCHANGE, kPreviewModeId, m_previewMode, handled);
+        const auto initial = PreviewFrameAt(client.right, client.bottom, Description);
+        const LONG chrome = original.bottom - original.top - (initial.work.bottom - initial.work.top);
+        const UINT dpi = UiMetrics::DpiForWindow(m_preview);
+        const auto resize = [&](int height) {
+            ::SetWindowPos(m_preview, nullptr, 0, 0, original.right - original.left, height,
+                SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+            RECT viewport = {};
+            ::GetClientRect(m_preview, &viewport);
+            CImage bitmap;
+            if(!bitmap.Create(viewport.right, viewport.bottom, 24)) return false;
+            HDC dc = bitmap.GetDC();
+            if(!dc) return false;
+            PaintPreview(dc);
+            bitmap.ReleaseDC();
+            return true;
+        };
+        const auto scroll = [&](int command) {
+            ::SendMessageW(m_preview, WM_VSCROLL, MAKEWPARAM(command, 0), reinterpret_cast<LPARAM>(m_bodyScrollBar));
+        };
+        wchar_t directory[MAX_PATH] = {};
+        const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_THEME_CATALOG_CAPTURE_DIR", directory, _countof(directory));
+        const bool capture = length > 0 && length < _countof(directory);
+        const int compactHeight = chrome + UiMetrics::ScaleForDpi(118, dpi);
+        bool valid = true;
+        for(int layout : {0, 1}) {
+            m_page.m_descriptionLayout.SetCurSel(layout);
+            valid = resize(compactHeight) && valid;
+            scroll(SB_TOP);
+            SCROLLINFO top = {sizeof(top), SIF_RANGE | SIF_POS | SIF_PAGE};
+            valid = ::GetScrollInfo(m_bodyScrollBar, SB_CTL, &top) && top.nPos == 0 &&
+                top.nMax + 1 > static_cast<int>(top.nPage) && valid;
+            const auto links = CurrentPreviewParts();
+            const auto isLanguageValue = [](const PreviewPart& part) { return part.element == 4 && wcscmp(part.text, L"Русский (ru)") == 0; };
+            valid = std::none_of(links.begin(), links.end(), isLanguageValue) && valid;
+            scroll(SB_BOTTOM);
+            valid = resize(compactHeight) && valid;
+            SCROLLINFO bottom = {sizeof(bottom), SIF_POS};
+            valid = ::GetScrollInfo(m_bodyScrollBar, SB_CTL, &bottom) && bottom.nPos == m_descriptionScrollLimit &&
+                bottom.nPos > 0 && valid;
+            RECT shortClient = {};
+            ::GetClientRect(m_preview, &shortClient);
+            const auto frame = PreviewFrameAt(shortClient.right, shortClient.bottom, Description);
+            const auto parts = CurrentPreviewParts();
+            const auto link = std::find_if(parts.begin(), parts.end(), isLanguageValue);
+            if(link != parts.end()) {
+                const POINT point = {(link->rect.left + link->rect.right) / 2, (link->rect.top + link->rect.bottom) / 2};
+                const int hit = PreviewHitTest(point, parts);
+                valid = link->rect.bottom <= frame.status.top && hit >= 0 && parts[hit].element == 4 && valid;
+                ::SendMessageW(m_preview, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(point.x, point.y));
+                valid = CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == link->role && valid;
+            } else valid = false;
+            if(capture) valid = CaptureDesignerPreview(CString(directory) +
+                (layout ? L"\\description-classic-scrolled.png" : L"\\description-modern-scrolled.png")) && valid;
+            scroll(SB_PAGEUP);
+            valid = m_descriptionScroll < bottom.nPos && valid;
+            valid = resize(chrome + UiMetrics::ScaleForDpi(1350, dpi)) &&
+                !(::GetWindowLongPtrW(m_bodyScrollBar, GWL_STYLE) & WS_VISIBLE) && m_descriptionScroll == 0 && valid;
+        }
+        m_page.m_descriptionLayout.SetCurSel(originalLayout);
+        valid = resize(original.bottom - original.top) && valid;
+        if(!valid) TraceThemeDesignerTest(2, "description-scroll-or-hit-test");
+        return valid;
     }
 
     bool VerifyBodyPreviewScroll()
@@ -431,6 +505,128 @@
         return hidden ? elapsed : 0U;
     }
 
+    bool VerifyThemeCatalog()
+    {
+        const int palettes = m_page.m_interfacePalette.GetCount();
+        const int selected = SelectedThemeRow();
+        CComboBox list(m_themeList);
+        const auto groupFor = [&](int row) { return TreeView_GetParent(m_themeTree, m_themeItems[row]); };
+        bool valid = !m_catalogThemes.empty() &&
+            ImageList_GetImageCount(m_themeImages) == static_cast<int>(m_catalogThemes.size());
+        int swatchWidth = 0, swatchHeight = 0;
+        CImage swatch;
+        HDC swatchDC = nullptr;
+        if(ImageList_GetIconSize(m_themeImages, &swatchWidth, &swatchHeight) &&
+            swatch.Create(swatchWidth, swatchHeight, 24)) swatchDC = swatch.GetDC();
+        valid = swatchDC && valid;
+        for(int row = 0; row < static_cast<int>(m_catalogThemes.size()); ++row) {
+            const auto& theme = m_catalogThemes[row];
+            const auto group = m_catalogGroups.find(CatalogGroupId(theme.family, theme.kind));
+            if(group == m_catalogGroups.end() || group->second != groupFor(row)) valid = false;
+            const int item = CatalogComboIndex(row);
+            CString caption;
+            if(item == CB_ERR) valid = false;
+            else {
+                list.GetLBText(item, caption);
+                valid = caption == theme.label && valid;
+            }
+            if(swatchDC) {
+                ::PatBlt(swatchDC, 0, 0, swatchWidth, swatchHeight, BLACKNESS);
+                bool colorsMatch = ImageList_Draw(m_themeImages, row, swatchDC, 0, 0, ILD_NORMAL) &&
+                    ::GetPixel(swatchDC, 2, 2) == theme.window[0];
+                if(theme.kind == DualTheme)
+                    colorsMatch = ::GetPixel(swatchDC, swatchWidth / 2 + 2, 2) == theme.window[1] && colorsMatch;
+                valid = colorsMatch && valid;
+            }
+            if(row < INTERFACE_PALETTE_COUNT) {
+                const auto named = CSettingsGeneralPage::PaletteForRow(row);
+                const auto kind = named == INTERFACE_PALETTE_CLASSIC ? SystemTheme :
+                    named == INTERFACE_PALETTE_HIGH_CONTRAST_LIGHT || named == INTERFACE_PALETTE_HIGH_CONTRAST_DARK ?
+                    ContrastTheme : ThemeManager::NamedPaletteIsDark(named) ? DarkTheme : LightTheme;
+                valid = theme.family == BuiltInTheme && theme.kind == kind && valid;
+                COLORREF colors[THEME_COLOR_COUNT] = {};
+                ThemeManager::PreviewColors(INTERFACE_THEME_AUTOMATIC, named, nullptr, colors);
+                valid = theme.window[0] == colors[THEME_COLOR_WINDOW] && theme.text[0] == colors[THEME_COLOR_TEXT] && valid;
+            } else if(row >= palettes) {
+                const auto& complex = m_page.m_complexThemes[row - palettes];
+                valid = theme.family == ComplexTheme &&
+                    theme.kind == (complex.light && complex.dark ? DualTheme : complex.dark ? DarkTheme : LightTheme) && valid;
+            } else {
+                const auto& custom = m_page.m_customPalettes[row - INTERFACE_PALETTE_COUNT];
+                const auto paletteKind = custom.systemDarkColors ? DualTheme :
+                    custom.base == ThemeManager::CustomPaletteBase::Light || custom.base == ThemeManager::CustomPaletteBase::Sepia ?
+                    LightTheme : DarkTheme;
+                valid = theme.family == UserTheme && theme.kind == paletteKind && valid;
+            }
+        }
+        if(swatchDC) swatch.ReleaseDC();
+        if(selected < 0 || selected >= static_cast<int>(m_themeItems.size())) return false;
+        const auto group = groupFor(selected);
+        const auto item = m_themeItems[selected];
+        const auto appearance = m_complexAppearance;
+        TreeView_Expand(m_themeTree, group, TVE_COLLAPSE);
+        RefreshThemeList();
+        valid = !(TreeView_GetItemState(m_themeTree, group, TVIS_EXPANDED) & TVIS_EXPANDED) &&
+            selected == SelectedThemeRow() && m_complexAppearance == appearance && valid;
+        TreeView_Expand(m_themeTree, group, TVE_EXPAND);
+        TreeView_SelectItem(m_themeTree, item);
+        const int complexRootIndex = CatalogComboIndex(-2 - ComplexTheme);
+        if(m_page.m_complexThemes.empty()) {
+            const auto root = m_catalogGroups.find(-2 - ComplexTheme);
+            const auto empty = root == m_catalogGroups.end() ? nullptr : TreeView_GetChild(m_themeTree, root->second);
+            valid = empty && !TreeView_SelectItem(m_themeTree, empty) && complexRootIndex != CB_ERR &&
+                static_cast<int>(list.GetItemData(complexRootIndex + 1)) == kEmptyCatalogGroup && valid;
+        }
+        BOOL handled = FALSE;
+        list.SetCurSel(CatalogComboIndex(-2 - BuiltInTheme));
+        OnThemeSelected(CBN_SELCHANGE, kThemeListId, m_themeList, handled);
+        valid = static_cast<int>(list.GetItemData(list.GetCurSel())) >= 0 && valid;
+        SelectTheme(selected);
+        RefreshThemeList();
+        if(!valid) TraceThemeDesignerTest(2, "catalog-model-or-navigation");
+        return valid;
+    }
+
+    void CaptureThemeCatalogWindow(LPCWSTR fullName, bool dropdown)
+    {
+        wchar_t directory[MAX_PATH] = {};
+        const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_THEME_CATALOG_CAPTURE_DIR", directory, _countof(directory));
+        if(!length || length >= _countof(directory)) return;
+        const CString folder(directory);
+        const auto activeTheme = ThemeManager::GetSelectedTheme();
+        const auto activePalette = ThemeManager::GetNamedPalette();
+        ThemeManager::CustomPalette activeCustom;
+        const bool hadCustom = ThemeManager::GetCustomPalette(activeCustom);
+        const auto apply = [&](InterfaceTheme appearance, InterfacePalette palette) {
+            ThemeManager::SetSelectedTheme(appearance);
+            ThemeManager::SetNamedPalette(palette);
+            ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+            ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+        };
+        apply(INTERFACE_THEME_LIGHT, INTERFACE_PALETTE_SOLARIZED_LIGHT);
+        if(!CapturePaletteWindow(m_hWnd, folder + L"/" + fullName, true))
+            TraceThemeDesignerTest(2, "catalog-window-capture-unavailable");
+        if(dropdown) {
+            CComboBox list(m_themeList);
+            list.ShowDropDown(TRUE);
+            list.SetTopIndex(0);
+            COMBOBOXINFO info = {sizeof(info)};
+            const bool captured = list.GetDroppedState() && ::GetComboBoxInfo(list, &info) &&
+                CapturePaletteWindow(info.hwndList, folder + L"/catalog-dropdown.png", true);
+            list.ShowDropDown(FALSE);
+            if(!captured) TraceThemeDesignerTest(2, "catalog-dropdown-capture-unavailable");
+        } else {
+            apply(INTERFACE_THEME_DARK, INTERFACE_PALETTE_CATPPUCCIN_MOCHA);
+            if(!CapturePaletteWindow(m_hWnd, folder + L"/catalog-full-dark.png", true))
+                TraceThemeDesignerTest(2, "catalog-dark-capture-unavailable");
+        }
+        ThemeManager::SetSelectedTheme(activeTheme);
+        if(hadCustom) ThemeManager::SetCustomPalette(activeCustom);
+        else ThemeManager::SetNamedPalette(activePalette);
+        ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+
+    }
+
     bool VerifyPaneDividers()
     {
         RECT original = {};
@@ -448,6 +644,7 @@
         };
         const auto shown = [](HWND window) { return (::GetWindowLongPtrW(window, GWL_STYLE) & WS_VISIBLE) != 0; };
         if(m_rolesBesidePreview) {
+            CaptureThemeCatalogWindow(L"catalog-full.png", false);
             const int accepted = m_page.m_acceptedPaletteIndex;
             const int other = accepted == 0 ? 1 : 0;
             const bool haveThemes = accepted >= 0 && accepted < static_cast<int>(m_themeItems.size()) &&
@@ -460,7 +657,7 @@
                 const HTREEITEM acceptedParent = TreeView_GetParent(m_themeTree, m_themeItems[accepted]);
                 const HTREEITEM builtinRoot = TreeView_GetRoot(m_themeTree);
                 const HTREEITEM customRoot = TreeView_GetNextSibling(m_themeTree, builtinRoot);
-                check(acceptedParent == (accepted < INTERFACE_PALETTE_COUNT ? builtinRoot : customRoot) &&
+                check(TreeView_GetParent(m_themeTree, acceptedParent) == (accepted < INTERFACE_PALETTE_COUNT ? builtinRoot : customRoot) &&
                     builtinRoot && customRoot, "pane-theme-groups");
                 const auto name = GetDlgItem(IDC_PALETTE_DETAILS_NAME);
                 const auto author = GetDlgItem(IDC_PALETTE_DETAILS_AUTHOR);
@@ -486,6 +683,7 @@
                     ::SetWindowPos(m_hWnd, NULL, 0, 0, compactWidth, expandedHeight,
                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
                     m_minTrack.cx = savedMinWidth;
+                    CaptureThemeCatalogWindow(L"catalog-compact.png", true);
                     RECT previewBounds = {}, inspectorBounds = {}, compactDivider = {};
                     ::GetWindowRect(m_preview, &previewBounds);
                     ::GetWindowRect(m_inspectorTabs, &inspectorBounds);
@@ -912,7 +1110,7 @@
         HWND child = nullptr;
         if(PreviewMode() == Xml && m_xmlSample.Editor().IsWindow())
             child = m_xmlSample.Editor().Handle();
-        else if(PreviewMode() == Body && m_bodyScrollBar &&
+        else if((PreviewMode() == Body || PreviewMode() == Description) && m_bodyScrollBar &&
             (::GetWindowLongPtrW(m_bodyScrollBar, GWL_STYLE) & WS_VISIBLE))
             child = m_bodyScrollBar;
         if(child) {
@@ -1114,7 +1312,7 @@
                 const bool highContrast = ThemeManager::IsHighContrast();
                 const auto stage = [&](ThemeColorRole role, COLORREF value) {
                     if(!highContrast) return StageSelectedColor(role, value);
-                    (*variant->interfaceColors)[role] = value;
+                    (*variant->interfaceColors)[role] = value == CLR_DEFAULT ? std::nullopt : std::optional<COLORREF>(value);
                     return true;
                 };
                 const auto marker = ThemeManager::AutomaticPaletteColor;
@@ -1140,13 +1338,34 @@
                 if(stage(THEME_COLOR_HOVER, manual) && InterfaceOverride(THEME_COLOR_HOVER) == manual &&
                     stage(THEME_COLOR_HOVER, marker) && InterfaceOverride(THEME_COLOR_HOVER) == marker)
                     automaticAudit |= 8U;
+                CMenu computed, inherited, unavailable;
+                const bool computedChecked = BuildPaletteSourceMenu(THEME_COLOR_HOVER, computed) &&
+                    computed.GetMenuState(2, MF_BYCOMMAND) == MF_CHECKED && computed.GetMenuState(1, MF_BYCOMMAND) == 0;
+                wchar_t directory[MAX_PATH] = {};
+                const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_THEME_CATALOG_CAPTURE_DIR", directory, _countof(directory));
+                if(computedChecked && length > 0 && length < _countof(directory)) {
+                    constexpr UINT_PTR colourSourceTimer = 71;
+                    PreviewMenuCapture request = {CString(directory) + L"/colour-source.png"};
+                    ::SetPropW(m_hWnd, L"FBE.PreviewMenuCapture", &request);
+                    if(::SetTimer(m_hWnd, colourSourceTimer, 80, CapturePreviewPopup)) {
+                        TrackButtonMenu(computed, GetDlgItem(IDC_PALETTE_RESET_COLOR));
+                        ::KillTimer(m_hWnd, colourSourceTimer);
+                    }
+                    ::RemovePropW(m_hWnd, L"FBE.PreviewMenuCapture");
+                    if(!request.captured) TraceThemeDesignerTest(21, "colour-source-capture-unavailable");
+                }
+                const bool inheritedChecked = stage(THEME_COLOR_HOVER, CLR_DEFAULT) &&
+                    BuildPaletteSourceMenu(THEME_COLOR_HOVER, inherited) &&
+                    inherited.GetMenuState(1, MF_BYCOMMAND) == MF_CHECKED && inherited.GetMenuState(2, MF_BYCOMMAND) == 0;
+                if(computedChecked && inheritedChecked && !BuildPaletteSourceMenu(THEME_COLOR_WINDOW, unavailable) &&
+                    stage(THEME_COLOR_HOVER, marker)) automaticAudit |= 256U;
                 SelectComplexAppearance(ComplexThemes::Appearance::Dark);
                 variant = EditableComplexVariant();
                 if(variant && variant->interfaceColors && stage(THEME_COLOR_HOVER, marker)) automaticAudit |= 16U;
                 SelectComplexAppearance(ComplexThemes::Appearance::System);
                 CString error;
                 if(ApplyComplexComponents(CComplexThemeComponentsDialog::Interface, error)) automaticAudit |= 32U;
-                valid = automaticAudit == 63U;
+                valid = automaticAudit == 319U;
             }
             ::SetPropW(m_page.m_hWnd, L"FBE.ComplexAutomaticAudit", reinterpret_cast<HANDLE>(automaticAudit));
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteManagerResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));
@@ -1762,11 +1981,11 @@
             ThemeManager::PreviewColors(static_cast<InterfaceTheme>(m_page.m_acceptedThemeIndex), INTERFACE_PALETTE_CLASSIC, &m_page.m_customPalettes[index], after);
             passed = clippingPassed && tooltipTexts && after[THEME_COLOR_WINDOW] != before[THEME_COLOR_WINDOW];
             const int customRow = m_page.m_acceptedPaletteIndex;
-            CComboBox(m_themeList).SetCurSel(0);
+            CComboBox(m_themeList).SetCurSel(CatalogComboIndex(0));
             BOOL selectionHandled = FALSE;
             OnThemeSelected(CBN_SELENDOK, kThemeListId, m_themeList, selectionHandled);
             passed = !::IsWindowEnabled(m_hex) && m_page.m_acceptedPaletteIndex == 0 && passed;
-            CComboBox(m_themeList).SetCurSel(customRow);
+            CComboBox(m_themeList).SetCurSel(CatalogComboIndex(customRow));
             OnThemeSelected(CBN_SELENDOK, kThemeListId, m_themeList, selectionHandled);
             COLORREF switched[THEME_COLOR_COUNT] = {};
             PreviewColors(switched);
@@ -2106,6 +2325,7 @@
             const bool links = VerifyInteractivePreviews();
             const bool readOnly = VerifyReadOnlyPreviews();
             const bool dividers = VerifyPaneDividers();
+            passed = VerifyThemeCatalog() && passed;
             const UINT_PTR previewChecks = (links ? 1U : 0U) | (readOnly ? 2U : 0U) | (dividers ? 4U : 0U);
             ::SetPropW(m_page.m_hWnd, L"FBE.PalettePreviewChecks", reinterpret_cast<HANDLE>(previewChecks));
             passed = previewChecks == 7U && passed;
