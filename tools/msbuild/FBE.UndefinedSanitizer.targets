@@ -11,6 +11,7 @@
     <EnableUpx>false</EnableUpx>
     <LinkIncremental>false</LinkIncremental>
     <WholeProgramOptimization>false</WholeProgramOptimization>
+    <FbeClangTypeLibraries Condition="'$(FbeClangTypeLibraries)' == ''">$(FbeRepoRoot)\build\ubsan\generated\type-libraries</FbeClangTypeLibraries>
     <!-- clang-cl does not provide MSVC /MP scheduling. Keep per-file failure
          tracking and bounded parallelism within this diagnostic mode only. -->
     <UseMultiToolTask>true</UseMultiToolTask>
@@ -27,7 +28,7 @@
       <!-- Official i386 compiler-rt is /MT. Only FBV differs in normal Release. -->
       <RuntimeLibrary Condition="'$(MSBuildProjectName)' == 'FBV'">MultiThreaded</RuntimeLibrary>
       <PreprocessorDefinitions>FBE_CLANG_TYPELIBS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(FbeRepoRoot)\build\ubsan\generated\type-libraries;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(FbeClangTypeLibraries);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <AdditionalOptions>$(FbeSanitizerCompileOptions) %(AdditionalOptions)</AdditionalOptions>
     </ClCompile>
     <Link>
@@ -40,7 +41,7 @@
       <AdditionalLibraryDirectories>$(FbeLlvmRuntimeDirectory);$(FbeRepoRoot)\build\ubsan\dependencies\hunspell\lib\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
   </ItemDefinitionGroup>
-  <Target Name="ValidateFbeUndefinedSanitizer" BeforeTargets="PrepareForBuild">
+  <Target Name="ValidateFbeUndefinedSanitizer" BeforeTargets="PrepareForBuild" Condition="'$(FbeSanitizer)' == 'Undefined'">
     <Error Condition="'$(Configuration)|$(Platform)|$(PlatformToolset)' != 'Release|Win32|v143'" Text="Undefined sanitizer requires Release Win32 and the v143 SDK/CRT environment." />
     <Error Condition="!Exists('$(FbeClangCl)') or !Exists('$(FbeLldLink)') or !Exists('$(FbeLlvmRuntimeDirectory)\clang_rt.ubsan_standalone-i386.lib')" Text="Native clang-cl, lld-link and i386 UBSan runtime required; no MSVC fallback." />
     <Error Condition="'$(FbeLanguageStandard)' != 'stdcpp17'" Text="Undefined sanitizer retains C++17." />

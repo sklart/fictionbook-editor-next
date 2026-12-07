@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../../common/diagnostics/TraceZone.h"
 
 #include "RegexBackend.h"
 #include "RegexPcre2CodeCache.h"
@@ -98,6 +99,7 @@ bool RegexBackend::ExecuteText(
 	CSimpleArray<RegexBackend::MatchData>& matches,
 	CString& errorText)
 {
+    FBE_TRACE_ZONE("Regex.MatchText");
 	uint32_t compileOptions;
 	int errorNumber = 0;
 	PCRE2_SIZE errorOffset = 0;

@@ -165,16 +165,20 @@ def main():
     parser.add_argument("--existing", type=Path, action="append", default=[], metavar="BOOK.fb2")
     parser.add_argument("--gutenberg-text", type=Path, action="append", default=[], metavar="BOOK.txt")
     parser.add_argument("--existing-only", action="store_true")
+    parser.add_argument("--sizes", nargs="+", type=int, choices=(1, 5, 10, 25, 50, 100),
+                        help="Generate only the requested MiB synthetic text fixtures")
     args = parser.parse_args()
     if args.existing_only and not (args.existing or args.gutenberg_text):
         parser.error("--existing-only requires at least one input file")
     args.output.mkdir(parents=True, exist_ok=False)
-    fixtures = {f"text-{size}mib": {"target_bytes": size * 1024**2} for size in (1, 5, 10, 25, 50, 100)}
-    fixtures.update({
-        **{f"short-{count}p": {"paragraphs": count} for count in (10000, 50000, 100000, 250000)},
-        "long-1000p": {"paragraphs": 1000, "long": True},
-        "deep-1000p": {"paragraphs": 999, "deep": True},
-    })
+    fixtures = {f"text-{size}mib": {"target_bytes": size * 1024**2}
+                for size in (args.sizes or (1, 5, 10, 25, 50, 100))}
+    if args.sizes is None:
+        fixtures.update({
+            **{f"short-{count}p": {"paragraphs": count} for count in (10000, 50000, 100000, 250000)},
+            "long-1000p": {"paragraphs": 1000, "long": True},
+            "deep-1000p": {"paragraphs": 999, "deep": True},
+        })
     manifest = []
     for name, options in (() if args.existing_only else fixtures.items()):
         path = args.output / f"{name}.fb2"

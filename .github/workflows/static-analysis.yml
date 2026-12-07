@@ -1,0 +1,79 @@
+name: Static Code Analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      components:
+        description: Comma-separated MSBuild projects, or empty for all
+        type: string
+      files:
+        description: Comma-separated repository-relative source files or directories
+        type: string
+  schedule:
+    - cron: '15 2 * * 1'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tools/msbuild/**'
+      - 'tools/quality/**'
+      - '.clang-tidy'
+      - '.github/workflows/*static-analysis.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: ${{ matrix.tool }}
+    if: github.event_name != 'pull_request' || vars.FBE_STATIC_ANALYSIS_PR_GATE == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [clang-tidy, cppcheck]
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare pinned LLVM
+        shell: pwsh
+        run: ./tools/quality/prepare-tool.ps1 -Tool llvm
+      - name: Verify the analyzer with controlled inputs
+        shell: pwsh
+        env:
+          ANALYZER: ${{ matrix.tool }}
+        run: ./tools/quality/test-static-analyzer.ps1 -Tool $env:ANALYZER
+      - name: Run analysis with Win32 compiler arguments
+        shell: pwsh
+        env:
+          ANALYZER: ${{ matrix.tool }}
+          ANALYSIS_COMPONENTS: ${{ inputs.components }}
+          ANALYSIS_FILES: ${{ inputs.files }}
+          APPROVED_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          $options = @{Tool=$env:ANALYZER}
+          if ($env:ANALYSIS_COMPONENTS) { $options.Component = $env:ANALYSIS_COMPONENTS -split ',' | ForEach-Object Trim }
+          if ($env:ANALYSIS_FILES) { $options.File = $env:ANALYSIS_FILES -split ',' | ForEach-Object Trim }
+          $baseline = "tools/quality/baselines/$($env:ANALYZER).json"
+          if ($env:APPROVED_BASE) {
+            $approved = git show "$($env:APPROVED_BASE):$baseline"
+            if ($LASTEXITCODE) { throw "Approved baseline missing at the PR base revision." }
+            $baseline = Join-Path $env:RUNNER_TEMP "$($env:ANALYZER)-base.json"
+            $approved | Set-Content -LiteralPath $baseline -Encoding utf8NoBOM
+            $options.FailOnNew = $true
+          }
+          if (Test-Path -LiteralPath $baseline) { $options.Baseline = $baseline }
+          ./tools/quality/run-static-analysis.ps1 @options
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.tool }}-analysis
+          path: |
+            out/tests/static-analysis/
+            !out/tests/static-analysis/**/compilation/type-libraries/**
+          if-no-files-found: error

@@ -3,6 +3,8 @@
 //////////////////////////////////////////////////////////////////////
 
 #include "stdafx.h"
+#include "../common/diagnostics/TraceZone.h"
+#include "../common/diagnostics/CoverageLambda.h"
 #include "../version.h"
 #include "ImageImport.h"
 #include "BinaryId.h"
@@ -839,6 +841,7 @@ void Doc::ShowDescription(bool Show)
 
 HRESULT Doc::RunScript(LPCOLESTR filePath, bool reportFailure, FbeScripts::BatchScriptInvocation* invocation)
 {
+    FBE_TRACE_ZONE("Scripts.RunDocumentScript");
     struct LegacyBinaryScope {
         GUID identity;
         explicit LegacyBinaryScope(Doc& doc) : identity(doc.ClipboardIdentity()) {
@@ -925,6 +928,7 @@ VARIANT_BOOL Doc::CheckScript(LPCOLESTR filePath)
 
 bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource, bool newDocument)
 {
+    FBE_TRACE_ZONE("FB2.LoadIntoMSHTML");
     FBE_BINARY_DIAG_SCOPE(DocumentLoad); FBE_BINARY_DIAG_BEGIN(DomCreation);
     m_binaryStore.Clear();
 	TraceDocumentEvent(L"D110", L"book load started", filename);
@@ -1830,7 +1834,7 @@ static bool IsPristineSyntheticFbdBody(MSHTML::IHTMLElementPtr body)
 	CString titleHtml((const wchar_t*)_bstr_t(titleParagraph->innerHTML));
 	CString sectionHtml((const wchar_t*)_bstr_t(sectionParagraph->innerHTML));
 	bodyText.Trim(); titleHtml.Trim(); sectionHtml.Trim();
-	auto hasAttribute = [](MSHTML::IHTMLElementPtr element, const wchar_t* name) {
+	auto hasAttribute = FBE_COVERAGE_LAMBDA(MSHTML::IHTMLElementPtr element, const wchar_t* name) {
 		return AU::GetAttrB(element, name).length() != 0;
 	};
 	return bodyText.IsEmpty() && titleHtml.IsEmpty() && sectionHtml.IsEmpty() &&
@@ -2171,6 +2175,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
 	FictionBookFileType targetType, bool normalizeVisualDom, bool analysisSnapshot,
 	CString* analysisError, bool normalizeLiveLinks, bool normalizeDetached,
     _bstr_t* serializedBody, CString* serializedDescription, bool* capturedSerializedState, bool freeThreaded) try {
+    FBE_TRACE_ZONE("XML.BuildDocument");
 	// GetBinaries converts every editor base64data value to bytes. MSXML formats
 	// the resulting bin.base64 text, so saving removes only that whitespace in
 	// place instead of converting every binary through MSXML a second time.
@@ -2219,7 +2224,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
   };
   // Retain the initial signatures. The following passes compare one table
   // at a time against them and only keep counters and the first mismatch.
-  const auto SnapshotNativeTables = [](MSHTML::IHTMLElementPtr root, const TableSnapshot* expected = nullptr) -> TableSnapshot {
+  const auto SnapshotNativeTables = FBE_COVERAGE_LAMBDA(MSHTML::IHTMLElementPtr root, const TableSnapshot* expected = nullptr) -> TableSnapshot {
     TableSnapshot result = {};
     if (!root) return result;
     MSHTML::IHTMLElementCollectionPtr tables(MSHTML::IHTMLElement2Ptr(root)->getElementsByTagName(L"TABLE"));
@@ -2258,7 +2263,7 @@ MSXML2::IXMLDOMDocument2Ptr Doc::CreateDOMImp(const CString& encoding, bool comp
     return result;
   };
 
-  const auto SnapshotSerializedTables = [](MSXML2::IXMLDOMDocument2Ptr document, bool annotation, bool history,
+  const auto SnapshotSerializedTables = FBE_COVERAGE_LAMBDA(MSXML2::IXMLDOMDocument2Ptr document, bool annotation, bool history,
       const TableSnapshot& expected) -> TableSnapshot {
     TableSnapshot result = {};
     if (!document) return result;
@@ -2630,6 +2635,7 @@ static CString CreateTemporaryFileName(const CString& directory, const wchar_t* 
 bool  Doc::SaveToFile(const CString& filename,bool fValidateOnly,
 		      int *errline,int *errcol,bool reportAccessDenied, bool *contentChangedAfterSerialization)
 {
+    FBE_TRACE_ZONE("FB2.SaveFile");
     FBE_BINARY_DIAG_SCOPE(Save);
 	StartupTrace::ScopedOperation operation(fValidateOnly ? StartupTrace::Operation::Validate : StartupTrace::Operation::None);
 	if (m_serialization_unsafe)
@@ -3131,6 +3137,7 @@ static void ApplyRuntimeScrollbarTheme(MSHTML::IHTMLDocument2Ptr document)
 }
 bool Doc::SerializeToMemory(std::vector<unsigned char>& output, FictionBookFileType targetType)
 {
+    FBE_TRACE_ZONE("FB2.SerializeToMemory");
 	output.clear();
 	if (m_serialization_unsafe) return false;
 	try
@@ -3897,6 +3904,7 @@ public:
 
 bool Doc::TextToXML(BSTR text, MSXML2::IXMLDOMDocument2Ptr* xml)
 {
+    FBE_TRACE_ZONE("XML.ParseSource");
 	const FictionBookFileType fileType = m_file_type;
 	MSXML2::IXMLDOMSchemaCollection2Ptr	scol;
 

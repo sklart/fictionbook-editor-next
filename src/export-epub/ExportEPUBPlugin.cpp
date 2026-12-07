@@ -1,4 +1,5 @@
 #include "StdAfx.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "../common/conversion/ExplicitExportTarget.h"
 #include "../common/conversion/ConversionProfile.h"
 #include "../common/PluginSettingsStore.h"
@@ -3694,6 +3695,7 @@ HRESULT CExportEPUBPlugin::Export(long hWnd, BSTR filename, IDispatch* doc)
 
 HRESULT CExportEPUBPlugin::ExportCore(long hWnd, BSTR filename, IDispatch* doc, IFBEPluginHost* host)
 {
+    FBE_TRACE_ZONE("EPUB.Export");
     wchar_t testMode[4] = {}, testScenario[32] = {}, testFlag[4] = {};
     const bool headlessTest = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 && testMode[0] == L'1' &&
         ::GetEnvironmentVariable(L"FBE_NEXT_TEST_SCENARIO", testScenario, _countof(testScenario)) == wcslen(L"export-epub") && wcscmp(testScenario, L"export-epub") == 0;

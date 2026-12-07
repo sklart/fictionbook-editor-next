@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "ImageImport.h"
 #include "RuntimeLocalization.h"
 #include "StartupTrace.h"
@@ -402,6 +403,7 @@ double FbeToneMapHdrForRegressionTest(double linearSdr) { return ToneMapHdr(line
 #endif
 
 HRESULT ImportImageForFb2(const CString& sourceFile, const ImageImportOptions& options, ImageImportResult& result, CString& errorMessage) {
+    FBE_TRACE_ZONE("Image.Import");
 	try {
 	result=ImageImportResult(); errorMessage.Empty(); result.logicalFileName=sourceFile;
 	std::vector<BYTE> source; HRESULT readResult = ReadBytes(sourceFile,source); if(FAILED(readResult)) { errorMessage = readResult == HRESULT_FROM_WIN32(ERROR_FILE_TOO_LARGE) ? ImageMessage(L"fbe.image_import.too_large", L"Image is too large.") : ImageMessage(L"fbe.image_import.read_failed", L"Could not read image file."); StartupTrace::HResult(L"image-import", L"I100", readResult, L"stage=read"); return readResult; }

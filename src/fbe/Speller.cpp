@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "resource.h"
 #include "res1.h"
 #include <iostream>
@@ -1057,6 +1058,7 @@ void CSpeller::HighlightMisspells()
 
 void CSpeller::CheckCurrentPage()
 {
+    FBE_TRACE_ZONE("Spelling.CheckPage");
 	if (!m_doc2 || !m_doc3 || !m_doc4 || !m_scrollElement || !m_fbw_body)
 	{
 		StartupTrace::Warning(L"speller", L"SP110", L"CheckCurrentPage skipped: HTML document is not ready");

@@ -22,6 +22,7 @@ param(
     [switch]$CompareSourceBlockModes,
     [switch]$CompareNormalizationModes,
     [switch]$VerifyNormalizationRollback,
+    [string]$TracyCliDirectory,
     [ValidateRange(1,30)][int]$Repeats = 5,
     [ValidateRange(0,120000)][int]$ReadySettleMs = 0,
     [ValidateRange(1,1800)][int]$TimeoutSeconds = 600
@@ -70,6 +71,14 @@ if ($VerifyNormalizationRollback -and !$CompareNormalizationModes) {
     throw 'VerifyNormalizationRollback requires CompareNormalizationModes'
 }
 . (Join-Path $PSScriptRoot '../tests/RuntimeTestIsolation.ps1')
+if ($TracyCliDirectory) {
+    if ($CandidateExe) { throw 'Capture one diagnostic executable at a time.' }
+    $TracyCliDirectory = (Resolve-Path -LiteralPath $TracyCliDirectory).Path
+    . (Join-Path $PSScriptRoot '../quality/TracyCapture.ps1')
+    if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot '../tests/HiddenWindowsDesktop.cs')
+    }
+}
 $builds = [ordered]@{ baseline = (Resolve-Path -LiteralPath $FbeExe).Path }
 if ($CandidateExe) { $builds.optimized = (Resolve-Path -LiteralPath $CandidateExe).Path }
 if ($CompareRecoveryModes -or $CompareNormalizationModes -or $CompareSourceBlockModes -or $CompareFastModes -or $CompareSaveValidationModes -or $ComparePasteCaretModes) {
@@ -396,7 +405,7 @@ try {
 
     # Preserve evidence and clean up abandoned profiles before the series.
     # Each repetition still owns and checks the lifetime of its own profile.
-    Remove-AbandonedIsolatedFbeRuntimes
+    if (!$TracyCliDirectory) { Remove-AbandonedIsolatedFbeRuntimes }
     foreach ($name in $Fixture) {
         $inputFile = Join-Path $corpus "$name.fb2"
         $entry = @($manifest | Where-Object file -EQ "$name.fb2")
@@ -415,6 +424,8 @@ try {
             $iso = New-IsolatedFbeRuntime -FbeExe $builds[$build] -Name 'large-text' -AbandonedRuntimeSweepDone
             $passed = $false
             $process = $null
+            $capture = $null
+            $desktop = $null
             $fast = $FastMode -or ($CompareFastModes -and $build -eq 'optimized')
             $status = [ordered]@{scenario=$Scenario; fixture=$name; sha256=$entry[0].sha256; build=$build; repeat=$repeat; warmup=($repeat -eq 0); status='FAIL'; fastMode=$fast; nbspMarker=$NbspMarker}
             try {
@@ -464,7 +475,18 @@ try {
                     } else { $null }
                 }
                 $launch = [Diagnostics.Stopwatch]::StartNew()
-                $process = Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Runtime -ArgumentList $arguments -WindowStyle Hidden -PassThru
+                if ($TracyCliDirectory) {
+                    $desktop = [FbeHiddenWindowsDesktop]::new()
+                    $environment = @{TRACY_PORT=$null;FBE_TRACY_WAIT_FOR_CAPTURE=$null}
+                    if ($repeat -gt 0) {
+                        $capture = Start-FbeTracyCapture -Directory $sample -CliDirectory $TracyCliDirectory -TimeoutSeconds $TimeoutSeconds
+                        $environment.TRACY_PORT = [string]$capture.port
+                        $environment.FBE_TRACY_WAIT_FOR_CAPTURE = '1'
+                    }
+                    $process = $desktop.Start($iso.Exe, $iso.Runtime, [string[]]@($arguments | ForEach-Object { $_.Trim('"') }), $environment)
+                } else {
+                    $process = Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Runtime -ArgumentList $arguments -WindowStyle Hidden -PassThru
+                }
                 try {
                     $null = $process.Handle
                     $status.startedUtc = $process.StartTime.ToUniversalTime().ToString('o')
@@ -567,6 +589,23 @@ try {
                 if ($process -and $process.HasExited) { $status.exitCode = $process.ExitCode }
                 Write-Warning "$name repeat ${repeat}: $($status.error)"
             } finally {
+                if ($capture) {
+                    try {
+                        if ($passed) {
+                            $top = Complete-FbeTracyCapture -Capture $capture
+                            $status.tracyTrace = $capture.trace
+                            $status.tracyTopZone = $top[0].name
+                        }
+                    } catch {
+                        $passed = $false
+                        $status.status = 'FAIL'
+                        $status.error = $_.Exception.Message
+                    } finally {
+                        if (!$capture.process.HasExited) { $capture.process.Kill() }
+                        $capture.process.Dispose()
+                    }
+                }
+                if ($desktop) { $desktop.Dispose() }
                 if ($process -and $process.HasExited) {
                     try {
                         $status.processWallMs = ($process.ExitTime - $process.StartTime).TotalMilliseconds

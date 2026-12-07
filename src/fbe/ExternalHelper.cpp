@@ -1,5 +1,6 @@
 ﻿#include "stdafx.h"
 #include "resource.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "res1.h"
 
 #include "utils.h"
@@ -329,6 +330,7 @@ static HRESULT InvokeRestoreBodySpaces(WORD flags, DISPPARAMS* parameters)
 
 HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags, DISPPARAMS* parameters, VARIANT* resultValue, EXCEPINFO* exceptionInfo, UINT* argumentError)
 {
+    FBE_TRACE_ZONE("Scripting.Invoke");
 	// A new modal dialog disables the owner and also blocks COM reentry into
 	// document commands, including the immutable legacy dispatch methods.
 	if (FbeScripts::extendedModalActive) return E_UNEXPECTED;

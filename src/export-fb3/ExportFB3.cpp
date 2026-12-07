@@ -1,5 +1,6 @@
 #define _ATL_APARTMENT_THREADED
 #include <atlbase.h>
+#include "../common/diagnostics/TraceZone.h"
 #include <atlcom.h>
 #include <filesystem>
 
@@ -116,6 +117,7 @@ public:
 OBJECT_ENTRY_AUTO(CLSID_ExportFB3, ExportFB3Plugin)
 
 STDMETHODIMP ExportFB3Plugin::Export(IFBEPluginHost* host, BSTR sourceFileName, IFBEDocumentSnapshot* document) {
+    FBE_TRACE_ZONE("FB3.Export");
     if (!host || !document) return E_POINTER;
     try {
         CComPtr<IFBECancellationToken> token;

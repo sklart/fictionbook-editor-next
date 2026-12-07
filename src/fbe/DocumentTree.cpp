@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "../common/diagnostics/TraceZone.h"
 #include "resource.h"
 #include "res1.h"
 #include "utils.h"
@@ -495,6 +496,7 @@ LRESULT CTreeWithToolBar::OnToolbarCustomDraw(int, LPNMHDR header, BOOL& bHandle
 
 void CTreeWithToolBar::GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& v)
 {
+    FBE_TRACE_ZONE("Tree.BuildStructure");
 	if(m_tree.IsScriptMode()) return;
 	m_tree.GetDocumentStructure(v);
 }
@@ -1244,6 +1246,7 @@ void CDocumentTree::GetDocumentStructure(const MSHTML::IHTMLDocument2Ptr& v)
 
 void CDocumentTree::UpdateDocumentStructure(const MSHTML::IHTMLDocument2Ptr& v,MSHTML::IHTMLDOMNodePtr node)
 {
+    FBE_TRACE_ZONE("Tree.UpdateStructure");
 	m_tree.UpdateDocumentStructure(v, node);
 }
 

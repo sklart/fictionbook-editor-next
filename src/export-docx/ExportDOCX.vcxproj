@@ -241,7 +241,9 @@
       <Project>{A6F27D46-6116-4A85-A1E5-8C68E79E5B4D}</Project>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
     </ProjectReference>
-    <Midl Include="ExportDOCX.idl" />
+    <Midl Include="ExportDOCX.idl">
+      <OutputDirectory Condition="'$(FbeEngineeringMode)' != ''">$(IntDir)</OutputDirectory>
+    </Midl>
   </ItemGroup>
   <ItemDefinitionGroup>
     <PreBuildEvent>

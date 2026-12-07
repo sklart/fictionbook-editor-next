@@ -1,10 +1,11 @@
 [CmdletBinding()]
-param()
+param([string]$OutputDirectory)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
 $compiler=Join-Path $env:VCToolsInstallDir 'bin/HostX64/x86/cl.exe'
-$output=Join-Path $root 'build/ubsan/generated/type-libraries'
+$output=if ($OutputDirectory) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory) }
+    else { Join-Path $root 'build/ubsan/generated/type-libraries' }
 # clang-cl has no #import. MSVC only generates the identical TLB declarations;
 # these preparation objects are never linked. All product code uses clang-cl.
 $profiles=@{

@@ -1,0 +1,53 @@
+name: Check third-party security
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '25 3 * * *'
+  push:
+    paths: &dependency-paths
+      - '.gitmodules'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'third_party/**'
+      - 'tools/upx/**'
+      - 'tools/quality/toolchain.json'
+      - 'tools/quality/check-security.ps1'
+      - 'tools/quality/SecurityReport.ps1'
+      - 'tools/quality/test-security-report.ps1'
+      - 'tools/quality/prepare-tool.ps1'
+      - 'tools/build/ThirdPartySources.ps1'
+      - '.github/workflows/check-third-party-security.yml'
+  pull_request:
+    paths: *dependency-paths
+
+permissions:
+  contents: read
+
+jobs:
+  osv:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Verify the exit-code contract
+        shell: pwsh -NoLogo -NoProfile -File {0}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./tools/quality/test-security-report.ps1
+          exit $LASTEXITCODE
+      - name: Scan recorded dependencies and verify the advisory canary
+        # The default -Command wrapper collapses a nonzero script exit to 1.
+        shell: pwsh -NoLogo -NoProfile -File {0}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          ./tools/quality/check-security.ps1 -VerifyCanary
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: third-party-security
+          path: out/tests/third-party-security/
+          if-no-files-found: error

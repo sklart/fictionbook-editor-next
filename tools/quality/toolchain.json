@@ -1,0 +1,37 @@
+{
+  "llvm": {
+    "version": "23.1.7",
+    "asset": "llvm-23.1.7.tar.zst",
+    "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.zst",
+    "sha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+    "license": "Apache-2.0 WITH LLVM-exception"
+  },
+  "cppcheck": {
+    "version": "2.22.0",
+    "asset": "cppcheck-2.22.0.msi",
+    "url": "https://github.com/cppcheck-opensource/cppcheck/releases/download/2.22.0/cppcheck-2.22.0-x64-Setup.msi",
+    "sha256": "3929162bab7e71d1b9b18708ec054fb0188bfc8ea1660979ed95837f5a9f547b",
+    "license": "GPL-3.0-or-later"
+  },
+  "osv": {
+    "version": "2.7.1",
+    "asset": "osv-scanner-2.7.1.exe",
+    "url": "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_windows_amd64.exe",
+    "sha256": "7121dcf420aefbbf89a7f0050c4d3094e079ff93afd334dfc96f16b02ec85800",
+    "license": "Apache-2.0"
+  },
+  "tracy-tools": {
+    "version": "0.15.0",
+    "asset": "tracy-0.15.0.zip",
+    "url": "https://github.com/wolfpld/tracy/releases/download/v0.15.0/windows-0.15.0.zip",
+    "sha256": "3549555e0ce253932b9e37dc2c2b72af9fe46f65c64391cbf1762a4a510f67c7",
+    "license": "BSD-3-Clause"
+  },
+  "tracy-source": {
+    "version": "0.15.0",
+    "asset": "tracy-0.15.0-source.tar.gz",
+    "url": "https://codeload.github.com/wolfpld/tracy/tar.gz/refs/tags/v0.15.0",
+    "sha256": "3d57da54aa67d7875da1e8fecd0bd5957675cef73c27dd52bffb6ab8d290a5e6",
+    "license": "BSD-3-Clause"
+  }
+}

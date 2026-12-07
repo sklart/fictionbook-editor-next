@@ -183,7 +183,7 @@ if (IsFbeTestScenario(L"scripting-stage3d")) {
             (m_doc->GetDocumentFileType() == FictionBookFileType::Fbd ? L".fbd" : L".fb2");
         auto stored = U::CreateDocument(false);
         if (stored->load(_variant_t(copyPath)) != VARIANT_TRUE) CheckError(E_FAIL);
-        auto payloads = [](MSXML2::IXMLDOMDocument2Ptr dom) {
+        auto payloads = FBE_COVERAGE_LAMBDA(MSXML2::IXMLDOMDocument2Ptr dom) {
             std::vector<std::pair<std::wstring, std::vector<std::uint8_t>>> result;
             auto nodes = dom->selectNodes(L"//*[local-name()='binary']");
             for (long i = 0; i < nodes->length; ++i) {
@@ -193,7 +193,7 @@ if (IsFbeTestScenario(L"scripting-stage3d")) {
             }
             std::sort(result.begin(), result.end());return result;
         };
-        auto references = [](MSXML2::IXMLDOMDocument2Ptr dom) {
+        auto references = FBE_COVERAGE_LAMBDA(MSXML2::IXMLDOMDocument2Ptr dom) {
             std::vector<std::wstring> result;
             auto nodes = dom->selectNodes(L"//*[local-name()='image']/@*[local-name()='href']");
             for (long i = 0; i < nodes->length; ++i) result.emplace_back(static_cast<LPCWSTR>(nodes->item[i]->text));

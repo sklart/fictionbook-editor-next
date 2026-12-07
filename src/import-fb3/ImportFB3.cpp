@@ -1,5 +1,6 @@
 #define _ATL_APARTMENT_THREADED
 #include <atlbase.h>
+#include "../common/diagnostics/TraceZone.h"
 #include <atlcom.h>
 #include <filesystem>
 #include <new>
@@ -135,6 +136,7 @@ public:
 OBJECT_ENTRY_AUTO(CLSID_ImportFB3, ImportFB3Plugin)
 
 STDMETHODIMP ImportFB3Plugin::Import(IFBEPluginHost* host, BSTR* suggestedFileName, IStream** fb2Xml) {
+    FBE_TRACE_ZONE("FB3.Import");
     if (suggestedFileName) *suggestedFileName = nullptr;
     if (fb2Xml) *fb2Xml = nullptr;
     if (!host || !suggestedFileName || !fb2Xml) return E_POINTER;
