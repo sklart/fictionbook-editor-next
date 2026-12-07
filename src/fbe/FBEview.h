@@ -977,6 +977,7 @@ public:
   void ResetScintillaSearchError(HWND src);
   bool ReportScintillaRegexError(HWND src);
   void OpenDropUndoGroup(CComPtr<IOleUndoManager>& manager, CComPtr<IOleParentUndoUnit>& parent);
+  void PasteCapturedImageForTest(const CString& fragment);
   static HRESULT CloseDropUndoGroup(IOleUndoManager* manager, IOleParentUndoUnit* parent, bool commit);
   static HRESULT RollbackDropUndoGroup(IOleUndoManager* manager, IOleParentUndoUnit* parent);
   static bool VerifyDropUndoContractForTest();

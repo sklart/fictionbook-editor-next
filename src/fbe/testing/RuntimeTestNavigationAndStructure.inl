@@ -1529,6 +1529,155 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 	}
 	if (IsFbeTestScenario(L"clipboard-title-paste"))
 	{
+		wchar_t targetBook[MAX_PATH] = {}, kindBuffer[32] = {};
+		if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_STRUCTURAL_PASTE_TARGET", targetBook, _countof(targetBook)) &&
+			::GetEnvironmentVariableW(L"FBE_NEXT_TEST_STRUCTURAL_PASTE_KIND", kindBuffer, _countof(kindBuffer)))
+		{
+			const bool replay = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_STRUCTURAL_PASTE_REPLAY", nullptr, 0) != 0;
+			const bool sameBook = m_doc->m_filename.CompareNoCase(targetBook) == 0;
+			CStringA report;
+			bool passed = true;
+			const auto check = [&](const char* key, bool value) {
+				report.AppendFormat("%s=%d\n", key, value ? 1 : 0);
+				passed = value && passed;
+			};
+			MSHTML::IHTMLDocument2Ptr document;
+			const auto byId = [&](LPCWSTR id) { return MSHTML::IHTMLElementPtr(MSHTML::IHTMLDocument3Ptr(document)->getElementById(id)); };
+			const auto html = [&](LPCWSTR id, bool outer = false) {
+				const auto element = byId(id);
+				return element ? CString(static_cast<LPCWSTR>(outer ? element->outerHTML : element->innerHTML)) : CString();
+			};
+			const auto findContainer = [&]() -> MSHTML::IHTMLElementPtr {
+				const auto editable = byId(L"fbw_body");
+				if (!editable) return nullptr;
+				MSHTML::IHTMLElementCollectionPtr divs(MSHTML::IHTMLElement2Ptr(editable)->getElementsByTagName(L"DIV"));
+				for (long i = 0; divs && i < divs->length; ++i) {
+					MSHTML::IHTMLElementPtr candidate(divs->item(i));
+					if (candidate && U::scmp(candidate->className, kindBuffer) == 0) return candidate;
+				}
+				return nullptr;
+			};
+			const auto select = [&](bool collapseAtEnd) {
+				const auto element = sameBook && collapseAtEnd ? byId(L"paste-target") : findContainer();
+				if (!element) CheckError(E_FAIL);
+				MSHTML::IHTMLTxtRangePtr range(MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange());
+				range->moveToElementText(element);
+				if (collapseAtEnd) range->collapse(VARIANT_FALSE);
+				m_doc->m_body.SetFocus();
+				if (sameBook) MSHTML::IHTMLElement2Ptr(byId(L"fbw_body"))->focus();
+				range->select();
+				return range;
+			};
+			const auto recordHtml = [&](LPCWSTR suffix, const CString& markup) {
+				WritePortableStateTestText(AU::_ARGS.source_memory_benchmark_path + suffix, CStringA(CW2A(markup, CP_UTF8)));
+			};
+			try {
+				ShowView(BODY);
+				document = m_doc->m_body.Document();
+				select(false);
+				CString fragment;
+				GUID copiedOrigin = GUID_NULL;
+				DWORD copiedSequence = 0;
+				if (replay) {
+					fragment = static_cast<LPCWSTR>(findContainer()->outerHTML);
+					report += "copy=replay\n";
+				} else {
+					BOOL handled = FALSE;
+					bool readable = false;
+					for (int attempt = 0; attempt < 10 && !readable; ++attempt) {
+						m_doc->m_body.OnCopy(0, ID_EDIT_COPY, m_doc->m_body, handled);
+						readable = FbeClipboard::HtmlPasteSanitizer::ReadClipboardFragment(m_hWnd, fragment) &&
+							(!sameBook || FbeClipboard::HtmlPasteSanitizer::GetInternalCopyOrigin(m_hWnd, copiedOrigin));
+						if (!readable) ::Sleep(25);
+					}
+					const bool copied = readable && fragment.Find(L"Copy first") >= 0 && fragment.Find(L"Copy second") >= 0;
+					check("copy", copied);
+					if (!copied) CheckError(readable ? E_FAIL : CLIPBRD_E_CANT_OPEN);
+					HRESULT result = CLIPBRD_E_CANT_OPEN;
+					for (int attempt = 0; attempt < 10 && result == CLIPBRD_E_CANT_OPEN; ++attempt) {
+						result = ::OleFlushClipboard();
+						if (result == CLIPBRD_E_CANT_OPEN) ::Sleep(25);
+					}
+					CheckError(result);
+					copiedSequence = ::GetClipboardSequenceNumber();
+				}
+				recordHtml(L".clipboard.html", fragment);
+				if (!sameBook) {
+					if (LoadFile(targetBook) != OK) CheckError(E_FAIL);
+					ShowView(BODY);
+					document = m_doc->m_body.Document();
+				}
+				if (sameBook) {
+					const bool sameOrigin = replay || ::IsEqualGUID(copiedOrigin, m_doc->ClipboardIdentity());
+					if (!replay) check("same_clipboard_origin", sameOrigin);
+					const bool safe = FbeClipboard::HtmlPasteSanitizer::IsSafeInternalFragment(fragment, sameOrigin,
+						[this](const CString& id, FbeClipboard::InternalReferenceKind kind) {
+							_variant_t binary;
+							return kind == FbeClipboard::InternalReferenceKind::Image && m_doc->GetBinary(L"#" + id, binary) &&
+								binary.vt != VT_EMPTY && binary.vt != VT_NULL;
+						});
+					check("safe_image_fragment", safe);
+				}
+				const auto before = html(L"fbw_body"), neighbor = html(L"paste-neighbor", true);
+				const auto caret = select(true);
+				if (replay && sameBook) {
+					m_doc->m_body.PasteCapturedImageForTest(fragment);
+				} else if (replay) {
+					const auto scope = m_doc->m_body.ResolveNormalizationScope();
+					CComPtr<IOleUndoManager> manager;
+					CComPtr<IOleParentUndoUnit> parent;
+					m_doc->m_body.OpenDropUndoGroup(manager, parent);
+					try {
+						m_doc->m_body.BeginUndoUnit(L"Structural paste fixture");
+						try { caret->pasteHTML(_bstr_t(fragment)); }
+						catch (...) { m_doc->m_body.EndUndoUnit(); throw; }
+						m_doc->m_body.EndUndoUnit();
+						recordHtml(L".replay-raw.html", html(L"fbw_body"));
+						m_doc->m_body.NormalizeScope(scope);
+					} catch (...) {
+						CFBEView::CloseDropUndoGroup(manager, parent, false);
+						throw;
+					}
+					CheckError(CFBEView::CloseDropUndoGroup(manager, parent, true));
+				} else {
+					if (sameBook && ::GetClipboardSequenceNumber() != copiedSequence) CheckError(CLIPBRD_E_CANT_OPEN);
+					document->execCommand(L"Paste", VARIANT_FALSE, _variant_t());
+					MSG pending{};
+					while (::PeekMessage(&pending, m_doc->m_body, WM_COMMAND, WM_COMMAND, PM_REMOVE)) ::DispatchMessage(&pending);
+					while (::PeekMessage(&pending, m_doc->m_body, AU::WM_FINALIZE_HTML_PASTE, AU::WM_FINALIZE_HTML_PASTE, PM_REMOVE)) ::DispatchMessage(&pending);
+				}
+				const auto after = html(L"fbw_body");
+				recordHtml(L".normalized.html", after);
+				check("paste", after != before && after.Find(L"Copy first") >= 0 && after.Find(L"Copy second") >= 0);
+				check("neighbor", !neighbor.IsEmpty() && html(L"paste-neighbor", true) == neighbor);
+				m_doc->m_body.SetFocus();
+				SendMessage(WM_COMMAND, MAKEWPARAM(ID_EDIT_UNDO, 0), 0);
+				check("undo", html(L"fbw_body") == before);
+				SendMessage(WM_COMMAND, MAKEWPARAM(ID_EDIT_REDO, 0), 0);
+				check("redo", html(L"fbw_body") == after);
+				int line = 0, column = 0;
+				const bool valid = m_doc->Validate(line, column);
+				check("validate", valid);
+				report.AppendFormat("validation_line=%d\nvalidation_column=%d\n", line, column);
+				const bool saved = valid && m_doc->Save();
+				check("save", saved);
+				const bool reopened = saved && LoadFile(targetBook) == OK;
+				check("reopen", reopened);
+				if (reopened) {
+					document = m_doc->m_body.Document();
+					const auto reopenedHtml = html(sameBook ? L"paste-target" : L"fbw_body");
+					check("reopen_content", reopenedHtml.Find(L"Copy first") >= 0 && reopenedHtml.Find(L"Copy second") >= 0);
+				}
+			} catch (const _com_error& error) {
+				report.AppendFormat("hresult=0x%08lX\n", static_cast<unsigned long>(error.Error()));
+				passed = false;
+			}
+			report.AppendFormat("result=%s\n", passed ? "pass" : "fail");
+			DWORD written = 0;
+			output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+			output.Flush(); output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
+		}
+
 		CStringA header("case\tnormalized_nested_title\tnormalized_direct_titles\ttext_order\tformatting\tneighbor_unchanged\tundo\tredo\tvalidate\tvalidation_line\tvalidation_column\tsave\tresult\r\n");
 		DWORD written = 0; output.Write(header, static_cast<DWORD>(header.GetLength()), &written);
 		MSHTML::IHTMLDocument2Ptr document(m_doc->m_body.Document());

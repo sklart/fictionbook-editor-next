@@ -11,12 +11,19 @@ param(
 $ErrorActionPreference = 'Stop'
 if(-not (Test-Path -LiteralPath $FbeExe -PathType Leaf)) { throw "FBE.exe not found: $FbeExe" }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
-$scratch = New-IsolatedFbeScratchDirectory -Name 'clipboard-title-paste'
+. (Join-Path $PSScriptRoot 'RuntimeClipboardSnapshot.ps1')
+$scratch = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'clipboard-title-paste' -AbandonedRuntimeSweepDone
 $directory = $scratch.Root
 $completed = $false
+$desktop = $null
 $fixture = Join-Path $directory 'clipboard-title-paste.fb2'
 $cases = @('text-only', 'text-paragraph-end', 'full-paragraph', 'multiple-title-paragraphs', 'full-title-empty-target', 'full-title-nonempty', 'ctrl-v-command')
 try {
+    $null = New-IsolatedFbeSettingsSeed $scratch
+    if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+        Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+    }
+    $desktop = [FbeHiddenWindowsDesktop]::new()
     New-Item -ItemType Directory -Path $directory -Force | Out-Null
     [IO.File]::WriteAllText($fixture, @'
 <?xml version="1.0" encoding="utf-8"?>
@@ -37,9 +44,13 @@ try {
             $trace = Join-Path $directory ("clipboard-title-paste-$case-after-idm-paste.html")
             $env:FBE_NEXT_TEST_TITLE_PASTE_CASE = $case
             $env:FBE_NEXT_TEST_PASTE_TRACE = $trace
-            $process = Start-Process -FilePath $FbeExe -ArgumentList @('--portable', '-b', $report, $fixture) -WindowStyle Hidden -PassThru
-            if(-not $process.WaitForExit($TimeoutSeconds * 1000)) { Stop-Process -Id $process.Id -Force; throw "FBE title paste runtime timed out: $case" }
-            if($process.ExitCode -ne 0) { throw "FBE title paste runtime exited $($process.ExitCode): $case." }
+            $environment = @{ FBE_NEXT_TEST_SETTINGS_DIRECTORY = (Join-Path $scratch.DataPath 'Settings') }
+            $clipboard = Save-FbeRuntimeClipboard
+            try {
+                $process = $desktop.Start($scratch.Exe, $scratch.Runtime, [string[]]@('--portable', '-b', $report, $fixture), $environment)
+                $code = Wait-IsolatedFbeProcess -Process $process -Isolation $scratch -Scenario "title paste/$case" -Report $report -TimeoutSeconds $TimeoutSeconds
+            } finally { Restore-FbeRuntimeClipboard $clipboard }
+            if ($code -ne 0) { throw "FBE title paste runtime exited ${code}: $case." }
             $result = @(Import-Csv -LiteralPath $report -Delimiter "`t")
             if($result.Count -ne 1 -or $result[0].case -ne $case -or $result[0].result -ne 'pass') { throw "Production title paste regression failed for ${case}: $($result | ConvertTo-Json -Compress)" }
             foreach($field in 'normalized_nested_title', 'normalized_direct_titles', 'text_order', 'formatting', 'neighbor_unchanged', 'undo', 'redo', 'validate', 'save') {
@@ -63,6 +74,7 @@ try {
     Write-Host "Clipboard title paste matrix passed: $($cases -join ', ')"
 }
 finally {
-    Complete-IsolatedFbeRuntime -Isolation $scratch -Passed $completed -KeepArtifacts:$KeepArtifacts -PreserveContents
+    try { Complete-IsolatedFbeRuntime -Isolation $scratch -Passed $completed -KeepArtifacts:$KeepArtifacts -PreserveContents }
+    finally { if ($desktop) { $desktop.Dispose() } }
 }
 Write-Host 'Clipboard title paste production runtime passed.'

@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "VisualDomNormalizer.h"
 #include "../StartupTrace.h"
+#include "../apputils.h"
 #include "../utils/utils.h"
 #include <algorithm>
 #include <new>
@@ -67,22 +68,120 @@ static bool HasDivClass(MSHTML::IHTMLDOMNode *node, const wchar_t *className) {
   return element && U::scmp(element->tagName, L"DIV") == 0 &&
          U::scmp(element->className, className) == 0;
 }
-// MSHTML preserves the DIV.title wrapper when a complete title is copied and
-// pasted into another title.  FB2 title containers cannot nest, so unwrap the
-// inner container in place rather than deleting it (and its user content).
-static void FlattenNestedTitles(MSHTML::IHTMLDOMNodePtr node) {
+static bool SectionBodyBlock(MSHTML::IHTMLDOMNodePtr node) {
+  return U::scmp(node->nodeName, L"P") == 0 || IsNativeTableBlockName(node->nodeName) ||
+         HasDivClass(node, L"cite") || HasDivClass(node, L"poem");
+}
+static bool HasSectionBody(MSHTML::IHTMLDOMNodePtr section) {
+  for (MSHTML::IHTMLDOMNodePtr child(section->firstChild); child; child = child->nextSibling)
+    if (SectionBodyBlock(child)) return true;
+  return false;
+}
+static bool IsFlatSectionContent(MSHTML::IHTMLDOMNodePtr section) {
+  for (MSHTML::IHTMLDOMNodePtr child(section->firstChild); child; child = child->nextSibling)
+    if (!SectionBodyBlock(child) && !HasDivClass(child, L"image") && !IsComment(child)) return false;
+  return true;
+}
+static bool ContainsOnlyVerses(MSHTML::IHTMLDOMNodePtr stanza) {
+  for (MSHTML::IHTMLDOMNodePtr child(stanza->firstChild); child; child = child->nextSibling)
+    if (U::scmp(child->nodeName, L"P") != 0 || _bstr_t(MSHTML::IHTMLElementPtr(child)->className).length())
+      return false;
+  return true;
+}
+static bool ContainsMultipleStanzas(MSHTML::IHTMLDOMNodePtr poem) {
+  unsigned count = 0;
+  for (MSHTML::IHTMLDOMNodePtr child(poem->firstChild); child; child = child->nextSibling) {
+    if (!HasDivClass(child, L"stanza") || !ContainsOnlyVerses(child) || !child->firstChild)
+      return false;
+    ++count;
+  }
+  return count > 1;
+}
+MSHTML::IHTMLDOMNodePtr ExpandStructuralPasteScope(MSHTML::IHTMLDOMNodePtr root) {
+  if (!HasDivClass(root, L"stanza")) return root;
+  MSHTML::IHTMLDOMNodePtr poem(root->parentNode);
+  if (!HasDivClass(poem, L"poem")) return root;
+  for (MSHTML::IHTMLDOMNodePtr child(root->firstChild); child; child = child->nextSibling)
+    if (HasDivClass(child, L"poem") && ContainsMultipleStanzas(child)) return poem;
+  return root;
+}
+static void InsertBeforeOrAppend(MSHTML::IHTMLDOMNodePtr parent, MSHTML::IHTMLDOMNodePtr node,
+                                 MSHTML::IHTMLDOMNodePtr successor) {
+  if (successor) parent->insertBefore(node, successor.GetInterfacePtr());
+  else parent->appendChild(node);
+}
+static void PromoteStanzas(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMNodePtr receiver,
+                           MSHTML::IHTMLDOMNodePtr wrapper) {
+  MSHTML::IHTMLDOMNodePtr poem(receiver->parentNode);
+  const bool hasPrefix = !!wrapper->previousSibling;
+  MSHTML::IHTMLDOMNodePtr successor(hasPrefix ? receiver->nextSibling : receiver.GetInterfacePtr());
+  if (hasPrefix && wrapper->nextSibling) {
+    MSHTML::IHTMLDOMNodePtr tail(receiver->cloneNode(VARIANT_FALSE));
+    MSHTML::IHTMLElementPtr(tail)->removeAttribute(L"id", 0);
+    while (MSHTML::IHTMLDOMNodePtr child = wrapper->nextSibling) tail->appendChild(child);
+    InsertBeforeOrAppend(poem, tail, successor);
+    successor = tail;
+  }
+  MSHTML::IHTMLElementPtr wrapperElement(wrapper);
+  const _bstr_t id(wrapperElement->id), language(AU::GetAttrB(wrapperElement, L"xml:lang"));
+  if (id.length()) {
+    MSHTML::IHTMLElementPtr anchor(document->createElement(L"P"));
+    anchor->id = id;
+    MSHTML::IHTMLDOMNodePtr firstStanza(wrapper->firstChild);
+    firstStanza->insertBefore(MSHTML::IHTMLDOMNodePtr(anchor), MSHTML::IHTMLDOMNodePtr(firstStanza->firstChild).GetInterfacePtr());
+  }
+  while (MSHTML::IHTMLDOMNodePtr child = wrapper->firstChild) {
+    MSHTML::IHTMLElementPtr stanza(child);
+    if (language.length() && !AU::GetAttrB(stanza, L"xml:lang").length())
+      stanza->setAttribute(L"xml:lang", _variant_t(language), 0);
+    InsertBeforeOrAppend(poem, child, successor);
+  }
+  wrapper->removeNode(VARIANT_TRUE);
+  // Keep the receiver until its parent has finished iterating over it.
+}
+static void UnwrapContainer(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMNodePtr parent,
+                            MSHTML::IHTMLDOMNodePtr wrapper) {
+  const _bstr_t id(MSHTML::IHTMLElementPtr(wrapper)->id);
+  if (id.length()) {
+    // Keep an anchor even when both the receiver and its pasted paragraphs already have IDs.
+    MSHTML::IHTMLElementPtr anchor(document->createElement(L"P"));
+    anchor->id = id;
+    parent->insertBefore(MSHTML::IHTMLDOMNodePtr(anchor), wrapper.GetInterfacePtr());
+  }
+  while (MSHTML::IHTMLDOMNodePtr child = wrapper->firstChild)
+    parent->insertBefore(child, wrapper.GetInterfacePtr());
+  wrapper->removeNode(VARIANT_TRUE);
+}
+// Copying a whole block can preserve the copied DIV inside its receiver.
+// Remove only illegal wrappers, retaining their children in the original order.
+static void FlattenNestedContainers(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMNodePtr node) {
   if (!node || node->nodeType != 1)
     return;
-  MSHTML::IHTMLDOMNodePtr current(node->firstChild);
-  if (!current) return;
-  const bool insideTitle = HasDivClass(node, L"title");
-  for (; current;) {
+  const _bstr_t kind = U::scmp(node->nodeName, L"DIV") == 0 ?
+      MSHTML::IHTMLElementPtr(node)->className : _bstr_t();
+  const auto isKind = [&](LPCWSTR name) { return U::scmp(kind, name) == 0; };
+  const bool stanza = isKind(L"stanza");
+  const bool flatContainer = isKind(L"title") || isKind(L"epigraph") || isKind(L"cite") ||
+      isKind(L"annotation") || isKind(L"history") || stanza;
+  const bool mixedSection = isKind(L"section") && HasSectionBody(node);
+  for (MSHTML::IHTMLDOMNodePtr current(node->firstChild); current;) {
     MSHTML::IHTMLDOMNodePtr next = current->nextSibling;
-    FlattenNestedTitles(current);
-    if (insideTitle && HasDivClass(current, L"title")) {
-      while ((bool)current->firstChild)
-        node->insertBefore(current->firstChild, current.GetInterfacePtr());
-      current->removeNode(VARIANT_TRUE);
+    FlattenNestedContainers(document, current);
+    if ((flatContainer && HasDivClass(current, kind)) ||
+        (mixedSection && HasDivClass(current, L"section") && IsFlatSectionContent(current))) {
+      UnwrapContainer(document, node, current);
+    } else if (stanza && HasDivClass(current, L"poem")) {
+      // MSHTML places a complete one-stanza poem inside the destination stanza
+      // when the caret is in a verse. Recover the verses at the insertion point.
+      MSHTML::IHTMLDOMNodePtr copiedStanza(current->firstChild);
+      if (HasDivClass(node->parentNode, L"poem") && ContainsMultipleStanzas(current)) {
+        PromoteStanzas(document, node, current);
+        if (next && next->parentNode != node) next = nullptr;
+      } else if (HasDivClass(copiedStanza, L"stanza") && !copiedStanza->nextSibling &&
+          ContainsOnlyVerses(copiedStanza)) {
+        UnwrapContainer(document, current, copiedStanza);
+        UnwrapContainer(document, node, current);
+      }
     }
     current = next;
   }
@@ -290,8 +389,8 @@ void NormalizeStructure(MSHTML::IHTMLDocument2Ptr document,
   const auto phase = [tracePhases](const wchar_t* code, const wchar_t* name) {
     if (tracePhases) StartupTrace::Event(L"normalization", code, name);
   };
-  phase(L"N130", L"operation=normalize nested titles");
-	FlattenNestedTitles(root);
+  phase(L"N130", L"operation=normalize nested structural containers");
+	FlattenNestedContainers(document, root);
 	// A title is itself a valid normalization scope.  Still repair the one
 	// enclosing section when needed, rather than escalating a title paste to
 	// a BODY-wide pass.

@@ -5,6 +5,7 @@
 namespace FbeVisualDom {
 HRESULT RestoreBodySpaces(IDispatch* root, wchar_t placeholder) noexcept;
 bool IsDirectSectionImage(MSHTML::IHTMLDOMNode *node);
+MSHTML::IHTMLDOMNodePtr ExpandStructuralPasteScope(MSHTML::IHTMLDOMNodePtr root);
 void NormalizeStructure(MSHTML::IHTMLDocument2Ptr document,
                         MSHTML::IHTMLDOMNodePtr root, bool tracePhases = false);
 bool BubbleUp(MSHTML::IHTMLDOMNode *node, const wchar_t *name);

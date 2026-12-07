@@ -86,7 +86,8 @@ static void WarnUnsupportedHtmlPaste(HWND owner)
 	wchar_t testMode[4] = {}, scenario[64] = {};
 	const bool unattendedPasteTest = ::GetEnvironmentVariable(L"FBE_NEXT_TEST_MODE", testMode, _countof(testMode)) == 1 &&
 		testMode[0] == L'1' && ::GetEnvironmentVariable(L"FBE_NEXT_TEST_SCENARIO", scenario, _countof(scenario)) > 0 &&
-		(wcscmp(scenario, L"html-paste-runtime") == 0 || wcscmp(scenario, L"community-native-copy-paste") == 0);
+		(wcscmp(scenario, L"html-paste-runtime") == 0 || wcscmp(scenario, L"community-native-copy-paste") == 0 ||
+		 wcscmp(scenario, L"clipboard-title-paste") == 0);
 	if (!unattendedPasteTest) U::MessageBox(owner, FbeLoadRuntimeStringByKey(L"fbe.paste.unsupported_html",
 		L"This HTML cannot be pasted safely without losing content. The document was not changed."),
 		L"FictionBook Editor", MB_OK | MB_ICONWARNING);
@@ -2880,6 +2881,7 @@ void CFBEView::NormalizeScope(MSHTML::IHTMLDOMNodePtr dom)
 {
 	// OnPaste already owns the user-visible undo unit.  Keeping normalization
 	// inside it makes one Undo restore the pre-paste DOM.
+	dom = FbeVisualDom::ExpandStructuralPasteScope(dom);
 	CheckError(NormalizeWithoutUndo(dom));
 }
 
@@ -3256,6 +3258,19 @@ static bool IsDescriptionTextControlEditable(MSHTML::IHTMLElementPtr element)
 	if (input) return input->disabled != VARIANT_TRUE && input->readOnly != VARIANT_TRUE;
 	MSHTML::IHTMLTextAreaElementPtr textarea(element);
 	return textarea && textarea->disabled != VARIANT_TRUE && textarea->readOnly != VARIANT_TRUE;
+}
+
+void CFBEView::PasteCapturedImageForTest(const CString& fragment)
+{
+	if (!RuntimeTests::IsScenario(L"clipboard-title-paste") || !m_ownerDocument) CheckError(E_ACCESSDENIED);
+	auto request = std::make_shared<DeferredHtmlPaste>(CString());
+	request->fragment = fragment;
+	request->origin = m_ownerDocument->ClipboardIdentity();
+	request->hasHtml = request->readableHtml = request->internal = true;
+	request->hasText = false;
+	m_activeHtmlPaste = std::move(request);
+	BOOL handled = FALSE;
+	OnPaste(0, ID_EDIT_PASTE, 0, handled);
 }
 
 LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
