@@ -23,6 +23,13 @@ try {
         throw "Normalizer paste did not restore clipboard data: text=[$textValue], html=[$htmlValue]."
     }
     & (Join-Path $PSScriptRoot 'test-fbe-clipboard-title-paste-runtime.ps1') -FbeExe $FbeExe
+    & (Join-Path $PSScriptRoot 'test-fbe-clipboard-structural-paste-runtime.ps1') -FbeExe $FbeExe `
+        -EvidenceDirectory (Join-Path $PSScriptRoot '../../out/tests/description-clipboard/structural-paste')
+    $restored = [Windows.Forms.Clipboard]::GetDataObject()
+    if (-not $restored -or $restored.GetData([Windows.Forms.DataFormats]::UnicodeText, $false) -cne $expectedText -or
+        $restored.GetData([Windows.Forms.DataFormats]::Html, $false) -cne $expectedHtml) {
+        throw 'Structural paste did not restore the original Unicode and HTML clipboard data.'
+    }
     & (Join-Path $PSScriptRoot 'test-fbe-html-paste-runtime.ps1') -FbeExe $FbeExe -RealPaste -Cases word
     [Windows.Forms.Clipboard]::SetDataObject($data, $true, 10, 100)
     & (Join-Path $PSScriptRoot 'test-fbe-html-paste-runtime.ps1') -FbeExe $FbeExe -RealPaste -Cases @('word','queue-reload','internal-missing-link','internal-missing-image','legacy-unmarked','word')

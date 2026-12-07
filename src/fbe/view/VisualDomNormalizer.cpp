@@ -110,6 +110,31 @@ static void InsertBeforeOrAppend(MSHTML::IHTMLDOMNodePtr parent, MSHTML::IHTMLDO
   if (successor) parent->insertBefore(node, successor.GetInterfacePtr());
   else parent->appendChild(node);
 }
+static _bstr_t EffectiveLanguage(MSHTML::IHTMLElementPtr element) {
+  for (; element; element = element->parentElement) {
+    const _bstr_t language(AU::GetAttrB(element, L"xml:lang"));
+    if (language.length()) return language;
+  }
+  return {};
+}
+static void PreserveInheritedLanguage(MSHTML::IHTMLDOMNodePtr node, const _bstr_t& language) {
+  if (node->nodeType != 1) return;
+  MSHTML::IHTMLElementPtr element(node);
+  if (!element || AU::GetAttrB(element, L"xml:lang").length()) return;
+
+  const _bstr_t tag(element->tagName), kind(element->className);
+  if (U::scmp(tag, L"P") == 0 || U::scmp(tag, L"TD") == 0 || U::scmp(tag, L"TH") == 0 ||
+      (U::scmp(tag, L"DIV") == 0 &&
+        (U::scmp(kind, L"cite") == 0 || U::scmp(kind, L"poem") == 0 || U::scmp(kind, L"stanza") == 0 ||
+         U::scmp(kind, L"section") == 0 || U::scmp(kind, L"title") == 0 || U::scmp(kind, L"annotation") == 0 ||
+         U::scmp(kind, L"history") == 0 || U::scmp(kind, L"td") == 0 || U::scmp(kind, L"th") == 0))) {
+    element->setAttribute(L"xml:lang", _variant_t(language), 0);
+    return;
+  }
+  // Tables, rows and epigraphs have no language attribute in the FB2 schema.
+  for (MSHTML::IHTMLDOMNodePtr child(node->firstChild); child; child = child->nextSibling)
+    PreserveInheritedLanguage(child, language);
+}
 static void PromoteStanzas(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMNodePtr receiver,
                            MSHTML::IHTMLDOMNodePtr wrapper) {
   MSHTML::IHTMLDOMNodePtr poem(receiver->parentNode);
@@ -123,7 +148,8 @@ static void PromoteStanzas(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMN
     successor = tail;
   }
   MSHTML::IHTMLElementPtr wrapperElement(wrapper);
-  const _bstr_t id(wrapperElement->id), language(AU::GetAttrB(wrapperElement, L"xml:lang"));
+  const _bstr_t id(wrapperElement->id), language(EffectiveLanguage(wrapperElement));
+  const bool preserveLanguage = language.length() && language != EffectiveLanguage(MSHTML::IHTMLElementPtr(poem));
   if (id.length()) {
     MSHTML::IHTMLElementPtr anchor(document->createElement(L"P"));
     anchor->id = id;
@@ -131,9 +157,7 @@ static void PromoteStanzas(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMN
     firstStanza->insertBefore(MSHTML::IHTMLDOMNodePtr(anchor), MSHTML::IHTMLDOMNodePtr(firstStanza->firstChild).GetInterfacePtr());
   }
   while (MSHTML::IHTMLDOMNodePtr child = wrapper->firstChild) {
-    MSHTML::IHTMLElementPtr stanza(child);
-    if (language.length() && !AU::GetAttrB(stanza, L"xml:lang").length())
-      stanza->setAttribute(L"xml:lang", _variant_t(language), 0);
+    if (preserveLanguage) PreserveInheritedLanguage(child, language);
     InsertBeforeOrAppend(poem, child, successor);
   }
   wrapper->removeNode(VARIANT_TRUE);
@@ -141,15 +165,19 @@ static void PromoteStanzas(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMN
 }
 static void UnwrapContainer(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMNodePtr parent,
                             MSHTML::IHTMLDOMNodePtr wrapper) {
-  const _bstr_t id(MSHTML::IHTMLElementPtr(wrapper)->id);
+  const MSHTML::IHTMLElementPtr element(wrapper);
+  const _bstr_t id(element->id), language(AU::GetAttrB(element, L"xml:lang"));
+  const bool preserveLanguage = language.length() && language != EffectiveLanguage(MSHTML::IHTMLElementPtr(parent));
   if (id.length()) {
     // Keep an anchor even when both the receiver and its pasted paragraphs already have IDs.
     MSHTML::IHTMLElementPtr anchor(document->createElement(L"P"));
     anchor->id = id;
     parent->insertBefore(MSHTML::IHTMLDOMNodePtr(anchor), wrapper.GetInterfacePtr());
   }
-  while (MSHTML::IHTMLDOMNodePtr child = wrapper->firstChild)
+  while (MSHTML::IHTMLDOMNodePtr child = wrapper->firstChild) {
+    if (preserveLanguage) PreserveInheritedLanguage(child, language);
     parent->insertBefore(child, wrapper.GetInterfacePtr());
+  }
   wrapper->removeNode(VARIANT_TRUE);
 }
 // Copying a whole block can preserve the copied DIV inside its receiver.
@@ -205,8 +233,12 @@ static void MergeDirectSectionTitles(MSHTML::IHTMLDOMNodePtr section) {
       if (!firstTitle)
         firstTitle = current;
       else {
-        while ((bool)current->firstChild)
-          firstTitle->appendChild(current->firstChild);
+        const _bstr_t language(EffectiveLanguage(MSHTML::IHTMLElementPtr(current)));
+        const bool preserveLanguage = language.length() && language != EffectiveLanguage(MSHTML::IHTMLElementPtr(firstTitle));
+        while (MSHTML::IHTMLDOMNodePtr child = current->firstChild) {
+          if (preserveLanguage) PreserveInheritedLanguage(child, language);
+          firstTitle->appendChild(child);
+        }
         current->removeNode(VARIANT_TRUE);
       }
     }

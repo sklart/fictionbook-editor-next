@@ -1571,10 +1571,32 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 			const auto recordHtml = [&](LPCWSTR suffix, const CString& markup) {
 				WritePortableStateTestText(AU::_ARGS.source_memory_benchmark_path + suffix, CStringA(CW2A(markup, CP_UTF8)));
 			};
+			const auto pumpClipboardMessages = [](DWORD duration) {
+				const ULONGLONG until = ::GetTickCount64() + duration;
+				for (;;) {
+					MSG message{};
+					while (::PeekMessage(&message, nullptr, 0, 0, PM_REMOVE)) {
+						if (message.message == WM_QUIT) {
+							::PostQuitMessage(static_cast<int>(message.wParam));
+							CheckError(E_ABORT);
+						}
+						::TranslateMessage(&message);
+						::DispatchMessage(&message);
+						if (::GetTickCount64() >= until) return;
+					}
+					const ULONGLONG now = ::GetTickCount64();
+					if (now >= until) return;
+					::MsgWaitForMultipleObjectsEx(0, nullptr, static_cast<DWORD>(until - now),
+						QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+				}
+			};
+			const char* stage = "select-source";
+			HRESULT outcome = S_OK;
 			try {
 				ShowView(BODY);
 				document = m_doc->m_body.Document();
 				select(false);
+				if (sameBook) recordHtml(L".before.html", html(L"fbw_body"));
 				CString fragment;
 				GUID copiedOrigin = GUID_NULL;
 				DWORD copiedSequence = 0;
@@ -1582,26 +1604,40 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 					fragment = static_cast<LPCWSTR>(findContainer()->outerHTML);
 					report += "copy=replay\n";
 				} else {
+					stage = "copy";
 					BOOL handled = FALSE;
 					bool readable = false;
+					const DWORD previousSequence = ::GetClipboardSequenceNumber();
+					m_doc->m_body.OnCopy(0, ID_EDIT_COPY, m_doc->m_body, handled);
+					if (::GetClipboardSequenceNumber() == previousSequence) CheckError(E_FAIL);
+					// Copy and Paste are separate UI actions. Let the STA service
+					// OLE rendering requests instead of keeping it in this callback.
+					pumpClipboardMessages(75);
 					for (int attempt = 0; attempt < 10 && !readable; ++attempt) {
-						m_doc->m_body.OnCopy(0, ID_EDIT_COPY, m_doc->m_body, handled);
-						readable = FbeClipboard::HtmlPasteSanitizer::ReadClipboardFragment(m_hWnd, fragment) &&
-							(!sameBook || FbeClipboard::HtmlPasteSanitizer::GetInternalCopyOrigin(m_hWnd, copiedOrigin));
-						if (!readable) ::Sleep(25);
+						CString snapshot;
+						if (FbeClipboard::HtmlPasteSanitizer::ReadClipboardFragment(m_hWnd, snapshot)) {
+							fragment = snapshot;
+							readable = !sameBook || FbeClipboard::HtmlPasteSanitizer::GetInternalCopyOrigin(m_hWnd, copiedOrigin);
+						}
+						if (!readable) pumpClipboardMessages(25);
 					}
 					const bool copied = readable && fragment.Find(L"Copy first") >= 0 && fragment.Find(L"Copy second") >= 0;
 					check("copy", copied);
+					if (fragment.Find(L"Copy first") >= 0) recordHtml(L".clipboard.html", fragment);
 					if (!copied) CheckError(readable ? E_FAIL : CLIPBRD_E_CANT_OPEN);
-					HRESULT result = CLIPBRD_E_CANT_OPEN;
-					for (int attempt = 0; attempt < 10 && result == CLIPBRD_E_CANT_OPEN; ++attempt) {
-						result = ::OleFlushClipboard();
-						if (result == CLIPBRD_E_CANT_OPEN) ::Sleep(25);
+					if (!sameBook) {
+						stage = "flush-clipboard";
+						HRESULT result = CLIPBRD_E_CANT_OPEN;
+						for (int attempt = 0; attempt < 10 && result == CLIPBRD_E_CANT_OPEN; ++attempt) {
+							result = ::OleFlushClipboard();
+							if (result == CLIPBRD_E_CANT_OPEN) pumpClipboardMessages(25);
+						}
+						CheckError(result);
 					}
-					CheckError(result);
 					copiedSequence = ::GetClipboardSequenceNumber();
 				}
 				recordHtml(L".clipboard.html", fragment);
+				stage = "select-recipient";
 				if (!sameBook) {
 					if (LoadFile(targetBook) != OK) CheckError(E_FAIL);
 					ShowView(BODY);
@@ -1619,7 +1655,9 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 					check("safe_image_fragment", safe);
 				}
 				const auto before = html(L"fbw_body"), neighbor = html(L"paste-neighbor", true);
+				recordHtml(L".before.html", before);
 				const auto caret = select(true);
+				stage = "paste";
 				if (replay && sameBook) {
 					m_doc->m_body.PasteCapturedImageForTest(fragment);
 				} else if (replay) {
@@ -1640,15 +1678,40 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 					}
 					CheckError(CFBEView::CloseDropUndoGroup(manager, parent, true));
 				} else {
+					pumpClipboardMessages(75);
 					if (sameBook && ::GetClipboardSequenceNumber() != copiedSequence) CheckError(CLIPBRD_E_CANT_OPEN);
-					document->execCommand(L"Paste", VARIANT_FALSE, _variant_t());
+					auto& editor = m_doc->m_body;
+					const auto generation = editor.m_htmlPasteGeneration;
+					CFBEView::ClipboardPasteProbe probe;
+					const struct ProbeScope {
+						CFBEView::ClipboardPasteProbe*& slot;
+						~ProbeScope() { slot = nullptr; }
+					} scope{editor.m_clipboardPasteProbe};
+					editor.m_clipboardPasteProbe = &probe;
+					VARIANT_BOOL commandResult = VARIANT_FALSE;
+					if (sameBook) {
+						// The FBE Paste command reads the live same-book clipboard.
+						// MSHTML's scripted Paste can refuse the OLE object before
+						// firing an event, even when its HTML and marker are valid.
+						SendMessage(WM_COMMAND, MAKEWPARAM(ID_EDIT_PASTE, 0), 0);
+					} else {
+						outcome = document->raw_execCommand(_bstr_t(L"Paste"), VARIANT_FALSE, _variant_t(), &commandResult);
+					}
 					MSG pending{};
-					while (::PeekMessage(&pending, m_doc->m_body, WM_COMMAND, WM_COMMAND, PM_REMOVE)) ::DispatchMessage(&pending);
-					while (::PeekMessage(&pending, m_doc->m_body, AU::WM_FINALIZE_HTML_PASTE, AU::WM_FINALIZE_HTML_PASTE, PM_REMOVE)) ::DispatchMessage(&pending);
+					while (::PeekMessage(&pending, editor, WM_COMMAND, WM_COMMAND, PM_REMOVE)) ::DispatchMessage(&pending);
+					while (::PeekMessage(&pending, editor, AU::WM_FINALIZE_HTML_PASTE, AU::WM_FINALIZE_HTML_PASTE, PM_REMOVE)) ::DispatchMessage(&pending);
+					if (SUCCEEDED(outcome)) outcome = editor.m_htmlPasteCallbackFailure;
+					report.AppendFormat("paste_command=%s\npaste_event=%d\npaste_pending=%d\nbrowser_command_result=%d\nhandler=%d\nhtml=%d\nreadable=%d\ninternal=%d\nsame_document=%d\nprepared=%d\ntext_range=%d\n",
+						sameBook ? "editor" : "browser", editor.m_htmlPasteGeneration != generation,
+						!!editor.m_pendingHtmlPaste, commandResult == VARIANT_TRUE,
+						probe.reached, probe.html, probe.readable, probe.internal, probe.sameDocument, probe.prepared, probe.range);
 				}
 				const auto after = html(L"fbw_body");
 				recordHtml(L".normalized.html", after);
-				check("paste", after != before && after.Find(L"Copy first") >= 0 && after.Find(L"Copy second") >= 0);
+				const bool inserted = after != before && after.Find(L"Copy first") >= 0 && after.Find(L"Copy second") >= 0;
+				check("paste", inserted);
+				if (!inserted) CheckError(FAILED(outcome) ? outcome : E_FAIL);
+				stage = "verify-round-trip";
 				check("neighbor", !neighbor.IsEmpty() && html(L"paste-neighbor", true) == neighbor);
 				m_doc->m_body.SetFocus();
 				SendMessage(WM_COMMAND, MAKEWPARAM(ID_EDIT_UNDO, 0), 0);
@@ -1669,9 +1732,12 @@ if (IsFbeTestScenario(L"issue72-normal-save") || IsFbeTestScenario(L"issue72-nor
 					check("reopen_content", reopenedHtml.Find(L"Copy first") >= 0 && reopenedHtml.Find(L"Copy second") >= 0);
 				}
 			} catch (const _com_error& error) {
-				report.AppendFormat("hresult=0x%08lX\n", static_cast<unsigned long>(error.Error()));
+				outcome = error.Error();
 				passed = false;
+				if (document && sameBook && strcmp(stage, "paste") != 0)
+					recordHtml(L".normalized.html", html(L"fbw_body"));
 			}
+			report.AppendFormat("stage=%s\nhresult=0x%08lX\n", passed ? "complete" : stage, static_cast<unsigned long>(outcome));
 			report.AppendFormat("result=%s\n", passed ? "pass" : "fail");
 			DWORD written = 0;
 			output.Write(report, static_cast<DWORD>(report.GetLength()), &written);

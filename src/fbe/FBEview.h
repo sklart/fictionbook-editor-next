@@ -426,6 +426,16 @@ protected:
   std::shared_ptr<PendingHtmlPaste> m_pendingHtmlPaste;
   std::shared_ptr<DeferredHtmlPaste> m_activeHtmlPaste;
   UINT_PTR m_htmlPasteGeneration = 0;
+  struct ClipboardPasteProbe {
+    bool reached = false;
+    bool html = false;
+    bool readable = false;
+    bool internal = false;
+    bool sameDocument = false;
+    bool prepared = false;
+    bool range = false;
+  };
+  ClipboardPasteProbe* m_clipboardPasteProbe = nullptr;
   int m_htmlPasteCallbackDepth = 0;
   int m_htmlPasteDrainDepth = 0;
   CMessageLoop* m_pasteIdleLoop = nullptr;

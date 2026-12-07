@@ -4,8 +4,9 @@ param(
     [Parameter(Mandatory)][string]$FbeExe,
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [ValidateSet('title', 'epigraph', 'cite', 'annotation', 'poem', 'stanza', 'history', 'section', 'cite-image', 'poem-multistanza', 'cite-anchor')]
-    [string[]]$Kinds = @('title', 'epigraph', 'cite', 'annotation', 'poem', 'stanza', 'history', 'section', 'cite-image', 'poem-multistanza'),
+    [string[]]$Kinds = @('title', 'epigraph', 'cite', 'annotation', 'poem', 'stanza', 'history', 'section', 'cite-image', 'poem-multistanza', 'cite-anchor'),
     [ValidateSet('empty', 'populated')][string[]]$Recipients = @('empty', 'populated'),
+    [ValidateRange(1, 100)][int]$Repeat = 1,
     [switch]$MeasureBaseline,
     [switch]$ReplayDom
 )
@@ -66,10 +67,11 @@ function New-StructuralBook([string]$Kind, [string]$Role) {
         }
         'cite-anchor' {
             if ($peer) {
-                "<section><cite id=""paste-target"">$content</cite><cite><p>Legal peer <a l:href=""#paste-target"">target</a></p></cite></section>"
+                "<section><cite id=""paste-target"" xml:lang=""de"">$content</cite><cite xml:lang=""es""><p>Legal peer <a l:href=""#paste-target"">target</a></p></cite></section>"
             } else {
                 $content = $content.Replace('</a></p>', '</a> <a l:href="#copied-wrapper">wrapper</a></p>')
-                "<section><cite id=""copied-wrapper"">$content</cite></section>"
+                $content = $content.Replace('<p>Copy second', '<p xml:lang="it">Copy second').Replace('<strong>bold', '<strong xml:lang="nl">bold')
+                "<section><cite id=""copied-wrapper"" xml:lang=""fr"">$content</cite></section>"
             }
         }
     }
@@ -112,9 +114,14 @@ try {
     $validation.ValidationType = [Xml.ValidationType]::Schema
     $validation.Schemas.XmlResolver = [Xml.XmlUrlResolver]::new()
     $null = $validation.Schemas.Add('http://www.gribuser.ru/xml/fictionbook/2.0', (Join-Path $runtime.Runtime 'FictionBook.xsd'))
-    $results = foreach ($kind in $Kinds) {
-        foreach ($role in $Recipients) {
-            $case = "$kind-$role"
+    $cases = foreach ($kind in $Kinds) {
+        foreach ($role in $Recipients) { @{ Kind = $kind; Role = $role } }
+    }
+    $results = foreach ($run in 1..$Repeat) {
+        foreach ($selection in $cases) {
+            $kind = $selection.Kind
+            $role = $selection.Role
+            $case = if ($Repeat -eq 1) { "$kind-$role" } else { '{0:D2}-{1}-{2}' -f $run, $kind, $role }
             $containerKind = switch ($kind) { { $_ -in 'cite-image', 'cite-anchor' } { 'cite' }; 'poem-multistanza' { 'poem' }; default { $kind } }
             $source = Join-Path $runtime.Root "$case-source.fb2"
             $target = Join-Path $runtime.Root "$case-target.fb2"
@@ -137,22 +144,17 @@ try {
                 FBE_NEXT_TEST_STRUCTURAL_PASTE_REPLAY = if ($ReplayDom) { '1' } else { $null }
             }
             $testError = $null
-            for ($attempt = 1; $attempt -le 3; ++$attempt) {
-                $clipboard = if (!$ReplayDom) { Save-FbeRuntimeClipboard }
-                try {
-                    $process = $desktop.Start($runtime.Exe, $runtime.Runtime, [string[]]@('--portable', '-b', $report, $source), $environment)
-                    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $runtime -Scenario $case -Report $report -TimeoutSeconds 35
-                } catch {
-                    $testError = $_.Exception.Message
-                    $code = -1
-                } finally { if ($clipboard) { Restore-TestClipboard $clipboard } }
-                $reportText = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw }
-                $fields = if ($reportText) { ConvertFrom-StringData $reportText } else { @{} }
-                if ($testError -or $fields['hresult'] -ne '0x800401D0' -or $attempt -eq 3) { break }
-                Copy-Item -LiteralPath $report -Destination (Join-Path $evidence "$case-clipboard-attempt-$attempt.txt")
-                Start-Sleep -Milliseconds 250
-            }
-            $files = @($source, $target, $report, $raw, "$report.clipboard.html", "$report.normalized.html", "$report.replay-raw.html") | Select-Object -Unique
+            $clipboard = if (!$ReplayDom) { Save-FbeRuntimeClipboard }
+            try {
+                $process = $desktop.Start($runtime.Exe, $runtime.Runtime, [string[]]@('--portable', '-b', $report, $source), $environment)
+                $code = Wait-IsolatedFbeProcess -Process $process -Isolation $runtime -Scenario $case -Report $report -TimeoutSeconds 35
+            } catch {
+                $testError = $_.Exception.Message
+                $code = -1
+            } finally { if ($clipboard) { Restore-TestClipboard $clipboard } }
+            $reportText = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw }
+            $fields = if ($reportText) { ConvertFrom-StringData $reportText } else { @{} }
+            $files = @($source, $target, $report, $raw, "$report.clipboard.html", "$report.before.html", "$report.normalized.html", "$report.replay-raw.html") | Select-Object -Unique
             foreach ($file in $files) {
                 if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination $evidence }
             }
@@ -190,12 +192,23 @@ try {
                 if ($kind -eq 'cite-anchor' -and $content) {
                     $anchor = $container.SelectSingleNode('./f:p[@id="copied-wrapper"]', $ns)
                     $wrapperLink = $first.SelectSingleNode('f:a[@l:href="#copied-wrapper" and text()="wrapper"]', $ns)
-                    $targetLink = $container.SelectSingleNode('following-sibling::f:cite/f:p/f:a[@l:href="#paste-target"]', $ns)
-                    $content = $null -ne $anchor -and $null -ne $wrapperLink -and $null -ne $targetLink
+                    $peer = $container.SelectSingleNode('following-sibling::f:cite[1]', $ns)
+                    $targetLink = $peer.SelectSingleNode('f:p/f:a[@l:href="#paste-target"]', $ns)
+                    $ids = @($book.SelectNodes('//*[@id]') | ForEach-Object { $_.GetAttribute('id') })
+                    $duplicateIds = @($ids | Group-Object -CaseSensitive | Where-Object Count -gt 1)
+                    $content = $null -ne $anchor -and $null -ne $wrapperLink -and $null -ne $targetLink -and
+                        $duplicateIds.Count -eq 0 -and
+                        $first.GetAttribute('xml:lang') -ceq 'fr' -and $copied[1].GetAttribute('xml:lang') -ceq 'it' -and
+                        $first.SelectSingleNode('f:strong', $ns).GetAttribute('xml:lang') -ceq 'nl' -and
+                        $container.GetAttribute('xml:lang') -ceq 'de' -and $peer.GetAttribute('xml:lang') -ceq 'es'
+                    if ($role -eq 'populated') {
+                        $existing = $container.SelectSingleNode("f:p[.='Target existing']", $ns)
+                        $content = $content -and $null -ne $existing -and !$existing.HasAttribute('xml:lang')
+                    }
                 }
             }
             $entry = [pscustomobject]@{
-                case = $case; replay = [bool]$ReplayDom; exit = $code; attempts = $attempt
+                case = $case; run = $run; replay = [bool]$ReplayDom; exit = $code; stage = $fields['stage']
                 copy = $fields['copy']; paste = $fields['paste']; neighbor = $fields['neighbor']
                 undo = $fields['undo']; redo = $fields['redo']; validate = $fields['validate']; save = $fields['save']
                 reopen = $fields['reopen']; hresult = $fields['hresult']; test_error = $testError; content = $content
@@ -206,7 +219,7 @@ try {
         }
     }
     $results | Export-Csv -NoTypeInformation -Encoding utf8 -LiteralPath (Join-Path $evidence 'matrix.csv')
-    $passed = $results.Count -eq $Kinds.Count * $Recipients.Count -and @($results | Where-Object { !$_.passed }).Count -eq 0
+    $passed = $results.Count -eq $Repeat * $Kinds.Count * $Recipients.Count -and @($results | Where-Object { !$_.passed }).Count -eq 0
     if (!$passed -and !$MeasureBaseline) { throw "Structural clipboard cases failed. See $evidence." }
 } finally {
     try { Complete-IsolatedFbeRuntime -Isolation $runtime -Passed $passed -PreserveContents }

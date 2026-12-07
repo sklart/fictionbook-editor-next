@@ -1548,6 +1548,11 @@ static MSXML2::IXMLDOMNodePtr	  ProcessInline(MSHTML::IHTMLDOMNode *inl,
   if (fStyle)
     SetAttr(xinl,L"name",FBNS,cls,doc);
 
+  if (!fA && !fImg && !fUnk) {
+    const _bstr_t language(AU::GetAttrB(einl,L"xml:lang"));
+    if (language.length()) SetAttr(xinl,L"xml:lang",L"http://www.w3.org/XML/1998/namespace",language,doc);
+  }
+
   if (fUnk)
   {
 	  MSHTML::IHTMLAttributeCollectionPtr col = inl->attributes;
@@ -1611,12 +1616,13 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
 	baseName=L"td";
 
   MSHTML::IHTMLDOMNodePtr   hp(p);
+  const _bstr_t language(AU::GetAttrB(p,L"xml:lang"));
 
   // check if it is an empty-line
   // An empty paragraph can be the target of an FB2 link. Converting it to
   // empty-line (which has no id in the schema) or dropping it loses that
   // target on Save/Reopen, so keep it as a paragraph when it has an id.
-  if(!date && U::scmp(cls, L"td") && U::scmp(cls, L"th") && _bstr_t(p->id).length() == 0)
+  if(!date && !language.length() && U::scmp(cls, L"td") && U::scmp(cls, L"th") && _bstr_t(p->id).length() == 0)
   {
 	if	(hp->hasChildNodes()==VARIANT_FALSE ||
 		(!(bool)hp->firstChild->nextSibling && hp->firstChild->nodeType==3 &&
@@ -1641,10 +1647,10 @@ static MSXML2::IXMLDOMNodePtr	  ProcessP(MSHTML::IHTMLElement *p,
   MSXML2::IXMLDOMElementPtr xp(doc->createNode(1L,baseName,FBNS));
 
   SetID(p,xp,doc);
+  if (language.length()) SetAttr(xp,L"xml:lang",L"http://www.w3.org/XML/1998/namespace",language,doc);
   if (date) {
-    const _bstr_t value(AU::GetAttrB(p,L"data-fbe-fb2-date-value")), language(AU::GetAttrB(p,L"xml:lang"));
+    const _bstr_t value(AU::GetAttrB(p,L"data-fbe-fb2-date-value"));
     if (value.length()) SetAttr(xp,L"value",FBNS,value,doc);
-    if (language.length()) SetAttr(xp,L"xml:lang",L"http://www.w3.org/XML/1998/namespace",language,doc);
   }
 
   _bstr_t	style(AU::GetAttrB(p,L"fbstyle"));
@@ -1712,7 +1718,8 @@ static MSXML2::IXMLDOMNodePtr	  ProcessDiv(MSHTML::IHTMLElement *div,
   // through the visual editor.  Epigraph does not permit xml:lang in FB2 XSD.
   if (U::scmp(cls,L"body")==0 || U::scmp(cls,L"section")==0 || U::scmp(cls,L"poem")==0 ||
       U::scmp(cls,L"stanza")==0 || U::scmp(cls,L"cite")==0 ||
-      U::scmp(cls,L"annotation")==0 || U::scmp(cls,L"title")==0) {
+      U::scmp(cls,L"annotation")==0 || U::scmp(cls,L"history")==0 || U::scmp(cls,L"title")==0 ||
+      U::scmp(cls,L"td")==0 || U::scmp(cls,L"th")==0) {
     _bstr_t language(AU::GetAttrB(div,L"xml:lang"));
     if (language.length()>0)
       SetAttr(xdiv,L"xml:lang",L"http://www.w3.org/XML/1998/namespace",language,doc);

@@ -110,6 +110,9 @@
 	  </div>
 	<!-- book history -->
 	  <div class="history">
+	    <xsl:for-each select="/f:FictionBook/f:description/f:document-info/f:history">
+	      <xsl:call-template name="language"/>
+	    </xsl:for-each>
 	    <xsl:apply-templates select="/f:FictionBook/f:description/f:document-info/f:history/*"/>
 	    <xsl:if test="not(/f:FictionBook/f:description/f:document-info/f:history/*)">
 	      <p/>
@@ -186,7 +189,7 @@
  
   <!-- text -->
   <xsl:template match="f:p | f:v">
-    <p><xsl:call-template name="id"/><xsl:call-template name="style"/><xsl:apply-templates/></p>
+    <p><xsl:call-template name="id"/><xsl:call-template name="style"/><xsl:call-template name="language"/><xsl:apply-templates/></p>
   </xsl:template>
   <xsl:template match="f:empty-line">
     <p><xsl:call-template name="id"/></p>
@@ -195,6 +198,7 @@
     <p class="{local-name()}">
       <xsl:call-template name="id"/>
       <xsl:call-template name="style"/>
+      <xsl:call-template name="language"/>
       <xsl:apply-templates/>
     </p>
   </xsl:template>
@@ -211,6 +215,7 @@
       <xsl:attribute name="class"><xsl:value-of select="local-name()"/></xsl:attribute>
       <xsl:call-template name="id"/>
       <xsl:call-template name="style"/>
+      <xsl:call-template name="language"/>
       <xsl:call-template name="colspan"/> 
       <xsl:call-template name="rowspan"/>
       <xsl:call-template name="align"/>  
@@ -221,13 +226,13 @@
 
   <!-- inline -->
   <xsl:template match="f:emphasis">
-    <em><xsl:apply-templates/></em>
+    <em><xsl:call-template name="language"/><xsl:apply-templates/></em>
   </xsl:template>
   <xsl:template match="f:strong">
-    <strong><xsl:apply-templates/></strong>
+    <strong><xsl:call-template name="language"/><xsl:apply-templates/></strong>
   </xsl:template>
   <xsl:template match="f:style">
-    <span class="{@name}"><xsl:apply-templates/></span>
+    <span class="{@name}"><xsl:call-template name="language"/><xsl:apply-templates/></span>
   </xsl:template>
   <xsl:template match="f:a">
     <a class="{@type}" href="{@l:href}">
@@ -236,16 +241,16 @@
     </a>
   </xsl:template>
   <xsl:template match="f:strikethrough">
-    <STRIKE><xsl:apply-templates/></STRIKE>
+    <STRIKE><xsl:call-template name="language"/><xsl:apply-templates/></STRIKE>
   </xsl:template>  
   <xsl:template match="f:sub">
-    <SUB><xsl:apply-templates/></SUB>
+    <SUB><xsl:call-template name="language"/><xsl:apply-templates/></SUB>
   </xsl:template>
   <xsl:template match="f:sup">
-    <SUP><xsl:apply-templates/></SUP>
+    <SUP><xsl:call-template name="language"/><xsl:apply-templates/></SUP>
   </xsl:template>
   <xsl:template match="f:code">
-    <span class="code"><xsl:apply-templates/></span>
+    <span class="code"><xsl:call-template name="language"/><xsl:apply-templates/></span>
   </xsl:template>
   <!-- Added by SeNS -->
   <!-- inline images -->
@@ -275,6 +280,12 @@
   </xsl:template>   
 
  
+  <xsl:template name="language">
+    <xsl:if test="@xml:lang">
+      <xsl:attribute name="xml:lang"><xsl:value-of select="@xml:lang"/></xsl:attribute>
+    </xsl:if>
+  </xsl:template>
+
  <!-- IDs -->
   <xsl:template name="id">
     <xsl:if test="@id">

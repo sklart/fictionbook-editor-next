@@ -1440,7 +1440,8 @@ static bool	MergeEqualHTMLElements(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocu
 				MSHTML::IHTMLElementPtr	afterNextElem(afterNext);
 
 				bstr_t afterNextName = afterNext->nodeName;
-				if(U::scmp(name, afterNextName))// The outer elements differ.
+				if(U::scmp(name, afterNextName) || AU::GetAttrB(curelem, L"xml:lang").length() ||
+					AU::GetAttrB(afterNextElem, L"xml:lang").length())
 				{
 					cur = next;
 					continue;
@@ -1466,14 +1467,15 @@ static bool	MergeEqualHTMLElements(MSHTML::IHTMLDOMNode *node, MSHTML::IHTMLDocu
 			else
 			{
 				bstr_t nextName(next->nodeName);
-				if(U::scmp(name, nextName))// The adjacent elements differ.
+				MSHTML::IHTMLElementPtr nextElem(next);
+				if(U::scmp(name, nextName) || AU::GetAttrB(curelem, L"xml:lang").length() ||
+					AU::GetAttrB(nextElem, L"xml:lang").length())
 				{
 					cur = next;
 					continue;
 				}
 
 				// Merge directly adjacent equal elements.
-				MSHTML::IHTMLElementPtr	nextElem(next);
 				MSHTML::IHTMLElementPtr	newelem(doc->createElement(name));
 				MSHTML::IHTMLDOMNodePtr	newnode(newelem);
 				newelem->innerHTML = curelem->innerHTML + nextElem->innerHTML;
@@ -3401,6 +3403,8 @@ LRESULT CFBEView::OnPaste(WORD, WORD command, HWND, BOOL&)
 					outcome = FbeClipboard::HtmlPasteSanitizer::Sanitize(fragment, options.nbspReplacement, insertHtml);
 			}
 			preparedHtml = readableHtml && outcome == FbeClipboard::HtmlPasteOutcome::Sanitized;
+			if (m_clipboardPasteProbe)
+				*m_clipboardPasteProbe = {true, hasHtml, readableHtml, internalPaste, sameDocument, preparedHtml, !!pasteRange};
 			if (hasHtml && outcome != FbeClipboard::HtmlPasteOutcome::Sanitized)
 			{
 				CString lower(fragment); lower.MakeLower();
