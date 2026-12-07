@@ -17,10 +17,10 @@
 | llvm-cov 21.1.8, проба Win32 EXE и DLL | PASS | Два раздельных профиля, обе функции выполнены. Строки 2/2, функции 2/2, регионы 4/5, ветви 1/2. |
 | llvm-cov, сборка и отчёт редактора | PASS | На `cbb02651` прошли 3 сценария. Объединены 59 профилей по 8 модулям, выпущены JSON, текст и 671 HTML-страница. В трёх модулях нет профилей. |
 | Tracy 0.15.0 | PASS | Win32-версия собрана. Редактор и EPUB-плагин подключают одну DLL. Для каждого из трёх размеров выполнены разогрев и измеренный запуск с открытием и сохранением. |
-| Изоляция обычного Release | PASS | PE-проверка обычного Release прошла. Переименованные EXE с покрытием и Tracy и переименованная клиентская DLL Tracy отклонены без манифеста. Все 13 EXE и DLL в Portable, включая вложенные плагины, прошли проверку прямых импортов Win7. Для FBV зафиксировано предупреждение об UCRT. |
+| Изоляция обычного Release | PASS | PE-проверка обычного Release прошла. Переименованные EXE с покрытием и Tracy и переименованная клиентская DLL Tracy отклонены без манифеста. Проверку прямых импортов Win7 прошли все 13 EXE и DLL в Portable и все 16 входных бинарников NSIS, включая вложенные плагины. Для FBV зафиксировано предупреждение об UCRT. |
 | Остальные проверки дистрибутива | PASS | Core, Portable и вход NSIS прошли штатные проверки. Собраны ZIP и установщик. Сценарий установки и запуск под Windows 7 не выполнялись. |
 | История поиска и замены | PASS | Обычная Win32 Release. Сценарии portable и installed успешно выполнены в изолированных профилях на неактивном рабочем столе. |
-| Повторная проверка в GitHub Actions | BLOCKED | Static Code Analysis получил `startup_failure` до выделения исполнителя. Повтор покрытия ожидает исполнителя. Локальные проверки обоих инструментов завершены. |
+| Повторная проверка в GitHub Actions | NOT RUN | Оба задания матрицы Static Code Analysis выполняются на `cf6e189b`. Повтор покрытия ожидает исполнителя. Итоговая проверка отчётов CI ещё предстоит. |
 
 ## Контрольные проверки
 
@@ -46,6 +46,7 @@ Clang-Tidy и Cppcheck распознали контрольное разыме�
 - [Static Code Analysis, отчёт с новой предобработкой Cppcheck](https://github.com/sklart/fictionbook-editor-next/actions/runs/47897832617)
 - [Static Code Analysis, попытка ручного запуска](https://github.com/sklart/fictionbook-editor-next/actions/runs/47899906743)
 - [Static Code Analysis, повтор через push](https://github.com/sklart/fictionbook-editor-next/actions/runs/47900970765)
+- [Static Code Analysis, два задания матрицы](https://github.com/sklart/fictionbook-editor-next/actions/runs/47903629646)
 - [Code Coverage, первый прогон](https://github.com/sklart/fictionbook-editor-next/actions/runs/47891516215)
 - [Code Coverage, повтор после изоляции выходов MIDL](https://github.com/sklart/fictionbook-editor-next/actions/runs/47895716154)
 - [Code Coverage, повтор после исправления диагностического вывода LLVM](https://github.com/sklart/fictionbook-editor-next/actions/runs/47899693684)
