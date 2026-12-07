@@ -512,6 +512,11 @@ const ThemeRecord* FindExternalTheme(const CString& id)
 
 namespace XmlSourceThemes
 {
+const wchar_t* StyleTokenId(XmlSrcStyleToken token)
+{
+	return token >= 0 && token < XML_SRC_STYLE_TOKEN_COUNT ? kStyleTokenNames[token] : L"";
+}
+
 const CString& GetThemeIdForPalette(DWORD palette)
 {
 	static const CString system(kThemeSystem);

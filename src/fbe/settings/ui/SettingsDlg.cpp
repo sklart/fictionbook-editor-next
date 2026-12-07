@@ -428,6 +428,7 @@ bool CSettingsDlg::TryCommit(CString& error)
 	SettingsEditSession edit(_Settings);
 	for(int i = 0; i < _countof(m_pageLifecycle); ++i)
 		if(m_pageLifecycle[i]) m_pageLifecycle[i]->Commit();
+	m_generalPage->CommitComplexAppearanceLinks();
 	SaveGeometry();
 	if(edit.HasChanges() && !FbeSettings::Store::PrepareSave(_Settings, files, error)) return false;
 	if(!files.Commit())
@@ -610,6 +611,16 @@ LRESULT CSettingsDlg::OnSourcePreviewLayout(UINT, WPARAM, LPARAM, BOOL&)
 		!m_pageLayouts[PageIndex(SettingsPageId::Source)].controls.empty())
 		LayoutPage(PageIndex(SettingsPageId::Source));
 	return 0;
+}
+
+LRESULT CSettingsDlg::OnPrepareThemeDesigner(UINT, WPARAM sender, LPARAM, BOOL&)
+{
+	if(!m_generalPage || reinterpret_cast<HWND>(sender) != m_generalPage->m_hWnd ||
+		!m_sourcePage || !m_sourcePage->IsWindow() || !EnsureEditorPage()) return 0;
+	InitializeSourcePage();
+	m_generalPage->BindEditorPage(*m_editorPage);
+	m_generalPage->BindSourcePage(*m_sourcePage);
+	return 1;
 }
 
 bool CSettingsDlg::UpdateAppearancePreviewLayout()

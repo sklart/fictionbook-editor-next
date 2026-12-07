@@ -7,6 +7,8 @@
 #define WM_FBE_APPLY_XML_SOURCE_THEME (WM_APP + 0x145)
 
 #include <algorithm>
+#include <array>
+#include <memory>
 #include <map>
 #include <vector>
 
@@ -22,6 +24,10 @@ CString NormalizeScriptsFolderStoredPath(const CString& path);
 #include "settings\SettingsTypes.h"
 #include "ThemeManager.h"
 
+
+namespace ComplexThemes { struct Theme; struct Variant; }
+enum class ComplexAppearanceComponent { Body, Description, Xml, Fonts, Count };
+constexpr size_t ComplexAppearanceComponentCount = static_cast<size_t>(ComplexAppearanceComponent::Count);
 
 const DWORD XML_SRC_SPECIAL_CHARS_WORD_LIKE = 0;
 const DWORD XML_SRC_SPECIAL_CHARS_TEXT_LABELS = 1;
@@ -154,6 +160,8 @@ enum XmlSrcStyleToken
 	XML_SRC_STYLE_TOKEN_COUNT,
 };
 
+struct SourceEditorConfig;
+
 class CSettings : public ISerializable, public IObjectFactory
 {
 	CRegKey		m_key;
@@ -169,6 +177,7 @@ class CSettings : public ISerializable, public IObjectFactory
 	DWORD		m_font_size;
 	CString		m_font;
 	CString		m_srcfont;
+	DWORD		m_src_font_size = 0;
 	CString		m_editor_background_kind;
 	CString		m_editor_background_id;
 	CString		m_editor_background_custom_path;
@@ -236,6 +245,12 @@ class CSettings : public ISerializable, public IObjectFactory
 	CString m_interface_palette;
 	CString m_interface_palette_error;
 	CString m_description_layout;
+	struct ComplexAppearanceLink {
+		CString id;
+		std::shared_ptr<const ComplexThemes::Theme> theme;
+	};
+	std::array<ComplexAppearanceLink, ComplexAppearanceComponentCount> m_complexAppearance;
+	const ComplexThemes::Variant* ActiveComplexVariant(ComplexAppearanceComponent component) const;
 	GenreCatalog	m_genre_catalog;
 
 	bool		m_need_restart;
@@ -318,7 +333,11 @@ public:
 	static XmlSrcColorGroup GetXmlSrcColorGroup(XmlSrcStyleToken token);
 	static DWORD GetXmlSrcDefaultColor(DWORD palette, XmlSrcColorGroup group);
 	static DWORD GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token);
+	static DWORD GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token, bool dark);
 	DWORD GetXmlSrcStyleColor(XmlSrcStyleToken token)const;
+	DWORD GetXmlSrcStyleColor(XmlSrcStyleToken token, bool dark) const;
+	SourceEditorConfig XmlEditorConfig() const;
+	SourceEditorConfig XmlEditorConfig(bool dark) const;
 	bool XmlSrcTagHL()const;
 	DWORD XmlSrcTagHighlightMode()const;
 	bool XmlSrcTagHighlightAttributes()const;
@@ -347,6 +366,7 @@ public:
 	DWORD	GetFontSize()const;
 	CString	GetFont()const;
 	CString	GetSrcFont()const;
+	DWORD	GetSrcFontSize() const;
 	CString GetEditorBackgroundKind()const;
 	CString GetEditorBackgroundId()const;
 	CString GetEditorBackgroundCustomPath()const;
@@ -396,8 +416,18 @@ public:
 	CString GetInterfacePalette()const { return m_interface_palette; }
 	CString GetInterfacePaletteError()const { return m_interface_palette_error; }
 	void SetInterfacePalette(const CString& value, bool apply = false);
-	CString GetDescriptionLayout()const { return m_description_layout; }
-	void SetDescriptionLayout(const CString& value) { m_description_layout = value == L"classic" ? L"classic" : L"modern"; }
+	CString GetDescriptionLayout()const;
+	CString GetStoredDescriptionLayout()const { return m_description_layout; }
+	void SetDescriptionLayout(const CString& value);
+	CString GetComplexAppearanceId(ComplexAppearanceComponent component) const;
+	void SetComplexAppearanceId(ComplexAppearanceComponent component, const CString& id);
+	void ReloadComplexAppearance();
+	DWORD GetStoredColorBG() const { return m_collorBG; }
+	DWORD GetStoredColorFG() const { return m_collorFG; }
+	DWORD GetStoredFontSize() const { return m_font_size; }
+	CString GetStoredFont() const { return m_font; }
+	CString GetStoredSrcFont() const { return m_srcfont; }
+	DWORD GetStoredSrcFontSize() const { return m_src_font_size; }
 	DWORD GetEffectiveInterfaceLanguageID()const;
 	CString GetInterfaceLocaleName()const;
 	CString GetLocalizedGenresFileName()const;
@@ -446,6 +476,7 @@ public:
 	void	SetFastMode(bool mode,  bool apply = false);
 	void	SetFont(const CString& font, bool apply = false);
 	void	SetSrcFont(const CString& font, bool apply = false);
+	void	SetSrcFontSize(DWORD size);
 	void SetEditorBackgroundKind(const CString& value, bool apply = false);
 	void SetEditorBackgroundId(const CString& value, bool apply = false);
 	void SetEditorBackgroundCustomPath(const CString& value, bool apply = false);

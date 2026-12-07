@@ -63,10 +63,10 @@ public:
 	// Disabled child windows do not reliably receive mouse messages. Register
 	// the child's client rectangle on its enabled page instead, so the tooltip
 	// control subclasses the page and receives the parent's mouse stream.
-	void AddDisabledControlArea(HWND control, LPCWSTR key, LPCWSTR fallback)
+	UINT_PTR AddDisabledControlArea(HWND control, LPCWSTR key, LPCWSTR fallback)
 	{
 		if(control == NULL || m_owner == NULL)
-			return;
+			return 0;
 		RECT rect = {};
 		::GetWindowRect(control, &rect);
 		::MapWindowPoints(NULL, m_owner, reinterpret_cast<LPPOINT>(&rect), 2);
@@ -79,7 +79,17 @@ public:
 			const BOOL tracking = ::SetWindowSubclass(control, DisabledAreaSubclassProc, id, reinterpret_cast<DWORD_PTR>(this));
 			ATLASSERT(tracking);
 			(void)tracking;
+			return id;
 		}
+		return 0;
+	}
+
+	void UpdateDisabledControlText(UINT_PTR id, const CString& text)
+	{
+		const auto found = m_rectangleTexts.find(id);
+		if(found == m_rectangleTexts.end() || !m_tooltips.IsWindow()) return;
+		found->second = text;
+		m_tooltips.UpdateTipText(found->second.GetString(), m_owner, id);
 	}
 
 private:

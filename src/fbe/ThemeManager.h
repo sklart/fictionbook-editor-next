@@ -1,5 +1,6 @@
 #pragma once
 #include <atlstr.h>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,19 +62,31 @@ enum InterfacePalette
 	INTERFACE_PALETTE_FOREST,
 	INTERFACE_PALETTE_PLUM,
 	INTERFACE_PALETTE_TURQUOISE_LIGHT,
+	INTERFACE_PALETTE_TOKYO_NIGHT,
+	INTERFACE_PALETTE_TOKYO_NIGHT_STORM,
+	INTERFACE_PALETTE_NORD,
 	INTERFACE_PALETTE_COUNT
 };
 
 namespace ThemeManager
 {
 	enum class CustomPaletteBase { Light, Dark, Graphite, Navy, Sepia };
-	struct CustomPalette
+	struct CustomPaletteColors
 	{
-		std::wstring id, name;
-		CustomPaletteBase base = CustomPaletteBase::Light;
 		bool present[THEME_COLOR_COUNT] = {};
 		COLORREF colors[THEME_COLOR_COUNT] = {};
 	};
+	struct CustomPalette : CustomPaletteColors
+	{
+		std::wstring id, name, author, description;
+		CustomPaletteBase base = CustomPaletteBase::Light;
+		std::optional<CustomPaletteColors> systemDarkColors;
+	};
+	bool IsSystemDark();
+	bool UsesSystemDarkVariant(const CustomPalette& palette);
+	constexpr COLORREF AutomaticPaletteColor = 0xfe000000UL;
+	bool SupportsAutomaticPaletteColor(ThemeColorRole role);
+	const wchar_t* CustomPaletteRoleId(ThemeColorRole role);
 	bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::wstring& error);
 	std::wstring SerializeCustomPalette(const CustomPalette& palette);
 	bool LoadCustomPaletteFromFile(const CString& path, CustomPalette& palette, std::wstring& error);
@@ -86,6 +99,8 @@ namespace ThemeManager
 	bool PrepareCustomPaletteDelete(const std::wstring& id, SettingsFileTransaction& transaction, std::wstring& error);
 	bool DeleteCustomPaletteFromProfile(const std::wstring& id, std::wstring& error);
 	std::vector<CustomPalette> ListCustomPalettesInProfile();
+	bool GetProfilePaletteDirectory(CString& directory, bool create, std::wstring& error);
+	bool OpenCustomPaletteDirectory(HWND owner, std::wstring& error);
 	struct ApplyDiagnostics
 	{
 		ULONGLONG applied;
@@ -116,7 +131,7 @@ namespace ThemeManager
 	bool IsDarkModeSupported();
 	bool IsHighContrast();
 	COLORREF Color(ThemeColorRole role);
-	void PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors);
+	bool PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors);
 	COLORREF WindowColor();
 	COLORREF TextColor();
 	COLORREF ControlColor();
@@ -144,6 +159,7 @@ namespace ThemeManager
 	// attached recursively immediately before an FBE native popup is shown.
 	void RegisterNativeMenuBitmap(UINT command, HBITMAP bitmap, bool darkOnly = false, bool preserveColors = false);
 	void AdaptSubtitleGlyph(HBITMAP bitmap);
+	void AdaptSubtitleGlyph(HBITMAP bitmap, bool darkPalette);
 	HBITMAP NativeMenuBitmap(UINT command);
 	void UnregisterNativeMenuBitmap(UINT command);
 	// FBE-owned replacement for ordinary confirmation and error message boxes.

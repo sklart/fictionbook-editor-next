@@ -6,6 +6,8 @@
 #include <oleacc.h>
 #include "scripts/ScriptExecutionContext.h"
 #include "scripts/ScriptSettingsStore.h"
+#include "settings/SettingsStore.h"
+#include "XMLSerializer/XMLSerializer.h"
 #include "scripts/ScriptDocumentResources.h"
 #include "scripts/ScriptMenuBitmap.h"
 #include "ui/PaletteMenuSnapshot.h"
@@ -1299,6 +1301,7 @@ struct EditorConfigurationSnapshot
 	CString customDictionary;
 	CString nbsp;
 	DWORD fontSize;
+	DWORD sourceFontSize;
 	DWORD foreground;
 	DWORD background;
 	CString editorBackgroundKind;
@@ -1332,7 +1335,7 @@ struct EditorConfigurationSnapshot
 	{
 		return font == other.font && sourceFont == other.sourceFont &&
 			customDictionary == other.customDictionary && nbsp == other.nbsp &&
-			fontSize == other.fontSize && foreground == other.foreground &&
+			fontSize == other.fontSize && sourceFontSize == other.sourceFontSize && foreground == other.foreground &&
 			background == other.background && editorBackgroundKind == other.editorBackgroundKind &&
 			editorBackgroundId == other.editorBackgroundId && editorBackgroundCustomPath == other.editorBackgroundCustomPath &&
 			editorBackgroundLayout == other.editorBackgroundLayout && caret == other.caret && sourceColorPalette == other.sourceColorPalette &&
@@ -1362,6 +1365,7 @@ static EditorConfigurationSnapshot CaptureEditorConfigurationSnapshot()
 	snapshot.customDictionary = _Settings.GetCustomDict();
 	snapshot.nbsp = _Settings.GetNBSPChar();
 	snapshot.fontSize = _Settings.GetFontSize();
+	snapshot.sourceFontSize = _Settings.GetSrcFontSize();
 	snapshot.foreground = _Settings.GetColorFG();
 	snapshot.background = _Settings.GetColorBG();
 	snapshot.editorBackgroundKind = _Settings.GetEditorBackgroundKind();
@@ -3019,123 +3023,6 @@ BOOL CMainFrame::OnIdle()
 	return FALSE;
 }
 
-namespace
-{
-HBITMAP FitScriptBitmap(HBITMAP bitmap, int sourceSize, int targetSize)
-{
-	if(sourceSize >= targetSize) return ToolbarFactory::CreateScaledAlphaBitmap(bitmap, sourceSize, targetSize);
-	HBITMAP alpha = ToolbarFactory::CreateAlphaBitmap(bitmap, sourceSize, sourceSize);
-	DIBSECTION source = {};
-	if(!alpha || ::GetObject(alpha, sizeof(source), &source) != sizeof(source) || !source.dsBm.bmBits) {
-		if(alpha) ::DeleteObject(alpha); return NULL;
-	}
-	BITMAPINFO info = {}; info.bmiHeader.biSize = sizeof(info.bmiHeader);
-	info.bmiHeader.biWidth = targetSize; info.bmiHeader.biHeight = -targetSize;
-	info.bmiHeader.biPlanes = 1; info.bmiHeader.biBitCount = 32;
-	void* pixels = NULL;
-	HBITMAP fitted = ::CreateDIBSection(NULL, &info, DIB_RGB_COLORS, &pixels, NULL, 0);
-	if(fitted && pixels) {
-		memset(pixels, 0, static_cast<size_t>(targetSize) * targetSize * sizeof(DWORD));
-		const int offset = (targetSize - sourceSize) / 2;
-		for(int y = 0; y < sourceSize; ++y)
-			memcpy(static_cast<DWORD*>(pixels) + (y + offset) * targetSize + offset,
-				static_cast<const BYTE*>(source.dsBm.bmBits) + y * source.dsBm.bmWidthBytes, sourceSize * sizeof(DWORD));
-	} else { if(fitted) ::DeleteObject(fitted); fitted = NULL; }
-	::DeleteObject(alpha);
-	return fitted;
-}
-
-HBITMAP FitRectScriptBitmap(HBITMAP bitmap, int sourceWidth, int sourceHeight, int targetSize)
-{
-	if(!bitmap || sourceWidth <= 0 || sourceHeight <= 0 || sourceWidth > 8192 || sourceHeight > 8192 || targetSize <= 0) return NULL;
-	BITMAPINFO sourceInfo = {}; sourceInfo.bmiHeader.biSize = sizeof(sourceInfo.bmiHeader);
-	sourceInfo.bmiHeader.biWidth = sourceWidth; sourceInfo.bmiHeader.biHeight = -sourceHeight;
-	sourceInfo.bmiHeader.biPlanes = 1; sourceInfo.bmiHeader.biBitCount = 32; sourceInfo.bmiHeader.biCompression = BI_RGB;
-	std::vector<DWORD> source(static_cast<size_t>(sourceWidth) * sourceHeight);
-	HDC screen = ::GetDC(NULL);
-	const int lines = screen ? ::GetDIBits(screen,bitmap,0,sourceHeight,source.data(),&sourceInfo,DIB_RGB_COLORS) : 0;
-	if(screen) ::ReleaseDC(NULL,screen);
-	if(lines != sourceHeight) return NULL;
-	bool hasAlpha = false;
-	for(const DWORD pixel : source) if(pixel & 0xff000000u) { hasAlpha = true; break; }
-	BITMAPINFO targetInfo = {}; targetInfo.bmiHeader.biSize = sizeof(targetInfo.bmiHeader);
-	targetInfo.bmiHeader.biWidth = targetSize; targetInfo.bmiHeader.biHeight = -targetSize;
-	targetInfo.bmiHeader.biPlanes = 1; targetInfo.bmiHeader.biBitCount = 32; targetInfo.bmiHeader.biCompression = BI_RGB;
-	void* bits = NULL; HBITMAP fitted = ::CreateDIBSection(NULL,&targetInfo,DIB_RGB_COLORS,&bits,NULL,0);
-	if(!fitted || !bits) { if(fitted) ::DeleteObject(fitted); return NULL; }
-	DWORD* target = static_cast<DWORD*>(bits);
-	memset(target,0,static_cast<size_t>(targetSize)*targetSize*sizeof(DWORD));
-	const int largest = (std::max)(sourceWidth, sourceHeight);
-	const int width = largest > targetSize ? (std::max)(1, sourceWidth * targetSize / largest) : sourceWidth;
-	const int height = largest > targetSize ? (std::max)(1, sourceHeight * targetSize / largest) : sourceHeight;
-	const int left = (targetSize-width)/2, top = (targetSize-height)/2;
-	for(int y=0; y<height; ++y) for(int x=0; x<width; ++x) {
-		const DWORD pixel = source[static_cast<size_t>(y * sourceHeight / height)*sourceWidth + x * sourceWidth / width];
-		const DWORD alpha = hasAlpha ? pixel >> 24 : 255;
-		if(!alpha || (pixel & 0x00ffffffu) == 0x00ff00ffu) continue;
-		target[(y+top)*targetSize+x+left] = (alpha << 24) | (pixel & 0x00ffffffu);
-	}
-	return fitted;
-}
-
-int AddScriptToolbarImage(HIMAGELIST images, const CString& scriptPath, HICON fallbackIcon, HBITMAP bitmap, int targetSize)
-{
-	if(images == NULL || targetSize <= 0) return -1;
-	CString iconPath(scriptPath);
-	if(iconPath.Right(3).CompareNoCase(L".js") == 0) iconPath.Delete(iconPath.GetLength() - 3, 3);
-	iconPath += L".ico";
-	BITMAP bitmapInfo = {};
-	const bool usableBitmap = bitmap != NULL && ::GetObject(bitmap, sizeof(bitmapInfo), &bitmapInfo) == sizeof(bitmapInfo) &&
-		bitmapInfo.bmWidth > 0 && bitmapInfo.bmHeight > 0 && bitmapInfo.bmWidth <= 8192 && bitmapInfo.bmHeight <= 8192;
-	auto addBitmap = [&]() {
-		if(!usableBitmap) return -1;
-		HBITMAP scaled = bitmapInfo.bmWidth == bitmapInfo.bmHeight ? FitScriptBitmap(bitmap, bitmapInfo.bmWidth, targetSize) :
-			FitRectScriptBitmap(bitmap, bitmapInfo.bmWidth, bitmapInfo.bmHeight, targetSize);
-		const int index = scaled != NULL ? ::ImageList_Add(images, scaled, NULL) : -1;
-		if(scaled != NULL) ::DeleteObject(scaled);
-		return index;
-	};
-	// Match the tree: a sufficiently large BMP sidecar takes precedence;
-	// a smaller BMP yields to an ICO with a suitable larger frame.
-	if(usableBitmap && bitmapInfo.bmWidth >= targetSize && bitmapInfo.bmHeight >= targetSize) {
-		const int index = addBitmap();
-		if(index >= 0) return index;
-	}
-	HICON source = static_cast<HICON>(::LoadImageW(NULL, iconPath, IMAGE_ICON, targetSize, targetSize, LR_LOADFROMFILE));
-	if(source != NULL)
-	{
-		const int index = ::ImageList_AddIcon(images, source);
-		::DestroyIcon(source);
-		return index;
-	}
-	const int bitmapIndex = addBitmap();
-	if(bitmapIndex >= 0) return bitmapIndex;
-	SHFILEINFOW fileInfo = {};
-	if(::SHGetFileInfoW(L"script.js", FILE_ATTRIBUTE_NORMAL, &fileInfo, sizeof(fileInfo), SHGFI_SYSICONINDEX | SHGFI_USEFILEATTRIBUTES))
-	{
-		IImageList* shellImages = NULL;
-		if(SUCCEEDED(::SHGetImageList(targetSize > 32 ? SHIL_EXTRALARGE : SHIL_LARGE, IID_IImageList, reinterpret_cast<void**>(&shellImages))))
-		{
-			HICON shellIcon = NULL;
-			const HRESULT result = shellImages->GetIcon(fileInfo.iIcon, ILD_TRANSPARENT, &shellIcon);
-			shellImages->Release();
-			if(SUCCEEDED(result) && shellIcon != NULL)
-			{
-				HICON normalized = static_cast<HICON>(::CopyImage(shellIcon, IMAGE_ICON, targetSize, targetSize, 0));
-				::DestroyIcon(shellIcon);
-				const int index = normalized != NULL ? ::ImageList_AddIcon(images, normalized) : -1;
-				if(normalized != NULL) ::DestroyIcon(normalized);
-				if(index >= 0) return index;
-			}
-		}
-	}
-	if(fallbackIcon == NULL) return -1;
-	HICON normalized = static_cast<HICON>(::CopyImage(fallbackIcon, IMAGE_ICON, targetSize, targetSize, 0));
-	const int index = normalized != NULL ? ::ImageList_AddIcon(images, normalized) : -1;
-	if(normalized != NULL) ::DestroyIcon(normalized);
-	return index;
-}
-}
 
 void CMainFrame::AddTbButton(HWND hWnd, const TCHAR *text, int idCommand, BYTE state, const CString& scriptPath, HICON icon, HBITMAP bitmap)
 {
@@ -3143,7 +3030,7 @@ void CMainFrame::AddTbButton(HWND hWnd, const TCHAR *text, int idCommand, BYTE s
 	int width = 0, height = 0;
 	const HIMAGELIST images = tb.GetImageList();
 	const int iImage = images != NULL && ::ImageList_GetIconSize(images, &width, &height)
-		? AddScriptToolbarImage(images, scriptPath, icon, bitmap, width) : -1;
+		? ToolbarFactory::AddScriptToolbarImage(images, scriptPath, icon, bitmap, width) : -1;
 	const BYTE style = BTNS_BUTTON | BTNS_AUTOSIZE;
 	if(iImage < 0)
 	{
@@ -5542,7 +5429,7 @@ bool CMainFrame::RebuildScriptToolbarImages(HWND window, HIMAGELIST& ownedImages
 		const ScriptDescriptor& script = m_scripts.Menu().Item(scriptIndex);
 		if(script.isFolder || script.commandId < 1) continue;
 		const FbeScripts::VisualResource& visual = m_scripts.Menu().VisualAt(scriptIndex);
-		const int image = AddScriptToolbarImage(replacement, script.path, visual.icon, visual.bitmap, imageSize);
+		const int image = ToolbarFactory::AddScriptToolbarImage(replacement, script.path, visual.icon, visual.bitmap, imageSize);
 		imageIndices.push_back(std::make_pair(ID_SCRIPT_BASE + script.commandId, image));
 	}
 	CToolBarCtrl toolbar = window;
@@ -8399,24 +8286,8 @@ void CMainFrame::ApplyEditorViewCommandUi(EditorView prev, EditorView vt)
 
 static SourceEditorConfig BuildSourceEditorConfig()
 {
-	SourceEditorConfig config;
-	config.showEol = _Settings.XmlSrcShowEOL();
-	config.showWhitespace = _Settings.XmlSrcShowSpace();
-	config.wrap = _Settings.XmlSrcWrap();
-	config.showLineNumbers = _Settings.XMLSrcShowLineNumbers();
-	config.syntaxHighlight = _Settings.XmlSrcSyntaxHL();
-	config.showSpecialCharacters = _Settings.XmlSrcShowSpecialChars();
-	config.specialCharactersStyle = _Settings.XmlSrcSpecialCharsStyle();
+	SourceEditorConfig config = _Settings.XmlEditorConfig();
 	config.undoSelectionHistory = !AU::_ARGS.disable_undo_selection_history;
-	config.tagHighlight = _Settings.XmlSrcTagHL();
-	config.tagHighlightFullTag = _Settings.XmlSrcTagHighlightMode() != 0;
-	config.tagHighlightAttributes = _Settings.XmlSrcTagHighlightAttributes();
-	config.tagHighlightErrors = _Settings.XmlSrcTagHighlightErrors();
-	config.fontName = _Settings.GetSrcFont();
-	config.fontSize = static_cast<int>(_Settings.GetFontSize());
-	config.caret = _Settings.GetCaretPreferences();
-	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
-		config.colors[token] = _Settings.GetXmlSrcStyleColor(static_cast<XmlSrcStyleToken>(token));
 	return config;
 }
 

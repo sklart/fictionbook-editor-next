@@ -42,11 +42,12 @@ struct SourceEditorControlDiagnostics
 class SourceEditorControl : public CWindow
 {
 public:
-	bool Create(HWND parent);
+	bool Create(HWND parent, bool allowEditMenu = true);
 	void Destroy();
 	HWND Handle() const { return m_hWnd; }
 	sptr_t Send(UINT message, uptr_t wParam = 0, sptr_t lParam = 0) const;
 	void ApplyConfiguration(const SourceEditorConfig& config);
+	static SourceEditorColorRole LexicalColorRole(int style);
 	void UpdateMetrics(const SourceEditorConfig& config);
 	void UpdateLineNumberMargin(bool force);
 	void UpdateLineNumberMargin(bool force, const SourceEditorConfig& config);
@@ -72,6 +73,7 @@ private:
 	SourceEditorConfig m_config;
 	XmlMatchedTagsState m_tagMatchState;
 	WNDPROC m_previousWindowProc = NULL;
+	bool m_allowEditMenu = true;
 	void ApplyStyles(const SourceEditorConfig& config);
 	void DefineMarker(int marker, int markerType, COLORREF fore, COLORREF back);
 	void ExpandFold(int& line, bool expand, bool force = false, int visibleLevels = 0, int level = -1);

@@ -19,6 +19,18 @@ int main()
                 (mainSize == 32 || changedMain.mainRowHeight > layout.mainRowHeight) &&
                 (scriptSize == 32 || changedScript.scriptRowHeight > layout.scriptRowHeight) && passed;
         }
+        const auto scale = [dpi](int value) { return ::MulDiv(value, static_cast<int>(dpi), 96); };
+        const AppearancePreviewLayout::DesignerPanes limits = {scale(205), scale(270), scale(410)};
+        const int divider = scale(9);
+        const int tightWidth = limits.themes + limits.inspector + limits.preview + 2 * divider;
+        const auto compact = AppearancePreviewLayout::CalculateDesignerPanes(tightWidth - 1, divider, limits, 0, 0);
+        const auto tight = AppearancePreviewLayout::CalculateDesignerPanes(tightWidth, divider, limits, scale(1200), scale(1200));
+        const auto wide = AppearancePreviewLayout::CalculateDesignerPanes(tightWidth + scale(180), divider,
+            limits, limits.themes + scale(60), limits.inspector + scale(70));
+        passed = compact.preview == 0 &&
+            tight.themes == limits.themes && tight.inspector == limits.inspector && tight.preview == limits.preview &&
+            wide.themes == limits.themes + scale(60) && wide.inspector == limits.inspector + scale(70) &&
+            wide.preview == limits.preview + scale(180) - scale(60) - scale(70) && passed;
         const int base = AppearancePreviewLayout::Calculate(dpi, 16, 16).totalHeight;
         const int larger = AppearancePreviewLayout::Calculate(dpi, 32, 16).totalHeight;
         RECT preview = {10, 30, 310, 30 + base}, toolbar = {0, 10, 320, 40 + base};

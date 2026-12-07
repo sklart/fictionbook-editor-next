@@ -76,7 +76,7 @@ try {
         New-Item -ItemType Directory -Force -Path $privateTests | Out-Null
         New-Item -ItemType Directory -Force -Path (Join-Path $root 'build') | Out-Null
         if($FullNativeMatrix) { New-Item -ItemType File -Path (Join-Path $root 'full-native-matrix') | Out-Null }
-        foreach($file in @('test-fbe-native-copy-paste-runtime.ps1','test-fbe-html-paste-runtime.ps1','RuntimeTestIsolation.ps1','RuntimeClipboardSnapshot.ps1')) {
+        foreach($file in @('test-fbe-native-copy-paste-runtime.ps1','test-fbe-html-paste-runtime.ps1','test-named-palette-core-runtime.ps1','RuntimeTestIsolation.ps1','RuntimeClipboardSnapshot.ps1')) {
             Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $privateTests
         }
     }
@@ -126,6 +126,15 @@ public static class FbePrivateClipboardStation {
             }
             $nativeStatus='PASS'
         } catch { $nativeError=$_.Exception.Message }
+        $themeCodeStatus='SKIP';$themeCodeError=''
+        if($fullMatrix) {
+            $themeCodeStatus='FAIL'
+            try {
+                & (Join-Path $PSScriptRoot 'tools/tests/test-named-palette-core-runtime.ps1') -FbeExe (Join-Path $PSScriptRoot 'runtime/FBE.exe') -CodeClipboardOnly *>&1 |
+                    Out-File (Join-Path $evidence 'theme-code-clipboard.log') -Encoding utf8
+                $themeCodeStatus='PASS'
+            } catch { $themeCodeError=$_.Exception.Message }
+        }
         $nativeEvidence=Join-Path $evidence 'native-copy-paste'
         New-Item -ItemType Directory -Force -Path $nativeEvidence | Out-Null
         $nativeDirectories=@(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'build') -Directory -Filter 'community-native-copy-*' -ErrorAction SilentlyContinue)
@@ -145,12 +154,14 @@ public static class FbePrivateClipboardStation {
                 }
             }
         }
-        @{stage3c=$stageStatus;nativeCopyPaste=$nativeStatus;stageError=$stageError;nativeError=$nativeError} |
+        @{stage3c=$stageStatus;nativeCopyPaste=$nativeStatus;themeCodeClipboard=$themeCodeStatus;stageError=$stageError;nativeError=$nativeError;themeCodeError=$themeCodeError} |
             ConvertTo-Json | Set-Content (Join-Path $evidence 'clipboard-summary.json') -Encoding utf8
         "Stage3C=$stageStatus; native Copy/Paste=$nativeStatus" | Add-Content (Join-Path $PSScriptRoot 'result.txt')
         if($stageError){'Stage3C: '+$stageError | Add-Content (Join-Path $PSScriptRoot 'result.txt')}
         if($nativeError){'Native Copy/Paste: '+$nativeError | Add-Content (Join-Path $PSScriptRoot 'result.txt')}
-        if($stageStatus -ne 'PASS' -or $nativeStatus -ne 'PASS'){throw 'One or more private Clipboard scenarios failed.'}
+        if($fullMatrix){"Theme Designer Code Clipboard=$themeCodeStatus" | Add-Content (Join-Path $PSScriptRoot 'result.txt')}
+        if($themeCodeError){'Theme Designer Code Clipboard: '+$themeCodeError | Add-Content (Join-Path $PSScriptRoot 'result.txt')}
+        if($stageStatus -ne 'PASS' -or $nativeStatus -ne 'PASS' -or $themeCodeStatus -eq 'FAIL'){throw 'One or more private Clipboard scenarios failed.'}
     }
     'PASS' | Set-Content (Join-Path $PSScriptRoot 'finished.txt')
 } catch {

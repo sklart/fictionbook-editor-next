@@ -84,17 +84,22 @@ complete text is shipped as `THIRD-PARTY-LICENSES/Theme-palettes-MIT.txt`.
 
 The interface includes Catppuccin Latte, Frappé, Macchiato and Mocha;
 Solarized Light and Dark; Everforest Light Medium and Dark Medium;
-Rosé Pine Moon; and Dracula. These palettes adapt the colors of the upstream
-MIT-licensed projects to FBE Next interface roles. The interface and XML
-source-editor palettes are selected and stored independently. Some text colors
+Rosé Pine Moon; Dracula; Tokyo Night and Tokyo Night Storm; and Nord. These
+palettes adapt colors from MIT-licensed projects to FBE Next interface roles.
+The interface and XML source-editor palettes are selected and stored
+independently. Some text colors
 are adjusted for contrast on FBE interface surfaces.
 
 Sources: [Catppuccin palette](https://github.com/catppuccin/palette),
 [Solarized](https://github.com/altercation/solarized),
 [Everforest](https://github.com/sainnhe/everforest),
-[Rosé Pine for VS Code](https://github.com/rose-pine/vscode), and
-[Dracula Theme](https://github.com/dracula/dracula-theme). Copyright notices
-and the MIT permission text are in `THIRD-PARTY-LICENSES/Theme-palettes-MIT.txt`.
+[Rosé Pine for VS Code](https://github.com/rose-pine/vscode),
+[Dracula Theme](https://github.com/dracula/dracula-theme),
+[Tokyo Night for VS Code](https://github.com/tokyo-night/tokyo-night-vscode-theme/tree/7c0f11eaef322f293621ca7befe462214b7ea468),
+and [Nord](https://github.com/nordtheme/nord/tree/1cef71605416a222e57225b544540ce0fcec18d4).
+The same sources apply to the corresponding complex theme examples in
+`docs/examples/complex-themes`. Copyright notices and the MIT permission text are
+in `THIRD-PARTY-LICENSES/Theme-palettes-MIT.txt`.
 
 ## License texts in source and releases
 

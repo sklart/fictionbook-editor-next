@@ -59,7 +59,7 @@ public:
 
 private:
 	HWND m_toolbar;
-	const std::vector<ScriptsToolbarCommand>& m_available;
+	const std::vector<ScriptsToolbarCommand> m_available;
 	CSimpleArray<TBBUTTON> m_defaults;
 	CSettings& m_settings;
 	std::vector<ScriptsToolbarTarget> m_panels;

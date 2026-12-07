@@ -5,6 +5,7 @@
 #include <atlhost.h>
 #include "..\\..\\ThemeManager.h"
 #include "..\\..\\extras\\ColorButton.h"
+#include <array>
 #include <vector>
 #include "..\\..\\resource.h"
 #include "..\\..\\Settings.h"
@@ -30,7 +31,7 @@ public:
 		MESSAGE_HANDLER(WM_NOTIFY, OnNotify)
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 	END_MSG_MAP()
-	bool Initialize(HWND placeholder);
+	bool Initialize(HWND placeholder, bool allowEditMenu = true, const char* sampleText = nullptr);
 	void ApplyConfiguration(const SourceEditorConfig& config);
 	SourceEditorControl& Editor() { return m_editor; }
 	const SourceEditorControl& Editor() const { return m_editor; }
@@ -61,6 +62,7 @@ class CSettingsSourcePage : public CAxDialogImpl<CSettingsSourcePage>, public IS
     bool m_source_color_custom[XML_SRC_COLOR_GROUP_COUNT];
 	CSourcePreviewHost m_preview;
 	int m_previewFontSize = 10;
+	DWORD m_draftFontSize = 0;
 	CComboBox m_caretMode, m_caretWidth, m_caretColor, m_caretBlink;
 	CColorButton m_caretCustomColor;
 	bool m_updatingSourceColors = false;
@@ -137,7 +139,19 @@ END_MSG_MAP()
 	void UpdateSourceColorTooltips();
 	void UpdateSourceThemeDisplay();
 	void InvalidateSourcePreview();
-	SourceEditorConfig SelectedPreviewConfiguration() const;
+	using ColorOverrides = std::array<DWORD, XML_SRC_COLOR_GROUP_COUNT>;
+	ColorOverrides SelectedColorOverrides() const;
+	CString SelectedThemeId() const;
+	CString SelectedFontFamily() const;
+	DWORD SelectedFontSize() const { return m_draftFontSize; }
+	void StageColorOverrides(const ColorOverrides& colors);
+	void StageFontFamily(const CString& family);
+	void StageFontSize(DWORD size);
+	bool StageThemeColors(const CString& name, const DWORD* colors, const CString& author,
+		const CString& description, CString& error);
+	SourceEditorConfig SelectedPreviewConfiguration() const { return SelectedPreviewConfiguration(SelectedColorOverrides()); }
+	SourceEditorConfig SelectedPreviewConfiguration(const ColorOverrides& colors) const;
+	SourceEditorConfig SelectedPreviewConfiguration(const ColorOverrides& colors, bool dark) const;
 	CaretPreferences SelectedCaretPreferences() const;
 	void UpdateCaretDependencies();
 	void UpdateSpecialCharactersDependencies();

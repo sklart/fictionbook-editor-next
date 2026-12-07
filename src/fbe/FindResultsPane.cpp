@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "ThemeManager.h"
 #include "FindResultsPane.h"
+#include "FindResultColors.h"
 #include "apputils.h"
 #include "FBEView.h"
 #include "RuntimeLocalization.h"
@@ -235,17 +236,10 @@ LRESULT CFindResultsPane::OnListCustomDraw(int, LPNMHDR header, BOOL&)
 	::SetTextColor(dc, selected ? ThemeManager::SelectionTextColor() : ThemeManager::TextColor());
 	::ExtTextOut(dc, cell.left, y, ETO_CLIPPED, &cell, displayed, displayed.GetLength(), nullptr);
 
-	const bool highContrast = ThemeManager::IsHighContrast();
-	const bool dark = ThemeManager::IsDark();
-	const COLORREF background = highContrast
-		? ::GetSysColor(selected ? COLOR_WINDOW : COLOR_HIGHLIGHT)
-		: dark ? RGB(106, 65, 16) : RGB(255, 222, 130);
-	const COLORREF foreground = highContrast
-		? ::GetSysColor(selected ? COLOR_WINDOWTEXT : COLOR_HIGHLIGHTTEXT)
-		: dark ? RGB(255, 241, 219) : RGB(47, 31, 5);
-	const COLORREF pointColor = highContrast
-		? ::GetSysColor(selected ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT)
-		: dark ? RGB(255, 204, 102) : RGB(140, 59, 0);
+	const auto highlight = FindResultColors::ResolveHighlight(ThemeManager::IsHighContrast(), ThemeManager::IsDark(), selected);
+	const COLORREF background = highlight.background;
+	const COLORREF foreground = highlight.foreground;
+	const COLORREF pointColor = highlight.point;
 	CDCHandle paint(dc);
 	const auto x = [&](std::size_t offset) {
 		return cell.left + offsetX(static_cast<int>(offset) - first + (leading ? 1 : 0));

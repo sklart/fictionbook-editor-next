@@ -1,5 +1,6 @@
 
 #include "../settings/hotkeys/HotkeyExport.h"
+#include "../settings/ComplexTheme.h"
 #include "Script64ResultChecks.h"
 #include <ColorDlg.h>
 
@@ -12,6 +13,110 @@ static LRESULT CALLBACK ToolbarRedrawProbeProc(HWND window, UINT message, WPARAM
 		else { ++probe->unlocks; if(probe->depth > 0) --probe->depth; }
 	} else if(probe->depth > 0 && (message == WM_PAINT || message == WM_ERASEBKGND)) ++probe->partialPaint;
 	return ::DefSubclassProc(window, message, wParam, lParam);
+}
+
+static bool VerifyComplexThemeCodec()
+{
+    using namespace ComplexThemes;
+    const std::wstring input = LR"JSON({
+        "format":"fbe-complex-theme","version":1,"id":"paper-and-ink","name":"Бумага и чернила",
+        "author":"FBE Next","description":"Два варианта\nКириллица",
+        "variants":{
+            "light":{"interface":{"window":"#EEE9DD"},"body":{"text":"#183452","background":"automatic"},
+                "description":{"layout":"classic"},"xml":{"base":"fbe-light","colors":{"xml.tag.name":"#6249A2"}},
+                "fonts":{"bodyFamily":"","bodySize":13,"xmlFamily":"Consolas","xmlSize":19}},
+            "dark":{"body":{"background":"#1E2229"},"interface":{"hover":"automatic"}}
+        }
+    })JSON";
+    wchar_t examples[MAX_PATH] = {};
+    const DWORD exampleLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_COMPLEX_THEME_EXAMPLES", examples, _countof(examples));
+    if(exampleLength >= _countof(examples)) return false;
+    Theme theme, restored;
+    std::wstring error, json, again;
+    if(exampleLength) {
+        const CString folder(examples);
+        if(!Load(folder + L"\\paper-and-ink.fbestyle", restored, error) ||
+            restored.id != L"paper-and-ink" || !restored.light || !restored.dark ||
+            !Load(folder + L"\\soot.fbestyle", restored, error) ||
+            restored.id != L"soot" || restored.light || !restored.dark) return false;
+        const struct { LPCWSTR id; LPCWSTR xml; InterfacePalette palette; } paletteExamples[] = {
+            { L"tokyo-night", L"tokyo-night-storm", INTERFACE_PALETTE_TOKYO_NIGHT },
+            { L"tokyo-night-storm", L"tokyo-night-storm", INTERFACE_PALETTE_TOKYO_NIGHT_STORM },
+            { L"nord", L"nord", INTERFACE_PALETTE_NORD }
+        };
+        for(const auto& item : paletteExamples) {
+            ThemeManager::CustomPalette interfaceColors;
+            DWORD background = 0;
+            if(!Load(folder + L"\\" + item.id + L".fbestyle", restored, error) ||
+                restored.id != item.id || restored.light || !restored.dark || !restored.dark->interfaceColors ||
+                !restored.dark->body || !restored.dark->xml || restored.dark->xml->baseId != item.xml ||
+                !XmlSourceThemes::GetThemeColor(item.xml, XML_SRC_STYLE_EDITOR_BACKGROUND, background) ||
+                !ThemeManager::CopyNamedPaletteColors(item.palette, interfaceColors)) return false;
+            for(int role = 0; role < THEME_COLOR_COUNT; ++role)
+                if((*restored.dark->interfaceColors)[role] != interfaceColors.colors[role]) return false;
+            const auto xmlBackground = restored.dark->xml->colors[XML_SRC_STYLE_EDITOR_BACKGROUND].value_or(background);
+            if(restored.dark->body->background != interfaceColors.colors[THEME_COLOR_WINDOW] ||
+                xmlBackground != interfaceColors.colors[THEME_COLOR_WINDOW]) return false;
+        }
+    }
+    if(!Parse(input, theme, error) || theme.id != L"paper-and-ink" || theme.description != L"Два варианта\nКириллица" ||
+        !theme.light || !theme.dark || !theme.light->interfaceColors || !theme.light->body ||
+        !theme.light->xml || !theme.light->fonts || !theme.dark->body) return false;
+    const auto& light = *theme.light;
+    if((*light.interfaceColors)[THEME_COLOR_WINDOW] != RGB(0xEE, 0xE9, 0xDD) ||
+        (*light.interfaceColors)[THEME_COLOR_TEXT] || light.body->background != CLR_DEFAULT ||
+        light.descriptionLayout != DescriptionLayout::Classic || light.xml->baseId != L"fbe-light" ||
+        light.xml->colors[XML_SRC_STYLE_XML_TAG_NAME] != RGB(0x62, 0x49, 0xA2) ||
+        !light.fonts->bodyFamily || !light.fonts->bodyFamily->empty() || light.fonts->bodySize != 13 ||
+        light.fonts->xmlSize != 19 ||
+        theme.dark->body->text || theme.dark->xml || !theme.dark->interfaceColors ||
+        (*theme.dark->interfaceColors)[THEME_COLOR_HOVER] != ThemeManager::AutomaticPaletteColor ||
+        SelectVariant(theme, Appearance::System, true) != &*theme.dark ||
+        SelectVariant(theme, Appearance::Light, true) != &*theme.light ||
+        SelectVariant(theme, Appearance::Dark, false) != &*theme.dark) return false;
+    if(!Serialize(theme, json, error) || !Parse(json, restored, error) ||
+        !Serialize(restored, again, error) || again != json) return false;
+
+    const std::wstring prefix = LR"JSON({"format":"fbe-complex-theme","version":1,"id":"one","name":"One","variants":)JSON";
+    for(const wchar_t* invalid : {
+        LR"JSON({"light":{"body":{"text":"#112233","\u0074ext":"#112233"}}}})JSON",
+        LR"JSON({"dark":{"interface":{"window":"automatic"}}}})JSON",
+        LR"JSON({"dark":{"xml":{"colors":{"xml.badToken":"#112233"}}}}})JSON",
+        LR"JSON({"light":{"fonts":{"bodySize":013}}}})JSON",
+        LR"JSON({"light":{"fonts":{"xmlSize":73}}}})JSON",
+        LR"JSON({"dark":{"description":{"layout":"compact"}}}})JSON",
+        LR"JSON({"dark":{"xml":{"base":"../escape"}}}})JSON",
+        LR"JSON({"dark":{"xml":{"base":"\ud800"}}}})JSON",
+        LR"JSON({"dark":{"body":[{"text":"#112233"}]}}})JSON",
+        LR"JSON({}})JSON" }) {
+        if(Parse(prefix + invalid, restored, error) || error.empty() || restored.id != theme.id) return false;
+    }
+    if(!Parse(prefix + LR"JSON({"dark":{"interface":{}}}})JSON", restored, error) ||
+        !restored.dark || !restored.dark->interfaceColors ||
+        (*restored.dark->interfaceColors)[THEME_COLOR_WINDOW]) return false;
+    if(!Parse(prefix + LR"JSON({"dark":{"description":{"layout":"classic"}}}})JSON", restored, error)) return false;
+    restored.dark->descriptionLayout.reset();
+    if(!Serialize(restored, again, error) || !Parse(again, restored, error) || restored.light || !restored.dark ||
+        restored.dark->descriptionLayout || restored.dark->interfaceColors) return false;
+    const std::wstring deep = prefix + std::wstring(3000, L'{') + std::wstring(3000, L'}');
+    if(Parse(deep, restored, error) || Parse(std::wstring(65537, L' '), restored, error)) return false;
+    if(!Parse(prefix + LR"JSON({"light":{"body":{"text":"#F1F2F3"}}}})JSON", restored, error) ||
+        restored.dark || SelectVariant(restored, Appearance::Dark, false) != &*restored.light) return false;
+
+    const CString path = U::GetSettingsDir() + L"theme-codec-test.fbestyle";
+    if(!Export(path, theme, false, error) || !Load(path, restored, error) ||
+        !Serialize(restored, again, error) || again != json) return false;
+    theme.name = L"Переименованная тема";
+    if(Export(path, theme, false, error) || !Load(path, restored, error) || restored.name != L"Бумага и чернила" ||
+        !Export(path, theme, true, error) || !Load(path, restored, error) || restored.name != theme.name) return false;
+    HANDLE invalid = ::CreateFileW(path, GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if(invalid == INVALID_HANDLE_VALUE) return false;
+    const char badUtf8[] = { '{', '"', static_cast<char>(0xff), '"' };
+    DWORD written = 0;
+    const bool corrupted = ::WriteFile(invalid, badUtf8, sizeof(badUtf8), &written, nullptr) && written == sizeof(badUtf8);
+    ::CloseHandle(invalid);
+    const bool rejected = corrupted && !Load(path, restored, error) && !error.empty() && restored.name == theme.name;
+    return ::DeleteFileW(path) && rejected;
 }
 
 // Test-only OLE parent for the Split undo probe.  It is intentionally kept
@@ -138,11 +243,12 @@ static VOID CALLBACK CheckPaletteWarningForTest(HWND owner, UINT, UINT_PTR timer
 
 void CMainFrame::RunPortableStateTestScenario()
 {
-    if(IsFbeTestScenario(L"popular-palette-write")) {
+    const bool paletteCatalogOnly = IsFbeTestScenario(L"popular-palette-catalog-write");
+    if(paletteCatalogOnly || IsFbeTestScenario(L"popular-palette-write")) {
         const InterfaceTheme mode = _Settings.GetInterfaceTheme();
         const CString xmlThemeBefore = _Settings.GetStoredXmlSrcThemeId();
         const bool dirtyBefore = DocChanged();
-        bool passed = INTERFACE_PALETTE_COUNT - INTERFACE_PALETTE_CATPPUCCIN_LATTE == 15;
+        bool passed = INTERFACE_PALETTE_COUNT - INTERFACE_PALETTE_CATPPUCCIN_LATTE == 18;
         for(int row = 0; row < INTERFACE_PALETTE_COUNT; ++row)
             passed = CSettingsGeneralPage::RowForPalette(CSettingsGeneralPage::PaletteForRow(row)) == row && passed;
         auto luminance = [](COLORREF color) {
@@ -150,7 +256,8 @@ void CMainFrame::RunPortableStateTestScenario()
             return 0.2126 * linear(GetRValue(color)) + 0.7152 * linear(GetGValue(color)) + 0.0722 * linear(GetBValue(color));
         };
         auto ratio = [&](COLORREF a, COLORREF b) { const double x = luminance(a), y = luminance(b); return ((std::max)(x,y) + 0.05) / ((std::min)(x,y) + 0.05); };
-        for(InterfacePalette palette : {INTERFACE_PALETTE_FOREST, INTERFACE_PALETTE_PLUM, INTERFACE_PALETTE_TURQUOISE_LIGHT}) {
+        for(InterfacePalette palette : {INTERFACE_PALETTE_FOREST, INTERFACE_PALETTE_PLUM, INTERFACE_PALETTE_TURQUOISE_LIGHT,
+            INTERFACE_PALETTE_TOKYO_NIGHT, INTERFACE_PALETTE_TOKYO_NIGHT_STORM, INTERFACE_PALETTE_NORD}) {
             ThemeManager::CustomPalette colors;
             passed = ThemeManager::CopyNamedPaletteColors(palette, colors) && passed;
             passed = ratio(colors.colors[THEME_COLOR_TEXT], colors.colors[THEME_COLOR_WINDOW]) >= 4.5 &&
@@ -160,6 +267,11 @@ void CMainFrame::RunPortableStateTestScenario()
                 ratio(colors.colors[THEME_COLOR_ERROR], colors.colors[THEME_COLOR_WINDOW]) >= 4.5 &&
                 ratio(colors.colors[THEME_COLOR_WARNING], colors.colors[THEME_COLOR_WINDOW]) >= 4.5 &&
                 ratio(colors.colors[THEME_COLOR_FOCUS], colors.colors[THEME_COLOR_WINDOW]) >= 3.0 && passed;
+            if(palette >= INTERFACE_PALETTE_TOKYO_NIGHT)
+                passed = ratio(colors.colors[THEME_COLOR_TEXT], colors.colors[THEME_COLOR_HOVER]) >= 4.5 &&
+                    ratio(colors.colors[THEME_COLOR_TEXT], colors.colors[THEME_COLOR_PRESSED]) >= 4.5 &&
+                    ratio(colors.colors[THEME_COLOR_BORDER], colors.colors[THEME_COLOR_CONTROL]) >= 3.0 &&
+                    colors.colors[THEME_COLOR_HOVER] != colors.colors[THEME_COLOR_PRESSED] && passed;
         }
         for(int index = INTERFACE_PALETTE_CATPPUCCIN_LATTE; index < INTERFACE_PALETTE_COUNT; ++index) {
             const InterfacePalette palette = static_cast<InterfacePalette>(index);
@@ -207,6 +319,20 @@ void CMainFrame::RunPortableStateTestScenario()
             passed = previewColors[THEME_COLOR_CONTROL] != actualBefore &&
                 ThemeManager::Color(THEME_COLOR_CONTROL) == actualBefore &&
                 ThemeManager::GetNamedPalette() == INTERFACE_PALETTE_CATPPUCCIN_LATTE && passed;
+        }
+        auto saveSelection = [&]() {
+            const auto persisted = ThemeManager::IsDarkModeSupported() ? INTERFACE_PALETTE_NORD : INTERFACE_PALETTE_SOLARIZED_LIGHT;
+            const auto persistedId = ThemeManager::NamedPaletteId(persisted);
+            _Settings.SetInterfacePalette(persistedId);
+            _Settings.Save();
+            return _Settings.GetInterfacePalette() == persistedId && ThemeManager::GetNamedPalette() == persisted &&
+                _Settings.GetInterfaceTheme() == mode;
+        };
+        if(paletteCatalogOnly) {
+            passed = saveSelection() && passed;
+            WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt",
+                passed ? "result=pass\n" : "result=fail\n");
+            PostMessage(WM_CLOSE); return;
         }
         CSettingsGeneralPage page;
         const bool corePassed = passed;
@@ -390,18 +516,16 @@ void CMainFrame::RunPortableStateTestScenario()
                 _Settings.SetInterfaceTheme(mode);
             }
         }
-        _Settings.SetInterfacePalette(L"solarized-light");
-        passed = _Settings.GetInterfacePalette() == L"solarized-light" && ThemeManager::GetNamedPalette() == INTERFACE_PALETTE_SOLARIZED_LIGHT &&
-            _Settings.GetInterfaceTheme() == mode && passed;
-        _Settings.Save();
+        passed = saveSelection() && passed;
         CStringA report;
         report.Format("core=%d\npage=%d\nmode-preview=%d\nmode-escape=%d\nmode-enter=%d\ndialog-cancel=%d\ndialog-commit=%d\ndialog-reopen=%d\ndialog-details=%u\ndialog-before-palette=%d\ndialog-after-palette=%d\nfocused=%d\nopened=%d\ndown=%d\ndropped-after-down=%d\nescape=%d\nselection-after-escape=%d\ntheme-after-escape=%d\nenter=%d\nselection-after-enter=%d\ntheme-after-enter=%d\nreturn=%d\ncopy=%d\nresult=%s\n", corePassed, pageCreated, modePreview, modeEscape, modeEnter, dialogCancel, dialogCommit, dialogReopen, dialogDetails, dialogBeforePalette, dialogAfterPalette, focused, opened, downPreview, droppedAfterDown, escaped, selectedAfterEscape, themeAfterEscape, entered, selectedAfterEnter, themeAfterEnter, returned, copiedOk, passed ? "pass" : "fail");
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
         PostMessage(WM_CLOSE); return;
     }
     if(IsFbeTestScenario(L"popular-palette-read")) {
-        const bool passed = _Settings.GetInterfacePalette() == L"solarized-light" && ThemeManager::GetNamedPalette() == INTERFACE_PALETTE_SOLARIZED_LIGHT &&
-            _Settings.GetInterfaceTheme() == INTERFACE_THEME_AUTOMATIC;
+        const auto persisted = ThemeManager::IsDarkModeSupported() ? INTERFACE_PALETTE_NORD : INTERFACE_PALETTE_SOLARIZED_LIGHT;
+        const bool passed = _Settings.GetInterfacePalette() == ThemeManager::NamedPaletteId(persisted) &&
+            ThemeManager::GetNamedPalette() == persisted && _Settings.GetInterfaceTheme() == INTERFACE_THEME_AUTOMATIC;
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", passed ? "popular-palette-read=1\nresult=pass\n" : "popular-palette-read=0\nresult=fail\n");
         PostMessage(WM_CLOSE); return;
     }
@@ -422,12 +546,121 @@ void CMainFrame::RunPortableStateTestScenario()
             passed ? "custom-palette-settings-write=1\nresult=pass\n" : "custom-palette-settings-write=0\nresult=fail\n");
         PostMessage(WM_CLOSE); return;
     }
+    if(IsFbeTestScenario(L"complex-theme-transfer")) {
+        wchar_t source[MAX_PATH] = {}, destination[MAX_PATH] = {};
+        const auto sourceLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_THEME_TRANSFER_SOURCE", source, _countof(source));
+        const auto destinationLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_THEME_TRANSFER_DESTINATION", destination, _countof(destination));
+        const bool importing = sourceLength != 0;
+        const CString id(L"paper-and-ink");
+        const ComplexAppearanceComponent components[] = {ComplexAppearanceComponent::Body,
+            ComplexAppearanceComponent::Description, ComplexAppearanceComponent::Xml, ComplexAppearanceComponent::Fonts};
+        bool imported = !importing;
+        CString detail;
+        if(importing && sourceLength < _countof(source)) {
+            CSettingsGeneralPage page;
+            SettingsFileTransaction files;
+            if(page.Create(m_hWnd) && page.StageComplexImport(source, detail) &&
+                page.PrepareCommit(files, detail) && files.Commit()) {
+                page.FinishCommit();
+                for(const auto component : components) _Settings.SetComplexAppearanceId(component, id);
+                imported = _Settings.TrySave(detail);
+            }
+            if(page.m_hWnd) page.DestroyWindow();
+        }
+        bool linked = std::all_of(std::begin(components), std::end(components), [&](const auto component) {
+            return _Settings.GetComplexAppearanceId(component) == id;
+        });
+        ComplexThemes::Theme saved;
+        std::wstring codecError;
+        const bool loaded = ComplexThemes::LoadProfile(id.GetString(), saved, codecError);
+        const auto* active = ComplexThemes::SelectVariant(saved, ComplexThemes::Appearance::System, ThemeManager::IsSystemDark());
+        linked = linked && active && active->body && active->fonts && active->xml &&
+            active->body->background == _Settings.GetColorBG() && active->fonts->bodySize == static_cast<int>(_Settings.GetFontSize()) &&
+            _Settings.GetSrcFontSize() == _Settings.GetFontSize() && _Settings.GetDescriptionLayout() == L"modern" &&
+            active->xml->colors[XML_SRC_STYLE_XML_TAG_NAME] == _Settings.XmlEditorConfig().colors[SourceEditorColorXmlTagName];
+        const bool exported = destinationLength > 0 && destinationLength < _countof(destination) &&
+            loaded && saved.light && saved.dark && ComplexThemes::Export(destination, saved, false, codecError);
+        const bool passed = imported && linked && exported;
+        CStringA report;
+        report.Format("theme-mode=%s\ntheme-import=%d\ntheme-links=%d\ntheme-export=%d\nresult=%s\n",
+            DeploymentContext::CurrentMode() == DeploymentContext::Mode::Portable ? "portable" : "installed",
+            imported, linked, exported, passed ? "pass" : "fail");
+        WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
+        PostMessage(WM_CLOSE);
+        return;
+    }
     if(IsFbeTestScenario(L"custom-palette-manage")) {
+        wchar_t measureDesigner[2] = {};
+        if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MEASURE_THEME_DESIGNER", measureDesigner, _countof(measureDesigner)) == 1 &&
+            measureDesigner[0] == L'1') {
+            CSettingsGeneralPage page;
+            bool passed = page.Create(m_hWnd) != nullptr;
+            CStringA report("repeat\tgdi\tuser\tprivate_bytes\r\n");
+            if(passed) {
+                page.MakeAppearanceOnly();
+                for(int repeat = 0; repeat < 6; ++repeat) {
+                    ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(23));
+                    BOOL handled = FALSE;
+                    page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, nullptr, handled);
+                    passed = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1) && passed;
+                    ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                    const HANDLE process = ::GetCurrentProcess();
+                    PROCESS_MEMORY_COUNTERS_EX memory = {};
+                    memory.cb = sizeof(memory);
+                    passed = ::GetProcessMemoryInfo(process, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&memory), memory.cb) && passed;
+                    report.AppendFormat("%d\t%lu\t%lu\t%Iu\r\n", repeat, ::GetGuiResources(process, GR_GDIOBJECTS),
+                        ::GetGuiResources(process, GR_USEROBJECTS), memory.PrivateUsage);
+                }
+                page.DestroyWindow();
+            }
+            report += passed ? "result=pass\r\n" : "result=fail\r\n";
+            WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
+            PostMessage(WM_CLOSE);
+            return;
+        }
+        wchar_t clipboardOnly[2] = {};
+        if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_THEME_CODE_CLIPBOARD", clipboardOnly, _countof(clipboardOnly)) == 1 &&
+            clipboardOnly[0] == L'1') {
+            ComplexThemes::Theme theme;
+            theme.id = L"clipboard-test";
+            theme.name = L"Тема для проверки";
+            theme.author = L"Автор";
+            theme.description = L"Проверка буфера обмена";
+            theme.light.emplace().body.emplace().text = RGB(0x12, 0x34, 0x56);
+            const CString path = U::GetSettingsDir() + L"theme-code-fixture.fbestyle";
+            std::wstring exportError;
+            CSettingsGeneralPage page;
+            CString importError;
+            UINT_PTR audit = 0;
+            if(page.Create(m_hWnd) && ComplexThemes::Export(path, theme, false, exportError)) {
+                if(page.StageComplexImport(path, importError)) {
+                    ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(22));
+                    BOOL handled = FALSE;
+                    page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, nullptr, handled);
+                    audit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexCodeClipboardAudit"));
+                    ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                }
+                ::DeleteFileW(path);
+            }
+            if(page.m_hWnd) page.DestroyWindow();
+            const bool passed = audit == 31U;
+            CStringA report;
+            report.Format("theme-code-clipboard=%d\naudit=%Iu\nresult=%s\n", passed ? 1 : 0, audit, passed ? "pass" : "fail");
+            WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
+            PostMessage(WM_CLOSE);
+            return;
+        }
         bool passed = _Settings.GetInterfacePalette() == L"custom:restart-test" && ThemeManager::IsCustomPaletteActive();
         UINT_PTR dpiFailure = 0, dpiWidth = 0, dpiHeight = 0, dpiControl = 0, dpiTextWidth = 0, dpiTextHeight = 0, dpiBoxWidth = 0, dpiBoxHeight = 0;
         UINT_PTR dpiGdiBefore = 0, dpiGdiAfter = 0, dpiUserBefore = 0, dpiUserAfter = 0;
         bool hexPersisted = false, copyE2e = false;
         unsigned copySteps = 0, copyDialogSteps = 0, copyFontDetail = 0, resizeAudit = 0, toolbarCompare = 0;
+        UINT_PTR builtinAudit = 0, customAudit = 0;
+        UINT_PTR previewChecks = 0;
+        UINT_PTR newThemeAudit = 0;
+        bool directDesignerEntry = false;
+        UINT_PTR liveTipDelay = 0;
+        CStringA builtinDpiDetail;
         const bool dirtyBefore = DocChanged();
         CString bodyBefore;
         bool documentReady = false;
@@ -437,8 +670,102 @@ void CMainFrame::RunPortableStateTestScenario()
                 documentReady = true;
             }
         } catch(const _com_error&) {}
+        wchar_t referenceDirectory[MAX_PATH] = {};
+        const DWORD referenceLength = ::GetEnvironmentVariableW(L"FBE_NEXT_THEME_REAL_FRAMES_DIR",
+            referenceDirectory, _countof(referenceDirectory));
+        if(documentReady && referenceLength > 0 && referenceLength < _countof(referenceDirectory)) {
+            const EditorView originalView = m_editor_view_state.Current();
+            const auto originalAppearance = ThemeManager::GetSelectedTheme();
+            const auto originalPalette = ThemeManager::GetNamedPalette();
+            ThemeManager::CustomPalette originalCustom;
+            const bool hadCustom = ThemeManager::GetCustomPalette(originalCustom);
+            if(ThemeManager::IsDarkModeSupported()) {
+                ThemeManager::SetSelectedTheme(INTERFACE_THEME_DARK);
+                ThemeManager::SetNamedPalette(INTERFACE_PALETTE_CATPPUCCIN_MOCHA);
+                ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+            }
+            const auto captureView = [&](EditorView view, LPCWSTR filename) {
+                ShowView(view);
+                if(m_editor_view_state.Current() != view) return false;
+                ::RedrawWindow(m_hWnd, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN);
+                RECT frame = {}, client = {};
+                const HWND active = m_view.GetActiveWnd();
+                if(!::GetWindowRect(m_hWnd, &frame) || !::GetClientRect(active, &client)) return false;
+                CImage image;
+                if(!image.Create(frame.right - frame.left, frame.bottom - frame.top, 24)) return false;
+                HDC dc = image.GetDC();
+                if(!dc) return false;
+                ::SendMessageW(m_hWnd, WM_PRINT, reinterpret_cast<WPARAM>(dc),
+                    PRF_NONCLIENT | PRF_CLIENT | PRF_ERASEBKGND | PRF_CHILDREN);
+                POINT origin = {};
+                ::ClientToScreen(active, &origin);
+                const int saved = ::SaveDC(dc);
+                if(saved) {
+                    ::SetViewportOrgEx(dc, origin.x - frame.left, origin.y - frame.top, nullptr);
+                    ::IntersectClipRect(dc, 0, 0, client.right, client.bottom);
+                    if(view == SOURCE) {
+                        ::SendMessageW(active, WM_PRINTCLIENT, reinterpret_cast<WPARAM>(dc), PRF_CLIENT);
+                    } else {
+                        // The live MSHTML control can supply its document drawing without a compositor.
+                        const auto html = m_doc->m_body.Document();
+                        const CComQIPtr<IViewObject> rendering(html.GetInterfacePtr());
+                        if(rendering) {
+                            const RECTL bounds = {0, 0, client.right, client.bottom};
+                            rendering->Draw(DVASPECT_CONTENT, -1, nullptr, nullptr, nullptr, dc, &bounds, nullptr, nullptr, 0);
+                        }
+                    }
+                    ::RestoreDC(dc, saved);
+                }
+                image.ReleaseDC();
+                return SUCCEEDED(image.Save(CString(referenceDirectory) + L"\\" + filename));
+            };
+            const bool descriptionFrame = captureView(DESC, L"fbe-description.png");
+            const bool bodyFrame = captureView(BODY, L"fbe-body.png");
+            const bool sourceFrame = captureView(SOURCE, L"fbe-xml.png");
+            ShowView(originalView);
+            ThemeManager::SetSelectedTheme(originalAppearance);
+            if(hadCustom) ThemeManager::SetCustomPalette(originalCustom);
+            else ThemeManager::SetNamedPalette(originalPalette);
+            ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+            CStringA referenceReport;
+            referenceReport.Format("description=%d\nbody=%d\nxml=%d\n", descriptionFrame, bodyFrame, sourceFrame);
+            WritePortableStateTestText(CString(referenceDirectory) + L"\\capture.txt", referenceReport);
+        }
         ThemeManager::CustomPalette original, stored; std::wstring error;
         passed = ThemeManager::LoadCustomPaletteFromProfile(L"restart-test", original, error) && passed;
+        bool settingsDesignerPassed = false;
+        {
+            CSettingsDlg settings;
+            if(settings.Create(m_hWnd)) {
+                const auto findControl = [&](int id) {
+                    struct Control { int id; HWND window; } control{id, NULL};
+                    ::EnumChildWindows(settings.m_hWnd, [](HWND window, LPARAM data) -> BOOL {
+                        auto& target = *reinterpret_cast<Control*>(data);
+                        if(::GetDlgCtrlID(window) != target.id) return TRUE;
+                        target.window = window;
+                        return FALSE;
+                    }, reinterpret_cast<LPARAM>(&control));
+                    return control.window;
+                };
+                const HWND navigation = settings.GetDlgItem(IDC_SETTINGS_NAV);
+                const HWND manage = findControl(IDC_PALETTE_MANAGE);
+                const HWND xmlFont = findControl(IDC_SRCFONT);
+                if(navigation && manage && xmlFont) {
+                    const auto appearance = static_cast<WPARAM>(SettingsPageId::Appearance);
+                    ::SendMessageW(navigation, LB_SETCURSEL, appearance, 0);
+                    settings.SendMessage(WM_COMMAND, MAKEWPARAM(IDC_SETTINGS_NAV, LBN_SELCHANGE), reinterpret_cast<LPARAM>(navigation));
+                    const bool pagesDeferred = !findControl(IDC_NBSP_CHAR) && ::SendMessageW(xmlFont, CB_GETCOUNT, 0, 0) == 0;
+                    const HWND page = ::GetParent(manage);
+                    ::SetPropW(page, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(23));
+                    ::SendMessageW(page, WM_COMMAND, MAKEWPARAM(IDC_PALETTE_MANAGE, BN_CLICKED), reinterpret_cast<LPARAM>(manage));
+                    ::RemovePropW(page, L"FBE.PaletteManagerTest");
+                    settingsDesignerPassed = ::RemovePropW(page, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1) &&
+                        pagesDeferred && findControl(IDC_NBSP_CHAR) && ::SendMessageW(xmlFont, CB_GETCOUNT, 0, 0) > 0;
+                }
+                settings.DestroyWindow();
+            }
+        }
+        passed = settingsDesignerPassed && passed;
         {
             CSettingsGeneralPage page;
             passed = page.Create(m_hWnd) != NULL && passed;
@@ -515,16 +842,13 @@ void CMainFrame::RunPortableStateTestScenario()
                 const int initial = CSettingsGeneralPage::RowForPalette(INTERFACE_PALETTE_CATPPUCCIN_MOCHA);
                 ::SendMessageW(palette, CB_SETCURSEL, initial, 0);
                 page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, palette, handled);
-                const int accepted = static_cast<int>(::SendMessageW(palette, CB_GETCURSEL, 0, 0));
-                ::SetPropW(page.m_hWnd, L"FBE.PaletteChooserTest", reinterpret_cast<HANDLE>(1));
-                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
-                passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteChooserResult")) == 1 &&
-                    ::SendMessageW(palette, CB_GETCURSEL, 0, 0) == accepted && passed;
-                ::SetPropW(page.m_hWnd, L"FBE.PaletteChooserTest", reinterpret_cast<HANDLE>(2));
-                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
-                passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteChooserResult")) == 1 && passed;
-                ::RemovePropW(page.m_hWnd, L"FBE.PaletteChooserTest");
-                ::RemovePropW(page.m_hWnd, L"FBE.PaletteChooserResult");
+                const HWND manage = page.GetDlgItem(IDC_PALETTE_MANAGE);
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(24));
+                ::SendMessageW(page.m_hWnd, WM_COMMAND, MAKEWPARAM(IDC_PALETTE_MANAGE, BN_CLICKED), reinterpret_cast<LPARAM>(manage));
+                directDesignerEntry =
+                    reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteDirectEntryResult")) == 1 &&
+                    ::SendMessageW(palette, CB_GETCURSEL, 0, 0) == initial;
+                passed = directDesignerEntry && passed;
                 page.CancelChanges(); page.DestroyWindow();
             }
         }
@@ -537,6 +861,17 @@ void CMainFrame::RunPortableStateTestScenario()
                 page.OnInterfacePaletteChanged(CBN_SELCHANGE, IDC_INTERFACE_PALETTE, palette, handled);
                 ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(1));
                 page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                builtinAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteInteractionAudit"));
+                const auto failedDpi = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiFailure"));
+                if(failedDpi) {
+                    const auto metric = [&](LPCWSTR name) {
+                        return reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, name));
+                    };
+                    builtinDpiDetail.Format("built-in-dpi-failure=%Iu work=%Iu frame=%Iux%Iu control=%Iu text=%Iux%Iu box=%Iux%Iu\n",
+                        failedDpi, metric(L"FBE.PaletteDpiWorkWidth"), metric(L"FBE.PaletteDpiWidth"), metric(L"FBE.PaletteDpiHeight"),
+                        metric(L"FBE.PaletteDpiControl"), metric(L"FBE.PaletteDpiTextWidth"), metric(L"FBE.PaletteDpiTextHeight"),
+                        metric(L"FBE.PaletteDpiBoxWidth"), metric(L"FBE.PaletteDpiBoxHeight"));
+                }
                 passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1 &&
                     ThemeManager::IsCustomPaletteActive() && passed;
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
@@ -598,7 +933,8 @@ void CMainFrame::RunPortableStateTestScenario()
                 const bool saved = prepared && files.Commit();
                 if(saved) page.FinishCommit();
                 const bool reloaded = saved && ThemeManager::LoadCustomPaletteFromProfile(draft.id, readBack, detail) &&
-                    readBack.name == L"Моя Solarized" && readBack.present[THEME_COLOR_WINDOW] &&
+                    readBack.name == L"Моя Solarized" && readBack.author == L"Автор Solarized" &&
+                    readBack.description == L"Первая строка\nВторая строка" && readBack.present[THEME_COLOR_WINDOW] &&
                     readBack.colors[THEME_COLOR_WINDOW] == RGB(0x21,0x43,0x65) && readBack.present[THEME_COLOR_ACCENT] &&
                     readBack.colors[THEME_COLOR_ACCENT] == RGB(0xA1,0xB2,0xC3);
                 page.DestroyWindow();
@@ -606,7 +942,8 @@ void CMainFrame::RunPortableStateTestScenario()
                 ThemeManager::CustomPalette reopenedPalette;
                 const bool selectedAgain = openedAgain && reopened.GetStagedCustomPalette(reopenedPalette) &&
                     reopenedPalette.id == draft.id && reopenedPalette.colors[THEME_COLOR_WINDOW] == RGB(0x21,0x43,0x65) &&
-                    reopenedPalette.colors[THEME_COLOR_ACCENT] == RGB(0xA1,0xB2,0xC3);
+                    reopenedPalette.colors[THEME_COLOR_ACCENT] == RGB(0xA1,0xB2,0xC3) &&
+                    reopenedPalette.author == readBack.author && reopenedPalette.description == readBack.description;
                 if(openedAgain) { reopened.CancelChanges(); reopened.DestroyWindow(); }
                 _Settings.SetInterfacePalette(L"custom:restart-test");
                 const bool removed = !saved || ThemeManager::DeleteCustomPaletteFromProfile(draft.id, detail);
@@ -618,8 +955,16 @@ void CMainFrame::RunPortableStateTestScenario()
         }
         {
             CSettingsGeneralPage page;
+            CSettingsEditorPage editor;
+            CSettingsSourcePage sourcePage;
             passed = page.Create(m_hWnd) != NULL && passed;
-            if(page.m_hWnd) {
+            passed = editor.Create(m_hWnd) != NULL && passed;
+            passed = sourcePage.Create(m_hWnd) != NULL && passed;
+            if(page.m_hWnd && editor.m_hWnd && sourcePage.m_hWnd) {
+                page.BindEditorPage(editor);
+                page.BindSourcePage(sourcePage);
+                const auto bodyColorsBefore = editor.BodyColorSettings();
+                const auto sourceColorsBefore = sourcePage.SelectedColorOverrides();
                 const COLORREF before = ThemeManager::Color(THEME_COLOR_WINDOW);
                 ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(2));
                 BOOL handled = FALSE; page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
@@ -631,18 +976,39 @@ void CMainFrame::RunPortableStateTestScenario()
                 dpiBoxWidth = reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteDpiBoxWidth")); dpiBoxHeight = reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteDpiBoxHeight"));
                 dpiGdiBefore = reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteGdiBefore")); dpiGdiAfter = reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteGdiAfter"));
                 dpiUserBefore = reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteUserBefore")); dpiUserAfter = reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteUserAfter"));
+                customAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteInteractionAudit"));
                 resizeAudit = static_cast<unsigned>(reinterpret_cast<UINT_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteResizeAudit")));
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteResizeAudit");
+                previewChecks = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PalettePreviewChecks"));
+                liveTipDelay = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteLiveTipDelay"));
                 passed = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1 &&
-                    ThemeManager::Color(THEME_COLOR_WINDOW) == before && ThemeManager::IsCustomPaletteActive() && passed;
+                    ThemeManager::Color(THEME_COLOR_WINDOW) == before && ThemeManager::IsCustomPaletteActive() &&
+                    editor.BodyColorSettings().foreground == bodyColorsBefore.foreground &&
+                    editor.BodyColorSettings().background == bodyColorsBefore.background &&
+                    sourcePage.SelectedColorOverrides() == sourceColorsBefore && passed;
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiFailure");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiHeight"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiControl");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiTextWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiTextHeight"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiBoxWidth"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteDpiBoxHeight");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteGdiBefore"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteGdiAfter"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteUserBefore"); ::RemovePropW(page.m_hWnd, L"FBE.PaletteUserAfter");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
                 ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult");
-                page.CancelChanges(); page.DestroyWindow();
+                page.CancelChanges();
             }
+            if(page.m_hWnd) page.DestroyWindow();
+            if(editor.m_hWnd) editor.DestroyWindow();
+            if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
+        }
+        {
+            CSettingsGeneralPage page;
+            if(page.Create(m_hWnd)) {
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(25));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, nullptr, handled);
+                newThemeAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteNewThemeAudit"));
+                page.CancelChanges();
+                page.DestroyWindow();
+            }
+            passed = newThemeAudit == 3 && passed;
         }
         {
             CSettingsGeneralPage page;
@@ -667,8 +1033,18 @@ void CMainFrame::RunPortableStateTestScenario()
         }
         {
             CSettingsGeneralPage page;
+            CSettingsEditorPage editor;
+            CSettingsSourcePage sourcePage;
             passed = page.Create(m_hWnd) != NULL && passed;
-            if(page.m_hWnd) {
+            passed = editor.Create(m_hWnd) != NULL && passed;
+            passed = sourcePage.Create(m_hWnd) != NULL && passed;
+            if(page.m_hWnd && editor.m_hWnd && sourcePage.m_hWnd) {
+                page.BindEditorPage(editor);
+                page.BindSourcePage(sourcePage);
+                const DWORD storedBodyBackground = _Settings.GetColorBG();
+                const DWORD storedXmlTag = _Settings.HasXmlSrcCustomColor(XML_SRC_COLOR_TAG) ?
+                    _Settings.GetXmlSrcColor(XML_SRC_COLOR_TAG) : XML_SRC_COLOR_DEFAULT;
+                const DWORD effectiveXmlTag = _Settings.GetXmlSrcStyleColor(XML_SRC_STYLE_XML_TAG_NAME);
                 ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(3));
                 BOOL handled = FALSE; page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
                 const bool staged = reinterpret_cast<ULONG_PTR>(::GetPropW(page.m_hWnd, L"FBE.PaletteManagerResult")) == 1;
@@ -684,9 +1060,23 @@ void CMainFrame::RunPortableStateTestScenario()
                 hexPersisted = staged && unchangedOnDisk && committed && ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) &&
                     stored.present[THEME_COLOR_CONTROL] && stored.colors[THEME_COLOR_CONTROL] == RGB(0x42,0x68,0x91) &&
                     ThemeManager::Color(THEME_COLOR_CONTROL) == RGB(0x42,0x68,0x91);
+                if(!ThemeManager::IsHighContrast()) {
+                    passed = editor.BodyColorSettings().background == RGB(0xA0,0xB1,0xC2) &&
+                        _Settings.GetColorBG() == storedBodyBackground && passed;
+                    editor.Commit();
+                    passed = _Settings.GetColorBG() == RGB(0xA0,0xB1,0xC2) && passed;
+                    _Settings.SetColorBG(storedBodyBackground);
+                    passed = sourcePage.SelectedColorOverrides()[XML_SRC_COLOR_TAG] == RGB(0x62,0x49,0xA2) &&
+                        _Settings.GetXmlSrcStyleColor(XML_SRC_STYLE_XML_TAG_NAME) == effectiveXmlTag && passed;
+                    sourcePage.Commit();
+                    passed = _Settings.GetXmlSrcStyleColor(XML_SRC_STYLE_XML_TAG_NAME) == RGB(0x62,0x49,0xA2) && passed;
+                    _Settings.SetXmlSrcColor(XML_SRC_COLOR_TAG, storedXmlTag);
+                }
                 passed = hexPersisted && passed;
-                page.DestroyWindow();
             }
+            if(page.m_hWnd) page.DestroyWindow();
+            if(editor.m_hWnd) editor.DestroyWindow();
+            if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
         }
         {
             CSettingsGeneralPage page;
@@ -694,7 +1084,10 @@ void CMainFrame::RunPortableStateTestScenario()
             if(page.m_hWnd) {
                 passed = ::IsWindowEnabled(page.GetDlgItem(IDC_PALETTE_RENAME)) && ::IsWindowEnabled(page.GetDlgItem(IDC_PALETTE_DELETE)) &&
                     !page.StagePaletteRename(L"") && page.StagePaletteRename(L"Renamed") && passed;
-                passed = ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) && stored.name == original.name && passed;
+                passed = !page.StagePaletteDetails(L"Renamed", std::wstring(101, L'A'), L"") &&
+                    page.StagePaletteDetails(L"Renamed", L"Автор", L"Первая строка\nВторая строка") && passed;
+                passed = ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) &&
+                    stored.name == original.name && stored.author.empty() && stored.description.empty() && passed;
                 { SettingsFileTransaction files; CString detail; passed = page.PrepareCommit(files, detail) && passed; }
                 passed = page.CancelChanges() && ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) && stored.name == original.name && passed;
                 page.DestroyWindow();
@@ -704,11 +1097,13 @@ void CMainFrame::RunPortableStateTestScenario()
             CSettingsGeneralPage page;
             passed = page.Create(m_hWnd) != NULL && passed;
             if(page.m_hWnd) {
-                passed = page.StagePaletteRename(L"Renamed") && passed;
+                passed = page.StagePaletteDetails(L"Renamed", L"Автор \"Темы\"", L"Первая строка\nВторая строка \\") && passed;
                 SettingsFileTransaction files; CString detail;
                 passed = page.PrepareCommit(files, detail) && passed; page.Commit(); passed = files.Commit() && passed; page.FinishCommit();
                 passed = _Settings.GetInterfacePalette() == L"custom:restart-test" && ThemeManager::LoadCustomPaletteFromProfile(original.id, stored, error) &&
-                    stored.id == original.id && stored.name == L"Renamed" && stored.colors[THEME_COLOR_WINDOW] == original.colors[THEME_COLOR_WINDOW] && passed;
+                    stored.id == original.id && stored.name == L"Renamed" && stored.colors[THEME_COLOR_WINDOW] == original.colors[THEME_COLOR_WINDOW] &&
+                    stored.author == L"Автор \"Темы\"" && stored.description == L"Первая строка\nВторая строка \\" &&
+                    stored.colors[THEME_COLOR_CONTROL] == RGB(0x42,0x68,0x91) && passed;
                 page.DestroyWindow();
             }
         }
@@ -780,6 +1175,527 @@ void CMainFrame::RunPortableStateTestScenario()
             ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
         }
         passed = darkCopyPassed && passed;
+        bool complexImportPassed = true;
+        CStringA complexImportAudit;
+        const CString complexInput = U::GetSettingsDir() + L"complex-import.fbestyle";
+        {
+            ComplexThemes::Theme source;
+            source.id = L"import-test";
+            source.name = L"Import test";
+            source.light.emplace().interfaceColors.emplace()[THEME_COLOR_WINDOW] = RGB(0xE2,0xF0,0xDB);
+            source.dark.emplace().interfaceColors.emplace()[THEME_COLOR_WINDOW] = RGB(0x28,0x32,0x48);
+            source.light->body.emplace().background = RGB(0xFA,0xF5,0xE8);
+            source.dark->body.emplace().background = RGB(0x26,0x2C,0x34);
+            source.light->xml.emplace().colors[XML_SRC_STYLE_XML_TAG_NAME] = RGB(0x5C,0x32,0x80);
+            source.dark->xml.emplace().colors[XML_SRC_STYLE_XML_TAG_NAME] = RGB(0xCA,0xB7,0xFF);
+            source.light->descriptionLayout = ComplexThemes::DescriptionLayout::Classic;
+            source.light->fonts.emplace().bodyFamily = L"Arial";
+            source.light->fonts->bodySize = 21;
+            source.light->fonts->xmlFamily = L"Consolas";
+            source.light->fonts->xmlSize = 17;
+            source.dark->descriptionLayout = ComplexThemes::DescriptionLayout::Classic;
+            source.dark->fonts.emplace().bodyFamily = L"Georgia";
+            source.dark->fonts->bodySize = 23;
+            source.dark->fonts->xmlFamily = L"Courier New";
+            std::wstring detail;
+            complexImportPassed = ComplexThemes::Export(complexInput, source, false, detail) && complexImportPassed;
+        }
+        for(const int mode : {7, 8}) {
+            CSettingsGeneralPage page;
+            complexImportPassed = page.Create(m_hWnd) != NULL && complexImportPassed;
+            if(!page.m_hWnd) continue;
+            ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mode)));
+            BOOL handled = FALSE;
+            page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+            const bool dialogPassed = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+            ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+            const auto draftCount = page.ComplexThemeCatalog().size();
+            const bool diskUnchanged = ComplexThemes::ListProfile().empty();
+            complexImportPassed = dialogPassed && draftCount == (mode == 8 ? 2U : 0U) && diskUnchanged && complexImportPassed;
+            SettingsFileTransaction files; CString detail;
+            const bool committed = page.PrepareCommit(files, detail) && files.Commit();
+            if(committed) page.FinishCommit();
+            const auto saved = ComplexThemes::ListProfile();
+            CStringA auditRow;
+            auditRow.Format("complex-import-mode=%d dialog=%d audit=%Iu draft=%Iu unchanged=%d committed=%d saved=%Iu\n",
+                mode, dialogPassed, reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexImportAudit")),
+                draftCount, diskUnchanged, committed, saved.size());
+            complexImportAudit += auditRow;
+            complexImportPassed = committed && saved.size() == draftCount && complexImportPassed;
+            for(const auto& item : saved)
+                complexImportPassed = item.light && item.dark && complexImportPassed;
+            page.DestroyWindow();
+        }
+        complexImportPassed = ::DeleteFileW(complexInput) && complexImportPassed;
+        bool complexApplyPassed = complexImportPassed;
+        if(complexImportPassed) {
+            const auto originalInterface = _Settings.GetInterfacePalette();
+            const auto originalBody = _Settings.GetColorBG();
+            const auto originalXml = _Settings.GetXmlSrcThemeId();
+            const auto originalDescription = _Settings.GetDescriptionLayout();
+            const auto originalSize = _Settings.GetFontSize();
+            for(const int mode : {9, 10}) {
+                CSettingsGeneralPage page;
+                CSettingsEditorPage editor;
+                CSettingsSourcePage sourcePage;
+                const bool created = page.Create(m_hWnd) && editor.Create(m_hWnd) && sourcePage.Create(m_hWnd);
+                complexApplyPassed = created && complexApplyPassed;
+                if(created) {
+                    page.BindEditorPage(editor);
+                    page.BindSourcePage(sourcePage);
+                    HWND palette = page.GetDlgItem(IDC_INTERFACE_PALETTE);
+                    const LRESULT count = ::SendMessageW(palette, CB_GETCOUNT, 0, 0);
+                    const LRESULT layout = ::SendDlgItemMessageW(page, IDC_DESCRIPTION_LAYOUT, CB_GETCURSEL, 0, 0);
+                    const auto xmlBefore = sourcePage.SelectedPreviewConfiguration(sourcePage.SelectedColorOverrides());
+                    ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mode)));
+                    BOOL handled = FALSE;
+                    page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                    const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                    ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                    const auto xml = sourcePage.SelectedPreviewConfiguration(sourcePage.SelectedColorOverrides());
+                    const bool liveUnchanged = originalInterface == _Settings.GetInterfacePalette() && originalBody == _Settings.GetColorBG() &&
+                        originalXml == _Settings.GetXmlSrcThemeId() && originalDescription == _Settings.GetDescriptionLayout() &&
+                        originalSize == _Settings.GetFontSize();
+                    complexApplyPassed = staged && liveUnchanged && editor.BodyColorSettings().background == RGB(0xFA,0xF5,0xE8) &&
+                        complexApplyPassed;
+                    if(mode == 9) {
+                        complexApplyPassed = ::SendMessageW(palette, CB_GETCOUNT, 0, 0) == count &&
+                            ::SendDlgItemMessageW(page, IDC_DESCRIPTION_LAYOUT, CB_GETCURSEL, 0, 0) == layout &&
+                            editor.CurrentPreviewFontSize() == static_cast<int>(originalSize) &&
+                            xml.fontName == xmlBefore.fontName &&
+                            xml.colors[SourceEditorColorXmlTagName] == xmlBefore.colors[SourceEditorColorXmlTagName] && complexApplyPassed;
+                        page.CancelChanges();
+                    } else {
+                        complexApplyPassed = ::SendMessageW(palette, CB_GETCOUNT, 0, 0) == count + 1 &&
+                            ::SendDlgItemMessageW(page, IDC_DESCRIPTION_LAYOUT, CB_GETCURSEL, 0, 0) == 1 &&
+                            editor.CurrentPreviewFontSize() == 21 && xml.fontSize == 17 && xml.fontName == L"Consolas" &&
+                            xml.colors[SourceEditorColorXmlTagName] == RGB(0x5C,0x32,0x80) && complexApplyPassed;
+                        SettingsFileTransaction files;
+                        CString detail;
+                        const bool committed = page.PrepareCommit(files, detail) && sourcePage.PrepareCommit(files, detail) && files.Commit();
+                        complexApplyPassed = committed && ThemeManager::ListCustomPalettesInProfile().size() == 2 && complexApplyPassed;
+                    }
+                }
+                if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
+                if(editor.m_hWnd) editor.DestroyWindow();
+                if(page.m_hWnd) page.DestroyWindow();
+            }
+            XmlSourceThemes::ReloadThemes();
+        }
+        bool complexEditPassed = complexImportPassed;
+        UINT_PTR complexEditAudit = 0;
+        for(const int mode : {11, 12}) {
+            if(!complexEditPassed) break;
+            CSettingsGeneralPage page;
+            complexEditPassed = page.Create(m_hWnd) != NULL;
+            if(!complexEditPassed) break;
+            ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mode)));
+            BOOL handled = FALSE;
+            page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+            const bool edited = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+            complexEditAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexEditAudit"));
+            ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+            const auto before = ComplexThemes::ListProfile();
+            const auto& draft = page.ComplexThemeCatalog();
+            complexEditPassed = edited && before.size() == 2 && before.front().name == L"Import test" &&
+                draft.size() == 2 && draft.front().name == (mode == 11 ? L"Import test" : L"Edited complex theme");
+            SettingsFileTransaction files;
+            CString editError;
+            const bool committed = page.PrepareCommit(files, editError) && files.Commit();
+            const auto after = ComplexThemes::ListProfile();
+            complexEditPassed = committed && after.size() == 2 && complexEditPassed;
+            if(complexEditPassed) {
+                const auto& theme = after.front();
+                complexEditPassed = theme.id == L"import-test" &&
+                    theme.light->descriptionLayout == ComplexThemes::DescriptionLayout::Classic &&
+                    theme.dark->descriptionLayout == (mode == 11 ? ComplexThemes::DescriptionLayout::Classic : ComplexThemes::DescriptionLayout::Modern) &&
+                    theme.dark->xml->colors[XML_SRC_STYLE_XML_ENTITY] ==
+                        (mode == 11 || ThemeManager::IsHighContrast() ? std::nullopt : std::optional<COLORREF>(RGB(0xc8, 0x88, 0x4f))) &&
+                    !theme.dark->xml->colors[XML_SRC_STYLE_XML_TAG_DELIMITER] &&
+                    theme.name == (mode == 11 ? L"Import test" : L"Edited complex theme") &&
+                    (*theme.light->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&
+                    (mode == 11 || (theme.author == L"FBE test" &&
+                        theme.description == L"First line\nSecond line" &&
+                        (ThemeManager::IsHighContrast() || ((*theme.dark->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0x34, 0x34, 0x5a) &&
+                            theme.dark->body->background == CLR_DEFAULT &&
+                            theme.dark->xml->colors[XML_SRC_STYLE_XML_TAG_NAME] == RGB(0xc8, 0x98, 0x32)))));
+            }
+            page.DestroyWindow();
+        }
+        bool complexSystemPassed = complexEditPassed;
+        if(complexSystemPassed) {
+            const CString previousPalette = _Settings.GetInterfacePalette();
+            const auto bodyBackground = _Settings.GetColorBG();
+            const CString previousXml = _Settings.GetXmlSrcThemeId();
+            const CString previousLayout = _Settings.GetDescriptionLayout();
+            const auto previousSize = _Settings.GetFontSize();
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"0");
+            ThemeManager::RefreshSystemTheme();
+
+            CSettingsGeneralPage page;
+            complexSystemPassed = page.Create(m_hWnd) != NULL;
+            if(complexSystemPassed) {
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(13));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                SettingsFileTransaction files;
+                CString detail;
+                const bool committed = staged && previousPalette == _Settings.GetInterfacePalette() &&
+                    page.PrepareCommit(files, detail) && files.Commit();
+                if(committed) {
+                    page.Commit();
+                    page.FinishCommit();
+                    const auto currentPalette = _Settings.GetInterfacePalette();
+                    _Settings.SetInterfacePalette(currentPalette);
+                    ThemeManager::CustomPalette saved;
+                    const bool highContrast = ThemeManager::IsHighContrast();
+                    const COLORREF expectedDark = highContrast ? RGB(0x28, 0x32, 0x48) : RGB(0x34, 0x34, 0x5a);
+                    const bool loaded = ThemeManager::GetCustomPalette(saved) && saved.systemDarkColors &&
+                        saved.colors[THEME_COLOR_WINDOW] == RGB(0xe2, 0xf0, 0xdb) &&
+                        saved.systemDarkColors->colors[THEME_COLOR_WINDOW] == expectedDark;
+                    const COLORREF light = ThemeManager::WindowColor();
+                    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"1");
+                    const bool switched = ThemeManager::RefreshSystemTheme();
+                    const COLORREF dark = ThemeManager::WindowColor();
+                    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"0");
+                    const bool restored = ThemeManager::RefreshSystemTheme() && ThemeManager::WindowColor() == light;
+                    const bool colorsCorrect = !ThemeManager::IsDarkModeSupported() ? dark == light :
+                        highContrast ? light == ::GetSysColor(COLOR_WINDOW) && dark == light :
+                        switched && restored && light == RGB(0xe2, 0xf0, 0xdb) && dark == RGB(0x34, 0x34, 0x5a);
+                    complexSystemPassed = loaded && colorsCorrect && _Settings.GetInterfacePalette() == currentPalette &&
+                        _Settings.GetColorBG() == bodyBackground && _Settings.GetXmlSrcThemeId() == previousXml &&
+                        _Settings.GetDescriptionLayout() == previousLayout && _Settings.GetFontSize() == previousSize;
+                } else complexSystemPassed = false;
+                page.DestroyWindow();
+            }
+            _Settings.SetInterfacePalette(previousPalette);
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", nullptr);
+            ThemeManager::RefreshSystemTheme();
+        }
+        bool complexEditorSystemPassed = complexSystemPassed;
+        bool themedSelectionPreserved = false, themedCaretPreserved = false, themedHistoryPreserved = false;
+        CStringA themeHistoryAudit;
+        if(complexEditorSystemPassed) {
+            const auto bodyBackground = _Settings.GetStoredColorBG();
+            const auto storedSize = _Settings.GetStoredFontSize();
+            const CString palette = _Settings.GetInterfacePalette();
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"0");
+            SendMessage(WM_SETTINGCHANGE, 0, 0);
+            CSettingsGeneralPage page;
+            CSettingsEditorPage editor;
+            CSettingsSourcePage sourcePage;
+            complexEditorSystemPassed = page.Create(m_hWnd) && editor.Create(m_hWnd) && sourcePage.Create(m_hWnd);
+            if(complexEditorSystemPassed) {
+                page.BindEditorPage(editor);
+                page.BindSourcePage(sourcePage);
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(14));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                const bool unchangedBeforeCommit = _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body).IsEmpty();
+                SettingsFileTransaction files;
+                CString detail;
+                page.Commit();
+                editor.Commit();
+                sourcePage.Commit();
+                page.CommitComplexAppearanceLinks();
+                const CString snapshotPath = U::GetSettingsDir() + L"complex-editor-test.xml";
+                bool serialized = false;
+                {
+                    CXMLSerializer serializer(snapshotPath, L"FBE", false);
+                    serialized = serializer.Serialize(&_Settings);
+                }
+                const bool committed = staged && page.PrepareCommit(files, detail) && sourcePage.PrepareCommit(files, detail) && files.Commit();
+                if(committed) page.FinishCommit();
+                CSettings reloaded;
+                const bool loaded = serialized && FbeSettings::Store::LoadFile(reloaded, snapshotPath) > 0;
+                ::DeleteFileW(snapshotPath);
+                const auto verifySettings = [&](const CSettings& settings, bool dark) {
+                    const bool hc = ThemeManager::IsHighContrast();
+                    const auto xml = settings.XmlEditorConfig();
+                    return settings.GetColorBG() == (dark ? (hc ? RGB(0x26, 0x2c, 0x34) : CLR_DEFAULT) : RGB(0xfa, 0xf5, 0xe8)) &&
+                        settings.GetDescriptionLayout() == (dark ? L"modern" : L"classic") &&
+                        settings.GetFont() == (dark ? L"Georgia" : L"Arial") && settings.GetFontSize() == (dark ? 23U : 21U) &&
+                        xml.fontSize == (dark ? 23 : 17) &&
+                        xml.fontName == (dark ? L"Courier New" : L"Consolas") &&
+                        xml.colors[SourceEditorColorXmlTagName] == (dark ?
+                            (hc ? RGB(0xca, 0xb7, 0xff) : RGB(0xc8, 0x98, 0x32)) : RGB(0x5c, 0x32, 0x80));
+                };
+                const auto stylesheetContains = [&](LPCWSTR family) {
+                    if(!m_doc || !m_doc->m_body.Document()) return false;
+                    try {
+                        MSHTML::IHTMLDocument3Ptr document(m_doc->m_body.Document());
+                        MSHTML::IHTMLStyleElementPtr style(document->getElementById(L"fbe-runtime-body-colors"));
+                        return style && style->styleSheet && CString(static_cast<LPCWSTR>(style->styleSheet->cssText)).Find(family) >= 0;
+                    } catch(const _com_error&) { return false; }
+                };
+                bool light = false, dark = false;
+                const auto applyLight = [&]() {
+                    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"0");
+                    SendMessage(WM_SETTINGCHANGE, 0, 0);
+                    light = verifySettings(_Settings, false) && verifySettings(reloaded, false) && stylesheetContains(L"Arial");
+                };
+                const auto applyDark = [&]() {
+                    ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", L"1");
+                    SendMessage(WM_SETTINGCHANGE, 0, 0);
+                    const bool wantDark = ThemeManager::IsDarkModeSupported();
+                    dark = verifySettings(_Settings, wantDark) && verifySettings(reloaded, wantDark) &&
+                        stylesheetContains(wantDark ? L"Georgia" : L"Arial");
+                };
+                MSHTML::IHTMLElementPtr book;
+                CString initial;
+                bool edited = false, variantsApplied = false;
+                const bool originallyDirty = DocChanged();
+                try {
+                    if(m_doc && m_doc->m_body.Document()) {
+                        auto& view = m_doc->m_body;
+                        MSHTML::IHTMLDocument2Ptr document = view.Document();
+                        book = MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body");
+                        MSHTML::IHTMLElementCollectionPtr paragraphs;
+                        if(book) paragraphs = MSHTML::IHTMLElement2Ptr(book)->getElementsByTagName(L"P");
+                        MSHTML::IHTMLElementPtr paragraph = paragraphs && paragraphs->length ?
+                            MSHTML::IHTMLElementPtr(paragraphs->item(_variant_t(0L), _variant_t())) : nullptr;
+                        if(!paragraph || !view.MarkupServices()) CheckError(E_FAIL);
+                        const auto html = [&]() { return CString(static_cast<LPCWSTR>(book->innerHTML)); };
+                        const auto atStart = [&]() {
+                            MSHTML::IHTMLTxtRangePtr range = MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange();
+                            range->moveToElementText(paragraph);
+                            range->collapse(VARIANT_TRUE);
+                            return range;
+                        };
+                        const auto insert = [&](LPCWSTR text) {
+                            FbeDom::MarkupUndoUnitScope unit(view.MarkupServices(), L"Theme document preservation probe");
+                            edited = true;
+                            atStart()->text = text;
+                            unit.Close();
+                        };
+                        const auto hasHistory = [&]() {
+                            OLECMD commands[] = {{IDM_UNDO, 0}, {IDM_REDO, 0}};
+                            view.QueryStatus(commands, _countof(commands));
+                            return (commands[0].cmdf & OLECMDF_ENABLED) != 0 && (commands[1].cmdf & OLECMDF_ENABLED) != 0;
+                        };
+                        initial = html();
+                        insert(L"A");
+                        const CString firstEdit = html();
+                        insert(L"B");
+                        const CString secondEdit = html();
+                        view.OnUndo(0, 0, view, handled);
+                        view.SetFocus();
+                        auto expected = atStart();
+                        expected->moveEnd(L"character", 2);
+                        expected->select();
+                        const bool seededHistory = hasHistory();
+                        const bool seeded = firstEdit != initial && secondEdit != firstEdit && html() == firstEdit &&
+                            DocChanged() && seededHistory;
+                        themeHistoryAudit.AppendFormat("theme-history-seed=%d:%d:%d:%d:%d\n", firstEdit != initial,
+                            secondEdit != firstEdit, html() == firstEdit, DocChanged(), seededHistory);
+
+                        const auto editorStateUnchanged = [&](const char* phase) {
+                            MSHTML::IHTMLTxtRangePtr actual(document->selection->createRange());
+                            const long start = actual ? expected->compareEndPoints(L"StartToStart", actual) : -2L;
+                            const long end = actual ? expected->compareEndPoints(L"EndToEnd", actual) : -2L;
+                            const bool content = html() == firstEdit, dirty = DocChanged();
+                            themeHistoryAudit.AppendFormat("theme-history-%s=%ld:%ld:%d:%d\n", phase, start, end, content, dirty);
+                            return seeded && start == 0 && end == 0 && content && dirty;
+                        };
+                        const bool selectionSet = editorStateUnchanged("selection-before");
+                        applyLight();
+                        themedSelectionPreserved = editorStateUnchanged("selection-after") && selectionSet;
+                        view.SetFocus();
+                        expected = atStart();
+                        const bool caretMoved = expected->move(L"character", 2) == 2;
+                        expected->select();
+                        const auto caretPosition = [&]() {
+                            MSHTML::IHTMLTxtRangePtr caret(document->selection->createRange());
+                            if(!caret || caret->parentElement() != paragraph || caret->compareEndPoints(L"StartToEnd", caret) != 0)
+                                return -1;
+                            auto prefix = atStart();
+                            if(prefix->compareEndPoints(L"StartToStart", caret) >= 0) return 0;
+                            prefix->setEndPoint(L"EndToStart", caret);
+                            return static_cast<int>(prefix->text.length());
+                        };
+                        const int caretBefore = caretPosition();
+                        applyDark();
+                        const int caretAfter = caretPosition();
+                        const bool caretContent = html() == firstEdit, caretDirty = DocChanged();
+                        themeHistoryAudit.AppendFormat("theme-history-caret=%d:%d:%d:%d\n", caretBefore, caretAfter, caretContent, caretDirty);
+                        themedCaretPreserved = seeded && caretMoved && caretBefore > 0 && caretBefore == caretAfter && caretContent && caretDirty;
+                        variantsApplied = true;
+                        if(seeded && hasHistory()) {
+                            view.OnRedo(0, 0, view, handled);
+                            const bool redone = html() == secondEdit;
+                            view.OnUndo(0, 0, view, handled);
+                            const bool firstUndone = html() == firstEdit;
+                            view.OnUndo(0, 0, view, handled);
+                            themedHistoryPreserved = redone && firstUndone && html() == initial;
+                        }
+                    }
+                } catch(const _com_error& error) {
+                    themeHistoryAudit.AppendFormat("theme-history-error=0x%08lX\n", static_cast<unsigned long>(error.Error()));
+                }
+                if(edited) {
+                    try {
+                        if(CString(static_cast<LPCWSTR>(book->innerHTML)) != initial) book->innerHTML = initial.GetString();
+                        if(!originallyDirty) m_doc->MarkSavePoint();
+                    } catch(const _com_error&) {}
+                }
+                if(!variantsApplied) {
+                    applyLight();
+                    applyDark();
+                }
+                auto independentBody = editor.BodyColorSettings();
+                independentBody.background = RGB(0x19, 0x32, 0x52);
+                editor.StageBodyColors(independentBody);
+                editor.Commit();
+                page.CommitComplexAppearanceLinks();
+                const bool detached = _Settings.GetColorBG() == RGB(0x19, 0x32, 0x52) &&
+                    _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body).IsEmpty() &&
+                    !_Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Xml).IsEmpty();
+                complexEditorSystemPassed = staged && unchangedBeforeCommit && committed && loaded && light && dark && detached &&
+                    themedSelectionPreserved && themedCaretPreserved && themedHistoryPreserved &&
+                    palette == _Settings.GetInterfacePalette() && storedSize == _Settings.GetStoredFontSize();
+                _Settings.SetColorBG(bodyBackground);
+                for(size_t i = 0; i < ComplexAppearanceComponentCount; ++i)
+                    _Settings.SetComplexAppearanceId(static_cast<ComplexAppearanceComponent>(i), {});
+            }
+            if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
+            if(editor.m_hWnd) editor.DestroyWindow();
+            if(page.m_hWnd) page.DestroyWindow();
+            ::SetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", nullptr);
+            SendMessage(WM_SETTINGCHANGE, 0, 0);
+        }
+        bool complexCatalogPassed = complexEditorSystemPassed;
+        CStringA catalogAudit;
+        for(const int mode : {15, 16, 17, 18}) {
+            if(!complexCatalogPassed) break;
+            CSettingsGeneralPage page;
+            complexCatalogPassed = page.Create(m_hWnd) != NULL;
+            if(!complexCatalogPassed) break;
+            const size_t originalCount = ComplexThemes::ListProfile().size();
+            const auto& catalog = page.ComplexThemeCatalog();
+            const auto created = std::find_if(catalog.cbegin(), catalog.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.name == L"Created complex test"; });
+            if(created != catalog.cend())
+                _Settings.SetComplexAppearanceId(ComplexAppearanceComponent::Body, created->id.c_str());
+            const CString originalId = _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body);
+            ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(mode)));
+            BOOL handled = FALSE;
+            page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+            const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+            ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+            const size_t expectedCount = mode == 16 ? originalCount + 2 : mode == 18 ? originalCount - 1 : originalCount;
+            const bool diskUnchanged = ComplexThemes::ListProfile().size() == originalCount;
+            SettingsFileTransaction files;
+            CString detail;
+            const bool prepared = page.PrepareCommit(files, detail);
+            if(prepared) page.CommitComplexAppearanceLinks();
+            const bool committed = prepared && files.Commit();
+            if(committed) page.FinishCommit();
+            const auto saved = ComplexThemes::ListProfile();
+            const auto savedCopy = std::find_if(saved.cbegin(), saved.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.name == L"Copied complex test"; });
+            const bool copyIntact = mode == 15 || (savedCopy != saved.cend() && savedCopy->light && savedCopy->dark &&
+                (ThemeManager::IsHighContrast() || (*savedCopy->dark->interfaceColors)[THEME_COLOR_WINDOW] == RGB(0x24, 0x31, 0x40)));
+            const bool links = _Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body) == (mode == 18 ? CString() : originalId);
+            const bool removed = std::none_of(saved.cbegin(), saved.cend(),
+                [](const ComplexThemes::Theme& theme) { return theme.name == L"Created complex test"; });
+            complexCatalogPassed = staged && diskUnchanged && committed && catalog.size() == expectedCount &&
+                saved.size() == expectedCount && copyIntact && links && removed == (mode == 15 || mode == 18);
+            CStringA auditRow;
+            auditRow.Format("complex-catalog-mode=%d staged=%d window-variants=%Iu draft=%Iu disk=%Iu expected=%Iu commit=%d copy=%d links=%d removed=%d\n",
+                mode, staged, reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexCatalogVariantAudit")),
+                catalog.size(), saved.size(), expectedCount, committed, copyIntact, links, removed);
+            catalogAudit += auditRow;
+            _Settings.SetComplexAppearanceId(ComplexAppearanceComponent::Body, {});
+            page.DestroyWindow();
+        }
+        bool complexFontsPassed = complexCatalogPassed;
+        UINT_PTR complexFontAudit = 0;
+        if(complexFontsPassed) {
+            CSettingsGeneralPage page;
+            complexFontsPassed = page.Create(m_hWnd) != NULL;
+            if(complexFontsPassed) {
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(19));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                SettingsFileTransaction files;
+                CString detail;
+                const bool committed = staged && page.PrepareCommit(files, detail) && files.Commit();
+                complexFontAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexFontAudit"));
+                if(staged) complexFontAudit |= 256U;
+                if(committed) complexFontAudit |= 512U;
+                ComplexThemes::Theme saved;
+                std::wstring codecError;
+                complexFontsPassed = committed && ComplexThemes::LoadProfile(L"import-test", saved, codecError) &&
+                    saved.light && saved.light->fonts && saved.light->fonts->bodyFamily == L"Arial" &&
+                    saved.light->fonts->xmlFamily && saved.light->fonts->xmlFamily->empty() && saved.light->fonts->bodySize == 25 &&
+                    saved.light->fonts->xmlSize == 19 &&
+                    saved.dark && saved.dark->fonts && saved.dark->fonts->bodyFamily == L"Georgia";
+                page.DestroyWindow();
+            }
+        }
+        bool complexCodePassed = complexFontsPassed;
+        UINT_PTR complexCodeAudit = 0;
+        if(complexCodePassed) {
+            CSettingsGeneralPage page;
+            complexCodePassed = page.Create(m_hWnd) != NULL;
+            if(complexCodePassed) {
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(20));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                complexCodePassed = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                complexCodeAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexCodeAudit"));
+                page.DestroyWindow();
+            }
+        }
+        bool complexAutomaticPassed = complexCodePassed;
+        UINT_PTR complexAutomaticAudit = 0;
+        if(complexAutomaticPassed) {
+            CSettingsGeneralPage page;
+            complexAutomaticPassed = page.Create(m_hWnd) != NULL;
+            if(complexAutomaticPassed) {
+                const CString previousPalette = _Settings.GetInterfacePalette();
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(21));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, NULL, handled);
+                const bool staged = ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerResult") == reinterpret_cast<HANDLE>(1);
+                ::RemovePropW(page.m_hWnd, L"FBE.PaletteManagerTest");
+                complexAutomaticAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.ComplexAutomaticAudit"));
+                SettingsFileTransaction files;
+                CString detail;
+                const bool committed = staged && page.PrepareCommit(files, detail) && files.Commit();
+                if(committed) { page.Commit(); page.FinishCommit(); }
+                ComplexThemes::Theme saved;
+                ThemeManager::CustomPalette applied;
+                std::wstring errorDetail;
+                if(committed && ComplexThemes::LoadProfile(L"import-test", saved, errorDetail) &&
+                    saved.light && saved.light->interfaceColors &&
+                    (*saved.light->interfaceColors)[THEME_COLOR_HOVER] == ThemeManager::AutomaticPaletteColor &&
+                    (*saved.light->interfaceColors)[THEME_COLOR_PRESSED] == RGB(0xc3, 0xd5, 0xe7))
+                    complexAutomaticAudit |= 64U;
+                if(committed && ThemeManager::GetCustomPalette(applied) && applied.systemDarkColors &&
+                    applied.colors[THEME_COLOR_HOVER] == ThemeManager::AutomaticPaletteColor &&
+                    applied.systemDarkColors->colors[THEME_COLOR_HOVER] == ThemeManager::AutomaticPaletteColor) {
+                    const auto selection = _Settings.GetInterfacePalette();
+                    const auto before = ThemeManager::Color(THEME_COLOR_HOVER);
+                    _Settings.SetInterfacePalette(selection);
+                    if(ThemeManager::Color(THEME_COLOR_HOVER) == before) complexAutomaticAudit |= 128U;
+                }
+                complexAutomaticPassed = complexAutomaticAudit == 511U;
+                _Settings.SetInterfacePalette(previousPalette);
+                ThemeManager::ApplyToAllThreadWindows(::GetCurrentThreadId());
+                page.DestroyWindow();
+            }
+        }
+        passed = complexImportPassed && complexApplyPassed && complexEditPassed && complexSystemPassed &&
+            complexEditorSystemPassed && complexCatalogPassed && complexFontsPassed && complexCodePassed &&
+            complexAutomaticPassed && passed;
         bool documentPreserved = false;
         try {
             documentPreserved = documentReady && m_doc && m_doc->m_body.Document() && m_doc->m_body.Document()->body &&
@@ -788,6 +1704,47 @@ void CMainFrame::RunPortableStateTestScenario()
         passed = documentPreserved && passed;
         CStringA report; report.Format("custom-palette-manage=%d\ndocument-preserved=%d\nhex-persisted=%d\ncopy-e2e=%d\ninterface-language=%lu\ndpi-failure=%Iu\ndpi-size=%Iux%Iu\ndpi-control=%Iu\ndpi-text=%Iux%Iu box=%Iux%Iu\ndpi-gdi=%Iu:%Iu\ndpi-user=%Iu:%Iu\nresult=%s\n", passed ? 1 : 0, documentPreserved ? 1 : 0, hexPersisted ? 1 : 0, copyE2e ? 1 : 0, static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), dpiFailure, dpiWidth, dpiHeight, dpiControl, dpiTextWidth, dpiTextHeight, dpiBoxWidth, dpiBoxHeight, dpiGdiBefore, dpiGdiAfter, dpiUserBefore, dpiUserAfter, passed ? "pass" : "fail");
         CStringA copyDetail; copyDetail.Format("copy-steps=%u dialog-steps=%u font-detail=%u resize-audit=%u toolbar-compare=%u\n", copySteps, copyDialogSteps, copyFontDetail, resizeAudit, toolbarCompare); report += copyDetail;
+        report += directDesignerEntry ? "theme-designer-direct=1\n" : "theme-designer-direct=0\n";
+        CStringA interaction; interaction.Format("interaction-audit=%Iu:%Iu\n", builtinAudit, customAudit); report += interaction;
+        if(previewChecks != 7U) {
+            CStringA detail;
+            detail.Format("preview-checks=%Iu\n", previewChecks);
+            report += detail;
+        }
+        if(liveTipDelay) {
+            CStringA detail;
+            detail.Format("hover-delay-ms=%Iu\n", liveTipDelay);
+            report += detail;
+        }
+        report += builtinDpiDetail;
+        report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
+        if(!complexImportPassed) report += complexImportAudit;
+        report += complexApplyPassed ? "complex-theme-apply=1\n" : "complex-theme-apply=0\n";
+        CStringA themeCreation;
+        themeCreation.Format("theme-new-type-audit=%Iu\n", newThemeAudit);
+        report += themeCreation;
+        report += complexEditPassed ? "complex-theme-edit=1\n" : "complex-theme-edit=0\n";
+        CStringA editAudit;
+        editAudit.Format("complex-theme-edit-audit=%Iu\n", complexEditAudit);
+        report += editAudit;
+        report += complexSystemPassed ? "complex-theme-system-interface=1\n" : "complex-theme-system-interface=0\n";
+        report += complexEditorSystemPassed ? "complex-theme-system-editor=1\n" : "complex-theme-system-editor=0\n";
+        report += themedSelectionPreserved ? "theme-selection-preserved=1\n" : "theme-selection-preserved=0\n";
+        report += themedCaretPreserved ? "theme-caret-preserved=1\n" : "theme-caret-preserved=0\n";
+        report += themedHistoryPreserved ? "theme-history-preserved=1\n" : "theme-history-preserved=0\n";
+        if(!themedSelectionPreserved || !themedCaretPreserved || !themedHistoryPreserved) report += themeHistoryAudit;
+        report += settingsDesignerPassed ? "theme-settings-designer=1\n" : "theme-settings-designer=0\n";
+        report += complexCatalogPassed ? "complex-theme-catalog=1\n" : "complex-theme-catalog=0\n";
+        if(!complexCatalogPassed) report += catalogAudit;
+        CStringA fontAudit;
+        fontAudit.Format("complex-theme-fonts=%d audit=%Iu\n", complexFontsPassed, complexFontAudit);
+        report += fontAudit;
+        CStringA codeAudit;
+        codeAudit.Format("complex-theme-code=%d audit=%Iu\n", complexCodePassed, complexCodeAudit);
+        report += codeAudit;
+        CStringA automaticAudit;
+        automaticAudit.Format("complex-theme-automatic=%d audit=%Iu\n", complexAutomaticPassed, complexAutomaticAudit);
+        report += automaticAudit;
         WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report.GetString());
         PostMessage(WM_CLOSE); return;
     }
@@ -1061,6 +2018,7 @@ void CMainFrame::RunPortableStateTestScenario()
         const std::wstring input = L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"Моя тема\",\"base\":\"sepia\",\"colors\":{\"window\":\"#F4F1EA\",\"unknown\":\"ignored\",\"selectionText\":\"#172637\"},\"unknown\":{\"path\":\"ignored\"}}";
         bool jsonPassed = ThemeManager::ParseCustomPalette(input, custom, parseError) && custom.id == L"my-theme" &&
             custom.name == L"Моя тема" && custom.base == ThemeManager::CustomPaletteBase::Sepia &&
+            custom.author.empty() && custom.description.empty() &&
             custom.present[THEME_COLOR_WINDOW] && custom.colors[THEME_COLOR_WINDOW] == RGB(244, 241, 234) &&
             !custom.present[THEME_COLOR_CONTROL] && custom.present[THEME_COLOR_SELECTION_TEXT];
         jsonPassed = ThemeManager::ParseCustomPalette(ThemeManager::SerializeCustomPalette(custom), roundTrip, parseError) &&
@@ -1068,7 +2026,9 @@ void CMainFrame::RunPortableStateTestScenario()
         for(int role = 0; role < THEME_COLOR_COUNT; ++role)
             jsonPassed = roundTrip.present[role] == custom.present[role] && (!custom.present[role] || roundTrip.colors[role] == custom.colors[role]) && jsonPassed;
         for(const wchar_t* invalid : { L"{}", L"{\"schemaVersion\":2}", L"{\"schemaVersion\":1,\"id\":\"../x\",\"name\":\"x\",\"base\":\"light\"}",
-            L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"x\",\"base\":\"light\",\"colors\":{\"text\":\"#GG0000\"}}", L"[]" })
+            L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"x\",\"base\":\"light\",\"colors\":{\"text\":\"#GG0000\"}}",
+            L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"x\",\"base\":\"light\",\"author\":{}}",
+            L"{\"schemaVersion\":1,\"id\":\"my-theme\",\"name\":\"x\",\"base\":\"light\",\"description\":\"a\\u0000b\"}", L"[]" })
             jsonPassed = !ThemeManager::ParseCustomPalette(invalid, roundTrip, parseError) && !parseError.empty() && jsonPassed;
         jsonPassed = ThemeManager::SaveCustomPaletteToProfile(custom, false, parseError) && jsonPassed;
         jsonPassed = !ThemeManager::SaveCustomPaletteToProfile(custom, false, parseError) && !parseError.empty() && jsonPassed;
@@ -1147,7 +2107,8 @@ void CMainFrame::RunPortableStateTestScenario()
         const InterfacePalette initialPalette = ThemeManager::GetNamedPalette();
         const COLORREF classicWindow = ThemeManager::WindowColor();
         const bool highContrast = ThemeManager::IsHighContrast();
-        bool passed = initialPalette == INTERFACE_PALETTE_CLASSIC && jsonPassed && systemColorsRestored;
+        const bool complexCodecPassed = VerifyComplexThemeCodec();
+        bool passed = initialPalette == INTERFACE_PALETTE_CLASSIC && jsonPassed && systemColorsRestored && complexCodecPassed;
         passed = ThemeManager::SetNamedPalette(INTERFACE_PALETTE_SEPIA) && passed;
         const COLORREF inheritedControl = ThemeManager::ControlColor();
         passed = ThemeManager::SetCustomPalette(custom) && ThemeManager::IsCustomPaletteActive() && passed;
@@ -1220,8 +2181,10 @@ void CMainFrame::RunPortableStateTestScenario()
         const DWORD after = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
         passed = after <= before + 2 && ThemeManager::GetSelectedTheme() == initialTheme && passed;
         passed = ThemeManager::SetNamedPalette(initialPalette) && ThemeManager::WindowColor() == classicWindow && passed;
-        WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt",
-            passed ? "named-palette-core=1\nresult=pass\n" : "named-palette-core=0\nresult=fail\n");
+        CStringA report;
+        report.Format("named-palette-core=%d\ncomplex-theme-codec=%d\nresult=%s\n",
+            passed, complexCodecPassed, passed ? "pass" : "fail");
+        WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
         PostMessage(WM_CLOSE); return;
     }
     if(IsFbeTestScenario(L"interface-legacy-platform-runtime")) {
@@ -5174,10 +6137,18 @@ void CMainFrame::RunPortableStateTestScenario()
 	{
 		_Settings.SetCheckScriptsOnStartup(true, true);
 		const DWORD before = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
-		InitializeExtensionUi();
-		InitializeExtensionUi();
-		InitializeExtensionUi();
-		const DWORD after = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+		const int importCount = m_plugins.ImportPlugins().GetSize();
+		const int exportCount = m_plugins.ExportPlugins().GetSize();
+		DWORD after = before;
+		bool gdiStable = true, pluginCommandsStable = true;
+		for(int reload = 0; reload < 3; ++reload)
+		{
+			InitializeExtensionUi();
+			after = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
+			gdiStable = gdiStable && after <= before;
+			pluginCommandsStable = pluginCommandsStable && m_plugins.ImportPlugins().GetSize() == importCount &&
+				m_plugins.ExportPlugins().GetSize() == exportCount;
+		}
 		bool validRun = false, invalidRejected = true, noRunRejected = true;
 		for (int index = 0; index < m_scripts.Menu().Count(); ++index)
 		{
@@ -5188,9 +6159,9 @@ void CMainFrame::RunPortableStateTestScenario()
 			if (script.relativePath == L"no-run.js") noRunRejected = false;
 		}
 		CStringA report;
-		const bool passed = after <= before && validRun && invalidRejected && noRunRejected;
-		report.Format("phase=scripts-reload\ngdi-before=%lu\ngdi-after=%lu\ngdi-stable=%d\nvalid-run=%d\ninvalid-js-rejected=%d\nno-run-rejected=%d\nresult=%s\n",
-			before, after, after <= before, validRun, invalidRejected, noRunRejected, passed ? "pass" : "fail");
+		const bool passed = gdiStable && pluginCommandsStable && validRun && invalidRejected && noRunRejected;
+		report.Format("phase=scripts-reload\ngdi-before=%lu\ngdi-after=%lu\ngdi-stable=%d\nplugin-commands-stable=%d\nvalid-run=%d\ninvalid-js-rejected=%d\nno-run-rejected=%d\nresult=%s\n",
+			before, after, gdiStable, pluginCommandsStable, validRun, invalidRejected, noRunRejected, passed ? "pass" : "fail");
 		WritePortableStateTestText(reportPath, report);
 	}
 	else if (legacyHotkeyRead)

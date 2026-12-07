@@ -18,7 +18,7 @@ void CSettings::SetDefaults()
 	m_search_options		= 0;
 	m_collorBG				= CLR_DEFAULT;
 	m_collorFG				= CLR_DEFAULT;
-	m_font_size				= 12;
+	m_font_size				= DEFAULT_EDITOR_FONT_SIZE;
 	m_xml_src_wrap			= true;
 	m_xml_src_syntaxHL		= true;
 	m_xml_src_color_palette = XML_SRC_COLOR_PALETTE_SYSTEM;
@@ -36,6 +36,7 @@ void CSettings::SetDefaults()
 	m_fast_mode				= false;
 	m_font					= DEFAULT_FONT;
 	m_srcfont				= DEFAULT_SRCFONT;
+	m_src_font_size			= 0;
 	m_editor_background_kind = L"none";
 	m_editor_background_id.Empty();
 	m_editor_background_custom_path.Empty();
@@ -66,6 +67,7 @@ void CSettings::SetDefaults()
 	m_interface_palette_error.Empty();
 	if(this == &_Settings) ThemeManager::SetNamedPalette(INTERFACE_PALETTE_CLASSIC);
 	m_description_layout = L"modern";
+	m_complexAppearance = {};
 	ThemeManager::SetSelectedTheme(m_interface_theme);
 	m_genre_catalog			= GenreCatalog::Standard;
 	m_scripts_folder		= GetDefaultScriptsFolderStored();

@@ -31,7 +31,7 @@ Assert-Contains $source 'class\s+CSearchHighlightOverlay' 'native highlight over
 Assert-Contains $source 'WS_POPUP\s*\|\s*WS_DISABLED' 'Win7-compatible owned popup overlay'
 Assert-Contains $source 'WS_EX_LAYERED\s*\|\s*WS_EX_TRANSPARENT' 'non-interactive transparent popup overlay'
 Assert-Contains $source 'LWA_COLORKEY' 'colour-key transparency'
-Assert-Contains $source 'static void DestroySearchHighlightOverlay\([^;]+?\{\s*if \(overlay && overlay->IsWindow\(\)\)\s*overlay->DestroyWindow\(\);\s*delete overlay;' 'popup HWND is destroyed before its ATL object'
+Assert-Contains $source 'static void DestroySearchHighlightOverlay\(CSearchHighlightOverlay\*& ownedOverlay\)\s*\{\s*CSearchHighlightOverlay\* overlay = ownedOverlay;\s*ownedOverlay = nullptr;\s*if \(overlay && overlay->IsWindow\(\)\)\s*overlay->DestroyWindow\(\);\s*delete overlay;' 'popup ownership is cleared before HWND teardown and ATL object deletion'
 Assert-Contains $source 'CreateResultRange\(' 'Search Core result-to-range mapping'
 Assert-Contains $source 'TryGetViewportSearchRange\(' 'post-layout viewport range discovery'
 Assert-Contains $source 'moveToPoint\(probeX, 1\)' 'viewport probing through MSHTML text ranges'

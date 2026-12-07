@@ -5,10 +5,11 @@
 #include "..\\StartupTrace.h"
 #include "..\\UiMetrics.h"
 #include "../ThemeManager.h"
+#include <commoncontrols.h>
 namespace {
-void AdaptMonochromeGlyph(HBITMAP bitmap, bool formattingGlyph)
+void AdaptMonochromeGlyph(HBITMAP bitmap, bool formattingGlyph, ToolbarFactory::GlyphPalette palette)
 {
-	if(!ThemeManager::IsDark() || ThemeManager::IsHighContrast()) return;
+	if(!palette.dark) return;
 	DIBSECTION data = {};
 	if(::GetObject(bitmap,sizeof(data),&data)!=sizeof(data) || !data.dsBm.bmBits || data.dsBm.bmBitsPixel!=32) return;
 	auto* pixels = static_cast<DWORD*>(data.dsBm.bmBits);
@@ -24,7 +25,7 @@ void AdaptMonochromeGlyph(HBITMAP bitmap, bool formattingGlyph)
 	// Flat, predominantly black glyphs need foreground adaptation. Shaded
 	// grayscale artwork keeps its original highlights and appearance.
 	if(!visible || (!formattingGlyph && dark*4<visible*3)) return;
-	const COLORREF foreground=ThemeManager::TextColor();
+	const COLORREF foreground=palette.foreground;
 	for(int i=0;i<count;++i) {
 		const DWORD alpha=pixels[i]>>24;
 		pixels[i]=(alpha<<24)|((GetRValue(foreground)*alpha/255)<<16)|
@@ -32,6 +33,14 @@ void AdaptMonochromeGlyph(HBITMAP bitmap, bool formattingGlyph)
 	}
 }
 struct ToolbarResourceData { WORD version; WORD width; WORD height; WORD itemCount; WORD* Items() { return reinterpret_cast<WORD*>(this + 1); } };
+
+ToolbarResourceData* FindToolbarResource(UINT id)
+{
+	const HINSTANCE module = _Module.GetResourceInstance();
+	const HRSRC resource = ::FindResource(module, MAKEINTRESOURCE(id), RT_TOOLBAR);
+	const HGLOBAL data = resource ? ::LoadResource(module, resource) : nullptr;
+	return data ? static_cast<ToolbarResourceData*>(::LockResource(data)) : nullptr;
+}
 BOOL CALLBACK SetDialogFontForToolbarChild(HWND window, LPARAM) { ::SendMessage(window, WM_SETFONT, reinterpret_cast<WPARAM>(UiMetrics::DialogFontForWindow(window)), TRUE); return TRUE; }
 
 HBITMAP CreateAlphaBitmapCell(HBITMAP source, int cellSize, int cellIndex) { return ToolbarBitmapScaling::CreateAlphaBitmapCell(source, cellSize, cellIndex); }
@@ -100,6 +109,121 @@ HBITMAP ScaleLegacyToolbarAlphaBitmap(HBITMAP alpha, int sourceSize, int targetS
 	::DeleteObject(alpha);
 	return scaled;
 }
+
+HBITMAP FitScriptBitmap(HBITMAP bitmap, int sourceSize, int targetSize)
+{
+	if(sourceSize >= targetSize) return ToolbarFactory::CreateScaledAlphaBitmap(bitmap, sourceSize, targetSize);
+	HBITMAP alpha = ToolbarFactory::CreateAlphaBitmap(bitmap, sourceSize, sourceSize);
+	DIBSECTION source = {};
+	if(!alpha || ::GetObject(alpha, sizeof(source), &source) != sizeof(source) || !source.dsBm.bmBits) {
+		if(alpha) ::DeleteObject(alpha); return NULL;
+	}
+	BITMAPINFO info = {}; info.bmiHeader.biSize = sizeof(info.bmiHeader);
+	info.bmiHeader.biWidth = targetSize; info.bmiHeader.biHeight = -targetSize;
+	info.bmiHeader.biPlanes = 1; info.bmiHeader.biBitCount = 32;
+	void* pixels = NULL;
+	HBITMAP fitted = ::CreateDIBSection(NULL, &info, DIB_RGB_COLORS, &pixels, NULL, 0);
+	if(fitted && pixels) {
+		memset(pixels, 0, static_cast<size_t>(targetSize) * targetSize * sizeof(DWORD));
+		const int offset = (targetSize - sourceSize) / 2;
+		for(int y = 0; y < sourceSize; ++y)
+			memcpy(static_cast<DWORD*>(pixels) + (y + offset) * targetSize + offset,
+				static_cast<const BYTE*>(source.dsBm.bmBits) + y * source.dsBm.bmWidthBytes, sourceSize * sizeof(DWORD));
+	} else { if(fitted) ::DeleteObject(fitted); fitted = NULL; }
+	::DeleteObject(alpha);
+	return fitted;
+}
+
+HBITMAP FitRectScriptBitmap(HBITMAP bitmap, int sourceWidth, int sourceHeight, int targetSize)
+{
+	if(!bitmap || sourceWidth <= 0 || sourceHeight <= 0 || sourceWidth > 8192 || sourceHeight > 8192 || targetSize <= 0) return NULL;
+	BITMAPINFO sourceInfo = {}; sourceInfo.bmiHeader.biSize = sizeof(sourceInfo.bmiHeader);
+	sourceInfo.bmiHeader.biWidth = sourceWidth; sourceInfo.bmiHeader.biHeight = -sourceHeight;
+	sourceInfo.bmiHeader.biPlanes = 1; sourceInfo.bmiHeader.biBitCount = 32; sourceInfo.bmiHeader.biCompression = BI_RGB;
+	std::vector<DWORD> source(static_cast<size_t>(sourceWidth) * sourceHeight);
+	HDC screen = ::GetDC(NULL);
+	const int lines = screen ? ::GetDIBits(screen,bitmap,0,sourceHeight,source.data(),&sourceInfo,DIB_RGB_COLORS) : 0;
+	if(screen) ::ReleaseDC(NULL,screen);
+	if(lines != sourceHeight) return NULL;
+	bool hasAlpha = false;
+	for(const DWORD pixel : source) if(pixel & 0xff000000u) { hasAlpha = true; break; }
+	BITMAPINFO targetInfo = {}; targetInfo.bmiHeader.biSize = sizeof(targetInfo.bmiHeader);
+	targetInfo.bmiHeader.biWidth = targetSize; targetInfo.bmiHeader.biHeight = -targetSize;
+	targetInfo.bmiHeader.biPlanes = 1; targetInfo.bmiHeader.biBitCount = 32; targetInfo.bmiHeader.biCompression = BI_RGB;
+	void* bits = NULL; HBITMAP fitted = ::CreateDIBSection(NULL,&targetInfo,DIB_RGB_COLORS,&bits,NULL,0);
+	if(!fitted || !bits) { if(fitted) ::DeleteObject(fitted); return NULL; }
+	DWORD* target = static_cast<DWORD*>(bits);
+	memset(target,0,static_cast<size_t>(targetSize)*targetSize*sizeof(DWORD));
+	const int largest = (std::max)(sourceWidth, sourceHeight);
+	const int width = largest > targetSize ? (std::max)(1, sourceWidth * targetSize / largest) : sourceWidth;
+	const int height = largest > targetSize ? (std::max)(1, sourceHeight * targetSize / largest) : sourceHeight;
+	const int left = (targetSize-width)/2, top = (targetSize-height)/2;
+	for(int y=0; y<height; ++y) for(int x=0; x<width; ++x) {
+		const DWORD pixel = source[static_cast<size_t>(y * sourceHeight / height)*sourceWidth + x * sourceWidth / width];
+		const DWORD alpha = hasAlpha ? pixel >> 24 : 255;
+		if(!alpha || (pixel & 0x00ffffffu) == 0x00ff00ffu) continue;
+		target[(y+top)*targetSize+x+left] = (alpha << 24) | (pixel & 0x00ffffffu);
+	}
+	return fitted;
+}
+}
+
+int ToolbarFactory::AddScriptToolbarImage(HIMAGELIST images, const CString& scriptPath, HICON fallbackIcon, HBITMAP bitmap, int targetSize)
+{
+	if(images == NULL || targetSize <= 0) return -1;
+	CString iconPath(scriptPath);
+	if(iconPath.Right(3).CompareNoCase(L".js") == 0) iconPath.Delete(iconPath.GetLength() - 3, 3);
+	iconPath += L".ico";
+	BITMAP bitmapInfo = {};
+	const bool usableBitmap = bitmap != NULL && ::GetObject(bitmap, sizeof(bitmapInfo), &bitmapInfo) == sizeof(bitmapInfo) &&
+		bitmapInfo.bmWidth > 0 && bitmapInfo.bmHeight > 0 && bitmapInfo.bmWidth <= 8192 && bitmapInfo.bmHeight <= 8192;
+	auto addBitmap = [&]() {
+		if(!usableBitmap) return -1;
+		HBITMAP scaled = bitmapInfo.bmWidth == bitmapInfo.bmHeight ? FitScriptBitmap(bitmap, bitmapInfo.bmWidth, targetSize) :
+			FitRectScriptBitmap(bitmap, bitmapInfo.bmWidth, bitmapInfo.bmHeight, targetSize);
+		const int index = scaled != NULL ? ::ImageList_Add(images, scaled, NULL) : -1;
+		if(scaled != NULL) ::DeleteObject(scaled);
+		return index;
+	};
+	// Match the tree: a sufficiently large BMP sidecar takes precedence;
+	// a smaller BMP yields to an ICO with a suitable larger frame.
+	if(usableBitmap && bitmapInfo.bmWidth >= targetSize && bitmapInfo.bmHeight >= targetSize) {
+		const int index = addBitmap();
+		if(index >= 0) return index;
+	}
+	HICON source = static_cast<HICON>(::LoadImageW(NULL, iconPath, IMAGE_ICON, targetSize, targetSize, LR_LOADFROMFILE));
+	if(source != NULL)
+	{
+		const int index = ::ImageList_AddIcon(images, source);
+		::DestroyIcon(source);
+		return index;
+	}
+	const int bitmapIndex = addBitmap();
+	if(bitmapIndex >= 0) return bitmapIndex;
+	SHFILEINFOW fileInfo = {};
+	if(::SHGetFileInfoW(L"script.js", FILE_ATTRIBUTE_NORMAL, &fileInfo, sizeof(fileInfo), SHGFI_SYSICONINDEX | SHGFI_USEFILEATTRIBUTES))
+	{
+		IImageList* shellImages = NULL;
+		if(SUCCEEDED(::SHGetImageList(targetSize > 32 ? SHIL_EXTRALARGE : SHIL_LARGE, IID_IImageList, reinterpret_cast<void**>(&shellImages))))
+		{
+			HICON shellIcon = NULL;
+			const HRESULT result = shellImages->GetIcon(fileInfo.iIcon, ILD_TRANSPARENT, &shellIcon);
+			shellImages->Release();
+			if(SUCCEEDED(result) && shellIcon != NULL)
+			{
+				HICON normalized = static_cast<HICON>(::CopyImage(shellIcon, IMAGE_ICON, targetSize, targetSize, 0));
+				::DestroyIcon(shellIcon);
+				const int index = normalized != NULL ? ::ImageList_AddIcon(images, normalized) : -1;
+				if(normalized != NULL) ::DestroyIcon(normalized);
+				if(index >= 0) return index;
+			}
+		}
+	}
+	if(fallbackIcon == NULL) return -1;
+	HICON normalized = static_cast<HICON>(::CopyImage(fallbackIcon, IMAGE_ICON, targetSize, targetSize, 0));
+	const int index = normalized != NULL ? ::ImageList_AddIcon(images, normalized) : -1;
+	if(normalized != NULL) ::DestroyIcon(normalized);
+	return index;
 }
 
 bool ToolbarFactory::ImageListHasMaskPlane(HIMAGELIST imageList) { IMAGEINFO imageInfo = {}; return imageList != NULL && ::ImageList_GetImageInfo(imageList, 0, &imageInfo) != FALSE && imageInfo.hbmMask != NULL; }
@@ -142,11 +266,48 @@ int ToolbarFactory::AddBitmapFromModule(CToolBarCtrl& toolbar, HINSTANCE module,
 int ToolbarFactory::CommandToolbarImageSize(UINT dpi) { return UiMetrics::ScaleForDpi(24, dpi ? dpi : 96); }
 int ToolbarFactory::CompactToolbarImageSize(UINT dpi) { return UiMetrics::ScaleForDpi(16, dpi ? dpi : 96); }
 
+std::vector<UINT> ToolbarFactory::ToolbarImageCommands(UINT toolbarResourceId)
+{
+	std::vector<UINT> commands;
+	const auto data = FindToolbarResource(toolbarResourceId);
+	if(data && data->version == 1) {
+		for(int index = 0; index < data->itemCount; ++index)
+			if(data->Items()[index]) commands.push_back(data->Items()[index]);
+	}
+	return commands;
+}
+
+bool ToolbarFactory::DrawToolbarImage(HIMAGELIST images, int index, HDC dc, const RECT& rect, bool disabled)
+{
+	int width = 0, height = 0;
+	if(!images || index < 0 || !::ImageList_GetIconSize(images, &width, &height)) return false;
+	IMAGELISTDRAWPARAMS draw = {};
+	draw.cbSize = sizeof(draw);
+	draw.himl = images;
+	draw.i = index;
+	draw.hdcDst = dc;
+	draw.x = rect.left + (rect.right - rect.left - width) / 2;
+	draw.y = rect.top + (rect.bottom - rect.top - height) / 2;
+	draw.cx = width;
+	draw.cy = height;
+	draw.rgbBk = CLR_NONE;
+	draw.rgbFg = CLR_NONE;
+	draw.fStyle = ILD_TRANSPARENT;
+	draw.fState = disabled ? ILS_SATURATE : ILS_NORMAL;
+	return ::ImageList_DrawIndirect(&draw) != FALSE;
+}
+
 bool ToolbarFactory::CreateCommandToolbarImages(CImageList& ownedImages, UINT toolbarResourceId, UINT dpi, int baseImageSize)
 {
-	HINSTANCE module = _Module.GetResourceInstance(); HRSRC resource = ::FindResource(module, MAKEINTRESOURCE(toolbarResourceId), RT_TOOLBAR);
-	HGLOBAL resourceData = resource != NULL ? ::LoadResource(module, resource) : NULL;
-	ToolbarResourceData* toolbarData = resourceData != NULL ? static_cast<ToolbarResourceData*>(::LockResource(resourceData)) : NULL;
+	return CreateCommandToolbarImages(ownedImages, toolbarResourceId, dpi, baseImageSize,
+		{ThemeManager::IsDark() && !ThemeManager::IsHighContrast(), ThemeManager::TextColor()});
+}
+
+bool ToolbarFactory::CreateCommandToolbarImages(CImageList& ownedImages, UINT toolbarResourceId, UINT dpi,
+	int baseImageSize, GlyphPalette glyphs)
+{
+	HINSTANCE module = _Module.GetResourceInstance();
+	ToolbarResourceData* toolbarData = FindToolbarResource(toolbarResourceId);
 	if(toolbarData == NULL || toolbarData->version != 1 || toolbarData->width != toolbarData->height ||
 		(toolbarData->width != 16 && toolbarData->width != 24) ||
 		(baseImageSize != 16 && baseImageSize != 24 && !((toolbarResourceId == IDR_SCRIPTS || toolbarResourceId == IDR_MAINFRAME) && (baseImageSize == 20 || baseImageSize == 32)))) return false;
@@ -172,8 +333,8 @@ bool ToolbarFactory::CreateCommandToolbarImages(CImageList& ownedImages, UINT to
 		HBITMAP alpha = CreateAlphaBitmapCell(source, sourceSize, index);
 		const bool formattingGlyph = command == ID_EDIT_BOLD || command == ID_EDIT_ITALIC || command == ID_EDIT_STRIK ||
 			command == ID_EDIT_SUP || command == ID_EDIT_SUB || command == ID_EDIT_CODE;
-		if(toolbarResourceId == IDR_MAINFRAME && command == ID_STYLE_SUBTITLE) ThemeManager::AdaptSubtitleGlyph(alpha);
-		if(toolbarResourceId == IDR_MAINFRAME) AdaptMonochromeGlyph(alpha, formattingGlyph);
+		if(toolbarResourceId == IDR_MAINFRAME && command == ID_STYLE_SUBTITLE) ThemeManager::AdaptSubtitleGlyph(alpha, glyphs.dark);
+		if(toolbarResourceId == IDR_MAINFRAME) AdaptMonochromeGlyph(alpha, formattingGlyph, glyphs);
 		const bool thinGlyph = toolbarResourceId == IDR_MAINFRAME && (formattingGlyph || command == ID_STYLE_SUBTITLE);
 		HBITMAP scaled = lastScriptHighResolution || documentTreeHighResolution || toolbarResourceId == IDR_MAINFRAME
 			? ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap(alpha, sourceSize, imageSize, thinGlyph)

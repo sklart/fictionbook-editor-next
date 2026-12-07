@@ -556,23 +556,23 @@ void Doc::TransformXML(MSXML2::IXSLTemplatePtr tp,MSXML2::IXMLDOMDocument2Ptr do
   proc->addParameter(L"descriptionLayout", _Settings.GetDescriptionLayout().GetString(), _bstr_t());
 
   // add parameters
-  CString	  fss(_Settings.GetFont());
+  CString	  fss(_Settings.GetStoredFont());
   if (!fss.IsEmpty())
     proc->addParameter(L"font",(const wchar_t *)fss,_bstr_t());
 
-  DWORD		  fs = _Settings.GetFontSize();
+  DWORD		  fs = _Settings.GetStoredFontSize();
   if (fs>1) {
     fss.Format(_T("%d"), static_cast<int>(fs));
     proc->addParameter(L"fontSize",(const wchar_t *)fss,_bstr_t());
   }
 
-  fs = _Settings.GetColorFG();
+  fs = _Settings.GetStoredColorFG();
   if (fs!=CLR_DEFAULT) {
     fss.Format(_T("rgb(%d,%d,%d)"),GetRValue(fs),GetGValue(fs),GetBValue(fs));
     proc->addParameter(L"colorFG",(const wchar_t *)fss,_bstr_t());
   }
 
-  fs = _Settings.GetColorBG();
+  fs = _Settings.GetStoredColorBG();
   if (fs!=CLR_DEFAULT) {
     fss.Format(_T("rgb(%d,%d,%d)"),GetRValue(fs),GetGValue(fs),GetBValue(fs));
     proc->addParameter(L"colorBG",(const wchar_t *)fss,_bstr_t());
@@ -3010,9 +3010,21 @@ static void ApplyRuntimeBodyColors(MSHTML::IHTMLDocument2Ptr document)
 	if (IsHighContrastEnabled())
 		css.Format(L"body{color:%s !important;background-color:%s !important;background-image:none !important;}",
 			static_cast<LPCWSTR>(foreground), static_cast<LPCWSTR>(background));
-	else
-		css.Format(L"body{color:%s;background-color:%s;}",
-			static_cast<LPCWSTR>(foreground), static_cast<LPCWSTR>(background));
+	else {
+		const bool linked = !_Settings.GetComplexAppearanceId(ComplexAppearanceComponent::Body).IsEmpty();
+		const wchar_t* priority = linked ? L" !important" : L"";
+		css.Format(L"body{color:%s%s;background-color:%s%s;}",
+			static_cast<LPCWSTR>(foreground), priority, static_cast<LPCWSTR>(background), priority);
+	}
+	CString face = _Settings.GetFont();
+	if(face != _Settings.GetStoredFont()) {
+		face.Replace(L"\\", L"\\\\");
+		face.Replace(L"\"", L"\\\"");
+		css.AppendFormat(L"body{font-family:\"%s\" !important;}", face.GetString());
+	}
+	const DWORD pointSize = _Settings.GetFontSize();
+	if(pointSize != _Settings.GetStoredFontSize())
+		css.AppendFormat(L"body{font-size:%lupt !important;}", pointSize);
 	// Description follows the existing interface palette, independently of BODY.
 	const CString descriptionText = CssColor(ThemeManager::TextColor());
 	const CString descriptionWindow = CssColor(ThemeManager::WindowColor());
@@ -3315,11 +3327,11 @@ void  Doc::ApplyConfChanges() {
   try {
     MSHTML::IHTMLStylePtr	  hs(m_editor.Document()->body->style);
 
-	CString	  fss(_Settings.GetFont());
+	CString	  fss(_Settings.GetStoredFont());
     if (!fss.IsEmpty())
       hs->fontFamily=(const wchar_t *)fss;
 
-	DWORD		  fs = _Settings.GetFontSize();
+	DWORD		  fs = _Settings.GetStoredFontSize();
     if (fs>1) {
       fss.Format(_T("%dpt"), static_cast<int>(fs));
       hs->fontSize=(const wchar_t *)fss;

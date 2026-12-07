@@ -17,7 +17,7 @@ Portable and Installer consume that Core unchanged. The files are:
 | `libaom-PATENTS.txt` | `third_party/aom/PATENTS` |
 | `LunaSVG.txt` | `third_party/lunasvg/LICENSE` |
 | `PlutoVG.txt` | `third_party/lunasvg/plutovg/LICENSE` |
-| `Theme-palettes-MIT.txt` | adapted XML palette attribution and MIT text |
+| `Theme-palettes-MIT.txt` | adapted interface and XML palette attribution and MIT text |
 | `Bootstrap-Icons-MIT.txt` | `twbs/icons` v1.13.1 MIT license for the Gear fill and Terminal fill icons |
 | `UAC.txt` | `third_party/uac/License.txt` |
 | `WTL-MS-PL.txt` | license identifier and canonical source for WTL |

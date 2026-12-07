@@ -1,0 +1,39 @@
+{
+  "format": "fbe-complex-theme",
+  "version": 1,
+  "id": "paper-and-ink",
+  "name": "Бумага и чернила",
+  "description": "Светлый и тёмный варианты со своими цветами интерфейса, книги и XML.",
+  "variants": {
+    "light": {
+      "interface": {
+        "window": "#EEE9DD",
+        "control": "#E7E0D0",
+        "text": "#183452",
+        "accent": "#536D55"
+      },
+      "body": {"text": "#253342", "background": "#F7F1E4"},
+      "description": {"layout": "modern"},
+      "xml": {
+        "base": "fbe-light",
+        "colors": {"editor.background": "#F7F1E4", "xml.tag.name": "#6249A2"}
+      },
+      "fonts": {"bodyFamily": "", "bodySize": 13, "xmlFamily": ""}
+    },
+    "dark": {
+      "interface": {
+        "window": "#202630",
+        "control": "#292F39",
+        "text": "#E6EBF1",
+        "accent": "#A8C498"
+      },
+      "body": {"text": "#E5E3DE", "background": "#1E2229"},
+      "description": {"layout": "modern"},
+      "xml": {
+        "base": "fbe-dark",
+        "colors": {"editor.background": "#1E2229", "xml.tag.name": "#C6B4FF"}
+      },
+      "fonts": {"bodyFamily": "", "bodySize": 13, "xmlFamily": ""}
+    }
+  }
+}

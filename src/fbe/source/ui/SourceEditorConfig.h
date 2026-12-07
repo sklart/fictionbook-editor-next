@@ -32,7 +32,7 @@ enum SourceEditorColorRole
 	SourceEditorColorCount
 };
 
-// Snapshot assembled by CMainFrame from application preferences.
+// Snapshot of application preferences consumed by real and sample editors.
 struct SourceEditorConfig
 {
 	bool showEol = false, showWhitespace = false, wrap = false, showLineNumbers = true, syntaxHighlight = true;

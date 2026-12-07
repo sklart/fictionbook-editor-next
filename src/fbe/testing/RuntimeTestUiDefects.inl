@@ -101,20 +101,27 @@ if(IsFbeTestScenario(L"fb2-file-icons-runtime") || IsFbeTestScenario(L"fb2-file-
         ScriptsToolbarTarget target = {};
         target.toolbar = m_CmdToolbar;
         target.items = layout;
+        target.items.erase(std::remove_if(target.items.begin(), target.items.end(), [split](const PortableToolbarItem& item) {
+            return item.command == static_cast<int>(split);
+        }), target.items.end());
         ScriptsToolbarCommand splitCommand = {};
         splitCommand.command = ID_FILE_SPLIT_FB2;
         splitCommand.name = GetRuntimeToolbarToolTipText(split);
         CScriptsToolbarCustomizeDlg customize(m_CmdToolbar, {splitCommand}, defaults, _Settings, {target},
             [](const CString&, const std::vector<PortableToolbarItem>&) { return true; }, false, CString());
-        bool spacedRows = false;
+        bool spacedRows = false, availableCommand = false;
         if(largeIcons && customize.Create(m_hWnd)) {
             const int expected = UiMetrics::ScaleForDpi(32, dpi) +
                 UiMetrics::ScaleForDpi(8, UiMetrics::DpiForWindow(customize));
             const HWND list = customize.GetDlgItem(IDC_SCRIPTS_TOOLBAR_CURRENT);
             spacedRows = ::SendMessageW(list, LB_GETITEMHEIGHT, 0, 0) == expected;
+            const HWND availableList = customize.GetDlgItem(IDC_SCRIPTS_TOOLBAR_AVAILABLE);
+            availableCommand = ::SendMessageW(availableList, LB_FINDSTRINGEXACT, static_cast<WPARAM>(-1),
+                reinterpret_cast<LPARAM>(splitCommand.name.GetString())) != LB_ERR;
             customize.DestroyWindow();
         }
         check("customize_command_icon_spacing", spacedRows);
+        check("customize_available_command", availableCommand);
         _Settings.SetMainToolbarIconSize(oldSize);
         ThemeManager::SetNamedPalette(original);
         check("restore_dpi", graphics(UiMetrics::DpiForWindow(m_hWnd)));
@@ -514,10 +521,34 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
     PluginOptionsProbe::captures=captures.data();PluginOptionsProbe::dialog=m_hWnd;
     auto showTools=[&](HMENU menu,const std::wstring& name) {
         PluginOptionsProbe::prefix=name;::RemovePropW(m_hWnd,L"FBE.MenuCapture");
-        // Theme and locale changes can deactivate the test window. A popup
-        // opened without an active owner can close before its capture timer.
-        ::SetForegroundWindow(m_hWnd);
-        ::SetActiveWindow(m_hWnd);
+        // The stress loop applies several synchronous changes in one dispatch.
+        // Return to the message pump before testing a popup on an inactive frame.
+        // Use the existing capture budget, including the time spent activating it.
+        const auto started = ::GetTickCount64();
+        const HWND previousForeground = ::GetForegroundWindow();
+        wchar_t previousForegroundClass[64] = {};
+        ::GetClassNameW(previousForeground, previousForegroundClass, _countof(previousForegroundClass));
+        bool activated = false;
+        do {
+            MSG pending = {};
+            while(::PeekMessageW(&pending, nullptr, 0, 0, PM_REMOVE)) {
+                if(pending.message == WM_QUIT) {
+                    ::PostQuitMessage(static_cast<int>(pending.wParam));
+                    check("menu_owner_active", false);
+                    return;
+                }
+                ::TranslateMessage(&pending);
+                ::DispatchMessageW(&pending);
+                if(::GetTickCount64() - started >= 1000) break;
+            }
+            ::SetForegroundWindow(m_hWnd);
+            ::SetActiveWindow(m_hWnd);
+            activated = ::GetForegroundWindow() == m_hWnd && ::GetActiveWindow() == m_hWnd;
+            if(!activated) ::MsgWaitForMultipleObjectsEx(0, nullptr, 15, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        } while(!activated && ::GetTickCount64() - started < 1000);
+        report.AppendFormat("menu_owner_before=%ls activation_ms=%llu\n", previousForegroundClass, ::GetTickCount64()-started);
+        check("menu_owner_active", activated);
+        if(!activated) return;
         struct MenuProbe { ULONGLONG started; unsigned ticks=0, visible=0; static void CALLBACK Tick(HWND,UINT,UINT_PTR,DWORD) {
             auto* self=reinterpret_cast<MenuProbe*>(::GetPropW(PluginOptionsProbe::dialog,L"FBE.MenuCaptureProbe"));
             if(!self) { ::EndMenu(); return; }
@@ -530,7 +561,7 @@ if (IsFbeTestScenario(L"ui-defects-runtime")) {
                 }return TRUE;
             },reinterpret_cast<LPARAM>(self));
             if(::GetPropW(PluginOptionsProbe::dialog,L"FBE.MenuCapture") || ::GetTickCount64()-self->started>2000) ::EndMenu();
-        }} probe={::GetTickCount64()};
+        }} probe={started};
         ::SetPropW(m_hWnd,L"FBE.MenuCaptureProbe",&probe);
         const UINT_PTR timer=::SetTimer(NULL,0,120,MenuProbe::Tick);check("menu_timer",timer!=0);
         RECT bounds={};m_MenuBar.GetWindowRect(&bounds);

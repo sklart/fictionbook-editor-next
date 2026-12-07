@@ -132,6 +132,18 @@ try {
         }
     }
     if (-not $BatchOnly) {
+        # The 24 localized dialogs have their own process budget. Keep both
+        # contours mandatory and use the same per-process timeout.
+        $layoutReport = "$report.localized-layout"
+        $env:FBE_NEXT_TEST_SCENARIO = 'fb2-operations-localized-layout'
+        $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable', '-b', $layoutReport, $fixture) -WindowStyle Hidden -PassThru
+        $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $layoutReport -TimeoutSeconds $TimeoutSeconds
+        $layoutEvidence = Get-Content -LiteralPath $layoutReport -Raw
+        if ($exitCode -ne 0 -or $layoutEvidence -notmatch '(?m)^result=PASS\r?$' -or
+            ([regex]::Matches($layoutEvidence, '(?m)^fb2-dialog-localized-layout-[a-z]{2}-[A-Z]{2}=1\r?$')).Count -ne 12) {
+            throw "Localized layout did not pass for all twelve languages: $layoutEvidence"
+        }
+        Write-Output $layoutEvidence
         $quickRoot = "$report.quick-folder"
         foreach ($name in 'Book 2.fb2', 'Book 10.fb2', 'nested\Book 1.fb2') {
             if ((Get-FileHash -LiteralPath (Join-Path "$quickRoot\Collection" $name)).Hash -ne $hash) {
@@ -219,14 +231,21 @@ try {
         $startup.UseShellExecute = $false
         $startup.CreateNoWindow = $true
         $startup.RedirectStandardError = $true
+        $startup.RedirectStandardOutput = $true
+        $startup.Environment['FBE_NEXT_UI_LOCALE'] = 'en-US'
         $startup.Arguments = ('--fb2-batch', $profilesPath, 'Мои книги', 'folders', $batchSource, $batchOutput, 'run', $stopName |
             ForEach-Object { '"' + $_ + '"' }) -join ' '
         $cancelledBatch = [Diagnostics.Process]::Start($startup)
         try {
+            $cancelOutput = $cancelledBatch.StandardOutput.ReadToEndAsync()
+            $cancelError = $cancelledBatch.StandardError.ReadToEndAsync()
             if (-not $cancelledBatch.WaitForExit($TimeoutSeconds * 1000) -or $cancelledBatch.ExitCode -ne 3 -or
+                $cancelOutput.GetAwaiter().GetResult().Trim() -or
+                $cancelError.GetAwaiter().GetResult().Trim() -cne 'Operation cancelled.' -or
                 @(Get-ChildItem -LiteralPath $batchOutput -Force).Count) {
                 throw 'The CLI cancellation signal failed to stop publication.'
             }
+            Write-Output "fb2-cli-cancelled-pid=$($cancelledBatch.Id)"
         } finally { $cancelledBatch.Dispose() }
     } finally { $stop.Dispose() }
     $publication = & $cli -FbeExe $isolation.Exe -PlanFile $planPath -Run

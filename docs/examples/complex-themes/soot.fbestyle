@@ -1,0 +1,13 @@
+{
+  "format": "fbe-complex-theme",
+  "version": 1,
+  "id": "soot",
+  "name": "Сажа",
+  "description": "Один вариант с частичными настройками книги и XML.",
+  "variants": {
+    "dark": {
+      "body": {"text": "automatic", "background": "#222528"},
+      "xml": {"colors": {"xml.comment": "#A3B4A8"}}
+    }
+  }
+}

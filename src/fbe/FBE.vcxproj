@@ -372,6 +372,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClCompile Include="..\common\conversion\ConversionWorker.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
 	<ClCompile Include="settings\EditorBackgrounds.cpp" />
 	<ClCompile Include="plugins\PluginApiV2.cpp" />
+    <ClCompile Include="settings\ComplexTheme.cpp" />
     <ClCompile Include="XmlSourceThemes.cpp" />
 	<ClCompile Include="ThemeManager.cpp" />
 	<ClCompile Include="XmlTagMatcher.cpp">
@@ -438,6 +439,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClCompile Include="settings\words\WordsStore.cpp" />
     <ClCompile Include="settings\ui\SettingsCommonPage.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="settings\ui\SettingsGeneralPage.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
+    <ClCompile Include="settings\ui\ThemeDesignerDialog.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
 	<ClCompile Include="settings\ui\SettingsImagesPage.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="settings\ui\SettingsEditorPage.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="settings\ui\SettingsSpellingPage.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
@@ -580,6 +582,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="..\common\fb2\Fb2Metadata.h" />
     <ClInclude Include="..\common\fb2\Fb2ShellProperties.h" />
     <ClInclude Include="FBEview.h" />
+    <ClInclude Include="FindResultColors.h" />
     <ClInclude Include="FindResultsPane.h" />
     <ClInclude Include="AboutSceneMath.h" />
     <ClInclude Include="AboutSceneOverlay.h" />
@@ -641,6 +644,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="RuntimeLocalization.h" />
 	<ClInclude Include="ScriptsToolbarCustomizeDlg.h" />
 	<ClInclude Include="ScriptToolbarManagerDlg.h" />
+    <ClInclude Include="settings\ComplexTheme.h" />
     <ClInclude Include="XmlSourceThemes.h" />
 	<ClInclude Include="ThemeManager.h" />
 	<ClInclude Include="InterfacePopularPalettes.h" />
@@ -670,6 +674,15 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClInclude Include="settings\ui\SettingsTooltips.h" />
     <ClInclude Include="settings\ui\SettingsCommonPage.h" />
     <ClInclude Include="settings\ui\SettingsGeneralPage.h" />
+    <ClInclude Include="settings\ui\ThemeDesignerSampleParts.h" />
+    <ClInclude Include="settings\ui\ThemeDesignerBodySample.h" />
+    <ClInclude Include="settings\ui\ThemeDesignerCode.h" />
+    <ClInclude Include="settings\ui\ThemeDesignerLayout.inl" />
+    <ClInclude Include="settings\ui\ThemeDesignerPreview.inl" />
+    <ClInclude Include="settings\ui\ThemeDesignerInteraction.inl" />
+    <ClInclude Include="settings\ui\ThemeDesignerInspector.inl" />
+    <ClInclude Include="settings\ui\ThemeDesignerCatalog.inl" />
+    <ClInclude Include="settings\ui\ThemeDesignerRuntimeTests.inl" />
     <ClInclude Include="settings\ui\PalettePreviewClip.h" />
     <ClInclude Include="settings\ui\AppearancePreviewLayout.h" />
     <ClInclude Include="settings\ui\PalettePreviewContrast.h" />

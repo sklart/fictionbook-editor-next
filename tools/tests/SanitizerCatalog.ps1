@@ -19,6 +19,8 @@ function Get-FbeSanitizerMetadata {
     if($Entry.id -eq 'release.import-epub-batch-dll-abi') { $expected+=@(1,5) }
     if($Entry.id -eq 'release.fbe-convert') { $expected+=@(1,2,5) }
     if($Entry.id -eq 'release.fbe-batch-conversion-runtime') { $expected+=1 }
+    # The CLI test explicitly validates refused publication and invalid folders.
+    if($Entry.id -eq 'release.fbe-fb2-operations-runtime') { $expected+=@(1,2) }
     # The secure ZIP suite intentionally invokes the batch importer with
     # rejected archives and verifies failure and absence of output itself.
     if($Entry.id -eq 'release.import-epub-secure-zip') { $expected+=@(1,5) }

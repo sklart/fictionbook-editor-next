@@ -204,7 +204,12 @@ Set-Content -LiteralPath (Join-Path $data 'Scripts\invalid.js') -Value 'function
 Set-Content -LiteralPath (Join-Path $data 'Scripts\no-run.js') -Value 'function NotRun() { return 1; }' -Encoding utf8
 Invoke-PortableStateScenario 'portable-scripts-reload'
 $reloadReport = Get-Content -Raw -LiteralPath (Join-Path $data 'Diagnostics\portable-state-report.txt')
-if ($reloadReport -notmatch '(?m)^gdi-stable=1$' -or $reloadReport -notmatch '(?m)^valid-run=1$' -or $reloadReport -notmatch '(?m)^invalid-js-rejected=1$' -or $reloadReport -notmatch '(?m)^no-run-rejected=1$' -or $reloadReport -notmatch '(?m)^result=pass$') { throw "Repeated script reload did not close rejected runtimes or leaked GDI objects:`n$reloadReport" }
+if ($reloadReport -notmatch '(?m)^gdi-stable=1$' -or
+    $reloadReport -notmatch '(?m)^plugin-commands-stable=1$' -or
+    $reloadReport -notmatch '(?m)^valid-run=1$' -or
+    $reloadReport -notmatch '(?m)^invalid-js-rejected=1$' -or
+    $reloadReport -notmatch '(?m)^no-run-rejected=1$' -or
+    $reloadReport -notmatch '(?m)^result=pass$') { throw "Script reload changed the bundled plug-in catalogue, leaked GDI objects or failed script validation:`n$reloadReport" }
 if ((Get-FileTreeSnapshot $data) -eq '<absent>' -or $persistedSnapshot -eq '<absent>') { throw 'Portable Data disappeared after restart.' }
 if ((Get-FileTreeSnapshot $installedData) -cne $installedBefore) { throw '%LOCALAPPDATA%\FBE Next changed during portable GUI state test.' }
 foreach ($key in $registryKeys) {

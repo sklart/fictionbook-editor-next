@@ -3739,10 +3739,7 @@
     },
     "fbe.settings.palette.manage": {
       "resourceId": "", "runtimeOnly": true, "component": "fbe.core",
-      "translations": { "en-US": "Manage schemes...", "ru-RU": "Управление схемами...", "uk-UA": "Керування схемами...",
-        "de-DE": "Farbschemata verwalten...", "fr-FR": "Gérer les thèmes...", "es-ES": "Administrar esquemas...",
-        "it-IT": "Gestisci schemi...", "pl-PL": "Zarządzaj schematami...", "pt-PT": "Gerir esquemas...",
-        "nl-NL": "Schema’s beheren...", "cs-CZ": "Spravovat schémata...", "bg-BG": "Управление на схемите..." }
+      "translations": {"en-US": "Theme Designer", "ru-RU": "Конструктор тем", "uk-UA": "Конструктор тем", "de-DE": "Theme-Editor", "fr-FR": "Éditeur de thèmes", "es-ES": "Editor de temas", "it-IT": "Editor dei temi", "pl-PL": "Edytor motywów", "pt-PT": "Editor de temas", "nl-NL": "Thema-editor", "cs-CZ": "Editor motivů", "bg-BG": "Редактор на теми"}
     },
     "fbe.settings.appearance.colour_group": {"resourceId":"", "runtimeOnly":true, "component":"fbe.core", "translations": {"en-US": "Colour scheme", "ru-RU": "Цветовое оформление", "uk-UA": "Кольорове оформлення", "de-DE": "Farbschema", "fr-FR": "Couleurs", "es-ES": "Colores", "it-IT": "Colori", "pl-PL": "Kolory", "pt-PT": "Cores", "nl-NL": "Kleuren", "cs-CZ": "Barvy", "bg-BG": "Цветова схема"}},
     "fbe.settings.appearance.toolbars_group": {"resourceId":"", "runtimeOnly":true, "component":"fbe.core", "translations": {"en-US": "Toolbars", "ru-RU": "Панели инструментов", "uk-UA": "Панелі інструментів", "de-DE": "Symbolleisten", "fr-FR": "Barres d’outils", "es-ES": "Barras de herramientas", "it-IT": "Barre degli strumenti", "pl-PL": "Paski narzędzi", "pt-PT": "Barras de ferramentas", "nl-NL": "Werkbalken", "cs-CZ": "Panely nástrojů", "bg-BG": "Ленти с инструменти"}},

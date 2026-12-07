@@ -243,6 +243,7 @@
 	<ClCompile Include="search\ReplacementParser.cpp"><Filter>Source Files\Search</Filter></ClCompile>
 	<ClCompile Include="settings\EditorBackgrounds.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
 	<ClCompile Include="plugins\PluginApiV2.cpp"><Filter>Source Files\Plugins</Filter></ClCompile>
+	<ClCompile Include="settings\ComplexTheme.cpp"><Filter>Source Files\Settings</Filter></ClCompile>
     <ClCompile Include="XmlSourceThemes.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -290,6 +291,7 @@
     <ClCompile Include="settings\ui\SettingsGeneralPage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="settings\ui\ThemeDesignerDialog.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="settings\ui\SettingsEditorPage.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -441,6 +443,7 @@
     <ClInclude Include="navigation\LinkDomNavigation.h"><Filter>Header Files\Navigation</Filter></ClInclude>
 	<ClInclude Include="navigation\LinkNavigationState.h"><Filter>Header Files\Navigation</Filter></ClInclude>
 	<ClInclude Include="navigation\ReferenceNavigation.h"><Filter>Header Files\Navigation</Filter></ClInclude>
+    <ClInclude Include="FindResultColors.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="FindResultsPane.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="Fb2QualityChecker.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="fb2-operations\Fb2Operations.h"><Filter>Header Files</Filter></ClInclude>
@@ -531,6 +534,7 @@
 	<ClInclude Include="search\SearchTypes.h"><Filter>Header Files\Search</Filter></ClInclude>
 	<ClInclude Include="settings\EditorBackgrounds.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="plugins\PluginApiV2.h"><Filter>Header Files\Plugins</Filter></ClInclude>
+	<ClInclude Include="settings\ComplexTheme.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="XmlSourceThemes.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -572,6 +576,15 @@
     <ClInclude Include="settings\ui\SettingsGeneralPage.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerSampleParts.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerBodySample.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerCode.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerLayout.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerPreview.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerInteraction.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerInspector.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerCatalog.inl"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="settings\ui\ThemeDesignerRuntimeTests.inl"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\PalettePreviewClip.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\AppearancePreviewLayout.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="settings\ui\PalettePreviewContrast.h"><Filter>Header Files</Filter></ClInclude>

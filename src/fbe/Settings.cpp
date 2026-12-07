@@ -6,8 +6,10 @@
 #include "settings\\hotkeys\\HotkeyDefaults.h"
 #include "settings\\words\\WordsStore.h"
 #include "settings\\SettingsStore.h"
+#include "settings/ComplexTheme.h"
 
 #include "Settings.h"
+#include "source/ui/SourceEditorConfig.h"
 #include "RuntimeLocalization.h"
 
 extern CSettings _Settings;
@@ -140,10 +142,15 @@ DWORD CSettings::GetXmlSrcDefaultColor(DWORD palette, XmlSrcColorGroup group)
 
 DWORD CSettings::GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token)
 {
+	return GetXmlSrcThemeColor(palette, token, ThemeManager::IsDark());
+}
+
+DWORD CSettings::GetXmlSrcThemeColor(DWORD palette, XmlSrcStyleToken token, bool dark)
+{
 	if(palette == XML_SRC_COLOR_PALETTE_SYSTEM)
 	{
 		// Source → Automatic follows the effective FBE interface theme.
-		palette = ThemeManager::IsDark()
+		palette = dark
 			? XML_SRC_COLOR_PALETTE_FBE_DARK
 			: XML_SRC_COLOR_PALETTE_FBE_LIGHT;
 	}
@@ -219,6 +226,25 @@ XmlSrcColorGroup CSettings::GetXmlSrcColorGroup(XmlSrcStyleToken token)
 
 DWORD CSettings::GetXmlSrcStyleColor(XmlSrcStyleToken token)const
 {
+	return GetXmlSrcStyleColor(token, ThemeManager::IsDark());
+}
+
+DWORD CSettings::GetXmlSrcStyleColor(XmlSrcStyleToken token, bool dark) const
+{
+	if(const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Xml);
+		variant && variant->xml && token >= 0 && token < XML_SRC_STYLE_TOKEN_COUNT)
+	{
+		const auto& xml = *variant->xml;
+		if(xml.colors[token]) return *xml.colors[token];
+		if(xml.baseId) {
+			const CString base(xml.baseId->c_str());
+			if(base == XmlSourceThemes::NormalizeThemeId(base)) {
+				DWORD color = 0;
+				if(XmlSourceThemes::GetThemeColor(base, token, color)) return color;
+				return GetXmlSrcThemeColor(XML_SRC_COLOR_PALETTE_SYSTEM, token, dark);
+			}
+		}
+	}
 	const XmlSrcColorGroup group = GetXmlSrcColorGroup(token);
 	// Group colors are overrides only.  Without an override every token keeps
 	// its own exact color from the selected .fbetheme.
@@ -227,7 +253,35 @@ DWORD CSettings::GetXmlSrcStyleColor(XmlSrcStyleToken token)const
 	DWORD color = 0;
 	if(XmlSourceThemes::GetThemeColor(GetXmlSrcThemeId(), token, color))
 		return color;
-	return GetXmlSrcThemeColor(m_xml_src_color_palette, token);
+	return GetXmlSrcThemeColor(m_xml_src_color_palette, token, dark);
+}
+
+SourceEditorConfig CSettings::XmlEditorConfig() const
+{
+	return XmlEditorConfig(ThemeManager::IsDark());
+}
+
+SourceEditorConfig CSettings::XmlEditorConfig(bool dark) const
+{
+	SourceEditorConfig config;
+	config.showEol = XmlSrcShowEOL();
+	config.showWhitespace = XmlSrcShowSpace();
+	config.wrap = XmlSrcWrap();
+	config.showLineNumbers = XMLSrcShowLineNumbers();
+	config.syntaxHighlight = XmlSrcSyntaxHL();
+	config.showSpecialCharacters = XmlSrcShowSpecialChars();
+	config.specialCharactersStyle = XmlSrcSpecialCharsStyle();
+	config.tagHighlight = XmlSrcTagHL();
+	config.tagHighlightFullTag = XmlSrcTagHighlightMode() != 0;
+	config.tagHighlightAttributes = XmlSrcTagHighlightAttributes();
+	config.tagHighlightErrors = XmlSrcTagHighlightErrors();
+	config.fontName = GetSrcFont();
+	config.fontSize = static_cast<int>(GetSrcFontSize());
+	config.caret = GetCaretPreferences();
+	static_assert(static_cast<int>(SourceEditorColorCount) == static_cast<int>(XML_SRC_STYLE_TOKEN_COUNT), "Source editor styles must match settings");
+	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
+		config.colors[token] = GetXmlSrcStyleColor(static_cast<XmlSrcStyleToken>(token), dark);
+	return config;
 }
 
 bool CSettings::XmlSrcTagHL()const
@@ -286,15 +340,33 @@ DWORD CSettings::GetSearchOptions()const
 }
 DWORD CSettings::GetFontSize()const
 {
+	const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Fonts);
+	if(variant && variant->fonts && variant->fonts->bodySize) return *variant->fonts->bodySize;
 	return m_font_size;
 }
 CString CSettings::GetFont()const
 {
+	const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Fonts);
+	if(variant && variant->fonts && variant->fonts->bodyFamily)
+		return variant->fonts->bodyFamily->empty() ? DEFAULT_FONT : variant->fonts->bodyFamily->c_str();
 	return m_font;
 }
 CString CSettings::GetSrcFont()const
 {
+	const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Fonts);
+	if(variant && variant->fonts && variant->fonts->xmlFamily)
+		return variant->fonts->xmlFamily->empty() ? DEFAULT_SRCFONT : variant->fonts->xmlFamily->c_str();
 	return m_srcfont;
+}
+DWORD CSettings::GetSrcFontSize() const
+{
+	const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Fonts);
+	if(variant && variant->fonts) {
+		if(variant->fonts->xmlSize) return *variant->fonts->xmlSize;
+		// A legacy theme's single size applied to both editor surfaces.
+		if(variant->fonts->bodySize) return *variant->fonts->bodySize;
+	}
+	return m_src_font_size ? m_src_font_size : m_font_size;
 }
 DWORD CSettings::XmlSrcTagHighlightMode()const { return m_xml_src_tagHL_mode; }
 bool CSettings::XmlSrcTagHighlightAttributes()const { return m_xml_src_tagHL_attributes; }
@@ -493,12 +565,65 @@ CString CSettings::GetDefaultEncoding()const
 
 DWORD CSettings::GetColorBG()const
 {
-	return m_collorBG;
+	const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Body);
+	return variant && variant->body ? variant->body->background.value_or(m_collorBG) : m_collorBG;
 }
 
 DWORD CSettings::GetColorFG()const
 {
-	return m_collorFG;
+	const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Body);
+	return variant && variant->body ? variant->body->text.value_or(m_collorFG) : m_collorFG;
+}
+
+CString CSettings::GetDescriptionLayout()const
+{
+	const auto* variant = ActiveComplexVariant(ComplexAppearanceComponent::Description);
+	if(variant && variant->descriptionLayout)
+		return *variant->descriptionLayout == ComplexThemes::DescriptionLayout::Classic ? L"classic" : L"modern";
+	return m_description_layout;
+}
+
+void CSettings::SetDescriptionLayout(const CString& value)
+{
+	const CString layout = value == L"classic" ? L"classic" : L"modern";
+	if(m_description_layout != layout) SetComplexAppearanceId(ComplexAppearanceComponent::Description, {});
+	m_description_layout = layout;
+}
+
+const ComplexThemes::Variant* CSettings::ActiveComplexVariant(ComplexAppearanceComponent component) const
+{
+	const auto& link = m_complexAppearance[static_cast<size_t>(component)];
+	return link.theme ? ComplexThemes::SelectVariant(*link.theme, ComplexThemes::Appearance::System, ThemeManager::IsSystemDark()) : nullptr;
+}
+
+CString CSettings::GetComplexAppearanceId(ComplexAppearanceComponent component) const
+{
+	return m_complexAppearance[static_cast<size_t>(component)].id;
+}
+
+void CSettings::SetComplexAppearanceId(ComplexAppearanceComponent component, const CString& id)
+{
+	auto& link = m_complexAppearance[static_cast<size_t>(component)];
+	if(link.id == id) return;
+	link.id = id.GetLength() <= 64 ? id : CString();
+	link.theme.reset();
+	if(link.id.IsEmpty()) return;
+	const auto existing = std::find_if(m_complexAppearance.begin(), m_complexAppearance.end(),
+		[&](const ComplexAppearanceLink& value) { return value.id == link.id && value.theme; });
+	if(existing != m_complexAppearance.end()) link.theme = existing->theme;
+	else {
+		auto theme = std::make_shared<ComplexThemes::Theme>();
+		std::wstring error;
+		if(ComplexThemes::LoadProfile(link.id.GetString(), *theme, error)) link.theme = std::move(theme);
+	}
+}
+
+void CSettings::ReloadComplexAppearance()
+{
+	auto previous = std::move(m_complexAppearance);
+	m_complexAppearance = {};
+	for(size_t i = 0; i < previous.size(); ++i)
+		SetComplexAppearanceId(static_cast<ComplexAppearanceComponent>(i), previous[i].id);
 }
 
 DWORD CSettings::GetInterfaceLanguageID()const
@@ -760,6 +885,7 @@ void CSettings::SetSearchOptions(DWORD opt, bool apply)
 
 void CSettings::SetFontSize(DWORD size, bool apply)
 {
+	if(m_font_size != size) SetComplexAppearanceId(ComplexAppearanceComponent::Fonts, {});
 	m_font_size = size;
 	if(apply)
 		Save();
@@ -790,14 +916,18 @@ void CSettings::SetXmlSrcColorPalette(DWORD palette, bool apply)
 	else if(palette == XML_SRC_COLOR_PALETTE_FBE_HIGH_CONTRAST_DARK)
 		palette = XML_SRC_COLOR_PALETTE_FBE_DARK;
 	m_xml_src_color_palette = palette <= XML_SRC_COLOR_PALETTE_FBE_HIGH_CONTRAST_DARK ? palette : XML_SRC_COLOR_PALETTE_FBE_LIGHT;
-	m_xml_src_theme_id = XmlSourceThemes::GetThemeIdForPalette(m_xml_src_color_palette);
+	const auto theme = XmlSourceThemes::GetThemeIdForPalette(m_xml_src_color_palette);
+	if(m_xml_src_theme_id != theme) SetComplexAppearanceId(ComplexAppearanceComponent::Xml, {});
+	m_xml_src_theme_id = theme;
 	if(apply)
 		Save();
 }
 
 void CSettings::SetXmlSrcThemeId(const CString& id, bool apply)
 {
-	m_xml_src_theme_id = XmlSourceThemes::NormalizeThemeId(id);
+	const auto theme = XmlSourceThemes::NormalizeThemeId(id);
+	if(GetXmlSrcThemeId() != theme) SetComplexAppearanceId(ComplexAppearanceComponent::Xml, {});
+	m_xml_src_theme_id = theme;
 	m_xml_src_color_palette = XmlSourceThemes::GetPaletteForThemeId(m_xml_src_theme_id);
 	if(apply)
 		Save();
@@ -805,8 +935,10 @@ void CSettings::SetXmlSrcThemeId(const CString& id, bool apply)
 
 void CSettings::SetXmlSrcColor(XmlSrcColorGroup group, DWORD color, bool apply)
 {
-	if(group < XML_SRC_COLOR_GROUP_COUNT)
+	if(group < XML_SRC_COLOR_GROUP_COUNT) {
+		if(m_xml_src_colors[group] != color) SetComplexAppearanceId(ComplexAppearanceComponent::Xml, {});
 		m_xml_src_colors[group] = color;
+	}
 	if(apply)
 		Save();
 }
@@ -850,6 +982,7 @@ void CSettings::SetFastMode(bool mode,  bool apply)
 
 void CSettings::SetFont(const CString& font, bool apply)
 {
+	if(m_font != font) SetComplexAppearanceId(ComplexAppearanceComponent::Fonts, {});
 	m_font = font;
 	if(apply)
 		Save();
@@ -857,9 +990,17 @@ void CSettings::SetFont(const CString& font, bool apply)
 
 void CSettings::SetSrcFont(const CString& font, bool apply)
 {
+	if(m_srcfont != font) SetComplexAppearanceId(ComplexAppearanceComponent::Fonts, {});
 	m_srcfont = font;
 	if(apply)
 		Save();
+}
+
+void CSettings::SetSrcFontSize(DWORD size)
+{
+	if(size < 6 || size > 72) size = 0;
+	if(m_src_font_size != size) SetComplexAppearanceId(ComplexAppearanceComponent::Fonts, {});
+	m_src_font_size = size;
 }
 void CSettings::SetXmlSrcTagHighlightMode(DWORD mode, bool apply) { m_xml_src_tagHL_mode = mode ? 1 : 0; if(apply) Save(); }
 void CSettings::SetXmlSrcTagHighlightAttributes(bool enabled, bool apply) { m_xml_src_tagHL_attributes = enabled; if(apply) Save(); }
@@ -963,6 +1104,7 @@ void CSettings::SetDefaultEncoding(const CString &enc, bool apply)
 
 void CSettings::SetColorBG(DWORD col, bool apply)
 {
+	if(m_collorBG != col) SetComplexAppearanceId(ComplexAppearanceComponent::Body, {});
 	m_collorBG = col;
 	if(apply)
 		Save();
@@ -970,6 +1112,7 @@ void CSettings::SetColorBG(DWORD col, bool apply)
 
 void CSettings::SetColorFG(DWORD col, bool apply)
 {
+	if(m_collorFG != col) SetComplexAppearanceId(ComplexAppearanceComponent::Body, {});
 	m_collorFG = col;
 	if(apply)
 		Save();

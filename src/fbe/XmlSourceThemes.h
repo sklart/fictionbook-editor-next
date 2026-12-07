@@ -30,6 +30,7 @@ class SettingsFileTransaction;
 
 namespace XmlSourceThemes
 {
+	const wchar_t* StyleTokenId(XmlSrcStyleToken token);
 	const CString& GetThemeIdForPalette(DWORD palette);
 	DWORD GetPaletteForThemeId(const CString& id);
 	CString NormalizeThemeId(const CString& id);

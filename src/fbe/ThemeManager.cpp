@@ -15,6 +15,7 @@
 #include "settings/SettingsFileTransaction.h"
 #include "../common/DeploymentContext.h"
 #include <algorithm>
+#include <cmath>
 #include <map>
 #include <memory>
 #include <array>
@@ -257,6 +258,12 @@ bool IsHighContrastEnabled()
 
 bool ReadAppsUseLightTheme()
 {
+	static const bool controlled = RuntimeTests::IsScenario(L"custom-palette-manage");
+	if(controlled) {
+		wchar_t forced[2] = {};
+		if(::GetEnvironmentVariableW(L"FBE_NEXT_TEST_FORCE_DARK_VARIANT", forced, _countof(forced)) == 1 &&
+			(forced[0] == L'0' || forced[0] == L'1')) return forced[0] == L'1';
+	}
 	DWORD value = 1, valueSize = sizeof(value);
 	const LONG result = ::RegGetValueW(HKEY_CURRENT_USER,
 		L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
@@ -577,7 +584,7 @@ void PaintDarkGroupBox(HWND window)
 	::EndPaint(window, &paint);
 }
 
-void PaintPluginOptionsTabs(HWND window, HDC dc)
+void PaintPaletteTabs(HWND window, HDC dc)
 {
 	RECT client = {}; ::GetClientRect(window, &client);
 	::FillRect(dc, &client, ThemeManager::ControlBrush());
@@ -1103,10 +1110,11 @@ LRESULT CALLBACK ThemeControlSubclassProc(HWND window, UINT message, WPARAM wPar
 		::FillRect(reinterpret_cast<HDC>(wParam), &client, ThemeManager::WindowBrush());
 		return 1;
 	}
-	if(ThemeManager::IsDark() && IsClass(window, WC_TABCONTROLW) && ::GetPropW(window, L"FBE.PluginOptionsTabs")) {
+	if(ThemeManager::IsDark() && IsClass(window, WC_TABCONTROLW) &&
+		(::GetPropW(window, L"FBE.PluginOptionsTabs") || ::GetPropW(window, L"FBE.ThemeDesignerTabs"))) {
 		if(message == WM_ERASEBKGND) return 1;
-		if(message == WM_PAINT) { PAINTSTRUCT paint = {}; HDC dc = ::BeginPaint(window, &paint); PaintPluginOptionsTabs(window, dc); ::EndPaint(window, &paint); return 0; }
-		if((message == WM_PRINTCLIENT || message == WM_PRINT) && wParam) { PaintPluginOptionsTabs(window, reinterpret_cast<HDC>(wParam)); return 0; }
+		if(message == WM_PAINT) { PAINTSTRUCT paint = {}; HDC dc = ::BeginPaint(window, &paint); PaintPaletteTabs(window, dc); ::EndPaint(window, &paint); return 0; }
+		if((message == WM_PRINTCLIENT || message == WM_PRINT) && wParam) { PaintPaletteTabs(window, reinterpret_cast<HDC>(wParam)); return 0; }
 	}
 	if(ThemeManager::IsDark() && HasClientEdge(window) && message == WM_NCPAINT)
 	{
@@ -1391,10 +1399,36 @@ std::wstring EscapePaletteString(const std::wstring& text)
 	std::wstring escaped;
 	for(wchar_t c : text) {
 		if(c == L'\\' || c == L'"') { escaped += L'\\'; escaped += c; }
-		else if(c >= 0x20 && c != 0x7f) escaped += c;
+		else if(c < 0x20 || c == 0x7f) {
+			wchar_t code[7] = {}; swprintf_s(code, L"\\u%04X", static_cast<unsigned>(c));
+			escaped += code;
+		}
+		else escaped += c;
 	}
 	return escaped;
 }
+}
+
+const wchar_t* CustomPaletteRoleId(ThemeColorRole role)
+{
+	return role >= 0 && role < THEME_COLOR_COUNT ? kCustomRoleNames[role] : L"";
+}
+
+bool SupportsAutomaticPaletteColor(ThemeColorRole role)
+{
+	switch(role) {
+	case THEME_COLOR_BORDER:
+	case THEME_COLOR_SEPARATOR:
+	case THEME_COLOR_SECONDARY_TEXT:
+	case THEME_COLOR_DISABLED_TEXT:
+	case THEME_COLOR_SELECTION_TEXT:
+	case THEME_COLOR_HOVER:
+	case THEME_COLOR_PRESSED:
+	case THEME_COLOR_FOCUS:
+		return true;
+	default:
+		return false;
+	}
 }
 
 bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::wstring& error)
@@ -1428,6 +1462,18 @@ bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::ws
 	if(candidate.id == L"classic" || candidate.id == L"graphite" || candidate.id == L"navy" || candidate.id == L"sepia") { error = L"Reserved theme id."; return false; }
 	if(!JsonStringMember(json, start, L"name", candidate.name) || candidate.name.empty() || candidate.name.size() > 100) { error = L"Invalid theme name."; return false; }
 	for(wchar_t c : candidate.name) if(c < 0x20 || c == 0x7f) { error = L"Invalid theme name."; return false; }
+	const auto readMetadata = [&](const wchar_t* key, std::wstring& value, size_t limit, bool multiline) {
+		size_t position = 0;
+		if(!FbeRuntimeLocalization::JsonFindObjectMember(json, start, key, position)) return true;
+		if(!FbeRuntimeLocalization::JsonParseString(json, position, value) || value.size() > limit) return false;
+		for(wchar_t c : value) {
+			if(multiline && (c == L'\r' || c == L'\n')) continue;
+			if(c < 0x20 || c == 0x7f) return false;
+		}
+		return true;
+	};
+	if(!readMetadata(L"author", candidate.author, 100, false) ||
+		!readMetadata(L"description", candidate.description, 1000, true)) { error = L"Invalid theme metadata."; return false; }
 	if(!JsonStringMember(json, start, L"base", base)) { error = L"Missing base theme."; return false; }
 	if(base == L"light") candidate.base = CustomPaletteBase::Light;
 	else if(base == L"dark") candidate.base = CustomPaletteBase::Dark;
@@ -1435,24 +1481,37 @@ bool ParseCustomPalette(const std::wstring& json, CustomPalette& result, std::ws
 	else if(base == L"navy") candidate.base = CustomPaletteBase::Navy;
 	else if(base == L"sepia") candidate.base = CustomPaletteBase::Sepia;
 	else { error = L"Unknown base theme."; return false; }
-	size_t colors = 0;
-	if(FbeRuntimeLocalization::JsonFindObjectMember(json, start, L"colors", colors)) {
+	const auto readColors = [&](size_t colors, CustomPaletteColors& values) {
 		FbeRuntimeLocalization::JsonSkipWhitespace(json, colors);
 		if(colors >= json.size() || json[colors] != L'{') { error = L"Theme colors must be an object."; return false; }
 		for(int role = 0; role < THEME_COLOR_COUNT; ++role) {
 			size_t value = 0;
 			if(!FbeRuntimeLocalization::JsonFindObjectMember(json, colors, kCustomRoleNames[role], value)) continue;
 			std::wstring hex;
-			if(!FbeRuntimeLocalization::JsonParseString(json, value, hex) || hex.size() != 7 || hex[0] != L'#') { error = L"Invalid theme colour."; return false; }
+			if(!FbeRuntimeLocalization::JsonParseString(json, value, hex)) { error = L"Invalid theme colour."; return false; }
+			if(hex == L"automatic" && SupportsAutomaticPaletteColor(static_cast<ThemeColorRole>(role))) {
+				values.present[role] = true;
+				values.colors[role] = AutomaticPaletteColor;
+				continue;
+			}
+			if(hex.size() != 7 || hex[0] != L'#') { error = L"Invalid theme colour."; return false; }
 			int channels[3] = {};
 			for(int i = 0; i < 3; ++i) {
 				const int hi = FbeRuntimeLocalization::JsonHexValue(hex[1 + 2 * i]), lo = FbeRuntimeLocalization::JsonHexValue(hex[2 + 2 * i]);
 				if(hi < 0 || lo < 0) { error = L"Invalid theme colour."; return false; }
 				channels[i] = hi * 16 + lo;
 			}
-			candidate.present[role] = true;
-			candidate.colors[role] = RGB(channels[0], channels[1], channels[2]);
+			values.present[role] = true;
+			values.colors[role] = RGB(channels[0], channels[1], channels[2]);
 		}
+		return true;
+	};
+	size_t colors = 0;
+	if(FbeRuntimeLocalization::JsonFindObjectMember(json, start, L"colors", colors) && !readColors(colors, candidate)) return false;
+	size_t dark = 0;
+	if(FbeRuntimeLocalization::JsonFindObjectMember(json, start, L"systemDarkColors", dark)) {
+		if(candidate.base != CustomPaletteBase::Light) { error = L"System theme requires a light base."; return false; }
+		if(!readColors(dark, candidate.systemDarkColors.emplace())) return false;
 	}
 	result = candidate;
 	return true;
@@ -1462,15 +1521,30 @@ std::wstring SerializeCustomPalette(const CustomPalette& palette)
 {
 	const wchar_t* base = palette.base == CustomPaletteBase::Dark ? L"dark" : palette.base == CustomPaletteBase::Graphite ? L"graphite" :
 		palette.base == CustomPaletteBase::Navy ? L"navy" : palette.base == CustomPaletteBase::Sepia ? L"sepia" : L"light";
-	std::wstring json = L"{\"schemaVersion\":1,\"id\":\"" + EscapePaletteString(palette.id) + L"\",\"name\":\"" + EscapePaletteString(palette.name) + L"\",\"base\":\"" + base + L"\",\"colors\":{";
-	bool first = true;
-	for(int role = 0; role < THEME_COLOR_COUNT; ++role) if(palette.present[role]) {
-		wchar_t color[8] = {}; swprintf_s(color, L"#%02X%02X%02X", GetRValue(palette.colors[role]), GetGValue(palette.colors[role]), GetBValue(palette.colors[role]));
-		if(!first) json += L",";
-		first = false;
-		json += L"\""; json += kCustomRoleNames[role]; json += L"\":\""; json += color; json += L"\"";
-	}
-	return json + L"}}";
+	std::wstring json = L"{\"schemaVersion\":1,\"id\":\"" + EscapePaletteString(palette.id) + L"\",\"name\":\"" + EscapePaletteString(palette.name) + L"\",\"base\":\"" + base + L"\"";
+	if(!palette.author.empty()) json += L",\"author\":\"" + EscapePaletteString(palette.author) + L"\"";
+	if(!palette.description.empty()) json += L",\"description\":\"" + EscapePaletteString(palette.description) + L"\"";
+	const auto appendColors = [&](const wchar_t* key, const CustomPaletteColors& values) {
+		json += L",\""; json += key; json += L"\":{";
+		bool first = true;
+		for(int role = 0; role < THEME_COLOR_COUNT; ++role) if(values.present[role]) {
+			wchar_t color[8] = {};
+			const auto value = values.colors[role];
+			const wchar_t* encoded = L"";
+			if(value == AutomaticPaletteColor) encoded = L"automatic";
+			else if(value <= 0xffffff) {
+				swprintf_s(color, L"#%02X%02X%02X", GetRValue(value), GetGValue(value), GetBValue(value));
+				encoded = color;
+			}
+			if(!first) json += L",";
+			first = false;
+			json += L"\""; json += kCustomRoleNames[role]; json += L"\":\""; json += encoded; json += L"\"";
+		}
+		json += L"}";
+	};
+	appendColors(L"colors", palette);
+	if(palette.systemDarkColors) appendColors(L"systemDarkColors", *palette.systemDarkColors);
+	return json + L"}";
 }
 
 bool IsValidCustomPaletteId(const std::wstring& id)
@@ -1503,6 +1577,11 @@ bool ProfilePalettePath(const std::wstring& id, CString& path, bool createDirect
 	if(fileAttributes != INVALID_FILE_ATTRIBUTES && (fileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) { error = L"Theme file is not a regular file."; return false; }
 	return true;
 }
+}
+
+bool GetProfilePaletteDirectory(CString& directory, bool create, std::wstring& error)
+{
+	return ProfilePaletteDirectory(directory, create, error);
 }
 
 static bool PrepareCustomPaletteFile(const CString& path, const CustomPalette& palette, bool overwrite, SettingsFileTransaction& transaction, std::wstring& error)
@@ -1605,6 +1684,16 @@ bool DeleteCustomPaletteFromProfile(const std::wstring& id, std::wstring& error)
 	if(!transaction.Commit()) { error = L"Cannot delete theme file."; return false; }
 	return true;
 }
+bool OpenCustomPaletteDirectory(HWND owner, std::wstring& error)
+{
+	CString directory;
+	if(!ProfilePaletteDirectory(directory, true, error)) return false;
+	if(reinterpret_cast<INT_PTR>(::ShellExecuteW(owner, L"open", directory, NULL, NULL, SW_SHOWNORMAL)) > 32)
+		return true;
+	error = L"Could not open the theme directory.";
+	return false;
+}
+
 std::vector<CustomPalette> ListCustomPalettesInProfile()
 {
 	std::vector<CustomPalette> result;
@@ -2391,7 +2480,12 @@ UINT TrackPopupMenu(HMENU menu, UINT flags, int x, int y, HWND owner)
 
 void AdaptSubtitleGlyph(HBITMAP bitmap)
 {
-	if(!IsDark() || IsHighContrast()) return;
+	AdaptSubtitleGlyph(bitmap, IsDark() && !IsHighContrast());
+}
+
+void AdaptSubtitleGlyph(HBITMAP bitmap, bool darkPalette)
+{
+	if(!darkPalette) return;
 	DIBSECTION section = {};
 	if(::GetObject(bitmap, sizeof(section), &section) != sizeof(section) || !section.dsBm.bmBits || section.dsBm.bmBitsPixel != 32) return;
 	DWORD* pixels = static_cast<DWORD*>(section.dsBm.bmBits);
@@ -2509,13 +2603,18 @@ bool CopyNamedPaletteColors(InterfacePalette palette, CustomPalette& destination
 
 InterfaceTheme GetSelectedTheme() { return g_selected; }
 bool IsDarkModeSupported() { return SupportsDarkMode(); }
+bool IsSystemDark() { return SupportsDarkMode() && g_systemDark; }
+bool UsesSystemDarkVariant(const CustomPalette& palette)
+{
+	return palette.systemDarkColors && IsSystemDark();
+}
 bool IsDark() {
 	if(!SupportsDarkMode()) return false;
 	const CustomPalette* custom = g_previewContext ? g_previewContext->custom : (g_customPaletteActive ? &g_customPalette : NULL);
 	const InterfacePalette palette = g_previewContext ? g_previewContext->palette : g_namedPalette;
 	const InterfaceTheme theme = g_previewContext ? g_previewContext->theme : g_selected;
 	if(custom && custom->base == CustomPaletteBase::Dark) return true;
-	if(custom && custom->base == CustomPaletteBase::Light) return false;
+	if(custom && custom->base == CustomPaletteBase::Light) return UsesSystemDarkVariant(*custom);
 	if(palette != INTERFACE_PALETTE_CLASSIC) return NamedPaletteIsDark(palette);
 	return theme == INTERFACE_THEME_DARK || (theme == INTERFACE_THEME_AUTOMATIC && g_systemDark);
 }
@@ -2541,8 +2640,13 @@ bool SetCustomPalette(const CustomPalette& palette)
 	CustomPalette validated; std::wstring error;
 	if(!ParseCustomPalette(SerializeCustomPalette(palette), validated, error) || validated.id != palette.id ||
 		validated.name != palette.name || validated.base != palette.base) return false;
-	for(int role = 0; role < THEME_COLOR_COUNT; ++role)
-		if(validated.present[role] != palette.present[role] || (palette.present[role] && validated.colors[role] != palette.colors[role])) return false;
+	const auto sameColors = [](const CustomPaletteColors& left, const CustomPaletteColors& right) {
+		for(int role = 0; role < THEME_COLOR_COUNT; ++role)
+			if(left.present[role] != right.present[role] || (left.present[role] && left.colors[role] != right.colors[role])) return false;
+		return true;
+	};
+	if(!sameColors(validated, palette) ||
+		(palette.systemDarkColors && !sameColors(*validated.systemDarkColors, *palette.systemDarkColors))) return false;
 	const bool dark = palette.base == CustomPaletteBase::Dark || palette.base == CustomPaletteBase::Graphite || palette.base == CustomPaletteBase::Navy;
 	if(dark && !SupportsDarkMode()) return false;
 	const bool wasDark = IsDark();
@@ -2557,9 +2661,9 @@ bool SetCustomPalette(const CustomPalette& palette)
 	return true;
 }
 bool IsHighContrast() { return g_highContrast; }
-void PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors)
+bool PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomPalette* custom, COLORREF* colors)
 {
-	if(!colors) return;
+	if(!colors) return false;
 	if(custom) {
 		palette = custom->base == CustomPaletteBase::Graphite ? INTERFACE_PALETTE_GRAPHITE :
 			custom->base == CustomPaletteBase::Navy ? INTERFACE_PALETTE_NAVY :
@@ -2567,11 +2671,86 @@ void PreviewColors(InterfaceTheme theme, InterfacePalette palette, const CustomP
 	}
 	const PreviewContext context = { theme, palette, custom };
 	const PreviewContext* previous = g_previewContext; g_previewContext = &context;
+	const bool dark = IsDark();
 	for(int role = 0; role < THEME_COLOR_COUNT; ++role) colors[role] = Color(static_cast<ThemeColorRole>(role));
 	g_previewContext = previous;
+	return dark;
 }
 void ResetApplyDiagnostics() { g_applyDiagnostics = {}; g_recordApplyDiagnostics = true; }
 ApplyDiagnostics GetApplyDiagnostics() { return g_applyDiagnostics; }
+namespace {
+COLORREF MixPaletteColor(COLORREF first, COLORREF second, int percent)
+{
+	const auto channel = [percent](int a, int b) { return (a * (100 - percent) + b * percent + 50) / 100; };
+	return RGB(channel(GetRValue(first), GetRValue(second)),
+		channel(GetGValue(first), GetGValue(second)), channel(GetBValue(first), GetBValue(second)));
+}
+
+double PaletteLuminance(COLORREF color)
+{
+	const auto linear = [](BYTE value) {
+		const double channel = value / 255.0;
+		return channel <= 0.04045 ? channel / 12.92 : std::pow((channel + 0.055) / 1.055, 2.4);
+	};
+	return 0.2126 * linear(GetRValue(color)) + 0.7152 * linear(GetGValue(color)) + 0.0722 * linear(GetBValue(color));
+}
+
+COLORREF EnsurePaletteContrast(COLORREF seed, COLORREF surface, double minimum)
+{
+	const double reference = PaletteLuminance(surface);
+	const auto meetsMinimum = [&](COLORREF candidate) {
+		const double luminance = PaletteLuminance(candidate);
+		return (max(luminance, reference) + 0.05) / (min(luminance, reference) + 0.05) >= minimum;
+	};
+	if(meetsMinimum(seed)) return seed;
+
+	const COLORREF endpoint = (reference + 0.05) / 0.05 >= 1.05 / (reference + 0.05) ? RGB(0, 0, 0) : RGB(255, 255, 255);
+	int first = 1, last = 100;
+	while(first < last) {
+		const int middle = (first + last) / 2;
+		if(meetsMinimum(MixPaletteColor(seed, endpoint, middle))) last = middle;
+		else first = middle + 1;
+	}
+	return MixPaletteColor(seed, endpoint, first);
+}
+
+// Only primary, non-calculable roles are read here. An Automatic role cannot
+// depend on another Automatic role.
+COLORREF DerivePaletteColor(ThemeColorRole role)
+{
+	switch(role) {
+	case THEME_COLOR_BORDER: {
+		const auto surface = Color(THEME_COLOR_CONTROL);
+		return EnsurePaletteContrast(MixPaletteColor(surface, Color(THEME_COLOR_TEXT), 36), surface, 3.0);
+	}
+	case THEME_COLOR_SEPARATOR: {
+		const auto surface = Color(THEME_COLOR_WINDOW);
+		return EnsurePaletteContrast(MixPaletteColor(surface, Color(THEME_COLOR_TEXT), 22), surface, 1.5);
+	}
+	case THEME_COLOR_SECONDARY_TEXT:
+	case THEME_COLOR_DISABLED_TEXT: {
+		const auto surface = Color(THEME_COLOR_WINDOW);
+		const bool secondary = role == THEME_COLOR_SECONDARY_TEXT;
+		return EnsurePaletteContrast(MixPaletteColor(surface, Color(THEME_COLOR_TEXT), secondary ? 72 : 50),
+			surface, secondary ? 4.5 : 3.0);
+	}
+	case THEME_COLOR_SELECTION_TEXT:
+		return EnsurePaletteContrast(Color(THEME_COLOR_TEXT), Color(THEME_COLOR_SELECTION_BACKGROUND), 4.5);
+	case THEME_COLOR_HOVER:
+	case THEME_COLOR_PRESSED: {
+		const bool hovered = role == THEME_COLOR_HOVER;
+		const int weight = IsDark() ? (hovered ? 17 : 30) : (hovered ? 10 : 22);
+		return EnsurePaletteContrast(MixPaletteColor(Color(THEME_COLOR_CONTROL), Color(THEME_COLOR_ACCENT), weight),
+			Color(THEME_COLOR_TEXT), 4.5);
+	}
+	case THEME_COLOR_FOCUS:
+		return EnsurePaletteContrast(Color(THEME_COLOR_ACCENT), Color(THEME_COLOR_CONTROL), 3.0);
+	default:
+		return Color(THEME_COLOR_TEXT);
+	}
+}
+}
+
 COLORREF Color(ThemeColorRole role)
 {
 	const CustomPalette* custom = g_previewContext ? g_previewContext->custom : (g_customPaletteActive ? &g_customPalette : NULL);
@@ -2592,8 +2771,14 @@ COLORREF Color(ThemeColorRole role)
 		default: return ::GetSysColor(COLOR_WINDOWTEXT);
 		}
 	}
-	if(role >= THEME_COLOR_WINDOW && role < THEME_COLOR_COUNT && custom && custom->present[role])
-		return custom->colors[role];
+	if(role >= THEME_COLOR_WINDOW && role < THEME_COLOR_COUNT && custom) {
+		const CustomPaletteColors& values = UsesSystemDarkVariant(*custom) ? *custom->systemDarkColors : *custom;
+		if(values.present[role]) {
+			const auto color = values.colors[role];
+			if(color != AutomaticPaletteColor) return color;
+			if(SupportsAutomaticPaletteColor(role)) return DerivePaletteColor(role);
+		}
+	}
 	if(role >= THEME_COLOR_WINDOW && role < THEME_COLOR_COUNT && palette >= INTERFACE_PALETTE_CATPPUCCIN_LATTE && palette < INTERFACE_PALETTE_COUNT)
 		return kPopularInterfacePalettes[palette - INTERFACE_PALETTE_CATPPUCCIN_LATTE].colors[role];
 	if(role >= THEME_COLOR_WINDOW && role < THEME_COLOR_COUNT && palette != INTERFACE_PALETTE_CLASSIC)

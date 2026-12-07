@@ -13,16 +13,17 @@
 
 extern CSettings _Settings;
 
-bool CSourcePreviewHost::Initialize(HWND placeholder)
+bool CSourcePreviewHost::Initialize(HWND placeholder, bool allowEditMenu, const char* sampleText)
 {
-	if(!SubclassWindow(placeholder) || !m_editor.Create(m_hWnd)) return false;
-	static const char sample[] =
+	if(!SubclassWindow(placeholder) || !m_editor.Create(m_hWnd, allowEditMenu)) return false;
+	static const char defaultSample[] =
 		"<?xml version=\"1.0\"?>\r\n"
 		"<section id=\"main\">\r\n"
 		"\t<p class=\"body\">A  B &amp; \xc2\xa0</p>\r\n"
 		"\t<em note=\"A long attribute value for wrapping and highlighting\">Text</em>\r\n"
 		"\t<broken>\r\n"
 		"</section>";
+	const char* sample = sampleText ? sampleText : defaultSample;
 	m_editor.Send(SCI_SETUNDOCOLLECTION, FALSE);
 	m_editor.Send(SCI_SETTEXT, 0, reinterpret_cast<sptr_t>(sample));
 	m_editor.Send(SCI_EMPTYUNDOBUFFER);
@@ -190,22 +191,16 @@ static DWORD ResolveSourceColor(const CColorButton& button, const CString& theme
 	return color == CLR_DEFAULT ? GetThemeDefaultColor(themeId, group) : color;
 }
 
-static DWORD GetThemeTokenColor(const CString& themeId, XmlSrcStyleToken token)
+static DWORD ResolveSourceTokenColor(const CString& themeId, XmlSrcStyleToken token,
+	const CSettingsSourcePage::ColorOverrides& colors, bool dark = ThemeManager::IsDark())
 {
+	const XmlSrcColorGroup group = CSettings::GetXmlSrcColorGroup(token);
+	if(group < XML_SRC_COLOR_GROUP_COUNT && colors[group] != CLR_DEFAULT)
+		return colors[group];
 	DWORD color = 0;
 	if(XmlSourceThemes::GetThemeColor(themeId, token, color))
 		return color;
-	return CSettings::GetXmlSrcThemeColor(XmlSourceThemes::GetPaletteForThemeId(themeId), token);
-}
-
-static DWORD ResolveSourceTokenColor(const CString& themeId, XmlSrcStyleToken token,
-	const CColorButton* buttons)
-{
-	const XmlSrcColorGroup group = CSettings::GetXmlSrcColorGroup(token);
-	if(buttons != NULL && group < XML_SRC_COLOR_GROUP_COUNT &&
-		buttons[group].GetColor() != CLR_DEFAULT)
-		return buttons[group].GetColor();
-	return GetThemeTokenColor(themeId, token);
+	return CSettings::GetXmlSrcThemeColor(XmlSourceThemes::GetPaletteForThemeId(themeId), token, dark);
 }
 
 static bool IsDarkThemeBackground(DWORD color)
@@ -259,8 +254,9 @@ void CSettingsSourcePage::InitializeControls()
 	m_tag_highlight_mode.SetCurSel(_Settings.XmlSrcTagHighlightMode() ? 1 : 0);
 	m_srcfonts = GetDlgItem(IDC_SRCFONT);
 	FontPreviewCombo::Attach(m_srcfonts);
-	m_previewFontSize = static_cast<int>(_Settings.GetFontSize());
-	EditorFontFamilies::Fill(m_srcfonts, _Settings.GetSrcFont());
+	m_previewFontSize = static_cast<int>(_Settings.GetStoredFontSize());
+	m_draftFontSize = _Settings.GetStoredSrcFontSize();
+	EditorFontFamilies::Fill(m_srcfonts, _Settings.GetStoredSrcFont());
 	m_src_wrap = GetDlgItem(IDC_WRAP); m_src_hl = GetDlgItem(IDC_SYNTAXHL); m_src_taghl = GetDlgItem(IDC_TAGHL);
 	m_src_taghl_attributes = GetDlgItem(IDC_OPTIONS_SOURCE_TAG_HIGHLIGHT_ATTRIBUTES); m_src_taghl_errors = GetDlgItem(IDC_OPTIONS_SOURCE_TAG_HIGHLIGHT_ERRORS);
 	m_src_eol = GetDlgItem(IDC_SHOWEOL); m_src_whitespace = GetDlgItem(IDC_SHOWWHITESPACE); m_src_line_numbers = GetDlgItem(IDC_SHOWLINENUMBERS);
@@ -563,6 +559,7 @@ void CSettingsSourcePage::Commit()
 {
 	_Settings.SetXmlSrcShowSpecialChars(IsDlgButtonChecked(IDC_OPTIONS_SOURCE_SHOW_SPECIAL_CHARS) == BST_CHECKED);
 	_Settings.SetSrcFont(U::GetWindowText(m_srcfonts));
+	_Settings.SetSrcFontSize(m_draftFontSize);
 	_Settings.SetXmlSrcWrap(m_src_wrap.GetCheck() != 0); _Settings.SetXmlSrcSyntaxHL(m_src_hl.GetCheck() != 0); _Settings.SetXmlSrcTagHL(m_src_taghl.GetCheck() != 0); _Settings.SetXmlSrcTagHighlightMode(m_tag_highlight_mode.GetCurSel() == 1 ? 1 : 0); _Settings.SetXmlSrcTagHighlightAttributes(m_src_taghl_attributes.GetCheck() != 0); _Settings.SetXmlSrcTagHighlightErrors(m_src_taghl_errors.GetCheck() != 0); _Settings.SetXmlSrcShowEOL(m_src_eol.GetCheck() != 0); _Settings.SetXmlSrcShowSpace(m_src_whitespace.GetCheck() != 0); _Settings.SetXMLSrcShowLineNumbers(m_src_line_numbers.GetCheck() != 0);
 	const int specialCharsStyle = m_special_chars_style.GetCurSel();
 	_Settings.SetXmlSrcSpecialCharsStyle(specialCharsStyle == XML_SRC_SPECIAL_CHARS_TEXT_LABELS ? XML_SRC_SPECIAL_CHARS_TEXT_LABELS : XML_SRC_SPECIAL_CHARS_WORD_LIKE);
@@ -813,10 +810,10 @@ LRESULT CSettingsSourcePage::OnThemeActions(WORD, WORD, HWND, BOOL&)
 	if(command != 2 && command != 3) return 0;
 
 	DWORD colors[XML_SRC_STYLE_TOKEN_COUNT] = {};
+	const auto overrides = SelectedColorOverrides();
 	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
 		colors[token] = ResolveSourceTokenColor(sourceId,
-			static_cast<XmlSrcStyleToken>(token), m_source_colors);
-
+			static_cast<XmlSrcStyleToken>(token), overrides);
 
 	CString sourceName;
 	const int sourceIndex = m_source_palette.GetCurSel();
@@ -941,7 +938,72 @@ void CSettingsSourcePage::InvalidateSourcePreview()
 	::PostMessageW(::GetParent(m_hWnd), WM_FBE_SOURCE_PREVIEW_LAYOUT, 0, 0);
 }
 
-SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration() const
+CString CSettingsSourcePage::SelectedFontFamily() const
+{
+	return U::GetWindowText(m_srcfonts);
+}
+
+CString CSettingsSourcePage::SelectedThemeId() const
+{
+	return GetSelectedThemeId(m_source_palette, m_source_theme_ids);
+}
+
+CSettingsSourcePage::ColorOverrides CSettingsSourcePage::SelectedColorOverrides() const
+{
+	ColorOverrides overrides = {};
+	for(int group = 0; group < XML_SRC_COLOR_GROUP_COUNT; ++group)
+		overrides[group] = m_source_colors[group].GetColor();
+	return overrides;
+}
+
+void CSettingsSourcePage::StageColorOverrides(const ColorOverrides& colors)
+{
+	for(int group = 0; group < XML_SRC_COLOR_GROUP_COUNT; ++group)
+	{
+		m_source_colors[group].SetColor(colors[group]);
+		m_source_color_custom[group] = colors[group] != CLR_DEFAULT;
+	}
+	UpdateSourceColorTooltips();
+	UpdateSourceThemeDisplay();
+	InvalidateSourcePreview();
+}
+
+void CSettingsSourcePage::StageFontFamily(const CString& family)
+{
+	const int row = m_srcfonts.FindStringExact(-1, family);
+	if(row == CB_ERR) EditorFontFamilies::Fill(m_srcfonts, family);
+	else m_srcfonts.SetCurSel(row);
+	InvalidateSourcePreview();
+}
+
+void CSettingsSourcePage::StageFontSize(DWORD size)
+{
+	if(m_draftFontSize == size) return;
+	m_draftFontSize = size;
+	InvalidateSourcePreview();
+}
+
+bool CSettingsSourcePage::StageThemeColors(const CString& name, const DWORD* colors,
+	const CString& author, const CString& description, CString& error)
+{
+	CString id;
+	XmlSourceThemeMetadata metadata = {};
+	metadata.isDark = IsDarkThemeBackground(colors[XML_SRC_STYLE_EDITOR_BACKGROUND]);
+	metadata.author = author;
+	metadata.description = description;
+	if(!XmlSourceThemes::SaveThemeAsUser(name, colors, id, error, &metadata)) return false;
+	ReloadSourceThemes(id);
+	BOOL handled = FALSE;
+	OnSourcePaletteChanged(0, 0, NULL, handled);
+	return true;
+}
+
+SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const ColorOverrides& colors) const
+{
+	return SelectedPreviewConfiguration(colors, ThemeManager::IsDark());
+}
+
+SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration(const ColorOverrides& colors, bool dark) const
 {
 	SourceEditorConfig config;
 	config.showEol = m_src_eol.GetCheck() != 0;
@@ -959,13 +1021,13 @@ SourceEditorConfig CSettingsSourcePage::SelectedPreviewConfiguration() const
 	config.tagHighlightErrors = m_src_taghl_errors.GetCheck() != 0;
 	const int fontIndex = m_srcfonts.GetCurSel();
 	if(fontIndex != CB_ERR) m_srcfonts.GetLBText(fontIndex, config.fontName);
-	if(config.fontName.IsEmpty()) config.fontName = _Settings.GetSrcFont();
-	config.fontSize = m_previewFontSize;
+	if(config.fontName.IsEmpty()) config.fontName = _Settings.GetStoredSrcFont();
+	config.fontSize = m_draftFontSize ? static_cast<int>(m_draftFontSize) : m_previewFontSize;
 	config.caret = SelectedCaretPreferences();
 	const CString themeId = GetSelectedThemeId(m_source_palette, m_source_theme_ids);
 	static_assert(SourceEditorColorCount == XML_SRC_STYLE_TOKEN_COUNT, "XML source colors must match the editor configuration");
 	for(int token = 0; token < XML_SRC_STYLE_TOKEN_COUNT; ++token)
 		config.colors[token] = ResolveSourceTokenColor(themeId,
-			static_cast<XmlSrcStyleToken>(token), m_source_colors);
+			static_cast<XmlSrcStyleToken>(token), colors, dark);
 	return config;
 }

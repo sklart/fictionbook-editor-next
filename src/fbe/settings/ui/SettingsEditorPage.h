@@ -71,6 +71,7 @@ public:
 	explicit CSettingsEditorPage(bool nbspDisplayLocked = false) : m_nbspDisplayLocked(nbspDisplayLocked) {}
 	~CSettingsEditorPage();
 	int CurrentPreviewFontSize() const { return m_previewFontSize; }
+	CString SelectedFontFamily() const;
 	enum { IDD = IDD_SETTINGS_EDITOR };
 	BEGIN_MSG_MAP(CSettingsEditorPage)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
@@ -109,7 +110,12 @@ public:
 	CString SelectedNbspCharacter() const;
 	void GetSelectedBackground(CString& kind, CString& id) const;
 	CString SelectedBackgroundLayout() const;
-	EditorBackgroundColors ResolvePreviewColors() const;
+	EditorBackgroundColors BodyColorSettings() const { return {m_foreground.GetColor(), m_background.GetColor()}; }
+	void StageBodyColors(EditorBackgroundColors colors);
+	void StageBodyFontFamily(const CString& family);
+	void StageBodyFontSize(int size);
+	EditorBackgroundColors ResolvePreviewColors() const { return ResolvePreviewColors(BodyColorSettings()); }
+	EditorBackgroundColors ResolvePreviewColors(EditorBackgroundColors colors) const;
 	void RefreshAutomaticColorDefaults();
 	void UpdateCachedBackgroundBitmap(const CString& path);
 	void UpdateBackgroundPreview();
