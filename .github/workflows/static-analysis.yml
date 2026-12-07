@@ -1,0 +1,41 @@
+name: Static Code Analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      components:
+        description: Comma-separated MSBuild projects, or empty for all
+        type: string
+      files:
+        description: Comma-separated repository-relative source files or directories
+        type: string
+  schedule:
+    - cron: '15 2 * * 1'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tools/msbuild/**'
+      - 'tools/quality/**'
+      - '.clang-tidy'
+      - '.github/workflows/*static-analysis.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  clang-tidy:
+    if: github.event_name != 'pull_request' || vars.FBE_STATIC_ANALYSIS_PR_GATE == 'true'
+    uses: ./.github/workflows/run-static-analysis.yml
+    with:
+      tool: clang-tidy
+      components: ${{ inputs.components || '' }}
+      files: ${{ inputs.files || '' }}
+      approved-base: ${{ github.event.pull_request.base.sha || '' }}
+  cppcheck:
+    if: github.event_name != 'pull_request' || vars.FBE_STATIC_ANALYSIS_PR_GATE == 'true'
+    uses: ./.github/workflows/run-static-analysis.yml
+    with:
+      tool: cppcheck
+      components: ${{ inputs.components || '' }}
+      files: ${{ inputs.files || '' }}
+      approved-base: ${{ github.event.pull_request.base.sha || '' }}

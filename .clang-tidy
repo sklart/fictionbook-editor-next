@@ -1,0 +1,17 @@
+---
+Checks: >-
+  -*,clang-analyzer-core.*,clang-analyzer-cplusplus.*,clang-analyzer-unix.Malloc*,
+  clang-analyzer-unix.cstring.*,clang-analyzer-security.ArrayBound,
+  clang-analyzer-optin.cplusplus.UninitializedObject,
+  bugprone-dangling-handle,bugprone-sizeof-expression,
+  bugprone-suspicious-memory-comparison,bugprone-suspicious-memset-usage,
+  bugprone-undefined-memory-manipulation,bugprone-use-after-move,
+  bugprone-narrowing-conversions,performance-for-range-copy,
+  performance-unnecessary-copy-initialization,performance-unnecessary-value-param,
+  cert-err52-cpp,cppcoreguidelines-slicing,modernize-use-nullptr,
+  readability-container-size-empty
+HeaderFilterRegex: '[/\\](src)[/\\]'
+ExcludeHeaderFilterRegex: '[/\\]fbe[/\\]extras[/\\]|[/\\](ExportEPUB|ExportDOCX)_i\.h$'
+SystemHeaders: false
+FormatStyle: none
+...
