@@ -285,9 +285,10 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 			}
 		}
 		BOOL handled = FALSE;
-		auto openDialog = [&]() -> HWND {
+		auto openDialog = [this, &handled] {
 			m_doc->m_body.OnReplace(0, ID_EDIT_REPLACE, m_doc->m_body, handled);
-			return m_doc->m_body.m_replace_dlg ? m_doc->m_body.m_replace_dlg->m_hWnd : NULL;
+			const HWND dialog = m_doc->m_body.m_replace_dlg ? m_doc->m_body.m_replace_dlg->m_hWnd : NULL;
+			return dialog;
 		};
 		auto at = [](HWND dialog, int id, LPCWSTR value, int index) {
 			return dialog && ::SendMessageW(::GetDlgItem(dialog, id), CB_FINDSTRINGEXACT,
@@ -309,9 +310,10 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 	if (IsFbeTestScenario(L"search-history-readonly"))
 	{
 		BOOL handled = FALSE;
-		auto openDialog = [&]() -> HWND {
+		auto openDialog = [this, &handled] {
 			m_doc->m_body.OnReplace(0, ID_EDIT_REPLACE, m_doc->m_body, handled);
-			return m_doc->m_body.m_replace_dlg ? m_doc->m_body.m_replace_dlg->m_hWnd : NULL;
+			const HWND dialog = m_doc->m_body.m_replace_dlg ? m_doc->m_body.m_replace_dlg->m_hWnd : NULL;
+			return dialog;
 		};
 		auto contains = [](HWND dialog, LPCWSTR value) {
 			return dialog && ::SendMessageW(::GetDlgItem(dialog, IDC_TEXT), CB_FINDSTRINGEXACT,
@@ -410,9 +412,10 @@ if(IsFbeTestScenario(L"issue64-runtime")) return RunIssue64Runtime(output);
 		bool opened = false, first = false, ordered = false, deduplicated = false;
 		bool closeButton = !write, escape = !write;
 		BOOL handled = FALSE;
-		auto openDialog = [&]() -> HWND {
+		auto openDialog = [this, &handled] {
 			m_doc->m_body.OnReplace(0, ID_EDIT_REPLACE, m_doc->m_body, handled);
-			return m_doc->m_body.m_replace_dlg ? m_doc->m_body.m_replace_dlg->m_hWnd : NULL;
+			const HWND dialog = m_doc->m_body.m_replace_dlg ? m_doc->m_body.m_replace_dlg->m_hWnd : NULL;
+			return dialog;
 		};
 		auto hasEntry = [](HWND dialog, int id, LPCWSTR value, int index) {
 			HWND combo = ::GetDlgItem(dialog, id);
