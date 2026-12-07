@@ -145,7 +145,8 @@ try {
         $dummy = @()
         if (Select-String -LiteralPath $exportLog -Pattern 'mismatched data' -Quiet) {
             $debugLog = Join-Path $moduleDirectory 'hash-mismatches.log'
-            & $cov export $binary @profileOptions --summary-only --dump 2> $debugLog | Out-Null
+            $debugOutput = Join-Path $moduleDirectory 'dump-output.txt'
+            & $cov export $binary @profileOptions --summary-only --dump > $debugOutput 2> $debugLog
             if ($LASTEXITCODE) { throw "LLVM coverage mismatch audit failed for $name." }
             $audit = & python (Join-Path $PSScriptRoot 'check-coverage-placeholders.py') $binary $debugLog
             $auditExit = $LASTEXITCODE
