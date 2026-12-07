@@ -31,3 +31,4 @@ if ($Tool -eq 'clang-tidy') {
 $finding | Set-Content -LiteralPath (Join-Path $scratch 'positive.log') -Encoding utf8
 $failure | Set-Content -LiteralPath (Join-Path $scratch 'negative.log') -Encoding utf8
 Write-Host "$Tool canary PASS: known null dereference and invalid input."
+exit 0

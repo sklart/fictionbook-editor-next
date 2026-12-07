@@ -19,6 +19,7 @@ on:
       - 'tools/quality/*static-analysis*'
       - 'tools/quality/static_analysis.py'
       - 'tools/quality/export_compdb.py'
+      - 'tools/quality/test-static-analyzer.ps1'
       - 'tools/quality/prepare-tool.ps1'
       - 'tools/quality/toolchain.json'
   pull_request:

@@ -49,6 +49,7 @@ Clang-Tidy и Cppcheck распознали контрольное разыме�
 - [Static Code Analysis, повтор через push](https://github.com/sklart/fictionbook-editor-next/actions/runs/47900970765)
 - [Static Code Analysis, два задания матрицы](https://github.com/sklart/fictionbook-editor-next/actions/runs/47903629646)
 - [Static Code Analysis, прогон на a319d3ed](https://github.com/sklart/fictionbook-editor-next/actions/runs/47904535203)
+- [Static Code Analysis, подготовка LLVM из .tar.zst](https://github.com/sklart/fictionbook-editor-next/actions/runs/47922431408)
 - [Code Coverage, первый прогон](https://github.com/sklart/fictionbook-editor-next/actions/runs/47891516215)
 - [Code Coverage, повтор после изоляции выходов MIDL](https://github.com/sklart/fictionbook-editor-next/actions/runs/47895716154)
 - [Code Coverage, повтор после исправления диагностического вывода LLVM](https://github.com/sklart/fictionbook-editor-next/actions/runs/47899693684)
@@ -71,6 +72,10 @@ Clang-Tidy остановлен во время подготовки и конт
 `.tar.zst` объёмом 275 МБ вместо 901 МБ и отдельным шагом подготовки LLVM.
 Локально SHA-256 совпали у обоих исполняемых файлов LLVM, библиотек и
 ресурсных заголовков, всего у 331 файла.
+В GitHub Actions подготовка из `.tar.zst` заняла около 26 секунд.
+Clang-Tidy распознал оба контрольных примера, но оболочка GitHub Actions
+вернула код ожидаемо ошибочного примера. После прохождения обеих проверок
+сценарий теперь явно возвращает 0.
 
 ## Исходное покрытие Win32
 
