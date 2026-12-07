@@ -11065,9 +11065,6 @@ bool BuildFb2XmlFromEpub(const CStringW& epubPath, const EpubImportOptions& opti
         }
     }
 
-    if (options.saveIntermediateFb2OnError && !warning.IsEmpty() && !outFb2Xml.IsEmpty())
-        saveDiagnostic(L".failed-import.fb2", warning);
-
     if (options.saveFb2Copy)
         saveDiagnostic(L".imported.fb2", warning);
 
