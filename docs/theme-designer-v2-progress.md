@@ -22,8 +22,8 @@
 
 | Материал | SHA-256 |
 | --- | --- |
-| [Portable](../out/stabilization/FinalCatalog3/FBE-Next-Theme-Designer-2.0-Catalog-Portable.zip) | `07cb665c88205354ff51203edea5188d3101694fe7e0f2b41177eb1015f14d6e` |
-| [Review и отчёт](../out/stabilization/FinalCatalog3/Theme-Designer-2.0-Catalog-Review-with-colour-source.zip) | `e1807564bcd368ec0408eea24cff9b594ecd3a3a192fd69c35729c4a94705ab6` |
+| Portable (`out/stabilization/FinalCatalog3/FBE-Next-Theme-Designer-2.0-Catalog-Portable.zip`) | `07cb665c88205354ff51203edea5188d3101694fe7e0f2b41177eb1015f14d6e` |
+| Review и отчёт (`out/stabilization/FinalCatalog3/Theme-Designer-2.0-Catalog-Review-with-colour-source.zip`) | `e1807564bcd368ec0408eea24cff9b594ecd3a3a192fd69c35729c4a94705ab6` |
 
 ## Финальные улучшения интерфейса
 
@@ -38,8 +38,8 @@
 
 | Материал | SHA-256 |
 | --- | --- |
-| [Portable](../out/stabilization/FinalUX-1a5e1af4/FBE-Next-Theme-Designer-2.0-UX-Portable.zip) | `084336e0536a418b3e048439ca9f6a0f5243c5728128734b88c939a4a6392bcb` |
-| [Review и отчёт](../out/stabilization/FinalUX-1a5e1af4/Theme-Designer-2.0-UX-Review.zip) | `6870be61c8ba0f31d79d2ea7c6f1c25881931eb6c022a897bce6e9bda66f682e` |
+| Portable (`out/stabilization/FinalUX-1a5e1af4/FBE-Next-Theme-Designer-2.0-UX-Portable.zip`) | `084336e0536a418b3e048439ca9f6a0f5243c5728128734b88c939a4a6392bcb` |
+| Review и отчёт (`out/stabilization/FinalUX-1a5e1af4/Theme-Designer-2.0-UX-Review.zip`) | `6870be61c8ba0f31d79d2ea7c6f1c25881931eb6c022a897bce6e9bda66f682e` |
 
 ## Финальная интеграция с master
 
@@ -59,8 +59,8 @@
 
 | Архив | SHA-256 |
 | --- | --- |
-| [FBE-Next-Theme-Designer-2.0-Portable.zip](../out/stabilization/FinalIntegration-1b849bf5/FBE-Next-Theme-Designer-2.0-Portable.zip) | `9eeb97e9c68af540ce19820dd0e76e6e9d06a9e6f6396d1ddd60b38d403d97e3` |
-| [Theme-Designer-2.0-Review.zip](../out/stabilization/FinalIntegration-1b849bf5/Theme-Designer-2.0-Review.zip) | `a690231e1ae5b203606cc3e3ce27af1e042badc88d0ca7bffc440cbe7578822d` |
+| FBE-Next-Theme-Designer-2.0-Portable.zip (`out/stabilization/FinalIntegration-1b849bf5/FBE-Next-Theme-Designer-2.0-Portable.zip`) | `9eeb97e9c68af540ce19820dd0e76e6e9d06a9e6f6396d1ddd60b38d403d97e3` |
+| Theme-Designer-2.0-Review.zip (`out/stabilization/FinalIntegration-1b849bf5/Theme-Designer-2.0-Review.zip`) | `a690231e1ae5b203606cc3e3ce27af1e042badc88d0ca7bffc440cbe7578822d` |
 
 ## Финальная визуальная доводка
 

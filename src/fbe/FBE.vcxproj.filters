@@ -743,10 +743,10 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="res\center.bmp">
+    <None Include="res\center.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\doc.bmp">
+    <None Include="res\doc.png">
       <Filter>Resource Files</Filter>
     </None>
     <None Include="res\document.bmp">
@@ -870,10 +870,10 @@
     <None Include="res\table_toolbar_make_normal_cells.bmp">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\green.bmp">
+    <None Include="res\green.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\html.bmp">
+    <None Include="res\html.png">
       <Filter>Resource Files</Filter>
     </None>
     <None Include="res\Icon_02.bmp">
@@ -951,13 +951,13 @@
     <None Include="res\ok.bmp">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\orange.bmp">
+    <None Include="res\orange.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\other.bmp">
+    <None Include="res\other.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\prc.bmp">
+    <None Include="res\prc.png">
       <Filter>Resource Files</Filter>
     </None>
     <None Include="res\Scripts.bmp">
@@ -966,7 +966,7 @@
     <None Include="res\struct.bmp">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\text.bmp">
+    <None Include="res\text.png">
       <Filter>Resource Files</Filter>
     </None>
     <None Include="res\Toolbar.bmp">
@@ -981,7 +981,7 @@
     <None Include="res\wordstat.bmp">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\xml.bmp">
+    <None Include="res\xml.png">
       <Filter>Resource Files</Filter>
     </None>
     <None Include="$(SolutionDir)runtime\eng.xsl">

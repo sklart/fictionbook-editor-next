@@ -248,7 +248,12 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClCompile Include="CrashHandler.cpp" />
       <ClCompile Include="DocumentTree.cpp" />
 
-      <ClCompile Include="DiagnosticPackage.cpp" />
+    <ClCompile Include="DiagnosticPackage.cpp">
+      <!-- MSVC cannot use the /O2 PCH with these /O1 files. -->
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Release|Win32' and '$(FbeSanitizer)'=='None'">MinSpace</Optimization>
+      <FavorSizeOrSpeed Condition="'$(Configuration)|$(Platform)'=='Release|Win32' and '$(FbeSanitizer)'=='None'">Size</FavorSizeOrSpeed>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32' and '$(FbeSanitizer)'=='None'">NotUsing</PrecompiledHeader>
+    </ClCompile>
       <ClCompile Include="diagnostics\UiWatchdog.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="ElementDescMnr.cpp" />
     <ClCompile Include="ElementDescriptor.cpp" />
@@ -446,7 +451,13 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClCompile Include="settings\ui\SettingsEditorPage.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="settings\ui\SettingsSpellingPage.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="settings\ui\SettingsSourcePage.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
-    <ClCompile Include="settings\ui\SettingsDlg.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
+    <ClCompile Include="settings\ui\SettingsDlg.cpp">
+      <!-- MSVC cannot use the /O2 PCH with these /O1 files. -->
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Release|Win32' and '$(FbeSanitizer)'=='None'">MinSpace</Optimization>
+      <FavorSizeOrSpeed Condition="'$(Configuration)|$(Platform)'=='Release|Win32' and '$(FbeSanitizer)'=='None'">Size</FavorSizeOrSpeed>
+      <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32' and '$(FbeSanitizer)'=='None'">NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
     <ClCompile Include="settings\ui\SettingsHotkeysDlg.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="settings\ui\SettingsWordsDlg.cpp"><AdditionalIncludeDirectories>$(ProjectDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories></ClCompile>
     <ClCompile Include="Speller.cpp" />
@@ -756,8 +767,8 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
   </ItemGroup>
   <ItemGroup>
     <None Include="extras\atlcrypt.inl" />
-    <None Include="res\center.bmp" />
-    <None Include="res\doc.bmp" />
+    <None Include="res\center.png" />
+    <None Include="res\doc.png" />
     <None Include="res\document.bmp" />
     <None Include="res\document_30.bmp" />
     <None Include="res\document_36.bmp" />
@@ -803,8 +814,8 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <None Include="res\table_toolbar_delete_column.bmp" />
     <None Include="res\table_toolbar_make_header_cells.bmp" />
     <None Include="res\table_toolbar_make_normal_cells.bmp" />
-    <None Include="res\green.bmp" />
-    <None Include="res\html.bmp" />
+    <None Include="res\green.png" />
+    <None Include="res\html.png" />
     <None Include="res\Icon_02.bmp" />
     <None Include="res\Icon_03.bmp" />
     <None Include="res\Icon_04.bmp" />
@@ -830,17 +841,17 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <None Include="res\Icon_24.bmp" />
     <None Include="res\Icon_25.bmp" />
     <None Include="res\ok.bmp" />
-    <None Include="res\orange.bmp" />
-    <None Include="res\other.bmp" />
-    <None Include="res\prc.bmp" />
+    <None Include="res\orange.png" />
+    <None Include="res\other.png" />
+    <None Include="res\prc.png" />
     <None Include="res\Scripts.bmp" />
     <None Include="res\struct.bmp" />
-    <None Include="res\text.bmp" />
+    <None Include="res\text.png" />
     <None Include="res\Toolbar.bmp" />
     <None Include="res\Toolbar_small.bmp" />
     <None Include="res\update.bmp" />
     <None Include="res\wordstat.bmp" />
-    <None Include="res\xml.bmp" />
+    <None Include="res\xml.png" />
     <None Include="$(SolutionDir)runtime\eng.xsl" />
     <None Include="$(SolutionDir)runtime\fb2.xsl" />
     <None Include="$(SolutionDir)runtime\html.xsl" />

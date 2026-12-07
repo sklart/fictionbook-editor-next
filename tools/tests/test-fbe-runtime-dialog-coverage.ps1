@@ -22,6 +22,7 @@ if ($RuntimeDirectory) {
 # the remaining dialogs retain their existing specialised consumer.
 $consumers = @{
     IDR_MAINFRAME = @{ File = 'src\fbe\mainfrm.cpp'; AdditionalFiles = @('src\fbe\FBDoc.cpp', 'src\fbe\FBEview.cpp'); Invocation = 'FbeLoadRuntimeStringByKey' }
+    IDD_PROFILE_TRANSFER = @{ File = 'src\fbe\settings\ui\ProfileTransferDialog.h'; AdditionalFiles = @('src\fbe\mainfrm.cpp', 'src\fbe\FBE.cpp'); Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_DIAGNOSTICS = @{ File = 'src\fbe\diagnostics\DiagnosticDialog.h'; Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_TABLE = @{ File = 'src\fbe\FBEview.h'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_TABLE\)' }
     IDD_INPUTBOX = @{ File = 'src\fbe\apputils.cpp'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_INPUTBOX\)' }
@@ -236,6 +237,14 @@ foreach ($entry in $catalog.strings.PSObject.Properties) {
                 $consumerText.Contains('L"' + $Matches[2] + '"')
         }
     }
+    $dynamicProfileComponentKey = $false
+    if ($value.resource -eq 'IDD_PROFILE_TRANSFER' -and $key -cmatch '^fbe\.profile\.component\.([a-z0-9_]+)$') {
+        $component = [regex]::Escape($Matches[1])
+        $names = [regex]::Match($consumerText, '(?s)const wchar_t\* names\[\]\s*=\s*\{([^}]+)\};').Groups[1].Value
+        $dynamicProfileComponentKey = $consumerText.Contains('CString(L"fbe.profile.component.") + names[i]') -and
+            $consumerText.Contains('FbeLoadRuntimeStringByKey(key, fallback[i])') -and
+            $names -cmatch ('L"' + $component + '"')
+    }
     # Keep the translated legacy prompt; IFileSaveDialog now owns the visible
     # overwrite confirmation in the user's Windows UI language.
     $nativeOverwritePrompt = $key -eq 'fbe.quality.save.overwrite' -and
@@ -263,7 +272,7 @@ foreach ($entry in $catalog.strings.PSObject.Properties) {
         $null -ne $catalog.strings.PSObject.Properties['fbe.description.binary_file_forms']
     if (-not $genericBinding -and -not $batchConversionBinding -and -not $manifestDrivenBackgroundPreset -and -not $dynamicSearchPresetKey -and
         -not $dynamicQualityRuleKey -and -not $dynamicQualityHelpKey -and -not $dynamicFb2OperationKey -and -not $nativeOverwritePrompt -and
-        -not $retainedReplacement -and -not $retiredDescriptionAction -and -not $dynamicDescriptionKey -and -not $retainedDescriptionPlural -and -not $paletteStartupWarning -and -not $toolbarRestoreWarning -and -not $nbspHistoryWarning -and -not $consumerText.Contains($key)) {
+        -not $dynamicProfileComponentKey -and -not $retainedReplacement -and -not $retiredDescriptionAction -and -not $dynamicDescriptionKey -and -not $retainedDescriptionPlural -and -not $paletteStartupWarning -and -not $toolbarRestoreWarning -and -not $nbspHistoryWarning -and -not $consumerText.Contains($key)) {
         throw "JSON dialog key has no binding in its concrete runtime consumer: $key ($($value.resource))."
     }
 }

@@ -93,12 +93,24 @@ function Throw-Mismatch {
 function Assert-SpeedCommand {
     param([hashtable]$Project, [pscustomobject]$Entry)
     $switches = Get-CommandSwitches $Entry.Command; $state = Get-EffectiveState $switches
-    foreach ($required in @('/OI', '/GY', '/GW')) { if ($switches -notcontains $required) { Throw-Mismatch $Project $Entry '/O2 /Ob2 /Oi /Ot /Gy /Gw /GL' $required $state } }
-    foreach ($forbidden in @('/OB3', '/OX')) { if ($switches -contains $forbidden) { Throw-Mismatch $Project $Entry '/O2 /Ob2 /Oi /Ot /Gy /Gw /GL' $forbidden $state } }
-    if ($state.Optimization -ne '/O2') { Throw-Mismatch $Project $Entry '/O2 /Ob2 /Oi /Ot /Gy /Gw /GL' 'effective optimization' $state }
-    if ($state.Inline -ne '/OB2') { Throw-Mismatch $Project $Entry '/O2 /Ob2 /Oi /Ot /Gy /Gw /GL' 'effective inline expansion' $state }
-    if ($state.Favor -ne '/OT') { Throw-Mismatch $Project $Entry '/O2 /Ob2 /Oi /Ot /Gy /Gw /GL' 'effective favor speed' $state }
-    if ($state.WholeProgram -ne '/GL') { Throw-Mismatch $Project $Entry '/O2 /Ob2 /Oi /Ot /Gy /Gw /GL' 'effective whole-program optimization' $state }
+    $optimization = '/O2'
+    $favor = '/OT'
+    if ($Project.Path -eq 'src\fbe\FBE.vcxproj') {
+        $sources = $Entry.Marker -split '\|'
+        $sizeSources = @($sources -match '\\(?:DiagnosticPackage\.cpp|settings\\ui\\SettingsDlg\.cpp)$')
+        if ($sizeSources.Count) {
+            if ($sizeSources.Count -ne $sources.Count) { throw "Mixed FBE size and speed profiles: $($Entry.Marker)" }
+            $optimization = '/O1'
+            $favor = '/OS'
+        }
+    }
+    $expected = "$optimization /Ob2 /Oi $favor /Gy /Gw /GL"
+    foreach ($required in @('/OI', '/GY', '/GW')) { if ($switches -notcontains $required) { Throw-Mismatch $Project $Entry $expected $required $state } }
+    foreach ($forbidden in @('/OB3', '/OX')) { if ($switches -contains $forbidden) { Throw-Mismatch $Project $Entry $expected $forbidden $state } }
+    if ($state.Optimization -ne $optimization) { Throw-Mismatch $Project $Entry $expected 'effective optimization' $state }
+    if ($state.Inline -ne '/OB2') { Throw-Mismatch $Project $Entry $expected 'effective inline expansion' $state }
+    if ($state.Favor -ne $favor) { Throw-Mismatch $Project $Entry $expected 'effective size or speed preference' $state }
+    if ($state.WholeProgram -ne '/GL') { Throw-Mismatch $Project $Entry $expected 'effective whole-program optimization' $state }
 }
 function Assert-ShellCommand {
     param([hashtable]$Project, [pscustomobject]$Entry)

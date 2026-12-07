@@ -12,6 +12,11 @@
 #include "../../common/DeploymentContext.h"
 #include "../fb2-operations/Fb2OperationOutput.h"
 #include "../fb2-operations/Fb2OperationsDialog.h"
+// These probes ship in Release for acceptance tests and run only in test mode.
+#if defined(_MSC_VER) && !defined(__clang__) && defined(NDEBUG)
+#pragma optimize("s", on)
+#endif
+
 #include "RuntimeTestPortableState.inl"
 
 // The adapter stays in the editor translation unit. The shared standalone
@@ -325,5 +330,9 @@ __declspec(noinline) LRESULT CMainFrame::RunRuntimeNavigationScenarios(CAtlFile&
 __declspec(noinline) LRESULT CMainFrame::RunRuntimeEditorScenarios(CAtlFile& output)
 {
 #include "RuntimeTestEditorAndExport.inl"
+
+#if defined(_MSC_VER) && !defined(__clang__) && defined(NDEBUG)
+#pragma optimize("", on)
+#endif
 
 #undef IsFbeTestScenario

@@ -165,7 +165,7 @@ $smokeArguments = @(
     (Join-Path $repoRoot 'src\fbe\res\imgph.png'), $emptyFixture, $avifFixture,
     (Join-Path $repoRoot 'third_party\libheif\fuzzing\data\corpus\colors-no-alpha.heic'),
     (Join-Path $repoRoot 'third_party\libheif\fuzzing\data\corpus\colors-with-alpha.heic'),
-    (Join-Path $repoRoot 'src\fbe\res\xml.bmp'), $avifWithPngExtension, $truncatedAvif,
+    (Join-Path $repoRoot 'tools\tests\fixtures\image-import-rgb24.bmp'), $avifWithPngExtension, $truncatedAvif,
     (Join-Path $repoRoot 'third_party\libwebp\examples\test.webp'), $jpegFixture, $gifFixture, $tiffFixture, $transparentPngFixture,
     (Join-Path $repoRoot 'third_party\libheif\examples\example.heic'), $transparentPngWithWebpExtension, $animatedGifFixture, $jpegPassThroughFixture, $oversizedFixture, $singleTiffFixture,
     (Join-Path $repoRoot 'third_party\libheif\tests\data\rainbow-451x461.heic'),

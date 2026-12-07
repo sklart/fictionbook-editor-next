@@ -7223,7 +7223,7 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         CString description = text(L"fbe.profile.choose", L"Choose the components to transfer.");
         CString skipped;
         const CString zipLabel = text(L"fbe.profile.zip", L"FBE profile ZIP");
-        const CString settingsLabel = L"FBE Settings.xml";
+        const CString settingsLabel = text(L"fbe.profile.classic_settings", L"FBE Settings.xml");
         const COMDLG_FILTERSPEC filters[] = {{zipLabel, L"*.zip"}, {settingsLabel, L"Settings.xml"}};
         ModernFileDialog::Request request;
         request.title = title.GetString();

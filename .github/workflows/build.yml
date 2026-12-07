@@ -769,6 +769,13 @@ jobs:
             'Detailed test counts and failures: see the step log; a skipped verification is not PASS.',
             "[Run artifacts]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID#artifacts)"
           ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          if ($env:COMPILE_RESULT -eq 'success') {
+            try {
+              ./tools/build/report-release-binary-sizes.ps1 -BatchOutputDirectory out/target-batches -SummaryPath $env:GITHUB_STEP_SUMMARY
+            } catch {
+              Write-Warning "Release binary size statistics unavailable: $_"
+            }
+          }
 
   package:
     if: github.event_name != 'pull_request'
