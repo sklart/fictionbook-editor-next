@@ -919,6 +919,9 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             else {
                 const auto doc = ParseAutomationXml(_bstr_t(xml), request);
                 if (!doc) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+                doc->setProperty(L"SelectionNamespaces", _variant_t(
+                    L"xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0' "
+                    L"xmlns:xlink='http://www.w3.org/1999/xlink'"));
                 request.returnValue = static_cast<IDispatch*>(doc.GetInterfacePtr());
             }
             request.valid = true;

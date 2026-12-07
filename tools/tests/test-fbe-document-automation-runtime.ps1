@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'))
+param(
+    [string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
+    [switch]$HiddenDesktop
+)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 # This targeted test only owns the launches below and their fixtures.
@@ -7,10 +10,22 @@ $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'document-automation' -Aband
 $passed = $false
 $cycle = $null
 $crossVolume = ''
+$desktop = $null
+function Start-AutomationTestProcess {
+    param([string[]]$ProcessArguments)
+    if ($desktop) { return $desktop.Start($iso.Exe, $iso.Root, $ProcessArguments, $null) }
+    Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList $ProcessArguments -WindowStyle Hidden -PassThru
+}
 $variables = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_AUTOMATION_SCRIPT', 'FBE_NEXT_TEST_AUTOMATION_SAVE_FAULT', 'FBE_NEXT_TEST_SETTINGS_DIRECTORY', 'FBE_NEXT_TRACE')
 $previous = @{}
 foreach ($name in $variables) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
+    if ($HiddenDesktop) {
+        if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+            Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+        }
+        $desktop = [FbeHiddenWindowsDesktop]::new()
+    }
     $root = Join-Path $iso.Root 'batch'
     $null = New-IsolatedFbeSettingsSeed -Isolation $iso -StartupScriptsDirectory $root
     $books = @{}
@@ -126,7 +141,6 @@ function Run() {
     }
     function file(name) { return api.CombinePath(root, name); }
     function title(doc) {
-        doc.setProperty("SelectionNamespaces", "xmlns:fb='http://www.gribuser.ru/xml/fictionbook/2.0'");
         return doc.selectSingleNode("//fb:book-title");
     }
     function checksFileOperations() {
@@ -355,6 +369,8 @@ function Run() {
             api.GetLastScriptingError().indexOf("archive-entry-required") >= 0, "ambiguous archive");
         check(api.CloseCurrentDocument(), "close archive");
         check(api.OpenDocument(file("metadata.fb2")), "open formatted metadata fixture");
+        check(api.GetXMLDocument().selectSingleNode("//fb:annotation//fb:a/@xlink:href").text === "#test",
+            "detached XML XPath namespaces");
         var metadata = JSON.parse(api.GetBookMetadata()).metadata;
         function checkMetadata(m) {
             check(m.series.length === 5 && m.seriesTree.length === 2 &&
@@ -492,7 +508,7 @@ function Run() {
     $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY = Join-Path $iso.DataPath 'Settings'
     $env:FBE_NEXT_TRACE = '1'
     $report = Join-Path $iso.Root 'native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation' -Report $report -TimeoutSeconds 75
     $scriptReport = Join-Path $root 'script-result.txt'
     $details = if (Test-Path -LiteralPath $scriptReport) { Get-Content -Raw -LiteralPath $scriptReport } else { 'missing script result' }
@@ -547,7 +563,7 @@ function Run() {
             Replace('@@TRANSITION@@', $transitions[$transition]) | Set-Content -LiteralPath $scriptPath -Encoding utf8
         $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = $scriptPath
         $report = Join-Path $iso.Root "source-$transition-native-result.txt"
-        $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report, $sourceBook) -WindowStyle Hidden -PassThru
+        $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report, $sourceBook)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario "document-automation-source-$transition" -Report $report -TimeoutSeconds 75
         $details = if (Test-Path -LiteralPath $sourceReport) { Get-Content -Raw -LiteralPath $sourceReport } else { 'missing script result' }
         if ($code -ne 0 -or $details -ne 'PASS' -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
@@ -593,7 +609,7 @@ function Run() {
         }
         try {
             $report = Join-Path $iso.Root "$phase-native-result.txt"
-            $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report, $phaseBook) -WindowStyle Hidden -PassThru
+            $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report, $phaseBook)
             $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $phase -Report $report -TimeoutSeconds 75
         } finally { if ($lockedSource) { $lockedSource.Dispose() } }
         $details = if (Test-Path -LiteralPath $phaseResult) { Get-Content -Raw -LiteralPath $phaseResult } else { 'missing script result' }
@@ -620,7 +636,7 @@ function Run() {
     $recheck.Replace('@@FIXTURE@@', (ConvertTo-Json -Compress -InputObject (Join-Path $root 'done3.fb2'))) |
         Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
     $report = Join-Path $iso.Root 'recheck-native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-exit-recheck' -Report $report -TimeoutSeconds 75
     if ($code -ne 0 -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
         throw "Exit recheck did not reject changes made after the request (exit=$code)"
@@ -649,7 +665,7 @@ function Run() {
     $report = Join-Path $iso.Root 'example-native-result.txt'
     $locked = [IO.File]::Open((Join-Path $input '05 locked.fb2'), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
     try {
-        $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+        $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-example' -Report $report -TimeoutSeconds 75
     } finally { $locked.Dispose() }
     if ($code -ne 0 -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
@@ -685,7 +701,7 @@ function Run() {
         $report = Join-Path $iso.Root "$name-native-result.txt"
         [IO.File]::WriteAllText($controller, $configuredExample, [Text.UTF8Encoding]::new($true))
         $previousReports = @(Get-ChildItem -LiteralPath $exampleRoot -Filter '*.txt' | Select-Object -ExpandProperty FullName)
-        $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+        $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $name -Report $report -TimeoutSeconds 75
         $logs = @(Get-ChildItem -LiteralPath $exampleRoot -Filter '*.txt' | Where-Object FullName -NotIn $previousReports)
         if ($logs.Count -ne 1 -or $code -notin 0,1) { throw "Batch probe $name produced no report (exit=$code)" }
@@ -772,7 +788,7 @@ function Run() {
 }
 '@.Replace('@@ROOT@@', $quotedRoot) | Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
     $report = Join-Path $iso.Root 'api-dialogs-native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-dialogs' -Report $report -TimeoutSeconds 75
     $dialogResult = Get-Content -Raw -LiteralPath (Join-Path $root 'api-dialogs-result.txt')
     if ($code -ne 0 -or $dialogResult -cne 'PASS') { throw "Scripting dialogs failed: $dialogResult" }
@@ -825,7 +841,7 @@ function Run() {
 '@.Replace('@@ROOT@@', $quotedRoot).Replace('@@COUNT@@', [string]$paragraphCount) |
         Set-Content -LiteralPath $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT -Encoding utf8
     $report = Join-Path $iso.Root 'search-scale-native-result.txt'
-    $process = Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable', '-b', $report) -WindowStyle Hidden -PassThru
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'document-automation-search-scale' -Report $report -TimeoutSeconds 75
     $scale = Get-Content -Raw -LiteralPath (Join-Path $root 'search-scale-result.txt')
     if ($code -ne 0) { throw "Search comparison failed: $scale" }
@@ -833,6 +849,7 @@ function Run() {
     $passed = $true
     Write-Host 'PASS: 10 books, synchronous MSHTML replacement, XML DOM, atomic failure, dirty-state, Windows-1251, deferred exit, batch report and original SHA-256'
 } finally {
+    if ($desktop) { $desktop.Dispose() }
     foreach ($name in $variables) { [Environment]::SetEnvironmentVariable($name, $previous[$name]) }
     if ($cycle -and (Test-Path -LiteralPath $cycle)) { [IO.Directory]::Delete($cycle, $false) }
     if ($crossVolume -and (Test-Path -LiteralPath $crossVolume)) {
