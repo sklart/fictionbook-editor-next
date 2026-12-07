@@ -21,7 +21,7 @@
 | Остальные проверки дистрибутива | PASS | Core, Portable и вход NSIS прошли штатные проверки. Собраны ZIP и установщик. Сценарий установки и запуск под Windows 7 не выполнялись. |
 | История поиска и замены | PASS | Обычная Win32 Release. Сценарии portable и installed успешно выполнены в изолированных профилях на неактивном рабочем столе. |
 | Итоговая проверка Code Coverage в GitHub Actions | PASS | На `a319d3ed` прошли проба i386 и все 12 сценариев контура Short. Скачанный архив содержит отчёты и сводные профили по модулям. |
-| Итоговая проверка Static Code Analysis в GitHub Actions | FAIL | Два прогона достигли лимита задания. Повтор подготовлен с официальным архивом LLVM `.tar.zst` той же версии. |
+| Итоговая проверка Static Code Analysis в GitHub Actions | NOT RUN | На `1e961a8d` оба задания подготовили LLVM и прошли контрольные пробы. Полный анализ и проверка его отчётов продолжаются. |
 
 ## Контрольные проверки
 
@@ -50,11 +50,13 @@ Clang-Tidy и Cppcheck распознали контрольное разыме�
 - [Static Code Analysis, два задания матрицы](https://github.com/sklart/fictionbook-editor-next/actions/runs/47903629646)
 - [Static Code Analysis, прогон на a319d3ed](https://github.com/sklart/fictionbook-editor-next/actions/runs/47904535203)
 - [Static Code Analysis, подготовка LLVM из .tar.zst](https://github.com/sklart/fictionbook-editor-next/actions/runs/47922431408)
+- [Static Code Analysis, прогон после исправления canary](https://github.com/sklart/fictionbook-editor-next/actions/runs/47923235641)
 - [Code Coverage, первый прогон](https://github.com/sklart/fictionbook-editor-next/actions/runs/47891516215)
 - [Code Coverage, повтор после изоляции выходов MIDL](https://github.com/sklart/fictionbook-editor-next/actions/runs/47895716154)
 - [Code Coverage, повтор после исправления диагностического вывода LLVM](https://github.com/sklart/fictionbook-editor-next/actions/runs/47899693684)
 - [Code Coverage, прогон на a319d3ed](https://github.com/sklart/fictionbook-editor-next/actions/runs/47904535318)
 - [Check third-party security](https://github.com/sklart/fictionbook-editor-next/actions/runs/47891516094)
+- [Check third-party security, повтор после изменения загрузчика](https://github.com/sklart/fictionbook-editor-next/actions/runs/47922431234)
 
 Запуски первых ревизий статического анализа и второй ревизии покрытия
 отменены после запуска проверок с исправлениями. Для OSV выполнена контрольная
