@@ -569,6 +569,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClInclude Include="diagnostics\DiagnosticCommandService.h" />
 	<ClInclude Include="StatusBarState.h" />
 	<ClInclude Include="view\VisualDomNormalizer.h" />
+	<ClInclude Include="view\ShellFileDropTarget.h" />
 	<ClInclude Include="dom\MarkupUndoUnitScope.h" />
 	<ClInclude Include="structure\BodyStructuralEditor.h" />
 	<ClInclude Include="structure\StructuralTrace.h" />

@@ -1,0 +1,118 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$FbeExe,
+    [Parameter(Mandatory)][string]$EvidenceDirectory,
+    [ValidateSet('portable', 'installed')][string[]]$Mode = @('portable', 'installed'),
+    [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source')]
+    [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
+    [string]$DriverExe
+)
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+}
+$evidence = (New-Item -ItemType Directory -Force -Path $EvidenceDirectory).FullName
+if (!$DriverExe) {
+    . (Join-Path $PSScriptRoot '../build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+    $DriverExe = Join-Path $evidence 'ImportDropOleDriver.exe'
+    $object = Join-Path $evidence 'ImportDropOleDriver.obj'
+    & cl.exe /nologo /std:c++17 /EHsc /W4 /WX "/Fo:$object" "/Fe:$DriverExe" (
+        Join-Path $PSScriptRoot 'ImportDropOleDriver.cpp'
+    ) ole32.lib shell32.lib user32.lib uuid.lib
+    if ($LASTEXITCODE) { throw 'Could not build the shell drop driver.' }
+}
+$DriverExe = (Resolve-Path -LiteralPath $DriverExe).Path
+$results = [Collections.Generic.List[object]]::new()
+
+foreach ($deployment in $Mode) {
+    $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name "shell-drop-$deployment" -AbandonedRuntimeSweepDone
+    $desktop = $null
+    $complete = $false
+    try {
+        $inputBefore = [FbeHiddenWindowsDesktop]::InputDesktopName()
+        $desktop = [FbeHiddenWindowsDesktop]::new()
+        $fixture = Join-Path $isolation.Root 'current.fb2'
+        $inputDirectory = Join-Path $isolation.Root 'imports'
+        New-Item -ItemType Directory -Path $inputDirectory | Out-Null
+        $fb2 = Join-Path $inputDirectory 'book.fb2'
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fb2-validate-valid-smoke.fb2') -Destination $fixture
+        Copy-Item -LiteralPath $fixture -Destination $fb2
+        & (Join-Path $isolation.Runtime 'FBEConvertCLI.exe') export $fb2 --format epub,fb3 --output $inputDirectory --no-report
+        if ($LASTEXITCODE -ne 0) { throw 'Could not generate import fixtures.' }
+        $epub = Join-Path $inputDirectory 'book.epub'
+        $fb3 = Join-Path $inputDirectory 'second.fb3'
+        Move-Item -LiteralPath (Join-Path $inputDirectory 'book.fb3') -Destination $fb3
+        $settings = New-IsolatedFbeSettingsSeed $isolation
+        $seed = [IO.File]::ReadAllText($settings).Replace('</Settings>', '<CheckScriptsOnStartup>false</CheckScriptsOnStartup></Settings>')
+        [IO.File]::WriteAllText($settings, $seed)
+        if ($deployment -eq 'installed') { Remove-Item -LiteralPath (Join-Path $isolation.Runtime 'portable.ini') }
+
+        foreach ($name in $Case) {
+            $view = switch ($name) {
+                'fb3-description' { 'description' }
+                { $_ -in 'mixed-source', 'epub-unsaved-source' } { 'source' }
+                default { 'body' }
+            }
+            $target = switch ($name) {
+                'folder-frame' { 'msctls_statusbar32' }
+                { $view -eq 'source' } { 'Scintilla' }
+                default { 'Internet Explorer_Server' }
+            }
+            $paths = [string[]]@(switch ($name) {
+                'fb3-description' { $fb3 }
+                'mixed-source' { $fb2; $epub; $fb3 }
+                'multiple-body' { $epub; $fb3 }
+                'folder-frame' { $inputDirectory }
+                default { $epub }
+            })
+            $batch = $paths.Count -gt 1 -or $name -eq 'folder-frame'
+            $report = Join-Path $evidence "$deployment-$name.txt"
+            $transport = Join-Path $evidence "$deployment-$name-ole.txt"
+            foreach ($artifact in $report, "$report.ready", $transport) {
+                if (Test-Path -LiteralPath $artifact -PathType Leaf) { Remove-Item -LiteralPath $artifact }
+            }
+            $testEnvironment = @{
+                FBE_NEXT_TEST_MODE = '1'
+                FBE_NEXT_TEST_SCENARIO = 'shell-import-drop-runtime'
+                FBE_NEXT_TEST_SETTINGS_DIRECTORY = Join-Path $isolation.DataPath 'Settings'
+                FBE_NEXT_TEST_SHELL_DROP_VIEW = $view
+                FBE_NEXT_TEST_SHELL_DROP_IMPORTED = if (!$batch) { [IO.Path]::ChangeExtension($paths[0], '.fb2') } else { '' }
+                FBE_NEXT_TEST_SHELL_DROP_KEEP = if ($name -eq 'epub-unsaved-source') { '1' } else { '0' }
+                FBE_NEXT_TEST_SHELL_DROP_EPUB = if (!$batch -and $paths[0] -eq $epub) { '1' } else { '0' }
+                FBE_NEXT_TEST_SHELL_DROP_ROWS = if ($batch) { $paths -join '|' } else { '' }
+            }
+            $editor = $desktop.Start($isolation.Exe, $isolation.Runtime,
+                [string[]]@("--$deployment", '-b', $report, $fixture), $testEnvironment)
+            $null = $editor.Handle
+            $end = [DateTime]::UtcNow.AddSeconds(35)
+            while (!(Test-Path -LiteralPath "$report.ready") -and !$editor.HasExited -and [DateTime]::UtcNow -lt $end) {
+                Start-Sleep -Milliseconds 100
+            }
+            if (!(Test-Path -LiteralPath "$report.ready")) { throw "Editor did not become ready for $deployment/$name." }
+            $arguments = [string[]](@([string]$editor.Id, $target, $transport) + $paths)
+            $driver = $desktop.Start($DriverExe, $evidence, $arguments, @{})
+            $null = $driver.Handle
+            if (!$driver.WaitForExit(15000)) {
+                $driver.Kill()
+                $driver.WaitForExit()
+                throw "OLE timed out in $deployment/$name."
+            }
+            $code = Wait-IsolatedFbeProcess -Process $editor -Isolation $isolation -Scenario $name -Report $report -TimeoutSeconds 18
+            $passed = $driver.ExitCode -eq 0 -and $code -eq 0 -and (Get-Content -LiteralPath $report -Raw) -match '(?m)^result=PASS$'
+            $result = [pscustomobject]@{ mode = $deployment; scenario = $name; target = $target; ole = $driver.ExitCode; editor = $code; passed = $passed }
+            $results.Add($result)
+            Write-Host ($result | ConvertTo-Json -Compress)
+        }
+        if ([FbeHiddenWindowsDesktop]::InputDesktopName() -ne $inputBefore) { throw 'Input desktop changed during the test.' }
+        $complete = @($results | Where-Object { $_.mode -eq $deployment -and !$_.passed }).Count -eq 0
+    } finally {
+        try { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $complete -PreserveContents }
+        finally { if ($desktop) { $desktop.Dispose() } }
+        if ($results.Count) { $results | Export-Csv -NoTypeInformation -Encoding utf8 -LiteralPath (Join-Path $evidence 'matrix.csv') }
+    }
+}
+if ($results.Count -ne $Mode.Count * $Case.Count -or @($results | Where-Object { !$_.passed }).Count) {
+    throw 'One or more shell OLE drag scenarios failed.'
+}

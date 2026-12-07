@@ -32,6 +32,7 @@
 #include "table/TableGrid.h"
 #include "table/TableStructuralEditor.h"
 #include "view/VisualDomNormalizer.h"
+#include "view/ShellFileDropTarget.h"
 #include "dom/MarkupUndoUnitScope.h"
 #include "dom/SelectionRangeMapper.h"
 #include "image/ImageDocumentInserter.h"
@@ -749,6 +750,12 @@ LRESULT CFBEView::OnCreate(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& /* unu
   if (FAILED(hr) || !m_browser)
     return 1;
 
+  CComPtr<IDocHostUIHandlerDispatch> dropHandler;
+  HRESULT dropTarget = FbeShellDrop::BrowserFileDropHandler::Create(m_frame, &dropHandler);
+  if (SUCCEEDED(dropTarget)) dropTarget = SetExternalUIHandler(dropHandler);
+  if (SUCCEEDED(dropTarget)) m_browserDropHandler = dropHandler;
+  else StartupTrace::HResult(L"webbrowser", L"WB113", dropTarget, L"Install shell file drop handler");
+
   hr = BrowserEvents::DispEventAdvise(m_browser, &DIID_DWebBrowserEvents2);
   StartupTrace::HResult(L"webbrowser", L"WB112", hr, L"BrowserEvents::DispEventAdvise");
   if (FAILED(hr))
@@ -760,6 +767,14 @@ LRESULT CFBEView::OnCreate(UINT uMsg, WPARAM wParam, LPARAM lParam, BOOL& /* unu
   }
   m_last_browser_event = L"BrowserEventsAdvised";
   return 0;
+}
+
+HRESULT CFBEView::SetExternalDispatch(IDispatch* external)
+{
+  const HRESULT hr = CAxWindow::SetExternalDispatch(external);
+  if (SUCCEEDED(hr) && m_browserDropHandler)
+    static_cast<FbeShellDrop::BrowserFileDropHandler*>(m_browserDropHandler.p)->SetExternal(external);
+  return hr;
 }
 
 CFBEView::~CFBEView()

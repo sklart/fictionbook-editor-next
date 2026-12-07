@@ -10,7 +10,14 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'legacy-todo'
 $passed = $false
+$desktop = $null
 try {
+    if (@($Scenarios | Where-Object { $_ -ne 'drop-native-manual' }).Count) {
+        if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+            Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+        }
+        $desktop = [FbeHiddenWindowsDesktop]::new()
+    }
     $startupScripts = if ($Scenarios.Count -eq 1 -and $Scenarios[0] -eq 'source-regex-diagnostics-runtime') {
         Join-Path $isolation.Root 'empty-scripts'
     }
@@ -28,7 +35,12 @@ try {
         $oldMode, $oldScenario = $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO
         try {
             $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = $scenario
-            $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList @('--portable','-b',$report,$fixture) -WindowStyle Hidden -PassThru
+            if ($scenario -eq 'drop-native-manual') {
+                $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList @('--portable','-b',$report,$fixture) -WindowStyle Normal -PassThru
+            } else {
+                $process = $desktop.Start($isolation.Exe, $isolation.Runtime,
+                    [string[]]@('--portable', '-b', $report, $fixture), @{})
+            }
             $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $scenario -Report $report -TimeoutSeconds $TimeoutSeconds
         } finally { $env:FBE_NEXT_TEST_MODE, $env:FBE_NEXT_TEST_SCENARIO = $oldMode, $oldScenario }
         $text = if(Test-Path -LiteralPath $report) { Get-Content -Raw -LiteralPath $report } else { '<missing report>' }
@@ -37,5 +49,6 @@ try {
     }
     $passed = $true
 } finally {
-    Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed -KeepArtifacts:$KeepArtifacts
+    try { Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed -KeepArtifacts:$KeepArtifacts }
+    finally { if ($desktop) { $desktop.Dispose() } }
 }

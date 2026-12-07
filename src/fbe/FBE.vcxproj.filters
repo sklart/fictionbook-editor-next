@@ -507,6 +507,7 @@
 	<ClInclude Include="diagnostics\DiagnosticCommandService.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="StatusBarState.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="view\VisualDomNormalizer.h"><Filter>Header Files\View</Filter></ClInclude>
+	<ClInclude Include="view\ShellFileDropTarget.h"><Filter>Header Files\View</Filter></ClInclude>
 	<ClInclude Include="dom\MarkupUndoUnitScope.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="structure\BodyStructuralEditor.h"><Filter>Header Files</Filter></ClInclude>
 	<ClInclude Include="structure\StructuralTrace.h"><Filter>Header Files</Filter></ClInclude>

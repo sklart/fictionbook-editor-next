@@ -86,6 +86,7 @@ extern CSettings _Settings;
 #include "source\\SourceDocumentTransfer.h"
 #include "source\\SourceViewDiagnostics.h"
 #include "view\\ui\\EditorViewPresentationHost.h"
+#include "view/ShellFileDropTarget.h"
 #include "navigation\\LinkDomNavigation.h"
 #include "LinkNavigation.h"
 #include "XmlDeclaration.h"
@@ -4893,8 +4894,12 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
   pLoop->AddIdleHandler(this);
 	StartupTrace::AppendTestStartupBreadcrumb("mainframe-message-hooks-complete");
 
-  // accept dropped files
-  ::DragAcceptFiles(*this,TRUE);
+  CComPtr<IDropTarget> fileDrop;
+  HRESULT dropRegistration = FbeShellDrop::FileDropTarget::Create(m_hWnd, nullptr, &fileDrop);
+  if (SUCCEEDED(dropRegistration)) dropRegistration = ::RegisterDragDrop(m_hWnd, fileDrop);
+  if (FAILED(dropRegistration))
+    StartupTrace::HResult(L"window", L"W134", dropRegistration, L"Register frame drop target");
+  ::DragAcceptFiles(m_hWnd, TRUE);
 
   // Modification by Pilgrim
   BOOL bVisible = _Settings.ViewDocumentTree();
@@ -4968,6 +4973,10 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 
 LRESULT CMainFrame::OnDestroy(UINT /* unused: uMsg */, WPARAM /* unused: wParam */, LPARAM /* unused: lParam */, BOOL& bHandled)
 {
+    ::RevokeDragDrop(m_hWnd);
+    MSG pendingDrop{};
+    while (::PeekMessageW(&pendingDrop, m_hWnd, WM_DROPFILES, WM_DROPFILES, PM_REMOVE))
+        ::DragFinish(reinterpret_cast<HDROP>(pendingDrop.wParam));
     FontPreviewCoverage::Uninstall(m_hWnd);
     FbeScripts::Status::Invalidate(m_hWnd);
     m_ui_watchdog.Stop();

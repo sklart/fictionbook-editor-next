@@ -1,0 +1,172 @@
+#define UNICODE
+#define _UNICODE
+#include <windows.h>
+#include <windowsx.h>
+#include <shlobj.h>
+#include <atlbase.h>
+#include <atomic>
+#include <cstdio>
+#include <cwchar>
+#include <memory>
+#include <thread>
+#include <vector>
+
+namespace {
+
+class DropSource final : public IDropSource {
+public:
+    explicit DropSource(HWND target) : expected(target) {}
+
+    STDMETHOD(QueryInterface)(REFIID id, void** value) override
+    {
+        *value = nullptr;
+        if (id != IID_IUnknown && id != IID_IDropSource) return E_NOINTERFACE;
+        *value = static_cast<IDropSource*>(this);
+        AddRef();
+        return S_OK;
+    }
+    STDMETHOD_(ULONG, AddRef)() override { return 2; }
+    STDMETHOD_(ULONG, Release)() override { return 1; }
+    STDMETHOD(QueryContinueDrag)(BOOL escape, DWORD) override
+    {
+        if (escape) return DRAGDROP_S_CANCEL;
+        if (!release) return S_OK;
+        const DWORD position = GetMessagePos();
+        const POINT point{GET_X_LPARAM(position), GET_Y_LPARAM(position)};
+        wchar_t target[128]{};
+        const HWND arrived = WindowFromPoint(point);
+        hitTarget = arrived == expected;
+        GetClassNameW(arrived, target, _countof(target));
+        wprintf(L"queue-position=%ld,%ld\nqueue-window=%ls\n", point.x, point.y, target);
+        return DRAGDROP_S_DROP;
+    }
+    STDMETHOD(GiveFeedback)(DWORD) override { return DRAGDROP_S_USEDEFAULTCURSORS; }
+
+    std::atomic<bool> release{false};
+    bool hitTarget = false;
+
+private:
+    HWND expected;
+};
+
+struct Target {
+    DWORD process;
+    const wchar_t* windowClass;
+    HWND window = nullptr;
+
+    static BOOL CALLBACK Find(HWND window, LPARAM value)
+    {
+        auto& target = *reinterpret_cast<Target*>(value);
+        DWORD process = 0;
+        wchar_t name[128]{};
+        RECT area{};
+        GetWindowThreadProcessId(window, &process);
+        GetClassNameW(window, name, _countof(name));
+        if (process != target.process || wcscmp(name, target.windowClass) != 0 ||
+            !IsWindowVisible(window) || !GetWindowRect(window, &area) ||
+            area.right - area.left < 10 || area.bottom - area.top < 10)
+            return TRUE;
+        target.window = window;
+        return FALSE;
+    }
+};
+
+struct FreePidl {
+    void operator()(ITEMIDLIST* list) const { CoTaskMemFree(list); }
+};
+
+HRESULT ShellFiles(int count, wchar_t** paths, IDataObject** result)
+{
+    std::vector<std::unique_ptr<ITEMIDLIST, FreePidl>> files;
+    std::vector<PCUITEMID_CHILD> children;
+    std::unique_ptr<ITEMIDLIST, FreePidl> parent;
+    for (int index = 0; index < count; ++index) {
+        PIDLIST_ABSOLUTE file = nullptr;
+        const HRESULT hr = SHParseDisplayName(paths[index], nullptr, &file, 0, nullptr);
+        if (FAILED(hr)) return hr;
+        files.emplace_back(file);
+        std::unique_ptr<ITEMIDLIST, FreePidl> current(ILCloneFull(file));
+        if (!current || !ILRemoveLastID(current.get())) return E_INVALIDARG;
+        if (!parent) parent = std::move(current);
+        else if (!ILIsEqual(parent.get(), current.get())) return E_INVALIDARG;
+        children.push_back(ILFindLastID(file));
+    }
+    ATL::CComPtr<IShellFolder> folder;
+    HRESULT hr = SHGetDesktopFolder(&folder);
+    if (FAILED(hr)) return hr;
+    if (!ILIsEmpty(parent.get())) {
+        ATL::CComPtr<IShellFolder> selectedFolder;
+        hr = folder->BindToObject(parent.get(), nullptr, IID_PPV_ARGS(&selectedFolder));
+        if (FAILED(hr)) return hr;
+        folder = selectedFolder;
+    }
+    return folder->GetUIObjectOf(nullptr, static_cast<UINT>(children.size()), children.data(),
+        IID_IDataObject, nullptr, reinterpret_cast<void**>(result));
+}
+
+HRESULT Drop(IDataObject* files, HWND target, POINT screenPoint, DWORD& effect)
+{
+    const DWORD thread = GetCurrentThreadId();
+    DropSource source(target);
+    // On the hidden desktop the physical cursor is inaccessible. Feed mouse
+    // messages to OLE's own capture window, letting DoDragDrop locate and call
+    // the registered target. This leaves the input desktop and pointer alone.
+    std::thread mouse([&] {
+        GUITHREADINFO state{sizeof(state)};
+        for (int attempt = 0; attempt < 30; ++attempt) {
+            if (GetGUIThreadInfo(thread, &state) && state.hwndCapture) break;
+            Sleep(25);
+        }
+        if (!state.hwndCapture) return;
+        POINT point = screenPoint;
+        ScreenToClient(state.hwndCapture, &point);
+        const LPARAM coordinates = MAKELPARAM(point.x, point.y);
+        for (int move = 0; move < 3; ++move) {
+            PostMessageW(state.hwndCapture, WM_MOUSEMOVE, MK_LBUTTON, coordinates);
+            Sleep(75);
+        }
+        source.release = true;
+        PostMessageW(state.hwndCapture, WM_LBUTTONUP, 0, coordinates);
+    });
+    const HRESULT result = DoDragDrop(files, &source, DROPEFFECT_COPY, &effect);
+    mouse.join();
+    return result == DRAGDROP_S_DROP && !source.hitTarget ? E_UNEXPECTED : result;
+}
+
+int Run(int count, wchar_t** arguments)
+{
+    const DWORD process = wcstoul(arguments[1], nullptr, 10);
+    Target frame{process, L"FictionBookEditorFrame"};
+    EnumWindows(Target::Find, reinterpret_cast<LPARAM>(&frame));
+    if (!frame.window) return 3;
+    Target target{process, arguments[2]};
+    EnumChildWindows(frame.window, Target::Find, reinterpret_cast<LPARAM>(&target));
+    if (!target.window) return 4;
+    RECT area{};
+    GetWindowRect(target.window, &area);
+    const POINT point{(area.left + area.right) / 2, (area.top + area.bottom) / 2};
+    if (WindowFromPoint(point) != target.window) return 5;
+
+    ATL::CComPtr<IDataObject> files;
+    const HRESULT read = ShellFiles(count - 4, arguments + 4, &files);
+    if (FAILED(read)) {
+        wprintf(L"shell=0x%08lX\n", static_cast<unsigned long>(read));
+        return 6;
+    }
+    DWORD effect{};
+    const HRESULT result = Drop(files, target.window, point, effect);
+    wprintf(L"target=%ls\nresult=0x%08lX\neffect=%lu\n", target.windowClass,
+        static_cast<unsigned long>(result), effect);
+    return result == DRAGDROP_S_DROP && effect == DROPEFFECT_COPY ? 0 : 7;
+}
+
+} // namespace
+
+int wmain(int argc, wchar_t** argv)
+{
+    if (argc < 5 || FAILED(OleInitialize(nullptr))) return 2;
+    FILE* report = nullptr;
+    const int result = _wfreopen_s(&report, argv[3], L"wt", stdout) ? 2 : Run(argc, argv);
+    OleUninitialize();
+    return result;
+}

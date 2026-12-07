@@ -401,6 +401,7 @@ protected:
   typedef CHTMLChangeSink<CFBEView,SEARCH_RANGE_SINK> SearchRangeSink;
 
   HWND			    m_frame;
+  CComPtr<IDocHostUIHandlerDispatch> m_browserDropHandler;
   const CString		   *m_document_filename;
   const bool			   *m_document_namevalid;
 	FB::Doc* m_ownerDocument = NULL;
@@ -622,6 +623,7 @@ public:
 	 m_normalize(fNorm), m_complete(false), m_initialized(false), m_startMatch(0), m_endMatch(0),
 	 m_form_changed(false), m_form_cp(false), m_table_selection_dragging(false), m_last_browser_event(L"none"), m_navigation_started(0), m_navigation_failed(false), m_navigation_status(0), m_find_dlg(0), m_replace_dlg(0), m_last_search_error_is_regexp(false), m_search_highlight_overlay(NULL), m_file_path(), m_file_name() { }
   ~CFBEView();
+  HRESULT SetExternalDispatch(IDispatch* external);
 
   BOOL PreTranslateMessage(MSG* pMsg);
   BOOL OnIdle();

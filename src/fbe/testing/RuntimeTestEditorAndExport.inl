@@ -553,6 +553,112 @@
 		DWORD written = 0; output.Write(report, static_cast<DWORD>(report.GetLength()), &written); output.Close();
 		::PostQuitMessage(passed ? 0 : 1); return 0;
 	}
+	if (IsFbeTestScenario(L"shell-import-drop-runtime"))
+	{
+		const auto readOption = [](LPCWSTR name) {
+			CString result;
+			const DWORD size = ::GetEnvironmentVariableW(name, nullptr, 0);
+			if (size) result.ReleaseBuffer(::GetEnvironmentVariableW(name, result.GetBuffer(size), size));
+			return result;
+		};
+		struct ShellDropProbe {
+			CMainFrame* frame = nullptr;
+			FB::Doc* document = nullptr;
+			CString path;
+			CString expected;
+			std::string sourceBefore;
+			std::vector<CString> rows;
+			ULONGLONG deadline = 0;
+			bool options = false;
+			bool expectOptions = false;
+			bool batch = false;
+			bool batchMatches = false;
+			bool keepEdits = false;
+			bool discardPrompt = false;
+			HWND closingDialog = nullptr;
+		};
+		static ShellDropProbe state;
+		state = {};
+		state.frame = this;
+		state.document = m_doc;
+		state.path = AU::_ARGS.source_memory_benchmark_path;
+		state.expected = readOption(L"FBE_NEXT_TEST_SHELL_DROP_IMPORTED");
+		state.keepEdits = readOption(L"FBE_NEXT_TEST_SHELL_DROP_KEEP") == L"1";
+		state.expectOptions = readOption(L"FBE_NEXT_TEST_SHELL_DROP_EPUB") == L"1";
+		const CString rows = readOption(L"FBE_NEXT_TEST_SHELL_DROP_ROWS");
+		int position = 0;
+		for (CString row = rows.Tokenize(L"|", position); !row.IsEmpty(); row = rows.Tokenize(L"|", position))
+			state.rows.push_back(row);
+		std::sort(state.rows.begin(), state.rows.end());
+		const CString view = readOption(L"FBE_NEXT_TEST_SHELL_DROP_VIEW");
+		::ShowWindow(m_hWnd, SW_RESTORE);
+		::SetWindowPos(m_hWnd, HWND_TOP, 50, 50, 1060, 770, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+		if (state.keepEdits) {
+			ShowView(SOURCE);
+			constexpr char edit[] = "\n<!-- Unsaved shell drop test -->";
+			m_source.SendMessage(SCI_APPENDTEXT, sizeof(edit) - 1, reinterpret_cast<LPARAM>(edit));
+			state.sourceBefore = FbeScripts::SourceBytes(m_source);
+		}
+		ShowView(view == L"source" ? SOURCE : view == L"description" ? DESC : BODY);
+		state.deadline = ::GetTickCount64() + 14000;
+		output.Close();
+		const UINT_PTR timer = ::SetTimer(nullptr, 0, 40, [](HWND, UINT, UINT_PTR token, DWORD) {
+			::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM) -> BOOL {
+				if (::GetWindow(window, GW_OWNER) != state.frame->m_hWnd || !::IsWindowVisible(window)) return TRUE;
+				CListViewCtrl books(::GetDlgItem(window, IDC_CONVERT_BOOKS));
+				if (books.IsWindow() && !state.batch) {
+					std::vector<CString> found;
+					for (int index = 0; index < books.GetItemCount(); ++index) {
+						CString path;
+						books.GetItemText(index, 3, path);
+						found.push_back(path);
+					}
+					std::sort(found.begin(), found.end());
+					state.batch = true;
+					state.batchMatches = found == state.rows;
+					state.closingDialog = window;
+					::PostMessageW(window, WM_COMMAND, IDCANCEL, 0);
+				} else if (!state.options && ::GetDlgItem(window, IDCANCEL)) {
+					const HWND tabs = PluginOptionsProbe::Tab(window);
+					if (tabs && TabCtrl_GetItemCount(tabs) == 5) {
+						state.options = true;
+						::PostMessageW(window, WM_COMMAND, IDOK, 0);
+					}
+				}
+				if (state.keepEdits && !state.discardPrompt && ::GetDlgItem(window, IDYES) &&
+					::GetDlgItem(window, IDNO) && ::GetDlgItem(window, IDCANCEL)) {
+					state.discardPrompt = true;
+					state.closingDialog = window;
+					::PostMessageW(window, WM_COMMAND, IDCANCEL, 0);
+				}
+				return TRUE;
+			}, 0);
+			auto& frame = *state.frame;
+			const bool replaced = frame.m_doc != state.document && frame.m_doc->m_filename.CompareNoCase(state.expected) == 0;
+			const bool unchanged = frame.m_doc == state.document;
+			const bool edits = !state.keepEdits || (unchanged && frame.DocChanged() && frame.IsSourceActive() &&
+				FbeScripts::SourceBytes(frame.m_source) == state.sourceBefore);
+			const bool finished = !::IsWindow(state.closingDialog) &&
+				(!state.rows.empty() ? state.batch : state.keepEdits ? state.discardPrompt : replaced);
+			if (!finished && ::GetTickCount64() < state.deadline) return;
+			::KillTimer(nullptr, token);
+			const bool pass = finished && state.options == state.expectOptions && edits &&
+				(!state.rows.empty() ? state.batchMatches && unchanged :
+					state.keepEdits ? unchanged : replaced);
+			CStringA report;
+			report.Format("result=%s\noptions=%d\nbatch=%d\nrows=%d\nreplacement=%d\ndiscard=%d\nedits=%d\n",
+				pass ? "PASS" : "FAIL", state.options, state.batch, state.batchMatches, replaced, state.discardPrompt, edits);
+			WritePortableStateTestText(state.path, report);
+			::PostQuitMessage(pass ? 0 : 1);
+		});
+		if (!timer) {
+			WritePortableStateTestText(state.path, "result=FAIL\n");
+			::PostQuitMessage(1);
+		} else {
+			WritePortableStateTestText(state.path + L".ready", "ready\n");
+		}
+		return 0;
+	}
 	if (IsFbeTestScenario(L"batch-conversion-runtime"))
 	{
 		std::wstring location(32768, L'\0');
