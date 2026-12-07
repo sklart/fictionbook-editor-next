@@ -139,7 +139,7 @@ static void PromoteStanzas(MSHTML::IHTMLDocument2Ptr document, MSHTML::IHTMLDOMN
                            MSHTML::IHTMLDOMNodePtr wrapper) {
   MSHTML::IHTMLDOMNodePtr poem(receiver->parentNode);
   const bool hasPrefix = !!wrapper->previousSibling;
-  MSHTML::IHTMLDOMNodePtr successor(hasPrefix ? receiver->nextSibling : receiver.GetInterfacePtr());
+  MSHTML::IHTMLDOMNodePtr successor = hasPrefix ? MSHTML::IHTMLDOMNodePtr(receiver->nextSibling) : receiver;
   if (hasPrefix && wrapper->nextSibling) {
     MSHTML::IHTMLDOMNodePtr tail(receiver->cloneNode(VARIANT_FALSE));
     MSHTML::IHTMLElementPtr(tail)->removeAttribute(L"id", 0);
