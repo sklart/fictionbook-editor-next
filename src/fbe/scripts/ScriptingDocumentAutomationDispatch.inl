@@ -77,6 +77,8 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
         if (classicCommand || classicValidation) {
             if (!exceptionInfo) return request.error;
             CString description = request.message.IsEmpty() ? ApiErrorMessage(request.error) : request.message;
+            if ((method == OpenDocument || classicValidation) && request.error == HRESULT_FROM_WIN32(ERROR_BAD_FORMAT))
+                description = L"FB2 validation failed: " + description;
             if (request.line > 0) {
                 CString position;
                 position.Format(L" (line %d, column %d)", request.line, request.column);

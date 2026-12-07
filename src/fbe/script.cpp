@@ -918,11 +918,21 @@ HRESULT RunDocumentController(CMainFrame& frame, const CString& path)
             }
             function alert(message) { MsgBox(message); }
             function confirm(message) { return AskYesNo(message); }
-            function apiRunCmd(path) {
-                var api = window.external;
-                var fullPath = api.CombinePath(api.GetCurrentScriptDirectory(), String(path));
-                return api.RunDocumentScript(fullPath);
-            }
+            var apiRunCmd = (function (defaultMsgBox) {
+                return function (path) {
+                    var api = window.external;
+                    path = String(path);
+                    if (!/^(?:[A-Za-z]:[\\/]|\\\\)/.test(path))
+                        path = api.CombinePath(api.GetCurrentScriptDirectory(), path);
+                    var collect = MsgBox !== defaultMsgBox;
+                    var run = JSON.parse(api.RunDocumentScriptEx(path, collect ? '{"collectMessages":true}' : '{}'));
+                    var messages = run.messages || [];
+                    for (var i = 0; i < messages.length; ++i) MsgBox(messages[i]);
+                    if (run.status !== "ok")
+                        throw new Error(1, run.errors.length ? run.errors[0].message : run.status);
+                    return true;
+                };
+            })(MsgBox);
         )js";
         EXCEPINFO exception = {};
         hr = parser->ParseScriptText(helpers, nullptr, nullptr, nullptr, 0, 0, SCRIPTTEXT_ISVISIBLE, nullptr, &exception);

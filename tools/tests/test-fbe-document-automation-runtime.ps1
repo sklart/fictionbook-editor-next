@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
     [string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),
-    [switch]$HiddenDesktop
+    [switch]$HiddenDesktop,
+    [string]$TaKirScript,
+    [string]$TaKirBook
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
@@ -127,7 +129,7 @@ function Run() {
     $classicB | Set-Content -LiteralPath (Join-Path $root 'classic-b.fb2') -Encoding utf8
     $classicA.Replace('<genre>prose</genre>', '<unknown/>') |
         Set-Content -LiteralPath (Join-Path $root 'classic-invalid.fb2') -Encoding utf8
-    'function Run() { document.getElementById("second").firstChild.innerText = "Edited by classic child"; }' |
+    'function Run() { document.getElementById("second").firstChild.innerText = "Edited by classic child"; MsgBox("classic child message"); }' |
         Set-Content -LiteralPath (Join-Path $root 'classic-child.js') -Encoding utf8
     foreach ($name in 'classic-copy.fb2', 'classic-out.fb2') {
         'destination existed' | Set-Content -LiteralPath (Join-Path $root $name) -Encoding utf8
@@ -155,12 +157,16 @@ function Run() {
         check(document.getElementById("test") && api.ValidateDocument() && !api.IsDocumentModified(), "first book");
         var old = window.document;
         var schemaError = throwsWithDescription(function () { api.OpenDocument("batch\\classic-invalid.fb2"); }, "strict open");
-        check(schemaError.indexOf("line") >= 0 && schemaError.indexOf("column") >= 0 &&
+        check(schemaError.indexOf("validation") >= 0 && schemaError.indexOf("line") >= 0 && schemaError.indexOf("column") >= 0 &&
               window.document === old && document.getElementById("test"), "strict open preserves previous book");
         throwsWithDescription(function () { api.ValidateXML("<wrong>"); }, "malformed XML");
         check(typeof api.OpenDocument(path("classic-b.fb2")) === "undefined" && window.document !== old &&
               document.getElementById("second") && !document.getElementById("test"), "live document after switch");
-        check(apiRunCmd("classic-child.js") && api.IsDocumentModified() &&
+        var oldMessage = MsgBox, messages = [];
+        MsgBox = function (message) { messages.push(message); };
+        try { check(apiRunCmd(path("classic-child.js")), "apiRunCmd executes child"); }
+        finally { MsgBox = oldMessage; }
+        check(messages.length === 1 && messages[0] === "classic child message" && api.IsDocumentModified() &&
               api.GetXML().indexOf("Edited by classic child") >= 0, "apiRunCmd runs on the second book");
         throwsWithDescription(function () { api.CloseDocument(); }, "close refuses unsaved edits");
         throwsWithDescription(function () { api.NewDocument(); }, "new refuses unsaved edits");
@@ -645,6 +651,61 @@ function Run() {
         $classicOutput.FictionBook.description.'title-info'.'book-title' -cne 'Changed classic title' -or
         (Get-Content -Raw -LiteralPath (Join-Path $root 'classic-b.fb2')) -notmatch 'Текст книги') {
         throw 'Classic save, copy or source file contents are incorrect'
+    }
+    if ($TaKirScript -or $TaKirBook) {
+        if (!$HiddenDesktop -or !$TaKirScript -or !$TaKirBook) {
+            throw 'Pass both TaKir inputs and -HiddenDesktop.'
+        }
+        $takirRoot = Join-Path $iso.Root 'takir'
+        $booksDir = (New-Item -ItemType Directory -Path (Join-Path $takirRoot 'books') -Force).FullName
+        $takirOriginal = Join-Path $booksDir 'incoming.fb2'
+        Copy-Item -LiteralPath $TaKirBook -Destination $takirOriginal
+        $takirOriginalHash = (Get-FileHash -LiteralPath $takirOriginal -Algorithm SHA256).Hash
+        $classicA | Set-Content -LiteralPath (Join-Path $booksDir 'sample.fb2') -Encoding utf8
+        'function Run() { MsgBox("TaKir child marker"); }' |
+            Set-Content -LiteralPath (Join-Path $root 'takir-child.js') -Encoding utf8
+        $takirSource = Get-Content -Raw -LiteralPath $TaKirScript -Encoding utf8
+        if ($takirSource -notmatch 'var _scriptVersion = "2\.5"' -or
+            $takirSource -notmatch 'var _cleanupScripts = \[' -or
+            $takirSource -notmatch 'if \(_runCleanup == 1 && scriptsDir == ""\)') {
+            throw 'The acceptance contour expects the TaKir 2.5 controller.'
+        }
+        # Use the sender's batch logic with sandbox paths and a deterministic child script.
+        $takirSource = $takirSource -replace '(?m)^var _rootDir = .*;',
+            ('var _rootDir = ' + (ConvertTo-Json -Compress -InputObject $takirRoot).Replace('$', '$$') + ';')
+        $takirSource = $takirSource.Replace('var _addDate = 1;', 'var _addDate = 0;').
+            Replace('var _showStatistics = 1;', 'var _showStatistics = 0;').
+            Replace('if (_runCleanup == 1 && scriptsDir == "")',
+                'scriptsDir = api.GetCurrentScriptDirectory(); if (_runCleanup == 1 && scriptsDir == "")')
+        $takirSource = $takirSource -replace '(?ms)^var _cleanupScripts = \[.*?^\];',
+            'var _cleanupScripts = ["takir-child.js"];'
+        $takirSource += @'
+
+var runTaKir = Run;
+Run = function () {
+    MsgBox = function () {};
+    runTaKir();
+    window.external.ExitApplication();
+};
+'@
+        Write-ReviewedBatchScript 'takir.js' $takirSource 'unknown' 'classic-286'
+        $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'takir.js'
+        $report = Join-Path $iso.Root 'takir-native-result.txt'
+        $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
+        $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'takir-2.5' -Report $report -TimeoutSeconds 75
+        $takirLog = Get-ChildItem -LiteralPath $takirRoot -Filter '*.txt' -File | Select-Object -First 1
+        $details = if ($takirLog) { Get-Content -Raw -LiteralPath $takirLog.FullName } else { 'missing TaKir report' }
+        if ($code -ne 0 -or $details -notmatch 'Обработано копий: 2' -or
+            $details -notmatch 'Сообщений от скриптов: 2' -or $details -notmatch 'Ошибок: 0' -or
+            (Get-FileHash -LiteralPath $takirOriginal -Algorithm SHA256).Hash -ne $takirOriginalHash) {
+            throw "TaKir automation failed (exit=$code): $details"
+        }
+        foreach ($name in 'incoming_DONE.fb2', 'sample_DONE.fb2') {
+            $copy = [Xml.XmlDocument]::new()
+            $copy.Load((Join-Path $booksDir $name))
+            if ($copy.DocumentElement.LocalName -ne 'FictionBook') { throw "Invalid TaKir output: $name" }
+        }
+        Write-Host 'PASS: TaKir 2.5 controller, two books, two collected messages and original SHA-256'
     }
 
     $sourceController = Join-Path $root 'source.batch.js'
