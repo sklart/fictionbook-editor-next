@@ -106,10 +106,18 @@ public:
         ::SendDlgItemMessageW(m_hWnd, IDC_PALETTE_COPY_NAME, EM_SETSEL, 0, -1);
         const ULONG_PTR testMode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
         if(RuntimeTests::IsScenario(L"custom-palette-manage") && (testMode == 4 || testMode == 5 || testMode == 6)) SetTimer(0x5043, 1);
+        if(RuntimeTests::IsScenario(L"custom-palette-manage") &&
+            ::GetPropW(m_page.m_hWnd, L"FBE.PaletteNewTestChoice")) SetTimer(0x5044, 1);
         return FALSE;
     }
     LRESULT OnTimer(UINT, WPARAM id, LPARAM, BOOL&)
     {
+        if(id == 0x5044) {
+            KillTimer(id);
+            SetDlgItemText(IDC_PALETTE_COPY_NAME, m_accept ? L"UX complex creation test" : L"UX interface creation test");
+            ::PostMessageW(m_hWnd, WM_COMMAND, MAKEWPARAM(IDOK, BN_CLICKED), 0);
+            return 0;
+        }
         if(id == 0x5043) {
             KillTimer(id);
             const HFONT font = reinterpret_cast<HFONT>(::SendMessageW(m_hWnd, WM_GETFONT, 0, 0));

@@ -1051,6 +1051,29 @@
         if(id != 0x504D) return 0;
         KillTimer(id);
         const ULONG_PTR mode = reinterpret_cast<ULONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteManagerTest"));
+        if(mode == 25) {
+            BOOL handled = FALSE;
+            const size_t complexCount = m_page.m_complexThemes.size();
+            const auto selectNewType = [&](int type) {
+                if(!::SetPropW(m_page.m_hWnd, L"FBE.PaletteNewTestChoice",
+                    reinterpret_cast<HANDLE>(static_cast<UINT_PTR>(type)))) return false;
+                OnNewTheme(BN_CLICKED, kNewThemeId, m_newTheme, handled);
+                ::RemovePropW(m_page.m_hWnd, L"FBE.PaletteNewTestChoice");
+                return true;
+            };
+            const bool interfaceChosen = selectNewType(1001);
+            const auto* palette = CurrentCustomPalette();
+            const bool interfaceCreated = interfaceChosen && palette && palette->name == L"UX interface creation test" &&
+                std::none_of(std::begin(palette->present), std::end(palette->present), [](bool present) { return present; }) &&
+                m_page.m_complexThemes.size() == complexCount;
+            const bool complexChosen = selectNewType(1002);
+            const auto* complex = CurrentComplexTheme();
+            const bool complexCreated = complexChosen && complex && complex->name == L"UX complex creation test" &&
+                m_page.m_complexThemes.size() == complexCount + 1;
+            const UINT_PTR audit = (interfaceCreated ? 1U : 0U) | (complexCreated ? 2U : 0U);
+            ::SetPropW(m_page.m_hWnd, L"FBE.PaletteNewThemeAudit", reinterpret_cast<HANDLE>(audit));
+            return CloseManager(IDCANCEL);
+        }
         if(mode == 24) {
             const bool valid = VerifyDirectDesignerEntry();
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteDirectEntryResult", reinterpret_cast<HANDLE>(valid ? 1 : 2));

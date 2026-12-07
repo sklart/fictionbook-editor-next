@@ -657,6 +657,7 @@ void CMainFrame::RunPortableStateTestScenario()
         unsigned copySteps = 0, copyDialogSteps = 0, copyFontDetail = 0, resizeAudit = 0, toolbarCompare = 0;
         UINT_PTR builtinAudit = 0, customAudit = 0;
         UINT_PTR previewChecks = 0;
+        UINT_PTR newThemeAudit = 0;
         bool directDesignerEntry = false;
         UINT_PTR liveTipDelay = 0;
         CStringA builtinDpiDetail;
@@ -996,6 +997,18 @@ void CMainFrame::RunPortableStateTestScenario()
             if(page.m_hWnd) page.DestroyWindow();
             if(editor.m_hWnd) editor.DestroyWindow();
             if(sourcePage.m_hWnd) sourcePage.DestroyWindow();
+        }
+        {
+            CSettingsGeneralPage page;
+            if(page.Create(m_hWnd)) {
+                ::SetPropW(page.m_hWnd, L"FBE.PaletteManagerTest", reinterpret_cast<HANDLE>(25));
+                BOOL handled = FALSE;
+                page.OnManagePalettes(BN_CLICKED, IDC_PALETTE_MANAGE, nullptr, handled);
+                newThemeAudit = reinterpret_cast<UINT_PTR>(::RemovePropW(page.m_hWnd, L"FBE.PaletteNewThemeAudit"));
+                page.CancelChanges();
+                page.DestroyWindow();
+            }
+            passed = newThemeAudit == 3 && passed;
         }
         {
             CSettingsGeneralPage page;
@@ -1707,6 +1720,9 @@ void CMainFrame::RunPortableStateTestScenario()
         report += complexImportPassed ? "complex-theme-import=1\n" : "complex-theme-import=0\n";
         if(!complexImportPassed) report += complexImportAudit;
         report += complexApplyPassed ? "complex-theme-apply=1\n" : "complex-theme-apply=0\n";
+        CStringA themeCreation;
+        themeCreation.Format("theme-new-type-audit=%Iu\n", newThemeAudit);
+        report += themeCreation;
         report += complexEditPassed ? "complex-theme-edit=1\n" : "complex-theme-edit=0\n";
         CStringA editAudit;
         editAudit.Format("complex-theme-edit-audit=%Iu\n", complexEditAudit);

@@ -163,6 +163,12 @@
         return 0;
     }
 
+    static HRESULT CALLBACK SelectThemeTypeForTest(HWND dialog, UINT notification, WPARAM, LPARAM, LONG_PTR choice)
+    {
+        if(notification == TDN_CREATED) ::PostMessageW(dialog, TDM_CLICK_BUTTON, static_cast<WPARAM>(choice), 0);
+        return S_OK;
+    }
+
     LRESULT OnNewTheme(WORD, WORD, HWND, BOOL&)
     {
         if(!FlushThemeDetails()) return 0;
@@ -185,6 +191,10 @@
         chooser.pButtons = buttons;
         chooser.cButtons = _countof(buttons);
         chooser.nDefaultButton = 1001;
+        if(RuntimeTests::IsScenario(L"custom-palette-manage")) {
+            chooser.lpCallbackData = reinterpret_cast<LONG_PTR>(::GetPropW(m_page.m_hWnd, L"FBE.PaletteNewTestChoice"));
+            if(chooser.lpCallbackData) chooser.pfCallback = SelectThemeTypeForTest;
+        }
         int choice = IDCANCEL;
         if(FAILED(ThemeManager::TaskDialogIndirect(chooser, &choice, nullptr, nullptr))) return 0;
         if(choice == 1001) {
