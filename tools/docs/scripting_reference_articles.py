@@ -5,7 +5,7 @@ import re
 
 
 CONTROLLER_ONLY = set("""
-OpenDocument CloseCurrentDocument NewDocument RunDocumentScript ImportDocument
+OpenDocument CloseCurrentDocument CloseDocument NewDocument RunDocumentScript ImportDocument
 """.lower().split())
 # Calls with a usable result after a controller closes the current book.
 WITHOUT_BOOK = set("""
@@ -15,9 +15,9 @@ GetInterfaceLanguage GetCurrentViewMode IsDocumentModified GetDocumentFilePath G
 GetDocumentDirectory GetStylePath GetProgramVersion GetUUID GetNBSP IsFastMode GetViewWidth
 GetViewHeight GetImageDimsByPath GetImageDimsByData GetBinarySize SaveBinary
 GenrePopup GetExtendedStyle DescShowElement DescShowMenu GetLastSourceDiagnostic GetDocumentInfo
-GetDocumentLocation OpenDocument CloseCurrentDocument NewDocument IsDocumentOpen ExitApplication
+GetDocumentLocation OpenDocument CloseCurrentDocument CloseDocument NewDocument IsDocumentOpen ExitApplication
 ValidateXML ValidateXMLDocument CanUndo CanRedo
-MsgBox AskYesNo InputBox InputBoxEx GetModalResult SelectOpenFile SelectSaveFile SelectFolder
+MsgBox AskYesNo InputBox InputBoxEx GetModalResult SelectOpenFile SelectFile SelectFiles SelectSaveFile SelectFolder
 ShowForm ShowTable ShowTextReport ShowPreview
 SetStatusBarText BeginProgress SetProgress
 IsProgressCancelled EndProgress GetScriptSetting SetScriptSetting RemoveScriptSetting ClearScriptSettings
@@ -50,11 +50,11 @@ APPLIED_SOURCE_REQUIRED = {"savedocument", "savedocumentas", "savecurrentdocumen
 # including to SaveBinary(..., false) and methods that have no dialog.
 BLOCKED_UNATTENDED = set("""
 GenrePopup MsgBox AskYesNo SaveBinary DescShowMenu InputBox
-SelectOpenFile SelectSaveFile SelectFolder InputBoxEx BeginProgress
+SelectOpenFile SelectFile SelectFiles SelectSaveFile SelectFolder InputBoxEx BeginProgress
 SaveAllBinaries ShowMessage SelectFromList SelectMultipleFromList ChooseColor
 SaveCurrentDocument SaveCurrentDocumentAs SaveDocumentCopy SaveSerializedDocumentCopy
 SaveDocument SaveDocumentAs RunDocumentScript RunDocumentScriptEx ImportDocument ExportDocument
-OpenDocument CloseCurrentDocument NewDocument ExitApplication
+OpenDocument CloseCurrentDocument CloseDocument NewDocument ExitApplication
 ShowForm ShowTable ShowTextReport ShowPreview
 """.lower().split())
 # These calls use the progress resource of the current script context.

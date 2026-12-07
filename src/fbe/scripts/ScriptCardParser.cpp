@@ -456,6 +456,14 @@ static Card ParseJsonDocument(const std::wstring& json, const BYTE* bytes, size_
 		!StringMember(json, 0, L"minFbeVersion", card.minFbeVersion))
 		{ card.error = L"Minimum FBE version is invalid"; return card; }
 	size_t batch = 0, conditions = 0;
+	if(Member(json, 0, L"executionMode", batch))
+	{
+		CString mode;
+		if(!StringMember(json, 0, L"executionMode", mode) ||
+			(mode != L"document" && mode != L"classic-286"))
+			{ card.error = L"Script execution mode is invalid"; return card; }
+		card.classicController = mode == L"classic-286";
+	}
 	if(Member(json, 0, L"batchCompatibility", batch) &&
 		(!StringMember(json, 0, L"batchCompatibility", card.batchCompatibility) ||
 		(card.batchCompatibility != L"safe" && card.batchCompatibility != L"conditional" &&
@@ -817,7 +825,7 @@ Card LoadFile(const CString& path)
 	return Parse(bytes.empty() ? reinterpret_cast<const BYTE*>("") : bytes.data(), bytes.size());
 }
 
-CString ReadPreviewSummary(const CString& path)
+static Card ReadCardMetadata(const CString& path)
 {
 	const CString externalPath = ExternalCardPath(path);
 	if(!externalPath.IsEmpty())
@@ -827,28 +835,39 @@ CString ReadPreviewSummary(const CString& path)
 		if(attributes != INVALID_FILE_ATTRIBUTES || (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND))
 		{
 			std::vector<BYTE> bytes; std::wstring json;
-			if(!ReadBytes(externalPath, bytes, 64 * 1024) || !Utf8Json(bytes, json)) return CString();
-			const Card preview = ParseJsonDocument(json, nullptr, 0, true, false);
-			return preview.state == State::Invalid ? CString() : preview.summary;
+			if(!ReadBytes(externalPath, bytes, 64 * 1024) || !Utf8Json(bytes, json)) return {};
+			return ParseJsonDocument(json, nullptr, 0, true, false);
 		}
 	}
 	HANDLE file = ::CreateFileW(LongPath(path), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
 		NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-	if(file == INVALID_HANDLE_VALUE) return CString();
+	if(file == INVALID_HANDLE_VALUE) return {};
 	// The card format permits at most 64 KiB, including its markers and BOM.
 	std::vector<BYTE> bytes(64 * 1024 + 3);
 	DWORD read = 0;
 	const bool loaded = ::ReadFile(file, bytes.data(), static_cast<DWORD>(bytes.size()), &read, NULL) != FALSE;
 	::CloseHandle(file);
-	if(!loaded || read == 0) return CString();
+	if(!loaded || read == 0) return {};
 	bytes.resize(read);
 	ScriptCardBlock::Span span;
 	if(ScriptCardBlock::Find(bytes.data(), bytes.size(), span) != ScriptCardBlock::Status::Present)
-		return CString();
+		return {};
 	std::wstring text;
 	std::wstring json;
-	if(!DecodeCard(bytes.data(), span, text) || !ExtractJson(text, json)) return CString();
-	const Card preview = ParseJsonDocument(json, nullptr, 0, false, false);
+	if(!DecodeCard(bytes.data(), span, text) || !ExtractJson(text, json)) return {};
+	return ParseJsonDocument(json, nullptr, 0, false, false);
+}
+
+bool UsesClassicController(const CString& path)
+{
+	if (path.Right(3).CompareNoCase(L".js") != 0 || path.Right(9).CompareNoCase(L".batch.js") == 0) return false;
+	const auto card = ReadCardMetadata(path);
+	return card.classicController && card.state != State::Invalid;
+}
+
+CString ReadPreviewSummary(const CString& path)
+{
+	const Card preview = ReadCardMetadata(path);
 	return preview.state == State::Invalid ? CString() : preview.summary;
 }
 }

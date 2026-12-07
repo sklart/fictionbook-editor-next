@@ -1,5 +1,5 @@
 HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISPPARAMS* parameters,
-    VARIANT* result, UINT* argumentError)
+    VARIANT* result, EXCEPINFO* exceptionInfo, UINT* argumentError)
 {
     using namespace FbeScripts;
     if (!(flags & DISPATCH_METHOD)) return DISP_E_MEMBERNOTFOUND;
@@ -16,7 +16,7 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     case ListScripts: case GetDocumentStatistics: case GetNotes: case ListBinaries: case RenumberNotes:
     case NormalizeDocumentStructure: case RemoveCoverImage:
         optional = 1; break;
-    case ValidateXML: case ValidateXMLDocument: case SetDocumentEncoding: case RunDocumentScript:
+    case 166: case ValidateXML: case ValidateXMLDocument: case SetDocumentEncoding: case RunDocumentScript:
     case GetScriptInfo: case SetCurrentViewMode: case GetBinaryReferences: case GetBinaryHash:
     case GoToElement: case SelectElement: case SetBookMetadata: case GenerateUniqueElementId: case SetCoverImage:
         required = 1; break;
@@ -24,7 +24,7 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     if (count < required || count > required + optional) return DISP_E_BADPARAMCOUNT;
     if (count && !parameters->rgvarg) return E_POINTER;
     XmlScriptApiRequest request(XmlScriptApiOperation::ScriptingDocumentOperation);
-    request.scriptingMethod = method;
+    request.scriptingMethod = method == CloseDocument ? NewDocument : method;
     request.arguments.resize(count);
     for (UINT index = 0; index < count; ++index) {
         auto& argument = request.arguments[index];
@@ -44,11 +44,24 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
             return DISP_E_TYPEMISMATCH;
         }
     }
+    const bool classicCommand = method == CloseDocument || (UsesClassicCompatibility() &&
+        (method == SaveDocument || method == 166 || method == SetDocumentEncoding ||
+         (method == OpenDocument && request.arguments.size() == 1) ||
+         (method == NewDocument && request.arguments.empty()) ||
+         ((method == SaveDocumentAs || method == SetXML || method == SetXMLDocument) && request.arguments.size() == 1)));
+    const bool classicValidation = UsesClassicCompatibility() &&
+        (method == ValidateDocument || method == ValidateXML || method == ValidateXMLDocument);
+    request.classicCompatibility = classicCommand;
+    if (classicCommand && (method == OpenDocument || method == SaveDocumentAs || method == 166)) {
+        const auto path = AbsoluteScriptPath(CString(request.arguments[0].bstrVal, ::SysStringLen(request.arguments[0].bstrVal)));
+        request.arguments[0] = path;
+    }
     if (method == SaveDocument || method == SaveDocumentAs) {
         request.scriptingMethod = method == SaveDocument ? 164 : 165;
         if (method == SaveDocumentAs && request.arguments.size() == 1)
-            request.arguments.emplace_back(false);
+            request.arguments.emplace_back(classicCommand);
     }
+    if (method == 166) request.arguments.emplace_back(true);
     if (!SendXmlScriptRequest(m_xmlScriptHost, request)) request.error = E_UNEXPECTED;
     if (SUCCEEDED(request.error) && !request.succeeded) request.error = E_FAIL;
     if ((method >= GetXML && method <= ValidateDocument) || method == OpenDocument ||
@@ -61,6 +74,20 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     }
     if (FAILED(request.error)) {
         RecordApiFailure(ScriptingMethods[method - 100], request.error);
+        if (classicCommand || classicValidation) {
+            if (!exceptionInfo) return request.error;
+            CString description = request.message.IsEmpty() ? ApiErrorMessage(request.error) : request.message;
+            if (request.line > 0) {
+                CString position;
+                position.Format(L" (line %d, column %d)", request.line, request.column);
+                description += position;
+            }
+            *exceptionInfo = {};
+            exceptionInfo->bstrDescription = description.AllocSysString();
+            if (!exceptionInfo->bstrDescription) return E_OUTOFMEMORY;
+            exceptionInfo->scode = request.error;
+            return DISP_E_EXCEPTION;
+        }
         if (method == GetXML || method == GetXMLDocument || method == GetDocumentEncoding ||
             method == ListScripts || method == GetScriptInfo || method == GetDocumentInfo || method == GetDocumentLocation ||
             method == RunDocumentScriptEx || (method >= GetDocumentStatistics && method <= CountMatches) ||
@@ -70,5 +97,6 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
             request.returnValue.vt = VT_NULL;
         } else request.returnValue = false;
     }
+    if (classicCommand) request.returnValue.Clear();
     return result ? request.returnValue.Detach(result) : S_OK;
 }

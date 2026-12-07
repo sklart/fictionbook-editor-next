@@ -1,11 +1,12 @@
 [CmdletBinding()]
-param([string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'), [int]$TimeoutSeconds = 90, [ValidateSet("portable","installed")][string]$Mode = "portable", [switch]$Dialogs, [switch]$Environment)
+param([string]$FbeExe = (Join-Path $PSScriptRoot '..\..\out\Release\FBE.exe'), [int]$TimeoutSeconds = 90, [ValidateSet("portable","installed")][string]$Mode = "portable", [switch]$Dialogs, [switch]$Environment, [switch]$HiddenDesktop)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 if ((Get-FileHash (Join-Path $root 'src\contracts\fbe.idl') -Algorithm SHA256).Hash -ne 'FB69F8A6C18DACED5C5E435C5E23286A30F89274586F569C9A730322CE3AAEEE') { throw 'Legacy COM ABI source changed.' }
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'scripting-api'
 $passed = $false
+$desktop = $null
 try {
     $null = New-IsolatedFbeSettingsSeed -Isolation $isolation
     $scripts = Join-Path $isolation.Root 'api-scripts-Юникод'
@@ -104,10 +105,23 @@ function apiStage1DialogCase(index, title) {
    stage1Assert(result.status=="ok" && equal(result.path,root),"folder: "+stage1Json(result));
   }else if(index===4){
    result=parse(e.SelectOpenFile(stage1Json(options)));stage1Assert(result.status=="cancelled","file cancellation");
-  }else{
+  }else if(index===5 || index===6){
    var oldModal=e.GetModalResult();
    result=parse(e.InputBoxEx(stage1Json({title:title,prompt:"Проверка пустой строки",value:""})));
    stage1Assert(result.accepted===(index===5) && result.value==="" && e.GetModalResult()===oldModal,"input/cancel/legacy modal result");
+  }else if(index===7){
+   result=e.SelectSaveFile(title,root,"Text|*.txt|All|*.*","classic.txt");
+   stage1Assert(typeof result==="string" && equal(result,root+"\\classic.txt"),"classic save path: "+result);
+  }else if(index===8){
+   result=e.SelectFolder(title,root);
+   stage1Assert(typeof result==="string" && equal(result,root),"classic folder path: "+result);
+  }else if(index===9){
+   var invalid=false;
+   try { e.SelectFile(title,root,"Text|*.txt|"); } catch (failure) { invalid=true; }
+   stage1Assert(invalid && e.SelectFile(title)==="","classic invalid filter and single cancellation");
+  }else{
+   result=new VBArray(e.SelectFiles(title,root,"Text|*.txt")).toArray();
+   stage1Assert(result.length===0,"classic multi cancellation");
   }
   return "PASS";
  }catch(error){return String(error.message||error);}
@@ -130,7 +144,16 @@ function apiStage1Results() {
     $oldMode,$oldScenario,$oldRoot,$oldSettings=$env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO,$env:FBE_NEXT_SCRIPT_API_ROOT,$env:FBE_NEXT_TEST_SETTINGS_DIRECTORY
     try {
         $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=$settings; $env:FBE_NEXT_TEST_MODE='1'; $env:FBE_NEXT_TEST_SCENARIO=if($Dialogs){'scripting-dialogs'}elseif($Environment){'scripting-environment'}else{'scripting-stage1'}; $env:FBE_NEXT_SCRIPT_API_ROOT=$scripts
-        $process=Start-Process -FilePath $isolation.Exe -ArgumentList @((('--' + $Mode)),'-b',$report,$fixture) -WorkingDirectory $isolation.Root -WindowStyle Hidden -PassThru
+        $processArguments = @("--$Mode", '-b', $report, $fixture)
+        if ($HiddenDesktop) {
+            if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+                Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+            }
+            $desktop = [FbeHiddenWindowsDesktop]::new()
+            $process = $desktop.Start($isolation.Exe, $isolation.Root, $processArguments, $null)
+        } else {
+            $process = Start-Process -FilePath $isolation.Exe -ArgumentList $processArguments -WorkingDirectory $isolation.Root -WindowStyle Hidden -PassThru
+        }
         $code=Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario 'scripting-stage1' -Report $report -TimeoutSeconds $TimeoutSeconds
         $details=if(Test-Path $report){Get-Content $report -Raw}else{'missing report'}
         if($code -ne 0 -or $details -notmatch 'result=PASS'){throw "Scripting API runtime failed: $code; $details"}
@@ -138,6 +161,7 @@ function apiStage1Results() {
     $passed=$true
     Write-Host "Scripting stage 1 COM/JScript runtime ($Mode; dialogs=$Dialogs; environment=$Environment): PASS."
 } finally {
+    if ($desktop) { $desktop.Dispose() }
     if(-not ([IO.Path]::GetFullPath($isolation.Root).StartsWith([IO.Path]::GetFullPath([IO.Path]::GetTempPath()),[StringComparison]::OrdinalIgnoreCase))){throw 'Unexpected runtime directory'}
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

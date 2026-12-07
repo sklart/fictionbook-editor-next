@@ -37,6 +37,7 @@ struct Dependency {
 
 struct Card {
 	State state = State::Missing;
+	bool classicController = false;
 	CString error;
 	CString title;
 	CString version;
@@ -72,6 +73,7 @@ struct Card {
 // Static parser. It never executes JScript or updates an expected digest.
 Card Parse(const BYTE* bytes, size_t length);
 Card LoadFile(const CString& path);
+bool UsesClassicController(const CString& path);
 // Resolve and, for bundled scripts, synchronize the per-user external card.
 // An empty result means the settings directory is unavailable.
 CString ExternalCardPath(const CString& scriptPath);

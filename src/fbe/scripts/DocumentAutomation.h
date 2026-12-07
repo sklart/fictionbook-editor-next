@@ -17,14 +17,15 @@ enum DocumentAutomationMethod : DISPID {
     SetBookMetadata, RenameElementId, GenerateUniqueElementId, RenumberNotes,
     GetImportFormats, GetExportFormats, ImportDocument, ExportDocument, ConvertFile,
     NormalizeDocumentStructure, MergeSections, RenameBinary, SetCoverImage, RemoveCoverImage,
-    ShowForm, ShowTable, ShowTextReport, ShowPreview
+    ShowForm, ShowTable, ShowTextReport, ShowPreview,
+    SelectFile, SelectFiles, CloseDocument
 };
 
 inline bool UsesDocumentAutomation(DISPID method)
 {
     return (method >= OpenDocument && method <= RunDocumentScript) ||
         (method >= ListScripts && method <= RunDocumentScriptEx) ||
-        (method >= GetDocumentStatistics && method <= RemoveCoverImage);
+        (method >= GetDocumentStatistics && method <= RemoveCoverImage) || method == CloseDocument;
 }
 
 enum class SaveMode { None, Abort, Save, Discard, Prompt };

@@ -289,27 +289,39 @@ bool ParseScriptInvocation(const std::vector<CComVariant>& args, FbeScripts::Bat
         const auto text = json.substr(start, cursor - start);
         if (key == L"arguments" && text.front() == L'{') invocation.arguments = text.c_str();
         else if (key == L"interactive" && (text == L"true" || text == L"false")) interactive = text == L"true";
+        else if (key == L"collectMessages" && (text == L"true" || text == L"false"))
+            invocation.collectMessages = text == L"true";
         else CheckError(E_INVALIDARG);
         if (Take(json, cursor, L'}')) break;
         if (!Take(json, cursor, L',')) CheckError(E_INVALIDARG);
     }
+    if (!interactive && invocation.collectMessages) CheckError(E_INVALIDARG);
     return interactive;
 }
 
 CString ScriptRunJson(const wchar_t* status, ULONGLONG duration, const wchar_t* changed,
-    const CString& result, HRESULT error, const CString& message)
+    const FbeScripts::BatchScriptInvocation& invocation, HRESULT error, const CString& message)
 {
     CString json;
     json.Format(L"{\"schemaVersion\":1,\"status\":\"%s\",\"durationMs\":%llu,\"documentChanged\":%s,\"result\":",
         status, duration, changed);
-    json += result;
+    json += invocation.result;
     json += L",\"errors\":[";
     if (!message.IsEmpty()) {
         CString code;
         code.Format(L"0x%08lX", static_cast<unsigned long>(error));
         json += CString(L"{\"hresult\":") + JsonString(code) + L",\"message\":" + JsonString(message) + L"}";
     }
-    return json + L"]}";
+    json += L"]";
+    if (invocation.collectMessages) {
+        json += L",\"messages\":[";
+        for (size_t i = 0; i < invocation.messages.size(); ++i) {
+            if (i) json += L",";
+            json += JsonString(invocation.messages[i]);
+        }
+        json += L"]";
+    }
+    return json + L"}";
 }
 }
 
@@ -710,7 +722,8 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                     if (!script.isFolder && script.uid.CompareNoCase(requested) == 0) { scriptPath = script.path; break; }
                 if (scriptPath.IsEmpty()) CheckError(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
             }
-            if (scriptPath.Right(3).CompareNoCase(L".js") || IsDocumentController(scriptPath)) CheckError(E_INVALIDARG);
+            if (scriptPath.Right(3).CompareNoCase(L".js") || IsDocumentController(scriptPath) ||
+                ScriptCards::UsesClassicController(scriptPath)) CheckError(E_INVALIDARG);
             const DWORD attrs = ::GetFileAttributesW(scriptPath);
             if (attrs == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
             if (attrs & FILE_ATTRIBUTE_DIRECTORY) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));
@@ -764,7 +777,7 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 L"cancelled" : L"error";
             message = invocation.errorMessage.IsEmpty() ? CString(failure.ErrorMessage()) : invocation.errorMessage;
         }
-        request.returnValue = ScriptRunJson(status, ::GetTickCount64() - start, changed, invocation.result, error, message);
+        request.returnValue = ScriptRunJson(status, ::GetTickCount64() - start, changed, invocation, error, message);
     } else if (method == IsDocumentOpen) {
         request.returnValue = open;
     } else if (method == ExitApplication) {
@@ -784,6 +797,7 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
         m_document_close_active = true;
         struct Transition { bool& active; ~Transition() { active = false; } } transition{m_document_close_active};
         DocumentOpenSource source;
+        CComPtr<IStream> checkedInput;
         if (method == OpenDocument) {
             const CString path = AutomationFilePath(args[0].bstrVal);
             const DWORD attributes = ::GetFileAttributesW(path);
@@ -808,12 +822,20 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
                 if (extension.CompareNoCase(L".fb2") && extension.CompareNoCase(L".fbd"))
                     CheckError(HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED));
                 source = DocumentOpenSource::Normal(path);
-                CheckError(::SHCreateStreamOnFileEx(path, STGM_READ | STGM_SHARE_DENY_NONE, 0, FALSE, nullptr, &input));
+                const DWORD share = request.classicCompatibility ? STGM_SHARE_DENY_WRITE : STGM_SHARE_DENY_NONE;
+                CheckError(::SHCreateStreamOnFileEx(path, STGM_READ | share, 0, FALSE, nullptr, &input));
+                if (request.classicCompatibility) checkedInput = input;
             }
             const auto xml = FB::Doc::CreateDetachedScriptingXml();
             if (xml->load(_variant_t(static_cast<IUnknown*>(input.p))) != VARIANT_TRUE) {
                 ReadXmlDiagnostic(xml, request);
                 CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
+            }
+            if (request.classicCompatibility) {
+                const auto type = DetectFictionBookFileType(source.IsArchive() ? source.location.entryPath : path);
+                CheckError(FB::Doc::ValidateScriptingXml(_bstr_t(xml->xml), request.valid,
+                    request.line, request.column, request.message, type));
+                if (!request.valid) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_FORMAT));
             }
             const auto root = xml->documentElement;
             if (!root || _bstr_t(root->baseName) != _bstr_t(L"FictionBook") ||
@@ -938,7 +960,8 @@ void CMainFrame::DispatchAutomationRequest(XmlScriptApiRequest& request)
             if (IsSourceActive() || m_document_close_active) CheckError(HRESULT_FROM_WIN32(ERROR_BUSY));
             CheckError(CheckAutomationTransition());
             const auto path = AutomationFilePath(args[0].bstrVal);
-            if (path.Right(3).CompareNoCase(L".js") || IsDocumentController(path)) CheckError(E_INVALIDARG);
+            if (path.Right(3).CompareNoCase(L".js") || IsDocumentController(path) ||
+                ScriptCards::UsesClassicController(path)) CheckError(E_INVALIDARG);
             const DWORD attrs = ::GetFileAttributesW(path);
             if (attrs == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
             if (attrs & FILE_ATTRIBUTE_DIRECTORY) CheckError(HRESULT_FROM_WIN32(ERROR_BAD_PATHNAME));

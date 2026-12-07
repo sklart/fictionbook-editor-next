@@ -2,7 +2,7 @@
 
 [English reference](#english-reference) · [Українська](#reference-uk-ua) · [Deutsch](#reference-de-de) · [Français](#reference-fr-fr) · [Español](#reference-es-es) · [Italiano](#reference-it-it) · [Polski](#reference-pl-pl) · [Português](#reference-pt-pt) · [Nederlands](#reference-nl-nl) · [Čeština](#reference-cs-cz) · [Български](#reference-bg-bg)
 
-> **Актуальный публичный контракт: API 1.6.0, 182 метода** (`window.external`, включая индексируемое свойство `inflateBlock`). Классический FBE 2.7.9 предоставлял 25 имён. FBE Next добавил 10 имён в типизированный COM-интерфейс и 147 имён в расширенный диспетчер.
+> **Актуальный публичный контракт: API 1.6.0, 185 методов** (`window.external`, включая индексируемое свойство `inflateBlock`). Классический FBE 2.7.9 предоставлял 25 имён. FBE Next добавил 10 имён в типизированный COM-интерфейс и 150 имён в расширенный диспетчер.
 
 Через `window.external` скрипт обращается к API редактора. Обычный `.js` выполняется в Microsoft JScript внутри MSHTML текущей книги. Управляющий `.batch.js` выполняется в отдельном контексте JScript и может открывать, обрабатывать и закрывать книги. После смены книги запрашивайте `window.document` заново. DOM описывает текущее визуальное представление. `GetXMLDocument()` возвращает независимый XML DOM полного FB2/FBD, а Source API предоставляет исходный текст. Сложные параметры и результаты передаются JSON-строками.
 
@@ -42,7 +42,7 @@ function Run() {
 
 При использовании новых методов проверяйте их наличие, а вызовы, способные выдавать COM-ошибки, оборачивайте в `try/catch`. В старом MSHTML **глобальный объект `JSON` может отсутствовать**: строки JSON, возвращаемые API, обрабатывайте совместимым JSON-парсером; не применяйте `eval` к XML книги или произвольным внешним данным.
 
-## Оглавление: все 182 метода
+## Оглавление: все 185 методов
 
 Тематическое оглавление и алфавитный указатель HTML-справочника формируются из [карты категорий](../localization/scripting-api-categories.json).
 
@@ -76,7 +76,7 @@ function Run() {
 
 ## Общие правила и совместимость
 
-- Заняты DISPIDs **1–35** и **100–246**; диапазон **36–99** не используется и не означает пропущенные методы справочника.
+- Заняты DISPIDs **1–35** и **100–249**. Диапазон **36–99** свободен.
 - Имена расширенных методов нечувствительны к регистру при поиске через IDispatch. Параметры передаются позиционно, не именованными COM-аргументами.
 - `BSTR` соответствует строкам JScript; `BOOL` — `true`/`false`. Из-за различий COM/JScript не полагайтесь на современный синтаксис JavaScript (`let`, `const`, стрелочные функции и т.п.). Примеры ниже используют `var`, `try/finally` и простые функции.
 - Всплывающие меню принимают **экранные** координаты `x`/`y` в пикселях.
@@ -1573,11 +1573,11 @@ function Run() {
 
 <a id="api-selectsavefile"></a>
 
-### `SelectSaveFile(optionsJson)`
+### `SelectSaveFile([title[, initialFolder[, filter[, fileName]]]])`
 
 **Назначение:** Предлагает пользователю выбрать путь для сохранения файла.
 
-**Сигнатура и параметры:** `window.external.SelectSaveFile(optionsJson)`.
+**Сигнатура и параметры:** `window.external.SelectSaveFile([title[, initialFolder[, filter[, fileName]]]])` для позиционных строк. Вызов `window.external.SelectSaveFile(optionsJson)` принимает строку с JSON-объектом опций.
 
 DISPID **116** · API 1.0.0.
 
@@ -1604,11 +1604,11 @@ function Run() {
 
 <a id="api-selectfolder"></a>
 
-### `SelectFolder(optionsJson)`
+### `SelectFolder([title[, initialFolder]])`
 
 **Назначение:** Выбирает существующий каталог или несколько каталогов.
 
-**Сигнатура и параметры:** `window.external.SelectFolder(optionsJson)`.
+**Сигнатура и параметры:** `window.external.SelectFolder([title[, initialFolder]])` для позиционных строк. Вызов `window.external.SelectFolder(optionsJson)` принимает строку с JSON-объектом опций.
 
 DISPID **117** · API 1.0.0.
 
@@ -3007,7 +3007,7 @@ DISPID **145** · API 1.2.0.
 
 **Возвращаемое значение:** JSON-строка `{"schemaVersion":1,"hasError":false}` либо описание `method`, `hresult`, `code`, `message`.
 
-**Особенности, ограничения и ошибки:** Отслеживает ошибки HRESULT методов DISPID 100–246 и технический отказ `ValidateCurrentDocument`. Ожидаемые отказы API 1.6.0 записываются при возврате `false` или `null`. Старые методы DISPID 1–35 и обычные логические результаты не записываются. Успешные вызовы не стирают ошибку.
+**Особенности, ограничения и ошибки:** Отслеживает ошибки HRESULT методов DISPID 100–249 и технический отказ `ValidateCurrentDocument`. Ожидаемые отказы API 1.6.0 записываются при возврате `false` или `null`. Старые методы DISPID 1–35 и обычные логические результаты не записываются. Успешные вызовы не стирают ошибку.
 
 **Пример → результат**
 
@@ -3107,7 +3107,7 @@ function Run() {
 
 `LogMessage` принимает уровни `debug`, `info`, `warning`, `error`. Лимиты — **32 события за 1000 мс** на UI-поток и **256 событий** на контекст. При выключенной трассировке или превышении лимита возвращает `false`. Для приватности произвольный текст записи не сохраняется как есть: журнал хранит структурированные сведения, а не содержимое книги, путь скрипта или персональные данные.
 
-`GetLastScriptingError` отслеживает ошибки HRESULT **новых** методов (DISPID 100–246) в текущем контексте, но не обобщает возвраты `false` или ошибки старого интерфейса. Пример состояния:
+`GetLastScriptingError` отслеживает ошибки HRESULT **новых** методов (DISPID 100–249) в текущем контексте, но не обобщает возвраты `false` или ошибки старого интерфейса. Пример состояния:
 
 ```json
 {"schemaVersion":1,"hasError":true,"method":"WriteTextFileEx","hresult":"0x80070005","code":"access-denied","message":"Отказано в доступе"}
@@ -3133,7 +3133,7 @@ function Run() {
 
 ### Совместимость с исходным COM-контрактом
 
-Исходный `IExternalHelper` сохраняет IID, типы, порядок vtable и DISPID **1–35**; методы API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 доступны через аддитивный `IDispatch` с DISPID **100–246**. Старый typelib не объявляет новые функции, поэтому для вызовов из скриптов следует обращаться через динамический `window.external`, а не ожидать их наличия в прежнем статически типизированном интерфейсе. Вызовы с неверным числом или типами параметров отвергаются через COM-ошибки (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), вне контекста — где применимо — `E_UNEXPECTED`.
+Исходный `IExternalHelper` сохраняет IID, типы, порядок vtable и DISPID **1–35**; методы API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 доступны через аддитивный `IDispatch` с DISPID **100–249**. Старый typelib не объявляет новые функции, поэтому для вызовов из скриптов следует обращаться через динамический `window.external`, а не ожидать их наличия в прежнем статически типизированном интерфейсе. Вызовы с неверным числом или типами параметров отвергаются через COM-ошибки (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), вне контекста — где применимо — `E_UNEXPECTED`.
 
 Сверяемые реализации: [`src/contracts/fbe.idl`](../src/contracts/fbe.idl), [`src/fbe/ExternalHelper.cpp`](../src/fbe/ExternalHelper.cpp), [`src/fbe/scripts/ScriptingApi.inl`](../src/fbe/scripts/ScriptingApi.inl), [`src/fbe/scripts/ScriptingStage2.inl`](../src/fbe/scripts/ScriptingStage2.inl) и [`src/fbe/scripts/ScriptingDiagnostics.inl`](../src/fbe/scripts/ScriptingDiagnostics.inl), [`src/fbe/scripts/ScriptingBinary.inl`](../src/fbe/scripts/ScriptingBinary.inl), [`src/fbe/scripts/ScriptBinaryDocument.h`](../src/fbe/scripts/ScriptBinaryDocument.h) и [`src/fbe/scripts/ScriptBinaryEdit.h`](../src/fbe/scripts/ScriptBinaryEdit.h).
 
@@ -3525,7 +3525,13 @@ function Run() {
 
 ## Совместимость с API FBE 2.8.6
 
-Эта таблица сопоставляет 15 опубликованных имён FBE 2.8.6 с реализацией FBE Next. Одинаковое имя помогает перенести вызов. Для переноса скрипта сверяйте сигнатуру, возвращаемые данные, режим редактора и обработку отказов. Поведение FBE 2.8.6 непосредственно не проверялось.
+Таблица охватывает все 19 имён из оригинального Readme FBE 2.8.6. Для обычного управляющего `.js` добавьте в его Script Card поле `"executionMode":"classic-286"` и запустите скрипт из меню в «Теле» или «Описании».
+
+В классическом режиме команды открытия, создания, изменения XML, выбора кодировки и сохранения с классическим набором аргументов возвращают пустое значение. Отказы дают исключение, описание доступно через `e.description` и `e.message`. Методы проверки возвращают `true` при успехе и дают исключение при ошибке XML. Координаты ошибки доступны в сообщении, если валидатор их определил. `OpenDocument(path)` проверяет схему до открытия, а относительные пути отсчитываются от рабочего каталога. Классические `SaveDocumentAs(path)` и `SaveDocumentCopy(path)` могут заменить существующий файл. При передаче расширенных аргументов действуют правила Next.
+
+В управляющем скрипте можно обращаться к текущей книге через `document` и `window.document`. После смены книги получите элементы и выделение заново. Доступны `MsgBox`, `AskYesNo`, `InputBox` и `apiRunCmd(path)`. Последний запускает обычный скрипт в открытой книге. Путь может быть относительным к папке контроллера.
+
+Для `SelectFolder()` и `SelectSaveFile()` отсутствие аргументов, одиночный заголовок и несколько позиционных строк выбирают классический контракт со строковым результатом. Одна строка, которая после пробелов начинается с `{`, выбирает JSON-контракт Next. Чтобы передать такой заголовок позиционно, добавьте второй аргумент `""`. [Рекомендации и примеры пакетного запуска](#document-controller-scripts)
 
 | Метод FBE 2.8.6 | Категория | Механизм FBE Next |
 | --- | --- | --- |
@@ -3544,6 +3550,10 @@ function Run() {
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Ранее существовавший метод FBE Next | Возвращает текущий признак несохранённых изменений редактора. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Самостоятельная реализация | Получает кодировку сохранения с учётом декларации в «Коде». |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Самостоятельная реализация | Проверяет поддержку кодировки и возможность записи книги в ней, затем меняет настройку сохранения или декларацию в буфере «Код». |
+| [`SelectFolder()`](#api-selectfolder) | Да | Выбирает существующую папку. JSON-вызов Next поддерживает несколько папок. |
+| [`SelectFile()`](#api-selectfile) | Да | Выбирает существующий файл. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Да | Выбирает путь записи с подтверждением замены. |
+| [`CloseDocument()`](#api-closedocument) | Да | Открывает чистую безымянную книгу и продолжает скрипт. |
 
 ### Контракты FBE Next
 
@@ -4479,6 +4489,8 @@ function Run() {
 DISPID **203** · API 1.6.0.
 
 **Возвращаемое значение:** JSON с `status`, `durationMs`, `documentChanged` (`null`, если сравнение недоступно), `errors` и `result`. Структурированный результат содержит `schemaVersion: 1`.
+
+Параметр `collectMessages:true` добавляет к результату массив `messages` со строками из `MsgBox` в порядке вызова, включая сообщения до ошибки скрипта. Остальные диалоги доступны. Вложенный вызов задаёт свой режим. Сочетание с `interactive:false` даёт ошибку параметров.
 
 **Особенности, ограничения и ошибки:** Первый аргумент — ID каталога или абсолютный путь к обычному `.js`. `arguments` — объект, `interactive` по умолчанию `true`. Интерактивный вызов доступен контроллеру и его расширенным дочерним скриптам. Для `interactive:false` запускается текущая проверенная ревизия с `batchCompatibility:safe` либо `conditional` при наличии всех объявленных скалярных аргументов с указанными значениями. `interactive`, `unknown` и отсутствие нужных аргументов дают `needs-interaction` до старта. Перехваченный диалог даёт тот же статус после старта. Проверяйте `documentChanged` и сохраняйте книгу только после `ok`. `cancelled` означает отмену, `error` — ошибку скрипта. В режиме «Код» запуск недоступен. Контракт проверки ревизий описан в разделе [пакетной обработки](#document-controller-scripts).
 
@@ -5484,6 +5496,75 @@ function Run() {
 ```
 
 **Ожидаемый результат:** Показывает построчное представление изменений.
+
+<a id="api-selectfile"></a>
+
+### `SelectFile([title[, initialFolder[, filter]]])`
+
+**Назначение:** Выбирает существующий файл.
+
+**Сигнатура и параметры:** `window.external.SelectFile([title[, initialFolder[, filter]]])`. Все параметры строковые и необязательные.
+DISPID **247** · API 1.6.0.
+
+**Возвращаемое значение:** Полный путь либо пустая строка при отмене.
+
+**Особенности, ограничения и ошибки:** Фильтр состоит из пар `название|маска`. Начальная папка должна существовать. Чтобы пропустить промежуточный аргумент, передайте пустую строку.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return window.external.SelectFile("Выберите книгу", "", "Книги FB2|*.fb2");
+}
+```
+
+**Ожидаемый результат:** Путь к выбранной книге.
+
+<a id="api-selectfiles"></a>
+
+### `SelectFiles([title[, initialFolder[, filter]]])`
+
+**Назначение:** Выбирает несколько существующих файлов.
+
+**Сигнатура и параметры:** `window.external.SelectFiles([title[, initialFolder[, filter]]])`. Аргументы совпадают с [SelectFile](#api-selectfile).
+DISPID **248** · API 1.6.0.
+
+**Возвращаемое значение:** COM-массив строк, пустой при отмене. В JScript используйте `new VBArray(value).toArray()`.
+
+**Особенности, ограничения и ошибки:** Диалог возвращает полные пути и оставляет текущую книгу открытой.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    return new VBArray(window.external.SelectFiles("Выберите книги", "", "Книги FB2|*.fb2")).toArray();
+}
+```
+
+**Ожидаемый результат:** Массив путей к выбранным книгам.
+
+<a id="api-closedocument"></a>
+
+### `CloseDocument()`
+
+**Назначение:** Заменяет текущую книгу чистой безымянной книгой.
+
+**Сигнатура и параметры:** `window.external.CloseDocument()`.
+DISPID **249** · API 1.6.0.
+
+**Возвращаемое значение:** Отсутствует. При отказе возникает исключение.
+
+**Особенности, ограничения и ошибки:** Метод требует управляющий скрипт. При несохранённых изменениях переход отклоняется. После успешного перехода скрипт продолжает выполнение.
+
+**Пример → результат**
+
+```javascript
+function Run() {
+    window.external.CloseDocument();
+}
+```
+
+**Ожидаемый результат:** Открыта чистая безымянная книга.
 
 <!-- method-source: Сохранение и сериализация API 1.5.0 -->
 
@@ -6613,7 +6694,7 @@ function Run() {
 # FictionBook Editor Next User Script API Reference
 
 
-> **Current public contract: API 1.6.0, 182 members** on `window.external`, including the indexed property `inflateBlock`. Classic FBE 2.7.9 exposed 25 members. FBE Next added 10 members to the typed COM interface and 147 to the extended dispatcher.
+> **Current public contract: API 1.6.0, 185 members** on `window.external`, including the indexed property `inflateBlock`. Classic FBE 2.7.9 exposed 25 members. FBE Next added 10 members to the typed COM interface and 150 to the extended dispatcher.
 
 Scripts call the editor API through `window.external`. An ordinary `.js` runs in Microsoft JScript inside the current book’s MSHTML. A `.batch.js` controller runs in a separate JScript context and can open, process and close books. Fetch `window.document` again after switching books. The DOM represents the active visual view. `GetXMLDocument()` returns a detached XML DOM of the complete FB2/FBD, and the Source API provides its text. Structured parameters and results travel as JSON strings.
 
@@ -6653,7 +6734,7 @@ function Run() {
 
 Check that a newer method is available and wrap calls that can raise COM errors in `try/catch`. Older MSHTML hosts may lack the **global `JSON` object**. Use a compatible JSON parser for strings returned by the API. Never pass book XML or arbitrary external data to `eval`.
 
-## Contents: all 182 methods
+## Contents: all 185 methods
 
 The offline contents and alphabetical index are generated from the [category map](../localization/scripting-api-categories.json).
 
@@ -6687,7 +6768,7 @@ The method links use stable anchors that remain valid when headings change.
 
 ## General rules and compatibility
 
-- The public DISPIDs occupy **1–35** and **100–246**. There are no methods in the **36–99** range.
+- The public DISPIDs occupy **1–35** and **100–249**. There are no methods in the **36–99** range.
 - The extended dispatcher resolves method names case-insensitively through `IDispatch`. Pass arguments by position. Named COM arguments are unsupported.
 - COM `BSTR` values become JScript strings and `BOOL` values become `true` or `false`. Use syntax supported by Microsoft JScript. The examples use `var`, `try/finally`, and ordinary functions so they work without modern JavaScript syntax such as `let`, `const`, or arrow functions.
 - Popup menus take **screen coordinates** `x` and `y` in pixels.
@@ -8184,11 +8265,11 @@ function Run() {
 
 <a id="en-api-selectsavefile"></a>
 
-### `SelectSaveFile(optionsJson)`
+### `SelectSaveFile([title[, initialFolder[, filter[, fileName]]]])`
 
 **Purpose:** Prompts the user to select a path for saving a file.
 
-**Signature and parameters:** `window.external.SelectSaveFile(optionsJson)`.
+**Signature and parameters:** `window.external.SelectSaveFile([title[, initialFolder[, filter[, fileName]]]])` for positional strings. The `window.external.SelectSaveFile(optionsJson)` call accepts a JSON options object as a string.
 
 DISPID **116** · FBE Next API 1.0.0.
 
@@ -8215,11 +8296,11 @@ function Run() {
 
 <a id="en-api-selectfolder"></a>
 
-### `SelectFolder(optionsJson)`
+### `SelectFolder([title[, initialFolder]])`
 
 **Purpose:** Chooses an existing directory or multiple directories.
 
-**Signature and parameters:** `window.external.SelectFolder(optionsJson)`.
+**Signature and parameters:** `window.external.SelectFolder([title[, initialFolder]])` for positional strings. The `window.external.SelectFolder(optionsJson)` call accepts a JSON options object as a string.
 
 DISPID **117** · FBE Next API 1.0.0.
 
@@ -9618,7 +9699,7 @@ Takes no parameters.
 
 **Return value:** JSON-string `{"schemaVersion":1,"hasError":false}` or description `method`, `hresult`, `code`, `message`.
 
-**Behavior, limitations and errors:** Tracks errors HRESULT methods DISPID 100–246 and technical failures `ValidateCurrentDocument`. Expected API 1.6.0 failures are recorded when returning `false` or `null`. Methods with DISPID 1–35 and ordinary Boolean results are excluded. Successful calls do not clear the error.
+**Behavior, limitations and errors:** Tracks errors HRESULT methods DISPID 100–249 and technical failures `ValidateCurrentDocument`. Expected API 1.6.0 failures are recorded when returning `false` or `null`. Methods with DISPID 1–35 and ordinary Boolean results are excluded. Successful calls do not clear the error.
 
 **Example and result**
 
@@ -9718,7 +9799,7 @@ For invalid XML, `status` is still `ok` and `valid` is `false`. The built-in val
 
 `LogMessage` accepts levels `debug`, `info`, `warning`, `error`. Limits are **32 events in 1000 ms on the UI thread** and **256 events** on the context. When tracing is disabled or the limit is exceeded, it returns `false`. For privacy, arbitrary text recordings are not saved as-is: logs store structured information rather than book contents, script paths, or personal data.
 
-`GetLastScriptingError` tracks errors HRESULT **new** methods (DISPID 100–246) in the current context, but does not generalize returns `false` or old interface errors. Example state:
+`GetLastScriptingError` tracks errors HRESULT **new** methods (DISPID 100–249) in the current context, but does not generalize returns `false` or old interface errors. Example state:
 
 ```json
 {"schemaVersion":1,"hasError":true,"method":"WriteTextFileEx","hresult":"0x80070005","code":"access-denied","message":"Отказано в доступе"}
@@ -9744,7 +9825,7 @@ Input files are read without conversion, with prohibition of changing/deleting d
 
 ### Compatibility with original COM contract
 
-Original `IExternalHelper` saves IID, types, order vtable and DISPID **1–35**; API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 methods are available through additive `IDispatch` with DISPID **100–246**. Old typelib does not declare new functions, so for calls from scripts should be addressed through dynamic `window.external`, not expecting them in previous statically typed interface. Calls with wrong number or types of parameters are rejected through COM-errors (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), out of context — where applicable — `E_UNEXPECTED`.
+Original `IExternalHelper` saves IID, types, order vtable and DISPID **1–35**; API 1.0.0/1.1.0/1.2.0/1.3.0/1.4.0/1.5.0/1.6.0 methods are available through additive `IDispatch` with DISPID **100–249**. Old typelib does not declare new functions, so for calls from scripts should be addressed through dynamic `window.external`, not expecting them in previous statically typed interface. Calls with wrong number or types of parameters are rejected through COM-errors (`DISP_E_BADPARAMCOUNT`, `DISP_E_TYPEMISMATCH`), out of context — where applicable — `E_UNEXPECTED`.
 
 [`src/contracts/fbe.idl`](../src/contracts/fbe.idl), [`src/fbe/ExternalHelper.cpp`](../src/fbe/ExternalHelper.cpp), [`src/fbe/scripts/ScriptingApi.inl`](../src/fbe/scripts/ScriptingApi.inl), [`src/fbe/scripts/ScriptingStage2.inl`](../src/fbe/scripts/ScriptingStage2.inl) and [`src/fbe/scripts/ScriptingDiagnostics.inl`](../src/fbe/scripts/ScriptingDiagnostics.inl), [`src/fbe/scripts/ScriptingBinary.inl`](../src/fbe/scripts/ScriptingBinary.inl), [`src/fbe/scripts/ScriptBinaryDocument.h`](../src/fbe/scripts/ScriptBinaryDocument.h) and [`src/fbe/scripts/ScriptBinaryEdit.h`](../src/fbe/scripts/ScriptBinaryEdit.h) are compatible with the original COM contract.
 
@@ -10136,7 +10217,13 @@ function Run() {
 
 ## FBE 2.8.6 API compatibility
 
-This table maps the 15 published FBE 2.8.6 names to their implementations in FBE Next. Matching names help with migration. Check the signature, return values, editor mode and failure handling when porting a script. FBE 2.8.6 behavior has not been tested directly.
+The table covers all 19 names in the original FBE 2.8.6 Readme. Add `"executionMode":"classic-286"` to the Script Card of a regular controller `.js`, then run it from the script menu in Body or Description.
+
+In classic mode, opening, creating, applying XML, setting the encoding and saving with classic arguments return no value. Failures raise an exception with details in `e.description` and `e.message`. Validation returns `true` on success and raises an exception for invalid XML. The message includes the line and column when available. `OpenDocument(path)` checks the schema before opening. Relative paths are resolved from the working directory. Classic `SaveDocumentAs(path)` and `SaveDocumentCopy(path)` can replace an existing file. Extended arguments use the Next contract.
+
+Use `document` or `window.document` to access the current book. Retrieve elements and selection again after switching books. The controller provides `MsgBox`, `AskYesNo`, `InputBox` and `apiRunCmd(path)`. The last helper runs a regular script in the open book and accepts paths relative to the controller’s folder.
+
+For `SelectFolder()` and `SelectSaveFile()`, no arguments, a title alone or multiple positional strings select the classic string result. A single string beginning with `{` after whitespace selects the Next JSON contract. To use a title beginning with that character, pass `""` as the second positional argument. [Batch examples](#en-document-controller-scripts)
 
 | FBE 2.8.6 method | Category | FBE Next implementation |
 | --- | --- | --- |
@@ -10155,6 +10242,10 @@ This table maps the 15 published FBE 2.8.6 names to their implementations in FBE
 | [`IsDocumentModified()`](#en-api-isdocumentmodified) | Existing FBE Next method | Reports whether the editor has unsaved changes. |
 | [`GetDocumentEncoding()`](#en-api-getdocumentencoding) | Standalone implementation | Reads the save encoding, taking the declaration into account in Source. |
 | [`SetDocumentEncoding(encoding)`](#en-api-setdocumentencoding) | Standalone implementation | Checks encoding support and whether the book can be written in it, then updates the save encoding or the declaration in the Source buffer. |
+| [`SelectFolder()`](#en-api-selectfolder) | Yes | Selects an existing folder. Next JSON calls support multiple folders. |
+| [`SelectFile()`](#en-api-selectfile) | Yes | Selects an existing file. |
+| [`SelectSaveFile()`](#en-api-selectsavefile) | Yes | Selects a save path and confirms replacement. |
+| [`CloseDocument()`](#en-api-closedocument) | Yes | Opens a clean Untitled book and continues the script. |
 
 ### FBE Next contracts
 
@@ -11090,6 +11181,8 @@ function Run() {
 DISPID **203** · FBE Next API 1.6.0.
 
 **Return value:** JSON with `status`, `durationMs`, `documentChanged` (`null` when comparison is unavailable), `errors` and `result`. The structured result has `schemaVersion: 1`.
+
+Use `collectMessages:true` to return `MsgBox` strings in the `messages` array in call order, including messages before script errors. Other dialogs remain available. Nested calls select their own mode. Combining this option with `interactive:false` is invalid.
 
 **Behavior, limitations and errors:** Supply a catalog ID or an absolute path to a regular `.js` file. `arguments` is an object and `interactive` defaults to `true`. Interactive calls are available to the controller and its extended child scripts. With `interactive:false`, the verified current revision runs when `batchCompatibility` is `safe`, or when it is `conditional` and the required scalar arguments match. `interactive`, `unknown`, and missing required arguments give `needs-interaction` before the script starts. An intercepted dialog gives the same status after startup. Check `documentChanged` and save only after `ok`. `cancelled` indicates cancellation and `error` indicates script failure. Source view is unavailable for execution. See [batch processing](#en-document-controller-scripts) for the revision policy.
 
@@ -12095,6 +12188,75 @@ function Run() {
 ```
 
 **Expected result:** Shows a line-based preview of changes.
+
+<a id="en-api-selectfile"></a>
+
+### `SelectFile([title[, initialFolder[, filter]]])`
+
+**Purpose:** Selects one existing file.
+
+**Signature and parameters:** `window.external.SelectFile([title[, initialFolder[, filter]]])`. All arguments are optional strings.
+DISPID **247** · FBE Next API 1.6.0.
+
+**Return value:** The full path, or an empty string on cancellation.
+
+**Behavior, limitations and errors:** Use `label|pattern` pairs for filters. The initial folder must exist. Pass an empty string to skip an intermediate argument.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return window.external.SelectFile("Выберите книгу", "", "Книги FB2|*.fb2");
+}
+```
+
+**Expected result:** The path of the selected book.
+
+<a id="en-api-selectfiles"></a>
+
+### `SelectFiles([title[, initialFolder[, filter]]])`
+
+**Purpose:** Selects several existing files.
+
+**Signature and parameters:** `window.external.SelectFiles([title[, initialFolder[, filter]]])`. Arguments follow [SelectFile](#en-api-selectfile).
+DISPID **248** · FBE Next API 1.6.0.
+
+**Return value:** A COM array of strings, empty on cancellation. In JScript, use `new VBArray(value).toArray()`.
+
+**Behavior, limitations and errors:** The dialog returns full paths and keeps the current book open.
+
+**Example and result**
+
+```javascript
+function Run() {
+    return new VBArray(window.external.SelectFiles("Выберите книги", "", "Книги FB2|*.fb2")).toArray();
+}
+```
+
+**Expected result:** An array containing the selected book paths.
+
+<a id="en-api-closedocument"></a>
+
+### `CloseDocument()`
+
+**Purpose:** Replaces the current book with a clean Untitled book.
+
+**Signature and parameters:** `window.external.CloseDocument()`.
+DISPID **249** · FBE Next API 1.6.0.
+
+**Return value:** No return value. A failure raises an exception.
+
+**Behavior, limitations and errors:** Requires a controller script and refuses the transition if the current book has unsaved changes. The controller continues after a successful transition.
+
+**Example and result**
+
+```javascript
+function Run() {
+    window.external.CloseDocument();
+}
+```
+
+**Expected result:** A clean Untitled book is open.
 
 <!-- method-source: Saving and serialization in API 1.5.0 -->
 
@@ -13174,7 +13336,7 @@ function Run() {
 
 # Довідник API користувацьких скриптів
 
-API 1.6.0 доступний через `window.external` у Microsoft JScript/MSHTML. Він містить 182 публічні імена: 25 із класичного FBE 2.7.9, 10 додаткових у типізованому COM-інтерфейсі FBE Next і 147 в розширеному диспетчері.
+API 1.6.0 доступний через `window.external` у Microsoft JScript/MSHTML. Він містить 185 публічні імена: 25 із класичного FBE 2.7.9, 10 додаткових у типізованому COM-інтерфейсі FBE Next і 150 в розширеному диспетчері.
 
 Перед викликом розширення перевірте `HasScriptingMethod(name)`. Аргументи передаються за позицією. Кожний приклад із `function Run()` зберігайте в окремому файлі JS.
 
@@ -13258,6 +13420,12 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Наявний метод FBE Next | Стан незбережених змін. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Самостійна реалізація | Кодування збереження або декларації в режимі «Код». |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Самостійна реалізація | Перевіряє та встановлює кодування. |
+| [`SelectFolder()`](#api-selectfolder) | Так | Вибирає наявну теку. |
+| [`SelectFile()`](#api-selectfile) | Так | Вибирає один наявний файл. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Так | Вибирає шлях для збереження та запитує підтвердження заміни. |
+| [`CloseDocument()`](#api-closedocument) | Так | Відкриває чисту книгу без назви та продовжує виконання скрипту. |
+
+Додайте `"executionMode":"classic-286"` до Script Card керувального `.js`. Класичні команди зміни та збереження завершуються без значення, помилки дають виняток. Перевірка повертає `true` або дає виняток. Позиційні діалоги повертають шлях або порожній рядок. Рядок з об’єктом JSON у `SelectFolder` і `SelectSaveFile` використовує контракт Next.
 
 [Докладні контракти та приклад (російською)](#fbe-286-compatibility) · [Докладні контракти та приклад (англійською)](#en-fbe-286-compatibility)
 
@@ -13362,6 +13530,8 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`SelectOpenFile`](#api-selectopenfile) — Приймає рядок із параметрами JSON і повертає `path` для одного наявного файла або `paths` за `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Приймає рядок із параметрами JSON і повертає шлях `path`. Windows запитує підтвердження заміни наявного файла. Метод не записує даних і не підтримує множинний вибір.
 - [`SelectFolder`](#api-selectfolder) — Приймає рядок із параметрами JSON без фільтрів файлів. Повертає `path` або `paths` для наявних тек.
+- [`SelectFile`](#api-selectfile) — Вибирає один наявний файл.
+- [`SelectFiles`](#api-selectfiles) — Вибирає кілька файлів. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Приймає JSON із необов’язковими рядками `title`, `prompt` і `value`. Повертає `accepted` і `value` або відомості про помилку. Значення `GetModalResult()` залишається попереднім.
 - [`ShowMessage`](#api-showmessage) — Показує повідомлення із заданим заголовком, набором кнопок та піктограмою. Повертає JSON із полями `status` і `button`.
 - [`SelectFromList`](#api-selectfromlist) — Показує список із можливістю вибору одного елемента. Повертає JSON із `selectedId` після підтвердження.
@@ -13443,6 +13613,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 Дивіться також · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Закриває поточну книгу.
+- [`CloseDocument`](#api-closedocument) — Відкриває чисту книгу без назви та продовжує виконання скрипту.
 - [`NewDocument`](#api-newdocument) — Створює чистий документ за початковим шаблоном FB2.
 
 Дивіться також · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -13511,7 +13682,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 - [`CanRedo`](#api-canredo) — Перевіряє, чи можна повторити скасовану дію.
 - [`Undo`](#api-undo) — Скасовує дію в редакторі.
 - [`Redo`](#api-redo) — Повторює скасовану дію в редакторі.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Запускає скрипт книги з аргументами й перевіряє умови запуску без діалогів.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Запускає скрипт книги з аргументами й перевіряє умови запуску без діалогів. З параметром `collectMessages:true` рядки `MsgBox` повертаються в масиві `messages`, а інші діалоги залишаються доступними. Несумісний з `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Перевіряє, чи скрипт виконується в контексті пакетної обробки.
 - [`GetScriptArguments`](#api-getscriptarguments) — Читає аргументи поточного запуску.
 - [`SetScriptResult`](#api-setscriptresult) — Передає результат скрипту, який викликав `RunDocumentScriptEx`.
@@ -13562,7 +13733,7 @@ API 1.6.0 доступний через `window.external` у Microsoft JScript/M
 
 # API-Referenz für Benutzerskripte
 
-API 1.6.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es gibt 182 öffentliche Namen: 25 aus dem klassischen FBE 2.7.9, 10 zusätzliche im typisierten COM-Interface von FBE Next und 147 im erweiterten Dispatcher.
+API 1.6.0 ist über `window.external` in Microsoft JScript/MSHTML verfügbar. Es gibt 185 öffentliche Namen: 25 aus dem klassischen FBE 2.7.9, 10 zusätzliche im typisierten COM-Interface von FBE Next und 150 im erweiterten Dispatcher.
 
 Prüfen Sie vor einem Erweiterungsaufruf `HasScriptingMethod(name)`. Die Argumente werden nach Position übergeben. Jedes Beispiel mit `function Run()` gehört in eine eigene JS-Datei.
 
@@ -13646,6 +13817,12 @@ Gleiche Namen erleichtern die Portierung. Prüfen Sie Argumente, Rückgabewert u
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Bestehende Methode in FBE Next | Status ungespeicherter Änderungen. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Eigenständige Implementierung | Speicherkodierung oder Deklaration in der Quelltextansicht. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Eigenständige Implementierung | Prüft und setzt die Kodierung. |
+| [`SelectFolder()`](#api-selectfolder) | Ja | Wählt einen vorhandenen Ordner. |
+| [`SelectFile()`](#api-selectfile) | Ja | Wählt eine vorhandene Datei. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Ja | Wählt einen Speicherpfad und fragt vor dem Ersetzen nach. |
+| [`CloseDocument()`](#api-closedocument) | Ja | Öffnet ein unbenanntes Buch und setzt das Skript fort. |
+
+Setzen Sie `"executionMode":"classic-286"` in der Script Card des steuernden `.js`. Klassische Änderungs- und Speicherbefehle liefern keinen Wert und melden Fehler als Ausnahme. Die Validierung liefert `true` oder eine Ausnahme. Positionsargumente liefern Pfad oder Leerstring. Ein JSON-Objekt als String in `SelectFolder` und `SelectSaveFile` verwendet den Next-Vertrag.
 
 [Verträge und Beispiel auf Russisch](#fbe-286-compatibility) · [Verträge und Beispiel auf Englisch](#en-fbe-286-compatibility)
 
@@ -13750,6 +13927,8 @@ Dateidialoge erwarten Optionen als JSON-Zeichenfolge. Je nach Dialog sind `title
 - [`SelectOpenFile`](#api-selectopenfile) — Erwartet eine JSON-Zeichenfolge mit Optionen. Gibt `path` für eine vorhandene Datei oder `paths` bei `multiSelect:true` zurück.
 - [`SelectSaveFile`](#api-selectsavefile) — Erwartet eine JSON-Zeichenfolge mit Optionen und gibt den Zielpfad `path` zurück. Windows fragt vor dem Ersetzen einer vorhandenen Datei nach. Der Dialog unterstützt keine Mehrfachauswahl und schreibt keine Daten.
 - [`SelectFolder`](#api-selectfolder) — Erwartet eine JSON-Zeichenfolge mit Optionen ohne Dateifilter. Gibt `path` oder `paths` für vorhandene Ordner zurück.
+- [`SelectFile`](#api-selectfile) — Wählt eine vorhandene Datei.
+- [`SelectFiles`](#api-selectfiles) — Wählt mehrere Dateien. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Erwartet JSON mit den optionalen Zeichenfolgen `title`, `prompt` und `value`. Gibt `accepted` und `value` oder ein Fehlerobjekt zurück. Der Wert von `GetModalResult()` bleibt erhalten.
 - [`ShowMessage`](#api-showmessage) — Zeigt einen Dialog mit Meldung, Titel, Schaltflächen und Symbol an. Gibt JSON mit `status` und `button` zurück.
 - [`SelectFromList`](#api-selectfromlist) — Zeigt eine Liste zur Einzelauswahl an. Nach der Bestätigung enthält das JSON-Ergebnis `selectedId`.
@@ -13831,6 +14010,7 @@ Textdateien unterstützen `utf-8`, `utf-8-bom`, `utf-16le` und `windows-1251`. D
 Siehe auch · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Schließt das aktuelle Buch.
+- [`CloseDocument`](#api-closedocument) — Öffnet ein unbenanntes Buch und setzt das Skript fort.
 - [`NewDocument`](#api-newdocument) — Erstellt ein leeres Buch mit der FB2-Vorlage.
 
 Siehe auch · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -13899,7 +14079,7 @@ Siehe auch · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](
 - [`CanRedo`](#api-canredo) — Prüft, ob eine rückgängig gemachte Aktion wiederholt werden kann.
 - [`Undo`](#api-undo) — Macht eine Aktion im Editor rückgängig.
 - [`Redo`](#api-redo) — Wiederholt eine rückgängig gemachte Aktion.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Führt ein Dokumentskript mit Argumenten aus und prüft die Voraussetzungen für einen Start ohne Dialoge.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Führt ein Dokumentskript mit Argumenten aus und prüft die Voraussetzungen für einen Start ohne Dialoge. Mit `collectMessages:true` stehen die Texte aus `MsgBox` im Array `messages`. Andere Dialoge bleiben verfügbar. Die Option ist mit `interactive:false` unvereinbar.
 - [`IsBatchMode`](#api-isbatchmode) — Prüft, ob ein Skript im Kontext der Stapelverarbeitung läuft.
 - [`GetScriptArguments`](#api-getscriptarguments) — Liest die Argumente des aktuellen Aufrufs.
 - [`SetScriptResult`](#api-setscriptresult) — Gibt ein Ergebnis an das aufrufende Skript zurück.
@@ -13950,7 +14130,7 @@ Siehe auch · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](
 
 # Référence de l’API des scripts utilisateur
 
-L’API 1.6.0 est accessible via `window.external` dans Microsoft JScript/MSHTML. Elle expose 182 noms publics : 25 du FBE classique 2.7.9, 10 ajouts dans l’interface COM typée de FBE Next et 147 dans son répartiteur étendu.
+L’API 1.6.0 est accessible via `window.external` dans Microsoft JScript/MSHTML. Elle expose 185 noms publics : 25 du FBE classique 2.7.9, 10 ajouts dans l’interface COM typée de FBE Next et 150 dans son répartiteur étendu.
 
 Avant un appel à une extension, vérifiez `HasScriptingMethod(name)`. Les arguments sont positionnels. Enregistrez chaque exemple contenant `function Run()` dans un fichier JS séparé.
 
@@ -14034,6 +14214,12 @@ Les noms communs facilitent le portage. Vérifiez les arguments, les résultats 
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Méthode existante de FBE Next | Indique si des modifications restent à enregistrer. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Implémentation autonome | Encodage d’enregistrement ou déclaration en mode Source. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Implémentation autonome | Vérifie et définit l’encodage. |
+| [`SelectFolder()`](#api-selectfolder) | Oui | Sélectionne un dossier existant. |
+| [`SelectFile()`](#api-selectfile) | Oui | Sélectionne un fichier existant. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Oui | Choisit un chemin et demande confirmation avant le remplacement. |
+| [`CloseDocument()`](#api-closedocument) | Oui | Ouvre un livre vierge sans titre et poursuit le script. |
+
+Ajoutez `"executionMode":"classic-286"` à la Script Card du `.js` de contrôle. Les commandes classiques de modification et d’enregistrement ne renvoient aucune valeur et lèvent une exception en cas d’erreur. La validation renvoie `true` ou lève une exception. Les dialogues positionnels renvoient un chemin ou une chaîne vide. Une chaîne contenant un objet JSON dans `SelectFolder` ou `SelectSaveFile` utilise le contrat Next.
 
 [Contrats et exemple en russe](#fbe-286-compatibility) · [Contrats et exemple en anglais](#en-fbe-286-compatibility)
 
@@ -14138,6 +14324,8 @@ Les dialogues de fichiers attendent les options sous forme de chaîne JSON. Selo
 - [`SelectOpenFile`](#api-selectopenfile) — Attend une chaîne d’options JSON. Renvoie `path` pour un fichier existant ou `paths` si `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Attend une chaîne d’options JSON et renvoie le chemin cible `path`. Windows demande confirmation avant le remplacement d’un fichier existant. Ce dialogue ne permet pas la sélection multiple et n’écrit aucune donnée.
 - [`SelectFolder`](#api-selectfolder) — Attend une chaîne d’options JSON sans filtre de fichier. Renvoie `path` ou `paths` pour des dossiers existants.
+- [`SelectFile`](#api-selectfile) — Sélectionne un fichier existant.
+- [`SelectFiles`](#api-selectfiles) — Sélectionne plusieurs fichiers. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Passer une chaîne JSON contenant des champs de chaîne optionnels `title`, `prompt` et `value`. Retourne JSON avec `accepted` et `value` à l'achèvement normal, ou un objet d'erreur. Le résultat modal hérité est inchangé.
 - [`ShowMessage`](#api-showmessage) — Passez le message, le titre, la disposition des boutons et les chaînes d'icônes. Retourne JSON avec `status` et le `button` sélectionné.
 - [`SelectFromList`](#api-selectfromlist) — Passer une chaîne d'objets d'options JSON avec des éléments et leurs identifiants. Retourne un résultat JSON avec `selectedId` sur succès.
@@ -14219,6 +14407,7 @@ Les fichiers texte acceptent `utf-8`, `utf-8-bom`, `utf-16le` et `windows-1251`.
 Voir aussi · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Ferme le livre courant.
+- [`CloseDocument`](#api-closedocument) — Ouvre un livre vierge sans titre et poursuit le script.
 - [`NewDocument`](#api-newdocument) — Crée un livre vierge à partir du modèle FB2 initial.
 
 Voir aussi · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -14287,7 +14476,7 @@ Voir aussi · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](
 - [`CanRedo`](#api-canredo) — Vérifie si une action annulée peut être rétablie.
 - [`Undo`](#api-undo) — Annule une action dans l’éditeur.
 - [`Redo`](#api-redo) — Rétablit une action annulée dans l’éditeur.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Exécute un script de document avec des arguments et vérifie les conditions d’exécution sans dialogue.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Exécute un script de document avec des arguments et vérifie les conditions d’exécution sans dialogue. Avec `collectMessages:true`, les chaînes de `MsgBox` sont renvoyées dans le tableau `messages`. Les autres dialogues restent disponibles. Incompatible avec `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Vérifie si le contexte d’exécution est celui d’un traitement par lots.
 - [`GetScriptArguments`](#api-getscriptarguments) — Lit les arguments de l’exécution en cours.
 - [`SetScriptResult`](#api-setscriptresult) — Renvoie un résultat au script appelant.
@@ -14422,6 +14611,12 @@ Los nombres comunes facilitan la migración. Compruebe los argumentos, el result
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Método existente de FBE Next | Indica si hay cambios sin guardar. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Implementación independiente | Codificación de guardado o declaración en el modo Código. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Implementación independiente | Comprueba y establece la codificación. |
+| [`SelectFolder()`](#api-selectfolder) | Sí | Selecciona una carpeta existente. |
+| [`SelectFile()`](#api-selectfile) | Sí | Selecciona un archivo existente. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Sí | Elige una ruta y pide confirmación antes de reemplazar un archivo. |
+| [`CloseDocument()`](#api-closedocument) | Sí | Abre un libro nuevo sin título y continúa el script. |
+
+Añada `"executionMode":"classic-286"` a la Script Card del `.js` de control. Los comandos clásicos de edición y guardado no devuelven un valor y lanzan una excepción si fallan. La validación devuelve `true` o lanza una excepción. Los diálogos posicionales devuelven una ruta o una cadena vacía. Una cadena con un objeto JSON en `SelectFolder` o `SelectSaveFile` usa el contrato de Next.
 
 [Contratos y ejemplo en ruso](#fbe-286-compatibility) · [Contratos y ejemplo en inglés](#en-fbe-286-compatibility)
 
@@ -14526,6 +14721,8 @@ Los diálogos reciben opciones como cadena JSON. Según el diálogo: `title`, `i
 - [`SelectOpenFile`](#api-selectopenfile) — Recibe una cadena de opciones JSON. Devuelve `path` para un archivo existente o `paths` con `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Recibe una cadena de opciones JSON y devuelve la ruta de destino `path`. Windows pide confirmación al sustituir un archivo existente. El diálogo no admite selección múltiple y no escribe datos.
 - [`SelectFolder`](#api-selectfolder) — Recibe una cadena de opciones JSON sin filtros de archivo. Devuelve `path` o `paths` de carpetas existentes.
+- [`SelectFile`](#api-selectfile) — Selecciona un archivo existente.
+- [`SelectFiles`](#api-selectfiles) — Selecciona varios archivos. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Pasar una cadena JSON que contiene campos opcionales de cadena `title`, `prompt` y `value`. Retorna JSON con `accepted` y `value` en la finalización normal, o un objeto de error. El resultado modal heredado no ha cambiado.
 - [`ShowMessage`](#api-showmessage) — Mensaje de paso, título, diseño del botón y cadenas de iconos. Retorna JSON con `status` y el `button` seleccionado.
 - [`SelectFromList`](#api-selectfromlist) — Pasar una cadena de objetos de opciones JSON con elementos y sus ID. Retorna un resultado JSON con `selectedId` en éxito.
@@ -14607,6 +14804,7 @@ Los archivos de texto admiten `utf-8`, `utf-8-bom`, `utf-16le` y `windows-1251`.
 Véase también · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Cierra el libro actual.
+- [`CloseDocument`](#api-closedocument) — Abre un libro nuevo sin título y continúa el script.
 - [`NewDocument`](#api-newdocument) — Crea un libro vacío a partir de la plantilla FB2 inicial.
 
 Véase también · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -14675,7 +14873,7 @@ Véase también · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML
 - [`CanRedo`](#api-canredo) — Comprueba si se puede rehacer una acción.
 - [`Undo`](#api-undo) — Deshace una acción en el editor.
 - [`Redo`](#api-redo) — Rehace una acción en el editor.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Ejecuta un script de documento con argumentos y comprueba las condiciones de ejecución sin diálogos.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Ejecuta un script de documento con argumentos y comprueba las condiciones de ejecución sin diálogos. Con `collectMessages:true`, los textos de `MsgBox` se devuelven en el array `messages`. Los demás diálogos siguen disponibles. Es incompatible con `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Comprueba si la ejecución se encuentra en un contexto de procesamiento por lotes.
 - [`GetScriptArguments`](#api-getscriptarguments) — Lee los argumentos de la ejecución actual.
 - [`SetScriptResult`](#api-setscriptresult) — Devuelve un resultado al script que hizo la llamada.
@@ -14726,7 +14924,7 @@ Véase también · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML
 
 # Riferimento API degli script utente
 
-L’API 1.6.0 è disponibile come `window.external` in Microsoft JScript/MSHTML. Espone 182 nomi pubblici: 25 del FBE classico 2.7.9, 10 aggiunti all’interfaccia COM tipizzata di FBE Next e 147 nel dispatcher esteso.
+L’API 1.6.0 è disponibile come `window.external` in Microsoft JScript/MSHTML. Espone 185 nomi pubblici: 25 del FBE classico 2.7.9, 10 aggiunti all’interfaccia COM tipizzata di FBE Next e 150 nel dispatcher esteso.
 
 Prima di chiamare un’estensione, verifica `HasScriptingMethod(name)`. Gli argomenti sono posizionali. Salva ogni esempio con `function Run()` in un file JS separato.
 
@@ -14810,6 +15008,12 @@ I nomi in comune facilitano la migrazione. Verificare argomenti, risultati e mod
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Metodo esistente di FBE Next | Indica la presenza di modifiche non salvate. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Implementazione autonoma | Codifica di salvataggio o dichiarazione in modalità Sorgente. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Implementazione autonoma | Verifica e imposta la codifica. |
+| [`SelectFolder()`](#api-selectfolder) | Sì | Seleziona una cartella esistente. |
+| [`SelectFile()`](#api-selectfile) | Sì | Seleziona un file esistente. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Sì | Sceglie un percorso e chiede conferma prima della sostituzione. |
+| [`CloseDocument()`](#api-closedocument) | Sì | Apre un nuovo libro senza titolo e continua lo script. |
+
+Aggiungere `"executionMode":"classic-286"` alla Script Card del `.js` di controllo. I comandi classici di modifica e salvataggio non restituiscono valori e generano eccezioni in caso di errore. La convalida restituisce `true` o genera un’eccezione. I dialoghi posizionali restituiscono il percorso o una stringa vuota. Una stringa con un oggetto JSON in `SelectFolder` o `SelectSaveFile` usa il contratto di Next.
 
 [Contratti ed esempio in russo](#fbe-286-compatibility) · [Contratti ed esempio in inglese](#en-fbe-286-compatibility)
 
@@ -14914,6 +15118,8 @@ Le finestre di dialogo ricevono le opzioni come stringa JSON. A seconda del dial
 - [`SelectOpenFile`](#api-selectopenfile) — Richiede una stringa di opzioni JSON. Restituisce `path` per un file esistente o `paths` con `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Richiede una stringa di opzioni JSON e restituisce il percorso di destinazione `path`. Windows chiede conferma per sostituire un file esistente. Il dialogo non scrive dati e non consente selezioni multiple.
 - [`SelectFolder`](#api-selectfolder) — Richiede una stringa di opzioni JSON senza filtri per i file. Restituisce `path` o `paths` per cartelle esistenti.
+- [`SelectFile`](#api-selectfile) — Seleziona un file esistente.
+- [`SelectFiles`](#api-selectfiles) — Seleziona più file. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Passare una stringa JSON contenente campi di stringhe opzionali `title`, `prompt` e `value`. Ritorna JSON con `accepted` e `value` al normale completamento, o un oggetto di errore. Il risultato modale in eredità è invariato.
 - [`ShowMessage`](#api-showmessage) — Messaggio di passaggio, titolo, layout dei pulsanti e stringhe di icone. Ritorna JSON con `status` e il `button` selezionato.
 - [`SelectFromList`](#api-selectfromlist) — Passare una stringa di oggetti di opzioni JSON con gli elementi e i loro ID. Ritorna un risultato JSON con `selectedId` sul successo.
@@ -14995,6 +15201,7 @@ I file di testo supportano `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`. Il
 Vedere anche · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Chiude il libro corrente.
+- [`CloseDocument`](#api-closedocument) — Apre un nuovo libro senza titolo e continua lo script.
 - [`NewDocument`](#api-newdocument) — Crea un libro vuoto dal modello FB2 iniziale.
 
 Vedere anche · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -15063,7 +15270,7 @@ Vedere anche · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`
 - [`CanRedo`](#api-canredo) — Verifica se un’azione annullata può essere ripristinata.
 - [`Undo`](#api-undo) — Annulla un’azione nell’editor.
 - [`Redo`](#api-redo) — Ripristina un’azione annullata nell’editor.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Esegue uno script del documento con argomenti e controlla le condizioni per l’esecuzione senza finestre di dialogo.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Esegue uno script del documento con argomenti e controlla le condizioni per l’esecuzione senza finestre di dialogo. Con `collectMessages:true`, i testi di `MsgBox` vengono restituiti nell’array `messages`. Gli altri dialoghi restano disponibili. L’opzione è incompatibile con `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Verifica se lo script viene eseguito in un contesto di elaborazione in batch.
 - [`GetScriptArguments`](#api-getscriptarguments) — Legge gli argomenti dell’esecuzione corrente.
 - [`SetScriptResult`](#api-setscriptresult) — Restituisce un risultato allo script chiamante.
@@ -15114,7 +15321,7 @@ Vedere anche · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`
 
 # Dokumentacja API skryptów użytkownika
 
-API 1.6.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obejmuje 182 nazwy publiczne: 25 z klasycznego FBE 2.7.9, 10 dodanych do typowanego interfejsu COM FBE Next oraz 147 w rozszerzonym mechanizmie wywołań.
+API 1.6.0 jest dostępne jako `window.external` w Microsoft JScript/MSHTML. Obejmuje 185 nazwy publiczne: 25 z klasycznego FBE 2.7.9, 10 dodanych do typowanego interfejsu COM FBE Next oraz 150 w rozszerzonym mechanizmie wywołań.
 
 Przed wywołaniem rozszerzenia sprawdź `HasScriptingMethod(name)`. Argumenty są pozycyjne. Każdy przykład z `function Run()` zapisz w osobnym pliku JS.
 
@@ -15198,6 +15405,12 @@ Wspólne nazwy ułatwiają przenoszenie skryptów. Sprawdź argumenty, wyniki i 
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Istniejąca metoda FBE Next | Wskazuje niezapisane zmiany. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Samodzielna implementacja | Kodowanie zapisu lub deklaracja w trybie źródła. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Samodzielna implementacja | Sprawdza i ustawia kodowanie. |
+| [`SelectFolder()`](#api-selectfolder) | Tak | Wybiera istniejący folder. |
+| [`SelectFile()`](#api-selectfile) | Tak | Wybiera istniejący plik. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Tak | Wybiera ścieżkę zapisu i prosi o potwierdzenie zastąpienia pliku. |
+| [`CloseDocument()`](#api-closedocument) | Tak | Otwiera pustą książkę bez tytułu i kontynuuje skrypt. |
+
+Dodaj `"executionMode":"classic-286"` do Script Card sterującego `.js`. Klasyczne polecenia edycji i zapisu kończą się bez wartości lub zgłaszają wyjątek. Walidacja zwraca `true` albo zgłasza wyjątek. Okna z argumentami pozycyjnymi zwracają ścieżkę lub pusty ciąg. Ciąg z obiektem JSON w `SelectFolder` lub `SelectSaveFile` wybiera kontrakt Next.
 
 [Kontrakty i przykład po rosyjsku](#fbe-286-compatibility) · [Kontrakty i przykład po angielsku](#en-fbe-286-compatibility)
 
@@ -15302,6 +15515,8 @@ Okna plików przyjmują opcje jako ciąg JSON. Zależnie od okna można użyć `
 - [`SelectOpenFile`](#api-selectopenfile) — Przyjmuje opcje jako ciąg JSON. Zwraca `path` dla jednego istniejącego pliku lub `paths` przy `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Przyjmuje opcje jako ciąg JSON i zwraca ścieżkę docelową `path`. Windows prosi o potwierdzenie zastąpienia istniejącego pliku. Okno nie zapisuje danych i nie obsługuje wyboru wielokrotnego.
 - [`SelectFolder`](#api-selectfolder) — Przyjmuje opcje jako ciąg JSON bez filtrów plików. Zwraca `path` lub `paths` istniejących folderów.
+- [`SelectFile`](#api-selectfile) — Wybiera istniejący plik.
+- [`SelectFiles`](#api-selectfiles) — Wybiera kilka plików. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Prześlij ciąg JSON zawierający opcjonalne pola ciągów `title`, `prompt` i `value`. Wraca JSON z `accepted` i `value` przy normalnym zakończeniu lub obiektem błędu. Wynik modalny pozostaje niezmieniony.
 - [`ShowMessage`](#api-showmessage) — Przesłanie wiadomości, tytuł, układ przycisków i ciągu znaków ikony. Wraca JSON z `status` i wybranym `button`.
 - [`SelectFromList`](#api-selectfromlist) — Prześlij ciąg znaków obiektów opcji JSON z elementami i ich identyfikatorami. Wraca wynik JSON z `selectedId` na sukces.
@@ -15383,6 +15598,7 @@ Pliki tekstowe obsługują `utf-8`, `utf-8-bom`, `utf-16le` i `windows-1251`. Li
 Zobacz też · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Zamyka bieżącą książkę.
+- [`CloseDocument`](#api-closedocument) — Otwiera pustą książkę bez tytułu i kontynuuje skrypt.
 - [`NewDocument`](#api-newdocument) — Tworzy pustą książkę z początkowego szablonu FB2.
 
 Zobacz też · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -15451,7 +15667,7 @@ Zobacz też · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`]
 - [`CanRedo`](#api-canredo) — Sprawdza, czy można ponowić cofniętą operację.
 - [`Undo`](#api-undo) — Cofa operację w edytorze.
 - [`Redo`](#api-redo) — Ponawia cofniętą operację.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Uruchamia skrypt dokumentu z argumentami i sprawdza warunki wykonania bez okien dialogowych.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Uruchamia skrypt dokumentu z argumentami i sprawdza warunki wykonania bez okien dialogowych. Opcja `collectMessages:true` zwraca teksty z `MsgBox` w tablicy `messages`. Pozostałe okna dialogowe są nadal dostępne. Opcja wyklucza się z `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Sprawdza, czy skrypt działa w kontekście przetwarzania wsadowego.
 - [`GetScriptArguments`](#api-getscriptarguments) — Odczytuje argumenty bieżącego uruchomienia.
 - [`SetScriptResult`](#api-setscriptresult) — Zwraca wynik skryptowi wywołującemu.
@@ -15586,6 +15802,12 @@ Os nomes comuns facilitam a migração de scripts. Verifique os argumentos, os r
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Método existente do FBE Next | Indica se há alterações por guardar. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Implementação autónoma | Codificação de gravação ou declaração no modo Código. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Implementação autónoma | Verifica e define a codificação. |
+| [`SelectFolder()`](#api-selectfolder) | Sim | Seleciona uma pasta existente. |
+| [`SelectFile()`](#api-selectfile) | Sim | Seleciona um ficheiro existente. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Sim | Escolhe um caminho e pede confirmação antes da substituição. |
+| [`CloseDocument()`](#api-closedocument) | Sim | Abre um livro vazio sem título e continua o script. |
+
+Adicione `"executionMode":"classic-286"` à Script Card do `.js` de controlo. Os comandos clássicos de edição e gravação terminam sem valor ou lançam uma exceção. A validação devolve `true` ou lança uma exceção. Os diálogos posicionais devolvem o caminho ou uma cadeia vazia. Uma cadeia com um objeto JSON em `SelectFolder` ou `SelectSaveFile` usa o contrato do Next.
 
 [Contratos e exemplo em russo](#fbe-286-compatibility) · [Contratos e exemplo em inglês](#en-fbe-286-compatibility)
 
@@ -15690,6 +15912,8 @@ As caixas de diálogo recebem opções como texto JSON. Consoante a caixa: `titl
 - [`SelectOpenFile`](#api-selectopenfile) — Recebe opções em formato JSON textual. Devolve `path` para um ficheiro existente ou `paths` com `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Recebe opções em formato JSON textual e devolve o caminho de destino `path`. O Windows pede confirmação para substituir um ficheiro existente. A caixa de diálogo não grava dados nem permite seleção múltipla.
 - [`SelectFolder`](#api-selectfolder) — Recebe opções em formato JSON textual sem filtros de ficheiros. Devolve `path` ou `paths` para pastas existentes.
+- [`SelectFile`](#api-selectfile) — Seleciona um ficheiro existente.
+- [`SelectFiles`](#api-selectfiles) — Seleciona vários ficheiros. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Passe uma cadeia JSON contendo campos opcionais de cadeia `title`, `prompt` e `value`. Devolve JSON com `accepted` e `value` na conclusão normal, ou um objeto de erro. O resultado modal é inalterado.
 - [`ShowMessage`](#api-showmessage) — Mensagem de passagem, título, layout do botão e cadeias de ícones. Devolve JSON com `status` e o `button` selecionado.
 - [`SelectFromList`](#api-selectfromlist) — Passe uma cadeia de objetos de opções JSON com itens e seus IDs. Devolve um resultado JSON com `selectedId` no sucesso.
@@ -15771,6 +15995,7 @@ Os ficheiros de texto suportam `utf-8`, `utf-8-bom`, `utf-16le` e `windows-1251`
 Consulte também · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Fecha o livro atual.
+- [`CloseDocument`](#api-closedocument) — Abre um livro vazio sem título e continua o script.
 - [`NewDocument`](#api-newdocument) — Cria um livro vazio a partir do modelo FB2 inicial.
 
 Consulte também · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -15839,7 +16064,7 @@ Consulte também · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXM
 - [`CanRedo`](#api-canredo) — Verifica se uma ação anulada pode ser refeita.
 - [`Undo`](#api-undo) — Anula uma ação no editor.
 - [`Redo`](#api-redo) — Refaz uma ação no editor.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Executa um script de documento com argumentos e verifica as condições de execução sem diálogos.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Executa um script de documento com argumentos e verifica as condições de execução sem diálogos. Com `collectMessages:true`, os textos de `MsgBox` são devolvidos no array `messages`. Os outros diálogos continuam disponíveis. A opção é incompatível com `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Verifica se a execução decorre num contexto de processamento em lote.
 - [`GetScriptArguments`](#api-getscriptarguments) — Lê os argumentos da execução atual.
 - [`SetScriptResult`](#api-setscriptresult) — Devolve um resultado ao script que efetuou a chamada.
@@ -15890,7 +16115,7 @@ Consulte também · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXM
 
 # API-naslag voor gebruikersscripts
 
-API 1.6.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er zijn 182 openbare namen: 25 uit klassieke FBE 2.7.9, 10 toevoegingen in de getypeerde COM-interface van FBE Next en 147 in de uitgebreide dispatcher.
+API 1.6.0 is beschikbaar als `window.external` in Microsoft JScript/MSHTML. Er zijn 185 openbare namen: 25 uit klassieke FBE 2.7.9, 10 toevoegingen in de getypeerde COM-interface van FBE Next en 150 in de uitgebreide dispatcher.
 
 Controleer vóór een uitbreidingsaanroep `HasScriptingMethod(name)`. Argumenten worden op volgorde doorgegeven. Sla elk voorbeeld met `function Run()` op in een apart JS-bestand.
 
@@ -15974,6 +16199,12 @@ Dezelfde namen vereenvoudigen het overzetten van scripts. Controleer argumenten,
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Bestaande methode van FBE Next | Geeft aan of er niet-opgeslagen wijzigingen zijn. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Zelfstandige implementatie | Opslagcodering of de declaratie in de bronmodus. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Zelfstandige implementatie | Controleert de codering en stelt die in. |
+| [`SelectFolder()`](#api-selectfolder) | Ja | Selecteert een bestaande map. |
+| [`SelectFile()`](#api-selectfile) | Ja | Selecteert één bestaand bestand. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Ja | Kiest een opslagpad en vraagt bevestiging voor vervanging. |
+| [`CloseDocument()`](#api-closedocument) | Ja | Opent een leeg boek zonder titel en zet het script voort. |
+
+Voeg `"executionMode":"classic-286"` toe aan de Script Card van het besturende `.js`. Klassieke bewerkings- en opslagopdrachten leveren geen waarde op en geven bij een fout een uitzondering. Validatie geeft `true` of een uitzondering. Positionele dialogen geven een pad of een lege tekenreeks. Met een JSON-object als tekenreeks gebruiken `SelectFolder` en `SelectSaveFile` het Next-contract.
 
 [Contracten en voorbeeld in het Russisch](#fbe-286-compatibility) · [Contracten en voorbeeld in het Engels](#en-fbe-286-compatibility)
 
@@ -16078,6 +16309,8 @@ Bestandsvensters verwachten opties als JSON-tekenreeks. Afhankelijk van het vens
 - [`SelectOpenFile`](#api-selectopenfile) — Verwacht een JSON-tekenreeks met opties. Geeft `path` voor één bestaand bestand terug of `paths` met `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Verwacht een JSON-tekenreeks met opties en geeft het doelpad `path` terug. Windows vraagt bevestiging bij het vervangen van een bestaand bestand. Het venster schrijft geen gegevens en ondersteunt geen meervoudige selectie.
 - [`SelectFolder`](#api-selectfolder) — Verwacht een JSON-tekenreeks met opties zonder bestandsfilters. Geeft `path` of `paths` voor bestaande mappen terug.
+- [`SelectFile`](#api-selectfile) — Selecteert één bestaand bestand.
+- [`SelectFiles`](#api-selectfiles) — Selecteert meerdere bestanden. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Geef een JSON-string door met optionele stringvelden `title`, `prompt` en `value`. Returneert JSON met `accepted` en `value` bij normale voltooiing, of een foutobject. Het modale resultaat is onveranderd.
 - [`ShowMessage`](#api-showmessage) — Voer bericht, titel, knopplossing en icoonstringen. Retourt JSON met `status` en de geselecteerde `button`.
 - [`SelectFromList`](#api-selectfromlist) — Geef een JSON-opties objectreeks door met items en hun ID's. Returneert een JSON-resultaat met `selectedId` op succes.
@@ -16159,6 +16392,7 @@ Tekstbestanden ondersteunen `utf-8`, `utf-8-bom`, `utf-16le` en `windows-1251`. 
 Zie ook · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Sluit het huidige boek.
+- [`CloseDocument`](#api-closedocument) — Opent een leeg boek zonder titel en zet het script voort.
 - [`NewDocument`](#api-newdocument) — Maakt een leeg boek op basis van de FB2-sjabloon.
 
 Zie ook · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -16227,7 +16461,7 @@ Zie ook · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#ap
 - [`CanRedo`](#api-canredo) — Controleert of een ongedaan gemaakte handeling opnieuw kan worden uitgevoerd.
 - [`Undo`](#api-undo) — Maakt een handeling in de editor ongedaan.
 - [`Redo`](#api-redo) — Voert een ongedaan gemaakte handeling opnieuw uit.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Voert een documentscript met argumenten uit en controleert de voorwaarden voor uitvoering zonder dialoogvensters.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Voert een documentscript met argumenten uit en controleert de voorwaarden voor uitvoering zonder dialoogvensters. Met `collectMessages:true` staan de teksten van `MsgBox` in de array `messages`. Andere dialogen blijven beschikbaar. Deze optie is niet compatibel met `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Controleert of het script wordt uitgevoerd in een batchcontext.
 - [`GetScriptArguments`](#api-getscriptarguments) — Leest de argumenten van de huidige uitvoering.
 - [`SetScriptResult`](#api-setscriptresult) — Geeft een resultaat terug aan het aanroepende script.
@@ -16278,7 +16512,7 @@ Zie ook · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#ap
 
 # Příručka API uživatelských skriptů
 
-API 1.6.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabízí 182 veřejných názvů: 25 z klasického FBE 2.7.9, 10 přidaných v typovaném rozhraní COM FBE Next a 147 v rozšířeném dispečeru.
+API 1.6.0 je dostupné jako `window.external` v Microsoft JScript/MSHTML. Nabízí 185 veřejných názvů: 25 z klasického FBE 2.7.9, 10 přidaných v typovaném rozhraní COM FBE Next a 150 v rozšířeném dispečeru.
 
 Před voláním rozšíření ověřte `HasScriptingMethod(name)`. Argumenty jsou poziční. Každý příklad s `function Run()` uložte do samostatného souboru JS.
 
@@ -16362,6 +16596,12 @@ Shodné názvy usnadňují přenos skriptů. Ověřte argumenty, výsledky a re�
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Existující metoda FBE Next | Oznamuje neuložené změny. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Samostatná implementace | Kódování pro uložení nebo deklarace v režimu zdrojového kódu. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Samostatná implementace | Ověří a nastaví kódování. |
+| [`SelectFolder()`](#api-selectfolder) | Ano | Vybere existující složku. |
+| [`SelectFile()`](#api-selectfile) | Ano | Vybere jeden existující soubor. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Ano | Vybere cestu pro uložení a vyžádá potvrzení přepsání. |
+| [`CloseDocument()`](#api-closedocument) | Ano | Otevře prázdnou knihu bez názvu a pokračuje ve skriptu. |
+
+Přidejte `"executionMode":"classic-286"` do Script Card řídicího `.js`. Klasické příkazy úprav a uložení končí bez návratové hodnoty nebo vyvolají výjimku. Ověření vrací `true` nebo vyvolá výjimku. Dialogy s pozičními argumenty vrátí cestu nebo prázdný řetězec. Řetězec s objektem JSON v `SelectFolder` a `SelectSaveFile` používá kontrakt Next.
 
 [Kontrakty a příklad v ruštině](#fbe-286-compatibility) · [Kontrakty a příklad v angličtině](#en-fbe-286-compatibility)
 
@@ -16466,6 +16706,8 @@ Souborové dialogy přijímají volby jako řetězec JSON. Podle dialogu: `title
 - [`SelectOpenFile`](#api-selectopenfile) — Přijímá volby jako řetězec JSON. Vrací `path` pro jeden existující soubor nebo `paths` s `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Přijímá volby jako řetězec JSON a vrací cílovou cestu `path`. Windows žádá potvrzení při nahrazení existujícího souboru. Dialog nezapisuje data a nepodporuje vícenásobný výběr.
 - [`SelectFolder`](#api-selectfolder) — Přijímá volby jako řetězec JSON bez filtrů souborů. Vrací `path` nebo `paths` existujících složek.
+- [`SelectFile`](#api-selectfile) — Vybere jeden existující soubor.
+- [`SelectFiles`](#api-selectfiles) — Vybere více souborů. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Přepisovač jsonova řetězce obsahující volitelné řetězné pole `title`, `prompt` a `value`. Vrátí JSON s `accepted` a `value` při normálním dokončení nebo objektem chyby. Modální výsledek se nezměnil.
 - [`ShowMessage`](#api-showmessage) — Poselství, název, rozložení tlačítka a symbolové řetězy. Vrátí JSON s `status` a vybraným `button`.
 - [`SelectFromList`](#api-selectfromlist) — Přepínat objektový řetězec opcí JSON s položkami a jejich ID. Vrátí výsledek JSON s `selectedId` na úspěch.
@@ -16547,6 +16789,7 @@ Textové soubory podporují `utf-8`, `utf-8-bom`, `utf-16le` a `windows-1251`. L
 Viz také · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Zavře aktuální knihu.
+- [`CloseDocument`](#api-closedocument) — Otevře prázdnou knihu bez názvu a pokračuje ve skriptu.
 - [`NewDocument`](#api-newdocument) — Vytvoří prázdnou knihu z výchozí šablony FB2.
 
 Viz také · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -16615,7 +16858,7 @@ Viz také · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#
 - [`CanRedo`](#api-canredo) — Ověří, zda lze vrácenou akci zopakovat.
 - [`Undo`](#api-undo) — Vrátí akci v editoru zpět.
 - [`Redo`](#api-redo) — Zopakuje vrácenou akci v editoru.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Spustí skript dokumentu s argumenty a ověří podmínky spuštění bez dialogů.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Spustí skript dokumentu s argumenty a ověří podmínky spuštění bez dialogů. S volbou `collectMessages:true` se texty z `MsgBox` vrátí v poli `messages`. Ostatní dialogy zůstávají dostupné. Tuto volbu nelze kombinovat s `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Ověří, zda skript běží v kontextu dávkového zpracování.
 - [`GetScriptArguments`](#api-getscriptarguments) — Načte argumenty aktuálního spuštění.
 - [`SetScriptResult`](#api-setscriptresult) — Vrátí výsledek volajícímu skriptu.
@@ -16666,7 +16909,7 @@ Viz také · [`GetDocumentEncoding()`](#api-getdocumentencoding), [`SetXML()`](#
 
 # Справочник за API на потребителските скриптове
 
-API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MSHTML. Има 182 публични имена: 25 от класическия FBE 2.7.9, 10 добавени в типизирания COM интерфейс на FBE Next и 147 в разширения диспечер.
+API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MSHTML. Има 185 публични имена: 25 от класическия FBE 2.7.9, 10 добавени в типизирания COM интерфейс на FBE Next и 150 в разширения диспечер.
 
 Преди извикване на разширение проверете `HasScriptingMethod(name)`. Аргументите се предават по позиция. Запишете всеки пример с `function Run()` в отделен JS файл.
 
@@ -16750,6 +16993,12 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 | [`IsDocumentModified()`](#api-isdocumentmodified) | Съществуващ метод на FBE Next | Показва дали има незаписани промени. |
 | [`GetDocumentEncoding()`](#api-getdocumentencoding) | Самостоятелна реализация | Кодиране при запис или декларация в режим „Код“. |
 | [`SetDocumentEncoding(encoding)`](#api-setdocumentencoding) | Самостоятелна реализация | Проверява и задава кодирането. |
+| [`SelectFolder()`](#api-selectfolder) | Да | Избира съществуваща папка. |
+| [`SelectFile()`](#api-selectfile) | Да | Избира един съществуващ файл. |
+| [`SelectSaveFile()`](#api-selectsavefile) | Да | Избира път за запис и изисква потвърждение при замяна. |
+| [`CloseDocument()`](#api-closedocument) | Да | Отваря празна книга без заглавие и продължава скрипта. |
+
+Добавете `"executionMode":"classic-286"` в Script Card на управляващия `.js`. Класическите команди за редактиране и запис завършват без стойност или извеждат изключение. Проверка връща `true` или извежда изключение. Позиционните диалози връщат път или празен низ. Низ с JSON обект в `SelectFolder` или `SelectSaveFile` използва договора на Next.
 
 [Договори и пример на руски](#fbe-286-compatibility) · [Договори и пример на английски](#en-fbe-286-compatibility)
 
@@ -16854,6 +17103,8 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`SelectOpenFile`](#api-selectopenfile) — Приема настройки като низ JSON. Връща `path` за един съществуващ файл или `paths` при `multiSelect:true`.
 - [`SelectSaveFile`](#api-selectsavefile) — Приема настройки като низ JSON и връща целевия път `path`. Windows иска потвърждение преди замяна на съществуващ файл. Прозорецът не записва данни и не позволява множествен избор.
 - [`SelectFolder`](#api-selectfolder) — Приема настройки като низ JSON без файлови филтри. Връща `path` или `paths` за съществуващи папки.
+- [`SelectFile`](#api-selectfile) — Избира един съществуващ файл.
+- [`SelectFiles`](#api-selectfiles) — Избира няколко файла. `new VBArray(value).toArray()`.
 - [`InputBoxEx`](#api-inputboxex) — Прехвърлете JSON нишка, съдържаща опционални нишки полета `title`, `prompt` и `value`. Връща JSON с `accepted` и `value` при нормално завършване или обект на грешка. Наследващият модален резултат остава непроменен.
 - [`ShowMessage`](#api-showmessage) — Изпращане на съобщение, заглавие, устройство на бутона и вериги на иконите. Връща JSON с `status` и избрания `button`.
 - [`SelectFromList`](#api-selectfromlist) — Прехвърляне на JSON опции обектна верига с елементи и техните идентификатори. Връща JSON резултат с `selectedId` на успех.
@@ -16935,6 +17186,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 Вижте също · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
 - [`CloseCurrentDocument`](#api-closecurrentdocument) — Затваря текущата книга.
+- [`CloseDocument`](#api-closedocument) — Отваря празна книга без заглавие и продължава скрипта.
 - [`NewDocument`](#api-newdocument) — Създава празна книга от началния шаблон FB2.
 
 Вижте също · [`OpenDocument()`](#api-opendocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`ExitApplication()`](#api-exitapplication).
@@ -17003,7 +17255,7 @@ API 1.6.0 е достъпен като `window.external` в Microsoft JScript/MS
 - [`CanRedo`](#api-canredo) — Проверява дали може да се повтори отменено действие.
 - [`Undo`](#api-undo) — Отменя действие в редактора.
 - [`Redo`](#api-redo) — Повтаря отменено действие в редактора.
-- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Изпълнява скрипт за документа с аргументи и проверява условията за работа без диалози.
+- [`RunDocumentScriptEx`](#api-rundocumentscriptex) — Изпълнява скрипт за документа с аргументи и проверява условията за работа без диалози. При `collectMessages:true` текстовете от `MsgBox` се връщат в масива `messages`. Останалите диалози са достъпни. Опцията е несъвместима с `interactive:false`.
 - [`IsBatchMode`](#api-isbatchmode) — Проверява дали скриптът работи в контекст на пакетна обработка.
 - [`GetScriptArguments`](#api-getscriptarguments) — Прочита аргументите на текущото изпълнение.
 - [`SetScriptResult`](#api-setscriptresult) — Връща резултат на извикващия скрипт.

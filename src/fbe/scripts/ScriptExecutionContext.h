@@ -22,6 +22,8 @@ struct BatchScriptInvocation {
     CString arguments = L"{}", result = L"null", errorMessage;
     bool cancelled = false;
     bool noninteractive = false;
+    bool collectMessages = false;
+    std::vector<CString> messages;
     CString interaction;
 };
 struct ScriptExecutionContext {
@@ -33,6 +35,7 @@ struct ScriptExecutionContext {
     BatchScriptInvocation* batchInvocation = nullptr;
     bool enterBatchChild = false;
     bool batchMode = false;
+    bool classicCompatibility = false;
 };
 inline std::vector<ScriptExecutionContext>& ExecutionContexts()
 {
@@ -51,7 +54,10 @@ inline long PushExecutionContext(const CString& path, const CString& uid, bool i
         context.batchInvocation = stack.back().batchInvocation;
         stack.back().enterBatchChild = false;
     }
-    if (!stack.empty()) context.batchMode = stack.back().batchMode;
+    if (!stack.empty()) {
+        context.batchMode = stack.back().batchMode;
+        context.classicCompatibility = stack.back().classicCompatibility;
+    }
     stack.push_back(std::move(context));
     return token;
 }
@@ -65,6 +71,11 @@ inline const ScriptExecutionContext* CurrentExecutionContext()
 {
     const auto& stack = ExecutionContexts();
     return stack.empty() ? NULL : &stack.back();
+}
+inline bool UsesClassicCompatibility()
+{
+    const auto* context = CurrentExecutionContext();
+    return context && context->classicCompatibility;
 }
 inline bool ScriptCancellationRequested()
 {

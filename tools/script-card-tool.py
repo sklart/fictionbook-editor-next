@@ -169,6 +169,8 @@ def validate_schema(card: dict) -> list[str]:
     if "dependenciesComplete" in card and not isinstance(card["dependenciesComplete"], bool):
         problems.append("dependenciesComplete must be boolean")
     compatibility = card.get("batchCompatibility", "unknown")
+    if card.get("executionMode", "document") not in ("document", "classic-286"):
+        problems.append("invalid executionMode")
     if compatibility not in ("safe", "conditional", "interactive", "unknown"):
         problems.append("invalid batchCompatibility")
     if compatibility == "conditional":

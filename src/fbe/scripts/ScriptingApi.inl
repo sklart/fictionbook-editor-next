@@ -66,7 +66,7 @@ inline HRESULT Invoke(HWND owner, DISPID method, WORD flags, DISPPARAMS* paramet
 }
 }
 HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISPPARAMS* parameters,
-    VARIANT* result, UINT* argumentError)
+    VARIANT* result, EXCEPINFO* exceptionInfo, UINT* argumentError)
 {
     if (dispid >= FbeScripts::ShowForm && dispid <= FbeScripts::ShowPreview)
         return FbeScripts::ReportDialogs::Invoke(m_xmlScriptHost, dispid, flags, parameters, result, argumentError);
@@ -87,8 +87,11 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
         if (FAILED(request.error)) return request.error;
         return result ? request.returnValue.Detach(result) : S_OK;
     }
-    if (FbeScripts::UsesDocumentAutomation(dispid))
-        return InvokeDocumentAutomation(dispid, flags, parameters, result, argumentError);
+    if (FbeScripts::UsesDocumentAutomation(dispid) ||
+        (dispid == 166 && parameters && parameters->cArgs == 1 && FbeScripts::UsesClassicCompatibility()))
+        return InvokeDocumentAutomation(dispid, flags, parameters, result, exceptionInfo, argumentError);
+    if (dispid == 116 || dispid == 117 || dispid == FbeScripts::SelectFile || dispid == FbeScripts::SelectFiles)
+        return FbeScripts::Dialogs::InvokeSelection(m_xmlScriptHost, dispid, flags, parameters, result, argumentError);
     if (dispid >= 164 && dispid <= 168) return FbeScripts::InvokeStage3D(m_xmlScriptHost, dispid, flags, parameters, result, argumentError);
     if (dispid >= 153 && dispid <= 163) return FbeScripts::InvokeStage3C(m_xmlScriptHost, dispid, flags, parameters, result, argumentError);
     if (dispid >= 147 && dispid <= 152) return FbeScripts::InvokeBinary(m_xmlScriptHost, dispid, flags, parameters, result, argumentError);
@@ -98,7 +101,7 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
     if (parameters && parameters->cNamedArgs) return DISP_E_NONAMEDARGS;
     const UINT count = parameters ? parameters->cArgs : 0;
     const UINT expected = dispid == 111 || dispid == 112 ? 2 :
-        (dispid == 101 || dispid == 113 || (dispid >= 115 && dispid <= 118) ||
+        (dispid == 101 || dispid == 113 || dispid == 115 || dispid == 118 ||
             dispid == FbeScripts::SetScriptResult || dispid == ScriptBooleanArgumentDispid || dispid == 1000 || dispid == 1001 ? 1 : 0);
     if (count != expected) return DISP_E_BADPARAMCOUNT;
     if (count && (!parameters || !parameters->rgvarg)) return E_POINTER;
@@ -123,7 +126,7 @@ HRESULT ExternalHelper::InvokeScriptingExtension(DISPID dispid, WORD flags, DISP
         if (argument.vt != type) { if (argumentError) *argumentError = 0; return DISP_E_TYPEMISMATCH; }
     }
     CComVariant value;
-    if (dispid >= 115 && dispid <= 118) {
+    if (dispid == 115 || dispid == 118) {
         value = FbeScripts::Dialogs::Show(m_xmlScriptHost, dispid, argument.bstrVal);
         return result ? value.Detach(result) : S_OK;
     }

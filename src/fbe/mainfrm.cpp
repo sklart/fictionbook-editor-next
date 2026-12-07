@@ -7296,11 +7296,13 @@ void CMainFrame::RunScriptCommand(const CString& path, std::shared_ptr<FbeScript
 	if (m_automation_controller_token || !FbeScripts::ExecutionContexts().empty()) return;
 	// Copy before entering either host. MSHTML may pump messages and refresh the menu.
 	const CString scriptPath(path);
-	if (FbeScripts::IsDocumentController(scriptPath)) {
+	const bool classic = ScriptCards::UsesClassicController(scriptPath);
+	if (FbeScripts::IsDocumentController(scriptPath) || classic) {
 		HRESULT result = E_FAIL;
 		try {
 			FbeScripts::ScriptExecutionScope scope(scriptPath, nullptr, true);
 			FbeScripts::ExecutionContexts().back().progressResources = std::move(initialProgress);
+			FbeScripts::ExecutionContexts().back().classicCompatibility = classic;
 			m_automation_controller_token = FbeScripts::CurrentExecutionContext()->token;
 			struct Controller { long& token; ~Controller() { token = 0; } } controller{m_automation_controller_token};
 			result = RunDocumentController(*this, scriptPath);

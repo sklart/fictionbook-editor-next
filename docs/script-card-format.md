@@ -16,6 +16,8 @@
 
 Для пакетного выполнения предусмотрены дополнительные поля `batchCompatibility` и `batchArguments`. Последнее поле обязательно для `conditional` и содержит непустой объект со скалярными значениями. `safe` и `conditional` действуют для текущего SHA‑256 с `sourceRevision.reviewStatus:"reviewed"` и полным пустым списком внешних зависимостей. При расхождении хеша эффективный статус становится `unknown`. Команда `stamp --accept-revision` сбрасывает предыдущую пакетную оценку при смене SHA‑256. [Порядок проверки пакетной совместимости](scripting-api.md#как-проверить-совместимость-script-card-с-пакетным-запуском)
 
+Для управляющего скрипта FBE 2.8.6 с именем `*.js` добавьте в корректную карточку свойство `"executionMode":"classic-286"`. Редактор прочитает его перед запуском из меню и запустит скрипт в отдельном сеансе JScript. Обычный режим `"document"` используется по умолчанию. Файл `*.batch.js` запускается по контракту Next.
+
 ```powershell
 py -3 tools/script-card-tool.py inspect runtime/Scripts/example.js
 py -3 tools/script-card-tool.py validate runtime/Scripts/example.js

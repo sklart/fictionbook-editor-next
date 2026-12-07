@@ -46,6 +46,8 @@ try {
         $books[$file] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
     }
     '<broken>' | Set-Content -LiteralPath (Join-Path $root 'повреждена.fb2') -Encoding utf8
+    $fixture.Replace('@@TITLE@@', 'Encoding').Replace('Текст книги', 'Encoding sample') |
+        Set-Content -LiteralPath (Join-Path $root 'encoding.fb2') -Encoding utf8
     Compress-Archive -LiteralPath (Join-Path $root 'Книга 01.fb2') -DestinationPath (Join-Path $root 'single.zip')
     $archiveSources = @((Join-Path $root 'Книга 01.fb2'), (Join-Path $root 'Книга 02.fb2'))
     Compress-Archive -LiteralPath $archiveSources -DestinationPath (Join-Path $root 'multiple.zip')
@@ -71,9 +73,25 @@ function Run() {
     if (!api.SetScriptResult(args)) throw new Error("outer result");
 }
 '@ | Set-Content -LiteralPath (Join-Path $root 'child-outer.js') -Encoding utf8
+    @'
+function Run() {
+    var api = window.external;
+    if (api.GetScriptArguments() === '{"inner":true}') {
+        MsgBox("Nested");
+        throw new Error("After nested message");
+    }
+    MsgBox("First\nстрока");
+    var inner = api.RunDocumentScriptEx(api.GetCurrentScriptPath(),
+        '{"arguments":{"inner":true},"collectMessages":true}');
+    if (inner.indexOf('"status":"error"') < 0 || inner.indexOf('After nested message') < 0 ||
+        inner.indexOf('"messages":["Nested"]') < 0)
+        throw new Error("Nested message result: " + inner);
+    api.MsgBox("Last");
+}
+'@ | Set-Content -LiteralPath (Join-Path $root 'child-messages.js') -Encoding utf8
     'function Run() { throw new Error("test child failure"); }' |
         Set-Content -LiteralPath (Join-Path $root 'child-error.js') -Encoding utf8
-    function Write-ReviewedBatchScript([string]$name, [string]$code, [string]$compatibility) {
+    function Write-ReviewedBatchScript([string]$name, [string]$code, [string]$compatibility, [string]$executionMode) {
         $utf8 = [Text.UTF8Encoding]::new($false)
         $hash = [Security.Cryptography.SHA256]::Create()
         try { $revision = [BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes($code))).Replace('-', '').ToLowerInvariant() }
@@ -86,6 +104,7 @@ function Run() {
             batchCompatibility = $compatibility
             sourceRevision = @{ algorithm = 'sha256-exclude-fbe-card-v1'; sha256 = $revision; reviewStatus = 'reviewed' }
         }
+        if ($executionMode) { $card.executionMode = $executionMode }
         $block = "/*<FBE-SCRIPT-CARD version=`"1`">`r`n" + ($card | ConvertTo-Json -Compress -Depth 6) +
             "`r`n</FBE-SCRIPT-CARD>*/`r`n"
         [IO.File]::WriteAllText((Join-Path $root $name), $block + $code, $utf8)
@@ -102,6 +121,69 @@ function Run() {
 }
 '@ 'safe'
     Write-ReviewedBatchScript 'child-dialog.js' 'function Run() { window.external.ShowMessage("Forbidden", "Probe"); }' 'safe'
+    $classicA = $fixture.Replace('@@TITLE@@', 'Classic A')
+    $classicB = $fixture.Replace('@@TITLE@@', 'Classic B').Replace('id="test"', 'id="second"')
+    $classicA | Set-Content -LiteralPath (Join-Path $root 'classic-a.fb2') -Encoding utf8
+    $classicB | Set-Content -LiteralPath (Join-Path $root 'classic-b.fb2') -Encoding utf8
+    $classicA.Replace('<genre>prose</genre>', '<unknown/>') |
+        Set-Content -LiteralPath (Join-Path $root 'classic-invalid.fb2') -Encoding utf8
+    'function Run() { document.getElementById("second").firstChild.innerText = "Edited by classic child"; }' |
+        Set-Content -LiteralPath (Join-Path $root 'classic-child.js') -Encoding utf8
+    foreach ($name in 'classic-copy.fb2', 'classic-out.fb2') {
+        'destination existed' | Set-Content -LiteralPath (Join-Path $root $name) -Encoding utf8
+    }
+    Write-ReviewedBatchScript 'classic.js' @'
+function Run() {
+    var api = window.external;
+    var base = api.GetCurrentScriptDirectory();
+    var report = api.CombinePath(base, "classic-result.txt");
+    function path(name) { return api.CombinePath(base, name); }
+    function check(ok, phase) { if (!ok) throw new Error(phase); }
+    function throwsWithDescription(operation, phase) {
+        try { operation(); }
+        catch (e) {
+            check(e.description && e.message, phase + " exception details");
+            return e.description;
+        }
+        throw new Error(phase + " did not throw");
+    }
+    try {
+        check(api.IsBatchMode() && api.GetCurrentScriptName() === "classic.js", "plain .js controller");
+        check(api.HasScriptingMethod("SelectFile") && api.HasScriptingMethod("SelectFiles") &&
+              api.HasScriptingMethod("CloseDocument"), "new method names");
+        check(typeof api.OpenDocument("batch\\classic-a.fb2") === "undefined", "relative path and void open");
+        check(document.getElementById("test") && api.ValidateDocument() && !api.IsDocumentModified(), "first book");
+        var old = window.document;
+        var schemaError = throwsWithDescription(function () { api.OpenDocument("batch\\classic-invalid.fb2"); }, "strict open");
+        check(schemaError.indexOf("line") >= 0 && schemaError.indexOf("column") >= 0 &&
+              window.document === old && document.getElementById("test"), "strict open preserves previous book");
+        throwsWithDescription(function () { api.ValidateXML("<wrong>"); }, "malformed XML");
+        check(typeof api.OpenDocument(path("classic-b.fb2")) === "undefined" && window.document !== old &&
+              document.getElementById("second") && !document.getElementById("test"), "live document after switch");
+        check(apiRunCmd("classic-child.js") && api.IsDocumentModified() &&
+              api.GetXML().indexOf("Edited by classic child") >= 0, "apiRunCmd runs on the second book");
+        throwsWithDescription(function () { api.CloseDocument(); }, "close refuses unsaved edits");
+        throwsWithDescription(function () { api.NewDocument(); }, "new refuses unsaved edits");
+        check(typeof api.SaveDocumentCopy("batch\\classic-copy.fb2") === "undefined" && api.IsDocumentModified() &&
+              api.GetDocumentFilePath() === path("classic-b.fb2"), "overwrite copy keeps path and dirty status");
+        check(typeof api.SaveDocumentAs("batch\\classic-out.fb2") === "undefined" && !api.IsDocumentModified() &&
+              api.GetDocumentFilePath() === path("classic-out.fb2"), "overwrite save as changes path");
+        var dom = api.GetXMLDocument();
+        dom.selectSingleNode("//fb:book-title").text = "Changed classic title";
+        check(api.ValidateXMLDocument(dom) && typeof api.SetXMLDocument(dom) === "undefined" &&
+              api.IsDocumentModified() && api.CanUndo(), "XML update is undoable");
+        check(typeof api.SetDocumentEncoding("utf-8") === "undefined" &&
+              typeof api.SaveDocument() === "undefined" && !api.IsDocumentModified(), "classic save");
+        check(typeof api.CloseDocument() === "undefined" &&
+              !api.IsDocumentModified() && api.GetDocumentFilePath() === "" && api.IsDocumentOpen(), "clean Untitled");
+        check(typeof api.NewDocument() === "undefined" && api.ExitApplication(), "controller continues after close and new");
+        api.WriteTextFile(report, "PASS");
+    } catch (e) {
+        api.WriteTextFile(report, (e.description || e.message || String(e)) + " | " +
+            api.GetLastScriptingError() + " | " + api.GetLastSourceDiagnostic());
+    }
+}
+'@ 'unknown' 'classic-286'
     $filesRoot = Join-Path $root 'Проверка файлов'
     $nestedDirectory = New-Item -ItemType Directory -Force -Path (Join-Path $filesRoot 'Вложение')
     [IO.File]::WriteAllText((Join-Path $filesRoot 'А б.txt'), 'abc', [Text.UTF8Encoding]::new($false))
@@ -320,6 +402,12 @@ function Run() {
                 managed = JSON.parse(api.RunDocumentScriptEx(childId));
                 check(managed.status === "ok" && typeof managed.result.step === "undefined" &&
                       api.IsBatchMode() && api.GetScriptArguments() === '{}', "batch context isolation");
+                managed = JSON.parse(api.RunDocumentScriptEx(file("child-messages.js"), '{"collectMessages":true}'));
+                check(managed.status === "ok" && managed.messages.length === 2 &&
+                      managed.messages[0] === "First\nстрока" && managed.messages[1] === "Last",
+                      "collected messages and restoration after nested error " + JSON.stringify(managed));
+                check(JSON.parse(api.RunDocumentScriptEx(file("child-messages.js"),
+                      '{"interactive":false,"collectMessages":true}')).status === "error", "conflicting interaction options");
                 check(JSON.parse(api.RunDocumentScriptEx(file("child-error.js"))).status === "error" &&
                       JSON.parse(api.RunDocumentScriptEx(file("child-error.js"), '{"interactive":false}')).status === "needs-interaction",
                       "batch failure and interaction");
@@ -361,6 +449,26 @@ function Run() {
             ++counter;
         }
         check(counter === 10 && oldDocument !== window.document, "loop state");
+        var encodings = [
+            ["utf-8", "Ё € 漢"], ["utf-16", "Ё € 漢"], ["windows-1251", "Ё"],
+            ["windows-1252", "€"], ["iso-8859-1", "é"], ["iso-8859-2", "Ł"],
+            ["iso-8859-5", "Ж"], ["iso-8859-15", "€"], ["koi8-r", "Я"]
+        ];
+        for (var n = 0; n < encodings.length; ++n) {
+            var encodingName = encodings[n][0];
+            var sample = encodings[n][1];
+            var encodedPath = file(encodingName + ".fb2");
+            check(api.OpenDocument(file("encoding.fb2")), "encoding source " + encodingName);
+            var snapshot = api.GetXMLDocument();
+            title(snapshot).text = sample;
+            check(api.SetXMLDocument(snapshot), "apply sample in " + encodingName);
+            check(api.SetDocumentEncoding(encodingName.toUpperCase()) &&
+                  api.GetDocumentEncoding().toLowerCase() === encodingName, "select " + encodingName);
+            check(api.SaveDocumentAs(encodedPath), "save in " + encodingName);
+            check(api.OpenDocument(encodedPath) && api.ValidateDocument() &&
+                  api.GetDocumentEncoding().toLowerCase() === encodingName && title(api.GetXMLDocument()).text === sample &&
+                  api.GetXML().indexOf("AQIDBA==") >= 0, "round trip in " + encodingName);
+        }
         check(api.OpenDocument(file("single.zip")) && api.ValidateDocument(), "single archive");
         var location = JSON.parse(api.GetDocumentLocation());
         check(location.storagePath === file("single.zip") && location.container === "zip" &&
@@ -521,6 +629,22 @@ function Run() {
     [xml]$result = [Text.Encoding]::GetEncoding(1251).GetString([IO.File]::ReadAllBytes((Join-Path $root 'done1.fb2')))
     if ($result.FictionBook.description.'title-info'.'book-title' -cne 'Готово 1' -or $result.FictionBook.binary.'#text' -cnotmatch 'AQIDBA==') {
         throw 'Cyrillic text or embedded binary changed on save'
+    }
+    $env:FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $root 'classic.js'
+    $report = Join-Path $iso.Root 'classic-native-result.txt'
+    $process = Start-AutomationTestProcess -ProcessArguments @('--portable', '-b', $report)
+    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'classic-document-automation' -Report $report -TimeoutSeconds 75
+    $classicReport = Join-Path $root 'classic-result.txt'
+    $details = if (Test-Path -LiteralPath $classicReport) { Get-Content -Raw -LiteralPath $classicReport } else { 'missing script result' }
+    if ($code -ne 0 -or $details -ne 'PASS' -or (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS') {
+        throw "Classic automation failed (exit=$code): $details"
+    }
+    [xml]$classicCopy = Get-Content -Raw -LiteralPath (Join-Path $root 'classic-copy.fb2')
+    [xml]$classicOutput = Get-Content -Raw -LiteralPath (Join-Path $root 'classic-out.fb2')
+    if ($classicCopy.FictionBook.body.section.p -cne 'Edited by classic child' -or
+        $classicOutput.FictionBook.description.'title-info'.'book-title' -cne 'Changed classic title' -or
+        (Get-Content -Raw -LiteralPath (Join-Path $root 'classic-b.fb2')) -notmatch 'Текст книги') {
+        throw 'Classic save, copy or source file contents are incorrect'
     }
 
     $sourceController = Join-Path $root 'source.batch.js'

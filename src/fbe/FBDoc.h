@@ -87,7 +87,8 @@ public:
   const CString& SaveEncodingCheckpoint() const { return m_saved_script_encoding; }
   void RestoreSaveEncodingCheckpoint(const CString& encoding) { m_saved_script_encoding = encoding; }
   static MSXML2::IXMLDOMDocument2Ptr CreateDetachedScriptingXml(bool freeThreaded = false);
-  static HRESULT ValidateScriptingXml(BSTR source, bool& valid, int& line, int& column, CString& message);
+  static HRESULT ValidateScriptingXml(BSTR source, bool& valid, int& line, int& column, CString& message,
+      FictionBookFileType type = FictionBookFileType::Fb2);
   HRESULT InvokeFunc(LPCOLESTR FuncName, CComVariant *params, int count, CComVariant &vtResult, bool quiet = false);
   void	  ShowDescription(bool Show);
   HRESULT RunScript(LPCOLESTR filePath, bool reportFailure = false, FbeScripts::BatchScriptInvocation* invocation = nullptr);
