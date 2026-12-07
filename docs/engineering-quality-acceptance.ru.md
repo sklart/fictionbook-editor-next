@@ -1,12 +1,16 @@
 # Приёмка Engineering Quality 1.0
 
 Базовая ревизия `origin/master` — `2fc22613322ead449875913c8561166d583627ba`.
-Работа ведётся в ветке `engineering-quality-1.0`.
+Интеграционный коммит в `master` — `9b1d5b21e3f41ab3b6b9c9b8b9904a48a46643e0`.
 Команды, версии и расположение артефактов описаны в
 [Engineering Quality](engineering-quality.ru.md).
 
-Интеграция и приёмка диагностических инструментов завершены. Проверка
-зависимостей OSV отработала и вернула отказ по результатам сканирования.
+**ENGINEERING QUALITY 1.0 — MERGED / ACCEPTANCE BLOCKED**
+
+**SECURITY AND STATIC ANALYSIS FINDINGS — TRIAGE PENDING**
+
+Пять инструментов диагностической инфраструктуры входят в `master`.
+Разбор отдельных находок и утверждение эталонов вынесены в последующие задачи.
 
 ## Чек-лист
 
@@ -23,6 +27,7 @@
 | Изоляция обычного Release | PASS | PE-проверка обычного Release прошла. Переименованные EXE с покрытием и Tracy и переименованная клиентская DLL Tracy отклонены без манифеста. Проверку прямых импортов Win7 прошли все 13 EXE и DLL в Portable и все 16 входных бинарников NSIS, включая вложенные плагины. Для FBV зафиксировано предупреждение об UCRT. |
 | Остальные проверки дистрибутива | PASS | Core, Portable и вход NSIS прошли штатные проверки. Собраны ZIP и установщик. |
 | Запуск под Windows 7 и сценарий установки NSIS | NOT RUN | Проверялись состав поставки и таблицы импортов бинарников относительно исходной сборки. |
+| Полный контур llvm-cov | NOT RUN | Ранее подтверждён контур Short из 12 сценариев. |
 | История поиска и замены | PASS | Обычная Win32 Release. Сценарии portable и installed успешно выполнены в изолированных профилях на неактивном рабочем столе. |
 | Итоговая проверка Code Coverage в GitHub Actions | PASS | На `a319d3ed` прошли проба i386 и все 12 сценариев контура Short. Скачанный архив содержит отчёты и сводные профили по модулям. |
 | Итоговая проверка Static Code Analysis в GitHub Actions | PASS | На `1e961a8d` оба независимых задания прошли подготовку LLVM, положительные и отрицательные пробы, полный анализ и публикацию JSON и SARIF. Скачанные отчёты сверены с манифестом команд и эталонами. |
@@ -46,6 +51,35 @@ Clang-Tidy и Cppcheck распознали контрольное разыме�
 итоговых данных, в том числе невыполненная ветвь DLL.
 
 ## Прогоны GitHub Actions
+
+### Интеграционная ревизия master
+
+| Проверка | Запуск |
+| --- | --- |
+| Build | [FAIL на проверке контракта запуска скриптов](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775631) |
+| AddressSanitizer | [PASS, сокращённый контур](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775690) |
+| UndefinedBehaviorSanitizer | [PASS, сокращённый контур](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775614) |
+| Check embedded scripts | [PASS, ручной запуск](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935813086) |
+| Documentation checks | [PASS](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775590) |
+| Static Code Analysis | [PASS, ручная проверка обоих анализаторов на одном исходном файле](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935814445) |
+| Code Coverage | [PASS, ручной контур Short](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935856559) |
+| Check third-party security | Ожидаемый FAIL, код `2` в [запуске при слиянии](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775677) и [ручном запуске](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935898177) |
+
+Временные триггеры `push` ветки удалены. GitHub зарегистрировал все три
+workflow как активные в репозитории с веткой по умолчанию `master`. `actionlint`
+1.7.12 проверил конфигурации. Расписание в UTC — Static Code Analysis по
+понедельникам в 02:15, Code Coverage по воскресеньям в 03:35 (Short),
+Check third-party security ежедневно в 03:25. Фактических запусков событием
+`schedule` при приёмке не было. `FBE_STATIC_ANALYSIS_PR_GATE` отключён до утверждения эталонов.
+
+Коммит `e7ae0574` исправляет два устаревших счётчика для выделения новых
+ресурсных ID в редакторе Visual Studio. Существующие ID сохранены.
+`test-resource-id-safety.ps1` подтвердил отсутствие коллизий у обоих счётчиков.
+Build прошёл проверку счётчиков и остановился на прежнем ожидании параметра
+`htmlFolder` в тесте `test-fbe-script-startup-validation.ps1`. Тест и проверяемый
+`runtime/main.js` совпадают с версиями в первом родителе интеграционного коммита.
+
+### Ранние прогоны
 
 - [Static Code Analysis](https://github.com/sklart/fictionbook-editor-next/actions/runs/47891516103)
 - [Static Code Analysis, отчёт с новой предобработкой Cppcheck](https://github.com/sklart/fictionbook-editor-next/actions/runs/47897832617)
@@ -123,6 +157,13 @@ Clang-Tidy распознал оба контрольных примера, но
 текстовое резюме, 669 HTML-страниц и восемь сводных файлов профилей.
 Сырые профили в опубликованный архив не вошли.
 
+Ручной Short на интеграционном коммите `9b1d5b21` прошёл все 12 сценариев.
+Собрано 100 профилей без пустых или неопознанных записей. Покрытие составило
+34,96% строк (57 329 из 163 982), 41,29% функций (4 701 из 11 385),
+28,46% регионов (63 641 из 223 613) и 20,48% ветвей (30 515 из 149 024).
+FBV, FBShell и ImportEPUBLunaSVG остались без записей исполнения.
+[Отчёт контура Short на master](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935856559)
+
 ## Обычный дистрибутив Win32
 
 | Артефакт | До, байт | После, байт |
@@ -152,6 +193,16 @@ OpenJPEG, PCRE2 и zlib. Два npm-пакета отмечены как dev-з�
 Не удалось подтвердить OSV-идентичность Scintilla, WTL, UPX, LunaSVG, PlutoVG
 и форка NSIS UAC. Отчёт сохраняет эту причину отказа отдельно от advisory.
 
+Переход на `pwsh -File` сохраняет приоритет выходных кодов `3 → 2 → 1 → 0`.
+Восемь контролируемых сочетаний проверили код процесса, JSON и Summary.
+Отсутствие сканера проверено отдельной пробой с ожидаемым кодом `3`.
+В [контрольном запуске GitHub Actions](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935052029)
+сканирование завершилось кодом `2` и сохранило причины `incomplete` и
+`vulnerabilities`. Контрольная уязвимость распознана.
+Оба запуска на `master` подтвердили тот же код и обе причины. Ручной
+прогон на `master` подтвердил 13 записей по 7 компонентам, 6 обязательных
+компонентов без проверенного идентификатора и отсутствие ошибок сканера.
+
 ## Первые кандидаты для разбора
 
 На `4db62b7b` оба анализатора получили один и тот же набор из 250 команд
@@ -167,6 +218,11 @@ Win32 Release. Сравнение дало 154 пары правил на оди
 все диагностические записи итогового прогона CI.
 Эталоны лежат в `tools/quality/baselines/clang-tidy.json` и
 `tools/quality/baselines/cppcheck.json`.
+
+Ручной запуск на `master` выбрал `src/common/fb2/Fb2CoverImage.cpp`.
+Каждый анализатор обработал две конфигурации единицы трансляции. В отчётах
+четыре замечания Clang-Tidy и одно Cppcheck, ошибок инфраструктуры нет.
+[Отчёты ручного запуска](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935814445)
 
 | Приоритет | Место | Что проверить |
 | --- | --- | --- |
@@ -215,4 +271,4 @@ Win32 Release. Сравнение дало 154 пары правил на оди
 ## Коммиты и файлы
 
 Полный список изменений и коммитов доступен в сравнении с исходной ревизией.
-[Сравнение ветки Engineering Quality 1.0](https://github.com/sklart/fictionbook-editor-next/compare/2fc22613322ead449875913c8561166d583627ba...engineering-quality-1.0)
+[Сравнение до и после интеграции Engineering Quality 1.0](https://github.com/sklart/fictionbook-editor-next/compare/2fc22613322ead449875913c8561166d583627ba...9b1d5b21e3f41ab3b6b9c9b8b9904a48a46643e0)
