@@ -667,7 +667,7 @@ bool PlaceCardAtomically(const CString& destination, const std::vector<BYTE>& by
 }
 }
 
-CString ExternalCardPath(const CString& scriptPath)
+CString ExternalCardPath(const CString& scriptPath, bool synchronize)
 {
 	static std::mutex syncMutex;
 	const std::lock_guard<std::mutex> guard(syncMutex);
@@ -696,8 +696,10 @@ CString ExternalCardPath(const CString& scriptPath)
 		// even if a bundled category happens to be named _external.
 		relative = L"_external\\" + digest + L".json.fbe-external";
 	}
-	if(relative.Find(L'/') >= 0 || relative.Find(L':') >= 0 || !EnsureCardDirectories(root, relative)) return CString();
+	if(relative.Find(L'/') >= 0 || relative.Find(L':') >= 0) return CString();
 	const CString destination = LongPath(root + relative);
+	if(!synchronize) return destination;
+	if(!EnsureCardDirectories(root, relative)) return CString();
 	if(!bundled) return destination;
 	// Portable copies may share one DataPath across processes or sessions.
 	// Serialize synchronization for each target, including its manifest update.

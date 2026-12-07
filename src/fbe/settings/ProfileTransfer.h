@@ -19,7 +19,7 @@ HRESULT CaptureProfile(CSettings& settings, Archive& profile, Selection selected
 HRESULT ReadFolderProfile(CSettings& settings, const CString& settingsXml, Archive& profile, CString& skipped);
 HRESULT QueueProfile(const Archive& profile, CSettings& settings, CString& backup);
 HRESULT ApplyQueuedProfile(CSettings& settings);
-size_t CountDestinationConflicts(const Archive& profile);
+size_t CountDestinationConflicts(const Archive& profile, const CString& currentScripts);
 HRESULT InspectAssignments(const Archive& profile, const CString& currentScripts, AssignmentReport& report);
 
 }

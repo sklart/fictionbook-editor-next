@@ -15,6 +15,31 @@
 #include "RuntimeTestScriptingEnvironment.inl"
 #include "RuntimeTestDocumentTree.inl"
 #include "RuntimeTestPluginOptions.inl"
+    if (IsFbeTestScenario(L"profile-queue-runtime")) {
+        wchar_t source[MAX_PATH] = {};
+        const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PROFILE_SOURCE", source, _countof(source));
+        HRESULT result = E_INVALIDARG;
+        CString backup;
+        if (length && length < _countof(source)) {
+            FbeProfile::Archive profile;
+            CString skipped;
+            if (_wcsicmp(::PathFindExtensionW(source), L".xml") == 0) {
+                result = FbeProfile::ReadFolderProfile(_Settings, source, profile, skipped);
+                if (SUCCEEDED(result) && skipped.Find(L"UnsupportedProfileFixture") < 0) result = E_FAIL;
+            } else result = FbeProfile::ReadArchive(source, profile);
+            FbeProfile::AssignmentReport assignments;
+            if (result == S_OK) result = FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments);
+            if (result == S_OK) result = FbeProfile::QueueProfile(profile, _Settings, backup);
+        }
+        const bool passed = result == S_OK && !backup.IsEmpty();
+        CStringA report;
+        report.Format("result=%s\r\nhresult=0x%08lX\r\n", passed ? "PASS" : "FAIL", static_cast<unsigned long>(result));
+        DWORD written = 0;
+        output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+        output.Close();
+        ::PostQuitMessage(passed ? 0 : 1);
+        return 0;
+    }
 	if (IsFbeTestScenario(L"quality-command-result"))
 	{
 		struct DialogProbe {

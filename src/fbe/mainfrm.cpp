@@ -3862,6 +3862,32 @@ std::vector<PortableToolbarItem> MergeUnavailableScriptToolbarItems(const std::v
 }
 }
 
+CString CMainFrame::CaptureToolbarBandSettings()
+{
+    CString settings;
+    REBARBANDINFO info = {};
+    info.cbSize = sizeof(info);
+    info.fMask = RBBIM_ID | RBBIM_SIZE | RBBIM_STYLE;
+    const int count = m_rebar.GetBandCount();
+    for (int i = 0; i < count; ++i) {
+        m_rebar.GetBandInfo(i, &info);
+        CString key;
+        for (const auto& toolbar : m_scriptToolbars.Items()) {
+            if (toolbar.definition.id != L"scripts-main" && toolbar.rebarBandId == info.wID) {
+                key = toolbar.definition.id;
+                break;
+            }
+        }
+        key.Replace(L"%", L"%25");
+        key.Replace(L";", L"%3B");
+        CString band;
+        band.Format(L"%d,%d,%d", static_cast<int>(info.wID), static_cast<int>(info.fStyle), static_cast<int>(info.cx));
+        if (!key.IsEmpty()) band += L"," + key;
+        settings += band + L";";
+    }
+    return settings;
+}
+
 void CMainFrame::SavePortableToolbarLayout()
 {
 	PortableToolbarLayout layout;
@@ -5040,27 +5066,6 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
 	if (!DeploymentContext::RegistryPersistenceAllowed() ||
 		::GetFileAttributesW(U::GetSettingsDir() + L"MRU.xml") != INVALID_FILE_ATTRIBUTES)
 		FbeRecentDocuments::WritePortableMru(m_recentDocuments.List());
-    // save toolbars state
-    CString tbs;
-    REBARBANDINFO  rbi;
-    memset(&rbi,0,sizeof(rbi));
-    rbi.cbSize=sizeof(rbi);
-    rbi.fMask=RBBIM_ID|RBBIM_SIZE|RBBIM_STYLE;
-    int	  num_bands=m_rebar.GetBandCount();
-    for (int i=0;i<num_bands;++i) {
-      m_rebar.GetBandInfo(i,&rbi);
-	  CString key;
-	  for(const auto& runtime : m_scriptToolbars.Items())
-		if(runtime.definition.id != L"scripts-main" && runtime.rebarBandId == rbi.wID) { key = runtime.definition.id; break; }
-	  key.Replace(L"%", L"%25");
-	  key.Replace(L";", L"%3B");
-      CString	bi;
-      bi.Format(_T("%d,%d,%d"), static_cast<int>(rbi.wID), static_cast<int>(rbi.fStyle), static_cast<int>(rbi.cx));
-	  if(!key.IsEmpty()) bi += L"," + key;
-	  bi += L";";
-      tbs+=bi;
-    }
-
 	// Save toolbar layout
 	if (DeploymentContext::RegistryPersistenceAllowed())
 	{
@@ -5068,7 +5073,8 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
 	}
 	SavePortableToolbarLayout();
 
-    _Settings.SetToolbarsSettings(tbs);
+	CString toolbarBands = CaptureToolbarBandSettings();
+	_Settings.SetToolbarsSettings(toolbarBands);
 	_Settings.SaveHotkeyGroups();
 	_Settings.Save();
 	_Settings.SaveWords();
@@ -7191,6 +7197,13 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         message += L"\r\n" + CString(_com_error(error).ErrorMessage());
         U::MessageBox(m_hWnd, message, label, MB_OK | MB_ICONWARNING);
     };
+    const auto assignmentSummary = [&](const FbeProfile::AssignmentReport& assignments) {
+        CString summary;
+        if (assignments.missingScripts || assignments.missingIcons || assignments.missingCards)
+            summary.Format(text(L"fbe.profile.assignment_preview", L"Missing scripts: %u. Icons: %u. Cards: %u."),
+                assignments.missingScripts, assignments.missingIcons, assignments.missingCards);
+        return summary;
+    };
     if (command == ID_PROFILE_OPEN_FOLDER) {
         const auto result = reinterpret_cast<INT_PTR>(::ShellExecuteW(m_hWnd, L"open",
             DeploymentContext::SettingsDirectory().c_str(), nullptr, nullptr, SW_SHOWNORMAL));
@@ -7223,6 +7236,8 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         request.filters = filters;
         request.filterCount = command == ID_PROFILE_IMPORT ? _countof(filters) : 1;
         const auto flush = [&]() {
+            CString toolbarBands = CaptureToolbarBandSettings();
+            _Settings.SetToolbarsSettings(toolbarBands);
             CString reason;
             if (!_Settings.TrySave(reason)) CheckError(HRESULT_FROM_WIN32(ERROR_WRITE_FAULT));
             _Settings.SaveHotkeyGroups();
@@ -7246,15 +7261,12 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             if (SUCCEEDED(result)) {
                 CString summary;
                 summary.Format(text(L"fbe.profile.preview", L"Source FBE %s. Existing destinations: %u."),
-                    profile.editorVersion.c_str(), static_cast<unsigned>(FbeProfile::CountDestinationConflicts(profile)));
+                    profile.editorVersion.c_str(), static_cast<unsigned>(FbeProfile::CountDestinationConflicts(profile, _Settings.GetScriptsFolder())));
                 description += L"\r\n" + summary;
                 FbeProfile::AssignmentReport assignments;
                 CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments));
-                if (assignments.missingScripts || assignments.missingIcons || assignments.missingCards) {
-                    summary.Format(text(L"fbe.profile.assignment_preview", L"Missing scripts: %u. Icons: %u. Cards: %u."),
-                        assignments.missingScripts, assignments.missingIcons, assignments.missingCards);
-                    description += L"\r\n" + summary;
-                }
+                summary = assignmentSummary(assignments);
+                if (!summary.IsEmpty()) description += L"\r\n" + summary;
                 if (!skipped.IsEmpty()) {
                     if (skipped.GetLength() > 150) skipped = skipped.Left(149) + L"…";
                     description += L"\r\n" + text(L"fbe.profile.skipped", L"Unsupported in this profile: ") + skipped;
@@ -7280,6 +7292,8 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             CString snapshot;
             CheckError(FbeProfile::QueueProfile(profile, _Settings, snapshot));
             CString message = text(L"fbe.profile.restart", L"The profile is ready. Close all FBE Next windows and restart the editor to apply it.");
+            const CString summary = assignmentSummary(selectedAssignments);
+            if (!summary.IsEmpty()) message += L"\r\n\r\n" + summary;
             if (!snapshot.IsEmpty()) message += L"\r\n\r\n" + text(L"fbe.profile.automatic_backup", L"Backup of the current profile: ") + snapshot;
             U::MessageBox(m_hWnd, message, label, MB_OK | MB_ICONINFORMATION);
         }

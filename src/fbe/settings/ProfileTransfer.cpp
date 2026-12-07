@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include "ProfileTransfer.h"
 #include "SettingsFileTransaction.h"
+#include "SettingsNormalization.h"
 #include "SettingsPaths.h"
 #include "../Settings.h"
 #include "../utils/utils.h"
@@ -9,6 +10,8 @@
 #include "../../version.h"
 #include "../scripts/ScriptJson.h"
 #include "../scripts/ScriptCardBlock.h"
+#include "../scripts/ScriptCardParser.h"
+#include "../StartupTrace.h"
 #include "EditorBackgrounds.h"
 
 #include <filesystem>
@@ -23,6 +26,7 @@ constexpr size_t MaxFileSize = 64 * 1024 * 1024;
 constexpr size_t MaxProfileBytes = 512 * 1024 * 1024;
 constexpr size_t MaxProfileFiles = 10000;
 constexpr HRESULT InvalidProfile = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
+constexpr std::wstring_view ScriptCardBinding = L"ScriptCardsForScripts/";
 
 const std::map<Component, std::wstring> SettingsParts = {
     {Component::General, L"Settings/General.xml"},
@@ -46,9 +50,18 @@ bool Selected(Selection selection, Component component)
     return component != Component::Invalid && selection.test(static_cast<size_t>(component));
 }
 
+fs::path ExtendedProfilePath(fs::path path)
+{
+    path = path.lexically_normal().make_preferred();
+    const auto& name = path.native();
+    if (!path.is_absolute() || name.rfind(LR"(\\?\)", 0) == 0) return path;
+    if (name.rfind(LR"(\\)", 0) == 0) return fs::path(LR"(\\?\UNC\)") += name.substr(2);
+    return fs::path(LR"(\\?\)") += name;
+}
+
 bool QueryRegularFile(const fs::path& path)
 {
-    const DWORD attributes = ::GetFileAttributesW(path.c_str());
+    const DWORD attributes = ::GetFileAttributesW(ExtendedProfilePath(path).c_str());
     if (attributes == INVALID_FILE_ATTRIBUTES) {
         const auto error = ::GetLastError();
         if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return false;
@@ -60,7 +73,7 @@ bool QueryRegularFile(const fs::path& path)
 
 std::vector<unsigned char> ReadBytes(const fs::path& path)
 {
-    CHandle file(::CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
+    CHandle file(::CreateFileW(ExtendedProfilePath(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
         FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
     if (file.m_h == INVALID_HANDLE_VALUE) {
         const auto error = ::GetLastError();
@@ -101,15 +114,16 @@ public:
 
     void Tree(const fs::path& physical, const std::wstring& logical, bool skipHtml = false)
     {
-        const auto attributes = ::GetFileAttributesW(physical.c_str());
+        const auto root = ExtendedProfilePath(physical);
+        const auto attributes = ::GetFileAttributesW(root.c_str());
         if (attributes == INVALID_FILE_ATTRIBUTES) {
             const auto error = ::GetLastError();
             if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return;
             CheckError(HRESULT_FROM_WIN32(error));
         }
         if (!(attributes & FILE_ATTRIBUTE_DIRECTORY) || (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) CheckError(InvalidProfile);
-        for (fs::recursive_directory_iterator item(physical), end; item != end; ++item) {
-            const auto relative = item->path().lexically_relative(physical).generic_wstring();
+        for (fs::recursive_directory_iterator item(root), end; item != end; ++item) {
+            const auto relative = item->path().lexically_relative(root).generic_wstring();
             const DWORD flags = ::GetFileAttributesW(item->path().c_str());
             if (flags == INVALID_FILE_ATTRIBUTES) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
             const auto leaf = item->path().filename();
@@ -255,6 +269,7 @@ void ExportPlugins(Capture& capture, const Location& location)
             continue;
         }
         std::wstring registry = DeploymentContext::TestRegistryPath();
+        if (registry.empty() && !DeploymentContext::TestSettingsDirectory().empty()) continue;
         if (!registry.empty()) registry += L"\\";
         registry += L"Software\\FBETeam\\FictionBook Editor Next\\";
         registry += plugin.subkey;
@@ -295,7 +310,7 @@ void ExportPlugins(Capture& capture, const Location& location)
     }
 }
 
-fs::path Destination(const Location& location, const std::wstring& logical)
+fs::path Destination(const Location& location, const std::wstring& logical, const fs::path& scripts)
 {
     const auto slash = logical.find(L'/');
     const auto dir = logical.substr(0, slash);
@@ -305,6 +320,13 @@ fs::path Destination(const Location& location, const std::wstring& logical)
         return FbePluginSettings::ProfileOverridePath(fs::path(leaf).stem().wstring());
     if (dir == L"ScriptCards" || dir == L"Plugins" || dir == L"Themes" || dir == L"InterfaceThemes")
         return location.settings / dir / leaf;
+    if (dir == L"ScriptCardsForScripts") {
+        if (scripts.empty()) CheckError(InvalidProfile);
+        const auto script = scripts / leaf.substr(0, leaf.size() - 5);
+        const auto card = ScriptCards::ExternalCardPath(script.c_str(), false);
+        if (card.IsEmpty()) CheckError(InvalidProfile);
+        return card.GetString();
+    }
     if (dir == L"Scripts") return location.scripts / leaf;
     if (dir == L"HTML") return location.Html() / leaf;
     return location.data / dir / leaf;
@@ -313,12 +335,12 @@ fs::path Destination(const Location& location, const std::wstring& logical)
 void EnsureDirectories(const fs::path& directory)
 {
     for (auto path = directory; !path.empty(); path = path.parent_path()) {
-        const auto flags = ::GetFileAttributesW(path.c_str());
+        const auto flags = ::GetFileAttributesW(ExtendedProfilePath(path).c_str());
         if (flags != INVALID_FILE_ATTRIBUTES &&
             (!(flags & FILE_ATTRIBUTE_DIRECTORY) || (flags & FILE_ATTRIBUTE_REPARSE_POINT))) CheckError(InvalidProfile);
         if (path == path.root_path()) break;
     }
-    fs::create_directories(directory);
+    if (!fs::exists(ExtendedProfilePath(directory))) fs::create_directories(ExtendedProfilePath(directory));
 }
 
 HANDLE LockProfile(const Location& location)
@@ -334,7 +356,7 @@ void StageFile(SettingsFileTransaction& files, const fs::path& path, const std::
 {
     EnsureDirectories(path.parent_path());
     QueryRegularFile(path);
-    const CString destination(path.c_str());
+    const CString destination(ExtendedProfilePath(path).c_str());
     const CString temporary = SettingsFileTransaction::Temporary(destination);
     if (temporary.IsEmpty()) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
     files.Add(destination, temporary);
@@ -348,26 +370,36 @@ void StageFile(SettingsFileTransaction& files, const fs::path& path, const std::
     if (!::FlushFileBuffers(handle)) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
 }
 
-void Apply(const Archive& profile, CSettings& settings)
+void Apply(const Archive& profile, CSettings& settings, const fs::path& pending)
 {
     const Location location;
     const auto settingsPath = location.settings / L"Settings.xml";
     const auto target = LoadSettings(QueryRegularFile(settingsPath) ? ReadBytes(settingsPath) : std::vector<unsigned char>{});
     const auto known = KnownProperties(settings);
     SettingsFileTransaction files;
-    std::set<CString> destinations;
+    std::map<CString, const Entry*> destinations;
     bool settingsChanged = false;
     const auto components = AvailableComponents(profile);
+    const auto scriptsSetting = target->selectSingleNode(L"/FBE/Settings[@ID='0']/ScriptsFolder");
+    const auto scripts = Selected(components, Component::Scripts) ? location.scripts :
+        fs::path((scriptsSetting ? FbeSettings::ResolveScriptsFolderPath(CString(static_cast<LPCWSTR>(_bstr_t(scriptsSetting->text)))) :
+            settings.GetScriptsFolder()).GetString());
     AssignmentReport assignments;
     CheckError(InspectAssignments(profile, settings.GetScriptsFolder(), assignments));
     for (const auto& file : profile.files) {
         const auto component = EntryComponent(file.path);
         const auto section = SettingsParts.find(component);
         if (section == SettingsParts.end() || file.path != section->second) {
-            const auto destination = Destination(location, file.path);
-            CString key(destination.c_str());
+            const auto destination = Destination(location, file.path, scripts);
+            CString key(ExtendedProfilePath(destination).c_str());
             key.MakeUpper();
-            if (!destinations.insert(key).second) CheckError(InvalidProfile);
+            const auto insertion = destinations.emplace(key, &file);
+            if (!insertion.second) {
+                const auto& existing = *insertion.first->second;
+                if ((file.path.rfind(ScriptCardBinding, 0) != 0 && existing.path.rfind(ScriptCardBinding, 0) != 0) ||
+                    existing.bytes != file.bytes) CheckError(InvalidProfile);
+                continue;
+            }
             StageFile(files, destination, file.bytes);
             if (file.path == L"Settings/ProfileCustom.dic") {
                 SetProperty(target, L"CustomDict", L"ProfileCustom.dic");
@@ -398,6 +430,7 @@ void Apply(const Archive& profile, CSettings& settings)
         settingsChanged = true;
     }
     if (settingsChanged) StageFile(files, settingsPath, SettingsBytes(target));
+    files.Add(pending.c_str());
     if (!files.Commit()) CheckError(HRESULT_FROM_WIN32(files.Error()));
 }
 
@@ -451,7 +484,24 @@ try {
             else capture.Tree(fs::path(DeploymentContext::ExecutableDirectory()) / L"HTML", L"HTML");
         }
     }
-    if (Selected(selected, Component::ScriptIdentity)) capture.Tree(location.settings / L"ScriptCards", L"ScriptCards");
+    if (Selected(selected, Component::ScriptIdentity)) {
+        capture.Tree(location.settings / L"ScriptCards", L"ScriptCards");
+        const auto registry = location.settings / L"ScriptRegistry.xml";
+        const fs::path scripts(settings.GetScriptsFolder().GetString());
+        if (!scripts.empty() && QueryRegularFile(registry)) {
+            const auto doc = LoadProfileXml(ReadBytes(registry));
+            const auto nodes = doc->selectNodes(L"/Scripts/Script/@path");
+            for (long i = 0; i < nodes->length; ++i) {
+                CString relative = static_cast<LPCWSTR>(_bstr_t(nodes->item[i]->text));
+                relative.Replace(L'\\', L'/');
+                const auto logical = std::wstring(ScriptCardBinding) + relative.GetString() + L".json";
+                if (EntryComponent(logical) != Component::ScriptIdentity) continue;
+                auto script = scripts / relative.GetString();
+                const auto card = ScriptCards::ExternalCardPath(script.make_preferred().c_str(), false);
+                if (!card.IsEmpty()) capture.File(card.GetString(), logical);
+            }
+        }
+    }
     if (Selected(selected, Component::Dictionaries)) {
         capture.Tree(location.data / L"Dictionaries", L"Dictionaries");
         const fs::path dictionary(settings.GetCustomDict().GetString());
@@ -527,6 +577,7 @@ try {
     if (fs::exists(location.Pending())) return HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
     Archive current;
     const auto saved = CaptureProfile(settings, current, Selection().set());
+    if (FAILED(saved)) StartupTrace::HResult(L"settings", L"PROFILE", saved, L"Could not capture the current profile");
     CheckError(saved);
     if (saved == S_OK) {
         const auto backups = location.settings / L"ProfileBackups";
@@ -553,22 +604,23 @@ try {
     if (!QueryRegularFile(pending)) return S_FALSE;
     Archive profile;
     CheckError(ReadArchive(pending.c_str(), profile));
-    Apply(profile, settings);
-    if (!::DeleteFileW(pending.c_str())) return HRESULT_FROM_WIN32(::GetLastError());
+    Apply(profile, settings, pending);
     return S_OK;
 } catch (const _com_error& error) { return error.Error(); }
 catch (const CAtlException& error) { return error.m_hr; }
 catch (const fs::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_WRITE_FAULT); }
 catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 
-size_t CountDestinationConflicts(const Archive& profile)
+size_t CountDestinationConflicts(const Archive& profile, const CString& currentScripts)
 {
     const Location location;
+    const auto scripts = Selected(AvailableComponents(profile), Component::Scripts) || currentScripts.IsEmpty() ?
+        location.scripts : fs::path(currentScripts.GetString());
     return static_cast<size_t>(std::count_if(profile.files.begin(), profile.files.end(), [&](const Entry& file) {
         const auto section = SettingsParts.find(EntryComponent(file.path));
         const auto destination = section != SettingsParts.end() && file.path == section->second ?
-            location.settings / L"Settings.xml" : Destination(location, file.path);
-        return ::GetFileAttributesW(destination.c_str()) != INVALID_FILE_ATTRIBUTES;
+            location.settings / L"Settings.xml" : Destination(location, file.path, scripts);
+        return ::GetFileAttributesW(ExtendedProfilePath(destination).c_str()) != INVALID_FILE_ATTRIBUTES;
     }));
 }
 
@@ -626,7 +678,10 @@ try {
         const CString base = file.Left(file.ReverseFind(L'.'));
         if (!hasFile(L"scripts/" + base + L".ico", scripts / (base + L".ico").GetString()) &&
             !hasFile(L"scripts/" + base + L".png", scripts / (base + L".png").GetString())) ++report.missingIcons;
-        if (!hasFile(L"scriptcards/" + base + L".json", location.settings / L"ScriptCards" / (base + L".json").GetString())) {
+        auto scriptPath = scripts / file.GetString();
+        const auto physicalCard = ScriptCards::ExternalCardPath(scriptPath.make_preferred().c_str(), false);
+        if (!hasFile(L"scriptcardsforscripts/" + file + L".json", physicalCard.GetString()) &&
+            !archived.count(L"scriptcards/" + base + L".json")) {
             const auto script = archived.find(entry);
             ScriptCardBlock::Span span;
             const bool embedded = script != archived.end() && ScriptCardBlock::Find(script->second->bytes.data(),

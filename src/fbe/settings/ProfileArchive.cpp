@@ -260,6 +260,8 @@ Component EntryComponent(const std::wstring& path)
     if ((Begins(path, L"Scripts/") || Begins(path, L"HTML/")) && ScriptResource(extension))
         return Component::Scripts;
     if (Begins(path, L"ScriptCards/") && extension == L".json") return Component::ScriptIdentity;
+    if (Begins(path, L"ScriptCardsForScripts/") && extension == L".json" &&
+        Extension(path.substr(0, path.size() - 5)) == L".js") return Component::ScriptIdentity;
     if (Begins(path, L"Dictionaries/") && (extension == L".dic" || extension == L".aff"))
         return Component::Dictionaries;
     if (Begins(path, L"Plugins/") && extension == L".json" && path.find(L'/', 8) == std::wstring::npos)

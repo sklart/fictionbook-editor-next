@@ -307,6 +307,7 @@ public:
 	std::vector<CString> m_scriptToolbarMenuIds;
 	void ReleaseScriptResources();
 	void RestorePortableToolbarLayout(HWND toolbar, bool scriptsToolbar);
+	CString CaptureToolbarBandSettings();
 	void SavePortableToolbarLayout();
 	void DestroyScriptToolbarRuntimeControls();
 	void DestroyScriptToolbarRuntime(ScriptToolbarRuntime& runtime);

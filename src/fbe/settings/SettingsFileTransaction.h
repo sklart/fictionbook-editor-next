@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <vector>
 
 // Same-directory staging; originals remain recoverable until the batch succeeds.
@@ -51,8 +52,8 @@ public:
     }
     static CString Temporary(const CString& destination)
     {
-        CString directory(destination);
-        ::PathRemoveFileSpecW(directory.GetBuffer()); directory.ReleaseBuffer();
+        const int separator = (std::max)(destination.ReverseFind(L'\\'), destination.ReverseFind(L'/'));
+        const CString directory = separator >= 0 ? destination.Left(separator + 1) : CString(L".");
         wchar_t path[MAX_PATH] = {};
         return ::GetTempFileNameW(directory, L"fbe", 0, path) ? CString(path) : CString();
     }
