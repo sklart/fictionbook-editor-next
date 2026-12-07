@@ -412,6 +412,32 @@
                 FbeLoadRuntimeStringByKey(L"fbe.settings.palette.colour_source", L"Colour source…") :
                 FbeLoadRuntimeStringByKey(L"fbe.settings.palette.reset_color", L"Use base colour");
         SetDlgItemText(IDC_PALETTE_RESET_COLOR, resetText);
+        const bool automatic = ThemeManager::SupportsAutomaticPaletteColor(static_cast<ThemeColorRole>(role));
+        const CString sourceTip = bodyRole ? FbeLoadRuntimeStringByKey(L"fbe.settings.palette.source_body_tip",
+            L"Use the editor’s automatic book colour. To set a fixed colour, use Choose colour.") :
+            automatic ? FbeLoadRuntimeStringByKey(L"fbe.settings.palette.source_auto_tip",
+                L"Use the base theme’s colour or calculate it from other theme colours. To set a fixed colour, use Choose colour.") :
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.source_base_tip",
+                L"Use the base theme’s colour. Automatic calculation is unavailable for this role. To set a fixed colour, use Choose colour.");
+        m_tooltips.UpdateText(GetDlgItem(IDC_PALETTE_RESET_COLOR), sourceTip);
+        CString disabledSourceTip;
+        if(!editable) {
+            if(ThemeManager::IsHighContrast() && (CurrentComplexTheme() || bodyRole || xmlRole))
+                disabledSourceTip = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.source_high_contrast_tip",
+                    L"The Windows high-contrast palette controls this colour.");
+            else if(CurrentComplexTheme())
+                disabledSourceTip = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_edit_variant",
+                    L"Select an available light or dark variant to edit its colours.");
+            else if(bodyRole || xmlRole)
+                disabledSourceTip = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.source_unavailable_tip",
+                    L"This colour cannot be edited from this window.");
+            else
+                disabledSourceTip = FbeLoadRuntimeStringByKey(L"fbe.settings.tooltip.general.palette_builtin",
+                    L"Create a copy of the built-in scheme before editing it.");
+            disabledSourceTip += L"\n\n" + sourceTip;
+        }
+        m_tooltips.UpdateDisabledControlText(m_disabledSourceTip, disabledSourceTip);
+
         const CString description = RoleDescription(role);
         if(m_roleDescription) {
             CString usage = description;
@@ -428,33 +454,40 @@
         m_updatingHex = true; ::SetWindowTextW(m_hex, value); m_updatingHex = false;
         const int index = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
         CString info, contrast;
+        const auto textContrast = [&](int textRole, int backgroundRole, COLORREF foreground, COLORREF background) {
+            const double ratio = EditorBackgrounds::TextContrastRatio(foreground, background);
+            if(ratio < EditorBackgrounds::MinimumTextContrast)
+                contrast.Format(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_roles",
+                    L"%s / %s: %.2f:1. Recommended: %.1f:1 or higher."), RoleLabel(textRole).GetString(),
+                    RoleLabel(backgroundRole).GetString(), ratio, EditorBackgrounds::MinimumTextContrast);
+        };
         if(bodyRole) {
             m_baseColor = AutomaticBodyRoleColor(role);
             info.Format(L"%s  #%02X%02X%02X",
                 FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_setting_next.color_automatic", L"Automatic").GetString(),
                 GetRValue(m_baseColor), GetGValue(m_baseColor), GetBValue(m_baseColor));
-            if(EditorBackgrounds::HasLowTextContrast(body.foreground, body.background))
-                contrast = FbeLoadRuntimeStringByKey(L"fbe.settings.editor.low_contrast", L"Preview — low text contrast");
+            textContrast(ThemeDesignerBodySample::Text, ThemeDesignerBodySample::Background, body.foreground, body.background);
         } else if(xmlRole) {
             m_baseColor = XmlRoleColor(m_xmlBase, role);
             info.Format(L"%s  #%02X%02X%02X  %s",
                 FbeLoadRuntimeStringByKey(L"fbe.settings.palette.base_color", L"Base:").GetString(),
                 GetRValue(m_baseColor), GetGValue(m_baseColor), GetBValue(m_baseColor), RoleOrigin(role).GetString());
             const auto token = XmlRepresentative(role);
-            COLORREF foreground = current;
-            COLORREF background = XmlRoleColor(m_xmlConfig, XmlInspectorRole(SourceEditorColorEditorBackground));
+            int foregroundRole = role;
+            int backgroundRole = XmlInspectorRole(SourceEditorColorEditorBackground);
             if(token == SourceEditorColorEditorBackground || token == SourceEditorColorCurrentLineBackground) {
-                foreground = XmlRoleColor(m_xmlConfig, XmlInspectorRole(SourceEditorColorXmlText));
-                background = current;
+                foregroundRole = XmlInspectorRole(SourceEditorColorXmlText);
+                backgroundRole = role;
             } else if(token == SourceEditorColorSelectionForeground || token == SourceEditorColorSelectionBackground) {
-                foreground = XmlRoleColor(m_xmlConfig, XmlInspectorRole(SourceEditorColorSelectionForeground));
-                background = XmlRoleColor(m_xmlConfig, XmlInspectorRole(SourceEditorColorSelectionBackground));
+                foregroundRole = XmlInspectorRole(SourceEditorColorSelectionForeground);
+                backgroundRole = XmlInspectorRole(SourceEditorColorSelectionBackground);
             }
             if(token != SourceEditorColorMatchingTagBackground && token != SourceEditorColorMatchingTagBorder &&
-                token != SourceEditorColorCaret && token != SourceEditorColorXmlWarning &&
-                EditorBackgrounds::HasLowTextContrast(foreground, background))
-                contrast = FbeLoadRuntimeStringByKey(L"fbe.settings.editor.low_contrast", L"Preview — low text contrast");
+                token != SourceEditorColorCaret && token != SourceEditorColorXmlWarning)
+                textContrast(foregroundRole, backgroundRole,
+                    XmlRoleColor(m_xmlConfig, foregroundRole), XmlRoleColor(m_xmlConfig, backgroundRole));
         } else if(const auto* variant = CurrentComplexVariant(); variant && variant->interfaceColors) {
+            contrast = m_page.PaletteContrastText(colors);
             PreviewColors(colors, true);
             m_baseColor = colors[role];
             info.Format(L"%s  #%02X%02X%02X  %s",

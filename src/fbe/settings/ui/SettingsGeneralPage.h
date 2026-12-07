@@ -69,6 +69,7 @@ class CSettingsGeneralPage : public CAxDialogImpl<CSettingsGeneralPage>, public 
 	void FitLocalizedLayout();
 	void UpdatePaletteColorControls();
 	void UpdatePaletteContrast();
+	CString PaletteContrastText(const COLORREF* colors) const;
 	INT_PTR ShowPaletteManagement();
 	static bool ChooseThemeColor(HWND owner, COLORREF& color);
 	UINT PreviewIconDpi(UINT systemDpi) const;

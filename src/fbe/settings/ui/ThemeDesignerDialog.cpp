@@ -58,14 +58,20 @@ class CPaletteCopyDialog : public CDialogImpl<CPaletteCopyDialog>
     CSettingsGeneralPage& m_page;
     CString m_name;
     bool m_inheritColors;
+    bool m_copy;
     CString m_title, m_prompt;
     std::function<bool(const CString&)> m_accept;
 public:
     explicit CPaletteCopyDialog(CSettingsGeneralPage& page, bool inheritColors = false)
-        : m_page(page), m_name(inheritColors ? CString() : page.SuggestedPaletteCopyName()), m_inheritColors(inheritColors) {}
+        : m_page(page), m_name(inheritColors ? CString() : page.SuggestedPaletteCopyName()), m_inheritColors(inheritColors), m_copy(!inheritColors) {}
     CPaletteCopyDialog(CSettingsGeneralPage& page, const CString& title, const CString& prompt,
-        std::function<bool(const CString&)> accept)
-        : m_page(page), m_inheritColors(false), m_title(title), m_prompt(prompt), m_accept(std::move(accept)) {}
+        std::function<bool(const CString&)> accept, bool copy)
+        : m_page(page), m_inheritColors(false), m_copy(copy), m_title(title), m_prompt(prompt), m_accept(std::move(accept)) {}
+    CString ActionCaption() const
+    {
+        return m_copy ? FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_action", L"Copy") :
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create", L"Create");
+    }
     enum { IDD = IDD_SETTINGS_PALETTE_COPY };
     BEGIN_MSG_MAP(CPaletteCopyDialog)
         MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
@@ -78,13 +84,12 @@ public:
         // This dialog supplies its own action labels; the generic system-dialog
         // localizer must not replace Create with the standard OK caption.
         ::SetPropW(m_hWnd, L"FBE_SKIP_SYSTEM_DIALOG_LOCALIZATION", reinterpret_cast<HANDLE>(1));
-        SetWindowText(m_accept ? m_title : m_inheritColors ?
-            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_theme", L"New theme") :
-            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create_own", L"Create your own theme"));
+        SetWindowText(m_copy ? FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_title", L"Create a copy of the theme") :
+            m_accept ? m_title : FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_interface", L"New interface theme"));
         SetDlgItemText(IDC_PALETTE_COPY_PROMPT, m_accept ? m_prompt :
             FbeLoadRuntimeStringByKey(L"fbe.settings.palette.copy_name", L"Name of the new interface palette:"));
         SetDlgItemText(IDC_PALETTE_COPY_NAME, m_name);
-        SetDlgItemText(IDOK, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create", L"Create"));
+        SetDlgItemText(IDOK, ActionCaption());
         SetDlgItemText(IDCANCEL, FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.cancel", L"Cancel"));
         ::SendDlgItemMessageW(m_hWnd, IDC_PALETTE_COPY_NAME, EM_SETLIMITTEXT, 100, 0);
         ThemeManager::ApplyToWindow(m_hWnd);
@@ -114,11 +119,11 @@ public:
             const bool typography = font && parentFont && ::GetObjectW(font, sizeof(actual), &actual) == sizeof(actual) &&
                 ::GetObjectW(parentFont, sizeof(expected), &expected) == sizeof(expected) &&
                 actual.lfHeight == expected.lfHeight && _wcsicmp(actual.lfFaceName, expected.lfFaceName) == 0 &&
-                create == FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create", L"Create") &&
+                create == ActionCaption() &&
                 cancel == FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.cancel", L"Cancel");
             const UINT_PTR detail = (font ? 1U : 0U) | (parentFont ? 2U : 0U) |
                 (actual.lfHeight == expected.lfHeight ? 4U : 0U) | (_wcsicmp(actual.lfFaceName, expected.lfFaceName) == 0 ? 8U : 0U) |
-                (create == FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create", L"Create") ? 16U : 0U) |
+                (create == ActionCaption() ? 16U : 0U) |
                 (cancel == FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_tools_settings.cancel", L"Cancel") ? 32U : 0U);
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteCopyFontDetail", reinterpret_cast<HANDLE>(detail));
             ::SetPropW(m_page.m_hWnd, L"FBE.PaletteCopyDialogAudit", reinterpret_cast<HANDLE>(typography ? 1 : 2));
@@ -495,6 +500,7 @@ class CPaletteManagerDialog : public CDialogImpl<CPaletteManagerDialog>
 {
     CSettingsGeneralPage& m_page;
     CSettingsTooltips m_tooltips;
+    UINT_PTR m_disabledSourceTip = 0;
     HWND m_preview = NULL;
     HWND m_bodyScrollBar = NULL;
     int m_bodyScroll = 0, m_bodyWheelRemainder = 0;
@@ -1382,7 +1388,7 @@ public:
             WS_CHILD | WS_TABSTOP | BS_AUTOCHECKBOX, 0, 0, 1, 1,
             m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kChangedRolesId)), _Module.GetModuleInstance(), NULL);
         m_roleTree = ::CreateWindowExW(WS_EX_CLIENTEDGE, WC_TREEVIEWW, L"", WS_CHILD | WS_TABSTOP |
-            TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_FULLROWSELECT,
+            TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_FULLROWSELECT | TVS_NOHSCROLL,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kRoleTreeId)), _Module.GetModuleInstance(), NULL);
         m_hex = ::CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHexId)), _Module.GetModuleInstance(), NULL);
@@ -1393,7 +1399,7 @@ public:
         if(m_colorInfo) ::SetWindowSubclass(m_colorInfo, ColorInfoProc, 1, reinterpret_cast<DWORD_PTR>(this));
         m_variantColors = ::CreateWindowExW(0, L"STATIC", L"", WS_CHILD | SS_LEFT | SS_ENDELLIPSIS | SS_NOPREFIX,
             0, 0, 1, 1, m_hWnd, nullptr, _Module.GetModuleInstance(), nullptr);
-        m_recentLabel = ::CreateWindowExW(0, L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.recent", L"Recent:"), WS_CHILD | WS_VISIBLE | SS_LEFT,
+        m_recentLabel = ::CreateWindowExW(0, L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.recent", L"Recent colours:"), WS_CHILD | WS_VISIBLE | SS_LEFT,
             0, 0, 1, 1, m_hWnd, NULL, _Module.GetModuleInstance(), NULL);
         m_recent = ::CreateWindowExW(0, WC_COMBOBOXW, L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL,
             0, 0, 1, 200, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kRecentId)), _Module.GetModuleInstance(), NULL);
@@ -1403,7 +1409,7 @@ public:
         m_copy = ::CreateWindowExW(0, L"BUTTON", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.create_own", L"Create your own theme"),
             WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 0, 0, 1, 1, m_hWnd,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_INTERFACE_PALETTE_COPY)), _Module.GetModuleInstance(), NULL);
-        m_builtinNote = ::CreateWindowExW(0, L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.builtin_explanation", L"This is a built-in colour scheme. Create your own theme based on it to make changes."),
+        m_builtinNote = ::CreateWindowExW(0, L"STATIC", FbeLoadRuntimeStringByKey(L"fbe.settings.palette.builtin_explanation", L"Built-in theme. Editing is available in a copy."),
             WS_CHILD | SS_LEFT, 0, 0, 1, 1, m_hWnd, NULL, _Module.GetModuleInstance(), NULL);
         m_helpButton = ::CreateWindowExW(0, L"BUTTON", L"?", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
             0, 0, 1, 1, m_hWnd, reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHelpButtonId)), _Module.GetModuleInstance(), NULL);
@@ -1461,12 +1467,20 @@ public:
         m_tooltips.Add(m_helpButton, L"fbe.settings.palette.first_use_help", L"Choose an area in the preview or a colour sample to change its appearance.");
         m_tooltips.Add(m_hex, L"fbe.settings.tooltip.palette.hex", L"Enter a colour as #RRGGBB.");
         m_tooltips.AddDisabledControlArea(m_hex, L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
-        m_tooltips.Add(m_recent, L"fbe.settings.tooltip.palette.recent", L"Choose a recently used colour.");
+        for(HWND recent : {m_recent, m_recentLabel})
+            m_tooltips.Add(recent, L"fbe.settings.tooltip.palette.recent", L"Up to six colours shared by all roles in this window.");
+        m_tooltips.AddDisabledControlArea(m_recent, L"fbe.settings.tooltip.palette.recent", L"Up to six colours shared by all roles in this window.");
+        m_tooltips.Add(m_newTheme, L"fbe.settings.palette.new_theme_tip", L"Create a new theme and choose its type.");
+        m_tooltips.Add(GetDlgItem(kCloneThemeId), L"fbe.settings.palette.copy_tip", L"Create an editable copy of the selected theme.");
+        const HWND sourceButton = GetDlgItem(IDC_PALETTE_RESET_COLOR);
+        m_tooltips.Add(sourceButton, L"fbe.settings.palette.source_base_tip", L"Use the base colour.");
+        m_disabledSourceTip = m_tooltips.AddDisabledControlArea(sourceButton,
+            L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
         m_tooltips.Add(m_roleDescription, L"fbe.settings.tooltip.palette.preview", L"Choose an interface colour by clicking the preview.");
         m_tooltips.Add(GetDlgItem(IDC_PALETTE_CONTRAST), L"", L"Colour contrast");
         m_tooltips.Add(m_variantColors, L"fbe.settings.palette.current_color", L"Current");
         m_tooltips.Add(GetDlgItem(IDC_PALETTE_CURRENT), L"fbe.settings.tooltip.general.interface_palette", L"Selected colour scheme.");
-        for(int id : {IDC_PALETTE_ROLE, IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_CHOOSE_COLOR, IDC_PALETTE_RESET_COLOR}) {
+        for(int id : {IDC_PALETTE_ROLE, IDC_PALETTE_ROLE_LABEL, IDC_PALETTE_CHOOSE_COLOR}) {
             m_tooltips.Add(GetDlgItem(id), L"fbe.settings.tooltip.general.palette_color", L"Edit a colour in a custom palette.");
             m_tooltips.AddDisabledControlArea(GetDlgItem(id), L"fbe.settings.tooltip.general.palette_builtin", L"Create a copy of the built-in scheme before editing it.");
         }
@@ -1786,7 +1800,7 @@ public:
         if(m_builtinNote) {
             ::SetWindowTextW(m_builtinNote, complex ?
                 FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_edit_variant", L"Select an available light or dark variant to edit its colours.") :
-                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.builtin_explanation", L"This is a built-in colour scheme. Create your own theme based on it to make changes."));
+                FbeLoadRuntimeStringByKey(L"fbe.settings.palette.builtin_explanation", L"Built-in theme. Editing is available in a copy."));
             if(!!(::GetWindowLongPtrW(m_builtinNote, GWL_STYLE) & WS_VISIBLE) != showNote) {
                 ::ShowWindow(m_builtinNote, showNote ? SW_SHOW : SW_HIDE);
                 FitLocalizedLayout(false);

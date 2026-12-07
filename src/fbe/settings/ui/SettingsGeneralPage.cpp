@@ -3,6 +3,7 @@
 #include "SettingsSourcePage.h"
 #include "SettingsEditorPage.h"
 #include "../SettingsDefaults.h"
+#include "../EditorBackgrounds.h"
 #include "AppearancePreviewLayout.h"
 #include "PalettePreviewContrast.h"
 #include "..\\..\\Settings.h"
@@ -1097,30 +1098,34 @@ void CSettingsGeneralPage::UpdatePaletteContrast()
 	if(customIndex < 0 || customIndex >= static_cast<int>(m_customPalettes.size())) { SetDlgItemText(IDC_PALETTE_CONTRAST, L""); return; }
 	COLORREF colors[THEME_COLOR_COUNT] = {};
 	ThemeManager::PreviewColors(static_cast<InterfaceTheme>(m_acceptedThemeIndex), INTERFACE_PALETTE_CLASSIC, &m_customPalettes[customIndex], colors);
-	auto luminance = [](COLORREF color) {
-		auto channel = [](BYTE value) { const double v = value / 255.0; return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
-		return 0.2126 * channel(GetRValue(color)) + 0.7152 * channel(GetGValue(color)) + 0.0722 * channel(GetBValue(color));
-	};
-	auto contrast = [&](ThemeColorRole foreground, ThemeColorRole background) {
-		const double a = luminance(colors[foreground]), b = luminance(colors[background]);
-		return ((std::max)(a, b) + 0.05) / ((std::min)(a, b) + 0.05);
+	SetDlgItemText(IDC_PALETTE_CONTRAST, PaletteContrastText(colors));
+}
+
+CString CSettingsGeneralPage::PaletteContrastText(const COLORREF* colors) const
+{
+	const auto contrast = [&](ThemeColorRole foreground, ThemeColorRole background) {
+		return EditorBackgrounds::TextContrastRatio(colors[foreground], colors[background]);
 	};
 	const std::pair<ThemeColorRole, ThemeColorRole> pairs[] = {
 		{THEME_COLOR_TEXT, THEME_COLOR_WINDOW}, {THEME_COLOR_TEXT, THEME_COLOR_CONTROL},
 		{THEME_COLOR_SELECTION_TEXT, THEME_COLOR_SELECTION_BACKGROUND}, {THEME_COLOR_TEXT, THEME_COLOR_HOVER},
 		{THEME_COLOR_TEXT, THEME_COLOR_PRESSED}};
 	double minimum = contrast(pairs[0].first, pairs[0].second);
-	ThemeColorRole worstBackground = pairs[0].second;
+	auto worst = pairs[0];
 	for(const auto& pair : pairs) {
 		const double value = contrast(pair.first, pair.second);
-		if(value < minimum) { minimum = value; worstBackground = pair.second; }
+		if(value < minimum) { minimum = value; worst = pair; }
 	}
-	CString message = minimum >= 4.5 ?
-		FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_ok", L"Text contrast check passed.") :
-		FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_low", L"Warning: some text may be difficult to read against its background.");
-	CString ratio; ratio.Format(L" (%.2f:1)", minimum); message += ratio;
-	if(minimum < 4.5) {
-		const COLORREF background = colors[worstBackground];
+	const bool low = minimum < EditorBackgrounds::MinimumTextContrast;
+	CString message;
+	if(low) {
+		CString foreground, backgroundName;
+		m_paletteRole.GetLBText(worst.first, foreground);
+		m_paletteRole.GetLBText(worst.second, backgroundName);
+		message.Format(FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_roles",
+			L"%s / %s: %.2f:1. Recommended: %.1f:1 or higher."), foreground.GetString(), backgroundName.GetString(),
+			minimum, EditorBackgrounds::MinimumTextContrast);
+		const COLORREF background = colors[worst.second];
 		const COLORREF ink = PalettePreviewContrast::ReadableInk(background);
 		CString foregroundHex, backgroundHex;
 		foregroundHex.Format(L"#%02X%02X%02X", GetRValue(ink), GetGValue(ink), GetBValue(ink));
@@ -1130,7 +1135,11 @@ void CSettingsGeneralPage::UpdatePaletteContrast()
 			foregroundHex.GetString(), backgroundHex.GetString());
 		message += L"\n"; message += suggestion;
 	}
-	SetDlgItemText(IDC_PALETTE_CONTRAST, message);
+	else {
+		message = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.contrast_ok", L"Text contrast check passed.");
+		CString ratio; ratio.Format(L" (%.2f:1)", minimum); message += ratio;
+	}
+	return message;
 }
 
 LRESULT CSettingsGeneralPage::OnChoosePaletteColor(WORD, WORD, HWND, BOOL&)

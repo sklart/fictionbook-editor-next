@@ -166,14 +166,28 @@
     LRESULT OnNewTheme(WORD, WORD, HWND, BOOL&)
     {
         if(!FlushThemeDetails()) return 0;
-        CMenu menu;
-        if(!menu.CreatePopupMenu()) return 0;
-        const auto interfaceTitle = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_interface", L"New interface scheme…");
-        const auto complexTitle = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_complex", L"New complex theme…");
-        menu.AppendMenu(MF_STRING, 1, interfaceTitle);
-        menu.AppendMenu(MF_STRING, 2, complexTitle);
-        const UINT choice = TrackButtonMenu(menu, m_newTheme);
-        if(choice == 1) {
+        const CString title = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_theme", L"New theme");
+        const CString prompt = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.choose_type", L"Choose a theme type");
+        const CString interfaceChoice = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.interface_choice", L"Interface theme") + L"\n" +
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.interface_choice_detail",
+                L"Changes windows, menus, toolbars, trees, lists and controls. Book and XML editor styling stay independent.");
+        const CString complexChoice = FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_choice", L"Complex theme") + L"\n" +
+            FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_choice_detail",
+                L"Can include the interface, Description, Body, XML editor and fonts. Supports light and dark variants and applying selected components.");
+        const TASKDIALOG_BUTTON buttons[] = {{1001, interfaceChoice}, {1002, complexChoice}};
+        TASKDIALOGCONFIG chooser = {};
+        chooser.cbSize = sizeof(chooser);
+        chooser.hwndParent = m_hWnd;
+        chooser.dwFlags = TDF_USE_COMMAND_LINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_POSITION_RELATIVE_TO_WINDOW;
+        chooser.dwCommonButtons = TDCBF_CANCEL_BUTTON;
+        chooser.pszWindowTitle = title;
+        chooser.pszMainInstruction = prompt;
+        chooser.pButtons = buttons;
+        chooser.cButtons = _countof(buttons);
+        chooser.nDefaultButton = 1001;
+        int choice = IDCANCEL;
+        if(FAILED(ThemeManager::TaskDialogIndirect(chooser, &choice, nullptr, nullptr))) return 0;
+        if(choice == 1001) {
             CPaletteCopyDialog dialog(m_page, true);
             if(dialog.DoModal(m_hWnd) == IDOK) {
                 m_complexIndex = -1;
@@ -182,7 +196,10 @@
                 Refresh();
                 FitLocalizedLayout(false);
             }
-        } else if(choice == 2) CreateComplexTheme(nullptr, complexTitle, ThemeManager::IsSystemDark());
+        } else if(choice == 1002) {
+            CreateComplexTheme(nullptr, FbeLoadRuntimeStringByKey(L"fbe.settings.palette.new_complex", L"New complex theme"),
+                ThemeManager::IsSystemDark());
+        }
         return 0;
     }
 
@@ -190,7 +207,7 @@
     {
         CPaletteCopyDialog dialog(m_page, title,
             FbeLoadRuntimeStringByKey(L"fbe.settings.palette.complex_name", L"Name of the complex theme:"),
-            [&](const CString& name) { return m_page.StageComplexCreate(name, source, dark); });
+            [&](const CString& name) { return m_page.StageComplexCreate(name, source, dark); }, source != nullptr);
         if(dialog.DoModal(m_hWnd) == IDOK) {
             SelectTheme(m_page.m_interfacePalette.GetCount() + static_cast<int>(m_page.m_complexThemes.size()) - 1);
             SelectComplexAppearance(dark ? ComplexThemes::Appearance::Dark : ComplexThemes::Appearance::Light);

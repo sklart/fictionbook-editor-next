@@ -160,15 +160,20 @@
             UiMetrics::ScaleForDpi(m_panePreference[0], dpi),
             UiMetrics::ScaleForDpi(m_panePreference[1] ? m_panePreference[1] : 340, dpi));
         const bool threeColumns = panes.preview > 0;
+        const int compactWidth = max(2, right - margin - dividerWidth);
+        const int compactInspectorMinimum = min(minimumInspector, compactWidth / 2);
+        const int compactPreviewMinimum = min(minimumPreview, compactWidth - compactInspectorMinimum);
+        const int compactInspector = max(compactInspectorMinimum, min(compactWidth - compactPreviewMinimum,
+            UiMetrics::ScaleForDpi(m_panePreference[1] ? m_panePreference[1] : 340, dpi)));
         const int managementWidth = panes.themes;
         const int managementRight = threeColumns ? margin + managementWidth : right;
         m_paneWidth[0] = panes.themes;
-        m_paneWidth[1] = panes.inspector;
+        m_paneWidth[1] = threeColumns ? panes.inspector : compactInspector;
         m_paneMinimum[0] = minimumThemes;
-        m_paneMinimum[1] = minimumInspector;
+        m_paneMinimum[1] = threeColumns ? minimumInspector : compactInspectorMinimum;
         const int excess = max(0, panes.preview - minimumPreview);
         m_paneMaximum[0] = panes.themes + excess;
-        m_paneMaximum[1] = panes.inspector + excess;
+        m_paneMaximum[1] = threeColumns ? panes.inspector + excess : compactWidth - compactPreviewMinimum;
 
         const bool complex = CurrentComplexTheme() != nullptr;
         GetDlgItem(IDC_PALETTE_CURRENT).ShowWindow(threeColumns && !complex ? SW_SHOWNA : SW_HIDE);
@@ -219,10 +224,8 @@
         const int previewHeight = resizeWindow ? max(UiMetrics::ScaleForDpi(120, dpi), min(UiMetrics::ScaleForDpi(360, dpi), availablePreviewHeight)) :
             max(UiMetrics::ScaleForDpi(120, dpi), static_cast<int>(client.bottom) - y - lineHeight - 2 * margin);
         const int inspectorColumn = managementRight + dividerWidth;
-        const int previewWidth = threeColumns ? panes.preview :
-            min((right - margin) * 2 / 3,
-                max(max(UiMetrics::ScaleForDpi(220, dpi), copyTextWidth + 2 * margin), right - margin - minimumInspector - gap));
-        const int previewLeft = threeColumns ? right - previewWidth : margin;
+        const int previewWidth = threeColumns ? panes.preview : compactWidth - compactInspector;
+        const int previewLeft = right - previewWidth;
         auto staticHeight = [&](HWND control) {
             CString caption; const int length = ::GetWindowTextLengthW(control);
             if(length > 0) { ::GetWindowTextW(control, caption.GetBuffer(length + 1), length + 1); caption.ReleaseBuffer(); }
@@ -286,10 +289,9 @@
         ::SetWindowPos(m_preview, NULL, previewLeft, previewY, previewWidth, previewAvailableHeight, previewFlags);
         PositionXmlSample();
         const int previewBottom = y + previewHeight;
-        const int inspectorLeft = threeColumns ? inspectorColumn : margin + previewWidth + gap;
-        const int inspectorWidth = threeColumns ? panes.inspector : right - inspectorLeft;
+        const int inspectorLeft = threeColumns ? inspectorColumn : margin;
+        const int inspectorWidth = m_paneWidth[1];
         m_rolesBesidePreview = threeColumns;
-        const int detailsHeight = 4 * lineHeight + 3 * gap;
         const int minimumRoles = UiMetrics::ScaleForDpi(threeColumns ? 90 : 44, dpi);
         const int variantRowHeight = HasBothVariants() ? lineHeight + gap : 0;
         int contrastHeight = (threeColumns ? 4 : 2) * fontHeight + 2 * margin;
@@ -303,9 +305,8 @@
             if(previousFont) ::SelectObject(contrastDc, previousFont);
             ::ReleaseDC(m_hWnd, contrastDc);
         }
-        const int inspectorTail = 9 * (lineHeight + gap) + contrastHeight + 2 * margin + variantRowHeight;
-        const bool inlineDetails = threeColumns && detailsLabelWidth + UiMetrics::ScaleForDpi(100, dpi) < inspectorWidth &&
-            client.bottom >= y + detailsHeight + minimumRoles + inspectorTail;
+        const bool inlineDetails = threeColumns;
+        if(inlineDetails) detailsLabelWidth = min(detailsLabelWidth, inspectorWidth / 2);
         for(int i = 0; i < _countof(PaletteDetails::fields); ++i) {
             auto field = GetDlgItem(PaletteDetails::fields[i]);
             const bool hadFocus = field.m_hWnd == ::GetFocus();
@@ -353,9 +354,13 @@
         UpdateInspectorVisibility();
         y = max(max(previewBottom, managementBottom), y) + margin;
         for(int pane = 0; pane < 2; ++pane) {
-            ::ShowWindow(m_paneDividers[pane], threeColumns ? SW_SHOWNA : SW_HIDE);
-            if(threeColumns) place(kFirstDividerId + pane, pane == 0 ? managementRight : previewLeft - dividerWidth,
-                margin, dividerWidth, y - 2 * margin);
+            const bool show = threeColumns || pane == 1;
+            ::ShowWindow(m_paneDividers[pane], show ? SW_SHOWNA : SW_HIDE);
+            if(show) {
+                const int top = threeColumns ? margin : managementBottom;
+                place(kFirstDividerId + pane, pane == 0 ? managementRight : previewLeft - dividerWidth,
+                    top, dividerWidth, y - margin - top);
+            }
         }
         place(kResetChangesId, margin, y, buttonWidth, lineHeight);
         place(IDOK, right - 2 * buttonWidth - gap, y, buttonWidth, lineHeight);

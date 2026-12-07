@@ -476,17 +476,34 @@
                     ::GetWindowRect(m_roleFilter, &filter);
                     check(shown(author) && shown(description) &&
                         field.right < preview.left && field.bottom <= filter.top, "pane-wide-details-bounds");
-                    const int compactHeight = UiMetrics::ScaleForDpi(300, UiMetrics::DpiForWindow(m_hWnd));
-                    // Let the test exercise compact reflow on systems that enforce the minimum during SetWindowPos.
-                    const LONG savedMinHeight = m_minTrack.cy;
-                    m_minTrack.cy = min(savedMinHeight, static_cast<LONG>(compactHeight));
-                    ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, compactHeight,
+                    const UINT dpi = UiMetrics::DpiForWindow(m_hWnd);
+                    const int compactWidth = UiMetrics::ScaleForDpi(780, dpi);
+                    const HTREEITEM selectedRole = TreeView_GetSelection(m_roleTree);
+                    const int beforePreview = PreviewMode();
+                    const int beforeInspector = TabCtrl_GetCurSel(m_inspectorTabs);
+                    const LONG savedMinWidth = m_minTrack.cx;
+                    m_minTrack.cx = min(savedMinWidth, static_cast<LONG>(compactWidth));
+                    ::SetWindowPos(m_hWnd, NULL, 0, 0, compactWidth, expandedHeight,
                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
-                    m_minTrack.cy = savedMinHeight;
-                    RECT compact = {};
-                    ::GetWindowRect(m_hWnd, &compact);
-                    check(!shown(name) && PaletteDetails::Values::Read(m_hWnd).description == edited.description,
-                        compact.bottom - compact.top > compactHeight ? "pane-compact-details-clamped" : "pane-compact-details");
+                    m_minTrack.cx = savedMinWidth;
+                    RECT previewBounds = {}, inspectorBounds = {}, compactDivider = {};
+                    ::GetWindowRect(m_preview, &previewBounds);
+                    ::GetWindowRect(m_inspectorTabs, &inspectorBounds);
+                    ::GetWindowRect(m_paneDividers[1], &compactDivider);
+                    check(!m_rolesBesidePreview && !shown(name) && shown(GetDlgItem(IDC_PALETTE_RENAME)) &&
+                        shown(m_themeList) && !shown(m_themeTree) && shown(m_paneDividers[1]) &&
+                        inspectorBounds.right <= compactDivider.left && compactDivider.right <= previewBounds.left,
+                        "pane-compact-order");
+                    check(PaletteDetails::Values::Read(m_hWnd).description == edited.description &&
+                        m_page.m_acceptedPaletteIndex == accepted && TreeView_GetSelection(m_roleTree) == selectedRole &&
+                        PreviewMode() == beforePreview && TabCtrl_GetCurSel(m_inspectorTabs) == beforeInspector,
+                        "pane-compact-state");
+                    const int inspector = m_paneWidth[1];
+                    if(inspector > m_paneMinimum[1] || inspector < m_paneMaximum[1]) {
+                        ::SendMessageW(m_paneDividers[1], WM_KEYDOWN, inspector < m_paneMaximum[1] ? VK_RIGHT : VK_LEFT, 0);
+                        check(m_paneWidth[1] != inspector, "pane-compact-divider-step");
+                    }
+                    m_panePreference[1] = savedInspector;
                     ::SetWindowPos(m_hWnd, NULL, 0, 0, expanded, expandedHeight, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
                 }
                 TraceThemeDesignerTest(2, "theme-switch-start");
@@ -1708,7 +1725,11 @@
             const CString hexTip = m_tooltips.RegisteredText(m_hex);
             const CString recentTip = m_tooltips.RegisteredText(m_recent);
             const bool tooltipTexts = hexTip == FbeLoadRuntimeStringByKey(L"fbe.settings.tooltip.palette.hex", L"Enter a colour as #RRGGBB.") &&
-                recentTip == FbeLoadRuntimeStringByKey(L"fbe.settings.tooltip.palette.recent", L"Choose a recently used colour.") &&
+                recentTip == FbeLoadRuntimeStringByKey(L"fbe.settings.tooltip.palette.recent", L"Up to six colours shared by all roles in this window.") &&
+                recentTip == m_tooltips.RegisteredText(m_recentLabel) &&
+                m_tooltips.RegisteredText(GetDlgItem(IDC_PALETTE_RESET_COLOR)) ==
+                    FbeLoadRuntimeStringByKey(L"fbe.settings.palette.source_base_tip",
+                        L"Use the base theme’s colour. Automatic calculation is unavailable for this role. To set a fixed colour, use Choose colour.") &&
                 hexTip.Find(L"#RRGGBB") >= 0 && hexTip != recentTip;
             const int index = m_page.m_acceptedPaletteIndex - INTERFACE_PALETTE_COUNT;
             COLORREF before[THEME_COLOR_COUNT] = {}, after[THEME_COLOR_COUNT] = {};
