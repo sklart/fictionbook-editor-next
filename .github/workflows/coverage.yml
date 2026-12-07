@@ -10,6 +10,9 @@ on:
         default: Short
   schedule:
     - cron: '35 3 * * 0'
+  push:
+    branches: [engineering-quality-1.0]
+    paths: ['.github/workflows/coverage.yml']
 
 permissions:
   contents: read

@@ -274,7 +274,12 @@ $vsEnvironmentArguments = @{ Arch = "x86"; HostArch = "x64"; PlatformToolset = $
 & (Join-Path $repoRoot "tools\build\Import-VsDevEnvironment.ps1") @vsEnvironmentArguments
 $compilerProvenanceArguments=@{Compiler=$(if($clangToolchain){'clang-cl'}else{'MSVC'});CompilerVersion=$(if($clangToolchain){$clangToolchain.compilerVersion}else{$env:VCToolsVersion})}
 
-if ($clangToolchain) { & (Join-Path $PSScriptRoot 'prepare-ubsan-type-libraries.ps1') }
+if ($EnableCoverage) {
+    $coverageTypeLibraries = Join-Path $repoRoot 'build/coverage/generated/type-libraries'
+    & (Join-Path $PSScriptRoot 'prepare-ubsan-type-libraries.ps1') -OutputDirectory $coverageTypeLibraries
+} elseif ($clangToolchain) {
+    & (Join-Path $PSScriptRoot 'prepare-ubsan-type-libraries.ps1')
+}
 if ($EnableTracy) {
     $tracy = & (Join-Path $repoRoot 'tools/quality/build-tracy-client.ps1')
 }
@@ -493,7 +498,10 @@ if ($clangToolchain) {
     $properties += "/p:FbeLlvmRuntimeDirectory=$($clangToolchain.runtimeDirectory)"
 }
 if ($engineeringMode) { $properties += "/p:FbeEngineeringMode=$engineeringMode" }
-if ($EnableCoverage) { $properties += "/p:FbeLlvmResourceDirectory=$($clangToolchain.resourceDirectory)" }
+if ($EnableCoverage) {
+    $properties += "/p:FbeLlvmResourceDirectory=$($clangToolchain.resourceDirectory)"
+    $properties += "/p:FbeClangTypeLibraries=$coverageTypeLibraries"
+}
 if ($EnableTracy) {
     $properties += "/p:FbeTracyPublicDirectory=$($tracy.publicDirectory)"
     $properties += "/p:FbeTracyImportLibrary=$($tracy.importLibrary)"

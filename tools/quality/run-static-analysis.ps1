@@ -14,19 +14,20 @@ if (!$OutputDirectory) { $OutputDirectory = Join-Path $root "out/tests/static-an
 if ($FailOnNew -and !$Baseline) { throw 'Specify an approved baseline to enforce new serious findings.' }
 $output = (New-Item -ItemType Directory -Force $OutputDirectory).FullName
 $database = Join-Path $output 'compilation'
+$typeLibraries = Join-Path $database 'type-libraries'
 if (!$UseExistingBuild) {
     & pwsh -NoLogo -NoProfile -File (Join-Path $root 'tools/build/build.ps1') -Configuration Release -Platform Win32 -SkipVersionSync -SkipUpx
     if ($LASTEXITCODE) { throw "Win32 Release build failed with exit $LASTEXITCODE." }
 }
 & (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -PlatformToolset v143 -VcVarsVersion '14.44'
-& (Join-Path $root 'tools/build/prepare-ubsan-type-libraries.ps1')
+& (Join-Path $root 'tools/build/prepare-ubsan-type-libraries.ps1') -OutputDirectory $typeLibraries
 if ($LASTEXITCODE) { throw 'Could not generate the COM headers for Clang.' }
 $llvm = & (Join-Path $PSScriptRoot 'prepare-tool.ps1') -Tool llvm
 $clang = Join-Path $llvm 'bin/clang-cl.exe'
 $options = @()
 foreach ($name in $Component) { $options += @('--component', $name) }
 foreach ($path in $File) { $options += @('--file', $path.Replace('\','/')) }
-& python (Join-Path $PSScriptRoot 'export_compdb.py') --root $root --tracking (Join-Path $root 'build/obj') --output $database --type-libraries (Join-Path $root 'build/ubsan/generated/type-libraries') --clang $clang @options
+& python (Join-Path $PSScriptRoot 'export_compdb.py') --root $root --tracking (Join-Path $root 'build/obj') --output $database --type-libraries $typeLibraries --clang $clang @options
 if ($LASTEXITCODE) { throw "Compilation database export failed with exit $LASTEXITCODE." }
 $executable = if ($Tool -eq 'clang-tidy') { Join-Path $llvm 'bin/clang-tidy.exe' } else {
     $cppcheck = & (Join-Path $PSScriptRoot 'prepare-tool.ps1') -Tool cppcheck

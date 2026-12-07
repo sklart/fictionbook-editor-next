@@ -28,6 +28,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify the analyzer with controlled inputs
+        shell: pwsh
+        env:
+          ANALYZER: ${{ inputs.tool }}
+        run: ./tools/quality/test-static-analyzer.ps1 -Tool $env:ANALYZER
       - name: Run analysis with Win32 compiler arguments
         shell: pwsh
         env:
@@ -56,4 +61,5 @@ jobs:
           path: |
             out/tests/static-analysis/
             !out/tests/static-analysis/**/cppcheck-state/**
+            !out/tests/static-analysis/**/compilation/type-libraries/**
           if-no-files-found: error

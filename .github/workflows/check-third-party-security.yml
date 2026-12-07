@@ -27,13 +27,13 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
       - name: Scan recorded dependencies and verify the advisory canary
         shell: pwsh
         run: ./tools/quality/check-security.ps1 -VerifyCanary
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: third-party-security
