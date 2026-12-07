@@ -24,11 +24,20 @@ foreach($required in @('fallbackColor', 'recommendedTextColor', 'ParseCssColor',
     if($backgrounds -notlike "*$required*") { throw "Built-in background metadata is not consumed: $required." }
 }
 
-$resolver = [regex]::Match($backgrounds, 'EditorBackgroundColors\s+EditorBackgrounds::ResolveBodyColors\([\s\S]*?\n\}')
+$automaticResolver = [regex]::Match($backgrounds, 'EditorBackgroundColors\s+EditorBackgrounds::ResolveBodyColors\([^)]+bool highContrast\)\s*\{[\s\S]*?\n\}')
+if (!$automaticResolver.Success) { throw 'Automatic BODY colour resolver was not found.' }
+foreach ($required in @(
+    'dark ? ThemeManager::TextColor() : ::GetSysColor(COLOR_WINDOWTEXT)',
+    'dark ? ThemeManager::WindowColor() : ::GetSysColor(COLOR_WINDOW)',
+    'ResolveBodyColors(configuredForeground, configuredBackground, backgroundKind, backgroundId, highContrast, automaticColors)'
+)) {
+    if (!$automaticResolver.Value.Contains($required)) { throw "Automatic BODY scenario is not protected: $required." }
+}
+$resolver = [regex]::Match($backgrounds, 'EditorBackgroundColors\s+EditorBackgrounds::ResolveBodyColors\([^)]+EditorBackgroundColors automaticColors\)\s*\{[\s\S]*?\n\}')
 if(!$resolver.Success) { throw 'Shared BODY colour resolver was not found.' }
 foreach($required in @(
-    'configuredForeground == CLR_DEFAULT ? (dark ? ThemeManager::TextColor() : ::GetSysColor(COLOR_WINDOWTEXT)) : static_cast<COLORREF>(configuredForeground)',
-    'configuredBackground == CLR_DEFAULT ? (dark ? ThemeManager::WindowColor() : ::GetSysColor(COLOR_WINDOW)) : static_cast<COLORREF>(configuredBackground)',
+    'configuredForeground == CLR_DEFAULT ? automaticColors.foreground : static_cast<COLORREF>(configuredForeground)',
+    'configuredBackground == CLR_DEFAULT ? automaticColors.background : static_cast<COLORREF>(configuredBackground)',
     'if(backgroundKind == L"builtin")', # built-in background
     'if(highContrast)', # High Contrast affects only effective colors
     'GetSysColor(COLOR_WINDOWTEXT), ::GetSysColor(COLOR_WINDOW)'
