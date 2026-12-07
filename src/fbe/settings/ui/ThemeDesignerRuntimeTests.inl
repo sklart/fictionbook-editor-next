@@ -1427,29 +1427,47 @@
                 const auto length = static_cast<size_t>(editor.Send(SCI_GETLENGTH));
                 std::string example(length + 1, '\0');
                 editor.Send(SCI_GETTEXT, example.size(), reinterpret_cast<sptr_t>(example.data()));
-                const auto found = example.find("&#160;");
+                constexpr char entity[] = "&#160;";
+                const auto found = example.find(entity);
                 xmlTokensPassed = m_xmlSample.IsWindow() && found != std::string::npos;
                 if(xmlTokensPassed) {
                     xmlEditAudit |= 2U;
-                    const auto position = static_cast<sptr_t>(found + 1);
-                    editor.Send(SCI_SCROLLRANGE, position + 1, position);
-                    const int entityStyle = static_cast<int>(editor.Send(SCI_GETSTYLEAT, position));
+                    const auto start = static_cast<sptr_t>(found);
+                    const auto end = start + static_cast<sptr_t>(sizeof(entity) - 1);
+                    const auto line = editor.Send(SCI_LINEFROMPOSITION, start);
+                    const HWND xmlWindow = editor.Handle();
+                    // Resolve pending wraps before scrolling. The paint normally arrives after switching tabs.
+                    editor.Send(SCI_ENSUREVISIBLE, line);
+                    editor.Send(SCI_SCROLLRANGE, end - 1, start);
+                    ::RedrawWindow(xmlWindow, nullptr, nullptr, RDW_INVALIDATE | RDW_UPDATENOW);
+                    const int entityStyle = static_cast<int>(editor.Send(SCI_GETSTYLEAT, start));
                     const int entityRole = XmlInspectorRole(SourceEditorColorXmlEntity);
-                    const auto left = editor.Send(SCI_POINTXFROMPOSITION, 0, position);
-                    const auto right = editor.Send(SCI_POINTXFROMPOSITION, 0, position + 1);
-                    const POINT entityPoint = {static_cast<LONG>((left + right) / 2),
-                        static_cast<LONG>(editor.Send(SCI_POINTYFROMPOSITION, 0, position) +
-                            editor.Send(SCI_TEXTHEIGHT, editor.Send(SCI_LINEFROMPOSITION, position)) / 2)};
-                    const auto parts = PartsAtPoint(editor.Handle(), entityPoint);
-                    const int hit = PreviewHitTest(entityPoint, parts);
-                    const auto gutter = PartsAtPoint(editor.Handle(), {2, entityPoint.y});
+                    const auto halfHeight = editor.Send(SCI_TEXTHEIGHT, line) / 2;
+                    const auto gutterY = static_cast<LONG>(editor.Send(SCI_POINTYFROMPOSITION, 0, start) + halfHeight);
+                    const auto gutter = PartsAtPoint(xmlWindow, {2, gutterY});
+                    RECT client = {};
+                    ::GetClientRect(xmlWindow, &client);
+                    for(auto position = start; position < end; ++position) {
+                        const auto top = editor.Send(SCI_POINTYFROMPOSITION, 0, position);
+                        if(top != editor.Send(SCI_POINTYFROMPOSITION, 0, position + 1)) continue;
+                        const auto left = editor.Send(SCI_POINTXFROMPOSITION, 0, position);
+                        const auto right = editor.Send(SCI_POINTXFROMPOSITION, 0, position + 1);
+                        if(right <= left) continue;
+                        const POINT point = {static_cast<LONG>(left + (right - left) / 2), static_cast<LONG>(top + halfHeight)};
+                        if(!::PtInRect(&client, point) ||
+                            editor.Send(SCI_CHARPOSITIONFROMPOINTCLOSE, point.x, point.y) != position) continue;
+                        const auto parts = PartsAtPoint(xmlWindow, point);
+                        const int hit = PreviewHitTest(point, parts);
+                        if(hit < 0 || parts[hit].role != entityRole) continue;
+                        xmlEditAudit |= 4U;
+                        ::SendMessageW(xmlWindow, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(point.x, point.y));
+                        if(CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == entityRole &&
+                            wcscmp(RoleId(entityRole), L"xml.entity") == 0) xmlEditAudit |= 16U;
+                        break;
+                    }
                     const auto foreground = RGB(0xc8, 0x88, 0x4f);
                     const auto originalTag = m_xmlConfig.colors[SourceEditorColorXmlTagName];
-                    ::SendMessageW(editor.Handle(), WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(entityPoint.x, entityPoint.y));
-                    if(hit >= 0 && parts[hit].role == entityRole) xmlEditAudit |= 4U;
                     if(!gutter.empty() && gutter.front().role == XmlInspectorRole(SourceEditorColorLineNumber)) xmlEditAudit |= 8U;
-                    if(CComboBox(GetDlgItem(IDC_PALETTE_ROLE)).GetCurSel() == entityRole &&
-                        wcscmp(RoleId(entityRole), L"xml.entity") == 0) xmlEditAudit |= 16U;
                     if(StageSelectedColor(entityRole, foreground) &&
                         editor.Send(SCI_STYLEGETFORE, entityStyle) == static_cast<sptr_t>(foreground)) xmlEditAudit |= 32U;
                     if(m_xmlConfig.colors[SourceEditorColorXmlTagName] == originalTag) xmlEditAudit |= 64U;
