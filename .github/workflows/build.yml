@@ -645,6 +645,17 @@ jobs:
           path: out/tests/prerelease-p0/**
           if-no-files-found: error
           retention-days: 14
+      - name: Upload shell import Drag & Drop evidence
+        if: always() && steps.release-verification.outcome != 'skipped' && steps.release-verification.outcome != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: shell-import-drop-${{ github.sha }}
+          path: |
+            out/tests/shell-import-drop/**/*.txt
+            out/tests/shell-import-drop/**/matrix.csv
+            out/tests/shell-import-drop/compatibility/runtime.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Smoke bundled plugin upgrade and uninstall
         if: github.event_name == 'pull_request'
         shell: pwsh

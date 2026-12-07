@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory)][string]$FbeExe,
     [Parameter(Mandatory)][string]$EvidenceDirectory,
     [ValidateSet('portable', 'installed')][string[]]$Mode = @('portable', 'installed'),
-    [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source')]
+    [ValidateSet('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source', 'fb2-body', 'archive-body')]
     [string[]]$Case = @('epub-body', 'fb3-description', 'mixed-source', 'multiple-body', 'folder-frame', 'epub-unsaved-source'),
     [string]$DriverExe
 )
@@ -39,6 +39,8 @@ foreach ($deployment in $Mode) {
         $fb2 = Join-Path $inputDirectory 'book.fb2'
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fb2-validate-valid-smoke.fb2') -Destination $fixture
         Copy-Item -LiteralPath $fixture -Destination $fb2
+        $archive = Join-Path $inputDirectory 'book.fb2.zip'
+        if ('archive-body' -in $Case) { Compress-Archive -LiteralPath $fb2 -DestinationPath $archive }
         & (Join-Path $isolation.Runtime 'FBEConvertCLI.exe') export $fb2 --format epub,fb3 --output $inputDirectory --no-report
         if ($LASTEXITCODE -ne 0) { throw 'Could not generate import fixtures.' }
         $epub = Join-Path $inputDirectory 'book.epub'
@@ -65,6 +67,8 @@ foreach ($deployment in $Mode) {
                 'mixed-source' { $fb2; $epub; $fb3 }
                 'multiple-body' { $epub; $fb3 }
                 'folder-frame' { $inputDirectory }
+                'fb2-body' { $fb2 }
+                'archive-body' { $archive }
                 default { $epub }
             })
             $batch = $paths.Count -gt 1 -or $name -eq 'folder-frame'
@@ -78,7 +82,8 @@ foreach ($deployment in $Mode) {
                 FBE_NEXT_TEST_SCENARIO = 'shell-import-drop-runtime'
                 FBE_NEXT_TEST_SETTINGS_DIRECTORY = Join-Path $isolation.DataPath 'Settings'
                 FBE_NEXT_TEST_SHELL_DROP_VIEW = $view
-                FBE_NEXT_TEST_SHELL_DROP_IMPORTED = if (!$batch) { [IO.Path]::ChangeExtension($paths[0], '.fb2') } else { '' }
+                FBE_NEXT_TEST_SHELL_DROP_IMPORTED = if ($name -in 'fb2-body', 'archive-body') { $paths[0] }
+                    elseif (!$batch) { [IO.Path]::ChangeExtension($paths[0], '.fb2') } else { '' }
                 FBE_NEXT_TEST_SHELL_DROP_KEEP = if ($name -eq 'epub-unsaved-source') { '1' } else { '0' }
                 FBE_NEXT_TEST_SHELL_DROP_EPUB = if (!$batch -and $paths[0] -eq $epub) { '1' } else { '0' }
                 FBE_NEXT_TEST_SHELL_DROP_ROWS = if ($batch) { $paths -join '|' } else { '' }
