@@ -135,18 +135,25 @@ GLfloat LogoColor[4]	=	{ 1.0f, 1.0f, 1.0f, 1.0f };
 // World-space plane shared by the floor, shadow and reflection.
 GLfloat Plane[4]		=	{ 0, 1, 0, -FloorY};
 
-// Load bitmaps from resource and convert to textures
+// Decode the embedded PNGs into bottom-up BGR DIBs for the OpenGL upload.
 bool CGLLogoView::LoadTextures()
 {
 	const int resources[] = {IDB_CENTER, IDB_ORANGE, IDB_GREEN, IDB_XML, IDB_DOC,
 		IDB_HTML, IDB_OTHER, IDB_PRC, IDB_TEXT};
 	static_assert(_countof(resources) == _countof(texture));
+	const HMODULE module = GetModuleHandleW(nullptr);
+	CImage bitmap;
 	glGenTextures(_countof(texture), texture);
 	for (size_t i = 0; i < _countof(texture); ++i)
 	{
-		HBITMAP bitmap = static_cast<HBITMAP>(LoadImageW(GetModuleHandleW(nullptr),
-			MAKEINTRESOURCEW(resources[i]), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
-		if (!bitmap) return false;
+		const HRSRC resource = FindResourceW(module, MAKEINTRESOURCEW(resources[i]), RT_RCDATA);
+		if (!resource) return false;
+		const auto* bytes = static_cast<const BYTE*>(LockResource(LoadResource(module, resource)));
+		const DWORD size = SizeofResource(module, resource);
+		if (!bytes || !size) return false;
+		CComPtr<IStream> stream;
+		stream.Attach(SHCreateMemStream(bytes, size));
+		if (!stream || FAILED(bitmap.Load(stream))) return false;
 		BITMAP data{};
 		bool loaded = texture[i] && GetObjectW(bitmap, sizeof(data), &data) == sizeof(data) &&
 			data.bmBits && data.bmBitsPixel == 24 && data.bmWidth > 0 && data.bmHeight > 0;
@@ -159,8 +166,8 @@ bool CGLLogoView::LoadTextures()
 			loaded = gluBuild2DMipmaps(GL_TEXTURE_2D, GL_RGB, data.bmWidth, data.bmHeight,
 				GL_BGR_EXT, GL_UNSIGNED_BYTE, data.bmBits) == 0;
 		}
-		DeleteObject(bitmap);
 		if (!loaded || glGetError() != GL_NO_ERROR) return false;
+		bitmap.Destroy();
 	}
 	return true;
 }
