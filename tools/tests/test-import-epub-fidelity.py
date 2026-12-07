@@ -174,9 +174,9 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         result = subprocess.run(import_command(epub, output, log=True, svg=svg, options=options),
                                 capture_output=True, encoding='utf-8', errors='replace', timeout=45,
                                 env={**os.environ, 'TEMP': str(extraction_temp), 'TMP': str(extraction_temp), **(test_env or {})})
-        logs = '\n'.join(p.read_text(encoding='utf-8-sig') for p in folder.glob('*.log'))
+        self.detailed_log = '\n'.join(p.read_text(encoding='utf-8-sig') for p in folder.glob('*.log'))
         self.public_diagnostics = result.stdout + result.stderr
-        self.diagnostics = self.public_diagnostics + logs
+        self.diagnostics = self.public_diagnostics + self.detailed_log
         if fail:
             self.assertEqual(result.returncode, 5, self.diagnostics)
             return None
@@ -2345,9 +2345,11 @@ Write-Output 'Independent FB2 XSD validation: PASS'
 
     def test_missing_source_resource_remains_diagnosable(self):
         root = self.convert('<h1>Chapter</h1><p><a href="missing.xhtml#gone">Broken reference</a></p>')
-        self.assertIn('Unresolved internal link', self.diagnostics)
-        self.assertIn('Links to missing EPUB resources: 1', self.diagnostics)
-        self.assertRegex(self.public_diagnostics, r'(?m)^.*: 1; [^;]+: 1; [^;]+: 0;')
+        self.assertRegex(self.public_diagnostics, r'Unresolved internal link: .*chapter\.xhtml -> missing\.xhtml#gone')
+        self.assertIn('Links to missing EPUB resources: 1', self.detailed_log)
+        counts = 'Sections: 1; missing source resources: 1; missing source anchors: 0;'
+        self.assertIn(counts, self.detailed_log)
+        self.assertNotIn(counts, self.public_diagnostics)
         links = [a.get(HREF) for a in root.findall('.//f:a', NS)]
         self.assertIn('missing.xhtml#gone', links)
 
@@ -2381,16 +2383,17 @@ Write-Output 'Independent FB2 XSD validation: PASS'
         self.assertLess(len(text), 500)
         self.assertIn('Links to missing EPUB resources: 20', self.diagnostics)
 
-    def test_unresolved_links_summarize_warning_and_keep_log(self):
+    def test_unresolved_links_show_locations_and_keep_counts_in_log(self):
         links = ''.join(f'<a href="#missing{i}">Link{i}</a>' for i in range(20))
         root = self.convert('<h1>Chapter</h1><p>' + links + '</p>')
         self.assertIn('Link19', self.text(root))
-        self.assertIn('Links to missing EPUB anchors: 20', self.diagnostics)
-        self.assertRegex(self.public_diagnostics, r'(?m)^.*: 1; [^;]+: 0; [^;]+: 20;')
-        self.assertLess(len(self.public_diagnostics), 1000)
-        self.assertNotIn('missing19', self.public_diagnostics)
-        self.assertIn('missing19', self.diagnostics)
-        self.assertTrue(list(self.last_folder.glob('*.log')))
+        locations = re.findall(r'(?m)^Unresolved internal fragment: [^\n]*chapter\.xhtml#(missing\d+)$',
+                               self.public_diagnostics)
+        self.assertEqual(locations, [f'missing{i}' for i in range(20)])
+        self.assertIn('Links to missing EPUB anchors: 20', self.detailed_log)
+        counts = 'Sections: 1; missing source resources: 0; missing source anchors: 20;'
+        self.assertIn(counts, self.detailed_log)
+        self.assertNotIn(counts, self.public_diagnostics)
 
     def test_diagnostic_counts_distinct_links_and_loss_elements(self):
         body = ('<h1>Chapter</h1><p><a href="chapter.xhtml#target">one</a> '
@@ -4164,6 +4167,8 @@ Write-Output 'Independent FB2 XSD validation: PASS'
 
 
 if __name__ == '__main__':
+    # These regression fixtures assert English diagnostic text.
+    os.environ['FBE_NEXT_UI_LOCALE'] = 'en-US'
     parser = argparse.ArgumentParser()
     parser.add_argument('--converter', type=Path, default=ROOT / 'out/Release/FBEConvertCLI.exe')
     args, rest = parser.parse_known_args()
