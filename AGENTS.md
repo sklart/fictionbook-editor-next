@@ -57,6 +57,26 @@ developer checkout or CI must not depend on this absolute path.
   a completed stage when warranted. If it has passed and only documentation or
   unrelated code changed afterwards, do not repeat it.
 
+# Engineering diagnostics
+
+Use the tools in [Engineering Quality](docs/engineering-quality.ru.md) when
+they answer a question about the current change.
+
+| Change | Verification |
+| --- | --- |
+| Local C++ edit | Selected Clang-Tidy and affected tests |
+| Memory and ownership | Clang-Tidy, independent Cppcheck and ASan |
+| Type conversions and arithmetic | Clang-Tidy and UBSan |
+| Third-party dependencies | OSV-Scanner and the existing dependency update check |
+| Complex defect | Regression test and selected llvm-cov |
+| Performance | Tracy diagnosis followed by ordinary Release benchmarks |
+| Major subsystem | Relevant integration contour |
+| Release candidate | Justified release verification set |
+
+Use disposable profiles and an inactive desktop or isolated CI for GUI
+diagnostics. Review static findings against their baseline before enabling the
+PR gate. Diagnostic evidence supplements behavioral tests.
+
 # Generated outputs and verification
 
 - `build` and `out` are generated. Do not add tracked configuration there.

@@ -1,0 +1,738 @@
+{
+  "schemaVersion": 1,
+  "revision": "cbb026516f27107f02ef497d734e827ce3d18992",
+  "status": "PASS",
+  "contour": "Short",
+  "scope": "console and hidden desktop",
+  "cases": [
+    {
+      "exitCode": 0,
+      "missingModules": [],
+      "emptyProfiles": 0,
+      "rawProfiles": 45,
+      "name": "release.fbe-convert.1",
+      "complete": true
+    },
+    {
+      "exitCode": 0,
+      "missingModules": [],
+      "emptyProfiles": 0,
+      "rawProfiles": 2,
+      "name": "stabilization.scripting",
+      "complete": true
+    },
+    {
+      "exitCode": 0,
+      "missingModules": [],
+      "emptyProfiles": 0,
+      "rawProfiles": 12,
+      "name": "stabilization.profile",
+      "complete": true
+    }
+  ],
+  "totals": {
+    "lines": {
+      "covered": 31594,
+      "count": 164140,
+      "percent": 19.248202753746803
+    },
+    "functions": {
+      "covered": 2833,
+      "count": 11394,
+      "percent": 24.863963489555907
+    },
+    "regions": {
+      "covered": 34976,
+      "count": 223622,
+      "percent": 15.640679360706907
+    },
+    "branches": {
+      "covered": 15857,
+      "count": 149024,
+      "percent": 10.64056796220743
+    }
+  },
+  "modules": [
+    {
+      "covered": {
+        "branches": {
+          "count": 117166,
+          "covered": 9402,
+          "notcovered": 107764,
+          "percent": 8.024512230510558
+        },
+        "functions": {
+          "count": 8604,
+          "covered": 1820,
+          "percent": 21.15295211529521
+        },
+        "instantiations": {
+          "count": 8884,
+          "covered": 1825,
+          "percent": 20.54254840162089
+        },
+        "lines": {
+          "count": 123509,
+          "covered": 19067,
+          "percent": 15.437741379170749
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 176912,
+          "covered": 22053,
+          "notcovered": 154859,
+          "percent": 12.465519580356336
+        }
+      },
+      "evidence": "recorded profiles",
+      "path": "FBE.exe",
+      "profiles": 14,
+      "dummyMappings": 25
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 1756,
+          "covered": 841,
+          "notcovered": 915,
+          "percent": 47.89293849658314
+        },
+        "functions": {
+          "count": 136,
+          "covered": 109,
+          "percent": 80.14705882352942
+        },
+        "instantiations": {
+          "count": 138,
+          "covered": 109,
+          "percent": 78.98550724637681
+        },
+        "lines": {
+          "count": 2060,
+          "covered": 1480,
+          "percent": 71.84466019417476
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 2447,
+          "covered": 1591,
+          "notcovered": 856,
+          "percent": 65.01838986514099
+        }
+      },
+      "evidence": "recorded profiles",
+      "path": "FBEConvertCLI.exe",
+      "profiles": 28,
+      "dummyMappings": 0
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 594,
+          "covered": 0,
+          "notcovered": 594,
+          "percent": 0
+        },
+        "functions": {
+          "count": 59,
+          "covered": 0,
+          "percent": 0
+        },
+        "instantiations": {
+          "count": 59,
+          "covered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 1027,
+          "covered": 0,
+          "percent": 0
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 1071,
+          "covered": 0,
+          "notcovered": 1071,
+          "percent": 0
+        }
+      },
+      "evidence": "no runtime profiles",
+      "path": "FBV.exe",
+      "profiles": 0,
+      "dummyMappings": 0
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 954,
+          "covered": 0,
+          "notcovered": 954,
+          "percent": 0
+        },
+        "functions": {
+          "count": 207,
+          "covered": 0,
+          "percent": 0
+        },
+        "instantiations": {
+          "count": 217,
+          "covered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 2583,
+          "covered": 0,
+          "percent": 0
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 1432,
+          "covered": 0,
+          "notcovered": 1432,
+          "percent": 0
+        }
+      },
+      "evidence": "no runtime profiles",
+      "path": "FBShell.dll",
+      "profiles": 0,
+      "dummyMappings": 0
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 3438,
+          "covered": 558,
+          "notcovered": 2880,
+          "percent": 16.230366492146597
+        },
+        "functions": {
+          "count": 413,
+          "covered": 112,
+          "percent": 27.11864406779661
+        },
+        "instantiations": {
+          "count": 430,
+          "covered": 112,
+          "percent": 26.046511627906977
+        },
+        "lines": {
+          "count": 4683,
+          "covered": 1178,
+          "percent": 25.15481528934444
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 6379,
+          "covered": 1360,
+          "notcovered": 5019,
+          "percent": 21.31995610597272
+        }
+      },
+      "evidence": "recorded profiles",
+      "path": "Plugins/ExportHTML.dll",
+      "profiles": 4,
+      "dummyMappings": 2
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 4456,
+          "covered": 737,
+          "notcovered": 3719,
+          "percent": 16.539497307001795
+        },
+        "functions": {
+          "count": 464,
+          "covered": 147,
+          "percent": 31.68103448275862
+        },
+        "instantiations": {
+          "count": 473,
+          "covered": 148,
+          "percent": 31.289640591966172
+        },
+        "lines": {
+          "count": 6015,
+          "covered": 1630,
+          "percent": 27.09891936824605
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 7807,
+          "covered": 1747,
+          "notcovered": 6060,
+          "percent": 22.37735365697451
+        }
+      },
+      "evidence": "recorded profiles",
+      "path": "Plugins/ExportDOCX.dll",
+      "profiles": 2,
+      "dummyMappings": 0
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 4132,
+          "covered": 874,
+          "notcovered": 3258,
+          "percent": 21.151984511132625
+        },
+        "functions": {
+          "count": 451,
+          "covered": 163,
+          "percent": 36.14190687361419
+        },
+        "instantiations": {
+          "count": 455,
+          "covered": 163,
+          "percent": 35.824175824175825
+        },
+        "lines": {
+          "count": 5971,
+          "covered": 2103,
+          "percent": 35.22023111706582
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 6205,
+          "covered": 1753,
+          "notcovered": 4452,
+          "percent": 28.251410153102334
+        }
+      },
+      "evidence": "recorded profiles",
+      "path": "Plugins/ExportEPUB.dll",
+      "profiles": 3,
+      "dummyMappings": 0
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 11652,
+          "covered": 2216,
+          "notcovered": 9436,
+          "percent": 19.018194301407483
+        },
+        "functions": {
+          "count": 616,
+          "covered": 269,
+          "percent": 43.66883116883117
+        },
+        "instantiations": {
+          "count": 620,
+          "covered": 269,
+          "percent": 43.38709677419355
+        },
+        "lines": {
+          "count": 13177,
+          "covered": 3945,
+          "percent": 29.938529255520983
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 15128,
+          "covered": 4190,
+          "notcovered": 10938,
+          "percent": 27.696985721840296
+        }
+      },
+      "evidence": "recorded profiles",
+      "path": "Plugins/ImportEPUB.dll",
+      "profiles": 3,
+      "dummyMappings": 0
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 38,
+          "covered": 0,
+          "notcovered": 38,
+          "percent": 0
+        },
+        "functions": {
+          "count": 4,
+          "covered": 0,
+          "percent": 0
+        },
+        "instantiations": {
+          "count": 4,
+          "covered": 0,
+          "percent": 0
+        },
+        "lines": {
+          "count": 65,
+          "covered": 0,
+          "percent": 0
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 58,
+          "covered": 0,
+          "notcovered": 58,
+          "percent": 0
+        }
+      },
+      "evidence": "no runtime profiles",
+      "path": "Plugins/ImportEPUBLunaSVG.dll",
+      "profiles": 0,
+      "dummyMappings": 0
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 2468,
+          "covered": 621,
+          "notcovered": 1847,
+          "percent": 25.16207455429498
+        },
+        "functions": {
+          "count": 220,
+          "covered": 100,
+          "percent": 45.45454545454545
+        },
+        "instantiations": {
+          "count": 229,
+          "covered": 102,
+          "percent": 44.54148471615721
+        },
+        "lines": {
+          "count": 2518,
+          "covered": 1051,
+          "percent": 41.73947577442414
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 3120,
+          "covered": 1135,
+          "notcovered": 1985,
+          "percent": 36.378205128205124
+        }
+      },
+      "evidence": "recorded profiles",
+      "path": "Plugins/ImportFB3.dll",
+      "profiles": 3,
+      "dummyMappings": 0
+    },
+    {
+      "covered": {
+        "branches": {
+          "count": 2370,
+          "covered": 608,
+          "notcovered": 1762,
+          "percent": 25.654008438818565
+        },
+        "functions": {
+          "count": 220,
+          "covered": 113,
+          "percent": 51.36363636363637
+        },
+        "instantiations": {
+          "count": 224,
+          "covered": 115,
+          "percent": 51.33928571428571
+        },
+        "lines": {
+          "count": 2532,
+          "covered": 1140,
+          "percent": 45.023696682464454
+        },
+        "mcdc": {
+          "count": 0,
+          "covered": 0,
+          "notcovered": 0,
+          "percent": 0
+        },
+        "regions": {
+          "count": 3063,
+          "covered": 1147,
+          "notcovered": 1916,
+          "percent": 37.44694743715311
+        }
+      },
+      "evidence": "recorded profiles",
+      "path": "Plugins/ExportFB3.dll",
+      "profiles": 2,
+      "dummyMappings": 0
+    }
+  ],
+  "subsystems": [
+    {
+      "name": "common",
+      "lines": {
+        "covered": 4955.0,
+        "count": 20880.0
+      },
+      "functions": {
+        "covered": 468.0,
+        "count": 1722.0
+      },
+      "regions": {
+        "covered": 5724.0,
+        "count": 23451.0
+      },
+      "branches": {
+        "covered": 2863.0,
+        "count": 16181.0
+      }
+    },
+    {
+      "name": "export-docx",
+      "lines": {
+        "covered": 1211.0,
+        "count": 4013.0
+      },
+      "functions": {
+        "covered": 107.0,
+        "count": 288.0
+      },
+      "regions": {
+        "covered": 1159.0,
+        "count": 4953.0
+      },
+      "branches": {
+        "covered": 496.0,
+        "count": 2624.0
+      }
+    },
+    {
+      "name": "export-epub",
+      "lines": {
+        "covered": 1699.0,
+        "count": 4271.0
+      },
+      "functions": {
+        "covered": 124.0,
+        "count": 293.0
+      },
+      "regions": {
+        "covered": 1173.0,
+        "count": 3784.0
+      },
+      "branches": {
+        "covered": 623.0,
+        "count": 2628.0
+      }
+    },
+    {
+      "name": "export-fb3",
+      "lines": {
+        "covered": 75.0,
+        "count": 121.0
+      },
+      "functions": {
+        "covered": 11.0,
+        "count": 14.0
+      },
+      "regions": {
+        "covered": 80.0,
+        "count": 174.0
+      },
+      "branches": {
+        "covered": 28.0,
+        "count": 78.0
+      }
+    },
+    {
+      "name": "export-html",
+      "lines": {
+        "covered": 750.0,
+        "count": 2667.0
+      },
+      "functions": {
+        "covered": 66.0,
+        "count": 237.0
+      },
+      "regions": {
+        "covered": 747.0,
+        "count": 3596.0
+      },
+      "branches": {
+        "covered": 295.0,
+        "count": 1654.0
+      }
+    },
+    {
+      "name": "fbe",
+      "lines": {
+        "covered": 18483.0,
+        "count": 118370.0
+      },
+      "functions": {
+        "covered": 1769.0,
+        "count": 8204.0
+      },
+      "regions": {
+        "covered": 21233.0,
+        "count": 171707.0
+      },
+      "branches": {
+        "covered": 8982.0,
+        "count": 113643.0
+      }
+    },
+    {
+      "name": "fbe-convert",
+      "lines": {
+        "covered": 332.0,
+        "count": 464.0
+      },
+      "functions": {
+        "covered": 14.0,
+        "count": 20.0
+      },
+      "regions": {
+        "covered": 340.0,
+        "count": 568.0
+      },
+      "branches": {
+        "covered": 197.0,
+        "count": 418.0
+      }
+    },
+    {
+      "name": "fbshell",
+      "lines": {
+        "covered": 0.0,
+        "count": 492.0
+      },
+      "functions": {
+        "covered": 0.0,
+        "count": 60.0
+      },
+      "regions": {
+        "covered": 0.0,
+        "count": 437.0
+      },
+      "branches": {
+        "covered": 0.0,
+        "count": 228.0
+      }
+    },
+    {
+      "name": "fbv",
+      "lines": {
+        "covered": 0.0,
+        "count": 572.0
+      },
+      "functions": {
+        "covered": 0.0,
+        "count": 40.0
+      },
+      "regions": {
+        "covered": 0.0,
+        "count": 602.0
+      },
+      "branches": {
+        "covered": 0.0,
+        "count": 246.0
+      }
+    },
+    {
+      "name": "import-epub",
+      "lines": {
+        "covered": 3997.0,
+        "count": 12161.0
+      },
+      "functions": {
+        "covered": 263.0,
+        "count": 502.0
+      },
+      "regions": {
+        "covered": 4421.0,
+        "count": 14148.0
+      },
+      "branches": {
+        "covered": 2338.0,
+        "count": 11238.0
+      }
+    },
+    {
+      "name": "import-fb3",
+      "lines": {
+        "covered": 92.0,
+        "count": 129.0
+      },
+      "functions": {
+        "covered": 11.0,
+        "count": 14.0
+      },
+      "regions": {
+        "covered": 99.0,
+        "count": 202.0
+      },
+      "branches": {
+        "covered": 35.0,
+        "count": 86.0
+      }
+    },
+    {
+      "name": "version.h",
+      "lines": {
+        "covered": 0.0,
+        "count": 0.0
+      },
+      "functions": {
+        "covered": 0.0,
+        "count": 0.0
+      },
+      "regions": {
+        "covered": 0.0,
+        "count": 0.0
+      },
+      "branches": {
+        "covered": 0.0,
+        "count": 0.0
+      }
+    }
+  ]
+}
