@@ -7,7 +7,8 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
     const UINT count = parameters ? parameters->cArgs : 0;
     UINT required = 0, optional = 0;
     switch (method) {
-    case OpenDocument: case SetXML: case SetXMLDocument: case SaveDocumentAs: case RunDocumentScriptEx: case InspectDocumentFile:
+    case OpenDocument: required = 1; optional = 2; break;
+    case SetXML: case SetXMLDocument: case SaveDocumentAs: case RunDocumentScriptEx: case InspectDocumentFile:
     case ScriptFindText: case FindAllText: case CountMatches: case ImportDocument: case ExportDocument:
         required = optional = 1; break;
     case ScriptReplaceText: case ReplaceAllText: case ConvertFile: required = 2; optional = 1; break;
@@ -31,6 +32,10 @@ HRESULT ExternalHelper::InvokeDocumentAutomation(DISPID method, WORD flags, DISP
         CheckError(::VariantCopyInd(&argument, &parameters->rgvarg[count - 1 - index]));
         if (index >= required && (argument.vt == VT_EMPTY ||
             (argument.vt == VT_ERROR && argument.scode == DISP_E_PARAMNOTFOUND))) {
+            if (method == OpenDocument && index == 1 && count == 3) {
+                argument = L"abort";
+                continue;
+            }
             request.arguments.resize(index);
             break;
         }

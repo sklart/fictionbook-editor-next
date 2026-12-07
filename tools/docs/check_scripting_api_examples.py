@@ -69,7 +69,7 @@ def argument_limits(root: Path, methods: dict[str, int]) -> dict[str, tuple[int,
                 minimum = 1
         elif number <= 185:
             minimum = int(number in (169, 176, 177, 178, 179, 182, 184, 185))
-            maximum = minimum + int(number in (169, 170, 171, 173, 176, 177, 182))
+            maximum = minimum + (2 if number == 169 else int(number in (170, 171, 173, 176, 177, 182)))
         elif number <= 206:
             minimum = 2 if number in (188, 189, 192, 193) else int(number in
                 (186, 187, 190, 191, 195, 196, 203, 206))

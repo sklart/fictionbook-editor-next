@@ -3557,7 +3557,7 @@ function Run() {
 
 ### Контракты FBE Next
 
-- **Смена книги.** `OpenDocument(path[, mode])` и `NewDocument([mode])` требуют управляющий сценарий `.batch.js` и возвращают `true` после успешного перехода. `NewDocument()` создаёт чистый Untitled без пути. Режим `abort` по умолчанию отказывает при несохранённых изменениях. `save` сохраняет текущую книгу по назначенному пути, `discard` отбрасывает правки, `prompt` запрашивает решение. Для выбора книги в архиве с несколькими записями используйте `prompt`. Открытая Undo-группа или транзакция блокирует смену книги.
+- **Смена книги.** `OpenDocument(path[, mode[, validation]])` и `NewDocument([mode])` требуют управляющий сценарий `.batch.js` и возвращают `true` после успешного перехода. `NewDocument()` создаёт чистый Untitled без пути. Режим `abort` по умолчанию отказывает при несохранённых изменениях. `save` сохраняет текущую книгу по назначенному пути, `discard` отбрасывает правки, `prompt` запрашивает решение. Для выбора книги в архиве с несколькими записями используйте `prompt`. Открытая Undo-группа или транзакция блокирует смену книги.
 - **Сохранение.** `SaveDocument()` требует назначенный путь. У `SaveDocumentAs(path[, overwrite])` и `SaveDocumentCopy(path[, overwrite])` значение по умолчанию — `false`. Для существующей цели передавайте логическое `true` явно. Успешный `SaveDocumentAs()` назначает новый текущий путь. `SaveDocumentCopy()` записывает независимую копию в текущем формате и сохраняет путь, признак изменений и Undo/Redo открытой книги. Все три возвращают `true` при успешной записи. В «Коде» `SaveDocument()` и `SaveDocumentAs()` возвращают отказ при несохранённых правках буфера. Сначала примените его переходом в визуальный режим. `SaveDocumentCopy()` проверяет актуальный буфер и пишет копию, сохраняя состояние редактора.
 - **Чтение XML.** `GetXML()` возвращает строку. В «Коде» это текущий буфер, даже если его XML синтаксически повреждён. В «Теле» и «Описании» берётся снимок книги с эффективной кодировкой сохранения в декларации. `GetXMLDocument()` разбирает снимок в отдельный DOM MSXML 6. DTD и внешние ресурсы запрещены. Редактирование этого объекта начнёт действовать в книге после успешного `SetXMLDocument()`. При отказе методы чтения возвращают `null`.
 - **Запись XML.** `SetXML(xml[, action])` и `SetXMLDocument(doc[, action])` возвращают `true` после успешной проверки и применения. В визуальных режимах `action` задаёт название Undo-операции, по умолчанию `XML`. В «Коде» изменения идут в Undo Scintilla, а визуальные режимы получают их при переходе из «Кода» или перед сохранением. Поддерживается XML 1.0. Отсутствие `encoding` сохраняет текущую кодировку. Допустимое новое значение меняет кодировку сохранения. Попытка изменить `standalone` или версию XML отклоняется.
@@ -3651,17 +3651,25 @@ XML API поддерживает версию 1.0. Отсутствие encoding
 
 <a id="api-opendocument"></a>
 
-### `OpenDocument(path[, mode])`
+### `OpenDocument(path[, mode[, validation]])`
 
 **Назначение:** Открывает FB2, FBD или архив ZIP/RAR по абсолютному локальному или UNC-пути. При отказе прежняя книга остаётся открытой.
 
-**Сигнатура и параметры:** `window.external.OpenDocument(path[, mode])`.
+**Сигнатура и параметры:** `window.external.OpenDocument(path[, mode[, validation]])`.
 
 DISPID **169** · API 1.6.0.
 
 **Возвращаемое значение:** Логическое значение.
 
 **Особенности, ограничения и ошибки:** Для вызова нужен файл `.batch.js`. Для архива с несколькими книгами используйте `prompt`: он показывает выбор записи. Остальные режимы возвращают `archive-entry-required`.
+
+Второй аргумент управляет несохранёнными изменениями: `abort` (по умолчанию), `save`, `discard` или `prompt`. Третий задаёт проверку при открытии:
+
+- `normal` — штатное открытие Next. Это режим по умолчанию для вызовов Next.
+- `strict` — проверка FB2 по комплектной XSD до смены книги.
+- `repair` — проверка FB2, сортировка элементов в `title-info`, `src-title-info`, `document-info` и `publish-info` по XSD при нарушении порядка и повторная проверка. Исправленная книга открывается с несохранёнными изменениями. При отказе прежняя книга и её правки сохраняются.
+
+Передайте `undefined` вторым аргументом, чтобы выбрать проверку и сохранить режим `abort`. Сразу после вызова `GetLastSourceDiagnostic()` возвращает исходное нарушение, изменённые разделы и результат повторной проверки, если она выполнялась. `OpenDocument()` не записывает исправления в исходный файл. `ValidateXML()` и `ValidateXMLDocument()` по-прежнему проверяют переданный XML без исправлений. В классическом режиме вызов `OpenDocument(path)` сохраняет правила 2.8.6.
 
 См. также · [`NewDocument()`](#api-newdocument), [`CloseCurrentDocument()`](#api-closecurrentdocument), [`RunDocumentScript()`](#api-rundocumentscript), [`RunDocumentScriptEx()`](#api-rundocumentscriptex).
 
@@ -10249,7 +10257,7 @@ For `SelectFolder()` and `SelectSaveFile()`, no arguments, a title alone or mult
 
 ### FBE Next contracts
 
-- **Switching books.** `OpenDocument(path[, mode])` and `NewDocument([mode])` require a batch script (`.batch.js`) and return `true` after a successful transition. `NewDocument()` creates a clean Untitled book with no file path. The default `abort` mode refuses the transition if there are unsaved changes. `save` saves to the assigned path, `discard` drops the edits and `prompt` asks the user. Use `prompt` to choose a book in a multi-entry archive. An open Undo group or transaction blocks the transition.
+- **Switching books.** `OpenDocument(path[, mode[, validation]])` and `NewDocument([mode])` require a batch script (`.batch.js`) and return `true` after a successful transition. `NewDocument()` creates a clean Untitled book with no file path. The default `abort` mode refuses the transition if there are unsaved changes. `save` saves to the assigned path, `discard` drops the edits and `prompt` asks the user. Use `prompt` to choose a book in a multi-entry archive. An open Undo group or transaction blocks the transition.
 - **Saving.** `SaveDocument()` requires an assigned path. `SaveDocumentAs(path[, overwrite])` and `SaveDocumentCopy(path[, overwrite])` default to `false`. To replace a target, explicitly pass the Boolean `true`. A successful `SaveDocumentAs()` makes the new path current. `SaveDocumentCopy()` writes an independent copy in the current format and preserves the open book's path, modified state and Undo/Redo history. All three return `true` on successful writing. In Source, `SaveDocument()` and `SaveDocumentAs()` refuse to save a modified buffer. First apply the buffer by switching to a visual mode. `SaveDocumentCopy()` validates the current buffer and writes a copy while preserving the editor state.
 - **Reading XML.** `GetXML()` returns a string. In Source, it returns the current buffer even when the XML has syntax errors. Body and Description produce a book snapshot with the effective save encoding in its declaration. `GetXMLDocument()` parses the snapshot into a detached MSXML 6 DOM. DTDs and external resources are prohibited. Edits to that object take effect in the book after a successful `SetXMLDocument()`. Read failures return `null`.
 - **Applying XML.** `SetXML(xml[, action])` and `SetXMLDocument(doc[, action])` return `true` after successful validation and application. In visual modes `action` is the Undo label and defaults to `XML`. In Source the change enters Scintilla's Undo history. The visual views receive it on leaving Source or before saving. XML 1.0 is supported. Omitting `encoding` preserves the current encoding. A supported new encoding becomes the save encoding. Attempts to change `standalone` or the XML version are rejected.
@@ -10343,17 +10351,25 @@ The XML API supports XML 1.0. Omitting encoding retains the current encoding. Su
 
 <a id="en-api-opendocument"></a>
 
-### `OpenDocument(path[, mode])`
+### `OpenDocument(path[, mode[, validation]])`
 
 **Purpose:** Opens FB2, FBD or a ZIP/RAR archive by absolute local or UNC path. Failure leaves the previous book open.
 
-**Signature and parameters:** `window.external.OpenDocument(path[, mode])`.
+**Signature and parameters:** `window.external.OpenDocument(path[, mode[, validation]])`.
 
 DISPID **169** · FBE Next API 1.6.0.
 
 **Return value:** Boolean.
 
 **Behavior, limitations and errors:** Run from a `.batch.js` file. For a multi-book archive, `prompt` shows the entry picker. Other modes return `archive-entry-required`.
+
+The second argument controls unsaved changes and accepts `abort` (default), `save`, `discard` or `prompt`. The third argument selects validation:
+
+- `normal` uses standard Next opening and is the Next default.
+- `strict` validates the FB2 against the bundled XSD before switching books.
+- `repair` validates the FB2, sorts elements in `title-info`, `src-title-info`, `document-info` and `publish-info` if they are out of XSD order, and validates again. A repaired book opens with unsaved changes. Failure preserves the previous book and its edits.
+
+Pass `undefined` as the second argument to select validation and retain `abort`. Read `GetLastSourceDiagnostic()` immediately after opening for the original violation, sections changed and the revalidation result when applicable. `OpenDocument()` keeps the source file intact. `ValidateXML()` and `ValidateXMLDocument()` validate the supplied XML without applying repairs. In classic mode, `OpenDocument(path)` follows the 2.8.6 contract.
 
 See also · [`NewDocument()`](#en-api-newdocument), [`CloseCurrentDocument()`](#en-api-closecurrentdocument), [`RunDocumentScript()`](#en-api-rundocumentscript), [`RunDocumentScriptEx()`](#en-api-rundocumentscriptex).
 

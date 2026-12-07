@@ -15,8 +15,9 @@ DocumentOpenSource DocumentOpenSource::Normal(const CString& path)
 bool DocumentLoader::Load(FB::Doc& document, HWND parent, const DocumentOpenSource& source)
 {
 	StartupTrace::ScopedOperation operation(StartupTrace::Operation::Load);
-	const bool loaded = source.IsArchive()
-		? document.Load(parent, source.location.storagePath, source.location.entryPath, source.rawBytes)
+	const bool loaded = !source.rawBytes.empty()
+		? document.Load(parent, source.location.storagePath,
+			source.IsArchive() ? source.location.entryPath : source.location.storagePath, source.rawBytes)
 		: document.Load(parent, source.location.storagePath);
 	if (loaded) operation.Succeeded();
 	return loaded;
