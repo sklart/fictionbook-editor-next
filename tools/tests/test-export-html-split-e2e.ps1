@@ -58,11 +58,12 @@ try {
     $bookEndIndex = Get-Content -Raw -LiteralPath (Join-Path $bookEndDirectory 'index.html')
     $bookEndFirst = Get-Content -Raw -LiteralPath ((Get-ChildItem -LiteralPath $bookEndDirectory -Filter 'section-1-*.html').FullName)
     if ($bookEndIndex -notmatch 'class="notes"' -or $bookEndFirst -notmatch 'index.html#note') { throw 'End-of-book split notes or links regressed.' }
-    # End-of-section notes are descendants of their owning top-level section.
+    # Keep both the referring text and its note inside child sections.
+    # FB2 does not allow body paragraphs alongside child sections.
     $nestedFixture = Join-Path $directory 'split-nested-notes.fb2'
     @"
 <?xml version="1.0" encoding="utf-8"?>
-<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre>prose</genre><book-title>Split notes</book-title><lang>en</lang></title-info></description><body><section id="first"><title><p>First</p></title><p><a type="note" l:href="#note">Note</a></p><section id="note"><p>Nested note</p></section></section><section id="second"><title><p>Second</p></title><p>Text</p></section></body></FictionBook>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink"><description><title-info><genre>prose</genre><author><nickname>Test</nickname></author><book-title>Split notes</book-title><lang>en</lang></title-info><document-info><author><nickname>Test</nickname></author><date>2026-12-07</date><id>split-nested-notes-test</id><version>1.0</version></document-info></description><body><section id="first"><title><p>First</p></title><section><p><a type="note" l:href="#note">Note</a></p></section><section id="note"><p>Nested note</p></section></section><section id="second"><title><p>Second</p></title><p>Text</p></section></body></FictionBook>
 "@ | Set-Content -LiteralPath $nestedFixture -Encoding utf8
     $fixture = $nestedFixture
     $sectionEndDirectory = Join-Path $directory 'section-end'; New-Item -ItemType Directory -Path $sectionEndDirectory | Out-Null
