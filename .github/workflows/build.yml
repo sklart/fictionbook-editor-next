@@ -312,6 +312,26 @@ jobs:
             if ('${{ steps.image-stack-cache.outputs.cache-hit }}' -eq 'true') { $arguments.ReusePreparedImageStack = $true }
             ./tools/build/build.ps1 @arguments
           } finally { $watch.Stop(); "seconds=$([math]::Round($watch.Elapsed.TotalSeconds, 1))" >> $env:GITHUB_OUTPUT }
+      - name: Require shell import Drag & Drop and compatibility
+        id: shell-drop-verification
+        shell: pwsh
+        timeout-minutes: 12
+        env:
+          FBE_RUNTIME_FAILURE_ARTIFACTS: out/tests/runtime-failure
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/tests/test-fbe-shell-drop-release-gate.ps1 -FbeExe out/Release/FBE.exe -EvidenceDirectory out/tests/shell-import-drop
+      - name: Upload shell import Drag & Drop evidence
+        if: always() && steps.shell-drop-verification.outcome != 'skipped' && steps.shell-drop-verification.outcome != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: shell-import-drop-${{ github.sha }}
+          path: |
+            out/tests/shell-import-drop/**/*.txt
+            out/tests/shell-import-drop/**/matrix.csv
+            out/tests/shell-import-drop/compatibility/runtime.log
+          if-no-files-found: warn
+          retention-days: 14
       - name: Run FB2 merge, split and file icon regressions
         shell: pwsh
         timeout-minutes: 6
@@ -644,17 +664,6 @@ jobs:
           name: prerelease-p0-${{ github.sha }}
           path: out/tests/prerelease-p0/**
           if-no-files-found: error
-          retention-days: 14
-      - name: Upload shell import Drag & Drop evidence
-        if: always() && steps.release-verification.outcome != 'skipped' && steps.release-verification.outcome != ''
-        uses: actions/upload-artifact@v7
-        with:
-          name: shell-import-drop-${{ github.sha }}
-          path: |
-            out/tests/shell-import-drop/**/*.txt
-            out/tests/shell-import-drop/**/matrix.csv
-            out/tests/shell-import-drop/compatibility/runtime.log
-          if-no-files-found: warn
           retention-days: 14
       - name: Smoke bundled plugin upgrade and uninstall
         if: github.event_name == 'pull_request'

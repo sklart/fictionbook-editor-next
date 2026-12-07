@@ -419,23 +419,10 @@ if ($Configuration -eq 'Release') {
 & (Join-Path $repoRoot 'tools\tests\test-fbe-convert.ps1') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
 & (Join-Path $repoRoot 'tools\tests\test-epub-diagnostic-copies.ps1') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
 & (Join-Path $repoRoot 'tools\tests\test-fbe-batch-conversion-runtime.ps1') -FbeExe (Join-Path $outputDir 'FBE.exe') -FbeConvertExe (Join-Path $outputDir 'FBEConvertCLI.exe')
-$shellDropArguments = @{
-    FbeExe = Join-Path $outputDir 'FBE.exe'
-    EvidenceDirectory = Join-Path $repoRoot 'out\tests\shell-import-drop'
+if (-not $SkipEarlyRuntimeSuites) {
+    & (Join-Path $repoRoot 'tools\tests\test-fbe-shell-drop-release-gate.ps1') `
+        -FbeExe (Join-Path $outputDir 'FBE.exe') -EvidenceDirectory (Join-Path $repoRoot 'out\tests\shell-import-drop')
 }
-$shellDropTest = Join-Path $repoRoot 'tools\tests\test-fbe-shell-import-drop-runtime.ps1'
-& $shellDropTest @shellDropArguments
-$shellDropCompatibility = @{
-    FbeExe = $shellDropArguments.FbeExe
-    EvidenceDirectory = Join-Path $shellDropArguments.EvidenceDirectory 'compatibility'
-    DriverExe = Join-Path $shellDropArguments.EvidenceDirectory 'ImportDropOleDriver.exe'
-    Mode = 'portable'
-    Case = @('fb2-body', 'archive-body')
-}
-& $shellDropTest @shellDropCompatibility
-& (Join-Path $repoRoot 'tools\tests\test-fbe-legacy-todo-runtime.ps1') `
-    -FbeExe $shellDropArguments.FbeExe -Scenarios drop-files-runtime,drop-normalization-runtime 6>&1 |
-    Tee-Object -FilePath (Join-Path $shellDropArguments.EvidenceDirectory 'compatibility/runtime.log')
 & (Join-Path $repoRoot "tools\tests\test-export-html-v2-runtime.ps1") -Configuration $Configuration
 & (Join-Path $repoRoot "tools\tests\test-export-epub-v2-runtime.ps1") -Configuration $Configuration -RuntimeDirectory $outputDir
 & (Join-Path $repoRoot "tools\tests\test-export-epub-zip-core.ps1") -Configuration $Configuration
