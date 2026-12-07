@@ -27,7 +27,14 @@ try {
     Move-Item -LiteralPath (Join-Path $imports 'fixture.fb3') -Destination $fb3
     Set-Content -LiteralPath (Join-Path $imports 'damaged.epub') -Value 'not an EPUB' -Encoding Ascii
     $sourceHashes = @(Get-FileHash -LiteralPath $epub,$fb3 | ForEach-Object Hash)
-    $null = New-IsolatedFbeSettingsSeed $iso
+    $settingsFile = New-IsolatedFbeSettingsSeed $iso
+    # FBE publishes the configured language on startup, overriding the inherited locale.
+    # The persisted key is spelled IntefaceLangID, and 0xFBE002 is Russian.
+    [xml]$settings = Get-Content -LiteralPath $settingsFile -Raw
+    $language = $settings.CreateElement('IntefaceLangID')
+    $language.InnerText = [string]0xFBE002
+    [void]$settings.SelectSingleNode('/FBE/Settings[@ID="0"]').AppendChild($language)
+    $settings.Save($settingsFile)
     if ($Mode -eq 'installed') {
         # The isolation helper seeds Portable for fixture generation. From
         # here on the editor and its child converter need the installed mode.
