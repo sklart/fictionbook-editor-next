@@ -9,7 +9,7 @@ on:
         options: [Short, Full, Selected]
         default: Short
       ids:
-        description: Comma-separated test IDs for Selected
+        description: IDs for Selected, or additional cases after Short
         type: string
   schedule:
     - cron: '35 3 * * 0'
@@ -40,9 +40,14 @@ jobs:
           COVERAGE_IDS: ${{ inputs.ids }}
         run: |
           $options = @{ Contour = $env:COVERAGE_CONTOUR }
-          if ($env:COVERAGE_IDS) { $options.Id = $env:COVERAGE_IDS -split ',' | ForEach-Object Trim }
+          $ids = @($env:COVERAGE_IDS -split ',' | ForEach-Object Trim | Where-Object { $_ })
+          if ($options.Contour -eq 'Full' -and $ids.Count) { throw 'Full already selects every eligible case.' }
+          if ($options.Contour -eq 'Selected') { $options.Id = $ids }
           $env:FBE_TEST_PYTHON = (Get-Command python.exe).Source
           ./tools/quality/run-coverage.ps1 @options
+          if ($options.Contour -eq 'Short' -and $ids.Count) {
+            ./tools/quality/run-coverage.ps1 -Contour Selected -Id $ids -UseExistingBuild
+          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
