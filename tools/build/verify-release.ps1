@@ -714,7 +714,7 @@ $requiredFileDescriptions = @{
     "ExportEPUB.dll" = "FictionBook Editor EPUB export plugin"
     "ImportEPUB.dll" = "FictionBook Editor EPUB import plugin"
     "ImportEPUBLunaSVG.dll" = "FictionBook Editor EPUB SVG cover converter"
-    "FBEConvertCLI.exe" = "FictionBook Editor Next conversion utility"
+    "FBEConvertCLI.exe" = "FictionBook Editor Next command-line converter"
     "FBShell.dll" = "FictionBook Editor shell property handler"
 }
 
