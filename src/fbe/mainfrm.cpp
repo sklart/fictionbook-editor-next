@@ -5044,6 +5044,11 @@ void CMainFrame::PersistProfileState()
 
 LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
+  if (m_closing_modeless_controllers) return 0;
+  if (m_pruning_modeless_controllers) {
+    m_editor_close_after_modeless_poll = true;
+    return 0;
+  }
   if (m_document_close_active || !FbeScripts::ExecutionContexts().empty() || m_automation_controller_token) return 0;
   if (m_doc && m_doc->RecoverySnapshotInProgress() && m_script_exit_mode == FbeScripts::SaveMode::None) return 0;
   const auto scriptMode = m_script_exit_mode;
@@ -5083,6 +5088,7 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
         !RuntimeTests::IsScenario(L"save-decision-reentrant-close");
 	if (scriptExit || unattendedTest || unattendedBatch || DiscardChanges())
   {
+    CloseModelessControllers();
     m_ui_watchdog.Stop();
 	m_recovery.DeleteIfWritten();
 	// added by SeNS

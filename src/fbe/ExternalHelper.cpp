@@ -289,6 +289,7 @@ HRESULT ExternalHelper::GetIDsOfNames(REFIID riid, LPOLESTR* names, UINT nameCou
 			dispids[index] = DISPID_UNKNOWN;
 	if (riid != IID_NULL)
 		return DISP_E_UNKNOWNINTERFACE;
+	if (m_automationController && !m_xmlScriptHost) return RPC_E_DISCONNECTED;
 	if (!names || !dispids || nameCount == 0)
 		return E_INVALIDARG;
 	const DISPID extension = ScriptingMethodId(names[0]);
@@ -331,6 +332,7 @@ static HRESULT InvokeRestoreBodySpaces(WORD flags, DISPPARAMS* parameters)
 HRESULT ExternalHelper::Invoke(DISPID dispid, REFIID riid, LCID lcid, WORD flags, DISPPARAMS* parameters, VARIANT* resultValue, EXCEPINFO* exceptionInfo, UINT* argumentError)
 {
     FBE_TRACE_ZONE("Scripting.Invoke");
+	if (m_automationController && !m_xmlScriptHost) return RPC_E_DISCONNECTED;
 	// A new modal dialog disables the owner and also blocks COM reentry into
 	// document commands, including the immutable legacy dispatch methods.
 	if (FbeScripts::extendedModalActive) return E_UNEXPECTED;

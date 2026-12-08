@@ -104,20 +104,23 @@ function CreateReport() {
 }
 "@
     $utf8 = [Text.UTF8Encoding]::new($false)
-    $hash = [Security.Cryptography.SHA256]::Create()
-    try { $revision = [BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes($source))).Replace('-', '').ToLowerInvariant() }
-    finally { $hash.Dispose() }
-    $card = [ordered]@{
-        schema = 1; title = 'Classic modeless test'; version = '1.0'; summary = 'Classic controller'
-        description = 'Classic controller'; scope = 'book'; modifiesDocument = $true; requiresSelection = $false
-        usage = @(); warnings = @(); authors = @(@{ name = 'Runtime test'; role = 'author' })
-        dependencies = @(); dependenciesComplete = $true; batchCompatibility = 'unknown'; executionMode = 'classic-286'
-        sourceRevision = @{ algorithm = 'sha256-exclude-fbe-card-v1'; sha256 = $revision; reviewStatus = 'reviewed' }
+    function Write-ClassicModelessController([string]$Path, [string]$Source) {
+        $hash = [Security.Cryptography.SHA256]::Create()
+        try { $revision = [BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes($Source))).Replace('-', '').ToLowerInvariant() }
+        finally { $hash.Dispose() }
+        $card = [ordered]@{
+            schema = 1; title = 'Classic modeless test'; version = '1.0'; summary = 'Classic controller'
+            description = 'Classic controller'; scope = 'book'; modifiesDocument = $true; requiresSelection = $false
+            usage = @(); warnings = @(); authors = @(@{ name = 'Runtime test'; role = 'author' })
+            dependencies = @(); dependenciesComplete = $true; batchCompatibility = 'unknown'; executionMode = 'classic-286'
+            sourceRevision = @{ algorithm = 'sha256-exclude-fbe-card-v1'; sha256 = $revision; reviewStatus = 'reviewed' }
+        }
+        $header = '/*<FBE-SCRIPT-CARD version="1">' + [Environment]::NewLine + ($card | ConvertTo-Json -Compress -Depth 6) +
+            [Environment]::NewLine + '</FBE-SCRIPT-CARD>*/' + [Environment]::NewLine
+        [IO.File]::WriteAllText($Path, $header + $Source, $utf8)
     }
     $controller = Join-Path $scripts 'classic-controller-test.js'
-    $header = '/*<FBE-SCRIPT-CARD version="1">' + [Environment]::NewLine + ($card | ConvertTo-Json -Compress -Depth 6) +
-        [Environment]::NewLine + '</FBE-SCRIPT-CARD>*/' + [Environment]::NewLine
-    [IO.File]::WriteAllText($controller, $header + $source, $utf8)
+    Write-ClassicModelessController $controller $source
     [IO.File]::WriteAllText((Join-Path $runtime.Root 'HTML/classic-controller-test.htm'), $dialog, $utf8)
     'function Run() { MsgBox("before failure"); throw new Error("intentional child error"); }' |
         Set-Content -LiteralPath (Join-Path $scripts 'failing-child.js') -Encoding utf8
@@ -162,8 +165,47 @@ function CreateReport() {
         [xml]$summary = Get-Content -Raw -LiteralPath (Join-Path $scripts $name)
         if ($summary.FictionBook.description.'title-info'.'book-title' -cne 'Report from callback') { throw "Incorrect callback report: $name" }
     }
+    Write-Output "Classic modeless callbacks and document changes passed ($Mode)."
+
+    $lifecycleDialog = @"
+<!doctype html>
+<title>Classic controller lifecycle test</title>
+<script>
+window.setInterval(function () {
+    var args = window.dialogArguments;
+    try { args.window.RecordPulse(args.slot); } catch (problem) {}
+}, 150);
+</script>
+"@
+    $lifecycleSource = @"
+function Run() {
+    var offset = window.external.GetCurrentScriptName() === "classic-controller-peer.js" ? 2 : 0;
+    window.showModelessDialog("HTML/classic-controller-lifecycle.htm", { window: window, slot: offset + 1 }, "dialogWidth:300px;dialogHeight:180px");
+    window.showModelessDialog("HTML/classic-controller-lifecycle.htm", { window: window, slot: offset + 2 }, "dialogWidth:300px;dialogHeight:180px");
+}
+function RecordPulse(slot) {
+    var api = window.external;
+    var file = api.CombinePath(api.GetCurrentScriptDirectory(), "pulse-" + slot + ".txt");
+    api.WriteTextFile(file, String(slot));
+}
+function GetBridge() { return window; }
+function GetExternalBridge() { return window.external; }
+function GetDocumentBridge() { return document; }
+"@
+    $lifecycle = Join-Path $scripts 'classic-controller-lifecycle.js'
+    Write-ClassicModelessController $lifecycle $lifecycleSource
+    Write-ClassicModelessController (Join-Path $scripts 'classic-controller-peer.js') $lifecycleSource
+    [IO.File]::WriteAllText((Join-Path $runtime.Root 'HTML/classic-controller-lifecycle.htm'), $lifecycleDialog, $utf8)
+    $options.FBE_NEXT_TEST_SCENARIO = 'classic-modeless-lifecycle'
+    $options.FBE_NEXT_TEST_AUTOMATION_SCRIPT = $lifecycle
+    $report = Join-Path $runtime.Root 'lifecycle-result.txt'
+    $process = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$Mode", '-b', $report), $options)
+    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $runtime -Scenario "classic-modeless-lifecycle-$Mode" -Report $report -TimeoutSeconds 60
+    $details = if (Test-Path -LiteralPath $report) { Get-Content -Raw -LiteralPath $report } else { 'Missing lifecycle report' }
+    if ($code -ne 0 -or $details -notmatch 'result=PASS') { throw "Classic modeless lifecycle failed ($code). $details" }
+    Write-Output ($details.TrimEnd())
     $passed = $true
-    Write-Output "Classic modeless runtime passed ($Mode)."
+    Write-Output "Classic modeless lifecycle passed ($Mode)."
 } finally {
     if ($desktop) { $desktop.Dispose() }
     Complete-IsolatedFbeRuntime -Isolation $runtime -Passed $passed

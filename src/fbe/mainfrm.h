@@ -224,11 +224,14 @@ public:
   static constexpr UINT_PTR ClassicModelessTimer = 0xFBE2;
   long m_automation_controller_token = 0;
   bool m_pruning_modeless_controllers = false;
+  bool m_closing_modeless_controllers = false;
+  bool m_editor_close_after_modeless_poll = false;
   std::vector<std::shared_ptr<FbeScripts::DocumentControllerSession>> m_modeless_controllers;
   HRESULT RunDocumentController(const CString& path);
   void PruneModelessControllers();
-  bool HasModelessController(const CString& path);
+  bool HasModelessController(const CString& path) const;
   void CloseModelessControllers();
+  LRESULT RunModelessLifecycleTest(CAtlFile& output);
   FbeScripts::SaveMode m_script_exit_mode = FbeScripts::SaveMode::None;
   void RunScriptCommand(const CString& path, std::shared_ptr<FbeScripts::ScriptResourceLifetime> initialProgress = {});
   void DispatchAutomationRequest(XmlScriptApiRequest& request);

@@ -1,3 +1,5 @@
+if (IsFbeTestScenario(L"classic-modeless-lifecycle")) return RunModelessLifecycleTest(output);
+
 if (IsFbeTestScenario(L"classic-modeless-runtime")) {
     wchar_t filename[MAX_PATH] = {};
     const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_AUTOMATION_SCRIPT", filename, _countof(filename));
