@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="paper" x2=".64" y2="1"><stop stop-color="#d5e5f1"/><stop offset=".43" stop-color="#b9d1e6"/><stop offset="1" stop-color="#b4cbe0"/></linearGradient>
+    <linearGradient id="edge" x2=".5" y2="1"><stop stop-color="#a1becf"/><stop offset=".4" stop-color="#92b3cb"/><stop offset="1" stop-color="#5a7291"/></linearGradient>
+    <linearGradient id="fold" x2=".3" y2="1"><stop stop-color="#b6cade"/><stop offset="1" stop-color="#e2ecf6"/></linearGradient>
+    <g id="page">
+      <path d="M.6.61h9.44l5.5 5.86V18.8H.6Z" fill="url(#paper)" stroke="url(#edge)" stroke-width="1.06" stroke-linejoin="round"/>
+      <path d="M1.39 1.52h8.39l4.97 5.33v11.21" fill="none" stroke="#e0edf5" stroke-opacity=".64" stroke-width=".44"/>
+      <path d="M10.06.94v5.5h5.15Z" fill="url(#fold)" stroke="#91afcf" stroke-width=".7" stroke-linejoin="round"/>
+    </g>
+    <linearGradient id="board" x2=".37" y2="1"><stop stop-color="#fff5a8"/><stop offset=".38" stop-color="#ffe064"/><stop offset="1" stop-color="#edb510"/></linearGradient>
+    <linearGradient id="clip" x2="0" y2="1"><stop stop-color="#c1ddea"/><stop offset="1" stop-color="#7499ac"/></linearGradient>
+    <linearGradient id="bevel" x2="0" y2="1"><stop stop-color="#cebc67"/><stop offset=".62" stop-color="#d9aa36"/><stop offset="1" stop-color="#94754a"/></linearGradient>
+  </defs>
+  <path d="M1.02 2.45h17.26q1.63 0 1.63 1.78v16.83q0 1.51-1.49 1.51H1.95Q.7 22.57.7 21.03V4.14q0-1.28.32-1.69Z" fill="url(#board)" stroke="url(#bevel)" stroke-width="1.23" stroke-linejoin="round"/>
+  <path d="M2.08 4.48V20.4h14.3" fill="none" stroke="#fff1a7" stroke-opacity=".86" stroke-width=".62" stroke-linecap="round"/>
+  <path d="M5.28 2.15h1.57V.8h7.31v1.35h1.47v2.92H5.28Z" fill="url(#clip)" stroke="#9aaca9" stroke-width=".87" stroke-linejoin="round"/>
+  <path d="M7.37 1.44h6.26v1.48H7.37Z" fill="#e1eaf0"/>
+  <use href="#page" transform="translate(6.23 6.17) scale(1.02 .899)"/>
+</svg>

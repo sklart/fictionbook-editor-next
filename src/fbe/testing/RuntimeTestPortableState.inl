@@ -2783,7 +2783,7 @@ void CMainFrame::RunPortableStateTestScenario()
         for(int size : {16, 20, 24, 32}) {
             _Settings.SetMainToolbarIconSize(size);
             passed = passed && _Settings.GetMainToolbarIconSize() == size && _Settings.GetScriptIconSize() == 16;
-            for(UINT dpi : {96U, 120U, 144U, 192U}) {
+            for(UINT dpi : {96U, 120U, 144U, 168U, 192U, 240U, 288U, 384U}) {
                 int width = 0, height = 0, sw = 0, sh = 0;
                 const bool rebuilt = RebuildCommandToolbarImages(dpi);
                 passed = rebuilt && ::ImageList_GetIconSize(m_commandToolbarImages, &width, &height) &&
@@ -2795,6 +2795,22 @@ void CMainFrame::RunPortableStateTestScenario()
                 }
             }
         }
+        // Exercise the same notification as a move between different-DPI monitors.
+        const UINT originalDpi = m_current_dpi ? m_current_dpi : actualDpi;
+        // The size matrix above invoked the rebuild directly. Reconcile the
+        // current list with the frame DPI before testing the notification path.
+        bool mainToolbarDpiNotification = RebuildCommandToolbarImages(originalDpi);
+        const UINT firstDpi = originalDpi == 120 ? 144U : 120U;
+        CStringA dpiNotificationEvidence;
+        for(UINT dpi : {firstDpi, 384U, originalDpi}) {
+            SendMessage(WM_DPICHANGED, MAKEWPARAM(dpi, dpi), 0);
+            int width = 0, height = 0;
+            const int expected = UiMetrics::ScaleForDpi(_Settings.GetMainToolbarIconSize(), _Settings.InterfaceIconDpi(dpi));
+            mainToolbarDpiNotification = ::ImageList_GetIconSize(m_commandToolbarImages, &width, &height) &&
+                width == expected && height == expected && mainToolbarDpiNotification;
+            dpiNotificationEvidence.AppendFormat("main-toolbar-dpi-%u=%dx%d/%d\n", dpi, width, height, expected);
+        }
+        passed = mainToolbarDpiNotification && passed;
         // Preserve the user's ReBar order and hidden state while rebuilding images.
         struct BandState { UINT id; bool hidden; };
         auto bandStates = [&]() {
@@ -2955,7 +2971,12 @@ void CMainFrame::RunPortableStateTestScenario()
         _Settings.SetScriptIconSize(20);
         _Settings.SetInterfaceIconScale(175);
         _Settings.Save();
-		CStringA report; report.Format("interface-language=%lu\nmain-toolbar-metric-rollback=%d\nscript-toolbar-metric-rollback=%d\nmain-toolbar-setting-write=%d\nresult=%s\n", static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), metricRollback, scriptMetricRollback, passed, passed ? "pass" : "fail");
+		CStringA report;
+		report.Format("interface-language=%lu\nmain-toolbar-dpi-notification=%d\nmain-toolbar-gdi=%lu->%lu\nmain-toolbar-metric-rollback=%d\nscript-toolbar-metric-rollback=%d\nmain-toolbar-setting-write=%d\nresult=%s\n",
+			static_cast<unsigned long>(_Settings.GetEffectiveInterfaceLanguageID()), mainToolbarDpiNotification,
+			static_cast<unsigned long>(gdiBefore), static_cast<unsigned long>(gdiAfter),
+			metricRollback, scriptMetricRollback, passed, passed ? "pass" : "fail");
+		report += dpiNotificationEvidence;
 		WritePortableStateTestText(CString(DeploymentContext::DiagnosticsDirectory().c_str()) + L"portable-state-report.txt", report);
         PostMessage(WM_CLOSE); return;
     }

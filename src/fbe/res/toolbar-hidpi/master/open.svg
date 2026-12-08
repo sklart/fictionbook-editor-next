@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="rim" x2=".95" y2="1">
+      <stop stop-color="#ddbc5a"/><stop offset=".56" stop-color="#be8b31"/><stop offset="1" stop-color="#936410"/>
+    </linearGradient>
+    <linearGradient id="back" x2=".14" y2="1">
+      <stop stop-color="#ffe48f"/><stop offset=".68" stop-color="#ffce59"/><stop offset="1" stop-color="#edb648"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1=".9" x2=".83" y2=".24">
+      <stop stop-color="#d7a140"/><stop offset=".53" stop-color="#ffcf55"/><stop offset="1" stop-color="#fff3a4"/>
+    </linearGradient>
+    <linearGradient id="flap" x1=".2" y1=".8" x2=".82" y2=".14">
+      <stop stop-color="#ffce55"/><stop offset=".74" stop-color="#ffe599"/><stop offset="1" stop-color="#fff7cd"/>
+    </linearGradient>
+    <linearGradient id="arrow" x2=".88" y2=".4">
+      <stop stop-color="#52b528"/><stop offset=".56" stop-color="#a7ff69"/><stop offset="1" stop-color="#79e943"/>
+    </linearGradient>
+  </defs>
+  <path d="M.8 1h16.4l2.26.9v17.6l-4.9 3.64H2.5L.8 22Z" fill="url(#back)" stroke="url(#rim)" stroke-width="1.35" stroke-linejoin="round"/>
+  <path d="M9.8 10.1h11.32q1.9 0 1.9 1.85v7.32q0 1.55-2.32 2.67H9.6Z" fill="url(#front)" stroke="url(#rim)" stroke-width="1.26" stroke-linejoin="round"/>
+  <path d="M1.7 2.6l6.58 2.06q2.42.72 2.42 2.8v14.48q0 .82-.76 1.23l-7.4-.82q-.98-.28-.98-1.6Z" fill="url(#flap)" stroke="#d7a643" stroke-width=".88" stroke-linejoin="round"/>
+  <path d="M2.6 3.65 8 5.35q1.86.64 1.86 2.2" fill="none" stroke="#fff9cd" stroke-width=".58" opacity=".75"/>
+  <path d="M20.55 14.13v4.85" stroke="#fff" stroke-width=".8" opacity=".82"/>
+  <path d="M20.55 17.12v1.86" stroke="#85bbdc" stroke-width=".8"/>
+  <path d="M10.8 13.64c3.68-.24 5.66-2.5 5.65-4.88h-2.2l3.48-4.6 3.77 4.93-2.02-.14c-.44 3.66-3.13 5.92-8.68 5.39Z" fill="url(#arrow)" stroke="#5aa93d" stroke-width=".88" stroke-linejoin="round"/>
+  <path d="m15.37 8.21 2.36-3.21 2.5 3.31" fill="none" stroke="#b4fb8b" stroke-width=".44" opacity=".85"/>
+</svg>

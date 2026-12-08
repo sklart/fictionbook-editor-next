@@ -1,0 +1,279 @@
+{
+  "reference": {
+    "bmp": "src/fbe/res/Toolbar.bmp",
+    "sha256": "e050b80444890cb45e7670095a4b393198759a8ae9114e371ca981d77a402e27"
+  },
+  "icons": [
+    {
+      "index": 0,
+      "name": "Создание документа",
+      "short_name": "Создать",
+      "command": "ID_FILE_NEW",
+      "command_id": 57600,
+      "master": "src/fbe/res/toolbar-hidpi/master/new.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 1,
+      "name": "Открытие документа",
+      "short_name": "Открыть",
+      "command": "ID_FILE_OPEN",
+      "command_id": 57601,
+      "master": "src/fbe/res/toolbar-hidpi/master/open.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 2,
+      "name": "Сохранение документа",
+      "short_name": "Сохранить",
+      "command": "ID_FILE_SAVE",
+      "command_id": 57603,
+      "master": "src/fbe/res/toolbar-hidpi/master/save.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 3,
+      "name": "Проверка документа",
+      "command": "ID_FILE_VALIDATE",
+      "command_id": 32822,
+      "master": "src/fbe/res/toolbar-hidpi/master/validate.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 4,
+      "name": "Описание",
+      "command": "ID_VIEW_DESC",
+      "command_id": 32809,
+      "master": "src/fbe/res/toolbar-hidpi/master/description.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 5,
+      "name": "Текст книги",
+      "command": "ID_VIEW_BODY",
+      "command_id": 32810,
+      "master": "src/fbe/res/toolbar-hidpi/master/body.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 6,
+      "name": "Исходный код",
+      "command": "ID_VIEW_SOURCE",
+      "command_id": 127,
+      "master": "src/fbe/res/toolbar-hidpi/master/source.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 7,
+      "name": "Добавление бинарного объекта",
+      "command": "ID_EDIT_ADDBINARY",
+      "command_id": 32813,
+      "master": "src/fbe/res/toolbar-hidpi/master/binary.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 8,
+      "name": "Вставка изображения",
+      "command": "ID_EDIT_INS_IMAGE",
+      "command_id": 32820,
+      "master": "src/fbe/res/toolbar-hidpi/master/image.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 9,
+      "name": "Вставка встроенного изображения",
+      "command": "ID_EDIT_INS_INLINEIMAGE",
+      "command_id": 32821,
+      "master": "src/fbe/res/toolbar-hidpi/master/inline-image.svg",
+      "theme": "inline-baseline"
+    },
+    {
+      "index": 10,
+      "name": "Поиск",
+      "command": "ID_EDIT_FIND",
+      "command_id": 57636,
+      "master": "src/fbe/res/toolbar-hidpi/master/find.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 11,
+      "name": "Найти далее",
+      "command": "ID_EDIT_FINDNEXT",
+      "command_id": 32803,
+      "master": "src/fbe/res/toolbar-hidpi/master/find-next.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 12,
+      "name": "Вырезать",
+      "short_name": "Вырезать",
+      "command": "ID_EDIT_CUT",
+      "command_id": 57635,
+      "master": "src/fbe/res/toolbar-hidpi/master/cut.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 13,
+      "name": "Копировать",
+      "command": "ID_EDIT_COPY",
+      "command_id": 57634,
+      "master": "src/fbe/res/toolbar-hidpi/master/copy.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 14,
+      "name": "Вставить",
+      "command": "ID_EDIT_PASTE",
+      "command_id": 57637,
+      "master": "src/fbe/res/toolbar-hidpi/master/paste.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 15,
+      "name": "Отменить действие",
+      "short_name": "Отменить",
+      "command": "ID_EDIT_UNDO",
+      "command_id": 57643,
+      "master": "src/fbe/res/toolbar-hidpi/master/undo.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 16,
+      "name": "Повторить действие",
+      "command": "ID_EDIT_REDO",
+      "command_id": 57644,
+      "master": "src/fbe/res/toolbar-hidpi/master/redo.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 17,
+      "name": "Полужирное начертание",
+      "short_name": "Полужирный",
+      "command": "ID_EDIT_BOLD",
+      "command_id": 32779,
+      "master": "src/fbe/res/toolbar-hidpi/master/bold.svg",
+      "theme": "formatting-text"
+    },
+    {
+      "index": 18,
+      "name": "Курсив",
+      "command": "ID_EDIT_ITALIC",
+      "command_id": 32780,
+      "master": "src/fbe/res/toolbar-hidpi/master/italic.svg",
+      "theme": "formatting-text"
+    },
+    {
+      "index": 19,
+      "name": "Верхний индекс",
+      "command": "ID_EDIT_SUP",
+      "command_id": 32842,
+      "master": "src/fbe/res/toolbar-hidpi/master/superscript.svg",
+      "theme": "formatting-text"
+    },
+    {
+      "index": 20,
+      "name": "Нижний индекс",
+      "command": "ID_EDIT_SUB",
+      "command_id": 32841,
+      "master": "src/fbe/res/toolbar-hidpi/master/subscript.svg",
+      "theme": "formatting-text"
+    },
+    {
+      "index": 21,
+      "name": "Зачёркнутый текст",
+      "command": "ID_EDIT_STRIK",
+      "command_id": 32840,
+      "master": "src/fbe/res/toolbar-hidpi/master/strike.svg",
+      "theme": "formatting-text",
+      "silhouette_top": 3.55
+    },
+    {
+      "index": 22,
+      "name": "Код",
+      "command": "ID_EDIT_CODE",
+      "command_id": 32844,
+      "master": "src/fbe/res/toolbar-hidpi/master/code.svg",
+      "theme": "formatting-text"
+    },
+    {
+      "index": 23,
+      "name": "Создание ссылки",
+      "command": "ID_STYLE_LINK",
+      "command_id": 32800,
+      "master": "src/fbe/res/toolbar-hidpi/master/link.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 24,
+      "name": "Создание сноски",
+      "command": "ID_STYLE_NOTE",
+      "command_id": 32801,
+      "master": "src/fbe/res/toolbar-hidpi/master/note.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 25,
+      "name": "Удаление ссылки",
+      "command": "ID_STYLE_NOLINK",
+      "command_id": 32812,
+      "master": "src/fbe/res/toolbar-hidpi/master/remove-link.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 26,
+      "name": "Переход к сноске",
+      "command": "ID_GOTO_FOOTNOTE",
+      "command_id": 32855,
+      "master": "src/fbe/res/toolbar-hidpi/master/go-footnote.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 27,
+      "name": "Обычный абзац",
+      "command": "ID_STYLE_NORMAL",
+      "command_id": 32788,
+      "master": "src/fbe/res/toolbar-hidpi/master/normal.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 28,
+      "name": "Подзаголовок",
+      "command": "ID_STYLE_SUBTITLE",
+      "command_id": 32790,
+      "master": "src/fbe/res/toolbar-hidpi/master/subtitle.svg",
+      "theme": "subtitle-adaptation"
+    },
+    {
+      "index": 29,
+      "name": "Автор текста",
+      "command": "ID_STYLE_TEXTAUTHOR",
+      "command_id": 32789,
+      "master": "src/fbe/res/toolbar-hidpi/master/author.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 30,
+      "name": "Проверка орфографии",
+      "command": "ID_TOOLS_SPELLCHECK",
+      "command_id": 32905,
+      "master": "src/fbe/res/toolbar-hidpi/master/spellcheck.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 31,
+      "name": "Стихотворение и строфа (перо и лист)",
+      "command": null,
+      "command_id": null,
+      "master": "src/fbe/res/toolbar-hidpi/master/poem.svg",
+      "theme": "original-colors"
+    },
+    {
+      "index": 32,
+      "name": "Элемент со скриптовым дескриптором (жёлтый блок)",
+      "command": null,
+      "command_id": null,
+      "master": "src/fbe/res/toolbar-hidpi/master/script-element.svg",
+      "theme": "original-colors"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="ink" x2="0" y2="1"><stop stop-color="#2f693a"/><stop offset=".57" stop-color="#4f875b"/><stop offset="1" stop-color="#355a3b"/></linearGradient>
+    <path id="star" d="M3.55 8.29v2.53L1.23 9.91l-.5 1.32 2.26.98-1.57 1.95 1.15.93 1.63-1.89 1.36 2.01 1.26-.84L5.5 12.3l2.27-.77-.43-1.4-2.31.76v-2.6Z"/>
+  </defs>
+  <g transform="translate(-.48 .6)">
+    <use href="#star" fill="#59755c" opacity=".24" transform="translate(0 .64)"/>
+    <use href="#star" fill="#59755c" opacity=".24" transform="translate(8.01 .64)"/>
+    <use href="#star" fill="#59755c" opacity=".24" transform="translate(16.02 .64)"/>
+    <use href="#star" fill="url(#ink)" opacity=".91"/>
+    <use href="#star" fill="url(#ink)" opacity=".91" transform="translate(8.01 0)"/>
+    <use href="#star" fill="url(#ink)" opacity=".91" transform="translate(16.02 0)"/>
+  </g>
+</svg>

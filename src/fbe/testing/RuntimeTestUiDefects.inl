@@ -145,7 +145,7 @@ if (IsFbeTestScenario(L"quality-icon-theme-runtime")) {
         HICON icon = live ? nullptr : static_cast<HICON>(::LoadImageW(_Module.GetResourceInstance(), MAKEINTRESOURCEW(IDI_FB2_QUALITY), IMAGE_ICON, 32, 32, LR_DEFAULTCOLOR));
         int index = -1;
         if (live) { TBBUTTON button = {}; const int position = m_CmdToolbar.CommandToIndex(ID_FILE_QUALITY_CHECK); if (position >= 0 && m_CmdToolbar.GetButton(position, &button)) index = button.iBitmap; }
-        else if (list && icon) index = adapted ? AddQualityToolbarIcon(list, _Module.GetResourceInstance(), 32) : ::ImageList_AddIcon(list, icon);
+        else if (list && icon) index = adapted ? AddFb2FileToolbarIcon(list, _Module.GetResourceInstance(), IDI_FB2_QUALITY, 32) : ::ImageList_AddIcon(list, icon);
         BITMAPINFO info = {}; info.bmiHeader.biSize = sizeof(info.bmiHeader); info.bmiHeader.biWidth = 32; info.bmiHeader.biHeight = -32; info.bmiHeader.biPlanes = 1; info.bmiHeader.biBitCount = 32;
         void* bits = nullptr; HBITMAP bitmap = ::CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0); HDC dc = ::CreateCompatibleDC(nullptr);
         if (bitmap && bits && dc && index >= 0) {
@@ -176,8 +176,9 @@ if (IsFbeTestScenario(L"quality-icon-theme-runtime")) {
     }
     ThemeManager::SetNamedPalette(original); _Settings.SetMainToolbarIconSize(oldSize); RebuildCommandToolbarImages(UiMetrics::DpiForWindow(m_hWnd));
     const bool liveMatches = lightRebuilt && darkRebuilt && lightLive == lightAdapted && darkLive == darkAdapted;
-    const bool passed = lightSet && darkSet && !lightOriginal.empty() && lightOriginal == lightAdapted && brighter >= 5 && liveMatches;
-    CStringA report; report.Format("result=%s\nlight_unchanged=%d\ndark_brighter_pixels=%u\ndrawn=%u\nlive_toolbar=%d\n", passed ? "PASS" : "FAIL", lightOriginal == lightAdapted && !lightOriginal.empty(), brighter, drawn, liveMatches);
+    const bool lightAdaptedPixels = !lightOriginal.empty() && lightOriginal.size() == lightAdapted.size() && lightOriginal != lightAdapted;
+    const bool passed = lightSet && darkSet && lightAdaptedPixels && brighter >= 5 && liveMatches;
+    CStringA report; report.Format("result=%s\nlight_adapted=%d\ndark_brighter_pixels=%u\ndrawn=%u\nlive_toolbar=%d\n", passed ? "PASS" : "FAIL", lightAdaptedPixels, brighter, drawn, liveMatches);
     DWORD written = 0; output.Write(report, report.GetLength(), &written); output.Close(); ::PostQuitMessage(passed ? 0 : 1); return 0;
 }
 if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {

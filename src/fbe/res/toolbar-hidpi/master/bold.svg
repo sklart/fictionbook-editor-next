@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#be2929"/><stop offset=".48" stop-color="#9d1414"/>
+      <stop offset=".555" stop-color="#921111"/><stop offset=".594" stop-color="#202020"/>
+      <stop offset=".88" stop-color="#171717"/><stop offset="1" stop-color="#2a2a2a"/>
+    </linearGradient>
+    <path id="letter" d="M5.21 2.49Q5.21 1.05 6.91 1.05h.72q1.18 0 1.18 1.5v4.86c.99-.64 2.34-.93 3.99-.93 4.8 0 7.81 3.14 7.81 7.9 0 4.84-3.02 7.78-7.58 7.78-1.75 0-3.13-.49-4.22-1.36v1.03H5.21Zm7.57 7.4c-2.49 0-3.97 1.71-3.97 4.43 0 2.76 1.53 4.55 3.97 4.55 2.3 0 3.76-1.83 3.76-4.55 0-2.81-1.44-4.43-3.76-4.43Z"/>
+  </defs>
+  <use href="#letter" fill="none" stroke="#353535" stroke-width="1.55" opacity=".08" transform="translate(.55 .48)"/>
+  <use href="#letter" fill="#585858" opacity=".18" transform="translate(.51 .55)"/>
+  <use href="#letter" fill="url(#ink)" fill-rule="evenodd" opacity=".937"/>
+</svg>

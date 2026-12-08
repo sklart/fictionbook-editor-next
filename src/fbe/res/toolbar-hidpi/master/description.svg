@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="glass" x2="0" y2="1">
+      <stop stop-color="#9edbeb"/><stop offset=".22" stop-color="#74c7e5"/>
+      <stop offset=".46" stop-color="#71c9e6"/><stop offset=".48" stop-color="#339bca"/>
+      <stop offset=".79" stop-color="#1679ae"/><stop offset="1" stop-color="#2276a4"/>
+    </linearGradient>
+    <linearGradient id="edge" x2=".24" y2="1">
+      <stop stop-color="#81bbd0"/><stop offset=".18" stop-color="#4895b8"/>
+      <stop offset=".88" stop-color="#226b9b"/><stop offset="1" stop-color="#81bbd0"/>
+    </linearGradient>
+    <linearGradient id="shine" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".68"/><stop offset="1" stop-color="#fff" stop-opacity=".05"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.25" y=".67" width="21.45" height="22.7" rx="3.25" fill="url(#glass)" stroke="url(#edge)" stroke-width=".92"/>
+  <path d="M2.18 4.7V3.9q0-2.27 2.64-2.27h14.25q2.76 0 2.76 2.33v5.46" fill="none" stroke="url(#shine)" stroke-width=".64"/>
+  <path d="M3.08 21.76q.62.67 1.99.67h13.98q1.35 0 2.07-.69" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width=".42"/>
+  <path d="M6.36 5.82h3.88c5.04 0 7.69 2.02 7.69 5.95 0 4.16-2.93 6.39-7.7 6.39H6.36Zm2.47 2.01v8.31h1.29c3.39 0 5.33-1.36 5.33-4.31 0-2.75-1.74-4-5.22-4Z" fill="#faffff" fill-rule="evenodd"/>
+</svg>

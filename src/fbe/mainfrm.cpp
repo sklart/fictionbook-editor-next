@@ -1410,55 +1410,6 @@ static EditorConfigurationSnapshot CaptureEditorConfigurationSnapshot()
 	return snapshot;
 }
 
-static int AddQualityToolbarIcon(HIMAGELIST images, HINSTANCE module, int size)
-{
-	HICON icon = static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(IDI_FB2_QUALITY),
-		IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
-	if (!icon) return -1;
-	int index = -1;
-	if (ThemeManager::IsDark() && !ThemeManager::IsHighContrast()) {
-		BITMAPINFO info = {};
-		info.bmiHeader.biSize = sizeof(info.bmiHeader);
-		info.bmiHeader.biWidth = size;
-		info.bmiHeader.biHeight = -size;
-		info.bmiHeader.biPlanes = 1;
-		info.bmiHeader.biBitCount = 32;
-		void* bits = nullptr;
-		HBITMAP bitmap = ::CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
-		HDC dc = ::CreateCompatibleDC(nullptr);
-		if (bitmap && bits && dc) {
-			memset(bits, 0, static_cast<size_t>(size) * size * sizeof(DWORD));
-			HGDIOBJ previous = ::SelectObject(dc, bitmap);
-			if (previous && previous != HGDI_ERROR && ::DrawIconEx(dc, 0, 0, icon, size, size, 0, nullptr, DI_NORMAL)) {
-				::GdiFlush();
-				DWORD* pixels = static_cast<DWORD*>(bits);
-				bool visible = false;
-				for (int i = 0; i < size * size; ++i) {
-					const DWORD pixel = pixels[i], alpha = pixel >> 24;
-					if (!alpha) continue;
-					visible = true;
-					const DWORD red = (pixel >> 16) & 255, green = (pixel >> 8) & 255, blue = pixel & 255;
-					// The dark blue outline disappears against dark toolbar backgrounds.
-					if ((std::max)({ red, green, blue }) * 255 / alpha < 110) {
-						const DWORD lift = 100 * alpha / 255;
-						pixels[i] = (alpha << 24) | ((std::min)(alpha, red + lift) << 16) |
-							((std::min)(alpha, green + lift) << 8) | (std::min)(alpha, blue + lift);
-					}
-				}
-				::SelectObject(dc, previous);
-				previous = nullptr;
-				if (visible) index = ::ImageList_Add(images, bitmap, nullptr);
-			}
-			if (previous && previous != HGDI_ERROR) ::SelectObject(dc, previous);
-		}
-		if (dc) ::DeleteDC(dc);
-		if (bitmap) ::DeleteObject(bitmap);
-	}
-	if (index < 0) index = ::ImageList_AddIcon(images, icon);
-	::DestroyIcon(icon);
-	return index;
-}
-
 static const struct Fb2FileCommandImage {
 	UINT command;
 	UINT resource;
@@ -1473,33 +1424,55 @@ static HANDLE CommandToolbarPalette()
 	return reinterpret_cast<HANDLE>(ThemeManager::IsDark() ? 2 : 1);
 }
 
-static HBITMAP CreateFb2FileCommandBitmap(HICON icon, int size, bool menu)
+static HBITMAP CreateFb2FileCommandBitmap(HICON icon, int size, bool menu, UINT toolbarResource = 0)
 {
-	HBITMAP bitmap = FbeScripts::Detail::CreateMenuBitmap(icon, size);
-	if(!bitmap || (!ThemeManager::IsDark() && !ThemeManager::IsHighContrast())) return bitmap;
+	const bool quality = toolbarResource == IDI_FB2_QUALITY;
+	CIcon tallerIcon;
+	const int tallerHeight = size + 2 * ((size + 6) / 12);
+	// Merge already fills the width of the slot. Use some of its vertical padding.
+	if(toolbarResource == IDI_FB2_MERGE)
+		tallerIcon.Attach(static_cast<HICON>(::CopyImage(icon, IMAGE_ICON, size, tallerHeight, 0)));
+	HBITMAP bitmap = tallerIcon.IsNull() ? FbeScripts::Detail::CreateMenuBitmap(icon, size)
+		: FbeScripts::Detail::CreateMenuBitmap(tallerIcon, size, tallerHeight);
+	const bool dark = ThemeManager::IsDark();
+	const bool highContrast = ThemeManager::IsHighContrast();
+	if(!bitmap || (menu && !dark && !highContrast)) return bitmap;
+
 	::GdiFlush();
 	DIBSECTION section = {};
 	if(::GetObjectW(bitmap, sizeof(section), &section) != sizeof(section) || !section.dsBm.bmBits) return bitmap;
 	DWORD* pixels = static_cast<DWORD*>(section.dsBm.bmBits);
 	const COLORREF foreground = ::GetSysColor(menu ? COLOR_MENUTEXT : COLOR_BTNTEXT);
 	const COLORREF background = ::GetSysColor(menu ? COLOR_MENU : COLOR_BTNFACE);
-	const bool highContrast = ThemeManager::IsHighContrast();
 	for(int index = 0; index < size * size; ++index) {
 		const DWORD pixel = pixels[index], alpha = pixel >> 24;
 		if(!alpha) continue;
-		const DWORD red = (pixel >> 16) & 255, green = (pixel >> 8) & 255, blue = pixel & 255;
+		DWORD red = (pixel >> 16) & 255, green = (pixel >> 8) & 255, blue = pixel & 255;
+		const DWORD lightness = (red * 3 + green * 6 + blue) / 10;
 		if(highContrast) {
-			// Keep the white paper inside each document distinct from its outline
-			// and arrow, even when the system palette reverses dark and light.
-			const DWORD lightness = (red * 3 + green * 6 + blue) / 10;
+			// Keep the paper and outline distinct even when the system palette reverses.
 			const COLORREF color = lightness * 255 > alpha * 164 ? background : foreground;
-			pixels[index] = (alpha << 24) | ((GetRValue(color) * alpha / 255) << 16) |
-				((GetGValue(color) * alpha / 255) << 8) | (GetBValue(color) * alpha / 255);
-		} else if(blue * 255 < alpha * 138) {
-			const DWORD lift = 58 * alpha / 255;
-			pixels[index] = (alpha << 24) | ((std::min)(alpha, red + lift) << 16) |
-				((std::min)(alpha, green + lift) << 8) | (std::min)(alpha, blue + lift);
+			red = GetRValue(color) * alpha / 255;
+			green = GetGValue(color) * alpha / 255;
+			blue = GetBValue(color) * alpha / 255;
+		} else {
+			const bool darkStroke = quality ? (std::max)({red, green, blue}) * 255 < alpha * 110
+				: blue * 255 < alpha * 138;
+			DWORD lift = dark && darkStroke ? (quality ? 100 : 58) * alpha / 255 : 0;
+			if(!menu) {
+				// Bring the three added commands closer to the slate-blue toolbar artwork.
+				// Work on premultiplied channels and leave edge coverage intact.
+				const DWORD shadowLimit = 135 * alpha / 255;
+				if(lightness < shadowLimit) lift += (shadowLimit - lightness) / 4;
+				red = (red + lightness + 1) / 2;
+				green = (green * 3 + lightness + 2) / 4;
+				blue = (blue * 3 + lightness + 2) / 4;
+			}
+			red = (std::min)(alpha, red + lift);
+			green = (std::min)(alpha, green + lift);
+			blue = (std::min)(alpha, blue + lift);
 		}
+		pixels[index] = (alpha << 24) | (red << 16) | (green << 8) | blue;
 	}
 	return bitmap;
 }
@@ -1509,8 +1482,11 @@ static int AddFb2FileToolbarIcon(HIMAGELIST list, HINSTANCE module, UINT resourc
 	CIcon icon(static_cast<HICON>(::LoadImageW(module, MAKEINTRESOURCEW(resource),
 		IMAGE_ICON, size, size, LR_DEFAULTCOLOR)));
 	if(icon.IsNull()) return -1;
-	CBitmap bitmap(CreateFb2FileCommandBitmap(icon, size, false));
-	return bitmap.IsNull() ? -1 : ::ImageList_Add(list, bitmap, nullptr);
+	const bool quality = resource == IDI_FB2_QUALITY;
+	if(quality && ThemeManager::IsHighContrast()) return ::ImageList_AddIcon(list, icon);
+	CBitmap bitmap(CreateFb2FileCommandBitmap(icon, size, false, resource));
+	const int index = bitmap.IsNull() ? -1 : ::ImageList_Add(list, bitmap, nullptr);
+	return index < 0 && quality ? ::ImageList_AddIcon(list, icon) : index;
 }
 
 static void UpdateFb2FileMenuIcons(CMainCommandBar& bar, HINSTANCE module, UINT dpi)
@@ -4477,7 +4453,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 	}
 	m_CmdToolbar.SetExtendedStyle(TBSTYLE_EX_MIXEDBUTTONS);
 	const int qualityImageSize = UiMetrics::ScaleForDpi(_Settings.GetMainToolbarIconSize(), iconDpi);
-	const int qualityImageIndex = AddQualityToolbarIcon(m_commandToolbarImages, applicationModule, qualityImageSize);
+	const int qualityImageIndex = AddFb2FileToolbarIcon(m_commandToolbarImages, applicationModule, IDI_FB2_QUALITY, qualityImageSize);
 	if(qualityImageIndex < 0) return -1;
 	TBBUTTON qualityButton = {};
 	qualityButton.iBitmap = qualityImageIndex;
@@ -5384,7 +5360,7 @@ bool CMainFrame::RebuildCommandToolbarImages(UINT dpi)
         !ToolbarFactory::CreateCommandToolbarImages(replacement,IDR_MAINFRAME,dpi,_Settings.GetMainToolbarIconSize())) return false;
     const HINSTANCE module=ATL::_AtlBaseModule.GetModuleInstance();
     const int imageSize=UiMetrics::ScaleForDpi(_Settings.GetMainToolbarIconSize(),dpi ? dpi : 96);
-    const int qualityImage=AddQualityToolbarIcon(replacement,module,imageSize);
+    const int qualityImage=AddFb2FileToolbarIcon(replacement, module, IDI_FB2_QUALITY, imageSize);
     if(qualityImage<0) return false;
     std::vector<int> imageIndices(kTableToolbarCommandCount);
     for(size_t i=0;i<kTableToolbarCommandCount;++i) {

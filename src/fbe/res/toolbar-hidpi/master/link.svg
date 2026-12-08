@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <radialGradient id="globe" cx=".28" cy=".29" r=".75">
+      <stop stop-color="#c9effd"/><stop offset=".49" stop-color="#8ec9f4"/><stop offset=".8" stop-color="#429df0"/><stop offset="1" stop-color="#216aa8"/>
+    </radialGradient>
+    <linearGradient id="silver" x2=".42" y2="1"><stop stop-color="#f6f7f6"/><stop offset=".46" stop-color="#b9c9cd"/><stop offset="1" stop-color="#64747c"/></linearGradient>
+    <path id="chainA" d="M5.16 12.26q-.72 0-.72.83v2.63q0 .82.72.82h5.1q1.42 0 1.42-1.22v-1.84q0-1.22-1.42-1.22Z"/>
+    <path id="chainB" d="M14.27 17.73q-.97 0-.97.86v2.83q0 .86.97.86h6.64q1.05 0 1.05-.86v-2.83q0-.86-1.05-.86Z"/>
+  </defs>
+  <circle cx="11.54" cy="11.73" r="11.05" fill="url(#globe)" stroke="#2b94cf" stroke-width=".67"/>
+  <path d="M4.12 5.71 5.5 4.48l1.67-.12 1.01-.99 2.55-.21-.68 1.23-1.44.46-.31 1.4-1.2.9-.76 1.33-1.02.07.53 1.06 1.77.55.32 1.13-1.53-.35-1.93-1.35-1.02-.57-.59-1.56Zm4.09 5.2 1.48.93 1.56.38 1.07 1.64-.73 1.48-.94 1.19-.24 1.89-1.44 2.1-.87-1.49.06-1.83-.74-1.6-.41-1.37.59-1.05Zm3.47-8.54 1.37-.44 1.29.28-.39.79-.81.66-.62 1.51-.88.37-.35-1.68Zm3.77 3.97 1.01-1.29 1.62.18.92-.55 1.38.76.27.85 1.38.52.39 1.6-1.4.38-1.1-.61-.89.19-.73.87-.67-.68.08-1.03-1.38.22-.95 1.32-.8-.53-.27-1.32.95-.64Zm-.91 3.53 1.04-.9 1.28.39.14 1.4.83.65-.43 1.61-.82 1.03-.97-.53-.61-1.89-1.01-.79Zm4.92 4.64 1.08-.71 1.14.23.85 1.35-.7.69-1.56.28-.62-.65Z" fill="#b9e8fc" opacity=".79"/>
+  <path d="M2.4 16.03c3.47 4.2 9.84 6 16.67 2.47" fill="none" stroke="#d4f1ff" stroke-width=".66" opacity=".83"/>
+  <use href="#chainA" fill="none" stroke="#647883" stroke-width="2.84"/>
+  <use href="#chainB" fill="none" stroke="#647883" stroke-width="2.54"/>
+  <use href="#chainA" fill="none" stroke="url(#silver)" stroke-width="1.82"/>
+  <use href="#chainB" fill="none" stroke="url(#silver)" stroke-width="1.59"/>
+  <path d="m9.34 14.87 7.04 5" fill="none" stroke="#536770" stroke-width="3" stroke-linecap="round"/>
+  <path d="m9.34 14.87 7.04 5" fill="none" stroke="url(#silver)" stroke-width="1.98" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="red" x2=".22" y2="1"><stop stop-color="#aa3939"/><stop offset=".35" stop-color="#9d2525"/><stop offset="1" stop-color="#811719"/></linearGradient>
+    <linearGradient id="black" x2=".3" y2="1"><stop stop-color="#555"/><stop offset=".64" stop-color="#212121"/><stop offset="1" stop-color="#090909"/></linearGradient>
+    <path id="co" d="M10.63 4.97 8.65 5.7C8.26 4.36 7.62 3.73 6.45 3.73c-1.85 0-2.81 1.4-2.81 3.81 0 2.39.87 3.76 2.78 3.76 1.23 0 1.96-.76 2.27-2.01l2.01.52c-.54 2.29-1.89 3.49-4.37 3.49-3.22 0-4.85-2.32-4.85-5.77 0-3.43 1.85-5.76 4.92-5.76 2.25 0 3.62 1.12 4.23 3.2Zm6.27-3.2c3.26 0 5.04 2.21 5.04 5.76 0 3.57-1.83 5.73-5.04 5.73-3.22 0-5.07-2.19-5.07-5.73 0-3.53 1.86-5.76 5.07-5.76Zm0 1.95c-1.83 0-2.93 1.45-2.93 3.81 0 2.44 1.05 3.8 2.93 3.8 1.87 0 2.9-1.39 2.9-3.8 0-2.38-1.04-3.81-2.9-3.81Z"/>
+    <path id="de" d="M2.21 12.82h3.38c3.2 0 5.16 1.85 5.16 5.04 0 3.19-1.88 5.03-5.15 5.03H2.21Zm2.13 1.77v6.54h1.25c1.95 0 3.01-1.12 3.01-3.29 0-2.15-1.08-3.25-3.02-3.25Zm8.11-1.77h8.58v1.8h-6.46v2.23h5.55v1.72h-5.55v2.49h6.51v1.83h-8.63Z"/>
+  </defs>
+  <g transform="translate(.30 .04) scale(.98 .96)">
+    <use href="#co" fill="#656565" opacity=".23" transform="translate(.45 .37)"/>
+    <use href="#de" fill="#656565" opacity=".23" transform="translate(.45 .37)"/>
+    <use href="#co" fill="url(#red)" fill-rule="evenodd" opacity=".93"/>
+    <use href="#de" fill="url(#black)" fill-rule="evenodd" opacity=".93"/>
+  </g>
+</svg>

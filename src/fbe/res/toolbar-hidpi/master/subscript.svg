@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="red" x2=".22" y2="1"><stop stop-color="#aa3939"/><stop offset=".35" stop-color="#9d2525"/><stop offset="1" stop-color="#811719"/></linearGradient>
+    <linearGradient id="black" x2=".3" y2="1"><stop stop-color="#555"/><stop offset=".64" stop-color="#212121"/><stop offset="1" stop-color="#090909"/></linearGradient>
+    <path id="x" d="M2.45 6.85c.68-.45 1.53-.22 2 .44l3.03 4.26 3.17-4.34c.47-.65 1.45-.79 2.07-.3.65.52.75 1.4.28 2.08l-3.72 5.2 3.76 5.31c.57.83.39 1.64-.32 2.14-.73.51-1.6.32-2.11-.39l-3.15-4.53-3.3 4.62c-.48.65-1.46.82-2.15.3-.67-.49-.76-1.38-.23-2.1l3.88-5.31-3.59-5.04c-.6-.85-.37-1.85.38-2.34Z"/>
+    <path id="two" d="M14.11 4.61c.02-2.04 1.33-3.63 3.4-3.71 2.14-.08 3.54 1.3 3.53 3.28 0 1.65-1.05 2.64-2.29 3.82-1.2 1.14-2.16 2.05-2.31 3.12h4.63v2.01h-7.18v-1.21c.09-1.95 1.4-3.54 3.18-5.24 1.2-1.15 1.77-1.78 1.77-2.68 0-.78-.51-1.25-1.31-1.25-.86 0-1.31.69-1.39 1.86Z"/>
+  </defs>
+  <use href="#x" fill="#583333" opacity=".2" transform="translate(.47 -.5)"/>
+  <use href="#x" fill="url(#red)" opacity=".94" transform="translate(0 -.96)"/>
+  <use href="#two" fill="#555" opacity=".24" transform="translate(1.53 10.17)"/>
+  <use href="#two" fill="url(#black)" opacity=".96" transform="translate(1.1 9.84)"/>
+</svg>

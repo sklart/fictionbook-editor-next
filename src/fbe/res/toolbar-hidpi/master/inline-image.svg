@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#89b1d1"/><stop offset="1" stop-color="#e5e9d8"/></linearGradient>
+    <linearGradient id="rim" x2="1" y2="1"><stop stop-color="#a9bde0"/><stop offset=".43" stop-color="#e9f0f7"/><stop offset="1" stop-color="#a4b4d2"/></linearGradient>
+    <linearGradient id="land" x2="1" y2="1"><stop stop-color="#6fbe4b"/><stop offset="1" stop-color="#177819"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ffd378" stop-opacity=".9"/><stop offset="1" stop-color="#ffe7a7" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sun" cx=".5" cy=".24" r=".78"><stop stop-color="#ffd36a"/><stop offset=".62" stop-color="#ffab34"/><stop offset="1" stop-color="#f78018"/></radialGradient>
+  </defs>
+  <path d="M4.71 5.27h14.1v12.48H4.71Z" fill="url(#rim)" stroke="#b6c4df" stroke-width=".48"/>
+  <path d="M6.49 7.02h10.54v9.01H6.49Z" fill="url(#sky)"/>
+  <path d="M6.49 8.12c1.69.36 2.85 1.63 3.84 2.79-1.48.04-2.83-.64-3.84-1.44Z" fill="#7e9cad"/>
+  <ellipse cx="13.04" cy="11.74" rx="3.65" ry="2.84" fill="url(#halo)"/>
+  <path d="m13.03 9.17.03.92m1.84-.5-.52.72m-2.72.08-.61-.64" fill="none" stroke="#ffe0a2" stroke-width=".25" stroke-opacity=".75" stroke-linecap="round"/>
+  <path d="M6.49 12.33c2.03-.15 3.53 1.18 5.35 1.06 2.06-.18 3.5-.92 5.19-1.61v4.25H6.49Z" fill="url(#land)"/>
+  <ellipse cx="13.1" cy="11.9" rx="1.85" ry="1.57" fill="url(#sun)"/>
+  <path d="M1.1 18.17h20.9" fill="none" stroke="#101010" stroke-width="1.05"/>
+</svg>

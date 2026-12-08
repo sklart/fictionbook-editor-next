@@ -54,7 +54,23 @@ try {
             Add-Type -AssemblyName System.Drawing
             $reference = [Drawing.Bitmap]::new((Join-Path $ArtifactDirectory 'toolbar-standard-96.bmp'))
             $rendered = [Drawing.Bitmap]::new($darkSheet)
+            $light = [Drawing.Bitmap]::new((Join-Path $ArtifactDirectory 'toolbar-32-light-96.bmp'))
             try {
+                $inlineIndex = [Array]::IndexOf($buttons, 'ID_EDIT_INS_INLINEIMAGE')
+                if($inlineIndex -lt 0) { throw 'Inline image command missing from the toolbar resource.' }
+                $inlineX = $inlineIndex * 32 + 16
+                $lightBaseline = $light.GetPixel($inlineX, 24)
+                $darkBaseline = $rendered.GetPixel($inlineX, 24)
+                if($lightBaseline.GetBrightness() -gt 0.2 -or $darkBaseline.GetBrightness() -lt 0.65) {
+                    throw "Inline image underline must be dark in light mode and light in dark mode (light=$lightBaseline, dark=$darkBaseline)."
+                }
+                for($y = 11; $y -le 20; ++$y) {
+                    for($x = $inlineX - 6; $x -le $inlineX + 5; ++$x) {
+                        if($light.GetPixel($x, $y).ToArgb() -ne $rendered.GetPixel($x, $y).ToArgb()) {
+                            throw "Inline image thumbnail colours changed with the theme ($x,$y)."
+                        }
+                    }
+                }
                 function Has-Stroke([Drawing.Color]$Pixel, [Drawing.Color]$Background) {
                     ([Math]::Abs($Pixel.R - $Background.R) + [Math]::Abs($Pixel.G - $Background.G) +
                         [Math]::Abs($Pixel.B - $Background.B)) -gt 100
@@ -76,7 +92,7 @@ try {
                     }
                     if($direct -ge $inverted) { throw "Dark toolbar glyph is vertically reversed ($command, direct=$direct, inverted=$inverted)." }
                 }
-            } finally { $reference.Dispose(); $rendered.Dispose() }
+            } finally { $reference.Dispose(); $rendered.Dispose(); $light.Dispose() }
             $namedSheets = @(Get-ChildItem -LiteralPath $ArtifactDirectory -Filter 'toolbar-32-named-*-96.bmp')
             $darkPalettes = @('graphite', 'navy', 'catppuccin-mocha', 'solarized-dark',
                 'everforest-dark-medium', 'rose-pine-moon', 'dracula', 'catppuccin-frappe',

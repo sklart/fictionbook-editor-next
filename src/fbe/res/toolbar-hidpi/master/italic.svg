@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="ink" x2=".2" y2="1">
+      <stop stop-color="#ad2425"/><stop offset=".56" stop-color="#9c191a"/><stop offset=".61" stop-color="#171717"/><stop offset="1" stop-color="#262626"/>
+    </linearGradient>
+    <linearGradient id="red" x2=".22" y2="1"><stop stop-color="#aa3939"/><stop offset=".35" stop-color="#9d2525"/><stop offset="1" stop-color="#811719"/></linearGradient>
+    <path id="stem" d="M10.8 7.36c.51-1 1.55-1.08 3.25-.61l.81.25c.7.24.99.97.67 1.76l-4.57 12.22c-.29.89-.96 1.17-2.14.84l-1.17-.37c-.83-.26-1.03-.91-.75-1.79Z"/>
+  </defs>
+  <use href="#stem" fill="#575757" opacity=".27" transform="translate(.55 .48)"/>
+  <use href="#stem" fill="url(#ink)" opacity=".94"/>
+  <ellipse cx="15.12" cy="3.04" rx="2.67" ry="2.2" fill="#923f40" opacity=".27" transform="rotate(-17 15.12 3.04)"/>
+  <ellipse cx="14.87" cy="2.87" rx="2.3" ry="1.88" fill="url(#red)" transform="rotate(-17 14.87 2.87)"/>
+</svg>

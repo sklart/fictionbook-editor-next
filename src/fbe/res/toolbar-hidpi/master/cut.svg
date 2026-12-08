@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <path id="blade" d="M5.28.79C4.44.89 4.12 2.6 4.88 4.72c.99 2.69 2.85 5.41 4.67 7.59l1.56 2.56 2.14-1.76L7.53 3.65C6.69 2.28 6.19.68 5.28.79Z"/>
+    <linearGradient id="steel" gradientUnits="userSpaceOnUse" x1="5.05" y1="5.97" x2="7.69" y2="4.3">
+      <stop stop-color="#7f807f"/>
+      <stop offset=".39" stop-color="#979897"/>
+      <stop offset=".76" stop-color="#a8a9a7"/>
+      <stop offset="1" stop-color="#b7b8b6"/>
+    </linearGradient>
+    <linearGradient id="bladeShade" x2="0" y2="1">
+      <stop stop-color="#f0f0ef" stop-opacity=".14"/>
+      <stop offset=".34" stop-color="#61605e" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#4f504f" stop-opacity=".47"/>
+    </linearGradient>
+    <filter id="softEdge" x="0" y="0" width="24" height="24" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation=".13"/>
+    </filter>
+    <ellipse id="grip" cx="8.43" cy="18.05" rx="3.77" ry="5.43" transform="rotate(17 8.43 18.05)"/>
+    <ellipse id="opening" cx="8.52" cy="18.28" rx="2.16" ry="3.59" transform="rotate(17 8.52 18.28)"/>
+    <mask id="openings" x="0" y="0" width="24" height="24" maskUnits="userSpaceOnUse">
+      <rect width="24" height="24" fill="white"/>
+      <use href="#opening" fill="black"/>
+      <use href="#opening" fill="black" transform="translate(24 0) scale(-1 1)"/>
+    </mask>
+    <radialGradient id="rubber" cx=".62" cy=".35" r=".69" gradientTransform="translate(0 -.04) scale(1 1.17)">
+      <stop stop-color="#649ccd"/>
+      <stop offset=".54" stop-color="#4b88c2"/>
+      <stop offset=".8" stop-color="#366ea5"/>
+      <stop offset="1" stop-color="#6e89a3"/>
+    </radialGradient>
+  </defs>
+  <g filter="url(#softEdge)">
+    <g>
+      <use href="#blade" fill="url(#steel)"/>
+      <use href="#blade" fill="url(#bladeShade)"/>
+    </g>
+    <g transform="translate(24 0) scale(-1 1)">
+      <use href="#blade" fill="url(#steel)"/>
+      <use href="#blade" fill="url(#bladeShade)"/>
+    </g>
+    <g mask="url(#openings)">
+      <path d="M9.6 13.41c1.31-.83 3.49-.83 4.8 0l-.21 3.13h-4.38Z" fill="#487caf"/>
+      <use href="#grip" fill="url(#rubber)"/>
+      <use href="#grip" fill="url(#rubber)" transform="translate(24 0) scale(-1 1)"/>
+    </g>
+  </g>
+</svg>

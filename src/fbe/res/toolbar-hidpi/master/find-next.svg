@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="glass" x2=".95" y2=".64">
+      <stop stop-color="#deeffd"/><stop offset=".44" stop-color="#98cff7"/><stop offset=".76" stop-color="#91bdf0"/><stop offset="1" stop-color="#929fe1"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".88" y2=".94">
+      <stop stop-color="#676768"/><stop offset=".53" stop-color="#999a9a"/><stop offset=".79" stop-color="#e0e0e0"/><stop offset="1" stop-color="#8d939e"/>
+    </linearGradient>
+    <linearGradient id="barrel" x2="1" y2=".12">
+      <stop stop-color="#787978"/><stop offset=".27" stop-color="#b3b4b1"/><stop offset=".63" stop-color="#c5c6c5"/><stop offset=".83" stop-color="#efefee"/><stop offset="1" stop-color="#a7a9ac"/>
+    </linearGradient>
+    <linearGradient id="neck" x2="1" y2=".12">
+      <stop stop-color="#6c6d68"/><stop offset=".5" stop-color="#c8c9c4"/><stop offset=".85" stop-color="#e6e5e3"/><stop offset="1" stop-color="#929490"/>
+    </linearGradient>
+    <linearGradient id="wood" gradientUnits="userSpaceOnUse" x1="7.9" y1="17.5" x2="16.1" y2="20.2">
+      <stop stop-color="#785029"/><stop offset=".27" stop-color="#955826"/><stop offset=".52" stop-color="#c48744"/>
+      <stop offset=".81" stop-color="#e4a95c"/><stop offset="1" stop-color="#b87936"/>
+    </linearGradient>
+    <radialGradient id="woodEnd" cx=".62" cy=".49" r=".75">
+      <stop stop-color="#e6af65"/><stop offset=".58" stop-color="#c88a45"/><stop offset="1" stop-color="#a26833"/>
+    </radialGradient>
+    <g id="loupe" transform="rotate(51 12 12)">
+      <path d="M4.22 6.49c.02 2.41 1.08 4.27 3.77 5.33 2.41.97 5.52 1.1 8.01.01 2.75-1.2 3.72-3.05 3.78-5.42Z" fill="url(#barrel)" stroke="#888c8b" stroke-opacity=".72" stroke-width=".65"/>
+      <ellipse cx="12" cy="5.98" rx="7.83" ry="3.68" fill="url(#rim)" stroke="#7c8085" stroke-width=".55"/>
+      <ellipse cx="12" cy="5.89" rx="7.18" ry="3.11" fill="url(#glass)" stroke="#8294b7" stroke-width=".52"/>
+      <path d="M6.37 5.36c1.37-1.37 4.87-1.87 7.72-1.65" fill="none" stroke="#e0f6ff" stroke-opacity=".81" stroke-width=".54" stroke-linecap="round"/>
+      <path d="M6.83 10.21c.65.54 1.42.91 2.26 1.13" fill="none" stroke="#f1f0ee" stroke-opacity=".61" stroke-width=".43" stroke-linecap="round"/>
+      <path d="M9.32 12.3c.25-1.02 1.46-1.91 2.68-1.91s2.43.89 2.68 1.91l.18 3.5H9.14Z" fill="url(#neck)" stroke="#626562" stroke-width=".57" stroke-linejoin="round"/>
+      <path d="M9.71 12.22c1.03-1.46 3.55-1.49 4.59-.02" fill="none" stroke="#e6e5e3" stroke-width=".52" stroke-linecap="round"/>
+      <path d="M9.64 13.91c1.25-.47 3.47-.47 4.72 0 1.1.42 1.76 1.21 1.88 2.15l.3 5.23H7.46l.3-5.23c.12-.94.78-1.73 1.88-2.15Z" fill="url(#wood)" stroke="#7d5836" stroke-width=".58"/>
+      <path d="M13.45 14.93c.62.39.9 1.03.99 1.81l.13 1.72" fill="none" stroke="#edb675" stroke-width=".57" stroke-opacity=".53" stroke-linecap="round"/>
+      <ellipse cx="12" cy="21.29" rx="4.54" ry="2.68" fill="url(#woodEnd)" stroke="#855832" stroke-width=".48"/>
+    </g>
+    <linearGradient id="arrow" x2=".4" y2="1"><stop stop-color="#6297b0"/><stop offset=".56" stop-color="#abdcf1"/><stop offset="1" stop-color="#64aecd"/></linearGradient>
+  </defs>
+  <use href="#loupe" transform="translate(24.63 -.96) scale(-1.065 1.095)"/>
+  <g transform="translate(0 -.24)">
+    <path d="M12.12 8.39C6.13 8.72 1.69 12.07 1.82 16.4c.06 2.02.71 3.59 1.83 4.87l-1.54 1.63c-.24.28-.03.67.36.66l10.26-.17c.48-.01.71-.37.52-.76l-2.79-5.58c-.18-.36-.58-.37-.83-.09l-1.2 1.3c-.79-1.55-.42-3.45.31-5.04.79-1.76 1.73-3.48 3.38-4.83Z" fill="url(#arrow)" stroke="#619bb1" stroke-width=".87" stroke-linejoin="round"/>
+    <path d="M8.63 10.22c-3.64 1.88-5.13 4.43-4.75 6.98.24 1.64 1.03 3.09 2.2 4.24" fill="none" stroke="#d4f1fc" stroke-width=".57" stroke-linecap="round"/>
+  </g>
+</svg>

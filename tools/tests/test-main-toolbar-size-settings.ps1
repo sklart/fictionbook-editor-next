@@ -32,6 +32,11 @@ try {
         $text = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<missing report>' }
         if ($code -ne 0 -or $text -notmatch '(?m)^result=pass\r?$') { throw "Main toolbar size settings failed ($Mode/$scenario): $text" }
         if ($text -notmatch ("(?m)^interface-language=" + $expectedLanguageId + "\r?$")) { throw "Requested interface language not active ($Mode/$scenario): $text" }
+        if ($scenario -eq 'main-toolbar-size-setting-write') {
+            if ($text -notmatch '(?m)^main-toolbar-dpi-notification=1\r?$' -or
+                $text -notmatch '(?m)^main-toolbar-gdi=(\d+)->(\d+)\r?$') { throw "Missing DPI and GDI evidence: $text" }
+            Write-Host "Main toolbar at 96–384 DPI, WM_DPICHANGED and GDI objects ($($Matches[1]) -> $($Matches[2])): PASS ($Mode)."
+        }
     }
     $passed = $true
     Write-Host "Main toolbar size default, normalization, independence and restart: PASS ($Mode/$Locale)."

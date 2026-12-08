@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="suit" x2=".45" y2="1"><stop stop-color="#888d9c"/><stop offset=".49" stop-color="#646a7d"/><stop offset="1" stop-color="#a1a1ad"/></linearGradient>
+    <linearGradient id="lapel" x2=".64" y2="1"><stop stop-color="#bcb9c1"/><stop offset=".62" stop-color="#6b6d84"/><stop offset="1" stop-color="#3b3e50"/></linearGradient>
+    <linearGradient id="face" x2=".18" y2="1"><stop stop-color="#da9f4d"/><stop offset=".36" stop-color="#ffd275"/><stop offset=".8" stop-color="#fff5c3"/><stop offset="1" stop-color="#ebc47c"/></linearGradient>
+    <linearGradient id="hair" x2=".58" y2="1"><stop stop-color="#1b2b61"/><stop offset=".46" stop-color="#050f35"/><stop offset="1" stop-color="#190f22"/></linearGradient>
+  </defs>
+  <g transform="translate(-.14 0) scale(1.125 1)">
+  <path d="M4.13 19.17c.71-2.16 2.61-3.68 6.09-4.11h4.07c3.41.48 5.48 1.96 5.86 4.16l.25 2.48c-1.63 1.4-5.73 1.82-8.32 1.82-3.13 0-7.03-.55-8.45-1.86Z" fill="url(#suit)" stroke="#616574" stroke-width=".95" stroke-linejoin="round"/>
+  <path d="m9.05 15.53 4.04.82 2.92-.89-1.09 6.2-3.23.19Z" fill="#e9e3cb"/>
+  <path d="m11.48 17.66 1.61-.69 1.41.81-.64 1.17 1.05 3.57-2.66.17.35-3.67Z" fill="#181a28"/>
+  <path d="m7.62 16.02 4.15 6.76-4.69-1.85.71-1.52-2.08-.7Zm8.82.08-2.21 6.52 3.77-1.94-1-1.38 1.75-.87Z" fill="url(#lapel)" stroke="#555970" stroke-width=".4"/>
+  <path d="M12.44.99c4.31-.04 6.39 3.17 6.26 7.53-.04 1.2-.14 2.33-.58 3.39-.79 2.85-2.61 4.72-4.81 4.72-3.57 0-6.68-3.13-7.03-7.38C5.87 4.9 8.38 1.03 12.44.99Z" fill="url(#face)" stroke="#c1a06f" stroke-width=".55"/>
+  <path d="M6.37 10.15C5.03 6.11 6.18 2.54 9.34 1.02c2.49-1.21 6.2-.88 7.92 1.09 1.35 1.54 1.91 3.33 1.48 5.38-1.95-.43-4.12.29-6.12-.13-1.34-.28-2.22-1.12-3.19-2.02-.54.92-.83 2.18-1.12 3.46-.24.15-.47.08-.7.26l-.44 1.46Z" fill="url(#hair)" stroke="#172443" stroke-width=".39"/>
+  <path d="M7.28 5.07c.97-2.45 3.52-3.29 6.14-3.01" fill="none" stroke="#304585" stroke-width=".59" stroke-opacity=".61" stroke-linecap="round"/>
+  </g>
+</svg>

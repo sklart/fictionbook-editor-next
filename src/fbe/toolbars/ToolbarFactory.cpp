@@ -7,6 +7,41 @@
 #include "../ThemeManager.h"
 #include <commoncontrols.h>
 namespace {
+struct MainToolbarStrip { int cellSize; UINT resource; };
+
+constexpr MainToolbarStrip kMainToolbarStrips[] = {
+	{16, IDR_MAIN_TOOLBAR_PNG_16}, {20, IDR_MAIN_TOOLBAR_PNG_20},
+	{24, IDR_MAIN_TOOLBAR_PNG_24}, {30, IDR_MAIN_TOOLBAR_PNG_30},
+	{32, IDR_MAIN_TOOLBAR_PNG_32}, {36, IDR_MAIN_TOOLBAR_PNG_36},
+	{42, IDR_MAIN_TOOLBAR_PNG_42}, {48, IDR_MAIN_TOOLBAR_PNG_48},
+	{64, IDR_MAIN_TOOLBAR_PNG_64}, {96, IDR_MAIN_TOOLBAR_PNG_96},
+	{128, IDR_MAIN_TOOLBAR_PNG_128},
+};
+
+MainToolbarStrip SelectMainToolbarStrip(int imageSize)
+{
+	for(const auto& strip : kMainToolbarStrips)
+		if(strip.cellSize >= imageSize) return strip;
+	return kMainToolbarStrips[_countof(kMainToolbarStrips) - 1];
+}
+
+HBITMAP LoadMainToolbarStrip(HINSTANCE module, MainToolbarStrip strip)
+{
+	constexpr int cellCount = 33; // Includes two historical cells without toolbar commands.
+	const HRSRC resource = ::FindResourceW(module, MAKEINTRESOURCEW(strip.resource), RT_RCDATA);
+	const HGLOBAL loaded = resource ? ::LoadResource(module, resource) : nullptr;
+	const auto* bytes = loaded ? static_cast<const BYTE*>(::LockResource(loaded)) : nullptr;
+	const DWORD length = bytes ? ::SizeofResource(module, resource) : 0;
+	if(!length) return nullptr;
+	CComPtr<IStream> stream;
+	stream.Attach(::SHCreateMemStream(bytes, length));
+	// CImage decodes to straight BGRA. CreateAlphaBitmapCell premultiplies once.
+	CImage image;
+	if(!stream || FAILED(image.Load(stream)) || image.GetBPP() != 32 ||
+		image.GetWidth() != strip.cellSize * cellCount || image.GetHeight() != strip.cellSize) return nullptr;
+	return image.Detach();
+}
+
 void AdaptMonochromeGlyph(HBITMAP bitmap, bool formattingGlyph, ToolbarFactory::GlyphPalette palette)
 {
 	if(!palette.dark) return;
@@ -32,6 +67,37 @@ void AdaptMonochromeGlyph(HBITMAP bitmap, bool formattingGlyph, ToolbarFactory::
 			((GetGValue(foreground)*alpha/255)<<8)|(GetBValue(foreground)*alpha/255);
 	}
 }
+void AdaptInlineImageBaseline(HBITMAP bitmap, ToolbarFactory::GlyphPalette palette)
+{
+	if(!palette.dark) return;
+	DIBSECTION data = {};
+	if(::GetObject(bitmap, sizeof(data), &data) != sizeof(data) || !data.dsBm.bmBits ||
+		data.dsBm.bmBitsPixel != 32) return;
+
+	// CreateAlphaBitmapCell writes top-down rows regardless of the reported height sign.
+	const int height = data.dsBm.bmHeight;
+	const int stride = data.dsBm.bmWidthBytes / static_cast<int>(sizeof(DWORD));
+	auto* pixels = static_cast<DWORD*>(data.dsBm.bmBits);
+	// The dark neutral underline begins below the coloured thumbnail.
+	for(int y = 17 * height / 24; y < height; ++y) {
+		for(int x = 0; x < data.dsBm.bmWidth; ++x) {
+			DWORD& pixel = pixels[y * stride + x];
+			const unsigned alpha = pixel >> 24;
+			const unsigned red = (pixel >> 16) & 255;
+			const unsigned green = (pixel >> 8) & 255;
+			const unsigned blue = pixel & 255;
+			const unsigned brightest = (std::max)({red, green, blue});
+			const unsigned darkest = (std::min)({red, green, blue});
+			if(!alpha || brightest * 255 > 48 * alpha || (brightest - darkest) * 255 > 10 * alpha) continue;
+
+			pixel = (alpha << 24) |
+				(((GetRValue(palette.foreground) * alpha + 127) / 255) << 16) |
+				(((GetGValue(palette.foreground) * alpha + 127) / 255) << 8) |
+				((GetBValue(palette.foreground) * alpha + 127) / 255);
+		}
+	}
+}
+
 struct ToolbarResourceData { WORD version; WORD width; WORD height; WORD itemCount; WORD* Items() { return reinterpret_cast<WORD*>(this + 1); } };
 
 ToolbarResourceData* FindToolbarResource(UINT id)
@@ -313,17 +379,27 @@ bool ToolbarFactory::CreateCommandToolbarImages(CImageList& ownedImages, UINT to
 		(baseImageSize != 16 && baseImageSize != 24 && !((toolbarResourceId == IDR_SCRIPTS || toolbarResourceId == IDR_MAINFRAME) && (baseImageSize == 20 || baseImageSize == 32)))) return false;
 	int standardImageCount = 0;
 	for(int index = 0; index < toolbarData->itemCount; ++index) if(toolbarData->Items()[index] != 0) ++standardImageCount;
-	const int imageSize = UiMetrics::ScaleForDpi(baseImageSize, dpi ? dpi : 96);
+	const UINT effectiveDpi = dpi ? dpi : 96;
+	const int imageSize = UiMetrics::ScaleForDpi(baseImageSize, effectiveDpi);
 	const bool lastScriptHighResolution = toolbarResourceId == IDR_SCRIPTS;
 	const bool documentTreeHighResolution = toolbarResourceId == IDR_DOCUMENT_TREE && baseImageSize == 24;
 	const bool documentTreeNativeSize = documentTreeHighResolution && imageSize >= 24 && imageSize <= 48 && (imageSize - 24) % 6 == 0;
-	const int sourceSize = lastScriptHighResolution ? 48 : documentTreeHighResolution ? (documentTreeNativeSize ? imageSize : 48) : toolbarData->width;
-	if(!ownedImages.Create(imageSize, imageSize, ILC_COLOR32, standardImageCount + 8, 8)) return false;
+	int sourceSize = lastScriptHighResolution ? 48 : documentTreeHighResolution ? (documentTreeNativeSize ? imageSize : 48) : toolbarData->width;
 	const UINT documentTreeResources[] = { IDR_DOCUMENT_TREE, IDB_DOCUMENT_TREE_30, IDB_DOCUMENT_TREE_36, IDB_DOCUMENT_TREE_42, IDB_DOCUMENT_TREE_HIRES };
 	const UINT bitmapResourceId = lastScriptHighResolution ? IDB_LAST_SCRIPT_HIRES : documentTreeHighResolution
 		? (documentTreeNativeSize ? documentTreeResources[(imageSize - 24) / 6] : IDB_DOCUMENT_TREE_HIRES) : toolbarResourceId;
-	HBITMAP source = static_cast<HBITMAP>(::LoadImage(module, MAKEINTRESOURCE(bitmapResourceId), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
-	if(source == NULL) { ownedImages.Destroy(); return false; }
+	CBitmap source;
+	const bool mainToolbar = toolbarResourceId == IDR_MAINFRAME;
+	const bool classicMainToolbar = mainToolbar && effectiveDpi == 96 && baseImageSize == 24;
+	if(mainToolbar && !classicMainToolbar)
+	{
+		const MainToolbarStrip strip = SelectMainToolbarStrip(imageSize);
+		source.Attach(LoadMainToolbarStrip(module, strip));
+		if(source) sourceSize = strip.cellSize;
+	}
+	if(!source)
+		source.Attach(static_cast<HBITMAP>(::LoadImage(module, MAKEINTRESOURCE(bitmapResourceId), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION)));
+	if(!source || !ownedImages.Create(imageSize, imageSize, ILC_COLOR32, standardImageCount + 8, 8)) return false;
 	bool added = true;
 	int commandSlot = 0;
 	for(int index = 0; index < standardImageCount; ++index)
@@ -333,11 +409,12 @@ bool ToolbarFactory::CreateCommandToolbarImages(CImageList& ownedImages, UINT to
 		HBITMAP alpha = CreateAlphaBitmapCell(source, sourceSize, index);
 		const bool formattingGlyph = command == ID_EDIT_BOLD || command == ID_EDIT_ITALIC || command == ID_EDIT_STRIK ||
 			command == ID_EDIT_SUP || command == ID_EDIT_SUB || command == ID_EDIT_CODE;
-		if(toolbarResourceId == IDR_MAINFRAME && command == ID_STYLE_SUBTITLE) ThemeManager::AdaptSubtitleGlyph(alpha, glyphs.dark);
-		if(toolbarResourceId == IDR_MAINFRAME) AdaptMonochromeGlyph(alpha, formattingGlyph, glyphs);
-		const bool thinGlyph = toolbarResourceId == IDR_MAINFRAME && (formattingGlyph || command == ID_STYLE_SUBTITLE);
-		HBITMAP scaled = lastScriptHighResolution || documentTreeHighResolution || toolbarResourceId == IDR_MAINFRAME
-			? ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap(alpha, sourceSize, imageSize, thinGlyph)
+		if(mainToolbar && command == ID_STYLE_SUBTITLE) ThemeManager::AdaptSubtitleGlyph(alpha, glyphs.dark);
+		if(mainToolbar && command == ID_EDIT_INS_INLINEIMAGE) AdaptInlineImageBaseline(alpha, glyphs);
+		if(mainToolbar) AdaptMonochromeGlyph(alpha, formattingGlyph, glyphs);
+		const bool areaCoverage = mainToolbar && (sourceSize > imageSize || formattingGlyph || command == ID_STYLE_SUBTITLE);
+		HBITMAP scaled = lastScriptHighResolution || documentTreeHighResolution || mainToolbar
+			? ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap(alpha, sourceSize, imageSize, areaCoverage)
 			: sourceSize == 24 && baseImageSize == 24
 			? ScaleLegacyToolbarAlphaBitmap(alpha, sourceSize, imageSize)
 			: ScaleAlphaBitmap(alpha, sourceSize, imageSize);
@@ -345,7 +422,6 @@ bool ToolbarFactory::CreateCommandToolbarImages(CImageList& ownedImages, UINT to
 		if(scaled != NULL) ::DeleteObject(scaled);
 		if(imageIndex != index) { added = false; break; }
 	}
-	::DeleteObject(source);
 	if(!added) { ownedImages.Destroy(); return false; }
 	return true;
 }

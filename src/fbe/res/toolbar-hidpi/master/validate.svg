@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fafafa"/><stop offset=".46" stop-color="#f2f2f2"/><stop offset="1" stop-color="#dcdcdc"/></linearGradient>
+    <linearGradient id="fold" x2="1" y2="1"><stop stop-color="#c1c1c1"/><stop offset="1" stop-color="#fafafa"/></linearGradient>
+    <linearGradient id="check" x2=".28" y2="1"><stop stop-color="#b92a10"/><stop offset=".48" stop-color="#ed491c"/><stop offset="1" stop-color="#f08e67"/></linearGradient>
+    <path id="mark" d="M3.18 7.65c.75-1.09 2.18-.6 3.08.45l3.83 4.05c1.9-4.12 5.1-9.08 8.29-11.1.82-.55 2.02-.5 2.58.23.65.85.19 1.57-.65 2.35-3.49 3.21-6.45 8.77-8.42 16.08-.28 1.17-1.93 1.42-2.66.32-1.9-3.2-4.41-7.03-6.16-9.43-.78-1.05-.61-2.03.11-2.95Z"/>
+  </defs>
+  <path d="M1 1.07h12.05l5.5 5.75v15.97H1Z" fill="url(#paper)" stroke="#989898" stroke-width="1.24" stroke-linejoin="round"/>
+  <path d="M13.03 1.28v5.77h5.15Z" fill="url(#fold)" stroke="#aaa" stroke-width=".62" stroke-linejoin="round"/>
+  <use href="#mark" fill="none" stroke="#b12b18" stroke-opacity=".23" stroke-width="1.22"/>
+  <use href="#mark" fill="url(#check)"/>
+  <path d="M4.46 8.76c1.21.39 3.87 3.29 5.75 5.47 2.04-4.42 5.13-9.51 8.37-12.14" fill="none" stroke="#f46a46" stroke-opacity=".65" stroke-width=".72" stroke-linecap="round"/>
+</svg>

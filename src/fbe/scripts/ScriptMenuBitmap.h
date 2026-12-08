@@ -6,10 +6,11 @@ namespace FbeScripts
 {
 namespace Detail
 {
-inline HBITMAP CreateMenuBitmap(HICON icon, int size = 16)
+inline HBITMAP CreateMenuBitmap(HICON icon, int size = 16, int iconHeight = 0)
 {
 	if(icon == NULL || size <= 0) return NULL;
-	HIMAGELIST images = ::ImageList_Create(size, size, ILC_COLOR32 | ILC_MASK, 1, 1);
+	if(iconHeight <= 0) iconHeight = size;
+	HIMAGELIST images = ::ImageList_Create(size, iconHeight, ILC_COLOR32 | ILC_MASK, 1, 1);
 	if(images == NULL || ::ImageList_AddIcon(images, icon) == -1)
 	{
 		if(images != NULL) ::ImageList_Destroy(images);
@@ -26,6 +27,7 @@ inline HBITMAP CreateMenuBitmap(HICON icon, int size = 16)
 		HGDIOBJ previous = ::SelectObject(memory, bitmap);
 		IMAGELISTDRAWPARAMS draw = {}; draw.cbSize = sizeof(draw); draw.himl = images; draw.i = 0;
 		draw.hdcDst = memory; draw.fStyle = ILD_TRANSPARENT; draw.fState = ILS_ALPHA; draw.Frame = 255;
+		draw.y = (size - iconHeight) / 2;
 		if(!::ImageList_DrawIndirect(&draw)) { ::SelectObject(memory, previous); ::DeleteObject(bitmap); bitmap = NULL; }
 		else ::SelectObject(memory, previous);
 	}

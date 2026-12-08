@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="paper" x2=".64" y2="1"><stop stop-color="#d5e5f1"/><stop offset=".43" stop-color="#b9d1e6"/><stop offset="1" stop-color="#b4cbe0"/></linearGradient>
+    <linearGradient id="edge" x2=".5" y2="1"><stop stop-color="#a1becf"/><stop offset=".4" stop-color="#92b3cb"/><stop offset="1" stop-color="#5a7291"/></linearGradient>
+    <linearGradient id="fold" x2=".3" y2="1"><stop stop-color="#b6cade"/><stop offset="1" stop-color="#e2ecf6"/></linearGradient>
+    <g id="page">
+      <path d="M.6.61h9.44l5.5 5.86V18.8H.6Z" fill="url(#paper)" stroke="url(#edge)" stroke-width="1.06" stroke-linejoin="round"/>
+      <path d="M1.39 1.52h8.39l4.97 5.33v11.21" fill="none" stroke="#e0edf5" stroke-opacity=".64" stroke-width=".44"/>
+      <path d="M10.06.94v5.5h5.15Z" fill="url(#fold)" stroke="#91afcf" stroke-width=".7" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <use href="#page" transform="translate(.43 .15) scale(.93 .91)"/>
+  <use href="#page" transform="translate(5.96 5.25) scale(1.05 .95)"/>
+</svg>

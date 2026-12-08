@@ -44,12 +44,13 @@ if ($bitmapScaler -notmatch '(?s)HBITMAP CreateAlphaBitmapCell\(.*?biBitCount = 
 	throw 'Command and table toolbar bitmap conversion must create 32-bit alpha pixels using only the exact magenta transparency key.'
 }
 $commandImageFactory = [regex]::Match($factory, '(?ms)^bool ToolbarFactory::CreateCommandToolbarImages\(.*?(?=^bool ToolbarFactory::ApplyCommandToolbarMetrics\()').Value
-if ($commandImageFactory -notmatch '(?s)documentTreeNativeSize = documentTreeHighResolution.*?sourceSize = lastScriptHighResolution \? 48 : documentTreeHighResolution \? \(documentTreeNativeSize \? imageSize : 48\).*?ownedImages\.Create\(imageSize, imageSize, ILC_COLOR32,.*?documentTreeResources\[\] = \{ IDR_DOCUMENT_TREE, IDB_DOCUMENT_TREE_30, IDB_DOCUMENT_TREE_36, IDB_DOCUMENT_TREE_42, IDB_DOCUMENT_TREE_HIRES \}.*?CreateAlphaBitmapCell\(source, sourceSize, index\).*?lastScriptHighResolution \|\| documentTreeHighResolution.*?ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap\(alpha, sourceSize, imageSize, thinGlyph\).*?ScaleLegacyToolbarAlphaBitmap\(alpha, sourceSize, imageSize\).*?ImageList_Add\(') {
+if ($commandImageFactory -notmatch 'documentTreeResources\[\] = \{ IDR_DOCUMENT_TREE, IDB_DOCUMENT_TREE_30, IDB_DOCUMENT_TREE_36, IDB_DOCUMENT_TREE_42, IDB_DOCUMENT_TREE_HIRES \}' -or
+    $commandImageFactory -notmatch '(?s)documentTreeNativeSize = documentTreeHighResolution.*?sourceSize = lastScriptHighResolution \? 48 : documentTreeHighResolution \? \(documentTreeNativeSize \? imageSize : 48\).*?ownedImages\.Create\(imageSize, imageSize, ILC_COLOR32,.*?CreateAlphaBitmapCell\(source, sourceSize, index\).*?lastScriptHighResolution \|\| documentTreeHighResolution \|\| mainToolbar.*?ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap\(alpha, sourceSize, imageSize, areaCoverage\).*?ScaleLegacyToolbarAlphaBitmap\(alpha, sourceSize, imageSize\).*?ImageList_Add\(') {
     throw 'Command-toolbar images must select native-size document icons and scale cells through the shared ARGB pipeline.'
 }
-if ($commandImageFactory -notmatch 'lastScriptHighResolution \|\| documentTreeHighResolution \|\| toolbarResourceId == IDR_MAINFRAME' -or
-    $commandImageFactory -notmatch 'thinGlyph = toolbarResourceId == IDR_MAINFRAME && \(formattingGlyph \|\| command == ID_STYLE_SUBTITLE\)') {
-    throw 'The main toolbar must use the shared scaler at all icon sizes, including fractional DPI.'
+if ($commandImageFactory -notmatch 'classicMainToolbar = mainToolbar && effectiveDpi == 96 && baseImageSize == 24' -or
+    $commandImageFactory -notmatch 'areaCoverage = mainToolbar && \(sourceSize > imageSize \|\| formattingGlyph \|\| command == ID_STYLE_SUBTITLE\)') {
+    throw 'The main toolbar must retain the classic BMP and area-scale restored and formatting glyphs.'
 }
 if ($commandImageFactory -match '\bImageList_(?:LoadImage|GetIcon|AddIcon)\s*\(|\bILC_COLOR32\s*\|\s*ILC_MASK\b') {
 	throw 'Command-toolbar ARGB images must not recompose a mask through the legacy image-list/icon path.'

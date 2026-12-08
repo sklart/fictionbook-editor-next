@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <defs>
+    <linearGradient id="edge" x2=".66" y2="1"><stop stop-color="#b3b5a4"/><stop offset=".43" stop-color="#939585"/><stop offset="1" stop-color="#a4a496"/></linearGradient>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#ffffaf"/><stop offset=".77" stop-color="#ffff9b"/><stop offset="1" stop-color="#ffffa6"/></linearGradient>
+    <linearGradient id="gold" x2=".72" y2="1"><stop stop-color="#e6c84c"/><stop offset=".46" stop-color="#f8dc6a"/><stop offset="1" stop-color="#ae9228"/></linearGradient>
+    <linearGradient id="chain" x2="1" y2="1"><stop stop-color="#6b6a62"/><stop offset=".46" stop-color="#c1c2b9"/><stop offset="1" stop-color="#737570"/></linearGradient>
+    <g id="paper-note">
+      <path d="M2.1 1.48h12.05l6.16 6.25v14.95H2.1Z" fill="url(#paper)" stroke="url(#edge)" stroke-width="1.11" stroke-linejoin="round"/>
+      <path d="M14.17 1.77v5.96h5.84Z" fill="#ffffcd" stroke="#acad9b" stroke-width=".79" stroke-linejoin="round"/>
+      <path d="M4.84 15.1h12.52M4.84 17.68h12.52M4.84 20.25h10.56" fill="none" stroke="#a9ac9c" stroke-width=".88"/>
+    </g>
+    <g id="pen">
+      <path d="m10.85 6.81 4.17-4.78c.54-.65 2.09-.49 2.93.12.85.62 1.29 1.93.73 2.6l-4.59 4.78Z" fill="url(#chain)" stroke="#74756b" stroke-width=".63"/>
+      <path d="m12.96 6.19 3.33-3.86" fill="none" stroke="#e4e6d9" stroke-width=".62" stroke-linecap="round" opacity=".69"/>
+      <path d="m12.94 5.26 2.56 2.19-.99 1.09-2.55-2.18Z" fill="#595b59"/>
+      <g transform="rotate(-5 6.02 14.37)">
+        <path d="M12.25 6.97 14.7 9.1c-1.51.43-1.96 1.52-2.39 2.95-.42 1.34-1.38 1.75-2.58 1.86l-3.71.46.71-3.35c.19-.99.63-1.68 1.9-2.09 1.56-.53 2.85-.65 3.62-1.96Z" fill="url(#gold)" stroke="#9e8a43" stroke-width=".72" stroke-linejoin="round"/>
+        <path d="m6.35 14.05 3.58-3.46" fill="none" stroke="#9d7e28" stroke-width=".62" stroke-linecap="round"/>
+        <circle cx="10.06" cy="10.37" r=".59" fill="#806b30"/>
+        <path d="M7.06 11.65c.44-1.27 1.71-1.87 3.3-2.21" fill="none" stroke="#fff195" stroke-width=".49" stroke-linecap="round"/>
+      </g>
+    </g>
+    <linearGradient id="cross" x2="0" y2="1"><stop stop-color="#ff9a45"/><stop offset=".47" stop-color="#ed5421"/><stop offset="1" stop-color="#c93819"/></linearGradient>
+  </defs>
+  <use href="#paper-note"/>
+  <use href="#pen" transform="translate(12 8.77) rotate(-9) scale(1.13 1.1) translate(-12 -8.5)"/>
+  <path d="M15.29 16.19 17.42 14.15 20.11 16.92 22.18 14.49 23.64 16.34 21.57 18.77 23.6 21.14 21.78 23.27 19.34 20.79 16.98 23.27 14.95 21.67 17.56 18.69Z" fill="url(#cross)" stroke="#aa3b24" stroke-width=".59" stroke-linejoin="round"/>
+  <path d="m15.91 16.09 2.54 2.46m2.25-.97 1.68-1.97" fill="none" stroke="#ffb05f" stroke-width=".41" stroke-linecap="round" opacity=".8"/>
+</svg>
