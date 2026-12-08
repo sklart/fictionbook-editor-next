@@ -9740,9 +9740,13 @@ LRESULT CMainFrame::OnStatusBarDoubleClick(int, LPNMHDR hdr, BOOL& bHandled)
 			const SIZE_T bytes = static_cast<SIZE_T>(reference.length() + 1) * sizeof(wchar_t);
 			HGLOBAL memory = ::GlobalAlloc(GMEM_MOVEABLE, bytes);
 			if(memory) {
-				memcpy(::GlobalLock(memory), reference.c_str(), bytes);
-				::GlobalUnlock(memory); ::EmptyClipboard();
-				if(!::SetClipboardData(CF_UNICODETEXT, memory)) ::GlobalFree(memory);
+				bool published = false;
+				if(void* destination = ::GlobalLock(memory)) {
+					memcpy(destination, reference.c_str(), bytes);
+					::GlobalUnlock(memory);
+					published = ::EmptyClipboard() && ::SetClipboardData(CF_UNICODETEXT, memory);
+				}
+				if(!published) ::GlobalFree(memory);
 			}
 			::CloseClipboard();
 		}
