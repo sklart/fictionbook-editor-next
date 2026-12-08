@@ -909,12 +909,16 @@
 #define ID_HELP_SCRIPTING_API                 58005
 #define ID_PROFILE_EXPORT                     58145
 #define ID_PROFILE_IMPORT                     58146
-#define ID_PROFILE_BACKUP                     58147
-#define ID_PROFILE_RESTORE                    58148
 #define ID_PROFILE_OPEN_FOLDER                58149
 #define IDD_PROFILE_TRANSFER                   364
 #define IDC_PROFILE_DESCRIPTION                6610
 #define IDC_PROFILE_COMPONENTS                 6611
+#define IDC_PROFILE_PRIMARY_MODE               6612
+#define IDC_PROFILE_SECONDARY_MODE             6613
+#define IDC_PROFILE_REMOVE_MISSING              6614
+#define IDC_PROFILE_MODE_NOTE                   6615
+#define IDC_PROFILE_PREVIEW                     6616
+#define ID_HELP_PROFILE_TRANSFER                58150
 #define IDC_STATIC_WORDS_NEW_WORD       1626
 #define IDC_ARCHIVE_ENTRY_LIST           1638
 #define IDC_ARCHIVE_ENTRY_MESSAGE        1639
@@ -930,8 +934,8 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        300
-#define _APS_NEXT_COMMAND_VALUE         58150
-#define _APS_NEXT_CONTROL_VALUE         6612
+#define _APS_NEXT_COMMAND_VALUE         58151
+#define _APS_NEXT_CONTROL_VALUE         6617
 #define _APS_NEXT_SYMED_VALUE           133
 #endif
 #endif

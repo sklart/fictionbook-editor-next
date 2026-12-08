@@ -878,10 +878,9 @@ static const RuntimeMenuCommandBinding kMainFrameMenuCommandBindings[] = {
 	{ ID_TOOLS_CLEAR_DIAGNOSTIC_LOGS, L"fbe.menu.idr_mainframe.tools.clear_diagnostic_logs" },
 	{ ID_TOOLS_CREATE_DIAGNOSTIC_PACKAGE, L"fbe.menu.idr_mainframe.tools.create_diagnostic_package" },
 	{ ID_HELP_SCRIPTING_API, L"fbe.menu.idr_mainframe.help.scripting_api" },
+	{ ID_HELP_PROFILE_TRANSFER, L"fbe.menu.idr_mainframe.help.profile_transfer" },
 	{ ID_PROFILE_EXPORT, L"fbe.menu.idr_mainframe.profile.export" },
 	{ ID_PROFILE_IMPORT, L"fbe.menu.idr_mainframe.profile.import" },
-	{ ID_PROFILE_BACKUP, L"fbe.menu.idr_mainframe.profile.backup" },
-	{ ID_PROFILE_RESTORE, L"fbe.menu.idr_mainframe.profile.restore" },
 	{ ID_PROFILE_OPEN_FOLDER, L"fbe.menu.idr_mainframe.profile.open_folder" },
 	{ ID_APP_ABOUT, L"fbe.menu.idr_mainframe.help.about" },
 };
@@ -7223,16 +7222,14 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         return 0;
     }
     if (m_automation_controller_token || !FbeScripts::ExecutionContexts().empty()) return 0;
-    const bool exporting = command == ID_PROFILE_EXPORT || command == ID_PROFILE_BACKUP;
-    const bool backup = command == ID_PROFILE_BACKUP || command == ID_PROFILE_RESTORE;
-    const CString title = exporting ?
-        (backup ? text(L"fbe.profile.backup", L"Create profile backup") : text(L"fbe.profile.export", L"Export FBE Next profile")) :
-        (backup ? text(L"fbe.profile.restore", L"Restore profile backup") : text(L"fbe.profile.import", L"Import FBE Next profile"));
+    const bool exporting = command == ID_PROFILE_EXPORT;
+    const CString title = exporting ? text(L"fbe.profile.export", L"Export profile") :
+        text(L"fbe.profile.import", L"Import profile");
     try {
         FbeProfile::Archive profile;
         FbeProfile::Selection all;
         all.set();
-        CString description = text(L"fbe.profile.choose", L"Choose the components to transfer.");
+        CString preview;
         CString skipped;
         const CString zipLabel = text(L"fbe.profile.zip", L"FBE profile ZIP");
         const CString settingsLabel = text(L"fbe.profile.classic_settings", L"FBE Settings.xml");
@@ -7243,10 +7240,9 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         request.fileMustExist = !exporting;
         request.pathMustExist = true;
         request.overwritePrompt = exporting;
-        request.initialFileName = backup ? L"FBE-profile-backup.zip" : L"FBE-profile.zip";
         request.defaultExtension = L"zip";
         request.filters = filters;
-        request.filterCount = command == ID_PROFILE_IMPORT ? _countof(filters) : 1;
+        request.filterCount = exporting ? 1 : _countof(filters);
         const auto flush = [&]() {
             CString toolbarBands = CaptureToolbarBandSettings();
             _Settings.SetToolbarsSettings(toolbarBands);
@@ -7256,58 +7252,64 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             SavePortableToolbarLayout();
             FbeRecentDocuments::WritePortableMru(m_recentDocuments.List());
         };
-        HRESULT result = S_OK;
-        if (exporting) {
-            flush();
-            result = FbeProfile::CaptureProfile(_Settings, profile, all, backup);
-        } else {
-            request.initialFileName.clear();
+        if (!exporting) {
             const auto source = ModernFileDialog::Show(m_hWnd, request);
             if (source.outcome == ModernFileDialog::Outcome::Cancelled) return 0;
             if (source.outcome != ModernFileDialog::Outcome::Accepted) CheckError(source.error);
             const auto& path = source.paths.front();
-            const bool folder = command == ID_PROFILE_IMPORT &&
-                _wcsicmp(::PathFindExtensionW(path.c_str()), L".xml") == 0;
-            result = folder ? FbeProfile::ReadFolderProfile(_Settings, path.c_str(), profile, skipped) :
+            const bool folder = _wcsicmp(::PathFindExtensionW(path.c_str()), L".xml") == 0;
+            const auto result = folder ? FbeProfile::ReadFolderProfile(_Settings, path.c_str(), profile, skipped) :
                 FbeProfile::ReadArchive(path.c_str(), profile);
-            if (SUCCEEDED(result)) {
-                CString summary;
-                summary.Format(text(L"fbe.profile.preview", L"Source FBE %s. Existing destinations: %u."),
-                    profile.editorVersion.c_str(), static_cast<unsigned>(FbeProfile::CountDestinationConflicts(profile, _Settings.GetScriptsFolder())));
-                description += L"\r\n" + summary;
-                FbeProfile::AssignmentReport assignments;
-                CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments));
-                summary = assignmentSummary(assignments);
-                if (!summary.IsEmpty()) description += L"\r\n" + summary;
-                if (!skipped.IsEmpty()) {
-                    if (skipped.GetLength() > 150) skipped = skipped.Left(149) + L"…";
-                    description += L"\r\n" + text(L"fbe.profile.skipped", L"Unsupported in this profile: ") + skipped;
-                }
+            CheckError(result);
+            CString summary;
+            summary.Format(text(L"fbe.profile.preview", L"Source FBE %s. Existing destinations: %u."),
+                profile.editorVersion.c_str(), static_cast<unsigned>(FbeProfile::CountDestinationConflicts(profile, _Settings.GetScriptsFolder())));
+            preview = summary;
+            FbeProfile::AssignmentReport assignments;
+            CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments));
+            summary = assignmentSummary(assignments);
+            if (!summary.IsEmpty()) preview += L"\r\n" + summary;
+            if (!skipped.IsEmpty()) {
+                if (skipped.GetLength() > 150) skipped = skipped.Left(149) + L"…";
+                preview += L"\r\n" + text(L"fbe.profile.skipped", L"Unsupported in this profile: ") + skipped;
             }
         }
-        CheckError(result);
-        const auto available = FbeProfile::AvailableComponents(profile);
+        const auto available = exporting ? all : FbeProfile::AvailableComponents(profile);
         if (available.none()) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
-        CProfileTransferDialog dialog(title, description, available);
+        CProfileTransferDialog dialog(title, preview, available, exporting, profile.backupComponents != 0);
         if (dialog.DoModal(m_hWnd) != IDOK) return 0;
-        FbeProfile::KeepComponents(profile, dialog.selected);
-        FbeProfile::AssignmentReport selectedAssignments;
-        if (!exporting) CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), selectedAssignments));
         if (exporting) {
+            flush();
+            auto selected = dialog.selected;
+            // Toolbar and hotkey assignments carry script identities with them.
+            if (selected.test(static_cast<size_t>(FbeProfile::Component::Toolbars)) ||
+                selected.test(static_cast<size_t>(FbeProfile::Component::Hotkeys)))
+                selected.set(static_cast<size_t>(FbeProfile::Component::ScriptIdentity));
+            const auto captured = FbeProfile::CaptureProfile(_Settings, profile, selected, dialog.backup);
+            CheckError(captured);
+            if (captured == S_FALSE) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+            request.initialFileName = dialog.backup ? L"FBE-profile-backup.zip" : L"FBE-profile.zip";
             const auto destination = ModernFileDialog::Show(m_hWnd, request);
             if (destination.outcome == ModernFileDialog::Outcome::Cancelled) return 0;
             if (destination.outcome != ModernFileDialog::Outcome::Accepted) CheckError(destination.error);
             CheckError(FbeProfile::WriteArchive(destination.paths.front().c_str(), profile, true));
             U::MessageBox(m_hWnd, text(L"fbe.profile.exported", L"The profile archive was saved."), label, MB_OK | MB_ICONINFORMATION);
         } else {
+            FbeProfile::KeepComponents(profile, dialog.selected);
+            const auto mode = dialog.restoreMode;
+            if (mode == FbeProfile::RestoreMode::Import && profile.files.empty())
+                CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
+            FbeProfile::AssignmentReport selectedAssignments;
+            CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), selectedAssignments, mode));
             flush();
-            auto mode = command == ID_PROFILE_RESTORE ? FbeProfile::RestoreMode::Overlay : FbeProfile::RestoreMode::Import;
-            if (mode == FbeProfile::RestoreMode::Overlay && profile.backupComponents) {
-                const CString confirmation = text(L"fbe.profile.restore_exact",
-                    L"Delete managed files in the selected components that are missing from the backup? Choose No to keep those files.");
-                const auto decision = U::MessageBox(m_hWnd, confirmation, title, MB_YESNOCANCEL | MB_DEFBUTTON2 | MB_ICONQUESTION);
-                if (decision == IDYES) mode = FbeProfile::RestoreMode::Exact;
-                else if (decision != IDNO) return 0;
+            if (mode == FbeProfile::RestoreMode::Exact) {
+                unsigned count = 0;
+                CheckError(FbeProfile::CountFilesToRemove(profile, _Settings, count));
+                CString confirmation;
+                confirmation.Format(text(L"fbe.profile.restore_exact",
+                    L"Files to delete from the profile: %u. Continue with exact restoration?"), count);
+                if (U::MessageBox(m_hWnd, confirmation, title, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
+                    return 0;
             }
             CString snapshot;
             CheckError(FbeProfile::QueueProfile(std::move(profile), _Settings, snapshot, mode));
@@ -7523,6 +7525,12 @@ LRESULT CMainFrame::OnHelpScriptingApi(WORD, WORD, HWND, BOOL&)
 {
 	OpenScriptingApiHelp(m_hWnd);
 	return 0;
+}
+
+LRESULT CMainFrame::OnHelpProfileTransfer(WORD, WORD, HWND, BOOL&)
+{
+    OpenProfileTransferHelp(m_hWnd);
+    return 0;
 }
 
 LRESULT CMainFrame::OnAppAbout(WORD, WORD, HWND, BOOL&)

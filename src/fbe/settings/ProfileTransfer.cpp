@@ -392,6 +392,41 @@ void StageFile(SettingsFileTransaction& files, const fs::path& path, const std::
     if (!::FlushFileBuffers(handle)) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
 }
 
+bool IsSettingsPart(const Entry& file)
+{
+    const auto section = SettingsParts.find(EntryComponent(file.path));
+    return section != SettingsParts.end() && file.path == section->second;
+}
+
+std::vector<fs::path> FilesToRemove(const Archive& profile, CSettings& settings, Selection components,
+    const Location& location, const fs::path& scripts)
+{
+    // Only managed destinations captured in backup mode are eligible for removal.
+    const auto normalizedPath = [&](const Entry& file) {
+        return ExtendedProfilePath(Destination(location, file.path, scripts));
+    };
+    const auto keyFor = [](const fs::path& path) {
+        CString key(path.c_str());
+        key.MakeUpper();
+        return key;
+    };
+    std::set<CString> retained;
+    for (const auto& file : profile.files)
+        if (!IsSettingsPart(file)) retained.insert(keyFor(normalizedPath(file)));
+
+    Archive current;
+    CheckError(CaptureProfile(settings, current, components, true));
+    std::vector<fs::path> paths;
+    for (const auto& file : current.files) {
+        // Bindings can refer to cards for scripts in external directories.
+        if (IsSettingsPart(file) || file.path.rfind(ScriptCardBinding, 0) == 0) continue;
+        auto path = normalizedPath(file);
+        if (retained.insert(keyFor(path)).second && QueryRegularFile(path))
+            paths.push_back(std::move(path));
+    }
+    return paths;
+}
+
 void Apply(const Archive& profile, CSettings& settings, const fs::path& pending)
 {
     const Location location;
@@ -424,11 +459,11 @@ void Apply(const Archive& profile, CSettings& settings, const fs::path& pending)
         }
     }
     AssignmentReport assignments;
-    CheckError(InspectAssignments(profile, settings.GetScriptsFolder(), assignments));
+    CheckError(InspectAssignments(profile, settings.GetScriptsFolder(), assignments,
+        restoreScripts ? RestoreMode::Overlay : RestoreMode::Import));
     for (const auto& file : profile.files) {
         const auto component = EntryComponent(file.path);
-        const auto section = SettingsParts.find(component);
-        if (section == SettingsParts.end() || file.path != section->second) {
+        if (!IsSettingsPart(file)) {
             const auto destination = Destination(location, file.path, scripts);
             CString key(ExtendedProfilePath(destination).c_str());
             key.MakeUpper();
@@ -462,21 +497,9 @@ void Apply(const Archive& profile, CSettings& settings, const fs::path& pending)
         settingsChanged = true;
     }
     if (profile.removeMissing) {
-        Archive current;
-        CheckError(CaptureProfile(settings, current, components, true));
-        for (const auto& file : current.files) {
-            const auto component = EntryComponent(file.path);
-            const auto section = SettingsParts.find(component);
-            if ((section != SettingsParts.end() && file.path == section->second) ||
-                file.path.rfind(ScriptCardBinding, 0) == 0) continue;
-            const auto path = Destination(location, file.path, scripts);
-            const auto normalized = ExtendedProfilePath(path);
-            CString key(normalized.c_str());
-            key.MakeUpper();
-            if (!destinations.count(key) && QueryRegularFile(path)) {
-                EnsureDirectories(path.parent_path());
-                files.Add(normalized.c_str());
-            }
+        for (const auto& path : FilesToRemove(profile, settings, components, location, scripts)) {
+            EnsureDirectories(path.parent_path());
+            files.Add(path.c_str());
         }
     }
     if (Selected(components, Component::Scripts)) {
@@ -700,7 +723,21 @@ size_t CountDestinationConflicts(const Archive& profile, const CString& currentS
     }));
 }
 
-HRESULT InspectAssignments(const Archive& profile, const CString& currentScripts, AssignmentReport& report)
+HRESULT CountFilesToRemove(const Archive& profile, CSettings& settings, unsigned& count)
+try {
+    if (!profile.backupComponents) return InvalidProfile;
+    const auto components = AvailableComponents(profile);
+    const auto scripts = Selected(components, Component::Scripts) ?
+        FbeSettings::ResolveScriptsFolderPath(profile.originalScripts.c_str()) : settings.GetScriptsFolder();
+    count = static_cast<unsigned>(FilesToRemove(profile, settings, components, Location{},
+        fs::path(scripts.GetString())).size());
+    return S_OK;
+} catch (const _com_error& error) { return error.Error(); }
+catch (const CAtlException& error) { return error.m_hr; }
+catch (const fs::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_READ_FAULT); }
+catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+
+HRESULT InspectAssignments(const Archive& profile, const CString& currentScripts, AssignmentReport& report, RestoreMode mode)
 try {
     report = {};
     std::map<CString, CString> identities, paths;
@@ -740,8 +777,10 @@ try {
     }
     const Location location;
     const bool incomingScripts = Selected(AvailableComponents(profile), Component::Scripts);
-    const fs::path scripts = incomingScripts || currentScripts.IsEmpty() ?
-        location.scripts : fs::path(currentScripts.GetString());
+    const CString activeScripts = mode != RestoreMode::Import && profile.backupComponents && incomingScripts ?
+        FbeSettings::ResolveScriptsFolderPath(profile.originalScripts.c_str()) : currentScripts;
+    const fs::path scripts = (mode == RestoreMode::Import && incomingScripts) || activeScripts.IsEmpty() ?
+        location.scripts : fs::path(activeScripts.GetString());
     const auto hasFile = [&](const CString& entry, const fs::path& fallback) {
         return archived.count(entry) || (!fallback.empty() && QueryRegularFile(fallback));
     };

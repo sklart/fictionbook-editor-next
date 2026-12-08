@@ -20,6 +20,60 @@
         const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PROFILE_SOURCE", source, _countof(source));
         HRESULT result = E_INVALIDARG;
         CString backup;
+        unsigned filesToRemove = 0;
+        struct DialogProbe {
+            HWND owner;
+            bool secondaryEnabled;
+            bool showRemoval;
+            bool chooseSecondary;
+            bool chooseRemoval;
+            bool passed = false;
+        };
+        const auto choose = [&](CProfileTransferDialog& dialog, DialogProbe& probe) {
+            ::SetPropW(m_hWnd, L"FBE.Test.ProfileDialog", &probe);
+            const UINT_PTR timer = ::SetTimer(m_hWnd, 0, 30, [](HWND frame, UINT, UINT_PTR, DWORD) {
+                auto* state = static_cast<DialogProbe*>(::GetPropW(frame, L"FBE.Test.ProfileDialog"));
+                if (!state) return;
+                ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+                    auto& check = *reinterpret_cast<DialogProbe*>(data);
+                    CListViewCtrl list(::GetDlgItem(window, IDC_PROFILE_COMPONENTS));
+                    if (::GetWindow(window, GW_OWNER) != check.owner || !list.IsWindow() || !::IsWindowVisible(window))
+                        return TRUE;
+                    const CWindow primary(::GetDlgItem(window, IDC_PROFILE_PRIMARY_MODE));
+                    CWindow secondary(::GetDlgItem(window, IDC_PROFILE_SECONDARY_MODE));
+                    CWindow removal(::GetDlgItem(window, IDC_PROFILE_REMOVE_MISSING));
+                    CRect listRect, labelRect, primaryRect, lastItem, clientRect;
+                    list.GetWindowRect(&listRect);
+                    ::GetWindowRect(::GetDlgItem(window, IDC_PROFILE_DESCRIPTION), &labelRect);
+                    primary.GetWindowRect(&primaryRect);
+                    list.GetClientRect(&clientRect);
+                    const int count = list.GetItemCount();
+                    const bool haveLast = count > 0 && list.GetItemRect(count - 1, &lastItem, LVIR_BOUNDS);
+                    CRect gaps(0, 0, 0, 8);
+                    ::MapDialogRect(window, &gaps);
+                    check.passed = haveLast && clientRect.bottom - lastItem.bottom <= gaps.bottom &&
+                        listRect.top - labelRect.bottom <= gaps.bottom && primaryRect.top - listRect.bottom <= gaps.bottom &&
+                        ::IsDlgButtonChecked(window, IDC_PROFILE_PRIMARY_MODE) == BST_CHECKED &&
+                        !!secondary.IsWindowEnabled() == check.secondaryEnabled &&
+                        !!removal.IsWindowVisible() == check.showRemoval && !removal.IsWindowEnabled() &&
+                        ::IsDlgButtonChecked(window, IDC_PROFILE_REMOVE_MISSING) == BST_UNCHECKED;
+                    if (check.chooseSecondary) {
+                        secondary.SendMessage(BM_CLICK);
+                        check.passed = check.passed &&
+                            ::IsDlgButtonChecked(window, IDC_PROFILE_SECONDARY_MODE) == BST_CHECKED &&
+                            !!removal.IsWindowEnabled() == check.showRemoval &&
+                            ::IsDlgButtonChecked(window, IDC_PROFILE_REMOVE_MISSING) == BST_UNCHECKED;
+                    }
+                    if (check.chooseRemoval) removal.SendMessage(BM_CLICK);
+                    ::PostMessageW(window, WM_COMMAND, IDOK, 0);
+                    return FALSE;
+                }, reinterpret_cast<LPARAM>(state));
+            });
+            const bool accepted = timer && dialog.DoModal(m_hWnd) == IDOK && probe.passed;
+            if (timer) ::KillTimer(m_hWnd, timer);
+            ::RemovePropW(m_hWnd, L"FBE.Test.ProfileDialog");
+            return accepted;
+        };
         if (length && length < _countof(source)) {
             FbeProfile::Archive profile;
             CString skipped;
@@ -27,16 +81,44 @@
                 result = FbeProfile::ReadFolderProfile(_Settings, source, profile, skipped);
                 if (SUCCEEDED(result) && skipped.Find(L"UnsupportedProfileFixture") < 0) result = E_FAIL;
             } else result = FbeProfile::ReadArchive(source, profile);
-            FbeProfile::AssignmentReport assignments;
-            if (result == S_OK) result = FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments);
             wchar_t restore[4] = {};
-            const auto mode = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_RESTORE_EXACT", restore, _countof(restore)) == 1
-                && restore[0] == L'1' ? FbeProfile::RestoreMode::Exact : FbeProfile::RestoreMode::Import;
-            if (result == S_OK) result = FbeProfile::QueueProfile(std::move(profile), _Settings, backup, mode);
+            ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PROFILE_RESTORE", restore, _countof(restore));
+            const bool exact = restore[0] == L'2';
+            const bool overlay = restore[0] == L'1';
+            const bool isBackup = profile.backupComponents != 0;
+            const auto available = FbeProfile::AvailableComponents(profile);
+            if (result == S_OK) {
+                CProfileTransferDialog dialog(L"Profile import test", L"Profile preview", available, false, isBackup);
+                DialogProbe probe{m_hWnd, isBackup, isBackup, exact || overlay, exact};
+                const auto expected = exact ? FbeProfile::RestoreMode::Exact :
+                    overlay ? FbeProfile::RestoreMode::Overlay : FbeProfile::RestoreMode::Import;
+                if (!choose(dialog, probe) || dialog.restoreMode != expected || dialog.selected != available) {
+                    result = E_FAIL;
+                } else {
+                    FbeProfile::KeepComponents(profile, dialog.selected);
+                    if (exact) result = FbeProfile::CountFilesToRemove(profile, _Settings, filesToRemove);
+                    FbeProfile::AssignmentReport assignments;
+                    if (result == S_OK) result = FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments, expected);
+                    if (result == S_OK) result = FbeProfile::QueueProfile(std::move(profile), _Settings, backup, dialog.restoreMode);
+                }
+            }
+            if (result == S_OK && !isBackup && skipped.IsEmpty()) {
+                for (const bool createBackup : {false, true}) {
+                    FbeProfile::Selection all;
+                    all.set();
+                    CProfileTransferDialog exportDialog(L"Profile export test", CString(), all, true, false);
+                    DialogProbe probe{m_hWnd, true, false, createBackup, false};
+                    if (!choose(exportDialog, probe) || exportDialog.backup != createBackup || exportDialog.selected != all) {
+                        result = E_FAIL;
+                        break;
+                    }
+                }
+            }
         }
         const bool passed = result == S_OK && !backup.IsEmpty();
         CStringA report;
-        report.Format("result=%s\r\nhresult=0x%08lX\r\n", passed ? "PASS" : "FAIL", static_cast<unsigned long>(result));
+        report.Format("result=%s\r\nhresult=0x%08lX\r\nfiles_to_remove=%u\r\n",
+            passed ? "PASS" : "FAIL", static_cast<unsigned long>(result), filesToRemove);
         DWORD written = 0;
         output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
         output.Close();

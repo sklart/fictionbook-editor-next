@@ -153,13 +153,17 @@ function Run() {
             $queueOptions = $options.Clone()
             $queueOptions.FBE_NEXT_TEST_SCENARIO = 'profile-queue-runtime'
             $queueOptions.FBE_NEXT_TEST_PROFILE_SOURCE = $source
-            if ($step -eq 'restore') { $queueOptions.FBE_NEXT_TEST_RESTORE_EXACT = '1' }
+            if ($step -eq 'overlay') { $queueOptions.FBE_NEXT_TEST_PROFILE_RESTORE = '1' }
+            if ($step -eq 'restore') { $queueOptions.FBE_NEXT_TEST_PROFILE_RESTORE = '2' }
             $queueReport = Join-Path $runtime.Root "queue-$step.txt"
             $queueProcess = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode", '-b', $queueReport), $queueOptions)
             $exitCode = Wait-IsolatedFbeProcess -Process $queueProcess -Isolation $runtime -Scenario "profile-queue-$step-$mode" -Report $queueReport -TimeoutSeconds 60
             $result = Get-Content -Raw -LiteralPath $queueReport
             if ($exitCode -ne 0 -or $result -notmatch 'result=PASS' -or !(Test-Path -LiteralPath $pending)) {
                 throw "Profile queue failed for $step in $mode. $result"
+            }
+            if ($step -eq 'restore' -and ($result -notmatch 'files_to_remove=(\d+)' -or [int]$Matches[1] -lt 5)) {
+                throw "Missing deletion preview for managed files in $mode. $result"
             }
         }
         if ($Baseline) {
@@ -220,6 +224,14 @@ function Run() {
     window.external.SetScriptResult('["' + list.join('","') + '"]');
 }
 '@ | Set-Content -LiteralPath (Join-Path $originalScripts 'external-dialogs.js') -Encoding utf8
+        Queue-TestProfile $backups[0].FullName 'overlay'
+        $process = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode", '-b', $report), $options)
+        $code = Wait-IsolatedFbeProcess -Process $process -Isolation $runtime -Scenario "profile-overlay-$mode" -Report $report -TimeoutSeconds 60
+        if ($code -ne 0 -or (Test-Path -LiteralPath $pending) -or
+            (Get-Content -Raw -LiteralPath $output) -ne 'RESTORED' -or
+            !(Test-Path -LiteralPath (Join-Path $scripts 'migration-check.js'))) {
+            throw "Overlay restore did not restore the script path and preserve other files in $mode."
+        }
         Queue-TestProfile $backups[0].FullName 'restore'
         $process = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode", '-b', $report), $options)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $runtime -Scenario "profile-restore-$mode" -Report $report -TimeoutSeconds 60

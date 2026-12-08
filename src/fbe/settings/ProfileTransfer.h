@@ -22,6 +22,8 @@ HRESULT ReadFolderProfile(CSettings& settings, const CString& settingsXml, Archi
 HRESULT QueueProfile(Archive profile, CSettings& settings, CString& backup, RestoreMode mode = RestoreMode::Import);
 HRESULT ApplyQueuedProfile(CSettings& settings);
 size_t CountDestinationConflicts(const Archive& profile, const CString& currentScripts);
-HRESULT InspectAssignments(const Archive& profile, const CString& currentScripts, AssignmentReport& report);
+HRESULT CountFilesToRemove(const Archive& profile, CSettings& settings, unsigned& count);
+HRESULT InspectAssignments(const Archive& profile, const CString& currentScripts, AssignmentReport& report,
+    RestoreMode mode = RestoreMode::Import);
 
 }
