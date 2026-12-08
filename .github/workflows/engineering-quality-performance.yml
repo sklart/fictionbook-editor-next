@@ -1,0 +1,74 @@
+name: Engineering Quality performance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [engineering-quality-2.0]
+    paths: [.github/workflows/engineering-quality-performance.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: windows-2022
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Record environment and build Win32 Release
+        run: |
+          $evidence = New-Item -ItemType Directory -Force out/quality-performance
+          @{
+            commit = (git rev-parse HEAD).Trim()
+            image = $env:ImageVersion
+            cpu = (Get-CimInstance Win32_Processor).Name
+            operatingSystem = (Get-CimInstance Win32_OperatingSystem).Version
+          } | ConvertTo-Json | Set-Content (Join-Path $evidence.FullName 'environment.json')
+          ./tools/build/Initialize-CiUtf8.ps1
+          ./tools/build/build.ps1 -SkipVersionSync *> out/quality-performance/release-build.log
+          if ($LASTEXITCODE) { throw 'Win32 Release build failed.' }
+          Get-FileHash out/Release/FBE.exe | ConvertTo-Json |
+            Set-Content out/quality-performance/release-binary.json
+      - name: Record Tracy workload
+        id: tracy
+        run: |
+          ./tools/quality/run-tracy.ps1 -Repeats 3 *> out/quality-performance/tracy.log
+          if ($LASTEXITCODE) { throw 'Tracy workload failed.' }
+      - name: Measure ordinary Release with the same corpus
+        if: always() && (steps.tracy.outcome == 'success' || steps.tracy.outcome == 'failure')
+        run: |
+          $corpus = @(Get-ChildItem out/tracy/results -Directory |
+            ForEach-Object { Join-Path $_.FullName 'corpus' } |
+            Where-Object { Test-Path -LiteralPath $_ })
+          if ($corpus.Count -gt 1) { throw 'Expected one corpus.' }
+          if (!$corpus.Count) {
+            $corpus = @('out/quality-performance/corpus')
+            python tools/perf/generate-large-text-corpus.py $corpus[0] --sizes 1 5 10
+            if ($LASTEXITCODE) { throw 'Corpus generation failed.' }
+          }
+          ./tools/perf/run-large-text-benchmark.ps1 -FbeExe out/Release/FBE.exe `
+            -CorpusDirectory $corpus[0] -OutputDirectory out/quality-performance/release `
+            -Scenario workload -RoundtripOnly -Repeats 3 -Fixture text-1mib,text-5mib,text-10mib
+      - name: Measure profile preview
+        if: always() && (steps.tracy.outcome == 'success' || steps.tracy.outcome == 'failure')
+        run: |
+          ./tools/tests/test-profile-preview-performance.ps1 -FbeExe out/Release/FBE.exe |
+            Tee-Object -FilePath out/quality-performance/profile-preview.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: engineering-quality-performance
+          path: |
+            out/quality-performance/
+            out/tracy/results/
+            out/tracy/Release/fbe-tracy.json
+          if-no-files-found: error
