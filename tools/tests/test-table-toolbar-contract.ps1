@@ -48,15 +48,15 @@ if ($commandImageFactory -notmatch 'documentTreeResources\[\] = \{ IDR_DOCUMENT_
     $commandImageFactory -notmatch '(?s)documentTreeNativeSize = documentTreeHighResolution.*?sourceSize = lastScriptHighResolution \? 48 : documentTreeHighResolution \? \(documentTreeNativeSize \? imageSize : 48\).*?ownedImages\.Create\(imageSize, imageSize, ILC_COLOR32,.*?CreateAlphaBitmapCell\(source, sourceSize, index\).*?lastScriptHighResolution \|\| documentTreeHighResolution \|\| mainToolbar.*?ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap\(alpha, sourceSize, imageSize, areaCoverage\).*?ScaleLegacyToolbarAlphaBitmap\(alpha, sourceSize, imageSize\).*?ImageList_Add\(') {
     throw 'Command-toolbar images must select native-size document icons and scale cells through the shared ARGB pipeline.'
 }
-if ($commandImageFactory -notmatch 'classicMainToolbar = mainToolbar && effectiveDpi == 96 && baseImageSize == 24' -or
+if ($commandImageFactory -match 'classicMainToolbar' -or
+    $commandImageFactory -notmatch '(?s)if\(mainToolbar\).*?LoadMainToolbarStrip\(module, strip, standardImageCount\).*?else.*?LoadImage' -or
     $commandImageFactory -notmatch 'areaCoverage = mainToolbar && \(sourceSize > imageSize \|\| formattingGlyph \|\| command == ID_STYLE_SUBTITLE\)') {
-    throw 'The main toolbar must retain the classic BMP and area-scale restored and formatting glyphs.'
+    throw 'The main toolbar must load the restored strip at every size and area-scale restored and formatting glyphs.'
 }
 if ($commandImageFactory -match '\bImageList_(?:LoadImage|GetIcon|AddIcon)\s*\(|\bILC_COLOR32\s*\|\s*ILC_MASK\b') {
 	throw 'Command-toolbar ARGB images must not recompose a mask through the legacy image-list/icon path.'
 }
 if ($factory -notmatch '(?s)HBITMAP ScaleLegacyToolbarAlphaBitmap\(.*?targetSize < sourceSize \* 2.*?const int offset = \(targetSize - sourceSize\) / 2.*?sourcePixels\[y \* sourceSize \+ x\].*?y \* sourceSize\) / targetSize.*?return scaled;' -or
-    $factory -notmatch 'CreateScaledLegacyToolbarAlphaBitmap\(HBITMAP source, int sourceSize, int targetSize\).*?ScaleLegacyToolbarAlphaBitmap' -or
     $factory -notmatch 'HBITMAP ToolbarFactory::CreateScaledAlphaBitmap\(HBITMAP source, int sourceSize, int targetSize\) \{ return ScaleAlphaBitmap\(') {
     throw 'Legacy toolbar scaling must retain its existing fractional-DPI behavior, while table bitmaps retain the premultiplied ARGB scaler.'
 }

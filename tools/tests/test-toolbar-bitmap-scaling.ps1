@@ -11,7 +11,7 @@ try {
     $visualStyles = "/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' processorArchitecture='*' publicKeyToken='6595b64144ccf1df' language='*'"
     & cl.exe /nologo /std:c++17 /EHsc /W4 /WX /utf-8 (Join-Path $PSScriptRoot 'toolbar-bitmap-scaling-test.cpp') /Fe:toolbar-bitmap-scaling-test.exe /link $visualStyles comctl32.lib gdi32.lib user32.lib
     if($LASTEXITCODE -ne 0) { throw 'Toolbar bitmap scaling test compilation failed.' }
-    & .\toolbar-bitmap-scaling-test.exe (Join-Path $repoRoot 'src\fbe\res\Toolbar.bmp')
+    & .\toolbar-bitmap-scaling-test.exe
     if($LASTEXITCODE -ne 0) { throw 'Toolbar bitmap scaling test failed.' }
 } finally {
     Pop-Location

@@ -970,9 +970,6 @@
     <None Include="res\text.png">
       <Filter>Resource Files</Filter>
     </None>
-    <None Include="res\Toolbar.bmp">
-      <Filter>Resource Files</Filter>
-    </None>
     <None Include="res\Toolbar_small.bmp">
       <Filter>Resource Files</Filter>
     </None>

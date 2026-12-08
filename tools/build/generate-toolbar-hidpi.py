@@ -28,8 +28,14 @@ SVG = "{http://www.w3.org/2000/svg}"
 
 def load_reference(manifest):
     """Read the fourth byte of BI_RGB as alpha, like CreateAlphaBitmapCell."""
-    data = (ROOT / manifest["reference"]["bmp"]).read_bytes()
-    if hashlib.sha256(data).hexdigest() != manifest["reference"]["sha256"]:
+    reference = manifest["reference"]
+    data = subprocess.run(
+        ["git", "show", f"{reference['commit']}:{reference['bmp']}"],
+        cwd=ROOT,
+        stdout=subprocess.PIPE,
+        check=True,
+    ).stdout
+    if hashlib.sha256(data).hexdigest() != reference["sha256"]:
         raise ValueError("Изменился эталонный Toolbar.bmp")
     offset = struct.unpack_from("<I", data, 10)[0]
     header = struct.unpack_from("<IiiHHI", data, 14)
@@ -84,7 +90,7 @@ def check_cell(image, size, restored=False, allow_full_coverage=False):
     return alpha.point(lambda value: 255 if value >= 64 else 0).getbbox()
 
 
-def render_master(icon, size, original):
+def render_master(icon, size):
     master = ROOT / icon["master"]
     svg = ElementTree.parse(master).getroot()
     if svg.tag != SVG + "svg" or svg.get("viewBox") != "0 0 24 24":
@@ -103,14 +109,8 @@ def render_master(icon, size, original):
     )
     with Image.open(io.BytesIO(png)) as image:
         result = image.copy()
-    full_coverage = original.getchannel("A").getextrema()[0] > 0
-    bbox = check_cell(result, size, restored=True, allow_full_coverage=full_coverage)
-    original_bbox = check_cell(original, 24)
-    if "silhouette_top" in icon:
-        # A reviewed correction can intentionally shorten the highest stroke.
-        original_bbox = (original_bbox[0], icon["silhouette_top"], *original_bbox[2:])
-    # Allow one original pixel for reconstruction and one target pixel for rounding.
-    for actual, expected in zip(bbox, original_bbox, strict=True):
+    bbox = check_cell(result, size, restored=True, allow_full_coverage=icon.get("full_coverage_allowed", False))
+    for actual, expected in zip(bbox, icon["silhouette"], strict=True):
         if abs(actual - expected * size / 24) > math.ceil(size / 24) + 1:
             raise ValueError(f"Границы силуэта {master.name} при {size}px: {bbox}")
     return result
@@ -235,13 +235,13 @@ def main():
     manifest = json.loads((NATIVE / "manifest.json").read_text(encoding="utf-8"))
     icons = manifest["icons"]
     validate_manifest(icons)
-    reference = load_reference(manifest)
-    cells = [reference.crop((i * 24, 0, (i + 1) * 24, 24)) for i in range(len(icons))]
-    for cell in cells:
-        check_cell(cell, 24)
+    command_count = sum(icon["command"] is not None for icon in icons)
+    if args.comparison:
+        reference = load_reference(manifest)
+        cells = [reference.crop((i * 24, 0, (i + 1) * 24, 24)) for i in range(len(icons))]
     for size in NATIVE_SIZES:
-        restored = [render_master(icon, size, cell) for icon, cell in zip(icons, cells, strict=True)]
-        emit(pack_strip(restored, size), args.native_out / f"Toolbar-{size:03}.png", args.check, oxipng=oxipng)
+        restored = [render_master(icon, size) for icon in icons]
+        emit(pack_strip(restored[:command_count], size), args.native_out / f"Toolbar-{size:03}.png", args.check, oxipng=oxipng)
         if size == 48 and args.comparison:
             emit(overview(icons, cells, restored, size), args.comparison, args.check)
     print("33 SVG, 11 ресурсов RC")

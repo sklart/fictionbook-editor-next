@@ -58,15 +58,39 @@ static bool Check(HBITMAP source, UINT dpi, bool report = true)
     return true;
 }
 
-int wmain(int argc, wchar_t** argv)
+static HBITMAP CreateFixture()
 {
-    if(argc != 2) return 1;
+    constexpr int size = 24, count = 6, width = size * count;
+    BITMAPINFO info = {};
+    info.bmiHeader.biSize = sizeof(info.bmiHeader);
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -size;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    void* bits = nullptr;
+    HBITMAP bitmap = ::CreateDIBSection(nullptr, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if(!bitmap) return nullptr;
+    auto* pixels = static_cast<DWORD*>(bits);
+    for(int y = 0; y < size; ++y) {
+        for(int x = 0; x < width; ++x) {
+            const int icon = x / size, localX = x % size;
+            const int inset = 2 + icon / 2;
+            const bool inside = localX >= inset && localX < size - inset && y >= inset && y < size - inset;
+            const bool edge = localX == inset || y == inset || localX == size - inset - 1 || y == size - inset - 1;
+            pixels[y * width + x] = inside ? (edge ? 0x806ab3d2 : 0xff376e92) : 0x00ff00ff;
+        }
+    }
+    return bitmap;
+}
+
+int wmain()
+{
     INITCOMMONCONTROLSEX controls = {sizeof(controls), ICC_BAR_CLASSES};
     if(!::InitCommonControlsEx(&controls)) return 1;
-    HBITMAP source = static_cast<HBITMAP>(::LoadImageW(NULL, argv[1], IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE | LR_CREATEDIBSECTION));
+    HBITMAP source = CreateFixture();
     if(!source) return 1;
     bool passed = true;
-    for(UINT dpi : {96U, 120U, 144U, 192U}) passed = Check(source, dpi) && passed;
+    for(UINT dpi : {96U, 120U, 144U, 192U, 240U, 288U, 336U, 384U}) passed = Check(source, dpi) && passed;
     const DWORD gdiBefore = ::GetGuiResources(::GetCurrentProcess(), GR_GDIOBJECTS);
     const DWORD userBefore = ::GetGuiResources(::GetCurrentProcess(), GR_USEROBJECTS);
     for(int iteration = 0; iteration < 20; ++iteration) passed = Check(source, 144, false) && passed;

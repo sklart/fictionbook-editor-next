@@ -25,9 +25,8 @@ MainToolbarStrip SelectMainToolbarStrip(int imageSize)
 	return kMainToolbarStrips[_countof(kMainToolbarStrips) - 1];
 }
 
-HBITMAP LoadMainToolbarStrip(HINSTANCE module, MainToolbarStrip strip)
+HBITMAP LoadMainToolbarStrip(HINSTANCE module, MainToolbarStrip strip, int cellCount)
 {
-	constexpr int cellCount = 33; // Includes two historical cells without toolbar commands.
 	const HRSRC resource = ::FindResourceW(module, MAKEINTRESOURCEW(strip.resource), RT_RCDATA);
 	const HGLOBAL loaded = resource ? ::LoadResource(module, resource) : nullptr;
 	const auto* bytes = loaded ? static_cast<const BYTE*>(::LockResource(loaded)) : nullptr;
@@ -156,7 +155,7 @@ HBITMAP ScaleLegacyToolbarAlphaBitmap(HBITMAP alpha, int sourceSize, int targetS
 	const DWORD* sourcePixels = static_cast<const DWORD*>(alphaInfo.dsBm.bmBits);
 	DWORD* targetPixels = static_cast<DWORD*>(targetBits);
 	::ZeroMemory(targetPixels, static_cast<size_t>(targetSize) * targetSize * sizeof(DWORD));
-	// Toolbar.bmp was drawn for a binary magenta key. At fractional DPI retain
+	// Legacy bitmaps were drawn for a binary magenta key. At fractional DPI retain
 	// its original 24px glyph, centred in the larger button; this is the same
 	// crisp geometry users saw before per-monitor scaling was introduced.
 	if(targetSize < sourceSize * 2)
@@ -318,7 +317,6 @@ HWND ToolbarFactory::CreateCommandToolbarCtrl(HWND parent, CImageList& ownedImag
 
 HBITMAP ToolbarFactory::CreateAlphaBitmap(HBITMAP source, int width, int height) { return width == height ? CreateAlphaBitmapCell(source, width, 0) : NULL; }
 HBITMAP ToolbarFactory::CreateScaledAlphaBitmap(HBITMAP source, int sourceSize, int targetSize) { return ScaleAlphaBitmap(CreateAlphaBitmap(source, sourceSize, sourceSize), sourceSize, targetSize); }
-HBITMAP ToolbarFactory::CreateScaledLegacyToolbarAlphaBitmap(HBITMAP source, int sourceSize, int targetSize) { return ScaleLegacyToolbarAlphaBitmap(CreateAlphaBitmap(source, sourceSize, sourceSize), sourceSize, targetSize); }
 
 int ToolbarFactory::AddBitmapFromModule(CToolBarCtrl& toolbar, HINSTANCE module, UINT bitmapResourceId)
 {
@@ -390,14 +388,13 @@ bool ToolbarFactory::CreateCommandToolbarImages(CImageList& ownedImages, UINT to
 		? (documentTreeNativeSize ? documentTreeResources[(imageSize - 24) / 6] : IDB_DOCUMENT_TREE_HIRES) : toolbarResourceId;
 	CBitmap source;
 	const bool mainToolbar = toolbarResourceId == IDR_MAINFRAME;
-	const bool classicMainToolbar = mainToolbar && effectiveDpi == 96 && baseImageSize == 24;
-	if(mainToolbar && !classicMainToolbar)
+	if(mainToolbar)
 	{
 		const MainToolbarStrip strip = SelectMainToolbarStrip(imageSize);
-		source.Attach(LoadMainToolbarStrip(module, strip));
-		if(source) sourceSize = strip.cellSize;
+		source.Attach(LoadMainToolbarStrip(module, strip, standardImageCount));
+		sourceSize = strip.cellSize;
 	}
-	if(!source)
+	else
 		source.Attach(static_cast<HBITMAP>(::LoadImage(module, MAKEINTRESOURCE(bitmapResourceId), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION)));
 	if(!source || !ownedImages.Create(imageSize, imageSize, ILC_COLOR32, standardImageCount + 8, 8)) return false;
 	bool added = true;

@@ -946,7 +946,6 @@ END
 // Bitmap
 //
 
-IDR_MAINFRAME           BITMAP                  "res\\Toolbar.bmp"
 IDR_MAINFRAME_SMALL     BITMAP                  "res\\Toolbar_small.bmp"
 IDR_MAIN_TOOLBAR_PNG_16  RCDATA                  "res\\toolbar-hidpi\\Toolbar-016.png"
 IDR_MAIN_TOOLBAR_PNG_20  RCDATA                  "res\\toolbar-hidpi\\Toolbar-020.png"

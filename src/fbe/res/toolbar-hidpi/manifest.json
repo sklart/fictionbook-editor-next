@@ -1,7 +1,8 @@
 {
   "reference": {
     "bmp": "src/fbe/res/Toolbar.bmp",
-    "sha256": "e050b80444890cb45e7670095a4b393198759a8ae9114e371ca981d77a402e27"
+    "sha256": "e050b80444890cb45e7670095a4b393198759a8ae9114e371ca981d77a402e27",
+    "commit": "190ddc8f85ccb9d9e36667f0b17c004173fc0996"
   },
   "icons": [
     {
@@ -11,7 +12,13 @@
       "command": "ID_FILE_NEW",
       "command_id": 57600,
       "master": "src/fbe/res/toolbar-hidpi/master/new.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        2,
+        0,
+        22,
+        24
+      ]
     },
     {
       "index": 1,
@@ -20,7 +27,13 @@
       "command": "ID_FILE_OPEN",
       "command_id": 57601,
       "master": "src/fbe/res/toolbar-hidpi/master/open.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        24,
+        24
+      ]
     },
     {
       "index": 2,
@@ -29,7 +42,13 @@
       "command": "ID_FILE_SAVE",
       "command_id": 57603,
       "master": "src/fbe/res/toolbar-hidpi/master/save.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        24,
+        24
+      ]
     },
     {
       "index": 3,
@@ -37,7 +56,13 @@
       "command": "ID_FILE_VALIDATE",
       "command_id": 32822,
       "master": "src/fbe/res/toolbar-hidpi/master/validate.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        22,
+        24
+      ]
     },
     {
       "index": 4,
@@ -45,7 +70,13 @@
       "command": "ID_VIEW_DESC",
       "command_id": 32809,
       "master": "src/fbe/res/toolbar-hidpi/master/description.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        1,
+        23,
+        24
+      ]
     },
     {
       "index": 5,
@@ -53,7 +84,13 @@
       "command": "ID_VIEW_BODY",
       "command_id": 32810,
       "master": "src/fbe/res/toolbar-hidpi/master/body.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        1,
+        23,
+        24
+      ]
     },
     {
       "index": 6,
@@ -61,7 +98,13 @@
       "command": "ID_VIEW_SOURCE",
       "command_id": 127,
       "master": "src/fbe/res/toolbar-hidpi/master/source.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        1,
+        23,
+        24
+      ]
     },
     {
       "index": 7,
@@ -69,7 +112,13 @@
       "command": "ID_EDIT_ADDBINARY",
       "command_id": 32813,
       "master": "src/fbe/res/toolbar-hidpi/master/binary.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        1,
+        23,
+        23
+      ]
     },
     {
       "index": 8,
@@ -77,7 +126,14 @@
       "command": "ID_EDIT_INS_IMAGE",
       "command_id": 32820,
       "master": "src/fbe/res/toolbar-hidpi/master/image.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        24,
+        24
+      ],
+      "full_coverage_allowed": true
     },
     {
       "index": 9,
@@ -85,7 +141,13 @@
       "command": "ID_EDIT_INS_INLINEIMAGE",
       "command_id": 32821,
       "master": "src/fbe/res/toolbar-hidpi/master/inline-image.svg",
-      "theme": "inline-baseline"
+      "theme": "inline-baseline",
+      "silhouette": [
+        1,
+        5,
+        22,
+        19
+      ]
     },
     {
       "index": 10,
@@ -93,7 +155,13 @@
       "command": "ID_EDIT_FIND",
       "command_id": 57636,
       "master": "src/fbe/res/toolbar-hidpi/master/find.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        24,
+        24
+      ]
     },
     {
       "index": 11,
@@ -101,7 +169,13 @@
       "command": "ID_EDIT_FINDNEXT",
       "command_id": 32803,
       "master": "src/fbe/res/toolbar-hidpi/master/find-next.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        24,
+        24
+      ]
     },
     {
       "index": 12,
@@ -110,7 +184,13 @@
       "command": "ID_EDIT_CUT",
       "command_id": 57635,
       "master": "src/fbe/res/toolbar-hidpi/master/cut.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        4,
+        0,
+        20,
+        24
+      ]
     },
     {
       "index": 13,
@@ -118,7 +198,13 @@
       "command": "ID_EDIT_COPY",
       "command_id": 57634,
       "master": "src/fbe/res/toolbar-hidpi/master/copy.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        0,
+        23,
+        24
+      ]
     },
     {
       "index": 14,
@@ -126,7 +212,13 @@
       "command": "ID_EDIT_PASTE",
       "command_id": 57637,
       "master": "src/fbe/res/toolbar-hidpi/master/paste.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        23,
+        24
+      ]
     },
     {
       "index": 15,
@@ -135,7 +227,13 @@
       "command": "ID_EDIT_UNDO",
       "command_id": 57643,
       "master": "src/fbe/res/toolbar-hidpi/master/undo.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        4,
+        23,
+        20
+      ]
     },
     {
       "index": 16,
@@ -143,7 +241,13 @@
       "command": "ID_EDIT_REDO",
       "command_id": 57644,
       "master": "src/fbe/res/toolbar-hidpi/master/redo.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        4,
+        23,
+        20
+      ]
     },
     {
       "index": 17,
@@ -152,7 +256,13 @@
       "command": "ID_EDIT_BOLD",
       "command_id": 32779,
       "master": "src/fbe/res/toolbar-hidpi/master/bold.svg",
-      "theme": "formatting-text"
+      "theme": "formatting-text",
+      "silhouette": [
+        5,
+        1,
+        21,
+        23
+      ]
     },
     {
       "index": 18,
@@ -160,7 +270,13 @@
       "command": "ID_EDIT_ITALIC",
       "command_id": 32780,
       "master": "src/fbe/res/toolbar-hidpi/master/italic.svg",
-      "theme": "formatting-text"
+      "theme": "formatting-text",
+      "silhouette": [
+        6,
+        1,
+        18,
+        23
+      ]
     },
     {
       "index": 19,
@@ -168,7 +284,13 @@
       "command": "ID_EDIT_SUP",
       "command_id": 32842,
       "master": "src/fbe/res/toolbar-hidpi/master/superscript.svg",
-      "theme": "formatting-text"
+      "theme": "formatting-text",
+      "silhouette": [
+        2,
+        1,
+        23,
+        21
+      ]
     },
     {
       "index": 20,
@@ -176,7 +298,13 @@
       "command": "ID_EDIT_SUB",
       "command_id": 32841,
       "master": "src/fbe/res/toolbar-hidpi/master/subscript.svg",
-      "theme": "formatting-text"
+      "theme": "formatting-text",
+      "silhouette": [
+        2,
+        5,
+        23,
+        24
+      ]
     },
     {
       "index": 21,
@@ -185,7 +313,12 @@
       "command_id": 32840,
       "master": "src/fbe/res/toolbar-hidpi/master/strike.svg",
       "theme": "formatting-text",
-      "silhouette_top": 3.55
+      "silhouette": [
+        2,
+        3.55,
+        22,
+        23
+      ]
     },
     {
       "index": 22,
@@ -193,7 +326,13 @@
       "command": "ID_EDIT_CODE",
       "command_id": 32844,
       "master": "src/fbe/res/toolbar-hidpi/master/code.svg",
-      "theme": "formatting-text"
+      "theme": "formatting-text",
+      "silhouette": [
+        2,
+        2,
+        22,
+        23
+      ]
     },
     {
       "index": 23,
@@ -201,7 +340,13 @@
       "command": "ID_STYLE_LINK",
       "command_id": 32800,
       "master": "src/fbe/res/toolbar-hidpi/master/link.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        24,
+        24
+      ]
     },
     {
       "index": 24,
@@ -209,7 +354,13 @@
       "command": "ID_STYLE_NOTE",
       "command_id": 32801,
       "master": "src/fbe/res/toolbar-hidpi/master/note.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        2,
+        0,
+        22,
+        24
+      ]
     },
     {
       "index": 25,
@@ -217,7 +368,13 @@
       "command": "ID_STYLE_NOLINK",
       "command_id": 32812,
       "master": "src/fbe/res/toolbar-hidpi/master/remove-link.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        2,
+        0,
+        24,
+        24
+      ]
     },
     {
       "index": 26,
@@ -225,7 +382,13 @@
       "command": "ID_GOTO_FOOTNOTE",
       "command_id": 32855,
       "master": "src/fbe/res/toolbar-hidpi/master/go-footnote.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        23,
+        24
+      ]
     },
     {
       "index": 27,
@@ -233,7 +396,13 @@
       "command": "ID_STYLE_NORMAL",
       "command_id": 32788,
       "master": "src/fbe/res/toolbar-hidpi/master/normal.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        0,
+        22,
+        24
+      ]
     },
     {
       "index": 28,
@@ -241,7 +410,13 @@
       "command": "ID_STYLE_SUBTITLE",
       "command_id": 32790,
       "master": "src/fbe/res/toolbar-hidpi/master/subtitle.svg",
-      "theme": "subtitle-adaptation"
+      "theme": "subtitle-adaptation",
+      "silhouette": [
+        0,
+        9,
+        24,
+        17
+      ]
     },
     {
       "index": 29,
@@ -249,7 +424,13 @@
       "command": "ID_STYLE_TEXTAUTHOR",
       "command_id": 32789,
       "master": "src/fbe/res/toolbar-hidpi/master/author.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        3,
+        0,
+        24,
+        24
+      ]
     },
     {
       "index": 30,
@@ -257,7 +438,13 @@
       "command": "ID_TOOLS_SPELLCHECK",
       "command_id": 32905,
       "master": "src/fbe/res/toolbar-hidpi/master/spellcheck.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        23,
+        23
+      ]
     },
     {
       "index": 31,
@@ -265,7 +452,13 @@
       "command": null,
       "command_id": null,
       "master": "src/fbe/res/toolbar-hidpi/master/poem.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        0,
+        0,
+        24,
+        24
+      ]
     },
     {
       "index": 32,
@@ -273,7 +466,13 @@
       "command": null,
       "command_id": null,
       "master": "src/fbe/res/toolbar-hidpi/master/script-element.svg",
-      "theme": "original-colors"
+      "theme": "original-colors",
+      "silhouette": [
+        1,
+        3,
+        24,
+        20
+      ]
     }
   ]
 }

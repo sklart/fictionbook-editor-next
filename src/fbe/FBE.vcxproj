@@ -848,7 +848,6 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <None Include="res\Scripts.bmp" />
     <None Include="res\struct.bmp" />
     <None Include="res\text.png" />
-    <None Include="res\Toolbar.bmp" />
     <None Include="res\Toolbar_small.bmp" />
     <None Include="res\update.bmp" />
     <None Include="res\wordstat.bmp" />
