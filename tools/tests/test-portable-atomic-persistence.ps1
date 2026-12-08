@@ -17,8 +17,10 @@ Require $wordsStore 'SettingsFileTransaction::Temporary(path)' 'Words unique tem
 Require $wordsStore 'transaction.Add(path, temporary)' 'Words staged destination'
 Require $wordsStore 'SaveToFile(words, temporary) && transaction.Commit()' 'Words publication only after successful save'
 $transaction = Text 'src\fbe\settings\SettingsFileTransaction.h'
-Require $transaction 'PathRemoveFileSpecW' 'Temporary file must use the destination directory'
-Require $transaction 'GetTempFileNameW(directory' 'Unique temporary file allocation'
+$temporary = [regex]::Match($transaction, '(?ms)^    static CString Temporary\(const CString& destination\)\s*\{(?<body>.*?)^    \}').Groups['body'].Value
+Require $temporary "(std::max)(destination.ReverseFind(L'\\'), destination.ReverseFind(L'/'))" 'Find the last destination path separator'
+Require $temporary 'separator >= 0 ? destination.Left(separator + 1) : CString(L".")' 'Temporary file must use the destination directory'
+Require $temporary 'GetTempFileNameW(directory, L"fbe", 0, path)' 'Unique temporary file allocation'
 Require $transaction 'MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH' 'Transactional replacement and rollback'
 Require $transaction 'MoveStagedFile(entry.temporary, entry.destination, MOVEFILE_WRITE_THROUGH)' 'Publish staged Words file'
 Require $transaction '::MoveFileExW(source, destination, flags)' 'Bounded publication must retain the native atomic move'
