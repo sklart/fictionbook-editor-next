@@ -1,0 +1,180 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/sklart/fictionbook-editor-next/blob/engineering-quality-2.0/docs/engineering-quality-2.0-vex.json",
+  "author": "Аудит FBE Next Engineering Quality 2.0",
+  "timestamp": "2026-12-08T22:00:00+03:00",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/GHSA-6j4f-fj2g-mc7p",
+        "name": "GHSA-6j4f-fj2g-mc7p"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "В lock-файле инструментов разработки закреплён brace-expansion 1.1.22. Пересмотреть при смене транзитивной версии."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/GHSA-q2hr-2g5m-vwhr",
+        "name": "GHSA-q2hr-2g5m-vwhr"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "В lock-файле инструментов разработки закреплён brace-expansion 1.1.22. Пересмотреть при смене транзитивной версии."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/GHSA-qhr7-859c-m2p7",
+        "name": "GHSA-qhr7-859c-m2p7"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "В lock-файле инструментов разработки закреплён brace-expansion 1.1.22. Пересмотреть при смене транзитивной версии."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/GHSA-ghv9-86vm-4v8m",
+        "name": "GHSA-ghv9-86vm-4v8m"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "В lock-файле инструментов разработки закреплён cross-spawn 7.1.2. Пересмотреть при смене транзитивной версии."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/GHSA-m6qr-m48x-3xhh",
+        "name": "GHSA-m6qr-m48x-3xhh"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "В lock-файле инструментов разработки закреплён cross-spawn 7.1.2. Пересмотреть при смене транзитивной версии."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/GHSA-w3gc-668g-rf8f",
+        "name": "GHSA-w3gc-668g-rf8f"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "В lock-файле инструментов разработки закреплён cross-spawn 7.1.2. Пересмотреть при смене транзитивной версии."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/OSV-2025-219",
+        "name": "OSV-2025-219"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "fixed",
+      "status_notes": "Win32 Release OpenJPEG d33cbecc148d3affcdf403211fddc2cc5d442379 содержит официальный патч декодера 91d08b11a72764f6d199f32fa0c1b1abd4edc2ad."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/OSV-2026-343",
+        "name": "OSV-2026-343"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_present",
+      "impact_statement": "Win32 Release содержит pcre2_compile_16, интерфейс pcre2_compile_32 отключён. Пересмотреть при смене ширины кодовых единиц или конфигурации сборки."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/CVE-2026-6192",
+        "name": "CVE-2026-6192"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "FBE вызывает декодирование JPEG 2000, утилиты OpenJPEG не собираются. Пересмотреть при добавлении вызовов кодирования или поставке утилит."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/CVE-2026-85091",
+        "name": "CVE-2026-85091"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "Проверить карту линковки Win32 Release для gzip API. Pin zlib предшествует исправлению."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/OSV-2022-882",
+        "name": "OSV-2022-882"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "Уточнить статус исправления Hunspell в используемой ревизии и границу подключаемых словарей."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/OSV-2020-2308",
+        "name": "OSV-2020-2308"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "Подтвердить применимость записи libheif к отдельно закреплённому статическому декодеру libde265."
+    },
+    {
+      "vulnerability": {
+        "@id": "https://osv.dev/vulnerability/OSV-2023-1129",
+        "name": "OSV-2023-1129"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/sklart/fictionbook-editor-next@7ae212359cf6a7e7c09afcbcc29b1becebcaa7ea"
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "Сопоставить историческое обнаружение с исправлениями overlay в закреплённом libheif."
+    }
+  ]
+}
