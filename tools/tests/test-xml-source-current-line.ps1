@@ -20,7 +20,11 @@ if($groupStart -lt 0 -or $styleStart -le $groupStart -or $nextStart -le $styleSt
 $groupResolver = $settings.Substring($groupStart, $styleStart - $groupStart)
 if($groupResolver -match 'case XML_SRC_STYLE_CURRENT_LINE_BACKGROUND') { throw 'Current-line background must not be mapped to an editable XML color group.' }
 $styleResolver = $settings.Substring($styleStart, $nextStart - $styleStart)
-if($styleResolver -notmatch 'GetThemeColor\(GetXmlSrcThemeId\(\), token, color\)' -or $styleResolver -notmatch 'GetXmlSrcThemeColor\(m_xml_src_color_palette, token\)') { throw 'Style resolver must resolve each token from the active theme rather than XML text.' }
+if($styleResolver -notmatch 'GetThemeColor\(GetXmlSrcThemeId\(\), token, color\)' -or
+    $styleResolver -notmatch 'return GetXmlSrcStyleColor\(token, ThemeManager::IsDark\(\)\);' -or
+    $styleResolver -notmatch 'return GetXmlSrcThemeColor\(m_xml_src_color_palette, token, dark\);') {
+    throw 'Style resolver must resolve each token from the active theme and pass the effective darkness to the fallback palette.'
+}
 if($themeSource -notmatch 'color = kBuiltInThemeColors\[GetBuiltInThemeIndex\(normalized\)\]\[token\]') { throw 'Built-in FBE Light/FBE Dark colors are not resolved by token.' }
 $custom = [pscustomobject]@{ format='FictionBookEditorNext.CodeTheme'; formatVersion=1; id='current-line-test'; name='Current line test'; isDark=$true; colors=[pscustomobject]@{'editor.currentLine.background'='#123456'} }
 $roundTrip = $custom | ConvertTo-Json -Depth 4 | ConvertFrom-Json

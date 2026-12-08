@@ -43,14 +43,15 @@ if ($bitmapScaler -notmatch '(?s)HBITMAP CreateAlphaBitmapCell\(.*?biBitCount = 
     $factory -notmatch 'return ToolbarBitmapScaling::CreateAlphaBitmapCell\(source, cellSize, cellIndex\)') {
 	throw 'Command and table toolbar bitmap conversion must create 32-bit alpha pixels using only the exact magenta transparency key.'
 }
-if ($factory -notmatch '(?s)bool ToolbarFactory::CreateCommandToolbarImages\(.*?documentTreeNativeSize = documentTreeHighResolution.*?sourceSize = lastScriptHighResolution \? 48 : documentTreeHighResolution \? \(documentTreeNativeSize \? imageSize : 48\).*?ownedImages\.Create\(imageSize, imageSize, ILC_COLOR32,.*?documentTreeResources\[\] = \{ IDR_DOCUMENT_TREE, IDB_DOCUMENT_TREE_30, IDB_DOCUMENT_TREE_36, IDB_DOCUMENT_TREE_42, IDB_DOCUMENT_TREE_HIRES \}.*?CreateAlphaBitmapCell\(source, sourceSize, index\).*?lastScriptHighResolution \|\| documentTreeHighResolution.*?ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap\(alpha, sourceSize, imageSize, thinGlyph\).*?ScaleLegacyToolbarAlphaBitmap\(alpha, sourceSize, imageSize\).*?ImageList_Add\(') {
+$commandImageFactory = [regex]::Match($factory, '(?ms)^bool ToolbarFactory::CreateCommandToolbarImages\(.*?(?=^bool ToolbarFactory::ApplyCommandToolbarMetrics\()').Value
+if ($commandImageFactory -notmatch '(?s)documentTreeNativeSize = documentTreeHighResolution.*?sourceSize = lastScriptHighResolution \? 48 : documentTreeHighResolution \? \(documentTreeNativeSize \? imageSize : 48\).*?ownedImages\.Create\(imageSize, imageSize, ILC_COLOR32,.*?documentTreeResources\[\] = \{ IDR_DOCUMENT_TREE, IDB_DOCUMENT_TREE_30, IDB_DOCUMENT_TREE_36, IDB_DOCUMENT_TREE_42, IDB_DOCUMENT_TREE_HIRES \}.*?CreateAlphaBitmapCell\(source, sourceSize, index\).*?lastScriptHighResolution \|\| documentTreeHighResolution.*?ToolbarBitmapScaling::ScaleHighResolutionAlphaBitmap\(alpha, sourceSize, imageSize, thinGlyph\).*?ScaleLegacyToolbarAlphaBitmap\(alpha, sourceSize, imageSize\).*?ImageList_Add\(') {
     throw 'Command-toolbar images must select native-size document icons and scale cells through the shared ARGB pipeline.'
 }
-if ($factory -notmatch 'lastScriptHighResolution \|\| documentTreeHighResolution \|\| toolbarResourceId == IDR_MAINFRAME' -or
-    $factory -notmatch 'thinGlyph = toolbarResourceId == IDR_MAINFRAME && \(formattingGlyph \|\| command == ID_STYLE_SUBTITLE\)') {
+if ($commandImageFactory -notmatch 'lastScriptHighResolution \|\| documentTreeHighResolution \|\| toolbarResourceId == IDR_MAINFRAME' -or
+    $commandImageFactory -notmatch 'thinGlyph = toolbarResourceId == IDR_MAINFRAME && \(formattingGlyph \|\| command == ID_STYLE_SUBTITLE\)') {
     throw 'The main toolbar must use the shared scaler at all icon sizes, including fractional DPI.'
 }
-if ($factory -match 'ImageList_LoadImage|ImageList_GetIcon|ImageList_AddIcon|ILC_COLOR32 \| ILC_MASK') {
+if ($commandImageFactory -match '\bImageList_(?:LoadImage|GetIcon|AddIcon)\s*\(|\bILC_COLOR32\s*\|\s*ILC_MASK\b') {
 	throw 'Command-toolbar ARGB images must not recompose a mask through the legacy image-list/icon path.'
 }
 if ($factory -notmatch '(?s)HBITMAP ScaleLegacyToolbarAlphaBitmap\(.*?targetSize < sourceSize \* 2.*?const int offset = \(targetSize - sourceSize\) / 2.*?sourcePixels\[y \* sourceSize \+ x\].*?y \* sourceSize\) / targetSize.*?return scaled;' -or
@@ -85,12 +86,12 @@ foreach ($forbidden in @('TB_ADDBITMAP', 'ImageList_Replace', 'SetDisabledImageL
 }
 if ($bitmapHelper.Value.Contains('maskOneCount')) { throw 'Table toolbar bitmap helper must not retain the redundant mask-one counter.' }
 
-if ($runtimeUi -notmatch '(?s)LRESULT CMainFrame::OnCommandToolbarCustomDraw\(.*?isCommandToolbar\s*=\s*pnmh->hwndFrom == m_CmdToolbar\.m_hWnd.*?isScriptsToolbar\s*=\s*pnmh->hwndFrom == m_ScriptsToolbar\.m_hWnd.*?!isCommandToolbar && !isScriptsToolbar && !isContextAttributeBar.*?isCommandToolbar && \(IsTableToolbarCommand\(commandId\) \|\|.*?commandId == ID_VIEW_DESC \|\| commandId == ID_VIEW_BODY \|\| commandId == ID_VIEW_SOURCE\) &&.*?disabled.*?TB_GETBITMAP.*?DrawThemeParentBackground.*?ILS_SATURATE.*?ImageList_DrawIndirect.*?CDRF_SKIPDEFAULT' -or
+if ($runtimeUi -notmatch '(?s)LRESULT CMainFrame::OnCommandToolbarCustomDraw\(.*?isCommandToolbar\s*=\s*pnmh->hwndFrom == m_CmdToolbar\.m_hWnd.*?isScriptsToolbar\s*=\s*pnmh->hwndFrom == m_ScriptsToolbar\.m_hWnd.*?!isCommandToolbar && !isScriptsToolbar && !isContextAttributeBar.*?isCommandToolbar && \(IsTableToolbarCommand\(commandId\) \|\|.*?commandId == ID_VIEW_DESC \|\| commandId == ID_VIEW_BODY \|\| commandId == ID_VIEW_SOURCE\) &&\s*disabled.*?TB_GETBITMAP.*?DrawThemeParentBackground.*?return ToolbarFactory::DrawToolbarImage\(imageList, imageIndex, customDraw->nmcd.hdc, rect, true\)\s*\? CDRF_SKIPDEFAULT : CDRF_DODEFAULT' -or
     $header -notmatch 'NOTIFY_CODE_HANDLER\(NM_CUSTOMDRAW, OnCommandToolbarCustomDraw\)') {
-    throw 'Toolbar custom draw must grayscale disabled table and Description/Body/Source icons with ImageList_DrawIndirect.'
+    throw 'Toolbar custom draw must delegate disabled table and Description/Body/Source icons and fall back to native painting on failure.'
 }
-if ($runtimeUi -notmatch 'ImageList_DrawIndirect\(&draw\) \? CDRF_SKIPDEFAULT : CDRF_DODEFAULT') {
-    throw 'Table toolbar custom draw must fall back to native painting when ImageList_DrawIndirect fails.'
+if ($factory -notmatch '(?ms)^bool ToolbarFactory::DrawToolbarImage\((?:(?!^\}).)*?draw\.fState = disabled \? ILS_SATURATE : ILS_NORMAL;\s*return ::ImageList_DrawIndirect\(&draw\) != FALSE;') {
+    throw 'Toolbar drawing helper must grayscale disabled images and return the ImageList_DrawIndirect result.'
 }
 if ($cpp -notmatch '(?s)GetRuntimeToolbarToolTipText\(UINT commandId\).*?kTableToolbarCommands.*?FbeLoadRuntimeStringByKey\(command\.localizationKey, command\.fallbackText\)' -or
     $runtimeUi -notmatch '(?s)OnRuntimeToolTipTextA.*?GetRuntimeToolbarToolTipText\(static_cast<UINT>\(idCtrl\)\)' -or
