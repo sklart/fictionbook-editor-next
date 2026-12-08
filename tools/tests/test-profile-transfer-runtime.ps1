@@ -9,6 +9,7 @@ if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
 }
 $utf8 = [Text.UTF8Encoding]::new($false)
+$portableTransfer = $null
 foreach ($mode in 'portable', 'installed') {
     $runtime = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name "profile-migration-$mode" -AbandonedRuntimeSweepDone
     $desktop = $null
@@ -29,7 +30,36 @@ foreach ($mode in 'portable', 'installed') {
         $managedHash = (Get-FileHash -LiteralPath $managedScript).Hash
         $unmanagedHash = (Get-FileHash -LiteralPath $unmanagedFile).Hash
         $uid = '5f000001-0bbb-433c-933b-376262e2191e'
-        "<Scripts version=""1""><Script uid=""$uid"" path=""existing.js"" fingerprint="""" /></Scripts>" |
+        $fixtureRegistry = [Collections.Generic.List[string]]::new()
+        $fixtureRegistry.Add("<Script uid=""$uid"" path=""existing.js"" fingerprint="""" />")
+        $fixtureCards = Join-Path $settings 'ScriptCards/_external'
+        New-Item -ItemType Directory -Force -Path $fixtureCards | Out-Null
+        $primaryCard = $null
+        $number = 0
+        foreach ($group in 'first','second','third') {
+            $number++
+            $relative = "$group/same.js"
+            $file = Join-Path $originalScripts $relative
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $file) | Out-Null
+            [IO.File]::WriteAllText($file, "function Run() { return '$group'; }", $utf8)
+            $scriptUid = ('00000000-0000-4000-8000-{0:d12}' -f $number)
+            $fixtureRegistry.Add("<Script uid=""$scriptUid"" path=""$relative"" fingerprint="""" />")
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { $key = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::Unicode.GetBytes($file.ToLowerInvariant()))) }
+            finally { $sha.Dispose() }
+            $storedName = $key.Replace('-', '').ToLowerInvariant() + '.json.fbe-external'
+            $title = if ($group -eq 'first') { 'First card' } else { 'Second card' }
+            $card = [ordered]@{
+                schema = 1; title = $title; version = '1.0'; summary = 'Fixture'; description = 'Fixture'
+                scope = 'book'; modifiesDocument = $false; requiresSelection = $false; usage = @(); warnings = @()
+                authors = @(@{name='Fixture'; role='author'}); dependencies = @(); dependenciesComplete = $true
+                sourceRevision = @{algorithm='sha256-raw-js-v1'; reviewStatus='reviewed'; sha256=(Get-FileHash -LiteralPath $file).Hash.ToLowerInvariant()}
+            } | ConvertTo-Json -Compress -Depth 6
+            if ($group -eq 'first') { $primaryCard = $card }
+            if ($group -eq 'third') { $card = $primaryCard }
+            [IO.File]::WriteAllText((Join-Path $fixtureCards $storedName), $card, $utf8)
+        }
+        (@('<Scripts version="1">') + $fixtureRegistry + '</Scripts>') |
             Set-Content -LiteralPath (Join-Path $settings 'ScriptRegistry.xml') -Encoding unicode
         "<Toolbars version=""2""><Toolbar id=""scripts-main"" kind=""scripts""><Script uid=""$uid"" path=""existing.js"" name=""Existing"" /></Toolbar></Toolbars>" |
             Set-Content -LiteralPath (Join-Path $settings 'Toolbars.xml') -Encoding unicode
@@ -111,13 +141,15 @@ function Run() {
             'Scripts/profile-dialog.js' = $dialogScript
             'Scripts/managed-keep.js' = '// Imported version'
             'HTML/profile-check.htm' = $html.Replace('@@MARKER@@', 'IMPORTED-MARKER')
-            'Settings/Toolbars.xml' = '<Toolbars version="2"><Toolbar id="scripts-main" kind="scripts" /></Toolbars>'
-            'Settings/Hotkeys.xml' = '<?xml version="1.0" encoding="utf-8"?><FBE><HkGroups><HkGroup><GroupName>Scripts</GroupName><Hotkeys /></HkGroup></HkGroups></FBE>'
+            'Settings/Toolbars.xml' = '<Toolbars version="2"><Toolbar id="scripts-main" kind="scripts" name="Migration"><Script uid="migration" path="migration-check.js" name="Migrated" /><Script uid="kept" path="managed-keep.js" /><Script uid="missing" path="missing.js" name="Missing fixture" /></Toolbar></Toolbars>'
+            'Settings/Hotkeys.xml' = '<?xml version="1.0" encoding="utf-8"?><FBE><HkGroups><HkGroup><GroupName>Scripts</GroupName><Hotkeys><Hotkey><Name>script:missing</Name><Accel>9;120</Accel></Hotkey></Hotkeys></HkGroup></HkGroups></FBE>'
             'ScriptCardsForScripts/migration-check.js.json' = '{"schema":1,"title":"Migrated card","version":"1.0","summary":"Migration fixture","description":"Migration fixture","scope":"book","modifiesDocument":false,"requiresSelection":false,"usage":[],"warnings":[],"authors":[{"name":"Fixture","role":"author"}],"dependencies":[],"dependenciesComplete":true,"sourceRevision":{"algorithm":"sha256-raw-js-v1","sha256":null,"reviewStatus":"unknown"}}'
             'Plugins/export-html.json' = '{"schemaVersion":1,"values":{"CustomFontFamily":"Проверка"}}'
         }
         $manifest = [ordered]@{ formatVersion = 1; fbeVersion = '3.0.11'; components = @('general','scripts','script-identity','plugins','toolbars','hotkeys'); files = @() }
+        $entries['ScriptCards/orphan-card.json'] = $entries['ScriptCardsForScripts/migration-check.js.json']
         if ($Baseline) {
+            $entries.Remove('ScriptCards/orphan-card.json')
             $entries.Remove('ScriptCardsForScripts/migration-check.js.json')
             $manifest.components = @($manifest.components | Where-Object { $_ -ne 'script-identity' })
         }
@@ -154,13 +186,22 @@ function Run() {
             $queueOptions.FBE_NEXT_TEST_SCENARIO = 'profile-queue-runtime'
             $queueOptions.FBE_NEXT_TEST_PROFILE_SOURCE = $source
             if ($step -eq 'overlay') { $queueOptions.FBE_NEXT_TEST_PROFILE_RESTORE = '1' }
-            if ($step -eq 'restore') { $queueOptions.FBE_NEXT_TEST_PROFILE_RESTORE = '2' }
+            if ($step -in 'restore','normal-restore') { $queueOptions.FBE_NEXT_TEST_PROFILE_RESTORE = '2' }
+            if ($step -eq 'normal-restore') { $queueOptions.FBE_NEXT_TEST_PROFILE_CLOSE = '1' }
+            if ($step -eq 'import') { $queueOptions.FBE_NEXT_TEST_PROFILE_LAYOUT = '1' }
             $queueReport = Join-Path $runtime.Root "queue-$step.txt"
             $queueProcess = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode", '-b', $queueReport), $queueOptions)
             $exitCode = Wait-IsolatedFbeProcess -Process $queueProcess -Isolation $runtime -Scenario "profile-queue-$step-$mode" -Report $queueReport -TimeoutSeconds 60
             $result = Get-Content -Raw -LiteralPath $queueReport
             if ($exitCode -ne 0 -or $result -notmatch 'result=PASS' -or !(Test-Path -LiteralPath $pending)) {
                 throw "Profile queue failed for $step in $mode. $result"
+            }
+            if ($step -eq 'import' -and ($result -notmatch 'from_archive=2\b' -or
+                $result -notmatch 'unavailable=1\b')) {
+                throw "Incorrect projected script counts in $mode. $result"
+            }
+            if ($step -eq 'overlay' -and $result -notmatch 'in_external=1\b') {
+                throw "Restored external script was missing from the projection in $mode. $result"
             }
             if ($step -eq 'restore' -and ($result -notmatch 'files_to_remove=(\d+)' -or [int]$Matches[1] -lt 5)) {
                 throw "Missing deletion preview for managed files in $mode. $result"
@@ -232,7 +273,69 @@ function Run() {
             !(Test-Path -LiteralPath (Join-Path $scripts 'migration-check.js'))) {
             throw "Overlay restore did not restore the script path and preserve other files in $mode."
         }
-        Queue-TestProfile $backups[0].FullName 'restore'
+        $changePaths = @($managedScript, $unmanagedFile, $settingsXml, $externalHtml, $stockHtml,
+            (Join-Path $scripts 'migration-check.js'), (Join-Path $scripts 'profile-verify.batch.js'),
+            (Join-Path $settings 'Toolbars.xml'), (Join-Path $settings $pluginPath))
+        function Get-ProfileDigests {
+            $result = foreach ($file in $changePaths) {
+                if (Test-Path -LiteralPath $file) { (Get-FileHash -LiteralPath $file).Hash }
+                else { '<missing>' }
+            }
+            return $result -join ','
+        }
+        function Invoke-QueuedResult([string]$scenario = 'profile-apply-result') {
+            $probeOptions = $options.Clone()
+            $probeOptions.FBE_NEXT_TEST_SCENARIO = $scenario
+            $child = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode"), $probeOptions)
+            return Wait-IsolatedFbeProcess -Process $child -Isolation $runtime -Scenario "$scenario-$mode" -Report $report -TimeoutSeconds 60
+        }
+        $deletion = Join-Path $scripts 'migration-check.js'
+        $addition = Join-Path $scripts 'new-after-confirm.js'
+        $approval = Join-Path $settings 'Profile.pending.approval'
+        $backupDir = Join-Path $settings 'ProfileBackups'
+        foreach ($change in 'added','changed-delete','changed-replace','swapped','missing-approval','cancel','rollback') {
+            Queue-TestProfile $backups[0].FullName 'restore'
+            $modified = if ($change -eq 'changed-replace') { $managedScript } else { $deletion }
+            $originalBytes = [IO.File]::ReadAllBytes($modified)
+            $expected = [int]0x8007051A # ERROR_REVISION_MISMATCH
+            try {
+                switch ($change) {
+                    'added' { '// appeared after review' | Set-Content -LiteralPath $addition }
+                    { $_ -in 'changed-delete','changed-replace' } { '// edited after review' | Set-Content -LiteralPath $modified }
+                    'swapped' { Move-Item -LiteralPath $deletion -Destination $addition }
+                    'missing-approval' { Remove-Item -LiteralPath $approval }
+                    'cancel' { $expected = 0 }
+                    'rollback' {
+                        $locked = Get-Item -LiteralPath (Join-Path $scripts 'profile-verify.batch.js')
+                        $locked.IsReadOnly = $true
+                        $expected = [int]0x80070005
+                    }
+                }
+                $snapshotBefore = Get-ProfileDigests
+                $addedHash = if (Test-Path -LiteralPath $addition) { (Get-FileHash -LiteralPath $addition).Hash }
+                $scenario = if ($change -eq 'cancel') { 'profile-cancel-result' } else { 'profile-apply-result' }
+                $actual = Invoke-QueuedResult $scenario
+                if ($actual -ne $expected -or (Test-Path -LiteralPath $pending) -or
+                    (Test-Path -LiteralPath $approval) -or (Get-ProfileDigests) -ne $snapshotBefore -or
+                    (Invoke-QueuedResult) -ne 1 -or
+                    ($addedHash -and (Get-FileHash -LiteralPath $addition).Hash -ne $addedHash)) {
+                    throw "Unsafe or unexpected exact restore result ($mode/$change, HRESULT $actual, expected $expected)"
+                }
+            } finally {
+                if ($change -eq 'rollback' -and $locked) { $locked.IsReadOnly = $false }
+                if (Test-Path -LiteralPath $addition) { Remove-Item -LiteralPath $addition }
+                if ($change -in 'changed-delete','changed-replace','swapped') {
+                    [IO.File]::WriteAllBytes($modified, $originalBytes)
+                }
+            }
+        }
+        $recovery = Get-ChildItem -LiteralPath $backupDir -Directory -Filter 'profile-*.files'
+        if (@($recovery | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'plan.txt') }).Count -lt 7 -or
+            @(Get-ChildItem -LiteralPath $backupDir -Filter 'cancelled-*.zip').Count -lt 7 -or
+            @(Get-ChildItem -LiteralPath $backupDir -Filter 'cancelled-*.failure.txt').Count -lt 6) {
+            throw "Exact restore did not retain the checked backups and diagnostic plans ($mode)"
+        }
+        Queue-TestProfile $backups[0].FullName 'normal-restore'
         $process = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode", '-b', $report), $options)
         $code = Wait-IsolatedFbeProcess -Process $process -Isolation $runtime -Scenario "profile-restore-$mode" -Report $report -TimeoutSeconds 60
         [xml]$restored = Get-Content -Raw -LiteralPath $settingsXml
@@ -274,8 +377,46 @@ function Run() {
             $migrated.SelectSingleNode('/FBE/Settings[@ID="0"]').ShowFullPathInWindowTitle -ne 'true') {
             throw "Setting from $folder was not mapped after restart."
         }
+        $captured = Join-Path $runtime.Root 'transfer-v2.zip'
+        $captureOptions = $options.Clone()
+        $captureOptions.FBE_NEXT_TEST_SCENARIO = 'profile-capture-runtime'
+        $captureOptions.FBE_NEXT_TEST_PROFILE_SOURCE = $captured
+        $captureProcess = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode", '-b', $report), $captureOptions)
+        if ((Wait-IsolatedFbeProcess -Process $captureProcess -Isolation $runtime -Scenario "profile-capture-$mode" -Report $report -TimeoutSeconds 60) -ne 0) {
+            throw "Could not capture ZIP v2 ($mode)"
+        }
+        $zip = [IO.Compression.ZipFile]::OpenRead($captured)
+        try {
+            $manifestReader = [IO.StreamReader]::new($zip.GetEntry('manifest.json').Open())
+            try { $cardManifest = $manifestReader.ReadToEnd() | ConvertFrom-Json }
+            finally { $manifestReader.Dispose() }
+            $one = $cardManifest.cards | Where-Object { $_.PSObject.Properties['scriptPath'] -and $_.scriptPath -eq 'first/same.js' }
+            $two = $cardManifest.cards | Where-Object { $_.PSObject.Properties['scriptPath'] -and $_.scriptPath -eq 'second/same.js' }
+            $three = $cardManifest.cards | Where-Object { $_.PSObject.Properties['scriptPath'] -and $_.scriptPath -eq 'third/same.js' }
+            if ($cardManifest.formatVersion -ne 2 -or @($zip.Entries | Where-Object FullName -like 'ScriptCardsForScripts/*').Count -or
+                !$one -or !$two -or !$three -or $one.file -ne $three.file -or $two.file -eq $one.file -or
+                @($zip.Entries | Where-Object FullName -eq $one.file).Count -ne 1 -or
+                $one.uid -ne '00000000-0000-4000-8000-000000000001') {
+                throw "Incorrect card objects, paths or identities in ZIP v2 ($mode)"
+            }
+        } finally { $zip.Dispose() }
+        $incomingV2 = $captured
+        if ($mode -eq 'portable') { $portableTransfer = [IO.File]::ReadAllBytes($captured) }
+        elseif ($portableTransfer) {
+            $incomingV2 = Join-Path $runtime.Root 'incoming-from-portable.zip'
+            [IO.File]::WriteAllBytes($incomingV2, $portableTransfer)
+        }
+        Queue-TestProfile $incomingV2 'v2-transfer'
+        $cardOptions = $options.Clone()
+        $cardOptions.FBE_NEXT_TEST_SCENARIO = 'profile-card-state-runtime'
+        $cardProcess = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode", '-b', $report), $cardOptions)
+        if ((Wait-IsolatedFbeProcess -Process $cardProcess -Isolation $runtime -Scenario "profile-card-state-$mode" -Report $report -TimeoutSeconds 60) -ne 0 -or
+            (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS' -or
+            (Test-Path -LiteralPath $pending) -or (Test-Path -LiteralPath (Join-Path $settings 'ScriptCards/_objects'))) {
+            throw "Card placement, identity or source verification failed in $mode"
+        }
         $passed = $true
-        Write-Host "PASS: ZIP import, physical modal and modeless HTML dialogs, exact backup restore, $folder migration, selective settings and no script auto-run ($mode)."
+        Write-Host "PASS: ZIP import, physical modal and modeless HTML dialogs, exact backup restore, stale-plan refusal, cancellation, rollback, ZIP v2 card bindings and revision status, $folder migration, selective settings and no script auto-run ($mode)."
     } finally {
         if ($desktop) { $desktop.Dispose() }
         Complete-IsolatedFbeRuntime -Isolation $runtime -Passed $passed

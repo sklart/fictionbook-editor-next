@@ -15,6 +15,12 @@ struct Entry {
     std::vector<unsigned char> bytes;
 };
 
+struct CardBinding {
+    std::wstring storedPath;
+    std::wstring scriptPath;
+    std::wstring uid;
+};
+
 struct Archive {
     std::wstring editorVersion;
     std::vector<Entry> files;
@@ -22,6 +28,8 @@ struct Archive {
     std::wstring originalScripts;
     unsigned restoreComponents = 0;
     bool removeMissing = false;
+    bool contentAddressedCards = false;
+    std::vector<CardBinding> cardBindings;
 };
 
 Component EntryComponent(const std::wstring& path);

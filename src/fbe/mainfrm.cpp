@@ -878,7 +878,6 @@ static const RuntimeMenuCommandBinding kMainFrameMenuCommandBindings[] = {
 	{ ID_TOOLS_CLEAR_DIAGNOSTIC_LOGS, L"fbe.menu.idr_mainframe.tools.clear_diagnostic_logs" },
 	{ ID_TOOLS_CREATE_DIAGNOSTIC_PACKAGE, L"fbe.menu.idr_mainframe.tools.create_diagnostic_package" },
 	{ ID_HELP_SCRIPTING_API, L"fbe.menu.idr_mainframe.help.scripting_api" },
-	{ ID_HELP_PROFILE_TRANSFER, L"fbe.menu.idr_mainframe.help.profile_transfer" },
 	{ ID_PROFILE_EXPORT, L"fbe.menu.idr_mainframe.profile.export" },
 	{ ID_PROFILE_IMPORT, L"fbe.menu.idr_mainframe.profile.import" },
 	{ ID_PROFILE_OPEN_FOLDER, L"fbe.menu.idr_mainframe.profile.open_folder" },
@@ -5010,6 +5009,38 @@ LRESULT CMainFrame::OnEndSession(UINT, WPARAM wParam, LPARAM, BOOL&)
 	}
 	return 0;
 }
+void CMainFrame::PersistProfileState()
+{
+	_Settings.SetViewStatusBar(m_status.IsWindowVisible() != 0);
+    _Settings.SetSplitterPos(m_splitter.GetSplitterPos());
+	if (m_editor_results_splitter.IsWindow() && m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE)
+	{
+		RECT resultsClient = {}; m_editor_results_splitter.GetClientRect(&resultsClient);
+		const int height = resultsClient.bottom - m_editor_results_splitter.GetSplitterPos();
+		if (height > 0) _Settings.SetFindResultsPaneHeight(MulDiv(height, 96, m_current_dpi ? m_current_dpi : 96));
+	}
+    WINDOWPLACEMENT wpl;
+    wpl.length=sizeof(wpl);
+    GetWindowPlacement(&wpl);
+	_Settings.SetWindowPosition(wpl);
+	if (DeploymentContext::RegistryPersistenceAllowed())
+		FbeRecentDocuments::WriteRegistryMruWithoutArchive(m_recentDocuments.List(), _Settings.GetKeyPath());
+	if (!DeploymentContext::RegistryPersistenceAllowed() ||
+		::GetFileAttributesW(U::GetSettingsDir() + L"MRU.xml") != INVALID_FILE_ATTRIBUTES)
+		FbeRecentDocuments::WritePortableMru(m_recentDocuments.List());
+	// Save toolbar layout
+	if (DeploymentContext::RegistryPersistenceAllowed())
+	{
+		m_CmdToolbar.SaveState(HKEY_CURRENT_USER, _Settings.GetKeyPath() + L"\\Toolbars", L"CommandToolbar");
+	}
+	SavePortableToolbarLayout();
+
+	CString toolbarBands = CaptureToolbarBandSettings();
+	_Settings.SetToolbarsSettings(toolbarBands);
+	_Settings.SaveHotkeyGroups();
+	_Settings.SaveWords();
+}
+
 LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/, BOOL& /*bHandled*/)
 {
   if (m_document_close_active || !FbeScripts::ExecutionContexts().empty() || m_automation_controller_token) return 0;
@@ -5059,36 +5090,8 @@ LRESULT CMainFrame::OnClose(UINT /*uMsg*/, WPARAM /*wParam*/, LPARAM /*lParam*/,
 		m_Speller->EndDocumentCheck();
 		m_Speller->SetEnabled(false);
 	}
-	_Settings.SetViewStatusBar(m_status.IsWindowVisible() != 0);
-	//_Settings.SetViewDocumentTree(IsSourceActive() ? m_document_tree.IsWindowVisible()==0 : !m_save_sp_mode);
-    _Settings.SetSplitterPos(m_splitter.GetSplitterPos());
-	if (m_editor_results_splitter.IsWindow() && m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE)
-	{
-		RECT resultsClient = {}; m_editor_results_splitter.GetClientRect(&resultsClient);
-		const int height = resultsClient.bottom - m_editor_results_splitter.GetSplitterPos();
-		if (height > 0) _Settings.SetFindResultsPaneHeight(MulDiv(height, 96, m_current_dpi ? m_current_dpi : 96));
-	}
-    WINDOWPLACEMENT wpl;
-    wpl.length=sizeof(wpl);
-    GetWindowPlacement(&wpl);
-	_Settings.SetWindowPosition(wpl);
-	if (DeploymentContext::RegistryPersistenceAllowed())
-		FbeRecentDocuments::WriteRegistryMruWithoutArchive(m_recentDocuments.List(), _Settings.GetKeyPath());
-	if (!DeploymentContext::RegistryPersistenceAllowed() ||
-		::GetFileAttributesW(U::GetSettingsDir() + L"MRU.xml") != INVALID_FILE_ATTRIBUTES)
-		FbeRecentDocuments::WritePortableMru(m_recentDocuments.List());
-	// Save toolbar layout
-	if (DeploymentContext::RegistryPersistenceAllowed())
-	{
-		m_CmdToolbar.SaveState(HKEY_CURRENT_USER, _Settings.GetKeyPath() + L"\\Toolbars", L"CommandToolbar");
-	}
-	SavePortableToolbarLayout();
-
-	CString toolbarBands = CaptureToolbarBandSettings();
-	_Settings.SetToolbarsSettings(toolbarBands);
-	_Settings.SaveHotkeyGroups();
-	_Settings.Save();
-	_Settings.SaveWords();
+    PersistProfileState();
+    _Settings.Save();
 	_Settings.Close();
 
 	DefWindowProc(WM_CLOSE,0,0);
@@ -7208,13 +7211,6 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         message += L"\r\n" + CString(_com_error(error).ErrorMessage());
         U::MessageBox(m_hWnd, message, label, MB_OK | MB_ICONWARNING);
     };
-    const auto assignmentSummary = [&](const FbeProfile::AssignmentReport& assignments) {
-        CString summary;
-        if (assignments.missingScripts || assignments.missingIcons || assignments.missingCards)
-            summary.Format(text(L"fbe.profile.assignment_preview", L"Missing scripts: %u. Icons: %u. Cards: %u."),
-                assignments.missingScripts, assignments.missingIcons, assignments.missingCards);
-        return summary;
-    };
     if (command == ID_PROFILE_OPEN_FOLDER) {
         const auto result = reinterpret_cast<INT_PTR>(::ShellExecuteW(m_hWnd, L"open",
             DeploymentContext::SettingsDirectory().c_str(), nullptr, nullptr, SW_SHOWNORMAL));
@@ -7226,6 +7222,13 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
     const CString title = exporting ? text(L"fbe.profile.export", L"Export profile") :
         text(L"fbe.profile.import", L"Import profile");
     try {
+        if (!exporting && FbeProfile::HasQueuedProfile()) {
+            const auto prompt = text(L"fbe.profile.cancel_pending",
+                L"A profile change is scheduled for the next start. Cancel the scheduled operation?");
+            if (U::MessageBox(m_hWnd, prompt, title, MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) != IDYES)
+                return 0;
+            CheckError(FbeProfile::CancelQueuedProfile());
+        }
         FbeProfile::Archive profile;
         FbeProfile::Selection all;
         all.set();
@@ -7244,13 +7247,9 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         request.filters = filters;
         request.filterCount = exporting ? 1 : _countof(filters);
         const auto flush = [&]() {
-            CString toolbarBands = CaptureToolbarBandSettings();
-            _Settings.SetToolbarsSettings(toolbarBands);
+            PersistProfileState();
             CString reason;
             if (!_Settings.TrySave(reason)) CheckError(HRESULT_FROM_WIN32(ERROR_WRITE_FAULT));
-            _Settings.SaveHotkeyGroups();
-            SavePortableToolbarLayout();
-            FbeRecentDocuments::WritePortableMru(m_recentDocuments.List());
         };
         if (!exporting) {
             const auto source = ModernFileDialog::Show(m_hWnd, request);
@@ -7261,14 +7260,7 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             const auto result = folder ? FbeProfile::ReadFolderProfile(_Settings, path.c_str(), profile, skipped) :
                 FbeProfile::ReadArchive(path.c_str(), profile);
             CheckError(result);
-            CString summary;
-            summary.Format(text(L"fbe.profile.preview", L"Source FBE %s. Existing destinations: %u."),
-                profile.editorVersion.c_str(), static_cast<unsigned>(FbeProfile::CountDestinationConflicts(profile, _Settings.GetScriptsFolder())));
-            preview = summary;
-            FbeProfile::AssignmentReport assignments;
-            CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), assignments));
-            summary = assignmentSummary(assignments);
-            if (!summary.IsEmpty()) preview += L"\r\n" + summary;
+            preview.Format(text(L"fbe.profile.source", L"Source FBE %s."), profile.editorVersion.c_str());
             if (!skipped.IsEmpty()) {
                 if (skipped.GetLength() > 150) skipped = skipped.Left(149) + L"…";
                 preview += L"\r\n" + text(L"fbe.profile.skipped", L"Unsupported in this profile: ") + skipped;
@@ -7276,7 +7268,11 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         }
         const auto available = exporting ? all : FbeProfile::AvailableComponents(profile);
         if (available.none()) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
-        CProfileTransferDialog dialog(title, preview, available, exporting, profile.backupComponents != 0);
+        const auto inspect = [&](FbeProfile::Selection selection, FbeProfile::RestoreMode mode,
+            FbeProfile::AssignmentReport& report) {
+            return FbeProfile::InspectAssignments(profile, selection, _Settings, report, mode);
+        };
+        CProfileTransferDialog dialog(title, preview, available, exporting, profile.backupComponents != 0, inspect);
         if (dialog.DoModal(m_hWnd) != IDOK) return 0;
         if (exporting) {
             flush();
@@ -7299,23 +7295,29 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             const auto mode = dialog.restoreMode;
             if (mode == FbeProfile::RestoreMode::Import && profile.files.empty())
                 CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
-            FbeProfile::AssignmentReport selectedAssignments;
-            CheckError(FbeProfile::InspectAssignments(profile, _Settings.GetScriptsFolder(), selectedAssignments, mode));
             flush();
+            FbeProfile::AssignmentReport checked;
+            CheckError(FbeProfile::InspectAssignments(profile, FbeProfile::AvailableComponents(profile), _Settings, checked, mode));
+            FbeProfile::RestorePlan approval;
             if (mode == FbeProfile::RestoreMode::Exact) {
-                unsigned count = 0;
-                CheckError(FbeProfile::CountFilesToRemove(profile, _Settings, count));
-                CString confirmation;
+                CheckError(FbeProfile::PrepareExactRestore(profile, _Settings, approval));
+                CString confirmation, details;
                 confirmation.Format(text(L"fbe.profile.restore_exact",
-                    L"Files to delete from the profile: %u. Continue with exact restoration?"), count);
-                if (U::MessageBox(m_hWnd, confirmation, title, MB_YESNO | MB_DEFBUTTON2 | MB_ICONWARNING) != IDYES)
-                    return 0;
+                    L"Files to delete from the profile: %u. Continue with exact restoration?"),
+                    static_cast<unsigned>(approval.removals.size()));
+                for (const auto& file : approval.removals) {
+                    const auto& path = file.native();
+                    if (path.rfind(LR"(\\?\UNC\)", 0) == 0) details += L"\\\\" + CString(path.c_str() + 8);
+                    else details += path.rfind(LR"(\\?\)", 0) == 0 ? path.c_str() + 4 : path.c_str();
+                    details += L"\r\n";
+                }
+                CProfileReviewDialog review(title, confirmation, details, true);
+                if (review.DoModal(m_hWnd) != IDOK) return 0;
             }
             CString snapshot;
-            CheckError(FbeProfile::QueueProfile(std::move(profile), _Settings, snapshot, mode));
+            CheckError(FbeProfile::QueueProfile(std::move(profile), _Settings, snapshot, mode,
+                mode == FbeProfile::RestoreMode::Exact ? &approval : nullptr));
             CString message = text(L"fbe.profile.restart", L"The profile is ready. Close all FBE Next windows and restart the editor to apply it.");
-            const CString summary = assignmentSummary(selectedAssignments);
-            if (!summary.IsEmpty()) message += L"\r\n\r\n" + summary;
             if (!snapshot.IsEmpty()) message += L"\r\n\r\n" + text(L"fbe.profile.automatic_backup", L"Backup of the current profile: ") + snapshot;
             U::MessageBox(m_hWnd, message, label, MB_OK | MB_ICONINFORMATION);
         }
@@ -7525,12 +7527,6 @@ LRESULT CMainFrame::OnHelpScriptingApi(WORD, WORD, HWND, BOOL&)
 {
 	OpenScriptingApiHelp(m_hWnd);
 	return 0;
-}
-
-LRESULT CMainFrame::OnHelpProfileTransfer(WORD, WORD, HWND, BOOL&)
-{
-    OpenProfileTransferHelp(m_hWnd);
-    return 0;
 }
 
 LRESULT CMainFrame::OnAppAbout(WORD, WORD, HWND, BOOL&)

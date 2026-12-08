@@ -67,12 +67,71 @@ bool ScriptRegistry::Load()
 	return true;
 }
 
+unsigned __int64 UpdateScriptFingerprint(unsigned __int64 hash, const BYTE* bytes, size_t count)
+{
+    for (size_t i = 0; i < count; ++i) {
+        hash ^= bytes[i];
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+
+CString FormatScriptFingerprint(unsigned __int64 hash)
+{
+    CString value;
+    value.Format(L"%016I64X", hash);
+    return value;
+}
+
 CString ScriptRegistry::Fingerprint(const CString& path) const
 {
-	HANDLE file = ::CreateFile(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL); if(file == INVALID_HANDLE_VALUE) return CString();
-	unsigned __int64 hash = 1469598103934665603ULL; BYTE buffer[4096]; DWORD read = 0;
-	while(::ReadFile(file, buffer, sizeof(buffer), &read, NULL) && read) for(DWORD i = 0; i < read; ++i) { hash ^= buffer[i]; hash *= 1099511628211ULL; }
-	::CloseHandle(file); CString fingerprint; fingerprint.Format(L"%016I64X", hash); return fingerprint;
+	HANDLE file = ::CreateFile(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	if(file == INVALID_HANDLE_VALUE) return CString();
+    auto hash = ScriptFingerprintSeed;
+    BYTE buffer[4096];
+    DWORD read = 0;
+    while (::ReadFile(file, buffer, sizeof(buffer), &read, NULL) && read)
+        hash = UpdateScriptFingerprint(hash, buffer, read);
+    ::CloseHandle(file);
+    return FormatScriptFingerprint(hash);
+}
+
+std::vector<size_t> MatchScriptIdentities(const std::vector<ScriptIdentity>& identities,
+    const std::vector<ScriptIdentityCandidate>& scripts)
+{
+    const size_t unmatched = identities.size();
+    std::vector<size_t> matches(scripts.size(), unmatched);
+    std::vector<bool> claimed(identities.size(), false);
+    for (size_t index = 0; index < scripts.size(); ++index) {
+        if (scripts[index].relativePath.IsEmpty()) continue;
+        for (size_t i = 0; i < identities.size(); ++i)
+            if (!claimed[i] && identities[i].relativePath == scripts[index].relativePath) {
+                matches[index] = i;
+                claimed[i] = true;
+                break;
+            }
+    }
+    std::map<CString, size_t> unmatchedCounts;
+    for (size_t i = 0; i < scripts.size(); ++i)
+        if (matches[i] == unmatched && !scripts[i].fingerprint.IsEmpty()) ++unmatchedCounts[scripts[i].fingerprint];
+    for (size_t index = 0; index < scripts.size(); ++index) {
+        const auto& fingerprint = scripts[index].fingerprint;
+        if (matches[index] != unmatched || fingerprint.IsEmpty() || unmatchedCounts[fingerprint] != 1) continue;
+        size_t candidate = unmatched;
+        for (size_t i = 0; i < identities.size(); ++i) {
+            if (claimed[i] || identities[i].fingerprint != fingerprint) continue;
+            if (candidate != unmatched) {
+                candidate = unmatched;
+                break;
+            }
+            candidate = i;
+        }
+        if (candidate != unmatched) {
+            matches[index] = candidate;
+            claimed[candidate] = true;
+        }
+    }
+    return matches;
 }
 
 CString ScriptRegistry::NewUid() const
@@ -109,53 +168,26 @@ bool ScriptRegistry::Resolve(std::vector<ScriptDescriptor>& items)
 				}
 
 	std::vector<ScriptDescriptor> resolved = items;
-	std::vector<size_t> matches(resolved.size(), next.m_identities.size());
-	const size_t unmatched = next.m_identities.size();
-	std::vector<bool> claimed(next.m_identities.size(), false);
-	// Сначала закрепляем ВСЕ существующие пути. Иначе новый файл с тем же
-	// содержимым может забрать UID файла, до которого обход ещё не дошёл.
-	for(size_t index = 0; index < resolved.size(); ++index)
-		if(!resolved[index].isFolder)
-			for(size_t i = 0; i < next.m_identities.size(); ++i)
-				if(!claimed[i] && next.m_identities[i].relativePath == resolved[index].relativePath)
-				{ matches[index] = i; claimed[i] = true; break; }
-	std::vector<CString> fingerprints(resolved.size());
-	std::map<std::wstring, size_t> unmatchedFingerprintCounts;
-	for(size_t index = 0; index < resolved.size(); ++index)
-	{
-		if(resolved[index].isFolder || resolved[index].relativePath.IsEmpty()) continue;
-		fingerprints[index] = Fingerprint(resolved[index].path);
-		if(matches[index] == unmatched && !fingerprints[index].IsEmpty())
-			++unmatchedFingerprintCounts[std::wstring(fingerprints[index].GetString())];
-	}
-	for(size_t index = 0; index < resolved.size(); ++index) {
-		ScriptDescriptor& script = resolved[index]; if(script.isFolder || script.relativePath.IsEmpty()) continue;
-		const CString& fingerprint = fingerprints[index];
-		size_t matched = matches[index];
-		if(matched == unmatched && !fingerprint.IsEmpty() && unmatchedFingerprintCounts[std::wstring(fingerprint.GetString())] == 1)
-		{
-			size_t candidate = next.m_identities.size();
-			for(size_t i = 0; i < next.m_identities.size(); ++i)
-				if(!claimed[i] && next.m_identities[i].fingerprint == fingerprint)
-				{
-					if(candidate != next.m_identities.size()) { candidate = next.m_identities.size(); break; }
-					candidate = i;
-				}
-			matched = candidate;
-		}
-		else if(matched == unmatched) matched = next.m_identities.size();
-		if(matched == next.m_identities.size())
-		{
+    std::vector<ScriptIdentityCandidate> candidates(resolved.size());
+    for (size_t index = 0; index < resolved.size(); ++index)
+        if (!resolved[index].isFolder && !resolved[index].relativePath.IsEmpty())
+            candidates[index] = {resolved[index].relativePath, Fingerprint(resolved[index].path)};
+    const auto matches = MatchScriptIdentities(next.m_identities, candidates);
+    const size_t unmatched = next.m_identities.size();
+    for (size_t index = 0; index < resolved.size(); ++index) {
+        ScriptDescriptor& script = resolved[index];
+        if (script.isFolder || script.relativePath.IsEmpty()) continue;
+        const auto& fingerprint = candidates[index].fingerprint;
+        size_t matched = matches[index];
+        if (matched == unmatched) {
 			ScriptIdentity identity = { NewUid(), script.relativePath, fingerprint, script.name };
 			if(identity.uid.IsEmpty()) return false;
 			next.m_identities.push_back(identity);
-			claimed.push_back(true);
 			matched = next.m_identities.size() - 1;
 			changed = true;
 		}
 		else
 		{
-			claimed[matched] = true;
 			if(next.m_identities[matched].relativePath != script.relativePath || next.m_identities[matched].fingerprint != fingerprint || next.m_identities[matched].name != script.name)
 			{
 				next.m_identities[matched].relativePath = script.relativePath;

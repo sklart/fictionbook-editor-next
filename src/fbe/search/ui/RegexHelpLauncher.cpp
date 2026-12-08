@@ -126,18 +126,6 @@ void OpenScriptingApiHelp(HWND owner)
         OpenHelpTarget(owner, ScriptingApiOnlineTarget(locale));
 }
 
-void OpenProfileTransferHelp(HWND owner)
-{
-    const CString root(DeploymentContext::ExecutableDirectory().c_str());
-    const CString locale(FbeRuntimeLocalization::GetPreferredRuntimeLocaleName());
-    CString target;
-    if (ResolveHtmlPath(root, locale, L"profile-transfer.html", target) && OpenHelpTarget(owner, target)) return;
-    ::MessageBoxW(owner,
-        FbeLoadRuntimeStringByKey(L"fbe.profile.help_failed", L"Could not open the profile transfer help."),
-        FbeLoadRuntimeStringByKey(L"fbe.menu.idr_mainframe.help.profile_transfer", L"Profile transfer"),
-        MB_OK | MB_ICONERROR);
-}
-
 bool RunScriptingApiHelpMenuSmoke(HWND owner, UINT command, CStringA& report)
 {
     const CString root(DeploymentContext::ExecutableDirectory().c_str());

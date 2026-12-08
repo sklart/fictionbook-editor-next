@@ -24,6 +24,8 @@ constexpr size_t MaxFile = 64 * 1024 * 1024;
 constexpr size_t MaxTotal = 512 * 1024 * 1024;
 constexpr auto InvalidArchive = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
 constexpr wchar_t ManifestPath[] = L"manifest.json";
+constexpr std::wstring_view CardObjects = L"ScriptCards/_objects/";
+constexpr std::wstring_view LegacyBindings = L"ScriptCardsForScripts/";
 
 constexpr const wchar_t* ComponentNames[] = {
     L"general", L"appearance", L"toolbars", L"hotkeys", L"scripts", L"script-identity",
@@ -134,9 +136,84 @@ std::set<Component> CheckFiles(const std::vector<Entry>& files)
     return components;
 }
 
-std::string MakeManifest(const Archive& profile, const std::set<Component>& components)
+bool IsStoredCard(const std::wstring& path)
 {
-    CString json = L"{\"formatVersion\":1,\"fbeVersion\":" + JsonString(profile.editorVersion) + L",\"components\":[";
+    return Begins(path, L"ScriptCards/") && EntryComponent(path) == Component::ScriptIdentity;
+}
+
+bool IsScriptPath(const std::wstring& path)
+{
+    return SafePath(path) && Extension(path) == L".js";
+}
+
+std::wstring ObjectPath(const Entry& card)
+{
+    return std::wstring(CardObjects) + Hash(card) + L".json";
+}
+
+struct PackedFile {
+    std::wstring path;
+    const Entry* input;
+};
+
+struct PackedFiles {
+    std::vector<PackedFile> files;
+    std::map<std::wstring, std::wstring> objectByStorage;
+};
+
+PackedFiles PackFiles(const Archive& profile)
+{
+    PackedFiles result;
+    std::map<std::wstring, const Entry*> byHash;
+    for (const auto& file : profile.files) {
+        if (!profile.contentAddressedCards || !IsStoredCard(file.path)) {
+            if (profile.contentAddressedCards && Begins(file.path, LegacyBindings)) CheckError(InvalidArchive);
+            result.files.push_back({file.path, &file});
+            continue;
+        }
+        const auto object = ObjectPath(file);
+        const auto inserted = byHash.emplace(object, &file);
+        if (!inserted.second && inserted.first->second->bytes != file.bytes) CheckError(InvalidArchive);
+        result.objectByStorage.emplace(file.path, object);
+    }
+    for (const auto& [path, entry] : byHash) result.files.push_back({path, entry});
+    return result;
+}
+
+void AppendCards(CString& json, const Archive& profile, const PackedFiles& packed)
+{
+    std::multimap<std::wstring, const CardBinding*> byStorage;
+    std::set<std::wstring, WindowsNameLess> scripts;
+    for (const auto& link : profile.cardBindings) {
+        if (!packed.objectByStorage.count(link.storedPath) || !IsScriptPath(link.scriptPath) ||
+            link.uid.size() > 128 || link.uid.find(L'\0') != std::wstring::npos ||
+            !scripts.insert(link.scriptPath).second) CheckError(InvalidArchive);
+        byStorage.emplace(link.storedPath, &link);
+    }
+    json += L",\"cards\":[";
+    bool first = true;
+    const auto append = [&](const std::wstring& stored, const std::wstring& object, const CardBinding* link) {
+        if (!first) json += L',';
+        first = false;
+        json += L"{\"file\":" + JsonString(object) + L",\"storedPath\":" + JsonString(stored);
+        if (link) {
+            json += L",\"scriptPath\":" + JsonString(link->scriptPath);
+            if (!link->uid.empty()) json += L",\"uid\":" + JsonString(link->uid);
+        }
+        json += L"}";
+    };
+    for (const auto& [stored, object] : packed.objectByStorage) {
+        const auto links = byStorage.equal_range(stored);
+        if (links.first == links.second) append(stored, object, nullptr);
+        for (auto item = links.first; item != links.second; ++item) append(stored, object, item->second);
+    }
+    json += L"]";
+}
+
+std::string MakeManifest(const Archive& profile, const std::set<Component>& components, const PackedFiles& packed)
+{
+    CString json = profile.contentAddressedCards ? L"{\"formatVersion\":2" : L"{\"formatVersion\":1";
+    json += L",\"fbeVersion\":" + JsonString(profile.editorVersion) + L",\"components\":[";
     bool first = true;
     for (const auto component : components) {
         if (!first) json += L',';
@@ -145,12 +222,13 @@ std::string MakeManifest(const Archive& profile, const std::set<Component>& comp
     }
     json += L"],\"files\":[";
     first = true;
-    for (const auto& file : profile.files) {
+    for (const auto& file : packed.files) {
         if (!first) json += L',';
         first = false;
-        json += L"{\"path\":" + JsonString(file.path) + L",\"sha256\":" + JsonString(Hash(file)) + L"}";
+        json += L"{\"path\":" + JsonString(file.path) + L",\"sha256\":" + JsonString(Hash(*file.input)) + L"}";
     }
     json += L"]";
+    if (profile.contentAddressedCards) AppendCards(json, profile, packed);
     if (profile.backupComponents)
         json += L",\"backupComponents\":" + CString(std::to_wstring(profile.backupComponents).c_str()) +
             L",\"originalScripts\":" + JsonString(profile.originalScripts);
@@ -161,6 +239,65 @@ std::string MakeManifest(const Archive& profile, const std::set<Component>& comp
     auto encoded = Utf8(std::wstring_view(json.GetString(), json.GetLength()));
     if (encoded.size() > MaxManifest) CheckError(InvalidArchive);
     return encoded;
+}
+
+std::wstring ManifestText(const std::wstring& json)
+{
+    const auto value = FbeScripts::ReadJsonText(json);
+    if (wcslen(value.GetString()) != static_cast<size_t>(value.GetLength())) CheckError(InvalidArchive);
+    return value.GetString();
+}
+
+void UnpackCards(const std::wstring& json, Archive& profile)
+{
+    std::map<std::wstring, const Entry*> objects;
+    std::vector<Entry> files;
+    size_t total = 0;
+    for (auto& file : profile.files) {
+        if (Begins(file.path, LegacyBindings)) CheckError(InvalidArchive);
+        if (IsStoredCard(file.path)) {
+            if (file.path != ObjectPath(file) || !objects.emplace(file.path, &file).second) CheckError(InvalidArchive);
+        } else {
+            total += file.bytes.size();
+            files.push_back(std::move(file));
+        }
+    }
+
+    std::set<std::wstring, WindowsNameLess> scripts;
+    std::set<std::wstring> usedObjects;
+    std::map<std::wstring, const Entry*, WindowsNameLess> mapped;
+    std::set<std::wstring, WindowsNameLess> orphans;
+    const auto links = FbeScripts::ReadJsonArray(json);
+    if (links.size() > MaxFiles) CheckError(InvalidArchive);
+    for (const auto& item : links) {
+        const auto ref = FbeScripts::ReadJsonObject(item);
+        const bool bound = ref.count(L"scriptPath") != 0;
+        const bool uid = ref.count(L"uid") != 0;
+        if (ref.size() != 2u + (bound ? 1u : 0u) + (uid ? 1u : 0u) || (uid && !bound)) CheckError(InvalidArchive);
+        const auto path = ManifestText(ref.at(L"storedPath"));
+        const auto object = objects.find(ManifestText(ref.at(L"file")));
+        if (!IsStoredCard(path) || object == objects.end()) CheckError(InvalidArchive);
+        usedObjects.insert(object->first);
+        const auto mapping = mapped.emplace(path, object->second);
+        if (mapping.second) {
+            if (object->second->bytes.size() > MaxTotal - total || files.size() >= MaxFiles) CheckError(InvalidArchive);
+            total += object->second->bytes.size();
+            files.push_back({path, object->second->bytes});
+        } else if (mapping.first->second != object->second || mapping.first->first != path || orphans.count(path) || !bound) {
+            CheckError(InvalidArchive);
+        }
+        if (bound) {
+            auto script = ManifestText(ref.at(L"scriptPath"));
+            auto identity = uid ? ManifestText(ref.at(L"uid")) : std::wstring();
+            if (!IsScriptPath(script) || identity.size() > 128 || !scripts.insert(script).second) CheckError(InvalidArchive);
+            profile.cardBindings.push_back({path, std::move(script), std::move(identity)});
+        } else if (!orphans.insert(path).second) {
+            CheckError(InvalidArchive);
+        }
+    }
+    if (usedObjects.size() != objects.size()) CheckError(InvalidArchive);
+    CheckFiles(files);
+    profile.files = std::move(files);
 }
 
 void VerifyManifest(const Entry& manifest, Archive& profile, const std::set<Component>& components)
@@ -177,8 +314,11 @@ void VerifyManifest(const Entry& manifest, Archive& profile, const std::set<Comp
     const auto data = ReadJsonObject(BatchJson(input, 8, MaxManifest));
     const bool backup = data.count(L"backupComponents") != 0;
     const bool restoring = data.count(L"restoreComponents") != 0;
-    if (data.size() != 4u + (backup ? 2u : 0u) + (restoring ? 2u : 0u) ||
-        data.at(L"formatVersion") != L"1") CheckError(InvalidArchive);
+    const auto& versionNumber = data.at(L"formatVersion");
+    profile.contentAddressedCards = versionNumber == L"2";
+    if ((versionNumber != L"1" && !profile.contentAddressedCards) ||
+        data.size() != 4u + (backup ? 2u : 0u) + (restoring ? 2u : 0u) + (profile.contentAddressedCards ? 1u : 0u))
+        CheckError(InvalidArchive);
     const auto mask = [&](const wchar_t* key) {
         const auto& value = data.at(key);
         const int parsed = _wtoi(value.c_str());
@@ -223,6 +363,7 @@ void VerifyManifest(const Entry& manifest, Archive& profile, const std::set<Comp
         available.erase(file);
     }
     if (!available.empty()) CheckError(InvalidArchive);
+    if (profile.contentAddressedCards) UnpackCards(data.at(L"cards"), profile);
     profile.editorVersion = version.GetString();
 }
 
@@ -313,7 +454,8 @@ try {
         profile.editorVersion.find(L'\0') != std::wstring::npos) return E_INVALIDARG;
     const auto components = CheckFiles(profile.files);
     if (components.empty() && !profile.backupComponents) return InvalidArchive;
-    const auto manifest = MakeManifest(profile, components);
+    const auto packed = PackFiles(profile);
+    const auto manifest = MakeManifest(profile, components, packed);
     const CString temporary = SettingsFileTransaction::Temporary(destination);
     if (temporary.IsEmpty()) return HRESULT_FROM_WIN32(::GetLastError());
     struct RemoveTemporary {
@@ -326,7 +468,8 @@ try {
         archive_write_set_options(writer.get(), "hdrcharset=UTF-8") != ARCHIVE_OK ||
         archive_write_open_filename_w(writer.get(), temporary) != ARCHIVE_OK) return E_FAIL;
     AddEntry(writer.get(), ManifestPath, manifest.data(), manifest.size());
-    for (const auto& file : profile.files) AddEntry(writer.get(), file.path, file.bytes.data(), file.bytes.size());
+    for (const auto& file : packed.files)
+        AddEntry(writer.get(), file.path, file.input->bytes.data(), file.input->bytes.size());
     if (archive_write_close(writer.get()) != ARCHIVE_OK) return E_FAIL;
     const DWORD flags = MOVEFILE_WRITE_THROUGH | (overwrite ? MOVEFILE_REPLACE_EXISTING : 0);
     if (!SettingsFileTransaction::MoveStagedFile(temporary, destination, flags))

@@ -702,7 +702,6 @@ public:
 
 		// help menu
 		COMMAND_ID_HANDLER(ID_HELP_SCRIPTING_API, OnHelpScriptingApi)
-		COMMAND_ID_HANDLER(ID_HELP_PROFILE_TRANSFER, OnHelpProfileTransfer)
 		COMMAND_ID_HANDLER(ID_PROFILE_EXPORT, OnProfileCommand)
 		COMMAND_ID_HANDLER(ID_PROFILE_IMPORT, OnProfileCommand)
 		COMMAND_ID_HANDLER(ID_PROFILE_OPEN_FOLDER, OnProfileCommand)
@@ -770,6 +769,7 @@ public:
 	END_MSG_MAP()
 
   LRESULT OnCreate(UINT, WPARAM, LPARAM, BOOL&);
+  void PersistProfileState();
   LRESULT OnClose(UINT, WPARAM, LPARAM, BOOL&);
   LRESULT OnQueryEndSession(UINT, WPARAM, LPARAM, BOOL&);
   LRESULT OnEndSession(UINT, WPARAM, LPARAM, BOOL&);
@@ -1079,7 +1079,6 @@ public:
 	}
 
   LRESULT OnHelpScriptingApi(WORD, WORD, HWND, BOOL&);
-	LRESULT OnHelpProfileTransfer(WORD, WORD, HWND, BOOL&);
   LRESULT OnProfileCommand(WORD, WORD, HWND, BOOL&);
   LRESULT OnAppAbout(WORD, WORD, HWND, BOOL&);
 

@@ -2,6 +2,7 @@
 
 #include "ProfileArchive.h"
 #include <bitset>
+#include <filesystem>
 
 class CSettings;
 
@@ -11,19 +12,41 @@ using Selection = std::bitset<static_cast<size_t>(Component::Invalid)>;
 
 enum class RestoreMode { Import, Overlay, Exact };
 
+struct RestorePlan {
+    std::wstring record;
+    std::vector<std::wstring> before;
+    std::vector<std::filesystem::path> removals;
+};
+
+enum class UnavailableReason { Missing, Removed, InactiveArchive, Unresolved };
+
+struct UnavailableScript {
+    CString name, relativePath, uid;
+    std::vector<CString> toolbars, hotkeys;
+    UnavailableReason reason = UnavailableReason::Missing;
+    bool inArchive = false;
+    bool inTarget = false;
+};
+
 struct AssignmentReport {
-    unsigned missingScripts = 0, missingIcons = 0, missingCards = 0;
+    CString scriptsDirectory;
+    unsigned conflicts = 0;
+    unsigned fromArchive = 0, inTarget = 0, inExternal = 0, lost = 0;
+    unsigned fallbackIcons = 0, missingCards = 0;
+    std::vector<UnavailableScript> unavailable;
 };
 
 Selection AvailableComponents(const Archive& profile);
 void KeepComponents(Archive& profile, Selection selected);
 HRESULT CaptureProfile(CSettings& settings, Archive& profile, Selection selected, bool backup = false);
 HRESULT ReadFolderProfile(CSettings& settings, const CString& settingsXml, Archive& profile, CString& skipped);
-HRESULT QueueProfile(Archive profile, CSettings& settings, CString& backup, RestoreMode mode = RestoreMode::Import);
+HRESULT PrepareExactRestore(Archive& profile, CSettings& settings, RestorePlan& plan);
+HRESULT QueueProfile(Archive profile, CSettings& settings, CString& backup,
+    RestoreMode mode = RestoreMode::Import, const RestorePlan* approval = nullptr);
+bool HasQueuedProfile();
+HRESULT CancelQueuedProfile();
 HRESULT ApplyQueuedProfile(CSettings& settings);
-size_t CountDestinationConflicts(const Archive& profile, const CString& currentScripts);
-HRESULT CountFilesToRemove(const Archive& profile, CSettings& settings, unsigned& count);
-HRESULT InspectAssignments(const Archive& profile, const CString& currentScripts, AssignmentReport& report,
+HRESULT InspectAssignments(const Archive& profile, Selection selected, CSettings& settings, AssignmentReport& report,
     RestoreMode mode = RestoreMode::Import);
 
 }

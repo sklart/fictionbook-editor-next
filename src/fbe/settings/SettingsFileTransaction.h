@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <functional>
 #include <vector>
 
 // Same-directory staging; originals remain recoverable until the batch succeeds.
@@ -64,7 +65,9 @@ public:
     }
     DWORD Error() const { return m_error; }
     bool RollbackFailed() const { return m_rollbackFailed; }
-    bool Commit()
+    // The optional verifier checks the actual original after it has been
+    // moved aside, before it is replaced or discarded.
+    bool Commit(const std::function<bool(const CString&, const CString&)>& verifyOriginal = {})
     {
         for(Entry& entry : m_entries)
         {
@@ -78,6 +81,8 @@ public:
                 entry.hadOriginal = true;
             }
             else if(::GetLastError() != ERROR_FILE_NOT_FOUND) return Fail();
+            if(verifyOriginal && !verifyOriginal(entry.destination, entry.hadOriginal ? entry.backup : CString()))
+                return Fail(ERROR_REVISION_MISMATCH);
             if(!entry.temporary.IsEmpty())
             {
                 if(!MoveStagedFile(entry.temporary, entry.destination, MOVEFILE_WRITE_THROUGH)) return Fail();

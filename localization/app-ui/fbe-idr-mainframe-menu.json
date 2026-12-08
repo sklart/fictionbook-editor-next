@@ -1721,8 +1721,6 @@
         "bg-BG": "&Помощ"
       }
     },
-    "fbe.menu.idr_mainframe.help.profile_transfer": {"kind":"MENUITEM","targetId":"ID_HELP_PROFILE_TRANSFER","translations":{"en-US":"Profile transfer","ru-RU":"Перенос профиля","uk-UA":"Перенесення профілю","de-DE":"Profil übertragen","fr-FR":"Transfert de profil","es-ES":"Transferencia del perfil","it-IT":"Trasferimento del profilo","pl-PL":"Przenoszenie profilu","pt-PT":"Transferência do perfil","nl-NL":"Profiel overdragen","cs-CZ":"Přenos profilu","bg-BG":"Прехвърляне на профил"}},
-    "fbe.profile.help_failed": {"kind":"VALUE","targetId":"","translations":{"en-US":"Could not open the profile transfer help.","ru-RU":"Не удалось открыть справку о переносе профиля.","uk-UA":"Не вдалося відкрити довідку про перенесення профілю.","de-DE":"Die Hilfe zur Profilübertragung konnte nicht geöffnet werden.","fr-FR":"Impossible d’ouvrir l’aide sur le transfert de profil.","es-ES":"No se pudo abrir la ayuda sobre la transferencia del perfil.","it-IT":"Impossibile aprire la guida al trasferimento del profilo.","pl-PL":"Nie udało się otworzyć pomocy dotyczącej przenoszenia profilu.","pt-PT":"Não foi possível abrir a ajuda de transferência do perfil.","nl-NL":"Kan de hulp voor profieloverdracht niet openen.","cs-CZ":"Nápovědu k přenosu profilu se nepodařilo otevřít.","bg-BG":"Помощта за прехвърляне на профил не може да се отвори."}},
     "fbe.menu.idr_mainframe.help.scripting_api": {
       "kind": "MENUITEM",
       "targetId": "ID_HELP_SCRIPTING_API",

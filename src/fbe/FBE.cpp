@@ -768,12 +768,23 @@ int WINAPI _tWinMain(HINSTANCE hInstance, HINSTANCE /*hPrevInstance*/, LPTSTR lp
   // initialize registry settings
   StartupTrace::AppendTestStartupBreadcrumb("settings-init-start");
   {
-    const HRESULT profileApply = FbeProfile::ApplyQueuedProfile(_Settings);
+    const bool probeCancel = RuntimeTests::IsScenario(L"profile-cancel-result");
+    const HRESULT profileApply = probeCancel ? FbeProfile::CancelQueuedProfile() : FbeProfile::ApplyQueuedProfile(_Settings);
+    if (probeCancel || RuntimeTests::IsScenario(L"profile-apply-result")) {
+      _Module.Term();
+      ::OleUninitialize();
+      StartupTrace::Finish();
+      return static_cast<int>(profileApply);
+    }
     U::InitSettings();
     if (FAILED(profileApply)) {
       StartupTrace::HResult(L"settings", L"PROFILE", profileApply, L"Queued profile import failed");
-      U::MessageBox(nullptr, FbeLoadRuntimeStringByKey(L"fbe.profile.apply_failed", L"Could not apply the queued profile. The backup remains available."),
-          FbeLoadRuntimeStringByKey(L"fbe.profile.title", L"FBE Next profile"), MB_OK | MB_ICONWARNING);
+      const CString message = profileApply == HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH) ?
+          FbeLoadRuntimeStringByKey(L"fbe.profile.stale_plan",
+              L"The profile changed after restoration was prepared. Restoration was cancelled to protect your data. Import the backup again.") :
+          FbeLoadRuntimeStringByKey(L"fbe.profile.apply_failed", L"Could not apply the queued profile. The backup remains available.");
+      U::MessageBox(nullptr, message, FbeLoadRuntimeStringByKey(L"fbe.profile.title", L"FBE Next profile"),
+          MB_OK | MB_ICONWARNING);
     }
   }
   StartupTrace::Event(L"startup", L"S140", L"settings initialized");

@@ -124,6 +124,25 @@ int wmain(int argc, wchar_t** argv)
         files.Add(first, temporary, true);
         if(files.Commit() || files.Error() != ERROR_FILE_EXISTS || !Equals(first, "old-first")) return 18;
     }
+    // A concurrent edit after staging must survive a failed verified batch.
+    {
+        SettingsFileTransaction files;
+        CString temporary = SettingsFileTransaction::Temporary(first);
+        if(temporary.IsEmpty() || !Write(temporary, "new-first")) return 25;
+        files.Add(first, temporary);
+        files.Add(second);
+        bool editSucceeded = false;
+        const auto verify = [&](const CString& destination, const CString& original) {
+            if (destination == first) {
+                editSucceeded = Write(second, "changed-after-validation");
+                return editSucceeded && Equals(original, "old-first");
+            }
+            return Equals(original, "old-second");
+        };
+        if (files.Commit(verify) || !editSucceeded || files.Error() != ERROR_REVISION_MISMATCH ||
+            !Equals(first, "old-first") || !Equals(second, "changed-after-validation")) return 26;
+        if (!Write(second, "old-second")) return 27;
+    }
     // Replacement and deletion form one successful batch.
     {
         SettingsFileTransaction files;

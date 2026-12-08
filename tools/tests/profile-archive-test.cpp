@@ -14,6 +14,20 @@ void Require(bool condition, const char* message)
     if (!condition) throw std::runtime_error(message);
 }
 
+std::vector<std::wstring> ZipPaths(const CString& path)
+{
+    std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(), archive_read_free);
+    Require(reader && archive_read_support_format_zip(reader.get()) == ARCHIVE_OK &&
+        archive_read_open_filename_w(reader.get(), path, 10240) == ARCHIVE_OK, "read ZIP inventory");
+    std::vector<std::wstring> names;
+    archive_entry* entry = nullptr;
+    int status = ARCHIVE_OK;
+    while ((status = archive_read_next_header(reader.get(), &entry)) == ARCHIVE_OK)
+        names.emplace_back(archive_entry_pathname_w(entry));
+    Require(status == ARCHIVE_EOF, "ZIP inventory complete");
+    return names;
+}
+
 void WriteFixture(const CString& path, const char* manifest, const char* leaf, bool symlink = false)
 {
     std::unique_ptr<archive, decltype(&archive_write_free)> writer(archive_write_new(), archive_write_free);
@@ -78,7 +92,43 @@ try {
     Require(FAILED(FbeProfile::ReadArchive(bad, read)), "modified checksum");
     Require(read.files.size() == 1 && read.files[0].bytes.size() == 1 && read.files[0].bytes[0] == 'A',
         "failed import changed the previous result");
-    puts("Profile ZIP: round trip, manifest, overwrite protection and unsafe archive rejection passed.");
+    FbeProfile::Archive cards{L"3.0.12", {
+        {L"ScriptCards/one.json", {'A'}}, {L"ScriptCards/two.json", {'A'}},
+        {L"ScriptCards/orphan.json", {'A'}}, {L"ScriptCards/different.json", {'B'}}
+    }};
+    cards.contentAddressedCards = true;
+    cards.cardBindings = {
+        {L"ScriptCards/one.json", L"first/duplicate.js", L"uid-one"},
+        {L"ScriptCards/two.json", L"second/duplicate.js", L"uid-two"},
+        {L"ScriptCards/different.json", L"third/duplicate.js", L"uid-three"},
+        {L"ScriptCards/different.json", L"other.js", L""}
+    };
+    Require(SUCCEEDED(FbeProfile::WriteArchive(good, cards, true)), "write content-addressed cards");
+    const auto paths = ZipPaths(good);
+    Require(paths.size() == 3 && paths[0] == L"manifest.json" &&
+        paths[1].rfind(L"ScriptCards/_objects/", 0) == 0 &&
+        paths[2].rfind(L"ScriptCards/_objects/", 0) == 0 && paths[1] != paths[2], "two unique physical card objects");
+    Require(SUCCEEDED(FbeProfile::ReadArchive(good, read)) && read.contentAddressedCards &&
+        read.cardBindings.size() == 4 && read.files.size() == 4, "all stores and bindings reconstructed");
+    for (const auto& file : cards.files) {
+        const auto match = std::find_if(read.files.begin(), read.files.end(), [&](const auto& item) { return item.path == file.path; });
+        Require(match != read.files.end() && match->bytes == file.bytes, "orphan or original storage lost");
+    }
+    for (const auto& link : cards.cardBindings) {
+        const auto match = std::find_if(read.cardBindings.begin(), read.cardBindings.end(), [&](const auto& item) {
+            return item.storedPath == link.storedPath && item.scriptPath == link.scriptPath && item.uid == link.uid;
+        });
+        Require(match != read.cardBindings.end(), "script binding lost");
+    }
+    cards.cardBindings[0].scriptPath = L"../outside.js";
+    Require(FAILED(FbeProfile::WriteArchive(bad, cards, true)), "unsafe binding rejected on write");
+    constexpr char unsafeCard[] = R"({"formatVersion":2,"fbeVersion":"3.0.12","components":["script-identity"],
+      "files":[{"path":"ScriptCards/_objects/559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd.json","sha256":"559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd"}],
+      "cards":[{"file":"ScriptCards/_objects/559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd.json","storedPath":"ScriptCards/book.json","scriptPath":"../outside.js"}]})";
+    WriteFixture(bad, unsafeCard, "ScriptCards/_objects/559aead08264d5795d3909718cdd05abd49572e84fe55590eef31a88a08fdffd.json");
+    Require(FAILED(FbeProfile::ReadArchive(bad, read)), "unsafe binding rejected on read");
+
+    puts("Profile ZIP: v1 compatibility, v2 deduplication and bindings, checksums and unsafe archive rejection passed.");
     return 0;
 } catch (const std::exception& error) {
     fprintf(stderr, "%s\n", error.what());

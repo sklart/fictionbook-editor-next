@@ -918,7 +918,12 @@
 #define IDC_PROFILE_REMOVE_MISSING              6614
 #define IDC_PROFILE_MODE_NOTE                   6615
 #define IDC_PROFILE_PREVIEW                     6616
-#define ID_HELP_PROFILE_TRANSFER                58150
+#define IDC_PROFILE_REVIEW_PROMPT               6617
+#define IDC_PROFILE_REVIEW_TEXT                 6618
+#define IDC_PROFILE_COPY                        6619
+#define IDD_PROFILE_REVIEW                      6620
+#define IDC_PROFILE_FOOTER                      6621
+#define IDC_PROFILE_DETAILS                     6622
 #define IDC_STATIC_WORDS_NEW_WORD       1626
 #define IDC_ARCHIVE_ENTRY_LIST           1638
 #define IDC_ARCHIVE_ENTRY_MESSAGE        1639
@@ -935,7 +940,7 @@
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        300
 #define _APS_NEXT_COMMAND_VALUE         58151
-#define _APS_NEXT_CONTROL_VALUE         6617
+#define _APS_NEXT_CONTROL_VALUE         6623
 #define _APS_NEXT_SYMED_VALUE           133
 #endif
 #endif
