@@ -1,7 +1,6 @@
 #pragma once
 
 #include "../ProfileTransfer.h"
-#include <functional>
 #include <set>
 
 class CProfileReviewDialog : public CDialogImpl<CProfileReviewDialog>
@@ -58,14 +57,13 @@ public:
 
 class CProfileTransferDialog : public CDialogImpl<CProfileTransferDialog>
 {
-    static constexpr UINT RefreshPreview = WM_APP + 1;
-    using Inspect = std::function<HRESULT(FbeProfile::Selection, FbeProfile::RestoreMode, FbeProfile::AssignmentReport&)>;
+    static constexpr UINT_PTR PreviewTimer = 1;
 
     const CString m_title, m_source;
     const FbeProfile::Selection m_available;
     const bool m_exporting, m_canRestore;
-    const Inspect m_inspect;
-    bool m_ready = false, m_refreshPending = false;
+    FbeProfile::AssignmentPreview* const m_preview;
+    bool m_ready = false, m_waiting = false;
     CString m_primaryNote, m_secondaryNote;
     FbeProfile::AssignmentReport m_report;
     CListViewCtrl m_components;
@@ -308,19 +306,41 @@ class CProfileTransferDialog : public CDialogImpl<CProfileTransferDialog>
         return result;
     }
 
-    void UpdatePreview()
+    void IndicatePending()
     {
-        if (m_exporting) return;
-        CString text(m_source);
-        if (m_inspect) {
-            const auto checked = CheckedComponents();
-            const auto result = m_inspect(checked, Mode(), m_report);
-            if (!text.IsEmpty()) text += L"\r\n";
-            if (FAILED(result)) text += Text(L"fbe.profile.diag.failed", L"The result could not be previewed. Review the selected components.");
-            else if (checked.any()) text += Summary();
-            GetDlgItem(IDC_PROFILE_DETAILS).EnableWindow(SUCCEEDED(result) && !m_report.unavailable.empty());
+        if (m_waiting) return;
+        m_waiting = true;
+        SetDlgItemText(IDC_PROFILE_PREVIEW, m_source);
+        GetDlgItem(IDC_PROFILE_DETAILS).EnableWindow(FALSE);
+    }
+
+    void RequestPreview()
+    {
+        if (!m_preview) return;
+        m_preview->Request(CheckedComponents(), Mode());
+        IndicatePending();
+    }
+
+    LRESULT OnPreviewTimer(UINT, WPARAM timer, LPARAM, BOOL& handled)
+    {
+        if (timer != PreviewTimer || !m_preview) {
+            handled = FALSE;
+            return 0;
         }
-        SetDlgItemText(IDC_PROFILE_PREVIEW, text);
+        HRESULT result = S_OK;
+        if (m_preview->Take(result, m_report)) {
+            CString text(m_source);
+            if (FAILED(result) || CheckedComponents().any()) {
+                if (!text.IsEmpty()) text += L"\r\n";
+                text += FAILED(result) ? Text(L"fbe.profile.diag.failed",
+                    L"The result could not be previewed. Review the selected components.") : Summary();
+            }
+            SetDlgItemText(IDC_PROFILE_PREVIEW, text);
+            GetDlgItem(IDC_PROFILE_DETAILS).EnableWindow(SUCCEEDED(result) && !m_report.unavailable.empty());
+            m_waiting = false;
+        }
+        if (m_preview->Pending()) IndicatePending();
+        return 0;
     }
 
 public:
@@ -330,13 +350,13 @@ public:
     FbeProfile::RestoreMode restoreMode = FbeProfile::RestoreMode::Import;
 
     CProfileTransferDialog(const CString& title, const CString& source, FbeProfile::Selection available,
-        bool exporting, bool canRestore, Inspect inspect = {})
+        bool exporting, bool canRestore, FbeProfile::AssignmentPreview* preview = nullptr)
         : m_title(title), m_source(source), m_available(available), m_exporting(exporting),
-          m_canRestore(canRestore), m_inspect(std::move(inspect)) {}
+          m_canRestore(canRestore), m_preview(preview) {}
 
     BEGIN_MSG_MAP(CProfileTransferDialog)
         MESSAGE_HANDLER(WM_INITDIALOG, OnInit)
-        MESSAGE_HANDLER(RefreshPreview, OnRefresh)
+        MESSAGE_HANDLER(WM_TIMER, OnPreviewTimer)
         NOTIFY_HANDLER(IDC_PROFILE_COMPONENTS, LVN_ITEMCHANGED, OnComponents)
         COMMAND_ID_HANDLER(IDC_PROFILE_PRIMARY_MODE, OnModeChanged)
         COMMAND_ID_HANDLER(IDC_PROFILE_SECONDARY_MODE, OnModeChanged)
@@ -363,10 +383,15 @@ public:
         }
         UpdateMode();
         FillComponents();
-        UpdatePreview();
+        if (m_preview) SetDlgItemText(IDC_PROFILE_PREVIEW, m_source + L"\r\n" + Summary());
         Layout();
         CenterWindow(GetParent());
         m_ready = true;
+        SetDlgItemText(IDC_PROFILE_PREVIEW, m_source);
+        if (m_preview) {
+            SetTimer(PreviewTimer, 20);
+            RequestPreview();
+        }
         return TRUE;
     }
 
@@ -386,24 +411,15 @@ public:
     LRESULT OnModeChanged(WORD, WORD, HWND, BOOL&)
     {
         UpdateMode();
-        if (!m_exporting) UpdatePreview();
+        RequestPreview();
         return 0;
     }
 
     LRESULT OnComponents(int, LPNMHDR notice, BOOL&)
     {
         const auto& change = *reinterpret_cast<const NMLISTVIEW*>(notice);
-        if (m_ready && !m_exporting && !m_refreshPending &&
-            ((change.uNewState ^ change.uOldState) & LVIS_STATEIMAGEMASK)) {
-            m_refreshPending = PostMessage(RefreshPreview) != FALSE;
-        }
-        return 0;
-    }
-
-    LRESULT OnRefresh(UINT, WPARAM, LPARAM, BOOL&)
-    {
-        m_refreshPending = false;
-        UpdatePreview();
+        if (m_ready && ((change.uNewState ^ change.uOldState) & LVIS_STATEIMAGEMASK))
+            RequestPreview();
         return 0;
     }
 

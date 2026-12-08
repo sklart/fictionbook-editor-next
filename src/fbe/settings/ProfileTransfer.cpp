@@ -17,6 +17,12 @@
 #include "EditorBackgrounds.h"
 
 #include <filesystem>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <optional>
+#include <thread>
 #include <map>
 #include <set>
 
@@ -1132,12 +1138,128 @@ std::vector<FbeScripts::ScriptIdentity> ProfileIdentities(const std::vector<unsi
     return identities;
 }
 
+bool PreviewRemoved(const fs::path& path, const Location& location, Selection components)
+{
+    const auto physical = OrdinaryProfilePath(path);
+    const auto relativeTo = [&](const fs::path& base) {
+        const auto root = OrdinaryProfilePath(ExtendedProfilePath(base));
+        return Within(root, physical) ? CString(physical.c_str() + root.native().size() + 1) : CString();
+    };
+    const auto treeMember = [&](const fs::path& base, LPCWSTR prefix, Component component) {
+        if (!Selected(components, component)) return false;
+        auto relative = relativeTo(base);
+        if (relative.IsEmpty()) return false;
+        relative.Replace(L'\\', L'/');
+        int offset = 0;
+        for (int slash = relative.Find(L'/'); slash >= 0; slash = relative.Find(L'/', offset)) {
+            const auto part = relative.Mid(offset, slash - offset);
+            if (!part.CompareNoCase(L"Logs") || !part.CompareNoCase(L"Cache") ||
+                !part.CompareNoCase(L"Temp") || !part.CompareNoCase(L"Recovery")) return false;
+            offset = slash + 1;
+        }
+        return EntryComponent(std::wstring(prefix) + relative.GetString()) == component;
+    };
+    if (treeMember(location.scripts, L"Scripts/", Component::Scripts) ||
+        treeMember(location.settings / L"ScriptCards", L"ScriptCards/", Component::ScriptIdentity)) return true;
+    const auto relative = relativeTo(location.settings);
+    return (!relative.CompareNoCase(L"ScriptRegistry.xml") && Selected(components, Component::ScriptIdentity)) ||
+        (!relative.CompareNoCase(L"Toolbars.xml") && Selected(components, Component::Toolbars)) ||
+        (!relative.CompareNoCase(L"Hotkeys.xml") && Selected(components, Component::Hotkeys));
+}
+
+using ScriptPaths = std::map<CString, fs::path>;
+using ScriptReferences = std::vector<UnavailableScript>;
+using ScriptNames = std::map<CString, CString>;
+
+struct CachedFile {
+    CString path;
+    const Entry* input;
+    bool operator<(const CachedFile& other) const
+    {
+        if (path != other.path) return path < other.path;
+        return std::less<const Entry*>{}(input, other.input);
+    }
+};
+
+struct HotkeyReference {
+    CString key, display;
+};
+
+struct PlannedFile {
+    Component component;
+    FileChange file;
+};
+
+struct PreviewCache {
+    const std::atomic_uint64_t* generation = nullptr;
+    uint64_t expected = 0;
+    struct FileAttributes {
+        DWORD flags, error;
+    };
+    std::map<CString, FileAttributes> attributes;
+    std::map<CString, fs::path> cardPaths;
+    std::map<CString, ScriptPaths> directories;
+    std::map<std::pair<CString, bool>, std::vector<PlannedFile>> destinations;
+    std::map<CachedFile, CString> fingerprints;
+    std::map<CachedFile, bool> embeddedCards;
+    std::map<CachedFile, std::vector<FbeScripts::ScriptIdentity>> identities;
+    std::map<CachedFile, ScriptReferences> toolbars;
+    std::map<CachedFile, std::vector<HotkeyReference>> hotkeys;
+    std::optional<CString> storedScripts;
+    Selection existingSettings;
+    bool settingsPresent = false;
+
+    void Check() const
+    {
+        if (generation && *generation != expected) CheckError(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+    }
+
+    FileAttributes Attributes(const fs::path& path)
+    {
+        auto key = PathKey(path);
+        const auto found = attributes.find(key);
+        if (found != attributes.end()) return found->second;
+        Check();
+        const DWORD flags = ::GetFileAttributesW(ExtendedProfilePath(path).c_str());
+        const DWORD error = flags == INVALID_FILE_ATTRIBUTES ? ::GetLastError() : ERROR_SUCCESS;
+        return attributes.emplace(std::move(key), FileAttributes{flags, error}).first->second;
+    }
+
+    bool Exists(const fs::path& path, bool requireRegular = false)
+    {
+        const auto info = Attributes(path);
+        if (info.flags == INVALID_FILE_ATTRIBUTES) {
+            if (requireRegular && info.error != ERROR_FILE_NOT_FOUND && info.error != ERROR_PATH_NOT_FOUND)
+                CheckError(HRESULT_FROM_WIN32(info.error));
+            return false;
+        }
+        if (!(info.flags & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT))) return true;
+        if (requireRegular) CheckError(InvalidProfile);
+        return false;
+    }
+
+    const fs::path& CardPath(const fs::path& script)
+    {
+        auto key = PathKey(script);
+        const auto found = cardPaths.find(key);
+        if (found != cardPaths.end()) return found->second;
+        Check();
+        const CString card = ScriptCards::ExternalCardPath(DisplayPath(script), false);
+        return cardPaths.emplace(std::move(key), fs::path(card.GetString())).first->second;
+    }
+};
+
 class Projection {
     const Operations& m_operations;
+    PreviewCache& m_cache;
+    const Location* m_exactLocation;
+    Selection m_components;
     std::map<CString, const FileChange*> m_changes;
 
 public:
-    explicit Projection(const Operations& operations) : m_operations(operations)
+    Projection(const Operations& operations, PreviewCache& cache,
+        const Location* exactLocation = nullptr, Selection components = {})
+        : m_operations(operations), m_cache(cache), m_exactLocation(exactLocation), m_components(components)
     {
         for (const auto& change : operations.files) m_changes.emplace(PathKey(change.path), &change);
     }
@@ -1148,25 +1270,34 @@ public:
         return found == m_changes.end() ? nullptr : found->second;
     }
 
+    bool Removes(const fs::path& path) const
+    {
+        if (const auto* change = Change(path)) return change->remove;
+        return m_exactLocation && PreviewRemoved(path, *m_exactLocation, m_components) && m_cache.Exists(path);
+    }
+
     bool Exists(const fs::path& path) const
     {
-        const auto change = Change(path);
-        if (change) return !change->remove;
-        const DWORD flags = ::GetFileAttributesW(ExtendedProfilePath(path).c_str());
-        return flags != INVALID_FILE_ATTRIBUTES && !(flags & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT));
+        if (const auto* change = Change(path)) return !change->remove;
+        return m_cache.Exists(path) && !Removes(path);
+    }
+
+    CachedFile Source(const fs::path& path) const
+    {
+        if (const auto* change = Change(path); change && !change->remove)
+            return {CString(), change->input};
+        return {PathKey(path), nullptr};
     }
 
     std::vector<unsigned char> Bytes(const fs::path& path) const
     {
-        const auto change = Change(path);
-        if (change) return change->remove ? std::vector<unsigned char>{} : m_operations.Contents(*change);
+        if (const auto* change = Change(path))
+            return change->remove ? std::vector<unsigned char>{} : m_operations.Contents(*change);
         return Exists(path) ? ReadBytes(path) : std::vector<unsigned char>{};
     }
 };
 
-using ScriptPaths = std::map<CString, fs::path>;
-
-ScriptPaths ScriptsUnder(const fs::path& directory)
+ScriptPaths ScriptsUnder(const fs::path& directory, const PreviewCache& cache)
 {
     ScriptPaths result;
     if (directory.empty()) return result;
@@ -1175,6 +1306,7 @@ ScriptPaths ScriptsUnder(const fs::path& directory)
     if (attributes == INVALID_FILE_ATTRIBUTES || !(attributes & FILE_ATTRIBUTE_DIRECTORY) ||
         (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return result;
     for (fs::recursive_directory_iterator item(root, fs::directory_options::skip_permission_denied), end; item != end; ++item) {
+        cache.Check();
         const DWORD flags = ::GetFileAttributesW(item->path().c_str());
         if (flags == INVALID_FILE_ATTRIBUTES || (flags & FILE_ATTRIBUTE_REPARSE_POINT)) {
             item.disable_recursion_pending();
@@ -1187,9 +1319,13 @@ ScriptPaths ScriptsUnder(const fs::path& directory)
     return result;
 }
 
-void ProjectScripts(ScriptPaths& paths, const Operations& operations)
+void ProjectScripts(ScriptPaths& paths, const Operations& operations, const Projection& projection)
 {
     if (operations.scripts.empty()) return;
+    for (auto item = paths.begin(); item != paths.end();) {
+        if (projection.Removes(item->second)) item = paths.erase(item);
+        else ++item;
+    }
     for (const auto& change : operations.files) {
         if (!Within(operations.scripts, change.path) || _wcsicmp(change.path.extension().c_str(), L".js") != 0) continue;
         const auto& root = operations.scripts.native();
@@ -1199,20 +1335,13 @@ void ProjectScripts(ScriptPaths& paths, const Operations& operations)
     }
 }
 
-using ScriptReferences = std::vector<UnavailableScript>;
-
-ScriptReferences ToolbarReferences(const std::vector<unsigned char>& bytes, std::vector<FbeScripts::ScriptIdentity>& identities)
+ScriptReferences ToolbarReferences(const std::vector<unsigned char>& bytes)
 {
     ScriptReferences result;
     if (bytes.empty()) return result;
     const auto doc = LoadProfileXml(bytes);
     if (!doc->selectSingleNode(L"/Toolbars")) CheckError(InvalidProfile);
     const auto nodes = doc->selectNodes(L"/Toolbars/Toolbar/Script");
-    std::set<CString> usedPaths, usedUids;
-    for (const auto& identity : identities) {
-        usedPaths.insert(identity.relativePath);
-        usedUids.insert(identity.uid);
-    }
     for (long i = 0; i < nodes->length; ++i) {
         const auto node = nodes->item[i];
         auto uid = Attribute(node, L"uid");
@@ -1224,11 +1353,6 @@ ScriptReferences ToolbarReferences(const std::vector<unsigned char>& bytes, std:
         const auto toolbar = node->parentNode;
         auto label = Attribute(toolbar, L"name");
         if (label.IsEmpty()) label = Attribute(toolbar, L"id");
-        if (!uid.IsEmpty() && !path.IsEmpty() && !usedUids.count(uid) && !usedPaths.count(path)) {
-            usedUids.insert(uid);
-            usedPaths.insert(path);
-            identities.push_back({uid, path, CString(), name});
-        }
         UnavailableScript reference;
         reference.name = std::move(name);
         reference.relativePath = std::move(path);
@@ -1239,9 +1363,26 @@ ScriptReferences ToolbarReferences(const std::vector<unsigned char>& bytes, std:
     return result;
 }
 
-void AddHotkeyReferences(ScriptReferences& references, const std::vector<unsigned char>& bytes, const ScriptPaths& target)
+void ApplyToolbarIdentities(const ScriptReferences& references, std::vector<FbeScripts::ScriptIdentity>& identities)
 {
-    if (bytes.empty()) return;
+    std::set<CString> usedPaths, usedUids;
+    for (const auto& identity : identities) {
+        usedPaths.insert(identity.relativePath);
+        usedUids.insert(identity.uid);
+    }
+    for (const auto& item : references)
+        if (!item.uid.IsEmpty() && !item.relativePath.IsEmpty() &&
+            !usedUids.count(item.uid) && !usedPaths.count(item.relativePath)) {
+            usedUids.insert(item.uid);
+            usedPaths.insert(item.relativePath);
+            identities.push_back({item.uid, item.relativePath, CString(), item.name});
+        }
+}
+
+std::vector<HotkeyReference> ParseHotkeys(const std::vector<unsigned char>& bytes)
+{
+    std::vector<HotkeyReference> result;
+    if (bytes.empty()) return result;
     const auto doc = LoadProfileXml(bytes);
     const auto nodes = doc->selectNodes(L"/FBE/HkGroups/HkGroup[GroupName='Scripts']/Hotkeys/Hotkey");
     for (long i = 0; i < nodes->length; ++i) {
@@ -1257,6 +1398,15 @@ void AddHotkeyReferences(ScriptReferences& references, const std::vector<unsigne
         const int modifiers = _wtoi(encoded.Left(delimiter));
         if (code <= 0 || code > USHRT_MAX || modifiers < 0 || modifiers > UCHAR_MAX) continue;
         const ACCEL shortcut{static_cast<BYTE>(modifiers), static_cast<WORD>(code), 0};
+        result.push_back({key, U::AccelToString(shortcut)});
+    }
+    return result;
+}
+
+void AddHotkeyReferences(ScriptReferences& references, const std::vector<HotkeyReference>& hotkeys,
+    const ScriptPaths& target)
+{
+    for (const auto& [key, display] : hotkeys) {
         UnavailableScript reference;
         if (key.Left(7) == L"script:") {
             reference.uid = key.Mid(7);
@@ -1274,15 +1424,13 @@ void AddHotkeyReferences(ScriptReferences& references, const std::vector<unsigne
                 reference.name = key;
             }
         }
-        reference.hotkeys.push_back(U::AccelToString(shortcut));
+        reference.hotkeys.push_back(display);
         references.push_back(std::move(reference));
     }
 }
 
-using ScriptNames = std::map<CString, CString>;
-
 ScriptNames ResolveProjectedIdentities(const std::vector<FbeScripts::ScriptIdentity>& identities, const ScriptPaths& paths,
-    const Projection& projection)
+    const Projection& projection, PreviewCache& cache)
 {
     const bool needFingerprints = std::any_of(identities.begin(), identities.end(), [&](const auto& identity) {
         return !identity.fingerprint.IsEmpty() && !paths.count(identity.relativePath);
@@ -1293,9 +1441,16 @@ ScriptNames ResolveProjectedIdentities(const std::vector<FbeScripts::ScriptIdent
     for (const auto& [relative, path] : paths) {
         CString fingerprint;
         if (needFingerprints && !registered.count(relative)) {
-            const auto bytes = projection.Bytes(path);
-            fingerprint = FbeScripts::FormatScriptFingerprint(
-                FbeScripts::UpdateScriptFingerprint(FbeScripts::ScriptFingerprintSeed, bytes.data(), bytes.size()));
+            auto key = projection.Source(path);
+            const auto found = cache.fingerprints.find(key);
+            if (found != cache.fingerprints.end()) fingerprint = found->second;
+            else {
+                cache.Check();
+                const auto bytes = projection.Bytes(path);
+                fingerprint = FbeScripts::FormatScriptFingerprint(
+                    FbeScripts::UpdateScriptFingerprint(FbeScripts::ScriptFingerprintSeed, bytes.data(), bytes.size()));
+                cache.fingerprints.emplace(std::move(key), fingerprint);
+            }
         }
         candidates.push_back({relative, std::move(fingerprint)});
     }
@@ -1306,29 +1461,43 @@ ScriptNames ResolveProjectedIdentities(const std::vector<FbeScripts::ScriptIdent
     return result;
 }
 
+template<class T, class Parse>
+const T& Parsed(std::map<CachedFile, T>& entries, const Projection& projected, const fs::path& path, Parse parse)
+{
+    const bool present = projected.Exists(path);
+    auto key = present ? projected.Source(path) : CachedFile{CString(), nullptr};
+    const auto found = entries.find(key);
+    if (found != entries.end()) return found->second;
+    auto parsed = present ? parse(projected.Bytes(path)) : T{};
+    return entries.emplace(std::move(key), std::move(parsed)).first->second;
 }
 
-HRESULT InspectAssignments(const Archive& profile, Selection selected, CSettings& settings, AssignmentReport& report, RestoreMode mode)
-try {
-    report = {};
-    if (selected.none()) return S_OK;
-    const Location location;
-    const auto operations = BuildOperations(profile, settings, mode, true, selected);
-    const Projection projected(operations);
+void InspectProjection(const Archive& profile, Selection selected, const fs::path& originalRoot,
+    const Location& location, const Operations& operations, const Location* exactPreview,
+    PreviewCache& cache, AssignmentReport& report)
+{
+    const Projection projected(operations, cache, exactPreview, selected);
     report.scriptsDirectory = DisplayPath(operations.scripts);
     for (const auto& change : operations.files)
-        if (!change.remove && QueryRegularFile(change.path)) ++report.conflicts;
+        if (!change.remove && cache.Exists(change.path, true)) ++report.conflicts;
 
     const auto registry = location.settings / L"ScriptRegistry.xml";
-    auto identities = ProfileIdentities(projected.Bytes(registry));
-    auto references = ToolbarReferences(projected.Bytes(location.settings / L"Toolbars.xml"), identities);
-    const auto installed = ScriptsUnder(operations.scripts);
+    const auto toolbar = location.settings / L"Toolbars.xml";
+    auto identities = Parsed(cache.identities, projected, registry, ProfileIdentities);
+    auto references = Parsed(cache.toolbars, projected, toolbar, ToolbarReferences);
+    ApplyToolbarIdentities(references, identities);
+    const auto root = PathKey(operations.scripts);
+    auto directory = cache.directories.find(root);
+    if (directory == cache.directories.end())
+        directory = cache.directories.emplace(root, ScriptsUnder(operations.scripts, cache)).first;
+    const auto& installed = directory->second;
     auto target = installed;
-    ProjectScripts(target, operations);
-    AddHotkeyReferences(references, projected.Bytes(location.settings / L"Hotkeys.xml"), target);
-    if (references.empty()) return S_OK;
+    ProjectScripts(target, operations, projected);
+    AddHotkeyReferences(references,
+        Parsed(cache.hotkeys, projected, location.settings / L"Hotkeys.xml", ParseHotkeys), target);
+    if (references.empty()) return;
 
-    const auto resolved = ResolveProjectedIdentities(identities, target, projected);
+    const auto resolved = ResolveProjectedIdentities(identities, target, projected, cache);
     std::map<CString, const FbeScripts::ScriptIdentity*> byUid;
     for (const auto& identity : identities) byUid.emplace(identity.uid, &identity);
     std::map<CString, UnavailableScript> scripts;
@@ -1360,14 +1529,14 @@ try {
     for (const auto& file : profile.files)
         if (Selected(selected, Component::Scripts) && file.path.rfind(L"Scripts/", 0) == 0)
             archived.insert(SlashPath(file.path.c_str()));
-    const auto originalRoot = fs::path(settings.GetScriptsFolder().GetString());
     const Operations originalOperations;
-    const Projection unchanged(originalOperations);
-    auto oldIdentities = ProfileIdentities(unchanged.Bytes(registry));
-    ToolbarReferences(unchanged.Bytes(location.settings / L"Toolbars.xml"), oldIdentities);
+    const Projection unchanged(originalOperations, cache);
+    auto oldIdentities = Parsed(cache.identities, unchanged, registry, ProfileIdentities);
+    ApplyToolbarIdentities(Parsed(cache.toolbars, unchanged, toolbar, ToolbarReferences), oldIdentities);
     ScriptNames oldPaths;
     for (const auto& identity : oldIdentities) oldPaths.emplace(identity.uid, identity.relativePath);
     for (auto& [key, row] : scripts) {
+        cache.Check();
         const auto relative = row.relativePath;
         const auto found = target.find(relative);
         const bool available = found != target.end() && (row.uid.IsEmpty() || resolved.count(row.uid) != 0);
@@ -1378,7 +1547,7 @@ try {
         if (!available) {
             if (relative.IsEmpty() || (found != target.end() && !row.uid.IsEmpty()))
                 row.reason = UnavailableReason::Unresolved;
-            else if (change && change->remove) row.reason = UnavailableReason::Removed;
+            else if (!relative.IsEmpty() && projected.Removes(script)) row.reason = UnavailableReason::Removed;
             else if (row.inArchive) row.reason = UnavailableReason::InactiveArchive;
             const auto previous = oldPaths.find(row.uid);
             const auto previousPath = previous == oldPaths.end() ? relative : previous->second;
@@ -1398,21 +1567,403 @@ try {
         base.replace_extension();
         auto icon = base, bitmap = base;
         if (!projected.Exists(icon += L".ico") && !projected.Exists(bitmap += L".bmp")) ++report.fallbackIcons;
-        const auto physicalCard = ScriptCards::ExternalCardPath(DisplayPath(found->second), false);
-        if (!physicalCard.IsEmpty() && projected.Exists(physicalCard.GetString())) continue;
+        const auto& physicalCard = cache.CardPath(found->second);
+        if (!physicalCard.empty() && projected.Exists(physicalCard)) continue;
         if (PathKey(operations.scripts) == PathKey(stock)) {
             auto bundled = fs::path(DeploymentContext::ExecutableDirectory()) / L"ScriptCards" / relative.GetString();
             if (projected.Exists(bundled.replace_extension(L".json"))) continue;
         }
-        const auto bytes = projected.Bytes(found->second);
-        ScriptCardBlock::Span span;
-        if (bytes.empty() || ScriptCardBlock::Find(bytes.data(), bytes.size(), span) != ScriptCardBlock::Status::Present)
-            ++report.missingCards;
+        auto cardSource = projected.Source(found->second);
+        auto embedded = cache.embeddedCards.find(cardSource);
+        if (embedded == cache.embeddedCards.end()) {
+            const auto bytes = projected.Bytes(found->second);
+            ScriptCardBlock::Span span;
+            const bool present = !bytes.empty() &&
+                ScriptCardBlock::Find(bytes.data(), bytes.size(), span) == ScriptCardBlock::Status::Present;
+            embedded = cache.embeddedCards.emplace(std::move(cardSource), present).first;
+        }
+        if (!embedded->second) ++report.missingCards;
+    }
+}
+
+}
+
+HRESULT InspectAssignments(const Archive& profile, Selection selected, CSettings& settings, AssignmentReport& report, RestoreMode mode)
+try {
+    report = {};
+    if (selected.any()) {
+        const Location location;
+        PreviewCache cache;
+        const auto operations = BuildOperations(profile, settings, mode, true, selected);
+        InspectProjection(profile, selected, fs::path(settings.GetScriptsFolder().GetString()),
+            location, operations, nullptr, cache, report);
     }
     return S_OK;
 } catch (const _com_error& error) { return error.Error(); }
 catch (const CAtlException& error) { return error.m_hr; }
 catch (const fs::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_READ_FAULT); }
 catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+
+namespace {
+
+using PreviewClock = std::chrono::steady_clock;
+
+struct ChangeNotifications {
+    std::map<std::pair<CString, bool>, HANDLE> handles;
+    bool unmonitored = false;
+    PreviewClock::time_point deadline = PreviewClock::now() + std::chrono::seconds(2);
+
+    void Close()
+    {
+        for (const auto& entry : handles)
+            if (entry.second != INVALID_HANDLE_VALUE) ::FindCloseChangeNotification(entry.second);
+        handles.clear();
+        unmonitored = false;
+    }
+
+    ~ChangeNotifications() { Close(); }
+
+    void Add(const fs::path& path, bool subtree)
+    {
+        const auto extended = ExtendedProfilePath(path);
+        const auto key = std::make_pair(PathKey(extended), subtree);
+        if (handles.count(key)) return;
+        const DWORD events = subtree ?
+            FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME |
+            FILE_NOTIFY_CHANGE_LAST_WRITE | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_ATTRIBUTES :
+            FILE_NOTIFY_CHANGE_DIR_NAME;
+        const HANDLE handle = ::FindFirstChangeNotificationW(extended.c_str(), subtree ? TRUE : FALSE, events);
+        handles.emplace(key, handle);
+        unmonitored |= handle == INVALID_HANDLE_VALUE;
+    }
+
+    void Watch(const fs::path& path)
+    {
+        if (path.empty()) return;
+        Add(path, true);
+        const auto ordinary = OrdinaryProfilePath(ExtendedProfilePath(path));
+        const auto parent = ordinary.parent_path();
+        if (!parent.empty() && parent != ordinary) Add(parent, false);
+    }
+
+    bool Changed()
+    {
+        bool changed = false;
+        bool reopen = false;
+        for (auto& entry : handles) {
+            if (entry.second == INVALID_HANDLE_VALUE) continue;
+            const auto result = ::WaitForSingleObject(entry.second, 0);
+            if (result == WAIT_TIMEOUT) continue;
+            changed = true;
+            // A subtree watch follows an open directory handle. Reopen it by
+            // name if the parent reports that the directory may have moved.
+            reopen |= !entry.first.second;
+            if (result != WAIT_OBJECT_0 || !::FindNextChangeNotification(entry.second)) {
+                ::FindCloseChangeNotification(entry.second);
+                entry.second = INVALID_HANDLE_VALUE;
+                unmonitored = true;
+            }
+        }
+        if (reopen) Close();
+        const auto now = PreviewClock::now();
+        if (unmonitored && now >= deadline) {
+            // Retry unavailable roots, including folders created since the last forecast.
+            for (auto item = handles.begin(); item != handles.end();) {
+                if (item->second == INVALID_HANDLE_VALUE) item = handles.erase(item);
+                else ++item;
+            }
+            unmonitored = false;
+            changed = true;
+        }
+        if (changed) deadline = now + std::chrono::seconds(2);
+        return changed;
+    }
+};
+
+void ReadPreviewSettings(PreviewCache& cache, const Location& location, const CString& defaultScripts,
+    const PropertyNames& known)
+{
+    if (cache.storedScripts) return;
+    const auto path = location.settings / L"Settings.xml";
+    cache.settingsPresent = cache.Exists(path, true);
+    const auto doc = LoadSettings(cache.settingsPresent ? ReadBytes(path) : std::vector<unsigned char>{});
+    const auto script = doc->selectSingleNode(L"/FBE/Settings[@ID='0']/ScriptsFolder");
+    cache.storedScripts = script ? CString(static_cast<LPCWSTR>(_bstr_t(script->text))) : defaultScripts;
+    const auto properties = doc->selectNodes(L"/FBE/Settings[@ID='0']/*");
+    for (long i = 0; i < properties->length; ++i) {
+        const CString name(static_cast<LPCWSTR>(_bstr_t(properties->item[i]->nodeName)));
+        const auto component = PropertyComponent(name);
+        if (component != Component::Invalid && known.count(name))
+            cache.existingSettings.set(static_cast<size_t>(component));
+    }
+}
+
+Operations BuildPreview(const Archive& profile, Selection selected, RestoreMode mode,
+    const Location& location, const CString& defaultScripts, const PropertyNames& known, PreviewCache& cache)
+{
+    ReadPreviewSettings(cache, location, defaultScripts, known);
+    const bool importsScripts = Selected(selected, Component::Scripts);
+    const bool restoresScripts = mode != RestoreMode::Import && profile.backupComponents && importsScripts;
+    const fs::path scripts = importsScripts && !restoresScripts ? location.scripts :
+        fs::path(FbeSettings::ResolveScriptsFolderPath(restoresScripts ?
+            CString(profile.originalScripts.c_str()) : *cache.storedScripts).GetString());
+    Operations result;
+    result.scripts = ExtendedProfilePath(scripts);
+    const bool usesCards = Selected(selected, Component::ScriptIdentity);
+    const auto key = std::make_pair(PathKey(result.scripts), usesCards);
+    auto cached = cache.destinations.find(key);
+    if (cached == cache.destinations.end()) {
+        std::vector<PlannedFile> planned;
+        const auto cards = usesCards ? BoundCardTargets(profile, location, scripts) :
+            std::map<std::wstring, std::vector<fs::path>>{};
+        const auto add = [&](const Entry& file, Component component, const fs::path& destination) {
+            planned.push_back({component, {ExtendedProfilePath(destination), &file, false}});
+        };
+        for (const auto& file : profile.files) {
+            cache.Check();
+            const auto component = EntryComponent(file.path);
+            if (component == Component::ScriptIdentity && !usesCards) continue;
+            if (IsSettingsPart(file)) {
+                planned.push_back({component, {location.settings / L"Settings.xml", nullptr, false}});
+            } else if (const auto found = cards.find(file.path); found != cards.end()) {
+                for (const auto& path : found->second) add(file, component, path);
+            } else {
+                add(file, component, Destination(location, file.path, scripts));
+            }
+        }
+        cached = cache.destinations.emplace(key, std::move(planned)).first;
+    }
+    bool settingsChanged = importsScripts || (mode == RestoreMode::Exact && (cache.existingSettings & selected).any());
+    std::map<CString, const Entry*> written;
+    for (const auto& planned : cached->second) {
+        if (!Selected(selected, planned.component)) continue;
+        cache.Check();
+        const auto& file = planned.file;
+        if (!file.input) {
+            settingsChanged = true;
+            continue;
+        }
+        CheckDestination(location, file.path);
+        const auto was = written.emplace(PathKey(file.path), file.input);
+        if (!was.second) {
+            if (!Within(location.settings / L"ScriptCards", file.path) || was.first->second->bytes != file.input->bytes)
+                CheckError(InvalidProfile);
+            continue;
+        }
+        settingsChanged |= file.input->path == L"Settings/ProfileCustom.dic" ||
+            file.input->path.rfind(L"Backgrounds/ProfileBackground.", 0) == 0;
+        result.files.push_back(file);
+    }
+    if (settingsChanged)
+        result.files.push_back({location.settings / L"Settings.xml", nullptr, false});
+    return result;
+}
+
+HRESULT Forecast(const Archive& profile, Selection selected, RestoreMode mode, const Location& location,
+    const CString& defaultScripts, const PropertyNames& known, const fs::path& originalRoot,
+    PreviewCache& cache, ChangeNotifications& changes, AssignmentReport& report)
+try {
+    if (selected.any()) {
+        const auto operations = BuildPreview(profile, selected, mode, location, defaultScripts, known, cache);
+        changes.Watch(operations.scripts);
+        InspectProjection(profile, selected, originalRoot, location, operations,
+            mode == RestoreMode::Exact ? &location : nullptr, cache, report);
+    }
+    return S_OK;
+} catch (const _com_error& error) { return error.Error(); }
+catch (const CAtlException& error) { return error.m_hr; }
+catch (const fs::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_READ_FAULT); }
+catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+
+}
+
+struct AssignmentPreview::State {
+    struct RequestData {
+        Selection selected;
+        RestoreMode mode;
+        PreviewClock::time_point due;
+        uint64_t number;
+    };
+    struct Reply {
+        HRESULT result;
+        AssignmentReport report;
+    };
+
+    Archive profile;
+    const Location location;
+    const CString defaultScripts;
+    const PropertyNames known;
+    const fs::path originalRoot;
+    const HKL keyboard;
+    std::mutex mutex;
+    std::condition_variable changed;
+    std::optional<RequestData> request;
+    std::optional<Reply> reply;
+    std::atomic_uint64_t generation{0};
+    std::atomic_bool running{false};
+    bool pending = false;
+    bool done = false;
+
+    State(Archive source, CSettings& settings)
+        : profile(std::move(source)), defaultScripts(settings.GetDefaultScriptsFolderStored()),
+          known(KnownProperties(settings)), originalRoot(settings.GetScriptsFolder().GetString()),
+          keyboard(::GetKeyboardLayout(0)) {}
+
+    void Run()
+    {
+        const HRESULT com = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        struct Uninitialize {
+            bool initialized;
+            ~Uninitialize() { if (initialized) ::CoUninitialize(); }
+        } apartment{SUCCEEDED(com)};
+        ::ActivateKeyboardLayout(keyboard, 0);
+        ChangeNotifications notifications;
+        PreviewCache cache;
+        std::map<std::pair<RestoreMode, unsigned long>, Reply> forecasts;
+
+        std::unique_lock lock(mutex);
+        uint64_t completed = 0;
+        while (!done) {
+            lock.unlock();
+            const bool invalidated = notifications.Changed();
+            if (invalidated) {
+                cache = {};
+                forecasts.clear();
+            }
+            lock.lock();
+            if (done) break;
+            if (invalidated && request) {
+                if (request->number == completed) {
+                    request->number = ++generation;
+                    request->due = PreviewClock::now();
+                }
+                pending = true;
+                reply.reset();
+            }
+            if (!request || request->number == completed) {
+                changed.wait_for(lock, std::chrono::milliseconds(200));
+                continue;
+            }
+            if (PreviewClock::now() < request->due) {
+                changed.wait_until(lock, request->due);
+                continue;
+            }
+
+            const auto work = *request;
+            lock.unlock();
+            running = true;
+            const auto selected = AvailableComponents(profile) & SelectedWithDependencies(profile, work.selected);
+            const auto key = std::make_pair(work.mode, selected.to_ulong());
+            const auto saved = forecasts.find(key);
+            Reply current{com, {}};
+            if (saved != forecasts.end()) {
+                current = saved->second;
+            } else if (SUCCEEDED(com)) {
+                notifications.Watch(location.settings);
+                notifications.Watch(location.data);
+                notifications.Watch(originalRoot);
+                notifications.Watch(fs::path(DeploymentContext::ExecutableDirectory()) / L"ScriptCards");
+                cache.generation = &generation;
+                cache.expected = work.number;
+                current.result = Forecast(profile, selected, work.mode, location, defaultScripts, known,
+                    originalRoot, cache, notifications, current.report);
+            }
+            running = false;
+            // Do not publish a mixture of states if a file changed while we read it.
+            const bool changedDuringRead = notifications.Changed();
+            if (changedDuringRead) {
+                cache = {};
+                forecasts.clear();
+            } else if (SUCCEEDED(current.result) && saved == forecasts.end()) {
+                if (forecasts.size() >= 16) forecasts.erase(forecasts.begin());
+                forecasts.emplace(key, current);
+            }
+            lock.lock();
+            if (done || generation != work.number || changedDuringRead) continue;
+            completed = work.number;
+            reply = std::move(current);
+            pending = false;
+        }
+    }
+
+    void Fail(HRESULT error)
+    {
+        const std::lock_guard lock(mutex);
+        running = false;
+        reply = Reply{error, {}};
+        pending = false;
+        done = true;
+    }
+};
+
+AssignmentPreview::AssignmentPreview(Archive profile, CSettings& settings)
+    : m_state(std::make_shared<State>(std::move(profile), settings)),
+      m_worker([state = m_state] {
+          try { state->Run(); }
+          catch (const std::bad_alloc&) { state->Fail(E_OUTOFMEMORY); }
+          catch (const CAtlException& error) { state->Fail(error.m_hr); }
+          catch (const _com_error& error) { state->Fail(error.Error()); }
+          catch (const std::system_error&) { state->Fail(E_FAIL); }
+      })
+{}
+
+void AssignmentPreview::Stop()
+{
+    {
+        const std::lock_guard lock(m_state->mutex);
+        m_state->done = true;
+        ++m_state->generation;
+    }
+    m_state->changed.notify_one();
+    if (m_worker.joinable()) ::CancelSynchronousIo(m_worker.native_handle());
+}
+
+AssignmentPreview::~AssignmentPreview()
+{
+    Stop();
+    // Closing a dialog must not wait on I/O in an external scripts folder.
+    if (m_worker.joinable()) m_worker.detach();
+}
+
+void AssignmentPreview::Request(Selection selected, RestoreMode mode)
+{
+    {
+        const std::lock_guard lock(m_state->mutex);
+        if (m_state->done) return;
+        m_state->request = State::RequestData{selected, mode,
+            PreviewClock::now() + std::chrono::milliseconds(60), ++m_state->generation};
+        m_state->reply.reset();
+        m_state->pending = true;
+    }
+    m_state->changed.notify_one();
+}
+
+bool AssignmentPreview::Take(HRESULT& result, AssignmentReport& report)
+{
+    const std::lock_guard lock(m_state->mutex);
+    if (!m_state->reply) return false;
+    result = m_state->reply->result;
+    report = std::move(m_state->reply->report);
+    m_state->reply.reset();
+    return true;
+}
+
+bool AssignmentPreview::Pending() const
+{
+    const std::lock_guard lock(m_state->mutex);
+    return m_state->pending;
+}
+
+bool AssignmentPreview::Running() const
+{
+    return m_state->running.load();
+}
+
+Archive AssignmentPreview::Finish()
+{
+    Stop();
+    if (m_worker.joinable()) m_worker.join();
+    return std::move(m_state->profile);
+}
 
 }

@@ -7268,11 +7268,10 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
         }
         const auto available = exporting ? all : FbeProfile::AvailableComponents(profile);
         if (available.none()) CheckError(HRESULT_FROM_WIN32(ERROR_NO_DATA));
-        const auto inspect = [&](FbeProfile::Selection selection, FbeProfile::RestoreMode mode,
-            FbeProfile::AssignmentReport& report) {
-            return FbeProfile::InspectAssignments(profile, selection, _Settings, report, mode);
-        };
-        CProfileTransferDialog dialog(title, preview, available, exporting, profile.backupComponents != 0, inspect);
+        const bool canRestore = profile.backupComponents != 0;
+        std::unique_ptr<FbeProfile::AssignmentPreview> inspector;
+        if (!exporting) inspector = std::make_unique<FbeProfile::AssignmentPreview>(std::move(profile), _Settings);
+        CProfileTransferDialog dialog(title, preview, available, exporting, canRestore, inspector.get());
         if (dialog.DoModal(m_hWnd) != IDOK) return 0;
         if (exporting) {
             flush();
@@ -7291,6 +7290,7 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             CheckError(FbeProfile::WriteArchive(destination.paths.front().c_str(), profile, true));
             U::MessageBox(m_hWnd, text(L"fbe.profile.exported", L"The profile archive was saved."), label, MB_OK | MB_ICONINFORMATION);
         } else {
+            profile = inspector->Finish();
             FbeProfile::KeepComponents(profile, dialog.selected);
             const auto mode = dialog.restoreMode;
             if (mode == FbeProfile::RestoreMode::Import && profile.files.empty())
@@ -7324,6 +7324,7 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
     } catch (const _com_error& error) { showError(error.Error()); }
     catch (const CAtlException& error) { showError(error.m_hr); }
     catch (const std::bad_alloc&) { showError(E_OUTOFMEMORY); }
+    catch (const std::system_error&) { showError(HRESULT_FROM_WIN32(ERROR_NOT_ENOUGH_MEMORY)); }
     return 0;
 }
 

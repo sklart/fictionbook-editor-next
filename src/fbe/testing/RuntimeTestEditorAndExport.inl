@@ -47,6 +47,149 @@
         ::PostQuitMessage(passed ? 0 : 1);
         return 0;
     }
+    if (IsFbeTestScenario(L"profile-preview-performance")) {
+        FbeProfile::Archive profile;
+        FbeProfile::Selection all;
+        all.set();
+        CheckError(FbeProfile::CaptureProfile(_Settings, profile, all, true));
+        std::vector<std::wstring> relativeScripts;
+        unsigned cards = 0;
+        for (const auto& file : profile.files) {
+            if (file.path.rfind(L"Scripts/", 0) == 0 && file.path.size() >= 3 && file.path.substr(file.path.size() - 3) == L".js")
+                relativeScripts.push_back(file.path.substr(8));
+            if (file.path.rfind(L"ScriptCards/", 0) == 0) ++cards;
+        }
+        CheckError(relativeScripts.empty() ? E_FAIL : S_OK);
+        auto fewer = all;
+        fewer.reset(static_cast<size_t>(FbeProfile::Component::Scripts));
+        FbeProfile::AssignmentReport expected, withoutScripts;
+        CheckError(FbeProfile::InspectAssignments(profile, all, _Settings, expected, FbeProfile::RestoreMode::Exact));
+        CheckError(FbeProfile::InspectAssignments(profile, fewer, _Settings, withoutScripts));
+        const auto counts = [](const FbeProfile::AssignmentReport& result) {
+            CString resultText;
+            resultText.Format(FbeLoadRuntimeStringByKey(L"fbe.profile.diag.counts"),
+                result.fromArchive, result.inTarget, result.inExternal,
+                static_cast<unsigned>(result.unavailable.size()), result.lost);
+            return resultText;
+        };
+        CString scriptPath = _Settings.GetScriptsFolder() + relativeScripts.front().c_str();
+        scriptPath.Replace(L'/', L'\\');
+        const auto second = scriptPath + L".preview-probe";
+        auto refreshed = withoutScripts;
+        if (refreshed.inTarget > 0) --refreshed.inTarget;
+        refreshed.unavailable.emplace_back();
+
+        struct Probe {
+            HWND owner;
+            FbeProfile::AssignmentPreview* preview = nullptr;
+            CString exact, component, refreshed, script, moved;
+            std::vector<ULONGLONG> times;
+            unsigned phase = 0;
+            bool renamed = false, verified = false, closeActive = false;
+            ULONGLONG closeStart = 0;
+            ULONGLONG deadline = ::GetTickCount64() + 20000;
+        } probe{m_hWnd, nullptr, counts(expected), counts(withoutScripts), counts(refreshed), scriptPath, second, {}};
+        auto preview = std::make_unique<FbeProfile::AssignmentPreview>(std::move(profile), _Settings);
+        probe.preview = preview.get();
+        ::SetPropW(m_hWnd, L"FBE.Test.PreviewBenchmark", &probe);
+        const auto timer = ::SetTimer(m_hWnd, 0, 10, [](HWND frame, UINT, UINT_PTR, DWORD) {
+            auto* probe = static_cast<Probe*>(::GetPropW(frame, L"FBE.Test.PreviewBenchmark"));
+            if (!probe) return;
+            ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND dialog, LPARAM data) -> BOOL {
+                auto& state = *reinterpret_cast<Probe*>(data);
+                CListViewCtrl list(::GetDlgItem(dialog, IDC_PROFILE_COMPONENTS));
+                if (!list.IsWindow() || ::GetWindow(dialog, GW_OWNER) != state.owner || !::IsWindowVisible(dialog))
+                    return TRUE;
+                if (::GetTickCount64() >= state.deadline) {
+                    ::PostMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+                    return FALSE;
+                }
+                if (state.phase == 4) {
+                    if (state.preview->Running()) {
+                        state.closeStart = ::GetTickCount64();
+                        state.closeActive = true;
+                        ::SendMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+                    }
+                    return FALSE;
+                }
+                const auto shown = U::GetWindowText(::GetDlgItem(dialog, IDC_PROFILE_PREVIEW));
+                const auto click = [&](int id) {
+                    const auto start = ::GetTickCount64();
+                    ::SendDlgItemMessageW(dialog, id, BM_CLICK, 0, 0);
+                    ::RedrawWindow(::GetDlgItem(dialog, id), nullptr, nullptr, RDW_UPDATENOW);
+                    state.times.push_back(::GetTickCount64() - start);
+                };
+                const auto selectScripts = [&](bool checked) {
+                    for (int item = 0; item < list.GetItemCount(); ++item) {
+                        if (list.GetItemData(item) != static_cast<DWORD_PTR>(FbeProfile::Component::Scripts)) continue;
+                        const auto start = ::GetTickCount64();
+                        list.SetCheckState(item, checked);
+                        ::RedrawWindow(list, nullptr, nullptr, RDW_UPDATENOW);
+                        state.times.push_back(::GetTickCount64() - start);
+                        break;
+                    }
+                };
+                if (state.phase == 0 && !state.preview->Pending() && shown.GetLength() > 16) {
+                    for (int i = 0; i < 6; ++i) {
+                        click(IDC_PROFILE_SECONDARY_MODE);
+                        click(IDC_PROFILE_REMOVE_MISSING);
+                        click(IDC_PROFILE_REMOVE_MISSING);
+                        click(IDC_PROFILE_PRIMARY_MODE);
+                        selectScripts(false);
+                        selectScripts(true);
+                    }
+                    click(IDC_PROFILE_SECONDARY_MODE);
+                    click(IDC_PROFILE_REMOVE_MISSING);
+                    state.phase = 1;
+                } else if (state.phase == 1 && !state.preview->Pending() && shown.Find(state.exact) >= 0) {
+                    click(IDC_PROFILE_PRIMARY_MODE);
+                    selectScripts(false);
+                    state.phase = 2;
+                } else if (state.phase == 2 && !state.preview->Pending() && shown.Find(state.component) >= 0) {
+                    state.renamed = ::MoveFileW(state.script, state.moved) != FALSE;
+                    state.phase = 3;
+                    if (!state.renamed) ::PostMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+                } else if (state.phase == 3 && !state.preview->Pending() && shown.Find(state.refreshed) >= 0) {
+                    state.verified = true;
+                    ::PostMessageW(dialog, WM_COMMAND, IDCANCEL, 0);
+                }
+                return FALSE;
+            }, reinterpret_cast<LPARAM>(probe));
+        });
+        if (timer) {
+            CProfileTransferDialog dialog(L"Profile preview benchmark", L"Benchmark source", all, false, true, preview.get());
+            dialog.DoModal(m_hWnd);
+        }
+        if (probe.renamed && !::MoveFileW(second, scriptPath)) probe.verified = false;
+        ULONGLONG closeMs = 0;
+        if (timer && probe.verified) {
+            profile = preview->Finish();
+            preview = std::make_unique<FbeProfile::AssignmentPreview>(std::move(profile), _Settings);
+            probe.preview = preview.get();
+            probe.phase = 4;
+            probe.deadline = ::GetTickCount64() + 20000;
+            {
+                CProfileTransferDialog dialog(L"Close during forecast", L"Benchmark source", all, false, true, preview.get());
+                dialog.DoModal(m_hWnd);
+            }
+            preview.reset();
+            if (probe.closeActive) closeMs = ::GetTickCount64() - probe.closeStart;
+        }
+        if (timer) ::KillTimer(m_hWnd, timer);
+        ::RemovePropW(m_hWnd, L"FBE.Test.PreviewBenchmark");
+        CStringA report;
+        for (auto ms : probe.times) report.AppendFormat("event_ms=%llu\r\n", ms);
+        const bool passed = probe.times.size() == 40 && relativeScripts.size() >= 500 && cards >= 500 &&
+            probe.verified && probe.closeActive && closeMs <= 100;
+        report.AppendFormat("scripts=%u\r\ncards=%u\r\nclose_ms=%llu\r\nlatest_and_refresh=%d\r\nclosed_active=%d\r\nphase=%u\r\nresult=%s\r\n",
+            static_cast<unsigned>(relativeScripts.size()), cards, closeMs, probe.verified, probe.closeActive, probe.phase,
+            passed ? "PASS" : "FAIL");
+        DWORD written = 0;
+        output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+        output.Close();
+        ::PostQuitMessage(passed ? 0 : 1);
+        return 0;
+    }
     if (IsFbeTestScenario(L"profile-queue-runtime")) {
         wchar_t source[MAX_PATH] = {};
         const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PROFILE_SOURCE", source, _countof(source));
@@ -149,11 +292,7 @@
             const bool isBackup = profile.backupComponents != 0;
             const auto available = FbeProfile::AvailableComponents(profile);
             if (result == S_OK) {
-                const auto inspect = [&](FbeProfile::Selection selected, FbeProfile::RestoreMode mode,
-                    FbeProfile::AssignmentReport& report) {
-                    return FbeProfile::InspectAssignments(profile, selected, _Settings, report, mode);
-                };
-                CProfileTransferDialog dialog(L"Profile import test", L"Profile preview", available, false, isBackup, inspect);
+                CProfileTransferDialog dialog(L"Profile import test", L"Profile preview", available, false, isBackup);
                 DialogProbe probe{m_hWnd, isBackup, isBackup, exact || overlay, exact};
                 const auto expected = exact ? FbeProfile::RestoreMode::Exact :
                     overlay ? FbeProfile::RestoreMode::Overlay : FbeProfile::RestoreMode::Import;
