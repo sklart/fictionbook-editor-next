@@ -93,7 +93,7 @@ public sealed class FbeHiddenWindowsDesktop : IDisposable
 
     public Process Start(string executable, string directory, string[] arguments, IDictionary environment)
     {
-        if (desktop == IntPtr.Zero) throw new ObjectDisposedException(nameof(FbeHiddenWindowsDesktop));
+        if (desktop == IntPtr.Zero) throw new ObjectDisposedException(typeof(FbeHiddenWindowsDesktop).Name);
         var commandLine = new StringBuilder(Quote(executable));
         foreach (var argument in arguments) commandLine.Append(' ').Append(Quote(argument));
         var variables = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
