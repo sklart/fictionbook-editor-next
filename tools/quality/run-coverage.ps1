@@ -57,7 +57,7 @@ try {
         @{id='stabilization.profile'; command="& (Join-Path `$repoRoot 'tools/tests/test-profile-transfer-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"}
     )
     $ciCases = @(
-        @{name='coverage.fbv-layout'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbv-layout-runtime.ps1') -FbvExe (Join-Path `$outputDir 'FBV.exe')"; requiredModules=@('FBV')}
+        @{name='coverage.fbv-layout'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbv-layout-runtime.ps1') -FbvExe (Join-Path `$outputDir 'FBV.exe') -AuditPath (Join-Path (Split-Path -Parent `$env:LLVM_PROFILE_FILE) 'layout-audit.json')"; requiredModules=@('FBV')}
         @{name='coverage.fbshell-loader'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbshell-loader.ps1') -Platform Win32 -ShellDll (Join-Path `$outputDir 'FBShell.dll')"; requiredModules=@('FBShell')}
         @{name='coverage.epub-svg'; command="& (Join-Path `$repoRoot 'tools/tests/test-import-epub-fidelity.ps1') -ConvertExecutable (Join-Path `$outputDir 'FBEConvertCLI.exe') -Case Fidelity.test_svg_relative_raster_image_matches_embedded_image"; requiredModules=@('FBEConvertCLI','ImportEPUB','ImportEPUBLunaSVG')}
         @{name='coverage.classic-modeless-portable'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-classic-modeless-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe') -Mode portable"; requiredModules=@('FBE')}

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$FbvExe)
+param([string]$FbvExe, [string]$AuditPath)
 $ErrorActionPreference = 'Stop'
 if (-not $FbvExe) { $FbvExe = Join-Path $PSScriptRoot '..\..\out\Release\FBV.exe' }
 $FbvExe = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($FbvExe)
@@ -15,6 +15,7 @@ public static class FbvLayoutProbe
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc callback, IntPtr data);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
@@ -25,7 +26,8 @@ public static class FbvLayoutProbe
         EnumWindows(delegate(IntPtr hwnd, IntPtr data) {
             uint owner;
             GetWindowThreadProcessId(hwnd, out owner);
-            if (owner == (uint)pid && GetDlgItem(hwnd, 1000) != IntPtr.Zero) { found = hwnd; return false; }
+            if (owner == (uint)pid && IsWindowVisible(hwnd) &&
+                GetDlgItem(hwnd, 1000) != IntPtr.Zero) { found = hwnd; return false; }
             return true;
         }, IntPtr.Zero);
         return found;
@@ -33,7 +35,10 @@ public static class FbvLayoutProbe
 }
 '@
 $previousLocale = $env:FBE_NEXT_UI_LOCALE
-$auditPath = Join-Path ([IO.Path]::GetTempPath()) ('fbe-fbv-layout-' + [guid]::NewGuid().ToString('N') + '.json')
+$useTemporaryAudit = !$AuditPath
+if ($useTemporaryAudit) {
+    $AuditPath = Join-Path ([IO.Path]::GetTempPath()) ('fbe-fbv-layout-' + [guid]::NewGuid().ToString('N') + '.json')
+}
 $passed = $false
 try {
     $env:FBE_NEXT_UI_LOCALE = 'ru-RU'
@@ -42,17 +47,28 @@ try {
 finally { $env:FBE_NEXT_UI_LOCALE = $previousLocale }
 try {
     $window = [IntPtr]::Zero
-    for ($attempt = 0; $attempt -lt 30 -and $window -eq [IntPtr]::Zero; ++$attempt) {
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    do {
         if ($process.HasExited) { throw "FBV exited before layout probe: $($process.ExitCode)" }
+        # The Revalidate button starts hidden until the command line is processed.
         Start-Sleep -Milliseconds 100
         $window = [FbvLayoutProbe]::Find($process.Id)
-    }
+        $validate = if ($window -ne [IntPtr]::Zero) { [FbvLayoutProbe]::GetDlgItem($window, 1002) } else { [IntPtr]::Zero }
+    } until (($validate -ne [IntPtr]::Zero -and [FbvLayoutProbe]::IsWindowVisible($validate)) -or
+        $deadline.Elapsed.TotalSeconds -ge 15)
     if ($window -eq [IntPtr]::Zero) { throw 'FBV main dialog was not created.' }
-    & (Join-Path $PSScriptRoot '..\ui\invoke-ui-layout-audit.ps1') -ProcessId $process.Id -Language ru-RU -OutputPath $auditPath
-    $audit = Get-Content -Raw -Encoding UTF8 -LiteralPath $auditPath | ConvertFrom-Json
+    & (Join-Path $PSScriptRoot '..\ui\invoke-ui-layout-audit.ps1') -ProcessId $process.Id -Language ru-RU -OutputPath $AuditPath
+    $audit = Get-Content -Raw -Encoding UTF8 -LiteralPath $AuditPath | ConvertFrom-Json
     $buttons = @($audit.controls | Where-Object { $_.Id -eq 1002 -or $_.Id -eq 2 })
-    if ($buttons.Count -ne 2 -or @($buttons | Where-Object { $_.TextMayClip }).Count -ne 0) {
-        throw 'FBV localized action button text is clipped.'
+    if ($buttons.Count -ne 2) { throw "Expected two visible FBV action buttons. Found $($buttons.Count)." }
+    $clipped = @($buttons | Where-Object TextMayClip)
+    if ($clipped.Count) {
+        $details = foreach ($button in $clipped) {
+            $width = $button.Bounds.Right - $button.Bounds.Left
+            $height = $button.Bounds.Bottom - $button.Bounds.Top
+            "$($button.Id) text $($button.MeasuredTextWidth)x$($button.MeasuredTextHeight), button ${width}x$height, DPI $($button.Dpi)"
+        }
+        throw "FBV localized action button text is clipped. $($details -join ', ')."
     }
     if (@($audit.issues | Where-Object { -not $_.ignored -and $_.kind -eq 'possible-overlap' }).Count -ne 0) {
         throw 'FBV controls overlap after fitting the localized buttons.'
@@ -86,6 +102,6 @@ try {
 finally {
     if ($window -ne [IntPtr]::Zero) { [void][FbvLayoutProbe]::PostMessage($window, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
     if (-not $process.WaitForExit(1000)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
-    if ($passed) { Remove-Item -LiteralPath $auditPath -Force -ErrorAction SilentlyContinue }
-    else { Write-Host "FBV layout failure artifact: $auditPath" }
+    if ($passed -and $useTemporaryAudit) { Remove-Item -LiteralPath $AuditPath -Force -ErrorAction SilentlyContinue }
+    elseif (Test-Path -LiteralPath $AuditPath) { Write-Host "FBV layout artifact: $AuditPath" }
 }
