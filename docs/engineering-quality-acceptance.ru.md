@@ -2,10 +2,13 @@
 
 Базовая ревизия `origin/master` — `2fc22613322ead449875913c8561166d583627ba`.
 Интеграционный коммит в `master` — `9b1d5b21e3f41ab3b6b9c9b8b9904a48a46643e0`.
+Ревизия сборки Release — `3e0b20e58844ba2273b726cb3f8606fb52c79b0d`.
+После сборки опубликованы правка тестового помощника `1901ab000` и
+обновление скрипта TaKir–Sclex `499095f2a`.
 Команды, версии и расположение артефактов описаны в
 [Engineering Quality](engineering-quality.ru.md).
 
-**ENGINEERING QUALITY 1.0 — MERGED / ACCEPTANCE BLOCKED**
+**ENGINEERING QUALITY 1.0 — MERGED / ACCEPTED**
 
 **SECURITY AND STATIC ANALYSIS FINDINGS — TRIAGE PENDING**
 
@@ -26,7 +29,8 @@
 | Tracy 0.15.0 | PASS | Win32-версия собрана. Редактор и EPUB-плагин подключают одну DLL. Для каждого из трёх размеров выполнены разогрев и измеренный запуск с открытием и сохранением. |
 | Изоляция обычного Release | PASS | PE-проверка обычного Release прошла. Переименованные EXE с покрытием и Tracy и переименованная клиентская DLL Tracy отклонены без манифеста. Проверку прямых импортов Win7 прошли все 13 EXE и DLL в Portable и все 16 входных бинарников NSIS, включая вложенные плагины. Для FBV зафиксировано предупреждение об UCRT. |
 | Остальные проверки дистрибутива | PASS | Core, Portable и вход NSIS прошли штатные проверки. Собраны ZIP и установщик. |
-| Запуск под Windows 7 и сценарий установки NSIS | NOT RUN | Проверялись состав поставки и таблицы импортов бинарников относительно исходной сборки. |
+| Запуск под Windows 7 SP1 | NOT RUN | Проверены таблицы импортов бинарников. |
+| Установка, обновление и удаление NSIS | PASS в GitHub Actions | В `package` прошли проверка режимов установки и сценарий обновления и удаления плагинов. Локальный запуск установщика — NOT RUN. |
 | Полный контур llvm-cov | NOT RUN | Ранее подтверждён контур Short из 12 сценариев. |
 | История поиска и замены | PASS | Обычная Win32 Release. Сценарии portable и installed успешно выполнены в изолированных профилях на неактивном рабочем столе. |
 | Итоговая проверка Code Coverage в GitHub Actions | PASS | На `a319d3ed` прошли проба i386 и все 12 сценариев контура Short. Скачанный архив содержит отчёты и сводные профили по модулям. |
@@ -56,10 +60,11 @@ Clang-Tidy и Cppcheck распознали контрольное разыме�
 
 | Проверка | Запуск |
 | --- | --- |
-| Build | [FAIL на проверке контракта запуска скриптов](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775631) |
-| AddressSanitizer | [PASS, сокращённый контур](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775690) |
-| UndefinedBehaviorSanitizer | [PASS, сокращённый контур](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775614) |
-| Check embedded scripts | [PASS, ручной запуск](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935813086) |
+| Build | `validate`, `build` и `package` прошли. Итог workflow — FAIL из-за исходной версии задания `description-paste`. [Build на `3e0b20e5`](https://github.com/sklart/fictionbook-editor-next/actions/runs/48020231357) |
+| Description paste | PASS с исправленным помощником на том же артефакте Win32 Release. [Отдельный прогон](https://github.com/sklart/fictionbook-editor-next/actions/runs/48033118009) |
+| AddressSanitizer | PASS, сокращённый контур на [`9b1d5b21`](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775690) и [`3e0b20e5`](https://github.com/sklart/fictionbook-editor-next/actions/runs/48020231472) |
+| UndefinedBehaviorSanitizer | PASS, сокращённый контур на [`9b1d5b21`](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775614) и [`3e0b20e5`](https://github.com/sklart/fictionbook-editor-next/actions/runs/48020231252) |
+| Check embedded scripts | PASS на [`9b1d5b21`](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935813086) и после обновления скрипта на [`499095f2a`](https://github.com/sklart/fictionbook-editor-next/actions/runs/48033959083) |
 | Documentation checks | [PASS](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935775590) |
 | Static Code Analysis | [PASS, ручная проверка обоих анализаторов на одном исходном файле](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935814445) |
 | Code Coverage | [PASS, ручной контур Short](https://github.com/sklart/fictionbook-editor-next/actions/runs/47935856559) |
@@ -67,17 +72,63 @@ Clang-Tidy и Cppcheck распознали контрольное разыме�
 
 Временные триггеры `push` ветки удалены. GitHub зарегистрировал все три
 workflow как активные в репозитории с веткой по умолчанию `master`. `actionlint`
-1.7.12 проверил конфигурации. Расписание в UTC — Static Code Analysis по
-понедельникам в 02:15, Code Coverage по воскресеньям в 03:35 (Short),
-Check third-party security ежедневно в 03:25. Фактических запусков событием
+1.7.12 проверил конфигурации. По московскому времени Static Code Analysis
+назначен на понедельник в 05:15, Code Coverage (Short) — на воскресенье в 06:35,
+Check third-party security — ежедневно в 06:25. Фактических запусков событием
 `schedule` при приёмке не было. `FBE_STATIC_ANALYSIS_PR_GATE` отключён до утверждения эталонов.
 
 Коммит `e7ae0574` исправляет два устаревших счётчика для выделения новых
 ресурсных ID в редакторе Visual Studio. Существующие ID сохранены.
 `test-resource-id-safety.ps1` подтвердил отсутствие коллизий у обоих счётчиков.
-Build прошёл проверку счётчиков и остановился на прежнем ожидании параметра
-`htmlFolder` в тесте `test-fbe-script-startup-validation.ps1`. Тест и проверяемый
-`runtime/main.js` совпадают с версиями в первом родителе интеграционного коммита.
+Первый Build прошёл проверку счётчиков и остановился на прежнем ожидании
+параметра `htmlFolder` в `test-fbe-script-startup-validation.ps1`. В отдельном
+коммите `8f8166a2` проверка сверена с фактической сигнатурой `apiRunCmd`
+из исходного `master`. Остальные проверки запуска скриптов сохранены.
+Тест прошёл локально и в задании `validate` повторного Build.
+В [повторном Build на `8f8166a2`](https://github.com/sklart/fictionbook-editor-next/actions/runs/47972370794)
+сборка Win32 прошла, а проверка Release остановилась на слишком широкой
+проверке образов ARGB панели команд. Коммит `07a82ed6` ограничил её кодом
+создания изображений этой панели. Проверка отрисовки теперь проверяет делегирование
+в общий метод, обесцвечивание и переход к штатной отрисовке при сбое.
+В той же ревизии обновлён соседний тест тем XML. Он учитывает явную передачу
+состояния тёмного режима в резервную палитру. Оба теста прошли локально и в
+[Build на `07a82ed6`](https://github.com/sklart/fictionbook-editor-next/actions/runs/47981656638).
+Затем CI остановился на проверке атомарной записи. Коммит `ceff3428`
+обновил текстовый контракт создания уникального временного файла в каталоге
+назначения. Локальная проверка прошла.
+
+Перед итоговым Build составлен перечень вызовов из `build.yml` и
+`verify-release.ps1`. Отдельно проверен 161 уникальный сценарий обработки
+исходников, конфигурации и консольных фикстур. Все завершились успешно.
+Проверка UTF-8 и окончаний строк прошла на чистом checkout, а две проверки
+локализации — с явно заданным путём к Python. Для проверок, требующих
+собранного редактора и запуска интерфейсных сценариев, используются
+результаты GitHub Actions. [Промежуточный Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/48004204918)
+отменён перед аудитом.
+
+[Build на `ceff3428`](https://github.com/sklart/fictionbook-editor-next/actions/runs/48005654603)
+подтвердил обновлённые контракты панели команд, тем XML и
+атомарной записи, а также проверку Win7-импортов. Проверка метаданных внутри
+`verify-release.ps1` ожидала у `FBEConvertCLI.exe` прежнее описание
+`FictionBook Editor Next conversion utility`. Ресурс и бинарник содержат
+`FictionBook Editor Next command-line converter`. После локальной правки
+ожидания в коммите `3e0b20e5` сверена 21 запись метаданных в сохранённых
+бинарниках Portable и NSIS, а также DPI-манифест `FBE.exe`. Задание упаковки
+этого Build не стартовало.
+
+На сохранённых Release-артефактах отдельно проверены состав Portable,
+общие ресурсы установщика и архив отладочных символов. Архив PDB собран
+штатным кодом упаковки из сохранённых PDB. `verify-artifacts.ps1` подтвердил
+состав и SHA-256 локального комплекта. Установку, обновление и удаление
+проверило задание `package` на `3e0b20e5`.
+[Комплект CI](https://github.com/sklart/fictionbook-editor-next/actions/runs/48020231357/artifacts/16154439859)
+
+В `description-paste` исходного прогона Windows PowerShell 5.1 остановился
+при компиляции `nameof` в `HiddenWindowsDesktop.cs`. Коммит `1901ab000`
+сохранил имя типа в диагностике с помощью синтаксиса, совместимого с этим
+компилятором. Отдельный прогон скачал артефакт `3e0b20e5` и выполнил оба
+исходных шага проверки clipboard. Приёмка использует успешные отдельные
+результаты по всем заданиям. Статус исходного прогона GitHub остаётся FAIL.
 
 ### Ранние прогоны
 
