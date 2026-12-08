@@ -1817,6 +1817,10 @@ bool	CMainFrame::DocChanged() {
 bool	CMainFrame::DiscardChanges(HRESULT* reason, bool* fileCommitted) {
   if (reason) *reason = S_OK;
   if (!m_document_session.HasDocument()) return true;
+  if (!m_doc) {
+    if (reason) *reason = E_UNEXPECTED;
+    return false;
+  }
   U::SaveFileSelectedPos(m_doc->m_filename, m_doc->GetSelectedPos());
 
   if (DocChanged())
