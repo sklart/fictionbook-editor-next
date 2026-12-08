@@ -17,7 +17,7 @@ if (IsFbeTestScenario(L"scripting-dialogs"))
                 static_cast<LPCSTR>(CW2A(FbeScripts::SettingsStore::LastFailureOperation(), CP_UTF8)));
             details += error;
         }
-        for (int index = 0; passed && index < 11; ++index) {
+        for (int index = 0; passed && index < 12; ++index) {
             CString caption; caption.Format(L"FBE API45 %lu case %d", ::GetCurrentProcessId(), index);
             bool found = false, owned = false, focused = false, positioned = false;
             std::thread driver([&]() {

@@ -4908,6 +4908,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 
 LRESULT CMainFrame::OnDestroy(UINT /* unused: uMsg */, WPARAM /* unused: wParam */, LPARAM /* unused: lParam */, BOOL& bHandled)
 {
+    CloseModelessControllers();
     ::RevokeDragDrop(m_hWnd);
     MSG pendingDrop{};
     while (::PeekMessageW(&pendingDrop, m_hWnd, WM_DROPFILES, WM_DROPFILES, PM_REMOVE))
@@ -5831,6 +5832,10 @@ LRESULT CMainFrame::OnViewFindResults(WORD, WORD, HWND, BOOL&)
 }
 LRESULT CMainFrame::OnTimer(UINT, WPARAM wParam, LPARAM, BOOL& bHandled)
 {
+    if (wParam == ClassicModelessTimer) {
+        PruneModelessControllers();
+        return 0;
+    }
     if(wParam==DIAGNOSTIC_DISCOVERY_TIMER_ID) {
         bool unread=false;
         if(m_diagnostic_crash_discovery.Poll(unread)) {
@@ -7455,6 +7460,7 @@ void CMainFrame::RunScriptCommand(const CString& path, std::shared_ptr<FbeScript
 	if (m_automation_controller_token || !FbeScripts::ExecutionContexts().empty()) return;
 	// Copy before entering either host. MSHTML may pump messages and refresh the menu.
 	const CString scriptPath(path);
+	if (HasModelessController(scriptPath)) return;
 	const bool classic = ScriptCards::UsesClassicController(scriptPath);
 	if (FbeScripts::IsDocumentController(scriptPath) || classic) {
 		HRESULT result = E_FAIL;
@@ -7464,7 +7470,7 @@ void CMainFrame::RunScriptCommand(const CString& path, std::shared_ptr<FbeScript
 			FbeScripts::ExecutionContexts().back().classicCompatibility = classic;
 			m_automation_controller_token = FbeScripts::CurrentExecutionContext()->token;
 			struct Controller { long& token; ~Controller() { token = 0; } } controller{m_automation_controller_token};
-			result = RunDocumentController(*this, scriptPath);
+			result = RunDocumentController(scriptPath);
 		} catch (const _com_error& error) { result = error.Error(); }
 		catch (const std::bad_alloc&) { result = E_OUTOFMEMORY; }
 		catch (const CAtlException& error) { result = error.m_hr; }

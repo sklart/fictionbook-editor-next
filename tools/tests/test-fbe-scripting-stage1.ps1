@@ -119,9 +119,12 @@ function apiStage1DialogCase(index, title) {
    var invalid=false;
    try { e.SelectFile(title,root,"Text|*.txt|"); } catch (failure) { invalid=true; }
    stage1Assert(invalid && e.SelectFile(title)==="","classic invalid filter and single cancellation");
-  }else{
+  }else if(index===10){
    result=new VBArray(e.SelectFiles(title,root,"Text|*.txt")).toArray();
    stage1Assert(result.length===0,"classic multi cancellation");
+  }else{
+   result=e.SelectFolder(title,root);
+   stage1Assert(result==="","classic folder cancellation");
   }
   return "PASS";
  }catch(error){return String(error.message||error);}

@@ -6,6 +6,10 @@
 #include <exception>
 #include <new>
 #include <mlang.h>
+#include <mshtmhst.h>
+#include <urlmon.h>
+
+#pragma comment(lib, "urlmon.lib")
 
 #include "mainfrm.h"
 #include "ScriptDiagnostics.h"
@@ -360,6 +364,38 @@ public:
 static ScriptCB	  *g_CB;
 
 namespace {
+HRESULT ShowControllerModelessDialog(HWND owner, LPCWSTR url, VARIANT* arguments, VARIANT* features,
+    MSHTML::IHTMLWindow2** window)
+{
+    // Use the frame as the owner so replacing a book does not replace the dialog's host.
+    const HMODULE mshtml = ::GetModuleHandleW(L"mshtml.dll");
+    if (!mshtml) return HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND);
+    auto show = reinterpret_cast<SHOWHTMLDIALOGEXFN*>(::GetProcAddress(mshtml, "ShowHTMLDialogEx"));
+    if (!show) return HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND);
+
+    CComPtr<IMoniker> page;
+    HRESULT hr = ::CreateURLMonikerEx(nullptr, url, &page, URL_MK_UNIFORM);
+    if (FAILED(hr)) return hr;
+    CComVariant options;
+    if (features) {
+        hr = ::VariantCopyInd(&options, features);
+        if (FAILED(hr)) return hr;
+        if (options.vt == VT_ERROR && options.scode == DISP_E_PARAMNOTFOUND) options.Clear();
+        if (options.vt != VT_EMPTY) {
+            hr = options.ChangeType(VT_BSTR);
+            if (FAILED(hr)) return hr;
+        }
+    }
+
+    CComVariant output;
+    hr = show(owner, page, HTMLDLG_MODELESS | HTMLDLG_VERIFY, arguments, options.vt == VT_BSTR ? options.bstrVal : nullptr, &output);
+    if (FAILED(hr)) return hr;
+    IUnknown* dialog = output.vt == VT_UNKNOWN ? output.punkVal :
+        output.vt == VT_DISPATCH ? output.pdispVal : nullptr;
+    return dialog ? dialog->QueryInterface(__uuidof(MSHTML::IHTMLWindow2), reinterpret_cast<void**>(window)) :
+        E_NOINTERFACE;
+}
+
 CComVariant CurrentAutomationDocument(HWND host)
 {
     XmlScriptApiRequest request(XmlScriptApiOperation::AutomationHtmlDocument);
@@ -393,21 +429,151 @@ public:
     }
 };
 
+namespace FbeScripts {
+
+class DocumentControllerSession {
+    CMainFrame& m_frame;
+    const CString m_path;
+    struct Dialog {
+        CComPtr<MSHTML::IHTMLWindow2> window;
+        ULONGLONG checkClosedAfter;
+    };
+    std::vector<Dialog> m_dialogs;
+    std::vector<DISPID> m_members;
+    bool m_acceptCallbacks = false;
+
+    static bool IsClosed(MSHTML::IHTMLWindow2& dialog)
+    {
+        VARIANT_BOOL closed = VARIANT_TRUE;
+        const HRESULT result = dialog.get_closed(&closed);
+        return FAILED(result) || closed != VARIANT_FALSE;
+    }
+
+public:
+    static constexpr DISPID FirstScriptMember = 5;
+
+    CComPtr<IActiveScript> engine;
+    CComPtr<IDispatch> globals;
+
+    DocumentControllerSession(CMainFrame& frame, const CString& path)
+        : m_frame(frame), m_path(AbsoluteScriptPath(path)) {}
+
+    ~DocumentControllerSession()
+    {
+        m_acceptCallbacks = false;
+        for (const auto& dialog : m_dialogs)
+            if (!IsClosed(*dialog.window)) dialog.window->raw_close();
+        m_dialogs.clear();
+        globals.Release();
+        if (engine) engine->Close();
+    }
+
+    bool Matches(const CString& absolutePath) const { return m_path.CompareNoCase(absolutePath) == 0; }
+
+    bool PruneClosedDialogs()
+    {
+        m_dialogs.erase(std::remove_if(m_dialogs.begin(), m_dialogs.end(), [](const auto& dialog) {
+            return ::GetTickCount64() >= dialog.checkClosedAfter && IsClosed(*dialog.window);
+        }), m_dialogs.end());
+        return !m_dialogs.empty();
+    }
+
+    void AddDialog(MSHTML::IHTMLWindow2* dialog)
+    {
+        // A newly created window proxy can report closed until MSHTML's dialog thread starts.
+        if (dialog) m_dialogs.push_back({dialog, ::GetTickCount64() + 1000});
+    }
+
+    void EnableCallbacks() { m_acceptCallbacks = true; }
+
+    HRESULT GetMember(LPOLESTR* names, LCID lcid, DISPID* id)
+    {
+        if (!globals) return DISP_E_UNKNOWNNAME;
+        if (m_frame.m_pruning_modeless_controllers) return HRESULT_FROM_WIN32(ERROR_BUSY);
+        DISPID scriptId = DISPID_UNKNOWN;
+        // The script engine and the named window object have independent DISPID spaces.
+        const HRESULT result = globals->GetIDsOfNames(IID_NULL, names, 1, lcid, &scriptId);
+        if (FAILED(result)) return result;
+        const auto member = std::find(m_members.begin(), m_members.end(), scriptId);
+        const auto index = static_cast<DISPID>(member - m_members.begin());
+        if (member == m_members.end()) m_members.push_back(scriptId);
+        *id = FirstScriptMember + index;
+        return S_OK;
+    }
+
+    HRESULT Invoke(DISPID id, LCID lcid, WORD flags, DISPPARAMS* args,
+        VARIANT* result, EXCEPINFO* exception, UINT* argumentError)
+    {
+        const auto index = static_cast<size_t>(id - FirstScriptMember);
+        // A raw function object could be called without restoring the controller context.
+        if (!(flags & DISPATCH_METHOD) || !m_acceptCallbacks || index >= m_members.size())
+            return DISP_E_MEMBERNOTFOUND;
+        if (m_frame.m_pruning_modeless_controllers || m_frame.m_automation_controller_token ||
+            m_frame.m_document_close_active || !m_frame.IsWindowEnabled() ||
+            !ExecutionContexts().empty()) return HRESULT_FROM_WIN32(ERROR_BUSY);
+
+        HRESULT hr;
+        {
+            ScriptExecutionScope scope(m_path, nullptr, true);
+            ExecutionContexts().back().classicCompatibility = true;
+            auto& token = m_frame.m_automation_controller_token;
+            token = CurrentExecutionContext()->token;
+            struct ResetToken { long& token; ~ResetToken() { token = 0; } } reset{token};
+            hr = globals->Invoke(m_members[index], IID_NULL, lcid, flags, args, result, exception, argumentError);
+        }
+        if (m_frame.m_script_exit_mode != SaveMode::None) m_frame.PostMessage(WM_CLOSE);
+        return hr;
+    }
+};
+
+}
+
+void CMainFrame::PruneModelessControllers()
+{
+    if (m_pruning_modeless_controllers || m_automation_controller_token || !FbeScripts::ExecutionContexts().empty())
+        return;
+    m_pruning_modeless_controllers = true;
+    m_modeless_controllers.erase(std::remove_if(m_modeless_controllers.begin(), m_modeless_controllers.end(),
+        [](const auto& session) { return !session->PruneClosedDialogs(); }), m_modeless_controllers.end());
+    m_pruning_modeless_controllers = false;
+    if (m_modeless_controllers.empty()) KillTimer(ClassicModelessTimer);
+}
+
+bool CMainFrame::HasModelessController(const CString& path)
+{
+    if (m_pruning_modeless_controllers) return true;
+    if (m_modeless_controllers.empty()) return false;
+    PruneModelessControllers();
+    const CString absolutePath = FbeScripts::AbsoluteScriptPath(path);
+    return std::any_of(m_modeless_controllers.begin(), m_modeless_controllers.end(),
+        [&](const auto& session) { return session->Matches(absolutePath); });
+}
+
+void CMainFrame::CloseModelessControllers()
+{
+    KillTimer(ClassicModelessTimer);
+    m_pruning_modeless_controllers = true;
+    m_modeless_controllers.clear();
+}
+
 class AutomationWindow : public CComObjectRoot, public IDispatch {
     HWND m_host = nullptr;
     CComPtr<IDispatch> m_external;
     ExternalHelper* m_helper = nullptr;
+    // A session owns its engine, which owns this named item through ScriptSite.
+    std::weak_ptr<FbeScripts::DocumentControllerSession> m_classicController;
 public:
     BEGIN_COM_MAP(AutomationWindow)
         COM_INTERFACE_ENTRY(IDispatch)
     END_COM_MAP()
 
-    HRESULT Initialize(HWND host)
+    HRESULT Initialize(HWND host, const std::shared_ptr<FbeScripts::DocumentControllerSession>& classicController)
     {
         CComObject<ExternalHelper>* helper = nullptr;
         const HRESULT hr = CComObject<ExternalHelper>::CreateInstance(&helper);
         if (FAILED(hr)) return hr;
         m_host = host;
+        m_classicController = classicController;
         m_external = static_cast<IDispatch*>(helper);
         m_helper = helper;
         helper->SetXmlScriptHost(host);
@@ -418,7 +584,7 @@ public:
 
     STDMETHOD(GetTypeInfoCount)(UINT* count) { if (!count) return E_POINTER; *count = 0; return S_OK; }
     STDMETHOD(GetTypeInfo)(UINT, LCID, ITypeInfo**) { return E_NOTIMPL; }
-    STDMETHOD(GetIDsOfNames)(REFIID iid, LPOLESTR* names, UINT count, LCID, DISPID* ids)
+    STDMETHOD(GetIDsOfNames)(REFIID iid, LPOLESTR* names, UINT count, LCID lcid, DISPID* ids)
     {
         if (iid != IID_NULL) return DISP_E_UNKNOWNINTERFACE;
         if (count != 1) return DISP_E_UNKNOWNNAME;
@@ -426,13 +592,29 @@ public:
         else if (_wcsicmp(names[0], L"document") == 0) *ids = 2;
         else if (FbeScripts::UsesClassicCompatibility() && _wcsicmp(names[0], L"showModalDialog") == 0) *ids = 3;
         else if (FbeScripts::UsesClassicCompatibility() && _wcsicmp(names[0], L"showModelessDialog") == 0) *ids = 4;
-        else { *ids = DISPID_UNKNOWN; return DISP_E_UNKNOWNNAME; }
+        else {
+            *ids = DISPID_UNKNOWN;
+            if (const auto controller = m_classicController.lock()) {
+                try { return controller->GetMember(names, lcid, ids); }
+                catch (const CAtlException& error) { return error.m_hr; }
+                catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+            }
+            return DISP_E_UNKNOWNNAME;
+        }
         return S_OK;
     }
-    STDMETHOD(Invoke)(DISPID id, REFIID iid, LCID, WORD flags, DISPPARAMS* args,
-        VARIANT* result, EXCEPINFO*, UINT*)
+    STDMETHOD(Invoke)(DISPID id, REFIID iid, LCID lcid, WORD flags, DISPPARAMS* args,
+        VARIANT* result, EXCEPINFO* exception, UINT* argumentError)
     {
         if (iid != IID_NULL) return DISP_E_UNKNOWNINTERFACE;
+        if (id >= FbeScripts::DocumentControllerSession::FirstScriptMember) {
+            const auto controller = m_classicController.lock();
+            if (!controller) return DISP_E_MEMBERNOTFOUND;
+            try { return controller->Invoke(id, lcid, flags, args, result, exception, argumentError); }
+            catch (const _com_error& error) { return error.Error(); }
+            catch (const CAtlException& error) { return error.m_hr; }
+            catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
+        }
         if (id == 3 || id == 4) {
             if (!(flags & DISPATCH_METHOD) || !FbeScripts::UsesClassicCompatibility()) return DISP_E_MEMBERNOTFOUND;
             if (auto* invocation = FbeScripts::NoninteractiveInvocation()) {
@@ -451,18 +633,28 @@ public:
                 CComVariant url;
                 CheckError(::VariantCopyInd(&url, raw));
                 CheckError(url.ChangeType(VT_BSTR));
+                const UINT urlLength = ::SysStringLen(url.bstrVal);
+                if (urlLength > INT_MAX) return E_INVALIDARG;
                 const _bstr_t resolved = static_cast<LPCWSTR>(
-                    FbeScripts::ResolveScriptDialogUrl(CString(url.bstrVal, ::SysStringLen(url.bstrVal))));
+                    FbeScripts::ResolveScriptDialogUrl(CString(url.bstrVal, static_cast<int>(urlLength))));
                 VARIANT* value = args->cArgs > 1 ? raw - 1 : nullptr;
                 VARIANT* features = args->cArgs > 2 ? raw - 2 : nullptr;
                 CComVariant returned;
                 if (id == 3)
                     CheckError(window->raw_showModalDialog(resolved, value, features, &returned));
                 else {
-                    const MSHTML::IHTMLWindow3Ptr modeless(window);
-                    if (!modeless) return E_NOINTERFACE;
+                    const auto controller = m_classicController.lock();
+                    if (!controller) return E_UNEXPECTED;
                     CComPtr<MSHTML::IHTMLWindow2> opened;
-                    CheckError(modeless->raw_showModelessDialog(resolved, value, features, &opened));
+                    if (::UrlIsW(resolved, URLIS_FILEURL))
+                        CheckError(ShowControllerModelessDialog(m_host, resolved, value, features, &opened));
+                    else {
+                        const MSHTML::IHTMLWindow3Ptr modeless(window);
+                        if (!modeless) return E_NOINTERFACE;
+                        CheckError(modeless->raw_showModelessDialog(resolved, value, features, &opened));
+                    }
+                    try { controller->AddDialog(opened); }
+                    catch (...) { if (opened) opened->raw_close(); throw; }
                     returned = static_cast<IDispatch*>(opened.p);
                 }
                 return result ? returned.Detach(result) : S_OK;
@@ -917,42 +1109,40 @@ HRESULT ScriptLoad(const wchar_t* filename)
     return LoadScript(g_script, filename, false);
 }
 
-HRESULT RunDocumentController(CMainFrame& frame, const CString& path)
+HRESULT CMainFrame::RunDocumentController(const CString& path)
 {
     const bool classic = FbeScripts::UsesClassicCompatibility();
+    const auto session = std::make_shared<FbeScripts::DocumentControllerSession>(*this, path);
+    auto& engine = session->engine;
     CComObject<AutomationWindow>* window = nullptr;
     HRESULT hr = CComObject<AutomationWindow>::CreateInstance(&window);
     if (FAILED(hr)) return hr;
     CComPtr<IDispatch> windowLifetime(window);
-    if (FAILED(hr = window->Initialize(frame))) return hr;
+    if (FAILED(hr = window->Initialize(m_hWnd, classic ? session : nullptr))) return hr;
     CComPtr<IDispatch> documentLifetime;
     if (classic) {
         CComObject<AutomationDocument>* document = nullptr;
         if (FAILED(hr = CComObject<AutomationDocument>::CreateInstance(&document))) return hr;
         documentLifetime = document;
-        document->host = frame;
+        document->host = m_hWnd;
         window->SetAutomationDocument(document);
     }
     CComPtr<IActiveScriptSite> site;
-    site.Attach(new (std::nothrow) ScriptSite(&frame, window, documentLifetime));
+    site.Attach(new (std::nothrow) ScriptSite(this, window, documentLifetime));
     if (!site) return E_OUTOFMEMORY;
-    struct Engine {
-        CComPtr<IActiveScript> script;
-        ~Engine() { if (script) script->Close(); }
-    } engine;
-    if (FAILED(hr = engine.script.CoCreateInstance(CLSID_JScript))) return hr;
-    CComQIPtr<IActiveScriptProperty> properties(engine.script);
+    if (FAILED(hr = engine.CoCreateInstance(CLSID_JScript))) return hr;
+    CComQIPtr<IActiveScriptProperty> properties(engine);
     if (properties) {
         CComVariant language(static_cast<long>(SCRIPTLANGUAGEVERSION_5_8));
         properties->SetProperty(SCRIPTPROP_INVOKEVERSIONING, nullptr, &language);
     }
-    if (FAILED(hr = engine.script->SetScriptSite(site))) return hr;
-    CComQIPtr<IActiveScriptParse> parser(engine.script);
+    if (FAILED(hr = engine->SetScriptSite(site))) return hr;
+    CComQIPtr<IActiveScriptParse> parser(engine);
     if (!parser) return E_NOINTERFACE;
     if (FAILED(hr = parser->InitNew())) return hr;
-    if (FAILED(hr = engine.script->AddNamedItem(L"window", SCRIPTITEM_ISVISIBLE))) return hr;
-    if (classic && FAILED(hr = engine.script->AddNamedItem(L"document", SCRIPTITEM_ISVISIBLE))) return hr;
-    if (FAILED(hr = engine.script->SetScriptState(SCRIPTSTATE_STARTED))) return hr;
+    if (FAILED(hr = engine->AddNamedItem(L"window", SCRIPTITEM_ISVISIBLE))) return hr;
+    if (classic && FAILED(hr = engine->AddNamedItem(L"document", SCRIPTITEM_ISVISIBLE))) return hr;
+    if (FAILED(hr = engine->SetScriptState(SCRIPTSTATE_STARTED))) return hr;
     if (classic) {
         static constexpr auto helpers = LR"js(
             function MsgBox(message) { window.external.MsgBox(String(message)); }
@@ -986,8 +1176,13 @@ HRESULT RunDocumentController(CMainFrame& frame, const CString& path)
         ::SysFreeString(exception.bstrHelpFile);
         if (FAILED(hr)) return hr;
     }
-    if (FAILED(hr = LoadScript(engine.script, path, !classic))) return hr;
-    CComPtr<IDispatch> globals;
-    if (FAILED(hr = engine.script->GetScriptDispatch(nullptr, &globals))) return hr;
-    return CComDispatchDriver(globals).Invoke0(L"Run");
+    if (FAILED(hr = LoadScript(engine, path, !classic))) return hr;
+    if (FAILED(hr = engine->GetScriptDispatch(nullptr, &session->globals))) return hr;
+    hr = CComDispatchDriver(session->globals).Invoke0(L"Run");
+    if (SUCCEEDED(hr) && classic && session->PruneClosedDialogs()) {
+        if (!SetTimer(ClassicModelessTimer, 250)) return E_FAIL;
+        m_modeless_controllers.push_back(session);
+        session->EnableCallbacks();
+    }
+    return hr;
 }

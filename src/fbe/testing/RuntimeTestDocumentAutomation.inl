@@ -1,3 +1,72 @@
+if (IsFbeTestScenario(L"classic-modeless-runtime")) {
+    wchar_t filename[MAX_PATH] = {};
+    const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_AUTOMATION_SCRIPT", filename, _countof(filename));
+    CStringA report;
+    bool passed = false;
+    if (length && length < _countof(filename) && ScriptCards::UsesClassicController(filename)) {
+        FbeScriptDiagnostics::ScopedDialogSuppression quiet;
+        const CString base = CString(filename).Left(static_cast<int>(::PathFindFileNameW(filename) - filename));
+        const CString finished = base + L"callback-result.txt";
+        const auto pumpUntil = [&](const auto& ready) {
+            const ULONGLONG deadline = ::GetTickCount64() + 12000;
+            do {
+                MSG message;
+                while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                    if (message.message == WM_QUIT) return false;
+                    ::TranslateMessage(&message);
+                    ::DispatchMessageW(&message);
+                }
+                if (ready()) return true;
+                ::MsgWaitForMultipleObjectsEx(0, nullptr, 20, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+            } while (::GetTickCount64() < deadline);
+            return false;
+        };
+        RunScriptCommand(filename);
+        report.AppendFormat("sessions-after-Run=%llu\r\n", static_cast<unsigned long long>(m_modeless_controllers.size()));
+        const bool returned = FbeScripts::ExecutionContexts().empty() && !m_automation_controller_token &&
+            ::GetFileAttributesW(finished) == INVALID_FILE_ATTRIBUTES;
+        const auto callbackWritten = [&] { return ::GetFileAttributesW(finished) != INVALID_FILE_ATTRIBUTES; };
+        wchar_t checkRestart[2] = {};
+        const bool checkLifecycle = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_MODELESS_CHECK_RESTART",
+            checkRestart, _countof(checkRestart)) == 1 && checkRestart[0] == L'1';
+        bool duplicatePrevented = true;
+        if (returned && checkLifecycle) {
+            RunScriptCommand(filename);
+            duplicatePrevented = m_modeless_controllers.size() == 1;
+        }
+        const bool called = returned && pumpUntil(callbackWritten);
+        if (!called) {
+            ::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+                if (!::IsWindowVisible(window)) return TRUE;
+                wchar_t title[256] = {}, type[64] = {};
+                ::GetWindowTextW(window, title, _countof(title));
+                ::GetClassNameW(window, type, _countof(type));
+                auto& detail = *reinterpret_cast<CStringA*>(data);
+                detail.AppendFormat("window=%s title=%s\r\n", static_cast<LPCSTR>(CW2A(type, CP_UTF8)),
+                    static_cast<LPCSTR>(CW2A(title, CP_UTF8)));
+                return TRUE;
+            }, reinterpret_cast<LPARAM>(&report));
+        }
+        const bool released = called && pumpUntil([&] { return m_modeless_controllers.empty(); });
+        bool restarted = !checkLifecycle;
+        if (checkLifecycle && released && ::DeleteFileW(finished)) {
+            RunScriptCommand(filename);
+            restarted = pumpUntil(callbackWritten) && pumpUntil([&] { return m_modeless_controllers.empty(); });
+        }
+        report.AppendFormat("Run-returned-before-callback=%d\r\ncallback-file=%d\r\nduplicate-prevented=%d\r\n"
+            "session-released=%d\r\nrestart=%d\r\n", returned ? 1 : 0, called ? 1 : 0, duplicatePrevented ? 1 : 0,
+            released ? 1 : 0, restarted ? 1 : 0);
+        passed = called && duplicatePrevented && released && restarted &&
+            !m_automation_controller_token && FbeScripts::ExecutionContexts().empty();
+    }
+    report += passed ? "result=PASS\r\n" : "result=FAIL\r\n";
+    DWORD written = 0;
+    output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
+
 if (IsFbeTestScenario(L"document-automation-runtime")) {
     wchar_t filename[MAX_PATH] = {};
     const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_AUTOMATION_SCRIPT", filename, _countof(filename));

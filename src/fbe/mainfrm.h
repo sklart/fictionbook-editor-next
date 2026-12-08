@@ -65,7 +65,7 @@
 #include "ThemeManager.h"
 #include "view/ui/EditorViewPresentationHost.h"
 
-namespace FbeScripts { struct ScriptResourceLifetime; }
+namespace FbeScripts { class DocumentControllerSession; struct ScriptResourceLifetime; }
 
 #if _MSC_VER >= 1000
 #pragma once
@@ -220,7 +220,15 @@ public:
   FB::Doc		  *m_doc; // currently open document
   DocumentSession m_document_session;
   bool m_document_close_active = false;
+  friend class FbeScripts::DocumentControllerSession;
+  static constexpr UINT_PTR ClassicModelessTimer = 0xFBE2;
   long m_automation_controller_token = 0;
+  bool m_pruning_modeless_controllers = false;
+  std::vector<std::shared_ptr<FbeScripts::DocumentControllerSession>> m_modeless_controllers;
+  HRESULT RunDocumentController(const CString& path);
+  void PruneModelessControllers();
+  bool HasModelessController(const CString& path);
+  void CloseModelessControllers();
   FbeScripts::SaveMode m_script_exit_mode = FbeScripts::SaveMode::None;
   void RunScriptCommand(const CString& path, std::shared_ptr<FbeScripts::ScriptResourceLifetime> initialProgress = {});
   void DispatchAutomationRequest(XmlScriptApiRequest& request);
@@ -1400,7 +1408,6 @@ public:
 int	StartScript(CMainFrame* mainframe);
 void	StopScript(void);
 HRESULT	ScriptLoad(const wchar_t *filename);
-HRESULT RunDocumentController(CMainFrame& frame, const CString& path);
 HRESULT	ScriptCall(const wchar_t *func,VARIANT *arg, int argnum, VARIANT *ret);
 bool	ScriptFindFunc(const wchar_t *func);
 
