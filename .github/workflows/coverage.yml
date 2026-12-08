@@ -6,8 +6,11 @@ on:
       contour:
         description: Runtime test contour
         type: choice
-        options: [Short, Full]
+        options: [Short, Full, Selected]
         default: Short
+      ids:
+        description: Comma-separated test IDs for Selected
+        type: string
   schedule:
     - cron: '35 3 * * 0'
 
@@ -34,7 +37,12 @@ jobs:
         shell: pwsh
         env:
           COVERAGE_CONTOUR: ${{ inputs.contour || 'Short' }}
-        run: ./tools/quality/run-coverage.ps1 -Contour $env:COVERAGE_CONTOUR
+          COVERAGE_IDS: ${{ inputs.ids }}
+        run: |
+          $options = @{ Contour = $env:COVERAGE_CONTOUR }
+          if ($env:COVERAGE_IDS) { $options.Id = $env:COVERAGE_IDS -split ',' | ForEach-Object Trim }
+          $env:FBE_TEST_PYTHON = (Get-Command python.exe).Source
+          ./tools/quality/run-coverage.ps1 @options
       - uses: actions/upload-artifact@v7
         if: always()
         with:

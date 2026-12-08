@@ -56,10 +56,21 @@ try {
         @{id='stabilization.scripting'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-script-stabilization.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"}
         @{id='stabilization.profile'; command="& (Join-Path `$repoRoot 'tools/tests/test-profile-transfer-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"}
     )
+    $ciCases = @(
+        @{name='coverage.fbv-layout'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbv-layout-runtime.ps1') -FbvExe (Join-Path `$outputDir 'FBV.exe')"; requiredModules=@('FBV')}
+        @{name='coverage.fbshell-loader'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbshell-loader.ps1') -Platform Win32 -ShellDll (Join-Path `$outputDir 'FBShell.dll')"; requiredModules=@('FBShell')}
+        @{name='coverage.epub-svg'; command="& (Join-Path `$repoRoot 'tools/tests/test-import-epub-fidelity.ps1') -ConvertExecutable (Join-Path `$outputDir 'FBEConvertCLI.exe') -Case Fidelity.test_svg_relative_raster_image_matches_embedded_image"; requiredModules=@('FBEConvertCLI','ImportEPUB','ImportEPUBLunaSVG')}
+        @{name='coverage.classic-modeless-portable'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-classic-modeless-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe') -Mode portable"; requiredModules=@('FBE')}
+        @{name='coverage.classic-modeless-installed'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-classic-modeless-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe') -Mode installed"; requiredModules=@('FBE')}
+        @{name='coverage.toolbar-size'; command="& (Join-Path `$repoRoot 'tools/tests/test-main-toolbar-size-settings.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"; requiredModules=@('FBE')}
+    )
     $entries = switch ($Contour) {
         'Selected' {
             $eligible = if ($env:GITHUB_ACTIONS -eq 'true') { @($catalog | Where-Object { $_.sanitizer.eligible -and 'release.import-epub-registration' -ne $_.id }) } else { $headless }
-            $unknown = @($Id | Where-Object { $_ -notin $eligible.id -and (!$IncludeHiddenDesktopTests -or $_ -notin $approvedHidden.id) })
+            $known = @($eligible.id)
+            if ($IncludeHiddenDesktopTests -or $env:GITHUB_ACTIONS -eq 'true') { $known += $approvedHidden.id }
+            if ($env:GITHUB_ACTIONS -eq 'true') { $known += $ciCases.name }
+            $unknown = @($Id | Where-Object { $_ -notin $known })
             if ($unknown.Count) { throw "Unavailable or unsafe coverage tests in this environment: $($unknown -join ', ')" }
             $eligible | Where-Object id -in $Id
         }
@@ -87,6 +98,9 @@ try {
         foreach ($case in $approvedHidden) {
             if ($Contour -ne 'Selected' -or $case.id -in $Id) { $cases += @{name=$case.id;command=$case.command;requiredModules=@('FBE')} }
         }
+    }
+    if ($env:GITHUB_ACTIONS -eq 'true' -and $Contour -ne 'Short') {
+        $cases += @($ciCases | Where-Object { $Contour -eq 'Full' -or $_.name -in $Id })
     }
     Assert-FbeSanitizerRegistrationIsolation -Cases $cases
     if (!$cases.Count) { throw 'No coverage cases selected.' }
