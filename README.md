@@ -510,6 +510,10 @@ cd fictionbook-editor-next
 - [Локализация](docs/reference/localization.md)
 - [Карта тестов](docs/test-contours.md)
 
+## SAST Tools
+
+[PVS-Studio](https://pvs-studio.com/en/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) - static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.
+
 ## Обратная связь и участие
 
 Об ошибках и предложениях сообщайте в [GitHub Issues](https://github.com/sklart/fictionbook-editor-next/issues). Прежде чем отправлять отчёт, ознакомьтесь с [инструкцией](docs/reporting-issues.md): укажите версию FBE Next, выпуск Windows, тип установки, последовательность действий и ожидаемый результат. При необходимости приложите диагностический пакет и минимальную тестовую книгу.
