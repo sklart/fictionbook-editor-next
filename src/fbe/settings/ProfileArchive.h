@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -33,7 +34,13 @@ struct Archive {
 };
 
 Component EntryComponent(const std::wstring& path);
-HRESULT WriteArchive(const CString& destination, const Archive& profile, bool overwrite);
+struct RollbackIssue {
+    std::filesystem::path destination;
+    std::filesystem::path backup;
+};
+using RollbackReport = std::vector<RollbackIssue>;
+
+HRESULT WriteArchive(const CString& destination, const Archive& profile, bool overwrite, RollbackReport* rollback = nullptr);
 HRESULT ReadArchive(const CString& source, Archive& profile);
 
 }

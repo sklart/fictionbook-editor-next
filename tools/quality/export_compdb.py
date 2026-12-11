@@ -1,4 +1,4 @@
-"""Convert actual Win32 CL tracking logs to a LibTooling compilation database."""
+"""Convert actual Win32 CL tracking logs to a compilation database."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -162,11 +162,14 @@ def generate(args):
                                          relative.casefold().startswith(item.casefold().rstrip("/") + "/")
                                          for item in args.file):
                     continue
-                entry = dict(directory=str(project.parent), file=str(source),
-                             arguments=[str(args.clang), "--driver-mode=cl", "--target=i686-pc-windows-msvc",
-                                        f"/clang:-fms-compatibility-version={msvc_version}",
-                                        "/DFBE_CLANG_TYPELIBS", "/I" + str(typedefs), "/I" + str(project.parent),
-                                        *flags, *("/imsvc" + entry for entry in includes), str(source)])
+                common = ["/DFBE_CLANG_TYPELIBS", "/I" + str(typedefs), "/I" + str(project.parent), *flags]
+                if args.msvc:
+                    compiler_arguments = [str(args.msvc), "/c", *common, *("/I" + entry for entry in includes), str(source)]
+                else:
+                    compiler_arguments = [str(args.clang), "--driver-mode=cl", "--target=i686-pc-windows-msvc",
+                                          f"/clang:-fms-compatibility-version={msvc_version}", *common,
+                                          *("/imsvc" + entry for entry in includes), str(source)]
+                entry = dict(directory=str(project.parent), file=str(source), arguments=compiler_arguments)
                 translated[normalized(source)] = entry, command_origin
         if not translated and not args.file:
             missing.append(f"{name} (no first-party translation units)")
@@ -194,7 +197,9 @@ def main():
     parser.add_argument("--tracking", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--type-libraries", type=Path, required=True)
-    parser.add_argument("--clang", type=Path, required=True)
+    compiler = parser.add_mutually_exclusive_group(required=True)
+    compiler.add_argument("--clang", type=Path)
+    compiler.add_argument("--msvc", type=Path)
     parser.add_argument("--configuration", choices=["Release", "Debug"], default="Release")
     parser.add_argument("--component", action="append", default=[])
     parser.add_argument("--file", action="append", default=[])

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../ProfileTransfer.h"
+#include "../../RuntimeLocalization.h"
 #include <set>
 
 class CProfileReviewDialog : public CDialogImpl<CProfileReviewDialog>
@@ -53,6 +54,23 @@ public:
         return 0;
     }
 };
+
+inline void ShowProfileRollback(HWND parent, const CString& title, const FbeProfile::RollbackReport& rollback)
+{
+    const CString prompt = FbeLoadRuntimeStringByKey(L"fbe.profile.rollback_incomplete",
+        L"Rollback incomplete. Where available, the recovery copy is listed below its original path.");
+    CString details;
+    for (const auto& issue : rollback) {
+        details += issue.destination.c_str();
+        if (!issue.backup.empty()) {
+            details += L"\r\n  \x2192 ";
+            details += issue.backup.c_str();
+        }
+        details += L"\r\n\r\n";
+    }
+    CProfileReviewDialog dialog(title, prompt, details, false);
+    dialog.DoModal(parent);
+}
 
 
 class CProfileTransferDialog : public CDialogImpl<CProfileTransferDialog>

@@ -25,8 +25,26 @@
 
 ```powershell
 .\tools\build\check-third-party-updates.ps1 -Dependency scintilla,lexilla
+.\tools\build\check-third-party-updates.ps1 -Dependency development-tools,resource-tools -FailOnUpdate
+.\tools\build\check-third-party-updates.ps1 -Dependency llvm-runtime,pvs-studio
 .\tools\build\download-third-party-updates.ps1 -Dependency pcre2,hunspell
 ```
+
+`Check third-party updates` запускается по понедельникам в 06:15 UTC и вручную.
+Параметр `dependencies` принимает список идентификаторов и групп через запятую.
+`all` включает библиотеки, словари, инструменты разработки и генераторы ресурсов.
+В CI сохраняются четыре раздела Summary и артефакт `third-party-updates`
+с результатами, ревизией и датой. Локальный JSON находится в
+`out/third-party-updates/summary.json`. Коды завершения `0`, `1` и `2`
+соответствуют нормальному завершению, ошибке проверки и наличию обновления
+или ручного разбора при `-FailOnUpdate`.
+
+Сообщение о новом выпуске означает, что требуется оценка совместимости.
+Установка и смена закреплённой версии выполняются в отдельной задаче.
+Git-ревизии вне стабильных тегов, включая OpenJPEG с исправлением
+безопасности, требуют проверки происхождения перед сменой тега.
+Инструменты разработки исключены из каталога скачивания и применения
+обновлений runtime. [Порядок их сопровождения](../engineering-quality.ru.md#обновления-инструментов).
 
 По умолчанию скачиваются только реально более новые версии. Если нужно
 принудительно скачать даже уже текущую версию, используйте

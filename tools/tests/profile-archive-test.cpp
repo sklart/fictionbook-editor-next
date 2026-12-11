@@ -1,5 +1,6 @@
 #include "../../src/fbe/stdafx.h"
 #include "../../src/fbe/settings/ProfileArchive.h"
+#include "../../src/fbe/settings/ProfileFiles.h"
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -12,6 +13,122 @@ namespace {
 void Require(bool condition, const char* message)
 {
     if (!condition) throw std::runtime_error(message);
+}
+
+namespace Files = FbeProfile::ProfileFiles;
+namespace fs = std::filesystem;
+
+template<class Operation>
+bool Refused(Operation operation)
+{
+    try { operation(); }
+    catch (const _com_error&) { return true; }
+    return false;
+}
+
+void WriteByte(HANDLE file, char value)
+{
+    DWORD written = 0;
+    Require(::WriteFile(file, &value, 1, &written, nullptr) && written == 1, "write staged byte");
+}
+
+char ReadByte(HANDLE file)
+{
+    DWORD count = 0;
+    char value = 0;
+    Require(file && ::ReadFile(file, &value, 1, &count, nullptr) && count == 1, "read original byte");
+    return value;
+}
+
+void VerifyRollbackReport(const fs::path& root)
+{
+    const auto destination = root / L"reported" / L"original.dat";
+    const auto value = [](const fs::path& path) { return ReadByte(Files::Find(path, GENERIC_READ, FILE_SHARE_READ).get()); };
+    FbeProfile::RollbackReport report;
+    {
+        Files::Transaction seed;
+        WriteByte(seed.Stage(destination, true), 'N');
+        seed.Commit({}, &report);
+    }
+    Require(report.empty(), "successful transaction has no rollback report");
+    Require(Refused([&] {
+        Files::Transaction transaction;
+        transaction.Remove(destination);
+        transaction.Commit([](const fs::path&, HANDLE) { CheckError(E_FAIL); }, &report);
+    }), "transaction rejects unverifiable original");
+    Require(report.empty() && value(destination) == 'N', "successful rollback produces no issue");
+
+    const Files::Directory directory(destination.parent_path());
+    Require(Refused([&] {
+        Files::Transaction transaction;
+        transaction.Remove(destination);
+        transaction.Commit([&](const fs::path&, HANDLE original) {
+            Require(ReadByte(original) == 'N', "original retained until acceptance");
+            const auto occupied = directory.Open(destination.filename().native(), GENERIC_WRITE, 0, FILE_CREATE);
+            WriteByte(occupied.get(), 'C');
+            CheckError(HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH));
+        }, &report);
+    }), "rejected transaction leaves a recoverable original when the name is occupied");
+    Require(report.size() == 1 && report[0].destination == destination &&
+        report[0].backup.parent_path() == destination.parent_path() && report[0].backup != destination,
+        "incomplete rollback reports the actual backup and original paths");
+    Require(value(report[0].backup) == 'N' && value(destination) == 'C', "reported backup and occupied file remain intact");
+    puts("Profile rollback report: original and actual recovery copy verified after rollback refusal.");
+}
+
+void VerifyProfileTransactions(const fs::path& root)
+{
+    const auto managed = root / L"managed";
+    const auto outside = root / L"external" / L"outside.dat";
+    const auto first = managed / L"first.dat";
+    const auto second = managed / L"second.dat";
+    {
+        Files::Transaction seed;
+        WriteByte(seed.Stage(outside, true), 'E');
+        WriteByte(seed.Stage(first, true), 'A');
+        WriteByte(seed.Stage(second, true), 'B');
+        seed.Commit();
+    }
+    const auto value = [](const fs::path& path) { return ReadByte(Files::Find(path, GENERIC_READ, FILE_SHARE_READ).get()); };
+    const Files::Directory directory(managed);
+    Require(!::MoveFileExW(managed.c_str(), (root / L"renamed").c_str(), 0), "checked directory is held against ordinary rename");
+    Require(Refused([&] { (void)directory.Open(L"../outside.dat", FILE_READ_ATTRIBUTES, FILE_SHARE_READ); }),
+        "checked directory accepts only a single leaf");
+    Require(Refused([&] { (void)Files::Find(managed, GENERIC_READ, FILE_SHARE_READ); }),
+        "directories are not profile files");
+
+    Require(Refused([&] {
+        Files::Transaction transaction;
+        WriteByte(transaction.Stage(first, false), 'X');
+        transaction.Remove(second);
+        transaction.Commit([&](const fs::path& path, HANDLE original) {
+            Require(ReadByte(original) == (path == first ? 'A' : 'B'), "verification uses the original object");
+            if (path == second) CheckError(HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH));
+        });
+    }), "a rejected original aborts the transaction");
+    Require(value(first) == 'A' && value(second) == 'B' && value(outside) == 'E', "rollback restores original data");
+    {
+        Files::Transaction transaction;
+        WriteByte(transaction.Stage(first, false), 'N');
+        transaction.Remove(second);
+        transaction.Commit();
+    }
+    Require(value(first) == 'N' && !Files::Find(second, FILE_READ_ATTRIBUTES, FILE_SHARE_READ) && value(outside) == 'E',
+        "commit replaces and deletes only verified entries");
+    for (const auto& entry : fs::directory_iterator(managed))
+        Require(entry.path().extension() != L".tmp", "staged files and successful backups are cleaned up");
+
+    auto longDirectory = root / L"long";
+    for (int level = 0; level < 4; ++level) longDirectory /= std::wstring(65, L'a');
+    const auto longPath = longDirectory / L"profile.dat";
+    Require(longPath.native().size() > MAX_PATH, "exercise extended paths");
+    {
+        Files::Transaction transaction;
+        WriteByte(transaction.Stage(longPath, true), 'L');
+        transaction.Commit();
+    }
+    Require(value(longPath) == 'L', "read and write a long profile path");
+    puts("Profile files: checked leaf, original verification, rollback, cleanup, external file and long path passed.");
 }
 
 std::vector<std::wstring> ZipPaths(const CString& path)
@@ -54,8 +171,12 @@ void WriteFixture(const CString& path, const char* manifest, const char* leaf, b
 
 int wmain(int argc, wchar_t** argv)
 try {
-    Require(argc == 2, "expected isolated output directory");
+    Require(argc == 2 || (argc == 3 && std::wstring_view(argv[2]) == L"--rollback-report"),
+        "expected isolated output directory and optional --rollback-report");
     const CString root(argv[1]);
+    VerifyRollbackReport(root.GetString());
+    if (argc == 3) return 0;
+    VerifyProfileTransactions(root.GetString());
     const CString good = root + L"\\profile.zip";
     const CString bad = root + L"\\invalid.zip";
     const FbeProfile::Archive expected{L"3.0.12", {
@@ -63,7 +184,9 @@ try {
         {L"Settings/Toolbars.xml", {'<', 'T', '/', '>'}},
         {L"Dictionaries/empty.dic", {}}
     }};
-    Require(SUCCEEDED(FbeProfile::WriteArchive(good, expected, false)), "write profile");
+    const auto writeResult = FbeProfile::WriteArchive(good, expected, false);
+    if (FAILED(writeResult)) std::fprintf(stderr, "WriteArchive HRESULT 0x%08lX\n", static_cast<unsigned long>(writeResult));
+    Require(SUCCEEDED(writeResult), "write profile");
     Require(FAILED(FbeProfile::WriteArchive(good, expected, false)), "overwrite without consent");
     Require(SUCCEEDED(FbeProfile::WriteArchive(good, expected, true)), "overwrite with consent");
     FbeProfile::Archive read;
@@ -130,6 +253,9 @@ try {
 
     puts("Profile ZIP: v1 compatibility, v2 deduplication and bindings, checksums and unsafe archive rejection passed.");
     return 0;
+} catch (const _com_error& error) {
+    std::fprintf(stderr, "Profile file HRESULT 0x%08lX\n", static_cast<unsigned long>(error.Error()));
+    return 1;
 } catch (const std::exception& error) {
     fprintf(stderr, "%s\n", error.what());
     return 1;

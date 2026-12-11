@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('clang-tidy','cppcheck','osv','coverage','tracy')][string]$Tool,
+    [Parameter(Mandatory)][ValidateSet('clang-tidy','cppcheck','pvs-studio','osv','coverage','tracy')][string]$Tool,
     [string[]]$Component,
     [string[]]$File,
     [string]$Baseline,
@@ -8,7 +8,9 @@ param(
     [string[]]$Id,
     [switch]$UseExistingBuild,
     [switch]$IncludeHiddenDesktopTests,
-    [switch]$VerifyCanary
+    [switch]$VerifyCanary,
+    [string]$PvsExecutable,
+    [string]$PvsLicenseFile
 )
 $ErrorActionPreference = 'Stop'
 $global:LASTEXITCODE = 0
@@ -16,6 +18,11 @@ switch ($Tool) {
     { $_ -in 'clang-tidy','cppcheck' } {
         & (Join-Path $PSScriptRoot 'run-static-analysis.ps1') -Tool $Tool -Component $Component -File $File `
             -Baseline $Baseline -UseExistingBuild:$UseExistingBuild
+    }
+    'pvs-studio' {
+        if ($Baseline) { throw 'PVS-Studio uses its own reports and does not use a Clang-Tidy or Cppcheck baseline.' }
+        & (Join-Path $PSScriptRoot 'run-pvs-studio.ps1') -Component $Component -File $File `
+            -Executable $PvsExecutable -LicenseFile $PvsLicenseFile -UseExistingBuild:$UseExistingBuild
     }
     'osv' {
         & (Join-Path $PSScriptRoot 'check-security.ps1') -VerifyCanary:$VerifyCanary

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$RollbackReportOnly)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . (Join-Path $root 'tools/build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
@@ -17,5 +17,7 @@ $sources = @(
     /link (Join-Path $archive 'lib/archive.lib') (Join-Path $root 'build/zlib/install/Release/lib/zs.lib') `
     bcrypt.lib comsupp.lib oleaut32.lib shlwapi.lib xmllite.lib
 if ($LASTEXITCODE) { throw 'Profile ZIP native test compilation failed.' }
-& $exe $fixture
+$testArguments = @($fixture)
+if ($RollbackReportOnly) { $testArguments += '--rollback-report' }
+& $exe @testArguments
 if ($LASTEXITCODE) { throw "Profile ZIP native test failed. Fixture: $fixture" }

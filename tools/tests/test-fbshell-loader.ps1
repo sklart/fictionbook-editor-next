@@ -4,7 +4,9 @@ param(
     [string]$Platform = "x64",
 
     [ValidateSet("Release", "Debug")]
-    [string]$Configuration = "Release"
+    [string]$Configuration = "Release",
+
+    [string]$ShellDll
 )
 
 $ErrorActionPreference = "Stop"
@@ -57,7 +59,9 @@ if ($Platform -eq "x64") {
 $testDir = Join-Path $repoRoot "out\tests\fbshell-loader\$Platform\$Configuration"
 $testExe = Join-Path $testDir "fbshell-loader-smoke.exe"
 $fixture = Join-Path $repoRoot "tools\tests\fb2-cover-smoke.fb2"
-$fbshellPath = if ($Platform -eq "x64") {
+$fbshellPath = if ($ShellDll) {
+    (Resolve-Path -LiteralPath $ShellDll).Path
+} elseif ($Platform -eq "x64") {
     Join-Path $repoRoot "out\package\shell-build\x64\$Configuration\FBShell.dll"
 } else {
     Join-Path $repoRoot "out\package\shell-build\Win32\$Configuration\FBShell.dll"

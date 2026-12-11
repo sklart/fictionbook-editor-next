@@ -2,6 +2,11 @@ name: Check third-party updates
 
 on:
   workflow_dispatch:
+    inputs:
+      dependencies:
+        description: Comma-separated component IDs or groups (default all)
+        type: string
+        default: all
   schedule:
     - cron: "15 6 * * 1"
 
@@ -17,10 +22,20 @@ jobs:
           fetch-depth: 1
           submodules: false
 
-      - name: Check third-party libraries and dictionaries
+      - name: Check third-party libraries, dictionaries and tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+          THIRD_PARTY_SELECTION: ${{ inputs.dependencies || 'all' }}
         # -Command coalesces nonzero exits from the step script to 1.
         shell: pwsh -NoLogo -NoProfile -File {0}
         run: |
           $ErrorActionPreference = 'Stop'
-          .\tools\build\check-third-party-updates.ps1 -FailOnUpdate
+          $selected = @($env:THIRD_PARTY_SELECTION -split ',' | ForEach-Object Trim | Where-Object { $_ })
+          .\tools\build\check-third-party-updates.ps1 -Dependency $selected -FailOnUpdate
           exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: third-party-updates
+          path: out/third-party-updates/summary.json
+          if-no-files-found: error

@@ -1817,6 +1817,10 @@ bool	CMainFrame::DocChanged() {
 bool	CMainFrame::DiscardChanges(HRESULT* reason, bool* fileCommitted) {
   if (reason) *reason = S_OK;
   if (!m_document_session.HasDocument()) return true;
+  if (!m_doc) {
+    if (reason) *reason = E_UNEXPECTED;
+    return false;
+  }
   U::SaveFileSelectedPos(m_doc->m_filename, m_doc->GetSelectedPos());
 
   if (DocChanged())
@@ -7217,7 +7221,12 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
 {
     const auto text = [](LPCWSTR key, LPCWSTR fallback) { return FbeLoadRuntimeStringByKey(key, fallback); };
     const auto label = text(L"fbe.profile.title", L"FBE Next profile");
+    FbeProfile::RollbackReport rollback;
     const auto showError = [&](HRESULT error) {
+        if (!rollback.empty()) {
+            ShowProfileRollback(m_hWnd, label, rollback);
+            return;
+        }
         CString message = text(L"fbe.profile.failed", L"The profile operation could not be completed.");
         message += L"\r\n" + CString(_com_error(error).ErrorMessage());
         U::MessageBox(m_hWnd, message, label, MB_OK | MB_ICONWARNING);
@@ -7298,7 +7307,7 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             const auto destination = ModernFileDialog::Show(m_hWnd, request);
             if (destination.outcome == ModernFileDialog::Outcome::Cancelled) return 0;
             if (destination.outcome != ModernFileDialog::Outcome::Accepted) CheckError(destination.error);
-            CheckError(FbeProfile::WriteArchive(destination.paths.front().c_str(), profile, true));
+            CheckError(FbeProfile::WriteArchive(destination.paths.front().c_str(), profile, true, &rollback));
             U::MessageBox(m_hWnd, text(L"fbe.profile.exported", L"The profile archive was saved."), label, MB_OK | MB_ICONINFORMATION);
         } else {
             profile = inspector->Finish();
@@ -9740,9 +9749,13 @@ LRESULT CMainFrame::OnStatusBarDoubleClick(int, LPNMHDR hdr, BOOL& bHandled)
 			const SIZE_T bytes = static_cast<SIZE_T>(reference.length() + 1) * sizeof(wchar_t);
 			HGLOBAL memory = ::GlobalAlloc(GMEM_MOVEABLE, bytes);
 			if(memory) {
-				memcpy(::GlobalLock(memory), reference.c_str(), bytes);
-				::GlobalUnlock(memory); ::EmptyClipboard();
-				if(!::SetClipboardData(CF_UNICODETEXT, memory)) ::GlobalFree(memory);
+				bool published = false;
+				if(void* destination = ::GlobalLock(memory)) {
+					memcpy(destination, reference.c_str(), bytes);
+					::GlobalUnlock(memory);
+					published = ::EmptyClipboard() && ::SetClipboardData(CF_UNICODETEXT, memory);
+				}
+				if(!published) ::GlobalFree(memory);
 			}
 			::CloseClipboard();
 		}

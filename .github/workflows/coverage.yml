@@ -6,8 +6,11 @@ on:
       contour:
         description: Runtime test contour
         type: choice
-        options: [Short, Full]
+        options: [Short, Full, Selected]
         default: Short
+      ids:
+        description: IDs for Selected, or additional cases after Short
+        type: string
   schedule:
     - cron: '35 3 * * 0'
 
@@ -22,7 +25,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Probe i386 profiling in an EXE and DLL
@@ -34,7 +37,17 @@ jobs:
         shell: pwsh
         env:
           COVERAGE_CONTOUR: ${{ inputs.contour || 'Short' }}
-        run: ./tools/quality/run-coverage.ps1 -Contour $env:COVERAGE_CONTOUR
+          COVERAGE_IDS: ${{ inputs.ids }}
+        run: |
+          $options = @{ Contour = $env:COVERAGE_CONTOUR }
+          $ids = @($env:COVERAGE_IDS -split ',' | ForEach-Object Trim | Where-Object { $_ })
+          if ($options.Contour -eq 'Full' -and $ids.Count) { throw 'Full already selects every eligible case.' }
+          if ($options.Contour -eq 'Selected') { $options.Id = $ids }
+          $env:FBE_TEST_PYTHON = (Get-Command python.exe).Source
+          ./tools/quality/run-coverage.ps1 @options
+          if ($options.Contour -eq 'Short' -and $ids.Count) {
+            ./tools/quality/run-coverage.ps1 -Contour Selected -Id $ids -UseExistingBuild
+          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:

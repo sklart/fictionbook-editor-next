@@ -761,6 +761,8 @@ void CMainDlg::FitActionButtons()
 {
 	const int ids[] = { IDC_VALIDATE, IDCANCEL };
 	RECT buttons[_countof(ids)] = {};
+	wchar_t audit[2] = {};
+	const bool publishMetrics = ::GetEnvironmentVariableW(L"FBE_NEXT_FBV_LAYOUT_AUDIT", audit, _countof(audit)) == 1 && audit[0] == L'1';
 	int width = 0;
 	HDC dc = ::GetDC(m_hWnd);
 	const int dpi = dc ? ::GetDeviceCaps(dc, LOGPIXELSX) : 96;
@@ -781,6 +783,16 @@ void CMainDlg::FitActionButtons()
 		HGDIOBJ oldFont = font ? ::SelectObject(dc, font) : NULL;
 		RECT text = {};
 		::DrawTextW(dc, caption, caption.GetLength(), &text, DT_CALCRECT | DT_SINGLELINE | DT_NOPREFIX);
+		// The external audit cannot select a font handle owned by this process.
+		if (publishMetrics && (!font || (oldFont && oldFont != HGDI_ERROR)))
+		{
+			RECT rendered = {};
+			if (::DrawTextW(dc, caption, caption.GetLength(), &rendered, DT_CALCRECT | DT_SINGLELINE))
+			{
+				::SetPropW(button, L"FBE_AUDIT_TEXT_WIDTH", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(rendered.right + 1)));
+				::SetPropW(button, L"FBE_AUDIT_TEXT_HEIGHT", reinterpret_cast<HANDLE>(static_cast<INT_PTR>(rendered.bottom + 1)));
+			}
+		}
 		if (oldFont) ::SelectObject(dc, oldFont);
 		width = (std::max)(width, static_cast<int>(text.right - text.left) + padding);
 	}

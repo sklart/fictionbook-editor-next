@@ -1,6 +1,6 @@
 #include "stdafx.h"
 #include "ProfileArchive.h"
-#include "SettingsFileTransaction.h"
+#include "ProfileFiles.h"
 #include "../scripts/ScriptBatchJson.h"
 #include "../scripts/ScriptCardBlock.h"
 #include "../scripts/ScriptJson.h"
@@ -10,6 +10,8 @@
 #endif
 #include <archive.h>
 #include <archive_entry.h>
+#include <fcntl.h>
+#include <io.h>
 #include <memory>
 #include <set>
 #include <stdexcept>
@@ -24,6 +26,28 @@ constexpr size_t MaxFile = 64 * 1024 * 1024;
 constexpr size_t MaxTotal = 512 * 1024 * 1024;
 constexpr auto InvalidArchive = HRESULT_FROM_WIN32(ERROR_INVALID_DATA);
 constexpr wchar_t ManifestPath[] = L"manifest.json";
+
+// Libarchive borrows the descriptor. This duplicate shares the already checked
+// file object, while the transaction keeps its own handle for rename and cleanup.
+class ArchiveDescriptor {
+    int m_fd;
+public:
+    ArchiveDescriptor(HANDLE file, int flags)
+    {
+        const auto process = ::GetCurrentProcess();
+        HANDLE duplicate = nullptr;
+        ProfileFiles::CheckWin32(::DuplicateHandle(process, file, process, &duplicate, 0, FALSE, DUPLICATE_SAME_ACCESS));
+        m_fd = ::_open_osfhandle(reinterpret_cast<intptr_t>(duplicate), flags | _O_BINARY);
+        if (m_fd < 0) {
+            ::CloseHandle(duplicate);
+            CheckError(HRESULT_FROM_WIN32(ERROR_OPEN_FAILED));
+        }
+    }
+    ~ArchiveDescriptor() { ::_close(m_fd); }
+    ArchiveDescriptor(const ArchiveDescriptor&) = delete;
+    ArchiveDescriptor& operator=(const ArchiveDescriptor&) = delete;
+    int get() const noexcept { return m_fd; }
+};
 constexpr std::wstring_view CardObjects = L"ScriptCards/_objects/";
 constexpr std::wstring_view LegacyBindings = L"ScriptCardsForScripts/";
 
@@ -448,44 +472,45 @@ Component EntryComponent(const std::wstring& path)
     return Component::Invalid;
 }
 
-HRESULT WriteArchive(const CString& destination, const Archive& profile, bool overwrite)
+HRESULT WriteArchive(const CString& destination, const Archive& profile, bool overwrite, RollbackReport* rollback)
 try {
+    if (rollback) rollback->clear();
     if (profile.editorVersion.empty() || profile.editorVersion.size() > 64 ||
         profile.editorVersion.find(L'\0') != std::wstring::npos) return E_INVALIDARG;
     const auto components = CheckFiles(profile.files);
     if (components.empty() && !profile.backupComponents) return InvalidArchive;
     const auto packed = PackFiles(profile);
     const auto manifest = MakeManifest(profile, components, packed);
-    const CString temporary = SettingsFileTransaction::Temporary(destination);
-    if (temporary.IsEmpty()) return HRESULT_FROM_WIN32(::GetLastError());
-    struct RemoveTemporary {
-        const CString& path;
-        ~RemoveTemporary() { ::DeleteFileW(path); }
-    } cleanup{temporary};
+    ProfileFiles::Transaction files;
+    const HANDLE temporary = files.Stage(destination.GetString(), !overwrite, ProfileFiles::DirectoryMode::Existing);
+    const ArchiveDescriptor output(temporary, _O_WRONLY);
     std::unique_ptr<archive, decltype(&archive_write_free)> writer(archive_write_new(), archive_write_free);
     if (!writer) return E_OUTOFMEMORY;
     if (archive_write_set_format_zip(writer.get()) != ARCHIVE_OK ||
         archive_write_set_options(writer.get(), "hdrcharset=UTF-8") != ARCHIVE_OK ||
-        archive_write_open_filename_w(writer.get(), temporary) != ARCHIVE_OK) return E_FAIL;
+        archive_write_open_fd(writer.get(), output.get()) != ARCHIVE_OK) return E_FAIL;
     AddEntry(writer.get(), ManifestPath, manifest.data(), manifest.size());
     for (const auto& file : packed.files)
         AddEntry(writer.get(), file.path, file.input->bytes.data(), file.input->bytes.size());
     if (archive_write_close(writer.get()) != ARCHIVE_OK) return E_FAIL;
-    const DWORD flags = MOVEFILE_WRITE_THROUGH | (overwrite ? MOVEFILE_REPLACE_EXISTING : 0);
-    if (!SettingsFileTransaction::MoveStagedFile(temporary, destination, flags))
-        return HRESULT_FROM_WIN32(::GetLastError());
+    ProfileFiles::CheckWin32(::FlushFileBuffers(temporary));
+    files.Commit({}, rollback);
     return S_OK;
 } catch (const _com_error& error) { return error.Error(); }
 catch (const CAtlException& error) { return error.m_hr; }
+catch (const std::filesystem::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_WRITE_FAULT); }
 catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 
 HRESULT ReadArchive(const CString& source, Archive& profile)
 try {
+    const auto file = ProfileFiles::Find(source.GetString(), GENERIC_READ, FILE_SHARE_READ);
+    if (!file) return InvalidArchive;
+    const ArchiveDescriptor input(file.get(), _O_RDONLY);
     std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(), archive_read_free);
     if (!reader) return E_OUTOFMEMORY;
     if (archive_read_support_filter_none(reader.get()) != ARCHIVE_OK ||
         archive_read_support_format_zip(reader.get()) != ARCHIVE_OK ||
-        archive_read_open_filename_w(reader.get(), source, 10240) != ARCHIVE_OK) return InvalidArchive;
+        archive_read_open_fd(reader.get(), input.get(), 10240) != ARCHIVE_OK) return InvalidArchive;
     Archive candidate;
     Entry manifest;
     size_t total = 0;
@@ -514,6 +539,7 @@ try {
     return S_OK;
 } catch (const _com_error&) { return InvalidArchive; }
 catch (const std::out_of_range&) { return InvalidArchive; }
+catch (const std::filesystem::filesystem_error&) { return InvalidArchive; }
 catch (const CAtlException& error) { return error.m_hr; }
 catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 

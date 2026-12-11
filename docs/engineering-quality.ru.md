@@ -78,6 +78,65 @@ runtime покрытия x64. Для Win32-покрытия использует
 коммита, а новые серьёзные диагностики вызывают отказ. Статический анализ
 запускается вручную и еженедельно.
 
+### PVS-Studio
+
+Установите PVS-Studio для Windows и активируйте лицензию, выданную
+для этого репозитория. Файл лицензии можно передать явно через
+`-PvsLicenseFile`. Храните его вне репозитория.
+[Активация PVS-Studio](https://pvs-studio.com/en/docs/manual/0046/).
+
+```powershell
+./tools/quality/quality.ps1 -Tool pvs-studio
+./tools/quality/quality.ps1 -Tool pvs-studio -Component FBE,FBV -UseExistingBuild
+./tools/quality/quality.ps1 -Tool pvs-studio -File src/fbv/FBV.cpp -UseExistingBuild
+```
+
+Анализатор `CompilerCommandsAnalyzer.exe` использует базу реальных команд
+компиляции Win32 Release для файлов из `src`. `-UseExistingBuild` применяйте
+после подготовки Win32 Release на той же ревизии. Для нестандартной установки
+доступен `-PvsExecutable`. Протокол диагностик и сводка сохраняются в
+`out/tests/static-analysis/pvs-studio/`. Ошибка анализа, лицензии или
+отсутствие отчёта останавливает запуск.
+
+Ручной workflow `PVS-Studio Analysis` использует секрет GitHub Actions
+`PVS_STUDIO_LICENSE` с содержимым действующего файла `.lic`. В файле UTF-8
+на первой строке указывается лицензионное имя, на второй — ключ.
+В CI выгружаются JSON-сводка и протокол диагностик. В коммитах и pull request, содержащих
+исправления находок этого анализатора, указывайте PVS-Studio, желательно
+с идентификатором правила в формате `Fix <issue> reported by PVS-Studio (<diagnostic>)`.
+[Условия open-source лицензии](https://pvs-studio.com/en/order/open-source-license/).
+[Документация CompilerCommandsAnalyzer](https://pvs-studio.com/en/docs/manual/6615/).
+
+Официальный выпуск, версия установщика и фактическая версия CLI задаются
+отдельно в [pvs-studio.json](../tools/quality/pvs-studio.json). CI проверяет
+подпись, версию и SHA-256 пакета до установки, затем версию CLI. Если
+публичная ссылка поставщика сменила сборку, нужен официальный пакет точной
+версии. Лицензионный файл используется в каталоге runner вне репозитория.
+
+### Обновления инструментов
+
+| Идентификаторы | Источник закрепления | Проверки перед обновлением |
+| --- | --- | --- |
+| `llvm-static`, `cppcheck` | [toolchain.json](../tools/quality/toolchain.json) | Сравнить сопоставимые наборы единиц трансляции и диагностики со старым baseline. |
+| `llvm-runtime` | [prepare-ubsan-llvm.ps1](../tools/build/prepare-ubsan-llvm.ps1) | Совместно проверить x64 host, i686 compiler-rt, clang-cl, lld-link, llvm-cov и llvm-profdata. |
+| `tracy` | `tracy-source` и `tracy-tools` в `toolchain.json` | Собрать Win32-клиент, записать и прочитать трассу закреплёнными утилитами того же выпуска. |
+| `osv-scanner` | `osv` в `toolchain.json` | Проверить контрольную уязвимую зависимость, одновременные причины отказов и коды OSV. |
+| `pvs-studio` | [pvs-studio.json](../tools/quality/pvs-studio.json) | Сверить официальный установщик, подпись, CLI, сравнить диагностики со старым отчётом и проверить FBV. |
+| `pillow`, `resvg-py`, `oxipng` | [toolbar-hidpi-tools.json](../tools/build/toolbar-hidpi-tools.json) | Сверить воспроизводимость PNG и внешний вид согласованных значков. |
+| `eslint` | [package-lock.json](../package-lock.json) | Проверить используемую версию Node.js, конфигурацию и штатный запуск линтера. |
+
+Два комплекта LLVM обновляются независимо. Для каждого сохраняются его
+конфигурация и доказательства совместимости. Мониторинг использует только
+метаданные официальных выпусков. `UpdateAvailable` открывает работу по
+оценке обновления. Он не меняет версии или baseline.
+[Команды и отчёты](reference/build-tooling.md).
+
+Мониторинг PVS-Studio сравнивает номер выпуска. Официальный `version.xml`
+содержит номер выпуска и ссылку на установщик. HTTP-заголовки установщика
+показывают размер, дату изменения и ETag. Для подтверждения точной сборки
+нужно проверить свойства подписанного пакета при отдельном обновлении.
+[Метаданные PVS-Studio](https://pvs-studio.com/version.xml).
+
 ### OSV
 
 Сканер читает npm lock-файл, включая dev- и транзитивные пакеты. Для подмодулей,

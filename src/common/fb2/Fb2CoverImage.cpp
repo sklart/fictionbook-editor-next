@@ -5,6 +5,7 @@
 #include <atlcomcli.h>
 #include <atlstr.h>
 #include <comdef.h>
+#include <limits>
 #include <vector>
 #include <xmllite.h>
 #include <wincrypt.h>
@@ -295,13 +296,24 @@ bool TryReadStream(IStream* stream, CoverImage& coverImage, size_t maximumDecode
     auto getAttribute = [&](const wchar_t* expected) {
         const size_t expectedLength = wcslen(expected);
         ATL::CString value;
-        if (SUCCEEDED(reader->MoveToFirstAttribute())) {
-            do { const wchar_t* name = nullptr; UINT nameLength = 0; reader->GetLocalName(&name, &nameLength);
-                if (expectedLength == nameLength && wcsncmp(name, expected, nameLength) == 0) { const wchar_t* text = nullptr; UINT textLength = 0; reader->GetValue(&text, &textLength); value.SetString(text, textLength); break; }
-            } while (SUCCEEDED(reader->MoveToNextAttribute()));
+        if (reader->MoveToFirstAttribute() == S_OK) {
+            do {
+                const wchar_t* name = nullptr;
+                UINT nameLength = 0;
+                if (reader->GetLocalName(&name, &nameLength) != S_OK || !name ||
+                    expectedLength != nameLength || wcsncmp(name, expected, nameLength) != 0)
+                    continue;
+                const wchar_t* text = nullptr;
+                UINT textLength = 0;
+                if (reader->GetValue(&text, &textLength) == S_OK && text &&
+                    textLength <= static_cast<UINT>((std::numeric_limits<int>::max)()))
+                    value.SetString(text, static_cast<int>(textLength));
+                break;
+            } while (reader->MoveToNextAttribute() == S_OK);
             reader->MoveToElement();
         }
-        NormalizeWhitespace(value); return value;
+        NormalizeWhitespace(value);
+        return value;
     };
     XmlNodeType type;
     while (S_OK == (hr = reader->Read(&type))) {

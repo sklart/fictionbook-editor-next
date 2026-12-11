@@ -223,15 +223,16 @@ def dark_subtitle(image):
 
 
 def main():
+    versions = json.loads(Path(__file__).with_name("toolbar-hidpi-tools.json").read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--native-out", type=Path, default=NATIVE)
     parser.add_argument("--comparison", type=Path, help="Сохранить итоговое сравнение 33 значков")
-    parser.add_argument("--oxipng", default="oxipng", help="Путь к OxiPNG 10.2.1")
+    parser.add_argument("--oxipng", default="oxipng", help=f"Путь к OxiPNG {versions['oxipng']}")
     parser.add_argument("--check", action="store_true", help="Сверить файлы без перезаписи")
     args = parser.parse_args()
     oxipng = shutil.which(args.oxipng)
     if oxipng is None:
-        parser.error("Укажите путь к OxiPNG 10.2.1 через --oxipng или добавьте его в PATH")
+        parser.error(f"Укажите путь к OxiPNG {versions['oxipng']} через --oxipng или добавьте его в PATH")
     manifest = json.loads((NATIVE / "manifest.json").read_text(encoding="utf-8"))
     icons = manifest["icons"]
     validate_manifest(icons)

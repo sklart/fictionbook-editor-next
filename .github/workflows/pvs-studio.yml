@@ -1,0 +1,89 @@
+name: PVS-Studio Analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      components:
+        description: Comma-separated C++ projects, or empty for all
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - name: Check PVS-Studio configuration
+        shell: pwsh
+        env:
+          PVS_LICENSE: ${{ secrets.PVS_STUDIO_LICENSE }}
+        run: |
+          if (!$env:PVS_LICENSE) {
+            'PVS-Studio analysis is BLOCKED. Configure the `PVS_STUDIO_LICENSE` Actions secret.' >> $env:GITHUB_STEP_SUMMARY
+            throw 'BLOCKED: configure the PVS_STUDIO_LICENSE Actions secret.'
+          }
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install PVS-Studio CLI
+        shell: pwsh
+        run: |
+          $pin = Get-Content -Raw tools/quality/pvs-studio.json | ConvertFrom-Json
+          $installer = Join-Path $env:RUNNER_TEMP 'PVS-Studio_setup.exe'
+          Invoke-WebRequest $pin.installerUrl -OutFile $installer -TimeoutSec 300
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ine $pin.publisher) {
+            throw 'The PVS-Studio installer did not pass publisher verification.'
+          }
+          $version = (Get-Item -LiteralPath $installer).VersionInfo.ProductVersion
+          if ($version -cne $pin.installerProductVersion) {
+            throw "The vendor download provides $version. Obtain the pinned setup $($pin.installerProductVersion) from PVS-Studio support."
+          }
+          if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ine $pin.installerSha256) {
+            throw 'The PVS-Studio installer SHA-256 does not match the pin.'
+          }
+          $process = Start-Process -FilePath $installer -ArgumentList '/verysilent', '/suppressmsgboxes', '/norestart', '/nocloseapplications', '/components=Core' -WindowStyle Hidden -Wait -PassThru
+          if ($process.ExitCode) { throw "Pinned PVS-Studio setup failed ($($process.ExitCode))." }
+          $cli = Join-Path ${env:ProgramFiles(x86)} 'PVS-Studio/CompilerCommandsAnalyzer.exe'
+          $escaped = [regex]::Escape($pin.compilerCommandsAnalyzerVersion)
+          $installed = ((& $cli --version) -join "`n").Trim()
+          if ($LASTEXITCODE -or $installed -notmatch "^CompilerCommandsAnalyzer\s+$escaped\s+x86_64$") { throw 'Installed PVS-Studio CLI does not match the pin.' }
+          "FBE_PVS_INSTALLER_VERSION=$version" >> $env:GITHUB_ENV
+      - name: Analyze Win32 Release projects
+        shell: pwsh
+        env:
+          PVS_LICENSE: ${{ secrets.PVS_STUDIO_LICENSE }}
+          PVS_COMPONENTS: ${{ inputs.components }}
+        run: |
+          $license = Join-Path $env:RUNNER_TEMP "pvs-$([Guid]::NewGuid().ToString('N')).lic"
+          try {
+            [IO.File]::WriteAllText($license, $env:PVS_LICENSE)
+            Remove-Item Env:PVS_LICENSE
+            $components = @($env:PVS_COMPONENTS -split ',' | ForEach-Object Trim | Where-Object { $_ })
+            ./tools/quality/quality.ps1 -Tool pvs-studio -Component $components -PvsLicenseFile $license
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if ($components.Count -eq 1 -and $components[0] -ieq 'FBV') {
+              $summary = Get-ChildItem out/tests/static-analysis/pvs-studio -Recurse -Filter summary.json |
+                Select-Object -First 1 | Get-Content -Raw | ConvertFrom-Json
+              if ($summary.status -ne 'PASS' -or $summary.units -ne 2 -or
+                  @($summary.analyzedFiles).Count -ne 2 -or
+                  'src/fbv/FBV.cpp' -notin $summary.analyzedFiles -or 'src/fbv/stdafx.cpp' -notin $summary.analyzedFiles) {
+                throw 'FBV analyzer progress does not confirm both expected translation units.'
+              }
+            }
+          } finally {
+            Remove-Item -LiteralPath $license -ErrorAction SilentlyContinue
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pvs-studio-analysis
+          path: |
+            out/tests/static-analysis/pvs-studio/*/summary.json
+            out/tests/static-analysis/pvs-studio/*/diagnostics.log
+          if-no-files-found: warn

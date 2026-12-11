@@ -292,7 +292,8 @@ int main()
         const auto baseline = resources();
         DWORD steadyResources = 0;
         int previousHeight = 0;
-        for (const int dpi : {96, 120, 144, 168, 192}) {
+        bool warmingUp = true;
+        for (const int dpi : {96, 96, 120, 144, 168, 192}) {
             const HWND list = ::CreateWindowW(WC_COMBOBOXW, L"", WS_CHILD | WS_VSCROLL |
                 CBS_DROPDOWNLIST | CBS_OWNERDRAWFIXED | CBS_HASSTRINGS, 0, 0, 165, 300, host,
                 reinterpret_cast<HMENU>(101), instance, nullptr);
@@ -307,8 +308,10 @@ int main()
             Require(normal != nullptr, "font creation");
             ::SendMessageW(list, WM_SETFONT, reinterpret_cast<WPARAM>(normal), FALSE);
             const int height = static_cast<int>(::SendMessageW(list, CB_GETITEMHEIGHT, 0, 0));
-            Require(height > previousHeight, "popup did not scale with changed UI font");
-            previousHeight = height;
+            if (!warmingUp) {
+                Require(height > previousHeight, "popup did not scale with changed UI font");
+                previousHeight = height;
+            }
             for (int i = 0; i < 3; ++i) {
                 background = i == 0 ? RGB(249, 249, 249) : i == 1 ? RGB(33, 37, 45) : RGB(246, 235, 211);
                 foreground = i == 1 ? RGB(224, 232, 245) : RGB(39, 34, 30);
@@ -430,11 +433,13 @@ int main()
             const auto openTime = std::chrono::duration_cast<std::chrono::microseconds>(opened - prepared);
             const auto repeatTime = std::chrono::duration_cast<std::chrono::milliseconds>(redrawStart - repeatStart);
             const auto scrollTime = std::chrono::duration_cast<std::chrono::milliseconds>(scrolled - opened);
-            std::printf("%d DPI: %d initial and %d total, preparation %lld us, first popup %lld us, three reopens %lld ms, six scrolls %lld ms, all row draws %lld ms\n",
-                dpi, installed, count, prepareTime.count(), openTime.count(), repeatTime.count(), scrollTime.count(), elapsed.count());
+            std::printf("%s%d DPI: %d initial and %d total, preparation %lld us, first popup %lld us, three reopens %lld ms, six scrolls %lld ms, all row draws %lld ms\n",
+                warmingUp ? "Warm-up " : "", dpi, installed, count, prepareTime.count(), openTime.count(),
+                repeatTime.count(), scrollTime.count(), elapsed.count());
             // The native popup can animate on CI. Keep the rendering threshold independent of animation.
+            // First scrolls realize system fonts. Measure the next combo with fresh application caches.
             Require(prepareTime < std::chrono::milliseconds(500) && openTime < std::chrono::seconds(2) &&
-                repeatTime < std::chrono::seconds(5) && scrollTime < std::chrono::seconds(3) &&
+                repeatTime < std::chrono::seconds(5) && (warmingUp || scrollTime < std::chrono::seconds(3)) &&
                 elapsed < std::chrono::seconds(6), "font picker performance regression");
             ::DestroyWindow(list);
             ::DeleteObject(normal);
@@ -443,6 +448,10 @@ int main()
             if (!steadyResources) steadyResources = resources();
             // Windows may initialize its animation buffers after the first cycle.
             Require(resources() <= steadyResources + 2, "font GDI resources grew across recreated combos");
+            if (warmingUp) {
+                FontPreviewCoverage::Invalidate(host);
+                warmingUp = false;
+            }
         }
         surface = ::CreateSolidBrush(background);
         const HWND editable = ::CreateWindowW(WC_COMBOBOXW, L"", WS_CHILD | WS_VSCROLL | CBS_AUTOHSCROLL |
