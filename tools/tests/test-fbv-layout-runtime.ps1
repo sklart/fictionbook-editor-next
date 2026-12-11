@@ -35,6 +35,7 @@ public static class FbvLayoutProbe
 }
 '@
 $previousLocale = $env:FBE_NEXT_UI_LOCALE
+$previousAudit = $env:FBE_NEXT_FBV_LAYOUT_AUDIT
 $useTemporaryAudit = !$AuditPath
 if ($useTemporaryAudit) {
     $AuditPath = Join-Path ([IO.Path]::GetTempPath()) ('fbe-fbv-layout-' + [guid]::NewGuid().ToString('N') + '.json')
@@ -42,9 +43,13 @@ if ($useTemporaryAudit) {
 $passed = $false
 try {
     $env:FBE_NEXT_UI_LOCALE = 'ru-RU'
+    $env:FBE_NEXT_FBV_LAYOUT_AUDIT = '1'
     $process = Start-Process -FilePath $FbvExe -ArgumentList ('"' + $fixture + '"') -PassThru
 }
-finally { $env:FBE_NEXT_UI_LOCALE = $previousLocale }
+finally {
+    $env:FBE_NEXT_UI_LOCALE = $previousLocale
+    $env:FBE_NEXT_FBV_LAYOUT_AUDIT = $previousAudit
+}
 try {
     $window = [IntPtr]::Zero
     $deadline = [Diagnostics.Stopwatch]::StartNew()
@@ -61,6 +66,9 @@ try {
     $audit = Get-Content -Raw -Encoding UTF8 -LiteralPath $AuditPath | ConvertFrom-Json
     $buttons = @($audit.controls | Where-Object { $_.Id -eq 1002 -or $_.Id -eq 2 })
     if ($buttons.Count -ne 2) { throw "Expected two visible FBV action buttons. Found $($buttons.Count)." }
+    if (@($buttons | Where-Object { !$_.InProcessTextMetrics }).Count) {
+        throw 'FBV did not publish native text metrics for both action buttons.'
+    }
     $clipped = @($buttons | Where-Object TextMayClip)
     if ($clipped.Count) {
         $details = foreach ($button in $clipped) {
