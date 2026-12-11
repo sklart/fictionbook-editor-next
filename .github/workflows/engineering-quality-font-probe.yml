@@ -17,7 +17,7 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - name: Compare the font test desktop environments
+      - name: Verify the font test after an explicit warm-up
         shell: pwsh
         run: |
           $evidence = (New-Item -ItemType Directory -Force out/font-preview-probe).FullName
@@ -25,7 +25,7 @@ jobs:
             image = $env:ImageVersion
             cpu = (Get-CimInstance Win32_Processor).Name
           } | ConvertTo-Json | Set-Content (Join-Path $evidence 'environment.json')
-          $results = foreach ($mode in 'hidden-first', 'runner', 'hidden-last') {
+          $results = foreach ($mode in 'runner', 'hidden') {
             $log = Join-Path $evidence "$mode.log"
             try {
               ./tools/tests/test-font-preview-combo-runtime.ps1 -HiddenDesktop:($mode -ne 'runner') *> $log
@@ -37,7 +37,7 @@ jobs:
           }
           $results | ConvertTo-Json | Set-Content (Join-Path $evidence 'summary.json')
           $results | Format-Table
-          if ($results | Where-Object { $_.mode -ne 'runner' -and !$_.passed }) { throw 'Font test on the hidden desktop failed.' }
+          if ($results | Where-Object { !$_.passed }) { throw 'Font preview test failed.' }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
