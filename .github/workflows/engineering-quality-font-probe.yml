@@ -1,0 +1,45 @@
+name: Engineering Quality font preview probe
+
+on:
+  push:
+    branches: [engineering-quality-2.0]
+    paths: [.github/workflows/engineering-quality-font-probe.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Compare the font test desktop environments
+        shell: pwsh
+        run: |
+          $evidence = (New-Item -ItemType Directory -Force out/font-preview-probe).FullName
+          @{
+            image = $env:ImageVersion
+            cpu = (Get-CimInstance Win32_Processor).Name
+          } | ConvertTo-Json | Set-Content (Join-Path $evidence 'environment.json')
+          $results = foreach ($mode in 'hidden-first', 'runner', 'hidden-last') {
+            $log = Join-Path $evidence "$mode.log"
+            try {
+              ./tools/tests/test-font-preview-combo-runtime.ps1 -HiddenDesktop:($mode -ne 'runner') *> $log
+              @{ mode = $mode; passed = $true }
+            } catch {
+              $_ | Out-String | Add-Content -LiteralPath $log
+              @{ mode = $mode; passed = $false }
+            }
+          }
+          $results | ConvertTo-Json | Set-Content (Join-Path $evidence 'summary.json')
+          $results | Format-Table
+          if ($results | Where-Object { $_.mode -ne 'runner' -and !$_.passed }) { throw 'Font test on the hidden desktop failed.' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: font-preview-probe
+          path: out/font-preview-probe/
