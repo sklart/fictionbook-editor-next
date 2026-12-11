@@ -2,7 +2,8 @@
   "release": "8.02",
   "releasePage": "https://pvs-studio.com/en/whatsnew/",
   "installerUrl": "https://files.pvs-studio.com/PVS-Studio_setup.exe",
-  "installerProductVersion": "8.02.113364.2401",
-  "compilerCommandsAnalyzerVersion": "8.02.113364.91",
+  "installerProductVersion": "8.02.113439.2402",
+  "installerSha256": "8fbab2044a12f3e19e33eee7a26a86d6c18ec4c69c3da504c6e25f0e519981f9",
+  "compilerCommandsAnalyzerVersion": "8.02.113439.95",
   "publisher": "PVS-STUDIO LLC"
 }

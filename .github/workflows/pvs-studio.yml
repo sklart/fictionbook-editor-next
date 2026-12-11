@@ -20,7 +20,10 @@ jobs:
         env:
           PVS_LICENSE: ${{ secrets.PVS_STUDIO_LICENSE }}
         run: |
-          if (!$env:PVS_LICENSE) { throw 'Configure the PVS_STUDIO_LICENSE Actions secret.' }
+          if (!$env:PVS_LICENSE) {
+            'PVS-Studio analysis is BLOCKED. Configure the `PVS_STUDIO_LICENSE` Actions secret.' >> $env:GITHUB_STEP_SUMMARY
+            throw 'BLOCKED: configure the PVS_STUDIO_LICENSE Actions secret.'
+          }
       - uses: actions/checkout@v7
         with:
           submodules: recursive
@@ -40,6 +43,9 @@ jobs:
           $version = (Get-Item -LiteralPath $installer).VersionInfo.ProductVersion
           if ($version -cne $pin.installerProductVersion) {
             throw "The vendor download provides $version. Obtain the pinned setup $($pin.installerProductVersion) from PVS-Studio support."
+          }
+          if ((Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash -ine $pin.installerSha256) {
+            throw 'The PVS-Studio installer SHA-256 does not match the pin.'
           }
           $process = Start-Process -FilePath $installer -ArgumentList '/verysilent', '/suppressmsgboxes', '/norestart', '/nocloseapplications', '/components=Core' -WindowStyle Hidden -Wait -PassThru
           if ($process.ExitCode) { throw "Pinned PVS-Studio setup failed ($($process.ExitCode))." }
