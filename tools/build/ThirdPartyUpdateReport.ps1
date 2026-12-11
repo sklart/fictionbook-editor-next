@@ -2,6 +2,7 @@ function Get-ThirdPartyUpdatesPage {
     param([Parameter(Mandatory)]$Item)
 
     $repository = [string]$Item.Repository
+    if ($Item.RemoteSource -match '^https://') { return $Item.RemoteSource }
     if ($Item.Name -eq 'fluent-pin') { return 'https://github.com/microsoft/fluentui-system-icons/tree/main/assets/Pin/SVG' }
     if ($Item.Name -eq 'scintilla') { return 'https://www.scintilla.org/ScintillaDownload.html' }
     if ($Item.Name -eq 'wtl') { return 'https://sourceforge.net/projects/wtl/files/' }
@@ -38,6 +39,7 @@ function Write-ThirdPartyUpdateNotice {
 
     $updatesPage = Get-ThirdPartyUpdatesPage -Item $Item
     if ($updatesPage) { $message += ' ' + $updatesPage }
+    if ($Item.Compatibility) { $message += ' ' + $Item.Compatibility }
 
     if ($env:GITHUB_ACTIONS -eq 'true') {
         Write-Host ('::warning title={0}::{1}' -f $title,$message)
@@ -53,6 +55,19 @@ function ConvertTo-ThirdPartySummaryCell {
     if ([string]::IsNullOrWhiteSpace($Text)) { return '-' }
     $encoded = [System.Net.WebUtility]::HtmlEncode(($Text -replace '[\r\n]+', ' '))
     return $encoded.Replace('|', '&#124;').Replace('[', '&#91;').Replace(']', '&#93;').Replace('`', '&#96;')
+}
+
+function Write-ThirdPartyUpdateJson {
+    param([string]$Path, [string]$Root, [object[]]$Items, [int]$ExitCode)
+
+    $revision = (& git -C $Root rev-parse HEAD)
+    if ($LASTEXITCODE) { throw 'Cannot identify the repository revision for the update report.' }
+    $absolute = [IO.Path]::GetFullPath($Path)
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $absolute) | Out-Null
+    [ordered]@{
+        schemaVersion = 1; checkedAt = [DateTimeOffset]::UtcNow.ToString('o'); revision = $revision
+        exitCode = $ExitCode; results = @($Items)
+    } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $absolute -Encoding utf8
 }
 
 function Write-ThirdPartyUpdateSummary {
@@ -76,22 +91,26 @@ function Write-ThirdPartyUpdateSummary {
         ''
         "Processed: **$total** | Up to date: **$current** | Local newer: **$localNewer** | Optional/not installed: **$($notInstalled.Count)**"
         ''
+        $items = @($ByStatus.Values | ForEach-Object { $_ } | Sort-Object DisplayName)
         foreach ($section in @(
-            @{ Title='Updates available'; Items=$updates },
-            @{ Title='Manual review required'; Items=$reviews }
+            @{ Title='Runtime libraries'; Items=@($items | Where-Object Kind -notin 'Dictionary','DevelopmentTool','ResourceTool','Selection') },
+            @{ Title='Dictionaries'; Items=@($items | Where-Object Kind -eq 'Dictionary') },
+            @{ Title='Development and diagnostic tools'; Items=@($items | Where-Object Kind -eq 'DevelopmentTool') },
+            @{ Title='Resource generation tools'; Items=@($items | Where-Object Kind -eq 'ResourceTool') }
         )) {
             if (!$section.Items.Count) { continue }
-            '### {0}: **{1}**' -f $section.Title,$section.Items.Count
+            '### ' + $section.Title
             ''
-            '| Dependency | Local | Latest |'
-            '| --- | --- | --- |'
+            '| Component | Pinned | Latest stable | Status | Official source | Notes |'
+            '| --- | --- | --- | --- | --- | --- |'
             foreach ($item in $section.Items) {
                 $name = ConvertTo-ThirdPartySummaryCell $item.DisplayName
                 $local = ConvertTo-ThirdPartySummaryCell $item.LocalVersion
                 $latest = ConvertTo-ThirdPartySummaryCell $item.RemoteVersion
                 $page = Get-ThirdPartyUpdatesPage -Item $item
-                if ($page) { $latest = "[$latest]($page)" }
-                '| {0} | {1} | {2} |' -f $name,$local,$latest
+                if ($item.ReleaseUrl -match '^https://[^\s()]+$') { $latest = "[$latest]($($item.ReleaseUrl))" }
+                $source = if ($page) { "[Upstream]($page)" } else { '-' }
+                '| {0} | {1} | {2} | {3} | {4} | {5} |' -f $name,$local,$latest,$item.Status,$source,(ConvertTo-ThirdPartySummaryCell $item.Compatibility)
             }
             ''
         }

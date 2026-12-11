@@ -1,13 +1,14 @@
 <#
 .SYNOPSIS
-Checks local and upstream versions of all managed third-party dependencies and dictionaries.
+Checks pinned and upstream versions of managed dependencies, dictionaries and development tools.
 #>
 
 [CmdletBinding()]
 param(
     [string[]]$Dependency = @('all'),
     [switch]$WarnOnUpdate,
-    [switch]$FailOnUpdate
+    [switch]$FailOnUpdate,
+    [string]$ReportPath
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,15 +20,24 @@ if ($WarnOnUpdate -and $FailOnUpdate) {
 . (Join-Path $PSScriptRoot 'ThirdPartySources.ps1')
 . (Join-Path $PSScriptRoot 'DictionarySources.ps1')
 . (Join-Path $PSScriptRoot 'ThirdPartyUpdateReport.ps1')
+. (Join-Path $PSScriptRoot 'DevelopmentToolUpdates.ps1')
+
+$repoRoot = Get-ThirdPartyRepoRoot
+if (!$ReportPath) { $ReportPath = Join-Path $repoRoot 'out/third-party-updates/summary.json' }
 
 function Resolve-ItemsToCheck {
     param([string[]]$Selected)
 
+    $tools = @(Get-DevelopmentToolCatalog)
     if ($Selected -contains 'all') {
-        return @((Get-DependencyCatalog)) + @((Get-DictionaryCatalog))
+        return @((Get-DependencyCatalog)) + @((Get-DictionaryCatalog)) + $tools
     }
 
     $resolved = foreach ($name in $Selected) {
+        if ($name -eq 'development-tools') { $tools | Where-Object Kind -eq 'DevelopmentTool'; continue }
+        if ($name -eq 'resource-tools') { $tools | Where-Object Kind -eq 'ResourceTool'; continue }
+        $tool = $tools | Where-Object Name -eq $name
+        if ($tool) { $tool; continue }
         if ($name -match '^(dict-)?(en_US|ru_RU|uk_UA|de_DE)$') {
             Get-DictionaryEntry -Name $name
             continue
@@ -42,21 +52,24 @@ function Resolve-ItemsToCheck {
         }
     }
 
-    return @($resolved)
+    return @($resolved | Sort-Object Name -Unique)
 }
 
 try {
     $items = Resolve-ItemsToCheck -Selected $Dependency
 }
 catch {
-    $checkError = [pscustomobject]@{ DisplayName='Dependency selection'; Error=$_.Exception.Message }
+    $checkError = [pscustomobject]@{ DisplayName='Dependency selection'; Kind='Selection'; Status='Error'; Error=$_.Exception.Message }
     Write-ThirdPartyUpdateSummary -ByStatus @{ Error=@($checkError) }
+    Write-ThirdPartyUpdateJson -Path $ReportPath -Root $repoRoot -Items @($checkError) -ExitCode 1
     Write-Error $checkError.Error -ErrorAction Continue
     exit 1
 }
-$results = foreach ($entry in $items) {
+$releaseCache = @{}
+$results = @(foreach ($entry in $items) {
     try {
         if ($entry.Kind -eq 'Dictionary') { Get-DictionaryUpdateInfo -DictionaryEntry $entry }
+        elseif ($entry.Kind -in 'DevelopmentTool', 'ResourceTool') { Get-DevelopmentToolUpdateInfo $entry $releaseCache }
         else { Get-DependencyUpdateInfo -Dependency $entry }
     }
     catch {
@@ -66,7 +79,7 @@ $results = foreach ($entry in $items) {
             RemoteZipUrl=$null; RemoteSource=$null; Status='Error'; Kind=$entry.Kind; UpdateMode=$entry.UpdateMode; Error=$_.Exception.Message
         }
     }
-}
+})
 
 $results |
     Select-Object `
@@ -118,11 +131,8 @@ Write-ThirdPartyUpdateSummary -ByStatus $byStatus
 if ($errors.Count -gt 0) {
     Write-Host 'Check errors:'
     foreach ($item in $errors) { Write-Warning ("{0}: {1}" -f $item.DisplayName,$item.Error) }
-    exit 1
 }
 
-if ($FailOnUpdate -and ($updates.Count -gt 0 -or $reviews.Count -gt 0)) {
-    exit 2
-}
-
-exit 0
+$code = if ($errors.Count) { 1 } elseif ($FailOnUpdate -and ($updates.Count -or $reviews.Count)) { 2 } else { 0 }
+Write-ThirdPartyUpdateJson -Path $ReportPath -Root $repoRoot -Items $results -ExitCode $code
+exit $code
