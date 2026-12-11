@@ -107,6 +107,30 @@ runtime покрытия x64. Для Win32-покрытия использует
 [Условия open-source лицензии](https://pvs-studio.com/en/order/open-source-license/).
 [Документация CompilerCommandsAnalyzer](https://pvs-studio.com/en/docs/manual/6615/).
 
+Официальный выпуск, версия установщика и фактическая версия CLI задаются
+отдельно в [pvs-studio.json](../tools/quality/pvs-studio.json). CI проверяет
+подпись и версию пакета до запуска установки, затем версию CLI. Если
+публичная ссылка поставщика сменила сборку, нужен официальный пакет точной
+версии. Лицензионный файл используется в каталоге runner вне репозитория.
+
+### Обновления инструментов
+
+| Идентификаторы | Источник закрепления | Проверки перед обновлением |
+| --- | --- | --- |
+| `llvm-static`, `cppcheck` | [toolchain.json](../tools/quality/toolchain.json) | Сравнить сопоставимые наборы единиц трансляции и диагностики со старым baseline. |
+| `llvm-runtime` | [prepare-ubsan-llvm.ps1](../tools/build/prepare-ubsan-llvm.ps1) | Совместно проверить x64 host, i686 compiler-rt, clang-cl, lld-link, llvm-cov и llvm-profdata. |
+| `tracy` | `tracy-source` и `tracy-tools` в `toolchain.json` | Собрать Win32-клиент, записать и прочитать трассу закреплёнными утилитами того же выпуска. |
+| `osv-scanner` | `osv` в `toolchain.json` | Проверить контрольную уязвимую зависимость, одновременные причины отказов и коды OSV. |
+| `pvs-studio` | [pvs-studio.json](../tools/quality/pvs-studio.json) | Сверить официальный установщик, подпись, CLI, сравнить диагностики со старым отчётом и проверить FBV. |
+| `pillow`, `resvg-py`, `oxipng` | [toolbar-hidpi-tools.json](../tools/build/toolbar-hidpi-tools.json) | Сверить воспроизводимость PNG и внешний вид согласованных значков. |
+| `eslint` | [package-lock.json](../package-lock.json) | Проверить используемую версию Node.js, конфигурацию и штатный запуск линтера. |
+
+Два комплекта LLVM обновляются независимо. Для каждого сохраняются его
+конфигурация и доказательства совместимости. Мониторинг использует только
+метаданные официальных выпусков. `UpdateAvailable` открывает работу по
+оценке обновления. Он не меняет версии или baseline.
+[Команды и отчёты](reference/build-tooling.md).
+
 ### OSV
 
 Сканер читает npm lock-файл, включая dev- и транзитивные пакеты. Для подмодулей,

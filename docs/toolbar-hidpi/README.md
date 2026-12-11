@@ -8,15 +8,20 @@
 
 ## Генерация
 
-Для генерации нужны Python, Pillow 13.0.0, resvg-py 0.5.0 и OxiPNG 10.2.1 в `PATH`.
+Для генерации нужны Python, Pillow, resvg-py и OxiPNG в `PATH`.
 При необходимости путь к OxiPNG можно задать параметром `--oxipng`.
 Для параметра `--comparison` также нужен шрифт Segoe UI.
 
 ```powershell
-python -m pip install Pillow==13.0.0 resvg-py==0.5.0
+$pins = Get-Content -Raw tools/build/toolbar-hidpi-tools.json | ConvertFrom-Json
+python -m pip install "Pillow==$($pins.pillow)" "resvg-py==$($pins.'resvg-py')"
 python tools/build/generate-toolbar-hidpi.py
 python tools/build/generate-toolbar-hidpi.py --check
 ```
+
+Закреплённые версии находятся в [toolbar-hidpi-tools.json](../../tools/build/toolbar-hidpi-tools.json).
+При отдельном обновлении сравните сгенерированные PNG, проверьте `--check`
+и согласованные значки в темах и размерах, перечисленных ниже.
 
 Для сравнения всех 33 значков добавьте к первой команде генерации
 `--comparison out/toolbar-hidpi/comparison.png`.
