@@ -1,7 +1,9 @@
 # Engineering Quality 2.0
 
 Статус: **IN PROGRESS**. Исходная ревизия `10e73e1b865c0f8165d3c1acdea31b98ea6dec54`.
-Рабочая ветка `engineering-quality-2.0`.
+Рабочая ветка `engineering-quality-2.0`. К моменту сверки `origin/master`
+перешёл на `d606bbc2f` с изменением README. Общий предок и исходная
+ревизия совпадают, пересечения по изменённым файлам отсутствуют.
 
 | Этап | Статус | Доказательства и оставшиеся критерии |
 | --- | --- | --- |
@@ -96,7 +98,7 @@ libde265 совпадают по версии с закреплёнными ис
 
 | Компонент | Сверка |
 | --- | --- |
-| Scintilla | Все 102 файла проверенного Win32-набора `include`, `src`, `win32` совпали с архивом 5.7.0. SHA‑256 архива `3c295e5d84694b35e5cb7094b78fad617fcc0287390935e381ec2b66d09bb32e`. SHA‑256 поставляемой DLL `ddb7c563f1d84c3f9ea6b9dca883d5388c9b0eaefcac66fb41a6069cdd6caec9`. [Официальный выпуск](https://www.scintilla.org/ScintillaDownload.html). |
+| Scintilla | Все 102 файла проверенного Win32-набора `include`, `src`, `win32` совпали с архивом 5.7.0. SHA‑256 официального архива `3c295e5d84694b35e5cb7094b78fad617fcc0287390935e381ec2b66d09bb32e`. SHA‑256 DLL в `runtime/` `ddb7c563f1d84c3f9ea6b9dca883d5388c9b0eaefcac66fb41a6069cdd6caec9`. В обоих проверенных Portable ZIP используется собранная DLL с одинаковым SHA‑256 `e3cd610138076c63ce3d8467329ccf2775ce64fb9f659ee66ac425c877c60771`. [Официальный выпуск](https://www.scintilla.org/ScintillaDownload.html). |
 | WTL | Сравнены все 20 заголовков с SourceForge `011be908a1122e7bc9fd1106ecc48f22f5f86f00`. 19 совпали. В `atlctrlx.h` отличается локальная инициализация `RECT` из `9a43c3e61`. [Официальный проект](https://wtl.sourceforge.io/). |
 | UPX | `tools/upx/upx.exe` побайтно совпал с `upx-5.3.1-win32.zip`. SHA‑256 EXE `3e47c1f34ebe98cfdd3a3c0c1c94cf28fa299b41957b147a5289a0289d6ee7bf`. [Официальный выпуск](https://github.com/upx/upx/releases/tag/v5.3.1). |
 | LunaSVG | Совпали все 20 проверенных файлов `include` и `source` с тегом 3.5.0, коммит `83c58df8103dc7dca423dfd824992af94d49bed6`. [Upstream](https://github.com/sammycage/lunasvg/tree/v3.5.0). |
