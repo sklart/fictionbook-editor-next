@@ -24,7 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Record environment and build Win32 Release
+      - name: Record environment
         run: |
           $evidence = New-Item -ItemType Directory -Force out/quality-performance
           @{
@@ -33,18 +33,21 @@ jobs:
             cpu = (Get-CimInstance Win32_Processor).Name
             operatingSystem = (Get-CimInstance Win32_OperatingSystem).Version
           } | ConvertTo-Json | Set-Content (Join-Path $evidence.FullName 'environment.json')
+      - name: Record Tracy workload on a clean checkout
+        run: |
+          ./tools/quality/run-tracy.ps1 -Repeats 3 *> out/quality-performance/tracy.log
+          if ($LASTEXITCODE) { throw 'Tracy workload failed.' }
+      - name: Build Win32 Release
+        if: always() && !cancelled() && github.event_name == 'workflow_dispatch'
+        id: release
+        run: |
           ./tools/build/Initialize-CiUtf8.ps1
           ./tools/build/build.ps1 -SkipVersionSync *> out/quality-performance/release-build.log
           if ($LASTEXITCODE) { throw 'Win32 Release build failed.' }
           Get-FileHash out/Release/FBE.exe | ConvertTo-Json |
             Set-Content out/quality-performance/release-binary.json
-      - name: Record Tracy workload
-        id: tracy
-        run: |
-          ./tools/quality/run-tracy.ps1 -Repeats 3 *> out/quality-performance/tracy.log
-          if ($LASTEXITCODE) { throw 'Tracy workload failed.' }
       - name: Measure ordinary Release with the same corpus
-        if: always() && (steps.tracy.outcome == 'success' || steps.tracy.outcome == 'failure')
+        if: always() && steps.release.outcome == 'success'
         run: |
           $corpus = @(Get-ChildItem out/tracy/results -Directory |
             ForEach-Object { Join-Path $_.FullName 'corpus' } |
@@ -59,7 +62,7 @@ jobs:
             -CorpusDirectory $corpus[0] -OutputDirectory out/quality-performance/release `
             -Scenario workload -RoundtripOnly -Repeats 3 -Fixture text-1mib,text-5mib,text-10mib
       - name: Measure profile preview
-        if: always() && (steps.tracy.outcome == 'success' || steps.tracy.outcome == 'failure')
+        if: always() && steps.release.outcome == 'success'
         run: |
           ./tools/tests/test-profile-preview-performance.ps1 -FbeExe out/Release/FBE.exe |
             Tee-Object -FilePath out/quality-performance/profile-preview.log
