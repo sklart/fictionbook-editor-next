@@ -1,6 +1,6 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "https://github.com/sklart/fictionbook-editor-next/blob/engineering-quality-2.0/docs/engineering-quality-2.0-vex.json",
+  "@id": "https://github.com/sklart/fictionbook-editor-next/blob/master/docs/engineering-quality-2.0-vex.json",
   "author": "Аудит FBE Next Engineering Quality 2.0",
   "timestamp": "2026-12-11T19:22:29Z",
   "version": 3,
