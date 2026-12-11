@@ -1,6 +1,10 @@
 # Engineering Quality 2.0
 
-**ENGINEERING QUALITY 2.0 — READY FOR REVIEW**
+**ENGINEERING QUALITY 2.0 — MERGED / ACCEPTED**
+
+**THIRD-PARTY DEVELOPMENT TOOLS UPDATE MONITORING — ENABLED**
+
+[Итоговые проверки на master](#итоговая-интеграция-в-master).
 
 Исходная ревизия `10e73e1b865c0f8165d3c1acdea31b98ea6dec54`.
 Рабочая ветка `engineering-quality-2.0`. К моменту сверки `origin/master`
@@ -8,7 +12,7 @@
 Общий предок и исходная ревизия совпадают. В рабочей ветке приведён
 тот же лицензионный блок.
 Полные статический анализ и покрытие проверены на `17ed40445012e7fcae05d7ea8511c8acde0836f9`.
-Итоговый интеграционный Build и пакеты проверены на `fed8237ca8be8fc5d3561d19eb91de9e4d39ed7e`.
+Приёмочный Build и пакеты рабочей ветки проверены на `fed8237ca8be8fc5d3561d19eb91de9e4d39ed7e`.
 Выпускные исходники этих ревизий совпадают. После запуска проверок
 workflow статического анализа, покрытия и производительности обновлены
 до `actions/setup-python@v6` с Python 3.12.
@@ -20,7 +24,7 @@ workflow статического анализа, покрытия и произ
 В выбранном `FBV.cpp` зафиксирована одна диагностика `V1048` о повторном
 присваивании `bHandled` в макросе `MESSAGE_HANDLER` из ATL. Макрос
 сбрасывает флаг перед вызовом каждого обработчика. Изменения по этой
-диагностике не потребовались. Ручной workflow остаётся NOT RUN.
+диагностике не потребовались. Ручной workflow имеет статус `BLOCKED` до настройки секрета.
 Для выбранного FBV экспорт команд Clang до и после добавления MSVC-режима
 побайтово совпал. [Поддержка PVS-Studio](https://github.com/sklart/fictionbook-editor-next/commit/aa60df261).
 
@@ -602,7 +606,7 @@ Tracy, llvm-cov, Clang-Tidy, Cppcheck и PVS-Studio. Тег и релиз вхо
 | Расширенный мониторинг на рабочей ветке | PASS | Реальный CI обработал 30 позиций, сохранил JSON, вернул ожидаемый код `2` и сформировал предупреждения. Ошибок контрольного прогона нет. |
 | Штатное восстановление профиля | PASS | Portable и Installed на скрытом рабочем столе из проверенного CI-пакета `fed8237ca`. Проверены сохранность внешних файлов, резервная копия, отклонение устаревшего плана, отмена и откат при отказе. |
 | Динамическая конкурентная подмена пути профиля | NOT RUN | См. границы статического аудита ниже. |
-| Интеграция в `master` | Ожидает приёмки | Защитное изменение и результаты приведены ниже. Решение о слиянии принимается отдельно. |
+| Интеграция в `master` | MERGED / ACCEPTED | Слияние сохранило историю обеих веток. Итоговый Build, ASan, UBSan и документация прошли. |
 
 В Clang-Tidy восстановлены 4 144 записи, в Cppcheck — 4 704. Совпали
 250 единиц трансляции, версии анализаторов и отсутствие ошибок выполнения.
@@ -764,3 +768,38 @@ Clang-Tidy 23.1.7 проверил `ProfileArchive.cpp` и `ProfileTransfer.cpp`
 список пуст. Текст сообщения выгружен во все 12 локалей. По сравнению с
 бинарником, прошедшим Portable и Installed, новых PE-импортов нет.
 Сборка и сравнение импортов сохранены в `out/profile-publication/`.
+
+## Итоговая интеграция в master
+
+Коммит слияния `24392511bdafbbefedfe0eebddfef1aaaa961217` сохранил оба
+родителя. Итоговая проверенная ревизия `master`
+`e52fef791812bc2f152acf90b971fb1dc63fd5a4` отличается от коммита слияния
+только регистрацией `IDD_PROFILE_REVIEW` в тесте покрытия локализации.
+Проверяемый продуктовый код и конфигурация зависимостей совпадают.
+[Слияние](https://github.com/sklart/fictionbook-editor-next/commit/24392511bdafbbefedfe0eebddfef1aaaa961217).
+
+| Проверка | Результат | Прогон |
+| --- | --- | --- |
+| Обычный Build | PASS. Компиляция Win32 Release, runtime, упаковка и проверка буфера обмена завершились успешно. | [48872405020](https://github.com/sklart/fictionbook-editor-next/actions/runs/48872405020) |
+| ASan | PASS. Адресный контур, регрессии и проверки самого анализатора. | [48871857298](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857298) |
+| UBSan | PASS. Адресный контур и проверки самого анализатора. | [48871857519](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857519) |
+| Documentation checks | PASS. | [48871857374](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857374) |
+| Check embedded scripts | PASS. Автоматический прогон по push. | [48871857276](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857276) |
+| Check third-party updates | Ожидаемый код `2`. Проверено 30 позиций, ошибок мониторинга 0. LLVM Runtime `23.1.7` и ESLint `10.17.0` требуют проверки совместимости. OpenJPEG `d33cbecc148d` требует ручной сверки. | [48871915102](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871915102) |
+| Check third-party security | Ожидаемый код `2`. Пять известных записей в четырёх компонентах, шесть обязательных компонентов без идентификации. Контрольный образец прошёл, ошибок сканера 0. | [48871857270](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857270) |
+
+Первый Build остановился на проверке привязки нового сообщения об откате
+к диалогу `IDD_PROFILE_REVIEW`. После исправления теста повторён только
+обычный Build. ASan, UBSan и Documentation checks отработали по исходному
+push слияния. Задание публикации релиза пропущено.
+[Первый Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857498).
+
+Расширенный workflow мониторинга активен на `master`. Плановый запуск
+выполняется по понедельникам в 06:15 UTC. Отчёт и результаты проверок
+сохранены отдельно от временной ветки.
+[Отчёт мониторинга](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871915102/artifacts/16567639489),
+[отчёт OSV](https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857270/artifacts/16567589572).
+
+Динамическая конкурентная подмена через junction и фактический запуск на
+Windows 7 SP1 остаются `NOT RUN`. PVS-Studio в GitHub Actions остаётся
+`BLOCKED` до настройки секрета `PVS_STUDIO_LICENSE`.
