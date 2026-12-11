@@ -1,6 +1,6 @@
 #include "stdafx.h"
 #include "ProfileTransfer.h"
-#include "SettingsFileTransaction.h"
+#include "ProfileFiles.h"
 #include "SettingsNormalization.h"
 #include "SettingsPaths.h"
 #include "../Settings.h"
@@ -95,34 +95,25 @@ fs::path ExtendedProfilePath(const fs::path& input)
 
 bool QueryRegularFile(const fs::path& path)
 {
-    const DWORD attributes = ::GetFileAttributesW(ExtendedProfilePath(path).c_str());
-    if (attributes == INVALID_FILE_ATTRIBUTES) {
-        const auto error = ::GetLastError();
-        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return false;
-        CheckError(HRESULT_FROM_WIN32(error));
-    }
-    if (attributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY)) CheckError(InvalidProfile);
-    return true;
+    return !!ProfileFiles::Find(path, FILE_READ_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE);
 }
 
-std::vector<unsigned char> ReadBytes(const fs::path& path)
+std::vector<unsigned char> ReadBytes(HANDLE file)
 {
-    CHandle file(::CreateFileW(ExtendedProfilePath(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
-        FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_SEQUENTIAL_SCAN, nullptr));
-    if (file.m_h == INVALID_HANDLE_VALUE) {
-        const auto error = ::GetLastError();
-        file.Detach();
-        CheckError(HRESULT_FROM_WIN32(error));
-    }
-    BY_HANDLE_FILE_INFORMATION info = {};
-    if (!::GetFileInformationByHandle(file, &info)) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
-    if (info.dwFileAttributes & (FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY) ||
-        info.nFileSizeHigh || info.nFileSizeLow > MaxFileSize) CheckError(InvalidProfile);
+    const auto info = ProfileFiles::Information(file, false);
+    if (info.nFileSizeHigh || info.nFileSizeLow > MaxFileSize) CheckError(InvalidProfile);
     std::vector<unsigned char> bytes(info.nFileSizeLow);
     DWORD read = 0;
     if (!bytes.empty() && (!::ReadFile(file, bytes.data(), info.nFileSizeLow, &read, nullptr) || read != info.nFileSizeLow))
         CheckError(HRESULT_FROM_WIN32(ERROR_READ_FAULT));
     return bytes;
+}
+
+std::vector<unsigned char> ReadBytes(const fs::path& path)
+{
+    const auto file = ProfileFiles::Find(path, GENERIC_READ, FILE_SHARE_READ);
+    if (!file) CheckError(HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND));
+    return ReadBytes(file.get());
 }
 
 class Capture {
@@ -396,51 +387,20 @@ void CheckDestination(const Location& location, const fs::path& destination)
         if (Within(program / folder, destination)) CheckError(InvalidProfile);
 }
 
-void CheckParentDirectories(const fs::path& directory)
-{
-    const auto normalized = OrdinaryProfilePath(directory).lexically_normal().make_preferred();
-    if (!normalized.is_absolute()) CheckError(InvalidProfile);
-    for (auto path = normalized; path != path.root_path(); path = path.parent_path()) {
-        // A UNC share itself is not a directory entry on which attributes can be queried.
-        if (path.root_name().native().rfind(LR"(\\)", 0) == 0 && path.parent_path() == path.root_path()) break;
-        const auto flags = ::GetFileAttributesW(ExtendedProfilePath(path).c_str());
-        if (flags == INVALID_FILE_ATTRIBUTES) {
-            const auto error = ::GetLastError();
-            if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) CheckError(HRESULT_FROM_WIN32(error));
-        } else if (!(flags & FILE_ATTRIBUTE_DIRECTORY) || (flags & FILE_ATTRIBUTE_REPARSE_POINT)) {
-            CheckError(InvalidProfile);
-        }
-    }
-}
+class ProfileLock {
+    ProfileFiles::Directory m_directory;
+    ProfileFiles::Handle m_file;
+public:
+    explicit ProfileLock(const Location& location, ProfileFiles::DirectoryMode mode = ProfileFiles::DirectoryMode::Existing)
+        : m_directory(location.settings, mode),
+          m_file(m_directory.Open(L"Profile.lock", GENERIC_READ | GENERIC_WRITE | DELETE, 0, FILE_OPEN_IF)) {}
+    ~ProfileLock() { ProfileFiles::Delete(m_file.get()); }
+};
 
-void EnsureDirectories(const fs::path& directory)
-{
-    CheckParentDirectories(directory);
-    if (!fs::exists(ExtendedProfilePath(directory))) fs::create_directories(ExtendedProfilePath(directory));
-}
-
-HANDLE LockProfile(const Location& location)
-{
-    const auto path = location.settings / L"Profile.lock";
-    const HANDLE lock = ::CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr,
-        OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
-    if (lock == INVALID_HANDLE_VALUE) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
-    return lock;
-}
-
-void StageFile(SettingsFileTransaction& files, const fs::path& path, const std::vector<unsigned char>& bytes,
+void StageFile(ProfileFiles::Transaction& files, const fs::path& path, const std::vector<unsigned char>& bytes,
     bool createOnly = false)
 {
-    EnsureDirectories(path.parent_path());
-    QueryRegularFile(path);
-    const CString destination(ExtendedProfilePath(path).c_str());
-    const CString temporary = SettingsFileTransaction::Temporary(destination);
-    if (temporary.IsEmpty()) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
-    files.Add(destination, temporary, createOnly);
-    CHandle handle(::CreateFileW(temporary, GENERIC_WRITE, 0, nullptr, TRUNCATE_EXISTING, FILE_FLAG_WRITE_THROUGH, nullptr));
-    if (handle.m_h == INVALID_HANDLE_VALUE) {
-        const auto error = ::GetLastError(); handle.Detach(); CheckError(HRESULT_FROM_WIN32(error));
-    }
+    const HANDLE handle = files.Stage(path, createOnly);
     DWORD written = 0;
     if (!bytes.empty() && (!::WriteFile(handle, bytes.data(), static_cast<DWORD>(bytes.size()), &written, nullptr) ||
         written != bytes.size())) CheckError(HRESULT_FROM_WIN32(ERROR_WRITE_FAULT));
@@ -521,9 +481,9 @@ struct Original {
 
 Original ReadOriginal(const fs::path& path)
 {
-    CheckParentDirectories(path.parent_path());
-    if (!QueryRegularFile(path)) return {L"-", {}};
-    auto bytes = ReadBytes(path);
+    const auto file = ProfileFiles::Find(path, GENERIC_READ, FILE_SHARE_READ);
+    if (!file) return {L"-", {}};
+    auto bytes = ReadBytes(file.get());
     auto sha = Digest(bytes);
     return {std::move(sha), std::move(bytes)};
 }
@@ -662,9 +622,9 @@ constexpr HRESULT StalePlan = HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH);
 
 void WriteLocalFile(const fs::path& path, const std::vector<unsigned char>& bytes)
 {
-    SettingsFileTransaction files;
+    ProfileFiles::Transaction files;
     StageFile(files, path, bytes, true);
-    if (!files.Commit()) CheckError(HRESULT_FROM_WIN32(files.Error()));
+    files.Commit();
 }
 
 std::wstring NewId()
@@ -754,48 +714,41 @@ void Apply(const Archive& profile, CSettings& settings, const Location& location
         if (DescribeOperations(profile, operations, {}, recovery).record != actual.record) CheckError(StalePlan);
     }
 
-    SettingsFileTransaction files;
+    ProfileFiles::Transaction files;
     std::map<CString, std::wstring> expected;
     for (size_t i = 0; i < operations.files.size(); ++i) {
         const auto& change = operations.files[i];
-        if (change.remove) {
-            CheckParentDirectories(change.path.parent_path());
-            files.Add(change.path.c_str());
-        } else {
+        if (change.remove) files.Remove(change.path);
+        else {
             StageFile(files, change.path, operations.Contents(change), profile.removeMissing && actual.before[i] == L"-");
         }
-        if (profile.removeMissing) expected.emplace(change.path.c_str(), actual.before[i]);
+        if (profile.removeMissing) expected.emplace(PathKey(change.path), actual.before[i]);
     }
     if (profile.removeMissing) {
         // Recheck the membership after staging and validate each original once it
         // has been moved out of the way, immediately before installing the replacement.
         if (DescribeOperations(profile, BuildOperations(profile, settings, RestoreMode::Exact)).record != actual.record)
             CheckError(StalePlan);
-        files.Add(location.Approval().c_str());
+        files.Remove(location.Approval());
     }
-    files.Add(pending.c_str());
-    const auto verify = [&](const CString& destination, const CString& moved) {
-        const auto target = expected.find(destination);
-        if (target == expected.end()) return true;
-        try {
-            return target->second == (moved.IsEmpty() ? L"-" : ReadOriginal(fs::path(moved.GetString())).sha);
-        } catch (const _com_error&) { return false; }
-        catch (const CAtlException&) { return false; }
-        catch (const fs::filesystem_error&) { return false; }
-        catch (const std::bad_alloc&) { return false; }
+    files.Remove(pending);
+    const auto verify = [&](const fs::path& destination, HANDLE original) {
+        const auto target = expected.find(PathKey(destination));
+        if (target != expected.end() && target->second != (original ? Digest(ReadBytes(original)) : L"-"))
+            CheckError(StalePlan);
     };
-    if (!(profile.removeMissing ? files.Commit(verify) : files.Commit())) CheckError(HRESULT_FROM_WIN32(files.Error()));
+    if (profile.removeMissing) files.Commit(verify);
+    else files.Commit();
 }
 
 void RetireQueuedProfile(const Location& location, HRESULT reason = S_OK)
 {
-    EnsureDirectories(location.Backups());
+    const ProfileFiles::Directory backups(location.Backups(), ProfileFiles::DirectoryMode::Parents);
+    const ProfileFiles::Directory settings(location.settings);
     const auto stem = L"cancelled-" + NewId();
     const auto move = [&](const fs::path& source, LPCWSTR extension) {
-        if (!QueryRegularFile(source)) return;
-        const auto destination = location.Backups() / (stem + extension);
-        if (!SettingsFileTransaction::MoveStagedFile(source.c_str(), destination.c_str(), MOVEFILE_WRITE_THROUGH))
-            CheckError(HRESULT_FROM_WIN32(::GetLastError()));
+        const auto file = settings.Find(source.filename().native(), DELETE, FILE_SHARE_READ);
+        if (file) ProfileFiles::Rename(file.get(), backups, stem + extension);
     };
     // Move the ZIP first: a partial cancellation must never leave it applicable.
     move(location.Pending(), L".zip");
@@ -1012,8 +965,7 @@ catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 HRESULT QueueProfile(Archive profile, CSettings& settings, CString& backup, RestoreMode mode, const RestorePlan* approval)
 try {
     const Location location;
-    EnsureDirectories(location.settings);
-    const CHandle lock(LockProfile(location));
+    const ProfileLock lock(location, ProfileFiles::DirectoryMode::Parents);
     if (QueryRegularFile(location.Pending())) return HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
     if (QueryRegularFile(location.Approval())) RetireQueuedProfile(location);
     NormalizeMode(profile, mode);
@@ -1021,7 +973,7 @@ try {
 
     Archive current;
     CheckError(CaptureProfile(settings, current, Selection().set(), true));
-    EnsureDirectories(location.Backups());
+    const ProfileFiles::Directory backups(location.Backups(), ProfileFiles::DirectoryMode::Parents);
     const auto stem = L"profile-" + NewId();
     backup = (location.Backups() / (stem + L".zip")).c_str();
     CheckError(WriteArchive(backup, current, false));
@@ -1031,7 +983,7 @@ try {
         const auto operations = BuildOperations(profile, settings, RestoreMode::Exact);
         if (DescribeOperations(profile, operations).record != approval->record) return StalePlan;
         const auto recovery = RecoveryFolder(location, stem);
-        if (!fs::create_directory(recovery)) return HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS);
+        const ProfileFiles::Directory recoveryDirectory(recovery, ProfileFiles::DirectoryMode::New);
         if (DescribeOperations(profile, operations, recovery).record != approval->record ||
             DescribeOperations(profile, BuildOperations(profile, settings, RestoreMode::Exact), {}, recovery).record != approval->record)
             return StalePlan;
@@ -1047,16 +999,19 @@ catch (const fs::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_WRITE_FAUL
 catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 
 bool HasQueuedProfile()
-{
+try {
     const Location location;
-    return ::GetFileAttributesW(location.Pending().c_str()) != INVALID_FILE_ATTRIBUTES;
-}
+    return QueryRegularFile(location.Pending());
+} catch (const _com_error&) { return false; }
+catch (const CAtlException&) { return false; }
+catch (const fs::filesystem_error&) { return false; }
+catch (const std::bad_alloc&) { return false; }
 
 HRESULT CancelQueuedProfile()
 try {
     const Location location;
-    if (!HasQueuedProfile()) return S_FALSE;
-    const CHandle lock(LockProfile(location));
+    if (!QueryRegularFile(location.Pending())) return S_FALSE;
+    const ProfileLock lock(location);
     RetireQueuedProfile(location);
     return S_OK;
 } catch (const _com_error& error) { return error.Error(); }
@@ -1069,7 +1024,7 @@ try {
     const Location location;
     const auto pending = location.Pending();
     if (!QueryRegularFile(pending)) return S_FALSE;
-    const CHandle lock(LockProfile(location));
+    const ProfileLock lock(location);
     if (!QueryRegularFile(pending)) return S_FALSE;
     const HRESULT result = [&]() -> HRESULT {
         try {

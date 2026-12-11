@@ -673,6 +673,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClInclude Include="settings\SettingsDefaults.h" />
 	<ClInclude Include="settings\SettingsFileTransaction.h" />
 	<ClInclude Include="settings\ProfileArchive.h" />
+	<ClInclude Include="settings\ProfileFiles.h" />
 	<ClInclude Include="settings\ProfileTransfer.h" />
 	<ClInclude Include="scripts\ScriptHtmlResources.h" />
 	<ClInclude Include="settings\ui\ProfileTransferDialog.h" />

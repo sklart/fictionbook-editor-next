@@ -560,6 +560,7 @@
 	<ClInclude Include="settings\SettingsDefaults.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="settings\SettingsFileTransaction.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="settings\ProfileArchive.h"><Filter>Header Files\Settings</Filter></ClInclude>
+	<ClInclude Include="settings\ProfileFiles.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="settings\ProfileTransfer.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="settings\ui\ProfileTransferDialog.h"><Filter>Header Files\Settings</Filter></ClInclude>
 	<ClInclude Include="settings\SettingsEditSession.h"><Filter>Header Files\Settings</Filter></ClInclude>
