@@ -2,9 +2,6 @@ name: Engineering Quality performance
 
 on:
   workflow_dispatch:
-  push:
-    branches: [engineering-quality-2.0]
-    paths: [.github/workflows/engineering-quality-performance.yml]
 
 permissions:
   contents: read
@@ -38,7 +35,7 @@ jobs:
           ./tools/quality/run-tracy.ps1 -Repeats 3 *> out/quality-performance/tracy.log
           if ($LASTEXITCODE) { throw 'Tracy workload failed.' }
       - name: Build Win32 Release
-        if: always() && !cancelled() && github.event_name == 'workflow_dispatch'
+        if: always() && !cancelled()
         id: release
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
