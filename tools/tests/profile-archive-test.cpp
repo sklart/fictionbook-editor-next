@@ -40,6 +40,42 @@ char ReadByte(HANDLE file)
     return value;
 }
 
+void VerifyRollbackReport(const fs::path& root)
+{
+    const auto destination = root / L"reported" / L"original.dat";
+    const auto value = [](const fs::path& path) { return ReadByte(Files::Find(path, GENERIC_READ, FILE_SHARE_READ).get()); };
+    FbeProfile::RollbackReport report;
+    {
+        Files::Transaction seed;
+        WriteByte(seed.Stage(destination, true), 'N');
+        seed.Commit({}, &report);
+    }
+    Require(report.empty(), "successful transaction has no rollback report");
+    Require(Refused([&] {
+        Files::Transaction transaction;
+        transaction.Remove(destination);
+        transaction.Commit([](const fs::path&, HANDLE) { CheckError(E_FAIL); }, &report);
+    }), "transaction rejects unverifiable original");
+    Require(report.empty() && value(destination) == 'N', "successful rollback produces no issue");
+
+    const Files::Directory directory(destination.parent_path());
+    Require(Refused([&] {
+        Files::Transaction transaction;
+        transaction.Remove(destination);
+        transaction.Commit([&](const fs::path&, HANDLE original) {
+            Require(ReadByte(original) == 'N', "original retained until acceptance");
+            const auto occupied = directory.Open(destination.filename().native(), GENERIC_WRITE, 0, FILE_CREATE);
+            WriteByte(occupied.get(), 'C');
+            CheckError(HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH));
+        }, &report);
+    }), "rejected transaction leaves a recoverable original when the name is occupied");
+    Require(report.size() == 1 && report[0].destination == destination &&
+        report[0].backup.parent_path() == destination.parent_path() && report[0].backup != destination,
+        "incomplete rollback reports the actual backup and original paths");
+    Require(value(report[0].backup) == 'N' && value(destination) == 'C', "reported backup and occupied file remain intact");
+    puts("Profile rollback report: original and actual recovery copy verified after rollback refusal.");
+}
+
 void VerifyProfileTransactions(const fs::path& root)
 {
     const auto managed = root / L"managed";
@@ -81,24 +117,6 @@ void VerifyProfileTransactions(const fs::path& root)
         "commit replaces and deletes only verified entries");
     for (const auto& entry : fs::directory_iterator(managed))
         Require(entry.path().extension() != L".tmp", "staged files and successful backups are cleaned up");
-
-    Require(Refused([&] {
-        Files::Transaction transaction;
-        transaction.Remove(first);
-        transaction.Commit([&](const fs::path&, HANDLE original) {
-            Require(ReadByte(original) == 'N', "original retained until acceptance");
-            const auto occupied = directory.Open(first.filename().native(), GENERIC_WRITE, 0, FILE_CREATE);
-            WriteByte(occupied.get(), 'C');
-            CheckError(HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH));
-        });
-    }), "rejected transaction leaves a recoverable original when the name is occupied");
-    size_t backups = 0;
-    for (const auto& entry : fs::directory_iterator(managed)) {
-        if (entry.path().extension() != L".tmp") continue;
-        Require(value(entry.path()) == 'N', "blocked rollback keeps the original bytes");
-        ++backups;
-    }
-    Require(backups == 1 && value(first) == 'C' && value(outside) == 'E', "blocked rollback preserves both files");
 
     auto longDirectory = root / L"long";
     for (int level = 0; level < 4; ++level) longDirectory /= std::wstring(65, L'a');
@@ -153,8 +171,11 @@ void WriteFixture(const CString& path, const char* manifest, const char* leaf, b
 
 int wmain(int argc, wchar_t** argv)
 try {
-    Require(argc == 2, "expected isolated output directory");
+    Require(argc == 2 || (argc == 3 && std::wstring_view(argv[2]) == L"--rollback-report"),
+        "expected isolated output directory and optional --rollback-report");
     const CString root(argv[1]);
+    VerifyRollbackReport(root.GetString());
+    if (argc == 3) return 0;
     VerifyProfileTransactions(root.GetString());
     const CString good = root + L"\\profile.zip";
     const CString bad = root + L"\\invalid.zip";

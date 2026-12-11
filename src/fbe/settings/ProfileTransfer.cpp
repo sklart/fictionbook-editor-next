@@ -687,7 +687,7 @@ void NormalizeMode(Archive& profile, RestoreMode mode)
     if (mode == RestoreMode::Import) profile.backupComponents = 0;
 }
 
-void Apply(const Archive& profile, CSettings& settings, const Location& location)
+void Apply(const Archive& profile, CSettings& settings, const Location& location, RollbackReport& rollback)
 {
     const auto mode = profile.removeMissing ? RestoreMode::Exact :
         profile.restoreComponents ? RestoreMode::Overlay : RestoreMode::Import;
@@ -737,8 +737,8 @@ void Apply(const Archive& profile, CSettings& settings, const Location& location
         if (target != expected.end() && target->second != (original ? Digest(ReadBytes(original)) : L"-"))
             CheckError(StalePlan);
     };
-    if (profile.removeMissing) files.Commit(verify);
-    else files.Commit();
+    if (profile.removeMissing) files.Commit(verify, &rollback);
+    else files.Commit({}, &rollback);
 }
 
 void RetireQueuedProfile(const Location& location, HRESULT reason = S_OK)
@@ -1019,8 +1019,9 @@ catch (const CAtlException& error) { return error.m_hr; }
 catch (const fs::filesystem_error&) { return HRESULT_FROM_WIN32(ERROR_WRITE_FAULT); }
 catch (const std::bad_alloc&) { return E_OUTOFMEMORY; }
 
-HRESULT ApplyQueuedProfile(CSettings& settings)
+HRESULT ApplyQueuedProfile(CSettings& settings, RollbackReport& rollback)
 try {
+    rollback.clear();
     const Location location;
     const auto pending = location.Pending();
     if (!QueryRegularFile(pending)) return S_FALSE;
@@ -1030,7 +1031,7 @@ try {
         try {
             Archive profile;
             CheckError(ReadArchive(pending.c_str(), profile));
-            Apply(profile, settings, location);
+            Apply(profile, settings, location, rollback);
             return S_OK;
         } catch (const _com_error& error) { return error.Error(); }
         catch (const CAtlException& error) { return error.m_hr; }

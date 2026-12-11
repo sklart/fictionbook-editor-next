@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ProfileArchive.h"
 #include <winternl.h>
 #include <climits>
 #include <cstring>
@@ -202,6 +203,13 @@ public:
     ~StagedFile() { if (m_cleanup) Delete(m_file.get()); }
     HANDLE get() const noexcept { return m_file.get(); }
     void Keep() noexcept { m_cleanup = false; }
+    bool Discard() noexcept
+    {
+        const bool removed = Delete(m_file.get()) != FALSE;
+        m_cleanup = false;
+        m_file.reset();
+        return removed;
+    }
 };
 
 // Every entry retains its checked directory and owns handles to both versions
@@ -212,6 +220,7 @@ class Transaction {
         const Directory& directory;
         std::unique_ptr<StagedFile> staged;
         Handle original;
+        std::filesystem::path backup;
         bool createOnly;
         bool saved = false;
         bool installed = false;
@@ -223,7 +232,6 @@ class Transaction {
 
     std::map<std::filesystem::path, Directory> m_directories;
     std::vector<Entry> m_entries;
-    bool m_committed = false;
 
     Entry& Add(const std::filesystem::path& input, bool write, bool create, DirectoryMode mode)
     {
@@ -231,6 +239,22 @@ class Transaction {
         const auto parent = path.parent_path();
         const auto directory = m_directories.try_emplace(parent, parent, mode).first;
         return m_entries.emplace_back(std::move(path), directory->second, write, create);
+    }
+
+    void Rollback(RollbackReport* report) noexcept
+    {
+        for (auto it = m_entries.rbegin(); it != m_entries.rend(); ++it) {
+            const bool removed = !it->installed || it->staged->Discard();
+            if (it->saved) {
+                try {
+                    Rename(it->original.get(), it->directory, it->destination.filename().native());
+                    it->saved = false;
+                    it->backup.clear();
+                } catch (...) { /* Preserve the original backup if the name is unavailable. */ }
+            }
+            if (report && (!removed || it->saved))
+                report->push_back({std::move(it->destination), std::move(it->backup)});
+        }
     }
 
 public:
@@ -243,7 +267,25 @@ public:
 
     using VerifyOriginal = std::function<void(const std::filesystem::path&, HANDLE)>;
 
-    void Commit(const VerifyOriginal& verify = {})
+    void Commit(const VerifyOriginal& verify = {}, RollbackReport* rollback = nullptr)
+    {
+        if (rollback) {
+            rollback->clear();
+            rollback->reserve(m_entries.size());
+        }
+        try { Install(verify); }
+        catch (...) {
+            Rollback(rollback);
+            throw;
+        }
+        for (auto& entry : m_entries) {
+            if (entry.staged) entry.staged->Keep();
+            if (entry.saved) Delete(entry.original.get());
+        }
+    }
+
+private:
+    void Install(const VerifyOriginal& verify)
     {
         for (auto& entry : m_entries) {
             const auto leaf = entry.destination.filename();
@@ -252,30 +294,15 @@ public:
                 if (entry.createOnly) CheckError(HRESULT_FROM_WIN32(ERROR_FILE_EXISTS));
                 if (Information(entry.original.get(), false).dwFileAttributes & FILE_ATTRIBUTE_READONLY)
                     CheckError(HRESULT_FROM_WIN32(ERROR_ACCESS_DENIED));
-                Rename(entry.original.get(), entry.directory, UniqueName());
+                const auto backupName = UniqueName();
+                entry.backup = entry.destination.parent_path() / backupName;
+                Rename(entry.original.get(), entry.directory, backupName);
                 entry.saved = true;
             }
             if (verify) verify(entry.destination, entry.original.get());
             if (entry.staged) {
                 Rename(entry.staged->get(), entry.directory, leaf.native());
                 entry.installed = true;
-            }
-        }
-        m_committed = true;
-        for (auto& entry : m_entries) {
-            if (entry.staged) entry.staged->Keep();
-            if (entry.saved) Delete(entry.original.get());
-        }
-    }
-
-    ~Transaction()
-    {
-        if (m_committed) return;
-        for (auto it = m_entries.rbegin(); it != m_entries.rend(); ++it) {
-            if (it->installed) it->staged.reset();
-            if (it->saved) {
-                try { Rename(it->original.get(), it->directory, it->destination.filename().native()); }
-                catch (...) { /* Preserve the original backup if the name is unavailable. */ }
             }
         }
     }

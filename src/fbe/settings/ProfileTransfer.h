@@ -69,7 +69,7 @@ HRESULT QueueProfile(Archive profile, CSettings& settings, CString& backup,
     RestoreMode mode = RestoreMode::Import, const RestorePlan* approval = nullptr);
 bool HasQueuedProfile();
 HRESULT CancelQueuedProfile();
-HRESULT ApplyQueuedProfile(CSettings& settings);
+HRESULT ApplyQueuedProfile(CSettings& settings, RollbackReport& rollback);
 HRESULT InspectAssignments(const Archive& profile, Selection selected, CSettings& settings, AssignmentReport& report,
     RestoreMode mode = RestoreMode::Import);
 

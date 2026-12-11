@@ -472,8 +472,9 @@ Component EntryComponent(const std::wstring& path)
     return Component::Invalid;
 }
 
-HRESULT WriteArchive(const CString& destination, const Archive& profile, bool overwrite)
+HRESULT WriteArchive(const CString& destination, const Archive& profile, bool overwrite, RollbackReport* rollback)
 try {
+    if (rollback) rollback->clear();
     if (profile.editorVersion.empty() || profile.editorVersion.size() > 64 ||
         profile.editorVersion.find(L'\0') != std::wstring::npos) return E_INVALIDARG;
     const auto components = CheckFiles(profile.files);
@@ -493,7 +494,7 @@ try {
         AddEntry(writer.get(), file.path, file.input->bytes.data(), file.input->bytes.size());
     if (archive_write_close(writer.get()) != ARCHIVE_OK) return E_FAIL;
     ProfileFiles::CheckWin32(::FlushFileBuffers(temporary));
-    files.Commit();
+    files.Commit({}, rollback);
     return S_OK;
 } catch (const _com_error& error) { return error.Error(); }
 catch (const CAtlException& error) { return error.m_hr; }

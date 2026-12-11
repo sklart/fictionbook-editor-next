@@ -7221,7 +7221,12 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
 {
     const auto text = [](LPCWSTR key, LPCWSTR fallback) { return FbeLoadRuntimeStringByKey(key, fallback); };
     const auto label = text(L"fbe.profile.title", L"FBE Next profile");
+    FbeProfile::RollbackReport rollback;
     const auto showError = [&](HRESULT error) {
+        if (!rollback.empty()) {
+            ShowProfileRollback(m_hWnd, label, rollback);
+            return;
+        }
         CString message = text(L"fbe.profile.failed", L"The profile operation could not be completed.");
         message += L"\r\n" + CString(_com_error(error).ErrorMessage());
         U::MessageBox(m_hWnd, message, label, MB_OK | MB_ICONWARNING);
@@ -7302,7 +7307,7 @@ LRESULT CMainFrame::OnProfileCommand(WORD, WORD command, HWND, BOOL&)
             const auto destination = ModernFileDialog::Show(m_hWnd, request);
             if (destination.outcome == ModernFileDialog::Outcome::Cancelled) return 0;
             if (destination.outcome != ModernFileDialog::Outcome::Accepted) CheckError(destination.error);
-            CheckError(FbeProfile::WriteArchive(destination.paths.front().c_str(), profile, true));
+            CheckError(FbeProfile::WriteArchive(destination.paths.front().c_str(), profile, true, &rollback));
             U::MessageBox(m_hWnd, text(L"fbe.profile.exported", L"The profile archive was saved."), label, MB_OK | MB_ICONINFORMATION);
         } else {
             profile = inspector->Finish();
