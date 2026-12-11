@@ -47,16 +47,25 @@ foreach ($path in $File) { $selection += @('--file', $path.Replace('\', '/')) }
 if ($LASTEXITCODE) { throw "Compilation database export failed with exit $LASTEXITCODE." }
 
 $report = Join-Path $output 'diagnostics.log'
+$analyzerLog = Join-Path $output 'analyzer.log'
 & $Executable analyze --file (Join-Path $database 'compile_commands.json') --output-file $report `
     --project-root $root --threads 0 --exclude-path (Join-Path $root 'third_party') @licenseArguments `
-    *> (Join-Path $output 'analyzer.log')
+    *> $analyzerLog
 $result = $LASTEXITCODE
 $inputs = @(Get-Content -Raw -LiteralPath (Join-Path $database 'compilation-inputs.json') | ConvertFrom-Json)
+$reportedFiles = @(foreach ($line in (Get-Content -LiteralPath $analyzerLog)) {
+    if ($line -match '^\[\s*\d+%\]\s+Analyzing:\s+(.+)$') { $Matches[1].Trim().Replace('\', '/') }
+})
+$analyzedFiles = @($inputs | ForEach-Object {
+    $relative = [IO.Path]::GetRelativePath($root, $_.file).Replace('\', '/')
+    if ($relative -in $reportedFiles -or $_.file.Replace('\', '/') -in $reportedFiles) { $relative }
+} | Sort-Object -Unique)
 $hasReport = Test-Path -LiteralPath $report -PathType Leaf
 $completed = ($result -in 0, 2) -and $hasReport
 [ordered]@{
     tool = 'PVS-Studio'
     version = $version
+    installerProductVersion = $env:FBE_PVS_INSTALLER_VERSION
     platform = 'Win32'
     configuration = 'Release'
     vcToolsVersion = $env:VCToolsVersion
@@ -64,6 +73,7 @@ $completed = ($result -in 0, 2) -and $hasReport
     exitCode = $result
     licenseExpiring = ($result -eq 2)
     units = $inputs.Count
+    analyzedFiles = $analyzedFiles
     components = @($inputs.project | Sort-Object -Unique)
     diagnostics = if ($hasReport) { @(Get-Content -LiteralPath $report | Where-Object { $_.Trim() }).Count }
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output 'summary.json') -Encoding utf8
