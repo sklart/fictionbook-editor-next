@@ -1,0 +1,58 @@
+name: PVS-Studio Analysis
+
+on:
+  workflow_dispatch:
+    inputs:
+      components:
+        description: Comma-separated C++ projects, or empty for all
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    runs-on: windows-2022
+    timeout-minutes: 180
+    steps:
+      - name: Check PVS-Studio configuration
+        shell: pwsh
+        env:
+          PVS_LICENSE: ${{ secrets.PVS_STUDIO_LICENSE }}
+        run: |
+          if (!$env:PVS_LICENSE) { throw 'Configure the PVS_STUDIO_LICENSE Actions secret.' }
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install PVS-Studio CLI
+        shell: pwsh
+        run: |
+          choco install pvs-studio --yes --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Analyze Win32 Release projects
+        shell: pwsh
+        env:
+          PVS_LICENSE: ${{ secrets.PVS_STUDIO_LICENSE }}
+          PVS_COMPONENTS: ${{ inputs.components }}
+        run: |
+          $license = Join-Path $env:RUNNER_TEMP "pvs-$([Guid]::NewGuid().ToString('N')).lic"
+          try {
+            [IO.File]::WriteAllText($license, $env:PVS_LICENSE)
+            Remove-Item Env:PVS_LICENSE
+            $components = @($env:PVS_COMPONENTS -split ',' | ForEach-Object Trim | Where-Object { $_ })
+            ./tools/quality/quality.ps1 -Tool pvs-studio -Component $components -PvsLicenseFile $license
+            exit $LASTEXITCODE
+          } finally {
+            Remove-Item -LiteralPath $license -ErrorAction SilentlyContinue
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pvs-studio-analysis
+          path: |
+            out/tests/static-analysis/pvs-studio/*/summary.json
+            out/tests/static-analysis/pvs-studio/*/diagnostics.log
+          if-no-files-found: warn

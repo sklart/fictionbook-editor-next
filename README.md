@@ -30,6 +30,7 @@
 - [Совместимость с Windows](#совместимость-с-windows)
 - [История развития](#история-развития)
 - [Сборка из исходников](#сборка-из-исходников)
+- [SAST Tools](#sast-tools)
 - [Обратная связь и участие](#обратная-связь-и-участие)
 - [Лицензия и благодарности](#лицензия-и-благодарности)
 
@@ -509,6 +510,10 @@ cd fictionbook-editor-next
 - [Регулярные выражения и тестовые сценарии](docs/testing/regex-regression.md)
 - [Локализация](docs/reference/localization.md)
 - [Карта тестов](docs/test-contours.md)
+
+## SAST Tools
+
+[PVS-Studio](https://pvs-studio.com/en/pvs-studio/?utm_source=website&utm_medium=github&utm_campaign=open_source) - static code analyzer for Enterprise (C, C++, C#, Go, and Java) and Web (JS and TS) development.
 
 ## Обратная связь и участие
 

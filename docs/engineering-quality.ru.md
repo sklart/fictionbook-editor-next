@@ -78,6 +78,34 @@ runtime покрытия x64. Для Win32-покрытия использует
 коммита, а новые серьёзные диагностики вызывают отказ. Статический анализ
 запускается вручную и еженедельно.
 
+### PVS-Studio
+
+Установите PVS-Studio для Windows и активируйте лицензию, выданную
+для этого репозитория. Файл лицензии можно передать явно через
+`-PvsLicenseFile`. Храните его вне репозитория.
+[Активация PVS-Studio](https://pvs-studio.com/en/docs/manual/0046/).
+
+```powershell
+./tools/quality/quality.ps1 -Tool pvs-studio
+./tools/quality/quality.ps1 -Tool pvs-studio -Component FBE,FBV -UseExistingBuild
+./tools/quality/quality.ps1 -Tool pvs-studio -File src/fbv/FBV.cpp -UseExistingBuild
+```
+
+Анализатор `CompilerCommandsAnalyzer.exe` использует базу реальных команд
+компиляции Win32 Release для файлов из `src`. `-UseExistingBuild` применяйте
+после подготовки Win32 Release на той же ревизии. Для нестандартной установки
+доступен `-PvsExecutable`. Протокол диагностик и сводка сохраняются в
+`out/tests/static-analysis/pvs-studio/`. Ошибка анализа, лицензии или
+отсутствие отчёта останавливает запуск.
+
+Ручной workflow `PVS-Studio Analysis` использует секрет GitHub Actions
+`PVS_STUDIO_LICENSE` с содержимым действующего файла `.lic`.
+В CI выгружаются JSON-сводка и протокол диагностик. В коммитах и pull request, содержащих
+исправления находок этого анализатора, указывайте PVS-Studio, желательно
+с идентификатором правила в формате `Fix <issue> reported by PVS-Studio (<diagnostic>)`.
+[Условия open-source лицензии](https://pvs-studio.com/en/order/open-source-license/).
+[Документация CompilerCommandsAnalyzer](https://pvs-studio.com/en/docs/manual/6615/).
+
 ### OSV
 
 Сканер читает npm lock-файл, включая dev- и транзитивные пакеты. Для подмодулей,
