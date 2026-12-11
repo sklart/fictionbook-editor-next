@@ -122,3 +122,5 @@ try {
     try { Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed -PreserveContents }
     finally { if ($desktop) { $desktop.Dispose() } }
 }
+# The CLI round trip already checked the expected warning exit code.
+$global:LASTEXITCODE = 0

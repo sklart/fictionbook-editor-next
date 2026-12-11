@@ -7,6 +7,9 @@ function Get-FbeSanitizerMetadata {
     $binaryParameters=@($parameters | Where-Object { $_ -in @('FbeExe','FbeExecutable','FbeConvertExe','BatchPath','BatchExecutable','ConvertExecutable','Importer','RuntimeDirectory','DllPath') })
     $reason=$null
     if(-not $binaryParameters.Count) { $reason='No runtime artifact override: source/contract, standalone unit, or production/package-only check.' }
+    if($Entry.id -in 'release.editor-background-assets','release.fbe-runtime-dialog-coverage','release.runtime-directory-layout','release.fbe-body-source-selection-transfer') {
+        $reason='The release catalog invocation checks source or runtime files without starting an instrumented module.'
+    }
     if($Entry.id -match 'performance|benchmark') { $reason='Release performance thresholds are not sanitizer pass/fail criteria.' }
     if(@($Entry.requirements | Where-Object { $_ -in @('private-window-station','materialized-portable-package','external-ci-package') }).Count) { $reason='Separate user-logon/package boundary; not a child of the sanitizer worker.' }
     if($errors.Count) { $reason='Existing script does not parse; not silently executed as sanitizer coverage.' }

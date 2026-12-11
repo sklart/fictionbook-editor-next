@@ -73,3 +73,5 @@ foreach ($number in 2,3) {
 if (Get-ChildItem -LiteralPath $root -Force -Filter '.fbe-epub-*.tmp') { throw 'A temporary copy was left behind.' }
 $before | Select-Object Path,Hash | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'preserved-sha256.json') -Encoding utf8
 Write-Host "EPUB diagnostic copies passed: $root"
+# The rejected input deliberately returned 5, which was asserted above.
+$global:LASTEXITCODE = 0

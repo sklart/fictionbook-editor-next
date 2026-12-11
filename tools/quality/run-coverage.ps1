@@ -63,6 +63,7 @@ try {
         @{name='coverage.classic-modeless-portable'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-classic-modeless-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe') -Mode portable"; requiredModules=@('FBE')}
         @{name='coverage.classic-modeless-installed'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-classic-modeless-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe') -Mode installed"; requiredModules=@('FBE')}
         @{name='coverage.toolbar-size'; command="& (Join-Path `$repoRoot 'tools/tests/test-main-toolbar-size-settings.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"; requiredModules=@('FBE')}
+        @{name='coverage.body-source-selection'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-community-selection-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"; requiredModules=@('FBE')}
     )
     $entries = switch ($Contour) {
         'Selected' {
@@ -109,6 +110,7 @@ try {
     $raw = @()
     $caseFailures = $false
     foreach ($case in $cases) {
+        Write-Host "Collecting coverage for $($case.name)"
         $caseDir = (New-Item -ItemType Directory -Force (Join-Path $run $case.name)).FullName
         $caseFile = Join-Path $caseDir 'case.json'
         @{command=$case.command;outputDirectory=$outputDir;sanitizer='Coverage'} |
