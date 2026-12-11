@@ -23,6 +23,7 @@ if ($RuntimeDirectory) {
 $consumers = @{
     IDR_MAINFRAME = @{ File = 'src\fbe\mainfrm.cpp'; AdditionalFiles = @('src\fbe\FBDoc.cpp', 'src\fbe\FBEview.cpp'); Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_PROFILE_TRANSFER = @{ File = 'src\fbe\settings\ui\ProfileTransferDialog.h'; AdditionalFiles = @('src\fbe\mainfrm.cpp', 'src\fbe\FBE.cpp'); Invocation = 'FbeLoadRuntimeStringByKey' }
+    IDD_PROFILE_REVIEW = @{ File = 'src\fbe\settings\ui\ProfileTransferDialog.h'; Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_DIAGNOSTICS = @{ File = 'src\fbe\diagnostics\DiagnosticDialog.h'; Invocation = 'FbeLoadRuntimeStringByKey' }
     IDD_TABLE = @{ File = 'src\fbe\FBEview.h'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_TABLE\)' }
     IDD_INPUTBOX = @{ File = 'src\fbe\apputils.cpp'; Invocation = 'FbeApplyRuntimeDialogLocalization\(m_hWnd,\s*IDD_INPUTBOX\)' }
