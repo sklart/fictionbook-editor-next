@@ -158,6 +158,7 @@ static CString GetDiagnosticFaultInjection()
 		L"api-load-return-false", L"api-load-exception", L"api-load-private-exception", L"first-set-external",
 		L"second-set-external", L"optional-diagnostic-api-missing", L"navigate-error",
 		L"document-complete-timeout", L"controlled-load-failure+css-restore-failure",
+		L"import-stream-create", L"import-stream-save", L"import-stream-seek",
 		L"drop-row-after-normalize", L"change-colspan-after-normalize", L"table-snapshot-atl-oom",
 		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new"
 	};
@@ -1302,12 +1303,17 @@ bool Doc::Load(HWND hWndParent, const CString& storagePath, const CString& logic
 
 bool Doc::LoadImported(HWND hWndParent, const MSXML2::IXMLDOMDocument2Ptr& document)
 {
+    const CString fault = GetDiagnosticFaultInjection();
     IStreamPtr stream;
-    CheckError(::CreateStreamOnHGlobal(nullptr, TRUE, &stream));
-    CheckError(document->raw_save(_variant_t(static_cast<IUnknown*>(stream))));
+    CheckError(fault == L"import-stream-create" ? E_OUTOFMEMORY : ::CreateStreamOnHGlobal(nullptr, TRUE, &stream));
+    CheckError(fault == L"import-stream-save" ? STG_E_WRITEFAULT : document->raw_save(_variant_t(static_cast<IUnknown*>(stream))));
     const LARGE_INTEGER beginning = {};
-    CheckError(stream->Seek(beginning, STREAM_SEEK_SET, nullptr));
-    return LoadFromHTML(hWndParent, CString(), stream);
+    CheckError(fault == L"import-stream-seek" ? STG_E_SEEKERROR : stream->Seek(beginning, STREAM_SEEK_SET, nullptr));
+    if (!LoadFromHTML(hWndParent, CString(), stream)) return false;
+    // Keep the historical Save As encoding for imports when KeepEncoding is set.
+    // The UTF-8 transfer stream is internal and has no on-disk input encoding.
+    m_encoding = L"windows-1251";
+    return true;
 }
 
 bool Doc::CreateBlank(HWND hWndParent)

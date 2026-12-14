@@ -6701,6 +6701,9 @@ void CMainFrame::PresentNewDocument()
 {
 	ResetSourceForNewDocument();
 	AttachDocument(m_doc);
+	// Closing a book leaves focus on the empty container. Focusing that same
+	// container again does not forward WM_SETFOCUS to the new editor.
+	if (::GetActiveWindow() == m_hWnd) m_doc->m_body.SetFocus();
 	m_doc->PositionNewCaret();
 	ResetStatusForDocument();
 	// Attaching the freshly created template visits Description and Body, whose

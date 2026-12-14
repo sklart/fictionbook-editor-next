@@ -2,9 +2,11 @@
 param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'), [int]$TimeoutSeconds=45, [switch]$DiagnosticNoop, [switch]$DiagnosticHead, [switch]$DiagnosticLayoutOnly, [string]$AssetRoot)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs') }
 $repoRoot=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 if(-not $AssetRoot) { $AssetRoot=Join-Path $repoRoot 'runtime' }
 $iso=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name description-layout
+$desktop=$null
 $passed=$false
 $names=@('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_SCRIPT_API_ROOT','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_TRACE','FBE_NEXT_TRACE_VERBOSE')
 $old=@{};foreach($name in $names){$old[$name]=[Environment]::GetEnvironmentVariable($name,'Process')}
@@ -46,7 +48,8 @@ try {
  $env:FBE_NEXT_TRACE_VERBOSE='1'
  $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=Join-Path $iso.DataPath 'Settings'
  $report=Join-Path $iso.Root 'report.txt'
- $process=Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable','-b',$report,(Join-Path $iso.Root 'fixture.fb2')) -WindowStyle Hidden -PassThru
+ $desktop=[FbeHiddenWindowsDesktop]::new()
+ $process=$desktop.Start($iso.Exe,$iso.Root,@('--portable','-b',$report,(Join-Path $iso.Root 'fixture.fb2')),$null)
  $code=Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario binary-scripting-compatibility -Report $report -TimeoutSeconds $TimeoutSeconds
  $reportText=if(Test-Path $report){Get-Content $report -Raw}else{''}
  $expectedSteps=if($DiagnosticLayoutOnly){3}else{4}
@@ -59,4 +62,4 @@ try {
  @{status='PASS';rawStartupDirty=$rawStartupDirty;startupDirty=$startupDirty;layout='PASS';scope=$(if($DiagnosticLayoutOnly){'layout-only diagnostic; startup dirty invariant not tested'}else{'complete scenario'});completedSteps=$expectedSteps;fixtures=10;themes=@('light','dark','light');ignoredPreferences=@('modern','classic','unknown');binaryCounts=@(100,500);stressAuthors=30;exeSha256=(Get-FileHash $iso.Exe).Hash;mainJsSha256=(Get-FileHash (Join-Path $iso.Root 'main.js')).Hash;xslSha256=(Get-FileHash (Join-Path $iso.Root 'fb2.xsl')).Hash}|ConvertTo-Json|Set-Content (Join-Path $evidence 'summary.json') -Encoding utf8
  Get-Content (Join-Path $evidence 'description-timings.txt')
  $passed=$true;if($DiagnosticLayoutOnly){Write-Host 'Description layout-only diagnostic PASS; startup dirty invariant not tested.'}else{Write-Host 'Legacy Description production MSHTML behavior PASS.'}
-} finally {foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$old[$name],'Process')};Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed}
+} finally {if($desktop){$desktop.Dispose()};foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$old[$name],'Process')};Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed}

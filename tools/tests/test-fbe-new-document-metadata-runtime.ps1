@@ -20,11 +20,17 @@ try {
         FBE_NEXT_TEST_AUTOMATION_SCRIPT = Join-Path $scripts 'metadata.batch.js'
     }
     $obsoleteTemplate = Join-Path $iso.Root 'blank.fb2'
-    if (Test-Path -LiteralPath $obsoleteTemplate) { Remove-Item -LiteralPath $obsoleteTemplate }
-    $existing = Join-Path $scripts 'blank.fb2'
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/existing-book.fb2') -Destination $existing
+    if (Test-Path -LiteralPath $obsoleteTemplate) { throw 'The input runtime contains a loose blank.fb2.' }
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/existing-book.fb2') -Destination $obsoleteTemplate
+    $templateHash = (Get-FileHash -LiteralPath $obsoleteTemplate).Hash
+    function Assert-OldTemplateHash([string]$Expected, [string]$Scenario) {
+        if (!(Test-Path -LiteralPath $obsoleteTemplate -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $obsoleteTemplate).Hash -cne $Expected) {
+            throw "Old user template was removed or modified during $Scenario."
+        }
+    }
     $version = [regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot '../../src/version.h')), 'FBE_VERSION_STRING "([^"]+)"').Groups[1].Value
-    $data = @{ existing = $existing; output = $scripts; program = "FictionBook Editor Next $version" } | ConvertTo-Json -Compress
+    $data = @{ existing = $obsoleteTemplate; output = $scripts; program = "FictionBook Editor Next $version"; corrupt = $false }
     $script = @'
 function Run() {
     var api = window.external, data = @@CASE@@;
@@ -63,6 +69,12 @@ function Run() {
     verifyNew("startup");
     check(api.NewDocument(), "first API NewDocument");
     verifyNew("first");
+    if (data.corrupt) {
+        check(api.CloseCurrentDocument() && api.NewDocument(), "close and create with corrupt legacy template");
+        verifyNew("second");
+        check(api.ExitApplication(), "exit with corrupt legacy template");
+        return;
+    }
     check(api.NewDocument(), "second API NewDocument");
     var beforeSave = verifyNew("second"), saved = api.CombinePath(data.output, "new-saved.fb2");
     check(api.SaveDocumentAs(saved) && api.NewDocument() && api.OpenDocument(saved), "save and reopen new document");
@@ -71,24 +83,30 @@ function Run() {
     check(api.OpenDocument(data.existing), "open independent book named blank.fb2");
     info = metadata();
     check(info.id === "existing-book-id" && info.program === "Other application" && info.version === "2.0" &&
-        info.date === "2025-01-02" && !api.IsDocumentModified(), "existing metadata unchanged");
+        info.date === "2025-01-02" && info.title === "Existing book" &&
+        info.body.indexOf("This test book mentions blank.fb2.") >= 0 && !api.IsDocumentModified(), "existing metadata and text unchanged");
     var copy = api.CombinePath(data.output, "existing.fb2");
     check(api.SaveDocumentAs(copy) && api.OpenDocument(copy), "save and reopen existing document");
     info = metadata();
     check(info.id === "existing-book-id" && info.program === "Other application" && info.version === "2.0", "existing metadata after save");
-    check(api.NewDocument() && api.ExitApplication(), "finish on a clean new document");
+    check(api.CloseCurrentDocument() && api.NewDocument() && api.ExitApplication(), "close and finish on a clean new document");
 }
 '@
-    [IO.File]::WriteAllText($options.FBE_NEXT_TEST_AUTOMATION_SCRIPT, $script.Replace('@@CASE@@', $data), [Text.UTF8Encoding]::new($true))
-    $report = Join-Path $iso.Root 'metadata.txt'
-    $process = $desktop.Start($iso.Exe, $iso.Root, [string[]]@("--$Mode", '-b', $report), $options)
-    $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $options.FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds 60
-    if ($code -ne 0) {
-        $failure = Join-Path $scripts 'failure.txt'
-        $details = if (Test-Path -LiteralPath $failure) { Get-Content -Raw -LiteralPath $failure }
-                   else { Get-Content -Raw -LiteralPath $report }
-        throw "Metadata scenario failed (exit $code): $details"
+    function Invoke-MetadataScenario([string]$Name, [string]$Hash) {
+        [IO.File]::WriteAllText($options.FBE_NEXT_TEST_AUTOMATION_SCRIPT,
+            $script.Replace('@@CASE@@', ($data | ConvertTo-Json -Compress)), [Text.UTF8Encoding]::new($true))
+        $report = Join-Path $iso.Root "$Name.txt"
+        $process = $desktop.Start($iso.Exe, $iso.Root, [string[]]@("--$Mode", '-b', $report), $options)
+        $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $Name -Report $report -TimeoutSeconds 60
+        if ($code -ne 0) {
+            $failure = Join-Path $scripts 'failure.txt'
+            $details = if (Test-Path -LiteralPath $failure) { Get-Content -Raw -LiteralPath $failure }
+                       else { Get-Content -Raw -LiteralPath $report }
+            throw "Metadata scenario $Name failed (exit $code): $details"
+        }
+        Assert-OldTemplateHash $Hash $Name
     }
+    Invoke-MetadataScenario 'metadata-old-valid' $templateHash
     $readerSettings = [Xml.XmlReaderSettings]::new()
     $readerSettings.ValidationType = [Xml.ValidationType]::Schema
     $readerSettings.Schemas.XmlResolver = [Xml.XmlUrlResolver]::new()
@@ -111,6 +129,7 @@ function Run() {
         if ($code -ne 0 -or $result -cne 'startup=1 menu=1 hotkey=1 description=1 source=1 clean=1') {
             throw "New metadata UI scenario ($profile) failed (exit $code): $result"
         }
+        Assert-OldTemplateHash $templateHash "menu and Ctrl+N ($profile)"
     }
     if ($Mode -eq 'portable') {
         $options.FBE_NEXT_TEST_SCENARIO = 'new-document-localization-ui'
@@ -138,7 +157,13 @@ function Run() {
         Remove-Item -LiteralPath $en
         Assert-LocalizedNewDocument 'history-built-in-fallback' 1
     }
-    if (Test-Path -LiteralPath $obsoleteTemplate) { throw 'New document created a file in the runtime directory.' }
+    Assert-OldTemplateHash $templateHash 'runtime language changes and exit'
+    [IO.File]::WriteAllText($obsoleteTemplate, '<?xml version="1.0"?><FictionBook><broken')
+    $corruptHash = (Get-FileHash -LiteralPath $obsoleteTemplate).Hash
+    $options.FBE_NEXT_TEST_SCENARIO = 'document-automation-runtime'
+    $data.corrupt = $true
+    Invoke-MetadataScenario 'metadata-old-corrupt' $corruptHash
+    Write-Host "Legacy blank.fb2 preserved (valid SHA-256 $templateHash, corrupted SHA-256 $corruptHash)."
     $passed = $true
 } finally {
     if ($desktop) { $desktop.Dispose() }
