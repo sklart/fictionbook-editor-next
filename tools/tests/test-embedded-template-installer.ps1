@@ -1,5 +1,9 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$InstallerPath, [Parameter(Mandatory)][string]$PreviousInstallerPath)
+param(
+    [Parameter(Mandatory)][string]$InstallerPath,
+    [Parameter(Mandatory)][string]$PreviousInstallerPath,
+    [Parameter(Mandatory)][ValidatePattern('^[0-9a-fA-F]{64}$')][string]$ExpectedFbeSha256
+)
 
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted') {
@@ -22,6 +26,9 @@ function Invoke-Nsis([string]$Executable, [string[]]$Arguments) {
 }
 
 function Test-InstalledEditor([string]$Phase, [bool]$CheckLegacyBook) {
+    $editorHash = (Get-FileHash -LiteralPath $editor).Hash
+    if ($editorHash -ne $ExpectedFbeSha256) { throw "Installed editor does not match the candidate at $Phase." }
+    Write-Host "Installed FBE.exe SHA-256 ($Phase) $editorHash"
     $iso = New-IsolatedFbeRuntime -FbeExe $editor -Name "embedded-template-installer-$Phase"
     $desktop = $null
     $passed = $false

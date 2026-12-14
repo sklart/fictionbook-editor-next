@@ -149,12 +149,20 @@ function Run() {
         $ruCatalog | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $ru -Encoding utf8NoBOM
         $options.FBE_NEXT_TEST_NEW_HISTORY = $text
         Assert-LocalizedNewDocument 'history-xml-escaping' 1
-        $options.FBE_NEXT_TEST_NEW_HISTORY = '1.0 — document created'
+        $enCatalog = Get-Content -Raw -LiteralPath $en | ConvertFrom-Json
+        if ($enCatalog.strings.'fbe.document.new_history' -cne '1.0 — document created') {
+            throw 'The packaged English catalog lacks the expected history translation.'
+        }
+        $englishFallback = '1.0 — English JSON fallback probe'
+        $enCatalog.strings.'fbe.document.new_history' = $englishFallback
+        $enCatalog | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $en -Encoding utf8NoBOM
+        $options.FBE_NEXT_TEST_NEW_HISTORY = $englishFallback
         Remove-Item -LiteralPath $ru
         Assert-LocalizedNewDocument 'history-missing-json' 1
         '{ broken' | Set-Content -LiteralPath $ru -Encoding utf8NoBOM
         Assert-LocalizedNewDocument 'history-invalid-json' 1
         Remove-Item -LiteralPath $en
+        $options.FBE_NEXT_TEST_NEW_HISTORY = '1.0 — document created'
         Assert-LocalizedNewDocument 'history-built-in-fallback' 1
     }
     Assert-OldTemplateHash $templateHash 'runtime language changes and exit'
