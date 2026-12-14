@@ -834,6 +834,7 @@ jobs:
           if (-not $setup) { throw 'The package job did not produce the canonical setup artifact.' }
           ./tools/tests/test-bundled-plugin-upgrade-uninstall.ps1 -InstallerPath $setup -PluginSourceDirectory out/package/InstallerInput/Plugins -TestDirectory out/tests/packaged-plugin-installer-smoke
       - name: Verify embedded template on clean install and official upgrade
+        id: embedded-template-installer
         if: github.event_name == 'workflow_dispatch' && inputs.embedded_template_installer
         shell: pwsh
         run: |
@@ -846,6 +847,13 @@ jobs:
           $editorHash = (Get-FileHash -LiteralPath out/package/InstallerInput/FBE.exe).Hash
           ./tools/tests/test-embedded-template-installer.ps1 -InstallerPath $setup -PreviousInstallerPath $previous -ExpectedFbeSha256 $editorHash
           Get-Content -LiteralPath out/artifacts/SHA256SUMS.txt
+      - name: Preserve installed template test diagnostics
+        if: failure() && steps.embedded-template-installer.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: embedded-template-installer-diagnostics-${{ github.sha }}
+          path: out/tests/runtime-failure/**
+          if-no-files-found: ignore
       - name: Verify release archives
         shell: pwsh
         run: |

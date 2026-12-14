@@ -14,11 +14,13 @@ $previous = (Resolve-Path -LiteralPath $PreviousInstallerPath).Path
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 if (-not ('FbeHiddenWindowsDesktop' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs') }
 $root = (New-Item -ItemType Directory -Path (Join-Path $env:RUNNER_TEMP "embedded-template-$([Guid]::NewGuid().ToString('N'))")).FullName
-$directory = Join-Path $root 'FBE'
+$installation = New-IsolatedFbeScratchDirectory -Name 'embedded-template-installed' -RuntimePayload
+$directory = $installation.Root
 $editor = Join-Path $directory 'FBE.exe'
 $uninstaller = Join-Path $directory 'uninst.exe'
 $oldTemplate = Join-Path $directory 'blank.fb2'
 $oldTemplateHash = $null
+$installedChecksPassed = $false
 
 function Invoke-Nsis([string]$Executable, [string[]]$Arguments) {
     $process = Start-Process -FilePath $Executable -ArgumentList $Arguments -Wait -PassThru -WindowStyle Hidden
@@ -36,10 +38,15 @@ function Test-InstalledEditor([string]$Phase, [bool]$CheckLegacyBook) {
         $scripts = Join-Path $iso.Root 'acceptance-scripts'
         $null = New-IsolatedFbeSettingsSeed -Isolation $iso -StartupScriptsDirectory $scripts
         $script = Join-Path $scripts 'installed.batch.js'
+        $failure = Join-Path $iso.Root 'installed-failure.txt'
         $test = @'
 function Run() {
     var api = window.external;
-    function check(ok, label) { if (!ok) throw new Error(label); }
+    function check(ok, label) {
+        if (ok) return;
+        api.WriteTextFileEx(@@FAILURE@@, label + ": " + api.GetLastScriptingError(), true, "utf-8");
+        throw new Error(label);
+    }
     function isNew() {
         return !api.GetDocumentFilePath() && !api.IsDocumentModified() &&
             api.GetXML().indexOf("LEGACY_UPGRADE_BOOK") < 0 && api.GetXML().indexOf("<empty-line") >= 0;
@@ -52,7 +59,10 @@ function Run() {
     check(api.ExitApplication(), "exit installed FBE");
 }
 '@
-        [IO.File]::WriteAllText($script, $test.Replace('@@CHECK@@', $CheckLegacyBook.ToString().ToLowerInvariant()).Replace('@@LEGACY@@', (ConvertTo-Json -InputObject $oldTemplate -Compress)), [Text.UTF8Encoding]::new($true))
+        $test = $test.Replace('@@CHECK@@', $CheckLegacyBook.ToString().ToLowerInvariant())
+        $test = $test.Replace('@@LEGACY@@', (ConvertTo-Json -InputObject $oldTemplate -Compress))
+        $test = $test.Replace('@@FAILURE@@', (ConvertTo-Json -InputObject $failure -Compress))
+        [IO.File]::WriteAllText($script, $test, [Text.UTF8Encoding]::new($true))
         $report = Join-Path $root "$Phase.txt"
         $options = @{
             FBE_NEXT_TEST_MODE = '1'
@@ -63,8 +73,10 @@ function Run() {
         $desktop = [FbeHiddenWindowsDesktop]::new()
         $process = $desktop.Start($editor, $directory, @('--installed', '-b', $report), $options)
         $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $Phase -Report $report -TimeoutSeconds 90
-        if ($exitCode -ne 0 -or (Get-Content -LiteralPath $report -Raw) -notmatch '(?m)^result=PASS\r?$') {
-            throw "Installed editor failed $Phase (exit $exitCode)."
+        $result = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { 'No runtime report.' }
+        if ($exitCode -ne 0 -or $result -notmatch '(?m)^result=PASS\r?$') {
+            if (Test-Path -LiteralPath $failure) { $result = Get-Content -LiteralPath $failure -Raw }
+            throw "Installed editor failed $Phase (exit $exitCode). $result"
         }
         $passed = $true
     } finally {
@@ -116,6 +128,8 @@ try {
     Write-Host "Official upgrade, installed startup/New, explicit opening and uninstall PASS. Legacy SHA-256 $oldTemplateHash."
     Write-Host "Candidate setup SHA-256 $((Get-FileHash -LiteralPath $installer).Hash)"
     Write-Host "Official 3.0.11 setup SHA-256 $((Get-FileHash -LiteralPath $previous).Hash)"
+    $installedChecksPassed = $true
 } finally {
-    if (Test-Path -LiteralPath $uninstaller -PathType Leaf) { Invoke-Nsis $uninstaller @('/S') }
+    try { if (Test-Path -LiteralPath $uninstaller -PathType Leaf) { Invoke-Nsis $uninstaller @('/S') } }
+    finally { Complete-IsolatedFbeRuntime -Isolation $installation -Passed $installedChecksPassed }
 }
