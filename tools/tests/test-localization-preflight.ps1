@@ -18,15 +18,15 @@ $productionCatalogs = @($registry.sources | Where-Object { $_.component -in @('e
 $baselineRelativePath = 'localization\incomplete-translations-baseline.json'
 $baselineAllowedCatalogs = @('localization\app-ui\fbe-small-dialogs.json')
 
-function Test-StrictJson([string]$Path) {
+$pythonLauncher = $env:FBE_TEST_PYTHON
+$pythonArguments = @()
+if (-not $pythonLauncher) {
     $pythonLauncher = Get-Command py.exe -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Source -First 1
     $pythonArguments = @('-3')
-    if (-not $pythonLauncher -and $env:FBE_TEST_PYTHON) {
-        if (-not (Test-Path -LiteralPath $env:FBE_TEST_PYTHON -PathType Leaf)) { throw 'FBE_TEST_PYTHON must name a Python 3 executable.' }
-        $pythonLauncher = $env:FBE_TEST_PYTHON
-        $pythonArguments = @()
-    }
-    if (-not $pythonLauncher) { throw 'Для strict JSON preflight требуется py.exe или FBE_TEST_PYTHON с путём к Python 3.' }
+}
+if (-not $pythonLauncher) { throw 'Для strict JSON preflight требуется py.exe или FBE_TEST_PYTHON.' }
+
+function Test-StrictJson([string]$Path) {
     $program = 'import json,sys; json.load(open(sys.argv[1],encoding=''utf-8-sig''), object_pairs_hook=lambda p: (lambda d: d if len(d)==len(p) else (_ for _ in ()).throw(ValueError(''duplicate key'')))(dict(p)))'
     & $pythonLauncher @pythonArguments -c $program $Path 2>&1 | Out-String | ForEach-Object { if ($_ -match '\S') { Write-Host $_.TrimEnd() } }
     return $LASTEXITCODE -eq 0
@@ -40,14 +40,6 @@ function Add-Issue($List, [string]$Catalog, [string]$Key, [string]$Language, [st
     $List.Add([pscustomobject]@{ Catalog=$Catalog; Key=$Key; Language=$Language; State=$State })
 }
 function Get-PairId([string]$Catalog, [string]$Key, [string]$Language) { return ($Catalog, $Key, $Language -join '|') }
-function Get-FormatPlaceholders($Text) {
-    if ($null -eq $Text) { return @() }
-    # C/Win32 printf placeholders. %% is a literal percent and intentionally excluded.
-    return @([regex]::Matches([string]$Text, '(?<!%)%(?:\d+\$)?[-+ #0]*\d*(?:\.\d+)?[diuoxXfFeEgGaAcCsSp]') | ForEach-Object Value | Sort-Object)
-}
-function Test-SameFormatPlaceholders($Source, $Translation) {
-    return ((Get-FormatPlaceholders $Source) -join '|') -ceq ((Get-FormatPlaceholders $Translation) -join '|')
-}
 function Write-GroupedIssues([string]$Title, $Items) {
     Write-Host $Title
     if (-not $Items.Count) { Write-Host '  0'; return }
@@ -93,10 +85,12 @@ else {
     }
 }
 
+$formatCatalogs = [Collections.Generic.List[string]]::new()
 foreach ($relativePath in $productionCatalogs) {
     $path = Join-Path $repoRoot $relativePath
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Add-Issue $structuralIssues $relativePath '(catalog)' '(catalog)' 'missing file'; continue }
     if (-not (Test-StrictJson $path)) { Add-Issue $structuralIssues $relativePath '(catalog)' '(catalog)' 'invalid JSON or duplicate key'; continue }
+    $formatCatalogs.Add($path)
     $catalog = Get-Content -Raw -Encoding UTF8 -LiteralPath $path | ConvertFrom-Json
     $languages = @($catalog.targetLanguages)
     if (-not $catalog.PSObject.Properties['targetLanguages']) { Add-Issue $structuralIssues $relativePath '(catalog)' '(catalog)' 'missing targetLanguages' }
@@ -108,13 +102,20 @@ foreach ($relativePath in $productionCatalogs) {
         $key = [string]$entryProperty.Name; $entry = $entryProperty.Value
         if (-not $entry.PSObject.Properties['translations']) { Add-Issue $structuralIssues $relativePath $key '(all)' 'translations missing'; continue }
         if ($entry.needsTranslation -or $entry.fallback) { Add-Issue $structuralIssues $relativePath $key '(all)' 'production fallback/needsTranslation is forbidden' }
-        $sourceTranslation = $entry.translations.PSObject.Properties['en-US']
         foreach ($language in $productionLanguages) {
             $translation = $entry.translations.PSObject.Properties[$language]
             if (-not $translation) { $actualDebt.Add([pscustomobject]@{ Catalog=$relativePath; Key=$key; Language=$language; State='missing' }) }
             elseif ($null -eq $translation.Value -or [string]::IsNullOrWhiteSpace([string]$translation.Value)) { $actualDebt.Add([pscustomobject]@{ Catalog=$relativePath; Key=$key; Language=$language; State='empty' }) }
-            elseif ($sourceTranslation -and -not (Test-SameFormatPlaceholders $sourceTranslation.Value $translation.Value)) { Add-Issue $structuralIssues $relativePath $key $language 'format placeholder set differs from en-US' }
         }
+    }
+}
+
+if ($formatCatalogs.Count) {
+    $quality = Join-Path $PSScriptRoot '../localization/weblate_quality.py'
+    $formatIssues = & $pythonLauncher @pythonArguments -B $quality @formatCatalogs | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) { throw 'Не удалось проверить плейсхолдеры каталогов.' }
+    foreach ($issue in $formatIssues) {
+        Add-Issue $structuralIssues $issue.catalog $issue.key $issue.locale 'format placeholder set differs from en-US'
     }
 }
 

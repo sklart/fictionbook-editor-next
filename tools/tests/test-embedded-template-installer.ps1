@@ -99,7 +99,8 @@ try {
         if (Test-Path -LiteralPath (Join-Path $directory $name)) { throw "Fresh setup installed loose template $name." }
     }
     $catalog = Get-Content -Raw -LiteralPath (Join-Path $directory 'Lang/en-US/fbe.json') | ConvertFrom-Json
-    if ($catalog.strings.'fbe.document.new_history' -cne '1.0 — document created') { throw 'Installed English catalog lacks the localized key.' }
+    $historyCatalog = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot '../../localization/app-ui/fbe-small-dialogs.json') | ConvertFrom-Json
+    if ($catalog.strings.'fbe.document.new_history' -cne $historyCatalog.strings.'fbe.document.new_history'.translations.'en-US') { throw 'Installed English catalog lacks the localized key.' }
     Test-InstalledEditor 'fresh-install' $false
     Invoke-Nsis $uninstaller @('/S')
     if (Test-Path -LiteralPath $editor) { throw 'Fresh uninstall left FBE.exe.' }

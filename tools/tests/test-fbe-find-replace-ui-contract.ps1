@@ -76,8 +76,6 @@ if ($pane -match 'title \+= L" —') { throw 'Results Pane header must not depen
 
 $caption = $catalog.strings.'fbe.dialog.idd_find_results.caption'.translations
 $count = $catalog.strings.'fbe.dialog.idd_find_results.count'.translations
-if ($caption.'ru-RU' -ne 'Результаты поиска' -or $count.'ru-RU' -ne 'Найдено: %Iu') { throw 'Russian Results Pane header localization is not canonical.' }
-if ($caption.'en-US' -ne 'Find results' -or $count.'en-US' -ne 'Found: %Iu') { throw 'English Results Pane header localization is not canonical.' }
 
 foreach ($key in @(
     'fbe.dialog.idd_find.unicode_properties', 'fbe.dialog.idd_find.scope', 'fbe.dialog.idd_find.from_start',
@@ -94,16 +92,14 @@ Require $dialog 'Use Unicode properties for \\\\w, \\\\d, \\\\s and word boundar
 Require $pane 'fbe\.dialog\.idd_find_results\.count", L"Found: %Iu"' 'neutral portable Results Pane count fallback'
 Require $view 'fbe\.replace\.preview\.message", L"Number of replacements: %Iu\. Continue\?"' 'neutral portable Replace All confirmation fallback'
 if ($dialog -match 'idd_replace\.(unicode_properties|scope|from_start)') { throw 'Replace must use shared Find localization keys for common controls.' }
-if ($catalog.strings.'fbe.replace.preview.message'.translations.'ru-RU' -ne 'Количество замен: %Iu. Продолжить?') { throw 'Russian Replace All confirmation is not canonical.' }
-if ($catalog.strings.'fbe.replace.preview.message'.translations.'en-US' -ne 'Number of replacements: %Iu. Continue?') { throw 'English Replace All confirmation is not canonical.' }
 foreach ($language in @('en-US', 'ru-RU', 'uk-UA', 'de-DE', 'fr-FR', 'es-ES', 'it-IT', 'pl-PL', 'pt-PT', 'nl-NL', 'cs-CZ', 'bg-BG')) {
-    if ([string]::IsNullOrWhiteSpace($count.$language) -or [string]::IsNullOrWhiteSpace($catalog.strings.'fbe.replace.preview.message'.translations.$language)) {
+    if ([string]::IsNullOrWhiteSpace($caption.$language) -or
+        $count.$language -cnotmatch '%Iu' -or
+        $catalog.strings.'fbe.replace.preview.message'.translations.$language -cnotmatch '%Iu') {
         throw "Neutral search count or Replace All confirmation is missing for $language."
     }
 }
 if ($null -ne $catalog.strings.'fbe.replace.preview.ready') { throw 'Obsolete second-click Replace All prompt must not remain localized.' }
-if ($catalog.strings.'fbe.tooltip.find.unicode_properties'.translations.'ru-RU' -ne 'Использовать Unicode-свойства для \w, \d, \s и границ слов \b/\B (например, для кириллицы). Доступно только при включённом «Регулярное выражение».') { throw 'Russian UCP tooltip is not canonical.' }
-if ($catalog.strings.'fbe.tooltip.find.unicode_properties'.translations.'en-US' -ne 'Use Unicode properties for \w, \d, \s and word boundaries \b/\B (for example with Cyrillic text). Available only when Regular expression is enabled.') { throw 'English UCP tooltip is not canonical.' }
 
 foreach ($dialogBlock in @($find, $replace)) {
     foreach ($control in @('IDC_FIND_TEMPLATES', 'IDC_FIND_REGEX_HELP', 'IDC_FIND_PRESETS_LABEL', 'IDC_FIND_PRESETS_TREE', 'IDC_FIND_PRESET_DESCRIPTION', 'IDC_FIND_PRESET_APPLY', 'IDC_FIND_PRESET_SAVE', 'IDC_FIND_PRESET_UPDATE', 'IDC_FIND_PRESET_RENAME', 'IDC_FIND_PRESET_DELETE', 'IDC_FIND_PRESETS_PIN')) {

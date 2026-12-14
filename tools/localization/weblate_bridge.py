@@ -331,6 +331,7 @@ def target_file(name, model):
 def incoming_changes(root, args, base, base_files):
     if args.incoming_ref:
         ref = revision(root, args.incoming_ref)
+        git(root, "merge-base", "--is-ancestor", args.base_sha, ref)
         changed = git(root, "diff", "--no-renames", "--name-only", "-z", args.base_sha, ref, "--")
         received = {}
         for name in filter(None, changed.decode("utf-8").split("\0")):
@@ -385,6 +386,8 @@ def merge(current, base, received, args, report):
                 conflict = "Ключ удалён или сменил владельца."
             elif source != base.entries[key][base.source]:
                 conflict = "Английская исходная строка изменилась."
+            elif current.origins[key] != base.origins[key]:
+                conflict = "Изменился контекст ключа или правила перевода."
             elif actual != original and actual != value:
                 conflict = "Production и Weblate изменили одну строку по-разному."
             change = {"key": key, "locale": locale, "base": original,
@@ -616,7 +619,9 @@ def apply_import(root, current, updated, edits, received, nsis_files, nsis_obser
     observations = {repository_file(root, name): data for name, data in current.raw.items()}
     for name in updated_files:
         data = disk.get(name)
-        if data is not None and data not in (current_files[name], updated_files[name]):
+        if data is None:
+            raise ValueError(f"Отсутствует файл рабочей копии {name}: импорт не восстанавливает локальные удаления.")
+        if data not in (current_files[name], updated_files[name]):
             component, _, filename = name.partition("/")
             selected = ((not args.component or component == args.component)
                         and (not args.locale or filename == args.locale + ".json"))

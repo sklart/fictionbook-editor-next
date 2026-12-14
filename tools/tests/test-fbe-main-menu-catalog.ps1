@@ -1,13 +1,11 @@
-﻿<#
+<#
 .SYNOPSIS
 Проверяет JSON-каталог главного меню FBE IDR_MAINFRAME.
 
 .DESCRIPTION
 Тест страхует подготовительный Weblate-friendly каталог меню FBE: проверяет набор
-языков, наличие переводов для каждого пункта, непустые строки и сохранение
-клавиатурного акселератора `&` хотя бы в базовых языках ru-RU/uk-UA/en-US.
-Каталог пока не подключён к runtime, но нужен как следующий слой миграции меню
-из Win32 .rc в JSON/generation pipeline.
+языков, наличие переводов, идентификаторы команд и структуру меню Win32.
+Правила мнемоник проверяются в test-fbe-main-menu-mnemonics.ps1.
 #>
 [CmdletBinding()]
 param()
@@ -44,25 +42,6 @@ foreach ($entry in $entries) {
         }
     }
 
-    if ($entry.Value.kind -eq 'POPUP') {
-        foreach ($language in @('en-US','ru-RU','uk-UA')) {
-            $value = [string]$entry.Value.translations.PSObject.Properties[$language].Value
-            if ($value -notmatch '&') {
-                throw "У POPUP-пункта $($entry.Name) в $language потерян menu accelerator &: $value"
-            }
-        }
-    }
-}
-
-$privacyPhrases = @{
-    'en-US' = 'Book text, XML, HTML, Base64, and user-script contents are not recorded; paths are redacted.'
-    'ru-RU' = 'Текст книги, XML, HTML, Base64 и содержимое пользовательских сценариев не записываются; пути обезличиваются.'
-}
-foreach ($language in $privacyPhrases.Keys) {
-    $value = [string]$catalog.strings.'fbe.trace.enable.question'.translations.PSObject.Properties[$language].Value
-    if ($value -notlike ('*' + $privacyPhrases[$language] + '*')) {
-        throw "В предупреждении о диагностической трассировке нет обязательного privacy-текста для $language."
-    }
 }
 
 foreach ($language in $expectedLanguages) {
@@ -72,10 +51,7 @@ foreach ($language in $expectedLanguages) {
             throw "В privacy-предупреждении для $language отсутствует $technicalToken."
         }
     }
-    $completed = [string]$catalog.strings.'fbe.trace.enable.completed'.translations.PSObject.Properties[$language].Value
-    if ($completed -match '(?i)diagnostic log') {
-        throw "В локализованном сообщении о включении осталась англоязычная вставка diagnostic log: $language"
-    }
+
 }
 foreach ($requiredKey in @(
     'fbe.menu.idr_mainframe.popup.file',

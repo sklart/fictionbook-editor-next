@@ -2,18 +2,6 @@ name: Localization checks
 
 on:
   pull_request:
-    paths:
-      - 'localization/**'
-      - 'tools/localization/**'
-      - 'tools/tests/**localization**'
-      - 'tools/tests/**weblate**'
-      - 'tools/tests/test-runtime-lang-export.ps1'
-      - 'tools/tests/test-fbe-main-menu-*.ps1'
-      - 'tools/tests/test-nsis-*.ps1'
-      - 'packaging/nsis/Installer/Localization/**'
-      - 'packaging/nsis/Installer/Generated/**'
-      - '.gitattributes'
-      - '.github/workflows/localization.yml'
   push:
     branches: [master, localization/weblate-integration-1.0]
     paths:
@@ -29,6 +17,11 @@ on:
       - '.gitattributes'
       - '.github/workflows/localization.yml'
   workflow_dispatch:
+    inputs:
+      proposal_pr:
+        description: Optional PR number to validate against the selected trusted branch
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -41,6 +34,8 @@ jobs:
   localization:
     runs-on: windows-2022
     timeout-minutes: 10
+    outputs:
+      category: ${{ steps.route.outputs.category }}
     defaults:
       run:
         shell: pwsh
@@ -52,47 +47,94 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Validate catalogs, source differences and synchronized exports
+      - name: Classify changes
+        id: route
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          MANUAL_PR: ${{ inputs.proposal_pr }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          ./tools/build/Initialize-CiUtf8.ps1
-          $env:FBE_TEST_PYTHON = (Get-Command python).Source
-          $base = $env:BASE_SHA
-          if (-not $base -or $base -match '^0+$') { $base = git merge-base HEAD origin/master }
-          $arguments = @()
-          if ($base -and (git ls-tree $base -- localization/catalog-registry.json)) {
-              $arguments = @('--baseline-ref', $base)
-          }
-          $report = python -B tools/localization/weblate_bridge.py inventory @arguments | ConvertFrom-Json
-          $report.warnings | ForEach-Object { Write-Warning $_ }
-          if ($report.status -ne 'PASS') { throw ($report.errors -join [Environment]::NewLine) }
-          pwsh -NoProfile -File ./tools/tests/test-localization-preflight.ps1 -SkipStaticTests
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./tools/localization/export-weblate.ps1 -Check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -B tools/localization/weblate_bridge.py installer --check
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Exercise export, round-trip and conflicts on disposable fixtures
-        run: |
-          $env:FBE_TEST_PYTHON = (Get-Command python).Source
-          python -B tools/tests/test_weblate_bridge.py
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./tools/tests/test-localization-export.ps1
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Check runtime, Win32, menu and NSIS generators
-        run: |
-          foreach ($test in @(
-              'test-runtime-lang-export.ps1',
-              'test-weblate-production-equivalence.ps1',
-              'test-localization-win32-resource-fragments.ps1',
-              'test-fbe-main-menu-catalog.ps1',
-              'test-fbe-main-menu-mnemonics.ps1',
-              'test-nsis-installer-catalog.ps1',
-              'test-nsis-installer-language-fallbacks.ps1',
-              'test-nsis-language-pack-plan.ps1'
-          )) {
-              pwsh -NoProfile -File (Join-Path 'tools/tests' $test)
+          $base = $env:BEFORE
+          $head = (git rev-parse HEAD)
+          $trustedTip = $env:PR_BASE
+          $eventName = $env:GITHUB_EVENT_NAME
+          if ($env:MANUAL_PR) {
+              if ($env:MANUAL_PR -notmatch '^[1-9][0-9]*$') { throw 'Ожидался номер PR.' }
+              $trustedTip = $head
+              git fetch --no-tags origin "refs/pull/$($env:MANUAL_PR)/head"
               if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              $head = git rev-parse FETCH_HEAD
+              $eventName = 'pull_request'
+          } elseif ($trustedTip) {
+              $head = $env:PR_HEAD
           }
+          if ($trustedTip) {
+              $bases = @(git merge-base --all $trustedTip $head)
+              if ($LASTEXITCODE -ne 0 -or $bases.Count -ne 1) { throw 'Нет единственной базы из истории целевой ветки.' }
+              $base = $bases[0]
+          }
+          if (-not $base -or $base -match '^0+$') { $base = git merge-base HEAD origin/master }
+          $category = 'localization-infrastructure'
+          if ($base -and $eventName -ne 'workflow_dispatch') {
+              $classification = python -B tools/localization/classify_localization_ci.py --base $base --head $head --event $eventName | ConvertFrom-Json
+              if ($LASTEXITCODE -ne 0) { throw 'Не удалось классифицировать diff.' }
+              $category = $classification.category
+          }
+          if ($env:MANUAL_PR -and $category -ne 'weblate-proposal') {
+              throw "В ручном режиме ожидались только целевые JSON, получено $category."
+          }
+          "category=$category" >> $env:GITHUB_OUTPUT
+          "trusted_tip=$trustedTip" >> $env:GITHUB_OUTPUT
+          "head=$head" >> $env:GITHUB_OUTPUT
+          "base=$base" >> $env:GITHUB_OUTPUT
+          "Изменения: $category. Общий Build управляется отдельным штатным workflow." >> $env:GITHUB_STEP_SUMMARY
+      - name: Validate incoming Weblate proposal against trusted Git history
+        if: steps.route.outputs.category == 'weblate-proposal'
+        env:
+          SYNC_BASE: ${{ steps.route.outputs.base }}
+          PR_BASE: ${{ steps.route.outputs.trusted_tip }}
+          PR_HEAD: ${{ steps.route.outputs.head }}
+        run: |
+          git switch --detach $env:PR_BASE
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $reportPath = Join-Path $env:RUNNER_TEMP 'weblate-proposal.json'
+          ./tools/localization/import-weblate.ps1 -BaseRef $env:SYNC_BASE -IncomingRef $env:PR_HEAD -Check > $reportPath
+          $result = $LASTEXITCODE
+          $report = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
+          "Предложение Weblate: $($report.status), изменений $(@($report.changes).Count), конфликтов $(@($report.conflicts).Count)." >> $env:GITHUB_STEP_SUMMARY
+          if (git status --porcelain) { throw 'Предпросмотр изменил рабочую копию.' }
+          exit $result
+      - name: Save proposal report
+        if: always() && steps.route.outputs.category == 'weblate-proposal'
+        uses: actions/upload-artifact@v7
+        with:
+          name: weblate-proposal
+          path: ${{ runner.temp }}/weblate-proposal.json
+          retention-days: 7
+          if-no-files-found: ignore
+      - name: Verify synchronized catalogs and generators
+        if: steps.route.outputs.category != 'weblate-proposal' && steps.route.outputs.category != 'documentation-only' && steps.route.outputs.category != 'product-code'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || steps.route.outputs.base }}
+        run: |
+          ./tools/tests/Invoke-LocalizationChecks.ps1 -BaseRef $env:BASE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (git status --porcelain) { throw 'Проверки изменили файлы рабочего дерева.' }
+
+  synchronized-for-master:
+    if: always() && github.event_name == 'pull_request' && github.base_ref == 'master'
+    needs: localization
+    runs-on: ubuntu-latest
+    env:
+      CATEGORY: ${{ needs.localization.outputs.category }}
+      RESULT: ${{ needs.localization.result }}
+    steps:
+      - name: Require production synchronization for master
+        shell: bash
+        run: |
+          test "$RESULT" = success
+          if [ "$CATEGORY" = weblate-proposal ]; then
+            echo "Production catalogs must be updated by importing the proposal before merging."
+            exit 1
+          fi

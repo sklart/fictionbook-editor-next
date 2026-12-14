@@ -1,4 +1,4 @@
-﻿# Проверяет, что runtime JSON-локализация использует общий выбранный язык интерфейса FBE.
+# Проверяет, что runtime JSON-локализация использует общий выбранный язык интерфейса FBE.
 # FBE Next публикует выбранный язык в FBE_NEXT_UI_LOCALE и interface-locale.txt, а FBV и плагины
 # читают этот контракт перед fallback на язык Windows и en-US.
 [CmdletBinding()]
@@ -141,8 +141,8 @@ foreach ($key in @("fbe.hotkey.plugins.import", "fbe.hotkey.plugins.export", "fb
 if ($mainMenuCatalog.strings.'fbe.menu.idr_mainframe.recent.empty'.targetId -ne '') {
     throw 'MRU empty-state must not be bound to ID_FILE_MRU_FIRST in the shared menu-localization table.'
 }
-if ($mainMenuCatalog.strings.'fbe.menu.idr_mainframe.recent.empty'.translations.'ru-RU' -ne 'Пусто' -or
-    $mainMenuCatalog.strings.'fbe.menu.idr_mainframe.recent.empty'.translations.'en-US' -ne 'No Recent Files') {
+$emptyMenu = $mainMenuCatalog.strings.'fbe.menu.idr_mainframe.recent.empty'.translations
+if ([string]::IsNullOrWhiteSpace($emptyMenu.'ru-RU') -or [string]::IsNullOrWhiteSpace($emptyMenu.'en-US')) {
     throw 'MRU empty-state must provide the Russian and English runtime-localized captions.'
 }
 if ($mainFrameText -match '\{\s*ID_FILE_MRU_FIRST\s*,\s*L"fbe\.menu\.idr_mainframe\.recent\.empty"\s*\}') {

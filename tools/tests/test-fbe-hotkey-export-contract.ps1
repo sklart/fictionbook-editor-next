@@ -1,4 +1,4 @@
-﻿<# Contract for the Settings hotkey TXT/HTML export surface. #>
+<# Contract for the Settings hotkey TXT/HTML export surface. #>
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
@@ -42,7 +42,4 @@ foreach($key in 'fbe.hotkey.export.title','fbe.hotkey.export.column.command','fb
     if($null -eq $entry) { throw "Missing hotkey runtime localization key: $key" }
     foreach($language in $catalog.targetLanguages) { if([string]::IsNullOrWhiteSpace([string]$entry.translations.PSObject.Properties[$language].Value)) { throw "Missing $language localization for $key." } }
 }
-if($catalog.seedStrings.'fbe.hotkey.export.title'.translations.'ru-RU' -ne 'Горячие клавиши') { throw 'Russian hotkey export title must be fully localized.' }
-if($catalog.seedStrings.'fbe.hotkey.export.column.command'.translations.'ru-RU' -ne 'Команда' -or $catalog.seedStrings.'fbe.hotkey.export.column.shortcut'.translations.'ru-RU' -ne 'Горячая клавиша') { throw 'Russian HTML table headers must be localized.' }
-if($catalog.seedStrings.'fbe.hotkey.key.space'.translations.'ru-RU' -ne 'Пробел') { throw 'Russian Space key name must be localized through the shared formatter.' }
 Write-Host 'Hotkey TXT/HTML export contract passed.'

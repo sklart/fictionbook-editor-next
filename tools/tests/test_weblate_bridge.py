@@ -9,7 +9,9 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/localization"))
 from weblate_bridge import (Catalogs, NSIS_DIRECTORY, NSIS_FALLBACK, PROJECTION,
-                            commit_files, encode, git, main, parse, replace_values)
+                            commit_files, encode, git, installer_files, main, parse, replace_values)
+from classify_localization_ci import classify
+from weblate_quality import format_signature, mnemonic_error, mnemonic_chars
 
 
 APP = "localization/app-ui/catalog.json"
@@ -31,6 +33,16 @@ class WeblateBridgeTests(unittest.TestCase):
         fallback = cls.root / NSIS_FALLBACK
         fallback.parent.mkdir()
         shutil.copyfile(ROOT / NSIS_FALLBACK, fallback)
+        overrides = cls.root / "localization/installer-ui/european-overrides.json"
+        data = parse(overrides.read_bytes(), overrides)
+        # Одно контролируемое отсутствие перевода, даже если production полностью заполнен.
+        data["locales"]["bg-BG"].pop("DeploymentModeTitle", None)
+        overrides.write_bytes(encode(data))
+        fixture_model = Catalogs(lambda path: (cls.root / path).read_bytes())
+        for path, content in fixture_model.files().items():
+            (cls.root / PROJECTION / path).write_bytes(content)
+        for path, content in installer_files(fixture_model, cls.root).items():
+            (cls.root / path).write_bytes(content)
         git(cls.root, "init", "-q")
         git(cls.root, "config", "user.name", "FBE fixture")
         git(cls.root, "config", "user.email", "fixture@example.invalid")
@@ -94,7 +106,6 @@ class WeblateBridgeTests(unittest.TestCase):
             actual = parse((self.projection / INSTALLER / f"{locale}.json").read_bytes(), locale)
             source = parse(original.raw[original.overrides], original.overrides)["locales"][locale]
             self.assertEqual(actual, {"nsis." + key: value for key, value in source.items()})
-            self.assertNotIn("nsis.DeploymentModeTitle", actual)
         self.cli("export", "--check")
         self.assertEqual(self.import_report(self.projection, "--apply")["changes"], [])
         self.cli("export")
@@ -128,8 +139,9 @@ class WeblateBridgeTests(unittest.TestCase):
         for _, locale, key, value in changes:
             self.assertEqual(self.model().entries[key][locale], value)
         self.assertIn("Начин на разполагане", (self.root / NSIS_FALLBACK).read_text(encoding="utf-8"))
-        self.assertIn('LangString DeploymentModeTitle \u0024{LANG_GERMAN} "Deployment type"',
-                      (self.root / NSIS_FALLBACK).read_text(encoding="utf-8"))
+        original = parse(git(self.root, "show", f"{self.base}:localization/installer-ui/european-overrides.json"), "overrides")
+        self.assertEqual(self.model().entries[installer].get("de-DE", self.model().entries[installer]["en-US"]),
+                         original["locales"]["de-DE"].get("DeploymentModeTitle", self.model().entries[installer]["en-US"]))
         self.assertIn("Режим развёртывания", (self.root / NSIS_DIRECTORY / "Russian.nsh").read_text(encoding="utf-8-sig"))
         self.cli("installer", "--check")
 
@@ -220,6 +232,89 @@ class WeblateBridgeTests(unittest.TestCase):
         report = self.cli("import", "--base-ref", self.base, "--incoming-ref", incoming)
         self.assertEqual(report["changes"][0]["incoming"], data[KEY])
         self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_proposal_to_synchronized_commit(self):
+        before = self.model()
+        changes = [
+            (EDITOR, "ru-RU", "fbe.toolbar.strikethrough", "Зачёркнутый текст"),
+            (EDITOR, "uk-UA", KEY, "1.0 — створено книгу «ґ» & вкладення"),
+            (EDITOR, "ru-RU", "fbe.menu.idr_mainframe.popup.file", "&Файли"),
+            (PLUGINS, "uk-UA", "export_html.runtime.error_open_file", "Не вдалося відкрити «%s»: %s"),
+            (INSTALLER, "bg-BG", "nsis.DeploymentModeTitle", "Режим на инсталиране"),
+            (INSTALLER, "de-DE", "nsis.FinishPageTitle", "Der Installationsvorgang ist abgeschlossen."),
+        ]
+        directory = self.incoming(*changes)
+        shutil.copytree(directory, self.projection, dirs_exist_ok=True)
+        git(self.root, "add", PROJECTION)
+        git(self.root, "-c", "commit.gpgsign=false", "commit", "-qm", "Weblate proposal")
+        incoming = git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.assertEqual(classify(self.root, self.base, incoming), "weblate-proposal")
+        git(self.root, "reset", "--hard", self.base)
+        arguments = ("import", "--base-ref", self.base, "--incoming-ref", incoming)
+        self.assertEqual(len(self.cli(*arguments, "--check")["changes"]), len(changes))
+        self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+        self.cli(*arguments, "--apply")
+        self.cli("export", "--check")
+        self.cli("installer", "--check")
+        after = self.model()
+        expected = {key: values.copy() for key, values in before.entries.items()}
+        for _, locale, key, value in changes:
+            expected[key][locale] = value
+        self.assertEqual(after.entries, expected)
+        self.assertEqual(after.origins, before.origins)
+        git(self.root, "add", ".")
+        git(self.root, "-c", "commit.gpgsign=false", "commit", "-qm", "Imported translations")
+        synchronized = git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.assertEqual(classify(self.root, self.base, synchronized), "installer-translation-only")
+        self.assertEqual(self.cli(*arguments, "--apply")["changes"], [])
+        self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_quality_mnemonics_brands_and_formats(self):
+        key = "fbe.menu.idr_mainframe.popup.file"
+        catalog = self.model()
+        detail = catalog.origins[key]
+        source = catalog.entries[key]["en-US"]
+        self.assertEqual(mnemonic_chars("A&&B &C"), ["c"])
+        self.assertFalse(mnemonic_error(detail["checks"], "Ф&айл", "&Файл"))
+        self.assertTrue(mnemonic_error(detail["checks"], "Ф&&айл", "&Файл"))
+        self.assertTrue(mnemonic_error(detail["checks"], "&Ф&айл", "&Файл"))
+        group = detail["checks"]["mnemonicGroup"]
+        neighbor = next(other for other, origin in catalog.origins.items()
+                        if other != key and origin["checks"].get("mnemonicGroup") == group
+                        and mnemonic_chars(catalog.entries[other]["ru-RU"])
+                        and mnemonic_chars(catalog.entries[other]["ru-RU"]) != mnemonic_chars(catalog.entries[key]["ru-RU"]))
+        letter = mnemonic_chars(catalog.entries[neighbor]["ru-RU"])[0]
+        self.import_report(self.incoming((EDITOR, "ru-RU", key, "&" + letter + "ункт")), "--apply", status="FAIL")
+
+        self.assertEqual(format_signature("%1!s! %2!d!"), format_signature("%2!d! %1!s!"))
+        self.assertNotEqual(format_signature("%Iu / %s / %%"), format_signature("%s / %Iu / %%"))
+        self.assertNotEqual(format_signature("%.*s"), format_signature("%s"))
+        brand_key = next(k for k, texts in catalog.entries.items()
+                         if catalog.origins[k]["weblateComponent"] == EDITOR
+                         and "FictionBook Editor Next" in texts.get("ru-RU", ""))
+        old = catalog.entries[brand_key]["ru-RU"]
+        directory = self.incoming((EDITOR, "ru-RU", brand_key,
+                                   old.replace("FictionBook Editor Next", "Другое приложение")))
+        report = self.import_report(directory, "--apply", status="FAIL")
+        self.assertTrue(any("защищённое название" in issue for issue in report["errors"]))
+        self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_import_preserves_new_keys_and_local_edits(self):
+        directory = self.incoming((EDITOR, "uk-UA", KEY, "Нове створення"))
+        path = self.root / DIALOGS
+        data = parse(path.read_bytes(), path)
+        data["strings"]["fbe.weblate.new_fixture"] = data["strings"][KEY]
+        path.write_bytes(encode(data))
+        self.import_report(directory, "--apply")
+        self.assertIn("fbe.weblate.new_fixture", self.model().entries)
+        protected = self.projection / EDITOR / "fr-FR.json"
+        version = protected.read_bytes()
+        protected.unlink()
+        self.import_report(directory, "--apply", status="FAIL")
+        self.assertFalse(protected.exists())
+        protected.write_bytes(version + b"\n")
+        self.import_report(directory, "--apply", status="FAIL")
+        self.assertEqual(protected.read_bytes(), version + b"\n")
 
     def test_write_failure_rolls_back(self):
         first, second = self.root / APP, self.root / DIALOGS

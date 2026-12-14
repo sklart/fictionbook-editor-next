@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Проверяет generated-строки окна настроек ImportEPUB.
 
@@ -48,9 +48,12 @@ if ($pluginCpp -notmatch 'request\.okButtonLabel\s*=\s*LoadPluginString\(IDS_IMP
 if ($pluginCpp -notmatch 'SetOkButtonLabel\(\s*LoadPluginString\(IDS_IMPORT_PLUGIN_FILEDLG_IMPORT_BUTTON') {
     throw "SetOkButtonLabel не использует подпись кнопки импорта."
 }
-if ($catalog -notmatch 'import_epub\.plugin\.filedlg_import_button' -or
-    $catalog -notmatch '"ru-RU":\s*"Импортировать"' -or
-    $catalog -notmatch '"en-US":\s*"Import"') { throw "Переводы кнопки импорта EPUB отсутствуют." }
+$button = ($catalog | ConvertFrom-Json).strings.'import_epub.plugin.filedlg_import_button'
+foreach ($locale in @('en-US', 'ru-RU', 'uk-UA')) {
+    if ([string]::IsNullOrWhiteSpace($button.translations.PSObject.Properties[$locale].Value)) {
+        throw "Отсутствует перевод кнопки импорта EPUB для $locale."
+    }
+}
 
 if ($rc -notmatch '#include\s+"ImportEPUBStrings\.generated\.rc2"') {
     throw "ImportEPUB.rc не подключает ImportEPUBStrings.generated.rc2."
