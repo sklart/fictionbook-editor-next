@@ -3,6 +3,7 @@
   "title": "Генеральная уборка_(ИНОСТРАНКА)",
   "version": "2.11",
   "changelog": [
+    "14.12.2026 — sklart. U+202B записаны через Unicode-последовательности в шаблонах и таблицах поиска. PVS-Studio (V5801).",
     "2.11 — Уточнено правило №67 обработки градусов Цельсия. Исключено ошибочное преобразование обычных чисел и слов, например «300 СПАРТАНЦЕВ». Сохранена корректная обработка температур."
   ],
   "authors": [
@@ -21,6 +22,11 @@
     },
     {
       "role": "unknown"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
     }
   ],
   "authorshipStatus": "partial_attribution",
@@ -43,7 +49,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "e5a1e22376208195e0ab397bf837cc142dadb8916955decc6353a2a804d47dd1",
+    "sha256": "ad80f2a558441c8f79624dba5db23da3325cfd8bd11e251f482fa58c721be85f",
     "reviewStatus": "generated"
   },
   "tags": [
