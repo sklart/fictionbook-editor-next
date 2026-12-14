@@ -6,12 +6,15 @@ if ($Case -ge 0) {
     . (Join-Path $PSScriptRoot 'SecurityReport.ps1')
     $components = @(
         @{component='checked'; required=$true; status='checked'}
-        if ($Case -band 1) { @{component='advisory fixture'; required=$true; status='vulnerable'; issues=@(@{id='TEST-1'})} }
+        if ($Case -band 1) { @{component='advisory fixture'; required=$true; status='vulnerable'; issues=@(@{id='TEST-1'}, @{id='TEST-2'})} }
         if ($Case -band 2) { @{component='unverified fixture'; required=$true; status='unrecognized'; reason='No fixture ID'} }
     )
     $errors = @(if ($Case -band 4) { 'Scanner error fixture' })
+    $history = [pscustomobject]@{ statements = @(@{
+        vulnerability=@{name='TEST-1'}; status='not_affected'; products=@(@{'@id'='pkg:github/example/fixture@historical'})
+    }) }
     exit (Write-FbeSecurityReport -Directory $OutputDirectory -Commit 'fixture' -Canary 'NOT RUN' `
-        -Components $components -Errors $errors)
+        -Components $components -Errors $errors -PreviousTriage $history)
 }
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
@@ -35,6 +38,13 @@ foreach ($i in 0..7) {
     $stepSummary = Get-Content -Raw -LiteralPath (Join-Path $directory 'step-summary.md')
     $reasons = @(if ($i -band 4) { 'scanner-error' }; if ($i -band 2) { 'incomplete' }; if ($i -band 1) { 'vulnerabilities' })
     $expectedReasons = if ($reasons.Count) { $reasons -join ', ' } else { 'none' }
+    if ($i -band 1) {
+        $known, $untriaged = $report.advisoryHistory
+        if ($known.state -ne 'PreviouslyRecorded' -or $known.previousStatuses -ne 'not_affected' -or
+            $untriaged.state -ne 'NewVulnerability') {
+            throw 'Advisory history must distinguish historical advice from new findings.'
+        }
+    }
     if ($actual -ne $expected[$i] -or $report.exitCode -ne $actual -or
         ($report.reasons -join ', ') -ne ($reasons -join ', ') -or
         !$summary.Contains("- Reasons: $expectedReasons") -or !$summary.Contains("- Exit code: $actual") -or

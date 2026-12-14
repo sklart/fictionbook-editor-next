@@ -14,6 +14,7 @@ on:
       - 'tools/quality/toolchain.json'
       - 'tools/quality/check-security.ps1'
       - 'tools/quality/SecurityReport.ps1'
+      - 'docs/engineering-quality-2.0-vex.json'
       - 'tools/quality/test-security-report.ps1'
       - 'tools/quality/prepare-tool.ps1'
       - 'tools/build/ThirdPartySources.ps1'
