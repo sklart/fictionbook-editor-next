@@ -69,3 +69,11 @@ runtime/symbols.ini -text
 
 # UBSan exception policy has a stable CRLF checkout hash.
 tools/msbuild/ubsan.ignorelist text eol=crlf
+
+# Сопровождаемые файлы Weblate сравниваются побайтно.
+localization/weblate/**/*.json text eol=lf
+packaging/nsis/Installer/Generated/EuropeanFallback.generated.nsh -text
+
+# Существующие смешанные окончания строк сохраняются при точечном импорте.
+localization/app-ui/catalog.json -text whitespace=cr-at-eol
+localization/installer-ui/catalog.json -text whitespace=cr-at-eol

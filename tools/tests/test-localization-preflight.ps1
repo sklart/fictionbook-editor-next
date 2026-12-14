@@ -10,14 +10,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = if ($RepositoryRoot) { (Resolve-Path -LiteralPath $RepositoryRoot).Path } else { (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path }
-$productionLanguages = @('en-US','ru-RU','uk-UA','de-DE','fr-FR','es-ES','it-IT','pl-PL','pt-PT','nl-NL','cs-CZ','bg-BG')
-$productionCatalogs = @(
-    'localization\app-ui\catalog.json',
-    'localization\app-ui\fbe-idr-mainframe-menu.json',
-    'localization\app-ui\fbe-secondary-menus.json',
-    'localization\app-ui\fbe-small-dialogs.json',
-    'localization\plugin-ui\catalog.json'
-)
+$registryPath = Join-Path $PSScriptRoot '../../localization/catalog-registry.json'
+$registry = Get-Content -Raw -Encoding UTF8 -LiteralPath $registryPath | ConvertFrom-Json
+$productionLanguages = @($registry.languages.PSObject.Properties.Name)
+$productionCatalogs = @($registry.sources | Where-Object { $_.component -in @('editor', 'plugins') } |
+    ForEach-Object { $_.path.Replace('/', '\') })
 $baselineRelativePath = 'localization\incomplete-translations-baseline.json'
 $baselineAllowedCatalogs = @('localization\app-ui\fbe-small-dialogs.json')
 
