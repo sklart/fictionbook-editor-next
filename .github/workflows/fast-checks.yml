@@ -1,0 +1,25 @@
+name: Fast Checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fast-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    uses: ./.github/workflows/ci-contour.yml
+
+  documentation:
+    uses: ./.github/workflows/docs.yml
+
+  lint:
+    needs: scope
+    if: needs.scope.outputs.mode != 'DOCUMENTATION'
+    uses: ./.github/workflows/check-scripts.yml

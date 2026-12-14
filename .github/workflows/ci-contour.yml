@@ -1,0 +1,50 @@
+name: CI contour selection
+
+on:
+  workflow_call:
+    inputs:
+      requested:
+        type: string
+        default: STANDARD
+    outputs:
+      mode:
+        value: ${{ jobs.scope.outputs.mode }}
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.selection.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Choose the required checks
+        id: selection
+        shell: pwsh
+        env:
+          REQUESTED: ${{ inputs.requested }}
+          BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $changed = @()
+          if ($env:GITHUB_REF_TYPE -ne 'tag' -and $env:GITHUB_EVENT_NAME -in @('push','pull_request') -and
+              $env:BASE_REVISION -cmatch '^[0-9a-f]{40}$' -and $env:BASE_REVISION -ne ('0' * 40)) {
+            git fetch --no-tags --depth=1 origin $env:BASE_REVISION
+            if ($LASTEXITCODE -eq 0) {
+              # Disable rename detection so both paths must independently qualify.
+              # Capture NUL-delimited names without shell or newline interpretation.
+              $diff = & git -c core.quotepath=false diff --no-renames --name-only -z $env:BASE_REVISION HEAD --
+              if ($LASTEXITCODE -eq 0 -and $null -ne $diff -and $diff -is [string] -and $diff.EndsWith([char]0)) {
+                $changed = @($diff.Split([char]0,[StringSplitOptions]::RemoveEmptyEntries))
+              }
+            }
+          }
+          $mode = ./tools/build/Get-CiContour.ps1 -Requested $env:REQUESTED -ChangedPath $changed
+          "mode=$mode" >> $env:GITHUB_OUTPUT
+          "CI contour: **$mode**" >> $env:GITHUB_STEP_SUMMARY
+          exit 0

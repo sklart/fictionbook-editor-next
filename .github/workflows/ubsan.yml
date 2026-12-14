@@ -1,34 +1,17 @@
 name: UndefinedBehaviorSanitizer
 
 on:
-  push:
-    branches: [master]
-  pull_request:
-  schedule:
-    - cron: '47 2 * * 1'
   workflow_call:
     inputs:
       full_validation:
         type: boolean
         default: false
-        required: false
-  workflow_dispatch:
-    inputs:
-      full_validation:
-        description: Run the extended UBSan correctness contour
-        type: boolean
-        default: true
       diagnostic_cases:
-        description: Comma-separated catalog IDs for an explicitly partial diagnostic run
         type: string
         default: ''
 
 permissions:
   contents: read
-
-concurrency:
-  group: ubsan-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   ubsan:
@@ -38,6 +21,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+          persist-credentials: false
       - name: Test MIDL reconciliation safety
         shell: pwsh
         run: ./tools/rc3-acceptance/test-reconcile-midl-mocked.ps1
@@ -80,21 +64,21 @@ jobs:
           $remaining = @(git status --porcelain=v1 --untracked-files=no)
           if ($LASTEXITCODE -ne 0 -or $remaining.Count) { throw 'Tracked source or submodules remain dirty.' }
       - name: Run focused sanitizer checks
-        if: (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type != 'tag') || ((github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && !inputs.full_validation)) && (github.event_name != 'workflow_dispatch' || inputs.diagnostic_cases == '')
+        if: ${{ !inputs.full_validation && inputs.diagnostic_cases == '' }}
         shell: pwsh
         run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Undefined -Focused
       - name: Run selected diagnostic cases
-        if: github.event_name == 'workflow_dispatch' && inputs.diagnostic_cases != ''
+        if: inputs.diagnostic_cases != ''
         shell: pwsh
         env:
           UBSAN_DIAGNOSTIC_CASES: ${{ inputs.diagnostic_cases }}
         run: |
           $ids = @($env:UBSAN_DIAGNOSTIC_CASES.Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
           if (-not $ids.Count) { throw 'Diagnostic selection is empty.' }
-          'Partial diagnostic selection; this is not UBSan FULL.' >> $env:GITHUB_STEP_SUMMARY
+          'Partial UBSan selection.' >> $env:GITHUB_STEP_SUMMARY
           ./tools/tests/run-sanitizers.ps1 -Sanitizer Undefined -Contour Full -Id $ids
       - name: Run UBSan FULL
-        if: (github.ref_type == 'tag' || github.event_name == 'schedule' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.full_validation)) && (github.event_name != 'workflow_dispatch' || inputs.diagnostic_cases == '')
+        if: inputs.full_validation && inputs.diagnostic_cases == ''
         shell: pwsh
         run: ./tools/tests/invoke-sanitizer-ci.ps1 -Sanitizer Undefined -AllowUserComRegistration
       - name: Ensure failures have a summary

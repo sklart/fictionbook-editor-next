@@ -13,7 +13,7 @@ if ($workflow -notmatch '(?s)Build Release Win32.*?test-fbe-xml-source-theme-v1-
 if ($verify -notmatch '(?s)if \(-not \$SkipEarlyRuntimeSuites\) \{\s*& \(Join-Path \$repoRoot "tools\\tests\\test-fbe-xml-source-theme-v1-runtime\.ps1"\)') { throw 'verify-release must skip the XML source theme runtime in CI.' }
 $buildJob = [regex]::Match($workflow, '(?ms)^  build:\r?\n.*?(?=^  [\w-]+:\r?$|\z)').Value
 $nbspStep = [regex]::Match($buildJob, '(?ms)^      - name: NBSP and Undo\r?\n.*?(?=^      - name:|\z)').Value
-if (-not $nbspStep -or $buildJob -match '(?m)^    if:' -or $nbspStep -match '(?m)^        if:') {
+if (-not $nbspStep -or -not $buildJob.Contains("if: needs.scope.outputs.mode == 'STANDARD' || needs.scope.outputs.mode == 'FULL'") -or $nbspStep -match '(?m)^        if:') {
     throw 'NBSP regressions must run on push and pull request in the Windows build job.'
 }
 foreach ($test in @(@('test-nbsp-input-runtime.ps1', 3), @('test-nbsp-script-compatibility-runtime.ps1', 2))) {

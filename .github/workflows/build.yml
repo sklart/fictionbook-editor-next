@@ -5,8 +5,15 @@ on:
     branches: [master]
     tags: ["v*"]
   pull_request:
+  schedule:
+    - cron: '17 2 * * 1'
   workflow_dispatch:
     inputs:
+      contour:
+        description: Select the automatic checks for a manual invocation
+        type: choice
+        default: STANDARD
+        options: [FAST, STANDARD, FULL]
       full_validation:
         description: Run full release validation without publishing a release
         type: boolean
@@ -25,12 +32,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || '' }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-contour.yml
+    with:
+      requested: ${{ (inputs.diagnostic || 'none') != 'none' && 'DIAGNOSTIC' || inputs.full_validation && 'FULL' || inputs.contour || 'STANDARD' }}
+
   diagnostic-ubsan-image:
-    if: github.event_name == 'workflow_dispatch' && inputs.diagnostic == 'ubsan-image-ab'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag' && inputs.diagnostic == 'ubsan-image-ab'
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
@@ -41,7 +53,7 @@ jobs:
       - name: Prepare diagnostic toolchain and dependencies
         shell: pwsh
         run: |
-          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or '${{ inputs.full_validation }}' -eq 'true') { throw 'Partial diagnostics require a hosted runner and cannot be the full gate.' }
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or '${{ inputs.full_validation || inputs.contour == 'FULL' }}' -eq 'true') { throw 'Partial diagnostics require a hosted runner and cannot be the full gate.' }
           ./tools/build/Initialize-CiUtf8.ps1
           ./tools/build/prepare-ubsan-llvm.ps1
           ./tools/build/prepare-ubsan-type-libraries.ps1
@@ -63,7 +75,7 @@ jobs:
           retention-days: 14
 
   diagnostic-runtime:
-    if: github.event_name == 'workflow_dispatch' && inputs.diagnostic != 'none' && inputs.diagnostic != 'ubsan-image-ab'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag' && inputs.diagnostic != 'none' && inputs.diagnostic != 'ubsan-image-ab'
     runs-on: windows-2022
     timeout-minutes: 150
     defaults:
@@ -75,7 +87,7 @@ jobs:
     steps:
       - name: Require an isolated diagnostic invocation
         env:
-          FULL_VALIDATION: ${{ inputs.full_validation }}
+          FULL_VALIDATION: ${{ inputs.full_validation || inputs.contour == 'FULL' }}
         run: |
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:FULL_VALIDATION -eq 'true') {
             throw 'Diagnostics require a hosted runner and a partial invocation.'
@@ -136,12 +148,16 @@ jobs:
           retention-days: 14
 
   validate:
-    if: github.event_name != 'workflow_dispatch' || inputs.diagnostic == 'none'
+    needs: scope
+    if: contains(fromJSON('["FAST","STANDARD","FULL"]'), needs.scope.outputs.mode)
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
+      - name: Test CI contour selection
+        shell: pwsh
+        run: ./tools/tests/test-ci-contour.ps1
       - name: Check generated Regex Help HTML
         shell: pwsh
         run: |
@@ -231,7 +247,8 @@ jobs:
         run: '"### Validate`nStatus: $env:STAGE_STATUS" >> $env:GITHUB_STEP_SUMMARY'
 
   build:
-    needs: validate
+    needs: [scope, validate]
+    if: needs.scope.outputs.mode == 'STANDARD' || needs.scope.outputs.mode == 'FULL'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7
@@ -440,7 +457,7 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         shell: pwsh
         env:
-          FBE_FULL_NATIVE_MATRIX: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none') }}
+          FBE_FULL_NATIVE_MATRIX: ${{ needs.scope.outputs.mode == 'FULL' }}
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           $fullMatrix = $env:FBE_FULL_NATIVE_MATRIX -eq 'true'
@@ -584,7 +601,7 @@ jobs:
           $watch = [Diagnostics.Stopwatch]::StartNew()
           try {
             $arguments = @{ Configuration = 'Release'; PlatformToolset = 'v143'; SkipUpdateManifest = $true; SkipLocalizationPreflight = $true; SkipEarlyRuntimeSuites = $true; BatchOutputDirectory = 'out/target-batches' }
-            if ($env:GITHUB_REF_TYPE -eq 'tag' -or '${{ inputs.full_validation }}' -eq 'true') { $arguments.FullValidation = $true; $arguments.AllowUserComRegistration = $true }
+            if ('${{ needs.scope.outputs.mode }}' -eq 'FULL') { $arguments.FullValidation = $true; $arguments.AllowUserComRegistration = $true }
             ./tools/build/verify-release.ps1 @arguments
           } finally { $watch.Stop(); "seconds=$([math]::Round($watch.Elapsed.TotalSeconds, 1))" >> $env:GITHUB_OUTPUT }
       - name: Upload prerequisite P0 reports
@@ -629,7 +646,7 @@ jobs:
           if-no-files-found: error
           retention-days: 3
       - name: Preserve diagnostic build inputs after a failed manual release check
-        if: failure() && github.event_name == 'workflow_dispatch' && inputs.full_validation && steps.compile.outcome == 'success'
+        if: failure() && needs.scope.outputs.mode == 'FULL' && steps.compile.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
           name: FictionBookEditorNext-${{ github.sha }}-diagnostic-inputs
@@ -708,7 +725,7 @@ jobs:
 
   package:
     if: github.event_name != 'pull_request'
-    needs: [validate, build]
+    needs: [scope, validate, build]
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7
@@ -749,7 +766,7 @@ jobs:
             $arguments.FullValidation = $true
             if ($env:GITHUB_REF_NAME -match '^v\d+\.\d+\.\d+-') { $arguments.Prerelease = $true }
           }
-          elseif ('${{ inputs.full_validation }}' -eq 'true') { $arguments.FullValidation = $true }
+          elseif ('${{ needs.scope.outputs.mode }}' -eq 'FULL') { $arguments.FullValidation = $true }
           ./tools/build/create-release.ps1 @arguments
       - name: Smoke packaged installer upgrade and uninstall
         shell: pwsh
@@ -760,7 +777,7 @@ jobs:
           ./tools/tests/test-bundled-plugin-upgrade-uninstall.ps1 -InstallerPath $setup -PluginSourceDirectory out/package/InstallerInput/Plugins -TestDirectory out/tests/packaged-plugin-installer-smoke
       - name: Verify embedded template on clean install and official upgrade
         id: embedded-template-installer
-        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && (inputs.full_validation || inputs.embedded_template_installer))
+        if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && inputs.embedded_template_installer)
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
@@ -815,28 +832,32 @@ jobs:
         run: '"### Package`nStatus: $env:STAGE_STATUS" >> $env:GITHUB_STEP_SUMMARY'
 
   release-asan:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
+    needs: scope
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD')
     uses: ./.github/workflows/asan.yml
     with:
-      full_validation: true
+      full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
 
   release-ubsan:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
+    needs: scope
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD')
     uses: ./.github/workflows/ubsan.yml
     with:
-      full_validation: true
+      full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
 
   release-scripts:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
+    needs: scope
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["FAST","STANDARD"]'), needs.scope.outputs.mode))
     uses: ./.github/workflows/check-scripts.yml
 
   release-docs:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
+    needs: scope
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["FAST","STANDARD"]'), needs.scope.outputs.mode))
     uses: ./.github/workflows/docs.yml
 
   community-runtime:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
-    needs: build
+    needs: [scope, build]
+    if: needs.scope.outputs.mode == 'FULL'
     runs-on: windows-2022
     defaults:
       run:
@@ -936,12 +957,12 @@ jobs:
           if-no-files-found: warn
 
   manual-full-gate:
-    if: always() && (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none'))
-    needs: [validate, build, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
+    if: always() && needs.scope.outputs.mode == 'FULL'
+    needs: [scope, validate, build, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
     runs-on: ubuntu-latest
     steps:
       - name: Require every full validation job
-        if: ${{ needs.validate.result != 'success' || needs.build.result != 'success' || needs.package.result != 'success' || needs.release-asan.result != 'success' || needs.release-ubsan.result != 'success' || needs.release-scripts.result != 'success' || needs.release-docs.result != 'success' || needs.community-runtime.result != 'success' || needs.description-paste.result != 'success' }}
+        if: ${{ needs.scope.result != 'success' || needs.validate.result != 'success' || needs.build.result != 'success' || needs.package.result != 'success' || needs.release-asan.result != 'success' || needs.release-ubsan.result != 'success' || needs.release-scripts.result != 'success' || needs.release-docs.result != 'success' || needs.community-runtime.result != 'success' || needs.description-paste.result != 'success' }}
         run: exit 1
       - run: echo "Full validation passed"
 

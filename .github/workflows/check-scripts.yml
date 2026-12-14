@@ -1,42 +1,19 @@
 name: Check embedded scripts
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - "runtime/**/*.js"
-      - "runtime/**/*.html"
-      - "runtime/**/*.htm"
-      - "tools/lint-scripts/**"
-      - "eslint.config.js"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/check-scripts.yml"
-  pull_request:
-    paths:
-      - "runtime/**/*.js"
-      - "runtime/**/*.html"
-      - "runtime/**/*.htm"
-      - "tools/lint-scripts/**"
-      - "eslint.config.js"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/check-scripts.yml"
-  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: check-scripts-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
   lint:
+    timeout-minutes: 10
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version: 22
