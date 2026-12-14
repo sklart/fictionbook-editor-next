@@ -18,10 +18,13 @@ function Get-FbeSanitizerMetadata {
     $expected=@(0)
     if($Entry.id -match '^release\.(runtime-paths-cli|fbe-cli-argument-parsing|prerelease-serialization)$') { $expected+=2 }
     if($Entry.id -match '^release\.(export-epub-v2-runtime|export-epub-preflight-log|import-epub-fidelity|prerelease-epub-import)$') { $expected+=@(1,2) }
-    if($Entry.id -in 'release.export-epub-v2-runtime','release.import-epub-fidelity') { $expected+=5 }
+    if($Entry.id -in 'release.export-epub-v2-runtime','release.import-epub-fidelity','release.prerelease-epub-import') { $expected+=5 }
+    # The diagnostic copy case validates warning exit 1 and schema rejection 5.
+    if($Entry.id -eq 'release.epub-diagnostic-copies') { $expected+=@(1,5) }
     if($Entry.id -eq 'release.import-epub-batch-dll-abi') { $expected+=@(1,5) }
     if($Entry.id -eq 'release.fbe-convert') { $expected+=@(1,2,5) }
-    if($Entry.id -eq 'release.fbe-batch-conversion-runtime') { $expected+=1 }
+    # The GUI batch includes a damaged EPUB along with the two successful books.
+    if($Entry.id -eq 'release.fbe-batch-conversion-runtime') { $expected+=@(1,5) }
     # The CLI test explicitly validates refused publication and invalid folders.
     if($Entry.id -eq 'release.fbe-fb2-operations-runtime') { $expected+=@(1,2) }
     # The secure ZIP suite intentionally invokes the batch importer with

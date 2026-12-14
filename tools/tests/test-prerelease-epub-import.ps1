@@ -102,7 +102,7 @@ function Invoke-Import([string]$path,[string]$name,[bool]$success,[switch]$Repar
         if($code -notin 0,1 -or -not [IO.File]::Exists($output)){throw "Valid import failed ($code): $log"}
         $text=[IO.File]::ReadAllText($output)
         if(-not $text.Contains('FIRST_REQUIRED_CHAPTER') -or -not $text.Contains('LAST_REQUIRED_CHAPTER')){throw 'Required chapter was silently lost'}
-    } elseif($code -in 0,1 -or [IO.File]::Exists($output)){throw "Unsafe/incomplete EPUB accepted: $name"}
+    } elseif($code -ne 5 -or [IO.File]::Exists($output)){throw "Expected conversion refusal for unsafe/incomplete EPUB $name, got exit $code."}
     } finally {
         if(-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
         $process.Dispose()
