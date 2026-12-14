@@ -1,3 +1,4 @@
+// 14.12.2026 — sklart. Маркеры курсора удаляются до чтения сноски, исходный раздел сохраняется при сбое замены. Поведенческая проверка PVS-Studio (L3-098, V7039).
 // 14.12.2026 — sklart. После переноса последней сноски или комментария удаляется пустое тело. Поведенческая проверка PVS-Studio (L3-098, V7039).
 // 14.12.2026 — sklart. Восстановлен переход к первому элементу раздела в обеих вспомогательных процедурах вставки, если прямого абзаца нет. PVS-Studio (V7013).
 // 14.12.2026 — sklart. После выхода при ошибке убраны отдельные неисполняемые литералы. PVS-Studio (V7039).
@@ -6,7 +7,7 @@ function Run() {
 
  var addSpaceBeforeNoteInBrackets=true;
 
- var versionStr="Перенос одного примечания в скобки v1.2. Автор Sclex."
+ var versionStr="Перенос одного примечания в скобки v1.3. Автор Sclex."
  var myId,elem,elem2,bodyName,htmlStr1,htmlStr2,blockTag,pTag,insideWhatTag;
  var elem4,myHtmlStr,collectedText,aInnerText,range1,range2,bTag1,bTag2,firstP;
  var movedNotesCnt,elem5;
@@ -857,19 +858,32 @@ function Run() {
   a.parentNode.insertBefore(bTag1,a);
   a.parentNode.insertBefore(bTag2,a.nextSibling);
   //alert("fbw_body.innerHTML:\n\n"+fbw_body.innerHTML);
-  pTag.outerHTML=pTag.outerHTML.replace(re0,"<B id=sclexOneNoteIntoBrackets3></B>" + 
+  var originalParagraph=pTag.outerHTML;
+  var replacement=originalParagraph.replace(re0,"<B id=sclexOneNoteIntoBrackets3></B>" +
    htmlStr1 + (addSpaceBeforeNoteInBrackets?" ":"") + (elem5.getAttribute("fbname")=="notes"?"[":"{") + collectedText.replace(re1,re1_) +
    (elem5.getAttribute("fbname")=="notes"?"]":"}")+htmlStr2);
-  savePrevious=document.getElementById("sclexOneNoteIntoBrackets3");
+  if (replacement==originalParagraph) {
+   bTag1.removeNode(true);
+   bTag2.removeNode(true);
+   return false;
+  }
+  pTag.outerHTML=replacement;
+  var marker=document.getElementById("sclexOneNoteIntoBrackets3");
+  if (marker) {
+   var caret=document.body.createTextRange();
+   caret.moveToElementText(marker);
+   caret.collapse(true);
+   marker.removeNode(true);
+   caret.select();
+  }
   movedNotesCnt++;
+  return true;
  }
 
- var i,j,el,el2,wasReplace;
- wasReplace=false;
- var fbw_body=document.getElementById("fbw_body");
- window.external.BeginUndoUnit(document,"one note into brackets");
- var body=fbw_body.lastChild;
+ var i,el,el2,wasReplace=false,unmovedReference=false;
  if (document.selection.type!="Text" && document.selection.type!="None") return;
+ window.external.BeginUndoUnit(document,"one note into brackets");
+ try {
  var tr=document.selection.createRange();
  tr.collapse(true);
  tr.pasteHTML("<B id=sclexOneNoteIntoBrackets4></B>");
@@ -884,12 +898,15 @@ function Run() {
    el2=el2.parentNode;
    if (el2 && el2.nodeName!="BODY" && el2.id && el2.id!="") {
     var myId=el2.id;
+    // PVS-Studio (L3-098): временный узел выделения не относится к тексту примечания.
+    el.removeNode(true);
+    el=null;
     for (i=document.links.length-1;i>=0;i--) {
      if (getLocalHref(document.links[i].href)==myId) {
-       wasReplace=true;
-       moveNoteToRefPlace(document.links[i]);
-      }
+      if (moveNoteToRefPlace(document.links[i])) wasReplace=true;
+      else unmovedReference=true;
      }
+    }
    }
  }
 
@@ -948,10 +965,12 @@ function Run() {
  }*/
  
  if (el) el.removeNode(true);
- if (wasReplace) {
+ if (wasReplace && !unmovedReference) {
   el2.removeNode(true);
   unifyNotes();
   unifyComments();
  }
- window.external.EndUndoUnit(document);
+ } finally {
+  window.external.EndUndoUnit(document);
+ }
 }
