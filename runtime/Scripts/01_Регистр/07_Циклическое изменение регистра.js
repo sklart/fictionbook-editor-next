@@ -1,4 +1,5 @@
 //скрипт смены регистра by Sclex
+//v1.4 (исходная версия)
 //v1.5
 // 14.12.2026 — sklart. Регистр определяется по всему выделению, в том числе через границы форматирования. PVS-Studio (V7001).
 // 14.12.2026 — sklart. Связанные правки: продолжение слова учитывает последнюю букву узла; удалено присваивание ProcessindEnded. Флаги инициализируются и для TEXTAREA. PVS-Studio (V7001).
@@ -20,8 +21,8 @@ function Run() {
   } 
  }
 
- function checkFunc(full_match, offset_of_match, string_we_search_in) {
-  if (full_match.length>1 || lastSymbolLetter) oneLetterWords=false;
+ function checkFunc(full_match, offset_of_match) {
+  if (full_match.length>1 || (lastSymbolLetter && offset_of_match==0)) oneLetterWords=false;
   return full_match;
  }
 
@@ -130,7 +131,7 @@ function Run() {
      // PVS-Studio (V7001): лишь смешанный регистр уже однозначно задаёт переход в нижний.
      if (bigLetterFlag && smallLetterFlag) break;
      s.replace(letterRE,checkFunc);
-     lastSymbolLetter=s.substr(s.length-1).search(letterRE)>=0;
+     if (s.length>0) lastSymbolLetter=s.substr(s.length-1).search(letterRE)>=0;
    }
    // теперь надо найти следующий по дереву узел для обработки
    if (ptr.firstChild!=null) {
