@@ -16,9 +16,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 22.24.0
           cache: npm
       - run: npm ci
       - run: npm run lint:scripts
       - run: npm run test:lint-scripts:fingerprint
       - run: npm run test:lint-scripts:jscript
+      - run: node tools/tests/pvs-js-regression.cjs
+      - run: node tools/tests/pvs-js-final-regression.cjs

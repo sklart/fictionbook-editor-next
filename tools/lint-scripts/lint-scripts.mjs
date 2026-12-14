@@ -1,6 +1,7 @@
 import { ESLint } from "eslint";
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { parseArgs } from "node:util";
 import { fileURLToPath } from "node:url";
 import { createFingerprintEntries, fingerprintKey } from "./fingerprint.mjs";
 import { compareBaseline } from "./baseline.mjs";
@@ -9,7 +10,10 @@ import { needsComIndexedPropertyNormalization, normalizeComIndexedProperty } fro
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const baselinePath = path.join(root, "tools/lint-scripts/baseline.json");
-const writeBaseline = process.argv.includes("--write-baseline");
+const { values } = parseArgs({
+  options: { "write-baseline": { type: "boolean" }, report: { type: "string" } }
+});
+const writeBaseline = values["write-baseline"];
 const eslint = new ESLint({ cwd: root });
 const runtimeFiles = readdirSync(path.join(root, "runtime"), { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())
@@ -53,6 +57,17 @@ const sourceByFile = new Map(results.map((result) => [
 const rawMessages = results.flatMap((result) => result.messages.map((message) => ({ result, filePath: relative(result.filePath), message })));
 const entries = createFingerprintEntries(rawMessages, sourceByFile);
 const messages = rawMessages.map((item, index) => ({ ...item, entry: entries[index] }));
+
+if (values.report) {
+  const report = {
+    version: ESLint.version,
+    javascriptFiles: jsResults.map(({ filePath }) => relative(filePath)).sort(),
+    htmlFiles: [...new Set(inlineResults.map(({ filePath }) => relative(filePath)))].sort(),
+    inlineBlocks: inlineResults.length,
+    diagnostics: [...entries].sort((left, right) => fingerprintKey(left).localeCompare(fingerprintKey(right)))
+  };
+  writeFileSync(values.report, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+}
 
 if (writeBaseline) {
   const baseline = [...entries].sort((left, right) => fingerprintKey(left).localeCompare(fingerprintKey(right)));
