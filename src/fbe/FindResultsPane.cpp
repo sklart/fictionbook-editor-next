@@ -58,8 +58,9 @@ void CFindResultsPane::LayoutChildren()
 	const int listTop = margin + headerHeight + Scale(3), statusTop = (std::max)(listTop, height - margin - footerHeight);
 	m_list.SetWindowPos(HWND_TOP, margin, listTop, (std::max)(0, width - 2 * margin), (std::max)(0, statusTop - listTop - Scale(3)), SWP_NOZORDER);
 	m_status.SetWindowPos(HWND_TOP, margin, statusTop, (std::max)(0, width - 2 * margin), footerHeight, SWP_NOZORDER);
-	m_list.SetColumnWidth(0, Scale(38));
-	m_list.SetColumnWidth(1, (std::max)(0, width - 2 * margin - Scale(38)));
+	const int locationWidth = Scale(m_view && m_view->IsSourceFindResults() ? 116 : 38);
+	m_list.SetColumnWidth(0, locationWidth);
+	m_list.SetColumnWidth(1, (std::max)(0, width - 2 * margin - locationWidth));
 	m_list.Invalidate(FALSE);
 }
 
@@ -95,7 +96,7 @@ void CFindResultsPane::UpdateHeader()
 	{
 		CString query(m_view->FindResultsQuery()); query.Trim();
 		if (!query.IsEmpty()) title += L" \x2014 \x00AB" + query + L"\x00BB \x2014 ";
-		CString count; count.Format(FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_find_results.count", L"Found: %Iu"), m_view->FindResultCount());
+		CString count; count.Format(FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_find_results.count", L"Found: %Iu"), m_view->FindResultTotalCount());
 		title += count;
 	}
 	m_header.SetWindowText(title);
@@ -107,6 +108,15 @@ void CFindResultsPane::Refresh()
 	if (!m_list.IsWindow()) return;
 	m_list.SetItemCountEx(0, LVSICF_NOINVALIDATEALL | LVSICF_NOSCROLL); UpdateHeader();
 	if (m_view == NULL) { m_status.SetWindowText(L""); m_tooltips.UpdateText(m_status, L""); return; }
+	LVCOLUMN column = {};
+	column.mask = LVCF_TEXT;
+	CString caption = m_view->IsSourceFindResults()
+		? FbeLoadRuntimeStringByKey(L"fbe.search.source.location", L"Line:column")
+		: FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_find_results.number", L"#");
+	column.pszText = caption.GetBuffer();
+	m_list.SetColumn(0, &column);
+	caption.ReleaseBuffer();
+	LayoutChildren();
 	if (!m_view->AreFindResultsCurrent()) {
 		const CString completion = m_view->FindResultsCompletionStatus();
 		const CString status = completion.IsEmpty()
@@ -122,7 +132,9 @@ void CFindResultsPane::Refresh()
 	// visible rows through LVN_GETDISPINFO instead of materializing every hit.
 	m_list.SetItemCountEx(itemCount, LVSICF_NOINVALIDATEALL | LVSICF_NOSCROLL);
 	m_list.Invalidate();
-	CString status; status.Format(FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_find_results.count", L"Found: %Iu"), m_view->FindResultCount());
+	CString status = m_view->FindResultsCompletionStatus();
+	if (status.IsEmpty())
+		status.Format(FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_find_results.count", L"Found: %Iu"), m_view->FindResultTotalCount());
 	m_status.SetWindowText(status); m_tooltips.UpdateText(m_status, status);
 }
 
@@ -147,7 +159,7 @@ LRESULT CFindResultsPane::OnGetDispInfo(int, LPNMHDR header, BOOL&)
 		static_cast<std::size_t>(info->item.iItem) >= m_view->FindResultCount()) return 0;
 	if ((info->item.mask & LVIF_TEXT) == 0 || info->item.pszText == NULL || info->item.cchTextMax <= 0) return 0;
 	CString text;
-	if (info->item.iSubItem == 0) text.Format(L"%d", info->item.iItem + 1);
+	if (info->item.iSubItem == 0) text = m_view->FindResultLocation(static_cast<std::size_t>(info->item.iItem));
 	else if (info->item.iSubItem == 1) text = m_view->FindResultPreview(static_cast<std::size_t>(info->item.iItem));
 	else return 0;
 	::lstrcpyn(info->item.pszText, text, info->item.cchTextMax);

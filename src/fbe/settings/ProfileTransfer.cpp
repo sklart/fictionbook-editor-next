@@ -853,7 +853,7 @@ try {
     const auto settingsPath = location.settings / L"Settings.xml";
     if (QueryRegularFile(settingsPath)) ExportSettings(capture, ReadBytes(settingsPath), KnownProperties(settings));
     for (const auto* name : {L"Toolbars.xml", L"Hotkeys.xml", L"ScriptRegistry.xml", L"ScriptSettings.xml",
-        L"Words.xml", L"SearchHistory.dat", L"ReplaceHistory.dat", L"MRU.xml", L"ArchiveMRU.txt", L"MRUOrder.txt"})
+        L"Words.xml", L"SearchHistory.dat", L"ReplaceHistory.dat", L"SearchTemplates.xml", L"MRU.xml", L"ArchiveMRU.txt", L"MRUOrder.txt"})
         capture.File(location.settings / name, std::wstring(L"Settings/") + name);
     if (Selected(selected, Component::Appearance)) {
         capture.Tree(location.settings / L"Themes", L"Themes");
@@ -922,7 +922,7 @@ try {
     capture.File(settingsDir / L"Words.xml", L"Settings/Words.xml");
     if (next) {
         for (const auto* name : {L"Toolbars.xml", L"ScriptRegistry.xml", L"ScriptSettings.xml", L"SearchHistory.dat",
-            L"ReplaceHistory.dat", L"MRU.xml", L"ArchiveMRU.txt", L"MRUOrder.txt"})
+            L"ReplaceHistory.dat", L"SearchTemplates.xml", L"MRU.xml", L"ArchiveMRU.txt", L"MRUOrder.txt"})
             capture.File(settingsDir / name, std::wstring(L"Settings/") + name);
         capture.Tree(settingsDir / L"ScriptCards", L"ScriptCards");
         capture.Tree(settingsDir / L"Themes", L"Themes");

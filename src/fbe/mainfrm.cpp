@@ -2274,6 +2274,16 @@ void  CMainFrame::GoTo(MSHTML::IHTMLElement *e) {
 // message handlers
 BOOL CMainFrame::PreTranslateMessage(MSG* pMsg)
 {
+	if (pMsg->message == WM_KEYDOWN && pMsg->wParam == VK_F3 && m_doc && IsSourceActive() &&
+		(::GetKeyState(VK_SHIFT) & 0x8000) && !(::GetKeyState(VK_CONTROL) & 0x8000) &&
+		!(::GetKeyState(VK_MENU) & 0x8000)) {
+		auto& view = m_doc->m_body;
+		const int flags = view.m_fo.flags;
+		view.m_fo.flags |= CFBEView::FRF_REVERSE;
+		view.SciFindNext(m_source, false, true);
+		view.m_fo.flags = flags;
+		return TRUE;
+	}
 	if (pMsg->message == WM_KEYDOWN && pMsg->hwnd == m_source && IsSourceActive() &&
 		(::GetKeyState(VK_CONTROL) & 0x8000) && !(::GetKeyState(VK_SHIFT) & 0x8000) && !(::GetKeyState(VK_MENU) & 0x8000) &&
 		(pMsg->wParam == 'Z' || pMsg->wParam == 'Y')) {
@@ -5837,7 +5847,7 @@ LRESULT CMainFrame::OnViewFindResults(WORD, WORD, HWND, BOOL&)
 {
 	if (m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE)
 		HideFindResultsPane();
-	else if (m_doc && m_document_session.HasDocument() && m_editor_view_state.Current() == BODY)
+	else if (m_doc && m_document_session.HasDocument() && m_editor_view_state.Current() != DESC)
 		ShowFindResultsPane(&m_doc->m_body, NULL);
 	return 0;
 }
@@ -6155,12 +6165,14 @@ public:
 
   virtual void	DoFind() {
     GetData();
-    if (m_view->SciFindNext(m_source,false,true)) {
+    if (m_view->SciFindNext(m_source,false,false)) {
       MoveSourceSearchDialogAway(CModelessDialogImpl<CFindDlgBase>::m_hWnd, m_source);
       SaveString();
       SaveHistory();
     }
-    SetFindStatus(m_view->m_search_navigation_notice);
+    const CString status = m_view->LastSearchError().IsEmpty() ? m_view->SearchResultStatus() : m_view->LastSearchError();
+    SetFindStatus(status.IsEmpty() && !m_view->m_xml_has_last_hit
+      ? FbeLoadRuntimeStringByKey(L"fbe.search.source.no_matches", L"No matches found.") : status);
   }
 };
 
@@ -6192,11 +6204,11 @@ public:
 	m_zero_length_guard_end = -1;
     const bool found = m_view->SciFindNext(m_source, false, false, skipCurrentZeroLength,
 		zeroLengthGuardStart, zeroLengthGuardEnd);
-    SetFindStatus(m_view->m_search_navigation_notice);
+    SetFindStatus(m_view->LastSearchError().IsEmpty() ? m_view->SearchResultStatus() : m_view->LastSearchError());
     if (!found)
     {
       if (!m_view->LastSearchErrorIsRegexp())
-        U::MessageBox(MB_OK|MB_ICONEXCLAMATION, IDR_MAINFRAME, IDS_SEARCH_END_MSG, static_cast<LPCWSTR>(m_view->m_fo.pattern));
+        SetFindStatus(FbeLoadRuntimeStringByKey(L"fbe.search.source.no_matches", L"No matches found."));
     }
     else {
       MoveSourceSearchDialogAway(CModelessDialogImpl<CReplaceDlgBase>::m_hWnd, m_source);
@@ -6207,6 +6219,29 @@ public:
     }
   }
   virtual void DoReplace() {
+    if (m_view->SourceSearchQuery().Mode != AU::Search::XmlSearchMode::Scintilla ||
+        m_view->m_fo.scope == AU::Search::SearchScope::Selection) {
+      std::size_t count = 0;
+      AU::Search::SearchRange changed;
+      const auto original = m_view->m_xml_last_hit;
+      if (!m_view->ReplaceSource(m_source, false, count, changed)) {
+        SetFindStatus(m_view->LastSearchError());
+        return;
+      }
+      if (changed.Start != static_cast<std::size_t>(-1)) {
+        const auto end = changed.Start + changed.Length;
+        const auto caret = (m_view->m_fo.flags & CFBEView::FRF_REVERSE) ? changed.Start : end;
+        m_source.SendMessage(SCI_SETSEL, caret, caret);
+        if (!original.Length) {
+          m_resume_after_zero_length = true;
+          m_zero_length_guard_start = static_cast<int>(changed.Start);
+          m_zero_length_guard_end = static_cast<int>(end);
+        }
+      }
+      m_selvalid = false;
+      DoFind();
+      return;
+    }
     m_view->ResetScintillaSearchError(m_source);
     if (m_selvalid) { // replace
       bool readyToReplace = true;
@@ -6249,6 +6284,23 @@ public:
     DoFind();
   }
   virtual void DoReplaceAll() {
+    if (m_view->SourceSearchQuery().Mode != AU::Search::XmlSearchMode::Scintilla ||
+        m_view->m_fo.scope == AU::Search::SearchScope::Selection) {
+      std::size_t count = 0;
+      AU::Search::SearchRange changed;
+      if (!m_view->ReplaceSource(m_source, true, count, changed)) {
+        SetFindStatus(m_view->LastSearchError());
+        return;
+      }
+      CString status;
+      status.Format(FbeLoadRuntimeStringByKey(L"fbe.replace.preview.completed", L"Replaced: %d"), static_cast<int>(count));
+      SetFindStatus(status);
+      SaveString();
+      SaveHistory();
+      if (count) MakeClose();
+      m_selvalid = false;
+      return;
+    }
     m_view->ResetScintillaSearchError(m_source);
     if (m_view->m_fo.pattern.IsEmpty())
       return;
@@ -8436,10 +8488,11 @@ void CMainFrame::ShowView(EditorView vt)
 
 void CMainFrame::ApplyEditorViewCommandUi(EditorView prev, EditorView vt)
 {
+	m_doc->m_body.SetSourceSearchWindow(vt == SOURCE ? m_source.m_hWnd : nullptr);
 	if (vt != BODY)
 		for (UINT command : kBodyStructuralCommands) UIEnable(command, FALSE);
 	UIEnable(ID_EDIT_ADDBINARY, vt != SOURCE);
-	UIEnable(ID_VIEW_FIND_RESULTS, vt == BODY || m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE);
+	UIEnable(ID_VIEW_FIND_RESULTS, vt != DESC || m_editor_results_splitter.GetSinglePaneMode() == SPLIT_PANE_NONE);
 	m_doc->m_body.QueueNbspMarkerRefresh();
 	if (prev != vt)
 		InvalidateSelectionContext();

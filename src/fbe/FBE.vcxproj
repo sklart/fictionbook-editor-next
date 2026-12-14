@@ -345,6 +345,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClCompile Include="$(FbeApiOutputDirectory)FBE_i.c"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="search\RegexBackend.cpp" />
     <ClCompile Include="search\RegexBackendPcre2.cpp" />
+    <ClCompile Include="search\XmlSearch.cpp" />
 	<ClCompile Include="search\ScintillaRegexSearch.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClCompile Include="search\SearchPresetCatalog.cpp" />
     <ClCompile Include="search\SearchPresetStore.cpp" />
@@ -637,6 +638,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="res1.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="search\RegexBackend.h" />
+    <ClInclude Include="search\XmlSearch.h" />
     <ClInclude Include="search\ReplacementParser.h" />
     <ClInclude Include="search\RegexPcre2CodeCache.h" />
     <ClInclude Include="search\RegexQuickReference.h" />
@@ -754,6 +756,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <ClInclude Include="extras\SHA256.h" />
     <ClInclude Include="testing\RuntimeTestScenarios.inl" />
     <ClInclude Include="testing\RuntimeTestSearchSpaces.inl" />
+    <ClInclude Include="testing\RuntimeTestXmlSearch.inl" />
     <ClInclude Include="testing\RuntimeTestFb2Operations.inl" />
     <ClInclude Include="testing\RuntimeTestScenarioMode.h" />
     <ClInclude Include="testing\RuntimeTestPortableState.inl" />

@@ -45,6 +45,8 @@ int LoadFile(CSettings& settings, const CString& path)
 	settings.SetDescriptionLayout(L"classic");
 	const int loaded = serializer.Deserialize(&settings, &settings);
 	if(loaded <= 0) settings.SetDescriptionLayout(L"modern");
+	if (!loaded && ::GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES)
+		settings.SetXmlSearchOptions(CSettings::XmlConfigured | CSettings::XmlPcre2);
 	return loaded;
 }
 void Load(CSettings& settings)

@@ -1217,6 +1217,7 @@ public:
     const auto& notification = *reinterpret_cast<const SCNotification*>(hdr);
     SciModified(notification);
     if (notification.modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT)) {
+      if (m_doc) m_doc->m_body.InvalidateSourceSearch();
       ClearSourceValidationAnnotations();
       if (IsSourceActive()) ResetValidationStatus();
     }
