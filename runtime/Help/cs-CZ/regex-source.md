@@ -6,9 +6,186 @@ Ruská slova v příkladech zůstávají beze změny; pravidla závislá na jazy
 
 Úplná příručka hledání a nahrazování ve zdrojovém XML knihy v FictionBook Editor Next.
 
-Návrh popisuje regex-design.md. Zdejší postupy patří Kódu; vzory PCRE2 nepřenášejte bez ověření.
+- [I. Hledání a nahrazování v XML](regex-source.html#xml-general)
+- [II. PCRE2 — doporučený modul](regex-source.html#xml-pcre2)
+- [III. Scintilla — režim kompatibility](regex-source.html#xml-scintilla)
 
-## 1. K čemu slouží hledání v Kódu
+## I. Hledání a nahrazování v XML {#xml-general}
+
+### Režimy hledání v XML
+
+Vyberte režim v seznamu nad možnostmi hledání.
+
+Běžný text vyhledává známá slova, značky a úryvky doslovně včetně zpětných lomítek. Rozšířený také vyhledává doslovně a umožňuje zadávat konce řádků, tabulátory a kódy Unicode. Znaky regulárních výrazů jsou v obou režimech doslovné.
+
+Regex (PCRE2) doporučujeme pro nové vzory s proměnlivým odsazením a hodnotami atributů. Regex (Scintilla) používá starší šablony XML a hledá uvnitř jednotlivých fyzických řádků. Před změnou nástroje vzor ověřte.
+
+| Funkce | Běžný text | Rozšířený | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Doslovné hledání | Ano | Ano | S uvozením | S uvozením |
+| Víceřádkové úryvky | Ano | Ano | Ano | Ne |
+| Únikové sekvence v dotazu | Ne | Ano | Ano | Omezeně |
+| Doslovné znaky `.*+?[]()` | Ano | Ano | Ne | Ne |
+| Různá odsazení a konce řádků v jednom dotazu | Ne | Ne | Ano | Uvnitř fyzického řádku |
+| Zachytávací skupiny | Ne | Ne | Ano | Ano |
+| Pojmenované skupiny | Ne | Ne | Ano | Ne |
+| Vlastnosti Unicode | Ne | Ne | Ano | Ne |
+| Zpětná podmínka (lookbehind) | Ne | Ne | Ano, s omezeními PCRE2 | Ne |
+| Staré šablony regexů XML | Nevztahuje se | Nevztahuje se | Bez záruky | Ano |
+| Vyžaduje znalost regulárních výrazů | Ne | Ne | Ano | Ano |
+
+Tabulka porovnává hledání. Pravidla náhrad jsou uvedena níže. PCRE2 nastavuje kotvy řádku a chování tečky nezávisle. UCP používá vlastnosti Unicode u tříd jako `\w`.
+
+### Praktické příklady pro FB2
+
+#### Prázdný nadpis
+
+Úryvek má konce řádků CRLF a odsazení dvěma mezerami.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+V běžném režimu zkopírujte celý úryvek ze zdrojového kódu. Konce řádků i obě mezery musí souhlasit. Čtyři mezery již dají jiný výsledek.
+
+V rozšířeném režimu zadejte přesný dotaz s CRLF. Pro knihu s LF použijte druhý dotaz.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 najde varianty se dvěma a čtyřmi mezerami, tabulátory i konci řádků a také varianty bez odsazení, včetně `<title><empty-line/></title>` a značky `<empty-line />`. DOTALL není potřeba, protože `\s` zahrnuje konce řádků.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+Ve Scintille může stejný výraz najít jednořádkovou variantu. Víceřádkové varianty překračují fyzické řádky.
+
+#### Doslovné závorky a interpunkce
+
+```text
+[1.2] (Примечание?)
+```
+
+V běžném a rozšířeném režimu použijte přímo zdrojový text. Pro vyhledání včetně následujícího CRLF použijte v rozšířeném režimu druhý dotaz.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+V PCRE2 uvoďte hranaté a kulaté závorky, tečku i otazník. Druhý řádek zahrnuje CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+#### Nahradit dva sousední prázdné řádky FB2 jedním
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Rozšířený režim vyžaduje přesný CRLF. PCRE2 připouští mezi prvky různé mezery, tabulátory a konce řádků. V obou případech použijte náhradu `<empty-line/>`. Před hromadnou náhradou zkontrolujte záměrně ponechané prázdné řádky.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Nahradit za
+
+```text
+<empty-line/>
+```
+
+#### Únikové sekvence rozšířeného režimu
+
+| Sekvence | Význam |
+| --- | --- |
+| `\r` | Návrat vozíku |
+| `\n` | Přechod na nový řádek |
+| `\t` | Tabulátor |
+| `\\` | Doslovné zpětné lomítko |
+| `\x41` | Dvě hexadecimální číslice |
+| `\u00A0` | Čtyři hexadecimální číslice |
+| `\x{202F}` | Jedna až šest hexadecimálních číslic |
+
+CRLF je CR následovaný LF. LF je jeden přechod na nový řádek, CR jeden návrat vozíku. Rozšířený režim přesně porovnává odsazení i konce řádků. Doslovné zpětné lomítko zadejte jako `\\`.
+
+#### Víceřádkové příklady
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+Starší šablony XML bez určeného nástroje používají Regex (Scintilla).
+
+Návrh popisuje [regex-design.md](regex-design.md).
+
+
+### Začátek nového oddílu s názvem {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+V Kódu vyberte úsek od `</section>` po `<p>` včetně. Ctrl+F vyplní vyhledávací pole, Ctrl+H totéž udělá v okně pro nahrazení. Běžné hledání zachová konce řádků a odsazení. Rozšířené hledání je převede na vratné escape sekvence jako doslovné hledání v AkelPadu a Notepad++. Pro CRLF vznikne dotaz níže. Nabídku zvláštních znaků otevřete tlačítkem ?. Kontextová nabídka umožňuje vložit hotový výraz beze změny.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+PCRE2 také vyplní přesný dotaz a ošetří metaznaky. Pokud se konce řádků nebo odsazení liší, zadejte následující výraz ručně.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla hledá pouze v rámci jednoho fyzického řádku. Běžné, rozšířené i PCRE2 hledání zvýrazní celou shodu včetně konců řádků a odsazení.
+
+## II. PCRE2 — doporučený modul {#xml-pcre2}
+
+### Shody a hranice {#pcre2-boundaries}
+
+PCRE2 prohledává celý XML zdroj. S MULTILINE se `^` a `$` vážou na fyzické řádky, zatímco `\A` a `\z` vždy označují hranice dokumentu. DOTALL samostatně povoluje tečce najít konec řádku. `\R` najde sekvenci konce řádku.
+
+### Unicode a skupiny {#pcre2-groups}
+
+Třída `\p{L}` vyhledá písmena podle Unicode. UCP používá vlastnosti Unicode pro `\w`, `\d`, `\s` a související hranice slov. `(...)` je číslovaná skupina, `(?<name>...)` pojmenovaná a `(?:...)` bez zachycení. `(?=...)` a `(?!...)` kontrolují následující kontext, `(?<=...)` a `(?<!...)` předchozí kontext v mezích délky PCRE2.
+
+### Nahrazení a zrušení {#pcre2-replacement}
+
+`$0` vloží celou shodu, `$1` první skupinu a `${name}` pojmenovanou skupinu. Před hromadným nahrazením zkontrolujte rozsahy pomocí Najít vše. Escape ruší počítání, hledání nebo přípravu hromadného nahrazení. Použití připravených změn tvoří jednu skupinu pro Zpět. U dlouhých řádků používejte konkrétní značky a omezená opakování.
+
+[Praktické ukázky víceřádkového hledání](regex-source.html#heading-2).
+
+## III. Scintilla — režim kompatibility {#xml-scintilla}
+
+Recepty K01–K29 byly ověřeny ve Scintille. Při přenosu do PCRE2 ověřte výraz, rozsah a náhradu na kopii knihy.
+
+### 1. K čemu slouží hledání v Kódu
 
 Kód ukazuje XML značky, atributy, odkazy, entity a text knihy. Hodí se pro audit FB2: prázdné prvky, importované HTML, provizorní odkazy, neobvyklé atributy a zbytky konverze.
 
@@ -20,9 +197,9 @@ Pro obyčejnou jazykovou korekturu bývá pohodlnější Návrh. Shoda ve zdrojo
 
 „Pouze vyhledání a kontrola“ poskytuje kandidáty, ne důkaz chyby XML či textu. Dokonce mezery mohou být významové; neexistuje univerzálně bezpečná náhrada v libovolném XML.
 
-## 2. Rychlý začátek
+### 2. Rychlý začátek
 
-Uložte kopii, přejděte do Kódu, otevřete Najít a zapněte Regulární výraz. XML ukázky běžně rozlišují velikost písmen a vypínají Pouze celá slova. Hranice značek a atributů určuje vzor.
+Uložte kopii knihy, otevřete hledání ve zdrojovém kódu a vyberte Regex (Scintilla). V příkladech se obvykle rozlišuje velikost písmen a nehledají se pouze celá slova.
 
 Jednoduchý prázdný odstavec:
 
@@ -41,7 +218,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.
 
 Kopírujte jen vzor, bez `/.../g`, uvozovek řetězce C++ a zdvojení lomítek z JSON.
 
-## 3. Modul: Scintilla, ne PCRE2
+### 3. Režim kompatibility Scintilla
 
 FBE používá Scintillu s `SCFIND_REGEXP` a `SCFIND_CXX11REGEX`: regulární výrazy C++ s gramatikou ECMAScript, nikoli PCRE2 ani všechny funkce moderního JavaScriptu. [S1]
 
@@ -49,9 +226,9 @@ Scintilla má i starší základní modul s odlišnými pravidly. Nezaměňujte 
 
 Unicode text není zakázán, ale UCP a vlastnosti PCRE2 nejsou k dispozici. Třídy závisejí na standardní knihovně; `\w` neznamená všechna písmena libovolného jazyka. Pro předvídatelné ASCII používejte `[A-Za-z0-9_]`, pro ruštinu `[А-Яа-яЁё]`, které nezahrnuje celou cyrilici.
 
-### 3.1. Hlavní rozdíly proti Návrhu
+#### 3.1. Hlavní rozdíly proti Návrhu
 
-| Vlastnost | Návrh | Kód |
+| Vlastnost | PCRE2 · Návrh | Scintilla · Kód |
 | --- | --- | --- |
 | Hledaný objekt | Textová reprezentace knihy | Zdrojové XML |
 | Modul | PCRE2-16 | Scintilla C++11 |
@@ -61,12 +238,12 @@ Unicode text není zakázán, ale UCP a vlastnosti PCRE2 nejsou k dispozici. Tř
 | Formátování náhrady | Příkazy FBE | Jen XML text |
 | Přesah fyzického řádku | Závisí na reprezentaci; náhrady mezi odstavci omezené | V současné cestě nepodporován |
 
-## 4. Hledání po řádcích: zásadní omezení
+### 4. Hledání po řádcích ve Scintille
 
 Ve Scintilla cestě FBE funkce `MatchOnLines` zpracovává vzor na každém fyzickém řádku zvlášť. Řádek může být velmi dlouhý; jeho zalomení na obrazovce není nový fyzický řádek.
 
 :::warning
-Regex ve Zdrojovém režimu nemůže v současné cestě hledat přes fyzické řádky; vzor je nespojí.
+Scintilla hledá v mezích fyzického řádku. Pro víceřádkové hledání v Kódu použijte PCRE2, pro přesný úsek běžné či rozšířené hledání.
 :::
 
 Porovnejte:
@@ -82,19 +259,19 @@ s:
 <empty-line/>
 ```
 
-Z hlediska XML může jít o totožné sousedství. Pro současné FBE regex lze první variantu najít jednou shodou, druhá však překročí hranici řádku.
+Scintilla najde dvojici v prvním úseku. Druhý úsek obsahuje fyzický konec řádku. PCRE2 najde obě dvojice jedním výrazem.
 
-Přidání `\r\n`, `\n`, `\x0D`, `\x0A`, `\s*` nebo třídy „jakýkoli znak“ omezení neodstraní. Modul nedostává oba řádky jako jednu vstupní část. Nutná by byla změna vyhledávací cesty programu.
+[Praktické ukázky víceřádkového hledání](regex-source.html#heading-2).
 
 Hledání po řádcích nebrání vložení konce řádku náhradou. Jde o jinou operaci, ukázanou v K28. Rozlišujte nalezení přes hranici a vložení hranice do výsledku.
 
-### 4.1. Práce s víceřádkovým XML
+#### 4.1. Práce s víceřádkovým XML
 
 Atribut na vlastním řádku lze často najít samostatně, bez celé otevírací značky. Pro vztahy mezi řádky použijte strukturální nástroje FBE, validátor, skript nebo nástroj XML.
 
 Nemažte všechny konce řádků kvůli jedinému vzoru. Mohlo by se změnit znění, komentáře, CDATA a čitelnost. Nejdříve zjistěte, zda skutečně potřebujete víceřádkovou shodu.
 
-## 5. Znaky a escapování
+### 5. Znaky a escapování
 
 Obyčejný znak znamená sám sebe. Metaznak hledaný doslovně začněte zpětným lomítkem.
 
@@ -114,7 +291,7 @@ Obyčejný znak znamená sám sebe. Metaznak hledaný doslovně začněte zpětn
 
 PCRE2 `\Q...\E` zde není přenositelné označení doslovného úseku. Escapujte jednotlivé metaznaky.
 
-## 6. Třídy, rozsahy a hranice slov
+### 6. Třídy, rozsahy a hranice slov
 
 `[abc]` vybere jeden znak sady, `[a-z]` znak rozsahu a `[^abc]` znak mimo sadu. Opakování lze přidat za třídu: `[0-9]+`.
 
@@ -133,7 +310,7 @@ Negovaná třída nerozumí XML. `[^<]*` je užitečné pro jednoduchý obsah me
 
 `\b` znamená hranici slova a `\B` její nepřítomnost. U atributů to nestačí: `id` může být za dvojtečkou v jiném názvu. Vhodnější je výslovný oddělovač atributu — začátek řádku, mezera nebo tabulátor.
 
-## 7. Kotvy a opakování
+### 7. Kotvy a opakování
 
 `^` a `$` označují začátek a konec fyzického řádku současné cesty. Pro řádek z vodorovných mezer:
 
@@ -162,7 +339,7 @@ To platí pro dvojité uvozovky; jednoduché potřebují odpovídající větev.
 
 Nepřenášejte přivlastňovací kvantifikátory, atomické skupiny ani inline volby PCRE2.
 
-## 8. Skupiny, alternativa a lookahead
+### 8. Skupiny, alternativa a lookahead
 
 `( ... )` zachytí text pro odkazy a náhradu. `(?: ... )` seskupuje bez čísla.
 
@@ -188,11 +365,11 @@ Vyžaduje shodný název, neověřuje libovolné XML vnoření.
 
 Levý kontext zachyťte a vraťte v náhradě: lookbehind není dostupný. `(?<=...)` z Návrhu sem nekopírujte.
 
-## 9. Nahrazování v Kódu
+### 9. Nahrazování ve Scintille
 
-FBE používá `SCI_REPLACETARGETRE`: shoda již existuje a Scintilla rozvíjí náhradu. Nejde o `std::regex_replace` s `$1` ani o gramatiku náhrad Design. [S1]
+Ve Scintille použijte pro první skupinu `\1`. `$1` a `${name}` lze použít v PCRE2 v Kódu. [S1]
 
-### 9.1. Odkazy na skupiny
+#### 9.1. Odkazy na skupiny
 
 | V poli náhrady | Význam |
 | --- | --- |
@@ -216,7 +393,7 @@ Nahradit za:
 
 Dolar ve Source není třeba zdvojovat podle pravidel cizího systému. Zpětné lomítko naopak zůstává řídicím znakem.
 
-### 9.2. Řídicí znaky v náhradě
+#### 9.2. Řídicí znaky v náhradě
 
 Scintilla interpretuje `\t`, `\n`, `\r` a `\\` jako tabulátor, LF, CR a doslovné zpětné lomítko. To neumožňuje hledání přes fyzické řádky.
 
@@ -224,13 +401,13 @@ Pro CRLF použijte `\r\n`, pro LF `\n`, podle dokumentu. Nevytvářejte omylem s
 
 PCRE2 zápis `\x{00A0}` nevloží Unicode znak; pro NBSP je nutný skutečný znak. `\U`, `\L`, `\T`, `\S`, `\E`, `\Q` z Návrhu zde neřídí velikost ani formátování.
 
-### 9.3. Mazání a integrita XML
+#### 9.3. Mazání a integrita XML
 
 Prázdné pole smaže nalezený rozsah. Smazání prázdného prvku, atributu nebo odkazu může poškodit dokument i po správném vyhledání. Strukturální postupy jsou proto převážně diagnostické.
 
 Změna `id` na jediném místě může zanechat odkazy na starou hodnotu. U souvisejících objektů používejte přejmenování ID ve FBE, ne nezávislé textové náhrady.
 
-## 10. Jak číst XML postupy
+### 10. Jak číst XML postupy
 
 XML rozlišuje velikost: `<p>` a `<P>` jsou jiné názvy. Pořadí atributů neurčuje význam; hodnoty mohou být v jednoduchých nebo dvojitých uvozovkách a kolem `=` jsou přípustné mezery. Příklady pokrývají běžné varianty, pokud to nepřiměřeně nezkomplikuje vzor. [S2]
 
@@ -240,11 +417,11 @@ Mnohé ukázky přibližují obsah otevíracího tagu pomocí `[^>]*`. Pro běž
 
 „Prázdný prvek“ není vždy chyba schématu a „číselná entita“ není nutně poškozený znak. Provizorní název, zvláštní identifikátor nebo externí odkaz mohou být oprávněné.
 
-## 11. Praktické postupy FB2/XML
+### 11. Praktické postupy FB2/XML
 
 Není-li uvedeno jinak, všechny zúčastněné části musí ležet na jednom fyzickém řádku. Při hledání celé otevírací značky na něj patří i kontrolované atributy. Vzor hledající jen atribut tuto podmínku na celou značku neklade.
 
-### K01. Mezery na konci fyzického řádku
+#### K01. Mezery na konci fyzického řádku (Scintilla)
 
 Najít koncové obyčejné mezery a tabulátory.
 
@@ -289,7 +466,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Nemaže konec řádku. Ve smíšeném XML, CDATA či oblastech významových mezer může být konec součástí textu. Globální čištění neoznačujte za bezpodmínečně bezpečné.
 
-### K02. Vyčistit řádek jen s mezerami
+#### K02. Vyčistit řádek jen s mezerami (Scintilla)
 
 Odstranit bílá místa z řádku bez dalšího obsahu.
 
@@ -337,7 +514,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Řádek zůstane prázdný: LF/CRLF nebyly součástí nálezu. Nejde o odstranění všech prázdných fyzických řádků.
 
-### K03. Mezera před koncem prázdného prvku
+#### K03. Mezera před koncem prázdného prvku (Scintilla)
 
 Najít obyčejný odstup těsně před />.
 
@@ -378,7 +555,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: XML dovoluje obě podoby. Jde o kosmetiku, ne povinnou opravu. Sekvence může být v textu či komentáři, takže globální změnu kontrolujte.
 
-### K04. Jednoduchý prázdný odstavec
+#### K04. Jednoduchý prázdný odstavec (Scintilla)
 
 Zkontrolovat dvojici p bez textu.
 
@@ -413,7 +590,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Nepokrývá atributy, konce řádků, entitu NBSP nebo vnořenou značku. Prázdný odstavec a empty-line nejsou automaticky zaměnitelné.
 
-### K05. Dvě empty-line na stejném řádku
+#### K05. Dvě empty-line na stejném řádku (Scintilla)
 
 Najít sousední prázdné FB2 řádky zapsané na jedné fyzické řádce.
 
@@ -449,7 +626,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Dovoluje jen obyčejné mezery a tabulátory. Konec řádku mezi prvky je záměrně vyloučen. Dvojice prázdných řádků může oddělovat scény.
 
-### K06. Prázdná důležitá metadata
+#### K06. Prázdná důležitá metadata (Scintilla)
 
 Zkontrolovat několik jednoduchých metadatových polí bez hodnoty.
 
@@ -484,7 +661,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Ne všechna pole jsou vždy povinná. Regex neověřuje schéma FB2, rodiče ani správnost vyplněných hodnot.
 
-### K07. Prázdné inline formátování
+#### K07. Prázdné inline formátování (Scintilla)
 
 Najít prázdné párové prvky formátování.
 
@@ -519,7 +696,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: NBSP, atributy a vnoření vyžadují jiné pravidlo. Před odstraněním ověřte strukturální význam.
 
-### K08. Stejné formátování vnořené do sebe
+#### K08. Stejné formátování vnořené do sebe (Scintilla)
 
 Rozlišit strong/strong od správného strong/emphasis.
 
@@ -554,7 +731,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Druhý výběr není nezávislý: odkaz vyžaduje první název. Nález neobsahuje celý prvek a není určen k prostému smazání.
 
-### K09. Možné HTML značky po importu
+#### K09. Možné HTML značky po importu (Scintilla)
 
 Najít běžné HTML názvy k ověření ve FB2.
 
@@ -590,7 +767,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Text v komentáři nebo CDATA může také vyhovět. Nenahrazujte b za strong či i za emphasis bez kontroly obsahu a atributů.
 
-### K10. Značka velkými písmeny
+#### K10. Značka velkými písmeny (Scintilla)
 
 Najít běžné názvy značek celé z velkých písmen.
 
@@ -626,7 +803,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Rozlišování velikosti musí být zapnuté, jinak se najde i obyčejné p. Vzor neobsahuje všechny legální XML Unicode názvy a nehodnotí jmenné prostory.
 
-### K11. HTML entita NBSP
+#### K11. HTML entita NBSP (Scintilla)
 
 Najít doslovné &nbsp; ve zdrojovém souboru.
 
@@ -661,7 +838,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Bez odpovídající deklarace není &nbsp; jednou z pěti předdefinovaných XML entit. Ověřte DTD a komentáře. Nerozvíjejte hromadně všechny entity.
 
-### K12. Číselné odkazy na znaky
+#### K12. Číselné odkazy na znaky (Scintilla)
 
 Najít desítkový nebo šestnáctkový zápis znaku.
 
@@ -697,7 +874,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Obě formy mohou být platné. Kontroluje se tvar, ne platnost kódového bodu. Rozvedení &lt; na < v textu může XML poškodit.
 
-### K13. Prázdné id
+#### K13. Prázdné id (Scintilla)
 
 Najít nevyplněný běžný atribut id v obou typech uvozovek.
 
@@ -732,7 +909,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Mezera před atributem je součást shody. Prefixová jména jako xml:id se nehledají. Nové ID vyžaduje jedinečnost a aktualizované odkazy, což regex neřeší.
 
-### K14. Seznam hodnot id
+#### K14. Seznam hodnot id (Scintilla)
 
 Najít vyplněné běžné identifikátory pro kontrolu názvů.
 
@@ -767,7 +944,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Seznam nepotvrzuje jedinečnost ani přípustnost ID. Související objekty přejmenovávejte funkcí FBE.
 
-### K15. Externí odkazy HTTP(S)
+#### K15. Externí odkazy HTTP(S) (Scintilla)
 
 Najít href s běžným XLink prefixem a externí adresou.
 
@@ -802,7 +979,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Hledá atribut, ne všechny URL v textu. Zahrnuje l a xlink; jiné prefixy doplňte zvlášť. Neověřuje dostupnost adresy.
 
-### K16. Místní odkazy file://
+#### K16. Místní odkazy file:// (Scintilla)
 
 Najít místní souborový odkaz, který nemusí u čtenáře fungovat.
 
@@ -837,7 +1014,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Neotvírejte automaticky neznámé adresy. Nález nerozhodne, zda soubor vložit, odkaz změnit nebo odstranit.
 
-### K17. Prázdný cíl odkazu
+#### K17. Prázdný cíl odkazu (Scintilla)
 
 Najít běžný prázdný XLink odkaz.
 
@@ -872,7 +1049,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Zvlášť kontrolujte prázdný viditelný text a zcela chybějící atribut href: jde o odlišné případy.
 
-### K18. Cíl #undefined
+#### K18. Cíl #undefined (Scintilla)
 
 Najít doslovný provizorní odkaz.
 
@@ -907,7 +1084,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Ověřte skutečnou existenci objektu. undefined není XML zakázaný název, i když často signalizuje nedokončené připojení.
 
-### K19. Odkazy s prefixem bookmark
+#### K19. Odkazy s prefixem bookmark (Scintilla)
 
 Najít typické konverzní cíle bookmark, nikoli všechny vnitřní odkazy.
 
@@ -942,7 +1119,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Samotné href="#..." najde libovolný vnitřní odkaz. bookmark nedokazuje nadbytečnost; mazat až po posouzení.
 
-### K20. Zpětné odkazy Word/FBD
+#### K20. Zpětné odkazy Word/FBD (Scintilla)
 
 Najít obvyklá _ftnref a _ednref v cílech.
 
@@ -977,7 +1154,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Zpětný odkaz může sloužit navigaci. Neodstraňujte jej jen podle původu názvu.
 
-### K21. Odkazy poznámek bez závislosti na pořadí atributů
+#### K21. Odkazy poznámek bez závislosti na pořadí atributů (Scintilla)
 
 Najít otevírací a s type=note a vnitřním XLink-href v libovolném pořadí.
 
@@ -1012,7 +1189,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Povoluje i type před href, xlink a jednoduché uvozovky. Všechny kontrolované atributy musí být na stejném fyzickém řádku. Hodnoty s >, komentáře a neobvyklé značky potřebují XML parser. Cíl poznámky se nekontroluje.
 
-### K22. Možné číselné značky poznámek
+#### K22. Možné číselné značky poznámek (Scintilla)
 
 Najít čísla v hranatých, složených nebo kulatých závorkách.
 
@@ -1049,7 +1226,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Mohou to být bibliografické odkazy, čísla vzorců, vysvětlení nebo obyčejný text. Postup nevytváří poznámky ani nehlídá jedinečné číslování.
 
-### K23. Zapomenuté hodnoty Your/Name
+#### K23. Zapomenuté hodnoty Your/Name (Scintilla)
 
 Zkontrolovat běžné anglické zástupné hodnoty jména v metadatech.
 
@@ -1084,7 +1261,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Ověřte autora/tvůrce souboru a pravé jméno. Automaticky nepřebírejte údaje jiné edice.
 
-### K24. Nepřipojená ilustrace #undefined
+#### K24. Nepřipojená ilustrace #undefined (Scintilla)
 
 Najít image odkazující na obvyklý placeholder.
 
@@ -1119,7 +1296,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: FB2 zpravidla používá XLink-href, ne HTML-src. Binary s daným ID ověřte zvlášť. Chybějící obraz a chybný odkaz mají jiné příčiny.
 
-### K25. Deklarace windows-1251
+#### K25. Deklarace windows-1251 (Scintilla)
 
 Najít údaj staršího kódování v XML deklaraci.
 
@@ -1154,7 +1331,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Sama o sobě to není chyba. Přepsání windows-1251 na utf-8 nepřekóduje bajty. Použijte uložení či konverzi odpovídající deklaraci.
 
-### K26. Ampersand bez známé standardní entity
+#### K26. Ampersand bez známé standardní entity (Scintilla)
 
 Najít & před zápisem, který neodpovídá běžným standardním odkazům.
 
@@ -1189,7 +1366,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: V CDATA a komentáři je & dovolen a DTD může definovat další entity. Jde o diagnostický filtr, ne validátor. & → &amp; bez kontextu způsobí dvojité escapování.
 
-### K27. Běžné vnitřní odkazy
+#### K27. Běžné vnitřní odkazy (Scintilla)
 
 Najít místní cíl #id bez záměny za bookmark.
 
@@ -1224,7 +1401,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Ukazuje zápis odkazu, nepotvrzuje právě jeden cílový id. Chybějící a duplicitní cíle potřebují analýzu dokumentu.
 
-### K28. Rozdělit dvě empty-line po jednořádkovém hledání
+#### K28. Rozdělit dvě empty-line po jednořádkovém hledání (Scintilla)
 
 Ukázat rozdíl mezi omezením hledání a vložením nového řádku náhradou.
 
@@ -1267,7 +1444,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Scintilla rozvine náhradu do CRLF. Pro dokument LF použijte \1\n\2. Nejde o obecný XML formátovač ani zapnutí víceřádkového hledání.
 
-### K29. Dvojité mezery v jednoduchém XML textu
+#### K29. Dvojité mezery v jednoduchém XML textu (Scintilla)
 
 Najít jednoduchý úsek mezi tagy s násobnými mezerami.
 
@@ -1302,7 +1479,7 @@ Protipříklad, který se nemá najít:
 
 Omezení a poznámky: Shoda obsahuje úhlové oddělovače a celý jednoduchý fragment. Pro slova je obvykle vhodnější Návrh. Nenahrazujte celý úsek XML jedinou mezerou.
 
-## 12. Proč regex nenahrazuje validaci XML
+### 12. Proč regex nenahrazuje validaci XML
 
 Výraz může ukázat, že fragment vypadá jako požadovaná posloupnost znaků. Neověří správnost celého dokumentu: vnoření, schéma FB2, deklarace jmenných prostorů, jedinečnost ID a existenci cílových prvků.
 
@@ -1312,41 +1489,41 @@ Nerozvíjejte všechny XML entity: `&lt;` a `&amp;` často chrání text před p
 
 Změna značky musí zachovat pár, atributy a obsah. Přepsání samotného otevíracího `<strong>` nechá staré uzavření. Příklad se zpětným odkazem nezaručuje bezpečnost každé následné náhrady.
 
-## 13. Časté chyby
+### 13. Časté chyby
 
-### 13.1. Místo velkých značek se nacházejí malé
+#### 13.1. Místo velkých značek se nacházejí malé
 
 Zapněte Rozlišovat velikost písmen. V XML to není kosmetika; `[A-Z]` bez rozlišování přestává kontrolovat právě velká písmena.
 
-### 13.2. V náhradě se objeví doslovné $1
+#### 13.2. V náhradě se objeví doslovné $1 (Scintilla)
 
-Použijte `\1`. Source náhrada FBE vede přes Scintillu, ne JavaScript nebo formát `$1` jiného API.
+Ve Scintille použijte pro první skupinu `\1`. `$1` a `${name}` lze použít v PCRE2 v Kódu.
 
-### 13.3. Nefunguje \p, \K nebo lookbehind
+#### 13.3. Nefunguje \p, \K nebo lookbehind (Scintilla)
 
-To patří k jinému profilu. Textový úkol přesuňte do Návrhu, XML přepište pomocí výslovných tříd, zachycení kontextu, nezachycovacích skupin a lookahead.
+Vlastnosti Unicode, `\K` a lookbehind jsou dostupné v PCRE2 v Kódu. Při přenosu staré šablony ověřte výraz i náhradu.
 
-### 13.4. Sousední značky se nenajdou
+#### 13.4. Sousední značky se nenajdou
 
 Zkontrolujte fyzický konec řádku, mezeru před `/>`, jednoduché uvozovky, doplňující atributy a prefix jmenného prostoru. Sousedství v sazbě zdroje není stejné jako sousedství ve stromu XML.
 
-### 13.5. Poznámka se nenajde při jiném pořadí atributů
+#### 13.5. Poznámka se nenajde při jiném pořadí atributů (Scintilla)
 
-Vzor „nejprve type, potom href“ na pořadí závisí. K21 ověřuje obě podmínky oddělenými lookahead. Je-li značka víceřádková, hledejte samotný atribut nebo pracujte se strukturou.
+K21 ověřuje pořadí atributů v jednom fyzickém řádku. Pro značku na více řádcích použijte PCRE2 a ověřte hranice shody.
 
-### 13.6. strong/emphasis je chybně považováno za vadné vnoření
+#### 13.6. strong/emphasis je chybně považováno za vadné vnoření
 
 Různé platné styly se smějí vnořovat. Pro opakování stejného názvu je nutný odkaz jako K08, ne dvě nezávislé volby ze stejného seznamu.
 
-### 13.7. „Bookmark“ nachází všechny poznámky
+#### 13.7. „Bookmark“ nachází všechny poznámky
 
 Vnitřní odkaz s `#` není sám o sobě konverzní bookmark. Oddělte obecnou kontrolu K27 od konkrétního prefixu K19.
 
-### 13.8. Náhrada poškodí viditelný text
+#### 13.8. Náhrada poškodí viditelný text
 
 V Kódu mohou mezery a fragmenty patřit textu, atributu, komentáři nebo binárním datům. Vraťte změnu a zúžte rozsah či vzor. Název „bezpečná náhrada“ neruší potřebu XML kontextu.
 
-## 14. Omezení profilu Source
+### 14. Omezení Scintilly
 
 Nepoužívejte UCP, PCRE2 vlastnosti, lookbehind, moderní pojmenované skupiny JavaScriptu/PCRE2, atomické skupiny, přivlastňovací kvantifikátory, branch reset, podprogramy, PCRE2 verby, `\K`, `\G` a formátovací příkazy náhrad Design.
 
@@ -1354,9 +1531,9 @@ Inline volby PCRE2 nenahrazují nastavení dialogu Kódu. Funkce novějšího Ja
 
 MatchOnLines zpracovává jednotlivé řádky bez ohledu na zápis konce řádku ve vzoru. Kompilace jiným lokálním modulem nedokazuje kompatibilitu FBE.
 
-Pro Unicode slova a složitou korekturu použijte Návrh. Pro strukturu jsou určeny XML/FB2 nástroje, nikoli neomezené `.*` kompenzující všechny limity.
+Vlastnosti Unicode, `\K` a lookbehind jsou dostupné v PCRE2 v Kódu. Při přenosu staré šablony ověřte výraz i náhradu.
 
-## 15. Výkon a dlouhé řádky XML
+### 15. Výkon a dlouhé řádky XML
 
 Krátký vzor není nutně rychlý. Neomezená opakování a dlouhé soupeřící alternativy mohou zpomalit obrovské řádky, zvlášť když jediná řádka obsahuje celý dokument nebo velké binary.
 
@@ -1364,13 +1541,13 @@ Začínejte konkrétním názvem značky či atributu a preferujte omezené tř�
 
 Nespojujte celé XML do jednoho řádku kvůli obcházení MatchOnLines. Změníte dokument a nezaručíte přijatelnou rychlost.
 
-## 16. Kontrola po nahrazení
+### 16. Kontrola po nahrazení
 
 Porovnejte očekávaný a skutečný rozsah. U skupin ověřte uvozovky, prefixy, úhlové závorky a uzavírací značky. Zkontrolujte, že se nedotkly komentáře, CDATA a binary.
 
 Validujte FB2, uložte a po významných změnách znovu otevřete. Ověřte přepínání Kód ↔ Návrh, poznámky, obrázky a viditelný text. Při přejmenování ID kontrolujte objekt i všechny související odkazy.
 
-## 17. Zdroje a rozsah platnosti
+### 17. Zdroje a rozsah platnosti
 
 [S1] [Oficiální dokumentace Scintilla, Searching: C++11 režim, vyhledávací volby a SCI_REPLACETARGETRE.](https://www.scintilla.org/ScintillaDoc.html#Searching)
 

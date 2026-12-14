@@ -112,7 +112,8 @@ HRESULT Drop(IDataObject* files, HWND target, POINT screenPoint, DWORD& effect)
     // messages to OLE's own capture window, letting DoDragDrop locate and call
     // the registered target. This leaves the input desktop and pointer alone.
     std::thread mouse([&] {
-        GUITHREADINFO state{sizeof(state)};
+        GUITHREADINFO state{};
+        state.cbSize = sizeof(state);
         for (int attempt = 0; attempt < 30; ++attempt) {
             if (GetGUIThreadInfo(thread, &state) && state.hwndCapture) break;
             Sleep(25);

@@ -63,11 +63,12 @@ foreach ($dialogBlock in @($find, $replace)) {
 }
 Require $find 'IDC_FIND_ALL' 'Find All action'
 Require $replace 'IDC_REPLACE_ONE[\s\S]*?IDC_REPLACE_ALL' 'Replace-specific actions'
-if ($replace -match 'IDC_FIND_ALL') { throw 'Replace must not add a duplicate Find All action.' }
+Require $replace 'IDC_FIND_ALL,[^\r\n]*NOT WS_VISIBLE' 'Replace Find All starts hidden'
+Require $dialog 'isReplaceDialog && IsSourceSearch\(\)\) ::ShowWindow\(GetDlgItem\(IDC_FIND_ALL\)' 'Replace exposes Find All only in Source'
 Require $dialog 'GetDlgItem\(IDC_FIND_SCOPE\) != NULL[\s\S]*?PopulateFindScopes' 'common scope initialization'
 Require $dialog 'class CReplaceDlgBase[\s\S]*?OnFindFromStart[\s\S]*?DoSearchFromScopeStart' 'Replace From start action'
 Require $dialog 'class CReplaceDlgBase[\s\S]*?OnScopeChanged[\s\S]*?ResetSearchScope' 'Replace preserves a stable scope until the user changes it'
-Require $dialog 'EnableWindow\(unicode, SearchContext\(\) == FbeSearchPresets::SearchUiContext::Design && ::IsDlgButtonChecked' 'UCP is RegExp-gated in Design and unavailable in Source'
+Require $dialog 'EnableWindow\(unicode, IsSourceSearch\(\) \? m_view->SourceSearchQuery\(\).Mode == AU::Search::XmlSearchMode::Pcre2\s*:\s*::IsDlgButtonChecked\(DialogWindow\(\), IDC_REGEXP\) == BST_CHECKED' 'UCP is RegExp-gated in Design and PCRE2-gated in Source'
 Require $pane 'm_list\.GetItemState\(item, LVIS_SELECTED\) & LVIS_SELECTED' 'authoritative ListView selection painting'
 Require $pane 'ThemeManager::Brush\(selected \? THEME_COLOR_SELECTION_BACKGROUND : THEME_COLOR_WINDOW\)' 'complete selected and unselected cell repaint'
 Require $pane 'L" \\x2014 \\x00AB" \+ query \+ L"\\x00BB \\x2014 "' 'Unicode-safe Results Pane header punctuation'
@@ -89,7 +90,7 @@ foreach ($key in @('fbe.dialog.idd_replace.unicode_properties', 'fbe.dialog.idd_
 Require $dialog 'SyncSearchOptionsToOpenDialogs\(this\)' 'immediate Find/Replace common-option synchronization'
 Require $dialog 'SyncSearchOptionsFromView' 'peer dialog control synchronization'
 Require $dialog 'm_tooltips\.Add\(GetDlgItem\(IDC_FIND_UNICODE_PROPERTIES\), ucpKey, ucpFallback\)[\s\S]*?m_tooltips\.AddDisabledControlArea\(GetDlgItem\(IDC_FIND_UNICODE_PROPERTIES\), ucpKey, ucpFallback\)' 'shared enabled and disabled UCP tooltip delivery'
-Require $dialog 'Use Unicode properties for \\\\w, \\\\d, \\\\s and word boundaries \\\\b/\\\\B \(for example with Cyrillic text\)\. Available only when Regular expression is enabled\.' 'informative portable UCP tooltip fallback'
+Require $dialog 'Use Unicode properties for \\\\w, \\\\d, \\\\s and word boundaries \\\\b/\\\\B \(for example with Cyrillic text\)\. Available in PCRE2\.' 'informative portable UCP tooltip fallback'
 Require $pane 'fbe\.dialog\.idd_find_results\.count", L"Found: %Iu"' 'neutral portable Results Pane count fallback'
 Require $view 'fbe\.replace\.preview\.message", L"Number of replacements: %Iu\. Continue\?"' 'neutral portable Replace All confirmation fallback'
 if ($dialog -match 'idd_replace\.(unicode_properties|scope|from_start)') { throw 'Replace must use shared Find localization keys for common controls.' }

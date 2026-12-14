@@ -10,6 +10,7 @@
 #endif
 #include "pcre2.h"
 #include <string_view>
+#include <type_traits>
 
 namespace AU {
 namespace RegexPcre2 {
@@ -59,11 +60,16 @@ int ForEachMatch(
 	pcre2_match_data* matchData,
 	pcre2_match_context* matchContext,
 	MatchHandler onMatch,
-	bool reuseUtfValidation = false)
+	bool reuseUtfValidation = false,
+	PCRE2_SIZE startOffset = 0,
+	bool validatedSource = false)
 {
-	PCRE2_SIZE offset = 0;
+	PCRE2_SIZE offset = startOffset;
 	uint32_t globalOptions = 0;
-	bool subjectChecked = false;
+	bool subjectChecked = validatedSource;
+	uint32_t newline = 0;
+	if (validatedSource)
+		pcre2_pattern_info(code, PCRE2_INFO_NEWLINE, &newline);
 	while (true)
 	{
 		// The first match starts at zero and validates the entire UTF-16
@@ -72,7 +78,7 @@ int ForEachMatch(
 		const bool characterBoundary = offset >= subjectLength ||
 			(subject[offset] & 0xfc00) != 0xdc00;
 		const uint32_t matchOptions = globalOptions |
-			(reuseUtfValidation && subjectChecked && characterBoundary ? PCRE2_NO_UTF_CHECK : 0);
+			((reuseUtfValidation || validatedSource) && subjectChecked && characterBoundary ? PCRE2_NO_UTF_CHECK : 0);
 		const int result = pcre2_match(
 			code, subject, subjectLength, offset, matchOptions, matchData, matchContext);
 		if (result == PCRE2_ERROR_NOMATCH) {
@@ -102,10 +108,25 @@ int ForEachMatch(
 			return 0;
 		}
 
-		onMatch(result, ovector);
+		if constexpr (std::is_same_v<decltype(onMatch(result, ovector)), bool>) {
+			if (!onMatch(result, ovector))
+				return 0;
+		} else {
+			onMatch(result, ovector);
+		}
 
 		if (!global)
 			return 0;
+		if (validatedSource && matchStart == ovector[1]) {
+			offset = AdvanceUtf16CodePoint(subject, subjectLength, matchStart);
+			if (offset > subjectLength)
+				return 0;
+			if (offset < subjectLength && (newline == PCRE2_NEWLINE_CRLF ||
+				newline == PCRE2_NEWLINE_ANYCRLF || newline == PCRE2_NEWLINE_ANY) &&
+				subject[matchStart] == '\r' && subject[offset] == '\n')
+				++offset;
+			continue;
+		}
 
 		if (!pcre2_next_match(matchData, &offset, &globalOptions))
 			return 0;

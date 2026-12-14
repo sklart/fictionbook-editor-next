@@ -1,6 +1,7 @@
 #pragma once
 
 #include "SearchPreset.h"
+#include "SearchTypes.h"
 #include <algorithm>
 #include <vector>
 
@@ -42,6 +43,51 @@ inline RegexQuickReferenceInsertion InsertRegexQuickReference(const CString& tex
     result.selectionStart = start + entry.selectionStart;
     result.selectionLength = entry.selectionLength;
     return result;
+}
+
+inline void GetXmlQuickReferenceEntries(AU::Search::XmlSearchMode engine, RegexQuickReferenceMode field,
+    std::vector<RegexQuickReferenceEntry>& entries)
+{
+    using AU::Search::XmlSearchMode;
+    entries.clear();
+    const auto category = field == RegexQuickReferenceMode::Search ? RegexQuickReferenceCategory::Characters
+        : RegexQuickReferenceCategory::Replacement;
+    const auto add = [&](LPCWSTR syntax, LPCWSTR key, LPCWSTR description, LPCWSTR insertion = nullptr,
+        int selectionStart = -1, int selectionLength = 0) {
+        const CString text = insertion ? insertion : syntax;
+        const int end = text.GetLength();
+        entries.push_back({syntax, key, description, text, end, selectionStart < 0 ? end : selectionStart,
+            selectionLength, SearchUiContext::Source, field, category});
+    };
+    if (engine == XmlSearchMode::Extended) {
+        add(LR"(\r\n)", L"fbe.search.symbol.crlf", L"Windows line break (CRLF)");
+        add(LR"(\n)", L"fbe.regex_quick.lf", L"line feed");
+        add(LR"(\r)", L"fbe.regex_quick.cr", L"carriage return");
+        add(LR"(\t)", L"fbe.regex_quick.tab", L"tab");
+        add(LR"(\\)", L"fbe.search.symbol.backslash", L"literal backslash");
+        add(LR"(\u00A0)", L"fbe.search.symbol.nbsp", L"non-breaking space");
+        add(LR"(\u202F)", L"fbe.search.symbol.nnbsp", L"narrow non-breaking space");
+        add(LR"(\u00AD)", L"fbe.search.symbol.shy", L"soft hyphen");
+        add(LR"(\x{...})", L"fbe.search.symbol.unicode", L"Unicode character", LR"(\x{00A0})", 3, 4);
+    } else if (engine == XmlSearchMode::Pcre2 && field == RegexQuickReferenceMode::Search) {
+        add(LR"(\R)", L"fbe.regex_quick.linebreak", L"any supported line break");
+        add(LR"(\s)", L"fbe.regex_quick.space", L"whitespace");
+        add(LR"(\s*)", L"fbe.search.symbol.space_optional", L"zero or more whitespace characters");
+        add(LR"(\s+)", L"fbe.search.symbol.space_required", L"one or more whitespace characters");
+        add(L"^", L"fbe.regex_quick.line_start", L"start of line");
+        add(L"$", L"fbe.regex_quick.line_end", L"end of line");
+        add(LR"(\A)", L"fbe.regex_quick.subject_start", L"start of document");
+        add(LR"(\z)", L"fbe.regex_quick.subject_end", L"end of document");
+    } else if (engine == XmlSearchMode::Pcre2) {
+        add(L"$0", L"fbe.regex_quick.whole_match", L"whole match");
+        add(L"$1", L"fbe.regex_quick.capture", L"capture group");
+        add(L"${name}", L"fbe.search.symbol.named_capture", L"named capture group", nullptr, 2, 4);
+        add(LR"(\r\n)", L"fbe.search.symbol.crlf", L"Windows line break (CRLF)");
+        add(LR"(\n)", L"fbe.regex_quick.lf", L"line feed");
+        add(LR"(\r)", L"fbe.regex_quick.cr", L"carriage return");
+        add(LR"(\t)", L"fbe.regex_quick.tab", L"tab");
+        add(LR"(\\)", L"fbe.search.symbol.backslash", L"literal backslash");
+    }
 }
 
 inline void GetRegexQuickReferenceEntries(SearchUiContext context, RegexQuickReferenceMode mode,

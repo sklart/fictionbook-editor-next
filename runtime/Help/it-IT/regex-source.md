@@ -6,9 +6,186 @@ Le parole russe negli esempi restano invariate; verificare le regole dipendenti 
 
 Guida completa alla ricerca e alla sostituzione nel sorgente XML di un libro in FictionBook Editor Next.
 
-Design è descritto in regex-design.md. Le ricette qui appartengono a Codice: non trasferire modelli PCRE2 in questa modalità senza verificarli.
+- [I. Ricerca e sostituzione in XML](regex-source.html#xml-general)
+- [II. PCRE2 — motore consigliato](regex-source.html#xml-pcre2)
+- [III. Scintilla — modalità di compatibilità](regex-source.html#xml-scintilla)
 
-## 1. A cosa serve la ricerca in Codice
+## I. Ricerca e sostituzione in XML {#xml-general}
+
+### Modalità di ricerca nell’XML
+
+Scegliere una modalità dalla lista sopra le opzioni.
+
+Testo normale cerca alla lettera parole, tag e frammenti, incluse le barre inverse. Esteso cerca anch’esso testo letterale e consente di digitare fine riga, tabulazioni e codici Unicode. I segni delle espressioni regolari sono letterali in entrambe le modalità.
+
+Regex (PCRE2) è consigliato per nuovi schemi con rientri o valori di attributo variabili. Regex (Scintilla) esegue i vecchi modelli XML entro ogni riga fisica. Verificare i modelli prima di cambiare motore.
+
+| Funzione | Testo normale | Esteso | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Ricerca letterale | Sì | Sì | Con escape | Con escape |
+| Frammenti su più righe | Sì | Sì | Sì | No |
+| Escape nella ricerca | No | Sì | Sì | Limitato |
+| Caratteri letterali `.*+?[]()` | Sì | Sì | No | No |
+| Rientri e fine riga diversi in un’unica ricerca | No | No | Sì | Entro una riga fisica |
+| Gruppi di cattura | No | No | Sì | Sì |
+| Gruppi con nome | No | No | Sì | No |
+| Proprietà Unicode | No | No | Sì | No |
+| Verifica all’indietro (lookbehind) | No | No | Sì, con i limiti di PCRE2 | No |
+| Vecchi modelli regex XML | Non applicabile | Non applicabile | Non garantito | Sì |
+| Richiede la conoscenza delle espressioni regolari | No | No | Sì | Sì |
+
+La tabella confronta la ricerca. Le regole di sostituzione sono illustrate più avanti. Ancore di riga e corrispondenza del punto sono opzioni indipendenti in PCRE2. UCP applica le proprietà Unicode alle classi come `\w`.
+
+### Esempi pratici per FB2
+
+#### Titolo vuoto
+
+Il frammento usa CRLF e due spazi di rientro.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+Nel modo normale, copiare il frammento completo dal sorgente. Devono corrispondere sia le fini riga sia i due spazi. Quattro spazi danno un risultato diverso.
+
+Nel modo esteso, inserire la ricerca esatta con CRLF. Per un libro con LF, usare la seconda ricerca.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 trova varianti con due o quattro spazi, tabulazioni e fine riga, anche senza rientro come `<title><empty-line/></title>` e con il tag `<empty-line />`. DOTALL è superfluo perché `\s` comprende le interruzioni di riga.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+Scintilla può trovare la variante su una riga con la stessa espressione. Le varianti su più righe oltrepassano la riga fisica.
+
+#### Parentesi e punteggiatura letterali
+
+```text
+[1.2] (Примечание?)
+```
+
+Nel modo normale ed esteso, usare direttamente il testo sorgente. Per includere il CRLF successivo, usare la seconda ricerca in modalità estesa.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+In PCRE2, anteporre l’escape a parentesi quadre e tonde, punto e punto interrogativo. La seconda riga include CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+#### Sostituire due righe vuote FB2 adiacenti con una
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Il modo esteso richiede il CRLF esatto. PCRE2 accetta anche spazi, tabulazioni e fine riga differenti tra gli elementi. In entrambi i casi sostituire con `<empty-line/>`. Prima della sostituzione globale, controllare le righe vuote volute dall’autore.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Sostituire con
+
+```text
+<empty-line/>
+```
+
+#### Sequenze di escape del modo esteso
+
+| Sequenza | Corrispondenza |
+| --- | --- |
+| `\r` | Ritorno a capo |
+| `\n` | Avanzamento di riga |
+| `\t` | Tabulazione |
+| `\\` | Barra inversa letterale |
+| `\x41` | Due cifre esadecimali |
+| `\u00A0` | Quattro cifre esadecimali |
+| `\x{202F}` | Da una a sei cifre esadecimali |
+
+CRLF è composto da CR seguito da LF. LF è un avanzamento di riga e CR un ritorno a capo. La modalità estesa rispetta esattamente il rientro e la fine riga. Digitare `\\` per una barra inversa letterale.
+
+#### Esempi su più righe
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+I modelli XML esistenti senza motore dichiarato usano Regex (Scintilla).
+
+Design è descritto in [regex-design.md](regex-design.md).
+
+
+### Inizio di una nuova sezione con titolo {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+In Codice, selezionare da `</section>` a `<p>` incluso. Ctrl+F riempie il campo di ricerca e Ctrl+H fa lo stesso nella finestra di sostituzione. La modalità normale conserva ritorni a capo e rientri. Quella estesa li converte in sequenze di escape reversibili, come nella ricerca letterale di AkelPad e Notepad++. Con CRLF si ottiene la query qui sotto. Il pulsante ? apre l’elenco dei caratteri speciali. Il menu contestuale consente di incollare un’espressione già pronta senza modificarla.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+Anche PCRE2 prepara una ricerca esatta ed esegue l’escape dei metacaratteri. Se cambiano le righe o i rientri, digitare manualmente l’espressione seguente.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla resta entro una riga fisica. Le modalità normale, estesa e PCRE2 evidenziano l’intera corrispondenza, inclusi ritorni a capo e rientri.
+
+## II. PCRE2 — motore consigliato {#xml-pcre2}
+
+### Corrispondenze e limiti {#pcre2-boundaries}
+
+PCRE2 cerca nell’intero XML. Con MULTILINE, `^` e `$` delimitano le righe fisiche, mentre `\A` e `\z` indicano i limiti del documento. DOTALL consente al punto di riconoscere anche i ritorni a capo. `\R` riconosce una sequenza di fine riga.
+
+### Unicode e gruppi {#pcre2-groups}
+
+`\p{L}` trova le lettere Unicode. UCP applica le proprietà Unicode a `\w`, `\d`, `\s` e ai relativi confini di parola. `(...)` cattura un gruppo numerato, `(?<name>...)` gli assegna un nome e `(?:...)` raggruppa senza catturare. `(?=...)` e `(?!...)` verificano il seguito, `(?<=...)` e `(?<!...)` ciò che precede entro i limiti di lunghezza di PCRE2.
+
+### Sostituzione e annullamento {#pcre2-replacement}
+
+`$0` inserisce l’intera corrispondenza, `$1` il primo gruppo e `${name}` un gruppo con nome. Controllare le corrispondenze con Trova tutti prima di sostituire in blocco. Esc interrompe il conteggio, la ricerca o la preparazione della sostituzione. L’applicazione delle modifiche preparate è un solo gruppo di annullamento. Nelle righe lunghe usare tag precisi e ripetizioni limitate.
+
+[Esempi pratici di ricerca multilinea](regex-source.html#heading-2).
+
+## III. Scintilla — modalità di compatibilità {#xml-scintilla}
+
+Le ricette K01–K29 sono state verificate in Scintilla. Prima di trasferirle in PCRE2, verificare espressione, ambito e sostituzione su una copia del libro.
+
+### 1. A cosa serve la ricerca in Codice
 
 Codice mostra tag XML, attributi, riferimenti, entità e testo del libro. È adatto all’analisi di FB2: elementi vuoti, tag HTML importati, collegamenti segnaposto, attributi inattesi e residui tecnici di conversione.
 
@@ -20,9 +197,9 @@ Per la revisione delle parole è spesso più comodo Design. Nel sorgente XML una
 
 «Solo ricerca e verifica» restituisce candidati, non prove di XML o testo errati. Anche una pulizia di spazi può modificare contenuto significativo: non esistono sostituzioni universalmente sicure su qualsiasi XML.
 
-## 2. Avvio rapido
+### 2. Avvio rapido
 
-Salvare una copia, passare a Codice, aprire Trova e attivare Espressione regolare. Negli esempi XML il caso è normalmente significativo e Solo parole intere è disattivo: il modello definisce i confini di tag e attributi.
+Salvare una copia del libro, aprire Trova nel sorgente e scegliere Regex (Scintilla). Negli esempi di norma si distingue tra maiuscole e minuscole e si evita la ricerca di sole parole intere.
 
 Per un semplice paragrafo vuoto:
 
@@ -41,7 +218,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.
 
 Copiare soltanto il modello, senza `/.../g`, virgolette C++ o barre inverse raddoppiate del JSON.
 
-## 3. Motore: Scintilla, non PCRE2
+### 3. Motore di compatibilità Scintilla
 
 FBE usa Scintilla con `SCFIND_REGEXP` e `SCFIND_CXX11REGEX`: espressioni regolari C++ con grammatica ECMAScript, non PCRE2 né tutte le funzioni di JavaScript moderno. [S1]
 
@@ -49,9 +226,9 @@ Scintilla possiede anche un vecchio motore di base con altre convenzioni. Non co
 
 Il testo Unicode non è vietato, ma non sono disponibili UCP e proprietà PCRE2. Le classi dipendono dalla libreria standard: `\w` non equivale necessariamente a tutte le lettere di tutte le lingue. Per ASCII prevedibile usare `[A-Za-z0-9_]`; per il russo `[А-Яа-яЁё]`, che non comprende tutto il cirillico.
 
-### 3.1. Differenze principali rispetto a Design
+#### 3.1. Differenze principali rispetto a Design
 
-| Proprietà | Design | Codice |
+| Proprietà | PCRE2 · Design | Scintilla · Codice |
 | --- | --- | --- |
 | Oggetto della ricerca | Rappresentazione testuale del libro | Sorgente XML |
 | Motore | PCRE2-16 | Scintilla C++11 |
@@ -61,12 +238,12 @@ Il testo Unicode non è vietato, ma non sono disponibili UCP e proprietà PCRE2.
 | Formattazione nella sostituzione | Comandi FBE | Solo testo XML, senza comandi FBE |
 | Ricerca attraverso righe fisiche | Dipende dalla rappresentazione; sostituzione tra paragrafi limitata | Non supportata dal percorso attuale |
 
-## 4. Ricerca riga per riga: il limite principale
+### 4. Ricerca riga per riga in Scintilla
 
 Nel percorso Scintilla usato da FBE, `MatchOnLines` applica il modello separatamente al contenuto di ogni riga fisica. Una riga può essere lunghissima; il suo adattamento alla larghezza della finestra non crea altre righe fisiche.
 
 :::warning
-Nella ricerca attuale la regex in Codice non può attraversare righe fisiche; nessun modello le unisce.
+Scintilla cerca entro una riga fisica. Per ricerche su più righe in Codice, scegliere PCRE2 o la modalità normale o estesa se il frammento è esatto.
 :::
 
 Confrontare:
@@ -82,19 +259,19 @@ con:
 <empty-line/>
 ```
 
-Per XML possono descrivere gli stessi elementi adiacenti. Per la ricerca regex FBE attuale la prima forma è una singola corrispondenza possibile, la seconda attraversa il confine di riga e non lo è.
+Scintilla trova la coppia nel primo frammento. Il secondo contiene un ritorno a capo fisico. PCRE2 può trovare entrambe le coppie con un’espressione.
 
-Aggiungere `\r\n`, `\n`, `\x0D`, `\x0A`, `\s*` o una classe di «qualsiasi carattere» non elimina il limite: il motore non riceve entrambe le righe come un unico frammento. Servirebbe una modifica del codice di ricerca, non soltanto del modello.
+[Esempi pratici di ricerca multilinea](regex-source.html#heading-2).
 
 La ricerca per righe non impedisce invece di inserire un fine riga nella sostituzione. È un’operazione diversa, illustrata in K28. Non confondere «trovare attraverso un fine riga» con «inserire un fine riga dopo il testo trovato».
 
-### 4.1. Lavorare con XML multilinea
+#### 4.1. Lavorare con XML multilinea
 
 Per un attributo su una riga separata spesso basta cercare l’attributo senza includere l’intero tag iniziale. Per relazioni tra righe usare strumenti strutturali FBE, il validatore, uno script o uno strumento XML dedicato.
 
 Non eliminare tutti i fine riga del libro per una regex: si possono alterare testo, commenti, CDATA e leggibilità. Stabilire prima se il compito richiede davvero una corrispondenza multilinea.
 
-## 5. Caratteri ed escape
+### 5. Caratteri ed escape
 
 Un carattere ordinario rappresenta sé stesso. Anteporre una barra inversa ai metacaratteri da cercare letteralmente.
 
@@ -114,7 +291,7 @@ Il punto `.` indica un carattere nel frammento di riga disponibile, non il punto
 
 `\Q...\E` di PCRE2 non è una forma di escape portabile qui. Rendere letterali i metacaratteri uno alla volta.
 
-## 6. Classi, intervalli e confini di parola
+### 6. Classi, intervalli e confini di parola
 
 `[abc]` trova un carattere dell’insieme, `[a-z]` un carattere dell’intervallo e `[^abc]` un carattere esterno. Un quantificatore può seguire la classe: `[0-9]+`.
 
@@ -133,7 +310,7 @@ Una classe negata non comprende XML. `[^<]*` è utile per un semplice contenuto 
 
 `\b` indica un confine di parola e `\B` il contrario. Per un attributo spesso non basta: `id` può comparire dopo i due punti in un altro nome. È più affidabile richiedere un separatore ammesso, cioè inizio di riga, spazio o tabulazione.
 
-## 7. Ancore e ripetizioni
+### 7. Ancore e ripetizioni
 
 Nel percorso attuale `^` e `$` indicano inizio e fine della riga fisica. Per una riga composta solo da spazi orizzontali:
 
@@ -162,7 +339,7 @@ Vale per virgolette doppie; quelle singole richiedono il relativo ramo.
 
 Non trasferire qui quantificatori possessivi, gruppi atomici o opzioni interne PCRE2.
 
-## 8. Gruppi, alternativa e lookahead
+### 8. Gruppi, alternativa e lookahead
 
 Un gruppo catturante `( ... )` conserva il testo per riferimenti e sostituzioni. `(?: ... )` unisce parti che non devono ricevere un numero.
 
@@ -188,11 +365,11 @@ Richiede lo stesso nome in entrambe le posizioni; non verifica l’annidamento X
 
 Per il contesto sinistro usare una cattura e reinserirla nella sostituzione: lookbehind non è disponibile. Non copiare `(?<=...)` dalla guida Design.
 
-## 9. Sostituzione nella modalità Codice
+### 9. Sostituzione con Scintilla
 
-FBE usa `SCI_REPLACETARGETRE`: la corrispondenza è già trovata e Scintilla interpreta la sostituzione. Non è `std::regex_replace` con `$1`, né la grammatica della sostituzione Design. [S1]
+In Scintilla, usare `\1` per il primo gruppo. `$1` e `${name}` sono disponibili in PCRE2 nella modalità Codice. [S1]
 
-### 9.1. Riferimenti alle catture
+#### 9.1. Riferimenti alle catture
 
 | Nel campo di sostituzione | Significato |
 | --- | --- |
@@ -216,7 +393,7 @@ Sostituisci con:
 
 Un dollaro trovato nel testo Source non richiede raddoppio secondo le regole di altri sistemi. La barra inversa, invece, è un carattere di controllo.
 
-### 9.2. Caratteri di controllo nella sostituzione
+#### 9.2. Caratteri di controllo nella sostituzione
 
 Scintilla interpreta `\t`, `\n`, `\r` e `\\` nella sostituzione come tabulazione, LF, CR e barra inversa letterale. Ciò non abilita la ricerca tra righe fisiche.
 
@@ -224,13 +401,13 @@ Per CRLF usare `\r\n`, per LF `\n`, coerentemente con il documento. Evitare term
 
 Sequenze PCRE2 come `\x{00A0}` non inseriscono un carattere Unicode in questo campo: per NBSP usare il carattere reale. `\U`, `\L`, `\T`, `\S`, `\E`, `\Q` di Design non impostano caso o formattazione qui.
 
-### 9.3. Eliminazione e integrità XML
+#### 9.3. Eliminazione e integrità XML
 
 Un campo vuoto elimina il frammento trovato. Eliminare un tag vuoto, attributo o collegamento può danneggiare il documento anche quando la ricerca è corretta. Per questo le ricette strutturali sono soprattutto diagnostiche.
 
 Rinominare un `id` solo in una posizione può lasciare riferimenti al vecchio valore. Per oggetti collegati usare la rinomina di identificatori FBE, non sostituzioni testuali indipendenti.
 
-## 10. Come leggere le ricette XML
+### 10. Come leggere le ricette XML
 
 XML distingue il caso: `<p>` e `<P>` sono nomi diversi. L’ordine degli attributi non ne determina il significato; i valori possono usare virgolette singole o doppie e sono ammessi spazi attorno a `=`. Le ricette includono le varianti comuni quando non rendono il modello eccessivamente complesso. [S2]
 
@@ -240,11 +417,11 @@ Molti esempi usano `[^>]*` come approssimazione del contenuto di un tag iniziale
 
 Un «elemento vuoto» non è sempre un errore di schema. Una «entità numerica» non è un carattere danneggiato. Anche segnaposto, nomi insoliti o collegamenti esterni possono avere una funzione lecita.
 
-## 11. Ricette pratiche FB2/XML
+### 11. Ricette pratiche FB2/XML
 
 Salvo indicazione diversa, le parti coinvolte devono trovarsi sulla stessa riga fisica. Se si cerca l’intero tag iniziale, anche tutti gli attributi verificati devono essere su quella riga. Una ricetta che cerca solo un attributo non impone questa condizione all’intero tag.
 
-### K01. Spazi alla fine di una riga fisica
+#### K01. Spazi alla fine di una riga fisica (Scintilla)
 
 Trovare una coda di spazi ordinari e tabulazioni.
 
@@ -289,7 +466,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Non elimina il fine riga. In contenuto XML misto, CDATA o zone a spazi significativi, la coda può essere testo. Non dichiarare sicura la pulizia indiscriminata di tutte le righe.
 
-### K02. Svuotare una riga di soli spazi
+#### K02. Svuotare una riga di soli spazi (Scintilla)
 
 Eliminare la spaziatura di una riga priva di altro contenuto.
 
@@ -337,7 +514,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: La riga resta vuota: LF/CRLF non facevano parte del risultato. Non elimina tutte le righe fisiche vuote.
 
-### K03. Spazio prima della chiusura di un elemento vuoto
+#### K03. Spazio prima della chiusura di un elemento vuoto (Scintilla)
 
 Trovare l’intervallo ordinario immediatamente prima di />.
 
@@ -378,7 +555,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: XML ammette entrambe le grafie. È una modifica cosmetica, non la correzione di un errore obbligatorio. La sequenza può comparire nel testo o nei commenti: controllare prima della sostituzione globale.
 
-### K04. Paragrafo semplice vuoto
+#### K04. Paragrafo semplice vuoto (Scintilla)
 
 Controllare una coppia p senza testo.
 
@@ -413,7 +590,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Esclude paragrafi con attributi, fine riga, entità NBSP o tag annidati. Paragrafo vuoto ed empty-line non sono automaticamente intercambiabili.
 
-### K05. Due empty-line sulla stessa riga
+#### K05. Due empty-line sulla stessa riga (Scintilla)
 
 Trovare due righe vuote FB2 adiacenti scritte su una sola riga fisica.
 
@@ -449,7 +626,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Sono ammessi solo spazi ordinari e tabulazioni. Un fine riga tra gli elementi è volutamente escluso. Due righe vuote possono separare scene per scelta dell’autore.
 
-### K06. Metadati importanti vuoti
+#### K06. Metadati importanti vuoti (Scintilla)
 
 Controllare diversi campi semplici di metadati senza contenuto.
 
@@ -484,7 +661,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Non tutti i campi sono obbligatori in ogni contesto. Regex non verifica schema FB2, elemento padre o correttezza dei valori compilati.
 
-### K07. Formattazione inline vuota
+#### K07. Formattazione inline vuota (Scintilla)
 
 Trovare elementi accoppiati di formattazione privi di contenuto.
 
@@ -519,7 +696,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: NBSP, attributi ed elementi annidati richiedono altre regole. Verificare l’eventuale funzione strutturale prima di eliminare.
 
-### K08. La stessa formattazione annidata in sé stessa
+#### K08. La stessa formattazione annidata in sé stessa (Scintilla)
 
 Distinguere strong/strong dal valido strong/emphasis.
 
@@ -554,7 +731,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: La seconda scelta non è indipendente: un riferimento richiede il primo nome. Il frammento trovato non comprende l’intero elemento e non è destinato all’eliminazione diretta.
 
-### K09. Possibili tag HTML dopo l’importazione
+#### K09. Possibili tag HTML dopo l’importazione (Scintilla)
 
 Trovare nomi HTML comuni da controllare in FB2.
 
@@ -590,7 +767,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Testo tra parentesi angolari in commenti o CDATA può corrispondere. Non trasformare b in strong e i in emphasis con una sostituzione indiscriminata senza controllare contenuto e attributi.
 
-### K10. Tag in maiuscolo
+#### K10. Tag in maiuscolo (Scintilla)
 
 Trovare nomi di tag comuni scritti tutti in maiuscolo.
 
@@ -626,7 +803,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Il caso deve essere significativo, altrimenti si trova anche p normale. Non comprende tutti i nomi Unicode XML leciti né valuta gli spazi dei nomi.
 
-### K11. Entità HTML NBSP
+#### K11. Entità HTML NBSP (Scintilla)
 
 Trovare la scrittura letterale &nbsp; nel file sorgente.
 
@@ -661,7 +838,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Senza dichiarazione appropriata, &nbsp; non è una delle cinque entità XML predefinite. Verificare DTD e commenti. Non decodificare globalmente tutte le entità.
 
-### K12. Riferimenti numerici ai caratteri
+#### K12. Riferimenti numerici ai caratteri (Scintilla)
 
 Trovare la notazione decimale o esadecimale di un carattere.
 
@@ -697,7 +874,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Entrambe le forme possono essere corrette. Il modello verifica la forma, non la validità del punto di codice. Decodificare &lt; in < nel testo può danneggiare XML.
 
-### K13. id vuoto
+#### K13. id vuoto (Scintilla)
 
 Trovare un attributo id ordinario non compilato, con virgolette singole o doppie.
 
@@ -732,7 +909,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: La corrispondenza include lo spazio precedente. Nomi con prefisso come xml:id non sono coperti. La creazione di un ID richiede unicità e aggiornamento dei riferimenti, che regex non gestisce.
 
-### K14. Elenco dei valori id
+#### K14. Elenco dei valori id (Scintilla)
 
 Trovare id ordinari compilati per esaminarne i nomi.
 
@@ -767,7 +944,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: L’elenco non prova unicità e validità di tutti gli ID. Per oggetti collegati usare la rinomina FBE.
 
-### K15. Collegamenti esterni HTTP(S)
+#### K15. Collegamenti esterni HTTP(S) (Scintilla)
 
 Trovare href con prefisso XLink comune e indirizzo esterno.
 
@@ -802,7 +979,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Cerca l’attributo, non tutti gli URL del testo. Sono previsti l e xlink; altri prefissi vanno gestiti separatamente. Non verifica che l’indirizzo sia raggiungibile.
 
-### K16. Collegamenti locali file://
+#### K16. Collegamenti locali file:// (Scintilla)
 
 Trovare un riferimento locale che potrebbe non funzionare per il lettore.
 
@@ -837,7 +1014,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Non aprire automaticamente indirizzi sconosciuti. Il risultato non decide se incorporare il file, cambiare il collegamento o eliminarlo.
 
-### K17. Destinazione di collegamento vuota
+#### K17. Destinazione di collegamento vuota (Scintilla)
 
 Trovare un normale riferimento XLink vuoto.
 
@@ -872,7 +1049,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Controllare separatamente etichetta testuale vuota e attributo href assente: sono casi diversi.
 
-### K18. Destinazione #undefined
+#### K18. Destinazione #undefined (Scintilla)
 
 Trovare un riferimento segnaposto letterale.
 
@@ -907,7 +1084,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Verificare l’esistenza reale dell’oggetto. Il nome undefined non è vietato da XML; spesso, nella pratica, indica un collegamento non completato.
 
-### K19. Collegamenti con prefisso bookmark
+#### K19. Collegamenti con prefisso bookmark (Scintilla)
 
 Trovare destinazioni bookmark tipiche di un convertitore, non tutti i riferimenti interni.
 
@@ -942,7 +1119,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: href="#..." da solo trova qualsiasi riferimento interno. Il prefisso bookmark non prova che il collegamento sia superfluo: verificarlo prima di rimuoverlo.
 
-### K20. Collegamenti di ritorno Word/FBD
+#### K20. Collegamenti di ritorno Word/FBD (Scintilla)
 
 Trovare i comuni _ftnref e _ednref nelle destinazioni.
 
@@ -977,7 +1154,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Un collegamento di ritorno può servire alla navigazione. Non eliminarlo solo per l’origine del nome.
 
-### K21. Collegamenti alle note indipendenti dall’ordine degli attributi
+#### K21. Collegamenti alle note indipendenti dall’ordine degli attributi (Scintilla)
 
 Trovare un tag a iniziale con type=note e XLink-href interno in qualsiasi ordine.
 
@@ -1012,7 +1189,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Sono ammessi type prima di href, xlink e virgolette singole. Tutti gli attributi verificati devono stare sulla stessa riga. Valori contenenti >, commenti o forme insolite richiedono un parser XML. La nota di destinazione non viene verificata.
 
-### K22. Possibili richiami numerici di nota
+#### K22. Possibili richiami numerici di nota (Scintilla)
 
 Trovare numeri tra parentesi quadre, graffe o tonde.
 
@@ -1049,7 +1226,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Possono essere riferimenti bibliografici, numeri di formule, spiegazioni o testo normale. Non crea note né verifica l’unicità della numerazione.
 
-### K23. Valori Your/Name dimenticati
+#### K23. Valori Your/Name dimenticati (Scintilla)
 
 Controllare i tipici segnaposto inglesi del nome nei metadati.
 
@@ -1084,7 +1261,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Controllare il contesto autore/creatore del libro e il nome effettivo. Non sostituire automaticamente con dati di un’altra edizione.
 
-### K24. Illustrazione non collegata #undefined
+#### K24. Illustrazione non collegata #undefined (Scintilla)
 
 Trovare image riferito al segnaposto comune.
 
@@ -1119,7 +1296,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: In FB2 il riferimento è normalmente XLink-href, non HTML-src. Verificare a parte il binary con lo stesso ID. Immagine assente e riferimento errato sono cause diverse.
 
-### K25. Dichiarazione windows-1251
+#### K25. Dichiarazione windows-1251 (Scintilla)
 
 Trovare l’indicazione della vecchia codifica nella dichiarazione XML.
 
@@ -1154,7 +1331,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Non è un errore di per sé. Sostituire la stringa windows-1251 con utf-8 non ricodifica i byte del file. Usare un salvataggio o una conversione coerente con la dichiarazione.
 
-### K26. E commerciale senza entità standard nota
+#### K26. E commerciale senza entità standard nota (Scintilla)
 
 Trovare & prima di una sequenza non riconducibile alle forme standard.
 
@@ -1189,7 +1366,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: & è ammessa in CDATA e commenti e una DTD può dichiarare altre entità. È un filtro diagnostico, non un validatore XML. & → &amp; senza contesto provoca doppio escape.
 
-### K27. Riferimenti interni ordinari
+#### K27. Riferimenti interni ordinari (Scintilla)
 
 Trovare una destinazione locale #id senza confonderla con bookmark.
 
@@ -1224,7 +1401,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Mostra la scrittura del riferimento, non prova l’esistenza di un unico id di destinazione. Riferimenti sospesi o duplicati richiedono un’analisi documentale.
 
-### K28. Separare due empty-line dopo una ricerca sulla stessa riga
+#### K28. Separare due empty-line dopo una ricerca sulla stessa riga (Scintilla)
 
 Dimostrare la differenza tra limite della ricerca e inserimento di fine riga nella sostituzione.
 
@@ -1267,7 +1444,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: Scintilla espande la sostituzione in CRLF. Per un documento LF usare \1\n\2. Non è un formattatore XML universale né l’abilitazione della ricerca multilinea.
 
-### K29. Spazi doppi nel testo XML semplice
+#### K29. Spazi doppi nel testo XML semplice (Scintilla)
 
 Trovare un tratto di testo tra tag con più spazi ordinari.
 
@@ -1302,7 +1479,7 @@ Controesempio che non deve essere trovato:
 
 Limiti e osservazioni: La corrispondenza comprende i delimitatori angolari e l’intero frammento semplice. Per correggere parole è spesso migliore Design. Non sostituire l’intero risultato XML con un solo spazio.
 
-## 12. Perché regex non sostituisce la convalida XML
+### 12. Perché regex non sostituisce la convalida XML
 
 Un’espressione prova che un tratto assomiglia a una sequenza di caratteri richiesta. Non prova correttezza dell’intero documento: annidamento, schema FB2, dichiarazioni degli spazi dei nomi, unicità degli ID ed esistenza delle destinazioni.
 
@@ -1312,41 +1489,41 @@ Non espandere globalmente tutte le entità XML: `&lt;` e `&amp;` proteggono spes
 
 Una sostituzione di tag deve conservare accoppiamento, attributi e contenuto. Cambiare solo `<strong>` lascia invariata la chiusura. Un esempio con riferimento all’indietro non rende sicura qualsiasi sostituzione successiva.
 
-## 13. Errori frequenti
+### 13. Errori frequenti
 
-### 13.1. Vengono trovati tag minuscoli invece dei maiuscoli
+#### 13.1. Vengono trovati tag minuscoli invece dei maiuscoli
 
 Attivare Maiuscole/minuscole. In XML non è cosmetico: `[A-Z]` senza distinzione del caso perde il significato di controllo delle maiuscole.
 
-### 13.2. Nella sostituzione appare $1 letterale
+#### 13.2. Nella sostituzione appare $1 letterale (Scintilla)
 
-Usare `\1`. La sostituzione Source FBE passa per Scintilla, non per JavaScript o per il normale formato `$1` di altre API.
+In Scintilla, usare `\1` per il primo gruppo. `$1` e `${name}` sono disponibili in PCRE2 nella modalità Codice.
 
-### 13.3. Non funzionano \p, \K o lookbehind
+#### 13.3. Non funzionano \p, \K o lookbehind (Scintilla)
 
-Appartengono a un altro profilo. Per un compito testuale passare a Design; altrimenti riscrivere con classi esplicite, cattura del contesto, gruppi non catturanti e lookahead.
+Le proprietà Unicode, `\K` e il lookbehind sono disponibili in PCRE2 in Codice. Verificare espressione e sostituzione quando si adatta un modello precedente.
 
-### 13.4. Non vengono trovati tag adiacenti
+#### 13.4. Non vengono trovati tag adiacenti
 
 Controllare fine riga fisici, spazio prima di `/>`, virgolette singole, attributi aggiuntivi e prefisso dello spazio dei nomi. Adiacenza nel sorgente formattato e adiacenza nell’albero XML non sono uguali.
 
-### 13.5. Una nota non viene trovata con attributi in ordine diverso
+#### 13.5. Una nota non viene trovata con attributi in ordine diverso (Scintilla)
 
-Una sequenza «prima type poi href» dipende dall’ordine. K21 verifica entrambe le condizioni con lookahead separati. Se il tag è spezzato su righe, la ricerca dell’intero tag non basta: cercare l’attributo o usare la struttura.
+K21 verifica gli attributi entro una riga fisica. Per un tag su più righe, usare PCRE2 e controllare i limiti della corrispondenza.
 
-### 13.6. strong/emphasis viene segnalato come annidamento errato
+#### 13.6. strong/emphasis viene segnalato come annidamento errato
 
 Stili diversi e validi possono essere annidati. Per ripetere lo stesso nome serve un riferimento come in K08, non due scelte indipendenti dallo stesso elenco.
 
-### 13.7. «Bookmark» trova tutte le note
+#### 13.7. «Bookmark» trova tutte le note
 
 Un riferimento interno con `#` non è necessariamente un residuo bookmark. Distinguere l’analisi generale K27 dal prefisso specifico in K19.
 
-### 13.8. La sostituzione danneggia il testo visibile
+#### 13.8. La sostituzione danneggia il testo visibile
 
 In Codice spazi, segni e frammenti possono essere in testo, attributi, commenti o dati binari. Annullare e restringere ambito o modello. Il nome «sostituzione sicura» di uno scenario non annulla il contesto XML.
 
-## 14. Limiti del profilo Source
+### 14. Limiti di Scintilla
 
 Non usare UCP, proprietà PCRE2, lookbehind, gruppi con nome moderni JavaScript/PCRE2, gruppi atomici, quantificatori possessivi, branch reset, sottoprogrammi, verbi PCRE2, `\K`, `\G` o comandi di formattazione della sostituzione Design.
 
@@ -1354,9 +1531,9 @@ Le opzioni interne PCRE2 non sostituiscono le caselle della finestra Source. Fun
 
 MatchOnLines continua a lavorare per righe indipendentemente dalla notazione di fine riga scritta nel modello. Una compilazione locale con un altro motore non dimostra compatibilità FBE.
 
-Per parole Unicode e revisione complessa usare Design. Per XML usare gli strumenti XML/FB2 anziché compensare ogni limite con un `.*` illimitato.
+Le proprietà Unicode, `\K` e il lookbehind sono disponibili in PCRE2 in Codice. Verificare espressione e sostituzione quando si adatta un modello precedente.
 
-## 15. Prestazioni e lunghe righe XML
+### 15. Prestazioni e lunghe righe XML
 
 Un modello corto non è necessariamente veloce. Ripetizioni illimitate e alternative lunghe in concorrenza possono rallentare righe enormi, soprattutto quando una sola riga contiene il documento intero o grandi dati binary.
 
@@ -1364,13 +1541,13 @@ Iniziare possibilmente dal nome preciso di tag o attributo e preferire classi li
 
 Non unire tutto il sorgente in una riga per aggirare MatchOnLines: modifica il documento e non garantisce tempi accettabili.
 
-## 16. Verifica dopo la sostituzione
+### 16. Verifica dopo la sostituzione
 
 Confrontare intervallo atteso e reale. Con i gruppi controllare virgolette, prefissi, parentesi angolari e tag finali. Verificare che commenti, CDATA e binary non siano stati modificati involontariamente.
 
 Convalidare FB2, salvare e riaprire dopo modifiche importanti. Controllare passaggio Codice ↔ Design, note, immagini e testo visibile. Una rinomina di identificatore richiede la verifica dell’oggetto e di tutti i suoi riferimenti.
 
-## 17. Fonti e ambito di validità
+### 17. Fonti e ambito di validità
 
 [S1] [Documentazione ufficiale Scintilla, sezione Searching: modalità C++11, opzioni di ricerca e SCI_REPLACETARGETRE.](https://www.scintilla.org/ScintillaDoc.html#Searching)
 

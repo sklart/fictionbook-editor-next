@@ -87,7 +87,7 @@ int CXMLSerializer::InitializeWriters(const CString& encoding, const bool& xmlDe
 		m_wrt->byteOrderMark = bom;
 		m_wrt->omitXMLDeclaration = !xmlDeclaration;
 		m_wrt->indent = indent;
-		m_wrt->encoding = encoding.AllocSysString();
+		m_wrt->encoding = _bstr_t(static_cast<LPCWSTR>(encoding));
 
 		m_chdr = m_wrt;
 		m_dtd = m_wrt;
@@ -769,8 +769,7 @@ int CXMLSerializer::Deserialize(IObjectFactory* factory, std::vector<void*>& obj
 //------------------------------------------------------------------------------
 
 // If a parentnode is supplied, it will create a new node and add it as a child
-// node of the parent node. If parentnode is NULL, it will create a new node and
-// return it. Imp: accept the returned node and Release it.
+// node of the parent node. The returned smart pointer owns the node reference.
 MSXML2::IXMLDOMNodePtr CXMLSerializer::CreateChildNode(const CString& sNodeName, MSXML2::IXMLDOMNodePtr parent)
 {	
 	MSXML2::IXMLDOMNodePtr node;
@@ -790,8 +789,6 @@ MSXML2::IXMLDOMNodePtr CXMLSerializer::CreateChildNode(const CString& sNodeName,
 	{
 		parent->appendChild(node);
 	}
-	
-	node->AddRef();
 	
 	return node;
 }

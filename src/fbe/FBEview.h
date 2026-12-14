@@ -21,6 +21,7 @@
 #include "BinaryFileSave.h"
 #include "BinarySaveNotification.h"
 #include "search\\DesignSearchController.h"
+#include "search/XmlSearch.h"
 #include "navigation\\LinkNavigationState.h"
 #include "structure\\BodyStructuralEditor.h"
 
@@ -516,6 +517,27 @@ protected:
 	};
 
 	FindReplaceOptions m_fo;
+	AU::Search::XmlSearch m_xml_search;
+	HWND m_xml_search_source = nullptr;
+	AU::Search::XmlSearchQuery m_xml_results_query;
+	AU::Search::XmlSearchQuery m_xml_last_query;
+	AU::Search::SearchRange m_xml_last_hit;
+	LRESULT m_xml_dialog_anchor = -1;
+	LRESULT m_xml_dialog_caret = -1;
+	bool m_xml_has_last_hit = false;
+	std::vector<AU::Search::SearchRange> m_xml_results;
+	std::size_t m_xml_result_count = 0;
+	std::uint64_t m_xml_result_revision = 0;
+	bool m_xml_results_valid = false;
+	AU::Search::XmlSearchMode m_xml_mode = AU::Search::XmlSearchMode::Text;
+	bool m_xml_multiline = true;
+	bool m_xml_dotall = false;
+	bool m_xml_ucp = true;
+	AU::Search::XmlSearchQuery SourceSearchQuery() const;
+	bool FindSourceNext(HWND source, bool forwardOnly, bool showError,
+		const AU::Search::SearchRange* guard, bool fromStart = false);
+	bool ReplaceSource(HWND source, bool all, std::size_t& count, AU::Search::SearchRange& changed);
+	void SelectSourceHit(HWND source, const AU::Search::XmlSearchQuery& query, const AU::Search::SearchRange& range);
 	CString m_last_search_error;
 	bool m_last_search_error_is_regexp;
 	CString m_last_reported_source_error;
@@ -880,7 +902,7 @@ public:
 
 	// Searching
 #ifdef FBE_SOURCE_MEMORY_BENCHMARK
-	void SetSourceBenchmarkQuery(const CString& pattern) { m_fo.ClearMatch(); m_fo.pattern = pattern; m_fo.fRegexp = false; m_fo.flags = 0; m_fo.scope = AU::Search::SearchScope::WholeDocument; }
+	void SetSourceBenchmarkQuery(const CString& pattern) { m_fo.ClearMatch(); m_fo.pattern = pattern; m_xml_mode = AU::Search::XmlSearchMode::Text; m_fo.flags = 0; m_fo.scope = AU::Search::SearchScope::WholeDocument; }
 #endif
 	bool	CanFindNext()
 	{
@@ -909,11 +931,24 @@ public:
 	bool DoSearchFromScopeStart();
 	bool DoFindAll(bool showResults=true, CString* errorText=NULL, HWND dialog=NULL);
 	CString SearchResultStatus();
+	CString SourceCountStatus();
+	bool CancelSourceCount() { return m_xml_search.CancelCount(); }
+	void RetireActiveSourceCount() { m_xml_search.RetireActiveCount(); }
+	std::uint64_t SourceSearchRevision() const { return m_xml_search.Revision(); }
+	bool IsXmlRegexp() const { return m_xml_mode == AU::Search::XmlSearchMode::Pcre2 || m_xml_mode == AU::Search::XmlSearchMode::Scintilla; }
 	CString FindAllResultStatus();
 	std::size_t FindResultCount() const;
+	std::size_t FindResultTotalCount() const { return m_xml_search_source ? m_xml_result_count : FindResultCount(); }
+	bool IsSourceFindResults() const { return m_xml_search_source != nullptr; }
 	CString FindResultPreview(std::size_t index, std::vector<AU::Search::SearchRange>* highlights = nullptr,
 		AU::Search::SearchRange* primary = nullptr) const;
-	CString FindResultsQuery() const { return m_fo.pattern; }
+	CString FindResultsQuery() const { return m_xml_search_source ? m_xml_results_query.Pattern : m_fo.pattern; }
+	CString FindResultLocation(std::size_t index) const;
+	void SetSourceSearchWindow(HWND source);
+	void InvalidateSourceSearch();
+	bool RememberSourceDialogSelection(HWND source);
+	void ObserveSourceDialogSelection(HWND source);
+	void ClearSourceSearchResults(bool refresh = true);
 	CString FindResultsCompletionStatus() const { return m_find_results_completion_status; }
 	void SetFindResultsCompletionStatus(const CString& status);
 	bool AreFindResultsCurrent();

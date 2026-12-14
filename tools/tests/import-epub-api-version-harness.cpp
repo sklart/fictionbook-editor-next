@@ -3,7 +3,7 @@
 #include <cstdio>
 #include "../../src/import-epub/ImportEPUBApi.h"
 
-using Build = HRESULT (WINAPI*)(LPCWSTR, const ImportEpubOptionsV1*, BSTR*, ImportEpubRuntimeStatsV1*, BSTR*);
+using Build = decltype(&ImportEPUB_BuildFb2XmlW);
 
 int wmain(int argc, wchar_t** argv)
 {

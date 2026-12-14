@@ -55,6 +55,7 @@ bool StrToBool(CString sValue)
 const wchar_t KEEP_ENCODING_KEY[]		= L"KeepEncoding";
 const wchar_t DEFAULT_ENCODING_KEY[]	= L"DefaultSaveEncoding";
 const wchar_t SEARCH_OPTIONS_KEY[]		= L"SearchOptions";
+const wchar_t XML_SEARCH_OPTIONS_KEY[] = L"XmlSearchOptions";
 const wchar_t COLOR_BG_KEY[]			= L"ColorBG";
 const wchar_t COLOR_FG_KEY[]			= L"ColorFG";
 const wchar_t FONT_SIZE_KEY[]			= L"FontSize";
@@ -156,6 +157,7 @@ int CSettings::GetProperties(std::vector<CString>& properties)
 	properties.push_back(KEEP_ENCODING_KEY);
 	properties.push_back(DEFAULT_ENCODING_KEY);
 	properties.push_back(SEARCH_OPTIONS_KEY);
+	properties.push_back(XML_SEARCH_OPTIONS_KEY);
 	properties.push_back(COLOR_BG_KEY);
 	properties.push_back(COLOR_FG_KEY);
 	properties.push_back(FONT_SIZE_KEY);
@@ -268,6 +270,11 @@ bool CSettings::GetPropertyValue(const CString& sProperty, CProperty& property)
 	else if(sProperty == SEARCH_OPTIONS_KEY)
 	{
 		property = GetStringedProperty(&m_search_options, KEY_INT);
+		return true;
+	}
+	else if(sProperty == XML_SEARCH_OPTIONS_KEY)
+	{
+		property = GetStringedProperty(&m_xml_search_options, KEY_INT);
 		return true;
 	}
 	else if(sProperty == COLOR_BG_KEY)
@@ -690,6 +697,11 @@ bool CSettings::SetPropertyValue(const CString& sProperty, CProperty& sValue)
 	else if(sProperty == SEARCH_OPTIONS_KEY)
 	{
 		m_search_options = StrToInt(sValue.GetStringValue());
+		return true;
+	}
+	else if(sProperty == XML_SEARCH_OPTIONS_KEY)
+	{
+		m_xml_search_options = StrToInt(sValue.GetStringValue());
 		return true;
 	}
 	else if(sProperty == COLOR_BG_KEY)

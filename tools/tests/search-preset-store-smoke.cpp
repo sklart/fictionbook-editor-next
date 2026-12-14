@@ -78,7 +78,9 @@ bool Same(const SearchPreset& left, const SearchPreset& right)
         left.hasReplacement == right.hasReplacement && left.replacementText == right.replacementText &&
         left.regexp == right.regexp && left.matchCase == right.matchCase &&
         left.wholeWord == right.wholeWord && left.unicodeProperties == right.unicodeProperties &&
-        left.context == right.context && !left.builtIn && !right.builtIn;
+        left.context == right.context && !left.builtIn && !right.builtIn &&
+        left.hasXmlMode == right.hasXmlMode && left.xmlMode == right.xmlMode &&
+        left.xmlMultiline == right.xmlMultiline && left.xmlDotAll == right.xmlDotAll;
 }
 }
 
@@ -105,6 +107,13 @@ int wmain()
         if (result == 0 && !hasUtf16Bom) result = 13;
         loaded.clear();
         if (result == 0 && (!store.Load(loaded) || loaded.size() != expected.size() || !Same(loaded[0], expected[0]) || !Same(loaded[1], expected[1]))) result = 4;
+        auto extended = expected;
+        extended[1].hasXmlMode = true;
+        extended[1].xmlMode = AU::Search::XmlSearchMode::Pcre2;
+        extended[1].xmlMultiline = false;
+        extended[1].xmlDotAll = true;
+        if (result == 0 && (!store.Save(extended) || !store.Load(loaded) ||
+            loaded.size() != extended.size() || !Same(loaded[1], extended[1]))) result = 18;
 
         WriteUtf16(store.FilePath(), L"<SearchTemplates version=\"1\"><Template id=\"bad\" /></SearchTemplates>");
         loaded.clear();

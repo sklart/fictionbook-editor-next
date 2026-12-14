@@ -99,8 +99,13 @@ function Invoke-SanitizerCase {
                 $cancelledBatchId=[uint32]$receipts[0].Matches[0].Groups[1].Value
             }
         }
+        # These tests deliberately refuse invalid EPUBs. Their assertions
+        # verify the refusal independently of the observer.
+        $expectsConversionRefusal = $workerExit -eq 0 -and $Name -match
+            '^release\.(epub-diagnostic-copies|fbe-batch-conversion-runtime|prerelease-epub-import)\.\d+$'
         $childFailures=@($children | Where-Object {
             $_.ExitCode -notin $ExpectedChildExitCodes -and
+                -not ($expectsConversionRefusal -and $_.ExitCode -eq 5 -and $_.Name -eq 'FBEConvertCLI.exe' -and $_.Instrumented) -and
                 -not ($_.Id -eq $cancelledBatchId -and $_.ExitCode -eq 3 -and $_.Name -eq 'FBE.exe' -and $_.Instrumented)
         })
         $uninstrumented=@($children | Where-Object { $_.Name -in @('FBE.exe','FBEConvertCLI.exe','FBV.exe') -and -not $_.Instrumented })

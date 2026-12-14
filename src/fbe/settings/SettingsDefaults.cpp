@@ -16,6 +16,7 @@ void CSettings::SetDefaults()
 	m_keep_encoding			= true;
 	m_default_encoding		= DEFAULT_ENCODING;
 	m_search_options		= 0;
+	m_xml_search_options = 0;
 	m_collorBG				= CLR_DEFAULT;
 	m_collorFG				= CLR_DEFAULT;
 	m_font_size				= DEFAULT_EDITOR_FONT_SIZE;

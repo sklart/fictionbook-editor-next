@@ -154,8 +154,8 @@ function trimString(str) {
     return str.replace(/^\s+|\s+$/g, '');
 }
 
-function isUpperCase(char) {
-    return (char >= 'А' && char <= 'Я') || (char >= 'A' && char <= 'Z');
+function isUpperCase(character) {
+    return (character >= 'А' && character <= 'Я') || (character >= 'A' && character <= 'Z');
 }
 
 function normalizeVerseCharacter(character) {
@@ -265,11 +265,11 @@ function splitVerseParagraph(paragraph, positions) {
 function getNextWord(text, startPos) {
     var word = "";
     for (var i = startPos; i < text.length; i++) {
-        var char = text.charAt(i);
-        if (char == ' ' || char == ',' || char == '.' || char == '!' || char == '?') {
+        var character = text.charAt(i);
+        if (character == ' ' || character == ',' || character == '.' || character == '!' || character == '?') {
             break;
         }
-        word += char;
+        word += character;
     }
     return word;
 }
@@ -346,17 +346,17 @@ function isPoeticBreakWord(word) {
 function isPotentialBreakPosition(text, pos) {
     if (pos >= text.length - 2) return false;
     
-    var char = text.charAt(pos);
+    var character = text.charAt(pos);
     var nextChar = text.charAt(pos + 1);
     var nextNextChar = text.charAt(pos + 2);
     
-    if ((char == ',' || char == '.' || char == '!' || char == '?' || char == ';' || char == '…') &&
+    if ((character == ',' || character == '.' || character == '!' || character == '?' || character == ';' || character == '…') &&
         (nextChar == ' ' || nextChar == '\r' || nextChar == '\n') &&
         isUpperCase(nextNextChar)) {
         return true;
     }
     
-    if (char == ' ' && isUpperCase(nextChar)) {
+    if (character == ' ' && isUpperCase(nextChar)) {
         return true;
     }
     
@@ -366,10 +366,10 @@ function isPotentialBreakPosition(text, pos) {
 function isSpecialWordBreakPosition(text, pos) {
     if (pos >= text.length - 2) return false;
     
-    var char = text.charAt(pos);
+    var character = text.charAt(pos);
     var nextChar = text.charAt(pos + 1);
     
-    if (char == ' ' && isUpperCase(nextChar)) {
+    if (character == ' ' && isUpperCase(nextChar)) {
         var word = getNextWord(text, pos + 1);
         return isPoeticBreakWord(word);
     }
@@ -397,16 +397,17 @@ function estimateNextLineLength(text) {
 function isBalancedSplit(line1, remainingText, isSpecialWordBreak) {
     var nextLineLength = estimateNextLineLength(remainingText);
     var currentLength = line1.length;
+    var ratio;
     
     if (isSpecialWordBreak) {
         if (currentLength < 3 || nextLineLength < 3) return false;
-        var ratio = currentLength > nextLineLength ? currentLength / nextLineLength : nextLineLength / currentLength;
+        ratio = currentLength > nextLineLength ? currentLength / nextLineLength : nextLineLength / currentLength;
         if (ratio > 4) return false;
         return true;
     }
     
     if (currentLength < 10 || nextLineLength < 10) return false;
-    var ratio = currentLength > nextLineLength ? currentLength / nextLineLength : nextLineLength / currentLength;
+    ratio = currentLength > nextLineLength ? currentLength / nextLineLength : nextLineLength / currentLength;
     if (ratio > 2.5) return false;
     
     return true;
@@ -418,8 +419,8 @@ function splitIntoPoeticLines(text) {
     var currentLine = "";
     
     for (var i = 0; i < text.length; i++) {
-        var char = text.charAt(i);
-        currentLine += char;
+        var character = text.charAt(i);
+        currentLine += character;
         
         if (isPotentialBreakPosition(text, i)) {
             var lineSoFar = trimString(currentLine);
@@ -531,9 +532,9 @@ function getParagraphsInSelection() {
                         }
                         
                         if (child.nodeType == 1) {
-                            var firstParagraph = findFirstParagraphInElement(child);
-                            if (firstParagraph) {
-                                nextInParent = firstParagraph;
+                            var paragraphInSibling = findFirstParagraphInElement(child);
+                            if (paragraphInSibling) {
+                                nextInParent = paragraphInSibling;
                                 break;
                             }
                         }

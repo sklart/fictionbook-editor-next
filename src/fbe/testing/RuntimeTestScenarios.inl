@@ -12,6 +12,7 @@
 #include "../../common/DeploymentContext.h"
 #include "../fb2-operations/Fb2OperationOutput.h"
 #include "../fb2-operations/Fb2OperationsDialog.h"
+#include "../search/RegexBackend.h"
 // These probes ship in Release for acceptance tests and run only in test mode.
 #if defined(_MSC_VER) && !defined(__clang__) && defined(NDEBUG)
 #pragma optimize("s", on)
@@ -229,6 +230,7 @@ __declspec(noinline) LRESULT CMainFrame::RunScriptingStage2Runtime(CAtlFile& out
 
 LRESULT CMainFrame::OnSourceMemoryBenchmark(UINT message, WPARAM wparam, LPARAM lparam, BOOL& handled)
 {
+#include "RuntimeTestXmlSearch.inl"
     if (RuntimeTests::IsScenario(L"large-text-workload")) {
         static bool active = false;
         if (active) return 0;

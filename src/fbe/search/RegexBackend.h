@@ -3,6 +3,7 @@
 
 #include <atlcoll.h>
 #include <atlstr.h>
+#include <functional>
 #include <string_view>
 #include <vector>
 
@@ -55,6 +56,21 @@ bool ExecuteText(
 	std::wstring_view text,
 	CSimpleArray<MatchData>& matches,
 	CString& errorText);
+
+struct SourceRegexOptions {
+	CString Pattern;
+	bool MatchCase = false;
+	bool Multiline = true;
+	bool DotAll = false;
+	bool UnicodeProperties = true;
+};
+
+// Offsets refer to the full, validated UTF-16 document. The visitor can stop
+// traversal normally. Capture metadata is available even when there are no hits.
+bool VisitSourceMatches(const SourceRegexOptions& options, std::wstring_view text,
+	std::size_t startOffset, const std::function<bool()>& cancelled,
+	const std::function<bool(const std::vector<std::wstring>&)>& prepare,
+	const std::function<bool(const Search::SearchHit&)>& visit, CString& error, bool reportErrors = true);
 
 // Compatibility adapter for the new Search Core. MatchData remains the
 // legacy shape consumed by IRegExp2 and is intentionally not changed.

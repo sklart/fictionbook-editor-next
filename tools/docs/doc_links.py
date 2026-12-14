@@ -195,6 +195,8 @@ def anchors(text: str) -> set[str]:
     visible = mask_code(text,inline=False)
     found = set(re.findall(r'\b(?:id|name)\s*=\s*["\']([^"\']+)["\']',
                            '\n'.join(re.findall(r'<a\b[^>]*>', visible, re.I)),re.I))
+    found.update(re.findall(r'\s+id\s*=\s*["\']([^"\']+)["\']',
+                            '\n'.join(re.findall(r'<[a-z][\w:-]*\b[^>]*>', visible, re.I)), re.I))
     counter: Counter[str] = Counter()
     lines_ = visible.splitlines()
     for i,line in enumerate(lines_):

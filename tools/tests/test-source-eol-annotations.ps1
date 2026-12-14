@@ -39,7 +39,7 @@ Assert-Contains $mainFrame 'SCI_EOLANNOTATIONCLEARALL' 'EOL annotation clearing'
 Assert-Contains $mainFrameHeader 'NOTIFY_CODE_HANDLER\(SCN_MODIFIED,\s*OnSciModified\)' 'source modification notification routing'
 $sourceModified = [regex]::Match($mainFrameHeader, 'LRESULT\s+OnSciModified\s*\([^)]*\)\s*\{[\s\S]*?(?=\r?\n\s*LRESULT\s+OnSciMarginClick)')
 if (-not $sourceModified.Success) { throw 'Missing OnSciModified implementation.' }
-Assert-Contains $sourceModified.Value 'if\s*\(\s*notification\.modificationType\s*&\s*\(SC_MOD_INSERTTEXT\s*\|\s*SC_MOD_DELETETEXT\)\s*\)\s*\{\s*ClearSourceValidationAnnotations\(\);' 'annotation clear after source insertion or deletion'
+Assert-Contains $sourceModified.Value 'if\s*\(\s*notification\.modificationType\s*&\s*\(SC_MOD_INSERTTEXT\s*\|\s*SC_MOD_DELETETEXT\)\s*\)\s*\{\s*if\s*\(m_doc\)\s*m_doc->m_body\.InvalidateSourceSearch\(\);\s*ClearSourceValidationAnnotations\(\);' 'search and annotation invalidation after source insertion or deletion'
 
 $sourceUpdate = [regex]::Match($mainFrameHeader, 'LRESULT\s+OnSciUpdateUI\s*\([^)]*\)\s*\{[\s\S]*?(?=\r?\n\s*LRESULT\s+OnGoToMatchTag)')
 if (-not $sourceUpdate.Success) { throw 'Missing OnSciUpdateUI implementation.' }

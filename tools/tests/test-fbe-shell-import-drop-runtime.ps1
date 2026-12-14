@@ -18,9 +18,9 @@ if (!$DriverExe) {
     . (Join-Path $PSScriptRoot '../build/Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
     $DriverExe = Join-Path $evidence 'ImportDropOleDriver.exe'
     $object = Join-Path $evidence 'ImportDropOleDriver.obj'
-    & cl.exe /nologo /std:c++17 /EHsc /W4 /WX "/Fo:$object" "/Fe:$DriverExe" (
+    & cl.exe /nologo /std:c++17 /EHsc /W4 /WX "/Fo$object" (
         Join-Path $PSScriptRoot 'ImportDropOleDriver.cpp'
-    ) ole32.lib shell32.lib user32.lib uuid.lib
+    ) /link ole32.lib shell32.lib user32.lib uuid.lib "/OUT:$DriverExe"
     if ($LASTEXITCODE) { throw 'Could not build the shell drop driver.' }
 }
 $DriverExe = (Resolve-Path -LiteralPath $DriverExe).Path

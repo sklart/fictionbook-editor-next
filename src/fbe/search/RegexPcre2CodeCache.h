@@ -126,14 +126,15 @@ public:
 		int* errorNumber,
 		PCRE2_SIZE* errorOffset,
 		bool* allocationError,
-		CodeLease& lease)
+		CodeLease& lease,
+		uint32_t newline = 0)
 	{
 		lease.Reset();
 		if (allocationError != NULL)
 			*allocationError = false;
 		CriticalSectionGuard guard(m_lock);
 		for (std::list<Entry>::iterator it = m_entries.begin(); it != m_entries.end(); ++it) {
-			if (it->CompileOptions == compileOptions && SamePattern(it->Pattern, pattern)) {
+			if (it->CompileOptions == compileOptions && it->Newline == newline && SamePattern(it->Pattern, pattern)) {
 				it->Code->AddRef();
 				lease.Attach(it->Code);
 				m_entries.splice(m_entries.begin(), m_entries, it);
@@ -143,13 +144,22 @@ public:
 		}
 
 		++m_misses;
+		pcre2_compile_context* context = newline ? pcre2_compile_context_create(NULL) : NULL;
+		if (newline && !context) {
+			if (allocationError != NULL)
+				*allocationError = true;
+			return false;
+		}
+		if (context)
+			pcre2_set_newline(context, newline);
 		pcre2_code* code = pcre2_compile(
 			reinterpret_cast<PCRE2_SPTR>(static_cast<LPCWSTR>(pattern)),
 			static_cast<PCRE2_SIZE>(pattern.GetLength()),
 			compileOptions,
 			errorNumber,
 			errorOffset,
-			NULL);
+			context);
+		pcre2_compile_context_free(context);
 		if (code == NULL) {
 			if (allocationError != NULL && errorNumber != NULL &&
 				*errorNumber == PCRE2_ERROR_NOMEMORY)
@@ -179,7 +189,7 @@ public:
 				throw std::bad_alloc();
 			}
 #endif
-			m_entries.push_front(Entry(pattern, compileOptions, compiledCode));
+			m_entries.push_front(Entry(pattern, compileOptions, newline, compiledCode));
 		}
 		catch (const std::bad_alloc&) {
 			compiledCode->Release();
@@ -226,11 +236,12 @@ public:
 
 private:
 	struct Entry {
-		Entry(const CString& pattern, uint32_t compileOptions, CompiledCode* code)
-			: Pattern(pattern), CompileOptions(compileOptions), Code(code) {}
+		Entry(const CString& pattern, uint32_t compileOptions, uint32_t newline, CompiledCode* code)
+			: Pattern(pattern), CompileOptions(compileOptions), Newline(newline), Code(code) {}
 
 		CString Pattern;
 		uint32_t CompileOptions;
+		uint32_t Newline;
 		CompiledCode* Code;
 	};
 

@@ -5,6 +5,7 @@
 #include "RegexPcre2CodeCache.h"
 #include "RegexPcre2MatchLoop.h"
 #include "..\\RuntimeLocalization.h"
+#include <memory>
 
 #define PCRE2_CODE_UNIT_WIDTH 16
 #define PCRE2_STATIC
@@ -60,6 +61,13 @@ CString BuildMatchErrorText(int errorNumber)
 		key = L"fbe.regex.error.depth_limit";
 		fallback = L"Regular expression depth limit exceeded: %s";
 	}
+	else if (errorNumber == PCRE2_ERROR_HEAPLIMIT) {
+		key = L"fbe.regex.error.heap_limit";
+		fallback = L"Regular expression memory limit exceeded: %s";
+	}
+	else if (errorNumber == PCRE2_ERROR_CALLOUT) {
+		return FbeLoadRuntimeStringByKey(L"fbe.search.source.cancelled", L"Search cancelled.");
+	}
 	CString errorText;
 	errorText.Format(FbeLoadRuntimeStringByKey(key, fallback),
 		static_cast<LPCWSTR>(BuildPcre2ErrorText(errorNumber)));
@@ -79,6 +87,35 @@ uint32_t BuildCompileOptions(const RegexBackend::Options& options)
 			compileOptions |= PCRE2_ALT_CIRCUMFLEX;
 	}
 	return compileOptions;
+}
+
+std::vector<std::wstring> ReadCaptureNames(pcre2_code* code, pcre2_match_data* data)
+{
+	std::vector<std::wstring> names(pcre2_get_ovector_count(data));
+	uint32_t count = 0;
+	uint32_t entrySize = 0;
+	PCRE2_SPTR table = nullptr;
+	pcre2_pattern_info(code, PCRE2_INFO_NAMECOUNT, &count);
+	pcre2_pattern_info(code, PCRE2_INFO_NAMEENTRYSIZE, &entrySize);
+	pcre2_pattern_info(code, PCRE2_INFO_NAMETABLE, &table);
+	for (uint32_t i = 0; i < count; ++i) {
+		const PCRE2_UCHAR* entry = table + i * entrySize;
+		if (entry[0] < names.size())
+			names[entry[0]] = reinterpret_cast<const wchar_t*>(entry + 1);
+	}
+	return names;
+}
+
+struct SourceCancellation {
+	const std::function<bool()>& Check;
+	unsigned Calls = 0;
+};
+
+int SourceCallout(pcre2_callout_block*, void* data)
+{
+	auto& cancellation = *static_cast<SourceCancellation*>(data);
+	return (++cancellation.Calls & 1023) == 0 && cancellation.Check()
+		? PCRE2_ERROR_CALLOUT : 0;
 }
 
 }
@@ -145,25 +182,7 @@ bool RegexBackend::ExecuteText(
 	// PCRE2 exposes named group metadata on the compiled pattern. Preserve it
 	// beside absolute UTF-16 capture offsets for Search Core; legacy IRegExp2
 	// continues to consume SubMatches unchanged.
-	std::vector<std::wstring> captureNames(pcre2_get_ovector_count(matchData));
-	uint32_t nameCount = 0;
-	uint32_t nameEntrySize = 0;
-	PCRE2_SPTR nameTable = NULL;
-	pcre2_pattern_info(re, PCRE2_INFO_NAMECOUNT, &nameCount);
-	pcre2_pattern_info(re, PCRE2_INFO_NAMEENTRYSIZE, &nameEntrySize);
-	pcre2_pattern_info(re, PCRE2_INFO_NAMETABLE, &nameTable);
-	if (nameCount != 0 && nameEntrySize >= 3 && nameTable != NULL)
-	{
-		for (uint32_t nameIndex = 0; nameIndex < nameCount; ++nameIndex)
-		{
-			const PCRE2_UCHAR* entry = nameTable + nameIndex * nameEntrySize;
-			// In the 16-bit PCRE2 table the group number occupies one UTF-16
-			// code unit; the familiar two-byte form applies to the 8-bit API.
-			const uint16_t captureIndex = static_cast<uint16_t>(entry[0]);
-			if (captureIndex < captureNames.size())
-				captureNames[captureIndex] = reinterpret_cast<const wchar_t*>(entry + 1);
-		}
-	}
+	const auto captureNames = ReadCaptureNames(re, matchData);
 
 	const wchar_t* const subject = text.empty() ? L"" : text.data();
 	const bool reuseUtfValidation = options.Global && RegexPcre2::CanReuseUtfValidation(
@@ -217,6 +236,76 @@ bool RegexBackend::ExecuteText(
 
 	pcre2_match_context_free(matchContext);
 	pcre2_match_data_free(matchData);
+	return true;
+}
+
+bool RegexBackend::VisitSourceMatches(const SourceRegexOptions& options, std::wstring_view text,
+	std::size_t startOffset, const std::function<bool()>& cancelled,
+	const std::function<bool(const std::vector<std::wstring>&)>& prepare,
+	const std::function<bool(const Search::SearchHit&)>& visit, CString& error, bool reportErrors)
+{
+	error.Empty();
+	uint32_t flags = PCRE2_UTF | PCRE2_NEVER_BACKSLASH_C | PCRE2_AUTO_CALLOUT;
+	if (!options.MatchCase) flags |= PCRE2_CASELESS;
+	if (options.Multiline) flags |= PCRE2_MULTILINE | PCRE2_ALT_CIRCUMFLEX;
+	if (options.DotAll) flags |= PCRE2_DOTALL;
+	if (options.UnicodeProperties) flags |= PCRE2_UCP;
+	RegexPcre2::CodeLease lease;
+	int number = 0;
+	PCRE2_SIZE offset = 0;
+	bool allocationError = false;
+	const auto allocationMessage = [] {
+		return FbeLoadRuntimeStringByKey(L"fbe.regex.error.allocation", L"Failed to allocate PCRE2 resources.");
+	};
+	if (!g_regexCodeCache.Acquire(options.Pattern, flags, &number, &offset, &allocationError, lease, PCRE2_NEWLINE_ANYCRLF)) {
+		if (reportErrors) error = allocationError ? allocationMessage() : BuildCompileErrorText(number, offset);
+		return false;
+	}
+	const auto code = lease.Get();
+	std::unique_ptr<pcre2_match_data, decltype(&pcre2_match_data_free)> data(
+		pcre2_match_data_create_from_pattern(code, nullptr), pcre2_match_data_free);
+	std::unique_ptr<pcre2_match_context, decltype(&pcre2_match_context_free)> context(
+		pcre2_match_context_create(nullptr), pcre2_match_context_free);
+	if (!data || !context) {
+		if (reportErrors) error = allocationMessage();
+		return false;
+	}
+	pcre2_set_match_limit(context.get(), kRegexMatchLimit);
+	pcre2_set_depth_limit(context.get(), 1000);
+	pcre2_set_heap_limit(context.get(), 32 * 1024);
+	SourceCancellation cancellation{cancelled};
+	if (cancelled)
+		pcre2_set_callout(context.get(), SourceCallout, &cancellation);
+	const auto names = prepare ? ReadCaptureNames(code, data.get()) : std::vector<std::wstring>();
+	if (prepare && !prepare(names))
+		return false;
+	if (startOffset > text.size())
+		return true;
+	bool stoppedByCancellation = false;
+	if (cancelled && cancelled()) {
+		if (reportErrors) error = BuildMatchErrorText(PCRE2_ERROR_CALLOUT);
+		return false;
+	}
+	const auto subject = reinterpret_cast<PCRE2_SPTR>(text.empty() ? L"" : text.data());
+	const int result = RegexPcre2::ForEachMatch(code, subject, text.size(), true, data.get(),
+		context.get(), [&](int captured, PCRE2_SIZE* spans) {
+			if (cancelled && (++cancellation.Calls & 1023) == 0 && cancelled()) {
+				stoppedByCancellation = true;
+				return false;
+			}
+			Search::SearchHit hit(spans[0], spans[1] - spans[0]);
+			hit.Captures.reserve(names.size());
+			for (std::size_t i = 1; i < names.size(); ++i) {
+				const bool matched = i < static_cast<std::size_t>(captured) && spans[2 * i] != PCRE2_UNSET;
+				hit.Captures.emplace_back(i, matched ? spans[2 * i] : 0,
+					matched ? spans[2 * i + 1] - spans[2 * i] : 0, names[i], matched);
+			}
+			return visit(hit);
+		}, false, startOffset, true);
+	if (result < 0 || stoppedByCancellation) {
+		if (reportErrors) error = BuildMatchErrorText(stoppedByCancellation ? PCRE2_ERROR_CALLOUT : result);
+		return false;
+	}
 	return true;
 }
 
