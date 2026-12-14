@@ -56,7 +56,7 @@ function Get-DevelopmentToolUpdateInfo {
         Name = $Entry.Name; DisplayName = $Entry.DisplayName; Kind = $Entry.Kind
         Repository = $Entry.Repository; LocalVersion = $Entry.LocalVersion
         RemoteVersion = $null; RemoteTag = $null; RemoteSource = $null; ReleaseUrl = $null
-        Status = 'NeedsReview'; Compatibility = $null; WindowsAssets = @(); Error = $null
+        Status = 'NeedsReview'; CompatibilityStatus = $null; Compatibility = $null; WindowsAssets = @(); Error = $null
     }
     try {
         if (!(ConvertTo-StableDevelopmentVersion $Entry.LocalVersion)) { throw "Invalid pinned version for $($Entry.Name)." }
@@ -111,10 +111,15 @@ function Get-DevelopmentToolUpdateInfo {
             $result.Status = if ($local -lt $remote) { 'UpdateAvailable' } elseif ($local -gt $remote) { 'LocalNewer' } else { 'UpToDate' }
             if ($Entry.Provider -eq 'github') { $result.WindowsAssets = $latest.WindowsAssets }
             if ($result.Status -eq 'UpdateAvailable') {
+                $result.CompatibilityStatus = 'CompatibilityNotVerified'
                 $result.Compatibility = "compatibility not verified. Check $($Entry.Compatibility)."
                 if ($Entry.Provider -eq 'github') {
                     $assets = if ($result.WindowsAssets.Count) { $result.WindowsAssets -join ', ' } else { 'none identified by file name' }
                     $result.Compatibility += " Windows assets in release metadata: $assets."
+                }
+                if ($Entry.Name -eq 'llvm-runtime' -and $Entry.LocalVersion -eq '21.1.8' -and $latest.Version -eq '23.1.7') {
+                    $result.CompatibilityStatus = 'UpdateBlocked'
+                    $result.Compatibility = 'The verified Windows x64 archive and MSI lack i386 UBSan and profile libraries. Recheck when matching i386 compiler-rt can be built reproducibly or a new release supplies it.'
                 }
             }
         } else { $result.Compatibility = 'No stable published release could be determined.' }
