@@ -8,9 +8,118 @@ Pełny przewodnik po wyszukiwaniu i zamianie w źródle XML książki w FictionB
 
 ## Tryby wyszukiwania w XML
 
-Zwykły tekst wyszukuje dosłownie. Tryb rozszerzony rozpoznaje `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` i `\x{NNNN}` w obu polach.
+Wybierz tryb z listy nad opcjami wyszukiwania.
 
-Regex (PCRE2) może dopasować tekst z wielu fizycznych wierszy. Ustawienia kotwic oraz kropki są niezależne. UCP stosuje właściwości Unicode do klas takich jak `\w`.
+Zwykły tekst wyszukuje słowa, znaczniki i fragmenty dosłownie, łącznie z odwrotnymi ukośnikami. Rozszerzony także wyszukuje tekst dosłowny i pozwala wprowadzać końce wierszy, tabulatory oraz kody Unicode. Znaki wyrażeń regularnych są dosłowne w obu trybach.
+
+Regex (PCRE2) jest zalecany do nowych wzorców ze zmiennymi wcięciami lub wartościami atrybutów. Regex (Scintilla) obsługuje starsze szablony XML w obrębie każdego fizycznego wiersza. Sprawdź wzorzec przed zmianą silnika.
+
+| Funkcja | Zwykły tekst | Rozszerzony | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Wyszukiwanie dosłowne | Tak | Tak | Po ucieczce | Po ucieczce |
+| Fragmenty wielowierszowe | Tak | Tak | Tak | Nie |
+| Sekwencje ucieczki w zapytaniu | Nie | Tak | Tak | Z ograniczeniami |
+| Dosłowne znaki `.*+?[]()` | Tak | Tak | Nie | Nie |
+| Różne wcięcia i końce wiersza jednym zapytaniem | Nie | Nie | Tak | W obrębie fizycznego wiersza |
+| Grupy przechwytywania | Nie | Nie | Tak | Tak |
+| Grupy nazwane | Nie | Nie | Tak | Nie |
+| Właściwości Unicode | Nie | Nie | Tak | Nie |
+| Sprawdzenie wstecz (lookbehind) | Nie | Nie | Tak, z ograniczeniami PCRE2 | Nie |
+| Starsze szablony regex XML | Nie dotyczy | Nie dotyczy | Bez gwarancji | Tak |
+| Wymagana znajomość wyrażeń regularnych | Nie | Nie | Tak | Tak |
+
+Tabela porównuje wyszukiwanie. Zasady zamiany opisano niżej. W PCRE2 kotwice wiersza i zachowanie kropki ustawia się niezależnie. UCP zastosuje właściwości Unicode do klas takich jak `\w`.
+
+## Praktyczne przykłady FB2
+
+### Pusty tytuł
+
+Fragment ma zakończenia CRLF i wcięcie z dwóch spacji.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+W zwykłym trybie skopiuj cały fragment ze źródła. Zarówno końce wierszy, jak i dwie spacje muszą pasować. Cztery spacje dają inny wynik.
+
+W trybie rozszerzonym wpisz dokładne zapytanie z CRLF. Gdy książka ma końce LF, użyj drugiego zapytania.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 znajduje warianty z dwiema lub czterema spacjami, tabulatorami i przejściami do nowego wiersza, a także bez wcięcia, jak `<title><empty-line/></title>` i znacznik `<empty-line />`. DOTALL nie jest potrzebny, bo `\s` dopasowuje końce wierszy.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+Scintilla może znaleźć tym samym wyrażeniem wariant jednowierszowy. Pozostałe warianty przekraczają granicę fizycznego wiersza.
+
+### Dosłowne nawiasy i znaki interpunkcyjne
+
+```text
+[1.2] (Примечание?)
+```
+
+W trybie zwykłym i rozszerzonym wyszukaj po prostu tekst źródłowy. Aby objąć następujący po nim CRLF, użyj drugiego zapytania w trybie rozszerzonym.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+W PCRE2 poprzedź ucieczką nawiasy kwadratowe i okrągłe, kropkę oraz znak zapytania. Drugi wiersz zawiera CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+### Zamiana dwóch sąsiednich pustych wierszy FB2 na jeden
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Tryb rozszerzony wymaga dokładnego CRLF. PCRE2 akceptuje też różne spacje, tabulatory i końce wierszy między elementami. W obu przypadkach użyj zamiany `<empty-line/>`. Przed zamianą wszystkich sprawdź, czy puste wiersze są zamierzone.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Zamień na
+
+```text
+<empty-line/>
+```
+
+### Sekwencje ucieczki w trybie rozszerzonym
+
+| Sekwencja | Znaczenie |
+| --- | --- |
+| `\r` | Powrót karetki |
+| `\n` | Znak nowego wiersza |
+| `\t` | Tabulator |
+| `\\` | Dosłowny odwrotny ukośnik |
+| `\x41` | Dwie cyfry szesnastkowe |
+| `\u00A0` | Cztery cyfry szesnastkowe |
+| `\x{202F}` | Od jednej do sześciu cyfr szesnastkowych |
+
+CRLF to CR, a po nim LF. LF jest znakiem nowego wiersza, CR powrotem karetki. Tryb rozszerzony wymaga dokładnego wcięcia i końca wiersza. Wpisz `\\`, aby wyszukać dosłowny odwrotny ukośnik.
 
 ### Przykłady wielowierszowe
 
@@ -39,7 +148,7 @@ Do korekty zwykłych słów często wygodniejszy jest Projekt. W XML dopasowanie
 
 ## 2. Szybki start
 
-Zapisz kopię, przejdź do Kodu, otwórz Znajdź i włącz Wyrażenie regularne. Przykłady XML zwykle wymagają Uwzględniaj wielkość liter oraz wyłączonego Tylko całe wyrazy. Granice tagów i atrybutów określa wzorzec.
+Zapisz kopię książki, otwórz wyszukiwanie w źródle i wybierz Regex (Scintilla). W przykładach zwykle uwzględnia się wielkość liter i wyłącza wyszukiwanie całych słów.
 
 Prosty pusty akapit:
 
@@ -58,7 +167,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.
 
 Wklej tylko wzorzec, bez `/.../g`, cudzysłowów C++ i podwojonych ukośników z JSON.
 
-## 3. Silnik: Scintilla, nie PCRE2
+## 3. Silnik zgodności Scintilla
 
 FBE używa Scintilli z `SCFIND_REGEXP` i `SCFIND_CXX11REGEX`: wyrażeń regularnych C++ o gramatyce ECMAScript, a nie PCRE2 ani wszystkich funkcji współczesnego JavaScriptu. [S1]
 

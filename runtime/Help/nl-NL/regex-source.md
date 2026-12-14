@@ -8,9 +8,118 @@ Een volledig overzicht van zoeken en vervangen in de XML-bron van boeken in Fict
 
 ## Zoekmodi in XML
 
-Gewone tekst zoekt letterlijk. Uitgebreid verwerkt `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` en `\x{NNNN}` in beide velden.
+Kies een modus in de lijst boven de zoekopties.
 
-Regex (PCRE2) kan over fysieke regels heen zoeken. De instellingen voor regelgrenzen en de punt zijn onafhankelijk. UCP gebruikt Unicode-eigenschappen voor klassen zoals `\w`.
+Gewone tekst zoekt woorden, tags en fragmenten letterlijk, inclusief backslashes. Uitgebreid zoekt ook letterlijk en kan regeleinden, tabs en Unicode-codes invoeren. Tekens van reguliere expressies zijn in beide modi letterlijk.
+
+Regex (PCRE2) wordt aanbevolen voor nieuwe patronen met verschillende inspringingen of attribuutwaarden. Regex (Scintilla) voert oude XML-sjablonen uit binnen elke fysieke regel. Controleer het patroon voordat u van engine wisselt.
+
+| Functie | Gewone tekst | Uitgebreid | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Letterlijk zoeken | Ja | Ja | Met escapes | Met escapes |
+| Meerregelige fragmenten | Ja | Ja | Ja | Nee |
+| Escapes in de zoekopdracht | Nee | Ja | Ja | Beperkt |
+| Letterlijke tekens `.*+?[]()` | Ja | Ja | Nee | Nee |
+| Verschillende inspringingen en regeleinden in één zoekopdracht | Nee | Nee | Ja | Binnen een fysieke regel |
+| Vanggroepen | Nee | Nee | Ja | Ja |
+| Benoemde groepen | Nee | Nee | Ja | Nee |
+| Unicode-eigenschappen | Nee | Nee | Ja | Nee |
+| Terugkijkvoorwaarde (lookbehind) | Nee | Nee | Ja, binnen de grenzen van PCRE2 | Nee |
+| Oude XML-regexsjablonen | Niet van toepassing | Niet van toepassing | Niet gegarandeerd | Ja |
+| Kennis van reguliere expressies vereist | Nee | Nee | Ja | Ja |
+
+De tabel vergelijkt zoeken. Regels voor vervangen staan hieronder. Regelankers en het gedrag van de punt zijn afzonderlijke PCRE2-opties. UCP past Unicode-eigenschappen toe op klassen zoals `\w`.
+
+## Praktische FB2-voorbeelden
+
+### Lege titel
+
+Dit bronfragment bevat CRLF en een inspringing van twee spaties.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+Kopieer in de gewone modus het hele fragment uit de broncode. Zowel de regeleinden als de twee spaties moeten overeenkomen. Vier spaties geven een ander resultaat.
+
+Gebruik in de uitgebreide modus de exacte zoekopdracht met CRLF. Gebruik de tweede zoekopdracht voor een boek met LF.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 vindt varianten met twee of vier spaties, tabs, regeleinden en zonder inspringing, waaronder `<title><empty-line/></title>` en de tag `<empty-line />`. DOTALL is overbodig omdat `\s` regeleinden omvat.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+In Scintilla kan dezelfde expressie de variant op één regel vinden. De andere varianten lopen over fysieke regels.
+
+### Letterlijke haakjes en leestekens
+
+```text
+[1.2] (Примечание?)
+```
+
+Gebruik in de gewone en uitgebreide modus de brontekst als zoekopdracht. Gebruik de tweede zoekopdracht in Uitgebreid om ook de volgende CRLF te vinden.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+Escape in PCRE2 de vierkante en ronde haakjes, de punt en het vraagteken. De tweede regel bevat CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+### Twee opeenvolgende lege FB2-regels vervangen door één
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Uitgebreid vereist de exacte CRLF. PCRE2 accepteert ook andere spaties, tabs en regeleinden tussen de elementen. Vervang in beide gevallen door `<empty-line/>`. Controleer vóór Alles vervangen of de lege regels bedoeld zijn.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Vervangen door
+
+```text
+<empty-line/>
+```
+
+### Escapes in de uitgebreide modus
+
+| Reeks | Betekenis |
+| --- | --- |
+| `\r` | Wagenterugloop |
+| `\n` | Regeltransport |
+| `\t` | Tab |
+| `\\` | Letterlijke backslash |
+| `\x41` | Twee hexadecimale cijfers |
+| `\u00A0` | Vier hexadecimale cijfers |
+| `\x{202F}` | Een tot zes hexadecimale cijfers |
+
+CRLF is CR gevolgd door LF. LF is één regeltransport en CR één wagenterugloop. Uitgebreid vergelijkt inspringing en regeleinden exact. Typ `\\` voor een letterlijke backslash.
 
 ### Voorbeelden over meerdere regels
 
@@ -39,7 +148,7 @@ Voor gewone tekstcorrectie is Ontwerp vaak handiger. In XML kan een treffer ook 
 
 ## 2. Snel beginnen
 
-Bewaar een kopie, ga naar Code, open Zoeken en schakel Reguliere expressie in. XML-voorbeelden gebruiken normaal hoofdlettergevoeligheid met Alleen hele woorden uit. Tag- en attribuutgrenzen staan in het patroon.
+Sla een kopie van het boek op, open Zoeken in de broncode en kies Regex (Scintilla). De voorbeelden houden doorgaans rekening met hoofdletters en beperken zich niet tot hele woorden.
 
 Eenvoudige lege alinea:
 
@@ -58,7 +167,7 @@ Verwacht: Controleer deze alinea voordat u de XML wijzigt.
 
 Plak uitsluitend het patroon, zonder `/.../g`, C++-stringtekens en dubbele JSON-backslashes.
 
-## 3. Engine: Scintilla, niet PCRE2
+## 3. Compatibiliteitsengine Scintilla
 
 FBE gebruikt Scintilla met `SCFIND_REGEXP` en `SCFIND_CXX11REGEX`: C++-reguliere expressies met ECMAScript-grammatica, niet PCRE2 of alle functies van modern JavaScript. [S1]
 

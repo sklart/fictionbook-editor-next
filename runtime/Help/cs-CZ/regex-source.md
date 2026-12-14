@@ -8,9 +8,118 @@ Ruská slova v příkladech zůstávají beze změny; pravidla závislá na jazy
 
 ## Režimy hledání v XML
 
-Běžný text hledá doslovně. Rozšířený režim vykládá `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` a `\x{NNNN}` v obou polích.
+Vyberte režim v seznamu nad možnostmi hledání.
 
-Regex (PCRE2) může hledat přes hranice fyzických řádků. Volby pro ukotvení a tečku jsou nezávislé. UCP používá vlastnosti Unicode pro třídy jako `\w`.
+Běžný text vyhledává známá slova, značky a úryvky doslovně včetně zpětných lomítek. Rozšířený také vyhledává doslovně a umožňuje zadávat konce řádků, tabulátory a kódy Unicode. Znaky regulárních výrazů jsou v obou režimech doslovné.
+
+Regex (PCRE2) doporučujeme pro nové vzory s proměnlivým odsazením a hodnotami atributů. Regex (Scintilla) používá starší šablony XML a hledá uvnitř jednotlivých fyzických řádků. Před změnou nástroje vzor ověřte.
+
+| Funkce | Běžný text | Rozšířený | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Doslovné hledání | Ano | Ano | S uvozením | S uvozením |
+| Víceřádkové úryvky | Ano | Ano | Ano | Ne |
+| Únikové sekvence v dotazu | Ne | Ano | Ano | Omezeně |
+| Doslovné znaky `.*+?[]()` | Ano | Ano | Ne | Ne |
+| Různá odsazení a konce řádků v jednom dotazu | Ne | Ne | Ano | Uvnitř fyzického řádku |
+| Zachytávací skupiny | Ne | Ne | Ano | Ano |
+| Pojmenované skupiny | Ne | Ne | Ano | Ne |
+| Vlastnosti Unicode | Ne | Ne | Ano | Ne |
+| Zpětná podmínka (lookbehind) | Ne | Ne | Ano, s omezeními PCRE2 | Ne |
+| Staré šablony regexů XML | Nevztahuje se | Nevztahuje se | Bez záruky | Ano |
+| Vyžaduje znalost regulárních výrazů | Ne | Ne | Ano | Ano |
+
+Tabulka porovnává hledání. Pravidla náhrad jsou uvedena níže. PCRE2 nastavuje kotvy řádku a chování tečky nezávisle. UCP používá vlastnosti Unicode u tříd jako `\w`.
+
+## Praktické příklady pro FB2
+
+### Prázdný nadpis
+
+Úryvek má konce řádků CRLF a odsazení dvěma mezerami.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+V běžném režimu zkopírujte celý úryvek ze zdrojového kódu. Konce řádků i obě mezery musí souhlasit. Čtyři mezery již dají jiný výsledek.
+
+V rozšířeném režimu zadejte přesný dotaz s CRLF. Pro knihu s LF použijte druhý dotaz.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 najde varianty se dvěma a čtyřmi mezerami, tabulátory i konci řádků a také varianty bez odsazení, včetně `<title><empty-line/></title>` a značky `<empty-line />`. DOTALL není potřeba, protože `\s` zahrnuje konce řádků.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+Ve Scintille může stejný výraz najít jednořádkovou variantu. Víceřádkové varianty překračují fyzické řádky.
+
+### Doslovné závorky a interpunkce
+
+```text
+[1.2] (Примечание?)
+```
+
+V běžném a rozšířeném režimu použijte přímo zdrojový text. Pro vyhledání včetně následujícího CRLF použijte v rozšířeném režimu druhý dotaz.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+V PCRE2 uvoďte hranaté a kulaté závorky, tečku i otazník. Druhý řádek zahrnuje CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+### Nahradit dva sousední prázdné řádky FB2 jedním
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Rozšířený režim vyžaduje přesný CRLF. PCRE2 připouští mezi prvky různé mezery, tabulátory a konce řádků. V obou případech použijte náhradu `<empty-line/>`. Před hromadnou náhradou zkontrolujte záměrně ponechané prázdné řádky.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Nahradit za
+
+```text
+<empty-line/>
+```
+
+### Únikové sekvence rozšířeného režimu
+
+| Sekvence | Význam |
+| --- | --- |
+| `\r` | Návrat vozíku |
+| `\n` | Přechod na nový řádek |
+| `\t` | Tabulátor |
+| `\\` | Doslovné zpětné lomítko |
+| `\x41` | Dvě hexadecimální číslice |
+| `\u00A0` | Čtyři hexadecimální číslice |
+| `\x{202F}` | Jedna až šest hexadecimálních číslic |
+
+CRLF je CR následovaný LF. LF je jeden přechod na nový řádek, CR jeden návrat vozíku. Rozšířený režim přesně porovnává odsazení i konce řádků. Doslovné zpětné lomítko zadejte jako `\\`.
 
 ### Víceřádkové příklady
 
@@ -39,7 +148,7 @@ Pro obyčejnou jazykovou korekturu bývá pohodlnější Návrh. Shoda ve zdrojo
 
 ## 2. Rychlý začátek
 
-Uložte kopii, přejděte do Kódu, otevřete Najít a zapněte Regulární výraz. XML ukázky běžně rozlišují velikost písmen a vypínají Pouze celá slova. Hranice značek a atributů určuje vzor.
+Uložte kopii knihy, otevřete hledání ve zdrojovém kódu a vyberte Regex (Scintilla). V příkladech se obvykle rozlišuje velikost písmen a nehledají se pouze celá slova.
 
 Jednoduchý prázdný odstavec:
 
@@ -58,7 +167,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.
 
 Kopírujte jen vzor, bez `/.../g`, uvozovek řetězce C++ a zdvojení lomítek z JSON.
 
-## 3. Modul: Scintilla, ne PCRE2
+## 3. Režim kompatibility Scintilla
 
 FBE používá Scintillu s `SCFIND_REGEXP` a `SCFIND_CXX11REGEX`: regulární výrazy C++ s gramatikou ECMAScript, nikoli PCRE2 ani všechny funkce moderního JavaScriptu. [S1]
 

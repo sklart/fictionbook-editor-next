@@ -8,9 +8,118 @@ Vollständiges Handbuch zum Suchen und Ersetzen im XML-Quelltext eines Buches in
 
 ## Suchmodi in XML
 
-Normaler Text sucht wörtlich. Erweitert verarbeitet `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` und `\x{NNNN}` in beiden Feldern.
+Wählen Sie den Modus in der Liste über den Suchoptionen.
 
-Regex (PCRE2) kann über physische Zeilen hinweg suchen. Die Optionen für Zeilengrenzen und den Punkt sind unabhängig. UCP verwendet Unicode-Eigenschaften für Klassen wie `\w`.
+Normaler Text sucht bekannte Wörter, Tags und Fragmente einschließlich Backslashes wörtlich. Erweitert sucht ebenfalls wörtlich und erlaubt die Eingabe von Zeilenenden, Tabulatoren und Unicode-Codes. Zeichen regulärer Ausdrücke sind in beiden Modi wörtlich.
+
+Regex (PCRE2) wird für neue Muster mit variablen Einrückungen und Attributwerten empfohlen. Regex (Scintilla) verwendet alte XML-Vorlagen und sucht innerhalb jeder physischen Zeile. Prüfen Sie Ausdrücke vor einem Wechsel.
+
+| Funktion | Normaler Text | Erweitert | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Wörtliche Suche | Ja | Ja | Mit Maskierung | Mit Maskierung |
+| Mehrzeilige Fragmente | Ja | Ja | Ja | Nein |
+| Escape-Sequenzen in der Suche | Nein | Ja | Ja | Eingeschränkt |
+| Wörtliche Zeichen `.*+?[]()` | Ja | Ja | Nein | Nein |
+| Verschiedene Einrückungen und Zeilenenden mit einem Ausdruck | Nein | Nein | Ja | Innerhalb einer physischen Zeile |
+| Erfassungsgruppen | Nein | Nein | Ja | Ja |
+| Benannte Gruppen | Nein | Nein | Ja | Nein |
+| Unicode-Eigenschaften | Nein | Nein | Ja | Nein |
+| Rückwärtsprüfung (Lookbehind) | Nein | Nein | Ja, mit PCRE2-Einschränkungen | Nein |
+| Alte XML-Regex-Vorlagen | Nicht zutreffend | Nicht zutreffend | Nicht garantiert | Ja |
+| Kenntnisse regulärer Ausdrücke erforderlich | Nein | Nein | Ja | Ja |
+
+Die Tabelle vergleicht die Suche. Regeln für Ersetzungen folgen weiter unten. PCRE2 stellt Zeilenanker und das Verhalten des Punkts unabhängig ein. UCP wendet Unicode-Eigenschaften auf Klassen wie `\w` an.
+
+## Praktische FB2-Beispiele
+
+### Leerer Titel
+
+Dieses Quellfragment enthält CRLF und zwei Leerzeichen als Einrückung.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+Kopieren Sie im normalen Modus das vollständige Fragment aus dem Quelltext. Zeilenenden und beide Leerzeichen müssen übereinstimmen. Vier Leerzeichen ergeben keinen Treffer.
+
+Geben Sie im erweiterten Modus die genaue CRLF-Suche ein. Für Bücher mit LF verwenden Sie den zweiten Ausdruck.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 findet Einrückungen mit zwei oder vier Leerzeichen, mit Tabulatoren und Zeilenumbrüchen sowie Varianten ohne Einrückung wie `<title><empty-line/></title>` und das Tag `<empty-line />`. DOTALL ist unnötig, da `\s` Zeilenumbrüche erfasst.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+Scintilla kann mit demselben Ausdruck die einzeilige Variante finden. Mehrzeilige Varianten überschreiten die physische Zeile.
+
+### Wörtliche Klammern und Satzzeichen
+
+```text
+[1.2] (Примечание?)
+```
+
+Verwenden Sie normal und erweitert den Quelltext selbst als Suchanfrage. Für das folgende CRLF verwenden Sie die zweite Suche im erweiterten Modus.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+Maskieren Sie in PCRE2 Klammern, Punkt und Fragezeichen. Die zweite Zeile enthält CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+### Zwei benachbarte FB2-Leerzeilen durch eine ersetzen
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Erweitert passt auf genau dieses CRLF. PCRE2 akzeptiert auch abweichende Leerzeichen, Tabulatoren und Zeilenenden zwischen den Elementen. Verwenden Sie in beiden Fällen `<empty-line/>` als Ersatz. Prüfen Sie vor der Massenersetzung, ob Leerzeilen beabsichtigt sind.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Ersetzen durch
+
+```text
+<empty-line/>
+```
+
+### Escape-Sequenzen im erweiterten Modus
+
+| Sequenz | Bedeutung |
+| --- | --- |
+| `\r` | Wagenrücklauf |
+| `\n` | Zeilenvorschub |
+| `\t` | Tabulator |
+| `\\` | Wörtlicher Backslash |
+| `\x41` | Zwei Hexadezimalziffern |
+| `\u00A0` | Vier Hexadezimalziffern |
+| `\x{202F}` | Eine bis sechs Hexadezimalziffern |
+
+CRLF besteht aus CR gefolgt von LF. LF ist ein Zeilenvorschub und CR ein Wagenrücklauf. Erweitert berücksichtigt Einrückung und Zeilenende genau. Geben Sie für einen wörtlichen Backslash `\\` ein.
 
 ### Mehrzeilige Beispiele
 
@@ -39,7 +148,7 @@ Für literarisches Korrekturlesen gewöhnlicher Wörter ist Design oft bequemer.
 
 ## 2. Schnellstart
 
-Speichern Sie eine Kopie, wechseln Sie zum Quelltext, öffnen Sie Suchen und aktivieren Sie reguläre Ausdrücke. Die XML-Beispiele beachten normalerweise Groß-/Kleinschreibung und deaktivieren „Nur ganze Wörter“. Tag- und Attributgrenzen stehen im Muster.
+Speichern Sie eine Kopie des Buchs, öffnen Sie im Quelltext die Suche und wählen Sie Regex (Scintilla). In den folgenden Beispielen wird die Groß-/Kleinschreibung üblicherweise berücksichtigt, die Suche nach ganzen Wörtern ist ausgeschaltet.
 
 Für einen einfachen leeren Absatz:
 
@@ -58,7 +167,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.
 
 Fügen Sie nur das Muster ein. JavaScript `/.../g`, C++-Stringanführungszeichen und doppelte JSON-Backslashes sind unnötig.
 
-## 3. Die Engine: Scintilla statt PCRE2
+## 3. Scintilla-Kompatibilitätsmodus
 
 FBE verwendet Scintilla mit `SCFIND_REGEXP` und `SCFIND_CXX11REGEX`: C++-Regulärausdrücke mit ECMAScript-Grammatik, nicht PCRE2 oder den gesamten Funktionsumfang von JavaScript. [S1]
 

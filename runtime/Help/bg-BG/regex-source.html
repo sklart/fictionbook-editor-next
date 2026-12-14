@@ -6,9 +6,63 @@
 <aside class="note" id="note-1"><strong>Бележка</strong><p>Руските думи в примерите остават непроменени; прилагайте езиково зависимите правила към български текст след преглед.</p></aside>
 <p>Пълно ръководство за търсене и замяна в XML изходния текст на книги във FictionBook Editor Next.</p>
 <h2 id="heading-1">Режими за търсене в XML</h2>
-<p>Обикновеният текст се търси буквално. Разширеният режим обработва <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> и <code>\x{NNNN}</code> в двете полета.</p>
-<p>Регекс (PCRE2) може да обхваща физически редове. Настройките за граници на редовете и за точката са независими. UCP прилага свойства на Unicode към класове като <code>\w</code>.</p>
-<h3 id="heading-2">Примери с няколко реда</h3>
+<p>Изберете режим от списъка над настройките за търсене.</p>
+<p>Обикновен текст търси известни думи, тагове и фрагменти дословно, включително обратните наклонени черти. Разширено също търси дословно и позволява въвеждане на краища на редове, табулации и кодове на Unicode. Знаците на регулярните изрази са буквални и в двата режима.</p>
+<p>Регекс (PCRE2) е препоръчителен за нови шаблони с различни отстъпи или стойности на атрибути. Регекс (Scintilla) изпълнява стари XML шаблони в рамките на физическия ред. Проверявайте шаблоните преди смяна на механизма.</p>
+<div class="table-wrap" id="table-1"><table><thead><tr><th scope="col">Възможност</th><th scope="col">Обикновен текст</th><th scope="col">Разширено</th><th scope="col">PCRE2</th><th scope="col">Scintilla</th></tr></thead><tbody>
+<tr><td>Буквално търсене</td><td>Да</td><td>Да</td><td>С екраниране</td><td>С екраниране</td></tr>
+<tr><td>Многоредови фрагменти</td><td>Да</td><td>Да</td><td>Да</td><td>Не</td></tr>
+<tr><td>Управляващи поредици в заявката</td><td>Не</td><td>Да</td><td>Да</td><td>Ограничено</td></tr>
+<tr><td class="syntax">Буквални знаци <code>.*+?[]()</code></td><td>Да</td><td>Да</td><td>Не</td><td>Не</td></tr>
+<tr><td>Различни отстъпи и краища на редове в една заявка</td><td>Не</td><td>Не</td><td>Да</td><td>В рамките на физически ред</td></tr>
+<tr><td>Групи за прихващане</td><td>Не</td><td>Не</td><td>Да</td><td>Да</td></tr>
+<tr><td>Именувани групи</td><td>Не</td><td>Не</td><td>Да</td><td>Не</td></tr>
+<tr><td>Свойства на Unicode</td><td>Не</td><td>Не</td><td>Да</td><td>Не</td></tr>
+<tr><td>Проверка назад (lookbehind)</td><td>Не</td><td>Не</td><td>Да, с ограниченията на PCRE2</td><td>Не</td></tr>
+<tr><td>Стари XML regex шаблони</td><td>Неприложимо</td><td>Неприложимо</td><td>Без гаранция</td><td>Да</td></tr>
+<tr><td>Изисква познаване на регулярни изрази</td><td>Не</td><td>Не</td><td>Да</td><td>Да</td></tr>
+</tbody></table></div>
+<p>Таблицата сравнява търсенето. Правилата за замяна са описани по-долу. В PCRE2 позициите за начало и край на ред и поведението на точката са независими. UCP прилага свойствата на Unicode към класове като <code>\w</code>.</p>
+<h2 id="heading-2">Практически примери за FB2</h2>
+<h3 id="heading-3">Празно заглавие</h3>
+<p>Фрагментът използва CRLF и два интервала за отстъп.</p>
+<pre><code>&lt;title&gt;
+  &lt;empty-line/&gt;
+&lt;/title&gt;</code></pre>
+<p>В обикновения режим копирайте целия фрагмент от изходния код. Трябва да съвпадат крайните знаци на реда и двата интервала. Четири интервала дават различен резултат.</p>
+<p>В разширения режим въведете точната заявка с CRLF. За книга с LF използвайте втората заявка.</p>
+<pre><code>&lt;title&gt;\r\n  &lt;empty-line/&gt;\r\n&lt;/title&gt;</code></pre>
+<pre><code>&lt;title&gt;\n  &lt;empty-line/&gt;\n&lt;/title&gt;</code></pre>
+<p>PCRE2 намира варианти с два или четири интервала, табулации, нови редове и без отстъп, включително <code>&lt;title&gt;&lt;empty-line/&gt;&lt;/title&gt;</code> и тага <code>&lt;empty-line /&gt;</code>. DOTALL не е нужен, защото <code>\s</code> обхваща краищата на редовете.</p>
+<pre class="regex" id="regex-1"><code>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;/title&gt;</code></pre>
+<p>В Scintilla същият израз може да намери едноредовия вариант. Многоредовите варианти пресичат физически редове.</p>
+<h3 id="heading-4">Буквални скоби и препинателни знаци</h3>
+<pre><code>[1.2] (Примечание?)</code></pre>
+<p>В обикновения и разширения режим използвайте самия изходен текст. За да включите следващия CRLF, използвайте втората заявка в разширения режим.</p>
+<pre><code>[1.2] (Примечание?)\r\n</code></pre>
+<p>В PCRE2 екранирайте квадратните и кръглите скоби, точката и въпросителния знак. Вторият ред включва CRLF.</p>
+<pre class="regex" id="regex-2"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span></code></pre>
+<pre class="regex" id="regex-3"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span><span class="rx-escape">\r</span><span class="rx-escape">\n</span></code></pre>
+<h3 id="heading-5">Замяна на два съседни празни реда във FB2 с един</h3>
+<pre><code>&lt;empty-line/&gt;
+&lt;empty-line/&gt;</code></pre>
+<p>Разширено изисква точен CRLF. PCRE2 допуска и различни интервали, табулации и краища на редове между елементите. И в двата случая заменете с <code>&lt;empty-line/&gt;</code>. Преди масова замяна проверете умишлено оставените празни редове.</p>
+<pre><code>&lt;empty-line/&gt;\r\n&lt;empty-line/&gt;</code></pre>
+<pre class="regex" id="regex-4"><code>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
+<p>Замени с</p>
+<pre><code>&lt;empty-line/&gt;</code></pre>
+<h3 id="heading-6">Управляващи поредици в разширения режим</h3>
+<div class="table-wrap" id="table-2"><table><thead><tr><th scope="col">Поредица</th><th scope="col">Значение</th></tr></thead><tbody>
+<tr><td class="syntax"><code>\r</code></td><td>Връщане на каретката</td></tr>
+<tr><td class="syntax"><code>\n</code></td><td>Нов ред</td></tr>
+<tr><td class="syntax"><code>\t</code></td><td>Табулация</td></tr>
+<tr><td class="syntax"><code>\\</code></td><td>Буквална обратна наклонена черта</td></tr>
+<tr><td class="syntax"><code>\x41</code></td><td>Две шестнадесетични цифри</td></tr>
+<tr><td class="syntax"><code>\u00A0</code></td><td>Четири шестнадесетични цифри</td></tr>
+<tr><td class="syntax"><code>\x{202F}</code></td><td>От една до шест шестнадесетични цифри</td></tr>
+</tbody></table></div>
+<p>CRLF съдържа CR, последван от LF. LF е един нов ред, а CR е едно връщане на каретката. Разширеният режим изисква точен отстъп и край на реда. Въведете <code>\\</code> за буквална обратна наклонена черта.</p>
+<h3 id="heading-7">Примери с няколко реда</h3>
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
 <p>Старите XML шаблони без указан механизъм използват Регекс (Scintilla). Примерите и ограниченията от раздел 1 нататък важат за този режим на съвместимост.</p>
 <p>Дизайн е описан в regex-design.md. Тези рецепти са за Код; не пренасяйте PCRE2 шаблони без проверка.</p>
@@ -18,21 +72,21 @@
 <p>За обикновена словесна корекция Дизайн често е по-удобен. В XML съвпадението може да е в атрибут, коментар, CDATA, име на файл или двоични данни, не само в текста на книгата. Помислете за това преди замяна.</p>
 <p>„Само търсене и проверка“ връща кандидати, не доказателство за грешен XML или текст. Дори интервалът може да е значещ. Няма универсално безопасни замени във всякакъв XML.</p>
 <h2 id="section-2">2. Бързо начало</h2>
-<p>Запазете копие, преминете в Код, отворете Търсене и включете Регулярен израз. XML примерите обичайно изискват различаване на регистъра и изключено Само цели думи: границите на тагове и атрибути са в шаблона.</p>
+<p>Запазете копие на книгата, отворете търсенето в изходния код и изберете Регекс (Scintilla). Обикновено примерите различават малки и главни букви и търсят и части от думи.</p>
 <p>Прост празен абзац:</p>
-<pre class="regex" id="regex-1"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
+<pre class="regex" id="regex-5"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
 <p>Намира <code>&lt;p&gt;&lt;/p&gt;</code> и <code>&lt;p&gt;   &lt;/p&gt;</code> на един физически ред, не <code>&lt;p&gt;Текст&lt;/p&gt;</code>. Не заменяйте автоматично с нищо или <code>&lt;empty-line/&gt;</code>: структурната функция може да е различна.</p>
 <section class="example" id="example-1"><strong>Пример</strong><pre><code>Търси: &lt;p&gt;[ \t]*&lt;/p&gt;
 Вход: &lt;p&gt;   &lt;/p&gt;
 Съвпадение: &lt;p&gt;   &lt;/p&gt;
 Очаквано: Проверете този абзац, преди да променяте XML.</code></pre></section>
 <p>Копирайте само шаблона, без <code>/.../g</code>, C++ кавички и двойни JSON черти.</p>
-<h2 id="section-3">3. Двигател: Scintilla, не PCRE2</h2>
+<h2 id="section-3">3. Съвместим механизъм Scintilla</h2>
 <p>FBE използва Scintilla с <code>SCFIND_REGEXP</code> и <code>SCFIND_CXX11REGEX</code>: C++ регулярни изрази с граматика ECMAScript, а не PCRE2 или всички възможности на съвременния JavaScript. [S1]</p>
 <p>Scintilla има и стар основен двигател с други конвенции. Не смесвайте старите групи с екранирани скоби с C++11 режима на FBE: <code>(слово)</code> улавя, а <code>\(слово\)</code> изисква буквални скоби.</p>
 <p>Unicode текстът не е забранен, но липсват отделно UCP и PCRE2 свойства. Класовете зависят от стандартната библиотека; <code>\w</code> не означава непременно всички букви от всички езици. За предвидим ASCII използвайте <code>[A-Za-z0-9_]</code>; за руски — <code>[А-Яа-яЁё]</code>, което не обхваща цялата кирилица.</p>
 <h3 id="section-3-1">3.1. Основни разлики от Дизайн</h3>
-<div class="table-wrap" id="table-1"><table><thead><tr><th scope="col">Свойство</th><th scope="col">Дизайн</th><th scope="col">Код</th></tr></thead><tbody>
+<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Свойство</th><th scope="col">Дизайн</th><th scope="col">Код</th></tr></thead><tbody>
 <tr><td>Търсен обект</td><td>Текстово представяне на книгата</td><td>XML изходен текст</td></tr>
 <tr><td>Двигател</td><td>PCRE2-16</td><td>Scintilla C++11</td></tr>
 <tr><td>UCP и Unicode свойства</td><td>Достъпни в PCRE2 профила</td><td>Без синтаксис на PCRE2 свойства</td></tr>
@@ -57,7 +111,7 @@
 <p>Не премахвайте всички нови редове заради един regex: може да промените текст, коментари, CDATA и четимостта. Първо определете дали задачата наистина изисква многоредово съвпадение.</p>
 <h2 id="section-5">5. Знаци и екраниране</h2>
 <p>Обикновеният знак означава себе си. За буквален метазнак добавете обратна наклонена черта.</p>
-<div class="table-wrap" id="table-2"><table><thead><tr><th scope="col">Желан текст</th><th scope="col">Израз</th></tr></thead><tbody>
+<div class="table-wrap" id="table-4"><table><thead><tr><th scope="col">Желан текст</th><th scope="col">Израз</th></tr></thead><tbody>
 <tr><td>Точка</td><td><code>\.</code></td></tr>
 <tr><td>Плюс</td><td><code>\+</code></td></tr>
 <tr><td>Въпросителна</td><td><code>\?</code></td></tr>
@@ -71,7 +125,7 @@
 <p>PCRE2 <code>\Q...\E</code> тук не е преносим начин за буквален текст. Екранирайте метазнаците един по един.</p>
 <h2 id="section-6">6. Класове, диапазони и граници на думи</h2>
 <p><code>[abc]</code> намира знак от множеството, <code>[a-z]</code> — от диапазона, а <code>[^abc]</code> — извън множеството. Повторение може да се добави след класа: <code>[0-9]+</code>.</p>
-<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Клас</th><th scope="col">Практическо значение</th></tr></thead><tbody>
+<div class="table-wrap" id="table-5"><table><thead><tr><th scope="col">Клас</th><th scope="col">Практическо значение</th></tr></thead><tbody>
 <tr><td class="syntax"><code>[0-9]</code></td><td>ASCII цифра</td></tr>
 <tr><td class="syntax"><code>[A-Za-z]</code></td><td>Латинска ASCII буква</td></tr>
 <tr><td class="syntax"><code>[ \t]</code></td><td>Обикновен интервал или табулация</td></tr>
@@ -85,9 +139,9 @@
 <p><code>\b</code> е граница на дума, <code>\B</code> — липса на такава. За атрибути често не стига: <code>id</code> може да стои след двоеточие в друго име. По-надеждно е да изискате начало на ред, интервал или табулация като разделител на атрибут.</p>
 <h2 id="section-7">7. Котви и повторения</h2>
 <p><code>^</code> и <code>$</code> са начало и край на физическия ред в текущия път. За ред само от хоризонтални интервали:</p>
-<pre class="regex" id="regex-2"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
+<pre class="regex" id="regex-6"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Изтриването на съвпадението не премахва самия ред: неговият край не е участвал.</p>
-<div class="table-wrap" id="table-4"><table><thead><tr><th scope="col">Квантификатор</th><th scope="col">Повторения</th></tr></thead><tbody>
+<div class="table-wrap" id="table-6"><table><thead><tr><th scope="col">Квантификатор</th><th scope="col">Повторения</th></tr></thead><tbody>
 <tr><td class="syntax"><code>?</code></td><td>Нула или едно</td></tr>
 <tr><td class="syntax"><code>*</code></td><td>Нула или повече</td></tr>
 <tr><td class="syntax"><code>+</code></td><td>Едно или повече</td></tr>
@@ -96,29 +150,29 @@
 <tr><td class="syntax"><code>{2,5}</code></td><td>От две до пет</td></tr>
 </tbody></table></div>
 <p>C++11 граматиката позволява неалчни форми като <code>*?</code> и <code>+?</code>. За XML атрибут често е по-ясно да се изключи затварящата кавичка:</p>
-<pre class="regex" id="regex-3"><code>&quot;<span class="rx-class">[^&quot;\r\n]</span><span class="rx-quantifier">*</span>&quot;</code></pre>
+<pre class="regex" id="regex-7"><code>&quot;<span class="rx-class">[^&quot;\r\n]</span><span class="rx-quantifier">*</span>&quot;</code></pre>
 <p>Това е за двойни кавички; единичните изискват съответния клон.</p>
 <p>Не пренасяйте притежателни квантификатори, атомарни групи и inline опции PCRE2.</p>
 <h2 id="section-8">8. Групи, алтернативи и lookahead</h2>
 <p><code>( ... )</code> улавя фрагмент за препратки и замяна. <code>(?: ... )</code> групира без номер.</p>
 <p>Избор на таг:</p>
-<pre class="regex" id="regex-4"><code>&lt;<span class="rx-group">(?:</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;</code></pre>
+<pre class="regex" id="regex-8"><code>&lt;<span class="rx-group">(?:</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;</code></pre>
 <p>Числова препратка може да свърже отварящо и затварящо име в прост едноредов фрагмент:</p>
-<pre class="regex" id="regex-5"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
+<pre class="regex" id="regex-9"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
 <p>Изисква еднакво име, но не проверява произволна XML вложеност.</p>
 <p><code>(?=...)</code> и <code>(?!...)</code> проверяват или отричат следващ текст без включването му. Валидна граница след името предотвратява съвпадение на <code>&lt;a</code> с началото на <code>&lt;author&gt;</code>:</p>
-<pre class="regex" id="regex-6"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-10"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
 <p>Левия контекст уловете и върнете при замяната: lookbehind не е достъпен. Не копирайте <code>(?&lt;=...)</code> от ръководството Дизайн.</p>
 <h2 id="section-9">9. Замяна в Код</h2>
 <p>FBE използва <code>SCI_REPLACETARGETRE</code>: текстът вече е намерен, а Scintilla обработва заместващия низ. Това не е <code>std::regex_replace</code> с <code>$1</code>, нито граматиката на замяна Design. [S1]</p>
 <h3 id="section-9-1">9.1. Препратки към групи</h3>
-<div class="table-wrap" id="table-5"><table><thead><tr><th scope="col">В полето за замяна</th><th scope="col">Значение</th></tr></thead><tbody>
+<div class="table-wrap" id="table-7"><table><thead><tr><th scope="col">В полето за замяна</th><th scope="col">Значение</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\0</code></td><td>Цялото съвпадение</td></tr>
 <tr><td class="syntax"><code>\1</code> … <code>\9</code></td><td>Съдържание на съответната група</td></tr>
 <tr><td class="syntax"><code>$1</code></td><td>Не е използваният в този път групов синтаксис</td></tr>
 </tbody></table></div>
 <p>Търсене:</p>
-<pre class="regex" id="regex-7"><code><span class="rx-escape">\(</span><span class="rx-group">(</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-group">)</span><span class="rx-escape">\)</span></code></pre>
+<pre class="regex" id="regex-11"><code><span class="rx-escape">\(</span><span class="rx-group">(</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-group">)</span><span class="rx-escape">\)</span></code></pre>
 <p>Замяна с:</p>
 <pre><code>[\1]</code></pre>
 <p><code>(12)</code> става <code>[12]</code>. Това има редакторски смисъл само в избран контекст: число в скоби не е задължително бележка.</p>
@@ -137,12 +191,12 @@
 <p>„Празен елемент“ не винаги е грешка в схемата; „числова entity“ не означава повреден знак. Временен идентификатор, необичайно име или външна връзка също могат да са оправдани.</p>
 <h2 id="section-11">11. Практически рецепти FB2/XML</h2>
 <p>По подразбиране участващите части трябва да са на един физически ред. Ако се търси целият начален таг, и всички проверявани атрибути трябва да са на този ред. Рецепта, търсеща само атрибут, не налага условието на целия таг.</p>
-<h3 id="heading-3">K01. Интервали в края на физически ред</h3>
+<h3 id="heading-8">K01. Интервали в края на физически ред</h3>
 <p>Да се намерят крайни обикновени интервали и табулации.</p>
 <p>Действие: замяна след проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-8"><code><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
+<pre class="regex" id="regex-12"><code><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Същият контролен текст с видими означения:</p>
@@ -154,12 +208,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Ограничения и бележки: Не премахва края на реда. В смесен XML, CDATA и области със значещи интервали опашката може да е текст. Не считайте глобалното почистване за безусловно безопасно.</p>
-<h3 id="heading-4">K02. Изчистване на ред само с интервали</h3>
+<h3 id="heading-9">K02. Изчистване на ред само с интервали</h3>
 <p>Да се премахнат празните знаци от ред без друго съдържание.</p>
 <p>Действие: замяна след проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-9"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
+<pre class="regex" id="regex-13"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>
 &lt;p&gt;Text&lt;/p&gt;</code></pre>
@@ -174,12 +228,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Ограничения и бележки: Редът остава празен: LF/CRLF не са част от резултата. Това не е изтриване на всички празни физически редове.</p>
-<h3 id="heading-5">K03. Интервал пред края на празен елемент</h3>
+<h3 id="heading-10">K03. Интервал пред края на празен елемент</h3>
 <p>Да се намери обикновено разстояние непосредствено пред /&gt;.</p>
 <p>Действие: замяна след проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-10"><code><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span>/&gt;</code></pre>
+<pre class="regex" id="regex-14"><code><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span>/&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;empty-line /&gt;</code></pre>
 <p>Замяна с:</p>
@@ -189,12 +243,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Ограничения и бележки: И двата варианта са правилно XML. Промяната е козметична, не задължителна поправка. Последователността може да е в текст или коментар; проверете масовата замяна.</p>
-<h3 id="heading-6">K04. Прост празен абзац</h3>
+<h3 id="heading-11">K04. Прост празен абзац</h3>
 <p>Да се провери двойка p без текст.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-11"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
+<pre class="regex" id="regex-15"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;p&gt;  &lt;/p&gt;&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -202,12 +256,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Ограничения и бележки: Не обхваща атрибути, нов ред, entity NBSP или вложен таг. Празен абзац и empty-line не са автоматично взаимозаменяеми.</p>
-<h3 id="heading-7">K05. Два empty-line на един ред</h3>
+<h3 id="heading-12">K05. Два empty-line на един ред</h3>
 <p>Да се намерят съседни празни FB2 редове, записани в един физически ред.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-12"><code>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
+<pre class="regex" id="regex-16"><code>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;empty-line/&gt; &lt;empty-line /&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -216,12 +270,12 @@
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Ограничения и бележки: Допустими са само обикновени интервали и табулации. Край на ред между елементите е нарочно изключен. Два празни реда може да разделят сцени.</p>
-<h3 id="heading-8">K06. Празни важни метаданни</h3>
+<h3 id="heading-13">K06. Празни важни метаданни</h3>
 <p>Да се проверят няколко прости празни метаданни.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-13"><code>&lt;<span class="rx-group">(</span>book-title<span class="rx-alternation">|</span>first-name<span class="rx-alternation">|</span>middle-name<span class="rx-alternation">|</span>last-name<span class="rx-alternation">|</span>genre<span class="rx-alternation">|</span>lang<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
+<pre class="regex" id="regex-17"><code>&lt;<span class="rx-group">(</span>book-title<span class="rx-alternation">|</span>first-name<span class="rx-alternation">|</span>middle-name<span class="rx-alternation">|</span>last-name<span class="rx-alternation">|</span>genre<span class="rx-alternation">|</span>lang<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;book-title&gt; &lt;/book-title&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -229,12 +283,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Ограничения и бележки: Не всяко поле е задължително във всеки контекст. Regex не проверява FB2 схемата, родителя или валидността на попълнените стойности.</p>
-<h3 id="heading-9">K07. Празно inline форматиране</h3>
+<h3 id="heading-14">K07. Празно inline форматиране</h3>
 <p>Да се намерят празни двойки форматиращи елементи.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-14"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-alternation">|</span>strikethrough<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
+<pre class="regex" id="regex-18"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-alternation">|</span>strikethrough<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;strong&gt; &lt;/strong&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -242,12 +296,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Ограничения и бележки: NBSP, атрибути и вложеност изискват друго правило. Проверете структурната роля преди изтриване.</p>
-<h3 id="heading-10">K08. Еднакво форматиране, вложено в себе си</h3>
+<h3 id="heading-15">K08. Еднакво форматиране, вложено в себе си</h3>
 <p>Да се отличи strong/strong от валидното strong/emphasis.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-15"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;<span class="rx-escape">\1</span><span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-19"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;<span class="rx-escape">\1</span><span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;strong&gt;&lt;strong&gt;Text&lt;/strong&gt;&lt;/strong&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -255,12 +309,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Ограничения и бележки: Вторият избор не е независим: препратката изисква първото име. Резултатът не включва целия елемент и не е за пряко изтриване.</p>
-<h3 id="heading-11">K09. Възможни HTML тагове след импорт</h3>
+<h3 id="heading-16">K09. Възможни HTML тагове след импорт</h3>
 <p>Да се намерят обичайни HTML имена за проверка във FB2.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-16"><code>&lt;/<span class="rx-quantifier">?</span><span class="rx-group">(?:</span>b<span class="rx-alternation">|</span>i<span class="rx-alternation">|</span>br<span class="rx-alternation">|</span>div<span class="rx-alternation">|</span>span<span class="rx-alternation">|</span>font<span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
+<pre class="regex" id="regex-20"><code>&lt;/<span class="rx-quantifier">?</span><span class="rx-group">(?:</span>b<span class="rx-alternation">|</span>i<span class="rx-alternation">|</span>br<span class="rx-alternation">|</span>div<span class="rx-alternation">|</span>span<span class="rx-alternation">|</span>font<span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;div&gt;Text&lt;/div&gt;</code></pre>
 <p>Очаквани съвпадения, последователно:</p>
@@ -269,12 +323,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Ограничения и бележки: Текст в коментар или CDATA може също да съвпадне. Не заменяйте b със strong и i с emphasis без проверка на съдържанието и атрибутите.</p>
-<h3 id="heading-12">K10. Таг с главни букви</h3>
+<h3 id="heading-17">K10. Таг с главни букви</h3>
 <p>Да се намерят обичайни имена, написани изцяло с главни букви.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-17"><code>&lt;/<span class="rx-quantifier">?</span><span class="rx-class">[A-Z]</span><span class="rx-class">[A-Z0-9_.:-]</span><span class="rx-quantifier">*</span><span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
+<pre class="regex" id="regex-21"><code>&lt;/<span class="rx-quantifier">?</span><span class="rx-class">[A-Z]</span><span class="rx-class">[A-Z0-9_.:-]</span><span class="rx-quantifier">*</span><span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;P&gt;Text&lt;/P&gt;</code></pre>
 <p>Очаквани съвпадения, последователно:</p>
@@ -283,12 +337,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Ограничения и бележки: Различаването на регистъра е задължително, иначе ще се намери и обичайното p. Не покрива всички допустими Unicode XML имена и не проверява пространства от имена.</p>
-<h3 id="heading-13">K11. HTML entity NBSP</h3>
+<h3 id="heading-18">K11. HTML entity NBSP</h3>
 <p>Да се намери буквалното &amp;nbsp; в изходния файл.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-18"><code>&amp;nbsp;</code></pre>
+<pre class="regex" id="regex-22"><code>&amp;nbsp;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;p&gt;&amp;nbsp;&lt;/p&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -296,12 +350,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Ограничения и бележки: Без подходяща декларация &amp;nbsp; не е една от петте предефинирани XML entities. Проверете DTD и коментарите. Не декодирайте масово всички entities.</p>
-<h3 id="heading-14">K12. Числови препратки към знаци</h3>
+<h3 id="heading-19">K12. Числови препратки към знаци</h3>
 <p>Да се намери десетичен или шестнадесетичен запис на знак.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-19"><code>&amp;#<span class="rx-group">(?:</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-alternation">|</span>x<span class="rx-class">[0-9A-Fa-f]</span><span class="rx-quantifier">+</span><span class="rx-group">)</span>;</code></pre>
+<pre class="regex" id="regex-23"><code>&amp;#<span class="rx-group">(?:</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-alternation">|</span>x<span class="rx-class">[0-9A-Fa-f]</span><span class="rx-quantifier">+</span><span class="rx-group">)</span>;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;p&gt;&amp;#160; &amp;#xA0;&lt;/p&gt;</code></pre>
 <p>Очаквани съвпадения, последователно:</p>
@@ -310,12 +364,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Ограничения и бележки: И двете форми може да са правилни. Проверява се формата, не допустимостта на кодовата точка. Разгъване на &amp;lt; до &lt; в текст може да повреди XML.</p>
-<h3 id="heading-15">K13. Празно id</h3>
+<h3 id="heading-20">K13. Празно id</h3>
 <p>Да се намери непопълнен обикновен атрибут id в двата вида кавички.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-20"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span>id<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;&quot;<span class="rx-alternation">|</span>&#39;&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-24"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span>id<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;&quot;<span class="rx-alternation">|</span>&#39;&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -323,12 +377,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Ограничения и бележки: Предходният интервал е част от съвпадението. Префиксни имена като xml:id са извън обхвата. Новите ID изискват уникалност и обновени връзки, които regex не осигурява.</p>
-<h3 id="heading-16">K14. Списък на стойностите id</h3>
+<h3 id="heading-21">K14. Списък на стойностите id</h3>
 <p>Да се намерят попълнени обичайни идентификатори за проверка на имената.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-21"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span>id<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-25"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span>id<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -336,12 +390,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Ограничения и бележки: Списъкът не доказва уникалност и допустимост на ID. За свързани обекти използвайте преименуването FBE.</p>
-<h3 id="heading-17">K15. Външни HTTP(S) връзки</h3>
+<h3 id="heading-22">K15. Външни HTTP(S) връзки</h3>
 <p>Да се намери href с обичаен XLink префикс и външен адрес.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-22"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;https<span class="rx-quantifier">?</span>://<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;https<span class="rx-quantifier">?</span>://<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-26"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;https<span class="rx-quantifier">?</span>://<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;https<span class="rx-quantifier">?</span>://<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test/book&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -349,12 +403,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Ограничения и бележки: Търси атрибута, не всеки URL в текста. Включва l и xlink; други префикси изискват отделна адаптация. Не проверява достъпността на адреса.</p>
-<h3 id="heading-18">K16. Локални file:// връзки</h3>
+<h3 id="heading-23">K16. Локални file:// връзки</h3>
 <p>Да се намери локален файлов път, който може да не работи при читателя.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-23"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;file://<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;file://<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-27"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;file://<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;file://<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;a xlink:href=&quot;file:///C:/Book/image.png&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -362,12 +416,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ограничения и бележки: Не отваряйте неизвестни адреси автоматично. Резултатът не решава дали файлът трябва да се вложи, връзката да се промени или премахне.</p>
-<h3 id="heading-19">K17. Празна цел на връзка</h3>
+<h3 id="heading-24">K17. Празна цел на връзка</h3>
 <p>Да се намери обичайна празна XLink връзка.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-24"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;&quot;<span class="rx-alternation">|</span>&#39;&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-28"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;&quot;<span class="rx-alternation">|</span>&#39;&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;a l:href=&quot;&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -375,12 +429,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ограничения и бележки: Проверете отделно празния видим текст и липсващ href: това са други случаи.</p>
-<h3 id="heading-20">K18. Цел #undefined</h3>
+<h3 id="heading-25">K18. Цел #undefined</h3>
 <p>Да се намери буквална временна препратка.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-25"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#undefined&quot;<span class="rx-alternation">|</span>&#39;#undefined&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-29"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#undefined&quot;<span class="rx-alternation">|</span>&#39;#undefined&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;a xlink:href=&quot;#undefined&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -388,12 +442,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ограничения и бележки: Проверете дали обектът действително съществува. undefined не е забранено XML име, макар на практика често да показва недовършено свързване.</p>
-<h3 id="heading-21">K19. Връзки с префикс bookmark</h3>
+<h3 id="heading-26">K19. Връзки с префикс bookmark</h3>
 <p>Да се намерят типични конверсионни bookmark цели, не всички вътрешни връзки.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-26"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#bookmark<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">*</span>&quot;<span class="rx-alternation">|</span>&#39;#bookmark<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">*</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-30"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#bookmark<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">*</span>&quot;<span class="rx-alternation">|</span>&#39;#bookmark<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">*</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;a l:href=&quot;#bookmark12&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -401,12 +455,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ограничения и бележки: Самото href=&quot;#...&quot; намира произволна вътрешна препратка. bookmark не доказва излишност; изтривайте след преглед.</p>
-<h3 id="heading-22">K20. Връщащи връзки Word/FBD</h3>
+<h3 id="heading-27">K20. Връщащи връзки Word/FBD</h3>
 <p>Да се намерят обичайните _ftnref и _ednref в целите.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-27"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#_<span class="rx-group">(?:</span>ftnref<span class="rx-alternation">|</span>ednref<span class="rx-group">)</span><span class="rx-class">[^&quot;]</span><span class="rx-quantifier">*</span>&quot;<span class="rx-alternation">|</span>&#39;#_<span class="rx-group">(?:</span>ftnref<span class="rx-alternation">|</span>ednref<span class="rx-group">)</span><span class="rx-class">[^&#39;]</span><span class="rx-quantifier">*</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-31"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#_<span class="rx-group">(?:</span>ftnref<span class="rx-alternation">|</span>ednref<span class="rx-group">)</span><span class="rx-class">[^&quot;]</span><span class="rx-quantifier">*</span>&quot;<span class="rx-alternation">|</span>&#39;#_<span class="rx-group">(?:</span>ftnref<span class="rx-alternation">|</span>ednref<span class="rx-group">)</span><span class="rx-class">[^&#39;]</span><span class="rx-quantifier">*</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;a l:href=&quot;#_ftnref1&quot;&gt;Back&lt;/a&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -414,12 +468,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ограничения и бележки: Обратната връзка може да е необходима за навигация. Не я премахвайте само заради произхода на името.</p>
-<h3 id="heading-23">K21. Бележки независимо от реда на атрибутите</h3>
+<h3 id="heading-28">K21. Бележки независимо от реда на атрибутите</h3>
 <p>Да се намери начален a с type=note и вътрешен XLink-href в произволен ред.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-28"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span>type<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;note&quot;<span class="rx-alternation">|</span>&#39;note&#39;<span class="rx-group">)</span><span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;#<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
+<pre class="regex" id="regex-32"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span>type<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;note&quot;<span class="rx-alternation">|</span>&#39;note&#39;<span class="rx-group">)</span><span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;#<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot; type=&quot;note&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -427,12 +481,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Ограничения и бележки: Позволява type пред href, xlink и единични кавички. Всички проверявани атрибути трябва да са на един физически ред. Стойности с &gt;, коментари и необичайни тагове изискват XML анализатор. Целевата бележка не се проверява.</p>
-<h3 id="heading-24">K22. Възможни числови маркери на бележки</h3>
+<h3 id="heading-29">K22. Възможни числови маркери на бележки</h3>
 <p>Да се намерят числа в квадратни, фигурни или кръгли скоби.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-29"><code><span class="rx-escape">\[</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\]</span><span class="rx-alternation">|</span><span class="rx-escape">\{</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\}</span><span class="rx-alternation">|</span><span class="rx-escape">\(</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\)</span></code></pre>
+<pre class="regex" id="regex-33"><code><span class="rx-escape">\[</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\]</span><span class="rx-alternation">|</span><span class="rx-escape">\{</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\}</span><span class="rx-alternation">|</span><span class="rx-escape">\(</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;p&gt;Text [12], {3}, (4).&lt;/p&gt;</code></pre>
 <p>Очаквани съвпадения, последователно:</p>
@@ -442,12 +496,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Ограничения и бележки: Може да са библиографски препратки, номера на формули, пояснения или обикновен текст. Не създава бележки и не следи уникалността на номерацията.</p>
-<h3 id="heading-25">K23. Забравени стойности Your/Name</h3>
+<h3 id="heading-30">K23. Забравени стойности Your/Name</h3>
 <p>Да се проверят типични английски заместители на име в метаданните.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-30"><code>&lt;first-name&gt;Your&lt;/first-name&gt;<span class="rx-alternation">|</span>&lt;last-name&gt;Name&lt;/last-name&gt;</code></pre>
+<pre class="regex" id="regex-34"><code>&lt;first-name&gt;Your&lt;/first-name&gt;<span class="rx-alternation">|</span>&lt;last-name&gt;Name&lt;/last-name&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;first-name&gt;Your&lt;/first-name&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -455,12 +509,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Ограничения и бележки: Проверете автор/създател и истинското име. Не заменяйте автоматично с данни от друга редакция.</p>
-<h3 id="heading-26">K24. Несвързана илюстрация #undefined</h3>
+<h3 id="heading-31">K24. Несвързана илюстрация #undefined</h3>
 <p>Да се намери image към обичайния временен идентификатор.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-31"><code>&lt;image<span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#undefined&quot;<span class="rx-alternation">|</span>&#39;#undefined&#39;<span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
+<pre class="regex" id="regex-35"><code>&lt;image<span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#undefined&quot;<span class="rx-alternation">|</span>&#39;#undefined&#39;<span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;image l:href=&quot;#undefined&quot;/&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -468,12 +522,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Ограничения и бележки: FB2 обичайно използва XLink-href, не HTML-src. Binary с даденото ID се проверява отделно. Липсваща картинка и грешна препратка са различни причини.</p>
-<h3 id="heading-27">K25. Декларация windows-1251</h3>
+<h3 id="heading-32">K25. Декларация windows-1251</h3>
 <p>Да се намери указание за стара кодировка в XML декларацията.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-32"><code>&lt;<span class="rx-escape">\?</span>xml<span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-class">[^?]</span><span class="rx-quantifier">*</span>encoding<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;windows-1251&quot;<span class="rx-alternation">|</span>&#39;windows-1251&#39;<span class="rx-group">)</span><span class="rx-class">[^?]</span><span class="rx-quantifier">*</span><span class="rx-escape">\?</span>&gt;</code></pre>
+<pre class="regex" id="regex-36"><code>&lt;<span class="rx-escape">\?</span>xml<span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-class">[^?]</span><span class="rx-quantifier">*</span>encoding<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;windows-1251&quot;<span class="rx-alternation">|</span>&#39;windows-1251&#39;<span class="rx-group">)</span><span class="rx-class">[^?]</span><span class="rx-quantifier">*</span><span class="rx-escape">\?</span>&gt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;windows-1251&quot;?&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -481,12 +535,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Ограничения и бележки: Само по себе си не е грешка. Подмяна на текста windows-1251 с utf-8 не прекодира байтовете. Използвайте запис или конверсия, съгласувани с декларацията.</p>
-<h3 id="heading-28">K26. Амперсанд без известна стандартна entity</h3>
+<h3 id="heading-33">K26. Амперсанд без известна стандартна entity</h3>
 <p>Да се намери &amp; пред поредица, която не е в стандартната форма.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-33"><code>&amp;<span class="rx-group">(?!</span><span class="rx-group">(?:</span>amp<span class="rx-alternation">|</span>lt<span class="rx-alternation">|</span>gt<span class="rx-alternation">|</span>apos<span class="rx-alternation">|</span>quot<span class="rx-group">)</span>;<span class="rx-alternation">|</span>#<span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span>;<span class="rx-alternation">|</span>#x<span class="rx-class">[0-9A-Fa-f]</span><span class="rx-quantifier">+</span>;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-37"><code>&amp;<span class="rx-group">(?!</span><span class="rx-group">(?:</span>amp<span class="rx-alternation">|</span>lt<span class="rx-alternation">|</span>gt<span class="rx-alternation">|</span>apos<span class="rx-alternation">|</span>quot<span class="rx-group">)</span>;<span class="rx-alternation">|</span>#<span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span>;<span class="rx-alternation">|</span>#x<span class="rx-class">[0-9A-Fa-f]</span><span class="rx-quantifier">+</span>;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;p&gt;A &amp; B&lt;/p&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -494,12 +548,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Ограничения и бележки: &amp; е допустим в CDATA и коментари; DTD може да декларира други entities. Това е диагностичен филтър, не XML валидатор. &amp; → &amp;amp; без контекст води до двойно екраниране.</p>
-<h3 id="heading-29">K27. Обичайни вътрешни връзки</h3>
+<h3 id="heading-34">K27. Обичайни вътрешни връзки</h3>
 <p>Да се намери локална цел #id без смесване с bookmark.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-34"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;#<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-38"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;#<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Очаквано съвпадение:</p>
@@ -507,12 +561,12 @@
 <p>Контрапример, който не трябва да се намира:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ограничения и бележки: Regex показва записа на връзката, не доказва точно една съществуваща цел. Липсващи и дублирани цели изискват анализ на документа.</p>
-<h3 id="heading-30">K28. Разделяне на два empty-line след едноредово търсене</h3>
+<h3 id="heading-35">K28. Разделяне на два empty-line след едноредово търсене</h3>
 <p>Да се покаже разликата между ограничено търсене и вмъкване на нов ред чрез замяна.</p>
 <p>Действие: единична контролирана замяна.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-35"><code><span class="rx-group">(</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-group">)</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-39"><code><span class="rx-group">(</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-group">)</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-group">)</span></code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;empty-line/&gt; &lt;empty-line/&gt;</code></pre>
 <p>Замяна с:</p>
@@ -524,12 +578,12 @@
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Ограничения и бележки: Scintilla разгъва замяната в CRLF. За LF документ използвайте \1\n\2. Това не е универсален XML форматиращ инструмент и не включва многоредово търсене.</p>
-<h3 id="heading-31">K29. Двойни интервали в прост XML текст</h3>
+<h3 id="heading-36">K29. Двойни интервали в прост XML текст</h3>
 <p>Да се намери прост текстов участък между тагове с няколко интервала.</p>
 <p>Действие: само търсене и проверка.</p>
 <p>„Регулярен израз“ — включено; „Само цели думи“ — изключено. „Различаване на главни и малки букви“ — включено.</p>
 <p>Търсене:</p>
-<pre class="regex" id="regex-36"><code>&gt;<span class="rx-class">[^&lt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">{2,}</span><span class="rx-class">[^&lt;]</span><span class="rx-quantifier">*</span>&lt;</code></pre>
+<pre class="regex" id="regex-40"><code>&gt;<span class="rx-class">[^&lt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">{2,}</span><span class="rx-class">[^&lt;]</span><span class="rx-quantifier">*</span>&lt;</code></pre>
 <p>Начален контролен текст:</p>
 <pre><code>&lt;p&gt;one  two&lt;/p&gt;</code></pre>
 <p>Очаквано съвпадение:</p>

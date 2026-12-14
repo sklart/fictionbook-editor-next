@@ -8,9 +8,118 @@ A complete guide to searching and replacing in a book’s XML source in FictionB
 
 ## Search modes in XML
 
-Normal text searches literally. Extended interprets `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` and `\x{NNNN}` in both fields.
+Choose a mode from the list above the search options.
 
-Choose Regex (PCRE2) for expressions that span physical lines. Regex options controls line anchors and dot matching independently. UCP applies Unicode properties to classes such as `\w`.
+Normal text matches known words, tags and fragments literally, including backslashes. Extended also matches literal text and lets you enter line endings, tabs and Unicode codes. Regular expression punctuation is literal in both modes.
+
+Regex (PCRE2) is recommended for new patterns with varying indentation or attribute values. Regex (Scintilla) runs older XML templates and matches within each physical line. Check patterns before switching engines.
+
+| Feature | Normal text | Extended | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Literal search | Yes | Yes | With escaping | With escaping |
+| Multiline fragments | Yes | Yes | Yes | No |
+| Escapes in the query | No | Yes | Yes | Limited |
+| Literal `.*+?[]()` characters | Yes | Yes | No | No |
+| Different indentation and EOLs with one query | No | No | Yes | Within a physical line |
+| Capture groups | No | No | Yes | Yes |
+| Named groups | No | No | Yes | No |
+| Unicode properties | No | No | Yes | No |
+| Lookbehind | No | No | Yes, within PCRE2 limits | No |
+| Legacy XML regex templates | Not applicable | Not applicable | Not guaranteed | Yes |
+| Requires regular expression syntax | No | No | Yes | Yes |
+
+The table compares search. Replacement syntax is described below. PCRE2 line anchors and dot matching are independent options. UCP applies Unicode properties to classes such as `\w`.
+
+## Practical FB2 examples
+
+### Empty title
+
+This source fragment contains CRLF and two spaces of indentation.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+In Normal text, copy the complete fragment from Source. Both the line endings and the two spaces must match. A four-space indent gives a different result.
+
+In Extended, use the exact CRLF query. Use the second query for a book with LF line endings.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 finds two-space and four-space indents, tabs, line breaks and unindented variants, including `<title><empty-line/></title>` and the tag `<empty-line />`. DOTALL is unnecessary because `\s` matches the line breaks.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+In Scintilla, the same expression can match the one-line variant. The multiline variants cross physical lines.
+
+### Literal brackets and punctuation
+
+```text
+[1.2] (Примечание?)
+```
+
+In Normal and Extended, use the source text itself as the query. To include a trailing CRLF, use the second query in Extended.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+In PCRE2, escape the brackets, parentheses, dot and question mark. The second line includes CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+### Replace two adjacent FB2 empty lines with one
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Extended matches the exact CRLF. PCRE2 also accepts varying spaces, tabs and line endings between the elements. In both cases use `<empty-line/>` as the replacement. Review matches for intentional blank lines before replacing all.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Replace with
+
+```text
+<empty-line/>
+```
+
+### Escapes in Extended mode
+
+| Sequence | Matches |
+| --- | --- |
+| `\r` | Carriage return |
+| `\n` | Line feed |
+| `\t` | Tab |
+| `\\` | Literal backslash |
+| `\x41` | Two hexadecimal digits |
+| `\u00A0` | Four hexadecimal digits |
+| `\x{202F}` | One to six hexadecimal digits |
+
+CRLF contains CR followed by LF. LF is one line feed and CR is one carriage return. Extended matches the chosen sequence and the indentation exactly. Type `\\` for one literal backslash.
 
 ### Multiline examples
 
@@ -47,7 +156,7 @@ Design is often more convenient for literary proofreading of ordinary words. In 
 
 ## 2. Quick start
 
-Save a copy of the book, switch to Source, open Find, and enable Regular expression. XML examples below generally enable Match case and disable Whole words only. The pattern itself defines tag and attribute boundaries.
+Save a copy of the book, switch to Source, open Find and choose Regex (Scintilla). The examples below usually use Match case with Whole word turned off.
 
 For example, to find a simple empty paragraph:
 
@@ -66,7 +175,7 @@ Expected: inspect this paragraph before changing the XML
 
 Paste only the pattern into the field. JavaScript `/.../g` delimiters, C++ string quotes, and doubled JSON backslashes are unnecessary.
 
-## 3. The engine: Scintilla, not PCRE2
+## 3. Scintilla compatibility engine
 
 FBE uses Scintilla with `SCFIND_REGEXP` and `SCFIND_CXX11REGEX`: C++ regular expressions with ECMAScript grammar, rather than PCRE2 or the complete feature set of modern JavaScript. [S1]
 

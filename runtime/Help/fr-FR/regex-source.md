@@ -8,9 +8,118 @@ Guide complet de recherche et de remplacement dans le XML d’un livre avec Fict
 
 ## Modes de recherche dans le XML
 
-Le texte normal recherche une chaîne littérale. Le mode étendu interprète `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` et `\x{NNNN}` dans les deux champs.
+Choisissez un mode dans la liste au-dessus des options.
 
-Regex (PCRE2) peut franchir les limites des lignes physiques. Les options des ancres et du point sont indépendantes. UCP applique les propriétés Unicode aux classes comme `\w`.
+Texte normal recherche littéralement des mots, des balises et des fragments, y compris les barres obliques inverses. Étendu recherche également du texte littéral et permet de saisir des fins de ligne, des tabulations et des codes Unicode. Les signes des expressions régulières restent littéraux dans les deux modes.
+
+Regex (PCRE2) convient aux nouveaux motifs dont les retraits ou les valeurs d’attribut varient. Regex (Scintilla) exécute les anciens modèles XML à l’intérieur de chaque ligne physique. Vérifiez le motif avant de changer de moteur.
+
+| Fonction | Texte normal | Étendu | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Recherche littérale | Oui | Oui | Avec échappement | Avec échappement |
+| Fragments multilignes | Oui | Oui | Oui | Non |
+| Séquences d’échappement dans la recherche | Non | Oui | Oui | Limité |
+| Caractères littéraux `.*+?[]()` | Oui | Oui | Non | Non |
+| Retraits et fins de ligne variables avec une expression | Non | Non | Oui | Dans une ligne physique |
+| Groupes de capture | Non | Non | Oui | Oui |
+| Groupes nommés | Non | Non | Oui | Non |
+| Propriétés Unicode | Non | Non | Oui | Non |
+| Assertion arrière (lookbehind) | Non | Non | Oui, selon les limites de PCRE2 | Non |
+| Anciens modèles regex XML | Sans objet | Sans objet | Non garanti | Oui |
+| Connaissance des expressions régulières nécessaire | Non | Non | Oui | Oui |
+
+Le tableau compare la recherche. Les règles de remplacement sont décrites plus bas. Les ancres de ligne et le comportement du point sont indépendants dans PCRE2. UCP applique les propriétés Unicode à des classes comme `\w`.
+
+## Exemples pratiques FB2
+
+### Titre vide
+
+Ce fragment contient des fins de ligne CRLF et deux espaces de retrait.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+En texte normal, copiez le fragment complet depuis le code source. Les fins de ligne et les deux espaces doivent correspondre. Quatre espaces donnent un résultat différent.
+
+En mode étendu, saisissez la recherche exacte avec CRLF. Pour un livre en LF, utilisez la deuxième recherche.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 trouve les variantes avec deux ou quatre espaces, tabulations, sauts de ligne et sans retrait, notamment `<title><empty-line/></title>` et la balise `<empty-line />`. DOTALL est inutile, car `\s` couvre les fins de ligne.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+Scintilla peut trouver la variante sur une seule ligne avec la même expression. Les variantes multilignes traversent les lignes physiques.
+
+### Crochets et ponctuation littéraux
+
+```text
+[1.2] (Примечание?)
+```
+
+En mode normal ou étendu, la recherche reprend le texte source. Pour inclure le CRLF qui suit, utilisez la deuxième recherche en mode étendu.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+Dans PCRE2, échappez les crochets, les parenthèses, le point et le point d’interrogation. La deuxième ligne inclut CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+### Remplacer deux lignes vides FB2 adjacentes par une
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Le mode étendu exige le CRLF exact. PCRE2 accepte aussi différents espaces, tabulations et fins de ligne entre les éléments. Dans les deux cas, remplacez par `<empty-line/>`. Vérifiez les lignes vides prévues par l’auteur avant de tout remplacer.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Remplacer par
+
+```text
+<empty-line/>
+```
+
+### Séquences d’échappement du mode étendu
+
+| Séquence | Correspond à |
+| --- | --- |
+| `\r` | Retour chariot |
+| `\n` | Saut de ligne |
+| `\t` | Tabulation |
+| `\\` | Barre oblique inverse littérale |
+| `\x41` | Deux chiffres hexadécimaux |
+| `\u00A0` | Quatre chiffres hexadécimaux |
+| `\x{202F}` | Un à six chiffres hexadécimaux |
+
+CRLF contient un CR suivi d’un LF. LF est un saut de ligne et CR un retour chariot. Le mode étendu respecte exactement le retrait et la fin de ligne. Saisissez `\\` pour une barre oblique inverse littérale.
 
 ### Exemples multilignes
 
@@ -39,7 +148,7 @@ Pour relire des mots ordinaires, Design est souvent plus commode. En XML, un ré
 
 ## 2. Démarrage rapide
 
-Enregistrez une copie, passez en Code, ouvrez Rechercher et activez les expressions régulières. Les exemples XML respectent généralement la casse et désactivent Mot entier. Le motif définit les limites.
+Enregistrez une copie du livre, ouvrez la recherche dans le code source et choisissez Regex (Scintilla). Les exemples ci-dessous respectent généralement la casse et n’imposent pas de mots entiers.
 
 Paragraphe simple vide :
 
@@ -58,7 +167,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.
 
 Collez seulement le motif, sans `/.../g`, guillemets de chaîne C++ ni doubles barres de JSON.
 
-## 3. Moteur : Scintilla, pas PCRE2
+## 3. Moteur de compatibilité Scintilla
 
 FBE utilise Scintilla avec `SCFIND_REGEXP` et `SCFIND_CXX11REGEX` : des expressions régulières C++ de grammaire ECMAScript, et non PCRE2 ni toutes les fonctions du JavaScript moderne. [S1]
 

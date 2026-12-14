@@ -1,5 +1,9 @@
 [CmdletBinding()]
-param([string]$ArtifactDirectory = (Join-Path $PSScriptRoot '..\..\out\tests\full-regex-help-html'), [string]$BrowserExe)
+param(
+    [string]$ArtifactDirectory = (Join-Path $PSScriptRoot '..\..\out\tests\full-regex-help-html'),
+    [string]$BrowserExe,
+    [ValidatePattern('^[a-z]{2}-[A-Z]{2}$')][string]$Locale = 'en-US'
+)
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $ArtifactDirectory = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ArtifactDirectory)
@@ -9,7 +13,7 @@ if(-not $BrowserExe) {
     $BrowserExe = @($candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1)[0]
 }
 if(-not $BrowserExe -or -not (Test-Path -LiteralPath $BrowserExe)) { throw 'Microsoft Edge is required for HTML Help visual smoke.' }
-$helpRoot = Join-Path $repoRoot 'runtime\Help\en-US'
+$helpRoot = Join-Path $repoRoot ('runtime\Help\' + $Locale)
 $cases = @(
     @{Name='design-top'; Mode='design'; Anchor='top'; Width=1200; Height=800; Dark=$false},
     @{Name='design-table'; Mode='design'; Anchor='table-1'; Width=1200; Height=800; Dark=$false},
@@ -18,7 +22,9 @@ $cases = @(
     @{Name='design-note'; Mode='design'; Anchor='note-1'; Width=1200; Height=800; Dark=$false},
     @{Name='design-warning'; Mode='design'; Anchor='warning-1'; Width=1200; Height=800; Dark=$false},
     @{Name='source-top'; Mode='source'; Anchor='top'; Width=1200; Height=800; Dark=$false},
+    @{Name='source-modes'; Mode='source'; Anchor='heading-1'; Width=1200; Height=950; Dark=$false},
     @{Name='source-table'; Mode='source'; Anchor='table-1'; Width=1200; Height=800; Dark=$false},
+    @{Name='source-practice'; Mode='source'; Anchor='heading-2'; Width=1200; Height=1000; Dark=$false},
     @{Name='source-narrow'; Mode='source'; Anchor='regex-1'; Width=640; Height=800; Dark=$false},
     @{Name='source-wide'; Mode='source'; Anchor='table-1'; Width=1600; Height=800; Dark=$false},
     @{Name='design-dark'; Mode='design'; Anchor='example-1'; Width=1200; Height=800; Dark=$true},

@@ -6,9 +6,63 @@
 <aside class="note" id="note-1"><strong>Nota</strong><p>Las palabras rusas de los ejemplos se mantienen; revise las reglas dependientes del idioma antes de aplicarlas al español.</p></aside>
 <p>Guía completa de búsqueda y reemplazo en el XML de un libro en FictionBook Editor Next.</p>
 <h2 id="heading-1">Modos de búsqueda en XML</h2>
-<p>Texto normal busca fragmentos literales. El modo ampliado interpreta <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> y <code>\x{NNNN}</code> en ambos campos.</p>
-<p>Regex (PCRE2) puede abarcar varias líneas físicas. Las opciones de anclas y del punto son independientes. UCP aplica propiedades Unicode a clases como <code>\w</code>.</p>
-<h3 id="heading-2">Ejemplos multilínea</h3>
+<p>Elija el modo en la lista situada sobre las opciones de búsqueda.</p>
+<p>Texto normal busca literalmente palabras, etiquetas y fragmentos conocidos, incluidas las barras invertidas. Ampliado también busca texto literal y permite introducir finales de línea, tabulaciones y códigos Unicode. Los signos de expresiones regulares son literales en ambos modos.</p>
+<p>Regex (PCRE2) se recomienda para patrones nuevos con sangrías y valores de atributos variables. Regex (Scintilla) ejecuta plantillas XML antiguas dentro de cada línea física. Compruebe los patrones antes de cambiar de motor.</p>
+<div class="table-wrap" id="table-1"><table><thead><tr><th scope="col">Función</th><th scope="col">Texto normal</th><th scope="col">Ampliado</th><th scope="col">PCRE2</th><th scope="col">Scintilla</th></tr></thead><tbody>
+<tr><td>Búsqueda literal</td><td>Sí</td><td>Sí</td><td>Con escape</td><td>Con escape</td></tr>
+<tr><td>Fragmentos multilínea</td><td>Sí</td><td>Sí</td><td>Sí</td><td>No</td></tr>
+<tr><td>Escapes en la búsqueda</td><td>No</td><td>Sí</td><td>Sí</td><td>Limitado</td></tr>
+<tr><td class="syntax">Caracteres literales <code>.*+?[]()</code></td><td>Sí</td><td>Sí</td><td>No</td><td>No</td></tr>
+<tr><td>Varios finales de línea y sangrías en una consulta</td><td>No</td><td>No</td><td>Sí</td><td>Dentro de una línea física</td></tr>
+<tr><td>Grupos de captura</td><td>No</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+<tr><td>Grupos con nombre</td><td>No</td><td>No</td><td>Sí</td><td>No</td></tr>
+<tr><td>Propiedades Unicode</td><td>No</td><td>No</td><td>Sí</td><td>No</td></tr>
+<tr><td>Comprobación hacia atrás (lookbehind)</td><td>No</td><td>No</td><td>Sí, con los límites de PCRE2</td><td>No</td></tr>
+<tr><td>Plantillas regex XML antiguas</td><td>No procede</td><td>No procede</td><td>Sin garantía</td><td>Sí</td></tr>
+<tr><td>Requiere conocer las expresiones regulares</td><td>No</td><td>No</td><td>Sí</td><td>Sí</td></tr>
+</tbody></table></div>
+<p>La tabla compara la búsqueda. Las reglas de sustitución aparecen más abajo. Las anclas de línea y el comportamiento del punto se configuran por separado en PCRE2. UCP aplica propiedades Unicode a clases como <code>\w</code>.</p>
+<h2 id="heading-2">Ejemplos prácticos de FB2</h2>
+<h3 id="heading-3">Título vacío</h3>
+<p>Este fragmento usa CRLF y dos espacios de sangría.</p>
+<pre><code>&lt;title&gt;
+  &lt;empty-line/&gt;
+&lt;/title&gt;</code></pre>
+<p>En texto normal, copie el fragmento completo desde el código. Deben coincidir los finales de línea y los dos espacios. Con cuatro espacios no habrá coincidencia exacta.</p>
+<p>En modo ampliado, introduzca la consulta exacta con CRLF. Para un libro con LF, utilice la segunda consulta.</p>
+<pre><code>&lt;title&gt;\r\n  &lt;empty-line/&gt;\r\n&lt;/title&gt;</code></pre>
+<pre><code>&lt;title&gt;\n  &lt;empty-line/&gt;\n&lt;/title&gt;</code></pre>
+<p>PCRE2 encuentra variantes con dos o cuatro espacios, tabulaciones, saltos de línea o sin sangría, como <code>&lt;title&gt;&lt;empty-line/&gt;&lt;/title&gt;</code> y la etiqueta <code>&lt;empty-line /&gt;</code>. DOTALL no es necesario porque <code>\s</code> cubre los saltos de línea.</p>
+<pre class="regex" id="regex-1"><code>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;/title&gt;</code></pre>
+<p>En Scintilla, la misma expresión puede encontrar la variante de una sola línea. Las variantes multilínea cruzan líneas físicas.</p>
+<h3 id="heading-4">Corchetes y signos literales</h3>
+<pre><code>[1.2] (Примечание?)</code></pre>
+<p>En modo normal y ampliado, utilice el texto fuente como consulta. Para incluir el CRLF que viene después, utilice la segunda consulta en modo ampliado.</p>
+<pre><code>[1.2] (Примечание?)\r\n</code></pre>
+<p>En PCRE2, escape los corchetes, los paréntesis, el punto y el signo de interrogación. La segunda línea incluye CRLF.</p>
+<pre class="regex" id="regex-2"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span></code></pre>
+<pre class="regex" id="regex-3"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span><span class="rx-escape">\r</span><span class="rx-escape">\n</span></code></pre>
+<h3 id="heading-5">Sustituir dos líneas vacías FB2 adyacentes por una</h3>
+<pre><code>&lt;empty-line/&gt;
+&lt;empty-line/&gt;</code></pre>
+<p>El modo ampliado busca el CRLF exacto. PCRE2 admite también distintos espacios, tabulaciones y finales de línea entre elementos. En ambos casos use <code>&lt;empty-line/&gt;</code> como sustitución. Revise las líneas vacías intencionadas antes de sustituir todas.</p>
+<pre><code>&lt;empty-line/&gt;\r\n&lt;empty-line/&gt;</code></pre>
+<pre class="regex" id="regex-4"><code>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
+<p>Sustituir por</p>
+<pre><code>&lt;empty-line/&gt;</code></pre>
+<h3 id="heading-6">Secuencias de escape del modo ampliado</h3>
+<div class="table-wrap" id="table-2"><table><thead><tr><th scope="col">Secuencia</th><th scope="col">Coincide con</th></tr></thead><tbody>
+<tr><td class="syntax"><code>\r</code></td><td>Retorno de carro</td></tr>
+<tr><td class="syntax"><code>\n</code></td><td>Salto de línea</td></tr>
+<tr><td class="syntax"><code>\t</code></td><td>Tabulación</td></tr>
+<tr><td class="syntax"><code>\\</code></td><td>Barra invertida literal</td></tr>
+<tr><td class="syntax"><code>\x41</code></td><td>Dos dígitos hexadecimales</td></tr>
+<tr><td class="syntax"><code>\u00A0</code></td><td>Cuatro dígitos hexadecimales</td></tr>
+<tr><td class="syntax"><code>\x{202F}</code></td><td>De uno a seis dígitos hexadecimales</td></tr>
+</tbody></table></div>
+<p>CRLF contiene CR seguido de LF. LF es un salto de línea y CR un retorno de carro. El modo ampliado compara exactamente la sangría y el final de línea. Para una barra invertida literal, escriba <code>\\</code>.</p>
+<h3 id="heading-7">Ejemplos multilínea</h3>
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
 <p>Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla). Los ejemplos y límites desde la sección 1 corresponden a ese modo de compatibilidad.</p>
 <p>Diseño se describe en regex-design.md. Estas recetas son para Código; no copie patrones PCRE2 sin comprobarlos.</p>
@@ -18,21 +72,21 @@
 <p>Para corregir palabras suele convenir Diseño. En XML una coincidencia puede estar en atributos, comentarios, CDATA, nombres de archivo o datos binarios. Considérelo antes de reemplazar.</p>
 <p>«Solo buscar y revisar» ofrece candidatos, no prueba errores. Hasta cambiar espacios puede alterar contenido significativo; ningún reemplazo sobre XML arbitrario es universalmente seguro.</p>
 <h2 id="section-2">2. Inicio rápido</h2>
-<p>Guarde copia, cambie a Código, abra Buscar y active regex. Los ejemplos XML distinguen normalmente la caja y desactivan Solo palabras completas. Los límites los define el patrón.</p>
+<p>Guarde una copia del libro, abra Buscar en el código y seleccione Regex (Scintilla). Los ejemplos suelen distinguir mayúsculas y minúsculas sin limitarse a palabras completas.</p>
 <p>Párrafo simple vacío:</p>
-<pre class="regex" id="regex-1"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
+<pre class="regex" id="regex-5"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
 <p>Encuentra <code>&lt;p&gt;&lt;/p&gt;</code> y <code>&lt;p&gt;   &lt;/p&gt;</code> en una línea física, no <code>&lt;p&gt;Текст&lt;/p&gt;</code>. No elimine automáticamente ni cambie por <code>&lt;empty-line/&gt;</code>: sus funciones estructurales pueden ser diferentes.</p>
 <section class="example" id="example-1"><strong>Ejemplo</strong><pre><code>Buscar: &lt;p&gt;[ \t]*&lt;/p&gt;
 Entrada: &lt;p&gt;   &lt;/p&gt;
 Coincidencia: &lt;p&gt;   &lt;/p&gt;
 Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Pegue solo el patrón, sin <code>/.../g</code>, comillas C++ ni duplicación de barras JSON.</p>
-<h2 id="section-3">3. Motor: Scintilla, no PCRE2</h2>
+<h2 id="section-3">3. Motor de compatibilidad Scintilla</h2>
 <p>FBE usa Scintilla con <code>SCFIND_REGEXP</code> y <code>SCFIND_CXX11REGEX</code>: expresiones regulares C++ con gramática ECMAScript, no PCRE2 ni todas las funciones de JavaScript moderno. [S1]</p>
 <p>También existe un modo básico antiguo con otras reglas. No mezcle sus grupos con paréntesis escapados con C++11: <code>(слово)</code> captura y <code>\(слово\)</code> busca paréntesis literales.</p>
 <p>Unicode no está prohibido, pero no hay UCP ni propiedades PCRE2. Las clases dependen de la biblioteca estándar; <code>\w</code> no significa todas las letras de todos los idiomas. Use <code>[A-Za-z0-9_]</code> para ASCII previsible. <code>[А-Яа-яЁё]</code> cubre ruso, no todo cirílico.</p>
 <h3 id="section-3-1">3.1. Diferencias principales frente a Diseño</h3>
-<div class="table-wrap" id="table-1"><table><thead><tr><th scope="col">Propiedad</th><th scope="col">Diseño</th><th scope="col">Código</th></tr></thead><tbody>
+<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Propiedad</th><th scope="col">Diseño</th><th scope="col">Código</th></tr></thead><tbody>
 <tr><td>Sujeto</td><td>Representación textual del libro</td><td>XML</td></tr>
 <tr><td>Motor</td><td>PCRE2-16</td><td>Scintilla C++11</td></tr>
 <tr><td>UCP y propiedades Unicode</td><td>Disponibles en PCRE2</td><td>No admitidas como sintaxis PCRE2</td></tr>
@@ -57,7 +111,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>No elimine todos los saltos para satisfacer una regex: puede cambiar texto, comentarios, CDATA y legibilidad. Decida primero si necesita realmente coincidencia multilínea.</p>
 <h2 id="section-5">5. Caracteres y escape</h2>
 <p>Un carácter normal coincide consigo mismo. Para un metacarácter literal, use barra inversa.</p>
-<div class="table-wrap" id="table-2"><table><thead><tr><th scope="col">Texto</th><th scope="col">Expresión</th></tr></thead><tbody>
+<div class="table-wrap" id="table-4"><table><thead><tr><th scope="col">Texto</th><th scope="col">Expresión</th></tr></thead><tbody>
 <tr><td>Punto</td><td><code>\.</code></td></tr>
 <tr><td>Más</td><td><code>\+</code></td></tr>
 <tr><td>Interrogación</td><td><code>\?</code></td></tr>
@@ -71,7 +125,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p><code>\Q...\E</code> de PCRE2 no es un escape literal portable aquí. Escape cada metacarácter por separado.</p>
 <h2 id="section-6">6. Clases, rangos y límites de palabra</h2>
 <p><code>[abc]</code> encuentra un carácter del conjunto, <code>[a-z]</code> de un rango, <code>[^abc]</code> fuera. Puede seguir una repetición: <code>[0-9]+</code>.</p>
-<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Clase</th><th scope="col">Sentido práctico</th></tr></thead><tbody>
+<div class="table-wrap" id="table-5"><table><thead><tr><th scope="col">Clase</th><th scope="col">Sentido práctico</th></tr></thead><tbody>
 <tr><td class="syntax"><code>[0-9]</code></td><td>Cifra ASCII</td></tr>
 <tr><td class="syntax"><code>[A-Za-z]</code></td><td>Letra latina ASCII</td></tr>
 <tr><td class="syntax"><code>[ \t]</code></td><td>Espacio normal o tabulación</td></tr>
@@ -85,9 +139,9 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p><code>\b</code> es frontera de palabra, <code>\B</code> su contrario. En atributos puede ser insuficiente: <code>id</code> puede seguir a dos puntos de otro nombre. Compruebe separadores válidos: inicio de línea, espacio o tabulación.</p>
 <h2 id="section-7">7. Anclas y repetición</h2>
 <p><code>^</code> y <code>$</code> indican fronteras físicas de línea en este camino. Para una línea solo de blancos:</p>
-<pre class="regex" id="regex-2"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
+<pre class="regex" id="regex-6"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Borrar el resultado deja la línea vacía: su terminación no formaba parte del rango.</p>
-<div class="table-wrap" id="table-4"><table><thead><tr><th scope="col">Cuantificador</th><th scope="col">Repeticiones</th></tr></thead><tbody>
+<div class="table-wrap" id="table-6"><table><thead><tr><th scope="col">Cuantificador</th><th scope="col">Repeticiones</th></tr></thead><tbody>
 <tr><td class="syntax"><code>?</code></td><td>Cero o una</td></tr>
 <tr><td class="syntax"><code>*</code></td><td>Cero o más</td></tr>
 <tr><td class="syntax"><code>+</code></td><td>Una o más</td></tr>
@@ -96,29 +150,29 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <tr><td class="syntax"><code>{2,5}</code></td><td>Dos a cinco</td></tr>
 </tbody></table></div>
 <p>C++11 admite variantes no codiciosas <code>*?</code>, <code>+?</code>. Para atributos suele ser más claro excluir la comilla delimitadora:</p>
-<pre class="regex" id="regex-3"><code>&quot;<span class="rx-class">[^&quot;\r\n]</span><span class="rx-quantifier">*</span>&quot;</code></pre>
+<pre class="regex" id="regex-7"><code>&quot;<span class="rx-class">[^&quot;\r\n]</span><span class="rx-quantifier">*</span>&quot;</code></pre>
 <p>Es para comillas dobles; las simples requieren otra rama.</p>
 <p>No copie cuantificadores posesivos, grupos atómicos ni opciones integradas de PCRE2.</p>
 <h2 id="section-8">8. Grupos, alternativas y lookahead</h2>
 <p><code>( ... )</code> captura un fragmento; <code>(?: ... )</code> agrupa sin número.</p>
 <p>Varias etiquetas:</p>
-<pre class="regex" id="regex-4"><code>&lt;<span class="rx-group">(?:</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;</code></pre>
+<pre class="regex" id="regex-8"><code>&lt;<span class="rx-group">(?:</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;</code></pre>
 <p>Una referencia numérica enlaza nombres de apertura y cierre en un fragmento sencillo de una línea:</p>
-<pre class="regex" id="regex-5"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
+<pre class="regex" id="regex-9"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
 <p>Exige el mismo nombre, pero no valida anidación XML arbitraria.</p>
 <p>Lookahead positivo <code>(?=...)</code> y negativo <code>(?!...)</code> comprueban la derecha sin consumirla. Un límite tras el nombre evita que <code>&lt;a</code> coincida al inicio de <code>&lt;author&gt;</code>.</p>
-<pre class="regex" id="regex-6"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-10"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
 <p>Para contexto izquierdo, capture y restaure en el reemplazo; no hay lookbehind. No copie <code>(?&lt;=...)</code> desde Diseño.</p>
 <h2 id="section-9">9. Reemplazo en Código</h2>
 <p>Con <code>SCI_REPLACETARGETRE</code>, Scintilla expande la cadena después de encontrar la coincidencia. No es <code>std::regex_replace</code> con <code>$1</code> ni la gramática Diseño. [S1]</p>
 <h3 id="section-9-1">9.1. Referencias a capturas</h3>
-<div class="table-wrap" id="table-5"><table><thead><tr><th scope="col">Reemplazo</th><th scope="col">Significado</th></tr></thead><tbody>
+<div class="table-wrap" id="table-7"><table><thead><tr><th scope="col">Reemplazo</th><th scope="col">Significado</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\0</code></td><td>Coincidencia completa</td></tr>
 <tr><td class="syntax"><code>\1</code> … <code>\9</code></td><td>Grupos correspondientes</td></tr>
 <tr><td class="syntax"><code>$1</code></td><td>No usar como referencia: no es la sintaxis de este camino</td></tr>
 </tbody></table></div>
 <p>Buscar:</p>
-<pre class="regex" id="regex-7"><code><span class="rx-escape">\(</span><span class="rx-group">(</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-group">)</span><span class="rx-escape">\)</span></code></pre>
+<pre class="regex" id="regex-11"><code><span class="rx-escape">\(</span><span class="rx-group">(</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-group">)</span><span class="rx-escape">\)</span></code></pre>
 <p>Reemplazar por:</p>
 <pre><code>[\1]</code></pre>
 <p><code>(12)</code> se convierte en <code>[12]</code>. Solo tiene sentido editorial en contexto seleccionado: no todo número entre paréntesis es una nota.</p>
@@ -137,12 +191,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Un elemento vacío no siempre viola el esquema; una entidad numérica no es un carácter corrupto. Nombres extraños, placeholders y enlaces externos pueden tener una finalidad legítima.</p>
 <h2 id="section-11">11. Recetas prácticas FB2/XML</h2>
 <p>Salvo indicación contraria, los componentes deben estar en una línea física. Si se busca la etiqueta completa, todos los atributos examinados deben compartir esa línea. Buscar solo un atributo no exige que toda la etiqueta sea monolínea.</p>
-<h3 id="heading-3">K01. Espacios al final de una línea física</h3>
+<h3 id="heading-8">K01. Espacios al final de una línea física</h3>
 <p>Encontrar espacios normales y tabulaciones finales.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-8"><code><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
+<pre class="regex" id="regex-12"><code><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>El mismo texto de prueba con los espacios visibles:</p>
@@ -154,12 +208,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: No elimina terminación. En contenido mixto, CDATA y zonas sensibles a blancos, pueden ser texto. Limpiar todas las líneas no es incondicionalmente seguro.</p>
-<h3 id="heading-4">K02. Vaciar una línea de blancos</h3>
+<h3 id="heading-9">K02. Vaciar una línea de blancos</h3>
 <p>Quitar blancos de una línea sin más contenido.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-9"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
+<pre class="regex" id="regex-13"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>
 &lt;p&gt;Text&lt;/p&gt;</code></pre>
@@ -174,12 +228,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Permanece vacía: LF/CRLF no pertenecían a la coincidencia. No elimina todas las líneas físicas vacías.</p>
-<h3 id="heading-5">K03. Espacio antes del cierre vacío</h3>
+<h3 id="heading-10">K03. Espacio antes del cierre vacío</h3>
 <p>Encontrar hueco normal inmediatamente antes de /&gt;.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-10"><code><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span>/&gt;</code></pre>
+<pre class="regex" id="regex-14"><code><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span>/&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;empty-line /&gt;</code></pre>
 <p>Reemplazar por:</p>
@@ -189,12 +243,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: XML admite ambas formas. Es cosmético, no corrección obligatoria. La secuencia también puede aparecer en comentarios o texto; revisar reemplazo global.</p>
-<h3 id="heading-6">K04. Párrafo simple vacío</h3>
+<h3 id="heading-11">K04. Párrafo simple vacío</h3>
 <p>Examinar pareja p sin contenido textual.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-11"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
+<pre class="regex" id="regex-15"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;p&gt;  &lt;/p&gt;&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -202,12 +256,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: No cubre atributos, saltos, entidad NBSP o etiqueta anidada. Un p vacío y empty-line no son automáticamente equivalentes.</p>
-<h3 id="heading-7">K05. Dos empty-line en una línea</h3>
+<h3 id="heading-12">K05. Dos empty-line en una línea</h3>
 <p>Encontrar elementos FB2 de línea vacía contiguos en una línea fuente física.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-12"><code>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
+<pre class="regex" id="regex-16"><code>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;empty-line/&gt; &lt;empty-line /&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -216,12 +270,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: Solo espacios normales y tabulaciones entre ellos. Excluye deliberadamente saltos. Dos líneas vacías pueden separar escenas.</p>
-<h3 id="heading-8">K06. Metadatos importantes vacíos</h3>
+<h3 id="heading-13">K06. Metadatos importantes vacíos</h3>
 <p>Examinar varios campos sencillos sin contenido.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-13"><code>&lt;<span class="rx-group">(</span>book-title<span class="rx-alternation">|</span>first-name<span class="rx-alternation">|</span>middle-name<span class="rx-alternation">|</span>last-name<span class="rx-alternation">|</span>genre<span class="rx-alternation">|</span>lang<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
+<pre class="regex" id="regex-17"><code>&lt;<span class="rx-group">(</span>book-title<span class="rx-alternation">|</span>first-name<span class="rx-alternation">|</span>middle-name<span class="rx-alternation">|</span>last-name<span class="rx-alternation">|</span>genre<span class="rx-alternation">|</span>lang<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;book-title&gt; &lt;/book-title&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -229,12 +283,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Limitaciones y observaciones: No todos son obligatorios siempre. Regex no valida esquema, padre ni exactitud de valores llenos.</p>
-<h3 id="heading-9">K07. Formato inline vacío</h3>
+<h3 id="heading-14">K07. Formato inline vacío</h3>
 <p>Encontrar elementos de formato emparejados y vacíos.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-14"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-alternation">|</span>strikethrough<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
+<pre class="regex" id="regex-18"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-alternation">|</span>strikethrough<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/<span class="rx-escape">\1</span>&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;strong&gt; &lt;/strong&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -242,12 +296,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Limitaciones y observaciones: NBSP, atributos y anidación necesitan otra condición. Verifique el papel estructural antes de borrar.</p>
-<h3 id="heading-10">K08. Formato idéntico anidado en sí mismo</h3>
+<h3 id="heading-15">K08. Formato idéntico anidado en sí mismo</h3>
 <p>Distinguir strong/strong de strong/emphasis válido.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-15"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;<span class="rx-escape">\1</span><span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-19"><code>&lt;<span class="rx-group">(</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;<span class="rx-escape">\1</span><span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;strong&gt;&lt;strong&gt;Text&lt;/strong&gt;&lt;/strong&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -255,12 +309,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Limitaciones y observaciones: El segundo nombre referencia al primero, no se elige independientemente. El resultado no incluye el elemento completo ni se destina a borrarlo entero.</p>
-<h3 id="heading-11">K09. Posibles etiquetas HTML de importación</h3>
+<h3 id="heading-16">K09. Posibles etiquetas HTML de importación</h3>
 <p>Encontrar nombres HTML comunes que revisar en FB2.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-16"><code>&lt;/<span class="rx-quantifier">?</span><span class="rx-group">(?:</span>b<span class="rx-alternation">|</span>i<span class="rx-alternation">|</span>br<span class="rx-alternation">|</span>div<span class="rx-alternation">|</span>span<span class="rx-alternation">|</span>font<span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
+<pre class="regex" id="regex-20"><code>&lt;/<span class="rx-quantifier">?</span><span class="rx-group">(?:</span>b<span class="rx-alternation">|</span>i<span class="rx-alternation">|</span>br<span class="rx-alternation">|</span>div<span class="rx-alternation">|</span>span<span class="rx-alternation">|</span>font<span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;div&gt;Text&lt;/div&gt;</code></pre>
 <p>Coincidencias esperadas, en orden:</p>
@@ -269,12 +323,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Limitaciones y observaciones: Comentarios y CDATA pueden coincidir. No convierta b en strong e i en emphasis globalmente sin revisar contenido y atributos.</p>
-<h3 id="heading-12">K10. Etiqueta en mayúsculas</h3>
+<h3 id="heading-17">K10. Etiqueta en mayúsculas</h3>
 <p>Encontrar nombres corrientes totalmente en mayúsculas.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-17"><code>&lt;/<span class="rx-quantifier">?</span><span class="rx-class">[A-Z]</span><span class="rx-class">[A-Z0-9_.:-]</span><span class="rx-quantifier">*</span><span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
+<pre class="regex" id="regex-21"><code>&lt;/<span class="rx-quantifier">?</span><span class="rx-class">[A-Z]</span><span class="rx-class">[A-Z0-9_.:-]</span><span class="rx-quantifier">*</span><span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;P&gt;Text&lt;/P&gt;</code></pre>
 <p>Coincidencias esperadas, en orden:</p>
@@ -283,12 +337,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Debe distinguir la caja, o coincidirá p normal. No enumera todos los nombres XML Unicode válidos ni comprueba espacios de nombres.</p>
-<h3 id="heading-13">K11. Entidad HTML NBSP</h3>
+<h3 id="heading-18">K11. Entidad HTML NBSP</h3>
 <p>Encontrar &amp;nbsp; literal en la fuente.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-18"><code>&amp;nbsp;</code></pre>
+<pre class="regex" id="regex-22"><code>&amp;nbsp;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;p&gt;&amp;nbsp;&lt;/p&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -296,12 +350,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Sin declaración no es una de las cinco entidades XML predefinidas. Revise DTD y comentarios. No decodifique todas las entidades globalmente.</p>
-<h3 id="heading-14">K12. Referencias numéricas de caracteres</h3>
+<h3 id="heading-19">K12. Referencias numéricas de caracteres</h3>
 <p>Encontrar notación decimal o hexadecimal.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-19"><code>&amp;#<span class="rx-group">(?:</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-alternation">|</span>x<span class="rx-class">[0-9A-Fa-f]</span><span class="rx-quantifier">+</span><span class="rx-group">)</span>;</code></pre>
+<pre class="regex" id="regex-23"><code>&amp;#<span class="rx-group">(?:</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-alternation">|</span>x<span class="rx-class">[0-9A-Fa-f]</span><span class="rx-quantifier">+</span><span class="rx-group">)</span>;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;p&gt;&amp;#160; &amp;#xA0;&lt;/p&gt;</code></pre>
 <p>Coincidencias esperadas, en orden:</p>
@@ -310,12 +364,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Ambas pueden ser correctas. Solo se comprueba forma, no código válido. Decodificar &amp;lt; como &lt; literal puede dañar XML.</p>
-<h3 id="heading-15">K13. id vacío</h3>
+<h3 id="heading-20">K13. id vacío</h3>
 <p>Encontrar un id ordinario vacío con ambos tipos de comillas.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-20"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span>id<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;&quot;<span class="rx-alternation">|</span>&#39;&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-24"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span>id<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;&quot;<span class="rx-alternation">|</span>&#39;&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -323,12 +377,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Limitaciones y observaciones: El espacio anterior forma parte del resultado. No incluye xml:id. Crear IDs exige unicidad y referencias, no comprobadas por regex.</p>
-<h3 id="heading-16">K14. Enumerar valores id</h3>
+<h3 id="heading-21">K14. Enumerar valores id</h3>
 <p>Encontrar ids ordinarios llenos para revisar nombres.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-21"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span>id<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-25"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span>id<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -336,12 +390,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Limitaciones y observaciones: Una lista no demuestra unicidad o validez. Use renombrado FBE en objetos enlazados.</p>
-<h3 id="heading-17">K15. Enlaces externos HTTP(S)</h3>
+<h3 id="heading-22">K15. Enlaces externos HTTP(S)</h3>
 <p>Encontrar href con prefijo XLink habitual y dirección externa.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-22"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;https<span class="rx-quantifier">?</span>://<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;https<span class="rx-quantifier">?</span>://<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-26"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;https<span class="rx-quantifier">?</span>://<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;https<span class="rx-quantifier">?</span>://<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test/book&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -349,12 +403,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Busca el atributo, no toda URL. Cubre l y xlink; otros prefijos por separado. No verifica disponibilidad de la dirección.</p>
-<h3 id="heading-18">K16. Enlaces locales file://</h3>
+<h3 id="heading-23">K16. Enlaces locales file://</h3>
 <p>Encontrar un archivo local que quizá no funcione para el lector.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-23"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;file://<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;file://<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-27"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;file://<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;file://<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;a xlink:href=&quot;file:///C:/Book/image.png&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -362,12 +416,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: No abra direcciones desconocidas automáticamente. No decide si integrar archivo, cambiar enlace o borrarlo.</p>
-<h3 id="heading-19">K17. Destino vacío</h3>
+<h3 id="heading-24">K17. Destino vacío</h3>
 <p>Encontrar una referencia XLink vacía.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-24"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;&quot;<span class="rx-alternation">|</span>&#39;&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-28"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;&quot;<span class="rx-alternation">|</span>&#39;&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;a l:href=&quot;&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -375,12 +429,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Texto de enlace vacío y href ausente son otros casos separados.</p>
-<h3 id="heading-20">K18. Destino #undefined</h3>
+<h3 id="heading-25">K18. Destino #undefined</h3>
 <p>Encontrar destino placeholder literal.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-25"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#undefined&quot;<span class="rx-alternation">|</span>&#39;#undefined&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-29"><code><span class="rx-group">(?:</span><span class="rx-anchor">^</span><span class="rx-alternation">|</span><span class="rx-class">[ \t]</span><span class="rx-group">)</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#undefined&quot;<span class="rx-alternation">|</span>&#39;#undefined&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;a xlink:href=&quot;#undefined&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -388,12 +442,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Compruebe el objeto real. undefined no es ilegal como nombre XML; suele indicar vinculación incompleta.</p>
-<h3 id="heading-21">K19. Enlaces con prefijo bookmark</h3>
+<h3 id="heading-26">K19. Enlaces con prefijo bookmark</h3>
 <p>Encontrar destinos bookmark de convertidores, no cualquier enlace interno.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-26"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#bookmark<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">*</span>&quot;<span class="rx-alternation">|</span>&#39;#bookmark<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">*</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-30"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#bookmark<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">*</span>&quot;<span class="rx-alternation">|</span>&#39;#bookmark<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">*</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;a l:href=&quot;#bookmark12&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -401,12 +455,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: href=&quot;#...&quot; encuentra todos los internos y no aísla bookmark. Un bookmark no prueba inutilidad; revisar antes de borrar.</p>
-<h3 id="heading-22">K20. Retornos Word/FBD</h3>
+<h3 id="heading-27">K20. Retornos Word/FBD</h3>
 <p>Encontrar _ftnref y _ednref en destinos.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-27"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#_<span class="rx-group">(?:</span>ftnref<span class="rx-alternation">|</span>ednref<span class="rx-group">)</span><span class="rx-class">[^&quot;]</span><span class="rx-quantifier">*</span>&quot;<span class="rx-alternation">|</span>&#39;#_<span class="rx-group">(?:</span>ftnref<span class="rx-alternation">|</span>ednref<span class="rx-group">)</span><span class="rx-class">[^&#39;]</span><span class="rx-quantifier">*</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-31"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#_<span class="rx-group">(?:</span>ftnref<span class="rx-alternation">|</span>ednref<span class="rx-group">)</span><span class="rx-class">[^&quot;]</span><span class="rx-quantifier">*</span>&quot;<span class="rx-alternation">|</span>&#39;#_<span class="rx-group">(?:</span>ftnref<span class="rx-alternation">|</span>ednref<span class="rx-group">)</span><span class="rx-class">[^&#39;]</span><span class="rx-quantifier">*</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;a l:href=&quot;#_ftnref1&quot;&gt;Back&lt;/a&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -414,12 +468,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Un retorno puede ser necesario para navegación. No borrarlo solo por origen del nombre.</p>
-<h3 id="heading-23">K21. Notas sin depender del orden de atributos</h3>
+<h3 id="heading-28">K21. Notas sin depender del orden de atributos</h3>
 <p>Encontrar apertura a con type=note y href XLink interno en cualquier orden.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-28"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span>type<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;note&quot;<span class="rx-alternation">|</span>&#39;note&#39;<span class="rx-group">)</span><span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;#<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
+<pre class="regex" id="regex-32"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span>type<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;note&quot;<span class="rx-alternation">|</span>&#39;note&#39;<span class="rx-group">)</span><span class="rx-group">)</span><span class="rx-group">(?=</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;#<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot; type=&quot;note&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -427,12 +481,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: También permite xlink y comillas simples. Los atributos examinados deben estar en una línea. Valores con &gt;, comentarios y XML especial requieren parser. No verifica existencia de nota destino.</p>
-<h3 id="heading-24">K22. Posibles marcadores numéricos de nota</h3>
+<h3 id="heading-29">K22. Posibles marcadores numéricos de nota</h3>
 <p>Encontrar cifras entre corchetes, llaves o paréntesis.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-29"><code><span class="rx-escape">\[</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\]</span><span class="rx-alternation">|</span><span class="rx-escape">\{</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\}</span><span class="rx-alternation">|</span><span class="rx-escape">\(</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\)</span></code></pre>
+<pre class="regex" id="regex-33"><code><span class="rx-escape">\[</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\]</span><span class="rx-alternation">|</span><span class="rx-escape">\{</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\}</span><span class="rx-alternation">|</span><span class="rx-escape">\(</span><span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span><span class="rx-escape">\)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;p&gt;Text [12], {3}, (4).&lt;/p&gt;</code></pre>
 <p>Coincidencias esperadas, en orden:</p>
@@ -442,12 +496,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Pueden ser bibliografía, fórmulas, aclaraciones o texto. No crea notas ni comprueba unicidad.</p>
-<h3 id="heading-25">K23. Your/Name olvidados</h3>
+<h3 id="heading-30">K23. Your/Name olvidados</h3>
 <p>Comprobar placeholders ingleses habituales de nombres.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-30"><code>&lt;first-name&gt;Your&lt;/first-name&gt;<span class="rx-alternation">|</span>&lt;last-name&gt;Name&lt;/last-name&gt;</code></pre>
+<pre class="regex" id="regex-34"><code>&lt;first-name&gt;Your&lt;/first-name&gt;<span class="rx-alternation">|</span>&lt;last-name&gt;Name&lt;/last-name&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;first-name&gt;Your&lt;/first-name&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -455,12 +509,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Limitaciones y observaciones: Revise autor/creador y nombre real. No sustituya automáticamente con datos de otra edición.</p>
-<h3 id="heading-26">K24. Ilustración no vinculada #undefined</h3>
+<h3 id="heading-31">K24. Ilustración no vinculada #undefined</h3>
 <p>Encontrar image dirigido al placeholder común.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-31"><code>&lt;image<span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#undefined&quot;<span class="rx-alternation">|</span>&#39;#undefined&#39;<span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
+<pre class="regex" id="regex-35"><code>&lt;image<span class="rx-group">(?=</span><span class="rx-class">[ \t/&gt;]</span><span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#undefined&quot;<span class="rx-alternation">|</span>&#39;#undefined&#39;<span class="rx-group">)</span><span class="rx-class">[^&gt;]</span><span class="rx-quantifier">*</span>&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;image l:href=&quot;#undefined&quot;/&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -468,12 +522,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Limitaciones y observaciones: FB2 suele usar XLink-href, no HTML-src. Verifique binary por separado. Imagen ausente y referencia errónea son causas distintas.</p>
-<h3 id="heading-27">K25. Declaración windows-1251</h3>
+<h3 id="heading-32">K25. Declaración windows-1251</h3>
 <p>Encontrar codificación antigua en declaración XML.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-32"><code>&lt;<span class="rx-escape">\?</span>xml<span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-class">[^?]</span><span class="rx-quantifier">*</span>encoding<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;windows-1251&quot;<span class="rx-alternation">|</span>&#39;windows-1251&#39;<span class="rx-group">)</span><span class="rx-class">[^?]</span><span class="rx-quantifier">*</span><span class="rx-escape">\?</span>&gt;</code></pre>
+<pre class="regex" id="regex-36"><code>&lt;<span class="rx-escape">\?</span>xml<span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-class">[^?]</span><span class="rx-quantifier">*</span>encoding<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;windows-1251&quot;<span class="rx-alternation">|</span>&#39;windows-1251&#39;<span class="rx-group">)</span><span class="rx-class">[^?]</span><span class="rx-quantifier">*</span><span class="rx-escape">\?</span>&gt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;windows-1251&quot;?&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -481,12 +535,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Limitaciones y observaciones: No es error en sí. Cambiar windows-1251 por utf-8 no recodifica bytes. Use guardado/conversión consistente con declaración.</p>
-<h3 id="heading-28">K26. Ampersand sin entidad estándar reconocida</h3>
+<h3 id="heading-33">K26. Ampersand sin entidad estándar reconocida</h3>
 <p>Encontrar &amp; ante una secuencia no parecida a una referencia estándar.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-33"><code>&amp;<span class="rx-group">(?!</span><span class="rx-group">(?:</span>amp<span class="rx-alternation">|</span>lt<span class="rx-alternation">|</span>gt<span class="rx-alternation">|</span>apos<span class="rx-alternation">|</span>quot<span class="rx-group">)</span>;<span class="rx-alternation">|</span>#<span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span>;<span class="rx-alternation">|</span>#x<span class="rx-class">[0-9A-Fa-f]</span><span class="rx-quantifier">+</span>;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-37"><code>&amp;<span class="rx-group">(?!</span><span class="rx-group">(?:</span>amp<span class="rx-alternation">|</span>lt<span class="rx-alternation">|</span>gt<span class="rx-alternation">|</span>apos<span class="rx-alternation">|</span>quot<span class="rx-group">)</span>;<span class="rx-alternation">|</span>#<span class="rx-class">[0-9]</span><span class="rx-quantifier">+</span>;<span class="rx-alternation">|</span>#x<span class="rx-class">[0-9A-Fa-f]</span><span class="rx-quantifier">+</span>;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;p&gt;A &amp; B&lt;/p&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -494,12 +548,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: &amp; se permite en CDATA/comentarios y DTD puede definir más entidades. Es filtro, no validador. &amp; → &amp;amp; sin contexto puede duplicar escape.</p>
-<h3 id="heading-29">K27. Enlaces internos ordinarios</h3>
+<h3 id="heading-34">K27. Enlaces internos ordinarios</h3>
 <p>Encontrar destino #id local aparte de bookmark.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-34"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;#<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-38"><code><span class="rx-group">(?:</span>l<span class="rx-alternation">|</span>xlink<span class="rx-group">)</span>:href<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>=<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(?:</span>&quot;#<span class="rx-class">[^&quot;]</span><span class="rx-quantifier">+</span>&quot;<span class="rx-alternation">|</span>&#39;#<span class="rx-class">[^&#39;]</span><span class="rx-quantifier">+</span>&#39;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Coincidencia esperada:</p>
@@ -507,12 +561,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Muestra la notación, no prueba un único destino existente. Referencias rotas o duplicadas necesitan análisis global.</p>
-<h3 id="heading-30">K28. Separar dos empty-line tras búsqueda monolínea</h3>
+<h3 id="heading-35">K28. Separar dos empty-line tras búsqueda monolínea</h3>
 <p>Demostrar diferencia entre límite de búsqueda e inserción de salto al reemplazar.</p>
 <p>Acción: realizar un único reemplazo controlado.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-35"><code><span class="rx-group">(</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-group">)</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-group">)</span></code></pre>
+<pre class="regex" id="regex-39"><code><span class="rx-group">(</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-group">)</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span><span class="rx-group">(</span>&lt;empty-line<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-group">)</span></code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;empty-line/&gt; &lt;empty-line/&gt;</code></pre>
 <p>Reemplazar por:</p>
@@ -524,12 +578,12 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: Scintilla convierte las secuencias en CRLF. Para documento LF use \1\n\2. No es formateador XML universal ni activa búsqueda multilínea.</p>
-<h3 id="heading-31">K29. Espacios dobles en texto XML sencillo</h3>
+<h3 id="heading-36">K29. Espacios dobles en texto XML sencillo</h3>
 <p>Encontrar fragmento entre etiquetas con varios espacios normales.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
 <p>Buscar:</p>
-<pre class="regex" id="regex-36"><code>&gt;<span class="rx-class">[^&lt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">{2,}</span><span class="rx-class">[^&lt;]</span><span class="rx-quantifier">*</span>&lt;</code></pre>
+<pre class="regex" id="regex-40"><code>&gt;<span class="rx-class">[^&lt;]</span><span class="rx-quantifier">*</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">{2,}</span><span class="rx-class">[^&lt;]</span><span class="rx-quantifier">*</span>&lt;</code></pre>
 <p>Texto de prueba original:</p>
 <pre><code>&lt;p&gt;one  two&lt;/p&gt;</code></pre>
 <p>Coincidencia esperada:</p>

@@ -8,9 +8,118 @@ Guida completa alla ricerca e alla sostituzione nel sorgente XML di un libro in 
 
 ## Modalità di ricerca nell’XML
 
-Il testo normale cerca in modo letterale. Esteso interpreta `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` e `\x{NNNN}` in entrambi i campi.
+Scegliere una modalità dalla lista sopra le opzioni.
 
-Regex (PCRE2) può cercare oltre i limiti delle righe fisiche. Le opzioni per ancore e punto sono indipendenti. UCP applica le proprietà Unicode alle classi come `\w`.
+Testo normale cerca alla lettera parole, tag e frammenti, incluse le barre inverse. Esteso cerca anch’esso testo letterale e consente di digitare fine riga, tabulazioni e codici Unicode. I segni delle espressioni regolari sono letterali in entrambe le modalità.
+
+Regex (PCRE2) è consigliato per nuovi schemi con rientri o valori di attributo variabili. Regex (Scintilla) esegue i vecchi modelli XML entro ogni riga fisica. Verificare i modelli prima di cambiare motore.
+
+| Funzione | Testo normale | Esteso | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Ricerca letterale | Sì | Sì | Con escape | Con escape |
+| Frammenti su più righe | Sì | Sì | Sì | No |
+| Escape nella ricerca | No | Sì | Sì | Limitato |
+| Caratteri letterali `.*+?[]()` | Sì | Sì | No | No |
+| Rientri e fine riga diversi in un’unica ricerca | No | No | Sì | Entro una riga fisica |
+| Gruppi di cattura | No | No | Sì | Sì |
+| Gruppi con nome | No | No | Sì | No |
+| Proprietà Unicode | No | No | Sì | No |
+| Verifica all’indietro (lookbehind) | No | No | Sì, con i limiti di PCRE2 | No |
+| Vecchi modelli regex XML | Non applicabile | Non applicabile | Non garantito | Sì |
+| Richiede la conoscenza delle espressioni regolari | No | No | Sì | Sì |
+
+La tabella confronta la ricerca. Le regole di sostituzione sono illustrate più avanti. Ancore di riga e corrispondenza del punto sono opzioni indipendenti in PCRE2. UCP applica le proprietà Unicode alle classi come `\w`.
+
+## Esempi pratici per FB2
+
+### Titolo vuoto
+
+Il frammento usa CRLF e due spazi di rientro.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+Nel modo normale, copiare il frammento completo dal sorgente. Devono corrispondere sia le fini riga sia i due spazi. Quattro spazi danno un risultato diverso.
+
+Nel modo esteso, inserire la ricerca esatta con CRLF. Per un libro con LF, usare la seconda ricerca.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 trova varianti con due o quattro spazi, tabulazioni e fine riga, anche senza rientro come `<title><empty-line/></title>` e con il tag `<empty-line />`. DOTALL è superfluo perché `\s` comprende le interruzioni di riga.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+Scintilla può trovare la variante su una riga con la stessa espressione. Le varianti su più righe oltrepassano la riga fisica.
+
+### Parentesi e punteggiatura letterali
+
+```text
+[1.2] (Примечание?)
+```
+
+Nel modo normale ed esteso, usare direttamente il testo sorgente. Per includere il CRLF successivo, usare la seconda ricerca in modalità estesa.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+In PCRE2, anteporre l’escape a parentesi quadre e tonde, punto e punto interrogativo. La seconda riga include CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+### Sostituire due righe vuote FB2 adiacenti con una
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Il modo esteso richiede il CRLF esatto. PCRE2 accetta anche spazi, tabulazioni e fine riga differenti tra gli elementi. In entrambi i casi sostituire con `<empty-line/>`. Prima della sostituzione globale, controllare le righe vuote volute dall’autore.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Sostituire con
+
+```text
+<empty-line/>
+```
+
+### Sequenze di escape del modo esteso
+
+| Sequenza | Corrispondenza |
+| --- | --- |
+| `\r` | Ritorno a capo |
+| `\n` | Avanzamento di riga |
+| `\t` | Tabulazione |
+| `\\` | Barra inversa letterale |
+| `\x41` | Due cifre esadecimali |
+| `\u00A0` | Quattro cifre esadecimali |
+| `\x{202F}` | Da una a sei cifre esadecimali |
+
+CRLF è composto da CR seguito da LF. LF è un avanzamento di riga e CR un ritorno a capo. La modalità estesa rispetta esattamente il rientro e la fine riga. Digitare `\\` per una barra inversa letterale.
 
 ### Esempi su più righe
 
@@ -39,7 +148,7 @@ Per la revisione delle parole è spesso più comodo Design. Nel sorgente XML una
 
 ## 2. Avvio rapido
 
-Salvare una copia, passare a Codice, aprire Trova e attivare Espressione regolare. Negli esempi XML il caso è normalmente significativo e Solo parole intere è disattivo: il modello definisce i confini di tag e attributi.
+Salvare una copia del libro, aprire Trova nel sorgente e scegliere Regex (Scintilla). Negli esempi di norma si distingue tra maiuscole e minuscole e si evita la ricerca di sole parole intere.
 
 Per un semplice paragrafo vuoto:
 
@@ -58,7 +167,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.
 
 Copiare soltanto il modello, senza `/.../g`, virgolette C++ o barre inverse raddoppiate del JSON.
 
-## 3. Motore: Scintilla, non PCRE2
+## 3. Motore di compatibilità Scintilla
 
 FBE usa Scintilla con `SCFIND_REGEXP` e `SCFIND_CXX11REGEX`: espressioni regolari C++ con grammatica ECMAScript, non PCRE2 né tutte le funzioni di JavaScript moderno. [S1]
 

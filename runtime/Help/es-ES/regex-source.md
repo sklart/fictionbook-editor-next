@@ -8,9 +8,118 @@ Guía completa de búsqueda y reemplazo en el XML de un libro en FictionBook Edi
 
 ## Modos de búsqueda en XML
 
-Texto normal busca fragmentos literales. El modo ampliado interpreta `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` y `\x{NNNN}` en ambos campos.
+Elija el modo en la lista situada sobre las opciones de búsqueda.
 
-Regex (PCRE2) puede abarcar varias líneas físicas. Las opciones de anclas y del punto son independientes. UCP aplica propiedades Unicode a clases como `\w`.
+Texto normal busca literalmente palabras, etiquetas y fragmentos conocidos, incluidas las barras invertidas. Ampliado también busca texto literal y permite introducir finales de línea, tabulaciones y códigos Unicode. Los signos de expresiones regulares son literales en ambos modos.
+
+Regex (PCRE2) se recomienda para patrones nuevos con sangrías y valores de atributos variables. Regex (Scintilla) ejecuta plantillas XML antiguas dentro de cada línea física. Compruebe los patrones antes de cambiar de motor.
+
+| Función | Texto normal | Ampliado | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Búsqueda literal | Sí | Sí | Con escape | Con escape |
+| Fragmentos multilínea | Sí | Sí | Sí | No |
+| Escapes en la búsqueda | No | Sí | Sí | Limitado |
+| Caracteres literales `.*+?[]()` | Sí | Sí | No | No |
+| Varios finales de línea y sangrías en una consulta | No | No | Sí | Dentro de una línea física |
+| Grupos de captura | No | No | Sí | Sí |
+| Grupos con nombre | No | No | Sí | No |
+| Propiedades Unicode | No | No | Sí | No |
+| Comprobación hacia atrás (lookbehind) | No | No | Sí, con los límites de PCRE2 | No |
+| Plantillas regex XML antiguas | No procede | No procede | Sin garantía | Sí |
+| Requiere conocer las expresiones regulares | No | No | Sí | Sí |
+
+La tabla compara la búsqueda. Las reglas de sustitución aparecen más abajo. Las anclas de línea y el comportamiento del punto se configuran por separado en PCRE2. UCP aplica propiedades Unicode a clases como `\w`.
+
+## Ejemplos prácticos de FB2
+
+### Título vacío
+
+Este fragmento usa CRLF y dos espacios de sangría.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+En texto normal, copie el fragmento completo desde el código. Deben coincidir los finales de línea y los dos espacios. Con cuatro espacios no habrá coincidencia exacta.
+
+En modo ampliado, introduzca la consulta exacta con CRLF. Para un libro con LF, utilice la segunda consulta.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 encuentra variantes con dos o cuatro espacios, tabulaciones, saltos de línea o sin sangría, como `<title><empty-line/></title>` y la etiqueta `<empty-line />`. DOTALL no es necesario porque `\s` cubre los saltos de línea.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+En Scintilla, la misma expresión puede encontrar la variante de una sola línea. Las variantes multilínea cruzan líneas físicas.
+
+### Corchetes y signos literales
+
+```text
+[1.2] (Примечание?)
+```
+
+En modo normal y ampliado, utilice el texto fuente como consulta. Para incluir el CRLF que viene después, utilice la segunda consulta en modo ampliado.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+En PCRE2, escape los corchetes, los paréntesis, el punto y el signo de interrogación. La segunda línea incluye CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+### Sustituir dos líneas vacías FB2 adyacentes por una
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+El modo ampliado busca el CRLF exacto. PCRE2 admite también distintos espacios, tabulaciones y finales de línea entre elementos. En ambos casos use `<empty-line/>` como sustitución. Revise las líneas vacías intencionadas antes de sustituir todas.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Sustituir por
+
+```text
+<empty-line/>
+```
+
+### Secuencias de escape del modo ampliado
+
+| Secuencia | Coincide con |
+| --- | --- |
+| `\r` | Retorno de carro |
+| `\n` | Salto de línea |
+| `\t` | Tabulación |
+| `\\` | Barra invertida literal |
+| `\x41` | Dos dígitos hexadecimales |
+| `\u00A0` | Cuatro dígitos hexadecimales |
+| `\x{202F}` | De uno a seis dígitos hexadecimales |
+
+CRLF contiene CR seguido de LF. LF es un salto de línea y CR un retorno de carro. El modo ampliado compara exactamente la sangría y el final de línea. Para una barra invertida literal, escriba `\\`.
 
 ### Ejemplos multilínea
 
@@ -39,7 +148,7 @@ Para corregir palabras suele convenir Diseño. En XML una coincidencia puede est
 
 ## 2. Inicio rápido
 
-Guarde copia, cambie a Código, abra Buscar y active regex. Los ejemplos XML distinguen normalmente la caja y desactivan Solo palabras completas. Los límites los define el patrón.
+Guarde una copia del libro, abra Buscar en el código y seleccione Regex (Scintilla). Los ejemplos suelen distinguir mayúsculas y minúsculas sin limitarse a palabras completas.
 
 Párrafo simple vacío:
 
@@ -58,7 +167,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.
 
 Pegue solo el patrón, sin `/.../g`, comillas C++ ni duplicación de barras JSON.
 
-## 3. Motor: Scintilla, no PCRE2
+## 3. Motor de compatibilidad Scintilla
 
 FBE usa Scintilla con `SCFIND_REGEXP` y `SCFIND_CXX11REGEX`: expresiones regulares C++ con gramática ECMAScript, no PCRE2 ni todas las funciones de JavaScript moderno. [S1]
 
