@@ -32,6 +32,9 @@ if(!$CodeClipboardOnly -or $env:FBE_MOCK_THEME_CODE_FAIL -eq '1'){throw 'theme c
     foreach($case in @(@{stage='0';native='0';result='PASS'},@{stage='1';native='0';result='FAIL'},@{stage='0';native='1';result='FAIL'})) {
         $env:FBE_MOCK_STAGE_FAIL=$case.stage;$env:FBE_MOCK_NATIVE_FAIL=$case.native
         & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -File (Join-Path $root 'worker.ps1')
+        $workerExit=$LASTEXITCODE
+        $expectedExit=if($case.result -eq 'PASS'){0}else{1}
+        if($workerExit -ne $expectedExit){throw "Unexpected mock worker exit: $workerExit (expected $expectedExit)."}
         $actual=(Get-Content -Raw (Join-Path $root 'finished.txt')).Trim()
         $summary=Get-Content -Raw (Join-Path $root 'evidence/clipboard-summary.json') | ConvertFrom-Json
         if($actual -cne $case.result -or $summary.stage3c -cne $(if($case.stage -eq '0'){'PASS'}else{'FAIL'}) -or $summary.nativeCopyPaste -cne $(if($case.native -eq '0'){'PASS'}else{'FAIL'})){throw 'Worker failed to preserve independent scenario outcomes.'}
@@ -41,6 +44,9 @@ if(!$CodeClipboardOnly -or $env:FBE_MOCK_THEME_CODE_FAIL -eq '1'){throw 'theme c
     foreach($expected in @('PASS','FAIL')) {
         $env:FBE_MOCK_THEME_CODE_FAIL=if($expected -eq 'FAIL'){'1'}else{'0'}
         & (Join-Path $PSHOME 'pwsh.exe') -NoProfile -File (Join-Path $root 'worker.ps1')
+        $workerExit=$LASTEXITCODE
+        $expectedExit=if($expected -eq 'PASS'){0}else{1}
+        if($workerExit -ne $expectedExit){throw "Unexpected mock worker exit: $workerExit (expected $expectedExit)."}
         $actual=(Get-Content -Raw (Join-Path $root 'finished.txt')).Trim()
         $summary=Get-Content -Raw (Join-Path $root 'evidence/clipboard-summary.json') | ConvertFrom-Json
         if($actual -cne $expected -or $summary.themeCodeClipboard -cne $expected -or
@@ -51,3 +57,4 @@ if(!$CodeClipboardOnly -or $env:FBE_MOCK_THEME_CODE_FAIL -eq '1'){throw 'theme c
     Remove-Item Env:FBE_MOCK_STAGE_FAIL,Env:FBE_MOCK_NATIVE_FAIL,Env:FBE_MOCK_THEME_CODE_FAIL -ErrorAction SilentlyContinue
     if(Test-Path -LiteralPath $root){Remove-Item -LiteralPath $root -Recurse -Force}
 }
+exit 0
