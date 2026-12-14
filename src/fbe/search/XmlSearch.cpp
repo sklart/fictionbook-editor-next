@@ -330,6 +330,7 @@ struct XmlSearch::CountJob {
 	const std::uint64_t Revision;
 	std::atomic<bool> Cancelled{false};
 	std::atomic<bool> Done{false};
+	bool Retired = false; // Read and written only by the UI thread.
 	std::thread Worker;
 	std::shared_ptr<const SnapshotData> Snapshot;
 	std::vector<Block> Blocks;
@@ -625,7 +626,7 @@ XmlSearch::MatchCount XmlSearch::PollCount(HWND source, const XmlSearchQuery& qu
 	const SearchRange* current)
 {
 	using State = MatchCount::State;
-	if (m_count && m_count->Revision == m_revision && m_count->Query == query &&
+	if (m_count && !m_count->Retired && m_count->Revision == m_revision && m_count->Query == query &&
 		SameRange(m_count->Scope, scope)) {
 		if (m_count->Cancelled) return {State::Cancelled};
 		if (!m_count->Done) return {State::Pending};
@@ -705,6 +706,15 @@ bool XmlSearch::CancelCount()
 	if (!m_count || m_count->Done || m_count->Cancelled) return false;
 	m_count->Cancelled = true;
 	return true;
+}
+
+void XmlSearch::RetireActiveCount()
+{
+	if (!m_count || (m_count->Done && !m_count->Cancelled)) return;
+	// A later dialog may request the same query. Unlike Escape, closing the
+	// last dialog must allow that query to start again.
+	m_count->Retired = true;
+	m_count->Cancelled = true;
 }
 
 bool XmlSearch::Replace(HWND source, const XmlSearchQuery& query, const SearchRange& scope,

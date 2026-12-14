@@ -190,6 +190,66 @@ if (RuntimeTests::IsScenario(L"xml-search-engine-2")) {
 		}
 		check("results-pane-retained", view.AreFindResultsCurrent() &&
 			ScriptDialogProbe::CaptureFollowup(m_hWnd, L"xml-results.png"));
+
+		using CountState = XmlSearch::MatchCount::State;
+		XmlSearch counter;
+		const auto setCountSource = [&](const std::string& bytes) {
+			counter.Invalidate();
+			m_source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(bytes.c_str()));
+		};
+		const auto awaitCount = [&](const XmlSearchQuery& query, const SearchRange& scope, const SearchRange* current = nullptr) {
+			const ULONGLONG deadline = ::GetTickCount64() + 5000;
+			XmlSearch::MatchCount result;
+			do {
+				result = counter.PollCount(m_source, query, scope, current);
+				if (result.Status != CountState::Pending) break;
+				::Sleep(2);
+			} while (::GetTickCount64() < deadline);
+			return result;
+		};
+		const SearchRange whole{0, 5};
+		XmlSearchQuery query;
+		query.Mode = XmlSearchMode::Pcre2;
+		query.Pattern = L"aba";
+		setCountSource("ababa");
+		const SearchRange firstMatch{0, 3};
+		const SearchRange overlap{2, 3};
+		const auto firstCount = awaitCount(query, whole, &firstMatch);
+		const auto overlapCount = awaitCount(query, whole, &overlap);
+		check("background-rank-with-overlap", firstCount.Status == CountState::Ready && firstCount.Total == 1 &&
+			firstCount.Ordinal == 1 && overlapCount.Total == 1 && overlapCount.Ordinal == 0);
+		const auto scoped = awaitCount(query, {2, 3}, &overlap);
+		check("background-rank-in-new-scope", scoped.Status == CountState::Ready && scoped.Total == 1 && scoped.Ordinal == 1);
+		query.Pattern = LR"(\A|\z)";
+		const SearchRange eof{5, 0};
+		const auto bounds = awaitCount(query, whole, &eof);
+		check("background-zero-width-document-boundaries", bounds.Status == CountState::Ready &&
+			bounds.Total == 2 && bounds.Ordinal == 2);
+
+		const auto slowText = std::string("needle\n") + std::string(1024 * 1024, 'a');
+		setCountSource(slowText);
+		const SearchRange slowScope{0, slowText.size()};
+		query.Pattern = LR"((*NO_START_OPT)(?:needle|(?=a{512})z))";
+		const auto start = counter.PollCount(m_source, query, slowScope, nullptr);
+		SearchRange found{0, 0};
+		bool wrapped = false;
+		const bool navigated = counter.Find(m_source, query, slowScope, 0, false, nullptr, found, wrapped, error);
+		const bool cancelled = counter.CancelCount();
+		check("background-concurrent-pcre2-and-cancel", start.Status == CountState::Pending && navigated &&
+			found.Start == 0 && found.Length == 6 && cancelled &&
+			counter.PollCount(m_source, query, slowScope, nullptr).Status == CountState::Cancelled);
+		counter.RetireActiveCount();
+		check("background-restarts-retired-query",
+			counter.PollCount(m_source, query, slowScope, nullptr).Status == CountState::Pending);
+		// Invalidation during another job must publish only the new source.
+		query.Pattern = L"needle";
+		counter.PollCount(m_source, query, slowScope, nullptr);
+		setCountSource("Needle needle needle2");
+		const SearchRange newScope{0, 21};
+		query.MatchCase = true;
+		query.WholeWord = true;
+		const auto updated = awaitCount(query, newScope);
+		check("background-rejects-stale-query-and-buffer", updated.Status == CountState::Ready && updated.Total == 1);
 	} else {
 		check("document-open", false);
 	}

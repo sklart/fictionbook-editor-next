@@ -92,6 +92,9 @@ public:
         RemoveRegexEditSubclass(IDC_REPLACE);
         std::vector<FRBase*>& panels = OpenPresetPanels();
         panels.erase(std::remove(panels.begin(), panels.end(), this), panels.end());
+        if (IsSourceSearch() && std::none_of(panels.begin(), panels.end(), [this](const FRBase* panel) {
+            return panel->m_view == m_view && panel->IsSourceSearch();
+        })) m_view->RetireActiveSourceCount();
         return 0;
     }
 

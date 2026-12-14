@@ -54,6 +54,7 @@ public:
 	MatchCount PollCount(HWND source, const XmlSearchQuery& query, const SearchRange& scope,
 		const SearchRange* current);
 	bool CancelCount();
+	void RetireActiveCount();
 	std::uint64_t Revision() const { return m_revision; }
 
 private:

@@ -931,6 +931,7 @@ public:
 	CString SearchResultStatus();
 	CString SourceCountStatus();
 	bool CancelSourceCount() { return m_xml_search.CancelCount(); }
+	void RetireActiveSourceCount() { m_xml_search.RetireActiveCount(); }
 	std::uint64_t SourceSearchRevision() const { return m_xml_search.Revision(); }
 	bool IsXmlRegexp() const { return m_xml_mode == AU::Search::XmlSearchMode::Pcre2 || m_xml_mode == AU::Search::XmlSearchMode::Scintilla; }
 	CString FindAllResultStatus();
