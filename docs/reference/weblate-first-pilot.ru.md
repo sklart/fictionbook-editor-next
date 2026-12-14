@@ -1,0 +1,45 @@
+# Первый перевод и Pull Request в Hosted Weblate
+
+Проект [FictionBook Editor Next](https://hosted.weblate.org/projects/fictionbook-editor-next/) использует ветку приёма weblate/intake. На 15 декабря 2026 года master и weblate/intake указывают на e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03. Перед публикацией проверьте актуальные SHA и открытые предложения. [Ветка приёма](https://github.com/sklart/fictionbook-editor-next/tree/weblate/intake).
+
+## 1. Проверить подключение и приём GitHub-событий
+
+Editor использует GitHub via Weblate GitHub App. Исходный репозиторий — `https://github.com/sklart/fictionbook-editor-next.git`, ветка — `weblate/intake`. Plugins и Installer уже связаны с Editor через `weblate://fictionbook-editor-next/editor`. Поле API `linked_component` у обоих указывает на Editor. Поле `repo` возвращает внешний URL общей копии даже при внутренней ссылке. [Поля API Weblate](https://docs.weblate.org/en/latest/api.html#get--api-components-(string-project)-(string-component)-).
+
+1. Под учётной записью сопровождающего откройте Repository maintenance в Editor. Запишите текущий SHA, проверьте наличие неопубликованных коммитов и убедитесь, что в настройках Plugins и Installer видна внутренняя ссылка на Editor.
+2. Проверьте подключение репозитория в профиле рабочего пространства Hosted Weblate. Официальное приложение принимает подписанные уведомления на собственном endpoint. Для диагностики передавайте время, SHA, событие и результат доставки. Если журнал доступен только администратору Hosted Weblate, приложите эти данные к запросу поддержки. [Уведомления GitHub App](https://docs.weblate.org/en/latest/admin/code-hosting.html#github-notifications).
+3. Используйте первый согласованный fast-forward `weblate/intake` после интеграции CI/CD 2.0 в `master`. Запишите прежний SHA, новый SHA и время push. До сверки оставьте Pull нетронутым. Подтверждение — новый SHA появился в Repository maintenance Editor после события `push` для `refs/heads/weblate/intake`, а Plugins и Installer используют ту же рабочую копию. Повторите проверку после принятия пилота и сверьте значения строк. При необходимости зафиксируйте прежний SHA, время ожидания и время ручного Pull отдельно. Публичный API состояния репозитория отвечает HTTP 403. Сообщение интерфейса о ручном извлечении пока не подтверждено журналом доставки.
+
+## 2. Защитить master после отдельного согласования
+
+В [GitHub Rulesets](https://github.com/sklart/fictionbook-editor-next/settings/rules) владелец создаёт branch ruleset со следующими параметрами.
+
+| Параметр | Значение |
+|---|---|
+| Enforcement status | Active |
+| Target branches | Include `refs/heads/master`, без исключений |
+| Bypass list | Пустой, в том числе для администраторов и Hosted Weblate GitHub App |
+| Require a pull request before merging | Включить |
+| Required approvals | 0. Владелец вручную принимает каждый PR, включая PR, созданный им для синхронизации |
+| Require review from Code Owners / approval of the most recent reviewable push | Выключить для схемы с одним принимающим владельцем |
+| Require status checks to pass | `localization` и `synchronized-for-master`, у обеих проверок источник GitHub Actions (App ID 15368) |
+| Require branches to be up to date before merging | Включить |
+| Block force pushes / Restrict deletions | Включить оба |
+| Restrict updates | Оставить выключенным, чтобы владелец мог сливать прошедшие проверки PR без bypass |
+| Auto-merge | Для пилотных PR владелец выбирает слияние вручную |
+
+GitHub не позволяет автору одобрить собственный PR. Ноль обязательных одобрений сохраняет возможность самостоятельного слияния после обязательных проверок. Если появится второй постоянный рецензент, владелец может отдельно согласовать одно обязательное одобрение. `synchronized-for-master` отклоняет сырое предложение к `master`, а строгое обновление базы заставляет повторить проверку актуального дерева. После активации сверьте правило, источник обоих статусов и пустой bypass через GitHub. [Правила GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+
+## 3. Загрузить глоссарий и дать контекст
+
+Глоссарий создан как локальный TBX-компонент и пока пуст. Архивный [трёхъязычный TBX](weblate-pilot-glossary-en-ru-uk.tbx) включает 28 терминов. Украинская терминология предварительная и подлежит вычитке. Для интерфейса импорта подготовлены двуязычные [ru.tbx](weblate-pilot-glossary-ru.tbx) и [uk.tbx](weblate-pilot-glossary-uk.tbx). Загрузите каждый в свой язык через Files → Upload translation, метод Add. Английский является исходным языком обоих файлов. После загрузки проверьте 28 записей в обеих целевых локалях и появление термина в украинском редакторе. Корректировать алиасы или имена существующих JSON ради глоссария не нужно. [Импорт TBX](https://docs.weblate.org/en/latest/formats/tbx.html#importing-glossary-files).
+
+Выберите строки из [таблицы контекста](weblate-pilot-context.ru.md). Начните с украинской ошибки COM в FBV и обрезанной подписи удаления внешнего раздела. Добавьте пояснение из последней колонки через Explanation или комментарий к строке. Ключ, английский источник и поля репозитория оставьте как есть. Добавьте проверку плейсхолдеров там, где она подходит, и убедитесь, что технический токен не вызывает ложного предупреждения. [Пояснения в Weblate](https://docs.weblate.org/en/latest/user/translating.html#translation-context).
+
+## 4. Провести первую публикацию
+
+1. В [украинском Editor](https://hosted.weblate.org/projects/fictionbook-editor-next/editor/uk/) найдите строку по точному ключу. Сохраните корректный вариант или отправьте suggestion. Рецензент проверяет смысл, формат и мнемонику, одобряет перевод. Остальные строки и болгарский Installer добавляйте при наличии согласованной формулировки.
+2. Перед Push убедитесь, что CI/CD 2.0 включён в `master` и `weblate/intake` уже получила эти workflows через fast-forward. Проверьте действующую защиту `master` по шагу 2. До выполнения обоих условий пилотный PR не открывайте. Проверьте, что Push on commit и автоматическое слияние выключены. При готовности зафиксируйте отобранные переводы и вручную выполните Commit, затем Push в Repository maintenance Editor. [Публикация через GitHub App](https://docs.weblate.org/en/latest/admin/code-hosting.html#hosted-weblate-github-app).
+3. Сохраните реальный URL PR. В GitHub подтвердите base weblate/intake и отдельную head-ветку или fork. В diff допустимы только целевые JSON. Для предложения дождитесь предварительного импорта и отчёта. Если база указана как master, мастер-ветка получила запись напрямую или затронуты английские файлы, остановите публикацию и сначала разберите настройки.
+4. Из чистой копии master выполните предварительный импорт, используя подтверждённую базу Git и SHA предложения. Сверьте отчёт с согласованным набором. Примените перевод, проверьте экспорт и быстрый Localization checks. Синхронизированный PR направьте в master. Слияние выполняется после подтверждения владельца. [Команды импортёра](weblate-integration.md).
+5. После слияния закройте или архивируйте сырой PR, перенесите принятый коммит в weblate/intake без force push и проверьте автоматическое обновление по шагу 1. Публичную ссылку проекта и приглашение рецензента размещайте после успешного пилота и согласия владельца.

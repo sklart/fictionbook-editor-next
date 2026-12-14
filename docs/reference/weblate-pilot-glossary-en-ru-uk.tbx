@@ -1,0 +1,492 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE martif PUBLIC "ISO 12200:1999A//DTD MARTIF core (DXFcdv04)//EN" "TBXcdv04.dtd">
+<martif type="TBX" xml:lang="en">
+  <martifHeader>
+    <fileDesc>
+      <sourceDesc>
+        <p>FictionBook Editor Next — pilot glossary. Українські терміни попередні, потребують редакторської перевірки.</p>
+      </sourceDesc>
+    </fileDesc>
+  </martifHeader>
+  <text>
+    <body>
+      <termEntry id="fbe-001">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Body</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Тело книги</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Тіло книги</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-002">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Description</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Описание</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Опис</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-003">
+        <descrip type="Usage note">Editor source-code view. For the origin of data, use источник or джерело.</descrip>
+        <langSet xml:lang="en">
+          <tig>
+            <term>Source</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Код</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Код</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-004">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Section</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Раздел</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Розділ</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-005">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Annotation</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Аннотация</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Анотація</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-006">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Epigraph</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Эпиграф</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Епіграф</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-007">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Cite</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Цитата</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Цитата</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-008">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Footnote</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Сноска</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Виноска</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-009">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Validation</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Проверка</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Перевірка</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-010">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Undo / Redo</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Отменить / Повторить</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Скасувати / Повторити</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-011">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Binary attachment</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Вложение</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Вкладення</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-012">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Cover</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Обложка</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Обкладинка</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-013">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Stylesheet</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Таблица стилей</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Таблиця стилів</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-014">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Import / Export</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Импорт / Экспорт</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Імпорт / Експорт</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-015">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Recovery</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Восстановление</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Відновлення</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-016">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Script</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Скрипт</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Скрипт</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-017">
+        <langSet xml:lang="en">
+          <tig>
+            <term>Search and Replace</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>Поиск и замена</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>Пошук і заміна</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-018">
+        <langSet xml:lang="en">
+          <tig>
+            <term>FictionBook Editor Next</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>FictionBook Editor Next</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>FictionBook Editor Next</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-019">
+        <langSet xml:lang="en">
+          <tig>
+            <term>FictionBook Validator</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>FictionBook Validator</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>FictionBook Validator</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-020">
+        <langSet xml:lang="en">
+          <tig>
+            <term>FBE Next</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>FBE Next</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>FBE Next</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-021">
+        <langSet xml:lang="en">
+          <tig>
+            <term>FB2</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>FB2</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>FB2</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-022">
+        <langSet xml:lang="en">
+          <tig>
+            <term>FB3</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>FB3</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>FB3</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-023">
+        <langSet xml:lang="en">
+          <tig>
+            <term>EPUB</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>EPUB</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>EPUB</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-024">
+        <langSet xml:lang="en">
+          <tig>
+            <term>DOCX</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>DOCX</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>DOCX</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-025">
+        <langSet xml:lang="en">
+          <tig>
+            <term>HTML</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>HTML</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>HTML</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-026">
+        <langSet xml:lang="en">
+          <tig>
+            <term>XML</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>XML</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>XML</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-027">
+        <langSet xml:lang="en">
+          <tig>
+            <term>XSD</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>XSD</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>XSD</term>
+          </tig>
+        </langSet>
+      </termEntry>
+      <termEntry id="fbe-028">
+        <langSet xml:lang="en">
+          <tig>
+            <term>XPath</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="ru">
+          <tig>
+            <term>XPath</term>
+          </tig>
+        </langSet>
+        <langSet xml:lang="uk">
+          <tig>
+            <term>XPath</term>
+          </tig>
+        </langSet>
+      </termEntry>
+    </body>
+  </text>
+</martif>
