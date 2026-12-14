@@ -16,6 +16,7 @@ public static class FbeXmlSearchWindows {
     private static extern IntPtr SendMessageTimeout(IntPtr hwnd, uint message, IntPtr wp, IntPtr lp, uint flags, uint timeout, out IntPtr result);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr hwnd, int id);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
+    [DllImport("user32.dll", SetLastError=true)] public static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wp, IntPtr lp);
 
     private static string ClassName(IntPtr hwnd) {
         var name = new StringBuilder(128);
@@ -49,8 +50,11 @@ public static class FbeXmlSearchWindows {
 
     public static long Send(IntPtr hwnd, uint message, long wp, long lp) {
         IntPtr result;
-        if (SendMessageTimeout(hwnd, message, new IntPtr(wp), new IntPtr(lp), 2, 90000, out result) == IntPtr.Zero)
-            throw new Win32Exception(Marshal.GetLastWin32Error());
+        if (SendMessageTimeout(hwnd, message, new IntPtr(wp), new IntPtr(lp), 0x21, 90000, out result) == IntPtr.Zero) {
+            int error = Marshal.GetLastWin32Error();
+            throw new Win32Exception(error, String.Format("Message 0x{0:X} to HWND 0x{1:X} failed (Win32 {2}).",
+                message, hwnd.ToInt64(), error));
+        }
         return result.ToInt64();
     }
     public static void SetText(IntPtr hwnd, string text) {
