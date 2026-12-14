@@ -26,7 +26,11 @@ on:
         description: Run a partial diagnostic on this revision
         type: choice
         default: none
-        options: [none, release-runtime, release-collector, asan-collector, ubsan-image-ab, sanitizers-focused]
+        options: [none, release-runtime, release-collector, asan-collector, ubsan-image-ab, sanitizers-focused, sanitizers-selected]
+      sanitizer_cases:
+        description: Comma-separated catalog IDs for sanitizers-selected
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -39,6 +43,8 @@ jobs:
   scope:
     uses: ./.github/workflows/ci-contour.yml
     with:
+      require_sanitizer_selection: ${{ inputs.diagnostic == 'sanitizers-selected' }}
+      sanitizer_cases: ${{ inputs.sanitizer_cases || '' }}
       requested: ${{ (inputs.diagnostic || 'none') != 'none' && 'DIAGNOSTIC' || inputs.full_validation && 'FULL' || inputs.contour || 'STANDARD' }}
 
   diagnostic-ubsan-image:
@@ -848,17 +854,19 @@ jobs:
 
   release-asan:
     needs: scope
-    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD') || (needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic == 'sanitizers-focused')
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD') || (needs.scope.outputs.mode == 'DIAGNOSTIC' && contains(fromJSON('["sanitizers-focused","sanitizers-selected"]'), inputs.diagnostic))
     uses: ./.github/workflows/asan.yml
     with:
       full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
+      diagnostic_cases: ${{ inputs.diagnostic == 'sanitizers-selected' && inputs.sanitizer_cases || '' }}
 
   release-ubsan:
     needs: scope
-    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD') || (needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic == 'sanitizers-focused')
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD') || (needs.scope.outputs.mode == 'DIAGNOSTIC' && contains(fromJSON('["sanitizers-focused","sanitizers-selected"]'), inputs.diagnostic))
     uses: ./.github/workflows/ubsan.yml
     with:
       full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
+      diagnostic_cases: ${{ inputs.diagnostic == 'sanitizers-selected' && inputs.sanitizer_cases || '' }}
 
   release-scripts:
     needs: scope

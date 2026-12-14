@@ -6,6 +6,12 @@ on:
       requested:
         type: string
         default: STANDARD
+      require_sanitizer_selection:
+        type: boolean
+        default: false
+      sanitizer_cases:
+        type: string
+        default: ''
     outputs:
       mode:
         value: ${{ jobs.scope.outputs.mode }}
@@ -28,8 +34,14 @@ jobs:
         shell: pwsh
         env:
           REQUESTED: ${{ inputs.requested }}
+          REQUIRE_SANITIZER_SELECTION: ${{ inputs.require_sanitizer_selection }}
+          SANITIZER_CASES: ${{ inputs.sanitizer_cases }}
           BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          if ($env:REQUIRE_SANITIZER_SELECTION -eq 'true' -and
+              !(([string]$env:SANITIZER_CASES).Split(',') | Where-Object { $_.Trim() })) {
+            throw 'Select at least one sanitizer catalog ID for this diagnostic.'
+          }
           $PSNativeCommandUseErrorActionPreference = $false
           $changed = @()
           if ($env:GITHUB_REF_TYPE -ne 'tag' -and $env:GITHUB_EVENT_NAME -in @('push','pull_request') -and
