@@ -1,6 +1,8 @@
 // Управляемое исправление разрывов абзацев
 // Автор скрипта: Sclex
 // Сайт скриптов FBE Sclex’а: http://scripts.fictionbook.org
+// 14.12.2026 — sklart. Убрано самоприсваивание указателя при обходе текста с конца. PVS-Studio (V7005).
+
 
 var versionStr="4.5";
 var CutLength=100;
@@ -203,7 +205,6 @@ function Run() {
 
  function trimRight(ptr) {
   var SavePtr=ptr;
-  ptr=ptr;
   while (true) {
    if (ptr.nodeType==3) {
     var s=ptr.nodeValue;

@@ -6,6 +6,11 @@
     {
       "name": "Александр Ка",
       "role": "author"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
     }
   ],
   "authorshipStatus": "declared",
@@ -25,7 +30,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "e4c1ad003877614b1c16ddaf6378347491915647015a00aacf1e1b0b0dcbf884",
+    "sha256": "80fd61b0e629ccc77843d0ab2944ce19e6a61e56fc6195b2a082ad1f4a965f56",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -85,5 +90,8 @@
       "valueMeaning": "Исходное значение в коде скрипта.",
       "title": "Порядок авторов и названия"
     }
+  ],
+  "changelog": [
+    "14.12.2026 — sklart. U+200B записаны через Unicode-последовательности в шаблонах и таблицах поиска. PVS-Studio (V5801)."
   ]
 }

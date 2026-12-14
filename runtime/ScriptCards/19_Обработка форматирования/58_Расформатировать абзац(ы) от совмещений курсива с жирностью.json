@@ -6,6 +6,11 @@
     {
       "name": "Sclex",
       "role": "author"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
     }
   ],
   "authorshipStatus": "declared",
@@ -27,7 +32,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "0c52449876d50cc3d690264520419a8cee091548389abde411a74e56126914aa",
+    "sha256": "106b8f6c235e98ca0d6152e61f1973b062ec80a7175c1e9b439679d8262dfa8a",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -36,5 +41,8 @@
   "undo": {
     "status": "explicit_calls_found",
     "description": "При неподдерживаемом диапазоне обработка может завершиться после вставки временных маркеров без закрытия группы отмены."
-  }
+  },
+  "changelog": [
+    "14.12.2026 — sklart. Убран недостижимый возврат после разбора открывающих, закрывающих и остальных фрагментов. PVS-Studio (V7039)."
+  ]
 }

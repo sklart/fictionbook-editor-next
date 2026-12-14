@@ -9,6 +9,8 @@
 // + Возможность добавлять имена авторов при превышении максимума
 // + Мелочи
 //~~~~~~~~~~~~~~~~~~
+// 14.12.2026 — sklart. U+200B записаны через Unicode-последовательности в шаблонах и таблицах поиска. PVS-Studio (V5801).
+
 
 
 var NumerusVersion="1.1";
@@ -248,7 +250,7 @@ mDiv=fbwBody.children;  //  массив с дочерними узлами "fbw
          }
 
 // удаление начальных и конечных пробелов строки
- var re121 = new RegExp("^(\\\s|"+nbspEntity+"|[           ​  ⁠　]{1,})|(\\\s|"+nbspEntity+"|[           ​  ⁠　]){1,}$","g");
+ var re121 = new RegExp("^(\\\s|"+nbspEntity+"|[           \u200B  ⁠　]{1,})|(\\\s|"+nbspEntity+"|[           \u200B  ⁠　]){1,}$","g");
 
  for (j=0; j<maximum; j++) {
          mInput = mDiv[j].getElementsByTagName("INPUT");

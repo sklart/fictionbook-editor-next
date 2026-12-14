@@ -1,3 +1,6 @@
+// 14.12.2026 — sklart. Восстановлен переход к первому элементу вставленного примечания, если прямого абзаца нет. PVS-Studio (V7013).
+// 14.12.2026 — sklart. После выхода при ошибке убраны отдельные неисполняемые литералы. PVS-Studio (V7039).
+
 function Run() {
 
   // Унификация сносок (объединенная)
@@ -275,7 +278,7 @@ function Run() {
      if (abc==-1 || insertN==undefined) {
       document.links[newSnoskaNum].removeNode(true);
       MsgBox("Не удается по ссылке перед вставляемой определить номер вставляемого примечания.");
-      return;                                          1
+      return;
      }
      insertN++;
     } else insertN=1;
@@ -424,7 +427,8 @@ function Run() {
        GoTo(el2);
        whileFlag=false;
       } else el2=el2.nextSibling;     else whileFlag=false;
-    if (el2=null && el.firstChild!=null) GoTo(el.firstChild);
+    // PVS-Studio (V7013): запасная позиция нужна только при отсутствии прямого абзаца.
+  if (el2==null && el.firstChild!=null) GoTo(el.firstChild);
    }
   /*   var Tf=new Date().getTime();
    var Tmin = Math.floor((Tf-Ts)/60000);

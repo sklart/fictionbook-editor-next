@@ -3,6 +3,8 @@
 // версия 3.2
 // Sclex, помни: данный скрипт имеет собственный код, не такой,
 //   как остальные скрипты в этом наборе
+// 14.12.2026 — sklart. Восстановлен переход к первому элементу вставленного примечания, если прямого абзаца нет. PVS-Studio (V7013).
+
 function Run () {
  if (!confirm("Вы запустили скрипт «Перенумеровать примечания, удаляя неиспользуемые разделы примечаний».\nВы действительно хотите, чтобы неиспользуемые разделы примечаний были удалены?")) return;
  var Ts=new Date().getTime();
@@ -467,7 +469,8 @@ function Run () {
      whileFlag=false;
     } else el2=el2.nextSibling;
     else whileFlag=false;
-  if (el2=null && el.firstChild!=null) GoTo(el.firstChild);
+  // PVS-Studio (V7013): запасная позиция нужна только при отсутствии прямого абзаца.
+  if (el2==null && el.firstChild!=null) GoTo(el.firstChild);
  }
  var msgStr="";
  if (addedClassNote>0) msgStr+='Был добавлен атрибут class="note" такому количеству знаков примечания: '+addedClassNote+". ";

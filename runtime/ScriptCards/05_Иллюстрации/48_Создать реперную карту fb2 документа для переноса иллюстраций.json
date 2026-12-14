@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "title": "Создать реперную карту fb2 документа для переноса иллюстраций",
-  "version": "2.1",
+  "version": "2.2",
   "authors": [
     {
       "name": "TaKir",
@@ -15,6 +15,11 @@
     {
       "name": "DeepSeek",
       "role": "ai_assistance"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "L3-031"
     }
   ],
   "authorshipStatus": "declared",
@@ -36,7 +41,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "e5215779577dbe9dde635c2e7db358170feb8ab4eed926892d83ce15f934f3c1",
+    "sha256": "8613d439c3caccb121f278b3d74c2678adddde5e9c51fdc0874582442514d1eb",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -105,5 +110,8 @@
       "valueMeaning": "Значение литерала/резервное значение в исходнике, не сохранённая настройка пользователя.",
       "title": "Обрабатывать комментарии"
     }
+  ],
+  "changelog": [
+    "14.12.2026 — sklart. При подъёме по вложенным секциям сохранён режим пропуска иллюстраций при поиске реперов. PVS-Studio (V7009, L3-031)."
   ]
 }

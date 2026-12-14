@@ -10,6 +10,11 @@
     {
       "name": "Александр Ка",
       "role": "modifier"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
     }
   ],
   "authorshipStatus": "declared",
@@ -31,7 +36,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "28264f07a64a3894c356b0096c4c0bb628c0ed53641597e28805754330bc70ed",
+    "sha256": "fe5b40ca6502d9d6c5de780e4ed0b546ce3609bbc3d25cf4d119c64c6ef76e62",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -78,5 +83,8 @@
       "description": "1 — выводить также строки с нулевым результатом; 0 — только ненулевые.",
       "title": "Показывать нулевые строки статистики"
     }
+  ],
+  "changelog": [
+    "14.12.2026 — sklart. U+200B записаны через Unicode-последовательности в шаблонах и таблицах поиска. PVS-Studio (V5801)."
   ]
 }

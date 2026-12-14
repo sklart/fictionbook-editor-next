@@ -2,6 +2,9 @@
 
 // Object reference maker
 Object.prototype.$=function $(val){if(val)this.valueOf=this.toSource=this.toString=function(){return val};return val;};
+// 14.12.2026 — sklart. В StyleCheck убран break после безусловного возврата. PVS-Studio (V7039).
+// 14.12.2026 — sklart. В PutBinaries показано, что невалидный бинарник пропускается даже после исчерпания лимита сообщений. PVS-Studio (V7020).
+
 
 var IDOK     = 1;
 var IDCANCEL = 2;
@@ -3749,7 +3752,10 @@ function PutBinaries(doc)
   {
    TraceScript("J622", "operation=invalid Base64; index=" + i);
    DiagError("J622", "nodeTypedValue", e);
-   if(failureCount++<3) MsgBox("Invalid base64 data for "+id); continue;
+   if (failureCount++<3) {
+    MsgBox("Invalid base64 data for "+id);
+   }
+   continue;
   }
   finally { decoder=null; }
   TraceVerboseOperation("J630", "operation=apiAddBinary; index=" + i);
@@ -3862,8 +3868,6 @@ function StyleCheck(cp,st)
       return true;
     else
       return false;
-
-  break;
  }
 
  return true;

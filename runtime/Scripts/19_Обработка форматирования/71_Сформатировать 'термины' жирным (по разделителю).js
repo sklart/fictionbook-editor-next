@@ -15,6 +15,8 @@
 
 // version 1.2, 19.05.2026
 // ======================================
+// 14.12.2026 — sklart. Удалены повторные проверки U+2014, U+2013 и U+2010. Поддерживаемые разделители сохранены. PVS-Studio (V7001).
+
 
 function Run() {
     var scriptName = "Сформатировать термины жирным (по разделителю)";
@@ -188,15 +190,15 @@ function Run() {
     }
 
     function isEmDash(ch) {
-        return (ch == '—' || ch == '\u2014');
+        return ch == '\u2014';
     }
 
     function isEnDash(ch) {
-        return (ch == '–' || ch == '\u2013');
+        return ch == '\u2013';
     }
 
     function isHyphenChar(ch) {
-        return (ch == '-' || ch == '‐' || ch == '\u2010');
+        return ch == '-' || ch == '\u2010';
     }
 
     function isInsideExcludedDiv(pElement) {

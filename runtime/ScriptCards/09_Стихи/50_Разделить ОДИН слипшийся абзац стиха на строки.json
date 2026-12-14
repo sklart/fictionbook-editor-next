@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "title": "Разделить ОДИН слипшийся абзац стиха на строки",
-  "version": "4.5",
+  "version": "4.6",
   "authors": [
     {
       "name": "TaKir",
@@ -12,6 +12,11 @@
       "name": "DeepSeek",
       "role": "ai_assistance",
       "contribution": "реализация по указанию в шапке"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "L3-048"
     }
   ],
   "authorshipStatus": "declared",
@@ -32,7 +37,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "c9e7596adad52e557dd772af5b060418d2a7e03accea00b2a51db6f0bea44ef1",
+    "sha256": "f000abd2bd89024b6c4bba9b69dd66aec7b9776c2fadc1e05670e96139bc61f0",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -43,5 +48,8 @@
     "status": "explicit_calls_found",
     "description": ""
   },
-  "settings": []
+  "settings": [],
+  "changelog": [
+    "14.12.2026 — sklart. Границы строк синхронизированы с DOM, ссылки на сноски сохраняются целиком. PVS-Studio (V7009, L3-048)."
+  ]
 }

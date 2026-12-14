@@ -1,9 +1,13 @@
 // Скрипт «Разметка стихов между разделами с заголовками» для редактора Fiction Book Editor (FBE).
 // Версия 1.22. (сентябрь 2024)
+// Версия 1.23. (декабрь 2026)
 // Автор stokber.
 //
+// 14.12.2026 — sklart. Обработка звёздочек учитывает ответ в диалоге. PVS-Studio (V7013).
+// 14.12.2026 — sklart. Связанная правка: заключительная чистка ограничена выбранным телом книги. PVS-Studio (V7013).
+
 function Run() {
-	var version = 1.22;
+	var version = 1.23;
 	
 	var fbwBody = document.getElementById("fbw_body");
 	var body = fbwBody.firstChild;
@@ -167,7 +171,7 @@ function Run() {
 		
 		//=======================================================
 		
-		if(questAst = true) {
+		if (questAst) {
 		// поправить звездочки внутри стихов:
 		body.innerHTML = body.innerHTML.replace(new RegExp("<DIV class=poem>(.|[\\r\\n])+?</DIV>", "igm"), function(match) {
 			return match.replace(new RegExp("<P>☻("+ast+")☻</P>", "ig"), "<P>$1</P>"); //
@@ -252,14 +256,11 @@ function Run() {
 				SaveNext = SaveNext.firstChild;
 			} // либо углубляемся...
 			else {
-				while(SaveNext.nextSibling == null) {
+				while(SaveNext != body && SaveNext.nextSibling == null) {
 					SaveNext = SaveNext.parentNode; // ...либо поднимаемся (если уже сходили вглубь)
-					// поднявшись до элемента P, не забудем поменять флаг
-					if(SaveNext == body) {
-						ProcessingEnding = true;
-					}
 				}
-				SaveNext = SaveNext.nextSibling; //и переходим на соседний элемент
+				if (SaveNext == body) ProcessingEnding = true;
+				else SaveNext = SaveNext.nextSibling; //и переходим на соседний элемент
 			}
 			if(ptr.nodeName == "P") HandleP(ptr);
 			ptr = SaveNext;
