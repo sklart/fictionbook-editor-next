@@ -5,8 +5,8 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $workflow = Get-Content -LiteralPath (Join-Path $root '.github/workflows/build.yml') -Raw
 $runner = Get-Content -LiteralPath (Join-Path $root 'tools/tests/invoke-sanitizer-ci.ps1') -Raw
 foreach ($cache in @('pcre2-cache','hunspell-cache','image-stack-cache','editor-runtime-cache')) {
-    if ($workflow -notmatch "(?s)actions/cache/restore@v6\s*\r?\n\s*id: $cache") { throw "Missing explicit restore for $cache" }
-    if ($workflow -notmatch "(?s)if: steps\.$cache\.outputs\.cache-hit != 'true'\s*\r?\n\s*uses: actions/cache/save@v6\s*\r?\n\s*with:.*?key: \`$\{\{ steps\.$cache\.outputs\.cache-primary-key \}\}") { throw "Missing conditional save for $cache" }
+    if ($workflow -notmatch "(?s)actions/cache/restore@[a-f0-9]{40}(?: #[^\r\n]+)?\s*\r?\n\s*id: $cache") { throw "Missing explicit restore for $cache" }
+    if ($workflow -notmatch "(?s)if: steps\.$cache\.outputs\.cache-hit != 'true'\s*\r?\n\s*uses: actions/cache/save@[a-f0-9]{40}(?: #[^\r\n]+)?\s*\r?\n\s*with:.*?key: \`$\{\{ steps\.$cache\.outputs\.cache-primary-key \}\}") { throw "Missing conditional save for $cache" }
 }
 $compile = $workflow.IndexOf('- name: Build Release Win32')
 $save = $workflow.IndexOf('- name: Save PCRE2 cache')
