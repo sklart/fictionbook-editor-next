@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$FbeExe, [ValidateRange(30,300)][int]$TimeoutSeconds = 180,
-    [switch]$Automatic, [string]$ImportedFb2, [string]$ImportPackage, [switch]$NewDocument, [switch]$NativeSaveAs)
+    [switch]$Automatic, [string]$ImportedFb2, [string]$ImportPackage, [string[]]$ExpectedImportedText,
+    [switch]$NewDocument, [switch]$NativeSaveAs)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 if (-not ('FbeHiddenWindowsDesktop' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs') }
@@ -41,7 +42,11 @@ try {
    $null=Stop-IsolatedRuntimeProcess $process
    $process.Dispose()
   }
-  [xml]$snapshot=Get-Content -LiteralPath (Join-Path $isolation.DataPath 'Recovery/Recovery.fb2') -Raw -Encoding UTF8
+  $snapshot=[Xml.XmlDocument]::new()
+  $snapshot.Load((Join-Path $isolation.DataPath 'Recovery/Recovery.fb2'))
+  foreach($text in $ExpectedImportedText){
+   if(!$snapshot.DocumentElement.InnerText.Contains($text)){throw "Recovery snapshot changed the expected imported text: $text"}
+  }
   $env:FBE_NEXT_TEST_SCENARIO='normal-recovery-verify'
   $env:FBE_NEXT_TEST_RECOVERY_NATIVE_SAVE=if($NativeSaveAs){'1'}else{$null}
   $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH=Join-Path $root 'restored-as.fb2'
@@ -52,9 +57,16 @@ try {
    if($exitCode -ne 0 -or $state -notmatch [regex]::Escape($marker)) { throw "Normal recovery regression in $marker`n$state" }
   }
   if($ImportedFb2 -or $ImportPackage){
-   [xml]$before=if($ImportedFb2){Get-Content -LiteralPath $env:FBE_NEXT_TEST_RECOVERY_IMPORT -Raw -Encoding UTF8}else{$snapshot}
+   $before=$snapshot
+   if($ImportedFb2){
+    $before=[Xml.XmlDocument]::new()
+    $before.Load($env:FBE_NEXT_TEST_RECOVERY_IMPORT)
+   }
    $after=[Xml.XmlDocument]::new()
    $after.Load($env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH)
+   foreach($text in $ExpectedImportedText){
+    if(!$after.DocumentElement.InnerText.Contains($text)){throw "Restored FB2 changed the expected imported text: $text"}
+   }
    $ns=[Xml.XmlNamespaceManager]::new($before.NameTable)
    $ns.AddNamespace('f','http://www.gribuser.ru/xml/fictionbook/2.0')
    $ns.AddNamespace('l','http://www.w3.org/1999/xlink')

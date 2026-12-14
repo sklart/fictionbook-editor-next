@@ -552,6 +552,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
 	<ClInclude Include="document\DocumentSession.h" />
 	<ClInclude Include="document\DocumentSavePlan.h" />
 	<ClInclude Include="document\DocumentSaveController.h" />
+	<ClInclude Include="document\DocumentXmlBytes.h" />
 	<ClInclude Include="document\PendingDocument.h" />
 	<ClInclude Include="recovery\RecoveryStore.h" />
 	<ClInclude Include="recovery\RecoveryService.h" />
