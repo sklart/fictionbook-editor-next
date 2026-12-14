@@ -8,6 +8,7 @@
 #define IDD_ABOUTBOX                    100
 #define IDR_EMPTY_IMAGE_PLACEHOLDER      57602
 #define IDR_THEME_DESIGNER_BOOK_ILLUSTRATION 57603
+#define IDR_NEW_DOCUMENT_FB2             57604
 #define ID_VIEW_TREE                    101
 #define IDS_PANE_INS                    102
 #define IDS_PANE_OVR                    103

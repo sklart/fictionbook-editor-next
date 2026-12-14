@@ -2302,10 +2302,10 @@ function XmlFromText(text)
 
 var fbePendingFileLoad = null;
 
-function apiLoadFB2(path, lang, logicalPath, deferHeavyLoad, newDocumentProgram)
+function apiLoadFB2(path, lang, logicalPath, deferHeavyLoad, newDocumentProgram, newDocumentHistory)
 {
 	if(fbePendingFileLoad) return false;
-	return LoadFB2File(path, lang, logicalPath, deferHeavyLoad, null, newDocumentProgram);
+	return LoadFB2File(path, lang, logicalPath, deferHeavyLoad, null, newDocumentProgram, newDocumentHistory);
 }
 
 function apiContinueLoadFB2(restoreResult)
@@ -2317,9 +2317,9 @@ function apiContinueLoadFB2(restoreResult)
 	return LoadFB2File(null, null, pending.displayPath, false, pending, pending.newDocumentProgram);
 }
 
-function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocumentProgram)
+function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocumentProgram, newDocumentHistory)
 {
-	var displayPath=logicalPath || path;
+	var displayPath=typeof logicalPath == "string" ? logicalPath : path;
 	if(!pending) {
 		diagnosticFailureStage = "";
 		diagnosticOperationStage = "J100";
@@ -2417,6 +2417,12 @@ function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocume
 
 	TraceScript("J130", "operation=SelectionNamespaces");
 	xml.setProperty("SelectionNamespaces", "xmlns:fb='"+fbNS+"' xmlns:xlink='"+xlNS+"'");
+	if (typeof newDocumentHistory == "string" && typeof newDocumentProgram == "string" && newDocumentProgram != "") {
+		var history = xml.selectSingleNode("/fb:FictionBook/fb:description/fb:document-info/fb:history/fb:p");
+		if (!history) failControlled();
+		history.text = newDocumentHistory;
+		history = null;
+	}
 	TraceScript("J160", "operation=LoadFromDOM");
 	pi = attr = enc = null;
 	var stages = deferHeavyLoad ? {} : null;

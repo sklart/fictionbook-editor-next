@@ -71,14 +71,7 @@ DocumentLifecycleResult DocumentLifecycleController::Import(const MSXML2::IXMLDO
 	if (!dom) return Failed(m_session.Location(), m_session.IsArchive());
 	PendingDocument pending(m_frame, m_document);
 	FB::Doc& document = pending.Document();
-	if (!document.LoadFromHTML(m_view, L"blank.fb2"))
-		return Failed(m_session.Location(), m_session.IsArchive());
-	CComDispatchDriver body(document.m_body.Script());
-	CComVariant args[2], result;
-	args[1] = dom.GetInterfacePtr();
-	args[0] = _Settings.GetInterfaceLanguageName();
-	CheckError(body.InvokeN(L"LoadFromDOM", args, 2, &result));
-	if (result.vt != VT_BOOL || result.boolVal == VARIANT_FALSE || !document.m_body.Init())
+	if (!document.LoadImported(m_view, dom))
 		return Failed(m_session.Location(), m_session.IsArchive());
 	if (!suggestedFilename.IsEmpty()) {
 		document.m_filename = suggestedFilename;
@@ -103,7 +96,7 @@ DocumentLifecycleResult DocumentLifecycleController::CloseDocument()
 	// Prepare the private MSHTML host before releasing any part of the book.
 	// PendingDocument restores the old active document if preparation fails.
 	PendingDocument pending(m_frame, m_document);
-	if (!pending.Document().LoadFromHTML(m_view, L"blank.fb2")) {
+	if (!pending.Document().CreateBlank(m_view)) {
 		pending.Rollback();
 		return Failed(m_session.Location(), m_session.IsArchive());
 	}

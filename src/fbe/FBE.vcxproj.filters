@@ -1001,7 +1001,7 @@
     <None Include="$(SolutionDir)runtime\main_fast.css">
       <Filter>Dependance Files\Style Sheets</Filter>
     </None>
-    <None Include="$(SolutionDir)runtime\blank.fb2">
+    <None Include="res\new-document.fb2">
       <Filter>Dependance Files\FictionBook Files</Filter>
     </None>
     <None Include="$(SolutionDir)runtime\imgprev.html">

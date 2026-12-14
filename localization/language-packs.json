@@ -24,9 +24,6 @@
         ],
         "license": [
           "gpl-3.0.txt"
-        ],
-        "templates": [
-          "blank.fb2"
         ]
       }
     },
@@ -79,9 +76,6 @@
         ],
         "xslt": [
           "ukr.xsl"
-        ],
-        "futureTemplates": [
-          "blank_ukr.fb2"
         ]
       }
     },

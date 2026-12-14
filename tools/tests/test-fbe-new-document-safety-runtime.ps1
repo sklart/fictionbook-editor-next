@@ -2,7 +2,11 @@
 param([string]$FbeExe=(Join-Path $PSScriptRoot '../../out/Release/FBE.exe'),[switch]$CleanupContext)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+}
 $iso=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'new-document-safety'
+$desktop=$null
 $passed=$false
 $names=@('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TRACE','FBE_NEXT_FAULT_INJECT','FBE_NEXT_TEST_NEW_EPUB','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_TEST_IMPORT_EPUB_PATH','FBE_NEXT_TEST_CLEANUP_CONTEXT','FBE_NEXT_TEST_CLEANUP_SCRIPT')
 $old=@{};foreach($name in $names){$old[$name]=[Environment]::GetEnvironmentVariable($name)}
@@ -27,7 +31,8 @@ try {
     $env:FBE_NEXT_TEST_MODE='1';$env:FBE_NEXT_TEST_SCENARIO='new-document-safety-runtime';$env:FBE_NEXT_TRACE='1'
     $env:FBE_NEXT_FAULT_INJECT=$null;$env:FBE_NEXT_TEST_NEW_EPUB=$epub
     $env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=Join-Path $iso.DataPath 'Settings'
-    $process=Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @('--portable','-b',$report,$first) -WindowStyle Hidden -PassThru
+    $desktop=[FbeHiddenWindowsDesktop]::new()
+    $process=$desktop.Start($iso.Exe,$iso.Root,[string[]]@('--portable','-b',$report,$first),@{})
     $code=Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'new-document-safety' -Report $report -TimeoutSeconds 90
     $text=if(Test-Path $report){Get-Content $report -Raw}else{'missing report'}
     if($code -ne 0 -or $text -notmatch 'result=PASS'){throw "New Document failed (exit=$code): $text"}
@@ -35,6 +40,7 @@ try {
     if((Get-Content $first -Raw) -notmatch 'NEW_SOURCE_SAVED'){throw 'Save before New did not persist the original Source changes'}
     Write-Host $text;$passed=$true;Write-Host 'New Document safety runtime PASS'
 } finally {
+    if ($desktop) { $desktop.Dispose() }
     foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$old[$name])}
     Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
 }

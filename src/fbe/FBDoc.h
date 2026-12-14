@@ -71,6 +71,7 @@ public:
 
   // loading and savingaa
   bool	  CreateBlank(HWND hWndParent);
+  bool    LoadImported(HWND hWndParent, const MSXML2::IXMLDOMDocument2Ptr& document);
   bool	  Load(HWND hWndParent,const CString& filename);
   bool    Load(HWND hWndParent, const CString& storagePath, const CString& logicalName,
                const std::vector<unsigned char>& rawBytes);

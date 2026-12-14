@@ -4685,13 +4685,13 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 		delete m_doc;
 		m_doc=new FB::Doc(*this);
 		FB::Doc::m_active_doc = m_doc;
-		m_doc->CreateBlank(m_view);
+		if (!m_doc->CreateBlank(m_view)) return -1;
 		m_document_session.NewDocument();
 		m_bad_xml = true;
 	}
   } else
   {
-	m_doc->CreateBlank(m_view);
+	if (!m_doc->CreateBlank(m_view)) return -1;
 	m_document_session.NewDocument();
   }
 

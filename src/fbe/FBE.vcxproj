@@ -859,7 +859,7 @@ gdiplus.lib;mscms.lib;dbghelp.lib;psapi.lib;libhunspell.lib;pcre2-16-static.lib;
     <None Include="$(SolutionDir)runtime\rus.xsl" />
     <None Include="$(SolutionDir)runtime\main.css" />
     <None Include="$(SolutionDir)runtime\main_fast.css" />
-    <None Include="$(SolutionDir)runtime\blank.fb2">
+    <None Include="res\new-document.fb2">
       <FileType>XML</FileType>
     </None>
     <None Include="$(SolutionDir)runtime\imgprev.html" />

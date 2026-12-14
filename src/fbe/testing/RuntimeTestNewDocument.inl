@@ -1,3 +1,45 @@
+if (IsFbeTestScenario(L"new-document-localization-ui")) {
+    CStringA report;
+    bool passed = false;
+    CString locale;
+    try {
+        wchar_t expectedHistory[256] = {};
+        const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_NEW_HISTORY", expectedHistory, _countof(expectedHistory));
+        if (length >= _countof(expectedHistory)) CheckError(E_INVALIDARG);
+        const DWORD languages[] = {FBE_INTERFACE_LANGUAGE_RUSSIAN, FBE_INTERFACE_LANGUAGE_ENGLISH,
+            FBE_INTERFACE_LANGUAGE_UKRAINIAN, FBE_INTERFACE_LANGUAGE_GERMAN, FBE_INTERFACE_LANGUAGE_FRENCH,
+            FBE_INTERFACE_LANGUAGE_SPANISH, FBE_INTERFACE_LANGUAGE_ITALIAN, FBE_INTERFACE_LANGUAGE_POLISH,
+            FBE_INTERFACE_LANGUAGE_PORTUGUESE, FBE_INTERFACE_LANGUAGE_DUTCH, FBE_INTERFACE_LANGUAGE_CZECH,
+            FBE_INTERFACE_LANGUAGE_BULGARIAN};
+        std::set<CString> histories;
+        for (const DWORD language : languages) {
+            _Settings.SetInterfaceLanguage(language);
+            locale = _Settings.GetInterfaceLocaleName();
+            FbePublishRuntimeLocaleName(locale);
+            FbeResetRuntimeLocalization();
+            SendMessage(WM_COMMAND, ID_FILE_NEW);
+            const auto xml = m_doc->CreateDOMForAnalysis();
+            if (!xml || DocChanged()) CheckError(E_FAIL);
+            const auto history = xml->selectSingleNode(L"/fb:FictionBook/fb:description/fb:document-info/fb:history/fb:p");
+            const auto contentLanguage = xml->selectSingleNode(L"/fb:FictionBook/fb:description/fb:title-info/fb:lang");
+            const CString expected = length ? CString(expectedHistory) : FbeLoadRuntimeStringByKey(L"fbe.document.new_history");
+            if (!history || !contentLanguage || expected.IsEmpty() ||
+                CString(static_cast<LPCWSTR>(history->text)) != expected ||
+                CString(static_cast<LPCWSTR>(contentLanguage->text)) != L"ru" || !histories.insert(expected).second)
+                CheckError(E_FAIL);
+            if (length) break;
+        }
+        report.Format("locales=%u", static_cast<unsigned>(histories.size()));
+        passed = true;
+    } catch (const _com_error& error) {
+        report.Format("locale=%s HRESULT=0x%08lX", CStringA(locale).GetString(), static_cast<unsigned long>(error.Error()));
+    }
+    DWORD written = 0;
+    output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
 if (IsFbeTestScenario(L"new-document-metadata-ui")) {
     CStringA report;
     bool passed = false;
