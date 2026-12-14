@@ -58,7 +58,7 @@ if (-not $scriptsWorkflow.Contains('group: check-scripts-${{ github.workflow }}-
 if ($workflow -notmatch 'needs: manual-full-gate') { throw 'Publication must wait for the shared FULL gate.' }
 foreach ($check in @('scripts','docs')) {
     $file = if ($check -eq 'scripts') { 'check-scripts' } else { 'docs' }
-    $trigger = [regex]::Escape("if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)")
+    $trigger = [regex]::Escape("if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')")
     if ($workflow -notmatch "(?s)release-${check}:\s*\r?\n\s*$trigger\s*\r?\n\s*uses: ./\.github/workflows/$file.yml") { throw "Missing release $check gate." }
     if (-not (Get-Content -Raw (Join-Path $root ".github/workflows/$file.yml")).Contains('workflow_call:')) { throw "Missing reusable $check workflow." }
 }

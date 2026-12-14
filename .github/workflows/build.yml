@@ -15,37 +15,29 @@ on:
         description: Check clean setup and official 3.0.11 upgrade for the embedded document template
         type: boolean
         default: false
-      diagnostic_dirty:
-        description: Run only the partial RC3 no-op and real-edit diagnostic
-        type: boolean
-        default: false
-      diagnostic_stage3c:
-        description: Collect Stage3C and theme diagnostics after the normal build
-        type: boolean
-        default: false
-      diagnostic_image_ab:
-        description: 'Run partial ImageImport UBSan toolchain comparison only'
-        required: false
-        type: boolean
-        default: false
+      diagnostic:
+        description: Run a partial diagnostic on this revision
+        type: choice
+        default: none
+        options: [none, release-runtime, release-collector, asan-collector, ubsan-image-ab]
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
-  rc3-ubsan-image-ab:
-    if: github.event_name == 'workflow_dispatch' && inputs.diagnostic_dirty && inputs.diagnostic_image_ab
+  diagnostic-ubsan-image:
+    if: github.event_name == 'workflow_dispatch' && inputs.diagnostic == 'ubsan-image-ab'
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+          persist-credentials: false
       - name: Prepare diagnostic toolchain and dependencies
         shell: pwsh
         run: |
@@ -69,101 +61,82 @@ jobs:
             out/tests/runtime-failure/**
           if-no-files-found: warn
           retention-days: 14
-  rc3-dirty-diagnostic:
-    if: github.event_name == 'workflow_dispatch' && inputs.diagnostic_dirty && !inputs.diagnostic_image_ab
+
+  diagnostic-runtime:
+    if: github.event_name == 'workflow_dispatch' && inputs.diagnostic != 'none' && inputs.diagnostic != 'ubsan-image-ab'
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DIAGNOSTIC: ${{ inputs.diagnostic }}
+      FBE_RUNTIME_FAILURE_ARTIFACTS: ${{ github.workspace }}/out/tests/runtime-failure
     steps:
+      - name: Require an isolated diagnostic invocation
+        env:
+          FULL_VALIDATION: ${{ inputs.full_validation }}
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:FULL_VALIDATION -eq 'true') {
+            throw 'Diagnostics require a hosted runner and a partial invocation.'
+          }
+          'Partial diagnostic on the workflow revision.' >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
-      - name: Require disposable runner and unchanged production sources
-        shell: pwsh
+          submodules: recursive
+          persist-credentials: false
+      - name: Build and verify diagnostic inputs
         run: |
-          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or '${{ inputs.full_validation }}' -eq 'true') { throw 'Partial diagnostics require a hosted runner and cannot be the full gate.' }
-          $candidate = 'c4bcb76c3cd03d1dff88fa557aa75261b4ec0461'
-          $changed = @(git diff --name-only $candidate HEAD --)
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot compare source revisions.' }
-          # These exact blobs alter test-mode observations only. The reused
-          # executable remains the older candidate, never the release build.
-          $testBlobs = @{
-            'src/fbe/testing/RuntimeTestEditorAndExport.inl' = '846fad70afee50142556eb6b866fa7e5420f2485'
-            'src/fbe/testing/RuntimeTestScriptingStage3C.inl' = '2c5bd271506b238379007d9db8dd9bbbdd47e28b'
-          }
-          $unexpected = @($changed | Where-Object { $_ -notmatch '^(\.github/workflows/|tools/tests/|tools/rc3-acceptance/|docs/3\.0\.11-release-decision\.md$)' -and -not $testBlobs.ContainsKey($_) })
-          if ($unexpected.Count) { throw "Production sources changed since the candidate: $($unexpected -join ', ')" }
-          foreach ($path in $testBlobs.Keys) {
-            if ($changed -contains $path) {
-              $blob = git rev-parse ('HEAD:' + $path)
-              if ($LASTEXITCODE -ne 0 -or $blob -cne $testBlobs[$path]) { throw "Unrecognized test instrumentation: $path" }
-            }
-          }
-          'Partial diagnostic on an earlier production build; this is not the release gate.' >> $env:GITHUB_STEP_SUMMARY
-      - name: Download candidate build from isolated acceptance
-        uses: actions/download-artifact@v8
-        with:
-          name: FictionBookEditorNext-c4bcb76c3cd03d1dff88fa557aa75261b4ec0461-compiled
-          path: out
-          run-id: 45169083125
-          github-token: ${{ github.token }}
-      - name: Validate candidate binary provenance
-        id: candidate-provenance
-        shell: pwsh
+          ./tools/build/Initialize-CiUtf8.ps1
+          $evidence = 'out/tests/diagnostic-build'
+          New-Item -ItemType Directory -Force $evidence | Out-Null
+          $head = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -cne $env:GITHUB_SHA) { throw 'Diagnostic checkout SHA mismatch.' }
+          $arguments = @{ Configuration='Release'; Platform='Win32'; PlatformToolset='v143'; SkipVersionSync=$true; StrictFirstPartyWarnings=$true }
+          if ($env:DIAGNOSTIC -eq 'asan-collector') { $arguments.Sanitizer = 'Address' }
+          ./tools/build/build.ps1 @arguments *> "$evidence/build.log"
+          if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Diagnostic build failed.' }
+          ./tools/rc3-acceptance/ReconcileMidl.ps1 -RepositoryRoot . -EvidenceDirectory $evidence -ExpectedSource $env:GITHUB_SHA
+          $directory = if ($env:DIAGNOSTIC -eq 'asan-collector') { 'out/asan/Release' } else { 'out/Release' }
+          @{
+            revision = $head
+            executableSha256 = (Get-FileHash -LiteralPath "$directory/FBE.exe" -Algorithm SHA256).Hash
+          } | ConvertTo-Json | Set-Content "$evidence/identity.json" -Encoding utf8
+      - name: Inspect dirty state, theme, UI Automation and clipboard
+        if: inputs.diagnostic == 'release-runtime'
         run: |
-          $expected = 'c4bcb76c3cd03d1dff88fa557aa75261b4ec0461'
-          foreach ($name in @('CommonCore-Release.json','Runtime-Release.json')) {
-            $manifest = Get-Content -Raw -LiteralPath (Join-Path 'out/build-provenance' $name) | ConvertFrom-Json
-            if ($manifest.gitCommit -cne $expected -or $manifest.sanitizer -cne 'None') { throw "Unexpected candidate provenance: $name" }
-          }
-          if ((Get-FileHash -Algorithm SHA256 out/Release/FBE.exe).Hash -cne 'BFDA648AE2AC25278FDDD49932831E59AD853029C44B4C84025167F672AAFC7A') { throw 'Unexpected candidate FBE.exe hash.' }
-          ./tools/build/build-provenance.ps1 -Action Validate -Kind CommonCore -Configuration Release -CommonDirectory out/Release
-          ./tools/build/build-provenance.ps1 -Action Validate -Kind Runtime -Configuration Release -ProfileDirectory out/editor-runtime -BatchDirectory out/target-batches
-      - name: Run no-op and real-edit diagnostic
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-noop-real-edits.ps1 -FbeExe out/Release/FBE.exe
-      - name: Download and verify official 3.0.10 baseline
-        id: baseline
-        if: ${{ !cancelled() && steps.candidate-provenance.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'rc3-3.0.10-portable.zip'
-          Invoke-WebRequest -Uri 'https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.10/FictionBookEditorNext-3.0.10-win32-portable.zip' -OutFile $archive
-          if ((Get-FileHash -Algorithm SHA256 $archive).Hash -cne 'E63B235C23179297F8D9BF71288C7C82EA29FAAA4D2B5C2B8D64455873E5BC3C') { throw 'Official 3.0.10 archive hash mismatch.' }
-          $destination = Join-Path (Get-Location) 'out/tests/rc3-baseline-3010'
-          New-Item -ItemType Directory -Force -Path $destination | Out-Null
-          & 7z x $archive "-o$destination" -y | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the verified baseline.' }
-          if ((Get-FileHash -Algorithm SHA256 (Join-Path $destination 'FBE.exe')).Hash -cne '835543F13FE014A48E13660B082EEAC0FEB2340840F3CB939024E625FBFAF0D6') { throw 'Official 3.0.10 executable hash mismatch.' }
-      - name: Compare identical no-op sequence with 3.0.10
-        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/compare-stage3c-noop.ps1 -BaselineExe out/tests/rc3-baseline-3010/FBE.exe -CandidateExe out/Release/FBE.exe
-      - name: Capture theme surfaces and UI Automation state
-        if: ${{ !cancelled() && steps.candidate-provenance.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-theme-capture.ps1 -FbeExe out/Release/FBE.exe
-      - name: Exercise native Copy and Paste in private batch logon
-        if: ${{ !cancelled() && steps.candidate-provenance.outcome == 'success' }}
-        shell: pwsh
-        run: |
+          ./tools/rc3-acceptance/test-noop-classification.ps1
+          ./tools/rc3-acceptance/test-stage3c-isolation-mocked.ps1
+          ./tools/rc3-acceptance/test-stage3c-isolation.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/rc3-acceptance/test-noop-real-edits.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/rc3-acceptance/test-theme-capture.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/rc3-acceptance/test-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/rc3-acceptance/test-settings-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
           ./tools/rc3-acceptance/test-clipboard-worker-mocked.ps1
           ./tools/tests/test-fbe-scripting-clipboard-ole-ci.ps1 -FbeExe out/Release/FBE.exe
-      - name: Upload partial diagnostic evidence
+      - name: Run the crash collector
+        if: inputs.diagnostic == 'release-collector' || inputs.diagnostic == 'asan-collector'
+        timeout-minutes: 25
+        run: |
+          $variant = if ($env:DIAGNOSTIC -eq 'asan-collector') { 'Address' } else { 'Release' }
+          ./tools/rc3-acceptance/run-with-collector.ps1 -Variant $variant -RepositoryRoot . -EvidenceRoot out/tests/diagnostic-collector
+      - name: Preserve diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: rc3-noop-real-edits
+          name: diagnostic-${{ inputs.diagnostic }}-${{ github.sha }}
           path: |
-            out/tests/rc3-noop-real-edits/**
-            out/tests/rc3-stage3c-comparison/**
-            out/tests/rc3-theme-capture/**
-            out/tests/clipboard-ole/**
-            out/tests/runtime-failure/**
+            out/tests/diagnostic-*/
+            out/tests/rc3-*/
+            out/tests/runtime-failure/
+            out/tests/clipboard-ole/
+            out/Release/*.pdb
+            out/asan/Release/*.pdb
           if-no-files-found: warn
           retention-days: 14
 
   validate:
-    if: github.event_name != 'workflow_dispatch' || !inputs.diagnostic_dirty
+    if: github.event_name != 'workflow_dispatch' || inputs.diagnostic == 'none'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v7
@@ -436,53 +409,6 @@ jobs:
           ./tools/rc3-acceptance/test-stage3c-isolation-mocked.ps1
           ./tools/rc3-acceptance/test-stage3c-isolation.ps1 -FbeExe out/Release/FBE.exe
           ./tools/tests/test-status-bar-state.ps1
-      - name: Check strict warnings for changed editor project
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          . ./tools/build/Import-VsDevEnvironment.ps1 -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
-          $paths = @('out/Release/FBE.exe','runtime/Scintilla.dll','runtime/Lexilla.dll')
-          $hashes = @{}; foreach($path in $paths) { $hashes[$path]=(Get-FileHash -Algorithm SHA256 $path).Hash }
-          $msbuild=Join-Path $env:VSINSTALLDIR 'MSBuild/Current/Bin/MSBuild.exe'
-          $strictOut=Join-Path (Get-Location) 'out/strict-warnings'
-          $strictInt=Join-Path (Get-Location) 'build/strict-warnings'
-          try {
-            & $msbuild src/fbe/FBE.vcxproj /t:Rebuild /m:1 /v:minimal /nologo /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 "/p:FbeStrictWarningsOutRoot=$strictOut\" "/p:FbeStrictWarningsIntRoot=$strictInt\" /p:FbeStrictWarnings=true /p:FbeStrictWarningsIsolatedOutput=true /p:BuildProjectReferences=false
-            if($LASTEXITCODE -ne 0){throw 'Strict editor build failed.'}
-          } finally {
-            foreach($path in $paths) { if((Get-FileHash -Algorithm SHA256 $path).Hash -cne $hashes[$path]) { throw "Strict build modified $path" } }
-          }
-      - name: Diagnose Stage3C isolation with empty and nonempty history
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          ./tools/rc3-acceptance/test-stage3c-isolation-mocked.ps1
-          ./tools/rc3-acceptance/test-stage3c-isolation.ps1 -FbeExe out/Release/FBE.exe
-      - name: Diagnose real edits after no-op
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-noop-real-edits.ps1 -FbeExe out/Release/FBE.exe
-      - name: Diagnose theme pixel availability
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
-      - name: Diagnose settings ComboBox measurement
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-settings-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
-      - name: Upload targeted Stage3C and theme evidence
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: rc3-stage3c-theme-diagnostic
-          path: |
-            out/tests/rc3-stage3c-isolation/**
-            out/tests/rc3-noop-real-edits/**
-            out/tests/rc3-theme-capture/**
-            out/tests/rc3-theme-diagnostic/**
-            out/tests/runtime-failure/**
-          if-no-files-found: warn
-          retention-days: 14
       - name: Run File Close lifecycle regression in isolated profiles
         shell: pwsh
         run: |
@@ -514,7 +440,7 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         shell: pwsh
         env:
-          FBE_FULL_NATIVE_MATRIX: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation) }}
+          FBE_FULL_NATIVE_MATRIX: ${{ github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none') }}
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           $fullMatrix = $env:FBE_FULL_NATIVE_MATRIX -eq 'true'
@@ -889,27 +815,27 @@ jobs:
         run: '"### Package`nStatus: $env:STAGE_STATUS" >> $env:GITHUB_STEP_SUMMARY'
 
   release-asan:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
     uses: ./.github/workflows/asan.yml
     with:
       full_validation: true
 
   release-ubsan:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
     uses: ./.github/workflows/ubsan.yml
     with:
       full_validation: true
 
   release-scripts:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
     uses: ./.github/workflows/check-scripts.yml
 
   release-docs:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
     uses: ./.github/workflows/docs.yml
 
   community-runtime:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none')
     needs: build
     runs-on: windows-2022
     defaults:
@@ -1010,7 +936,7 @@ jobs:
           if-no-files-found: warn
 
   manual-full-gate:
-    if: always() && (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation))
+    if: always() && (github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation && inputs.diagnostic == 'none'))
     needs: [validate, build, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
     runs-on: ubuntu-latest
     steps:
