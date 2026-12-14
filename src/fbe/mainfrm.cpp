@@ -6026,37 +6026,30 @@ static bool RunSourceRegexDiagnosticsForTest(CFBEView* view, CWindow source);
 
 #include "ui\MainFrameRuntimeUi.inl"
 // search&replace in scintilla
-CString SciSelection(CWindow source) {
-  const int start = source.SendMessage(SCI_GETSELECTIONSTART);
-  const int end = source.SendMessage(SCI_GETSELECTIONEND);
-  if (start >= end) return CString();
-  std::vector<char> buffer(end - start + 1);
-  if (buffer.empty()) return CString();
-  source.SendMessage(SCI_GETSELTEXT, 0, reinterpret_cast<LPARAM>(buffer.data()));
-  const int bytes = static_cast<int>(strlen(buffer.data()));
-  const int length = ::MultiByteToWideChar(CP_UTF8, 0, buffer.data(), bytes, NULL, 0);
-  if (length <= 0) return CString();
-  CString result;
-  wchar_t* output = result.GetBuffer(length);
-  ::MultiByteToWideChar(CP_UTF8, 0, buffer.data(), bytes, output, length);
-  result.ReleaseBuffer(length);
-  return result;
-}
-
-static bool IsUsefulFindSelection(const CString& text)
+static bool SeedSourceFindPattern(CWindow source, CFBEView& view, AU::Search::XmlSearchMode mode, CString& pattern)
 {
-  return !text.IsEmpty() && text.GetLength() <= 120 && text.Find(L'\r') < 0 && text.Find(L'\n') < 0;
-}
-
-static void SeedSourceFindPattern(CWindow source, CString& pattern)
-{
-	const CString selection = SciSelection(source);
-	if (!IsUsefulFindSelection(selection)) return;
-	// A search in Scintilla leaves the last match both selected and in the
-	// target range. Reopening its dialog should keep the search expression.
-	if (source.SendMessage(SCI_GETSELECTIONSTART) == source.SendMessage(SCI_GETTARGETSTART) &&
-		source.SendMessage(SCI_GETSELECTIONEND) == source.SendMessage(SCI_GETTARGETEND)) return;
+	if (!view.RememberSourceDialogSelection(source)) return false;
+	const auto start = source.SendMessage(SCI_GETSELECTIONSTART);
+	const auto end = source.SendMessage(SCI_GETSELECTIONEND);
+	if (end <= start || end - start > INT_MAX) return false;
+	const int bytes = static_cast<int>(end - start);
+	const auto data = reinterpret_cast<const char*>(source.SendMessage(SCI_GETRANGEPOINTER, start, bytes));
+	if (!data) return false;
+	const int length = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, data, bytes, nullptr, 0);
+	if (length <= 0) return false;
+	CString selection;
+	if (::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, data, bytes, selection.GetBufferSetLength(length), length) != length) {
+		selection.ReleaseBuffer(0);
+		return false;
+	}
+	selection.ReleaseBuffer(length);
+	using namespace AU::Search;
+	if (mode == XmlSearchMode::Scintilla && selection.FindOneOf(L"\r\n") >= 0) return true;
+	const std::wstring_view literal(selection.GetString(), selection.GetLength());
+	if (mode == XmlSearchMode::Extended) selection = EncodeXmlSearchEscapes(literal);
+	if (mode == XmlSearchMode::Pcre2) selection = QuoteXmlPcre2Literal(literal);
 	pattern = selection;
+	return false;
 }
 
 static int BuildScintillaSearchFlags(int findFlags, bool useRegexp) {
@@ -6158,9 +6151,9 @@ public:
   {
   }
   virtual FbeSearchPresets::SearchUiContext SearchContext() const { return FbeSearchPresets::SearchUiContext::Source; }
-  void UpdatePattern()
+  void PrefillSourceSelection() override
   {
-      SeedSourceFindPattern(m_source, m_view->m_fo.pattern);
+      m_xml_multiline_seed_notice = SeedSourceFindPattern(m_source, *m_view, m_view->SourceSearchQuery().Mode, m_view->m_fo.pattern);
   }
 
   virtual void	DoFind() {
@@ -6188,9 +6181,9 @@ public:
   }
 
   virtual FbeSearchPresets::SearchUiContext SearchContext() const { return FbeSearchPresets::SearchUiContext::Source; }
-	void UpdatePattern()
+	void PrefillSourceSelection() override
 	{
-		SeedSourceFindPattern(m_source, m_view->m_fo.pattern);
+		m_xml_multiline_seed_notice = SeedSourceFindPattern(m_source, *m_view, m_view->SourceSearchQuery().Mode, m_view->m_fo.pattern);
 	}
 
   virtual void DoFind() {
@@ -6518,8 +6511,6 @@ LRESULT CMainFrame::OnUnhandledCommand(UINT /* unused: uMsg */, WPARAM wParam, L
 						if(m_sci_find_dlg->IsValid())
 							break;
 
-						m_sci_find_dlg->UpdatePattern();
-
 						m_sci_find_dlg->ShowDialog();
 						break;
 						}
@@ -6533,8 +6524,6 @@ LRESULT CMainFrame::OnUnhandledCommand(UINT /* unused: uMsg */, WPARAM wParam, L
 
 							if(m_sci_replace_dlg->IsValid())
 							break;
-
-							m_sci_replace_dlg->UpdatePattern();
 
 							m_sci_replace_dlg->ShowDialog();
 							break;

@@ -284,6 +284,17 @@ CString EncodeXmlSearchEscapes(std::wstring_view input)
 	return output;
 }
 
+CString QuoteXmlPcre2Literal(std::wstring_view input)
+{
+	constexpr std::wstring_view metacharacters = LR"(\.^$|()[]{}*+?)";
+	CString result;
+	for (const wchar_t value : input) {
+		if (metacharacters.find(value) != std::wstring_view::npos) result += L'\\';
+		result += value;
+	}
+	return result;
+}
+
 struct XmlSearch::SnapshotData {
 	std::wstring Text;
 	std::vector<Checkpoint> Checkpoints;

@@ -3749,6 +3749,8 @@ void CFBEView::NotifySearchContinuation(bool onlyMatch, bool previous)
 
 CString CFBEView::SourceCountStatus()
 {
+	static const bool disabledForMeasurement = RuntimeTests::IsScenario(L"xml-search-count-disabled");
+	if (disabledForMeasurement) return {};
 	using namespace AU::Search;
 	using State = XmlSearch::MatchCount::State;
 	const HWND source = m_xml_search_source;
@@ -6786,10 +6788,33 @@ void CFBEView::InvalidateSourceSearch()
 {
 	m_xml_search.Invalidate();
 	m_xml_has_last_hit = false;
+	m_xml_dialog_anchor = m_xml_dialog_caret = -1;
 	if (m_xml_results_valid) {
 		m_find_results_completion_status.Empty();
 		ClearSourceSearchResults();
 	}
+}
+
+bool CFBEView::RememberSourceDialogSelection(HWND source)
+{
+	const auto anchor = ::SendMessage(source, SCI_GETANCHOR, 0, 0);
+	const auto caret = ::SendMessage(source, SCI_GETCURRENTPOS, 0, 0);
+	if (anchor == caret) {
+		m_xml_dialog_anchor = m_xml_dialog_caret = -1;
+		return false;
+	}
+	if (anchor == m_xml_dialog_anchor && caret == m_xml_dialog_caret) return false;
+	m_xml_dialog_anchor = anchor;
+	m_xml_dialog_caret = caret;
+	return true;
+}
+
+void CFBEView::ObserveSourceDialogSelection(HWND source)
+{
+	if (m_xml_dialog_anchor < 0) return;
+	if (::SendMessage(source, SCI_GETANCHOR, 0, 0) != m_xml_dialog_anchor ||
+		::SendMessage(source, SCI_GETCURRENTPOS, 0, 0) != m_xml_dialog_caret)
+		m_xml_dialog_anchor = m_xml_dialog_caret = -1;
 }
 
 CString CFBEView::FindResultLocation(std::size_t index) const
@@ -6818,6 +6843,7 @@ void CFBEView::SelectSourceHit(HWND source, const AU::Search::XmlSearchQuery& qu
 	m_xml_has_last_hit = true;
 	::SendMessage(source, SCI_SETTARGETRANGE, range.Start, range.Start + range.Length);
 	::SendMessage(source, SCI_SETSEL, range.Start, range.Start + range.Length);
+	RememberSourceDialogSelection(source);
 	::SendMessage(source, SCI_SCROLLCARET, 0, 0);
 	if (!range.Length) {
 		m_source_search_window = source;
@@ -7108,6 +7134,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
     m_xml_has_last_hit = true;
     ::SendMessage(src,SCI_SETSELECTIONSTART,p1,0);
     ::SendMessage(src,SCI_SETSELECTIONEND,p2,0);
+    RememberSourceDialogSelection(src);
     ::SendMessage(src,SCI_SCROLLCARET,0,0);
     if (p1 == p2)
     {

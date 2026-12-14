@@ -170,8 +170,17 @@ LRESULT RegexQuickReferencePopup::OnMeasureItem(UINT, WPARAM, LPARAM data, BOOL&
     return TRUE;
 }
 
-bool RegexQuickReferencePopup::Show(HWND owner, HWND anchor, FbeSearchPresets::SearchUiContext context, FbeSearchPresets::RegexQuickReferenceMode mode, const std::function<void(const FbeSearchPresets::RegexQuickReferenceEntry&)>& insert, const std::function<void()>& fullHelp) {
-    m_insert = insert; m_openFullHelp = fullHelp; m_context = context; m_mode = mode; FbeSearchPresets::GetRegexQuickReferenceEntries(context, mode, m_entries); if(m_entries.empty()) return false;
+bool RegexQuickReferencePopup::Show(HWND owner, HWND anchor, FbeSearchPresets::SearchUiContext context, FbeSearchPresets::RegexQuickReferenceMode mode, const std::function<void(const FbeSearchPresets::RegexQuickReferenceEntry&)>& insert, const std::function<void()>& fullHelp, AU::Search::XmlSearchMode xmlMode) {
+    m_insert = insert;
+    m_openFullHelp = fullHelp;
+    m_context = context;
+    m_mode = mode;
+    m_xmlMode = xmlMode;
+    if (context == FbeSearchPresets::SearchUiContext::Source && xmlMode != AU::Search::XmlSearchMode::Scintilla)
+        FbeSearchPresets::GetXmlQuickReferenceEntries(xmlMode, mode, m_entries);
+    else
+        FbeSearchPresets::GetRegexQuickReferenceEntries(context, mode, m_entries);
+    if (m_entries.empty()) return false;
     const UINT dpi = UiMetrics::DpiForWindow(anchor); RECT rc = {}; ::GetWindowRect(anchor, &rc); HMONITOR monitor = MonitorFromWindow(anchor, MONITOR_DEFAULTTONEAREST); MONITORINFO info = { sizeof(info) }; GetMonitorInfo(monitor, &info);
     const int workMargin = UiMetrics::ScaleForDpi(12, dpi);
     const int maxWidth = max(1, info.rcWork.right - info.rcWork.left - workMargin * 2);
@@ -244,6 +253,8 @@ LRESULT RegexQuickReferencePopup::OnPaint(UINT, WPARAM, LPARAM, BOOL&)
 
 
 CString RegexQuickReferencePopup::Caption() const {
+    if (m_context == FbeSearchPresets::SearchUiContext::Source && m_xmlMode == AU::Search::XmlSearchMode::Extended)
+        return FbeLoadRuntimeStringByKey(L"fbe.search.symbol.extended_caption", L"Extended search — special characters");
     const bool source = m_context == FbeSearchPresets::SearchUiContext::Source;
     const bool replacement = m_mode == FbeSearchPresets::RegexQuickReferenceMode::Replacement;
     return FbeLoadRuntimeStringByKey(source ? (replacement ? L"fbe.regex_quick.source.replace" : L"fbe.regex_quick.source.search") : (replacement ? L"fbe.regex_quick.design.replace" : L"fbe.regex_quick.design.search"), source ? (replacement ? L"Source — Replace" : L"Source — Find") : (replacement ? L"Design — Replace" : L"Design — Find"));

@@ -12,7 +12,8 @@ public:
     RegexQuickReferencePopup();
     ~RegexQuickReferencePopup();
     bool Show(HWND owner, HWND anchor, FbeSearchPresets::SearchUiContext context, FbeSearchPresets::RegexQuickReferenceMode mode,
-        const std::function<void(const FbeSearchPresets::RegexQuickReferenceEntry&)>& insert, const std::function<void()>& fullHelp);
+        const std::function<void(const FbeSearchPresets::RegexQuickReferenceEntry&)>& insert, const std::function<void()>& fullHelp,
+        AU::Search::XmlSearchMode xmlMode = AU::Search::XmlSearchMode::Scintilla);
     BOOL PreTranslateMessage(MSG* message);
     // A successful Show transfers ownership to the HWND; OnFinalMessage deletes this.
     void OnFinalMessage(HWND) { delete this; }
@@ -65,6 +66,7 @@ private:
     std::function<void()> m_openFullHelp;
     FbeSearchPresets::SearchUiContext m_context;
     FbeSearchPresets::RegexQuickReferenceMode m_mode;
+    AU::Search::XmlSearchMode m_xmlMode = AU::Search::XmlSearchMode::Scintilla;
     CMessageLoop* m_messageLoop;
     HFONT m_monospaceFont;
     int m_syntaxColumnWidth;

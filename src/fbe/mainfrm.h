@@ -1252,6 +1252,8 @@ public:
 		return 0;
 
     const SCNotification& scn = *reinterpret_cast<const SCNotification*>(hdr);
+    if (m_doc && (scn.updated & SC_UPDATE_SELECTION))
+        m_doc->m_body.ObserveSourceDialogSelection(m_source);
     if (scn.updated & SC_UPDATE_LINE_COUNT)
 		m_source.UpdateLineNumberMargin(false);
     if (scn.updated & SC_UPDATE_TEXT)

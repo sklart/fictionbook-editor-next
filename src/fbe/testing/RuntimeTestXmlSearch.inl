@@ -250,6 +250,108 @@ if (RuntimeTests::IsScenario(L"xml-search-engine-2")) {
 		query.WholeWord = true;
 		const auto updated = awaitCount(query, newScope);
 		check("background-rejects-stale-query-and-buffer", updated.Status == CountState::Ready && updated.Total == 1);
+
+		{
+			const std::string exact = "</section>\r\n<section>\r\n  <title>\r\n    <p>";
+			const std::string alternate = "</section>\n<section>\n\t<title>\n<p>";
+			const auto text = exact + "II</p>\n" + alternate + "III</p>\n";
+			const auto selectPrefix = [&](const std::string& value) {
+				m_source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(value.c_str()));
+				m_source.SendMessage(SCI_SETSEL, 0, static_cast<LPARAM>(exact.size()));
+			};
+			const auto fullSelection = [&](std::size_t firstByte, std::size_t size) {
+				return m_source.SendMessage(SCI_GETSELECTIONSTART) == static_cast<LRESULT>(firstByte) &&
+					m_source.SendMessage(SCI_GETSELECTIONEND) == static_cast<LRESULT>(firstByte + size);
+			};
+			const LPCWSTR exactExtended = LR"(</section>\r\n<section>\r\n  <title>\r\n    <p>)";
+			const LPCWSTR flexible = LR"(</section>\s*<section>\s*<title>\s*<p>)";
+			const CString exactWide(L"</section>\r\n<section>\r\n  <title>\r\n    <p>");
+			const DWORD previousSettings = _Settings.GetXmlSearchOptions();
+			const DWORD modeBits[]{1, 5, 11, 3};
+			const struct {
+				XmlSearchMode mode;
+				LPCWSTR file;
+				const char* name;
+			} examples[] = {
+				{XmlSearchMode::Text, L"takir-literal.png", "takir-literal-selection"},
+				{XmlSearchMode::Extended, L"takir-extended.png", "takir-extended-selection"},
+				{XmlSearchMode::Pcre2, L"takir-pcre2.png", "takir-pcre2-selection"}
+			};
+			m_source.SendMessage(SCI_SETWRAPMODE, SC_WRAP_WORD);
+			for (const auto& example : examples) {
+				_Settings.SetXmlSearchOptions(modeBits[static_cast<std::size_t>(example.mode)]);
+				view.m_fo.pattern.Empty();
+				selectPrefix(text);
+				const HWND window = openSearch(example.mode == XmlSearchMode::Extended ? ID_EDIT_REPLACE : ID_EDIT_FIND);
+				if (!window) {
+					check(example.name, false);
+					continue;
+				}
+				const CString expected = example.mode == XmlSearchMode::Extended ? CString(exactExtended) : exactWide;
+				bool correct = view.m_fo.pattern == expected &&
+					::SendDlgItemMessage(window, IDC_XML_SEARCH_MODE, CB_GETCURSEL, 0, 0) == static_cast<LRESULT>(example.mode);
+				if (example.mode == XmlSearchMode::Pcre2) {
+					::SetDlgItemText(window, IDC_TEXT, flexible);
+					::SendMessage(window, WM_COMMAND, MAKEWPARAM(IDC_TEXT, CBN_EDITCHANGE), 0);
+					m_source.SendMessage(SCI_SETSEL, 0, 0);
+				}
+				::SendMessage(window, WM_COMMAND, ID_FIND_NEXT, 0);
+				correct = correct && fullSelection(0, exact.size()) && ScriptDialogProbe::CaptureFollowup(window, example.file);
+				if (example.mode == XmlSearchMode::Pcre2) {
+					::SendMessage(window, WM_COMMAND, IDC_FIND_ALL, 0);
+					correct = correct && view.FindResultTotalCount() == 2 && view.SelectFindResult(1) &&
+						fullSelection(exact.size() + 7, alternate.size());
+					::CheckDlgButton(window, IDC_DOWN, BST_UNCHECKED);
+					::CheckDlgButton(window, IDC_UP, BST_CHECKED);
+					::SendMessage(window, WM_COMMAND, ID_FIND_NEXT, 0);
+					correct = correct && fullSelection(0, exact.size());
+					::CheckDlgButton(window, IDC_UP, BST_UNCHECKED);
+					::CheckDlgButton(window, IDC_DOWN, BST_CHECKED);
+					::SendMessage(window, WM_COMMAND, MAKEWPARAM(IDC_DOWN, BN_CLICKED), 0);
+				}
+				::SendMessage(window, WM_COMMAND, IDCANCEL, 0);
+				check(example.name, correct);
+			}
+			const HWND repeated = openSearch(ID_EDIT_FIND);
+			check("takir-reopen-preserves-pcre2-expression", repeated && view.m_fo.pattern == flexible);
+			if (repeated) ::SendMessage(repeated, WM_COMMAND, IDCANCEL, 0);
+
+			_Settings.SetXmlSearchOptions(modeBits[static_cast<std::size_t>(XmlSearchMode::Pcre2)]);
+			const std::string special = u8"(.?)\\[текст🙂]\r\n\t";
+			m_source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(special.c_str()));
+			m_source.SendMessage(SCI_SETSEL, 0, static_cast<LPARAM>(special.size()));
+			const HWND escaped = openSearch(ID_EDIT_FIND);
+			const CString escapedQuery(L"\\(\\.\\?\\)\\\\\\[текст🙂\\]\r\n\t");
+			check("takir-quoted-pcre2-selection", escaped && view.m_fo.pattern == escapedQuery &&
+				view.SciFindNext(m_source, false, false) && fullSelection(0, special.size()));
+			if (escaped) ::SendMessage(escaped, WM_COMMAND, IDCANCEL, 0);
+			_Settings.SetXmlSearchOptions(modeBits[static_cast<std::size_t>(XmlSearchMode::Scintilla)]);
+			view.m_fo.pattern = L"keep-this-expression";
+			selectPrefix(text);
+			const HWND legacy = openSearch(ID_EDIT_FIND);
+			check("takir-scintilla-keeps-mode-with-multiline-notice", legacy &&
+				view.m_fo.pattern == L"keep-this-expression" && view.m_xml_mode == XmlSearchMode::Scintilla &&
+				!U::GetWindowText(::GetDlgItem(legacy, IDC_FIND_STATUS)).IsEmpty());
+			if (legacy) ::SendMessage(legacy, WM_COMMAND, IDCANCEL, 0);
+			m_source.SendMessage(SCI_SETWRAPMODE, SC_WRAP_NONE);
+			_Settings.SetXmlSearchOptions(previousSettings);
+			std::vector<FbeSearchPresets::RegexQuickReferenceEntry> entries;
+			using FbeSearchPresets::RegexQuickReferenceMode;
+			const auto has = [&](LPCWSTR pattern) {
+				return std::any_of(entries.begin(), entries.end(), [pattern](const auto& entry) {
+					return entry.displaySyntax == pattern;
+				});
+			};
+			FbeSearchPresets::GetXmlQuickReferenceEntries(XmlSearchMode::Extended, RegexQuickReferenceMode::Search, entries);
+			check("takir-menu-extended-escapes", entries.size() == 9 && has(LR"(\r\n)") &&
+				has(LR"(\u202F)") && has(LR"(\x{...})") && !has(LR"(\R)"));
+			FbeSearchPresets::GetXmlQuickReferenceEntries(XmlSearchMode::Pcre2, RegexQuickReferenceMode::Search, entries);
+			check("takir-menu-pcre2-search-excludes-replacement", entries.size() == 8 && has(LR"(\R)") &&
+				has(LR"(\s*)") && has(LR"(\z)") && !has(L"$0"));
+			FbeSearchPresets::GetXmlQuickReferenceEntries(XmlSearchMode::Pcre2, RegexQuickReferenceMode::Replacement, entries);
+			check("takir-menu-pcre2-replacement-excludes-search", has(L"$0") && has(L"${name}") &&
+				!has(LR"(\R)") && !has(LR"(\A)"));
+		}
 	} else {
 		check("document-open", false);
 	}

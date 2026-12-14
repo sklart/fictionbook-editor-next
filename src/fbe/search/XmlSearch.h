@@ -27,6 +27,7 @@ struct XmlSearchQuery {
 // Scintilla-facing ranges use UTF-8 bytes throughout.
 bool DecodeXmlSearchEscapes(std::wstring_view input, std::wstring& output, std::size_t& errorOffset);
 CString EncodeXmlSearchEscapes(std::wstring_view input);
+CString QuoteXmlPcre2Literal(std::wstring_view input);
 
 class XmlSearch {
 public:

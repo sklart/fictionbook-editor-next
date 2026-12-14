@@ -522,6 +522,8 @@ protected:
 	AU::Search::XmlSearchQuery m_xml_results_query;
 	AU::Search::XmlSearchQuery m_xml_last_query;
 	AU::Search::SearchRange m_xml_last_hit;
+	LRESULT m_xml_dialog_anchor = -1;
+	LRESULT m_xml_dialog_caret = -1;
 	bool m_xml_has_last_hit = false;
 	std::vector<AU::Search::SearchRange> m_xml_results;
 	std::size_t m_xml_result_count = 0;
@@ -944,6 +946,8 @@ public:
 	CString FindResultLocation(std::size_t index) const;
 	void SetSourceSearchWindow(HWND source);
 	void InvalidateSourceSearch();
+	bool RememberSourceDialogSelection(HWND source);
+	void ObserveSourceDialogSelection(HWND source);
 	void ClearSourceSearchResults(bool refresh = true);
 	CString FindResultsCompletionStatus() const { return m_find_results_completion_status; }
 	void SetFindResultsCompletionStatus(const CString& status);

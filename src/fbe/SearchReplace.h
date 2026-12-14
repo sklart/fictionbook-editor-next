@@ -114,6 +114,7 @@ public:
       CSettings::XmlWholeWord | CSettings::XmlReverse;
   CString m_find_status_text;
   bool m_hold_xml_status = false;
+  bool m_xml_multiline_seed_notice = false;
   std::uint64_t m_xml_status_revision = 0;
 
   bool IsSourceSearch() const { return SearchContext() == FbeSearchPresets::SearchUiContext::Source; }
@@ -259,6 +260,7 @@ public:
     }
 
     virtual void InvalidateSearchSelectionState() {}
+    virtual void PrefillSourceSelection() {}
 
     HWND DialogWindow() const
     {
@@ -997,12 +999,17 @@ public:
     {
         NMTVKEYDOWN* key = reinterpret_cast<NMTVKEYDOWN*>(header); if (key && key->wVKey == VK_RETURN) ApplySelectedPreset(); return 0;
     }
+    enum class XmlPasteMode { Automatic, Literal, Expression };
+
     static LRESULT CALLBACK RegexEditSubclassProc(HWND edit, UINT message, WPARAM wParam, LPARAM lParam,
         UINT_PTR targetId, DWORD_PTR data)
     {
         FRBase* dialog = reinterpret_cast<FRBase*>(data);
         if (message == WM_PASTE && dialog->IsSourceSearch() && dialog->PasteXmlSearchText(edit, static_cast<int>(targetId)))
             return 0;
+        if (message == WM_CONTEXTMENU && dialog->IsSourceSearch() &&
+            dialog->m_view->SourceSearchQuery().Mode == AU::Search::XmlSearchMode::Extended &&
+            dialog->ShowExtendedEditMenu(edit, static_cast<int>(targetId), lParam)) return 0;
         if (message == WM_KILLFOCUS)
         {
             DWORD start = 0, end = 0;
@@ -1015,7 +1022,7 @@ public:
         return ::DefSubclassProc(edit, message, wParam, lParam);
     }
 
-    bool PasteXmlSearchText(HWND edit, int id)
+    bool PasteXmlSearchText(HWND edit, int id, XmlPasteMode paste = XmlPasteMode::Automatic)
     {
         if (!::OpenClipboard(edit)) return false;
         CString value;
@@ -1033,7 +1040,8 @@ public:
         }
         ::CloseClipboard();
         if (value.IsEmpty()) return false;
-        if (m_view->SourceSearchQuery().Mode == AU::Search::XmlSearchMode::Extended)
+        if (m_view->SourceSearchQuery().Mode == AU::Search::XmlSearchMode::Extended &&
+            (paste == XmlPasteMode::Literal || (paste == XmlPasteMode::Automatic && value.FindOneOf(L"\r\n\t") >= 0)))
             value = AU::Search::EncodeXmlSearchEscapes(std::wstring_view(value.GetString(), value.GetLength()));
         DWORD first = 0, last = 0;
         ::SendMessage(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&first), reinterpret_cast<LPARAM>(&last));
@@ -1043,6 +1051,44 @@ public:
         const auto caret = first + value.GetLength();
         ::SendMessage(edit, EM_SETSEL, caret, caret);
         ::SendMessage(DialogWindow(), WM_COMMAND, MAKEWPARAM(id, CBN_EDITCHANGE), reinterpret_cast<LPARAM>(GetDlgItem(id)));
+        return true;
+    }
+
+    bool ShowExtendedEditMenu(HWND edit, int field, LPARAM position)
+    {
+        CMenu menu;
+        if (!menu.CreatePopupMenu()) return false;
+        DWORD first = 0, last = 0;
+        ::SendMessage(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&first), reinterpret_cast<LPARAM>(&last));
+        const auto append = [&](UINT_PTR command, LPCWSTR key, LPCWSTR caption, bool enabled) {
+            menu.AppendMenu(MF_STRING | (enabled ? 0 : MF_GRAYED), command, FbeLoadRuntimeStringByKey(key, caption));
+        };
+        const bool selection = last > first;
+        const bool canPaste = ::IsClipboardFormatAvailable(CF_UNICODETEXT) != FALSE;
+        constexpr UINT pasteLiteral = 1, pasteExpression = 2, selectAll = 3;
+        append(WM_UNDO, L"fbe.hotkey.edit.undo", L"Undo", ::SendMessage(edit, EM_CANUNDO, 0, 0) != 0);
+        menu.AppendMenu(MF_SEPARATOR);
+        append(WM_CUT, L"fbe.context.cut", L"Cut", selection);
+        append(WM_COPY, L"fbe.context.copy", L"Copy", selection);
+        append(WM_PASTE, L"fbe.context.paste", L"Paste", canPaste);
+        append(pasteLiteral, L"fbe.search.symbol.paste_literal", L"Paste as literal text", canPaste);
+        append(pasteExpression, L"fbe.search.symbol.paste_expression", L"Paste as search expression", canPaste);
+        append(WM_CLEAR, L"fbe.search.symbol.delete", L"Delete", selection);
+        menu.AppendMenu(MF_SEPARATOR);
+        append(selectAll, L"fbe.dialog.idd_settings_words.select_all", L"Select all", ::GetWindowTextLength(edit) != 0);
+        POINT anchor{static_cast<short>(LOWORD(position)), static_cast<short>(HIWORD(position))};
+        if (position == -1) {
+            anchor = {};
+            ::GetCaretPos(&anchor);
+            ::ClientToScreen(edit, &anchor);
+        }
+        const UINT command = ::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+            anchor.x, anchor.y, 0, DialogWindow(), nullptr);
+        if (!command || !::IsWindow(edit)) return true;
+        if (command == pasteLiteral || command == pasteExpression)
+            PasteXmlSearchText(edit, field, command == pasteLiteral ? XmlPasteMode::Literal : XmlPasteMode::Expression);
+        else if (command == selectAll) ::SendMessage(edit, EM_SETSEL, 0, -1);
+        else ::SendMessage(edit, command, 0, 0);
         return true;
     }
 
@@ -1073,7 +1119,10 @@ public:
     }
     LRESULT OnShowRegexHelp(WORD, WORD, HWND, BOOL&)
     {
-        if (IsSourceSearch() && m_view->SourceSearchQuery().Mode == AU::Search::XmlSearchMode::Pcre2) {
+        using AU::Search::XmlSearchMode;
+        const bool xml = IsSourceSearch();
+        const auto engine = xml ? m_view->SourceSearchQuery().Mode : XmlSearchMode::Scintilla;
+        if (xml && engine == XmlSearchMode::Text) {
             OpenFullRegexHelp(DialogWindow(), FbeSearchPresets::SearchUiContext::Source);
             return 0;
         }
@@ -1094,7 +1143,17 @@ public:
         RegexQuickReferencePopup* popup = new RegexQuickReferencePopup();
         // Show(false) means no HWND was created; on success the popup self-owns until WM_NCDESTROY.
         if(!popup->Show(DialogWindow(), GetDlgItem(IDC_FIND_REGEX_HELP), SearchContext(), mode,
-            [this, target, mode, first, last](const FbeSearchPresets::RegexQuickReferenceEntry& entry) {
+            [this, target, mode, first, last, xml, engine](const FbeSearchPresets::RegexQuickReferenceEntry& entry) {
+                if (xml) {
+                    if (m_view->SourceSearchQuery().Mode != engine) return;
+                    const int field = ::GetDlgCtrlID(target);
+                    const auto result = FbeSearchPresets::InsertRegexQuickReference(SearchFieldValue(field), first, last, entry);
+                    SetSearchFieldValue(field, result.text);
+                    ::SetFocus(target);
+                    FbeComboBoxEdit::SetSelection(target, result.selectionStart, result.selectionStart + result.selectionLength);
+                    ::SendMessage(DialogWindow(), WM_COMMAND, MAKEWPARAM(field, CBN_EDITCHANGE), reinterpret_cast<LPARAM>(target));
+                    return;
+                }
                 const CString current = FbeComboBoxEdit::GetText(target);
                 const FbeSearchPresets::RegexQuickReferenceInsertion result = FbeSearchPresets::InsertRegexQuickReference(current, first, last, entry);
                 FbeComboBoxEdit::SetText(target, result.text);
@@ -1104,7 +1163,7 @@ public:
                 if(mode == FbeSearchPresets::RegexQuickReferenceMode::Search) m_view->m_fo.pattern = result.text; else m_view->m_fo.replacement = result.text;
                 InvalidateSearchSelectionState();
             },
-            [this]() { OpenFullRegexHelp(DialogWindow(), SearchContext()); })) delete popup;
+            [this]() { OpenFullRegexHelp(DialogWindow(), SearchContext()); }, engine)) delete popup;
         return 0;
     }
 	LRESULT OnSearchDialogPosition(UINT, WPARAM, LPARAM, BOOL& handled)
@@ -1392,7 +1451,10 @@ public:
 
 		// Set fields
 		ExpandDialogForAvailableWidth();
-		if (IsSourceSearch()) PopulateXmlModeControl();
+		if (IsSourceSearch()) {
+			PopulateXmlModeControl();
+			PrefillSourceSelection();
+		}
 		PutData();
 		SetRegexEditSubclass(IDC_TEXT);
 		SetRegexEditSubclass(IDC_REPLACE);
@@ -1454,7 +1516,14 @@ public:
 			}
 		}
 
-		if (IsSourceSearch()) ::SetTimer(DialogWindow(), kXmlCountTimer, 180, nullptr);
+		if (IsSourceSearch()) {
+			::SetTimer(DialogWindow(), kXmlCountTimer, 180, nullptr);
+			if (m_xml_multiline_seed_notice) {
+				SetFindStatus(FbeLoadRuntimeStringByKey(L"fbe.search.source.selection_multiline_legacy",
+					L"Scintilla searches one line at a time. Choose Extended or PCRE2 for this selection."));
+				m_xml_multiline_seed_notice = false;
+			}
+		}
 		return 0;
 	}
 
