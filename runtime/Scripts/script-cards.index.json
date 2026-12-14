@@ -111,13 +111,18 @@
         {
           "name": "Sclex",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Регистр",
         "выделение"
       ],
-      "codeSha256": "5b60019bfa6dc7b70f76bcbb2ef9605a37fcd9cbabdd3a1235205bc3ca832274"
+      "codeSha256": "dc479986556bc3faaa734975f55deebcdb9d030565eb35e81a6ed14e52f1cd0f"
     },
     {
       "path": "01_Регистр/08_Регистр заголовков и подзаголовков....js",
@@ -212,13 +217,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Регистр",
         "параметры"
       ],
-      "codeSha256": "e7742493dd0b24efdf046af44ee62bcde106d42fcafc48234da3b0ade4241393"
+      "codeSha256": "1a7b02918fab759611a87150b78eebb9cc408fdf53138a0aad0c6a9405aa0fda"
     },
     {
       "path": "01_Регистр/42_Сверка «Дизайна».js",
@@ -364,6 +374,11 @@
         {
           "name": "Sclex",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
@@ -371,7 +386,7 @@
         "сноски",
         "параметры"
       ],
-      "codeSha256": "a883b3467a3cfd8055dd486c9e57610808ab33f1f283625f59a37505db3c3c83"
+      "codeSha256": "e0a084b2660559ffcf46d79e091312cbc9be0b8a1420461af0678f5f313b4995"
     },
     {
       "path": "02_Примечания/08_Перенумеровать примечания, удаляя неиспользуемые разделы примечаний.js",
@@ -383,6 +398,11 @@
         {
           "name": "Sclex",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
@@ -390,7 +410,7 @@
         "сноски",
         "параметры"
       ],
-      "codeSha256": "0deb562b675c838bd88ef6fb1107c333b3e7f1fc13835cfa0594a3238f7c250c"
+      "codeSha256": "e55ff9915976456123e972c1bfd44bfbef145217c3129ad72dffc99d391beded"
     },
     {
       "path": "02_Примечания/09_Перенумеровать примечания (расширенная версия).js",
@@ -401,6 +421,11 @@
       "authors": [
         {
           "role": "unknown"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
@@ -409,7 +434,7 @@
         "перенумерация",
         "оформление маркеров"
       ],
-      "codeSha256": "dc8ab62ee2f5443d5b178fdfa8570719c5e3cdcbc6e156d831bf68f17819605c"
+      "codeSha256": "4f47cfbd9ac6f88e4fd94019263cb8d95aaa3a1b24c29a3fe7b8905f24eea46a"
     },
     {
       "path": "02_Примечания/12_Создать сноски или комментарии из выделенных абзацев....js",
@@ -1005,6 +1030,11 @@
         {
           "name": "Sclex",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
@@ -1012,7 +1042,7 @@
         "сноски",
         "параметры"
       ],
-      "codeSha256": "53d83850b53bac58a6d2985e0dd4ae8fad248080ca1f01cab3d6555c4b46f1b9"
+      "codeSha256": "3cd9b52c58514bd5749c3d2c92508c011727929cd8de836d43e4c01636fbf233"
     },
     {
       "path": "03_Комментарии/08_Перенумеровать комментарии, удаляя неиспользуемые разделы комментариев.js",
@@ -1024,6 +1054,11 @@
         {
           "name": "Sclex",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
@@ -1031,7 +1066,7 @@
         "сноски",
         "параметры"
       ],
-      "codeSha256": "5c1ea68af5ebacc2a277f46355f128165c2903a7931247822f4c674fa2a19e7b"
+      "codeSha256": "2847fdf20d74df5732e82fe0dd37da4abf5dad6822d00f8de9360fa9d1f7d5f2"
     },
     {
       "path": "03_Комментарии/20_Проверить корректность оформления комментариев.js",
@@ -2628,13 +2663,18 @@
         },
         {
           "role": "unknown"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Чистка",
         "параметры"
       ],
-      "codeSha256": "a92541bb038accf677639952e0c7e704284a123239a2e961ac7bb037ca38b101"
+      "codeSha256": "8c004ac172084fa276043bf1de7c3d546b25073e822cef4bd2aaa3242d6747b5"
     },
     {
       "path": "06_Чистка/02_Генеральная уборка (версия Александра Ка).js",
@@ -2756,12 +2796,17 @@
         {
           "name": "Sclex",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Чистка"
       ],
-      "codeSha256": "e68d98854635a4f4df7b8d759b3ffb1a847fa366a5558eb2d43e0f62bd2d3941"
+      "codeSha256": "57cd84e04c516034d46ac9459349deb9deb640da65a8a86c4b285045065790b4"
     },
     {
       "path": "06_Чистка/07_10.000.000.000.js",
@@ -2834,13 +2879,18 @@
         },
         {
           "role": "unknown"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Чистка",
         "параметры"
       ],
-      "codeSha256": "e5a1e22376208195e0ab397bf837cc142dadb8916955decc6353a2a804d47dd1"
+      "codeSha256": "ad80f2a558441c8f79624dba5db23da3325cfd8bd11e251f482fa58c721be85f"
     },
     {
       "path": "06_Чистка/10_Точка..js",
@@ -4002,13 +4052,18 @@
         {
           "name": "stokber",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Стихи",
         "параметры"
       ],
-      "codeSha256": "0570341b475c278f5ffb8f8e69174afae36d367feaeed7723efe81205b2a4b1a"
+      "codeSha256": "a40431128b9831e229789b53e3388d0f61e60b4c57d827fa72be53f3695614cf"
     },
     {
       "path": "09_Стихи/35_Поиск неразмеченных стихов.js",
@@ -5253,13 +5308,18 @@
         {
           "name": "Sclex",
           "role": "original_author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Заголовки, подзаголовки, пустые строки",
         "параметры"
       ],
-      "codeSha256": "74eeb627436d83f307d1fe8dcfa0d085bc57ee63838cb01f09b84667e2a721d5"
+      "codeSha256": "08992f00c3a6df0bbf3e7d726eda06a4121ee14ebf1188e08b279c4e4c28bdd0"
     },
     {
       "path": "13_Заголовки, подзаголовки, пустые строки/540_Удалить все пустые строки во всех body, кроме body примечаний и комментариев.js",
@@ -5306,13 +5366,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Заголовки, подзаголовки, пустые строки",
         "параметры"
       ],
-      "codeSha256": "e4c1ad003877614b1c16ddaf6378347491915647015a00aacf1e1b0b0dcbf884"
+      "codeSha256": "80fd61b0e629ccc77843d0ab2944ce19e6a61e56fc6195b2a082ad1f4a965f56"
     },
     {
       "path": "13_Заголовки, подзаголовки, пустые строки/560_Унификация подзаголовков-звездочек (С-К).js",
@@ -6469,13 +6534,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Заголовки, подзаголовки, пустые строки",
         "параметры"
       ],
-      "codeSha256": "ca3e57ae5296f43292ffddb3cbc156219142dcb7107c0b2be1fb1228982e3105"
+      "codeSha256": "5c5bf33ceb135d90f54377bc1f81b3f74fbf9d6d02fb81980a22db02584ad76c"
     },
     {
       "path": "14_Цитаты/052_Сформатировать абзац(ы) цитатой.js",
@@ -8641,6 +8711,11 @@
         {
           "name": "Sclex",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
@@ -8648,7 +8723,7 @@
         "сноски",
         "параметры"
       ],
-      "codeSha256": "7f081d20c614b914d81b0548bb970030e159ba00e4837ba8b03148da08830d66"
+      "codeSha256": "3f0fb1c4c7c5e86727e23ac56ea68a818908c3be942d65672b906e84d997fd80"
     },
     {
       "path": "18_Мелочи редактирования/01_Вставить заголовок стиха.js",
@@ -9319,12 +9394,17 @@
         {
           "name": "Sclex",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Обработка форматирования"
       ],
-      "codeSha256": "0c52449876d50cc3d690264520419a8cee091548389abde411a74e56126914aa"
+      "codeSha256": "106b8f6c235e98ca0d6152e61f1973b062ec80a7175c1e9b439679d8262dfa8a"
     },
     {
       "path": "19_Обработка форматирования/59_Расформатировать абзац(ы) от зачеркнутости.js",
@@ -9574,13 +9654,18 @@
         {
           "name": "DeepSeek",
           "role": "ai_assistance"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Обработка форматирования",
         "параметры"
       ],
-      "codeSha256": "aad3a42c9f947e742a83f9eff7cf7cf95e1681ad877799f4c64bcb13e3ee9c25"
+      "codeSha256": "0cbe71a74d1d8de95b0850d79b77d16ffb1cc2cb3c6cd3eff183ec6f01274809"
     },
     {
       "path": "21_Поиск и замена/04_Поиск (без замены) ошибок текста (регэкспы от wotti, Roxana, JonVic и др.).js",
@@ -9777,13 +9862,18 @@
         {
           "name": "Александр Ка",
           "role": "modifier"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Поиск и замена",
         "параметры"
       ],
-      "codeSha256": "28264f07a64a3894c356b0096c4c0bb628c0ed53641597e28805754330bc70ed"
+      "codeSha256": "fe5b40ca6502d9d6c5de780e4ed0b546ce3609bbc3d25cf4d119c64c6ef76e62"
     },
     {
       "path": "21_Поиск и замена/18_Поиск странных символов (TaKir-Sclex).js",
@@ -10008,13 +10098,18 @@
         {
           "name": "Александр Ка",
           "role": "modifier"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Поиск и замена",
         "параметры"
       ],
-      "codeSha256": "48171961e9fa4a0c7efcd31fa3514b78a35f5217055125f9a25f3f082a0d71c4"
+      "codeSha256": "19fb2b7ab47f6777756c86da3da34be264843a7b2e59f5d4e8ba180ef4e67b37"
     },
     {
       "path": "21_Поиск и замена/62_Поиск (без замены) последовательностей 'буква пробел буква пробел...'.js",
@@ -10277,13 +10372,18 @@
         {
           "name": "DeepSeek",
           "role": "ai_assistance"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Поиск и замена",
         "параметры"
       ],
-      "codeSha256": "6ad3d443a171838d4eaefdd434fba7caf4cd53d520f66ac9effc72c806cc3ccf"
+      "codeSha256": "cc70e6651721fdf8152441c638410178a777f5f82b67772c644767a1d21f8b58"
     },
     {
       "path": "21_Поиск и замена/89_Заменить неправильные ударения (РУС).js",
@@ -10390,13 +10490,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Дескрипшен",
         "параметры"
       ],
-      "codeSha256": "6f1ae3f02d4aa01a4274ca8f65771f2660b0879d9580c6df97a4f1931ee8316c"
+      "codeSha256": "12ac8d4fed29e3db40260c7964bc2412037f40da7f01b7c44d9a28ecff433509"
     },
     {
       "path": "22_Дескрипшен/01_Изменить дескрипшен - шаблон 1.js",
@@ -10408,13 +10513,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Дескрипшен",
         "параметры"
       ],
-      "codeSha256": "e7a45e8f9a0d7f981a3e07d09e6f08e37ecb7fbf8b17e12bf9d17a2fdd07bda8"
+      "codeSha256": "f9efca340468471e71da2ee6ec3eda8fac1b3af562cd2d59742033acf5ced6ef"
     },
     {
       "path": "22_Дескрипшен/02_Изменить дескрипшен - шаблон 2.js",
@@ -10426,13 +10536,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Дескрипшен",
         "параметры"
       ],
-      "codeSha256": "e7a45e8f9a0d7f981a3e07d09e6f08e37ecb7fbf8b17e12bf9d17a2fdd07bda8"
+      "codeSha256": "f9efca340468471e71da2ee6ec3eda8fac1b3af562cd2d59742033acf5ced6ef"
     },
     {
       "path": "22_Дескрипшен/03_Изменить дескрипшен - шаблон 3.js",
@@ -10444,13 +10559,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Дескрипшен",
         "параметры"
       ],
-      "codeSha256": "e7a45e8f9a0d7f981a3e07d09e6f08e37ecb7fbf8b17e12bf9d17a2fdd07bda8"
+      "codeSha256": "f9efca340468471e71da2ee6ec3eda8fac1b3af562cd2d59742033acf5ced6ef"
     },
     {
       "path": "22_Дескрипшен/04_Изменить дескрипшен - шаблон 4.js",
@@ -10462,13 +10582,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Дескрипшен",
         "параметры"
       ],
-      "codeSha256": "e7a45e8f9a0d7f981a3e07d09e6f08e37ecb7fbf8b17e12bf9d17a2fdd07bda8"
+      "codeSha256": "f9efca340468471e71da2ee6ec3eda8fac1b3af562cd2d59742033acf5ced6ef"
     },
     {
       "path": "22_Дескрипшен/05_Изменить дескрипшен - шаблон 5.js",
@@ -10480,13 +10605,18 @@
         {
           "name": "Александр Ка",
           "role": "author"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
         }
       ],
       "tags": [
         "Дескрипшен",
         "параметры"
       ],
-      "codeSha256": "e7a45e8f9a0d7f981a3e07d09e6f08e37ecb7fbf8b17e12bf9d17a2fdd07bda8"
+      "codeSha256": "f9efca340468471e71da2ee6ec3eda8fac1b3af562cd2d59742033acf5ced6ef"
     },
     {
       "path": "22_Дескрипшен/10_Добавить авторов и переводчиков в дескрипшен_2-4.js",
