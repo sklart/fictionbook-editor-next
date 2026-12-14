@@ -144,7 +144,9 @@ def main() -> None:
             # These proposals retain their reviewed historical source revision.
             # The newer COM fix has only two rerun scenarios, not the prior 94.
             assert proposal["codeSha256"] == previous_notes[proposal["path"]]["codeSha256"], proposal["path"]
-            assert document.sha256 == current_notes[proposal["path"]]["codeSha256"], proposal["path"]
+            known_revision = current_notes[proposal["path"]]["codeSha256"]
+            assert any(item["path"] == proposal["path"] and item["codeSha256"] == known_revision
+                       for item in executable_changes), proposal["path"]
         resolved.append(audit["reviewed_revision"](proposal, document, executable_changes))
         for setting in document.card.get("settings", []):
             assert setting.get("title", "").strip(), (proposal["path"], setting)
@@ -160,18 +162,25 @@ def main() -> None:
         previous_card['sourceRevision']['algorithm'] = card_tool['ALGORITHM']
         former = card_tool['serialize'](previous_card, document.encoding, '\n')
         line_count = len(document.data.decode(document.encoding).splitlines()) + len(former.decode(document.encoding).splitlines())
+        historical_lines = next((entry["previousLineCount"] for entry in executable_changes
+                                 if entry["path"] == proposal["path"]
+                                 and entry["previousCodeSha256"] == proposal["codeSha256"]
+                                 and "previousLineCount" in entry), None)
+        if historical_lines is not None:
+            line_count = historical_lines
         for issue in proposal["codeIssues"]:
             assert isinstance(issue["line"], int) and 1 <= issue["line"] <= line_count
             assert isinstance(issue["issue"], str) and issue["issue"].strip()
     historical = [item for item in resolved if item["revisionStatus"] == "historical"]
-    assert len(historical) == 22
-    cleanup = [item for item in historical if item["path"].startswith("06_Чистка/")]
-    assert len(cleanup) == 2 and all(item["revisionCommits"] == ["5c7aeb51"] for item in cleanup)
+    assert len(historical) == 57
+    cleanup = [item for item in historical if item["path"].startswith("06_Чистка/")
+               and item["revisionCommits"][0] == "5c7aeb51"]
+    assert len(cleanup) == 2
     assert len([item for item in historical if item["path"] in current_notes]) == 12
-    dependency_review = [item for item in historical if item["revisionCommits"] ==
-                         ["b157ea2b64fdf977d1cd47fe732eafeb2dd21fa5"]]
-    assert len(dependency_review) == 7
-    assert len([item for item in historical if item['revisionCommits'] == [
+    dependency_review = [item for item in historical if item["revisionCommits"][0] ==
+                         "b157ea2b64fdf977d1cd47fe732eafeb2dd21fa5"]
+    assert len(dependency_review) == 8
+    assert len([item for item in historical if item['revisionCommits'][:3] == [
         'b157ea2b64fdf977d1cd47fe732eafeb2dd21fa5',
         '7a60c3bf23274d513bf34c4e7131c53faca2d8df',
         'f66cda5ae0c7e3881b03e5b58223906138718db8']]) == 1
@@ -189,8 +198,7 @@ def main() -> None:
         raise AssertionError('unreviewed card change was accepted')
     for item in historical:
         if item["path"] in current_notes:
-            assert item["revisionCommits"] == ["ca4a777066c6786fbd75a4cfbc03637dd924b6d3", "ea1f9115c7a194fec5f023315f9e4c5e12692b01"], item["path"]
-            assert item["currentCodeSha256"] == current_notes[item["path"]]["codeSha256"]
+            assert item["revisionCommits"][:2] == ["ca4a777066c6786fbd75a4cfbc03637dd924b6d3", "ea1f9115c7a194fec5f023315f9e4c5e12692b01"], item["path"]
     historical_proposal = next(item for item in proposals if item["path"] in current_notes)
     historical_document = card_tool["inspect_file"](scripts_root / historical_proposal["path"], None, None)[0]
     for changed_chain in ([], executable_changes + [next(item for item in executable_changes

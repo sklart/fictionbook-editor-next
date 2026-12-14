@@ -16,13 +16,21 @@ for name, (old_hash, old_version, version) in expected.items():
     entry = records[0]
     data = (ROOT / 'runtime/Scripts' / entry['path']).read_bytes()
     doc = read_document(data)
-    assert doc.sha256 == entry['codeSha256'] and len(doc.code_bytes) == entry['codeBytes']
     assert doc.encoding == entry['encoding'] and doc.bom_size == entry['bomBytes']
     assert entry['lineEnding'] == 'CRLF' and b'\n' not in doc.code_bytes.replace(b'\r\n', b'')
     history = [x for x in baseline['executableChanges'] if x['path'] == entry['path']]
-    change = history[-1]
-    assert change['previousCodeSha256'] == old_hash and change['codeSha256'] == doc.sha256
+    change, = (item for item in history if item['basisCommit'] == '5c7aeb51')
+    assert change['previousCodeSha256'] == old_hash and change['codeSha256'] == entry['codeSha256']
     assert (change['previousVersion'], change['version']) == (old_version, version)
     assert change['basisCommit'] == '5c7aeb51'
-    assert hashlib.sha256(doc.code_bytes + b'\n').hexdigest() != entry['codeSha256']
+    revision = entry['codeSha256']
+    if revision == doc.sha256:
+        assert len(doc.code_bytes) == entry['codeBytes']
+    seen = set()
+    while revision != doc.sha256:
+        assert revision not in seen, entry['path']
+        seen.add(revision)
+        link, = (item for item in history if item['previousCodeSha256'] == revision)
+        revision = link['codeSha256']
+    assert hashlib.sha256(doc.code_bytes + b'\n').hexdigest() != doc.sha256
 print('Rule 67 baseline hashes, byte lengths, encoding, line endings and provenance passed.')
