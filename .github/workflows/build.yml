@@ -130,6 +130,7 @@ jobs:
           ./tools/rc3-acceptance/test-theme-capture.ps1 -FbeExe out/Release/FBE.exe
           ./tools/rc3-acceptance/test-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
           ./tools/rc3-acceptance/test-settings-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/tests/test-plugin-menu-icons-runtime.ps1 -FbeExe out/Release/FBE.exe
           ./tools/rc3-acceptance/test-clipboard-worker-mocked.ps1
           ./tools/tests/test-fbe-scripting-clipboard-ole-ci.ps1 -FbeExe out/Release/FBE.exe
       - name: Run the crash collector
