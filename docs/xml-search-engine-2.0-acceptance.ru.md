@@ -70,13 +70,14 @@
 | Win32 Release, Search Core, NBSP/Undo и Full Regex Help | PASS внутри Build |
 | Build | FAIL на прежнем контракте сброса аннотаций XML. Контракт уточнён в `bf45fc244` |
 | UBSan FULL | 169 PASS, 6 FAIL |
-| ASan FULL | Выполнялся при последней проверке |
+| ASan FULL | 171 PASS, 4 FAIL |
 | Script lint | FAIL на `master` и проверенной ревизии |
 | Package, community-runtime и description-paste | Пропущены вслед за неуспешным Build |
 
-В UBSan три сценария преобразования завершают основной тест с кодом 0,
-а наблюдатель отмечает ненулевые коды дочернего FBEConvertCLI.
-Сборка драйвера shell-drop остановилась на несовместимом аргументе
+В обоих санитайзерах три сценария преобразования завершили основной
+тест с кодом 0, а наблюдатель отметил неожиданные коды дочерних
+процессов FBEConvertCLI. Четвёртый сбой ASan — диагностика Scintilla.
+Сборка драйвера shell-drop в UBSan остановилась на несовместимом аргументе
 `clang-cl /Fo`. Сценарий ABI импортёра EPUB зарегистрировал вызов
 `ImportEPUB_BuildFb2XmlW` через указатель несовместимого типа.
 Сценарий диагностики Scintilla ожидал модальное сообщение после
@@ -85,6 +86,7 @@
 Уточнённые сценарии позиционной замены и немодального `0/0` прошли
 на финальной сборке.
 Длинные проверки на финальной ревизии входят в предрелизный набор.
+[ASan FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756/job/151671888256),
 [UBSan FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756/job/151671888210)
 и [исходный запуск CI](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756).
 
@@ -232,7 +234,7 @@ baseline. Среди расхождений есть неопределённы�
 Финальные снимки интерфейса и справки находятся в
 `out/xml-search-engine-2.0/stabilization-screenshots`. Протоколы
 предыдущих сценариев сохранены в `build/xml-search-engine-2.0`,
-подкаталог с результатом UBSan — `out/xml-search-engine-2.0/stabilization-ci`.
+сводки ASan и UBSan — `out/xml-search-engine-2.0/stabilization-ci`.
 
 ## Файлы реализации и проверки
 
