@@ -6,6 +6,23 @@ Le parole russe negli esempi restano invariate; verificare le regole dipendenti 
 
 Guida completa alla ricerca e alla sostituzione nel sorgente XML di un libro in FictionBook Editor Next.
 
+## Modalità di ricerca nell’XML
+
+Il testo normale cerca in modo letterale. Esteso interpreta `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` e `\x{NNNN}` in entrambi i campi.
+
+Regex (PCRE2) può cercare oltre i limiti delle righe fisiche. Le opzioni per ancore e punto sono indipendenti. UCP applica le proprietà Unicode alle classi come `\w`.
+
+### Esempi su più righe
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+I modelli XML esistenti senza motore dichiarato usano Regex (Scintilla). Gli esempi e i limiti a partire dalla sezione 1 riguardano quella modalità di compatibilità.
+
 Design è descritto in regex-design.md. Le ricette qui appartengono a Codice: non trasferire modelli PCRE2 in questa modalità senza verificarli.
 
 ## 1. A cosa serve la ricerca in Codice

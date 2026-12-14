@@ -5,6 +5,12 @@
 <h1 id="top">Podręcznik wyrażeń regularnych — Kod</h1>
 <aside class="note" id="note-1"><strong>Uwaga</strong><p>Rosyjskie słowa w przykładach pozostają bez zmian; przed użyciem reguł językowych w polskim tekście sprawdź ich działanie.</p></aside>
 <p>Pełny przewodnik po wyszukiwaniu i zamianie w źródle XML książki w FictionBook Editor Next.</p>
+<h2 id="heading-1">Tryby wyszukiwania w XML</h2>
+<p>Zwykły tekst wyszukuje dosłownie. Tryb rozszerzony rozpoznaje <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> i <code>\x{NNNN}</code> w obu polach.</p>
+<p>Regex (PCRE2) może dopasować tekst z wielu fizycznych wierszy. Ustawienia kotwic oraz kropki są niezależne. UCP stosuje właściwości Unicode do klas takich jak <code>\w</code>.</p>
+<h3 id="heading-2">Przykłady wielowierszowe</h3>
+<ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
+<p>Istniejące szablony XML bez wskazanego silnika używają Regex (Scintilla). Przykłady i ograniczenia od sekcji 1 dotyczą tego trybu zgodności.</p>
 <p>Tryb Projekt opisano w regex-design.md. Przepisy tego dokumentu odnoszą się do Kodu; modeli PCRE2 nie wolno przenosić bez sprawdzenia.</p>
 <h2 id="section-1">1. Zastosowanie wyszukiwania w Kodzie</h2>
 <p>Kod pokazuje tagi, atrybuty, odsyłacze, encje i tekst książki. Nadaje się do audytu FB2: pustych elementów, importowanych tagów HTML, odsyłaczy zastępczych, nietypowych atrybutów i pozostałości po konwersji.</p>
@@ -131,7 +137,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>„Pusty element” nie zawsze oznacza błąd schematu, a „encja liczbowa” nie oznacza uszkodzonego znaku. Atrapa, nietypowa nazwa lub zewnętrzny odsyłacz również mogą być uzasadnione.</p>
 <h2 id="section-11">11. Praktyczne przepisy FB2/XML</h2>
 <p>Domyślnie części biorące udział w dopasowaniu muszą znajdować się w jednym fizycznym wierszu. Gdy szukany jest cały tag otwierający, wszystkie sprawdzane atrybuty również muszą być w tym wierszu. Wzorzec szukający tylko atrybutu nie nakłada tego wymagania na cały tag.</p>
-<h3 id="heading-1">K01. Spacje na końcu fizycznego wiersza</h3>
+<h3 id="heading-3">K01. Spacje na końcu fizycznego wiersza</h3>
 <p>Znaleźć końcowe zwykłe spacje i tabulatory.</p>
 <p>Działanie: zamiana po sprawdzeniu.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -148,7 +154,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Ograniczenia i uwagi: Nie usuwa końca wiersza. W mieszanej zawartości XML, CDATA i obszarach znaczących spacji końcówka może być częścią tekstu. Nie uznawaj globalnego czyszczenia za bezwarunkowo bezpieczne.</p>
-<h3 id="heading-2">K02. Oczyścić wiersz złożony wyłącznie z odstępów</h3>
+<h3 id="heading-4">K02. Oczyścić wiersz złożony wyłącznie z odstępów</h3>
 <p>Usunąć białe znaki z wiersza bez innej treści.</p>
 <p>Działanie: zamiana po sprawdzeniu.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -168,7 +174,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Ograniczenia i uwagi: Wiersz pozostanie pusty: LF/CRLF nie były częścią dopasowania. To nie usuwanie wszystkich pustych fizycznych wierszy.</p>
-<h3 id="heading-3">K03. Spacja przed zamknięciem pustego elementu</h3>
+<h3 id="heading-5">K03. Spacja przed zamknięciem pustego elementu</h3>
 <p>Znaleźć zwykły odstęp bezpośrednio przed /&gt;.</p>
 <p>Działanie: zamiana po sprawdzeniu.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -183,7 +189,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Ograniczenia i uwagi: XML dopuszcza oba zapisy. Zmiana jest kosmetyczna, nie obowiązkową naprawą. Sekwencja może wystąpić w tekście lub komentarzu, dlatego zamiana zbiorcza wymaga kontroli.</p>
-<h3 id="heading-4">K04. Prosty pusty akapit</h3>
+<h3 id="heading-6">K04. Prosty pusty akapit</h3>
 <p>Sprawdzić parę p bez tekstu.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -196,7 +202,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Ograniczenia i uwagi: Nie obejmuje atrybutów, nowego wiersza, encji NBSP ani zagnieżdżonego tagu. Pustego akapitu i empty-line nie traktuj automatycznie zamiennie.</p>
-<h3 id="heading-5">K05. Dwa empty-line w jednym wierszu</h3>
+<h3 id="heading-7">K05. Dwa empty-line w jednym wierszu</h3>
 <p>Znaleźć sąsiednie puste wiersze FB2 zapisane w tej samej fizycznej linii.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -210,7 +216,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Ograniczenia i uwagi: Dozwolone są tylko zwykłe spacje i tabulatory. Koniec wiersza między elementami celowo nie jest obsługiwany. Dwie puste linie mogą rozdzielać sceny.</p>
-<h3 id="heading-6">K06. Puste ważne metadane</h3>
+<h3 id="heading-8">K06. Puste ważne metadane</h3>
 <p>Sprawdzić kilka prostych pól metadanych bez zawartości.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -223,7 +229,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Ograniczenia i uwagi: Nie wszystkie pola są obowiązkowe w każdym kontekście. Regex nie sprawdza schematu FB2, rodzica ani poprawności wypełnionych wartości.</p>
-<h3 id="heading-7">K07. Puste formatowanie inline</h3>
+<h3 id="heading-9">K07. Puste formatowanie inline</h3>
 <p>Znaleźć puste pary elementów formatowania.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -236,7 +242,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Ograniczenia i uwagi: NBSP, atrybuty i zagnieżdżenie wymagają innego wzorca. Przed usunięciem sprawdź rolę strukturalną.</p>
-<h3 id="heading-8">K08. To samo formatowanie zagnieżdżone w sobie</h3>
+<h3 id="heading-10">K08. To samo formatowanie zagnieżdżone w sobie</h3>
 <p>Odróżnić strong/strong od prawidłowego strong/emphasis.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -249,7 +255,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Ograniczenia i uwagi: Drugi element nie jest wybierany niezależnie: odwołanie wymaga pierwszej nazwy. Dopasowanie nie obejmuje całego elementu i nie jest przeznaczone do prostego usuwania.</p>
-<h3 id="heading-9">K09. Możliwe tagi HTML po imporcie</h3>
+<h3 id="heading-11">K09. Możliwe tagi HTML po imporcie</h3>
 <p>Znaleźć popularne nazwy HTML wymagające kontroli w FB2.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -263,7 +269,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Ograniczenia i uwagi: Tekst w komentarzu lub CDATA również może pasować. Nie zamieniaj b na strong i i na emphasis bez sprawdzenia treści oraz atrybutów.</p>
-<h3 id="heading-10">K10. Tag wielkimi literami</h3>
+<h3 id="heading-12">K10. Tag wielkimi literami</h3>
 <p>Znaleźć zwykłe nazwy tagów w całości zapisane wielkimi literami.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -277,7 +283,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Ograniczenia i uwagi: Uwzględnianie wielkości jest konieczne, inaczej znajdziesz zwykłe p. Wzorzec nie obejmuje wszystkich legalnych nazw Unicode XML i nie sprawdza przestrzeni nazw.</p>
-<h3 id="heading-11">K11. Encja HTML NBSP</h3>
+<h3 id="heading-13">K11. Encja HTML NBSP</h3>
 <p>Znaleźć dosłowny zapis &amp;nbsp; w źródle.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -290,7 +296,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Ograniczenia i uwagi: Bez odpowiedniej deklaracji &amp;nbsp; nie jest jedną z pięciu predefiniowanych encji XML. Sprawdź DTD i komentarze. Nie dekoduj masowo wszystkich encji.</p>
-<h3 id="heading-12">K12. Liczbowe odwołania do znaków</h3>
+<h3 id="heading-14">K12. Liczbowe odwołania do znaków</h3>
 <p>Znaleźć dziesiętny lub szesnastkowy zapis znaku.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -304,7 +310,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Ograniczenia i uwagi: Obie postacie mogą być poprawne. Kontrolowany jest format, nie legalność punktu kodowego. Rozwinięcie &amp;lt; do &lt; w tekście może uszkodzić XML.</p>
-<h3 id="heading-13">K13. Pusty id</h3>
+<h3 id="heading-15">K13. Pusty id</h3>
 <p>Znaleźć niewypełniony zwykły atrybut id z pojedynczymi lub podwójnymi cudzysłowami.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -317,7 +323,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Ograniczenia i uwagi: Dopasowanie zawiera spację przed atrybutem. Nazwy prefiksowe jak xml:id są pomijane. Tworzenie nowego ID musi uwzględnić odsyłacze i unikalność, czego regex nie robi.</p>
-<h3 id="heading-14">K14. Lista wartości id</h3>
+<h3 id="heading-16">K14. Lista wartości id</h3>
 <p>Znaleźć wypełnione zwykłe identyfikatory do przeglądu nazewnictwa.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -330,7 +336,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Ograniczenia i uwagi: Lista dopasowań nie potwierdza unikalności i dopuszczalności ID. Obiekty powiązane zmieniaj funkcją FBE.</p>
-<h3 id="heading-15">K15. Zewnętrzne odsyłacze HTTP(S)</h3>
+<h3 id="heading-17">K15. Zewnętrzne odsyłacze HTTP(S)</h3>
 <p>Znaleźć href z typowym prefiksem XLink i adresem zewnętrznym.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -343,7 +349,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Ograniczenia i uwagi: Szuka atrybutu, nie każdego URL w tekście. Obsługuje l i xlink; inne prefiksy uwzględnij osobno. Nie sprawdza dostępności adresu.</p>
-<h3 id="heading-16">K16. Lokalne odsyłacze file://</h3>
+<h3 id="heading-18">K16. Lokalne odsyłacze file://</h3>
 <p>Znaleźć odniesienie do pliku lokalnego, które może nie działać u czytelnika.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -356,7 +362,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ograniczenia i uwagi: Nie otwieraj automatycznie nieznanego adresu. Wynik nie rozstrzyga, czy osadzić plik, zmienić odsyłacz czy go usunąć.</p>
-<h3 id="heading-17">K17. Pusty cel odsyłacza</h3>
+<h3 id="heading-19">K17. Pusty cel odsyłacza</h3>
 <p>Znaleźć zwykły pusty odsyłacz XLink.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -369,7 +375,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ograniczenia i uwagi: Osobno sprawdzaj pustą treść widoczną i brak atrybutu href — to inne przypadki.</p>
-<h3 id="heading-18">K18. Cel #undefined</h3>
+<h3 id="heading-20">K18. Cel #undefined</h3>
 <p>Znaleźć dosłowny odsyłacz zastępczy.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -382,7 +388,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ograniczenia i uwagi: Sprawdź istnienie obiektu. Nazwa undefined nie jest sama w sobie zabroniona przez XML, choć często sygnalizuje niedokończone powiązanie.</p>
-<h3 id="heading-19">K19. Odsyłacze z prefiksem bookmark</h3>
+<h3 id="heading-21">K19. Odsyłacze z prefiksem bookmark</h3>
 <p>Znaleźć typowe cele bookmark konwertera, nie wszystkie odsyłacze wewnętrzne.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -395,7 +401,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ograniczenia i uwagi: href=&quot;#...&quot; bez dalszego ograniczenia znajduje dowolny odsyłacz wewnętrzny. Obecność bookmark nie dowodzi zbędności linku; usuwać dopiero po kontroli.</p>
-<h3 id="heading-20">K20. Odsyłacze powrotne Word/FBD</h3>
+<h3 id="heading-22">K20. Odsyłacze powrotne Word/FBD</h3>
 <p>Znaleźć popularne _ftnref i _ednref w celach odsyłaczy.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -408,7 +414,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ograniczenia i uwagi: Odsyłacz powrotny może być potrzebny do nawigacji. Nie usuwaj go tylko z powodu pochodzenia nazwy.</p>
-<h3 id="heading-21">K21. Odsyłacze przypisów niezależne od kolejności atrybutów</h3>
+<h3 id="heading-23">K21. Odsyłacze przypisów niezależne od kolejności atrybutów</h3>
 <p>Znaleźć otwierający a z type=note i wewnętrznym XLink-href w dowolnej kolejności.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -421,7 +427,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Ograniczenia i uwagi: Dopuszcza też type przed href, xlink i pojedyncze cudzysłowy. Wszystkie sprawdzane atrybuty muszą być w jednym wierszu. Wartości z &gt;, komentarze i nietypowe znaczniki wymagają parsera XML. Cel przypisu nie jest sprawdzany.</p>
-<h3 id="heading-22">K22. Możliwe liczbowe oznaczenia przypisów</h3>
+<h3 id="heading-24">K22. Możliwe liczbowe oznaczenia przypisów</h3>
 <p>Znaleźć liczby w nawiasach kwadratowych, klamrach lub nawiasach okrągłych.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -436,7 +442,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Ograniczenia i uwagi: Mogą to być bibliografia, numery wzorów, objaśnienia lub zwykły tekst. Wzorzec nie tworzy przypisów i nie sprawdza unikalności numeracji.</p>
-<h3 id="heading-23">K23. Pozostawione wartości Your/Name</h3>
+<h3 id="heading-25">K23. Pozostawione wartości Your/Name</h3>
 <p>Sprawdzić typowe angielskie atrapy nazwiska w metadanych.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -449,7 +455,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Ograniczenia i uwagi: Sprawdź kontekst autora lub twórcy pliku i prawdziwe dane. Nie zastępuj automatycznie danymi innego wydania.</p>
-<h3 id="heading-24">K24. Niepowiązana ilustracja #undefined</h3>
+<h3 id="heading-26">K24. Niepowiązana ilustracja #undefined</h3>
 <p>Znaleźć image odwołujący się do typowej atrapy.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -462,7 +468,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Ograniczenia i uwagi: FB2 używa zwykle XLink-href, nie HTML-src. Obecność binary o danym ID sprawdza się osobno. Brak obrazu i błędny odsyłacz mają różne przyczyny.</p>
-<h3 id="heading-25">K25. Deklaracja windows-1251</h3>
+<h3 id="heading-27">K25. Deklaracja windows-1251</h3>
 <p>Znaleźć wskazanie starego kodowania w deklaracji XML.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -475,7 +481,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Ograniczenia i uwagi: To nie błąd sam w sobie. Zamiana napisu windows-1251 na utf-8 nie przekodowuje bajtów. Kodowanie zmieniaj przez zapis lub konwersję spójną z deklaracją.</p>
-<h3 id="heading-26">K26. Ampersand bez znanej standardowej encji</h3>
+<h3 id="heading-28">K26. Ampersand bez znanej standardowej encji</h3>
 <p>Znaleźć &amp; przed ciągiem niepasującym do standardowych form odwołania do znaku.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -488,7 +494,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Ograniczenia i uwagi: W CDATA i komentarzach &amp; jest dozwolone, a DTD może definiować inne encje. To filtr, nie walidator XML. Automatyczne &amp; → &amp;amp; bez kontekstu prowadzi do podwójnego kodowania.</p>
-<h3 id="heading-27">K27. Zwykłe odsyłacze wewnętrzne</h3>
+<h3 id="heading-29">K27. Zwykłe odsyłacze wewnętrzne</h3>
 <p>Znaleźć lokalny cel #id bez utożsamiania go z bookmark.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -501,7 +507,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <p>Przykład, który nie powinien zostać znaleziony:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Ograniczenia i uwagi: Regex pokazuje zapis odsyłacza, nie dowodzi istnienia dokładnie jednego celu. Wiszące i powielone odsyłacze wymagają analizy dokumentu.</p>
-<h3 id="heading-28">K28. Rozdzielić dwa empty-line po wyszukaniu jednowierszowym</h3>
+<h3 id="heading-30">K28. Rozdzielić dwa empty-line po wyszukaniu jednowierszowym</h3>
 <p>Pokazać różnicę między ograniczeniem wyszukiwania a wstawieniem nowego wiersza w zamianie.</p>
 <p>Działanie: pojedyncza kontrolowana zamiana.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>
@@ -518,7 +524,7 @@ Oczekiwane: Sprawdź ten akapit przed zmianą XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Ograniczenia i uwagi: Sekwencje zamiany Scintilla rozwijają się w CRLF. Dla pliku LF użyj \1\n\2. To nie uniwersalny formater XML ani włączenie wyszukiwania wielowierszowego.</p>
-<h3 id="heading-29">K29. Podwójne spacje w prostym tekście XML</h3>
+<h3 id="heading-31">K29. Podwójne spacje w prostym tekście XML</h3>
 <p>Znaleźć prosty fragment między tagami z wielokrotnymi spacjami.</p>
 <p>Działanie: tylko wyszukiwanie i weryfikacja.</p>
 <p>„Wyrażenie regularne” — włączone; „Tylko całe wyrazy” — wyłączone. „Uwzględniaj wielkość liter” — włączone.</p>

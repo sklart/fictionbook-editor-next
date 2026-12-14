@@ -6,6 +6,23 @@ Russische Wörter in den Beispielen bleiben unverändert; prüfen Sie sprachabh�
 
 Vollständiges Handbuch zum Suchen und Ersetzen im XML-Quelltext eines Buches in FictionBook Editor Next.
 
+## Suchmodi in XML
+
+Normaler Text sucht wörtlich. Erweitert verarbeitet `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` und `\x{NNNN}` in beiden Feldern.
+
+Regex (PCRE2) kann über physische Zeilen hinweg suchen. Die Optionen für Zeilengrenzen und den Punkt sind unabhängig. UCP verwendet Unicode-Eigenschaften für Klassen wie `\w`.
+
+### Mehrzeilige Beispiele
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+Vorhandene XML-Vorlagen ohne Engine-Auswahl verwenden Regex (Scintilla). Die Beispiele und Einschränkungen ab Abschnitt 1 gelten für diesen Kompatibilitätsmodus.
+
 Design wird in regex-design.md beschrieben. Diese Rezepte gelten für den Quelltextmodus; PCRE2-Ausdrücke dürfen nicht ungeprüft übernommen werden.
 
 ## 1. Zweck der Suche im Quelltextmodus

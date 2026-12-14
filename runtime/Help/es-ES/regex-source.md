@@ -6,6 +6,23 @@ Las palabras rusas de los ejemplos se mantienen; revise las reglas dependientes 
 
 Guía completa de búsqueda y reemplazo en el XML de un libro en FictionBook Editor Next.
 
+## Modos de búsqueda en XML
+
+Texto normal busca fragmentos literales. El modo ampliado interpreta `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` y `\x{NNNN}` en ambos campos.
+
+Regex (PCRE2) puede abarcar varias líneas físicas. Las opciones de anclas y del punto son independientes. UCP aplica propiedades Unicode a clases como `\w`.
+
+### Ejemplos multilínea
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla). Los ejemplos y límites desde la sección 1 corresponden a ese modo de compatibilidad.
+
 Diseño se describe en regex-design.md. Estas recetas son para Código; no copie patrones PCRE2 sin comprobarlos.
 
 ## 1. Para qué sirve buscar en Código

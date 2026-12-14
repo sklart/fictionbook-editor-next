@@ -5,6 +5,12 @@
 <h1 id="top">Hilfe zu regulären Ausdrücken — Quelltext</h1>
 <aside class="note" id="note-1"><strong>Hinweis</strong><p>Russische Wörter in den Beispielen bleiben unverändert; prüfen Sie sprachabhängige Regeln vor der Anwendung auf deutschen Text.</p></aside>
 <p>Vollständiges Handbuch zum Suchen und Ersetzen im XML-Quelltext eines Buches in FictionBook Editor Next.</p>
+<h2 id="heading-1">Suchmodi in XML</h2>
+<p>Normaler Text sucht wörtlich. Erweitert verarbeitet <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> und <code>\x{NNNN}</code> in beiden Feldern.</p>
+<p>Regex (PCRE2) kann über physische Zeilen hinweg suchen. Die Optionen für Zeilengrenzen und den Punkt sind unabhängig. UCP verwendet Unicode-Eigenschaften für Klassen wie <code>\w</code>.</p>
+<h3 id="heading-2">Mehrzeilige Beispiele</h3>
+<ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
+<p>Vorhandene XML-Vorlagen ohne Engine-Auswahl verwenden Regex (Scintilla). Die Beispiele und Einschränkungen ab Abschnitt 1 gelten für diesen Kompatibilitätsmodus.</p>
 <p>Design wird in regex-design.md beschrieben. Diese Rezepte gelten für den Quelltextmodus; PCRE2-Ausdrücke dürfen nicht ungeprüft übernommen werden.</p>
 <h2 id="section-1">1. Zweck der Suche im Quelltextmodus</h2>
 <p>Hier sind XML-Tags, Attribute, Links, Entitäten und Buchtext sichtbar. Der Modus eignet sich zur FB2-Prüfung: leere Elemente, importierte HTML-Tags, Platzhalterlinks, unerwartete Attribute und technische Konvertierungsreste.</p>
@@ -131,7 +137,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Ein „leeres Element“ ist nicht stets ein Schemafehler, eine „numerische Entität“ kein beschädigtes Zeichen. Platzhalter, ungewöhnliche Namen und externe Links können legitim sein.</p>
 <h2 id="section-11">11. Praktische FB2/XML-Rezepte</h2>
 <p>Standardmäßig müssen alle beteiligten Teile auf derselben physischen Zeile liegen. Sucht das Muster einen ganzen öffnenden Tag, müssen auch sämtliche geprüften Attribute dort stehen. Bei reiner Attributsuche muss nicht der gesamte Tag einzeilig sein.</p>
-<h3 id="heading-1">K01. Leerzeichen am physischen Zeilenende</h3>
+<h3 id="heading-3">K01. Leerzeichen am physischen Zeilenende</h3>
 <p>Nachgestellte gewöhnliche Leerzeichen und Tabulatoren finden.</p>
 <p>Aktion: nach Prüfung ersetzen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -148,7 +154,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Löscht keinen Zeilenwechsel. In gemischtem XML-Inhalt, CDATA und leerraumsensitiven Bereichen können sie zum Text gehören. Nicht jede Zeilenbereinigung ist bedingungslos sicher.</p>
-<h3 id="heading-2">K02. Reine Leerraumzeile leeren</h3>
+<h3 id="heading-4">K02. Reine Leerraumzeile leeren</h3>
 <p>Leerraumzeichen einer sonst leeren Zeile entfernen.</p>
 <p>Aktion: nach Prüfung ersetzen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -168,7 +174,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Die Zeile bleibt leer; LF/CRLF gehörte nicht zum Treffer. Dies löscht nicht alle leeren physischen Zeilen.</p>
-<h3 id="heading-3">K03. Leerzeichen vor dem Leerelement-Abschluss</h3>
+<h3 id="heading-5">K03. Leerzeichen vor dem Leerelement-Abschluss</h3>
 <p>Gewöhnlichen Zwischenraum direkt vor /&gt; finden.</p>
 <p>Aktion: nach Prüfung ersetzen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -183,7 +189,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Einschränkungen und Hinweise: XML erlaubt beide Schreibweisen. Die Änderung ist kosmetisch, keine zwingende Fehlerkorrektur. Die Folge kann auch in Text oder Kommentaren stehen; Sammelersetzungen prüfen.</p>
-<h3 id="heading-4">K04. Einfacher leerer Absatz</h3>
+<h3 id="heading-6">K04. Einfacher leerer Absatz</h3>
 <p>Ein p-Paar ohne Textinhalt prüfen.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -196,7 +202,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Attribute, Zeilenwechsel, NBSP-Entität und verschachtelte Tags sind nicht erfasst. Leerer Absatz und empty-line sind nicht automatisch austauschbar.</p>
-<h3 id="heading-5">K05. Zwei empty-line auf einer Zeile</h3>
+<h3 id="heading-7">K05. Zwei empty-line auf einer Zeile</h3>
 <p>Benachbarte FB2-Leerzeilenelemente auf einer physischen Quelltextzeile finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -210,7 +216,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Dazwischen sind nur gewöhnliche Leerzeichen und Tabulatoren erlaubt. Zeilenwechsel sind absichtlich ausgeschlossen. Zwei Leerzeilen können Szenen trennen.</p>
-<h3 id="heading-6">K06. Leere wichtige Metadaten</h3>
+<h3 id="heading-8">K06. Leere wichtige Metadaten</h3>
 <p>Mehrere einfache Metadatenfelder ohne Inhalt prüfen.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -223,7 +229,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Nicht jedes Feld ist überall Pflicht. Regex prüft weder FB2-Schema noch Elternstruktur oder die Richtigkeit gefüllter Werte.</p>
-<h3 id="heading-7">K07. Leere Inline-Formatierung</h3>
+<h3 id="heading-9">K07. Leere Inline-Formatierung</h3>
 <p>Leere paarige Formatierungselemente finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -236,7 +242,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Einschränkungen und Hinweise: NBSP, Attribute oder verschachtelte Elemente brauchen andere Regeln. Vor dem Löschen die mögliche strukturelle Bedeutung prüfen.</p>
-<h3 id="heading-8">K08. Gleiche Formatierung in sich verschachtelt</h3>
+<h3 id="heading-10">K08. Gleiche Formatierung in sich verschachtelt</h3>
 <p>strong/strong von zulässigem strong/emphasis unterscheiden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -249,7 +255,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Der zweite Name wird nicht unabhängig gewählt, sondern verweist auf den ersten. Der Treffer enthält nicht das ganze Element und ist nicht zum vollständigen Löschen gedacht.</p>
-<h3 id="heading-9">K09. Mögliche HTML-Tags nach Import</h3>
+<h3 id="heading-11">K09. Mögliche HTML-Tags nach Import</h3>
 <p>Verbreitete HTML-Namen finden, die in FB2 zu prüfen sind.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -263,7 +269,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Kommentare und CDATA können tagähnliche Treffer liefern. b/strong und i/emphasis nicht pauschal ohne Inhalts- und Attributprüfung ersetzen.</p>
-<h3 id="heading-10">K10. Tag in Großbuchstaben</h3>
+<h3 id="heading-12">K10. Tag in Großbuchstaben</h3>
 <p>Übliche vollständig großgeschriebene Tagnamen finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -277,7 +283,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Groß-/Kleinschreibung muss beachtet werden, sonst trifft die Regel auch p. Nicht sämtliche gültigen Unicode-XML-Namen oder zulässigen Namensräume werden geprüft.</p>
-<h3 id="heading-11">K11. HTML-NBSP-Entität</h3>
+<h3 id="heading-13">K11. HTML-NBSP-Entität</h3>
 <p>Wörtliches &amp;nbsp; in der Datei finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -290,7 +296,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Ohne passende Deklaration gehört &amp;nbsp; nicht zu den fünf vordefinierten XML-Entitäten. DTD und Kommentarkontext prüfen; keine globale Entitätsdekodierung.</p>
-<h3 id="heading-12">K12. Numerische Zeichenreferenzen</h3>
+<h3 id="heading-14">K12. Numerische Zeichenreferenzen</h3>
 <p>Dezimale oder hexadezimale Zeichennotation finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -304,7 +310,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Beide Formen können richtig sein. Geprüft wird die Form, nicht die Gültigkeit des Codepoints. &amp;lt; als wörtliches &lt; zu dekodieren kann XML beschädigen.</p>
-<h3 id="heading-13">K13. Leeres id</h3>
+<h3 id="heading-15">K13. Leeres id</h3>
 <p>Leeres gewöhnliches id-Attribut mit beiden Anführungszeichenarten finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -317,7 +323,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Das führende Leerzeichen ist Teil des Treffers. Präfixnamen wie xml:id fehlen. Neue IDs erfordern Referenz- und Eindeutigkeitsprüfung, die Regex nicht leistet.</p>
-<h3 id="heading-14">K14. id-Werte auflisten</h3>
+<h3 id="heading-16">K14. id-Werte auflisten</h3>
 <p>Gefüllte gewöhnliche IDs zur Namensprüfung finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -330,7 +336,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Trefferlisten beweisen weder Eindeutigkeit noch Gültigkeit. Verbundene Objekte mit FBEs Umbenennungsfunktion bearbeiten.</p>
-<h3 id="heading-15">K15. Externe HTTP(S)-Links</h3>
+<h3 id="heading-17">K15. Externe HTTP(S)-Links</h3>
 <p>href mit verbreitetem XLink-Präfix und externer Adresse finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -343,7 +349,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Sucht das Attribut, nicht jede URL im Text. l und xlink werden unterstützt, andere Präfixe separat berücksichtigen. Erreichbarkeit wird nicht geprüft.</p>
-<h3 id="heading-16">K16. Lokale file://-Links</h3>
+<h3 id="heading-18">K16. Lokale file://-Links</h3>
 <p>Lokale Dateiverknüpfungen finden, die beim Leser ausfallen können.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -356,7 +362,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Unbekannte Adressen nicht automatisch öffnen. Der Treffer entscheidet nicht zwischen Einbetten, Ersetzen und Entfernen.</p>
-<h3 id="heading-17">K17. Leeres Linkziel</h3>
+<h3 id="heading-19">K17. Leeres Linkziel</h3>
 <p>Gewöhnliche leere XLink-Ziele finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -369,7 +375,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Leerer Linktext und fehlendes href sind andere Fälle und müssen getrennt geprüft werden.</p>
-<h3 id="heading-18">K18. Ziel #undefined</h3>
+<h3 id="heading-20">K18. Ziel #undefined</h3>
 <p>Wörtliches Platzhalterziel finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -382,7 +388,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Die Existenz des Objekts prüfen. undefined ist als XML-Name nicht grundsätzlich verboten, weist praktisch aber oft auf eine unvollständige Zuordnung hin.</p>
-<h3 id="heading-19">K19. Links mit bookmark-Präfix</h3>
+<h3 id="heading-21">K19. Links mit bookmark-Präfix</h3>
 <p>Typische Konverter-bookmark-Ziele statt aller internen Links finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -395,7 +401,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: href=&quot;#...&quot; trifft jeden internen Link und isoliert keine bookmark-Artefakte. Ein bookmark beweist keinen überflüssigen Link; vor Löschen prüfen.</p>
-<h3 id="heading-20">K20. Word/FBD-Rückverweise</h3>
+<h3 id="heading-22">K20. Word/FBD-Rückverweise</h3>
 <p>Verbreitete _ftnref- und _ednref-Ziele finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -408,7 +414,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Rückverweise können für Navigation nötig sein. Nicht allein wegen der Namensherkunft löschen.</p>
-<h3 id="heading-21">K21. Anmerkungslinks unabhängig von Attributreihenfolge</h3>
+<h3 id="heading-23">K21. Anmerkungslinks unabhängig von Attributreihenfolge</h3>
 <p>Öffnenden a-Tag mit type=note und internem XLink-href in beliebiger Reihenfolge finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -421,7 +427,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Auch type vor href, xlink und einfache Anführungszeichen sind erlaubt. Alle geprüften Attribute müssen auf einer Zeile liegen. Werte mit &gt;, Kommentare und Sondermarkup benötigen XML-Parsing. Zielanmerkung wird nicht geprüft.</p>
-<h3 id="heading-22">K22. Mögliche numerische Anmerkungsmarker</h3>
+<h3 id="heading-24">K22. Mögliche numerische Anmerkungsmarker</h3>
 <p>Zahl in eckigen, geschweiften oder runden Klammern finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -436,7 +442,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Es können Literaturverweise, Formelnummern, Erklärungen oder Text sein. Keine Anmerkungserstellung oder Eindeutigkeitsprüfung.</p>
-<h3 id="heading-23">K23. Vergessene Werte Your/Name</h3>
+<h3 id="heading-25">K23. Vergessene Werte Your/Name</h3>
 <p>Typische englische Namensplatzhalter in Metadaten prüfen.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -449,7 +455,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Autor-/Erstellerkontext und wirklichen Namen prüfen. Nicht automatisch Angaben einer anderen Ausgabe einsetzen.</p>
-<h3 id="heading-24">K24. Nicht zugeordnete Illustration #undefined</h3>
+<h3 id="heading-26">K24. Nicht zugeordnete Illustration #undefined</h3>
 <p>image mit typischem Platzhalterverweis finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -462,7 +468,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Einschränkungen und Hinweise: FB2 verwendet gewöhnlich XLink-href statt HTML-src. Passende binary-ID separat prüfen. Fehlendes Bild und falscher Verweis sind unterschiedliche Ursachen.</p>
-<h3 id="heading-25">K25. Windows-1251-Deklaration</h3>
+<h3 id="heading-27">K25. Windows-1251-Deklaration</h3>
 <p>Alte Kodierungsangabe in XML-Deklaration finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -475,7 +481,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Nicht grundsätzlich falsch. windows-1251 durch utf-8 als Text zu ersetzen kodiert keine Dateibytes um. Speichern/Konvertieren und Deklaration müssen zusammenpassen.</p>
-<h3 id="heading-26">K26. Ampersand ohne bekannte Standardentität</h3>
+<h3 id="heading-28">K26. Ampersand ohne bekannte Standardentität</h3>
 <p>&amp; vor einer Folge finden, die keiner üblichen Zeichenreferenz entspricht.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -488,7 +494,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: In CDATA und Kommentaren ist &amp; erlaubt, DTDs können weitere Entitäten deklarieren. Diagnosefilter, kein Validator. Kontextloses &amp; → &amp;amp; kann doppelt maskieren.</p>
-<h3 id="heading-27">K27. Gewöhnliche interne Links</h3>
+<h3 id="heading-29">K27. Gewöhnliche interne Links</h3>
 <p>Lokales #id-Ziel getrennt von bookmark-Artefakten suchen.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -501,7 +507,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Regex zeigt die Referenz, beweist aber nicht genau ein existierendes Ziel. Verwaiste oder doppelte Verweise erfordern Dokumentanalyse.</p>
-<h3 id="heading-28">K28. Zwei empty-line nach einzeiliger Suche trennen</h3>
+<h3 id="heading-30">K28. Zwei empty-line nach einzeiliger Suche trennen</h3>
 <p>Unterschied zwischen Suchbegrenzung und Zeilenwechseleinfügung demonstrieren.</p>
 <p>Aktion: eine einzelne kontrollierte Ersetzung.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -518,7 +524,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Die Steuerfolgen werden von Scintilla in CRLF umgesetzt. Bei LF-Dokumenten \1\n\2 verwenden. Kein allgemeiner XML-Formatierer und keine Aktivierung mehrzeiliger Suche.</p>
-<h3 id="heading-29">K29. Doppelte Leerzeichen in einfachem XML-Text</h3>
+<h3 id="heading-31">K29. Doppelte Leerzeichen in einfachem XML-Text</h3>
 <p>Textzwischenraum zwischen Tags mit mehreren gewöhnlichen Leerzeichen finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>

@@ -6,6 +6,31 @@ Russian words in the examples remain unchanged; review language-specific rules b
 
 A complete guide to searching and replacing in a book’s XML source in FictionBook Editor Next.
 
+## Search modes in XML
+
+Normal text searches literally. Extended interprets `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` and `\x{NNNN}` in both fields.
+
+Choose Regex (PCRE2) for expressions that span physical lines. Regex options controls line anchors and dot matching independently. UCP applies Unicode properties to classes such as `\w`.
+
+### Multiline examples
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+Replace the last pattern with `${word}\r\n` to reuse the captured word. Replace repeated empty-line elements with `<empty-line/>` and add a final line break explicitly when needed.
+
+In PCRE2 replacement, `$0` inserts the whole match, `$1` or `$12` inserts a numbered group, and `${name}` inserts a named group. `\1`–`\9` are one-digit references. A declared group that did not participate inserts empty text. An unknown group aborts before any edit. Use `$$` for a literal dollar and `\\` for a literal backslash.
+
+Hex escapes accept exactly two digits for `\xNN`, four for `\uNNNN`, and one to six for `\x{...}`. Use `\x{1F642}` for a character outside the BMP. Zero, surrogate codes, and characters outside XML 1.0 are rejected. The error offset is a one-based UTF-16 position.
+
+In Normal and PCRE2, pasted CR, LF, and tabs retain their values and are shown as ␍, ↵, and →. Extended mode shows the escapes and doubles literal backslashes. Selection limits the match range while lookaround and document anchors see the full XML. Esc cancels a long search. Find All reports the total and displays and highlights up to 20,000 matches. Replace All applies the full operation as a single Undo step.
+
+Existing XML templates without an engine use Regex (Scintilla). The historical examples and engine restrictions in sections 1 onward apply to that compatibility mode.
+
 Design mode is covered separately in regex-design.md. These recipes are for Source mode; do not transfer PCRE2 expressions into it without checking them.
 
 ## 1. What Source-mode search is for

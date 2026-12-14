@@ -6,6 +6,23 @@ Rosyjskie słowa w przykładach pozostają bez zmian; przed użyciem reguł jęz
 
 Pełny przewodnik po wyszukiwaniu i zamianie w źródle XML książki w FictionBook Editor Next.
 
+## Tryby wyszukiwania w XML
+
+Zwykły tekst wyszukuje dosłownie. Tryb rozszerzony rozpoznaje `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` i `\x{NNNN}` w obu polach.
+
+Regex (PCRE2) może dopasować tekst z wielu fizycznych wierszy. Ustawienia kotwic oraz kropki są niezależne. UCP stosuje właściwości Unicode do klas takich jak `\w`.
+
+### Przykłady wielowierszowe
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+Istniejące szablony XML bez wskazanego silnika używają Regex (Scintilla). Przykłady i ograniczenia od sekcji 1 dotyczą tego trybu zgodności.
+
 Tryb Projekt opisano w regex-design.md. Przepisy tego dokumentu odnoszą się do Kodu; modeli PCRE2 nie wolno przenosić bez sprawdzenia.
 
 ## 1. Zastosowanie wyszukiwania w Kodzie

@@ -5,6 +5,12 @@
 <h1 id="top">Příručka regulárních výrazů — Kód</h1>
 <aside class="note" id="note-1"><strong>Poznámka</strong><p>Ruská slova v příkladech zůstávají beze změny; pravidla závislá na jazyce před použitím na český text zkontrolujte.</p></aside>
 <p>Úplná příručka hledání a nahrazování ve zdrojovém XML knihy v FictionBook Editor Next.</p>
+<h2 id="heading-1">Režimy hledání v XML</h2>
+<p>Běžný text hledá doslovně. Rozšířený režim vykládá <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> a <code>\x{NNNN}</code> v obou polích.</p>
+<p>Regex (PCRE2) může hledat přes hranice fyzických řádků. Volby pro ukotvení a tečku jsou nezávislé. UCP používá vlastnosti Unicode pro třídy jako <code>\w</code>.</p>
+<h3 id="heading-2">Víceřádkové příklady</h3>
+<ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
+<p>Starší šablony XML bez určeného nástroje používají Regex (Scintilla). Příklady a omezení od kapitoly 1 platí pro tento režim kompatibility.</p>
 <p>Návrh popisuje regex-design.md. Zdejší postupy patří Kódu; vzory PCRE2 nepřenášejte bez ověření.</p>
 <h2 id="section-1">1. K čemu slouží hledání v Kódu</h2>
 <p>Kód ukazuje XML značky, atributy, odkazy, entity a text knihy. Hodí se pro audit FB2: prázdné prvky, importované HTML, provizorní odkazy, neobvyklé atributy a zbytky konverze.</p>
@@ -131,7 +137,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>„Prázdný prvek“ není vždy chyba schématu a „číselná entita“ není nutně poškozený znak. Provizorní název, zvláštní identifikátor nebo externí odkaz mohou být oprávněné.</p>
 <h2 id="section-11">11. Praktické postupy FB2/XML</h2>
 <p>Není-li uvedeno jinak, všechny zúčastněné části musí ležet na jednom fyzickém řádku. Při hledání celé otevírací značky na něj patří i kontrolované atributy. Vzor hledající jen atribut tuto podmínku na celou značku neklade.</p>
-<h3 id="heading-1">K01. Mezery na konci fyzického řádku</h3>
+<h3 id="heading-3">K01. Mezery na konci fyzického řádku</h3>
 <p>Najít koncové obyčejné mezery a tabulátory.</p>
 <p>Akce: nahrazení po kontrole.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -148,7 +154,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Nemaže konec řádku. Ve smíšeném XML, CDATA či oblastech významových mezer může být konec součástí textu. Globální čištění neoznačujte za bezpodmínečně bezpečné.</p>
-<h3 id="heading-2">K02. Vyčistit řádek jen s mezerami</h3>
+<h3 id="heading-4">K02. Vyčistit řádek jen s mezerami</h3>
 <p>Odstranit bílá místa z řádku bez dalšího obsahu.</p>
 <p>Akce: nahrazení po kontrole.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -168,7 +174,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Řádek zůstane prázdný: LF/CRLF nebyly součástí nálezu. Nejde o odstranění všech prázdných fyzických řádků.</p>
-<h3 id="heading-3">K03. Mezera před koncem prázdného prvku</h3>
+<h3 id="heading-5">K03. Mezera před koncem prázdného prvku</h3>
 <p>Najít obyčejný odstup těsně před /&gt;.</p>
 <p>Akce: nahrazení po kontrole.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -183,7 +189,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Omezení a poznámky: XML dovoluje obě podoby. Jde o kosmetiku, ne povinnou opravu. Sekvence může být v textu či komentáři, takže globální změnu kontrolujte.</p>
-<h3 id="heading-4">K04. Jednoduchý prázdný odstavec</h3>
+<h3 id="heading-6">K04. Jednoduchý prázdný odstavec</h3>
 <p>Zkontrolovat dvojici p bez textu.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -196,7 +202,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Nepokrývá atributy, konce řádků, entitu NBSP nebo vnořenou značku. Prázdný odstavec a empty-line nejsou automaticky zaměnitelné.</p>
-<h3 id="heading-5">K05. Dvě empty-line na stejném řádku</h3>
+<h3 id="heading-7">K05. Dvě empty-line na stejném řádku</h3>
 <p>Najít sousední prázdné FB2 řádky zapsané na jedné fyzické řádce.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -210,7 +216,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Omezení a poznámky: Dovoluje jen obyčejné mezery a tabulátory. Konec řádku mezi prvky je záměrně vyloučen. Dvojice prázdných řádků může oddělovat scény.</p>
-<h3 id="heading-6">K06. Prázdná důležitá metadata</h3>
+<h3 id="heading-8">K06. Prázdná důležitá metadata</h3>
 <p>Zkontrolovat několik jednoduchých metadatových polí bez hodnoty.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -223,7 +229,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Omezení a poznámky: Ne všechna pole jsou vždy povinná. Regex neověřuje schéma FB2, rodiče ani správnost vyplněných hodnot.</p>
-<h3 id="heading-7">K07. Prázdné inline formátování</h3>
+<h3 id="heading-9">K07. Prázdné inline formátování</h3>
 <p>Najít prázdné párové prvky formátování.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -236,7 +242,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Omezení a poznámky: NBSP, atributy a vnoření vyžadují jiné pravidlo. Před odstraněním ověřte strukturální význam.</p>
-<h3 id="heading-8">K08. Stejné formátování vnořené do sebe</h3>
+<h3 id="heading-10">K08. Stejné formátování vnořené do sebe</h3>
 <p>Rozlišit strong/strong od správného strong/emphasis.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -249,7 +255,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Omezení a poznámky: Druhý výběr není nezávislý: odkaz vyžaduje první název. Nález neobsahuje celý prvek a není určen k prostému smazání.</p>
-<h3 id="heading-9">K09. Možné HTML značky po importu</h3>
+<h3 id="heading-11">K09. Možné HTML značky po importu</h3>
 <p>Najít běžné HTML názvy k ověření ve FB2.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -263,7 +269,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Omezení a poznámky: Text v komentáři nebo CDATA může také vyhovět. Nenahrazujte b za strong či i za emphasis bez kontroly obsahu a atributů.</p>
-<h3 id="heading-10">K10. Značka velkými písmeny</h3>
+<h3 id="heading-12">K10. Značka velkými písmeny</h3>
 <p>Najít běžné názvy značek celé z velkých písmen.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -277,7 +283,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Rozlišování velikosti musí být zapnuté, jinak se najde i obyčejné p. Vzor neobsahuje všechny legální XML Unicode názvy a nehodnotí jmenné prostory.</p>
-<h3 id="heading-11">K11. HTML entita NBSP</h3>
+<h3 id="heading-13">K11. HTML entita NBSP</h3>
 <p>Najít doslovné &amp;nbsp; ve zdrojovém souboru.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -290,7 +296,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Bez odpovídající deklarace není &amp;nbsp; jednou z pěti předdefinovaných XML entit. Ověřte DTD a komentáře. Nerozvíjejte hromadně všechny entity.</p>
-<h3 id="heading-12">K12. Číselné odkazy na znaky</h3>
+<h3 id="heading-14">K12. Číselné odkazy na znaky</h3>
 <p>Najít desítkový nebo šestnáctkový zápis znaku.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -304,7 +310,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Obě formy mohou být platné. Kontroluje se tvar, ne platnost kódového bodu. Rozvedení &amp;lt; na &lt; v textu může XML poškodit.</p>
-<h3 id="heading-13">K13. Prázdné id</h3>
+<h3 id="heading-15">K13. Prázdné id</h3>
 <p>Najít nevyplněný běžný atribut id v obou typech uvozovek.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -317,7 +323,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Omezení a poznámky: Mezera před atributem je součást shody. Prefixová jména jako xml:id se nehledají. Nové ID vyžaduje jedinečnost a aktualizované odkazy, což regex neřeší.</p>
-<h3 id="heading-14">K14. Seznam hodnot id</h3>
+<h3 id="heading-16">K14. Seznam hodnot id</h3>
 <p>Najít vyplněné běžné identifikátory pro kontrolu názvů.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -330,7 +336,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Omezení a poznámky: Seznam nepotvrzuje jedinečnost ani přípustnost ID. Související objekty přejmenovávejte funkcí FBE.</p>
-<h3 id="heading-15">K15. Externí odkazy HTTP(S)</h3>
+<h3 id="heading-17">K15. Externí odkazy HTTP(S)</h3>
 <p>Najít href s běžným XLink prefixem a externí adresou.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -343,7 +349,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Hledá atribut, ne všechny URL v textu. Zahrnuje l a xlink; jiné prefixy doplňte zvlášť. Neověřuje dostupnost adresy.</p>
-<h3 id="heading-16">K16. Místní odkazy file://</h3>
+<h3 id="heading-18">K16. Místní odkazy file://</h3>
 <p>Najít místní souborový odkaz, který nemusí u čtenáře fungovat.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -356,7 +362,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Neotvírejte automaticky neznámé adresy. Nález nerozhodne, zda soubor vložit, odkaz změnit nebo odstranit.</p>
-<h3 id="heading-17">K17. Prázdný cíl odkazu</h3>
+<h3 id="heading-19">K17. Prázdný cíl odkazu</h3>
 <p>Najít běžný prázdný XLink odkaz.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -369,7 +375,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Zvlášť kontrolujte prázdný viditelný text a zcela chybějící atribut href: jde o odlišné případy.</p>
-<h3 id="heading-18">K18. Cíl #undefined</h3>
+<h3 id="heading-20">K18. Cíl #undefined</h3>
 <p>Najít doslovný provizorní odkaz.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -382,7 +388,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Ověřte skutečnou existenci objektu. undefined není XML zakázaný název, i když často signalizuje nedokončené připojení.</p>
-<h3 id="heading-19">K19. Odkazy s prefixem bookmark</h3>
+<h3 id="heading-21">K19. Odkazy s prefixem bookmark</h3>
 <p>Najít typické konverzní cíle bookmark, nikoli všechny vnitřní odkazy.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -395,7 +401,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Samotné href=&quot;#...&quot; najde libovolný vnitřní odkaz. bookmark nedokazuje nadbytečnost; mazat až po posouzení.</p>
-<h3 id="heading-20">K20. Zpětné odkazy Word/FBD</h3>
+<h3 id="heading-22">K20. Zpětné odkazy Word/FBD</h3>
 <p>Najít obvyklá _ftnref a _ednref v cílech.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -408,7 +414,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Zpětný odkaz může sloužit navigaci. Neodstraňujte jej jen podle původu názvu.</p>
-<h3 id="heading-21">K21. Odkazy poznámek bez závislosti na pořadí atributů</h3>
+<h3 id="heading-23">K21. Odkazy poznámek bez závislosti na pořadí atributů</h3>
 <p>Najít otevírací a s type=note a vnitřním XLink-href v libovolném pořadí.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -421,7 +427,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Povoluje i type před href, xlink a jednoduché uvozovky. Všechny kontrolované atributy musí být na stejném fyzickém řádku. Hodnoty s &gt;, komentáře a neobvyklé značky potřebují XML parser. Cíl poznámky se nekontroluje.</p>
-<h3 id="heading-22">K22. Možné číselné značky poznámek</h3>
+<h3 id="heading-24">K22. Možné číselné značky poznámek</h3>
 <p>Najít čísla v hranatých, složených nebo kulatých závorkách.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -436,7 +442,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Mohou to být bibliografické odkazy, čísla vzorců, vysvětlení nebo obyčejný text. Postup nevytváří poznámky ani nehlídá jedinečné číslování.</p>
-<h3 id="heading-23">K23. Zapomenuté hodnoty Your/Name</h3>
+<h3 id="heading-25">K23. Zapomenuté hodnoty Your/Name</h3>
 <p>Zkontrolovat běžné anglické zástupné hodnoty jména v metadatech.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -449,7 +455,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Omezení a poznámky: Ověřte autora/tvůrce souboru a pravé jméno. Automaticky nepřebírejte údaje jiné edice.</p>
-<h3 id="heading-24">K24. Nepřipojená ilustrace #undefined</h3>
+<h3 id="heading-26">K24. Nepřipojená ilustrace #undefined</h3>
 <p>Najít image odkazující na obvyklý placeholder.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -462,7 +468,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Omezení a poznámky: FB2 zpravidla používá XLink-href, ne HTML-src. Binary s daným ID ověřte zvlášť. Chybějící obraz a chybný odkaz mají jiné příčiny.</p>
-<h3 id="heading-25">K25. Deklarace windows-1251</h3>
+<h3 id="heading-27">K25. Deklarace windows-1251</h3>
 <p>Najít údaj staršího kódování v XML deklaraci.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -475,7 +481,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Omezení a poznámky: Sama o sobě to není chyba. Přepsání windows-1251 na utf-8 nepřekóduje bajty. Použijte uložení či konverzi odpovídající deklaraci.</p>
-<h3 id="heading-26">K26. Ampersand bez známé standardní entity</h3>
+<h3 id="heading-28">K26. Ampersand bez známé standardní entity</h3>
 <p>Najít &amp; před zápisem, který neodpovídá běžným standardním odkazům.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -488,7 +494,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: V CDATA a komentáři je &amp; dovolen a DTD může definovat další entity. Jde o diagnostický filtr, ne validátor. &amp; → &amp;amp; bez kontextu způsobí dvojité escapování.</p>
-<h3 id="heading-27">K27. Běžné vnitřní odkazy</h3>
+<h3 id="heading-29">K27. Běžné vnitřní odkazy</h3>
 <p>Najít místní cíl #id bez záměny za bookmark.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -501,7 +507,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Ukazuje zápis odkazu, nepotvrzuje právě jeden cílový id. Chybějící a duplicitní cíle potřebují analýzu dokumentu.</p>
-<h3 id="heading-28">K28. Rozdělit dvě empty-line po jednořádkovém hledání</h3>
+<h3 id="heading-30">K28. Rozdělit dvě empty-line po jednořádkovém hledání</h3>
 <p>Ukázat rozdíl mezi omezením hledání a vložením nového řádku náhradou.</p>
 <p>Akce: jedno kontrolované nahrazení.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -518,7 +524,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Omezení a poznámky: Scintilla rozvine náhradu do CRLF. Pro dokument LF použijte \1\n\2. Nejde o obecný XML formátovač ani zapnutí víceřádkového hledání.</p>
-<h3 id="heading-29">K29. Dvojité mezery v jednoduchém XML textu</h3>
+<h3 id="heading-31">K29. Dvojité mezery v jednoduchém XML textu</h3>
 <p>Najít jednoduchý úsek mezi tagy s násobnými mezerami.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>

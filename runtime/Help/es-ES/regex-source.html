@@ -5,6 +5,12 @@
 <h1 id="top">Ayuda de expresiones regulares — Código</h1>
 <aside class="note" id="note-1"><strong>Nota</strong><p>Las palabras rusas de los ejemplos se mantienen; revise las reglas dependientes del idioma antes de aplicarlas al español.</p></aside>
 <p>Guía completa de búsqueda y reemplazo en el XML de un libro en FictionBook Editor Next.</p>
+<h2 id="heading-1">Modos de búsqueda en XML</h2>
+<p>Texto normal busca fragmentos literales. El modo ampliado interpreta <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> y <code>\x{NNNN}</code> en ambos campos.</p>
+<p>Regex (PCRE2) puede abarcar varias líneas físicas. Las opciones de anclas y del punto son independientes. UCP aplica propiedades Unicode a clases como <code>\w</code>.</p>
+<h3 id="heading-2">Ejemplos multilínea</h3>
+<ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
+<p>Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla). Los ejemplos y límites desde la sección 1 corresponden a ese modo de compatibilidad.</p>
 <p>Diseño se describe en regex-design.md. Estas recetas son para Código; no copie patrones PCRE2 sin comprobarlos.</p>
 <h2 id="section-1">1. Para qué sirve buscar en Código</h2>
 <p>Aquí se ven etiquetas XML, atributos, enlaces, entidades y texto. Es apropiado para auditar FB2: elementos vacíos, HTML importado, enlaces de sustitución, atributos extraños y restos de conversión.</p>
@@ -131,7 +137,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Un elemento vacío no siempre viola el esquema; una entidad numérica no es un carácter corrupto. Nombres extraños, placeholders y enlaces externos pueden tener una finalidad legítima.</p>
 <h2 id="section-11">11. Recetas prácticas FB2/XML</h2>
 <p>Salvo indicación contraria, los componentes deben estar en una línea física. Si se busca la etiqueta completa, todos los atributos examinados deben compartir esa línea. Buscar solo un atributo no exige que toda la etiqueta sea monolínea.</p>
-<h3 id="heading-1">K01. Espacios al final de una línea física</h3>
+<h3 id="heading-3">K01. Espacios al final de una línea física</h3>
 <p>Encontrar espacios normales y tabulaciones finales.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -148,7 +154,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: No elimina terminación. En contenido mixto, CDATA y zonas sensibles a blancos, pueden ser texto. Limpiar todas las líneas no es incondicionalmente seguro.</p>
-<h3 id="heading-2">K02. Vaciar una línea de blancos</h3>
+<h3 id="heading-4">K02. Vaciar una línea de blancos</h3>
 <p>Quitar blancos de una línea sin más contenido.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -168,7 +174,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Permanece vacía: LF/CRLF no pertenecían a la coincidencia. No elimina todas las líneas físicas vacías.</p>
-<h3 id="heading-3">K03. Espacio antes del cierre vacío</h3>
+<h3 id="heading-5">K03. Espacio antes del cierre vacío</h3>
 <p>Encontrar hueco normal inmediatamente antes de /&gt;.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -183,7 +189,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: XML admite ambas formas. Es cosmético, no corrección obligatoria. La secuencia también puede aparecer en comentarios o texto; revisar reemplazo global.</p>
-<h3 id="heading-4">K04. Párrafo simple vacío</h3>
+<h3 id="heading-6">K04. Párrafo simple vacío</h3>
 <p>Examinar pareja p sin contenido textual.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -196,7 +202,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: No cubre atributos, saltos, entidad NBSP o etiqueta anidada. Un p vacío y empty-line no son automáticamente equivalentes.</p>
-<h3 id="heading-5">K05. Dos empty-line en una línea</h3>
+<h3 id="heading-7">K05. Dos empty-line en una línea</h3>
 <p>Encontrar elementos FB2 de línea vacía contiguos en una línea fuente física.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -210,7 +216,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: Solo espacios normales y tabulaciones entre ellos. Excluye deliberadamente saltos. Dos líneas vacías pueden separar escenas.</p>
-<h3 id="heading-6">K06. Metadatos importantes vacíos</h3>
+<h3 id="heading-8">K06. Metadatos importantes vacíos</h3>
 <p>Examinar varios campos sencillos sin contenido.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -223,7 +229,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Limitaciones y observaciones: No todos son obligatorios siempre. Regex no valida esquema, padre ni exactitud de valores llenos.</p>
-<h3 id="heading-7">K07. Formato inline vacío</h3>
+<h3 id="heading-9">K07. Formato inline vacío</h3>
 <p>Encontrar elementos de formato emparejados y vacíos.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -236,7 +242,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Limitaciones y observaciones: NBSP, atributos y anidación necesitan otra condición. Verifique el papel estructural antes de borrar.</p>
-<h3 id="heading-8">K08. Formato idéntico anidado en sí mismo</h3>
+<h3 id="heading-10">K08. Formato idéntico anidado en sí mismo</h3>
 <p>Distinguir strong/strong de strong/emphasis válido.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -249,7 +255,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Limitaciones y observaciones: El segundo nombre referencia al primero, no se elige independientemente. El resultado no incluye el elemento completo ni se destina a borrarlo entero.</p>
-<h3 id="heading-9">K09. Posibles etiquetas HTML de importación</h3>
+<h3 id="heading-11">K09. Posibles etiquetas HTML de importación</h3>
 <p>Encontrar nombres HTML comunes que revisar en FB2.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -263,7 +269,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Limitaciones y observaciones: Comentarios y CDATA pueden coincidir. No convierta b en strong e i en emphasis globalmente sin revisar contenido y atributos.</p>
-<h3 id="heading-10">K10. Etiqueta en mayúsculas</h3>
+<h3 id="heading-12">K10. Etiqueta en mayúsculas</h3>
 <p>Encontrar nombres corrientes totalmente en mayúsculas.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -277,7 +283,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Debe distinguir la caja, o coincidirá p normal. No enumera todos los nombres XML Unicode válidos ni comprueba espacios de nombres.</p>
-<h3 id="heading-11">K11. Entidad HTML NBSP</h3>
+<h3 id="heading-13">K11. Entidad HTML NBSP</h3>
 <p>Encontrar &amp;nbsp; literal en la fuente.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -290,7 +296,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Sin declaración no es una de las cinco entidades XML predefinidas. Revise DTD y comentarios. No decodifique todas las entidades globalmente.</p>
-<h3 id="heading-12">K12. Referencias numéricas de caracteres</h3>
+<h3 id="heading-14">K12. Referencias numéricas de caracteres</h3>
 <p>Encontrar notación decimal o hexadecimal.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -304,7 +310,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Ambas pueden ser correctas. Solo se comprueba forma, no código válido. Decodificar &amp;lt; como &lt; literal puede dañar XML.</p>
-<h3 id="heading-13">K13. id vacío</h3>
+<h3 id="heading-15">K13. id vacío</h3>
 <p>Encontrar un id ordinario vacío con ambos tipos de comillas.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -317,7 +323,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Limitaciones y observaciones: El espacio anterior forma parte del resultado. No incluye xml:id. Crear IDs exige unicidad y referencias, no comprobadas por regex.</p>
-<h3 id="heading-14">K14. Enumerar valores id</h3>
+<h3 id="heading-16">K14. Enumerar valores id</h3>
 <p>Encontrar ids ordinarios llenos para revisar nombres.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -330,7 +336,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Limitaciones y observaciones: Una lista no demuestra unicidad o validez. Use renombrado FBE en objetos enlazados.</p>
-<h3 id="heading-15">K15. Enlaces externos HTTP(S)</h3>
+<h3 id="heading-17">K15. Enlaces externos HTTP(S)</h3>
 <p>Encontrar href con prefijo XLink habitual y dirección externa.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -343,7 +349,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Busca el atributo, no toda URL. Cubre l y xlink; otros prefijos por separado. No verifica disponibilidad de la dirección.</p>
-<h3 id="heading-16">K16. Enlaces locales file://</h3>
+<h3 id="heading-18">K16. Enlaces locales file://</h3>
 <p>Encontrar un archivo local que quizá no funcione para el lector.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -356,7 +362,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: No abra direcciones desconocidas automáticamente. No decide si integrar archivo, cambiar enlace o borrarlo.</p>
-<h3 id="heading-17">K17. Destino vacío</h3>
+<h3 id="heading-19">K17. Destino vacío</h3>
 <p>Encontrar una referencia XLink vacía.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -369,7 +375,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Texto de enlace vacío y href ausente son otros casos separados.</p>
-<h3 id="heading-18">K18. Destino #undefined</h3>
+<h3 id="heading-20">K18. Destino #undefined</h3>
 <p>Encontrar destino placeholder literal.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -382,7 +388,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Compruebe el objeto real. undefined no es ilegal como nombre XML; suele indicar vinculación incompleta.</p>
-<h3 id="heading-19">K19. Enlaces con prefijo bookmark</h3>
+<h3 id="heading-21">K19. Enlaces con prefijo bookmark</h3>
 <p>Encontrar destinos bookmark de convertidores, no cualquier enlace interno.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -395,7 +401,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: href=&quot;#...&quot; encuentra todos los internos y no aísla bookmark. Un bookmark no prueba inutilidad; revisar antes de borrar.</p>
-<h3 id="heading-20">K20. Retornos Word/FBD</h3>
+<h3 id="heading-22">K20. Retornos Word/FBD</h3>
 <p>Encontrar _ftnref y _ednref en destinos.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -408,7 +414,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Un retorno puede ser necesario para navegación. No borrarlo solo por origen del nombre.</p>
-<h3 id="heading-21">K21. Notas sin depender del orden de atributos</h3>
+<h3 id="heading-23">K21. Notas sin depender del orden de atributos</h3>
 <p>Encontrar apertura a con type=note y href XLink interno en cualquier orden.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -421,7 +427,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: También permite xlink y comillas simples. Los atributos examinados deben estar en una línea. Valores con &gt;, comentarios y XML especial requieren parser. No verifica existencia de nota destino.</p>
-<h3 id="heading-22">K22. Posibles marcadores numéricos de nota</h3>
+<h3 id="heading-24">K22. Posibles marcadores numéricos de nota</h3>
 <p>Encontrar cifras entre corchetes, llaves o paréntesis.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -436,7 +442,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Pueden ser bibliografía, fórmulas, aclaraciones o texto. No crea notas ni comprueba unicidad.</p>
-<h3 id="heading-23">K23. Your/Name olvidados</h3>
+<h3 id="heading-25">K23. Your/Name olvidados</h3>
 <p>Comprobar placeholders ingleses habituales de nombres.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -449,7 +455,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Limitaciones y observaciones: Revise autor/creador y nombre real. No sustituya automáticamente con datos de otra edición.</p>
-<h3 id="heading-24">K24. Ilustración no vinculada #undefined</h3>
+<h3 id="heading-26">K24. Ilustración no vinculada #undefined</h3>
 <p>Encontrar image dirigido al placeholder común.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -462,7 +468,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Limitaciones y observaciones: FB2 suele usar XLink-href, no HTML-src. Verifique binary por separado. Imagen ausente y referencia errónea son causas distintas.</p>
-<h3 id="heading-25">K25. Declaración windows-1251</h3>
+<h3 id="heading-27">K25. Declaración windows-1251</h3>
 <p>Encontrar codificación antigua en declaración XML.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -475,7 +481,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Limitaciones y observaciones: No es error en sí. Cambiar windows-1251 por utf-8 no recodifica bytes. Use guardado/conversión consistente con declaración.</p>
-<h3 id="heading-26">K26. Ampersand sin entidad estándar reconocida</h3>
+<h3 id="heading-28">K26. Ampersand sin entidad estándar reconocida</h3>
 <p>Encontrar &amp; ante una secuencia no parecida a una referencia estándar.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -488,7 +494,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: &amp; se permite en CDATA/comentarios y DTD puede definir más entidades. Es filtro, no validador. &amp; → &amp;amp; sin contexto puede duplicar escape.</p>
-<h3 id="heading-27">K27. Enlaces internos ordinarios</h3>
+<h3 id="heading-29">K27. Enlaces internos ordinarios</h3>
 <p>Encontrar destino #id local aparte de bookmark.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -501,7 +507,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Muestra la notación, no prueba un único destino existente. Referencias rotas o duplicadas necesitan análisis global.</p>
-<h3 id="heading-28">K28. Separar dos empty-line tras búsqueda monolínea</h3>
+<h3 id="heading-30">K28. Separar dos empty-line tras búsqueda monolínea</h3>
 <p>Demostrar diferencia entre límite de búsqueda e inserción de salto al reemplazar.</p>
 <p>Acción: realizar un único reemplazo controlado.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -518,7 +524,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: Scintilla convierte las secuencias en CRLF. Para documento LF use \1\n\2. No es formateador XML universal ni activa búsqueda multilínea.</p>
-<h3 id="heading-29">K29. Espacios dobles en texto XML sencillo</h3>
+<h3 id="heading-31">K29. Espacios dobles en texto XML sencillo</h3>
 <p>Encontrar fragmento entre etiquetas con varios espacios normales.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>

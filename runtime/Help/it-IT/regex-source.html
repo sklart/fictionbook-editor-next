@@ -5,6 +5,12 @@
 <h1 id="top">Guida alle espressioni regolari — Codice</h1>
 <aside class="note" id="note-1"><strong>Nota</strong><p>Le parole russe negli esempi restano invariate; verificare le regole dipendenti dalla lingua prima di applicarle all’italiano.</p></aside>
 <p>Guida completa alla ricerca e alla sostituzione nel sorgente XML di un libro in FictionBook Editor Next.</p>
+<h2 id="heading-1">Modalità di ricerca nell’XML</h2>
+<p>Il testo normale cerca in modo letterale. Esteso interpreta <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> e <code>\x{NNNN}</code> in entrambi i campi.</p>
+<p>Regex (PCRE2) può cercare oltre i limiti delle righe fisiche. Le opzioni per ancore e punto sono indipendenti. UCP applica le proprietà Unicode alle classi come <code>\w</code>.</p>
+<h3 id="heading-2">Esempi su più righe</h3>
+<ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
+<p>I modelli XML esistenti senza motore dichiarato usano Regex (Scintilla). Gli esempi e i limiti a partire dalla sezione 1 riguardano quella modalità di compatibilità.</p>
 <p>Design è descritto in regex-design.md. Le ricette qui appartengono a Codice: non trasferire modelli PCRE2 in questa modalità senza verificarli.</p>
 <h2 id="section-1">1. A cosa serve la ricerca in Codice</h2>
 <p>Codice mostra tag XML, attributi, riferimenti, entità e testo del libro. È adatto all’analisi di FB2: elementi vuoti, tag HTML importati, collegamenti segnaposto, attributi inattesi e residui tecnici di conversione.</p>
@@ -131,7 +137,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Un «elemento vuoto» non è sempre un errore di schema. Una «entità numerica» non è un carattere danneggiato. Anche segnaposto, nomi insoliti o collegamenti esterni possono avere una funzione lecita.</p>
 <h2 id="section-11">11. Ricette pratiche FB2/XML</h2>
 <p>Salvo indicazione diversa, le parti coinvolte devono trovarsi sulla stessa riga fisica. Se si cerca l’intero tag iniziale, anche tutti gli attributi verificati devono essere su quella riga. Una ricetta che cerca solo un attributo non impone questa condizione all’intero tag.</p>
-<h3 id="heading-1">K01. Spazi alla fine di una riga fisica</h3>
+<h3 id="heading-3">K01. Spazi alla fine di una riga fisica</h3>
 <p>Trovare una coda di spazi ordinari e tabulazioni.</p>
 <p>Azione: sostituzione dopo la verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -148,7 +154,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Limiti e osservazioni: Non elimina il fine riga. In contenuto XML misto, CDATA o zone a spazi significativi, la coda può essere testo. Non dichiarare sicura la pulizia indiscriminata di tutte le righe.</p>
-<h3 id="heading-2">K02. Svuotare una riga di soli spazi</h3>
+<h3 id="heading-4">K02. Svuotare una riga di soli spazi</h3>
 <p>Eliminare la spaziatura di una riga priva di altro contenuto.</p>
 <p>Azione: sostituzione dopo la verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -168,7 +174,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limiti e osservazioni: La riga resta vuota: LF/CRLF non facevano parte del risultato. Non elimina tutte le righe fisiche vuote.</p>
-<h3 id="heading-3">K03. Spazio prima della chiusura di un elemento vuoto</h3>
+<h3 id="heading-5">K03. Spazio prima della chiusura di un elemento vuoto</h3>
 <p>Trovare l’intervallo ordinario immediatamente prima di /&gt;.</p>
 <p>Azione: sostituzione dopo la verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -183,7 +189,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Limiti e osservazioni: XML ammette entrambe le grafie. È una modifica cosmetica, non la correzione di un errore obbligatorio. La sequenza può comparire nel testo o nei commenti: controllare prima della sostituzione globale.</p>
-<h3 id="heading-4">K04. Paragrafo semplice vuoto</h3>
+<h3 id="heading-6">K04. Paragrafo semplice vuoto</h3>
 <p>Controllare una coppia p senza testo.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -196,7 +202,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limiti e osservazioni: Esclude paragrafi con attributi, fine riga, entità NBSP o tag annidati. Paragrafo vuoto ed empty-line non sono automaticamente intercambiabili.</p>
-<h3 id="heading-5">K05. Due empty-line sulla stessa riga</h3>
+<h3 id="heading-7">K05. Due empty-line sulla stessa riga</h3>
 <p>Trovare due righe vuote FB2 adiacenti scritte su una sola riga fisica.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -210,7 +216,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limiti e osservazioni: Sono ammessi solo spazi ordinari e tabulazioni. Un fine riga tra gli elementi è volutamente escluso. Due righe vuote possono separare scene per scelta dell’autore.</p>
-<h3 id="heading-6">K06. Metadati importanti vuoti</h3>
+<h3 id="heading-8">K06. Metadati importanti vuoti</h3>
 <p>Controllare diversi campi semplici di metadati senza contenuto.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -223,7 +229,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Limiti e osservazioni: Non tutti i campi sono obbligatori in ogni contesto. Regex non verifica schema FB2, elemento padre o correttezza dei valori compilati.</p>
-<h3 id="heading-7">K07. Formattazione inline vuota</h3>
+<h3 id="heading-9">K07. Formattazione inline vuota</h3>
 <p>Trovare elementi accoppiati di formattazione privi di contenuto.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -236,7 +242,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Limiti e osservazioni: NBSP, attributi ed elementi annidati richiedono altre regole. Verificare l’eventuale funzione strutturale prima di eliminare.</p>
-<h3 id="heading-8">K08. La stessa formattazione annidata in sé stessa</h3>
+<h3 id="heading-10">K08. La stessa formattazione annidata in sé stessa</h3>
 <p>Distinguere strong/strong dal valido strong/emphasis.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -249,7 +255,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Limiti e osservazioni: La seconda scelta non è indipendente: un riferimento richiede il primo nome. Il frammento trovato non comprende l’intero elemento e non è destinato all’eliminazione diretta.</p>
-<h3 id="heading-9">K09. Possibili tag HTML dopo l’importazione</h3>
+<h3 id="heading-11">K09. Possibili tag HTML dopo l’importazione</h3>
 <p>Trovare nomi HTML comuni da controllare in FB2.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -263,7 +269,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Limiti e osservazioni: Testo tra parentesi angolari in commenti o CDATA può corrispondere. Non trasformare b in strong e i in emphasis con una sostituzione indiscriminata senza controllare contenuto e attributi.</p>
-<h3 id="heading-10">K10. Tag in maiuscolo</h3>
+<h3 id="heading-12">K10. Tag in maiuscolo</h3>
 <p>Trovare nomi di tag comuni scritti tutti in maiuscolo.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -277,7 +283,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limiti e osservazioni: Il caso deve essere significativo, altrimenti si trova anche p normale. Non comprende tutti i nomi Unicode XML leciti né valuta gli spazi dei nomi.</p>
-<h3 id="heading-11">K11. Entità HTML NBSP</h3>
+<h3 id="heading-13">K11. Entità HTML NBSP</h3>
 <p>Trovare la scrittura letterale &amp;nbsp; nel file sorgente.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -290,7 +296,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Limiti e osservazioni: Senza dichiarazione appropriata, &amp;nbsp; non è una delle cinque entità XML predefinite. Verificare DTD e commenti. Non decodificare globalmente tutte le entità.</p>
-<h3 id="heading-12">K12. Riferimenti numerici ai caratteri</h3>
+<h3 id="heading-14">K12. Riferimenti numerici ai caratteri</h3>
 <p>Trovare la notazione decimale o esadecimale di un carattere.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -304,7 +310,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Limiti e osservazioni: Entrambe le forme possono essere corrette. Il modello verifica la forma, non la validità del punto di codice. Decodificare &amp;lt; in &lt; nel testo può danneggiare XML.</p>
-<h3 id="heading-13">K13. id vuoto</h3>
+<h3 id="heading-15">K13. id vuoto</h3>
 <p>Trovare un attributo id ordinario non compilato, con virgolette singole o doppie.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -317,7 +323,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Limiti e osservazioni: La corrispondenza include lo spazio precedente. Nomi con prefisso come xml:id non sono coperti. La creazione di un ID richiede unicità e aggiornamento dei riferimenti, che regex non gestisce.</p>
-<h3 id="heading-14">K14. Elenco dei valori id</h3>
+<h3 id="heading-16">K14. Elenco dei valori id</h3>
 <p>Trovare id ordinari compilati per esaminarne i nomi.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -330,7 +336,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Limiti e osservazioni: L’elenco non prova unicità e validità di tutti gli ID. Per oggetti collegati usare la rinomina FBE.</p>
-<h3 id="heading-15">K15. Collegamenti esterni HTTP(S)</h3>
+<h3 id="heading-17">K15. Collegamenti esterni HTTP(S)</h3>
 <p>Trovare href con prefisso XLink comune e indirizzo esterno.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -343,7 +349,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limiti e osservazioni: Cerca l’attributo, non tutti gli URL del testo. Sono previsti l e xlink; altri prefissi vanno gestiti separatamente. Non verifica che l’indirizzo sia raggiungibile.</p>
-<h3 id="heading-16">K16. Collegamenti locali file://</h3>
+<h3 id="heading-18">K16. Collegamenti locali file://</h3>
 <p>Trovare un riferimento locale che potrebbe non funzionare per il lettore.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -356,7 +362,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limiti e osservazioni: Non aprire automaticamente indirizzi sconosciuti. Il risultato non decide se incorporare il file, cambiare il collegamento o eliminarlo.</p>
-<h3 id="heading-17">K17. Destinazione di collegamento vuota</h3>
+<h3 id="heading-19">K17. Destinazione di collegamento vuota</h3>
 <p>Trovare un normale riferimento XLink vuoto.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -369,7 +375,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limiti e osservazioni: Controllare separatamente etichetta testuale vuota e attributo href assente: sono casi diversi.</p>
-<h3 id="heading-18">K18. Destinazione #undefined</h3>
+<h3 id="heading-20">K18. Destinazione #undefined</h3>
 <p>Trovare un riferimento segnaposto letterale.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -382,7 +388,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limiti e osservazioni: Verificare l’esistenza reale dell’oggetto. Il nome undefined non è vietato da XML; spesso, nella pratica, indica un collegamento non completato.</p>
-<h3 id="heading-19">K19. Collegamenti con prefisso bookmark</h3>
+<h3 id="heading-21">K19. Collegamenti con prefisso bookmark</h3>
 <p>Trovare destinazioni bookmark tipiche di un convertitore, non tutti i riferimenti interni.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -395,7 +401,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limiti e osservazioni: href=&quot;#...&quot; da solo trova qualsiasi riferimento interno. Il prefisso bookmark non prova che il collegamento sia superfluo: verificarlo prima di rimuoverlo.</p>
-<h3 id="heading-20">K20. Collegamenti di ritorno Word/FBD</h3>
+<h3 id="heading-22">K20. Collegamenti di ritorno Word/FBD</h3>
 <p>Trovare i comuni _ftnref e _ednref nelle destinazioni.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -408,7 +414,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limiti e osservazioni: Un collegamento di ritorno può servire alla navigazione. Non eliminarlo solo per l’origine del nome.</p>
-<h3 id="heading-21">K21. Collegamenti alle note indipendenti dall’ordine degli attributi</h3>
+<h3 id="heading-23">K21. Collegamenti alle note indipendenti dall’ordine degli attributi</h3>
 <p>Trovare un tag a iniziale con type=note e XLink-href interno in qualsiasi ordine.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -421,7 +427,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limiti e osservazioni: Sono ammessi type prima di href, xlink e virgolette singole. Tutti gli attributi verificati devono stare sulla stessa riga. Valori contenenti &gt;, commenti o forme insolite richiedono un parser XML. La nota di destinazione non viene verificata.</p>
-<h3 id="heading-22">K22. Possibili richiami numerici di nota</h3>
+<h3 id="heading-24">K22. Possibili richiami numerici di nota</h3>
 <p>Trovare numeri tra parentesi quadre, graffe o tonde.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -436,7 +442,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Limiti e osservazioni: Possono essere riferimenti bibliografici, numeri di formule, spiegazioni o testo normale. Non crea note né verifica l’unicità della numerazione.</p>
-<h3 id="heading-23">K23. Valori Your/Name dimenticati</h3>
+<h3 id="heading-25">K23. Valori Your/Name dimenticati</h3>
 <p>Controllare i tipici segnaposto inglesi del nome nei metadati.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -449,7 +455,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Limiti e osservazioni: Controllare il contesto autore/creatore del libro e il nome effettivo. Non sostituire automaticamente con dati di un’altra edizione.</p>
-<h3 id="heading-24">K24. Illustrazione non collegata #undefined</h3>
+<h3 id="heading-26">K24. Illustrazione non collegata #undefined</h3>
 <p>Trovare image riferito al segnaposto comune.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -462,7 +468,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Limiti e osservazioni: In FB2 il riferimento è normalmente XLink-href, non HTML-src. Verificare a parte il binary con lo stesso ID. Immagine assente e riferimento errato sono cause diverse.</p>
-<h3 id="heading-25">K25. Dichiarazione windows-1251</h3>
+<h3 id="heading-27">K25. Dichiarazione windows-1251</h3>
 <p>Trovare l’indicazione della vecchia codifica nella dichiarazione XML.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -475,7 +481,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Limiti e osservazioni: Non è un errore di per sé. Sostituire la stringa windows-1251 con utf-8 non ricodifica i byte del file. Usare un salvataggio o una conversione coerente con la dichiarazione.</p>
-<h3 id="heading-26">K26. E commerciale senza entità standard nota</h3>
+<h3 id="heading-28">K26. E commerciale senza entità standard nota</h3>
 <p>Trovare &amp; prima di una sequenza non riconducibile alle forme standard.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -488,7 +494,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Limiti e osservazioni: &amp; è ammessa in CDATA e commenti e una DTD può dichiarare altre entità. È un filtro diagnostico, non un validatore XML. &amp; → &amp;amp; senza contesto provoca doppio escape.</p>
-<h3 id="heading-27">K27. Riferimenti interni ordinari</h3>
+<h3 id="heading-29">K27. Riferimenti interni ordinari</h3>
 <p>Trovare una destinazione locale #id senza confonderla con bookmark.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -501,7 +507,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <p>Controesempio che non deve essere trovato:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limiti e osservazioni: Mostra la scrittura del riferimento, non prova l’esistenza di un unico id di destinazione. Riferimenti sospesi o duplicati richiedono un’analisi documentale.</p>
-<h3 id="heading-28">K28. Separare due empty-line dopo una ricerca sulla stessa riga</h3>
+<h3 id="heading-30">K28. Separare due empty-line dopo una ricerca sulla stessa riga</h3>
 <p>Dimostrare la differenza tra limite della ricerca e inserimento di fine riga nella sostituzione.</p>
 <p>Azione: una singola sostituzione controllata.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>
@@ -518,7 +524,7 @@ Atteso: Esaminare questo paragrafo prima di modificare l’XML.</code></pre></se
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limiti e osservazioni: Scintilla espande la sostituzione in CRLF. Per un documento LF usare \1\n\2. Non è un formattatore XML universale né l’abilitazione della ricerca multilinea.</p>
-<h3 id="heading-29">K29. Spazi doppi nel testo XML semplice</h3>
+<h3 id="heading-31">K29. Spazi doppi nel testo XML semplice</h3>
 <p>Trovare un tratto di testo tra tag con più spazi ordinari.</p>
 <p>Azione: solo ricerca e verifica.</p>
 <p>«Espressione regolare» attivo; «Solo parole intere» disattivo. «Maiuscole/minuscole» attivo.</p>

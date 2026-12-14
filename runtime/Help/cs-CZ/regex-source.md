@@ -6,6 +6,23 @@ Ruská slova v příkladech zůstávají beze změny; pravidla závislá na jazy
 
 Úplná příručka hledání a nahrazování ve zdrojovém XML knihy v FictionBook Editor Next.
 
+## Režimy hledání v XML
+
+Běžný text hledá doslovně. Rozšířený režim vykládá `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` a `\x{NNNN}` v obou polích.
+
+Regex (PCRE2) může hledat přes hranice fyzických řádků. Volby pro ukotvení a tečku jsou nezávislé. UCP používá vlastnosti Unicode pro třídy jako `\w`.
+
+### Víceřádkové příklady
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+Starší šablony XML bez určeného nástroje používají Regex (Scintilla). Příklady a omezení od kapitoly 1 platí pro tento režim kompatibility.
+
 Návrh popisuje regex-design.md. Zdejší postupy patří Kódu; vzory PCRE2 nepřenášejte bez ověření.
 
 ## 1. K čemu slouží hledání v Kódu

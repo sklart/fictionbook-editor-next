@@ -5,6 +5,16 @@
 <h1 id="top">Regular expression help — Source</h1>
 <aside class="note" id="note-1"><strong>Note</strong><p>Russian words in the examples remain unchanged; review language-specific rules before applying them to English text.</p></aside>
 <p>A complete guide to searching and replacing in a book’s XML source in FictionBook Editor Next.</p>
+<h2 id="heading-1">Search modes in XML</h2>
+<p>Normal text searches literally. Extended interprets <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> and <code>\x{NNNN}</code> in both fields.</p>
+<p>Choose Regex (PCRE2) for expressions that span physical lines. Regex options controls line anchors and dot matching independently. UCP applies Unicode properties to classes such as <code>\w</code>.</p>
+<h3 id="heading-2">Multiline examples</h3>
+<ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
+<p>Replace the last pattern with <code>${word}\r\n</code> to reuse the captured word. Replace repeated empty-line elements with <code>&lt;empty-line/&gt;</code> and add a final line break explicitly when needed.</p>
+<p>In PCRE2 replacement, <code>$0</code> inserts the whole match, <code>$1</code> or <code>$12</code> inserts a numbered group, and <code>${name}</code> inserts a named group. <code>\1</code>–<code>\9</code> are one-digit references. A declared group that did not participate inserts empty text. An unknown group aborts before any edit. Use <code>$$</code> for a literal dollar and <code>\\</code> for a literal backslash.</p>
+<p>Hex escapes accept exactly two digits for <code>\xNN</code>, four for <code>\uNNNN</code>, and one to six for <code>\x{...}</code>. Use <code>\x{1F642}</code> for a character outside the BMP. Zero, surrogate codes, and characters outside XML 1.0 are rejected. The error offset is a one-based UTF-16 position.</p>
+<p>In Normal and PCRE2, pasted CR, LF, and tabs retain their values and are shown as ␍, ↵, and →. Extended mode shows the escapes and doubles literal backslashes. Selection limits the match range while lookaround and document anchors see the full XML. Esc cancels a long search. Find All reports the total and displays and highlights up to 20,000 matches. Replace All applies the full operation as a single Undo step.</p>
+<p>Existing XML templates without an engine use Regex (Scintilla). The historical examples and engine restrictions in sections 1 onward apply to that compatibility mode.</p>
 <p>Design mode is covered separately in regex-design.md. These recipes are for Source mode; do not transfer PCRE2 expressions into it without checking them.</p>
 <h2 id="section-1">1. What Source-mode search is for</h2>
 <p>Source exposes XML tags, attributes, links, entities, and the book’s text. It is suitable for auditing FB2: finding empty elements, imported HTML tags, placeholder links, unexpected attributes, and technical conversion remnants.</p>
@@ -131,7 +141,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>An “empty element” is not always a schema error. A “numeric entity” is not a damaged character. A placeholder, unusual name, or external link may also have a legitimate purpose.</p>
 <h2 id="section-11">11. Practical FB2/XML recipes</h2>
 <p>Unless stated otherwise, all participating parts of a sample must lie on one physical line. If a pattern searches an entire opening tag, all inspected attributes must also be on that line. A recipe that searches only an attribute does not require the entire tag to be on the same line.</p>
-<h3 id="heading-1">K01. Spaces at the end of a physical line</h3>
+<h3 id="heading-3">K01. Spaces at the end of a physical line</h3>
 <p>Find trailing ordinary spaces and tabs.</p>
 <p>Action: replace after review.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -148,7 +158,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Limitations and notes: Does not delete the newline. In mixed XML content, CDATA, and whitespace-sensitive areas, trailing spaces can be part of the text. Do not call cleanup of every line unconditionally safe.</p>
-<h3 id="heading-2">K02. Clear a whitespace-only line</h3>
+<h3 id="heading-4">K02. Clear a whitespace-only line</h3>
 <p>Remove whitespace from a line with no other content.</p>
 <p>Action: replace after review.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -168,7 +178,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitations and notes: The line remains empty: LF/CRLF was not included in the matched range. This does not delete every empty physical line.</p>
-<h3 id="heading-3">K03. Space before an empty-element close</h3>
+<h3 id="heading-5">K03. Space before an empty-element close</h3>
 <p>Find an ordinary gap immediately before /&gt;.</p>
 <p>Action: replace after review.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -183,7 +193,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Limitations and notes: XML allows both forms. The change is cosmetic, not a required error correction. This combination can also occur in text or a comment, so bulk replacement needs review.</p>
-<h3 id="heading-4">K04. Simple empty paragraph</h3>
+<h3 id="heading-6">K04. Simple empty paragraph</h3>
 <p>Check a p pair without textual content.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -196,7 +206,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitations and notes: Does not cover paragraphs with attributes, newlines, an NBSP entity, or a nested tag. Do not automatically treat an empty paragraph and empty-line as interchangeable.</p>
-<h3 id="heading-5">K05. Two empty-line elements on one line</h3>
+<h3 id="heading-7">K05. Two empty-line elements on one line</h3>
 <p>Find adjacent FB2 blank-line elements written on one physical source line.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -210,7 +220,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limitations and notes: Only ordinary spaces and tabs are allowed between them. A newline is intentionally unsupported. Two blank lines can be an author’s scene separator.</p>
-<h3 id="heading-6">K06. Empty important metadata</h3>
+<h3 id="heading-8">K06. Empty important metadata</h3>
 <p>Inspect several simple metadata fields with no content.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -223,7 +233,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Limitations and notes: Not every listed field is mandatory in every context. Regex does not validate the FB2 schema, the parent element’s structure, or the correctness of a populated value.</p>
-<h3 id="heading-7">K07. Empty inline formatting</h3>
+<h3 id="heading-9">K07. Empty inline formatting</h3>
 <p>Find empty paired formatting elements.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -236,7 +246,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Limitations and notes: NBSP, attributes, or nested elements require a different rule. Before deleting an element, check whether it serves an important structural purpose.</p>
-<h3 id="heading-8">K08. Identical formatting nested within itself</h3>
+<h3 id="heading-10">K08. Identical formatting nested within itself</h3>
 <p>Distinguish strong/strong repetition from a valid strong/emphasis combination.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -249,7 +259,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Limitations and notes: Unlike an overly broad original example, the second name is not chosen independently: it is a backreference to the first. The match does not include the whole element and is not intended for deletion as a single match.</p>
-<h3 id="heading-9">K09. Possible HTML tags after import</h3>
+<h3 id="heading-11">K09. Possible HTML tags after import</h3>
 <p>Find common HTML names that need checking in FB2.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -263,7 +273,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Limitations and notes: Tag-like text in comments or CDATA may match. Do not replace b with strong and i with emphasis using one broad pattern without checking content and attributes.</p>
-<h3 id="heading-10">K10. Uppercase tag</h3>
+<h3 id="heading-12">K10. Uppercase tag</h3>
 <p>Find ordinary all-uppercase tag names.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -277,7 +287,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitations and notes: Match case must be enabled; otherwise ordinary p tags are found too. The pattern does not enumerate every valid Unicode XML name or determine whether a namespace is allowed.</p>
-<h3 id="heading-11">K11. HTML NBSP entity</h3>
+<h3 id="heading-13">K11. HTML NBSP entity</h3>
 <p>Find the literal &amp;nbsp; notation in the source file.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -290,7 +300,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Limitations and notes: Without a suitable declaration, &amp;nbsp; is not one of XML’s five predefined entities. Check any DTD and comment context. Do not decode all entities in bulk.</p>
-<h3 id="heading-12">K12. Numeric character references</h3>
+<h3 id="heading-14">K12. Numeric character references</h3>
 <p>Find decimal or hexadecimal character notation.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -304,7 +314,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Limitations and notes: Both forms may be correct. The pattern checks their shape, not the validity of the code point. Decoding &amp;lt; into a literal &lt; inside text can damage XML.</p>
-<h3 id="heading-13">K13. Empty id</h3>
+<h3 id="heading-15">K13. Empty id</h3>
 <p>Find an unfilled ordinary id attribute with either kind of quote.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -317,7 +327,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Limitations and notes: The preceding space is part of the match. Prefixed names such as xml:id are not covered. Generating a new ID must account for references and uniqueness, which regex does not do.</p>
-<h3 id="heading-14">K14. List id values</h3>
+<h3 id="heading-16">K14. List id values</h3>
 <p>Find populated ordinary ids to audit naming.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -330,7 +340,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Limitations and notes: A match list does not prove that all IDs are unique or valid. Use FBE’s built-in command to rename linked objects.</p>
-<h3 id="heading-15">K15. External HTTP(S) links</h3>
+<h3 id="heading-17">K15. External HTTP(S) links</h3>
 <p>Find an href using a common XLink prefix and an external address.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -343,7 +353,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limitations and notes: This searches the attribute, not every URL in the text. It supports l and xlink; other namespace prefixes need separate treatment. A match does not verify that the address is reachable.</p>
-<h3 id="heading-16">K16. Local file:// links</h3>
+<h3 id="heading-18">K16. Local file:// links</h3>
 <p>Find a local-file reference that may not work for a reader.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -356,7 +366,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitations and notes: Do not automatically open an unknown address. Finding it does not decide whether to embed a file, replace the link, or remove it.</p>
-<h3 id="heading-17">K17. Empty link target</h3>
+<h3 id="heading-19">K17. Empty link target</h3>
 <p>Find an ordinary empty XLink target.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -369,7 +379,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitations and notes: An empty link label and a missing href attribute are different cases that need separate checks.</p>
-<h3 id="heading-18">K18. The #undefined target</h3>
+<h3 id="heading-20">K18. The #undefined target</h3>
 <p>Find a literal placeholder target.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -382,7 +392,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitations and notes: Check whether the actual object exists. The name undefined is not itself forbidden by XML syntax; in practice it often indicates an unfinished association.</p>
-<h3 id="heading-19">K19. Links with the bookmark prefix</h3>
+<h3 id="heading-21">K19. Links with the bookmark prefix</h3>
 <p>Find characteristic converter bookmark targets, not all internal links.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -395,7 +405,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitations and notes: A general href=&quot;#...&quot; pattern finds any internal link and does not isolate bookmark artifacts. A bookmark target does not prove the link is unnecessary; review before deleting it.</p>
-<h3 id="heading-20">K20. Word/FBD return links</h3>
+<h3 id="heading-22">K20. Word/FBD return links</h3>
 <p>Find common _ftnref and _ednref forms in link targets.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -408,7 +418,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitations and notes: A return link may be necessary for navigation. Do not delete it automatically merely because of the origin of its name.</p>
-<h3 id="heading-21">K21. Note links regardless of attribute order</h3>
+<h3 id="heading-23">K21. Note links regardless of attribute order</h3>
 <p>Find an opening a tag containing type=note and an internal XLink href in either order.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -421,7 +431,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limitations and notes: Also allows type before href, the xlink prefix, and single quotes. All inspected attributes must be on one physical line. Values containing &gt;, comments, and unusual markup require XML parsing. The target note’s existence is not checked.</p>
-<h3 id="heading-22">K22. Possible numeric note markers</h3>
+<h3 id="heading-24">K22. Possible numeric note markers</h3>
 <p>Find a number in square, curly, or round brackets.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -436,7 +446,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Limitations and notes: These may be bibliography references, equation numbers, explanations, or ordinary text. The pattern does not create notes or check numbering uniqueness.</p>
-<h3 id="heading-23">K23. Forgotten Your/Name values</h3>
+<h3 id="heading-25">K23. Forgotten Your/Name values</h3>
 <p>Check typical English name placeholders in metadata.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -449,7 +459,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Limitations and notes: Review the author/creator context and actual name. Do not automatically replace these values with information from a different edition.</p>
-<h3 id="heading-24">K24. Unattached #undefined illustration</h3>
+<h3 id="heading-26">K24. Unattached #undefined illustration</h3>
 <p>Find an image pointing to the typical placeholder.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -462,7 +472,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Limitations and notes: FB2 normally uses an XLink href rather than HTML src. Check the matching binary ID separately. A missing image and an incorrect reference are different causes.</p>
-<h3 id="heading-25">K25. Windows-1251 declaration</h3>
+<h3 id="heading-27">K25. Windows-1251 declaration</h3>
 <p>Find an old encoding declaration in XML.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -475,7 +485,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Limitations and notes: This is not inherently an error. Replacing windows-1251 with utf-8 as text does not re-encode the file’s bytes. Change encoding through a save/conversion operation consistent with the declaration.</p>
-<h3 id="heading-26">K26. Ampersand without a recognized standard entity</h3>
+<h3 id="heading-28">K26. Ampersand without a recognized standard entity</h3>
 <p>Find &amp; before a sequence unlike a standard character-reference form.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -488,7 +498,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Limitations and notes: An ampersand is allowed in CDATA and comments, and a DTD may declare other entities. This is a diagnostic filter, not an XML validator. Automatic &amp; → &amp;amp; without context can double-escape text.</p>
-<h3 id="heading-27">K27. Ordinary internal links</h3>
+<h3 id="heading-29">K27. Ordinary internal links</h3>
 <p>Find a local #id target without confusing this with bookmark detection.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -501,7 +511,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <p>Negative example that must not match:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitations and notes: Regex shows the reference notation, but does not prove that exactly one target id exists. Dangling or duplicate references require document-level analysis.</p>
-<h3 id="heading-28">K28. Split two empty-line elements after a single-line search</h3>
+<h3 id="heading-30">K28. Split two empty-line elements after a single-line search</h3>
 <p>Demonstrate the difference between a search limitation and inserting a newline through replacement.</p>
 <p>Action: one controlled replacement.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>
@@ -518,7 +528,7 @@ Expected: inspect this paragraph before changing the XML</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limitations and notes: The replacement contains control sequences that Scintilla expands to CRLF. For an LF document, use \1\n\2. This is not a universal XML formatter and does not enable multiline searching.</p>
-<h3 id="heading-29">K29. Double spaces in simple XML text</h3>
+<h3 id="heading-31">K29. Double spaces in simple XML text</h3>
 <p>Find a text fragment between tags containing several ordinary spaces.</p>
 <p>Action: find and review only.</p>
 <p>“Regular expression” — on; “Whole words only” — off. “Match case” — on.</p>

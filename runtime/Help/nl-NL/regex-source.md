@@ -6,6 +6,23 @@ Russische woorden in de voorbeelden blijven ongewijzigd; controleer taalafhankel
 
 Een volledig overzicht van zoeken en vervangen in de XML-bron van boeken in FictionBook Editor Next.
 
+## Zoekmodi in XML
+
+Gewone tekst zoekt letterlijk. Uitgebreid verwerkt `\r`, `\n`, `\t`, `\\`, `\xNN`, `\uNNNN` en `\x{NNNN}` in beide velden.
+
+Regex (PCRE2) kan over fysieke regels heen zoeken. De instellingen voor regelgrenzen en de punt zijn onafhankelijk. UCP gebruikt Unicode-eigenschappen voor klassen zoals `\w`.
+
+### Voorbeelden over meerdere regels
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+Bestaande XML-sjablonen zonder opgegeven engine gebruiken Regex (Scintilla). De voorbeelden en beperkingen vanaf sectie 1 gelden voor die compatibiliteitsmodus.
+
 Ontwerp wordt beschreven in regex-design.md. Deze recepten gelden voor Code; neem geen PCRE2-patronen over zonder controle.
 
 ## 1. Waarvoor zoeken in Code dient

@@ -5,6 +5,12 @@
 <h1 id="top">Aide sur les expressions régulières — Code</h1>
 <aside class="note" id="note-1"><strong>Remarque</strong><p>Les mots russes des exemples restent inchangés ; vérifiez les règles liées à la langue avant de les appliquer au français.</p></aside>
 <p>Guide complet de recherche et de remplacement dans le XML d’un livre avec FictionBook Editor Next.</p>
+<h2 id="heading-1">Modes de recherche dans le XML</h2>
+<p>Le texte normal recherche une chaîne littérale. Le mode étendu interprète <code>\r</code>, <code>\n</code>, <code>\t</code>, <code>\\</code>, <code>\xNN</code>, <code>\uNNNN</code> et <code>\x{NNNN}</code> dans les deux champs.</p>
+<p>Regex (PCRE2) peut franchir les limites des lignes physiques. Les options des ancres et du point sont indépendantes. UCP applique les propriétés Unicode aux classes comme <code>\w</code>.</p>
+<h3 id="heading-2">Exemples multilignes</h3>
+<ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
+<p>Les modèles XML existants sans moteur déclaré utilisent Regex (Scintilla). Les exemples et restrictions à partir de la section 1 concernent ce mode de compatibilité.</p>
 <p>Le mode Design est décrit dans regex-design.md. Les recettes suivantes concernent le mode Code ; ne transposez pas les expressions PCRE2 sans vérification.</p>
 <h2 id="section-1">1. À quoi sert la recherche en mode Code</h2>
 <p>Le mode Code expose balises XML, attributs, liens, entités et texte. Il convient à l’audit FB2 : éléments vides, balises HTML importées, liens de substitution, attributs inattendus et restes techniques de conversion.</p>
@@ -131,7 +137,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Un élément vide n’est pas toujours une erreur de schéma, une entité numérique n’est pas un caractère corrompu. Un nom inhabituel, un lien externe ou un placeholder peuvent avoir un rôle légitime.</p>
 <h2 id="section-11">11. Recettes pratiques FB2/XML</h2>
 <p>Par défaut, les parties impliquées doivent figurer sur une ligne physique. Si le motif vise toute la balise ouvrante, tous les attributs examinés doivent aussi y être. Une recherche d’attribut seul n’exige pas que toute la balise soit sur la même ligne.</p>
-<h3 id="heading-1">K01. Espaces en fin de ligne physique</h3>
+<h3 id="heading-3">K01. Espaces en fin de ligne physique</h3>
 <p>Trouver les espaces ordinaires et tabulations finales.</p>
 <p>Action : remplacer après vérification.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -148,7 +154,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Ne supprime pas la fin de ligne. Dans du contenu XML mixte, CDATA ou des zones où les blancs sont significatifs, ils peuvent appartenir au texte. Un nettoyage de toutes les lignes n’est pas inconditionnellement sûr.</p>
-<h3 id="heading-2">K02. Vider une ligne de blancs</h3>
+<h3 id="heading-4">K02. Vider une ligne de blancs</h3>
 <p>Retirer les blancs d’une ligne sans autre contenu.</p>
 <p>Action : remplacer après vérification.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -168,7 +174,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limites et remarques : La ligne demeure vide : LF/CRLF ne faisait pas partie du résultat. Ce n’est pas la suppression de toutes les lignes physiques vides.</p>
-<h3 id="heading-3">K03. Espace avant fermeture d’un élément vide</h3>
+<h3 id="heading-5">K03. Espace avant fermeture d’un élément vide</h3>
 <p>Trouver un intervalle ordinaire juste avant /&gt;.</p>
 <p>Action : remplacer après vérification.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -183,7 +189,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Limites et remarques : XML accepte les deux formes. La modification est cosmétique, pas obligatoire. La séquence peut aussi apparaître dans un texte ou commentaire ; vérifier avant remplacement global.</p>
-<h3 id="heading-4">K04. Paragraphe simple vide</h3>
+<h3 id="heading-6">K04. Paragraphe simple vide</h3>
 <p>Examiner une paire p sans contenu textuel.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -196,7 +202,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Ne couvre pas attributs, sauts de ligne, NBSP sous forme d’entité ou balises imbriquées. Un p vide et empty-line ne sont pas automatiquement interchangeables.</p>
-<h3 id="heading-5">K05. Deux empty-line sur une ligne</h3>
+<h3 id="heading-7">K05. Deux empty-line sur une ligne</h3>
 <p>Trouver deux éléments de ligne vide FB2 voisins sur une ligne source physique.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -210,7 +216,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limites et remarques : Seules espaces ordinaires et tabulations les séparent. Le saut de ligne est volontairement exclu. Deux lignes vides peuvent séparer des scènes.</p>
-<h3 id="heading-6">K06. Métadonnées importantes vides</h3>
+<h3 id="heading-8">K06. Métadonnées importantes vides</h3>
 <p>Vérifier plusieurs champs simples sans contenu.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -223,7 +229,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Limites et remarques : Tous ces champs ne sont pas obligatoires partout. Regex ne valide ni schéma FB2, ni parent, ni justesse des valeurs remplies.</p>
-<h3 id="heading-7">K07. Mise en forme inline vide</h3>
+<h3 id="heading-9">K07. Mise en forme inline vide</h3>
 <p>Trouver des éléments de mise en forme appariés et vides.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -236,7 +242,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Limites et remarques : NBSP, attributs ou éléments imbriqués exigent un autre motif. Vérifier le rôle structurel avant suppression.</p>
-<h3 id="heading-8">K08. Mise en forme identique imbriquée en elle-même</h3>
+<h3 id="heading-10">K08. Mise en forme identique imbriquée en elle-même</h3>
 <p>Distinguer strong/strong du mélange valide strong/emphasis.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -249,7 +255,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Limites et remarques : Le second nom n’est pas choisi indépendamment : il renvoie au premier. Le résultat ne comprend pas l’élément entier et n’est pas destiné à être supprimé comme tel.</p>
-<h3 id="heading-9">K09. Balises HTML possibles après import</h3>
+<h3 id="heading-11">K09. Balises HTML possibles après import</h3>
 <p>Trouver des noms HTML fréquents à examiner dans FB2.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -263,7 +269,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Limites et remarques : Commentaires et CDATA peuvent produire des correspondances. Ne convertissez pas globalement b en strong et i en emphasis sans vérifier contenu et attributs.</p>
-<h3 id="heading-10">K10. Balise en majuscules</h3>
+<h3 id="heading-12">K10. Balise en majuscules</h3>
 <p>Trouver des noms usuels entièrement en majuscules.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -277,7 +283,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limites et remarques : La casse doit être respectée, sinon p ordinaire correspond aussi. Tous les noms XML Unicode et espaces de noms valides ne sont pas vérifiés.</p>
-<h3 id="heading-11">K11. Entité HTML NBSP</h3>
+<h3 id="heading-13">K11. Entité HTML NBSP</h3>
 <p>Trouver &amp;nbsp; littéral dans la source.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -290,7 +296,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Sans déclaration adéquate, &amp;nbsp; ne fait pas partie des cinq entités XML prédéfinies. Vérifier DTD et commentaires. Ne pas décoder globalement toutes les entités.</p>
-<h3 id="heading-12">K12. Références numériques de caractères</h3>
+<h3 id="heading-14">K12. Références numériques de caractères</h3>
 <p>Trouver les écritures décimales ou hexadécimales.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -304,7 +310,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Les deux peuvent être correctes. Le motif vérifie la forme, pas le point de code. Transformer &amp;lt; en &lt; littéral peut endommager le XML.</p>
-<h3 id="heading-13">K13. id vide</h3>
+<h3 id="heading-15">K13. id vide</h3>
 <p>Trouver un attribut id ordinaire vide, avec les deux types de guillemets.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -317,7 +323,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Limites et remarques : L’espace précédente appartient au résultat. xml:id n’est pas couvert. Créer un nouvel ID implique références et unicité, non contrôlées par regex.</p>
-<h3 id="heading-14">K14. Lister les valeurs id</h3>
+<h3 id="heading-16">K14. Lister les valeurs id</h3>
 <p>Trouver des id ordinaires remplis pour audit.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -330,7 +336,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Limites et remarques : Les résultats ne prouvent ni unicité ni validité. Utiliser le renommage FBE pour les objets liés.</p>
-<h3 id="heading-15">K15. Liens HTTP(S) externes</h3>
+<h3 id="heading-17">K15. Liens HTTP(S) externes</h3>
 <p>Trouver href avec un préfixe XLink courant et une adresse externe.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -343,7 +349,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Vise l’attribut, pas chaque URL du texte. l et xlink sont couverts ; vérifier les autres préfixes séparément. L’accessibilité de l’adresse n’est pas testée.</p>
-<h3 id="heading-16">K16. Liens locaux file://</h3>
+<h3 id="heading-18">K16. Liens locaux file://</h3>
 <p>Trouver une référence locale qui pourrait être inutilisable chez le lecteur.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -356,7 +362,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Ne pas ouvrir automatiquement une adresse inconnue. Le résultat ne décide pas s’il faut intégrer le fichier, changer le lien ou le supprimer.</p>
-<h3 id="heading-17">K17. Cible de lien vide</h3>
+<h3 id="heading-19">K17. Cible de lien vide</h3>
 <p>Trouver un href XLink ordinaire vide.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -369,7 +375,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Texte de lien vide et attribut href absent sont d’autres cas à vérifier séparément.</p>
-<h3 id="heading-18">K18. Cible #undefined</h3>
+<h3 id="heading-20">K18. Cible #undefined</h3>
 <p>Trouver une cible de substitution littérale.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -382,7 +388,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Vérifier l’objet réel. undefined n’est pas interdit comme nom XML ; il signale souvent une association inachevée.</p>
-<h3 id="heading-19">K19. Liens préfixés bookmark</h3>
+<h3 id="heading-21">K19. Liens préfixés bookmark</h3>
 <p>Trouver les cibles bookmark typiques de convertisseurs, pas tous les liens internes.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -395,7 +401,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : href=&quot;#...&quot; trouve tout lien interne sans isoler bookmark. Une telle cible ne prouve pas un lien inutile ; examiner avant suppression.</p>
-<h3 id="heading-20">K20. Liens de retour Word/FBD</h3>
+<h3 id="heading-22">K20. Liens de retour Word/FBD</h3>
 <p>Trouver _ftnref et _ednref dans les cibles.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -408,7 +414,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Un retour peut servir à la navigation. Ne pas supprimer seulement à cause de l’origine du nom.</p>
-<h3 id="heading-21">K21. Liens de notes indépendants de l’ordre des attributs</h3>
+<h3 id="heading-23">K21. Liens de notes indépendants de l’ordre des attributs</h3>
 <p>Trouver une balise ouvrante a avec type=note et href XLink interne dans les deux ordres.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -421,7 +427,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Accepte aussi xlink et guillemets simples. Tous les attributs examinés doivent tenir sur une ligne. Valeurs avec &gt;, commentaires et balisage atypique nécessitent XML. La note cible n’est pas vérifiée.</p>
-<h3 id="heading-22">K22. Marqueurs numériques possibles de notes</h3>
+<h3 id="heading-24">K22. Marqueurs numériques possibles de notes</h3>
 <p>Trouver un nombre entre crochets, accolades ou parenthèses.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -436,7 +442,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Il peut s’agir de bibliographie, formules, explications ou texte ordinaire. La recette ne crée pas de notes et ne vérifie pas l’unicité.</p>
-<h3 id="heading-23">K23. Valeurs Your/Name oubliées</h3>
+<h3 id="heading-25">K23. Valeurs Your/Name oubliées</h3>
 <p>Vérifier les placeholders anglais habituels du nom dans les métadonnées.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -449,7 +455,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Limites et remarques : Examiner auteur/créateur et nom réel. Ne pas insérer automatiquement les données d’une autre édition.</p>
-<h3 id="heading-24">K24. Illustration non liée #undefined</h3>
+<h3 id="heading-26">K24. Illustration non liée #undefined</h3>
 <p>Trouver image avec une cible de substitution habituelle.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -462,7 +468,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Limites et remarques : FB2 utilise normalement XLink-href, pas HTML-src. Vérifier séparément le binary correspondant. Image absente et lien erroné sont des causes distinctes.</p>
-<h3 id="heading-25">K25. Déclaration windows-1251</h3>
+<h3 id="heading-27">K25. Déclaration windows-1251</h3>
 <p>Trouver l’ancienne indication d’encodage XML.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -475,7 +481,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Limites et remarques : Pas une erreur en soi. Remplacer windows-1251 par utf-8 ne réencode pas les octets. Utiliser une sauvegarde/conversion cohérente avec la déclaration.</p>
-<h3 id="heading-26">K26. Esperluette sans entité standard reconnue</h3>
+<h3 id="heading-28">K26. Esperluette sans entité standard reconnue</h3>
 <p>Trouver &amp; devant une séquence qui ne ressemble pas à une référence standard.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -488,7 +494,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Limites et remarques : &amp; est valide dans CDATA/commentaires et une DTD peut déclarer d’autres entités. Filtre diagnostique, pas validateur. &amp; → &amp;amp; sans contexte peut doubler l’échappement.</p>
-<h3 id="heading-27">K27. Liens internes ordinaires</h3>
+<h3 id="heading-29">K27. Liens internes ordinaires</h3>
 <p>Trouver #id local séparément des bookmark.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -501,7 +507,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Le motif montre l’écriture du lien, pas l’existence d’une cible unique. Liens orphelins ou doublons exigent une analyse documentaire.</p>
-<h3 id="heading-28">K28. Séparer deux empty-line après une recherche monoligne</h3>
+<h3 id="heading-30">K28. Séparer deux empty-line après une recherche monoligne</h3>
 <p>Illustrer la différence entre recherche limitée et insertion d’un saut par remplacement.</p>
 <p>Action : effectuer un remplacement unique et contrôlé.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -518,7 +524,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limites et remarques : Scintilla développe les séquences en CRLF. Pour un document LF, utiliser \1\n\2. Ce n’est ni un formateur XML universel ni l’activation de recherche multiligne.</p>
-<h3 id="heading-29">K29. Espaces doubles dans du texte XML simple</h3>
+<h3 id="heading-31">K29. Espaces doubles dans du texte XML simple</h3>
 <p>Trouver un fragment entre balises avec plusieurs espaces ordinaires.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
