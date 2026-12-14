@@ -6,6 +6,11 @@
     {
       "name": "Sclex",
       "role": "author"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
     }
   ],
   "authorshipStatus": "declared",
@@ -23,7 +28,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "7f081d20c614b914d81b0548bb970030e159ba00e4837ba8b03148da08830d66",
+    "sha256": "3f0fb1c4c7c5e86727e23ac56ea68a818908c3be942d65672b906e84d997fd80",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -124,5 +129,9 @@
       "valueMeaning": "Значение литерала/резервное значение в исходнике, не сохранённая настройка пользователя.",
       "title": "Ускоренный режим"
     }
+  ],
+  "changelog": [
+    "14.12.2026 — sklart. Восстановлен переход к первому элементу раздела в обеих вспомогательных процедурах вставки, если прямого абзаца нет. PVS-Studio (V7013).",
+    "14.12.2026 — sklart. После выхода при ошибке убраны отдельные неисполняемые литералы. PVS-Studio (V7039)."
   ]
 }

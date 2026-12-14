@@ -1,6 +1,8 @@
 // добавление сноски между уже имеющимися
 // написал Sclex
 // версия 2.7
+// 14.12.2026 — sklart. Восстановлен переход к первому элементу вставленного комментария, если прямого абзаца нет. PVS-Studio (V7013).
+
 
 function Run () {
  var Ts=new Date().getTime();
@@ -437,7 +439,8 @@ function Run () {
      whileFlag=false;
     } else el2=el2.nextSibling;
    else whileFlag=false;
-  if (el2=null && el.firstChild!=null) GoTo(el.firstChild);
+  // PVS-Studio (V7013): запасная позиция нужна только при отсутствии прямого абзаца.
+  if (el2==null && el.firstChild!=null) GoTo(el.firstChild);
  }
  var Tf=new Date().getTime();
  var Tmin = Math.floor((Tf-Ts)/60000);

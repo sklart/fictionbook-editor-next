@@ -1,6 +1,9 @@
 // добавление сноски между уже имеющимися
 // написал Sclex
 // версия 3.1
+// 14.12.2026 — sklart. Восстановлен переход к первому элементу вставленного примечания, если прямого абзаца нет. PVS-Studio (V7013).
+// 14.12.2026 — sklart. Явно показано, что выбор показа сообщения не влияет на закрытие Undo. PVS-Studio (V7020).
+
 
 function Run () {
  var batch=false;
@@ -454,7 +457,8 @@ function Run () {
      whileFlag=false;
     } else el2=el2.nextSibling;
    else whileFlag=false;
-  if (el2=null && el.firstChild!=null) GoTo(el.firstChild);
+  // PVS-Studio (V7013): запасная позиция нужна только при отсутствии прямого абзаца.
+  if (el2==null && el.firstChild!=null) GoTo(el.firstChild);
  }
  var msgStr="";
  if (addedClassNote>0) msgStr+='Был добавлен атрибут class="note" такому количеству знаков примечания: '+addedClassNote+".\n\n";
@@ -465,7 +469,8 @@ function Run () {
  else {var TimeStr=Tsek+" с"}
  msgStr+="Перенумерация примечаний успешно завершена.\n\n"+
          "Время работы скрипта: "+TimeStr;
- if (EndWindow)
- MsgBox(msgStr);
+ if (EndWindow) {
+  MsgBox(msgStr);
+ }
  window.external.EndUndoUnit(document);
 }
