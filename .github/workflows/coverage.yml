@@ -15,6 +15,10 @@ on:
         description: Use official LLVM 21.1.8 for an explicit Selected comparison
         type: boolean
         default: false
+      paired_comparison:
+        description: Repeat Selected on the same runner with the other LLVM version
+        type: boolean
+        default: false
   schedule:
     - cron: '35 3 * * 0'
 
@@ -38,12 +42,13 @@ jobs:
         shell: pwsh
         env:
           LEGACY_COMPARISON: ${{ inputs.legacy_comparison }}
+          PAIRED_COMPARISON: ${{ inputs.paired_comparison }}
           COVERAGE_CONTOUR: ${{ inputs.contour || 'Short' }}
           COVERAGE_IDS: ${{ inputs.ids }}
         run: |
           $legacy = $env:LEGACY_COMPARISON -eq 'true'
-          if ($legacy -and ($env:COVERAGE_CONTOUR -ne 'Selected' -or [string]::IsNullOrWhiteSpace($env:COVERAGE_IDS))) {
-            throw 'Legacy LLVM requires Selected and explicit test IDs.'
+          if (($legacy -or $env:PAIRED_COMPARISON -eq 'true') -and ($env:COVERAGE_CONTOUR -ne 'Selected' -or [string]::IsNullOrWhiteSpace($env:COVERAGE_IDS))) {
+            throw 'LLVM comparison requires Selected and explicit test IDs.'
           }
           New-Item -ItemType Directory -Force out/coverage/probe | Out-Null
           Start-Transcript -Path out/coverage/probe/toolchain.log | Out-Null
@@ -61,6 +66,7 @@ jobs:
               runnerImage = $env:ImageVersion; availableProcessors = [Environment]::ProcessorCount
               processor = (Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)
               physicalMemoryBytes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+              processorLoadPercent = (Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty LoadPercentage)
             } | ConvertTo-Json | Set-Content -LiteralPath out/coverage/probe/toolchain.json -Encoding utf8
             if (!$legacy) {
               Copy-Item -LiteralPath (Join-Path $native.runtimeDirectory '.fbe-i386-runtime.json') -Destination out/coverage/probe/compiler-rt.json
@@ -71,6 +77,7 @@ jobs:
         env:
           COVERAGE_CONTOUR: ${{ inputs.contour || 'Short' }}
           COVERAGE_IDS: ${{ inputs.ids }}
+          PAIRED_COMPARISON: ${{ inputs.paired_comparison }}
         run: |
           $native = Get-Content -LiteralPath out/coverage/probe/toolchain.json -Raw | ConvertFrom-Json
           $options = @{ Contour = $env:COVERAGE_CONTOUR; LlvmRoot = $native.llvmRoot; RuntimeDirectory = $native.runtimeDirectory }
@@ -79,9 +86,38 @@ jobs:
           if ($options.Contour -eq 'Selected') { $options.Id = $ids }
           $env:FBE_TEST_PYTHON = (Get-Command python.exe).Source
           ./tools/quality/run-coverage.ps1 @options
+          if ($env:PAIRED_COMPARISON -eq 'true') {
+            Copy-Item out/coverage/Release/fbe-coverage.json out/coverage/probe/primary-build.json
+          }
           if ($options.Contour -eq 'Short' -and $ids.Count) {
             ./tools/quality/run-coverage.ps1 -Contour Selected -Id $ids -UseExistingBuild
           }
+      - name: Repeat selected cases with the other LLVM version
+        if: inputs.paired_comparison
+        shell: pwsh
+        env:
+          LEGACY_COMPARISON: ${{ inputs.legacy_comparison }}
+          COVERAGE_IDS: ${{ inputs.ids }}
+        run: |
+          $legacy = $env:LEGACY_COMPARISON -ne 'true'
+          $clock = [Diagnostics.Stopwatch]::StartNew()
+          $native = ./tools/quality/resolve-coverage-toolchain.ps1 -LegacyComparison:$legacy
+          $clock.Stop()
+          $probe = [Diagnostics.Stopwatch]::StartNew()
+          ./tools/quality/test-coverage-compiler.ps1 -LlvmRoot $native.llvmRoot -RuntimeDirectory $native.runtimeDirectory -OutputDirectory out/coverage/probe/paired
+          $probe.Stop()
+          $secondary = [ordered]@{
+            compilerVersion = $native.compilerVersion
+            runtimeSha256 = $native.runtimeSha256
+            prepareSeconds = $clock.Elapsed.TotalSeconds
+            probeSeconds = $probe.Elapsed.TotalSeconds
+            precedingBuild = $true
+            processorLoadPercent = (Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty LoadPercentage)
+          }
+          $secondary | ConvertTo-Json | Set-Content -LiteralPath out/coverage/probe/paired-toolchain.json -Encoding utf8
+          $ids = @($env:COVERAGE_IDS -split ',' | ForEach-Object Trim | Where-Object { $_ })
+          $env:FBE_TEST_PYTHON = (Get-Command python.exe).Source
+          ./tools/quality/run-coverage.ps1 -Contour Selected -Id $ids -LlvmRoot $native.llvmRoot -RuntimeDirectory $native.runtimeDirectory
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -94,6 +130,10 @@ jobs:
             out/coverage/probe/probe.txt
             out/coverage/probe/toolchain.log
             out/coverage/probe/toolchain.json
+            out/coverage/probe/paired-toolchain.json
+            out/coverage/probe/paired/probe.json
+            out/coverage/probe/paired/probe.txt
+            out/coverage/probe/primary-build.json
             out/tests/runtime-failure/
             out/coverage/Release/fbe-coverage.json
             out/tools/llvm-runtime-*/build-*/configure.log
