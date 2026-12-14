@@ -86,9 +86,21 @@ try {
         New-Item -ItemType Directory $work | Out-Null
         $source = (New-Item -ItemType Directory (Join-Path $work 'src')).FullName
         $sourceRoot = "llvm-project-$($pin.version).src"
-        Write-Host 'Extracting verified compiler-rt and CMake sources.'
-        & tar.exe -xf $archive -C $source --strip-components=1 "$sourceRoot/compiler-rt" "$sourceRoot/cmake" "$sourceRoot/llvm/cmake" "$sourceRoot/runtimes"
-        if ($LASTEXITCODE) { throw 'Cannot extract matching compiler-rt sources.' }
+        # Inbox bsdtar on Windows Server 2022 stalls on this compressed
+        # source archive. Use the same two-stage extraction as for the host.
+        $seven = Get-Command 7z.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source
+        if (-not $seven) { $seven = Join-Path $env:ProgramFiles '7-Zip/7z.exe' }
+        $tar = Join-Path $work ([IO.Path]::GetFileNameWithoutExtension($sourcePin.asset))
+        try {
+            Write-Host 'Decompressing verified LLVM source archive with 7-Zip.'
+            & $seven e $archive "-o$work" -y | Out-Host
+            if ($LASTEXITCODE) { throw 'LLVM source archive XZ decompression failed.' }
+            Write-Host 'Extracting compiler-rt and CMake sources from the decompressed tar.'
+            & tar.exe -xf $tar -C $source --strip-components=1 "$sourceRoot/compiler-rt" "$sourceRoot/cmake" "$sourceRoot/llvm/cmake" "$sourceRoot/runtimes"
+            if ($LASTEXITCODE) { throw 'Cannot extract matching compiler-rt sources.' }
+        } finally {
+            if (Test-Path -LiteralPath $tar -PathType Leaf) { Remove-Item -LiteralPath $tar }
+        }
 
         $compilerRt = Join-Path $source 'compiler-rt'
         $output = Join-Path $work 'obj'
