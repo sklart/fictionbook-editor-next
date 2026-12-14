@@ -66,6 +66,7 @@ jobs:
             out/coverage/probe/probe.json
             out/coverage/probe/probe.txt
             out/coverage/probe/toolchain.log
+            out/tests/runtime-failure/
             out/coverage/Release/fbe-coverage.json
             out/tools/llvm-runtime-*/build-*/configure.log
             out/tools/llvm-runtime-*/build-*/build.log
