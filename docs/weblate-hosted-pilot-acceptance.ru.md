@@ -30,7 +30,7 @@ Editor владеет общей рабочей копией и использу
 | [Plugins](https://hosted.weblate.org/api/components/fictionbook-editor-next/plugins/) | `git` | тот же GitHub URL | Editor | `weblate/intake` |
 | [Installer](https://hosted.weblate.org/api/components/fictionbook-editor-next/installer/) | `git` | тот же GitHub URL | Editor | `weblate/intake` |
 
-Исходный язык — `en`, формат — простой monolingual JSON. Для пилота владелец подтверждает ручную публикацию из отдельной ветки предложений с базой `weblate/intake`. [GitHub App и его уведомления](https://docs.weblate.org/en/latest/admin/code-hosting.html#github-notifications).
+Исходный язык — `en`, формат — простой monolingual JSON. У Editor публичный API подтвердил `vcs_params.create_merge_request=true`, `vcs_params.merge_request_automerge=false`, `push_on_commit=false` и пустое `push_branch`. Фактические head и base определяются по первому разрешённому PR. [GitHub App и его уведомления](https://docs.weblate.org/en/latest/admin/code-hosting.html#github-notifications).
 
 | Компонент | Slug | Маска | Английский базовый файл | Ключей |
 |---|---|---|---|---:|
@@ -59,6 +59,8 @@ Editor владеет общей рабочей копией и использу
 | Тег, расписание, ручной FullValidation | FULL |
 
 Проверены 10 сценариев интеграции PowerShell на одноразовых Git-деревьях и 27 случаев штатного теста контура. Релизные jobs и их зависимости сохранены, длительный Build не запускался. Для GitHub-подтверждения на реальном переводе нужны workflows с этим коммитом в `master` и `weblate/intake`, а также согласованная защита `master`.
+
+Пробное слияние `master` (`e6c5e8be5`) и CI/CD 2.0 (`eb18831f1`) выявило восемь конфликтов. В `.github/workflows/build.yml` конфликтуют два блока `community-runtime`: XML-регрессии из `master` и PVS-регрессии в MSHTML из CI/CD 2.0. В локальном варианте сохранены оба блока, подключение классификатора, точное определение `manual-full-gate` из CI/CD 2.0 и существующий `localization.yml` из `master`. Семь других конфликтов относятся к скриптам, карточкам и тестам импорта. Их разбор относится к интеграции CI/CD 2.0. Ветки `master` и `weblate/intake` пока остаются на исходном SHA.
 
 ## Материалы и протокол пилота
 
