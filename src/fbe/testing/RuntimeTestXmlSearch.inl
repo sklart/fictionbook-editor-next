@@ -1,0 +1,166 @@
+if (RuntimeTests::IsScenario(L"xml-search-engine-2")) {
+	using namespace AU::Search;
+	CStringA report;
+	bool passed = true;
+	const auto check = [&](const char* name, bool ok) {
+		report.AppendFormat("%s=%d\r\n", name, ok ? 1 : 0);
+		passed = passed && ok;
+	};
+	if (m_doc) {
+		ShowView(SOURCE);
+		auto& view = m_doc->m_body;
+		const char* fixture = u8"<section>\r\n<title>\n\t<empty-line/>\r\n</title>\n"
+			u8"<p>До 🙂 и е\u0308\u00a0\u202fпосле</p>\n<empty-line/>\r\n<empty-line/>\n"
+			u8"</section>\r\n<section>\n<p>Кот</p>\n<p>коТ</p>\n</section>\n"
+			u8"<binary id=\"sample\">YWJjZA==</binary>";
+		const auto read = [&]() {
+			const auto length = static_cast<std::size_t>(m_source.SendMessage(SCI_GETLENGTH));
+			const auto data = reinterpret_cast<const char*>(m_source.SendMessage(SCI_GETCHARACTERPOINTER));
+			return std::string(data, length);
+		};
+		m_source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(fixture));
+		m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
+		m_source.SendMessage(SCI_SETSAVEPOINT);
+		m_source.SendMessage(SCI_SETSEL, 0, 0);
+		view.m_fo.fRegexp = true;
+		view.m_xml_pcre2 = true;
+		view.m_fo.flags = 0;
+		view.m_fo.scope = SearchScope::WholeDocument;
+		view.m_fo.pattern = LR"(<title>\s*<empty-line\s*/>\s*</title>|</section>\s*<section>)";
+		CString error;
+		check("find-all-cross-line", view.DoFindAll(true, &error) && view.FindResultCount() == 2 && error.IsEmpty());
+		check("preview-cross-line", view.FindResultPreview(0).Find(L'\x21b5') >= 0);
+		check("jump-full-range", view.SelectFindResult(0) && m_source.SendMessage(SCI_GETSELECTIONEND) -
+			m_source.SendMessage(SCI_GETSELECTIONSTART) > 25);
+		const auto first = m_source.SendMessage(SCI_GETSELECTIONSTART);
+		check("multiline-indicator", m_source.SendMessage(SCI_INDICATORVALUEAT, EDITOR_INDICATOR_SEARCH_RESULT, first + 12) != 0);
+		check("find-next", view.SciFindNext(m_source, false, false) && m_source.SendMessage(SCI_GETSELECTIONSTART) > first);
+		check("find-wrap", view.SciFindNext(m_source, false, false) && m_source.SendMessage(SCI_GETSELECTIONSTART) == first);
+		view.m_fo.flags = CFBEView::FRF_REVERSE;
+		check("find-previous-wrap", view.SciFindNext(m_source, false, false) && m_source.SendMessage(SCI_GETSELECTIONSTART) > first);
+		check("find-from-start", view.DoSearchFromScopeStart() && m_source.SendMessage(SCI_GETSELECTIONSTART) == first);
+		view.m_fo.flags = 0;
+		view.m_fo.pattern = LR"((?<word>\p{L}+)(?=</p>))";
+		check("unicode-groups", view.DoFindAll(true, &error) && view.FindResultCount() == 3);
+		const std::string original = read();
+		std::size_t count = 0;
+		SearchRange changed;
+		view.m_fo.replacement = LR"(${absent})";
+		check("invalid-replacement-atomic", !view.ReplaceSource(m_source, true, count, changed) &&
+			read() == original && !m_source.SendMessage(SCI_CANUNDO));
+		view.m_fo.replacement = LR"(${word}\t$1-\x{1F642})";
+		check("replace-named-numbered-unicode", view.ReplaceSource(m_source, true, count, changed) && count == 3 &&
+			read().find(u8"Кот\tКот-🙂") != std::string::npos && read().find("YWJjZA==") != std::string::npos);
+		check("results-invalidated", !view.AreFindResultsCurrent() && !view.SelectFindResult(0));
+		const auto replaced = read();
+		m_source.SendMessage(SCI_UNDO);
+		check("atomic-undo", read() == original && !m_source.SendMessage(SCI_CANUNDO));
+		m_source.SendMessage(SCI_REDO);
+		check("atomic-redo", read() == replaced);
+		m_source.SendMessage(SCI_UNDO);
+
+		view.m_fo.pattern = LR"((?<=<title>)\R\t<empty-line/>(?=\R</title>))";
+		const auto title = original.find("<title>") + 7;
+		const auto titleEnd = original.find("</title>");
+		m_source.SendMessage(SCI_SETSEL, title, titleEnd);
+		view.ResetSearchScope();
+		view.m_fo.scope = SearchScope::Selection;
+		check("selection-lookaround-context", view.DoSearchFromScopeStart() &&
+			static_cast<std::size_t>(m_source.SendMessage(SCI_GETSELECTIONSTART)) == title);
+		view.m_fo.pattern = LR"(\A|\z)";
+		check("selection-document-anchors", !view.DoSearchFromScopeStart());
+		view.m_fo.scope = SearchScope::WholeDocument;
+		view.ResetSearchScope();
+		view.m_fo.pattern = LR"(\z)";
+		check("zero-length-eof", view.DoSearchFromScopeStart() && view.SciFindNext(m_source, false, false) &&
+			m_source.SendMessage(SCI_GETCURRENTPOS) == m_source.SendMessage(SCI_GETLENGTH));
+		view.m_fo.pattern = LR"(<title>.*?</title>)";
+		view.m_xml_dotall = false;
+		check("dotall-off", !view.DoSearchFromScopeStart());
+		view.m_xml_dotall = true;
+		check("dotall-on", view.DoSearchFromScopeStart());
+		view.m_fo.pattern = LR"(^<title>)";
+		view.m_xml_multiline = false;
+		check("multiline-flag-off", !view.DoSearchFromScopeStart());
+		view.m_xml_multiline = true;
+		check("multiline-flag-on", view.DoSearchFromScopeStart());
+		view.m_fo.pattern = LR"(\C)";
+		check("no-split-surrogates", !view.DoSearchFromScopeStart() && !view.LastSearchError().IsEmpty());
+		view.m_xml_pcre2 = false;
+		view.m_fo.pattern = LR"(<title>\s*<empty-line)";
+		check("scintilla-legacy-line-semantics", !view.DoSearchFromScopeStart());
+		view.m_fo.fRegexp = false;
+		view.m_fo.pattern = L"</section>\r\n<section>";
+		check("normal-literal-crlf", view.DoSearchFromScopeStart());
+		view.m_xml_extended = true;
+		view.m_fo.pattern = LR"(<title>\n\t<empty-line/>)";
+		check("extended-with-tab", view.DoSearchFromScopeStart());
+		view.m_fo.replacement = LR"(<title>\r\n\t<p>\u0410\x{1F642}</p>)";
+		check("extended-replace-one", view.ReplaceSource(m_source, false, count, changed) && count == 1 &&
+			read().find(u8"<title>\r\n\t<p>А🙂</p>") != std::string::npos);
+		view.m_fo.pattern = LR"(\x{D800})";
+		check("reject-surrogate-escape", !view.DoSearchFromScopeStart() && !view.LastSearchError().IsEmpty());
+		view.m_fo.pattern = LR"(\0)";
+		check("reject-nul-escape", !view.DoSearchFromScopeStart() && !view.LastSearchError().IsEmpty());
+		std::wstring decoded;
+		std::size_t offset = 0;
+		const std::wstring controls = L"a\\b\r\n\tz\n";
+		const CString encoded = EncodeXmlSearchEscapes(controls);
+		check("escape-paste-roundtrip", DecodeXmlSearchEscapes(
+			std::wstring_view(encoded.GetString(), encoded.GetLength()), decoded, offset) && controls == decoded);
+
+		AU::RegexBackend::SourceRegexOptions options;
+		options.Pattern = L"(?=a)";
+		check("cancel-before-matching", !AU::RegexBackend::VisitSourceMatches(options, L"a", 0,
+			[] { return true; }, {}, [](const SearchHit&) { return true; }, error) && !error.IsEmpty());
+		options.Pattern = LR"((*NO_AUTO_POSSESS)(*NO_START_OPT)(a+)+$)";
+		check("regex-limit", !AU::RegexBackend::VisitSourceMatches(options, std::wstring(120, L'a') + L"x",
+			0, {}, {}, [](const SearchHit&) { return true; }, error) && !error.IsEmpty());
+		view.InvalidateSourceSearch();
+		check("source-buffer-invalidation", !view.AreFindResultsCurrent());
+
+		const auto openSearch = [&](UINT command) {
+			::SetActiveWindow(m_hWnd);
+			m_source.SetFocus();
+			SendMessage(WM_COMMAND, command, 0);
+			HWND dialog = nullptr;
+			::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM data) -> BOOL {
+				if (!::IsWindowVisible(window) || !::GetDlgItem(window, IDC_XML_SEARCH_MODE)) return TRUE;
+				*reinterpret_cast<HWND*>(data) = window;
+				return FALSE;
+			}, reinterpret_cast<LPARAM>(&dialog));
+			return dialog;
+		};
+		const HWND find = openSearch(ID_EDIT_FIND);
+		check("find-dialog-source-mode-control", find && ::IsWindowVisible(::GetDlgItem(find, IDC_XML_SEARCH_MODE)));
+		if (find) {
+			const HWND picker = ::GetDlgItem(find, IDC_XML_SEARCH_MODE);
+			::SendMessage(picker, CB_SETCURSEL, static_cast<WPARAM>(XmlSearchMode::Pcre2), 0);
+			::SendMessage(find, WM_COMMAND, MAKEWPARAM(IDC_XML_SEARCH_MODE, CBN_SELCHANGE), reinterpret_cast<LPARAM>(picker));
+			::SetDlgItemText(find, IDC_TEXT, LR"(<section>\R<title>[\s\S]+?</title>)");
+			::SendMessage(find, WM_COMMAND, IDC_FIND_ALL, 0);
+			check("find-dialog-multiline-results", view.m_xml_pcre2 && view.FindResultCount() == 1 &&
+				ScriptDialogProbe::CaptureFollowup(find, L"xml-find.png"));
+			::SendMessage(find, WM_COMMAND, IDCANCEL, 0);
+		}
+		const HWND replace = openSearch(ID_EDIT_REPLACE);
+		check("replace-dialog-keeps-pcre2-query", replace && view.m_xml_pcre2 &&
+			U::GetWindowText(::GetDlgItem(replace, IDC_TEXT)) == LR"(<section>\R<title>[\s\S]+?</title>)");
+		if (replace) {
+			check("replace-dialog-find-all", ::IsWindowVisible(::GetDlgItem(replace, IDC_FIND_ALL)) &&
+				ScriptDialogProbe::CaptureFollowup(replace, L"xml-replace.png"));
+			::SendMessage(replace, WM_COMMAND, IDCANCEL, 0);
+		}
+		check("results-pane-retained", view.AreFindResultsCurrent() &&
+			ScriptDialogProbe::CaptureFollowup(m_hWnd, L"xml-results.png"));
+	} else {
+		check("document-open", false);
+	}
+	CAtlFile reportFile;
+	DWORD written = 0;
+	if (SUCCEEDED(reportFile.Create(AU::_ARGS.source_memory_benchmark_path, GENERIC_WRITE, FILE_SHARE_READ, CREATE_ALWAYS)))
+		reportFile.Write(report.GetString(), static_cast<DWORD>(report.GetLength()), &written);
+	reportFile.Close();
+	::PostQuitMessage(passed && written == static_cast<DWORD>(report.GetLength()) ? 0 : 1);
+	return 0;
+}
