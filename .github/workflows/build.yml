@@ -26,7 +26,7 @@ on:
         description: Run a partial diagnostic on this revision
         type: choice
         default: none
-        options: [none, release-runtime, release-collector, asan-collector, ubsan-image-ab]
+        options: [none, release-runtime, release-collector, asan-collector, ubsan-image-ab, sanitizers-focused]
 
 permissions:
   contents: read
@@ -75,7 +75,7 @@ jobs:
           retention-days: 14
 
   diagnostic-runtime:
-    if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag' && inputs.diagnostic != 'none' && inputs.diagnostic != 'ubsan-image-ab'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag' && contains(fromJSON('["release-runtime","release-collector","asan-collector"]'), inputs.diagnostic)
     runs-on: windows-2022
     timeout-minutes: 150
     defaults:
@@ -848,14 +848,14 @@ jobs:
 
   release-asan:
     needs: scope
-    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD')
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD') || (needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic == 'sanitizers-focused')
     uses: ./.github/workflows/asan.yml
     with:
       full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
 
   release-ubsan:
     needs: scope
-    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD')
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD') || (needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic == 'sanitizers-focused')
     uses: ./.github/workflows/ubsan.yml
     with:
       full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
