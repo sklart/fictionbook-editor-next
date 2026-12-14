@@ -2,6 +2,17 @@
 
 Ветка `feature/xml-search-engine-2.0` подготовлена на базе `master`
 `2d4ef2ba19e8981d868d251618e3fa7d4300513d`.
+Сохранены версии FBE Next 3.0.12 и Scripting API 1.6.0.
+
+Промежуточный Portable-кандидат включает `FBE.exe` из `ba29f9184`, собранный
+с MSVC 14.44.35207 в Win32 Release со строгими предупреждениями, и
+локализацию из `3552b513f`. Состав архива проверен после распаковки.
+Содержимое сверено с подготовленным Core.
+
+| Файл | SHA-256 |
+|---|---|
+| `FBE-Search-Engine-2.0-Portable-win32-3552b513f.zip` | `FF7023BF52D01E30DCEB827DF1619EC952E2CCB2ED3A21225F784BC0BC5D384F` |
+| `FBE.exe` | `8A2B21D871BDA71F73F9AC83AB19B22224F3558204A07656B4C698B4C99F00E4` |
 
 **USER ACCEPTANCE — PENDING**
 
@@ -24,7 +35,10 @@
 
 ## Замечания TaKir
 
-Таблица использует формулировки задач из ТЗ.
+Таблица сопоставляет номера замечаний с требованиями ТЗ. Самостоятельная
+сверка первичных формулировок остаётся частью пользовательской приёмки.
+Предмет XML-изменений соответствует части исходной заявки о поиске и замене.
+[Заявка на поиск и замену в GitHub](https://github.com/sklart/fictionbook-editor-next/issues/44).
 
 | № | Сценарий | Проверка |
 |---|---|---|
@@ -35,9 +49,112 @@
 
 - Нативный контур `test-fbe-xml-search-engine-2-runtime.ps1` работает с настоящим окном Scintilla. Он охватывает поиск и замену в выделении, многострочный PCRE2, поиск в обоих направлениях и с начала, границу конца документа, расширенные escape, старый движок, лимиты PCRE2, отмену до сопоставления, позиционные совпадения, проверку подстановки перед изменением и атомарный Undo/Redo.
 - Исходные контракты Search Core, границы поиска и подсветки пройдены.
-- Лимит панели составляет 20 000 строк. Полный счётчик отражает число совпадений, массовая замена использует все подготовленные диапазоны.
-- При технической приёмке отдельного подтверждения требуют длительный поиск с ручной отменой, перенос между мониторами, матрица системных DPI и тем, установленный экземпляр и запуск на Windows 7 SP1 и Windows 10.
+- Выполнены целевые Clang-Tidy и Cppcheck для `XmlSearch.cpp` и
+  `RegexBackendPcre2.cpp`. Три замечания Clang-Tidy о преобразовании
+  диапазонов в `LPARAM` относятся к длинам и конечным позициям внутри
+  текущего буфера Scintilla. Проверка размера результата перед
+  массовой заменой ограничивает последующие изменения буфера.
+  Предупреждения обоих инструментов в `atlimage.h` относятся к файлу
+  исходной ревизии. Полные отчёты сохранены в
+  `out/xml-search-engine-2.0/clang-tidy` и
+  `out/xml-search-engine-2.0/cppcheck`.
+- 37 из 37 проверок прошли на Windows 11 и в гостевой Windows 7 SP1
+  6.1.7601 при 192 DPI (200%) и высоком контрасте. SHA-256 гостевого
+  `FBE.exe` совпал с кандидатом. Сохранены снимки обоих окон и панели.
+  На Windows 11 при 120 DPI (125%) получены три прогона по 37 проверок:
+  Portable со светлой и тёмной темой и режим Installed в изолированном
+  профиле с пользовательской палитрой.
+- Нативные регрессии типографских пробелов в «Теле» и «Коде», позиционного
+  поиска Scintilla и истории при двух запусках Portable и Installed прошли.
+- На Windows 11 расширенный нативный контур прошёл 38 из 38 проверок,
+  включая отмену из callout во время перебора вариантов PCRE2 и отдельное
+  срабатывание лимита операций. Физическое нажатие Escape при таком
+  поиске остаётся проверкой пользовательской приёмки.
+- Узкий нативный прогон перенёс ZIP-профиль Portable в отдельный
+  профиль Installed. В архиве и после перезапуска проверено полное
+  значение шаблона, включая режим PCRE2, флаг MULTILINE и текст выражения.
+  Полный нативный контур переноса профилей с этим шаблоном также прошёл
+  в обоих режимах.
+- Сценарий сохранения проверил точные CRLF и табуляцию в области замены
+  Scintilla. Штатное сохранение FB2 применило форматирование XML при записи.
+  После закрытия, перезапуска и открытия книги PCRE2 нашёл заменённый
+  фрагмент. Два вложения сохранили идентификаторы, типы и содержимое.
+- На Windows 7 SP1 пройдены ещё пять проверок с реальным буфером обмена.
+  Проверены копирование из Scintilla, вставка в обычный, расширенный и
+  PCRE2-режимы и побайтовое сохранение смешанных CRLF, LF, табуляции и
+  буквального обратного слеша при замене с последующей отменой.
+- При 20 005 совпадениях панель показала 20 000 строк и полный счётчик
+  20 005. «Заменить всё» применило все 20 005 правок. Одна команда Undo
+  восстановила исходный размер буфера.
+- Индикатор `N/M` в окнах поиска и замены показывает номер совпадения
+  из актуального списка «Найти всё». Полный счётчик панели остаётся
+  доступен при превышении лимита отображаемых строк. Обычная навигация
+  использует поисковый снимок и доступна сразу после ввода запроса.
 - Для окончательной приёмки нужны сравнительные замеры и обязательные Build, AddressSanitizer, UndefinedBehaviorSanitizer и Documentation checks.
+
+[Отчёт о производительности](xml-search-engine-2.0-performance.ru.md) содержит
+замеры исходной сборки и кандидата, оценку памяти и разбор выбросов.
+
+| Конфигурация | Статус |
+|---|---|
+| Windows 7 SP1, Portable, 200%, высокий контраст | Нативные проверки и буфер обмена пройдены |
+| Windows 7 SP1, 125% | **MANUAL ACCEPTANCE PENDING** |
+| Windows 10 | **MANUAL ACCEPTANCE PENDING**. Виртуальная машина загрузилась в установочную среду |
+| Windows 11, 125%, Portable со светлой и тёмной темой, режим Installed с пользовательской темой | Нативные проверки пройдены |
+| Остальные сочетания масштаба и темы, установленная копия на гостевых ОС | **MANUAL ACCEPTANCE PENDING** |
+| Переход между мониторами и полный клавиатурный маршрут с физической отменой длительного поиска | **MANUAL ACCEPTANCE PENDING** |
+
+## Ревизии и CI
+
+| Этап | Ревизия |
+|---|---|
+| Исходная архитектура | [`8004fdb6e`](https://github.com/sklart/fictionbook-editor-next/commit/8004fdb6e) |
+| Поисковое ядро и замена | [`184ad8096`](https://github.com/sklart/fictionbook-editor-next/commit/184ad8096) |
+| Интерфейс, результаты и профили | [`ef3ebe4fe`](https://github.com/sklart/fictionbook-editor-next/commit/ef3ebe4fe) |
+| Автоматические тесты | [`bc0ba534b`](https://github.com/sklart/fictionbook-editor-next/commit/bc0ba534b) |
+| Справка | [`aa641a6cd`](https://github.com/sklart/fictionbook-editor-next/commit/aa641a6cd) |
+| Воспроизводимые замеры | [`bfdb91908`](https://github.com/sklart/fictionbook-editor-next/commit/bfdb91908) |
+| Контракт диалогов и перевод диагностики лимита памяти | [`3552b513f`](https://github.com/sklart/fictionbook-editor-next/commit/3552b513f) |
+| Нативная отмена при переборе и перенос XML-шаблонов | [`8346dd0ca`](https://github.com/sklart/fictionbook-editor-next/commit/8346dd0ca) |
+| Измерения замены, Undo/Redo и закрытия книги | [`566161f05`](https://github.com/sklart/fictionbook-editor-next/commit/566161f05) |
+| Контракт сброса аннотаций и результатов после правки XML | [`bf45fc244`](https://github.com/sklart/fictionbook-editor-next/commit/bf45fc244) |
+
+Полная проверка была повторена после обновления контракта окна замены.
+[GitHub Actions — полная проверка `3552b513f`](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756).
+
+В этом запуске прошли Release Win32, Search Core, NBSP/Undo и проверка
+документации. Шаг общей проверки Build остановился на прежнем контракте
+аннотаций XML. В `bf45fc244` контракт требует сброса результатов поиска
+и сброса аннотаций при той же правке. Обновлённый контракт и связанные
+проверки Scintilla, перехода «Тело» ↔ «Код» и разметки диалогов
+прошли локально. Полная техническая приёмка остаётся открытой.
+[GitHub Actions — Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756/job/151673424045).
+
+Линтер поставляемых скриптов отдельно воспроизводит ошибки в скриптах из
+исходной ревизии. Из 61 ошибки 12 отсутствуют в baseline. Ещё 13 записей
+baseline устарели. Проверка обязательна для итогового CI. Поставляемые
+скрипты, инструменты линтинга, конфигурация ESLint и зависимости Node.js
+совпадают с исходной ревизией.
+[GitHub Actions — Script lint](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756/job/151671888319).
+
+Снимки интерфейса лежат в `out/xml-search-engine-2.0/screenshots`.
+Отчёт и снимки Windows 7 SP1 лежат в
+`build/fbe-3.0.12-follow-up/vm/guest-evidence/xml-search-2`.
+Локальные протоколы отмены, переноса шаблона, сохранения и лимита панели лежат в
+`build/xml-search-engine-2.0` в файлах `native-cancel.txt`,
+`profile-xml-focused.txt`, `save-reopen-xml.txt` и `result-cap-xml.txt`.
+
+## Файлы реализации и проверки
+
+| Область | Файлы |
+|---|---|
+| Адаптер XML | `src/fbe/search/XmlSearch.cpp`, `XmlSearch.h` |
+| Общий PCRE2 | `RegexBackend.h`, `RegexBackendPcre2.cpp`, `RegexPcre2CodeCache.h`, `RegexPcre2MatchLoop.h`, `SearchTypes.h` в `src/fbe/search` |
+| Представление и окна | `src/fbe/FBEview.cpp`, `FBEview.h`, `mainfrm.cpp`, `mainfrm.h`, `SearchReplace.h`, `FindResultsPane.cpp`, `EditorEngine.h`, `source/ui/SourceEditorControl.cpp`, `FBE.rc`, `resource.h`, `FBE.vcxproj` и его фильтры |
+| Настройки и шаблоны | `src/fbe/Settings.h`, `settings/SettingsDefaults.cpp`, `SettingsSerialization.cpp`, `SettingsStore.cpp`, `ProfileArchive.cpp`, `ProfileTransfer.cpp`, `search/SearchPreset.h`, `SearchPresetStore.cpp` |
+| Автоматические проверки | `src/fbe/testing/RuntimeTestXmlSearch.inl`, `RuntimeTestScenarios.inl`, `tools/tests/test-fbe-xml-search-engine-2-runtime.ps1`, `search-preset-store-smoke.cpp`, профильный контур в `test-profile-transfer-runtime.ps1`, `.github/workflows/build.yml` |
+| Замеры | `tools/perf/measure-xml-search.ps1`, `XmlSearchBenchmarkWindows.cs` |
+| Справка и строки интерфейса | `runtime/Help/*/regex-source.md`, HTML-версии этих страниц, `localization/app-ui/catalog.json`, `fbe-small-dialogs.json`, `CHANGELOG.md` |
 
 ## Текст для объявления
 
