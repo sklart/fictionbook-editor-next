@@ -11,6 +11,10 @@ on:
         description: Run full release validation without publishing a release
         type: boolean
         default: false
+      embedded_template_installer:
+        description: Check clean setup and official 3.0.11 upgrade for the embedded document template
+        type: boolean
+        default: false
       diagnostic_dirty:
         description: Run only the partial RC3 no-op and real-edit diagnostic
         type: boolean
@@ -829,6 +833,17 @@ jobs:
           $setup = Get-ChildItem -LiteralPath out/artifacts -Filter '*-setup.exe' -File | Where-Object { $_.Name -notmatch '-win7-' } | Select-Object -First 1 -ExpandProperty FullName
           if (-not $setup) { throw 'The package job did not produce the canonical setup artifact.' }
           ./tools/tests/test-bundled-plugin-upgrade-uninstall.ps1 -InstallerPath $setup -PluginSourceDirectory out/package/InstallerInput/Plugins -TestDirectory out/tests/packaged-plugin-installer-smoke
+      - name: Verify embedded template on clean install and official upgrade
+        if: github.event_name == 'workflow_dispatch' && inputs.embedded_template_installer
+        shell: pwsh
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          $setup = Get-ChildItem -LiteralPath out/artifacts -Filter '*-setup.exe' -File | Where-Object { $_.Name -notmatch '-win7-' } | Select-Object -First 1 -ExpandProperty FullName
+          if (-not $setup) { throw 'The package job did not produce the canonical setup artifact.' }
+          $previous = Join-Path $env:RUNNER_TEMP 'FictionBookEditorNext-3.0.11-win32-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.11/FictionBookEditorNext-3.0.11-win32-setup.exe' -OutFile $previous
+          if ((Get-FileHash -LiteralPath $previous).Hash -ne '0c224a405f025965a39c3a438d5c5e39b0d8418aaabc120c3716cdba74305c7b') { throw 'Official 3.0.11 installer hash mismatch.' }
+          ./tools/tests/test-embedded-template-installer.ps1 -InstallerPath $setup -PreviousInstallerPath $previous
       - name: Verify release archives
         shell: pwsh
         run: |
