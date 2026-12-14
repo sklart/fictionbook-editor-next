@@ -965,7 +965,9 @@ jobs:
           ./tools/tests/test-replace-all-runtime.ps1 -FbeExe out/Release/FBE.exe -Mode cancel-preview
       - name: Multiline XML search and replace
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
-        run: ./tools/tests/test-fbe-xml-search-engine-2-runtime.ps1 -FbeExe out/Release/FBE.exe -Report out/tests/xml-search-engine-2-native.txt
+        run: |
+          ./tools/tests/test-fbe-xml-search-engine-2-runtime.ps1 -FbeExe out/Release/FBE.exe -Report out/tests/xml-search-engine-2-native.txt
+          ./tools/tests/test-fbe-xml-count-runtime.ps1 -FbeExe out/Release/FBE.exe
       - name: Preserve community runtime reports
         if: always()
         uses: actions/upload-artifact@v7

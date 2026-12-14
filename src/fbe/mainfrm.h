@@ -379,6 +379,7 @@ public:
   // browser controls
   void	  AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented = false);
   void DetachDocumentForClose();
+  void ReleaseSourceSearchDialogs();
   void PresentClosedDocument();
   void SetDocumentCommandAvailability(bool available);
   static bool RequiresOpenDocument(UINT command);

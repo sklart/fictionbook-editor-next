@@ -1402,7 +1402,7 @@ public:
         if (pin) ::SetWindowSubclass(pin, PresetPinButtonSubclassProc, 1, reinterpret_cast<DWORD_PTR>(this));
         HWND tooltipOwner = pin ? ::GetParent(pin) : NULL;
         if (tooltipOwner) {
-            m_tooltips.Initialize(tooltipOwner);
+            m_tooltips.Initialize(tooltipOwner, IsSourceSearch() ? TTS_NOANIMATE | TTS_NOFADE : 0);
             m_tooltips.Add(pin, _Settings.SearchTemplatesPanelPinned() ? L"fbe.search_preset.unpin" : L"fbe.search_preset.pin", L"Pin templates panel");
         }
 

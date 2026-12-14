@@ -115,6 +115,51 @@ try {
         throw 'Editor did not restore PCRE2 after restarting.'
     }
     'mode-after-restart=PASS'
+    $null = Send $dialog 16
+    foreach ($view in 32810, 32809, 127) { $null = Send $frame 273 $view }
+    $null = Send $frame 273 0xE124
+    $dialog = WaitWindow '#32770' 1017
+    if ((Send ([FbeXmlSearchWindows]::GetDlgItem($dialog,6623)) 0x147) -ne 2) {
+        throw 'Editor lost the XML mode after switching views.'
+    }
+    'mode-after-view-switch=PASS'
+    $null = Send $dialog 16
+    $null = Send $frame 273 0xE129
+    $replace = WaitWindow '#32770' 1018
+    $null = Send $replace 16
+    $null = Send $frame 273 0xE100
+    $null = Send $frame 273 127
+    $null = Send $frame 273 0xE124
+    $dialog = WaitWindow '#32770' 1017
+    $picker = [FbeXmlSearchWindows]::GetDlgItem($dialog,6623)
+    if ((Send $picker 0x147) -ne 2) {
+        throw 'Editor lost the XML mode for the new document.'
+    }
+    [FbeXmlSearchWindows]::SetText([FbeXmlSearchWindows]::GetDlgItem($dialog,1017), 'countproof')
+    $null = Send $dialog 273 ((5 -shl 16) -bor 1017)
+    WaitStatus $dialog '0/0'
+    $null = Send $dialog 16
+    $null = Send $frame 273 0xE129
+    $replace = WaitWindow '#32770' 1018
+    if ((Send ([FbeXmlSearchWindows]::GetDlgItem($replace,6623)) 0x147) -ne 2) {
+        throw 'Replace lost the XML mode for the new document.'
+    }
+    'mode-in-new-document=PASS'
+    $null = Send $replace 16
+    $null = Send $frame 273 0xE110
+    $null = Send $frame 273 127
+    $source = WaitWindow Scintilla
+    $null = Send $frame 273 0xE124
+    $dialog = WaitWindow '#32770' 1017
+    if ((Send ([FbeXmlSearchWindows]::GetDlgItem($dialog,6623)) 0x147) -ne 2) {
+        throw 'Editor lost the XML mode after opening a different book.'
+    }
+    [FbeXmlSearchWindows]::SetText([FbeXmlSearchWindows]::GetDlgItem($dialog,1017), 'countproof')
+    $null = Send $dialog 273 ((5 -shl 16) -bor 1017)
+    $null = Send $source 2160
+    $null = Send $dialog 273 1104
+    WaitStatus $dialog '1/3'
+    'mode-after-opening-book=PASS'
     if ([FbeHiddenWindowsDesktop]::InputDesktopName() -ne $active) { throw 'Input desktop changed.' }
     $passed = $true
 } finally {

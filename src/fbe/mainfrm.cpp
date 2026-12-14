@@ -6447,8 +6447,21 @@ CMainFrame::~CMainFrame()
 {
 	if (m_bundledCardSync.joinable()) m_bundledCardSync.join();
 	ReleaseScriptResources();
+	ReleaseSourceSearchDialogs();
 	delete m_doc;
+}
+
+void CMainFrame::ReleaseSourceSearchDialogs()
+{
+	// Both modeless dialog objects retain the current document's CFBEView.
+	if (m_doc) {
+		m_doc->m_body.CloseFindDialog(m_sci_find_dlg);
+		m_doc->m_body.CloseFindDialog(m_sci_replace_dlg);
+	}
 	delete m_sci_find_dlg;
+	delete m_sci_replace_dlg;
+	m_sci_find_dlg = nullptr;
+	m_sci_replace_dlg = nullptr;
 }
 
 LRESULT CMainFrame::OnUnhandledCommand(UINT /* unused: uMsg */, WPARAM wParam, LPARAM lParam, BOOL& /* unused: bHandled */)
