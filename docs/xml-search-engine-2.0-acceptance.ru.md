@@ -137,6 +137,15 @@ baseline устарели. Проверка обязательна для ито
 совпадают с исходной ревизией.
 [GitHub Actions — Script lint](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756/job/151671888319).
 
+По согласованию длительные прогоны перенесены в предрелизную приёмку.
+На момент передачи сборки ASan FULL и UBSan FULL уже выполнялись на GitHub.
+В предрелизный набор входят итоговые результаты обоих санитайзеров,
+повтор Build после обновления контракта аннотаций, обязательные проверки
+пакета и нативных сценариев и оставшиеся платформенные проверки.
+Отдельный блокер полного CI — baseline линтера поставляемых скриптов.
+[ASan FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756/job/151671888256).
+[UBSan FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756/job/151671888210).
+
 Снимки интерфейса лежат в `out/xml-search-engine-2.0/screenshots`.
 Отчёт и снимки Windows 7 SP1 лежат в
 `build/fbe-3.0.12-follow-up/vm/guest-evidence/xml-search-2`.
