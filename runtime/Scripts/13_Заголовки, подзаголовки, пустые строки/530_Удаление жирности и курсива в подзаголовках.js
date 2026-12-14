@@ -79,7 +79,7 @@ function Run() {
  var ptr=body;
  var ProcessingEnding=false;
  while (!ProcessingEnding && ptr) {
-  SaveNext=ptr;
+  var SaveNext=ptr;
   if (SaveNext.firstChild!=null && SaveNext.nodeName!="P" && 
       !(SaveNext.nodeName=="DIV" && 
         ((SaveNext.className=="history" && !ObrabotkaHistory) || 
