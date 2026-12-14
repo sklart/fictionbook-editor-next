@@ -158,7 +158,6 @@ static CString GetDiagnosticFaultInjection()
 		L"api-load-return-false", L"api-load-exception", L"api-load-private-exception", L"first-set-external",
 		L"second-set-external", L"optional-diagnostic-api-missing", L"navigate-error",
 		L"document-complete-timeout", L"controlled-load-failure+css-restore-failure",
-		L"import-stream-create", L"import-stream-save", L"import-stream-seek",
 		L"drop-row-after-normalize", L"change-colspan-after-normalize", L"table-snapshot-atl-oom",
 		L"drop-serialized-row-during-analysis", L"recovery-reentrant-new"
 	};
@@ -927,7 +926,8 @@ VARIANT_BOOL Doc::CheckScript(LPCOLESTR filePath)
 	return vtResult.boolVal;
 }
 
-bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource, bool newDocument)
+bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource, bool newDocument,
+    MSXML2::IXMLDOMDocument2* importedDocument)
 {
     FBE_TRACE_ZONE("FB2.LoadIntoMSHTML");
     FBE_BINARY_DIAG_SCOPE(DocumentLoad); FBE_BINARY_DIAG_BEGIN(DomCreation);
@@ -1064,7 +1064,11 @@ bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSour
 	V_VT(&params[2]) = VT_BOOL;
 	V_BOOL(&params[2]) = VARIANT_TRUE;
 	params[4] = _Settings.GetInterfaceLanguageName();
-	if (rawSource)
+	if (importedDocument)
+	{
+		params[5] = static_cast<IDispatch*>(importedDocument);
+	}
+	else if (rawSource)
 	{
 		// COM arguments are stored in reverse order. The stream and logical
 		// filename let apiLoadFB2 read archive bytes without a pseudo-path.
@@ -1133,8 +1137,12 @@ bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSour
 	StartupTrace::Event(L"document", L"J100", L"apiLoadFB2 begin");
 	StartupTrace::AppendTestStartupBreadcrumb("document-script-load-start");
 	FBE_BINARY_DIAG_BEGIN(ScriptLoad);
-	const unsigned firstArgument = newDocument ? 0 : 1;
-	hr = InvokeFunc(L"apiLoadFB2", params + firstArgument, _countof(params) - firstArgument, res);
+	if (importedDocument) {
+		hr = InvokeFunc(L"apiLoadImportedFB2", params + 4, 2, res);
+	} else {
+		const unsigned firstArgument = newDocument ? 0 : 1;
+		hr = InvokeFunc(L"apiLoadFB2", params + firstArgument, _countof(params) - firstArgument, res);
+	}
 	constexpr wchar_t pendingLoadPrefix[] = L"\x01" L"FBE pending";
 	constexpr size_t pendingLoadPrefixLength = _countof(pendingLoadPrefix) - 1;
 	if (SUCCEEDED(hr) && res.vt == VT_BSTR && res.bstrVal &&
@@ -1303,15 +1311,9 @@ bool Doc::Load(HWND hWndParent, const CString& storagePath, const CString& logic
 
 bool Doc::LoadImported(HWND hWndParent, const MSXML2::IXMLDOMDocument2Ptr& document)
 {
-    const CString fault = GetDiagnosticFaultInjection();
-    IStreamPtr stream;
-    CheckError(fault == L"import-stream-create" ? E_OUTOFMEMORY : ::CreateStreamOnHGlobal(nullptr, TRUE, &stream));
-    CheckError(fault == L"import-stream-save" ? STG_E_WRITEFAULT : document->raw_save(_variant_t(static_cast<IUnknown*>(stream))));
-    const LARGE_INTEGER beginning = {};
-    CheckError(fault == L"import-stream-seek" ? STG_E_SEEKERROR : stream->Seek(beginning, STREAM_SEEK_SET, nullptr));
-    if (!LoadFromHTML(hWndParent, CString(), stream)) return false;
+    if (!LoadFromHTML(hWndParent, CString(), nullptr, false, document)) return false;
     // Keep the historical Save As encoding for imports when KeepEncoding is set.
-    // The UTF-8 transfer stream is internal and has no on-disk input encoding.
+    // The plug-in DOM has no on-disk input encoding.
     m_encoding = L"windows-1251";
     return true;
 }

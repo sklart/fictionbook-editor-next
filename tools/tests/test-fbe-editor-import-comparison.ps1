@@ -9,6 +9,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Faults -and $BaselineFbeExe) { throw 'Run fault injection separately from performance comparison.' }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
     Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
@@ -50,11 +51,13 @@ function Get-BinaryEvidence([Xml.XmlDocument]$Document) {
     return $rows
 }
 
-function Invoke-EditorImport([string]$InputPath, [string]$Executable, [string]$Prefix, [bool]$InjectFaults) {
-    $iso = New-IsolatedFbeRuntime -FbeExe $Executable -Name 'editor-import-comparison'
+function Invoke-EditorImport([string]$InputPath, $Isolation, [string]$Prefix, [bool]$InjectFaults) {
+    $iso = $Isolation
     $desktop = $null
-    $passed = $false
     try {
+        $profile = 'import-' + [Guid]::NewGuid().ToString('N')
+        $iso.DataPath = Join-Path $iso.Root $profile
+        [IO.File]::WriteAllText((Join-Path $iso.Root 'portable.ini'), "[Portable]`r`nDataPath=$profile`r`n")
         $null = New-IsolatedFbeSettingsSeed $iso
         $previousBook = Join-Path $iso.Root 'original.fb2'
         Copy-Item -LiteralPath $original -Destination $previousBook
@@ -86,7 +89,6 @@ function Invoke-EditorImport([string]$InputPath, [string]$Executable, [string]$P
         ConvertTo-Json -InputObject $binaries | Set-Content -LiteralPath "$saved.binaries.json" -Encoding utf8NoBOM
         [long]$binaryBytes = 0
         foreach ($binary in $binaries) { $binaryBytes += $binary.Bytes }
-        $passed = $true
         Write-Host "$Prefix XSD and import/reopen agreement PASS, $($binaries.Count) binaries"
         $metrics = ConvertFrom-StringData $result
         return [pscustomobject]@{
@@ -103,44 +105,53 @@ function Invoke-EditorImport([string]$InputPath, [string]$Executable, [string]$P
         }
     } finally {
         if ($desktop) { $desktop.Dispose() }
-        Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
     }
 }
 
 $measurements = [Collections.Generic.List[object]]::new()
-foreach ($source in $Package) {
-    $inputPath = (Resolve-Path -LiteralPath $source).Path
-    $inputHash = (Get-FileHash -LiteralPath $inputPath).Hash
-    $file = Get-Item -LiteralPath $inputPath
-    for ($iteration = 1; $iteration -le $Repetitions; $iteration++) {
-        $paired = @{}
-        foreach ($kind in $executables.Keys) {
-            $prefix = "$($file.BaseName)-$($file.Extension.TrimStart('.'))-$kind-$iteration"
-            $measurement = Invoke-EditorImport $inputPath $executables[$kind] $prefix ($Faults -and $kind -eq 'candidate')
-            $measurement | Add-Member -NotePropertyMembers @{ Package = $file.Name; PackageSHA256 = $inputHash; Build = $kind; Iteration = $iteration }
-            $measurements.Add($measurement)
-            $measurements | Export-Csv -LiteralPath (Join-Path $evidence 'measurements.csv')
-            $paired[$kind] = $measurement
-        }
-        if ($BaselineFbeExe) {
-            $left = Read-Book $paired.baseline.Path
-            $right = Read-Book $paired.candidate.Path
-            if ($file.Extension -ieq '.epub') {
-                # ImportEPUB generates a fresh document UUID on each import; element IDs remain comparable.
-                $idPath = '/*[local-name()="FictionBook"]/*[local-name()="description"]/*[local-name()="document-info"]/*[local-name()="id"]'
-                $leftId = $left.SelectSingleNode($idPath)
-                $rightId = $right.SelectSingleNode($idPath)
-                if (!$leftId -or !$rightId -or $leftId.InnerText -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or
-                    $rightId.InnerText -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or $leftId.InnerText -eq $rightId.InnerText) {
-                    throw "Expected an independently generated EPUB document UUID: $($file.Name)"
-                }
-                $leftId.InnerText = $rightId.InnerText
-            }
-            if ($paired.baseline.Encoding -cne $paired.candidate.Encoding -or (Get-BookText $left) -cne (Get-BookText $right)) {
-                throw "Saved FB2 differs between baseline and candidate: $($file.Name), iteration $iteration"
-            }
-            Write-Host "$($file.Name) baseline and candidate XML PASS"
-        }
+$runtimes = @{}
+$passed = $false
+try {
+    foreach ($kind in $executables.Keys) {
+        $runtimes[$kind] = New-IsolatedFbeRuntime -FbeExe $executables[$kind] -Name "import-$kind"
     }
-    if ((Get-FileHash -LiteralPath $inputPath).Hash -cne $inputHash) { throw "Import changed its input: $inputPath" }
+    foreach ($source in $Package) {
+        $inputPath = (Resolve-Path -LiteralPath $source).Path
+        $inputHash = (Get-FileHash -LiteralPath $inputPath).Hash
+        $file = Get-Item -LiteralPath $inputPath
+        for ($iteration = 1; $iteration -le $Repetitions; $iteration++) {
+            $paired = @{}
+            foreach ($kind in $executables.Keys) {
+                $prefix = "$($file.BaseName)-$($file.Extension.TrimStart('.'))-$kind-$iteration"
+                $measurement = Invoke-EditorImport $inputPath $runtimes[$kind] $prefix $Faults.IsPresent
+                $measurement | Add-Member -NotePropertyMembers @{ Package = $file.Name; PackageSHA256 = $inputHash; Build = $kind; Iteration = $iteration }
+                $measurements.Add($measurement)
+                $measurements | Export-Csv -LiteralPath (Join-Path $evidence 'measurements.csv')
+                $paired[$kind] = $measurement
+            }
+            if ($BaselineFbeExe) {
+                $left = Read-Book $paired.baseline.Path
+                $right = Read-Book $paired.candidate.Path
+                if ($file.Extension -ieq '.epub') {
+                    # ImportEPUB generates a fresh document UUID on each import; element IDs remain comparable.
+                    $idPath = '/*[local-name()="FictionBook"]/*[local-name()="description"]/*[local-name()="document-info"]/*[local-name()="id"]'
+                    $leftId = $left.SelectSingleNode($idPath)
+                    $rightId = $right.SelectSingleNode($idPath)
+                    if (!$leftId -or !$rightId -or $leftId.InnerText -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or
+                        $rightId.InnerText -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' -or $leftId.InnerText -eq $rightId.InnerText) {
+                        throw "Expected an independently generated EPUB document UUID: $($file.Name)"
+                    }
+                    $leftId.InnerText = $rightId.InnerText
+                }
+                if ($paired.baseline.Encoding -cne $paired.candidate.Encoding -or (Get-BookText $left) -cne (Get-BookText $right)) {
+                    throw "Saved FB2 differs between baseline and candidate: $($file.Name), iteration $iteration"
+                }
+                Write-Host "$($file.Name) baseline and candidate XML PASS"
+            }
+        }
+        if ((Get-FileHash -LiteralPath $inputPath).Hash -cne $inputHash) { throw "Import changed its input: $inputPath" }
+    }
+    $passed = $true
+} finally {
+    foreach ($runtime in $runtimes.Values) { Complete-IsolatedFbeRuntime -Isolation $runtime -Passed $passed }
 }

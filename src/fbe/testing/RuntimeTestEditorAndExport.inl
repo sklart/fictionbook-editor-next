@@ -1196,7 +1196,7 @@
 				m_source.SendMessage(SCI_APPENDTEXT, sizeof(edit) - 1, reinterpret_cast<LPARAM>(edit));
 				const auto source = FbeScripts::SourceBytes(m_source);
 				require(DocChanged() && m_source.SendMessage(SCI_CANUNDO));
-				const wchar_t* faults[] = {L"import-stream-create", L"import-stream-save", L"import-stream-seek", L"api-load-return-false"};
+				const wchar_t* faults[] = {L"api-load-return-false", L"api-load-exception"};
 				for (const auto fault : faults) {
 					::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", pluginId);
 					::SetEnvironmentVariableW(pathVariable, package);

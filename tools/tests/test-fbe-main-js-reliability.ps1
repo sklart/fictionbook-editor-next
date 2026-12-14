@@ -332,6 +332,19 @@ LoadFromDOM=originalLoadFromDom;
 FinishBodyTransform=savedFinishBody;
 FinishDocumentTransform=savedFinishDocument;
 assert(elements.fbw_body.innerHTML=="RECOVERED_BODY" && elements.fbw_desc.innerHTML=="RECOVERED DESCRIPTION", "a valid document after XSL recovery replaces the editor DOM");
+var importedBook=new ActiveXObject("Msxml2.DOMDocument.6.0");
+importedBook.load("import-probe.fb2");
+importedBook.load=function(){throw new Error("imported document was reloaded");};
+var importTransformCalls=0;
+LoadFromDOM=function(book, lang, ownsInput, sourceTransition, stages) {
+  assert(book===importedBook && lang==="english" && !ownsInput && !sourceTransition && !stages,
+         "Import transforms the existing DOM synchronously without taking ownership");
+  importTransformCalls++;
+  return true;
+};
+assert(apiLoadImportedFB2(importedBook, "english")==="utf-8" && importTransformCalls===1 && elements.css.href==="main.css",
+       "Import uses its original parsed DOM and restores CSS");
+LoadFromDOM=originalLoadFromDom;
 elements.fbw_desc.all.diID.value="kept-id";
 elements.fbw_desc.all.diProgs={value:"Original program"};
 elements.fbw_desc.all.diVersion={value:""};
