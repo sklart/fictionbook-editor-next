@@ -16,6 +16,9 @@
 
 // version 3.4, 23.03.2026
 //======================================
+// 14.12.2026 — sklart. Убрана повторная проверка U+2014 при определении границы числа в предпросмотре и при замене. PVS-Studio (V7001).
+// 14.12.2026 — sklart. Настройки смены регистра в предпросмотре одинаковы для латинских и смешанных чисел. Убрано дублирование. PVS-Studio (V7004).
+
 
 function Run() {
     // Название и версия для сообщений
@@ -141,7 +144,7 @@ function Run() {
                c == "{" || c == "}" || c == "\"" || c == "'" ||
                c == "«" || c == "»" || c == "…" || c == "•" ||
                c == "·" || c == "∗" || c == "‒" || c == "–" ||
-               c == "—" || c == "―");
+               c == "―");
     }
     
     // Функция проверки, является ли слово "х" частью конструкции "цифры-х"
@@ -268,13 +271,8 @@ function Run() {
                                 }
                                 
                                 var needsCaseChange = false;
-                                if (!hasCyr) {
-                                    if (caseType == "lower" && processSmallRoman) needsCaseChange = true;
-                                    if (caseType == "mixed" && processMixedRoman) needsCaseChange = true;
-                                } else {
-                                    if (caseType == "lower" && processSmallRoman) needsCaseChange = true;
-                                    if (caseType == "mixed" && processMixedRoman) needsCaseChange = true;
-                                }
+                                if (caseType == "lower" && processSmallRoman) needsCaseChange = true;
+                                if (caseType == "mixed" && processMixedRoman) needsCaseChange = true;
                                 
                                 if (needsCaseChange) {
                                     previewStats.caseChanges.total++;
@@ -587,7 +585,7 @@ function Run() {
                    c == "{" || c == "}" || c == "\"" || c == "'" ||
                    c == "«" || c == "»" || c == "…" || c == "•" ||
                    c == "·" || c == "∗" || c == "‒" || c == "–" ||
-                   c == "—" || c == "―");
+                   c == "―");
         }
         
         // Считаем разделы

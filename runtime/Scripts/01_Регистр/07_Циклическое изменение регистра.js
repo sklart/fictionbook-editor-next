@@ -1,5 +1,8 @@
 //скрипт смены регистра by Sclex
-//v1.4
+//v1.5
+// 14.12.2026 — sklart. Регистр определяется по всему выделению, в том числе через границы форматирования. PVS-Studio (V7001).
+// 14.12.2026 — sklart. Связанные правки: продолжение слова учитывает последнюю букву узла; удалено присваивание ProcessindEnded. Флаги инициализируются и для TEXTAREA. PVS-Studio (V7001).
+
 
 function Run() {
  //вид обработки, которой подвергается выделенный текст
@@ -26,6 +29,8 @@ function Run() {
  var k=0;
  var firstCapitalization=true;
  var oneLetterWords=true;
+  var bigLetterFlag=false;
+  var smallLetterFlag=false;
  var letterRE=new RegExp("[а-яёa-z]+","gi");
  var bigLetterRE=new RegExp("[А-ЯЁA-Z]","g");
  var smallLetterRE=new RegExp("[а-яёa-z]","g");
@@ -46,7 +51,7 @@ function Run() {
   var tr2=document.body.createTextRange();
   tr2.moveToElementText(tr.parentElement());
   tr2.setEndPoint("StartToEnd",tr);
-  s=tr.text;
+  var s=tr.text;
   //код обработки: начало
   if (s.search(bigLetterRE)>=0) bigLetterFlag=true;
   if (s.search(smallLetterRE)>=0) smallLetterFlag=true;
@@ -91,12 +96,9 @@ function Run() {
   while (el && el.nodeName!="DIV" && el.nodeName!="P") { el=el.parentNode; }
   var InsideP = false; // true, если находимся внутри тэга P
   var InsideSelection = false; // true, когда текущая позиция внутри выделенного текста
-  var bigLetterFlag=false;
-  var smallLetterFlag=false;
-  var ProcessingEnded=false; // true, когда обработка закончена и пора выходить
   ptr=el;
   var lastSymbolLetter=false;
-  while (!ProcessingEnded) {
+  while (true) {
    // напомню: nodeType=1 для элемента (тэга) и nodeType=3 для текста
    // если встретили тэг P, меняем флаг, что мы внутри P
    if (ptr.nodeType==1 && ptr.nodeName=="P") {
@@ -115,8 +117,8 @@ function Run() {
    if (ptr.nodeType==1 && ptr.nodeName==MyTagName &&
        ptr.getAttribute("id")=="BlockEnd") {
     InsideSelection=false;
-    ProcessingEnded=true;
     var BlockEndNode=ptr;
+    break;
    }
    // если нашли текст и находимся внутри P и внутри выделения...
    if (ptr.nodeType==3 && InsideP && InsideSelection) {
@@ -125,11 +127,10 @@ function Run() {
      // проверим какие буквы (маленькие, большие) есть в выделении
      if (s.search(bigLetterRE)>=0) bigLetterFlag=true;
      if (s.search(smallLetterRE)>=0) smallLetterFlag=true;
-     if (bigLetterFlag && bigLetterFlag) ProcessingEnded=true;
+     // PVS-Studio (V7001): лишь смешанный регистр уже однозначно задаёт переход в нижний.
+     if (bigLetterFlag && smallLetterFlag) break;
      s.replace(letterRE,checkFunc);
-     if (s.substr(s.length-1).search(letterRE)>=0) lastSymbolLetter=true;
-     if (oneLetterWords) ProcessindEnded=true;
-     ptr.nodeValue=s;
+     lastSymbolLetter=s.substr(s.length-1).search(letterRE)>=0;
    }
    // теперь надо найти следующий по дереву узел для обработки
    if (ptr.firstChild!=null) {
@@ -153,10 +154,9 @@ function Run() {
   var ptr=body.document.elementFromPoint(coll[0].left, coll[0].top);
   while (ptr && ptr.nodeName!="DIV" && ptr.nodeName!="P") { ptr=ptr.parentNode; }
   
-  var ProcessingEnded=false; // true, когда обработка закончена и пора выходить
   var InsideSelection=false;
   var InsideP=false;
-  while (!ProcessingEnded) {
+  while (true) {
    // напомню: nodeType=1 для элемента (тэга) и nodeType=3 для текста
    // если встретили тэг P, меняем флаг, что мы внутри P
    if (ptr.nodeType==1 && ptr.nodeName=="P") {
@@ -175,8 +175,8 @@ function Run() {
    if (ptr.nodeType==1 && ptr.nodeName==MyTagName &&
        ptr.getAttribute("id")=="BlockEnd") {
     InsideSelection=false;
-    ProcessingEnded=true;
     var BlockEndNode=ptr;
+    break;
    }
    // если нашли текст и находимся внутри P и внутри выделения...
    if (ptr.nodeType==3 && InsideP && InsideSelection) {

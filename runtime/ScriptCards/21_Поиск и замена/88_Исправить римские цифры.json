@@ -10,6 +10,11 @@
     {
       "name": "DeepSeek",
       "role": "ai_assistance"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
     }
   ],
   "authorshipStatus": "declared",
@@ -31,7 +36,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "6ad3d443a171838d4eaefdd434fba7caf4cd53d520f66ac9effc72c806cc3ccf",
+    "sha256": "cc70e6651721fdf8152441c638410178a777f5f82b67772c644767a1d21f8b58",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -104,5 +109,9 @@
       "description": "Слова и отдельные символы, исключаемые из замены по точному совпадению.",
       "title": "Список исключений замены"
     }
+  ],
+  "changelog": [
+    "14.12.2026 — sklart. Убрана повторная проверка U+2014 при определении границы числа в предпросмотре и при замене. PVS-Studio (V7001).",
+    "14.12.2026 — sklart. Настройки смены регистра в предпросмотре одинаковы для латинских и смешанных чисел. Убрано дублирование. PVS-Studio (V7004)."
   ]
 }

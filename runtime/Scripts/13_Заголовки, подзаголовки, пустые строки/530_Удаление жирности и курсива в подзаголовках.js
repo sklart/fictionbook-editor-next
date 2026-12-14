@@ -5,8 +5,11 @@
 //                                                    01.05.2007 – 07.05.2008
 //~~~~~~~~~~~~~~~~~~
 // Скрипт удаляет жирный и основной курсив из подзаголовков.
+// 14.12.2026 — sklart, v1.03. Заголовок статистики выводится и при снятии одного курсива. PVS-Studio (V7001).
+// 14.12.2026 — sklart. Связанная правка: обход не поднимается выше fbw_body, группа Undo закрывается после последнего абзаца. PVS-Studio (V7001).
 
-var VersionNumber="1.0";
+
+var VersionNumber="1.03";
 
 //обрабатывать ли history
 var ObrabotkaHistory=true;
@@ -84,12 +87,12 @@ function Run() {
   {    SaveNext=SaveNext.firstChild; }                                                         // либо углубляемся...
 
   else {
-    while (SaveNext.nextSibling==null)  {
+    while (SaveNext!=body && SaveNext.nextSibling==null) {
      SaveNext=SaveNext.parentNode;                                                           // ...либо поднимаемся (если уже сходили вглубь)
                                                                                                                 // поднявшись до элемента P, не забудем поменять флаг
-     if (SaveNext==body) {ProcessingEnding=true;}
-                                                         }
-   SaveNext=SaveNext.nextSibling; //и переходим на соседний элемент
+    }
+    if (SaveNext==body) ProcessingEnding=true;
+    else SaveNext=SaveNext.nextSibling; //и переходим на соседний элемент
          }
   if (ptr.nodeName=="P") HandleP(ptr);
   ptr=SaveNext;
@@ -114,7 +117,7 @@ var Tsec3 = Math.ceil(1000*((Tf-Ts)/1000-Tmin*60))/1000;
 
 // вывод статистики, если она, конечно, есть
  var st2="";
- if (count_111!=0 || count_111!=0 )   {st2+='\n Статистика'}
+ if (count_111!=0 || count_112!=0 )   {st2+='\n Статистика'}
  // if (count_110!=0)   {st2+='\n• обработано подзаголовков:                             	'+count_110;}
  if (count_111!=0)   {st2+='\n• обработано жирных подзаголовков:              	'+count_111;}
  if (count_112!=0)   {st2+='\n• обработано курсивных подзаголовков:        	'+count_112;}

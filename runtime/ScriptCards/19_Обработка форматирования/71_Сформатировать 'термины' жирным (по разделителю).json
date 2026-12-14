@@ -10,6 +10,11 @@
     {
       "name": "DeepSeek",
       "role": "ai_assistance"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
     }
   ],
   "authorshipStatus": "declared",
@@ -31,7 +36,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "aad3a42c9f947e742a83f9eff7cf7cf95e1681ad877799f4c64bcb13e3ee9c25",
+    "sha256": "0cbe71a74d1d8de95b0850d79b77d16ffb1cc2cb3c6cd3eff183ec6f01274809",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -134,5 +139,8 @@
       "description": "Для разделителя «(»: any — любой символ после скобки, lower — строчная буква, upper — заглавная буква.",
       "title": "Регистр буквы после скобки"
     }
+  ],
+  "changelog": [
+    "14.12.2026 — sklart. Удалены повторные проверки U+2014, U+2013 и U+2010. Поддерживаемые разделители сохранены. PVS-Studio (V7001)."
   ]
 }
