@@ -5,7 +5,9 @@
 <h1 id="top">Hilfe zu regulären Ausdrücken — Quelltext</h1>
 <aside class="note" id="note-1"><strong>Hinweis</strong><p>Russische Wörter in den Beispielen bleiben unverändert; prüfen Sie sprachabhängige Regeln vor der Anwendung auf deutschen Text.</p></aside>
 <p>Vollständiges Handbuch zum Suchen und Ersetzen im XML-Quelltext eines Buches in FictionBook Editor Next.</p>
-<h2 id="heading-1">Suchmodi in XML</h2>
+<ul><li><a href="regex-source.html#xml-general">I. Suchen und Ersetzen in XML</a></li><li><a href="regex-source.html#xml-pcre2">II. PCRE2 — empfohlene Engine</a></li><li><a href="regex-source.html#xml-scintilla">III. Scintilla — Kompatibilitätsmodus</a></li></ul>
+<h2 id="xml-general">I. Suchen und Ersetzen in XML</h2>
+<h3 id="heading-1">Suchmodi in XML</h3>
 <p>Wählen Sie den Modus in der Liste über den Suchoptionen.</p>
 <p>Normaler Text sucht bekannte Wörter, Tags und Fragmente einschließlich Backslashes wörtlich. Erweitert sucht ebenfalls wörtlich und erlaubt die Eingabe von Zeilenenden, Tabulatoren und Unicode-Codes. Zeichen regulärer Ausdrücke sind in beiden Modi wörtlich.</p>
 <p>Regex (PCRE2) wird für neue Muster mit variablen Einrückungen und Attributwerten empfohlen. Regex (Scintilla) verwendet alte XML-Vorlagen und sucht innerhalb jeder physischen Zeile. Prüfen Sie Ausdrücke vor einem Wechsel.</p>
@@ -23,8 +25,8 @@
 <tr><td>Kenntnisse regulärer Ausdrücke erforderlich</td><td>Nein</td><td>Nein</td><td>Ja</td><td>Ja</td></tr>
 </tbody></table></div>
 <p>Die Tabelle vergleicht die Suche. Regeln für Ersetzungen folgen weiter unten. PCRE2 stellt Zeilenanker und das Verhalten des Punkts unabhängig ein. UCP wendet Unicode-Eigenschaften auf Klassen wie <code>\w</code> an.</p>
-<h2 id="heading-2">Praktische FB2-Beispiele</h2>
-<h3 id="heading-3">Leerer Titel</h3>
+<h3 id="heading-2">Praktische FB2-Beispiele</h3>
+<h4 id="heading-3">Leerer Titel</h4>
 <p>Dieses Quellfragment enthält CRLF und zwei Leerzeichen als Einrückung.</p>
 <pre><code>&lt;title&gt;
   &lt;empty-line/&gt;
@@ -36,14 +38,14 @@
 <p>PCRE2 findet Einrückungen mit zwei oder vier Leerzeichen, mit Tabulatoren und Zeilenumbrüchen sowie Varianten ohne Einrückung wie <code>&lt;title&gt;&lt;empty-line/&gt;&lt;/title&gt;</code> und das Tag <code>&lt;empty-line /&gt;</code>. DOTALL ist unnötig, da <code>\s</code> Zeilenumbrüche erfasst.</p>
 <pre class="regex" id="regex-1"><code>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;/title&gt;</code></pre>
 <p>Scintilla kann mit demselben Ausdruck die einzeilige Variante finden. Mehrzeilige Varianten überschreiten die physische Zeile.</p>
-<h3 id="heading-4">Wörtliche Klammern und Satzzeichen</h3>
+<h4 id="heading-4">Wörtliche Klammern und Satzzeichen</h4>
 <pre><code>[1.2] (Примечание?)</code></pre>
 <p>Verwenden Sie normal und erweitert den Quelltext selbst als Suchanfrage. Für das folgende CRLF verwenden Sie die zweite Suche im erweiterten Modus.</p>
 <pre><code>[1.2] (Примечание?)\r\n</code></pre>
 <p>Maskieren Sie in PCRE2 Klammern, Punkt und Fragezeichen. Die zweite Zeile enthält CRLF.</p>
 <pre class="regex" id="regex-2"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span></code></pre>
 <pre class="regex" id="regex-3"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span><span class="rx-escape">\r</span><span class="rx-escape">\n</span></code></pre>
-<h3 id="heading-5">Zwei benachbarte FB2-Leerzeilen durch eine ersetzen</h3>
+<h4 id="heading-5">Zwei benachbarte FB2-Leerzeilen durch eine ersetzen</h4>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Erweitert passt auf genau dieses CRLF. PCRE2 akzeptiert auch abweichende Leerzeichen, Tabulatoren und Zeilenenden zwischen den Elementen. Verwenden Sie in beiden Fällen <code>&lt;empty-line/&gt;</code> als Ersatz. Prüfen Sie vor der Massenersetzung, ob Leerzeilen beabsichtigt sind.</p>
@@ -51,7 +53,7 @@
 <pre class="regex" id="regex-4"><code>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
 <p>Ersetzen durch</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
-<h3 id="heading-6">Escape-Sequenzen im erweiterten Modus</h3>
+<h4 id="heading-6">Escape-Sequenzen im erweiterten Modus</h4>
 <div class="table-wrap" id="table-2"><table><thead><tr><th scope="col">Sequenz</th><th scope="col">Bedeutung</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\r</code></td><td>Wagenrücklauf</td></tr>
 <tr><td class="syntax"><code>\n</code></td><td>Zeilenvorschub</td></tr>
@@ -62,16 +64,26 @@
 <tr><td class="syntax"><code>\x{202F}</code></td><td>Eine bis sechs Hexadezimalziffern</td></tr>
 </tbody></table></div>
 <p>CRLF besteht aus CR gefolgt von LF. LF ist ein Zeilenvorschub und CR ein Wagenrücklauf. Erweitert berücksichtigt Einrückung und Zeilenende genau. Geben Sie für einen wörtlichen Backslash <code>\\</code> ein.</p>
-<h3 id="heading-7">Mehrzeilige Beispiele</h3>
+<h4 id="heading-7">Mehrzeilige Beispiele</h4>
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
-<p>Vorhandene XML-Vorlagen ohne Engine-Auswahl verwenden Regex (Scintilla). Die Beispiele und Einschränkungen ab Abschnitt 1 gelten für diesen Kompatibilitätsmodus.</p>
-<p>Design wird in regex-design.md beschrieben. Diese Rezepte gelten für den Quelltextmodus; PCRE2-Ausdrücke dürfen nicht ungeprüft übernommen werden.</p>
-<h2 id="section-1">1. Zweck der Suche im Quelltextmodus</h2>
+<p>Vorhandene XML-Vorlagen ohne Engine-Auswahl verwenden Regex (Scintilla).</p>
+<p>Design wird in <a href="regex-design.html">regex-design.md</a>.</p>
+<h2 id="xml-pcre2">II. PCRE2 — empfohlene Engine</h2>
+<h3 id="pcre2-boundaries">Treffer und Grenzen</h3>
+<p>PCRE2 durchsucht den gesamten XML-Quelltext. Mit MULTILINE beziehen sich <code>^</code> und <code>$</code> auf physische Zeilen, <code>\A</code> und <code>\z</code> stets auf das Dokument. DOTALL lässt den Punkt unabhängig davon auch Zeilenumbrüche erfassen. <code>\R</code> findet eine Zeilenumbruchsequenz.</p>
+<h3 id="pcre2-groups">Unicode und Gruppen</h3>
+<p><code>\p{L}</code> findet Unicode-Buchstaben. UCP verwendet Unicode-Eigenschaften für <code>\w</code>, <code>\d</code>, <code>\s</code> und die zugehörigen Wortgrenzen. <code>(...)</code> erfasst eine nummerierte Gruppe, <code>(?&lt;name&gt;...)</code> benennt sie, <code>(?:...)</code> gruppiert ohne Erfassung. <code>(?=...)</code> und <code>(?!...)</code> prüfen voraus, <code>(?&lt;=...)</code> und <code>(?&lt;!...)</code> innerhalb der PCRE2-Längenregeln zurück.</p>
+<h3 id="pcre2-replacement">Ersetzen und Abbrechen</h3>
+<p><code>$0</code> setzt den ganzen Treffer ein, <code>$1</code> die erste Gruppe und <code>${name}</code> eine benannte Gruppe. Prüfen Sie vor dem Ersetzen die Bereiche mit „Alle suchen“. Escape bricht Zählen, Suchen oder die Vorbereitung der Gesamtersetzung ab. Die vorbereiteten Änderungen bilden eine Rückgängig-Gruppe. Bei langen Zeilen helfen konkrete Tags und begrenzte Wiederholungen.</p>
+<p><a href="regex-source.html#heading-2">Praktische Beispiele für mehrere Zeilen</a>.</p>
+<h2 id="xml-scintilla">III. Scintilla — Kompatibilitätsmodus</h2>
+<p>K01–K29 wurden mit Scintilla geprüft. Prüfen Sie vor der Übernahme in PCRE2 Ausdruck, Bereich und Ersatz an einer Kopie des Buchs.</p>
+<h3 id="section-1">1. Zweck der Suche im Quelltextmodus</h3>
 <p>Hier sind XML-Tags, Attribute, Links, Entitäten und Buchtext sichtbar. Der Modus eignet sich zur FB2-Prüfung: leere Elemente, importierte HTML-Tags, Platzhalterlinks, unerwartete Attribute und technische Konvertierungsreste.</p>
 <aside class="note" id="note-2"><strong>Hinweis</strong><p>Regex prüft XML-Text, keinen geparsten DOM-Baum. Prüfen Sie Strukturbeziehungen mit einem XML-Werkzeug.</p></aside>
 <p>Für literarisches Korrekturlesen gewöhnlicher Wörter ist Design oft bequemer. Im XML kann ein Treffer auch in Attributen, Kommentaren, CDATA, Dateinamen oder Binärdaten liegen. Das ist vor jeder Ersetzung zu berücksichtigen.</p>
 <p>„Nur suchen und prüfen“ liefert Kandidaten und beweist keinen XML- oder Textfehler. Selbst einfache Leerzeichenersetzungen können bedeutenden Inhalt ändern; über beliebiges XML gibt es keine universell sichere Ersetzung.</p>
-<h2 id="section-2">2. Schnellstart</h2>
+<h3 id="section-2">2. Schnellstart</h3>
 <p>Speichern Sie eine Kopie des Buchs, öffnen Sie im Quelltext die Suche und wählen Sie Regex (Scintilla). In den folgenden Beispielen wird die Groß-/Kleinschreibung üblicherweise berücksichtigt, die Suche nach ganzen Wörtern ist ausgeschaltet.</p>
 <p>Für einen einfachen leeren Absatz:</p>
 <pre class="regex" id="regex-5"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
@@ -81,12 +93,12 @@ Eingabe: &lt;p&gt;   &lt;/p&gt;
 Treffer: &lt;p&gt;   &lt;/p&gt;
 Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></section>
 <p>Fügen Sie nur das Muster ein. JavaScript <code>/.../g</code>, C++-Stringanführungszeichen und doppelte JSON-Backslashes sind unnötig.</p>
-<h2 id="section-3">3. Scintilla-Kompatibilitätsmodus</h2>
+<h3 id="section-3">3. Scintilla-Kompatibilitätsmodus</h3>
 <p>FBE verwendet Scintilla mit <code>SCFIND_REGEXP</code> und <code>SCFIND_CXX11REGEX</code>: C++-Regulärausdrücke mit ECMAScript-Grammatik, nicht PCRE2 oder den gesamten Funktionsumfang von JavaScript. [S1]</p>
 <p>Scintilla hat außerdem einen älteren Basismodus mit anderen Regeln. Alte Beispiele, die Gruppen mit maskierten Klammern bilden, gehören nicht zu FBEs C++11-Modus: Hier erfasst <code>(слово)</code>, während <code>\(слово\)</code> wörtliche Klammern verlangt.</p>
 <p>Unicode im XML ist nicht verboten, doch UCP und PCRE2-Eigenschaften fehlen. Zeichenklassen hängen von der Standardbibliothek ab; <code>\w</code> ist nicht automatisch jede Sprache. Für verlässliches ASCII verwenden Sie <code>[A-Za-z0-9_]</code>. <code>[А-Яа-яЁё]</code> kann russischen Text erfassen, deckt aber nicht ganz Kyrillisch ab.</p>
-<h3 id="section-3-1">3.1. Wichtigste Unterschiede zu Design</h3>
-<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Eigenschaft</th><th scope="col">Design</th><th scope="col">Quelltext</th></tr></thead><tbody>
+<h4 id="section-3-1">3.1. Wichtigste Unterschiede zu Design</h4>
+<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Eigenschaft</th><th scope="col">PCRE2 · Design</th><th scope="col">Scintilla · Quelltext</th></tr></thead><tbody>
 <tr><td>Suchobjekt</td><td>Textdarstellung des Buches</td><td>XML-Quelltext</td></tr>
 <tr><td>Engine</td><td>PCRE2-16</td><td>Scintilla C++11</td></tr>
 <tr><td>UCP und Unicode-Eigenschaften</td><td>Im PCRE2-Profil verfügbar</td><td>Nicht als PCRE2-Syntax unterstützt</td></tr>
@@ -95,21 +107,21 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <tr><td>Formatierung bei Ersetzung</td><td>FBE-Befehle</td><td>Nur XML-Text, keine FBE-Befehle</td></tr>
 <tr><td>Suche über physische Zeilen</td><td>Abhängig von Suchdarstellung; absatzübergreifende Ersetzung beschränkt</td><td>Im aktuellen Pfad nicht unterstützt</td></tr>
 </tbody></table></div>
-<h2 id="section-4">4. Zeilenweise Suche: die wichtigste Einschränkung</h2>
+<h3 id="section-4">4. Zeilenweise Suche in Scintilla</h3>
 <p>Im verwendeten Scintilla-Pfad gleicht <code>MatchOnLines</code> den Ausdruck separat mit jeder physischen Zeile ab. Eine Zeile kann sehr lang sein; visueller Fensterumbruch erzeugt keine neue physische Zeile.</p>
-<aside class="warning" id="warning-1"><strong>Warnung</strong><p>Im aktuellen Suchpfad kann Source Regex keine physischen Zeilen übergreifen; kein Muster verbindet sie.</p></aside>
+<aside class="warning" id="warning-1"><strong>Warnung</strong><p>Scintilla sucht innerhalb einer physischen Zeile. Wählen Sie PCRE2 für zeilenübergreifende Suchen oder die normale bzw. erweiterte Suche für ein exaktes Fragment.</p></aside>
 <p>Beispiel:</p>
 <pre><code>&lt;empty-line/&gt; &lt;empty-line/&gt;</code></pre>
 <p>und:</p>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
-<p>Im XML können beide dasselbe Nachbarschaftsverhältnis beschreiben. Für die aktuelle Regex-Suche sind sie verschieden: Das erste Paar passt in einen Treffer, das zweite überschreitet eine Zeilengrenze.</p>
-<p><code>\r\n</code>, <code>\n</code>, <code>\x0D</code>, <code>\x0A</code>, <code>\s*</code> oder eine Klasse für beliebige Zeichen heben dies nicht auf. Die Engine erhält die Zeilen nicht als gemeinsames Suchobjekt. Dafür wäre eine Änderung des Suchpfads nötig, nicht bloß ein anderes Muster.</p>
+<p>Scintilla findet das Paar im ersten Ausschnitt. Im zweiten steht ein physischer Zeilenumbruch zwischen den Elementen. PCRE2 findet beide Paare mit einem Ausdruck.</p>
+<p><a href="regex-source.html#heading-2">Praktische Beispiele für mehrere Zeilen</a>.</p>
 <p>Eine Ersetzung darf dagegen einen Zeilenwechsel einfügen. Das ist eine andere Operation, illustriert in K28. „Über Zeilengrenzen suchen“ und „nach einem Treffer eine Zeilengrenze einfügen“ sind zu unterscheiden.</p>
-<h3 id="section-4-1">4.1. Mehrzeiliges XML bearbeiten</h3>
+<h4 id="section-4-1">4.1. Mehrzeiliges XML bearbeiten</h4>
 <p>Für ein allein stehendes Attribut genügt oft die Suche nach dem Attribut ohne gesamten öffnenden Tag. Beziehungen über mehrere Zeilen benötigen FBE-Strukturwerkzeuge, Validator, Skript oder XML-Werkzeug.</p>
 <p>Entfernen Sie nicht sämtliche Zeilenwechsel, um einen Regex zu ermöglichen. Das kann Text, Kommentare, CDATA und Lesbarkeit beeinflussen. Prüfen Sie zunächst, ob mehrzeiliger Abgleich wirklich nötig ist.</p>
-<h2 id="section-5">5. Zeichen und Maskierung</h2>
+<h3 id="section-5">5. Zeichen und Maskierung</h3>
 <p>Ein gewöhnliches Zeichen steht für sich selbst. Für ein wörtliches Metazeichen dient der Backslash.</p>
 <div class="table-wrap" id="table-4"><table><thead><tr><th scope="col">Gesuchter Text</th><th scope="col">Ausdruck</th></tr></thead><tbody>
 <tr><td>Punkt</td><td><code>\.</code></td></tr>
@@ -123,7 +135,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p><code>.</code> bedeutet ein Zeichen im verfügbaren Zeilenfragment, keinen wörtlichen Punkt. Bei UTF-8 hängt die Verarbeitung von Scintilla-Adapter und Standardbibliothek ab; messen Sie Emoji-Längen nicht unter der Annahme „ein Punkt gleich ein sichtbares Zeichen“.</p>
 <p><code>\r</code> und <code>\n</code> bezeichnen CR/LF, erlauben im zeilenweisen Suchpfad aber keinen zeilenübergreifenden Treffer. Für Leerzeichen und Tabulatoren verwenden Sie <code>[ \t]</code>.</p>
 <p>PCRE2s <code>\Q...\E</code> ist hier keine portable Literal-Maskierung. Maskieren Sie Sonderzeichen einzeln.</p>
-<h2 id="section-6">6. Klassen, Bereiche und Wortgrenzen</h2>
+<h3 id="section-6">6. Klassen, Bereiche und Wortgrenzen</h3>
 <p><code>[abc]</code> findet ein Zeichen der Liste, <code>[a-z]</code> eines Bereichs, <code>[^abc]</code> eines außerhalb. Danach kann eine Wiederholung stehen: <code>[0-9]+</code>.</p>
 <div class="table-wrap" id="table-5"><table><thead><tr><th scope="col">Klasse</th><th scope="col">Praktische Bedeutung</th></tr></thead><tbody>
 <tr><td class="syntax"><code>[0-9]</code></td><td>ASCII-Ziffer</td></tr>
@@ -137,7 +149,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 </tbody></table></div>
 <p>Negative Klassen verstehen XML nicht. <code>[^&lt;]*</code> eignet sich für einfachen Text zwischen Tags, ist aber kein vollständiger Parser für Entitäten, Kommentare oder CDATA.</p>
 <p><code>\b</code> ist eine Wortgrenze, <code>\B</code> keine. Für Attribute reicht das oft nicht: <code>id</code> kann nach einem Doppelpunkt zu einem anderen Namen gehören. Prüfen Sie erlaubte Attributtrenner ausdrücklich: Zeilenanfang, Leerzeichen oder Tabulator.</p>
-<h2 id="section-7">7. Anker und Wiederholung</h2>
+<h3 id="section-7">7. Anker und Wiederholung</h3>
 <p><code>^</code> und <code>$</code> bezeichnen im aktuellen Pfad Anfang und Ende einer physischen Zeile. Für eine reine Leerraumzeile:</p>
 <pre class="regex" id="regex-6"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Die Zeichen können gelöscht werden; die physische Zeile bleibt, da ihr Zeilenwechsel nicht zum Treffer gehört.</p>
@@ -153,7 +165,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <pre class="regex" id="regex-7"><code>&quot;<span class="rx-class">[^&quot;\r\n]</span><span class="rx-quantifier">*</span>&quot;</code></pre>
 <p>Dies gilt für doppelte Anführungszeichen. Einfache benötigen einen eigenen entsprechenden Zweig.</p>
 <p>Übernehmen Sie keine possessiven PCRE2-Quantifizierer, atomaren Gruppen oder PCRE2-Inline-Optionen.</p>
-<h2 id="section-8">8. Gruppen, Alternativen und Vorausschau</h2>
+<h3 id="section-8">8. Gruppen, Alternativen und Vorausschau</h3>
 <p>Eine erfassende Gruppe <code>( ... )</code> speichert ein Fragment für Rückverweis und Ersetzung. <code>(?: ... )</code> fasst Teile ohne Nummer zusammen.</p>
 <p>Auswahl mehrerer Tags:</p>
 <pre class="regex" id="regex-8"><code>&lt;<span class="rx-group">(?:</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;</code></pre>
@@ -163,9 +175,9 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Positives Lookahead <code>(?=...)</code> und negatives <code>(?!...)</code> prüfen folgenden Kontext, ohne ihn einzuschließen. Hinter einem Tagnamen kann so eine erlaubte Grenze verlangt werden, damit <code>&lt;a</code> nicht den Anfang von <code>&lt;author&gt;</code> trifft.</p>
 <pre class="regex" id="regex-10"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
 <p>Linken Kontext können Sie erfassen und in der Ersetzung wiederherstellen; Lookbehind ist nicht verfügbar. Kopieren Sie keine <code>(?&lt;=...)</code>-Ausdrücke aus der Design-Hilfe.</p>
-<h2 id="section-9">9. Ersetzung im Quelltextmodus</h2>
-<p>FBE verwendet <code>SCI_REPLACETARGETRE</code>: Ein Treffer liegt bereits vor, und Scintilla interpretiert die Ersetzung. Das ist weder <code>std::regex_replace</code> mit üblichem <code>$1</code> noch FBEs Design-Grammatik. [S1]</p>
-<h3 id="section-9-1">9.1. Capture-Verweise</h3>
+<h3 id="section-9">9. Ersetzen mit Scintilla</h3>
+<p>In Scintilla verweist <code>\1</code> auf die erste Gruppe. <code>$1</code> und <code>${name}</code> sind in PCRE2 im Quelltextmodus verfügbar. [S1]</p>
+<h4 id="section-9-1">9.1. Capture-Verweise</h4>
 <div class="table-wrap" id="table-7"><table><thead><tr><th scope="col">Im Ersetzungsfeld</th><th scope="col">Bedeutung</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\0</code></td><td>Gesamter Treffer</td></tr>
 <tr><td class="syntax"><code>\1</code> … <code>\9</code></td><td>Entsprechende Gruppen</td></tr>
@@ -177,21 +189,21 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <pre><code>[\1]</code></pre>
 <p>Aus <code>(12)</code> wird <code>[12]</code>. Das ist nur in ausgewähltem Kontext redaktionell sinnvoll: Eine eingeklammerte Zahl ist nicht automatisch ein Anmerkungszeichen.</p>
 <p>Ein wörtliches Dollarzeichen muss im Quelltext-Ersetzungsfeld nicht nach fremden Regeln verdoppelt werden. Der Backslash ist dagegen ein Steuerzeichen.</p>
-<h3 id="section-9-2">9.2. Steuerzeichen in Ersetzungen</h3>
+<h4 id="section-9-2">9.2. Steuerzeichen in Ersetzungen</h4>
 <p>Scintilla interpretiert <code>\t</code>, <code>\n</code>, <code>\r</code> und <code>\\</code> bei Ersetzungen als Tabulator, LF, CR und wörtlichen Backslash. Dadurch wird keine Suche über physische Zeilen ermöglicht.</p>
 <p>CRLF wird mit <code>\r\n</code>, LF mit <code>\n</code> eingefügt. Richten Sie sich nach dem Dokument und erzeugen Sie keine gemischten Zeilenenden.</p>
 <p>PCRE2-Folgen wie <code>\x{00A0}</code> fügen hier kein Unicode-Zeichen ein; verwenden Sie echtes NBSP. Design-Befehle <code>\U</code>, <code>\L</code>, <code>\T</code>, <code>\S</code>, <code>\E</code> und <code>\Q</code> steuern hier weder Schreibweise noch Formatierung.</p>
-<h3 id="section-9-3">9.3. Löschen und XML-Erhaltung</h3>
+<h4 id="section-9-3">9.3. Löschen und XML-Erhaltung</h4>
 <p>Ein leeres Ersetzungsfeld löscht den Trefferbereich. Leere Tags, Attribute oder Links zu löschen kann trotz erfolgreicher Suche das Dokument beschädigen. Die folgenden Strukturrezepte sind überwiegend diagnostisch.</p>
 <p>Ein <code>id</code> nur an einer Stelle umzuordnen oder umzubenennen kann alte Referenzen hinterlassen. Verwenden Sie für verbundene Objekte die ID-Umbenennung des Editors statt unabhängiger Massenersetzungen.</p>
-<h2 id="section-10">10. XML-Rezepte richtig lesen</h2>
+<h3 id="section-10">10. XML-Rezepte richtig lesen</h3>
 <p>XML unterscheidet Groß- und Kleinschreibung. <code>&lt;p&gt;</code> und <code>&lt;P&gt;</code> sind verschiedene Namen. Attributreihenfolge bestimmt nicht deren Bedeutung; Werte dürfen einfach oder doppelt zitiert sein, um das Gleichheitszeichen sind Leerzeichen erlaubt. Die Beispiele berücksichtigen übliche Formen, solange das Muster nicht übermäßig kompliziert wird. [S2]</p>
 <p><code>l:</code> und <code>xlink:</code> sind verbreitete XLink-Präfixe in FB2. Entscheidend ist die <code>xmlns</code>-Deklaration, nicht das Präfix selbst. Regeln mit diesen beiden Formen erfassen nicht automatisch alle anderen Präfixe. Passen Sie die Regel bei Bedarf an und prüfen Sie die Deklaration.</p>
 <p>Viele Beispiele nähern den Inhalt eines öffnenden Tags mit <code>[^&gt;]*</code> an. Für gewöhnliches FB2 ist das bequem, doch <code>&gt;</code> darf in Attributwerten stehen. Kommentare und CDATA können Markup imitieren. Daher sind dies Kandidatensuchen, keine vollständige XML-Prüfung oder blinde Umstrukturierung.</p>
 <p>Ein „leeres Element“ ist nicht stets ein Schemafehler, eine „numerische Entität“ kein beschädigtes Zeichen. Platzhalter, ungewöhnliche Namen und externe Links können legitim sein.</p>
-<h2 id="section-11">11. Praktische FB2/XML-Rezepte</h2>
+<h3 id="section-11">11. Praktische FB2/XML-Rezepte</h3>
 <p>Standardmäßig müssen alle beteiligten Teile auf derselben physischen Zeile liegen. Sucht das Muster einen ganzen öffnenden Tag, müssen auch sämtliche geprüften Attribute dort stehen. Bei reiner Attributsuche muss nicht der gesamte Tag einzeilig sein.</p>
-<h3 id="heading-8">K01. Leerzeichen am physischen Zeilenende</h3>
+<h4 id="heading-8">K01. Leerzeichen am physischen Zeilenende (Scintilla)</h4>
 <p>Nachgestellte gewöhnliche Leerzeichen und Tabulatoren finden.</p>
 <p>Aktion: nach Prüfung ersetzen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -208,7 +220,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Löscht keinen Zeilenwechsel. In gemischtem XML-Inhalt, CDATA und leerraumsensitiven Bereichen können sie zum Text gehören. Nicht jede Zeilenbereinigung ist bedingungslos sicher.</p>
-<h3 id="heading-9">K02. Reine Leerraumzeile leeren</h3>
+<h4 id="heading-9">K02. Reine Leerraumzeile leeren (Scintilla)</h4>
 <p>Leerraumzeichen einer sonst leeren Zeile entfernen.</p>
 <p>Aktion: nach Prüfung ersetzen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -228,7 +240,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Die Zeile bleibt leer; LF/CRLF gehörte nicht zum Treffer. Dies löscht nicht alle leeren physischen Zeilen.</p>
-<h3 id="heading-10">K03. Leerzeichen vor dem Leerelement-Abschluss</h3>
+<h4 id="heading-10">K03. Leerzeichen vor dem Leerelement-Abschluss (Scintilla)</h4>
 <p>Gewöhnlichen Zwischenraum direkt vor /&gt; finden.</p>
 <p>Aktion: nach Prüfung ersetzen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -243,7 +255,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Einschränkungen und Hinweise: XML erlaubt beide Schreibweisen. Die Änderung ist kosmetisch, keine zwingende Fehlerkorrektur. Die Folge kann auch in Text oder Kommentaren stehen; Sammelersetzungen prüfen.</p>
-<h3 id="heading-11">K04. Einfacher leerer Absatz</h3>
+<h4 id="heading-11">K04. Einfacher leerer Absatz (Scintilla)</h4>
 <p>Ein p-Paar ohne Textinhalt prüfen.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -256,7 +268,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Attribute, Zeilenwechsel, NBSP-Entität und verschachtelte Tags sind nicht erfasst. Leerer Absatz und empty-line sind nicht automatisch austauschbar.</p>
-<h3 id="heading-12">K05. Zwei empty-line auf einer Zeile</h3>
+<h4 id="heading-12">K05. Zwei empty-line auf einer Zeile (Scintilla)</h4>
 <p>Benachbarte FB2-Leerzeilenelemente auf einer physischen Quelltextzeile finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -270,7 +282,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Dazwischen sind nur gewöhnliche Leerzeichen und Tabulatoren erlaubt. Zeilenwechsel sind absichtlich ausgeschlossen. Zwei Leerzeilen können Szenen trennen.</p>
-<h3 id="heading-13">K06. Leere wichtige Metadaten</h3>
+<h4 id="heading-13">K06. Leere wichtige Metadaten (Scintilla)</h4>
 <p>Mehrere einfache Metadatenfelder ohne Inhalt prüfen.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -283,7 +295,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Nicht jedes Feld ist überall Pflicht. Regex prüft weder FB2-Schema noch Elternstruktur oder die Richtigkeit gefüllter Werte.</p>
-<h3 id="heading-14">K07. Leere Inline-Formatierung</h3>
+<h4 id="heading-14">K07. Leere Inline-Formatierung (Scintilla)</h4>
 <p>Leere paarige Formatierungselemente finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -296,7 +308,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Einschränkungen und Hinweise: NBSP, Attribute oder verschachtelte Elemente brauchen andere Regeln. Vor dem Löschen die mögliche strukturelle Bedeutung prüfen.</p>
-<h3 id="heading-15">K08. Gleiche Formatierung in sich verschachtelt</h3>
+<h4 id="heading-15">K08. Gleiche Formatierung in sich verschachtelt (Scintilla)</h4>
 <p>strong/strong von zulässigem strong/emphasis unterscheiden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -309,7 +321,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Der zweite Name wird nicht unabhängig gewählt, sondern verweist auf den ersten. Der Treffer enthält nicht das ganze Element und ist nicht zum vollständigen Löschen gedacht.</p>
-<h3 id="heading-16">K09. Mögliche HTML-Tags nach Import</h3>
+<h4 id="heading-16">K09. Mögliche HTML-Tags nach Import (Scintilla)</h4>
 <p>Verbreitete HTML-Namen finden, die in FB2 zu prüfen sind.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -323,7 +335,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Kommentare und CDATA können tagähnliche Treffer liefern. b/strong und i/emphasis nicht pauschal ohne Inhalts- und Attributprüfung ersetzen.</p>
-<h3 id="heading-17">K10. Tag in Großbuchstaben</h3>
+<h4 id="heading-17">K10. Tag in Großbuchstaben (Scintilla)</h4>
 <p>Übliche vollständig großgeschriebene Tagnamen finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -337,7 +349,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Groß-/Kleinschreibung muss beachtet werden, sonst trifft die Regel auch p. Nicht sämtliche gültigen Unicode-XML-Namen oder zulässigen Namensräume werden geprüft.</p>
-<h3 id="heading-18">K11. HTML-NBSP-Entität</h3>
+<h4 id="heading-18">K11. HTML-NBSP-Entität (Scintilla)</h4>
 <p>Wörtliches &amp;nbsp; in der Datei finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -350,7 +362,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Ohne passende Deklaration gehört &amp;nbsp; nicht zu den fünf vordefinierten XML-Entitäten. DTD und Kommentarkontext prüfen; keine globale Entitätsdekodierung.</p>
-<h3 id="heading-19">K12. Numerische Zeichenreferenzen</h3>
+<h4 id="heading-19">K12. Numerische Zeichenreferenzen (Scintilla)</h4>
 <p>Dezimale oder hexadezimale Zeichennotation finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -364,7 +376,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Beide Formen können richtig sein. Geprüft wird die Form, nicht die Gültigkeit des Codepoints. &amp;lt; als wörtliches &lt; zu dekodieren kann XML beschädigen.</p>
-<h3 id="heading-20">K13. Leeres id</h3>
+<h4 id="heading-20">K13. Leeres id (Scintilla)</h4>
 <p>Leeres gewöhnliches id-Attribut mit beiden Anführungszeichenarten finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -377,7 +389,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Das führende Leerzeichen ist Teil des Treffers. Präfixnamen wie xml:id fehlen. Neue IDs erfordern Referenz- und Eindeutigkeitsprüfung, die Regex nicht leistet.</p>
-<h3 id="heading-21">K14. id-Werte auflisten</h3>
+<h4 id="heading-21">K14. id-Werte auflisten (Scintilla)</h4>
 <p>Gefüllte gewöhnliche IDs zur Namensprüfung finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -390,7 +402,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Trefferlisten beweisen weder Eindeutigkeit noch Gültigkeit. Verbundene Objekte mit FBEs Umbenennungsfunktion bearbeiten.</p>
-<h3 id="heading-22">K15. Externe HTTP(S)-Links</h3>
+<h4 id="heading-22">K15. Externe HTTP(S)-Links (Scintilla)</h4>
 <p>href mit verbreitetem XLink-Präfix und externer Adresse finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -403,7 +415,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Sucht das Attribut, nicht jede URL im Text. l und xlink werden unterstützt, andere Präfixe separat berücksichtigen. Erreichbarkeit wird nicht geprüft.</p>
-<h3 id="heading-23">K16. Lokale file://-Links</h3>
+<h4 id="heading-23">K16. Lokale file://-Links (Scintilla)</h4>
 <p>Lokale Dateiverknüpfungen finden, die beim Leser ausfallen können.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -416,7 +428,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Unbekannte Adressen nicht automatisch öffnen. Der Treffer entscheidet nicht zwischen Einbetten, Ersetzen und Entfernen.</p>
-<h3 id="heading-24">K17. Leeres Linkziel</h3>
+<h4 id="heading-24">K17. Leeres Linkziel (Scintilla)</h4>
 <p>Gewöhnliche leere XLink-Ziele finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -429,7 +441,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Leerer Linktext und fehlendes href sind andere Fälle und müssen getrennt geprüft werden.</p>
-<h3 id="heading-25">K18. Ziel #undefined</h3>
+<h4 id="heading-25">K18. Ziel #undefined (Scintilla)</h4>
 <p>Wörtliches Platzhalterziel finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -442,7 +454,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Die Existenz des Objekts prüfen. undefined ist als XML-Name nicht grundsätzlich verboten, weist praktisch aber oft auf eine unvollständige Zuordnung hin.</p>
-<h3 id="heading-26">K19. Links mit bookmark-Präfix</h3>
+<h4 id="heading-26">K19. Links mit bookmark-Präfix (Scintilla)</h4>
 <p>Typische Konverter-bookmark-Ziele statt aller internen Links finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -455,7 +467,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: href=&quot;#...&quot; trifft jeden internen Link und isoliert keine bookmark-Artefakte. Ein bookmark beweist keinen überflüssigen Link; vor Löschen prüfen.</p>
-<h3 id="heading-27">K20. Word/FBD-Rückverweise</h3>
+<h4 id="heading-27">K20. Word/FBD-Rückverweise (Scintilla)</h4>
 <p>Verbreitete _ftnref- und _ednref-Ziele finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -468,7 +480,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Rückverweise können für Navigation nötig sein. Nicht allein wegen der Namensherkunft löschen.</p>
-<h3 id="heading-28">K21. Anmerkungslinks unabhängig von Attributreihenfolge</h3>
+<h4 id="heading-28">K21. Anmerkungslinks unabhängig von Attributreihenfolge (Scintilla)</h4>
 <p>Öffnenden a-Tag mit type=note und internem XLink-href in beliebiger Reihenfolge finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -481,7 +493,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Auch type vor href, xlink und einfache Anführungszeichen sind erlaubt. Alle geprüften Attribute müssen auf einer Zeile liegen. Werte mit &gt;, Kommentare und Sondermarkup benötigen XML-Parsing. Zielanmerkung wird nicht geprüft.</p>
-<h3 id="heading-29">K22. Mögliche numerische Anmerkungsmarker</h3>
+<h4 id="heading-29">K22. Mögliche numerische Anmerkungsmarker (Scintilla)</h4>
 <p>Zahl in eckigen, geschweiften oder runden Klammern finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -496,7 +508,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Es können Literaturverweise, Formelnummern, Erklärungen oder Text sein. Keine Anmerkungserstellung oder Eindeutigkeitsprüfung.</p>
-<h3 id="heading-30">K23. Vergessene Werte Your/Name</h3>
+<h4 id="heading-30">K23. Vergessene Werte Your/Name (Scintilla)</h4>
 <p>Typische englische Namensplatzhalter in Metadaten prüfen.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -509,7 +521,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Autor-/Erstellerkontext und wirklichen Namen prüfen. Nicht automatisch Angaben einer anderen Ausgabe einsetzen.</p>
-<h3 id="heading-31">K24. Nicht zugeordnete Illustration #undefined</h3>
+<h4 id="heading-31">K24. Nicht zugeordnete Illustration #undefined (Scintilla)</h4>
 <p>image mit typischem Platzhalterverweis finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -522,7 +534,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Einschränkungen und Hinweise: FB2 verwendet gewöhnlich XLink-href statt HTML-src. Passende binary-ID separat prüfen. Fehlendes Bild und falscher Verweis sind unterschiedliche Ursachen.</p>
-<h3 id="heading-32">K25. Windows-1251-Deklaration</h3>
+<h4 id="heading-32">K25. Windows-1251-Deklaration (Scintilla)</h4>
 <p>Alte Kodierungsangabe in XML-Deklaration finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -535,7 +547,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Nicht grundsätzlich falsch. windows-1251 durch utf-8 als Text zu ersetzen kodiert keine Dateibytes um. Speichern/Konvertieren und Deklaration müssen zusammenpassen.</p>
-<h3 id="heading-33">K26. Ampersand ohne bekannte Standardentität</h3>
+<h4 id="heading-33">K26. Ampersand ohne bekannte Standardentität (Scintilla)</h4>
 <p>&amp; vor einer Folge finden, die keiner üblichen Zeichenreferenz entspricht.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -548,7 +560,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: In CDATA und Kommentaren ist &amp; erlaubt, DTDs können weitere Entitäten deklarieren. Diagnosefilter, kein Validator. Kontextloses &amp; → &amp;amp; kann doppelt maskieren.</p>
-<h3 id="heading-34">K27. Gewöhnliche interne Links</h3>
+<h4 id="heading-34">K27. Gewöhnliche interne Links (Scintilla)</h4>
 <p>Lokales #id-Ziel getrennt von bookmark-Artefakten suchen.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -561,7 +573,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Regex zeigt die Referenz, beweist aber nicht genau ein existierendes Ziel. Verwaiste oder doppelte Verweise erfordern Dokumentanalyse.</p>
-<h3 id="heading-35">K28. Zwei empty-line nach einzeiliger Suche trennen</h3>
+<h4 id="heading-35">K28. Zwei empty-line nach einzeiliger Suche trennen (Scintilla)</h4>
 <p>Unterschied zwischen Suchbegrenzung und Zeilenwechseleinfügung demonstrieren.</p>
 <p>Aktion: eine einzelne kontrollierte Ersetzung.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -578,7 +590,7 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Die Steuerfolgen werden von Scintilla in CRLF umgesetzt. Bei LF-Dokumenten \1\n\2 verwenden. Kein allgemeiner XML-Formatierer und keine Aktivierung mehrzeiliger Suche.</p>
-<h3 id="heading-36">K29. Doppelte Leerzeichen in einfachem XML-Text</h3>
+<h4 id="heading-36">K29. Doppelte Leerzeichen in einfachem XML-Text (Scintilla)</h4>
 <p>Textzwischenraum zwischen Tags mit mehreren gewöhnlichen Leerzeichen finden.</p>
 <p>Aktion: nur suchen und prüfen.</p>
 <p>„Regulärer Ausdruck“ — ein; „Nur ganze Wörter“ — aus. „Groß-/Kleinschreibung beachten“ — ein.</p>
@@ -591,41 +603,41 @@ Erwartet: Prüfen Sie diesen Absatz, bevor Sie XML ändern.</code></pre></sectio
 <p>Gegenbeispiel, das nicht gefunden werden darf:</p>
 <pre><code>&lt;p&gt;one two&lt;/p&gt;</code></pre>
 <p>Einschränkungen und Hinweise: Treffer enthält spitze Begrenzungszeichen und das ganze einfache Fragment. Wörter besser in Design korrigieren. Nicht den gesamten Treffer durch ein Leerzeichen ersetzen.</p>
-<h2 id="section-12">12. Warum Regex keine XML-Prüfung ersetzt</h2>
+<h3 id="section-12">12. Warum Regex keine XML-Prüfung ersetzt</h3>
 <p>Ein Ausdruck kann zeigen, dass Text einer Zeichenfolge ähnelt. Er beweist nicht die Richtigkeit des gesamten Dokuments: Elementverschachtelung, FB2-Schema, Namensraumdeklarationen, eindeutige IDs und existierende Linkziele sind gesondert zu prüfen.</p>
 <p>Zwei identische <code>id</code> auf verschiedenen physischen Zeilen lassen sich im aktuellen zeilenweisen Pfad nicht verlässlich durch einen einzigen Vergleich finden. Gleiches gilt für ein fehlendes Linkziel an anderer Buchstelle. Hierfür braucht man FBE-Prüfung und Dokumentstruktur.</p>
 <p>Dekodieren Sie nicht alle XML-Entitäten: <code>&amp;lt;</code> und <code>&amp;amp;</code> schützen oft Text davor, Markup zu werden. Entfernen Sie nicht alles HTML-Ähnliche aus CDATA, Kommentaren oder Codezitaten.</p>
 <p>Tagpaarigkeit, Attribute und Inhalt müssen von der Ersetzungsoperation erhalten werden. Nur <code>&lt;strong&gt;</code> zu ändern lässt den Schließtag unverändert. Ein Rückverweis im Beispiel macht spätere Ersetzungen nicht automatisch strukturell sicher.</p>
-<h2 id="section-13">13. Häufige Fehler</h2>
-<h3 id="section-13-1">13.1. Kleine statt großer Tags werden gefunden</h3>
+<h3 id="section-13">13. Häufige Fehler</h3>
+<h4 id="section-13-1">13.1. Kleine statt großer Tags werden gefunden</h4>
 <p>Aktivieren Sie die Beachtung der Groß-/Kleinschreibung. Für XML ist das nicht kosmetisch. <code>[A-Z]</code> ohne Unterscheidung hebt den Sinn einer Großbuchstabenprüfung auf.</p>
-<h3 id="section-13-2">13.2. Wörtliches $1 erscheint in der Ersetzung</h3>
-<p>Verwenden Sie <code>\1</code>. FBE-Quelltextersetzungen laufen durch Scintilla, nicht JavaScript oder ein anderes API mit <code>$1</code>.</p>
-<h3 id="section-13-3">13.3. \p, \K oder Lookbehind funktionieren nicht</h3>
-<p>Diese Konstruktionen gehören zu einem anderen Profil. Für Textaufgaben zu Design wechseln oder das XML-Rezept mit expliziten Klassen, Kontexterfassung, nicht erfassenden Gruppen und Lookahead umschreiben.</p>
-<h3 id="section-13-4">13.4. Benachbarte Tags werden nicht gefunden</h3>
+<h4 id="section-13-2">13.2. Wörtliches $1 erscheint in der Ersetzung (Scintilla)</h4>
+<p>In Scintilla verweist <code>\1</code> auf die erste Gruppe. <code>$1</code> und <code>${name}</code> sind in PCRE2 im Quelltextmodus verfügbar.</p>
+<h4 id="section-13-3">13.3. \p, \K oder Lookbehind funktionieren nicht (Scintilla)</h4>
+<p>Unicode-Eigenschaften, <code>\K</code> und Lookbehind sind in PCRE2 im Quelltextmodus verfügbar. Prüfen Sie beim Übertragen alter Vorlagen Ausdruck und Ersatz.</p>
+<h4 id="section-13-4">13.4. Benachbarte Tags werden nicht gefunden</h4>
 <p>Prüfen Sie physischen Zeilenwechsel, Leerzeichen vor <code>/&gt;</code>, einfache Anführungszeichen, weitere Attribute und Namensraumpräfixe. Wörtliche Nachbarschaft im Quelltext ist nicht dieselbe wie im XML-Baum.</p>
-<h3 id="section-13-5">13.5. Anmerkungslink fehlt nach Attributumordnung</h3>
-<p>„Zuerst type, dann href“ hängt von der Reihenfolge ab. K21 prüft beides mit unabhängigen Lookaheads. Mehrzeilige Tags bleiben für Ganz-Tag-Suche unerreichbar; suchen Sie das Attribut oder verwenden Sie Strukturwerkzeuge.</p>
-<h3 id="section-13-6">13.6. strong/emphasis wird als Verschachtelungsfehler gemeldet</h3>
+<h4 id="section-13-5">13.5. Anmerkungslink fehlt nach Attributumordnung (Scintilla)</h4>
+<p>K21 prüft Attribute innerhalb einer physischen Zeile. Verwenden Sie für ein Tag auf mehreren Zeilen PCRE2 und prüfen Sie die Treffergrenzen.</p>
+<h4 id="section-13-6">13.6. strong/emphasis wird als Verschachtelungsfehler gemeldet</h4>
 <p>Verschiedene gültige Stile dürfen ineinander liegen. Gleiche Namen zu prüfen verlangt wie K08 einen Rückverweis, nicht zwei unabhängige Alternativgruppen.</p>
-<h3 id="section-13-7">13.7. „Bookmark“ findet alle Anmerkungen</h3>
+<h4 id="section-13-7">13.7. „Bookmark“ findet alle Anmerkungen</h4>
 <p>Ein interner Link mit <code>#</code> ist nicht automatisch ein bookmark-Artefakt. Trennen Sie allgemeinen Linkaudit K27 von speziellem bookmark-Präfix K19.</p>
-<h3 id="section-13-8">13.8. Ersetzung beschädigt sichtbaren Text</h3>
+<h4 id="section-13-8">13.8. Ersetzung beschädigt sichtbaren Text</h4>
 <p>Im Quelltext können Treffer in Text, Attributen, Kommentaren und Binärdaten liegen. Änderung rückgängig machen und Bereich oder Muster eingrenzen. Die Bezeichnung „sichere Ersetzung“ hebt XML-Kontext nicht auf.</p>
-<h2 id="section-14">14. Grenzen des Quelltextprofils</h2>
+<h3 id="section-14">14. Grenzen von Scintilla</h3>
 <p>Verwenden Sie hier weder UCP, PCRE2-Eigenschaftsklassen, Lookbehind, moderne JavaScript/PCRE2-Namensgruppen, atomare Gruppen, possessive Quantifizierer, Branch Reset, Unterprogramme, PCRE2-Verben, <code>\K</code>, <code>\G</code> noch Design-Formatbefehle.</p>
 <p>PCRE2-Inline-Optionen ersetzen nicht die Dialogkästchen. Neue Browser-JavaScript-Funktionen erscheinen nicht automatisch in einer C++11-ECMAScript-Implementierung.</p>
 <p>MatchOnLines bleibt zeilenweise, unabhängig von der im Muster angegebenen Zeilenwechselfolge. Kompilierung mit einer anderen Regex-Engine beweist keine FBE-Kompatibilität.</p>
-<p>Für Unicode-Wörter und komplexe Buchkorrektur dient Design, für XML-Struktur XML/FB2-Funktionalität. Kompensieren Sie Grenzen nicht mit unbegrenztem <code>.*</code>.</p>
-<h2 id="section-15">15. Leistung und lange XML-Zeilen</h2>
+<p>Unicode-Eigenschaften, <code>\K</code> und Lookbehind sind in PCRE2 im Quelltextmodus verfügbar. Prüfen Sie beim Übertragen alter Vorlagen Ausdruck und Ersatz.</p>
+<h3 id="section-15">15. Leistung und lange XML-Zeilen</h3>
 <p>Ein kurzer Ausdruck ist nicht zwangsläufig schnell. Mehrere unbegrenzte Wiederholungen und konkurrierende Alternativen können große Zeilen stark belasten. Besonders riskant ist eine einzige Zeile mit ganzem Dokument oder großem binary-Inhalt.</p>
 <p>Beginnen Sie möglichst mit konkretem Tag-/Attributnamen und begrenzter Klasse statt „beliebige Zeichen“. Suchen Sie nicht alle denkbaren Fehler gleichzeitig; getrennte Regeln lassen sich besser prüfen und rückgängig machen.</p>
 <p>Fassen Sie nicht alle Zeilen zur Umgehung von MatchOnLines zusammen. Das verändert das Dokument und garantiert keine akzeptable Suchzeit.</p>
-<h2 id="section-16">16. Kontrolle nach Ersetzung</h2>
+<h3 id="section-16">16. Kontrolle nach Ersetzung</h3>
 <p>Vergleichen Sie erwarteten und tatsächlichen Trefferbereich. Bei Gruppen müssen Anführungszeichen, Präfixe, spitze Klammern und Schließtags erhalten bleiben. Kommentare, CDATA und binary dürfen nicht unbeabsichtigt betroffen sein.</p>
 <p>FB2 prüfen, speichern und nach wesentlichen Änderungen erneut öffnen. Quelltext ↔ Design, Anmerkungen, Bilder und sichtbaren Text kontrollieren. Bei ID-Umbenennung sowohl Objekt als auch sämtliche Referenzen prüfen.</p>
-<h2 id="section-17">17. Quellen und Geltungsbereich</h2>
+<h3 id="section-17">17. Quellen und Geltungsbereich</h3>
 <p>[S1] <a href="https://www.scintilla.org/ScintillaDoc.html#Searching" rel="noopener noreferrer">Offizielle Scintilla-Dokumentation, Searching: C++11-Modus, Suchflags und SCI_REPLACETARGETRE.</a></p>
 <p>[S2] <a href="https://www.w3.org/TR/xml/" rel="noopener noreferrer">W3C XML 1.0 und Namespaces in XML: Namen, Attribute, Entitäten und Namensräume.</a> · <a href="https://www.w3.org/TR/xml-names/" rel="noopener noreferrer">Namespaces in XML</a></p>
 </main></body></html>

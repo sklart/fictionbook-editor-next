@@ -5,7 +5,9 @@
 <h1 id="top">Příručka regulárních výrazů — Kód</h1>
 <aside class="note" id="note-1"><strong>Poznámka</strong><p>Ruská slova v příkladech zůstávají beze změny; pravidla závislá na jazyce před použitím na český text zkontrolujte.</p></aside>
 <p>Úplná příručka hledání a nahrazování ve zdrojovém XML knihy v FictionBook Editor Next.</p>
-<h2 id="heading-1">Režimy hledání v XML</h2>
+<ul><li><a href="regex-source.html#xml-general">I. Hledání a nahrazování v XML</a></li><li><a href="regex-source.html#xml-pcre2">II. PCRE2 — doporučený modul</a></li><li><a href="regex-source.html#xml-scintilla">III. Scintilla — režim kompatibility</a></li></ul>
+<h2 id="xml-general">I. Hledání a nahrazování v XML</h2>
+<h3 id="heading-1">Režimy hledání v XML</h3>
 <p>Vyberte režim v seznamu nad možnostmi hledání.</p>
 <p>Běžný text vyhledává známá slova, značky a úryvky doslovně včetně zpětných lomítek. Rozšířený také vyhledává doslovně a umožňuje zadávat konce řádků, tabulátory a kódy Unicode. Znaky regulárních výrazů jsou v obou režimech doslovné.</p>
 <p>Regex (PCRE2) doporučujeme pro nové vzory s proměnlivým odsazením a hodnotami atributů. Regex (Scintilla) používá starší šablony XML a hledá uvnitř jednotlivých fyzických řádků. Před změnou nástroje vzor ověřte.</p>
@@ -23,8 +25,8 @@
 <tr><td>Vyžaduje znalost regulárních výrazů</td><td>Ne</td><td>Ne</td><td>Ano</td><td>Ano</td></tr>
 </tbody></table></div>
 <p>Tabulka porovnává hledání. Pravidla náhrad jsou uvedena níže. PCRE2 nastavuje kotvy řádku a chování tečky nezávisle. UCP používá vlastnosti Unicode u tříd jako <code>\w</code>.</p>
-<h2 id="heading-2">Praktické příklady pro FB2</h2>
-<h3 id="heading-3">Prázdný nadpis</h3>
+<h3 id="heading-2">Praktické příklady pro FB2</h3>
+<h4 id="heading-3">Prázdný nadpis</h4>
 <p>Úryvek má konce řádků CRLF a odsazení dvěma mezerami.</p>
 <pre><code>&lt;title&gt;
   &lt;empty-line/&gt;
@@ -36,14 +38,14 @@
 <p>PCRE2 najde varianty se dvěma a čtyřmi mezerami, tabulátory i konci řádků a také varianty bez odsazení, včetně <code>&lt;title&gt;&lt;empty-line/&gt;&lt;/title&gt;</code> a značky <code>&lt;empty-line /&gt;</code>. DOTALL není potřeba, protože <code>\s</code> zahrnuje konce řádků.</p>
 <pre class="regex" id="regex-1"><code>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;/title&gt;</code></pre>
 <p>Ve Scintille může stejný výraz najít jednořádkovou variantu. Víceřádkové varianty překračují fyzické řádky.</p>
-<h3 id="heading-4">Doslovné závorky a interpunkce</h3>
+<h4 id="heading-4">Doslovné závorky a interpunkce</h4>
 <pre><code>[1.2] (Примечание?)</code></pre>
 <p>V běžném a rozšířeném režimu použijte přímo zdrojový text. Pro vyhledání včetně následujícího CRLF použijte v rozšířeném režimu druhý dotaz.</p>
 <pre><code>[1.2] (Примечание?)\r\n</code></pre>
 <p>V PCRE2 uvoďte hranaté a kulaté závorky, tečku i otazník. Druhý řádek zahrnuje CRLF.</p>
 <pre class="regex" id="regex-2"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span></code></pre>
 <pre class="regex" id="regex-3"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span><span class="rx-escape">\r</span><span class="rx-escape">\n</span></code></pre>
-<h3 id="heading-5">Nahradit dva sousední prázdné řádky FB2 jedním</h3>
+<h4 id="heading-5">Nahradit dva sousední prázdné řádky FB2 jedním</h4>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Rozšířený režim vyžaduje přesný CRLF. PCRE2 připouští mezi prvky různé mezery, tabulátory a konce řádků. V obou případech použijte náhradu <code>&lt;empty-line/&gt;</code>. Před hromadnou náhradou zkontrolujte záměrně ponechané prázdné řádky.</p>
@@ -51,7 +53,7 @@
 <pre class="regex" id="regex-4"><code>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
 <p>Nahradit za</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
-<h3 id="heading-6">Únikové sekvence rozšířeného režimu</h3>
+<h4 id="heading-6">Únikové sekvence rozšířeného režimu</h4>
 <div class="table-wrap" id="table-2"><table><thead><tr><th scope="col">Sekvence</th><th scope="col">Význam</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\r</code></td><td>Návrat vozíku</td></tr>
 <tr><td class="syntax"><code>\n</code></td><td>Přechod na nový řádek</td></tr>
@@ -62,16 +64,26 @@
 <tr><td class="syntax"><code>\x{202F}</code></td><td>Jedna až šest hexadecimálních číslic</td></tr>
 </tbody></table></div>
 <p>CRLF je CR následovaný LF. LF je jeden přechod na nový řádek, CR jeden návrat vozíku. Rozšířený režim přesně porovnává odsazení i konce řádků. Doslovné zpětné lomítko zadejte jako <code>\\</code>.</p>
-<h3 id="heading-7">Víceřádkové příklady</h3>
+<h4 id="heading-7">Víceřádkové příklady</h4>
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
-<p>Starší šablony XML bez určeného nástroje používají Regex (Scintilla). Příklady a omezení od kapitoly 1 platí pro tento režim kompatibility.</p>
-<p>Návrh popisuje regex-design.md. Zdejší postupy patří Kódu; vzory PCRE2 nepřenášejte bez ověření.</p>
-<h2 id="section-1">1. K čemu slouží hledání v Kódu</h2>
+<p>Starší šablony XML bez určeného nástroje používají Regex (Scintilla).</p>
+<p>Návrh popisuje <a href="regex-design.html">regex-design.md</a>.</p>
+<h2 id="xml-pcre2">II. PCRE2 — doporučený modul</h2>
+<h3 id="pcre2-boundaries">Shody a hranice</h3>
+<p>PCRE2 prohledává celý XML zdroj. S MULTILINE se <code>^</code> a <code>$</code> vážou na fyzické řádky, zatímco <code>\A</code> a <code>\z</code> vždy označují hranice dokumentu. DOTALL samostatně povoluje tečce najít konec řádku. <code>\R</code> najde sekvenci konce řádku.</p>
+<h3 id="pcre2-groups">Unicode a skupiny</h3>
+<p>Třída <code>\p{L}</code> vyhledá písmena podle Unicode. UCP používá vlastnosti Unicode pro <code>\w</code>, <code>\d</code>, <code>\s</code> a související hranice slov. <code>(...)</code> je číslovaná skupina, <code>(?&lt;name&gt;...)</code> pojmenovaná a <code>(?:...)</code> bez zachycení. <code>(?=...)</code> a <code>(?!...)</code> kontrolují následující kontext, <code>(?&lt;=...)</code> a <code>(?&lt;!...)</code> předchozí kontext v mezích délky PCRE2.</p>
+<h3 id="pcre2-replacement">Nahrazení a zrušení</h3>
+<p><code>$0</code> vloží celou shodu, <code>$1</code> první skupinu a <code>${name}</code> pojmenovanou skupinu. Před hromadným nahrazením zkontrolujte rozsahy pomocí Najít vše. Escape ruší počítání, hledání nebo přípravu hromadného nahrazení. Použití připravených změn tvoří jednu skupinu pro Zpět. U dlouhých řádků používejte konkrétní značky a omezená opakování.</p>
+<p><a href="regex-source.html#heading-2">Praktické ukázky víceřádkového hledání</a>.</p>
+<h2 id="xml-scintilla">III. Scintilla — režim kompatibility</h2>
+<p>Recepty K01–K29 byly ověřeny ve Scintille. Při přenosu do PCRE2 ověřte výraz, rozsah a náhradu na kopii knihy.</p>
+<h3 id="section-1">1. K čemu slouží hledání v Kódu</h3>
 <p>Kód ukazuje XML značky, atributy, odkazy, entity a text knihy. Hodí se pro audit FB2: prázdné prvky, importované HTML, provizorní odkazy, neobvyklé atributy a zbytky konverze.</p>
 <aside class="note" id="note-2"><strong>Poznámka</strong><p>Regex zkoumá text XML, ne parsovaný strom DOM. Strukturu ověřte nástrojem pro XML.</p></aside>
 <p>Pro obyčejnou jazykovou korekturu bývá pohodlnější Návrh. Shoda ve zdrojovém XML může být v atributu, komentáři, CDATA, názvu souboru nebo binárním obsahu, nejen v knižním textu. Myslete na to před nahrazením.</p>
 <p>„Pouze vyhledání a kontrola“ poskytuje kandidáty, ne důkaz chyby XML či textu. Dokonce mezery mohou být významové; neexistuje univerzálně bezpečná náhrada v libovolném XML.</p>
-<h2 id="section-2">2. Rychlý začátek</h2>
+<h3 id="section-2">2. Rychlý začátek</h3>
 <p>Uložte kopii knihy, otevřete hledání ve zdrojovém kódu a vyberte Regex (Scintilla). V příkladech se obvykle rozlišuje velikost písmen a nehledají se pouze celá slova.</p>
 <p>Jednoduchý prázdný odstavec:</p>
 <pre class="regex" id="regex-5"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
@@ -81,12 +93,12 @@ Vstup: &lt;p&gt;   &lt;/p&gt;
 Shoda: &lt;p&gt;   &lt;/p&gt;
 Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></section>
 <p>Kopírujte jen vzor, bez <code>/.../g</code>, uvozovek řetězce C++ a zdvojení lomítek z JSON.</p>
-<h2 id="section-3">3. Režim kompatibility Scintilla</h2>
+<h3 id="section-3">3. Režim kompatibility Scintilla</h3>
 <p>FBE používá Scintillu s <code>SCFIND_REGEXP</code> a <code>SCFIND_CXX11REGEX</code>: regulární výrazy C++ s gramatikou ECMAScript, nikoli PCRE2 ani všechny funkce moderního JavaScriptu. [S1]</p>
 <p>Scintilla má i starší základní modul s odlišnými pravidly. Nezaměňujte staré zachycovací závorky s escape za režim C++11 FBE: <code>(слово)</code> zachycuje, <code>\(слово\)</code> vyžaduje skutečné závorky.</p>
 <p>Unicode text není zakázán, ale UCP a vlastnosti PCRE2 nejsou k dispozici. Třídy závisejí na standardní knihovně; <code>\w</code> neznamená všechna písmena libovolného jazyka. Pro předvídatelné ASCII používejte <code>[A-Za-z0-9_]</code>, pro ruštinu <code>[А-Яа-яЁё]</code>, které nezahrnuje celou cyrilici.</p>
-<h3 id="section-3-1">3.1. Hlavní rozdíly proti Návrhu</h3>
-<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Vlastnost</th><th scope="col">Návrh</th><th scope="col">Kód</th></tr></thead><tbody>
+<h4 id="section-3-1">3.1. Hlavní rozdíly proti Návrhu</h4>
+<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Vlastnost</th><th scope="col">PCRE2 · Návrh</th><th scope="col">Scintilla · Kód</th></tr></thead><tbody>
 <tr><td>Hledaný objekt</td><td>Textová reprezentace knihy</td><td>Zdrojové XML</td></tr>
 <tr><td>Modul</td><td>PCRE2-16</td><td>Scintilla C++11</td></tr>
 <tr><td>UCP a Unicode vlastnosti</td><td>Dostupné v profilu PCRE2</td><td>Bez syntaxe vlastností PCRE2</td></tr>
@@ -95,21 +107,21 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <tr><td>Formátování náhrady</td><td>Příkazy FBE</td><td>Jen XML text</td></tr>
 <tr><td>Přesah fyzického řádku</td><td>Závisí na reprezentaci; náhrady mezi odstavci omezené</td><td>V současné cestě nepodporován</td></tr>
 </tbody></table></div>
-<h2 id="section-4">4. Hledání po řádcích: zásadní omezení</h2>
+<h3 id="section-4">4. Hledání po řádcích ve Scintille</h3>
 <p>Ve Scintilla cestě FBE funkce <code>MatchOnLines</code> zpracovává vzor na každém fyzickém řádku zvlášť. Řádek může být velmi dlouhý; jeho zalomení na obrazovce není nový fyzický řádek.</p>
-<aside class="warning" id="warning-1"><strong>Varování</strong><p>Regex ve Zdrojovém režimu nemůže v současné cestě hledat přes fyzické řádky; vzor je nespojí.</p></aside>
+<aside class="warning" id="warning-1"><strong>Varování</strong><p>Scintilla hledá v mezích fyzického řádku. Pro víceřádkové hledání v Kódu použijte PCRE2, pro přesný úsek běžné či rozšířené hledání.</p></aside>
 <p>Porovnejte:</p>
 <pre><code>&lt;empty-line/&gt; &lt;empty-line/&gt;</code></pre>
 <p>s:</p>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
-<p>Z hlediska XML může jít o totožné sousedství. Pro současné FBE regex lze první variantu najít jednou shodou, druhá však překročí hranici řádku.</p>
-<p>Přidání <code>\r\n</code>, <code>\n</code>, <code>\x0D</code>, <code>\x0A</code>, <code>\s*</code> nebo třídy „jakýkoli znak“ omezení neodstraní. Modul nedostává oba řádky jako jednu vstupní část. Nutná by byla změna vyhledávací cesty programu.</p>
+<p>Scintilla najde dvojici v prvním úseku. Druhý úsek obsahuje fyzický konec řádku. PCRE2 najde obě dvojice jedním výrazem.</p>
+<p><a href="regex-source.html#heading-2">Praktické ukázky víceřádkového hledání</a>.</p>
 <p>Hledání po řádcích nebrání vložení konce řádku náhradou. Jde o jinou operaci, ukázanou v K28. Rozlišujte nalezení přes hranici a vložení hranice do výsledku.</p>
-<h3 id="section-4-1">4.1. Práce s víceřádkovým XML</h3>
+<h4 id="section-4-1">4.1. Práce s víceřádkovým XML</h4>
 <p>Atribut na vlastním řádku lze často najít samostatně, bez celé otevírací značky. Pro vztahy mezi řádky použijte strukturální nástroje FBE, validátor, skript nebo nástroj XML.</p>
 <p>Nemažte všechny konce řádků kvůli jedinému vzoru. Mohlo by se změnit znění, komentáře, CDATA a čitelnost. Nejdříve zjistěte, zda skutečně potřebujete víceřádkovou shodu.</p>
-<h2 id="section-5">5. Znaky a escapování</h2>
+<h3 id="section-5">5. Znaky a escapování</h3>
 <p>Obyčejný znak znamená sám sebe. Metaznak hledaný doslovně začněte zpětným lomítkem.</p>
 <div class="table-wrap" id="table-4"><table><thead><tr><th scope="col">Hledaný text</th><th scope="col">Výraz</th></tr></thead><tbody>
 <tr><td>Tečka</td><td><code>\.</code></td></tr>
@@ -123,7 +135,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p><code>.</code> znamená jeden znak dostupného úseku, ne doslovnou tečku. V UTF-8 záleží skutečné zpracování na adaptéru Scintilla a standardní knihovně. Neměřte emoji podle představy „jedna tečka = jeden viditelný znak“.</p>
 <p><code>\r</code> a <code>\n</code> zapisují CR/LF, ale hledání přes řádky tím nezapnete. Pro mezery a tabulátory použijte <code>[ \t]</code>.</p>
 <p>PCRE2 <code>\Q...\E</code> zde není přenositelné označení doslovného úseku. Escapujte jednotlivé metaznaky.</p>
-<h2 id="section-6">6. Třídy, rozsahy a hranice slov</h2>
+<h3 id="section-6">6. Třídy, rozsahy a hranice slov</h3>
 <p><code>[abc]</code> vybere jeden znak sady, <code>[a-z]</code> znak rozsahu a <code>[^abc]</code> znak mimo sadu. Opakování lze přidat za třídu: <code>[0-9]+</code>.</p>
 <div class="table-wrap" id="table-5"><table><thead><tr><th scope="col">Třída</th><th scope="col">Praktický význam</th></tr></thead><tbody>
 <tr><td class="syntax"><code>[0-9]</code></td><td>ASCII číslice</td></tr>
@@ -137,7 +149,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 </tbody></table></div>
 <p>Negovaná třída nerozumí XML. <code>[^&lt;]*</code> je užitečné pro jednoduchý obsah mezi značkami, ne úplný parser entit, komentářů a CDATA.</p>
 <p><code>\b</code> znamená hranici slova a <code>\B</code> její nepřítomnost. U atributů to nestačí: <code>id</code> může být za dvojtečkou v jiném názvu. Vhodnější je výslovný oddělovač atributu — začátek řádku, mezera nebo tabulátor.</p>
-<h2 id="section-7">7. Kotvy a opakování</h2>
+<h3 id="section-7">7. Kotvy a opakování</h3>
 <p><code>^</code> a <code>$</code> označují začátek a konec fyzického řádku současné cesty. Pro řádek z vodorovných mezer:</p>
 <pre class="regex" id="regex-6"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Smazání shody neodstraní samotný řádek: jeho konec nebyl součástí výsledku.</p>
@@ -153,7 +165,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <pre class="regex" id="regex-7"><code>&quot;<span class="rx-class">[^&quot;\r\n]</span><span class="rx-quantifier">*</span>&quot;</code></pre>
 <p>To platí pro dvojité uvozovky; jednoduché potřebují odpovídající větev.</p>
 <p>Nepřenášejte přivlastňovací kvantifikátory, atomické skupiny ani inline volby PCRE2.</p>
-<h2 id="section-8">8. Skupiny, alternativa a lookahead</h2>
+<h3 id="section-8">8. Skupiny, alternativa a lookahead</h3>
 <p><code>( ... )</code> zachytí text pro odkazy a náhradu. <code>(?: ... )</code> seskupuje bez čísla.</p>
 <p>Výběr značek:</p>
 <pre class="regex" id="regex-8"><code>&lt;<span class="rx-group">(?:</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;</code></pre>
@@ -163,9 +175,9 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p><code>(?=...)</code> a <code>(?!...)</code> ověřují následující text bez jeho zahrnutí. Hranice za názvem zabrání tomu, aby <code>&lt;a</code> znamenalo i začátek <code>&lt;author&gt;</code>:</p>
 <pre class="regex" id="regex-10"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
 <p>Levý kontext zachyťte a vraťte v náhradě: lookbehind není dostupný. <code>(?&lt;=...)</code> z Návrhu sem nekopírujte.</p>
-<h2 id="section-9">9. Nahrazování v Kódu</h2>
-<p>FBE používá <code>SCI_REPLACETARGETRE</code>: shoda již existuje a Scintilla rozvíjí náhradu. Nejde o <code>std::regex_replace</code> s <code>$1</code> ani o gramatiku náhrad Design. [S1]</p>
-<h3 id="section-9-1">9.1. Odkazy na skupiny</h3>
+<h3 id="section-9">9. Nahrazování ve Scintille</h3>
+<p>Ve Scintille použijte pro první skupinu <code>\1</code>. <code>$1</code> a <code>${name}</code> lze použít v PCRE2 v Kódu. [S1]</p>
+<h4 id="section-9-1">9.1. Odkazy na skupiny</h4>
 <div class="table-wrap" id="table-7"><table><thead><tr><th scope="col">V poli náhrady</th><th scope="col">Význam</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\0</code></td><td>Celá shoda</td></tr>
 <tr><td class="syntax"><code>\1</code> … <code>\9</code></td><td>Obsah příslušných skupin</td></tr>
@@ -177,21 +189,21 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <pre><code>[\1]</code></pre>
 <p><code>(12)</code> se změní na <code>[12]</code>. Smysl to má jen ve zvoleném kontextu: číslo v kulatých závorkách nemusí být poznámkou.</p>
 <p>Dolar ve Source není třeba zdvojovat podle pravidel cizího systému. Zpětné lomítko naopak zůstává řídicím znakem.</p>
-<h3 id="section-9-2">9.2. Řídicí znaky v náhradě</h3>
+<h4 id="section-9-2">9.2. Řídicí znaky v náhradě</h4>
 <p>Scintilla interpretuje <code>\t</code>, <code>\n</code>, <code>\r</code> a <code>\\</code> jako tabulátor, LF, CR a doslovné zpětné lomítko. To neumožňuje hledání přes fyzické řádky.</p>
 <p>Pro CRLF použijte <code>\r\n</code>, pro LF <code>\n</code>, podle dokumentu. Nevytvářejte omylem smíšené konce řádků.</p>
 <p>PCRE2 zápis <code>\x{00A0}</code> nevloží Unicode znak; pro NBSP je nutný skutečný znak. <code>\U</code>, <code>\L</code>, <code>\T</code>, <code>\S</code>, <code>\E</code>, <code>\Q</code> z Návrhu zde neřídí velikost ani formátování.</p>
-<h3 id="section-9-3">9.3. Mazání a integrita XML</h3>
+<h4 id="section-9-3">9.3. Mazání a integrita XML</h4>
 <p>Prázdné pole smaže nalezený rozsah. Smazání prázdného prvku, atributu nebo odkazu může poškodit dokument i po správném vyhledání. Strukturální postupy jsou proto převážně diagnostické.</p>
 <p>Změna <code>id</code> na jediném místě může zanechat odkazy na starou hodnotu. U souvisejících objektů používejte přejmenování ID ve FBE, ne nezávislé textové náhrady.</p>
-<h2 id="section-10">10. Jak číst XML postupy</h2>
+<h3 id="section-10">10. Jak číst XML postupy</h3>
 <p>XML rozlišuje velikost: <code>&lt;p&gt;</code> a <code>&lt;P&gt;</code> jsou jiné názvy. Pořadí atributů neurčuje význam; hodnoty mohou být v jednoduchých nebo dvojitých uvozovkách a kolem <code>=</code> jsou přípustné mezery. Příklady pokrývají běžné varianty, pokud to nepřiměřeně nezkomplikuje vzor. [S2]</p>
 <p><code>l:</code> a <code>xlink:</code> jsou běžné prefixy XLink FB2. Význam určuje deklarace <code>xmlns</code>, nikoli samotný název prefixu. Vzor s těmito dvěma názvy nepozná automaticky jiný; upravte jej podle deklarace.</p>
 <p>Mnohé ukázky přibližují obsah otevíracího tagu pomocí <code>[^&gt;]*</code>. Pro běžné FB2 je to praktické, ale <code>&gt;</code> může legálně být uvnitř hodnoty atributu. Také komentáře a CDATA mohou obsahovat text podobný značkám. Jde o výběr kandidátů ke kontrole, ne úplnou validaci či slepou přestavbu XML.</p>
 <p>„Prázdný prvek“ není vždy chyba schématu a „číselná entita“ není nutně poškozený znak. Provizorní název, zvláštní identifikátor nebo externí odkaz mohou být oprávněné.</p>
-<h2 id="section-11">11. Praktické postupy FB2/XML</h2>
+<h3 id="section-11">11. Praktické postupy FB2/XML</h3>
 <p>Není-li uvedeno jinak, všechny zúčastněné části musí ležet na jednom fyzickém řádku. Při hledání celé otevírací značky na něj patří i kontrolované atributy. Vzor hledající jen atribut tuto podmínku na celou značku neklade.</p>
-<h3 id="heading-8">K01. Mezery na konci fyzického řádku</h3>
+<h4 id="heading-8">K01. Mezery na konci fyzického řádku (Scintilla)</h4>
 <p>Najít koncové obyčejné mezery a tabulátory.</p>
 <p>Akce: nahrazení po kontrole.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -208,7 +220,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Nemaže konec řádku. Ve smíšeném XML, CDATA či oblastech významových mezer může být konec součástí textu. Globální čištění neoznačujte za bezpodmínečně bezpečné.</p>
-<h3 id="heading-9">K02. Vyčistit řádek jen s mezerami</h3>
+<h4 id="heading-9">K02. Vyčistit řádek jen s mezerami (Scintilla)</h4>
 <p>Odstranit bílá místa z řádku bez dalšího obsahu.</p>
 <p>Akce: nahrazení po kontrole.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -228,7 +240,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Řádek zůstane prázdný: LF/CRLF nebyly součástí nálezu. Nejde o odstranění všech prázdných fyzických řádků.</p>
-<h3 id="heading-10">K03. Mezera před koncem prázdného prvku</h3>
+<h4 id="heading-10">K03. Mezera před koncem prázdného prvku (Scintilla)</h4>
 <p>Najít obyčejný odstup těsně před /&gt;.</p>
 <p>Akce: nahrazení po kontrole.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -243,7 +255,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Omezení a poznámky: XML dovoluje obě podoby. Jde o kosmetiku, ne povinnou opravu. Sekvence může být v textu či komentáři, takže globální změnu kontrolujte.</p>
-<h3 id="heading-11">K04. Jednoduchý prázdný odstavec</h3>
+<h4 id="heading-11">K04. Jednoduchý prázdný odstavec (Scintilla)</h4>
 <p>Zkontrolovat dvojici p bez textu.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -256,7 +268,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Nepokrývá atributy, konce řádků, entitu NBSP nebo vnořenou značku. Prázdný odstavec a empty-line nejsou automaticky zaměnitelné.</p>
-<h3 id="heading-12">K05. Dvě empty-line na stejném řádku</h3>
+<h4 id="heading-12">K05. Dvě empty-line na stejném řádku (Scintilla)</h4>
 <p>Najít sousední prázdné FB2 řádky zapsané na jedné fyzické řádce.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -270,7 +282,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Omezení a poznámky: Dovoluje jen obyčejné mezery a tabulátory. Konec řádku mezi prvky je záměrně vyloučen. Dvojice prázdných řádků může oddělovat scény.</p>
-<h3 id="heading-13">K06. Prázdná důležitá metadata</h3>
+<h4 id="heading-13">K06. Prázdná důležitá metadata (Scintilla)</h4>
 <p>Zkontrolovat několik jednoduchých metadatových polí bez hodnoty.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -283,7 +295,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Omezení a poznámky: Ne všechna pole jsou vždy povinná. Regex neověřuje schéma FB2, rodiče ani správnost vyplněných hodnot.</p>
-<h3 id="heading-14">K07. Prázdné inline formátování</h3>
+<h4 id="heading-14">K07. Prázdné inline formátování (Scintilla)</h4>
 <p>Najít prázdné párové prvky formátování.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -296,7 +308,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Omezení a poznámky: NBSP, atributy a vnoření vyžadují jiné pravidlo. Před odstraněním ověřte strukturální význam.</p>
-<h3 id="heading-15">K08. Stejné formátování vnořené do sebe</h3>
+<h4 id="heading-15">K08. Stejné formátování vnořené do sebe (Scintilla)</h4>
 <p>Rozlišit strong/strong od správného strong/emphasis.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -309,7 +321,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Omezení a poznámky: Druhý výběr není nezávislý: odkaz vyžaduje první název. Nález neobsahuje celý prvek a není určen k prostému smazání.</p>
-<h3 id="heading-16">K09. Možné HTML značky po importu</h3>
+<h4 id="heading-16">K09. Možné HTML značky po importu (Scintilla)</h4>
 <p>Najít běžné HTML názvy k ověření ve FB2.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -323,7 +335,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Omezení a poznámky: Text v komentáři nebo CDATA může také vyhovět. Nenahrazujte b za strong či i za emphasis bez kontroly obsahu a atributů.</p>
-<h3 id="heading-17">K10. Značka velkými písmeny</h3>
+<h4 id="heading-17">K10. Značka velkými písmeny (Scintilla)</h4>
 <p>Najít běžné názvy značek celé z velkých písmen.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -337,7 +349,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Rozlišování velikosti musí být zapnuté, jinak se najde i obyčejné p. Vzor neobsahuje všechny legální XML Unicode názvy a nehodnotí jmenné prostory.</p>
-<h3 id="heading-18">K11. HTML entita NBSP</h3>
+<h4 id="heading-18">K11. HTML entita NBSP (Scintilla)</h4>
 <p>Najít doslovné &amp;nbsp; ve zdrojovém souboru.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -350,7 +362,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Bez odpovídající deklarace není &amp;nbsp; jednou z pěti předdefinovaných XML entit. Ověřte DTD a komentáře. Nerozvíjejte hromadně všechny entity.</p>
-<h3 id="heading-19">K12. Číselné odkazy na znaky</h3>
+<h4 id="heading-19">K12. Číselné odkazy na znaky (Scintilla)</h4>
 <p>Najít desítkový nebo šestnáctkový zápis znaku.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -364,7 +376,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Obě formy mohou být platné. Kontroluje se tvar, ne platnost kódového bodu. Rozvedení &amp;lt; na &lt; v textu může XML poškodit.</p>
-<h3 id="heading-20">K13. Prázdné id</h3>
+<h4 id="heading-20">K13. Prázdné id (Scintilla)</h4>
 <p>Najít nevyplněný běžný atribut id v obou typech uvozovek.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -377,7 +389,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Omezení a poznámky: Mezera před atributem je součást shody. Prefixová jména jako xml:id se nehledají. Nové ID vyžaduje jedinečnost a aktualizované odkazy, což regex neřeší.</p>
-<h3 id="heading-21">K14. Seznam hodnot id</h3>
+<h4 id="heading-21">K14. Seznam hodnot id (Scintilla)</h4>
 <p>Najít vyplněné běžné identifikátory pro kontrolu názvů.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -390,7 +402,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Omezení a poznámky: Seznam nepotvrzuje jedinečnost ani přípustnost ID. Související objekty přejmenovávejte funkcí FBE.</p>
-<h3 id="heading-22">K15. Externí odkazy HTTP(S)</h3>
+<h4 id="heading-22">K15. Externí odkazy HTTP(S) (Scintilla)</h4>
 <p>Najít href s běžným XLink prefixem a externí adresou.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -403,7 +415,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Hledá atribut, ne všechny URL v textu. Zahrnuje l a xlink; jiné prefixy doplňte zvlášť. Neověřuje dostupnost adresy.</p>
-<h3 id="heading-23">K16. Místní odkazy file://</h3>
+<h4 id="heading-23">K16. Místní odkazy file:// (Scintilla)</h4>
 <p>Najít místní souborový odkaz, který nemusí u čtenáře fungovat.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -416,7 +428,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Neotvírejte automaticky neznámé adresy. Nález nerozhodne, zda soubor vložit, odkaz změnit nebo odstranit.</p>
-<h3 id="heading-24">K17. Prázdný cíl odkazu</h3>
+<h4 id="heading-24">K17. Prázdný cíl odkazu (Scintilla)</h4>
 <p>Najít běžný prázdný XLink odkaz.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -429,7 +441,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Zvlášť kontrolujte prázdný viditelný text a zcela chybějící atribut href: jde o odlišné případy.</p>
-<h3 id="heading-25">K18. Cíl #undefined</h3>
+<h4 id="heading-25">K18. Cíl #undefined (Scintilla)</h4>
 <p>Najít doslovný provizorní odkaz.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -442,7 +454,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Ověřte skutečnou existenci objektu. undefined není XML zakázaný název, i když často signalizuje nedokončené připojení.</p>
-<h3 id="heading-26">K19. Odkazy s prefixem bookmark</h3>
+<h4 id="heading-26">K19. Odkazy s prefixem bookmark (Scintilla)</h4>
 <p>Najít typické konverzní cíle bookmark, nikoli všechny vnitřní odkazy.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -455,7 +467,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Samotné href=&quot;#...&quot; najde libovolný vnitřní odkaz. bookmark nedokazuje nadbytečnost; mazat až po posouzení.</p>
-<h3 id="heading-27">K20. Zpětné odkazy Word/FBD</h3>
+<h4 id="heading-27">K20. Zpětné odkazy Word/FBD (Scintilla)</h4>
 <p>Najít obvyklá _ftnref a _ednref v cílech.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -468,7 +480,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Zpětný odkaz může sloužit navigaci. Neodstraňujte jej jen podle původu názvu.</p>
-<h3 id="heading-28">K21. Odkazy poznámek bez závislosti na pořadí atributů</h3>
+<h4 id="heading-28">K21. Odkazy poznámek bez závislosti na pořadí atributů (Scintilla)</h4>
 <p>Najít otevírací a s type=note a vnitřním XLink-href v libovolném pořadí.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -481,7 +493,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Povoluje i type před href, xlink a jednoduché uvozovky. Všechny kontrolované atributy musí být na stejném fyzickém řádku. Hodnoty s &gt;, komentáře a neobvyklé značky potřebují XML parser. Cíl poznámky se nekontroluje.</p>
-<h3 id="heading-29">K22. Možné číselné značky poznámek</h3>
+<h4 id="heading-29">K22. Možné číselné značky poznámek (Scintilla)</h4>
 <p>Najít čísla v hranatých, složených nebo kulatých závorkách.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -496,7 +508,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Mohou to být bibliografické odkazy, čísla vzorců, vysvětlení nebo obyčejný text. Postup nevytváří poznámky ani nehlídá jedinečné číslování.</p>
-<h3 id="heading-30">K23. Zapomenuté hodnoty Your/Name</h3>
+<h4 id="heading-30">K23. Zapomenuté hodnoty Your/Name (Scintilla)</h4>
 <p>Zkontrolovat běžné anglické zástupné hodnoty jména v metadatech.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -509,7 +521,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Omezení a poznámky: Ověřte autora/tvůrce souboru a pravé jméno. Automaticky nepřebírejte údaje jiné edice.</p>
-<h3 id="heading-31">K24. Nepřipojená ilustrace #undefined</h3>
+<h4 id="heading-31">K24. Nepřipojená ilustrace #undefined (Scintilla)</h4>
 <p>Najít image odkazující na obvyklý placeholder.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -522,7 +534,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Omezení a poznámky: FB2 zpravidla používá XLink-href, ne HTML-src. Binary s daným ID ověřte zvlášť. Chybějící obraz a chybný odkaz mají jiné příčiny.</p>
-<h3 id="heading-32">K25. Deklarace windows-1251</h3>
+<h4 id="heading-32">K25. Deklarace windows-1251 (Scintilla)</h4>
 <p>Najít údaj staršího kódování v XML deklaraci.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -535,7 +547,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Omezení a poznámky: Sama o sobě to není chyba. Přepsání windows-1251 na utf-8 nepřekóduje bajty. Použijte uložení či konverzi odpovídající deklaraci.</p>
-<h3 id="heading-33">K26. Ampersand bez známé standardní entity</h3>
+<h4 id="heading-33">K26. Ampersand bez známé standardní entity (Scintilla)</h4>
 <p>Najít &amp; před zápisem, který neodpovídá běžným standardním odkazům.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -548,7 +560,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: V CDATA a komentáři je &amp; dovolen a DTD může definovat další entity. Jde o diagnostický filtr, ne validátor. &amp; → &amp;amp; bez kontextu způsobí dvojité escapování.</p>
-<h3 id="heading-34">K27. Běžné vnitřní odkazy</h3>
+<h4 id="heading-34">K27. Běžné vnitřní odkazy (Scintilla)</h4>
 <p>Najít místní cíl #id bez záměny za bookmark.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -561,7 +573,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Omezení a poznámky: Ukazuje zápis odkazu, nepotvrzuje právě jeden cílový id. Chybějící a duplicitní cíle potřebují analýzu dokumentu.</p>
-<h3 id="heading-35">K28. Rozdělit dvě empty-line po jednořádkovém hledání</h3>
+<h4 id="heading-35">K28. Rozdělit dvě empty-line po jednořádkovém hledání (Scintilla)</h4>
 <p>Ukázat rozdíl mezi omezením hledání a vložením nového řádku náhradou.</p>
 <p>Akce: jedno kontrolované nahrazení.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -578,7 +590,7 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Omezení a poznámky: Scintilla rozvine náhradu do CRLF. Pro dokument LF použijte \1\n\2. Nejde o obecný XML formátovač ani zapnutí víceřádkového hledání.</p>
-<h3 id="heading-36">K29. Dvojité mezery v jednoduchém XML textu</h3>
+<h4 id="heading-36">K29. Dvojité mezery v jednoduchém XML textu (Scintilla)</h4>
 <p>Najít jednoduchý úsek mezi tagy s násobnými mezerami.</p>
 <p>Akce: pouze vyhledání a kontrola.</p>
 <p>„Regulární výraz“ zapnuto; „Pouze celá slova“ vypnuto. „Rozlišovat velikost písmen“ zapnuto.</p>
@@ -591,41 +603,41 @@ Očekáváno: Před změnou XML tento odstavec zkontrolujte.</code></pre></secti
 <p>Protipříklad, který se nemá najít:</p>
 <pre><code>&lt;p&gt;one two&lt;/p&gt;</code></pre>
 <p>Omezení a poznámky: Shoda obsahuje úhlové oddělovače a celý jednoduchý fragment. Pro slova je obvykle vhodnější Návrh. Nenahrazujte celý úsek XML jedinou mezerou.</p>
-<h2 id="section-12">12. Proč regex nenahrazuje validaci XML</h2>
+<h3 id="section-12">12. Proč regex nenahrazuje validaci XML</h3>
 <p>Výraz může ukázat, že fragment vypadá jako požadovaná posloupnost znaků. Neověří správnost celého dokumentu: vnoření, schéma FB2, deklarace jmenných prostorů, jedinečnost ID a existenci cílových prvků.</p>
 <p>Dvě stejná <code>id</code> na odlišných fyzických řádcích nelze spolehlivě odhalit jedním srovnáním současného regex. Totéž platí pro chybějící cíl jinde v knize. Použijte kontrolu FBE a strukturální analýzu.</p>
 <p>Nerozvíjejte všechny XML entity: <code>&amp;lt;</code> a <code>&amp;amp;</code> často chrání text před přeměnou na značky. Nemažte vše podobné HTML uvnitř CDATA, komentářů a citací kódu.</p>
 <p>Změna značky musí zachovat pár, atributy a obsah. Přepsání samotného otevíracího <code>&lt;strong&gt;</code> nechá staré uzavření. Příklad se zpětným odkazem nezaručuje bezpečnost každé následné náhrady.</p>
-<h2 id="section-13">13. Časté chyby</h2>
-<h3 id="section-13-1">13.1. Místo velkých značek se nacházejí malé</h3>
+<h3 id="section-13">13. Časté chyby</h3>
+<h4 id="section-13-1">13.1. Místo velkých značek se nacházejí malé</h4>
 <p>Zapněte Rozlišovat velikost písmen. V XML to není kosmetika; <code>[A-Z]</code> bez rozlišování přestává kontrolovat právě velká písmena.</p>
-<h3 id="section-13-2">13.2. V náhradě se objeví doslovné $1</h3>
-<p>Použijte <code>\1</code>. Source náhrada FBE vede přes Scintillu, ne JavaScript nebo formát <code>$1</code> jiného API.</p>
-<h3 id="section-13-3">13.3. Nefunguje \p, \K nebo lookbehind</h3>
-<p>To patří k jinému profilu. Textový úkol přesuňte do Návrhu, XML přepište pomocí výslovných tříd, zachycení kontextu, nezachycovacích skupin a lookahead.</p>
-<h3 id="section-13-4">13.4. Sousední značky se nenajdou</h3>
+<h4 id="section-13-2">13.2. V náhradě se objeví doslovné $1 (Scintilla)</h4>
+<p>Ve Scintille použijte pro první skupinu <code>\1</code>. <code>$1</code> a <code>${name}</code> lze použít v PCRE2 v Kódu.</p>
+<h4 id="section-13-3">13.3. Nefunguje \p, \K nebo lookbehind (Scintilla)</h4>
+<p>Vlastnosti Unicode, <code>\K</code> a lookbehind jsou dostupné v PCRE2 v Kódu. Při přenosu staré šablony ověřte výraz i náhradu.</p>
+<h4 id="section-13-4">13.4. Sousední značky se nenajdou</h4>
 <p>Zkontrolujte fyzický konec řádku, mezeru před <code>/&gt;</code>, jednoduché uvozovky, doplňující atributy a prefix jmenného prostoru. Sousedství v sazbě zdroje není stejné jako sousedství ve stromu XML.</p>
-<h3 id="section-13-5">13.5. Poznámka se nenajde při jiném pořadí atributů</h3>
-<p>Vzor „nejprve type, potom href“ na pořadí závisí. K21 ověřuje obě podmínky oddělenými lookahead. Je-li značka víceřádková, hledejte samotný atribut nebo pracujte se strukturou.</p>
-<h3 id="section-13-6">13.6. strong/emphasis je chybně považováno za vadné vnoření</h3>
+<h4 id="section-13-5">13.5. Poznámka se nenajde při jiném pořadí atributů (Scintilla)</h4>
+<p>K21 ověřuje pořadí atributů v jednom fyzickém řádku. Pro značku na více řádcích použijte PCRE2 a ověřte hranice shody.</p>
+<h4 id="section-13-6">13.6. strong/emphasis je chybně považováno za vadné vnoření</h4>
 <p>Různé platné styly se smějí vnořovat. Pro opakování stejného názvu je nutný odkaz jako K08, ne dvě nezávislé volby ze stejného seznamu.</p>
-<h3 id="section-13-7">13.7. „Bookmark“ nachází všechny poznámky</h3>
+<h4 id="section-13-7">13.7. „Bookmark“ nachází všechny poznámky</h4>
 <p>Vnitřní odkaz s <code>#</code> není sám o sobě konverzní bookmark. Oddělte obecnou kontrolu K27 od konkrétního prefixu K19.</p>
-<h3 id="section-13-8">13.8. Náhrada poškodí viditelný text</h3>
+<h4 id="section-13-8">13.8. Náhrada poškodí viditelný text</h4>
 <p>V Kódu mohou mezery a fragmenty patřit textu, atributu, komentáři nebo binárním datům. Vraťte změnu a zúžte rozsah či vzor. Název „bezpečná náhrada“ neruší potřebu XML kontextu.</p>
-<h2 id="section-14">14. Omezení profilu Source</h2>
+<h3 id="section-14">14. Omezení Scintilly</h3>
 <p>Nepoužívejte UCP, PCRE2 vlastnosti, lookbehind, moderní pojmenované skupiny JavaScriptu/PCRE2, atomické skupiny, přivlastňovací kvantifikátory, branch reset, podprogramy, PCRE2 verby, <code>\K</code>, <code>\G</code> a formátovací příkazy náhrad Design.</p>
 <p>Inline volby PCRE2 nenahrazují nastavení dialogu Kódu. Funkce novějšího JavaScriptu nejsou automaticky součástí C++11 ECMAScript.</p>
 <p>MatchOnLines zpracovává jednotlivé řádky bez ohledu na zápis konce řádku ve vzoru. Kompilace jiným lokálním modulem nedokazuje kompatibilitu FBE.</p>
-<p>Pro Unicode slova a složitou korekturu použijte Návrh. Pro strukturu jsou určeny XML/FB2 nástroje, nikoli neomezené <code>.*</code> kompenzující všechny limity.</p>
-<h2 id="section-15">15. Výkon a dlouhé řádky XML</h2>
+<p>Vlastnosti Unicode, <code>\K</code> a lookbehind jsou dostupné v PCRE2 v Kódu. Při přenosu staré šablony ověřte výraz i náhradu.</p>
+<h3 id="section-15">15. Výkon a dlouhé řádky XML</h3>
 <p>Krátký vzor není nutně rychlý. Neomezená opakování a dlouhé soupeřící alternativy mohou zpomalit obrovské řádky, zvlášť když jediná řádka obsahuje celý dokument nebo velké binary.</p>
 <p>Začínejte konkrétním názvem značky či atributu a preferujte omezené třídy. Samostatné postupy se lépe kontrolují a vracejí než hledání všech myslitelných chyb najednou.</p>
 <p>Nespojujte celé XML do jednoho řádku kvůli obcházení MatchOnLines. Změníte dokument a nezaručíte přijatelnou rychlost.</p>
-<h2 id="section-16">16. Kontrola po nahrazení</h2>
+<h3 id="section-16">16. Kontrola po nahrazení</h3>
 <p>Porovnejte očekávaný a skutečný rozsah. U skupin ověřte uvozovky, prefixy, úhlové závorky a uzavírací značky. Zkontrolujte, že se nedotkly komentáře, CDATA a binary.</p>
 <p>Validujte FB2, uložte a po významných změnách znovu otevřete. Ověřte přepínání Kód ↔ Návrh, poznámky, obrázky a viditelný text. Při přejmenování ID kontrolujte objekt i všechny související odkazy.</p>
-<h2 id="section-17">17. Zdroje a rozsah platnosti</h2>
+<h3 id="section-17">17. Zdroje a rozsah platnosti</h3>
 <p>[S1] <a href="https://www.scintilla.org/ScintillaDoc.html#Searching" rel="noopener noreferrer">Oficiální dokumentace Scintilla, Searching: C++11 režim, vyhledávací volby a SCI_REPLACETARGETRE.</a></p>
 <p>[S2] <a href="https://www.w3.org/TR/xml/" rel="noopener noreferrer">W3C XML 1.0 a Namespaces in XML: názvy, atributy, entity a jmenné prostory.</a> · <a href="https://www.w3.org/TR/xml-names/" rel="noopener noreferrer">Namespaces in XML</a></p>
 </main></body></html>

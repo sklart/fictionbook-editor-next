@@ -6,7 +6,13 @@ Las palabras rusas de los ejemplos se mantienen; revise las reglas dependientes 
 
 Guía completa de búsqueda y reemplazo en el XML de un libro en FictionBook Editor Next.
 
-## Modos de búsqueda en XML
+- [I. Buscar y reemplazar en XML](regex-source.html#xml-general)
+- [II. PCRE2 — motor recomendado](regex-source.html#xml-pcre2)
+- [III. Scintilla — modo de compatibilidad](regex-source.html#xml-scintilla)
+
+## I. Buscar y reemplazar en XML {#xml-general}
+
+### Modos de búsqueda en XML
 
 Elija el modo en la lista situada sobre las opciones de búsqueda.
 
@@ -30,9 +36,9 @@ Regex (PCRE2) se recomienda para patrones nuevos con sangrías y valores de atri
 
 La tabla compara la búsqueda. Las reglas de sustitución aparecen más abajo. Las anclas de línea y el comportamiento del punto se configuran por separado en PCRE2. UCP aplica propiedades Unicode a clases como `\w`.
 
-## Ejemplos prácticos de FB2
+### Ejemplos prácticos de FB2
 
-### Título vacío
+#### Título vacío
 
 Este fragmento usa CRLF y dos espacios de sangría.
 
@@ -62,7 +68,7 @@ PCRE2 encuentra variantes con dos o cuatro espacios, tabulaciones, saltos de lí
 
 En Scintilla, la misma expresión puede encontrar la variante de una sola línea. Las variantes multilínea cruzan líneas físicas.
 
-### Corchetes y signos literales
+#### Corchetes y signos literales
 
 ```text
 [1.2] (Примечание?)
@@ -84,7 +90,7 @@ En PCRE2, escape los corchetes, los paréntesis, el punto y el signo de interrog
 \[1\.2\] \(Примечание\?\)\r\n
 ```
 
-### Sustituir dos líneas vacías FB2 adyacentes por una
+#### Sustituir dos líneas vacías FB2 adyacentes por una
 
 ```xml
 <empty-line/>
@@ -107,7 +113,7 @@ Sustituir por
 <empty-line/>
 ```
 
-### Secuencias de escape del modo ampliado
+#### Secuencias de escape del modo ampliado
 
 | Secuencia | Coincide con |
 | --- | --- |
@@ -121,7 +127,7 @@ Sustituir por
 
 CRLF contiene CR seguido de LF. LF es un salto de línea y CR un retorno de carro. El modo ampliado compara exactamente la sangría y el final de línea. Para una barra invertida literal, escriba `\\`.
 
-### Ejemplos multilínea
+#### Ejemplos multilínea
 
 - `<title>\s*<empty-line\s*/>\s*</title>`
 - `</section>\s*<section>`
@@ -130,11 +136,32 @@ CRLF contiene CR seguido de LF. LF es un salto de línea y CR un retorno de carr
 - `(<empty-line\s*/>\s*){2,}`
 - `(?<word>\p{L}+)\R`
 
-Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla). Los ejemplos y límites desde la sección 1 corresponden a ese modo de compatibilidad.
+Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla).
 
-Diseño se describe en regex-design.md. Estas recetas son para Código; no copie patrones PCRE2 sin comprobarlos.
+Diseño se describe en [regex-design.md](regex-design.md).
 
-## 1. Para qué sirve buscar en Código
+
+## II. PCRE2 — motor recomendado {#xml-pcre2}
+
+### Coincidencias y límites {#pcre2-boundaries}
+
+PCRE2 examina todo el XML. Con MULTILINE, `^` y `$` corresponden a líneas físicas, mientras que `\A` y `\z` delimitan el documento. DOTALL permite por separado que el punto abarque saltos de línea. `\R` encuentra una secuencia de salto de línea.
+
+### Unicode y grupos {#pcre2-groups}
+
+`\p{L}` encuentra letras Unicode. UCP aplica propiedades Unicode a `\w`, `\d`, `\s` y a los límites de palabra relacionados. `(...)` captura un grupo numerado, `(?<name>...)` le da nombre y `(?:...)` agrupa sin capturar. `(?=...)` y `(?!...)` comprueban lo que sigue, mientras que `(?<=...)` y `(?<!...)` comprueban lo anterior dentro de los límites de longitud de PCRE2.
+
+### Reemplazo y cancelación {#pcre2-replacement}
+
+`$0` inserta la coincidencia completa, `$1` el primer grupo y `${name}` un grupo con nombre. Antes de reemplazar en bloque, compruebe los intervalos con Buscar todos. Escape cancela el recuento, la búsqueda o la preparación del reemplazo masivo. La aplicación de los cambios preparados forma un grupo de Deshacer. En líneas largas, use etiquetas concretas y repeticiones acotadas.
+
+[Ejemplos prácticos de búsqueda multilínea](regex-source.html#heading-2).
+
+## III. Scintilla — modo de compatibilidad {#xml-scintilla}
+
+Las recetas K01–K29 se probaron en Scintilla. Antes de llevarlas a PCRE2, compruebe expresión, ámbito y reemplazo en una copia del libro.
+
+### 1. Para qué sirve buscar en Código
 
 Aquí se ven etiquetas XML, atributos, enlaces, entidades y texto. Es apropiado para auditar FB2: elementos vacíos, HTML importado, enlaces de sustitución, atributos extraños y restos de conversión.
 
@@ -146,7 +173,7 @@ Para corregir palabras suele convenir Diseño. En XML una coincidencia puede est
 
 «Solo buscar y revisar» ofrece candidatos, no prueba errores. Hasta cambiar espacios puede alterar contenido significativo; ningún reemplazo sobre XML arbitrario es universalmente seguro.
 
-## 2. Inicio rápido
+### 2. Inicio rápido
 
 Guarde una copia del libro, abra Buscar en el código y seleccione Regex (Scintilla). Los ejemplos suelen distinguir mayúsculas y minúsculas sin limitarse a palabras completas.
 
@@ -167,7 +194,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.
 
 Pegue solo el patrón, sin `/.../g`, comillas C++ ni duplicación de barras JSON.
 
-## 3. Motor de compatibilidad Scintilla
+### 3. Motor de compatibilidad Scintilla
 
 FBE usa Scintilla con `SCFIND_REGEXP` y `SCFIND_CXX11REGEX`: expresiones regulares C++ con gramática ECMAScript, no PCRE2 ni todas las funciones de JavaScript moderno. [S1]
 
@@ -175,9 +202,9 @@ También existe un modo básico antiguo con otras reglas. No mezcle sus grupos c
 
 Unicode no está prohibido, pero no hay UCP ni propiedades PCRE2. Las clases dependen de la biblioteca estándar; `\w` no significa todas las letras de todos los idiomas. Use `[A-Za-z0-9_]` para ASCII previsible. `[А-Яа-яЁё]` cubre ruso, no todo cirílico.
 
-### 3.1. Diferencias principales frente a Diseño
+#### 3.1. Diferencias principales frente a Diseño
 
-| Propiedad | Diseño | Código |
+| Propiedad | PCRE2 · Diseño | Scintilla · Código |
 | --- | --- | --- |
 | Sujeto | Representación textual del libro | XML |
 | Motor | PCRE2-16 | Scintilla C++11 |
@@ -187,12 +214,12 @@ Unicode no está prohibido, pero no hay UCP ni propiedades PCRE2. Las clases dep
 | Formato en reemplazo | Comandos FBE | Solo texto XML |
 | Búsqueda entre líneas físicas | Depende del sujeto; reemplazo entre párrafos limitado | No en el camino actual |
 
-## 4. Búsqueda línea por línea: limitación esencial
+### 4. Búsqueda línea a línea con Scintilla
 
 `MatchOnLines` aplica el patrón por separado al contenido de cada línea física. Una línea puede ser enorme; ajustarla al ancho de ventana no crea otra.
 
 :::warning
-En la búsqueda actual, la regex de Código no puede cruzar líneas físicas; ningún patrón las une.
+Scintilla busca dentro de una línea física. Para buscar en varias líneas de Código, elija PCRE2 o use el modo normal o extendido para un fragmento exacto.
 :::
 
 Por ejemplo:
@@ -208,19 +235,19 @@ y:
 <empty-line/>
 ```
 
-Pueden representar la misma vecindad XML, pero la búsqueda solo puede tomar el primer par en una coincidencia; el segundo cruza una frontera.
+Scintilla encuentra el par en el primer fragmento. El segundo contiene un salto de línea físico. PCRE2 encuentra ambos pares con una expresión.
 
-Añadir `\r\n`, `\n`, `\x0D`, `\x0A`, `\s*` o una clase de todo carácter no evita la restricción. El motor no recibe ambas líneas juntas. Requiere cambiar la implementación, no solo el patrón.
+[Ejemplos prácticos de búsqueda multilínea](regex-source.html#heading-2).
 
 Un reemplazo sí puede insertar un salto. Es otra operación, ilustrada en K28. Distinga buscar entre líneas de insertar una frontera después de una coincidencia.
 
-### 4.1. Trabajar con XML multilínea
+#### 4.1. Trabajar con XML multilínea
 
 Si un atributo está en una línea propia, búsquelo sin toda la etiqueta. Relaciones entre varias líneas requieren herramientas de estructura, validador, script o analizador XML.
 
 No elimine todos los saltos para satisfacer una regex: puede cambiar texto, comentarios, CDATA y legibilidad. Decida primero si necesita realmente coincidencia multilínea.
 
-## 5. Caracteres y escape
+### 5. Caracteres y escape
 
 Un carácter normal coincide consigo mismo. Para un metacarácter literal, use barra inversa.
 
@@ -240,7 +267,7 @@ Un carácter normal coincide consigo mismo. Para un metacarácter literal, use b
 
 `\Q...\E` de PCRE2 no es un escape literal portable aquí. Escape cada metacarácter por separado.
 
-## 6. Clases, rangos y límites de palabra
+### 6. Clases, rangos y límites de palabra
 
 `[abc]` encuentra un carácter del conjunto, `[a-z]` de un rango, `[^abc]` fuera. Puede seguir una repetición: `[0-9]+`.
 
@@ -259,7 +286,7 @@ Las clases negativas no entienden XML. `[^<]*` sirve para texto simple entre eti
 
 `\b` es frontera de palabra, `\B` su contrario. En atributos puede ser insuficiente: `id` puede seguir a dos puntos de otro nombre. Compruebe separadores válidos: inicio de línea, espacio o tabulación.
 
-## 7. Anclas y repetición
+### 7. Anclas y repetición
 
 `^` y `$` indican fronteras físicas de línea en este camino. Para una línea solo de blancos:
 
@@ -288,7 +315,7 @@ Es para comillas dobles; las simples requieren otra rama.
 
 No copie cuantificadores posesivos, grupos atómicos ni opciones integradas de PCRE2.
 
-## 8. Grupos, alternativas y lookahead
+### 8. Grupos, alternativas y lookahead
 
 `( ... )` captura un fragmento; `(?: ... )` agrupa sin número.
 
@@ -314,11 +341,11 @@ Lookahead positivo `(?=...)` y negativo `(?!...)` comprueban la derecha sin cons
 
 Para contexto izquierdo, capture y restaure en el reemplazo; no hay lookbehind. No copie `(?<=...)` desde Diseño.
 
-## 9. Reemplazo en Código
+### 9. Reemplazo con Scintilla
 
-Con `SCI_REPLACETARGETRE`, Scintilla expande la cadena después de encontrar la coincidencia. No es `std::regex_replace` con `$1` ni la gramática Diseño. [S1]
+En Scintilla use `\1` para el primer grupo. `$1` y `${name}` están disponibles en PCRE2 en Código. [S1]
 
-### 9.1. Referencias a capturas
+#### 9.1. Referencias a capturas
 
 | Reemplazo | Significado |
 | --- | --- |
@@ -342,7 +369,7 @@ Reemplazar por:
 
 Un dólar literal no debe duplicarse por convenciones de otro sistema. La barra inversa sí es un carácter de control.
 
-### 9.2. Caracteres de control en reemplazo
+#### 9.2. Caracteres de control en reemplazo
 
 Scintilla interpreta `\t`, `\n`, `\r` y `\\` en el reemplazo como tabulación, LF, CR y barra inversa literal. Esto no permite buscar entre líneas físicas.
 
@@ -350,13 +377,13 @@ Use `\r\n` para CRLF y `\n` para LF según el documento. Evite terminaciones mez
 
 `\x{00A0}` no inserta aquí Unicode: use NBSP real. Las órdenes Diseño `\U`, `\L`, `\T`, `\S`, `\E`, `\Q` no controlan caja ni formato.
 
-### 9.3. Borrar y conservar XML
+#### 9.3. Borrar y conservar XML
 
 Un reemplazo vacío elimina el rango. Borrar etiqueta, atributo o enlace vacío puede dañar el documento pese a encontrarlo correctamente. Las recetas estructurales son sobre todo diagnósticas.
 
 Renombrar un `id` solo en un sitio puede dejar referencias antiguas. Use el comando de renombrado FBE para objetos vinculados, no sustituciones textuales independientes.
 
-## 10. Cómo interpretar las recetas XML
+### 10. Cómo interpretar las recetas XML
 
 XML distingue caja: `<p>` y `<P>` no son lo mismo. El orden de atributos no define el significado; valores pueden usar comillas simples o dobles y espacios alrededor de igual. Las recetas cubren variantes habituales sin complicación excesiva. [S2]
 
@@ -366,11 +393,11 @@ Muchos ejemplos aproximan la etiqueta con `[^>]*`. Es práctico, pero `>` puede 
 
 Un elemento vacío no siempre viola el esquema; una entidad numérica no es un carácter corrupto. Nombres extraños, placeholders y enlaces externos pueden tener una finalidad legítima.
 
-## 11. Recetas prácticas FB2/XML
+### 11. Recetas prácticas FB2/XML
 
 Salvo indicación contraria, los componentes deben estar en una línea física. Si se busca la etiqueta completa, todos los atributos examinados deben compartir esa línea. Buscar solo un atributo no exige que toda la etiqueta sea monolínea.
 
-### K01. Espacios al final de una línea física
+#### K01. Espacios al final de una línea física (Scintilla)
 
 Encontrar espacios normales y tabulaciones finales.
 
@@ -415,7 +442,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: No elimina terminación. En contenido mixto, CDATA y zonas sensibles a blancos, pueden ser texto. Limpiar todas las líneas no es incondicionalmente seguro.
 
-### K02. Vaciar una línea de blancos
+#### K02. Vaciar una línea de blancos (Scintilla)
 
 Quitar blancos de una línea sin más contenido.
 
@@ -463,7 +490,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Permanece vacía: LF/CRLF no pertenecían a la coincidencia. No elimina todas las líneas físicas vacías.
 
-### K03. Espacio antes del cierre vacío
+#### K03. Espacio antes del cierre vacío (Scintilla)
 
 Encontrar hueco normal inmediatamente antes de />.
 
@@ -504,7 +531,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: XML admite ambas formas. Es cosmético, no corrección obligatoria. La secuencia también puede aparecer en comentarios o texto; revisar reemplazo global.
 
-### K04. Párrafo simple vacío
+#### K04. Párrafo simple vacío (Scintilla)
 
 Examinar pareja p sin contenido textual.
 
@@ -539,7 +566,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: No cubre atributos, saltos, entidad NBSP o etiqueta anidada. Un p vacío y empty-line no son automáticamente equivalentes.
 
-### K05. Dos empty-line en una línea
+#### K05. Dos empty-line en una línea (Scintilla)
 
 Encontrar elementos FB2 de línea vacía contiguos en una línea fuente física.
 
@@ -575,7 +602,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Solo espacios normales y tabulaciones entre ellos. Excluye deliberadamente saltos. Dos líneas vacías pueden separar escenas.
 
-### K06. Metadatos importantes vacíos
+#### K06. Metadatos importantes vacíos (Scintilla)
 
 Examinar varios campos sencillos sin contenido.
 
@@ -610,7 +637,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: No todos son obligatorios siempre. Regex no valida esquema, padre ni exactitud de valores llenos.
 
-### K07. Formato inline vacío
+#### K07. Formato inline vacío (Scintilla)
 
 Encontrar elementos de formato emparejados y vacíos.
 
@@ -645,7 +672,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: NBSP, atributos y anidación necesitan otra condición. Verifique el papel estructural antes de borrar.
 
-### K08. Formato idéntico anidado en sí mismo
+#### K08. Formato idéntico anidado en sí mismo (Scintilla)
 
 Distinguir strong/strong de strong/emphasis válido.
 
@@ -680,7 +707,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: El segundo nombre referencia al primero, no se elige independientemente. El resultado no incluye el elemento completo ni se destina a borrarlo entero.
 
-### K09. Posibles etiquetas HTML de importación
+#### K09. Posibles etiquetas HTML de importación (Scintilla)
 
 Encontrar nombres HTML comunes que revisar en FB2.
 
@@ -716,7 +743,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Comentarios y CDATA pueden coincidir. No convierta b en strong e i en emphasis globalmente sin revisar contenido y atributos.
 
-### K10. Etiqueta en mayúsculas
+#### K10. Etiqueta en mayúsculas (Scintilla)
 
 Encontrar nombres corrientes totalmente en mayúsculas.
 
@@ -752,7 +779,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Debe distinguir la caja, o coincidirá p normal. No enumera todos los nombres XML Unicode válidos ni comprueba espacios de nombres.
 
-### K11. Entidad HTML NBSP
+#### K11. Entidad HTML NBSP (Scintilla)
 
 Encontrar &nbsp; literal en la fuente.
 
@@ -787,7 +814,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Sin declaración no es una de las cinco entidades XML predefinidas. Revise DTD y comentarios. No decodifique todas las entidades globalmente.
 
-### K12. Referencias numéricas de caracteres
+#### K12. Referencias numéricas de caracteres (Scintilla)
 
 Encontrar notación decimal o hexadecimal.
 
@@ -823,7 +850,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Ambas pueden ser correctas. Solo se comprueba forma, no código válido. Decodificar &lt; como < literal puede dañar XML.
 
-### K13. id vacío
+#### K13. id vacío (Scintilla)
 
 Encontrar un id ordinario vacío con ambos tipos de comillas.
 
@@ -858,7 +885,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: El espacio anterior forma parte del resultado. No incluye xml:id. Crear IDs exige unicidad y referencias, no comprobadas por regex.
 
-### K14. Enumerar valores id
+#### K14. Enumerar valores id (Scintilla)
 
 Encontrar ids ordinarios llenos para revisar nombres.
 
@@ -893,7 +920,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Una lista no demuestra unicidad o validez. Use renombrado FBE en objetos enlazados.
 
-### K15. Enlaces externos HTTP(S)
+#### K15. Enlaces externos HTTP(S) (Scintilla)
 
 Encontrar href con prefijo XLink habitual y dirección externa.
 
@@ -928,7 +955,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Busca el atributo, no toda URL. Cubre l y xlink; otros prefijos por separado. No verifica disponibilidad de la dirección.
 
-### K16. Enlaces locales file://
+#### K16. Enlaces locales file:// (Scintilla)
 
 Encontrar un archivo local que quizá no funcione para el lector.
 
@@ -963,7 +990,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: No abra direcciones desconocidas automáticamente. No decide si integrar archivo, cambiar enlace o borrarlo.
 
-### K17. Destino vacío
+#### K17. Destino vacío (Scintilla)
 
 Encontrar una referencia XLink vacía.
 
@@ -998,7 +1025,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Texto de enlace vacío y href ausente son otros casos separados.
 
-### K18. Destino #undefined
+#### K18. Destino #undefined (Scintilla)
 
 Encontrar destino placeholder literal.
 
@@ -1033,7 +1060,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Compruebe el objeto real. undefined no es ilegal como nombre XML; suele indicar vinculación incompleta.
 
-### K19. Enlaces con prefijo bookmark
+#### K19. Enlaces con prefijo bookmark (Scintilla)
 
 Encontrar destinos bookmark de convertidores, no cualquier enlace interno.
 
@@ -1068,7 +1095,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: href="#..." encuentra todos los internos y no aísla bookmark. Un bookmark no prueba inutilidad; revisar antes de borrar.
 
-### K20. Retornos Word/FBD
+#### K20. Retornos Word/FBD (Scintilla)
 
 Encontrar _ftnref y _ednref en destinos.
 
@@ -1103,7 +1130,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Un retorno puede ser necesario para navegación. No borrarlo solo por origen del nombre.
 
-### K21. Notas sin depender del orden de atributos
+#### K21. Notas sin depender del orden de atributos (Scintilla)
 
 Encontrar apertura a con type=note y href XLink interno en cualquier orden.
 
@@ -1138,7 +1165,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: También permite xlink y comillas simples. Los atributos examinados deben estar en una línea. Valores con >, comentarios y XML especial requieren parser. No verifica existencia de nota destino.
 
-### K22. Posibles marcadores numéricos de nota
+#### K22. Posibles marcadores numéricos de nota (Scintilla)
 
 Encontrar cifras entre corchetes, llaves o paréntesis.
 
@@ -1175,7 +1202,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Pueden ser bibliografía, fórmulas, aclaraciones o texto. No crea notas ni comprueba unicidad.
 
-### K23. Your/Name olvidados
+#### K23. Your/Name olvidados (Scintilla)
 
 Comprobar placeholders ingleses habituales de nombres.
 
@@ -1210,7 +1237,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Revise autor/creador y nombre real. No sustituya automáticamente con datos de otra edición.
 
-### K24. Ilustración no vinculada #undefined
+#### K24. Ilustración no vinculada #undefined (Scintilla)
 
 Encontrar image dirigido al placeholder común.
 
@@ -1245,7 +1272,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: FB2 suele usar XLink-href, no HTML-src. Verifique binary por separado. Imagen ausente y referencia errónea son causas distintas.
 
-### K25. Declaración windows-1251
+#### K25. Declaración windows-1251 (Scintilla)
 
 Encontrar codificación antigua en declaración XML.
 
@@ -1280,7 +1307,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: No es error en sí. Cambiar windows-1251 por utf-8 no recodifica bytes. Use guardado/conversión consistente con declaración.
 
-### K26. Ampersand sin entidad estándar reconocida
+#### K26. Ampersand sin entidad estándar reconocida (Scintilla)
 
 Encontrar & ante una secuencia no parecida a una referencia estándar.
 
@@ -1315,7 +1342,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: & se permite en CDATA/comentarios y DTD puede definir más entidades. Es filtro, no validador. & → &amp; sin contexto puede duplicar escape.
 
-### K27. Enlaces internos ordinarios
+#### K27. Enlaces internos ordinarios (Scintilla)
 
 Encontrar destino #id local aparte de bookmark.
 
@@ -1350,7 +1377,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Muestra la notación, no prueba un único destino existente. Referencias rotas o duplicadas necesitan análisis global.
 
-### K28. Separar dos empty-line tras búsqueda monolínea
+#### K28. Separar dos empty-line tras búsqueda monolínea (Scintilla)
 
 Demostrar diferencia entre límite de búsqueda e inserción de salto al reemplazar.
 
@@ -1393,7 +1420,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Scintilla convierte las secuencias en CRLF. Para documento LF use \1\n\2. No es formateador XML universal ni activa búsqueda multilínea.
 
-### K29. Espacios dobles en texto XML sencillo
+#### K29. Espacios dobles en texto XML sencillo (Scintilla)
 
 Encontrar fragmento entre etiquetas con varios espacios normales.
 
@@ -1428,7 +1455,7 @@ Contraejemplo que no debe coincidir:
 
 Limitaciones y observaciones: Incluye delimitadores angulares y todo el fragmento. Las palabras se corrigen más cómodamente en Diseño. No reemplace el resultado completo por un espacio.
 
-## 12. Por qué regex no sustituye la validación XML
+### 12. Por qué regex no sustituye la validación XML
 
 Una expresión prueba semejanza local de caracteres, no corrección de todo el documento. Anidación, esquema FB2, declaraciones de espacios de nombres, IDs únicos y destinos de enlaces exigen controles separados.
 
@@ -1438,41 +1465,41 @@ No decodifique todas las entidades: `&lt;`, `&amp;` suelen evitar que el texto s
 
 La operación debe preservar parejas, atributos y contenido. Cambiar solo `<strong>` mantiene el cierre viejo. Una referencia en un ejemplo no vuelve segura cualquier modificación posterior.
 
-## 13. Errores comunes
+### 13. Errores comunes
 
-### 13.1. Se encuentran minúsculas en vez de mayúsculas
+#### 13.1. Se encuentran minúsculas en vez de mayúsculas
 
 Active la distinción de caja. En XML no es cosmética. `[A-Z]` insensible anula la comprobación buscada.
 
-### 13.2. Aparece $1 literalmente
+#### 13.2. Aparece $1 literalmente (Scintilla)
 
-Use `\1`. El reemplazo Fuente pasa por Scintilla, no JavaScript ni un API con `$1`.
+En Scintilla use `\1` para el primer grupo. `$1` y `${name}` están disponibles en PCRE2 en Código.
 
-### 13.3. Fallan \p, \K o lookbehind
+#### 13.3. Fallan \p, \K o lookbehind (Scintilla)
 
-Pertenecen a otro perfil. Para texto use Diseño; para XML, reescriba con clases explícitas, contexto capturado, grupos no capturantes y lookahead.
+Las propiedades Unicode, `\K` y lookbehind están disponibles en PCRE2 en Código. Compruebe la expresión y el reemplazo al trasladar una plantilla antigua.
 
-### 13.4. No aparecen etiquetas vecinas
+#### 13.4. No aparecen etiquetas vecinas
 
 Revise salto físico, espacio ante `/>`, comillas simples, atributos y prefijos. Vecindad textual y del árbol XML son distintas.
 
-### 13.5. La nota no aparece cuando se reordenan atributos
+#### 13.5. La nota no aparece cuando se reordenan atributos (Scintilla)
 
-«type luego href» depende del orden. K21 usa lookaheads independientes. Una etiqueta multilínea aún no puede encontrarse entera; busque el atributo o la estructura.
+K21 comprueba los atributos dentro de una línea física. Para una etiqueta en varias líneas, use PCRE2 y compruebe los límites de la coincidencia.
 
-### 13.6. strong/emphasis se marca como anidación errónea
+#### 13.6. strong/emphasis se marca como anidación errónea
 
 Estilos válidos distintos pueden anidarse. Para el mismo nombre se necesita referencia como K08, no alternativas independientes.
 
-### 13.7. «Bookmark» encuentra todas las notas
+#### 13.7. «Bookmark» encuentra todas las notas
 
 Un interno `#` no es automáticamente bookmark residual. Separe auditoría general K27 y prefijo específico K19.
 
-### 13.8. Se daña texto visible
+#### 13.8. Se daña texto visible
 
 En Código se puede coincidir en texto, atributos, comentarios o binary. Deshaga y acote patrón o ámbito. El nombre «reemplazo seguro» no elimina el contexto XML.
 
-## 14. Limitaciones del perfil Source
+### 14. Límites de Scintilla
 
 No use UCP, propiedades PCRE2, lookbehind, grupos nombrados de JavaScript moderno/PCRE2, grupos atómicos, posesivos, branch reset, subrutinas, verbos PCRE2, `\K`, `\G` ni comandos de formato Diseño.
 
@@ -1480,9 +1507,9 @@ Las opciones PCRE2 internas no sustituyen las casillas. Funciones recientes de n
 
 MatchOnLines mantiene la búsqueda por líneas, sea cual sea la terminación escrita en el patrón. Compilar en otro motor no demuestra compatibilidad FBE.
 
-Para palabras Unicode y corrección compleja use Diseño; para estructura, XML/FB2, no un `.*` ilimitado como compensación.
+Las propiedades Unicode, `\K` y lookbehind están disponibles en PCRE2 en Código. Compruebe la expresión y el reemplazo al trasladar una plantilla antigua.
 
-## 15. Rendimiento y líneas XML largas
+### 15. Rendimiento y líneas XML largas
 
 Una expresión corta no siempre es rápida. Repeticiones ilimitadas y alternativas pueden ralentizar líneas grandes, especialmente todo el documento o binary en una sola línea.
 
@@ -1490,13 +1517,13 @@ Empiece con nombre concreto de etiqueta/atributo y clase limitada. Diagnósticos
 
 No aplane XML para evitar MatchOnLines: cambia el documento sin garantizar velocidad.
 
-## 16. Comprobaciones posteriores
+### 16. Comprobaciones posteriores
 
 Compare rango previsto y real. Con capturas, revise comillas, prefijos, ángulos y cierres. Evite afectar comentarios, CDATA y binary.
 
 Valide FB2, guarde y reabra después de cambios importantes. Compruebe Código ↔ Diseño, notas, imágenes y texto. Un ID renombrado exige revisar objeto y referencias.
 
-## 17. Fuentes y alcance
+### 17. Fuentes y alcance
 
 [S1] [Documentación Scintilla, Searching: C++11, opciones y SCI_REPLACETARGETRE.](https://www.scintilla.org/ScintillaDoc.html#Searching)
 

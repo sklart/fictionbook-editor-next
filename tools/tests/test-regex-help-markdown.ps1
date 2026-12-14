@@ -64,12 +64,16 @@ $design = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'runtime
 $source = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root 'runtime\Help\en-US\regex-source.md')
 foreach ($token in @('PCRE2', 'Unicode (UCP)', 'lookaround', 'Replacement', 'greedy', 'lazy', 'possessive')) { if ($design -notmatch [regex]::Escape($token)) { throw "Design Help misses $token" } }
 foreach ($token in @('Line-by-line', 'line boundar', 'MatchOnLines', '<empty-line[ \t]*/>[ \t]*<empty-line[ \t]*/>', 'C++11')) { if ($source -notmatch [regex]::Escape($token)) { throw "Source Help misses $token" } }
-if ($source -notmatch '(?m)^## 1\.') { throw 'Missing Scintilla reference after the XML mode overview.' }
-$legacySource = $source.Substring(([regex]::Match($source, '(?m)^## 1\.')).Index)
+if ($source -notmatch '(?m)^## III\..*\{#xml-scintilla\}$') { throw 'Missing Scintilla reference after the XML mode overview.' }
+$legacySource = $source.Substring(([regex]::Match($source, '(?m)^## III\.')).Index)
 if ($legacySource -match '<empty-line/>\\s\*<empty-line/>|<empty-line/>.*\\r|<empty-line/>.*\\n') { throw 'The Scintilla empty-line example must remain single-line.' }
 foreach ($locale in $locales) {
     $page = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $root "runtime\Help\$locale\regex-source.md")
-    $overview = $page.Substring(0, ([regex]::Match($page, '(?m)^## 1\.')).Index)
+    $parts = @([regex]::Matches($page, '(?m)^## (?:I|II|III)\..*\{#(xml-[a-z0-9]+)\}$') | ForEach-Object { $_.Groups[1].Value })
+    if (($parts -join ',') -cne 'xml-general,xml-pcre2,xml-scintilla') { throw "$locale has incorrect XML help parts." }
+    $overview = $page.Substring(0, ([regex]::Match($page, '(?m)^## II\.')).Index)
+    $recipes = @([regex]::Matches($page, '(?m)^#### K(\d{2})\..* \(Scintilla\)$') | ForEach-Object { [int]$_.Groups[1].Value })
+    if (($recipes -join ',') -cne ((1..29) -join ',')) { throw "$locale has missing or unlabelled Scintilla recipes." }
     if ($overview -notmatch '(?m)^\|[^\r\n]+\| PCRE2 \| Scintilla \|\r?$') { throw "$locale is missing the XML mode comparison." }
     foreach ($example in @('<title>\r\n  <empty-line/>\r\n</title>', '<title>\n  <empty-line/>\n</title>',
         '<title>\s*<empty-line\s*/>\s*</title>', '<empty-line/>\r\n<empty-line/>',

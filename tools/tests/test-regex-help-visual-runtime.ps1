@@ -26,6 +26,8 @@ $cases = @(
     @{Name='source-table'; Mode='source'; Anchor='table-1'; Width=1200; Height=800; Dark=$false},
     @{Name='source-practice'; Mode='source'; Anchor='heading-2'; Width=1200; Height=1000; Dark=$false},
     @{Name='source-replacement'; Mode='source'; Anchor='heading-5'; Width=1200; Height=1100; Dark=$false},
+    @{Name='source-pcre2'; Mode='source'; Anchor='xml-pcre2'; Width=1200; Height=950; Dark=$true},
+    @{Name='source-scintilla'; Mode='source'; Anchor='xml-scintilla'; Width=1200; Height=850; Dark=$false},
     @{Name='source-narrow'; Mode='source'; Anchor='regex-1'; Width=640; Height=800; Dark=$false},
     @{Name='source-wide'; Mode='source'; Anchor='table-1'; Width=1600; Height=800; Dark=$false},
     @{Name='design-dark'; Mode='design'; Anchor='example-1'; Width=1200; Height=800; Dark=$true},
@@ -55,6 +57,7 @@ foreach($case in $cases) {
     [IO.File]::WriteAllText($view,$captureSource,[Text.UTF8Encoding]::new($false))
     $url = ([Uri]$view).AbsoluteUri
     $arguments = @('--headless=new','--disable-gpu','--no-first-run','--no-default-browser-check',
+        '--disable-background-networking','--host-resolver-rules="MAP * ~NOTFOUND"',
         ('--user-data-dir="' + $profile + '"'),('--screenshot="' + $output + '"'),
         ('--window-size=' + $case.Width + ',' + $case.Height),'--virtual-time-budget=1000')
     if($case.Dark) { $arguments += '--force-dark-mode' }

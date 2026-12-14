@@ -51,6 +51,14 @@ foreach($locale in $locales) {
         if($html -match '(?m)^:::' -or $html.Contains('```') -or $html -match '<script\b|https?://[^" ]+\.css') { throw "$locale/$mode contains raw markers or script/network content" }
         $anchors = @([regex]::Matches($html, '\bid="([^"]+)"') | ForEach-Object { $_.Groups[1].Value })
         if($anchors.Count -ne @($anchors | Select-Object -Unique).Count) { throw "$locale/$mode has duplicate anchors" }
+        foreach ($link in [regex]::Matches($html, 'href="(?:regex-' + $mode + '\.html)?#([^"]+)"')) {
+            if ($link.Groups[1].Value -cnotin $anchors) { throw "$locale/$mode links to a missing anchor: $($link.Groups[1].Value)" }
+        }
+        if ($mode -eq 'source') {
+            foreach ($part in 'xml-general', 'xml-pcre2', 'xml-scintilla') {
+                if ($part -cnotin $anchors -or !$html.Contains('href="regex-source.html#' + $part + '"')) { throw "$locale/source lacks the part or its contents link: $part" }
+            }
+        }
         $sourceBlocks = @([regex]::Matches($markdown, '(?ms)^```regex\r?\n(.*?)^```\r?$', [Text.RegularExpressions.RegexOptions]::Multiline) | ForEach-Object { $_.Groups[1].Value -replace '\r?\n$', '' })
         $renderedBlocks = @([regex]::Matches($html, '(?s)<pre class="regex" id="[^"]+"><code>(.*?)</code></pre>') | ForEach-Object {
             [Net.WebUtility]::HtmlDecode(($_.Groups[1].Value -replace '<span class="[^"]+">|</span>', ''))

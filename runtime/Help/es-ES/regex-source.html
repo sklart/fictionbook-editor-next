@@ -5,7 +5,9 @@
 <h1 id="top">Ayuda de expresiones regulares — Código</h1>
 <aside class="note" id="note-1"><strong>Nota</strong><p>Las palabras rusas de los ejemplos se mantienen; revise las reglas dependientes del idioma antes de aplicarlas al español.</p></aside>
 <p>Guía completa de búsqueda y reemplazo en el XML de un libro en FictionBook Editor Next.</p>
-<h2 id="heading-1">Modos de búsqueda en XML</h2>
+<ul><li><a href="regex-source.html#xml-general">I. Buscar y reemplazar en XML</a></li><li><a href="regex-source.html#xml-pcre2">II. PCRE2 — motor recomendado</a></li><li><a href="regex-source.html#xml-scintilla">III. Scintilla — modo de compatibilidad</a></li></ul>
+<h2 id="xml-general">I. Buscar y reemplazar en XML</h2>
+<h3 id="heading-1">Modos de búsqueda en XML</h3>
 <p>Elija el modo en la lista situada sobre las opciones de búsqueda.</p>
 <p>Texto normal busca literalmente palabras, etiquetas y fragmentos conocidos, incluidas las barras invertidas. Ampliado también busca texto literal y permite introducir finales de línea, tabulaciones y códigos Unicode. Los signos de expresiones regulares son literales en ambos modos.</p>
 <p>Regex (PCRE2) se recomienda para patrones nuevos con sangrías y valores de atributos variables. Regex (Scintilla) ejecuta plantillas XML antiguas dentro de cada línea física. Compruebe los patrones antes de cambiar de motor.</p>
@@ -23,8 +25,8 @@
 <tr><td>Requiere conocer las expresiones regulares</td><td>No</td><td>No</td><td>Sí</td><td>Sí</td></tr>
 </tbody></table></div>
 <p>La tabla compara la búsqueda. Las reglas de sustitución aparecen más abajo. Las anclas de línea y el comportamiento del punto se configuran por separado en PCRE2. UCP aplica propiedades Unicode a clases como <code>\w</code>.</p>
-<h2 id="heading-2">Ejemplos prácticos de FB2</h2>
-<h3 id="heading-3">Título vacío</h3>
+<h3 id="heading-2">Ejemplos prácticos de FB2</h3>
+<h4 id="heading-3">Título vacío</h4>
 <p>Este fragmento usa CRLF y dos espacios de sangría.</p>
 <pre><code>&lt;title&gt;
   &lt;empty-line/&gt;
@@ -36,14 +38,14 @@
 <p>PCRE2 encuentra variantes con dos o cuatro espacios, tabulaciones, saltos de línea o sin sangría, como <code>&lt;title&gt;&lt;empty-line/&gt;&lt;/title&gt;</code> y la etiqueta <code>&lt;empty-line /&gt;</code>. DOTALL no es necesario porque <code>\s</code> cubre los saltos de línea.</p>
 <pre class="regex" id="regex-1"><code>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;/title&gt;</code></pre>
 <p>En Scintilla, la misma expresión puede encontrar la variante de una sola línea. Las variantes multilínea cruzan líneas físicas.</p>
-<h3 id="heading-4">Corchetes y signos literales</h3>
+<h4 id="heading-4">Corchetes y signos literales</h4>
 <pre><code>[1.2] (Примечание?)</code></pre>
 <p>En modo normal y ampliado, utilice el texto fuente como consulta. Para incluir el CRLF que viene después, utilice la segunda consulta en modo ampliado.</p>
 <pre><code>[1.2] (Примечание?)\r\n</code></pre>
 <p>En PCRE2, escape los corchetes, los paréntesis, el punto y el signo de interrogación. La segunda línea incluye CRLF.</p>
 <pre class="regex" id="regex-2"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span></code></pre>
 <pre class="regex" id="regex-3"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span><span class="rx-escape">\r</span><span class="rx-escape">\n</span></code></pre>
-<h3 id="heading-5">Sustituir dos líneas vacías FB2 adyacentes por una</h3>
+<h4 id="heading-5">Sustituir dos líneas vacías FB2 adyacentes por una</h4>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>El modo ampliado busca el CRLF exacto. PCRE2 admite también distintos espacios, tabulaciones y finales de línea entre elementos. En ambos casos use <code>&lt;empty-line/&gt;</code> como sustitución. Revise las líneas vacías intencionadas antes de sustituir todas.</p>
@@ -51,7 +53,7 @@
 <pre class="regex" id="regex-4"><code>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
 <p>Sustituir por</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
-<h3 id="heading-6">Secuencias de escape del modo ampliado</h3>
+<h4 id="heading-6">Secuencias de escape del modo ampliado</h4>
 <div class="table-wrap" id="table-2"><table><thead><tr><th scope="col">Secuencia</th><th scope="col">Coincide con</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\r</code></td><td>Retorno de carro</td></tr>
 <tr><td class="syntax"><code>\n</code></td><td>Salto de línea</td></tr>
@@ -62,16 +64,26 @@
 <tr><td class="syntax"><code>\x{202F}</code></td><td>De uno a seis dígitos hexadecimales</td></tr>
 </tbody></table></div>
 <p>CRLF contiene CR seguido de LF. LF es un salto de línea y CR un retorno de carro. El modo ampliado compara exactamente la sangría y el final de línea. Para una barra invertida literal, escriba <code>\\</code>.</p>
-<h3 id="heading-7">Ejemplos multilínea</h3>
+<h4 id="heading-7">Ejemplos multilínea</h4>
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
-<p>Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla). Los ejemplos y límites desde la sección 1 corresponden a ese modo de compatibilidad.</p>
-<p>Diseño se describe en regex-design.md. Estas recetas son para Código; no copie patrones PCRE2 sin comprobarlos.</p>
-<h2 id="section-1">1. Para qué sirve buscar en Código</h2>
+<p>Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla).</p>
+<p>Diseño se describe en <a href="regex-design.html">regex-design.md</a>.</p>
+<h2 id="xml-pcre2">II. PCRE2 — motor recomendado</h2>
+<h3 id="pcre2-boundaries">Coincidencias y límites</h3>
+<p>PCRE2 examina todo el XML. Con MULTILINE, <code>^</code> y <code>$</code> corresponden a líneas físicas, mientras que <code>\A</code> y <code>\z</code> delimitan el documento. DOTALL permite por separado que el punto abarque saltos de línea. <code>\R</code> encuentra una secuencia de salto de línea.</p>
+<h3 id="pcre2-groups">Unicode y grupos</h3>
+<p><code>\p{L}</code> encuentra letras Unicode. UCP aplica propiedades Unicode a <code>\w</code>, <code>\d</code>, <code>\s</code> y a los límites de palabra relacionados. <code>(...)</code> captura un grupo numerado, <code>(?&lt;name&gt;...)</code> le da nombre y <code>(?:...)</code> agrupa sin capturar. <code>(?=...)</code> y <code>(?!...)</code> comprueban lo que sigue, mientras que <code>(?&lt;=...)</code> y <code>(?&lt;!...)</code> comprueban lo anterior dentro de los límites de longitud de PCRE2.</p>
+<h3 id="pcre2-replacement">Reemplazo y cancelación</h3>
+<p><code>$0</code> inserta la coincidencia completa, <code>$1</code> el primer grupo y <code>${name}</code> un grupo con nombre. Antes de reemplazar en bloque, compruebe los intervalos con Buscar todos. Escape cancela el recuento, la búsqueda o la preparación del reemplazo masivo. La aplicación de los cambios preparados forma un grupo de Deshacer. En líneas largas, use etiquetas concretas y repeticiones acotadas.</p>
+<p><a href="regex-source.html#heading-2">Ejemplos prácticos de búsqueda multilínea</a>.</p>
+<h2 id="xml-scintilla">III. Scintilla — modo de compatibilidad</h2>
+<p>Las recetas K01–K29 se probaron en Scintilla. Antes de llevarlas a PCRE2, compruebe expresión, ámbito y reemplazo en una copia del libro.</p>
+<h3 id="section-1">1. Para qué sirve buscar en Código</h3>
 <p>Aquí se ven etiquetas XML, atributos, enlaces, entidades y texto. Es apropiado para auditar FB2: elementos vacíos, HTML importado, enlaces de sustitución, atributos extraños y restos de conversión.</p>
 <aside class="note" id="note-2"><strong>Nota</strong><p>La regex examina texto XML, no un árbol DOM analizado. Valide la estructura con una herramienta XML.</p></aside>
 <p>Para corregir palabras suele convenir Diseño. En XML una coincidencia puede estar en atributos, comentarios, CDATA, nombres de archivo o datos binarios. Considérelo antes de reemplazar.</p>
 <p>«Solo buscar y revisar» ofrece candidatos, no prueba errores. Hasta cambiar espacios puede alterar contenido significativo; ningún reemplazo sobre XML arbitrario es universalmente seguro.</p>
-<h2 id="section-2">2. Inicio rápido</h2>
+<h3 id="section-2">2. Inicio rápido</h3>
 <p>Guarde una copia del libro, abra Buscar en el código y seleccione Regex (Scintilla). Los ejemplos suelen distinguir mayúsculas y minúsculas sin limitarse a palabras completas.</p>
 <p>Párrafo simple vacío:</p>
 <pre class="regex" id="regex-5"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
@@ -81,12 +93,12 @@ Entrada: &lt;p&gt;   &lt;/p&gt;
 Coincidencia: &lt;p&gt;   &lt;/p&gt;
 Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Pegue solo el patrón, sin <code>/.../g</code>, comillas C++ ni duplicación de barras JSON.</p>
-<h2 id="section-3">3. Motor de compatibilidad Scintilla</h2>
+<h3 id="section-3">3. Motor de compatibilidad Scintilla</h3>
 <p>FBE usa Scintilla con <code>SCFIND_REGEXP</code> y <code>SCFIND_CXX11REGEX</code>: expresiones regulares C++ con gramática ECMAScript, no PCRE2 ni todas las funciones de JavaScript moderno. [S1]</p>
 <p>También existe un modo básico antiguo con otras reglas. No mezcle sus grupos con paréntesis escapados con C++11: <code>(слово)</code> captura y <code>\(слово\)</code> busca paréntesis literales.</p>
 <p>Unicode no está prohibido, pero no hay UCP ni propiedades PCRE2. Las clases dependen de la biblioteca estándar; <code>\w</code> no significa todas las letras de todos los idiomas. Use <code>[A-Za-z0-9_]</code> para ASCII previsible. <code>[А-Яа-яЁё]</code> cubre ruso, no todo cirílico.</p>
-<h3 id="section-3-1">3.1. Diferencias principales frente a Diseño</h3>
-<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Propiedad</th><th scope="col">Diseño</th><th scope="col">Código</th></tr></thead><tbody>
+<h4 id="section-3-1">3.1. Diferencias principales frente a Diseño</h4>
+<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Propiedad</th><th scope="col">PCRE2 · Diseño</th><th scope="col">Scintilla · Código</th></tr></thead><tbody>
 <tr><td>Sujeto</td><td>Representación textual del libro</td><td>XML</td></tr>
 <tr><td>Motor</td><td>PCRE2-16</td><td>Scintilla C++11</td></tr>
 <tr><td>UCP y propiedades Unicode</td><td>Disponibles en PCRE2</td><td>No admitidas como sintaxis PCRE2</td></tr>
@@ -95,21 +107,21 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <tr><td>Formato en reemplazo</td><td>Comandos FBE</td><td>Solo texto XML</td></tr>
 <tr><td>Búsqueda entre líneas físicas</td><td>Depende del sujeto; reemplazo entre párrafos limitado</td><td>No en el camino actual</td></tr>
 </tbody></table></div>
-<h2 id="section-4">4. Búsqueda línea por línea: limitación esencial</h2>
+<h3 id="section-4">4. Búsqueda línea a línea con Scintilla</h3>
 <p><code>MatchOnLines</code> aplica el patrón por separado al contenido de cada línea física. Una línea puede ser enorme; ajustarla al ancho de ventana no crea otra.</p>
-<aside class="warning" id="warning-1"><strong>Advertencia</strong><p>En la búsqueda actual, la regex de Código no puede cruzar líneas físicas; ningún patrón las une.</p></aside>
+<aside class="warning" id="warning-1"><strong>Advertencia</strong><p>Scintilla busca dentro de una línea física. Para buscar en varias líneas de Código, elija PCRE2 o use el modo normal o extendido para un fragmento exacto.</p></aside>
 <p>Por ejemplo:</p>
 <pre><code>&lt;empty-line/&gt; &lt;empty-line/&gt;</code></pre>
 <p>y:</p>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
-<p>Pueden representar la misma vecindad XML, pero la búsqueda solo puede tomar el primer par en una coincidencia; el segundo cruza una frontera.</p>
-<p>Añadir <code>\r\n</code>, <code>\n</code>, <code>\x0D</code>, <code>\x0A</code>, <code>\s*</code> o una clase de todo carácter no evita la restricción. El motor no recibe ambas líneas juntas. Requiere cambiar la implementación, no solo el patrón.</p>
+<p>Scintilla encuentra el par en el primer fragmento. El segundo contiene un salto de línea físico. PCRE2 encuentra ambos pares con una expresión.</p>
+<p><a href="regex-source.html#heading-2">Ejemplos prácticos de búsqueda multilínea</a>.</p>
 <p>Un reemplazo sí puede insertar un salto. Es otra operación, ilustrada en K28. Distinga buscar entre líneas de insertar una frontera después de una coincidencia.</p>
-<h3 id="section-4-1">4.1. Trabajar con XML multilínea</h3>
+<h4 id="section-4-1">4.1. Trabajar con XML multilínea</h4>
 <p>Si un atributo está en una línea propia, búsquelo sin toda la etiqueta. Relaciones entre varias líneas requieren herramientas de estructura, validador, script o analizador XML.</p>
 <p>No elimine todos los saltos para satisfacer una regex: puede cambiar texto, comentarios, CDATA y legibilidad. Decida primero si necesita realmente coincidencia multilínea.</p>
-<h2 id="section-5">5. Caracteres y escape</h2>
+<h3 id="section-5">5. Caracteres y escape</h3>
 <p>Un carácter normal coincide consigo mismo. Para un metacarácter literal, use barra inversa.</p>
 <div class="table-wrap" id="table-4"><table><thead><tr><th scope="col">Texto</th><th scope="col">Expresión</th></tr></thead><tbody>
 <tr><td>Punto</td><td><code>\.</code></td></tr>
@@ -123,7 +135,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p><code>.</code> es un carácter disponible de la línea, no punto literal. En UTF-8 intervienen adaptador Scintilla y biblioteca; no mida emoji suponiendo un punto por símbolo visible.</p>
 <p><code>\r</code> y <code>\n</code> denotan CR/LF, pero no permiten atravesar líneas en esta búsqueda. Para espacios y tabulaciones use <code>[ \t]</code>.</p>
 <p><code>\Q...\E</code> de PCRE2 no es un escape literal portable aquí. Escape cada metacarácter por separado.</p>
-<h2 id="section-6">6. Clases, rangos y límites de palabra</h2>
+<h3 id="section-6">6. Clases, rangos y límites de palabra</h3>
 <p><code>[abc]</code> encuentra un carácter del conjunto, <code>[a-z]</code> de un rango, <code>[^abc]</code> fuera. Puede seguir una repetición: <code>[0-9]+</code>.</p>
 <div class="table-wrap" id="table-5"><table><thead><tr><th scope="col">Clase</th><th scope="col">Sentido práctico</th></tr></thead><tbody>
 <tr><td class="syntax"><code>[0-9]</code></td><td>Cifra ASCII</td></tr>
@@ -137,7 +149,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 </tbody></table></div>
 <p>Las clases negativas no entienden XML. <code>[^&lt;]*</code> sirve para texto simple entre etiquetas, no análisis completo de entidades, comentarios y CDATA.</p>
 <p><code>\b</code> es frontera de palabra, <code>\B</code> su contrario. En atributos puede ser insuficiente: <code>id</code> puede seguir a dos puntos de otro nombre. Compruebe separadores válidos: inicio de línea, espacio o tabulación.</p>
-<h2 id="section-7">7. Anclas y repetición</h2>
+<h3 id="section-7">7. Anclas y repetición</h3>
 <p><code>^</code> y <code>$</code> indican fronteras físicas de línea en este camino. Para una línea solo de blancos:</p>
 <pre class="regex" id="regex-6"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Borrar el resultado deja la línea vacía: su terminación no formaba parte del rango.</p>
@@ -153,7 +165,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <pre class="regex" id="regex-7"><code>&quot;<span class="rx-class">[^&quot;\r\n]</span><span class="rx-quantifier">*</span>&quot;</code></pre>
 <p>Es para comillas dobles; las simples requieren otra rama.</p>
 <p>No copie cuantificadores posesivos, grupos atómicos ni opciones integradas de PCRE2.</p>
-<h2 id="section-8">8. Grupos, alternativas y lookahead</h2>
+<h3 id="section-8">8. Grupos, alternativas y lookahead</h3>
 <p><code>( ... )</code> captura un fragmento; <code>(?: ... )</code> agrupa sin número.</p>
 <p>Varias etiquetas:</p>
 <pre class="regex" id="regex-8"><code>&lt;<span class="rx-group">(?:</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;</code></pre>
@@ -163,9 +175,9 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Lookahead positivo <code>(?=...)</code> y negativo <code>(?!...)</code> comprueban la derecha sin consumirla. Un límite tras el nombre evita que <code>&lt;a</code> coincida al inicio de <code>&lt;author&gt;</code>.</p>
 <pre class="regex" id="regex-10"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
 <p>Para contexto izquierdo, capture y restaure en el reemplazo; no hay lookbehind. No copie <code>(?&lt;=...)</code> desde Diseño.</p>
-<h2 id="section-9">9. Reemplazo en Código</h2>
-<p>Con <code>SCI_REPLACETARGETRE</code>, Scintilla expande la cadena después de encontrar la coincidencia. No es <code>std::regex_replace</code> con <code>$1</code> ni la gramática Diseño. [S1]</p>
-<h3 id="section-9-1">9.1. Referencias a capturas</h3>
+<h3 id="section-9">9. Reemplazo con Scintilla</h3>
+<p>En Scintilla use <code>\1</code> para el primer grupo. <code>$1</code> y <code>${name}</code> están disponibles en PCRE2 en Código. [S1]</p>
+<h4 id="section-9-1">9.1. Referencias a capturas</h4>
 <div class="table-wrap" id="table-7"><table><thead><tr><th scope="col">Reemplazo</th><th scope="col">Significado</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\0</code></td><td>Coincidencia completa</td></tr>
 <tr><td class="syntax"><code>\1</code> … <code>\9</code></td><td>Grupos correspondientes</td></tr>
@@ -177,21 +189,21 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <pre><code>[\1]</code></pre>
 <p><code>(12)</code> se convierte en <code>[12]</code>. Solo tiene sentido editorial en contexto seleccionado: no todo número entre paréntesis es una nota.</p>
 <p>Un dólar literal no debe duplicarse por convenciones de otro sistema. La barra inversa sí es un carácter de control.</p>
-<h3 id="section-9-2">9.2. Caracteres de control en reemplazo</h3>
+<h4 id="section-9-2">9.2. Caracteres de control en reemplazo</h4>
 <p>Scintilla interpreta <code>\t</code>, <code>\n</code>, <code>\r</code> y <code>\\</code> en el reemplazo como tabulación, LF, CR y barra inversa literal. Esto no permite buscar entre líneas físicas.</p>
 <p>Use <code>\r\n</code> para CRLF y <code>\n</code> para LF según el documento. Evite terminaciones mezcladas involuntariamente.</p>
 <p><code>\x{00A0}</code> no inserta aquí Unicode: use NBSP real. Las órdenes Diseño <code>\U</code>, <code>\L</code>, <code>\T</code>, <code>\S</code>, <code>\E</code>, <code>\Q</code> no controlan caja ni formato.</p>
-<h3 id="section-9-3">9.3. Borrar y conservar XML</h3>
+<h4 id="section-9-3">9.3. Borrar y conservar XML</h4>
 <p>Un reemplazo vacío elimina el rango. Borrar etiqueta, atributo o enlace vacío puede dañar el documento pese a encontrarlo correctamente. Las recetas estructurales son sobre todo diagnósticas.</p>
 <p>Renombrar un <code>id</code> solo en un sitio puede dejar referencias antiguas. Use el comando de renombrado FBE para objetos vinculados, no sustituciones textuales independientes.</p>
-<h2 id="section-10">10. Cómo interpretar las recetas XML</h2>
+<h3 id="section-10">10. Cómo interpretar las recetas XML</h3>
 <p>XML distingue caja: <code>&lt;p&gt;</code> y <code>&lt;P&gt;</code> no son lo mismo. El orden de atributos no define el significado; valores pueden usar comillas simples o dobles y espacios alrededor de igual. Las recetas cubren variantes habituales sin complicación excesiva. [S2]</p>
 <p><code>l:</code> y <code>xlink:</code> son prefijos habituales de XLink en FB2. El significado lo establece <code>xmlns</code>, no el prefijo por sí solo. Otros prefijos requieren adaptar la regla y revisar la declaración.</p>
 <p>Muchos ejemplos aproximan la etiqueta con <code>[^&gt;]*</code>. Es práctico, pero <code>&gt;</code> puede estar legalmente dentro de atributos. Comentarios y CDATA pueden imitar marcado. Por tanto, son candidatos de revisión, no validación completa ni reestructuración ciega.</p>
 <p>Un elemento vacío no siempre viola el esquema; una entidad numérica no es un carácter corrupto. Nombres extraños, placeholders y enlaces externos pueden tener una finalidad legítima.</p>
-<h2 id="section-11">11. Recetas prácticas FB2/XML</h2>
+<h3 id="section-11">11. Recetas prácticas FB2/XML</h3>
 <p>Salvo indicación contraria, los componentes deben estar en una línea física. Si se busca la etiqueta completa, todos los atributos examinados deben compartir esa línea. Buscar solo un atributo no exige que toda la etiqueta sea monolínea.</p>
-<h3 id="heading-8">K01. Espacios al final de una línea física</h3>
+<h4 id="heading-8">K01. Espacios al final de una línea física (Scintilla)</h4>
 <p>Encontrar espacios normales y tabulaciones finales.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -208,7 +220,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: No elimina terminación. En contenido mixto, CDATA y zonas sensibles a blancos, pueden ser texto. Limpiar todas las líneas no es incondicionalmente seguro.</p>
-<h3 id="heading-9">K02. Vaciar una línea de blancos</h3>
+<h4 id="heading-9">K02. Vaciar una línea de blancos (Scintilla)</h4>
 <p>Quitar blancos de una línea sin más contenido.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -228,7 +240,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Permanece vacía: LF/CRLF no pertenecían a la coincidencia. No elimina todas las líneas físicas vacías.</p>
-<h3 id="heading-10">K03. Espacio antes del cierre vacío</h3>
+<h4 id="heading-10">K03. Espacio antes del cierre vacío (Scintilla)</h4>
 <p>Encontrar hueco normal inmediatamente antes de /&gt;.</p>
 <p>Acción: reemplazar después de revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -243,7 +255,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: XML admite ambas formas. Es cosmético, no corrección obligatoria. La secuencia también puede aparecer en comentarios o texto; revisar reemplazo global.</p>
-<h3 id="heading-11">K04. Párrafo simple vacío</h3>
+<h4 id="heading-11">K04. Párrafo simple vacío (Scintilla)</h4>
 <p>Examinar pareja p sin contenido textual.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -256,7 +268,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: No cubre atributos, saltos, entidad NBSP o etiqueta anidada. Un p vacío y empty-line no son automáticamente equivalentes.</p>
-<h3 id="heading-12">K05. Dos empty-line en una línea</h3>
+<h4 id="heading-12">K05. Dos empty-line en una línea (Scintilla)</h4>
 <p>Encontrar elementos FB2 de línea vacía contiguos en una línea fuente física.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -270,7 +282,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: Solo espacios normales y tabulaciones entre ellos. Excluye deliberadamente saltos. Dos líneas vacías pueden separar escenas.</p>
-<h3 id="heading-13">K06. Metadatos importantes vacíos</h3>
+<h4 id="heading-13">K06. Metadatos importantes vacíos (Scintilla)</h4>
 <p>Examinar varios campos sencillos sin contenido.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -283,7 +295,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Limitaciones y observaciones: No todos son obligatorios siempre. Regex no valida esquema, padre ni exactitud de valores llenos.</p>
-<h3 id="heading-14">K07. Formato inline vacío</h3>
+<h4 id="heading-14">K07. Formato inline vacío (Scintilla)</h4>
 <p>Encontrar elementos de formato emparejados y vacíos.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -296,7 +308,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Limitaciones y observaciones: NBSP, atributos y anidación necesitan otra condición. Verifique el papel estructural antes de borrar.</p>
-<h3 id="heading-15">K08. Formato idéntico anidado en sí mismo</h3>
+<h4 id="heading-15">K08. Formato idéntico anidado en sí mismo (Scintilla)</h4>
 <p>Distinguir strong/strong de strong/emphasis válido.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -309,7 +321,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Limitaciones y observaciones: El segundo nombre referencia al primero, no se elige independientemente. El resultado no incluye el elemento completo ni se destina a borrarlo entero.</p>
-<h3 id="heading-16">K09. Posibles etiquetas HTML de importación</h3>
+<h4 id="heading-16">K09. Posibles etiquetas HTML de importación (Scintilla)</h4>
 <p>Encontrar nombres HTML comunes que revisar en FB2.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -323,7 +335,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Limitaciones y observaciones: Comentarios y CDATA pueden coincidir. No convierta b en strong e i en emphasis globalmente sin revisar contenido y atributos.</p>
-<h3 id="heading-17">K10. Etiqueta en mayúsculas</h3>
+<h4 id="heading-17">K10. Etiqueta en mayúsculas (Scintilla)</h4>
 <p>Encontrar nombres corrientes totalmente en mayúsculas.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -337,7 +349,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Debe distinguir la caja, o coincidirá p normal. No enumera todos los nombres XML Unicode válidos ni comprueba espacios de nombres.</p>
-<h3 id="heading-18">K11. Entidad HTML NBSP</h3>
+<h4 id="heading-18">K11. Entidad HTML NBSP (Scintilla)</h4>
 <p>Encontrar &amp;nbsp; literal en la fuente.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -350,7 +362,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Sin declaración no es una de las cinco entidades XML predefinidas. Revise DTD y comentarios. No decodifique todas las entidades globalmente.</p>
-<h3 id="heading-19">K12. Referencias numéricas de caracteres</h3>
+<h4 id="heading-19">K12. Referencias numéricas de caracteres (Scintilla)</h4>
 <p>Encontrar notación decimal o hexadecimal.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -364,7 +376,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Ambas pueden ser correctas. Solo se comprueba forma, no código válido. Decodificar &amp;lt; como &lt; literal puede dañar XML.</p>
-<h3 id="heading-20">K13. id vacío</h3>
+<h4 id="heading-20">K13. id vacío (Scintilla)</h4>
 <p>Encontrar un id ordinario vacío con ambos tipos de comillas.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -377,7 +389,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Limitaciones y observaciones: El espacio anterior forma parte del resultado. No incluye xml:id. Crear IDs exige unicidad y referencias, no comprobadas por regex.</p>
-<h3 id="heading-21">K14. Enumerar valores id</h3>
+<h4 id="heading-21">K14. Enumerar valores id (Scintilla)</h4>
 <p>Encontrar ids ordinarios llenos para revisar nombres.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -390,7 +402,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Limitaciones y observaciones: Una lista no demuestra unicidad o validez. Use renombrado FBE en objetos enlazados.</p>
-<h3 id="heading-22">K15. Enlaces externos HTTP(S)</h3>
+<h4 id="heading-22">K15. Enlaces externos HTTP(S) (Scintilla)</h4>
 <p>Encontrar href con prefijo XLink habitual y dirección externa.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -403,7 +415,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Busca el atributo, no toda URL. Cubre l y xlink; otros prefijos por separado. No verifica disponibilidad de la dirección.</p>
-<h3 id="heading-23">K16. Enlaces locales file://</h3>
+<h4 id="heading-23">K16. Enlaces locales file:// (Scintilla)</h4>
 <p>Encontrar un archivo local que quizá no funcione para el lector.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -416,7 +428,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: No abra direcciones desconocidas automáticamente. No decide si integrar archivo, cambiar enlace o borrarlo.</p>
-<h3 id="heading-24">K17. Destino vacío</h3>
+<h4 id="heading-24">K17. Destino vacío (Scintilla)</h4>
 <p>Encontrar una referencia XLink vacía.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -429,7 +441,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Texto de enlace vacío y href ausente son otros casos separados.</p>
-<h3 id="heading-25">K18. Destino #undefined</h3>
+<h4 id="heading-25">K18. Destino #undefined (Scintilla)</h4>
 <p>Encontrar destino placeholder literal.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -442,7 +454,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Compruebe el objeto real. undefined no es ilegal como nombre XML; suele indicar vinculación incompleta.</p>
-<h3 id="heading-26">K19. Enlaces con prefijo bookmark</h3>
+<h4 id="heading-26">K19. Enlaces con prefijo bookmark (Scintilla)</h4>
 <p>Encontrar destinos bookmark de convertidores, no cualquier enlace interno.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -455,7 +467,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: href=&quot;#...&quot; encuentra todos los internos y no aísla bookmark. Un bookmark no prueba inutilidad; revisar antes de borrar.</p>
-<h3 id="heading-27">K20. Retornos Word/FBD</h3>
+<h4 id="heading-27">K20. Retornos Word/FBD (Scintilla)</h4>
 <p>Encontrar _ftnref y _ednref en destinos.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -468,7 +480,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Un retorno puede ser necesario para navegación. No borrarlo solo por origen del nombre.</p>
-<h3 id="heading-28">K21. Notas sin depender del orden de atributos</h3>
+<h4 id="heading-28">K21. Notas sin depender del orden de atributos (Scintilla)</h4>
 <p>Encontrar apertura a con type=note y href XLink interno en cualquier orden.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -481,7 +493,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: También permite xlink y comillas simples. Los atributos examinados deben estar en una línea. Valores con &gt;, comentarios y XML especial requieren parser. No verifica existencia de nota destino.</p>
-<h3 id="heading-29">K22. Posibles marcadores numéricos de nota</h3>
+<h4 id="heading-29">K22. Posibles marcadores numéricos de nota (Scintilla)</h4>
 <p>Encontrar cifras entre corchetes, llaves o paréntesis.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -496,7 +508,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Pueden ser bibliografía, fórmulas, aclaraciones o texto. No crea notas ni comprueba unicidad.</p>
-<h3 id="heading-30">K23. Your/Name olvidados</h3>
+<h4 id="heading-30">K23. Your/Name olvidados (Scintilla)</h4>
 <p>Comprobar placeholders ingleses habituales de nombres.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -509,7 +521,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Limitaciones y observaciones: Revise autor/creador y nombre real. No sustituya automáticamente con datos de otra edición.</p>
-<h3 id="heading-31">K24. Ilustración no vinculada #undefined</h3>
+<h4 id="heading-31">K24. Ilustración no vinculada #undefined (Scintilla)</h4>
 <p>Encontrar image dirigido al placeholder común.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -522,7 +534,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Limitaciones y observaciones: FB2 suele usar XLink-href, no HTML-src. Verifique binary por separado. Imagen ausente y referencia errónea son causas distintas.</p>
-<h3 id="heading-32">K25. Declaración windows-1251</h3>
+<h4 id="heading-32">K25. Declaración windows-1251 (Scintilla)</h4>
 <p>Encontrar codificación antigua en declaración XML.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -535,7 +547,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Limitaciones y observaciones: No es error en sí. Cambiar windows-1251 por utf-8 no recodifica bytes. Use guardado/conversión consistente con declaración.</p>
-<h3 id="heading-33">K26. Ampersand sin entidad estándar reconocida</h3>
+<h4 id="heading-33">K26. Ampersand sin entidad estándar reconocida (Scintilla)</h4>
 <p>Encontrar &amp; ante una secuencia no parecida a una referencia estándar.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -548,7 +560,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: &amp; se permite en CDATA/comentarios y DTD puede definir más entidades. Es filtro, no validador. &amp; → &amp;amp; sin contexto puede duplicar escape.</p>
-<h3 id="heading-34">K27. Enlaces internos ordinarios</h3>
+<h4 id="heading-34">K27. Enlaces internos ordinarios (Scintilla)</h4>
 <p>Encontrar destino #id local aparte de bookmark.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -561,7 +573,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limitaciones y observaciones: Muestra la notación, no prueba un único destino existente. Referencias rotas o duplicadas necesitan análisis global.</p>
-<h3 id="heading-35">K28. Separar dos empty-line tras búsqueda monolínea</h3>
+<h4 id="heading-35">K28. Separar dos empty-line tras búsqueda monolínea (Scintilla)</h4>
 <p>Demostrar diferencia entre límite de búsqueda e inserción de salto al reemplazar.</p>
 <p>Acción: realizar un único reemplazo controlado.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -578,7 +590,7 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limitaciones y observaciones: Scintilla convierte las secuencias en CRLF. Para documento LF use \1\n\2. No es formateador XML universal ni activa búsqueda multilínea.</p>
-<h3 id="heading-36">K29. Espacios dobles en texto XML sencillo</h3>
+<h4 id="heading-36">K29. Espacios dobles en texto XML sencillo (Scintilla)</h4>
 <p>Encontrar fragmento entre etiquetas con varios espacios normales.</p>
 <p>Acción: solo buscar y revisar.</p>
 <p>«Expresión regular»: activada; «Solo palabras completas»: desactivada. «Distinguir mayúsculas y minúsculas»: activado.</p>
@@ -591,41 +603,41 @@ Esperado: Revise este párrafo antes de cambiar el XML.</code></pre></section>
 <p>Contraejemplo que no debe coincidir:</p>
 <pre><code>&lt;p&gt;one two&lt;/p&gt;</code></pre>
 <p>Limitaciones y observaciones: Incluye delimitadores angulares y todo el fragmento. Las palabras se corrigen más cómodamente en Diseño. No reemplace el resultado completo por un espacio.</p>
-<h2 id="section-12">12. Por qué regex no sustituye la validación XML</h2>
+<h3 id="section-12">12. Por qué regex no sustituye la validación XML</h3>
 <p>Una expresión prueba semejanza local de caracteres, no corrección de todo el documento. Anidación, esquema FB2, declaraciones de espacios de nombres, IDs únicos y destinos de enlaces exigen controles separados.</p>
 <p>Dos <code>id</code> iguales en líneas distintas no se detectan fiablemente mediante una comparación del camino monolínea. Igual ocurre con un destino ausente en otra parte del libro. Use validación y estructura FBE.</p>
 <p>No decodifique todas las entidades: <code>&amp;lt;</code>, <code>&amp;amp;</code> suelen evitar que el texto se interprete como marcado. No borre todo lo parecido a HTML dentro de CDATA, comentarios o citas de código.</p>
 <p>La operación debe preservar parejas, atributos y contenido. Cambiar solo <code>&lt;strong&gt;</code> mantiene el cierre viejo. Una referencia en un ejemplo no vuelve segura cualquier modificación posterior.</p>
-<h2 id="section-13">13. Errores comunes</h2>
-<h3 id="section-13-1">13.1. Se encuentran minúsculas en vez de mayúsculas</h3>
+<h3 id="section-13">13. Errores comunes</h3>
+<h4 id="section-13-1">13.1. Se encuentran minúsculas en vez de mayúsculas</h4>
 <p>Active la distinción de caja. En XML no es cosmética. <code>[A-Z]</code> insensible anula la comprobación buscada.</p>
-<h3 id="section-13-2">13.2. Aparece $1 literalmente</h3>
-<p>Use <code>\1</code>. El reemplazo Fuente pasa por Scintilla, no JavaScript ni un API con <code>$1</code>.</p>
-<h3 id="section-13-3">13.3. Fallan \p, \K o lookbehind</h3>
-<p>Pertenecen a otro perfil. Para texto use Diseño; para XML, reescriba con clases explícitas, contexto capturado, grupos no capturantes y lookahead.</p>
-<h3 id="section-13-4">13.4. No aparecen etiquetas vecinas</h3>
+<h4 id="section-13-2">13.2. Aparece $1 literalmente (Scintilla)</h4>
+<p>En Scintilla use <code>\1</code> para el primer grupo. <code>$1</code> y <code>${name}</code> están disponibles en PCRE2 en Código.</p>
+<h4 id="section-13-3">13.3. Fallan \p, \K o lookbehind (Scintilla)</h4>
+<p>Las propiedades Unicode, <code>\K</code> y lookbehind están disponibles en PCRE2 en Código. Compruebe la expresión y el reemplazo al trasladar una plantilla antigua.</p>
+<h4 id="section-13-4">13.4. No aparecen etiquetas vecinas</h4>
 <p>Revise salto físico, espacio ante <code>/&gt;</code>, comillas simples, atributos y prefijos. Vecindad textual y del árbol XML son distintas.</p>
-<h3 id="section-13-5">13.5. La nota no aparece cuando se reordenan atributos</h3>
-<p>«type luego href» depende del orden. K21 usa lookaheads independientes. Una etiqueta multilínea aún no puede encontrarse entera; busque el atributo o la estructura.</p>
-<h3 id="section-13-6">13.6. strong/emphasis se marca como anidación errónea</h3>
+<h4 id="section-13-5">13.5. La nota no aparece cuando se reordenan atributos (Scintilla)</h4>
+<p>K21 comprueba los atributos dentro de una línea física. Para una etiqueta en varias líneas, use PCRE2 y compruebe los límites de la coincidencia.</p>
+<h4 id="section-13-6">13.6. strong/emphasis se marca como anidación errónea</h4>
 <p>Estilos válidos distintos pueden anidarse. Para el mismo nombre se necesita referencia como K08, no alternativas independientes.</p>
-<h3 id="section-13-7">13.7. «Bookmark» encuentra todas las notas</h3>
+<h4 id="section-13-7">13.7. «Bookmark» encuentra todas las notas</h4>
 <p>Un interno <code>#</code> no es automáticamente bookmark residual. Separe auditoría general K27 y prefijo específico K19.</p>
-<h3 id="section-13-8">13.8. Se daña texto visible</h3>
+<h4 id="section-13-8">13.8. Se daña texto visible</h4>
 <p>En Código se puede coincidir en texto, atributos, comentarios o binary. Deshaga y acote patrón o ámbito. El nombre «reemplazo seguro» no elimina el contexto XML.</p>
-<h2 id="section-14">14. Limitaciones del perfil Source</h2>
+<h3 id="section-14">14. Límites de Scintilla</h3>
 <p>No use UCP, propiedades PCRE2, lookbehind, grupos nombrados de JavaScript moderno/PCRE2, grupos atómicos, posesivos, branch reset, subrutinas, verbos PCRE2, <code>\K</code>, <code>\G</code> ni comandos de formato Diseño.</p>
 <p>Las opciones PCRE2 internas no sustituyen las casillas. Funciones recientes de navegadores no aparecen automáticamente en C++11 ECMAScript.</p>
 <p>MatchOnLines mantiene la búsqueda por líneas, sea cual sea la terminación escrita en el patrón. Compilar en otro motor no demuestra compatibilidad FBE.</p>
-<p>Para palabras Unicode y corrección compleja use Diseño; para estructura, XML/FB2, no un <code>.*</code> ilimitado como compensación.</p>
-<h2 id="section-15">15. Rendimiento y líneas XML largas</h2>
+<p>Las propiedades Unicode, <code>\K</code> y lookbehind están disponibles en PCRE2 en Código. Compruebe la expresión y el reemplazo al trasladar una plantilla antigua.</p>
+<h3 id="section-15">15. Rendimiento y líneas XML largas</h3>
 <p>Una expresión corta no siempre es rápida. Repeticiones ilimitadas y alternativas pueden ralentizar líneas grandes, especialmente todo el documento o binary en una sola línea.</p>
 <p>Empiece con nombre concreto de etiqueta/atributo y clase limitada. Diagnósticos separados son más fáciles de revisar y deshacer que buscar todos los fallos a la vez.</p>
 <p>No aplane XML para evitar MatchOnLines: cambia el documento sin garantizar velocidad.</p>
-<h2 id="section-16">16. Comprobaciones posteriores</h2>
+<h3 id="section-16">16. Comprobaciones posteriores</h3>
 <p>Compare rango previsto y real. Con capturas, revise comillas, prefijos, ángulos y cierres. Evite afectar comentarios, CDATA y binary.</p>
 <p>Valide FB2, guarde y reabra después de cambios importantes. Compruebe Código ↔ Diseño, notas, imágenes y texto. Un ID renombrado exige revisar objeto y referencias.</p>
-<h2 id="section-17">17. Fuentes y alcance</h2>
+<h3 id="section-17">17. Fuentes y alcance</h3>
 <p>[S1] <a href="https://www.scintilla.org/ScintillaDoc.html#Searching" rel="noopener noreferrer">Documentación Scintilla, Searching: C++11, opciones y SCI_REPLACETARGETRE.</a></p>
 <p>[S2] <a href="https://www.w3.org/TR/xml/" rel="noopener noreferrer">W3C XML 1.0 y Namespaces in XML: nombres, atributos, entidades y espacios de nombres.</a> · <a href="https://www.w3.org/TR/xml-names/" rel="noopener noreferrer">Namespaces in XML</a></p>
 </main></body></html>

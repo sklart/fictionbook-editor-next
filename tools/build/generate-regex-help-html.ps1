@@ -26,6 +26,8 @@ function Inline([string]$value) {
                 [void]$result.Append('<a href="').Append((Encode $target)).Append('" rel="noopener noreferrer">').Append((Encode $match.Groups[2].Value)).Append('</a>')
             } elseif($target -match '^regex-(design|source)\.md$') {
                 [void]$result.Append('<a href="').Append($target.Replace('.md','.html')).Append('">').Append((Encode $match.Groups[2].Value)).Append('</a>')
+            } elseif($target -match '^regex-(?:design|source)\.html(#[a-zA-Z0-9-]+)$') {
+                [void]$result.Append('<a href="').Append($target).Append('">').Append((Encode $match.Groups[2].Value)).Append('</a>')
             } elseif($target -match '^#[a-zA-Z0-9-]+$') {
                 [void]$result.Append('<a href="').Append($target).Append('">').Append((Encode $match.Groups[2].Value)).Append('</a>')
             } else { [void]$result.Append((Encode $match.Value)) }
@@ -108,10 +110,11 @@ function Render-Page([string]$locale, [string]$mode, [string]$source, $strings) 
             continue
         }
         if($trim -match '^:::' -or $trim -match '^```') { throw "$locale/$mode has an unexpected marker at line $($index+1): $trim" }
-        if($trim -match '^(#{1,3})\s+(.+)$') {
+        if($trim -match '^(#{1,4})\s+(.+)$') {
             $level = $Matches[1].Length
             $title = $Matches[2]
             if($level -eq 1) { ++$h1Count; $id='top'; $pageTitle = $title }
+            elseif($title -match '^(.+?)\s+\{#([a-z][a-z0-9-]*)\}$') { $title = $Matches[1]; $id = $Matches[2] }
             elseif($title -match '^\s*(\d+(?:\.\d+)*)\.') { $id='section-' + $Matches[1].Replace('.','-') }
             else { $id='heading-' + (++$headingNumber) }
             if(-not $ids.Add($id)) { throw "$locale/$mode duplicates anchor $id" }
@@ -154,7 +157,7 @@ function Render-Page([string]$locale, [string]$mode, [string]$source, $strings) 
         $paragraph = [System.Collections.Generic.List[string]]::new()
         while($index -lt $lines.Length -and $lines[$index].Trim().Length -gt 0) {
             $current = $lines[$index].Trim()
-            if($paragraph.Count -gt 0 -and ($current -match '^(#{1,3})\s|^```|^:::|^- ' -or
+            if($paragraph.Count -gt 0 -and ($current -match '^(#{1,4})\s|^```|^:::|^- ' -or
                 ($index+1 -lt $lines.Length -and $current.Contains('|') -and (Is-Separator $lines[$index+1])))) { break }
             $paragraph.Add($current); ++$index
         }

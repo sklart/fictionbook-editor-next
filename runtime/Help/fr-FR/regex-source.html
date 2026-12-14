@@ -5,7 +5,9 @@
 <h1 id="top">Aide sur les expressions régulières — Code</h1>
 <aside class="note" id="note-1"><strong>Remarque</strong><p>Les mots russes des exemples restent inchangés ; vérifiez les règles liées à la langue avant de les appliquer au français.</p></aside>
 <p>Guide complet de recherche et de remplacement dans le XML d’un livre avec FictionBook Editor Next.</p>
-<h2 id="heading-1">Modes de recherche dans le XML</h2>
+<ul><li><a href="regex-source.html#xml-general">I. Rechercher et remplacer dans le XML</a></li><li><a href="regex-source.html#xml-pcre2">II. PCRE2 — moteur recommandé</a></li><li><a href="regex-source.html#xml-scintilla">III. Scintilla — mode de compatibilité</a></li></ul>
+<h2 id="xml-general">I. Rechercher et remplacer dans le XML</h2>
+<h3 id="heading-1">Modes de recherche dans le XML</h3>
 <p>Choisissez un mode dans la liste au-dessus des options.</p>
 <p>Texte normal recherche littéralement des mots, des balises et des fragments, y compris les barres obliques inverses. Étendu recherche également du texte littéral et permet de saisir des fins de ligne, des tabulations et des codes Unicode. Les signes des expressions régulières restent littéraux dans les deux modes.</p>
 <p>Regex (PCRE2) convient aux nouveaux motifs dont les retraits ou les valeurs d’attribut varient. Regex (Scintilla) exécute les anciens modèles XML à l’intérieur de chaque ligne physique. Vérifiez le motif avant de changer de moteur.</p>
@@ -23,8 +25,8 @@
 <tr><td>Connaissance des expressions régulières nécessaire</td><td>Non</td><td>Non</td><td>Oui</td><td>Oui</td></tr>
 </tbody></table></div>
 <p>Le tableau compare la recherche. Les règles de remplacement sont décrites plus bas. Les ancres de ligne et le comportement du point sont indépendants dans PCRE2. UCP applique les propriétés Unicode à des classes comme <code>\w</code>.</p>
-<h2 id="heading-2">Exemples pratiques FB2</h2>
-<h3 id="heading-3">Titre vide</h3>
+<h3 id="heading-2">Exemples pratiques FB2</h3>
+<h4 id="heading-3">Titre vide</h4>
 <p>Ce fragment contient des fins de ligne CRLF et deux espaces de retrait.</p>
 <pre><code>&lt;title&gt;
   &lt;empty-line/&gt;
@@ -36,14 +38,14 @@
 <p>PCRE2 trouve les variantes avec deux ou quatre espaces, tabulations, sauts de ligne et sans retrait, notamment <code>&lt;title&gt;&lt;empty-line/&gt;&lt;/title&gt;</code> et la balise <code>&lt;empty-line /&gt;</code>. DOTALL est inutile, car <code>\s</code> couvre les fins de ligne.</p>
 <pre class="regex" id="regex-1"><code>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;/title&gt;</code></pre>
 <p>Scintilla peut trouver la variante sur une seule ligne avec la même expression. Les variantes multilignes traversent les lignes physiques.</p>
-<h3 id="heading-4">Crochets et ponctuation littéraux</h3>
+<h4 id="heading-4">Crochets et ponctuation littéraux</h4>
 <pre><code>[1.2] (Примечание?)</code></pre>
 <p>En mode normal ou étendu, la recherche reprend le texte source. Pour inclure le CRLF qui suit, utilisez la deuxième recherche en mode étendu.</p>
 <pre><code>[1.2] (Примечание?)\r\n</code></pre>
 <p>Dans PCRE2, échappez les crochets, les parenthèses, le point et le point d’interrogation. La deuxième ligne inclut CRLF.</p>
 <pre class="regex" id="regex-2"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span></code></pre>
 <pre class="regex" id="regex-3"><code><span class="rx-escape">\[</span>1<span class="rx-escape">\.</span>2<span class="rx-escape">\]</span> <span class="rx-escape">\(</span>Примечание<span class="rx-escape">\?</span><span class="rx-escape">\)</span><span class="rx-escape">\r</span><span class="rx-escape">\n</span></code></pre>
-<h3 id="heading-5">Remplacer deux lignes vides FB2 adjacentes par une</h3>
+<h4 id="heading-5">Remplacer deux lignes vides FB2 adjacentes par une</h4>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Le mode étendu exige le CRLF exact. PCRE2 accepte aussi différents espaces, tabulations et fins de ligne entre les éléments. Dans les deux cas, remplacez par <code>&lt;empty-line/&gt;</code>. Vérifiez les lignes vides prévues par l’auteur avant de tout remplacer.</p>
@@ -51,7 +53,7 @@
 <pre class="regex" id="regex-4"><code>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;empty-line<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>/&gt;</code></pre>
 <p>Remplacer par</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
-<h3 id="heading-6">Séquences d’échappement du mode étendu</h3>
+<h4 id="heading-6">Séquences d’échappement du mode étendu</h4>
 <div class="table-wrap" id="table-2"><table><thead><tr><th scope="col">Séquence</th><th scope="col">Correspond à</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\r</code></td><td>Retour chariot</td></tr>
 <tr><td class="syntax"><code>\n</code></td><td>Saut de ligne</td></tr>
@@ -62,16 +64,26 @@
 <tr><td class="syntax"><code>\x{202F}</code></td><td>Un à six chiffres hexadécimaux</td></tr>
 </tbody></table></div>
 <p>CRLF contient un CR suivi d’un LF. LF est un saut de ligne et CR un retour chariot. Le mode étendu respecte exactement le retrait et la fin de ligne. Saisissez <code>\\</code> pour une barre oblique inverse littérale.</p>
-<h3 id="heading-7">Exemples multilignes</h3>
+<h4 id="heading-7">Exemples multilignes</h4>
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
-<p>Les modèles XML existants sans moteur déclaré utilisent Regex (Scintilla). Les exemples et restrictions à partir de la section 1 concernent ce mode de compatibilité.</p>
-<p>Le mode Design est décrit dans regex-design.md. Les recettes suivantes concernent le mode Code ; ne transposez pas les expressions PCRE2 sans vérification.</p>
-<h2 id="section-1">1. À quoi sert la recherche en mode Code</h2>
+<p>Les modèles XML existants sans moteur déclaré utilisent Regex (Scintilla).</p>
+<p>Le mode Design est décrit dans <a href="regex-design.html">regex-design.md</a>.</p>
+<h2 id="xml-pcre2">II. PCRE2 — moteur recommandé</h2>
+<h3 id="pcre2-boundaries">Correspondances et limites</h3>
+<p>PCRE2 parcourt tout le XML. Avec MULTILINE, <code>^</code> et <code>$</code> suivent les limites des lignes physiques, tandis que <code>\A</code> et <code>\z</code> désignent les limites du document. DOTALL permet séparément au point de reconnaître les sauts de ligne. <code>\R</code> reconnaît une séquence de fin de ligne.</p>
+<h3 id="pcre2-groups">Unicode et groupes</h3>
+<p><code>\p{L}</code> trouve les lettres Unicode. UCP applique les propriétés Unicode à <code>\w</code>, <code>\d</code>, <code>\s</code> et aux limites de mots associées. <code>(...)</code> capture un groupe numéroté, <code>(?&lt;name&gt;...)</code> le nomme et <code>(?:...)</code> groupe sans capturer. <code>(?=...)</code> et <code>(?!...)</code> examinent la suite, tandis que <code>(?&lt;=...)</code> et <code>(?&lt;!...)</code> examinent ce qui précède dans les limites de longueur de PCRE2.</p>
+<h3 id="pcre2-replacement">Remplacement et annulation</h3>
+<p><code>$0</code> insère toute la correspondance, <code>$1</code> le premier groupe et <code>${name}</code> un groupe nommé. Vérifiez les plages avec Rechercher tout avant un remplacement global. Échap peut arrêter le comptage, la recherche ou la préparation du remplacement global. L’application des changements préparés forme un seul groupe d’annulation. Pour les longues lignes, privilégiez les balises précises et les répétitions bornées.</p>
+<p><a href="regex-source.html#heading-2">Exemples pratiques de recherche multiligne</a>.</p>
+<h2 id="xml-scintilla">III. Scintilla — mode de compatibilité</h2>
+<p>Les recettes K01–K29 ont été vérifiées dans Scintilla. Avant de les transférer vers PCRE2, vérifiez l’expression, la portée et le remplacement sur une copie du livre.</p>
+<h3 id="section-1">1. À quoi sert la recherche en mode Code</h3>
 <p>Le mode Code expose balises XML, attributs, liens, entités et texte. Il convient à l’audit FB2 : éléments vides, balises HTML importées, liens de substitution, attributs inattendus et restes techniques de conversion.</p>
 <aside class="note" id="note-2"><strong>Remarque</strong><p>La regex examine le texte XML, pas un arbre DOM analysé. Vérifiez les relations structurelles avec un outil XML.</p></aside>
 <p>Pour relire des mots ordinaires, Design est souvent plus commode. En XML, un résultat peut aussi se trouver dans un attribut, un commentaire, une CDATA, un nom de fichier ou des données binaires. Tenez-en compte avant remplacement.</p>
 <p>« Rechercher et vérifier uniquement » fournit des candidats, pas la preuve d’une erreur. Même remplacer des espaces peut modifier du contenu significatif ; aucun remplacement global sur du XML quelconque n’est universellement sûr.</p>
-<h2 id="section-2">2. Démarrage rapide</h2>
+<h3 id="section-2">2. Démarrage rapide</h3>
 <p>Enregistrez une copie du livre, ouvrez la recherche dans le code source et choisissez Regex (Scintilla). Les exemples ci-dessous respectent généralement la casse et n’imposent pas de mots entiers.</p>
 <p>Paragraphe simple vide :</p>
 <pre class="regex" id="regex-5"><code>&lt;p&gt;<span class="rx-class">[ \t]</span><span class="rx-quantifier">*</span>&lt;/p&gt;</code></pre>
@@ -81,12 +93,12 @@ Entrée: &lt;p&gt;   &lt;/p&gt;
 Correspondance: &lt;p&gt;   &lt;/p&gt;
 Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Collez seulement le motif, sans <code>/.../g</code>, guillemets de chaîne C++ ni doubles barres de JSON.</p>
-<h2 id="section-3">3. Moteur de compatibilité Scintilla</h2>
+<h3 id="section-3">3. Moteur de compatibilité Scintilla</h3>
 <p>FBE utilise Scintilla avec <code>SCFIND_REGEXP</code> et <code>SCFIND_CXX11REGEX</code> : des expressions régulières C++ de grammaire ECMAScript, et non PCRE2 ni toutes les fonctions du JavaScript moderne. [S1]</p>
 <p>Scintilla possède un ancien moteur de base avec d’autres conventions. Ne mélangez pas ses groupes à parenthèses échappées avec le mode C++11 : <code>(слово)</code> capture, <code>\(слово\)</code> exige des parenthèses littérales.</p>
 <p>Unicode n’est pas interdit, mais UCP et les propriétés PCRE2 sont absents. Les classes dépendent de la bibliothèque standard ; <code>\w</code> ne signifie pas forcément toutes les lettres de toutes les langues. Pour l’ASCII prévisible, utilisez <code>[A-Za-z0-9_]</code>. <code>[А-Яа-яЁё]</code> convient au russe sans couvrir tout le cyrillique.</p>
-<h3 id="section-3-1">3.1. Différences essentielles avec Design</h3>
-<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Propriété</th><th scope="col">Design</th><th scope="col">Code</th></tr></thead><tbody>
+<h4 id="section-3-1">3.1. Différences essentielles avec Design</h4>
+<div class="table-wrap" id="table-3"><table><thead><tr><th scope="col">Propriété</th><th scope="col">PCRE2 · Design</th><th scope="col">Scintilla · Code</th></tr></thead><tbody>
 <tr><td>Sujet</td><td>Représentation textuelle du livre</td><td>Source XML</td></tr>
 <tr><td>Moteur</td><td>PCRE2-16</td><td>Scintilla C++11</td></tr>
 <tr><td>UCP et propriétés Unicode</td><td>Disponibles dans PCRE2</td><td>Syntaxe PCRE2 non prise en charge</td></tr>
@@ -95,21 +107,21 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <tr><td>Mise en forme au remplacement</td><td>Commandes FBE</td><td>Texte XML seulement</td></tr>
 <tr><td>Recherche entre lignes physiques</td><td>Dépend du sujet ; remplacement entre paragraphes limité</td><td>Indisponible dans le chemin actuel</td></tr>
 </tbody></table></div>
-<h2 id="section-4">4. Recherche ligne par ligne : limite essentielle</h2>
+<h3 id="section-4">4. Recherche ligne par ligne dans Scintilla</h3>
 <p><code>MatchOnLines</code> confronte le motif au contenu de chaque ligne physique séparément. Une ligne peut être longue ; son retour visuel dans la fenêtre n’en crée pas une autre.</p>
-<aside class="warning" id="warning-1"><strong>Attention</strong><p>Dans la recherche actuelle, une regex en Code ne peut franchir les lignes physiques ; aucun motif ne les fusionne.</p></aside>
+<aside class="warning" id="warning-1"><strong>Attention</strong><p>Scintilla cherche dans une seule ligne physique. Pour une recherche multiligne en mode Code, choisissez PCRE2, ou le mode normal ou étendu pour un fragment exact.</p></aside>
 <p>Exemple :</p>
 <pre><code>&lt;empty-line/&gt; &lt;empty-line/&gt;</code></pre>
 <p>et :</p>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
-<p>En XML, ces écritures peuvent représenter les mêmes voisins. Pour la recherche actuelle, seule la première tient dans une correspondance ; la seconde franchit une frontière de ligne.</p>
-<p>Ajouter <code>\r\n</code>, <code>\n</code>, <code>\x0D</code>, <code>\x0A</code>, <code>\s*</code> ou une classe de tout caractère ne lève pas cette limite. Les deux lignes ne sont pas fournies ensemble au moteur. Il faudrait modifier le chemin de recherche, pas seulement le motif.</p>
+<p>Scintilla trouve la paire dans le premier fragment. Le second contient un saut de ligne physique. PCRE2 trouve les deux paires avec une expression.</p>
+<p><a href="regex-source.html#heading-2">Exemples pratiques de recherche multiligne</a>.</p>
 <p>En revanche, un remplacement peut insérer une fin de ligne. C’est une opération distincte, montrée en K28. Ne confondez pas rechercher entre lignes et insérer une ligne après une correspondance.</p>
-<h3 id="section-4-1">4.1. Travailler avec du XML multiligne</h3>
+<h4 id="section-4-1">4.1. Travailler avec du XML multiligne</h4>
 <p>Pour un attribut placé seul sur une ligne, cherchez souvent l’attribut sans toute la balise ouvrante. Les relations entre plusieurs lignes exigent outils structurels, validateur, script ou outil XML.</p>
 <p>Ne supprimez pas toutes les fins de ligne pour satisfaire une regex : texte, commentaires, CDATA et lisibilité pourraient changer. Déterminez d’abord si la tâche nécessite vraiment une correspondance multiligne.</p>
-<h2 id="section-5">5. Caractères et échappement</h2>
+<h3 id="section-5">5. Caractères et échappement</h3>
 <p>Un caractère ordinaire se recherche lui-même ; un métacaractère littéral s’échappe avec une barre oblique inverse.</p>
 <div class="table-wrap" id="table-4"><table><thead><tr><th scope="col">Texte recherché</th><th scope="col">Expression</th></tr></thead><tbody>
 <tr><td>Point</td><td><code>\.</code></td></tr>
@@ -123,7 +135,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p><code>.</code> représente un caractère disponible de la ligne, pas un point littéral. En UTF-8, l’adaptateur Scintilla et la bibliothèque standard déterminent le traitement ; ne mesurez pas les emoji en supposant qu’un point égale toujours un signe visible.</p>
 <p><code>\r</code> et <code>\n</code> désignent CR/LF, mais ne font pas traverser les lignes au chemin actuel. Pour espaces et tabulations, utilisez <code>[ \t]</code>.</p>
 <p><code>\Q...\E</code> de PCRE2 n’est pas une citation littérale portable ici. Échappez les caractères spéciaux individuellement.</p>
-<h2 id="section-6">6. Classes, plages et limites de mots</h2>
+<h3 id="section-6">6. Classes, plages et limites de mots</h3>
 <p><code>[abc]</code> trouve un caractère de la liste, <code>[a-z]</code> d’une plage et <code>[^abc]</code> hors de la liste. Une répétition peut suivre : <code>[0-9]+</code>.</p>
 <div class="table-wrap" id="table-5"><table><thead><tr><th scope="col">Classe</th><th scope="col">Sens pratique</th></tr></thead><tbody>
 <tr><td class="syntax"><code>[0-9]</code></td><td>Chiffre ASCII</td></tr>
@@ -137,7 +149,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 </tbody></table></div>
 <p>Une classe négative ne comprend pas XML. <code>[^&lt;]*</code> est utile pour un contenu textuel simple, pas pour analyser entièrement entités, commentaires ou CDATA.</p>
 <p><code>\b</code> est une limite de mot, <code>\B</code> son contraire. Pour les attributs, cela peut être insuffisant : <code>id</code> peut suivre un deux-points dans un autre nom. Vérifiez plutôt un séparateur autorisé : début de ligne, espace ou tabulation.</p>
-<h2 id="section-7">7. Ancres et répétitions</h2>
+<h3 id="section-7">7. Ancres et répétitions</h3>
 <p><code>^</code> et <code>$</code> désignent les limites physiques de ligne dans le chemin actuel. Pour une ligne de blancs horizontaux :</p>
 <pre class="regex" id="regex-6"><code><span class="rx-anchor">^</span><span class="rx-class">[ \t]</span><span class="rx-quantifier">+</span><span class="rx-anchor">$</span></code></pre>
 <p>Supprimer les caractères trouvés laisse la ligne physique vide : sa fin de ligne ne faisait pas partie du résultat.</p>
@@ -153,7 +165,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <pre class="regex" id="regex-7"><code>&quot;<span class="rx-class">[^&quot;\r\n]</span><span class="rx-quantifier">*</span>&quot;</code></pre>
 <p>L’exemple concerne les guillemets doubles. Les simples nécessitent une branche adaptée.</p>
 <p>Ne transposez pas les quantificateurs possessifs, groupes atomiques et options intégrées de PCRE2.</p>
-<h2 id="section-8">8. Groupes, alternative et assertions avant</h2>
+<h3 id="section-8">8. Groupes, alternative et assertions avant</h3>
 <p>Un groupe capturant <code>( ... )</code> mémorise un fragment ; <code>(?: ... )</code> regroupe sans numéro.</p>
 <p>Choisir plusieurs balises :</p>
 <pre class="regex" id="regex-8"><code>&lt;<span class="rx-group">(?:</span>strong<span class="rx-alternation">|</span>emphasis<span class="rx-group">)</span>&gt;</code></pre>
@@ -163,9 +175,9 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Les assertions avant positive <code>(?=...)</code> et négative <code>(?!...)</code> vérifient la suite sans la consommer. Une limite valide après un nom évite que <code>&lt;a</code> corresponde au début de <code>&lt;author&gt;</code>.</p>
 <pre class="regex" id="regex-10"><code>&lt;a<span class="rx-group">(?=</span><span class="rx-class">[ \t&gt;]</span><span class="rx-group">)</span></code></pre>
 <p>Pour vérifier à gauche, capturez le contexte puis restituez-le dans le remplacement. Le lookbehind est indisponible ; ne copiez pas <code>(?&lt;=...)</code> depuis l’aide Design.</p>
-<h2 id="section-9">9. Remplacement en mode Code</h2>
-<p>Avec <code>SCI_REPLACETARGETRE</code>, la correspondance est déjà trouvée et Scintilla interprète le remplacement. Ce n’est ni <code>std::regex_replace</code> avec <code>$1</code>, ni la grammaire Design. [S1]</p>
-<h3 id="section-9-1">9.1. Références aux captures</h3>
+<h3 id="section-9">9. Remplacement avec Scintilla</h3>
+<p>Dans Scintilla, utilisez <code>\1</code> pour le premier groupe. <code>$1</code> et <code>${name}</code> sont disponibles dans PCRE2 en mode Code. [S1]</p>
+<h4 id="section-9-1">9.1. Références aux captures</h4>
 <div class="table-wrap" id="table-7"><table><thead><tr><th scope="col">Dans le remplacement</th><th scope="col">Signification</th></tr></thead><tbody>
 <tr><td class="syntax"><code>\0</code></td><td>Correspondance entière</td></tr>
 <tr><td class="syntax"><code>\1</code> … <code>\9</code></td><td>Groupes correspondants</td></tr>
@@ -177,21 +189,21 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <pre><code>[\1]</code></pre>
 <p><code>(12)</code> devient <code>[12]</code>. Cela n’a de sens éditorial que dans le bon contexte : un nombre entre parenthèses n’est pas forcément un appel de note.</p>
 <p>Le dollar littéral n’a pas à être doublé selon les règles d’un autre système. La barre oblique inverse est, elle, un caractère de contrôle.</p>
-<h3 id="section-9-2">9.2. Caractères de contrôle au remplacement</h3>
+<h4 id="section-9-2">9.2. Caractères de contrôle au remplacement</h4>
 <p>Scintilla interprète <code>\t</code>, <code>\n</code>, <code>\r</code> et <code>\\</code> dans le remplacement comme tabulation, LF, CR et barre oblique inverse littérale. Cela ne permet pas de rechercher entre lignes physiques.</p>
 <p>Pour CRLF, utilisez <code>\r\n</code> ; pour LF, <code>\n</code>, selon le document. Évitez de mélanger involontairement les terminaisons.</p>
 <p><code>\x{00A0}</code> n’insère pas un Unicode dans ce champ. Utilisez une véritable NBSP. Les commandes Design <code>\U</code>, <code>\L</code>, <code>\T</code>, <code>\S</code>, <code>\E</code> et <code>\Q</code> ne règlent ici ni casse ni mise en forme.</p>
-<h3 id="section-9-3">9.3. Suppression et conservation du XML</h3>
+<h4 id="section-9-3">9.3. Suppression et conservation du XML</h4>
 <p>Un remplacement vide supprime la plage trouvée. Effacer une balise, un attribut ou un lien vide peut endommager le document malgré une recherche réussie. Les recettes structurelles sont surtout diagnostiques.</p>
 <p>Renommer un <code>id</code> à une seule occurrence peut laisser les références anciennes. Pour les objets liés, utilisez le renommage d’identifiant FBE, pas des remplacements textuels indépendants.</p>
-<h2 id="section-10">10. Lire les recettes XML</h2>
+<h3 id="section-10">10. Lire les recettes XML</h3>
 <p>XML respecte la casse : <code>&lt;p&gt;</code> et <code>&lt;P&gt;</code> diffèrent. L’ordre des attributs ne change pas leur sens, les valeurs peuvent être entre guillemets simples ou doubles et des espaces entourer l’égalité. Les exemples couvrent les cas usuels tant que la règle reste raisonnable. [S2]</p>
 <p><code>l:</code> et <code>xlink:</code> sont des préfixes XLink fréquents en FB2. Le sens dépend de <code>xmlns</code>, pas du préfixe en soi. Les recettes limitées à ces formes ne couvrent pas tous les préfixes : adaptez-les après vérification de la déclaration.</p>
 <p><code>[^&gt;]*</code> approxime souvent le contenu d’une balise ouvrante. C’est pratique, mais <code>&gt;</code> peut apparaître légalement dans une valeur d’attribut. Commentaires et CDATA peuvent imiter des balises. Ces recettes sélectionnent donc des candidats, sans validation complète ni restructuration aveugle.</p>
 <p>Un élément vide n’est pas toujours une erreur de schéma, une entité numérique n’est pas un caractère corrompu. Un nom inhabituel, un lien externe ou un placeholder peuvent avoir un rôle légitime.</p>
-<h2 id="section-11">11. Recettes pratiques FB2/XML</h2>
+<h3 id="section-11">11. Recettes pratiques FB2/XML</h3>
 <p>Par défaut, les parties impliquées doivent figurer sur une ligne physique. Si le motif vise toute la balise ouvrante, tous les attributs examinés doivent aussi y être. Une recherche d’attribut seul n’exige pas que toute la balise soit sur la même ligne.</p>
-<h3 id="heading-8">K01. Espaces en fin de ligne physique</h3>
+<h4 id="heading-8">K01. Espaces en fin de ligne physique (Scintilla)</h4>
 <p>Trouver les espaces ordinaires et tabulations finales.</p>
 <p>Action : remplacer après vérification.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -208,7 +220,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;Текст&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Ne supprime pas la fin de ligne. Dans du contenu XML mixte, CDATA ou des zones où les blancs sont significatifs, ils peuvent appartenir au texte. Un nettoyage de toutes les lignes n’est pas inconditionnellement sûr.</p>
-<h3 id="heading-9">K02. Vider une ligne de blancs</h3>
+<h4 id="heading-9">K02. Vider une ligne de blancs (Scintilla)</h4>
 <p>Retirer les blancs d’une ligne sans autre contenu.</p>
 <p>Action : remplacer après vérification.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -228,7 +240,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limites et remarques : La ligne demeure vide : LF/CRLF ne faisait pas partie du résultat. Ce n’est pas la suppression de toutes les lignes physiques vides.</p>
-<h3 id="heading-10">K03. Espace avant fermeture d’un élément vide</h3>
+<h4 id="heading-10">K03. Espace avant fermeture d’un élément vide (Scintilla)</h4>
 <p>Trouver un intervalle ordinaire juste avant /&gt;.</p>
 <p>Action : remplacer après vérification.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -243,7 +255,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;empty-line/&gt;</code></pre>
 <p>Limites et remarques : XML accepte les deux formes. La modification est cosmétique, pas obligatoire. La séquence peut aussi apparaître dans un texte ou commentaire ; vérifier avant remplacement global.</p>
-<h3 id="heading-11">K04. Paragraphe simple vide</h3>
+<h4 id="heading-11">K04. Paragraphe simple vide (Scintilla)</h4>
 <p>Examiner une paire p sans contenu textuel.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -256,7 +268,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Ne couvre pas attributs, sauts de ligne, NBSP sous forme d’entité ou balises imbriquées. Un p vide et empty-line ne sont pas automatiquement interchangeables.</p>
-<h3 id="heading-12">K05. Deux empty-line sur une ligne</h3>
+<h4 id="heading-12">K05. Deux empty-line sur une ligne (Scintilla)</h4>
 <p>Trouver deux éléments de ligne vide FB2 voisins sur une ligne source physique.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -270,7 +282,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limites et remarques : Seules espaces ordinaires et tabulations les séparent. Le saut de ligne est volontairement exclu. Deux lignes vides peuvent séparer des scènes.</p>
-<h3 id="heading-13">K06. Métadonnées importantes vides</h3>
+<h4 id="heading-13">K06. Métadonnées importantes vides (Scintilla)</h4>
 <p>Vérifier plusieurs champs simples sans contenu.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -283,7 +295,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;book-title&gt;Book&lt;/book-title&gt;</code></pre>
 <p>Limites et remarques : Tous ces champs ne sont pas obligatoires partout. Regex ne valide ni schéma FB2, ni parent, ni justesse des valeurs remplies.</p>
-<h3 id="heading-14">K07. Mise en forme inline vide</h3>
+<h4 id="heading-14">K07. Mise en forme inline vide (Scintilla)</h4>
 <p>Trouver des éléments de mise en forme appariés et vides.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -296,7 +308,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;strong&gt;Text&lt;/strong&gt;</code></pre>
 <p>Limites et remarques : NBSP, attributs ou éléments imbriqués exigent un autre motif. Vérifier le rôle structurel avant suppression.</p>
-<h3 id="heading-15">K08. Mise en forme identique imbriquée en elle-même</h3>
+<h4 id="heading-15">K08. Mise en forme identique imbriquée en elle-même (Scintilla)</h4>
 <p>Distinguer strong/strong du mélange valide strong/emphasis.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -309,7 +321,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;strong&gt;&lt;emphasis&gt;Text&lt;/emphasis&gt;&lt;/strong&gt;</code></pre>
 <p>Limites et remarques : Le second nom n’est pas choisi indépendamment : il renvoie au premier. Le résultat ne comprend pas l’élément entier et n’est pas destiné à être supprimé comme tel.</p>
-<h3 id="heading-16">K09. Balises HTML possibles après import</h3>
+<h4 id="heading-16">K09. Balises HTML possibles après import (Scintilla)</h4>
 <p>Trouver des noms HTML fréquents à examiner dans FB2.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -323,7 +335,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;section&gt;&lt;p&gt;Text&lt;/p&gt;&lt;/section&gt;</code></pre>
 <p>Limites et remarques : Commentaires et CDATA peuvent produire des correspondances. Ne convertissez pas globalement b en strong et i en emphasis sans vérifier contenu et attributs.</p>
-<h3 id="heading-17">K10. Balise en majuscules</h3>
+<h4 id="heading-17">K10. Balise en majuscules (Scintilla)</h4>
 <p>Trouver des noms usuels entièrement en majuscules.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -337,7 +349,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;Text&lt;/p&gt;</code></pre>
 <p>Limites et remarques : La casse doit être respectée, sinon p ordinaire correspond aussi. Tous les noms XML Unicode et espaces de noms valides ne sont pas vérifiés.</p>
-<h3 id="heading-18">K11. Entité HTML NBSP</h3>
+<h4 id="heading-18">K11. Entité HTML NBSP (Scintilla)</h4>
 <p>Trouver &amp;nbsp; littéral dans la source.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -350,7 +362,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;&amp;#160;&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Sans déclaration adéquate, &amp;nbsp; ne fait pas partie des cinq entités XML prédéfinies. Vérifier DTD et commentaires. Ne pas décoder globalement toutes les entités.</p>
-<h3 id="heading-19">K12. Références numériques de caractères</h3>
+<h4 id="heading-19">K12. Références numériques de caractères (Scintilla)</h4>
 <p>Trouver les écritures décimales ou hexadécimales.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -364,7 +376,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;&amp;amp;&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Les deux peuvent être correctes. Le motif vérifie la forme, pas le point de code. Transformer &amp;lt; en &lt; littéral peut endommager le XML.</p>
-<h3 id="heading-20">K13. id vide</h3>
+<h4 id="heading-20">K13. id vide (Scintilla)</h4>
 <p>Trouver un attribut id ordinaire vide, avec les deux types de guillemets.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -377,7 +389,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;section id=&quot;s1&quot;&gt;</code></pre>
 <p>Limites et remarques : L’espace précédente appartient au résultat. xml:id n’est pas couvert. Créer un nouvel ID implique références et unicité, non contrôlées par regex.</p>
-<h3 id="heading-21">K14. Lister les valeurs id</h3>
+<h4 id="heading-21">K14. Lister les valeurs id (Scintilla)</h4>
 <p>Trouver des id ordinaires remplis pour audit.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -390,7 +402,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;section id=&quot;&quot;&gt;</code></pre>
 <p>Limites et remarques : Les résultats ne prouvent ni unicité ni validité. Utiliser le renommage FBE pour les objets liés.</p>
-<h3 id="heading-22">K15. Liens HTTP(S) externes</h3>
+<h4 id="heading-22">K15. Liens HTTP(S) externes (Scintilla)</h4>
 <p>Trouver href avec un préfixe XLink courant et une adresse externe.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -403,7 +415,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Vise l’attribut, pas chaque URL du texte. l et xlink sont couverts ; vérifier les autres préfixes séparément. L’accessibilité de l’adresse n’est pas testée.</p>
-<h3 id="heading-23">K16. Liens locaux file://</h3>
+<h4 id="heading-23">K16. Liens locaux file:// (Scintilla)</h4>
 <p>Trouver une référence locale qui pourrait être inutilisable chez le lecteur.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -416,7 +428,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a xlink:href=&quot;#image1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Ne pas ouvrir automatiquement une adresse inconnue. Le résultat ne décide pas s’il faut intégrer le fichier, changer le lien ou le supprimer.</p>
-<h3 id="heading-24">K17. Cible de lien vide</h3>
+<h4 id="heading-24">K17. Cible de lien vide (Scintilla)</h4>
 <p>Trouver un href XLink ordinaire vide.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -429,7 +441,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Texte de lien vide et attribut href absent sont d’autres cas à vérifier séparément.</p>
-<h3 id="heading-25">K18. Cible #undefined</h3>
+<h4 id="heading-25">K18. Cible #undefined (Scintilla)</h4>
 <p>Trouver une cible de substitution littérale.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -442,7 +454,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a xlink:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Vérifier l’objet réel. undefined n’est pas interdit comme nom XML ; il signale souvent une association inachevée.</p>
-<h3 id="heading-26">K19. Liens préfixés bookmark</h3>
+<h4 id="heading-26">K19. Liens préfixés bookmark (Scintilla)</h4>
 <p>Trouver les cibles bookmark typiques de convertisseurs, pas tous les liens internes.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -455,7 +467,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : href=&quot;#...&quot; trouve tout lien interne sans isoler bookmark. Une telle cible ne prouve pas un lien inutile ; examiner avant suppression.</p>
-<h3 id="heading-27">K20. Liens de retour Word/FBD</h3>
+<h4 id="heading-27">K20. Liens de retour Word/FBD (Scintilla)</h4>
 <p>Trouver _ftnref et _ednref dans les cibles.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -468,7 +480,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;#note1&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Un retour peut servir à la navigation. Ne pas supprimer seulement à cause de l’origine du nom.</p>
-<h3 id="heading-28">K21. Liens de notes indépendants de l’ordre des attributs</h3>
+<h4 id="heading-28">K21. Liens de notes indépendants de l’ordre des attributs (Scintilla)</h4>
 <p>Trouver une balise ouvrante a avec type=note et href XLink interne dans les deux ordres.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -481,7 +493,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a type=&quot;link&quot; l:href=&quot;#note1&quot;&gt;1&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Accepte aussi xlink et guillemets simples. Tous les attributs examinés doivent tenir sur une ligne. Valeurs avec &gt;, commentaires et balisage atypique nécessitent XML. La note cible n’est pas vérifiée.</p>
-<h3 id="heading-29">K22. Marqueurs numériques possibles de notes</h3>
+<h4 id="heading-29">K22. Marqueurs numériques possibles de notes (Scintilla)</h4>
 <p>Trouver un nombre entre crochets, accolades ou parenthèses.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -496,7 +508,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;[note]&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Il peut s’agir de bibliographie, formules, explications ou texte ordinaire. La recette ne crée pas de notes et ne vérifie pas l’unicité.</p>
-<h3 id="heading-30">K23. Valeurs Your/Name oubliées</h3>
+<h4 id="heading-30">K23. Valeurs Your/Name oubliées (Scintilla)</h4>
 <p>Vérifier les placeholders anglais habituels du nom dans les métadonnées.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -509,7 +521,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;first-name&gt;John&lt;/first-name&gt;</code></pre>
 <p>Limites et remarques : Examiner auteur/créateur et nom réel. Ne pas insérer automatiquement les données d’une autre édition.</p>
-<h3 id="heading-31">K24. Illustration non liée #undefined</h3>
+<h4 id="heading-31">K24. Illustration non liée #undefined (Scintilla)</h4>
 <p>Trouver image avec une cible de substitution habituelle.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -522,7 +534,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;image l:href=&quot;#cover&quot;/&gt;</code></pre>
 <p>Limites et remarques : FB2 utilise normalement XLink-href, pas HTML-src. Vérifier séparément le binary correspondant. Image absente et lien erroné sont des causes distinctes.</p>
-<h3 id="heading-32">K25. Déclaration windows-1251</h3>
+<h4 id="heading-32">K25. Déclaration windows-1251 (Scintilla)</h4>
 <p>Trouver l’ancienne indication d’encodage XML.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -535,7 +547,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;</code></pre>
 <p>Limites et remarques : Pas une erreur en soi. Remplacer windows-1251 par utf-8 ne réencode pas les octets. Utiliser une sauvegarde/conversion cohérente avec la déclaration.</p>
-<h3 id="heading-33">K26. Esperluette sans entité standard reconnue</h3>
+<h4 id="heading-33">K26. Esperluette sans entité standard reconnue (Scintilla)</h4>
 <p>Trouver &amp; devant une séquence qui ne ressemble pas à une référence standard.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -548,7 +560,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;A &amp;amp; B&lt;/p&gt;</code></pre>
 <p>Limites et remarques : &amp; est valide dans CDATA/commentaires et une DTD peut déclarer d’autres entités. Filtre diagnostique, pas validateur. &amp; → &amp;amp; sans contexte peut doubler l’échappement.</p>
-<h3 id="heading-34">K27. Liens internes ordinaires</h3>
+<h4 id="heading-34">K27. Liens internes ordinaires (Scintilla)</h4>
 <p>Trouver #id local séparément des bookmark.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -561,7 +573,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;a l:href=&quot;https://example.test&quot;&gt;Text&lt;/a&gt;</code></pre>
 <p>Limites et remarques : Le motif montre l’écriture du lien, pas l’existence d’une cible unique. Liens orphelins ou doublons exigent une analyse documentaire.</p>
-<h3 id="heading-35">K28. Séparer deux empty-line après une recherche monoligne</h3>
+<h4 id="heading-35">K28. Séparer deux empty-line après une recherche monoligne (Scintilla)</h4>
 <p>Illustrer la différence entre recherche limitée et insertion d’un saut par remplacement.</p>
 <p>Action : effectuer un remplacement unique et contrôlé.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -578,7 +590,7 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <pre><code>&lt;empty-line/&gt;
 &lt;empty-line/&gt;</code></pre>
 <p>Limites et remarques : Scintilla développe les séquences en CRLF. Pour un document LF, utiliser \1\n\2. Ce n’est ni un formateur XML universel ni l’activation de recherche multiligne.</p>
-<h3 id="heading-36">K29. Espaces doubles dans du texte XML simple</h3>
+<h4 id="heading-36">K29. Espaces doubles dans du texte XML simple (Scintilla)</h4>
 <p>Trouver un fragment entre balises avec plusieurs espaces ordinaires.</p>
 <p>Action : rechercher et vérifier uniquement.</p>
 <p>« Expression régulière » — activée ; « Mot entier » — désactivé. « Respecter la casse » — activé.</p>
@@ -591,41 +603,41 @@ Attendu: Examinez ce paragraphe avant de modifier le XML.</code></pre></section>
 <p>Contre-exemple qui ne doit pas correspondre :</p>
 <pre><code>&lt;p&gt;one two&lt;/p&gt;</code></pre>
 <p>Limites et remarques : Le résultat comprend les délimiteurs angulaires et tout le fragment. Design convient généralement mieux aux mots. Ne pas remplacer tout le résultat par une espace.</p>
-<h2 id="section-12">12. Pourquoi regex ne remplace pas la validation XML</h2>
+<h3 id="section-12">12. Pourquoi regex ne remplace pas la validation XML</h3>
 <p>Une expression établit une ressemblance locale avec une suite de caractères, pas la validité du document entier : imbrication, schéma FB2, déclarations d’espaces de noms, IDs uniques et cibles existantes nécessitent des contrôles distincts.</p>
 <p>Deux <code>id</code> identiques sur des lignes différentes ne peuvent pas être détectés fiablement par une seule comparaison dans le chemin actuel. De même pour une cible manquante ailleurs dans le livre. Utilisez validation FBE et analyse structurelle.</p>
 <p>Ne décodez pas toutes les entités : <code>&amp;lt;</code> et <code>&amp;amp;</code> empêchent souvent un texte de devenir balisage. Ne supprimez pas tout ce qui ressemble à HTML dans CDATA, commentaires ou citations de code.</p>
 <p>L’opération doit préserver appariement, attributs et contenu. Changer seulement <code>&lt;strong&gt;</code> laisse la fermeture inchangée. Une référence arrière dans un exemple ne sécurise pas toute modification ultérieure.</p>
-<h2 id="section-13">13. Erreurs courantes</h2>
-<h3 id="section-13-1">13.1. Balises minuscules au lieu de majuscules</h3>
+<h3 id="section-13">13. Erreurs courantes</h3>
+<h4 id="section-13-1">13.1. Balises minuscules au lieu de majuscules</h4>
 <p>Activez Respecter la casse. Ce n’est pas cosmétique en XML. <code>[A-Z]</code> sans sensibilité annule le but du contrôle.</p>
-<h3 id="section-13-2">13.2. $1 littéral dans le remplacement</h3>
-<p>Utilisez <code>\1</code>. FBE passe par Scintilla, pas par JavaScript ni un autre API à <code>$1</code>.</p>
-<h3 id="section-13-3">13.3. \p, \K ou lookbehind ne fonctionnent pas</h3>
-<p>Ces constructions appartiennent à un autre profil. Pour du texte, utilisez Design ; pour XML, réécrivez avec classes explicites, capture du contexte, groupes non capturants et assertions avant.</p>
-<h3 id="section-13-4">13.4. Deux balises voisines restent introuvables</h3>
+<h4 id="section-13-2">13.2. $1 littéral dans le remplacement (Scintilla)</h4>
+<p>Dans Scintilla, utilisez <code>\1</code> pour le premier groupe. <code>$1</code> et <code>${name}</code> sont disponibles dans PCRE2 en mode Code.</p>
+<h4 id="section-13-3">13.3. \p, \K ou lookbehind ne fonctionnent pas (Scintilla)</h4>
+<p>Les propriétés Unicode, <code>\K</code> et le lookbehind sont disponibles dans PCRE2 en mode Code. Vérifiez l’expression et le remplacement quand vous transférez un ancien modèle.</p>
+<h4 id="section-13-4">13.4. Deux balises voisines restent introuvables</h4>
 <p>Vérifiez fin de ligne physique, espace avant <code>/&gt;</code>, guillemets simples, attributs supplémentaires et préfixes. Voisinage textuel et voisinage de l’arbre XML diffèrent.</p>
-<h3 id="section-13-5">13.5. Une note disparaît après changement d’ordre des attributs</h3>
-<p>« type puis href » dépend de l’ordre. K21 vérifie chaque propriété par un lookahead séparé. Si la balise est multiligne, la recherche complète reste impossible ; cherchez un attribut ou utilisez la structure.</p>
-<h3 id="section-13-6">13.6. strong/emphasis est signalé comme mauvaise imbrication</h3>
+<h4 id="section-13-5">13.5. Une note disparaît après changement d’ordre des attributs (Scintilla)</h4>
+<p>K21 vérifie les attributs sur une seule ligne physique. Pour une balise répartie sur plusieurs lignes, utilisez PCRE2 et vérifiez les limites de la correspondance.</p>
+<h4 id="section-13-6">13.6. strong/emphasis est signalé comme mauvaise imbrication</h4>
 <p>Des styles valides différents peuvent être imbriqués. Répéter le même nom se teste par référence arrière comme K08, pas par deux alternatives indépendantes.</p>
-<h3 id="section-13-7">13.7. « Bookmark » trouve toutes les notes</h3>
+<h4 id="section-13-7">13.7. « Bookmark » trouve toutes les notes</h4>
 <p>Un lien interne <code>#</code> n’est pas automatiquement un artefact bookmark. Distinguez audit général K27 et préfixe spécifique K19.</p>
-<h3 id="section-13-8">13.8. Le remplacement endommage le texte visible</h3>
+<h4 id="section-13-8">13.8. Le remplacement endommage le texte visible</h4>
 <p>En Code, le résultat peut être dans texte, attribut, commentaire ou binary. Annulez et resserrez motif ou portée. L’étiquette « remplacement sûr » ne supprime pas le contexte XML.</p>
-<h2 id="section-14">14. Limites du profil Source</h2>
+<h3 id="section-14">14. Limites de Scintilla</h3>
 <p>N’utilisez pas UCP, propriétés PCRE2, lookbehind, groupes nommés modernes JavaScript/PCRE2, groupes atomiques, quantificateurs possessifs, branch reset, sous-programmes, verbes PCRE2, <code>\K</code>, <code>\G</code> ni commandes de formatage Design.</p>
 <p>Les options intégrées PCRE2 ne remplacent pas les cases du dialogue. Les fonctions récentes du JavaScript des navigateurs n’apparaissent pas automatiquement dans C++11 ECMAScript.</p>
 <p>MatchOnLines reste ligne par ligne, quelle que soit la séquence de fin de ligne du motif. Compiler localement avec un autre moteur ne prouve pas la compatibilité FBE.</p>
-<p>Pour les mots Unicode et la relecture complexe, utilisez Design. Pour la structure, utilisez XML/FB2, pas un <code>.*</code> illimité pour contourner les limites.</p>
-<h2 id="section-15">15. Performances et longues lignes XML</h2>
+<p>Les propriétés Unicode, <code>\K</code> et le lookbehind sont disponibles dans PCRE2 en mode Code. Vérifiez l’expression et le remplacement quand vous transférez un ancien modèle.</p>
+<h3 id="section-15">15. Performances et longues lignes XML</h3>
 <p>Une courte expression n’est pas nécessairement rapide. Répétitions illimitées et alternatives concurrentes peuvent ralentir les grandes lignes, surtout une ligne unique avec tout le document ou un grand binary.</p>
 <p>Commencez par un nom de balise ou attribut précis et une classe bornée plutôt que « tous caractères ». Des diagnostics séparés sont plus faciles à contrôler et annuler qu’une recherche de toutes les erreurs possibles.</p>
 <p>N’aplatissez pas toutes les lignes pour contourner MatchOnLines : cela change le document sans garantir les performances.</p>
-<h2 id="section-16">16. Vérification après remplacement</h2>
+<h3 id="section-16">16. Vérification après remplacement</h3>
 <p>Comparez la plage attendue et trouvée. Avec des groupes, contrôlez guillemets, préfixes, angles et fermetures. Vérifiez l’absence d’atteinte aux commentaires, CDATA et binary.</p>
 <p>Validez FB2, enregistrez et rouvrez après les modifications importantes. Contrôlez Code ↔ Design, notes, images et texte. Un ID renommé implique son objet et tous les liens associés.</p>
-<h2 id="section-17">17. Sources et champ d’application</h2>
+<h3 id="section-17">17. Sources et champ d’application</h3>
 <p>[S1] <a href="https://www.scintilla.org/ScintillaDoc.html#Searching" rel="noopener noreferrer">Documentation officielle Scintilla, Searching : mode C++11, options et SCI_REPLACETARGETRE.</a></p>
 <p>[S2] <a href="https://www.w3.org/TR/xml/" rel="noopener noreferrer">W3C XML 1.0 et Namespaces in XML : noms, attributs, entités et espaces de noms.</a> · <a href="https://www.w3.org/TR/xml-names/" rel="noopener noreferrer">Namespaces in XML</a></p>
 </main></body></html>

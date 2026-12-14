@@ -6,7 +6,13 @@ Russian words in the examples remain unchanged; review language-specific rules b
 
 A complete guide to searching and replacing in a book’s XML source in FictionBook Editor Next.
 
-## Search modes in XML
+- [I. Finding and replacing XML](regex-source.html#xml-general)
+- [II. PCRE2 — recommended engine](regex-source.html#xml-pcre2)
+- [III. Scintilla — compatibility engine](regex-source.html#xml-scintilla)
+
+## I. Finding and replacing XML {#xml-general}
+
+### Search modes in XML
 
 Choose a mode from the list above the search options.
 
@@ -30,9 +36,9 @@ Regex (PCRE2) is recommended for new patterns with varying indentation or attrib
 
 The table compares search. Replacement syntax is described below. PCRE2 line anchors and dot matching are independent options. UCP applies Unicode properties to classes such as `\w`.
 
-## Practical FB2 examples
+### Practical FB2 examples
 
-### Empty title
+#### Empty title
 
 This source fragment contains CRLF and two spaces of indentation.
 
@@ -62,7 +68,7 @@ PCRE2 finds two-space and four-space indents, tabs, line breaks and unindented v
 
 In Scintilla, the same expression can match the one-line variant. The multiline variants cross physical lines.
 
-### Literal brackets and punctuation
+#### Literal brackets and punctuation
 
 ```text
 [1.2] (Примечание?)
@@ -84,7 +90,7 @@ In PCRE2, escape the brackets, parentheses, dot and question mark. The second li
 \[1\.2\] \(Примечание\?\)\r\n
 ```
 
-### Replace two adjacent FB2 empty lines with one
+#### Replace two adjacent FB2 empty lines with one
 
 ```xml
 <empty-line/>
@@ -107,7 +113,7 @@ Replace with
 <empty-line/>
 ```
 
-### Escapes in Extended mode
+#### Escapes in Extended mode
 
 | Sequence | Matches |
 | --- | --- |
@@ -121,7 +127,7 @@ Replace with
 
 CRLF contains CR followed by LF. LF is one line feed and CR is one carriage return. Extended matches the chosen sequence and the indentation exactly. Type `\\` for one literal backslash.
 
-### Multiline examples
+#### Multiline examples
 
 - `<title>\s*<empty-line\s*/>\s*</title>`
 - `</section>\s*<section>`
@@ -138,11 +144,32 @@ Hex escapes accept exactly two digits for `\xNN`, four for `\uNNNN`, and one to 
 
 In Normal and PCRE2, pasted CR, LF, and tabs retain their values and are shown as ␍, ↵, and →. Extended mode shows the escapes and doubles literal backslashes. Selection limits the match range while lookaround and document anchors see the full XML. Esc cancels a long search. Find All reports the total and displays and highlights up to 20,000 matches. Replace All applies the full operation as a single Undo step.
 
-Existing XML templates without an engine use Regex (Scintilla). The historical examples and engine restrictions in sections 1 onward apply to that compatibility mode.
+Existing XML templates without an engine use Regex (Scintilla).
 
-Design mode is covered separately in regex-design.md. These recipes are for Source mode; do not transfer PCRE2 expressions into it without checking them.
+Design mode is covered separately in [regex-design.md](regex-design.md).
 
-## 1. What Source-mode search is for
+
+## II. PCRE2 — recommended engine {#xml-pcre2}
+
+### Matching and boundaries {#pcre2-boundaries}
+
+PCRE2 matches against the whole XML source. With MULTILINE, `^` and `$` use physical line boundaries, while `\A` and `\z` always refer to the document boundaries. DOTALL separately lets the dot match line breaks. `\R` matches a newline sequence.
+
+### Unicode and groups {#pcre2-groups}
+
+Use `\p{L}` for Unicode letters. UCP makes `\w`, `\d`, `\s` and the related word boundaries use Unicode properties. `(...)` captures a numbered group, `(?<name>...)` names it, and `(?:...)` groups without capturing. `(?=...)` and `(?!...)` look ahead, while `(?<=...)` and `(?<!...)` look behind within PCRE2’s length limits.
+
+### Replacement and cancellation {#pcre2-replacement}
+
+Use `$0` for the full match, `$1` for group one and `${name}` for a named group. Preview the ranges with Find All before replacing in bulk. Escape can cancel counting, searching and preparation for Replace All. Applying the prepared edits is one Undo group. On long lines, use specific tags and bounded quantifiers to stay within PCRE2’s matching limits.
+
+[Go to the practical multiline examples](regex-source.html#heading-2).
+
+## III. Scintilla — compatibility engine {#xml-scintilla}
+
+Recipes K01–K29 in this part were tested in Scintilla. To transfer a recipe to PCRE2, verify its expression, scope and replacement on a copy of the book.
+
+### 1. What Source-mode search is for
 
 Source exposes XML tags, attributes, links, entities, and the book’s text. It is suitable for auditing FB2: finding empty elements, imported HTML tags, placeholder links, unexpected attributes, and technical conversion remnants.
 
@@ -154,7 +181,7 @@ Design is often more convenient for literary proofreading of ordinary words. In 
 
 “Find and review only” means that a rule returns candidates to inspect. It does not prove that the XML or text is wrong. Even a simple whitespace replacement can change meaningful content; no replacement over arbitrary XML is universally safe here.
 
-## 2. Quick start
+### 2. Quick start
 
 Save a copy of the book, switch to Source, open Find and choose Regex (Scintilla). The examples below usually use Match case with Whole word turned off.
 
@@ -175,7 +202,7 @@ Expected: inspect this paragraph before changing the XML
 
 Paste only the pattern into the field. JavaScript `/.../g` delimiters, C++ string quotes, and doubled JSON backslashes are unnecessary.
 
-## 3. Scintilla compatibility engine
+### 3. Scintilla compatibility engine
 
 FBE uses Scintilla with `SCFIND_REGEXP` and `SCFIND_CXX11REGEX`: C++ regular expressions with ECMAScript grammar, rather than PCRE2 or the complete feature set of modern JavaScript. [S1]
 
@@ -183,9 +210,9 @@ Scintilla also has an older basic regex mechanism with different conventions. Do
 
 Unicode text in XML is not forbidden, but there is no separate UCP mode or PCRE2 property syntax. Character classes depend on the standard-library implementation; do not assume `\w` means all letters in every language. For predictable ASCII matching, use explicit classes such as `[A-Za-z0-9_]`. For Russian text, `[А-Яа-яЁё]` is possible, but does not cover the entire Cyrillic script.
 
-### 3.1. Main differences from Design
+#### 3.1. Main differences from Design
 
-| Property | Design | Source |
+| Property | PCRE2 · Design | Scintilla · Source |
 | --- | --- | --- |
 | Search subject | Textual representation of the book | XML source |
 | Engine | PCRE2-16 | Scintilla C++11 |
@@ -195,12 +222,12 @@ Unicode text in XML is not forbidden, but there is no separate UCP mode or PCRE2
 | Formatting in replacement | FBE commands | XML text only; no FBE commands |
 | Search across physical lines | Depends on the search representation; cross-paragraph replacement is restricted | Not supported by the current path |
 
-## 4. Line-by-line matching: the key limitation
+### 4. Scintilla line-by-line matching
 
 In FBE’s Scintilla path, `MatchOnLines` matches an expression separately against the content of each physical line. A line can be very long; wrapping it to the window width does not create a new physical line.
 
 :::warning
-Source regex cannot match across physical lines in the current search path. No pattern can make the engine see two lines as one subject.
+Scintilla matches within one physical line. For multiline searches in Source, choose PCRE2, or use Normal or Extended for an exact fragment.
 :::
 
 For example:
@@ -216,19 +243,19 @@ and:
 <empty-line/>
 ```
 
-These can describe the same neighboring elements in XML. For FBE’s current regex search, they differ: the first pair is accessible to one match, while the second crosses a line boundary and is not.
+Scintilla finds the pair in the first fragment. The second fragment contains a physical line break. PCRE2 can find both pairs with one expression.
 
-Adding `\r\n`, `\n`, `\x0D`, `\x0A`, `\s*`, or an “any character” class does not remove the restriction. The engine is not given both lines as one subject. Changing this requires a change to the search implementation, not merely another expression.
+[Go to the practical multiline examples](regex-source.html#heading-2).
 
 Conversely, line-by-line matching does not prevent a replacement from inserting a newline. That is a separate operation, illustrated in K28. Distinguish “find across a line boundary” from “insert a line boundary after matching text”.
 
-### 4.1. Working with multiline XML
+#### 4.1. Working with multiline XML
 
 To find an attribute placed on its own line, it is often enough to search for the attribute without the entire opening tag. For relationships spanning several lines, use FBE’s structural tools, a validator, an appropriate script, or a separate XML tool.
 
 Do not delete every newline in a book just to accommodate one regex: that can affect text, comments, CDATA, and source readability. First decide whether the task genuinely requires matching across lines.
 
-## 5. Characters and escaping
+### 5. Characters and escaping
 
 An ordinary character matches itself. Escape a metacharacter with a backslash to find it literally.
 
@@ -248,7 +275,7 @@ The dot `.` means one character in the available line fragment, not a literal pe
 
 PCRE2’s `\Q...\E` is not a portable way to quote literal text in this mode. Escape the required special characters individually.
 
-## 6. Classes, ranges, and word boundaries
+### 6. Classes, ranges, and word boundaries
 
 `[abc]` finds one character from the list, `[a-z]` one from a range, and `[^abc]` one outside the list. A repetition may follow a class: `[0-9]+`.
 
@@ -267,7 +294,7 @@ A negated class does not understand XML. `[^<]*` is useful for simple text betwe
 
 `\b` denotes a word boundary and `\B` a non-boundary. A word boundary is often insufficient for attributes: `id`, for example, can follow a colon in a different name. It is more reliable to test an allowed attribute delimiter explicitly—the start of a line or a space/tab.
 
-## 7. Anchors and repetition
+### 7. Anchors and repetition
 
 In the current search path, `^` and `$` refer to physical line boundaries. For a line containing horizontal whitespace only:
 
@@ -296,7 +323,7 @@ This example is for double quotes. Single quotes require a corresponding separat
 
 Do not transfer PCRE2 possessive quantifiers, atomic groups, or inline options to this mode.
 
-## 8. Groups, alternation, and lookahead
+### 8. Groups, alternation, and lookahead
 
 A capturing group `( ... )` saves a fragment for backreferences and replacement. A noncapturing group `(?: ... )` combines parts that do not need a number.
 
@@ -322,11 +349,11 @@ Positive lookahead `(?=...)` and negative lookahead `(?!...)` check what follows
 
 When left context must be checked, capture it and restore it in the replacement: lookbehind is unavailable here. Do not copy `(?<=...)` expressions from the Design guide.
 
-## 9. Replacement in Source mode
+### 9. Replacement in Scintilla
 
-FBE uses `SCI_REPLACETARGETRE`: a match has already been found, and Scintilla expands the replacement string according to its own rules. This is not `std::regex_replace` with its usual `$1`, nor FBE’s Design replacement grammar. [S1]
+In Scintilla, use `\1` for group one. The `$1` and `${name}` references are available in PCRE2 in Source. [S1]
 
-### 9.1. Capture references
+#### 9.1. Capture references
 
 | In the replacement field | Meaning |
 | --- | --- |
@@ -350,7 +377,7 @@ This changes `(12)` to `[12]`. It only makes editorial sense in selected context
 
 A literal dollar sign in a Source replacement need not be doubled according to another replacement system’s conventions. A backslash, on the other hand, is a control character.
 
-### 9.2. Control characters in replacement
+#### 9.2. Control characters in replacement
 
 Scintilla interprets `\t`, `\n`, `\r`, and `\\` in replacements as tab, LF, CR, and a literal backslash. This does not enable searching across physical lines.
 
@@ -358,13 +385,13 @@ Use `\r\n` for CRLF and `\n` for LF. Choose according to the document, and do no
 
 PCRE2 sequences such as `\x{00A0}` are not a way to insert a Unicode character in this field. Use the actual NBSP character. Design commands `\U`, `\L`, `\T`, `\S`, `\E`, and `\Q` do not control case or formatting here.
 
-### 9.3. Deletion and XML preservation
+#### 9.3. Deletion and XML preservation
 
 An empty replacement deletes the matched range. Deleting an empty tag, attribute, or link can damage a document even when the regex found it successfully. The structural recipes below are predominantly diagnostic.
 
 Reordering or renaming an `id` in only one location may leave references pointing to the old value. For linked objects, use the editor’s ID-renaming command rather than independent bulk text replacements.
 
-## 10. How to read the XML recipes
+### 10. How to read the XML recipes
 
 XML is case-sensitive. `<p>` and `<P>` are different names. Attribute order does not define their meaning, values may use single or double quotes, and spaces are allowed around the equals sign. Examples cover common variants where doing so does not make a rule excessively complex. [S2]
 
@@ -374,11 +401,11 @@ Many examples use `[^>]*` as an approximation of an opening tag’s contents. Th
 
 An “empty element” is not always a schema error. A “numeric entity” is not a damaged character. A placeholder, unusual name, or external link may also have a legitimate purpose.
 
-## 11. Practical FB2/XML recipes
+### 11. Practical FB2/XML recipes
 
 Unless stated otherwise, all participating parts of a sample must lie on one physical line. If a pattern searches an entire opening tag, all inspected attributes must also be on that line. A recipe that searches only an attribute does not require the entire tag to be on the same line.
 
-### K01. Spaces at the end of a physical line
+#### K01. Spaces at the end of a physical line (Scintilla)
 
 Find trailing ordinary spaces and tabs.
 
@@ -423,7 +450,7 @@ Negative example that must not match:
 
 Limitations and notes: Does not delete the newline. In mixed XML content, CDATA, and whitespace-sensitive areas, trailing spaces can be part of the text. Do not call cleanup of every line unconditionally safe.
 
-### K02. Clear a whitespace-only line
+#### K02. Clear a whitespace-only line (Scintilla)
 
 Remove whitespace from a line with no other content.
 
@@ -471,7 +498,7 @@ Negative example that must not match:
 
 Limitations and notes: The line remains empty: LF/CRLF was not included in the matched range. This does not delete every empty physical line.
 
-### K03. Space before an empty-element close
+#### K03. Space before an empty-element close (Scintilla)
 
 Find an ordinary gap immediately before />.
 
@@ -512,7 +539,7 @@ Negative example that must not match:
 
 Limitations and notes: XML allows both forms. The change is cosmetic, not a required error correction. This combination can also occur in text or a comment, so bulk replacement needs review.
 
-### K04. Simple empty paragraph
+#### K04. Simple empty paragraph (Scintilla)
 
 Check a p pair without textual content.
 
@@ -547,7 +574,7 @@ Negative example that must not match:
 
 Limitations and notes: Does not cover paragraphs with attributes, newlines, an NBSP entity, or a nested tag. Do not automatically treat an empty paragraph and empty-line as interchangeable.
 
-### K05. Two empty-line elements on one line
+#### K05. Two empty-line elements on one line (Scintilla)
 
 Find adjacent FB2 blank-line elements written on one physical source line.
 
@@ -583,7 +610,7 @@ Negative example that must not match:
 
 Limitations and notes: Only ordinary spaces and tabs are allowed between them. A newline is intentionally unsupported. Two blank lines can be an author’s scene separator.
 
-### K06. Empty important metadata
+#### K06. Empty important metadata (Scintilla)
 
 Inspect several simple metadata fields with no content.
 
@@ -618,7 +645,7 @@ Negative example that must not match:
 
 Limitations and notes: Not every listed field is mandatory in every context. Regex does not validate the FB2 schema, the parent element’s structure, or the correctness of a populated value.
 
-### K07. Empty inline formatting
+#### K07. Empty inline formatting (Scintilla)
 
 Find empty paired formatting elements.
 
@@ -653,7 +680,7 @@ Negative example that must not match:
 
 Limitations and notes: NBSP, attributes, or nested elements require a different rule. Before deleting an element, check whether it serves an important structural purpose.
 
-### K08. Identical formatting nested within itself
+#### K08. Identical formatting nested within itself (Scintilla)
 
 Distinguish strong/strong repetition from a valid strong/emphasis combination.
 
@@ -688,7 +715,7 @@ Negative example that must not match:
 
 Limitations and notes: Unlike an overly broad original example, the second name is not chosen independently: it is a backreference to the first. The match does not include the whole element and is not intended for deletion as a single match.
 
-### K09. Possible HTML tags after import
+#### K09. Possible HTML tags after import (Scintilla)
 
 Find common HTML names that need checking in FB2.
 
@@ -724,7 +751,7 @@ Negative example that must not match:
 
 Limitations and notes: Tag-like text in comments or CDATA may match. Do not replace b with strong and i with emphasis using one broad pattern without checking content and attributes.
 
-### K10. Uppercase tag
+#### K10. Uppercase tag (Scintilla)
 
 Find ordinary all-uppercase tag names.
 
@@ -760,7 +787,7 @@ Negative example that must not match:
 
 Limitations and notes: Match case must be enabled; otherwise ordinary p tags are found too. The pattern does not enumerate every valid Unicode XML name or determine whether a namespace is allowed.
 
-### K11. HTML NBSP entity
+#### K11. HTML NBSP entity (Scintilla)
 
 Find the literal &nbsp; notation in the source file.
 
@@ -795,7 +822,7 @@ Negative example that must not match:
 
 Limitations and notes: Without a suitable declaration, &nbsp; is not one of XML’s five predefined entities. Check any DTD and comment context. Do not decode all entities in bulk.
 
-### K12. Numeric character references
+#### K12. Numeric character references (Scintilla)
 
 Find decimal or hexadecimal character notation.
 
@@ -831,7 +858,7 @@ Negative example that must not match:
 
 Limitations and notes: Both forms may be correct. The pattern checks their shape, not the validity of the code point. Decoding &lt; into a literal < inside text can damage XML.
 
-### K13. Empty id
+#### K13. Empty id (Scintilla)
 
 Find an unfilled ordinary id attribute with either kind of quote.
 
@@ -866,7 +893,7 @@ Negative example that must not match:
 
 Limitations and notes: The preceding space is part of the match. Prefixed names such as xml:id are not covered. Generating a new ID must account for references and uniqueness, which regex does not do.
 
-### K14. List id values
+#### K14. List id values (Scintilla)
 
 Find populated ordinary ids to audit naming.
 
@@ -901,7 +928,7 @@ Negative example that must not match:
 
 Limitations and notes: A match list does not prove that all IDs are unique or valid. Use FBE’s built-in command to rename linked objects.
 
-### K15. External HTTP(S) links
+#### K15. External HTTP(S) links (Scintilla)
 
 Find an href using a common XLink prefix and an external address.
 
@@ -936,7 +963,7 @@ Negative example that must not match:
 
 Limitations and notes: This searches the attribute, not every URL in the text. It supports l and xlink; other namespace prefixes need separate treatment. A match does not verify that the address is reachable.
 
-### K16. Local file:// links
+#### K16. Local file:// links (Scintilla)
 
 Find a local-file reference that may not work for a reader.
 
@@ -971,7 +998,7 @@ Negative example that must not match:
 
 Limitations and notes: Do not automatically open an unknown address. Finding it does not decide whether to embed a file, replace the link, or remove it.
 
-### K17. Empty link target
+#### K17. Empty link target (Scintilla)
 
 Find an ordinary empty XLink target.
 
@@ -1006,7 +1033,7 @@ Negative example that must not match:
 
 Limitations and notes: An empty link label and a missing href attribute are different cases that need separate checks.
 
-### K18. The #undefined target
+#### K18. The #undefined target (Scintilla)
 
 Find a literal placeholder target.
 
@@ -1041,7 +1068,7 @@ Negative example that must not match:
 
 Limitations and notes: Check whether the actual object exists. The name undefined is not itself forbidden by XML syntax; in practice it often indicates an unfinished association.
 
-### K19. Links with the bookmark prefix
+#### K19. Links with the bookmark prefix (Scintilla)
 
 Find characteristic converter bookmark targets, not all internal links.
 
@@ -1076,7 +1103,7 @@ Negative example that must not match:
 
 Limitations and notes: A general href="#..." pattern finds any internal link and does not isolate bookmark artifacts. A bookmark target does not prove the link is unnecessary; review before deleting it.
 
-### K20. Word/FBD return links
+#### K20. Word/FBD return links (Scintilla)
 
 Find common _ftnref and _ednref forms in link targets.
 
@@ -1111,7 +1138,7 @@ Negative example that must not match:
 
 Limitations and notes: A return link may be necessary for navigation. Do not delete it automatically merely because of the origin of its name.
 
-### K21. Note links regardless of attribute order
+#### K21. Note links regardless of attribute order (Scintilla)
 
 Find an opening a tag containing type=note and an internal XLink href in either order.
 
@@ -1146,7 +1173,7 @@ Negative example that must not match:
 
 Limitations and notes: Also allows type before href, the xlink prefix, and single quotes. All inspected attributes must be on one physical line. Values containing >, comments, and unusual markup require XML parsing. The target note’s existence is not checked.
 
-### K22. Possible numeric note markers
+#### K22. Possible numeric note markers (Scintilla)
 
 Find a number in square, curly, or round brackets.
 
@@ -1183,7 +1210,7 @@ Negative example that must not match:
 
 Limitations and notes: These may be bibliography references, equation numbers, explanations, or ordinary text. The pattern does not create notes or check numbering uniqueness.
 
-### K23. Forgotten Your/Name values
+#### K23. Forgotten Your/Name values (Scintilla)
 
 Check typical English name placeholders in metadata.
 
@@ -1218,7 +1245,7 @@ Negative example that must not match:
 
 Limitations and notes: Review the author/creator context and actual name. Do not automatically replace these values with information from a different edition.
 
-### K24. Unattached #undefined illustration
+#### K24. Unattached #undefined illustration (Scintilla)
 
 Find an image pointing to the typical placeholder.
 
@@ -1253,7 +1280,7 @@ Negative example that must not match:
 
 Limitations and notes: FB2 normally uses an XLink href rather than HTML src. Check the matching binary ID separately. A missing image and an incorrect reference are different causes.
 
-### K25. Windows-1251 declaration
+#### K25. Windows-1251 declaration (Scintilla)
 
 Find an old encoding declaration in XML.
 
@@ -1288,7 +1315,7 @@ Negative example that must not match:
 
 Limitations and notes: This is not inherently an error. Replacing windows-1251 with utf-8 as text does not re-encode the file’s bytes. Change encoding through a save/conversion operation consistent with the declaration.
 
-### K26. Ampersand without a recognized standard entity
+#### K26. Ampersand without a recognized standard entity (Scintilla)
 
 Find & before a sequence unlike a standard character-reference form.
 
@@ -1323,7 +1350,7 @@ Negative example that must not match:
 
 Limitations and notes: An ampersand is allowed in CDATA and comments, and a DTD may declare other entities. This is a diagnostic filter, not an XML validator. Automatic & → &amp; without context can double-escape text.
 
-### K27. Ordinary internal links
+#### K27. Ordinary internal links (Scintilla)
 
 Find a local #id target without confusing this with bookmark detection.
 
@@ -1358,7 +1385,7 @@ Negative example that must not match:
 
 Limitations and notes: Regex shows the reference notation, but does not prove that exactly one target id exists. Dangling or duplicate references require document-level analysis.
 
-### K28. Split two empty-line elements after a single-line search
+#### K28. Split two empty-line elements after a single-line search (Scintilla)
 
 Demonstrate the difference between a search limitation and inserting a newline through replacement.
 
@@ -1401,7 +1428,7 @@ Negative example that must not match:
 
 Limitations and notes: The replacement contains control sequences that Scintilla expands to CRLF. For an LF document, use \1\n\2. This is not a universal XML formatter and does not enable multiline searching.
 
-### K29. Double spaces in simple XML text
+#### K29. Double spaces in simple XML text (Scintilla)
 
 Find a text fragment between tags containing several ordinary spaces.
 
@@ -1436,7 +1463,7 @@ Negative example that must not match:
 
 Limitations and notes: The match includes the angle delimiters and the entire simple fragment. Design is usually more convenient for correcting words. Do not replace the whole matched XML fragment with a single space.
 
-## 12. Why regex does not replace XML validation
+### 12. Why regex does not replace XML validation
 
 An expression can show that a piece of text resembles a particular sequence of characters. It does not prove the whole document is correct: proper nesting of every element, FB2 schema compliance, namespace declarations, unique IDs, and the existence of every link target require separate checks.
 
@@ -1446,41 +1473,41 @@ Do not decode all XML entities in bulk: `&lt;` and `&amp;` often protect text fr
 
 Preserving tag pairing, attributes, and content is the responsibility of the replacement operation. Replacing only an opening `<strong>` leaves its closing tag unchanged. A backreference in an example does not make every subsequent replacement structurally safe.
 
-## 13. Common mistakes
+### 13. Common mistakes
 
-### 13.1. Lowercase tags are found instead of uppercase ones
+#### 13.1. Lowercase tags are found instead of uppercase ones
 
 Enable Match case. For XML this is not a cosmetic option. Using `[A-Z]` case-insensitively defeats the purpose of checking uppercase tags.
 
-### 13.2. A literal $1 appears in the replacement
+#### 13.2. A literal $1 appears in the replacement (Scintilla)
 
-Use `\1`. FBE’s Source replacement goes through Scintilla, not JavaScript formatting or another API’s standard `$1` substitution.
+In Scintilla, use `\1` for group one. The `$1` and `${name}` references are available in PCRE2 in Source.
 
-### 13.3. An expression with \p, \K, or lookbehind does not work
+#### 13.3. An expression with \p, \K, or lookbehind does not work (Scintilla)
 
-These constructs belong to another profile. For a text task, switch to Design; otherwise rewrite the XML recipe with Source tools: explicit classes, captured context, noncapturing groups, and lookahead.
+Unicode properties, `\K` and lookbehind are available in PCRE2 in Source. Verify the expression and replacement when bringing an old Scintilla template across.
 
-### 13.4. Two neighboring tags are not found
+#### 13.4. Two neighboring tags are not found
 
 Check for a physical newline, a space before `/>`, single quotes, extra attributes, or a namespace prefix. Literal adjacency in formatted source is not the same as adjacency in the XML tree.
 
-### 13.5. A note link is missed when attributes change order
+#### 13.5. A note link is missed when attributes change order (Scintilla)
 
-A simple “type first, href second” pattern depends on attribute order. K21 checks both properties using independent lookaheads. If the tag spans several lines, the current whole-tag search still cannot handle it; search for an attribute or use document structure.
+K21 checks attribute order within one physical line. For a tag split across lines, choose PCRE2 and check the match boundaries.
 
-### 13.6. A nesting check calls strong/emphasis an error
+#### 13.6. A nesting check calls strong/emphasis an error
 
 Different valid styles may be nested. Checking repetition of the same name requires a backreference, as in K08, rather than two independent groups with identical alternatives.
 
-### 13.7. “Bookmark” finds every note
+#### 13.7. “Bookmark” finds every note
 
 An internal link containing `#` is not automatically a bookmark artifact. Separate the general internal-link audit in K27 from the specific bookmark prefix in K19.
 
-### 13.8. Replacement begins damaging visible text
+#### 13.8. Replacement begins damaging visible text
 
 In Source, spaces, marks, and fragments may be inside text, an attribute, a comment, or binary data. Undo the change and narrow the scope or pattern. A built-in scenario named “safe replacement” does not eliminate XML context.
 
-## 14. Limits of the Source profile
+### 14. Scintilla limitations
 
 Do not use UCP, PCRE2 property classes, lookbehind, modern JavaScript/PCRE2-style named groups, atomic groups, possessive quantifiers, branch reset, subroutines, PCRE2 verbs, `\K`, `\G`, or Design replacement-formatting commands in this mode.
 
@@ -1488,9 +1515,9 @@ Do not use PCRE2 inline options instead of the Source dialog’s checkboxes. Do 
 
 Line-by-line processing through MatchOnLines remains in force regardless of the newline sequence written in the pattern. Successful local compilation by a different regex engine is not proof of FBE compatibility.
 
-Use Design for Unicode words and complex book proofreading. Use XML/FB2 facilities for structure rather than trying to compensate for restrictions with an unbounded `.*`.
+Unicode properties, `\K` and lookbehind are available in PCRE2 in Source. Verify the expression and replacement when bringing an old Scintilla template across.
 
-## 15. Performance and long XML lines
+### 15. Performance and long XML lines
 
 A short expression is not necessarily fast. Several unbounded repetitions and long competing alternatives may be slow on large lines. One enormous line containing the entire document or a large binary element is a particular risk.
 
@@ -1498,13 +1525,13 @@ Where possible, start with a specific tag or attribute name, and use a restricte
 
 Do not flatten all XML lines to bypass MatchOnLines. That changes the document and does not guarantee acceptable search performance.
 
-## 16. Checks after replacement
+### 16. Checks after replacement
 
 Compare the expected and actual matched range. For capture-based replacements, verify that quotes, prefixes, angle brackets, and closing tags are preserved. Make sure comments, CDATA, and binary content have not been affected.
 
 Run FB2 validation, save the book, and reopen it after significant changes. Check Source ↔ Design switching, notes, illustrations, and visible text. When an identifier is renamed, verify both the object and all related references.
 
-## 17. Sources and applicability
+### 17. Sources and applicability
 
 [S1] [Official Scintilla documentation, Searching: C++11 mode, search flags, and SCI_REPLACETARGETRE.](https://www.scintilla.org/ScintillaDoc.html#Searching)
 
