@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0">
+  <description>
+    <title-info>
+      <genre>other</genre>
+      <author><nickname>Test Author</nickname></author>
+      <book-title>Existing book</book-title>
+      <lang>en</lang>
+    </title-info>
+    <document-info>
+      <author><nickname>Test Editor</nickname></author>
+      <program-used>Other application</program-used>
+      <date value="2025-01-02">2025-01-02</date>
+      <id>existing-book-id</id>
+      <version>2.0</version>
+    </document-info>
+  </description>
+  <body><section><p>This test book mentions blank.fb2.</p></section></body>
+</FictionBook>

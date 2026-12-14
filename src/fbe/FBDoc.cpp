@@ -926,7 +926,8 @@ VARIANT_BOOL Doc::CheckScript(LPCOLESTR filePath)
 	return vtResult.boolVal;
 }
 
-bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource, bool newDocument)
+bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSource, bool newDocument,
+    MSXML2::IXMLDOMDocument2* importedDocument)
 {
     FBE_TRACE_ZONE("FB2.LoadIntoMSHTML");
     FBE_BINARY_DIAG_SCOPE(DocumentLoad); FBE_BINARY_DIAG_BEGIN(DomCreation);
@@ -1055,21 +1056,28 @@ bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSour
 	TraceHtmlDocumentState(m_editor.Browser()->Document);
 	//FastMode();
 
-	CComVariant params[5];
-	if (newDocument) params[0] = CString(FBE_PRODUCT_NAME) + L" " FBE_VERSION_WSTRING;
-	V_VT(&params[1]) = VT_BOOL;
-	V_BOOL(&params[1]) = VARIANT_TRUE;
-	params[3] = _Settings.GetInterfaceLanguageName();
-	if (rawSource)
+	CComVariant params[6];
+	if (newDocument) {
+		params[0] = FbeLoadRuntimeStringByKey(L"fbe.document.new_history", L"1.0 — document created");
+		params[1] = CString(FBE_PRODUCT_NAME) + L" " FBE_VERSION_WSTRING;
+	}
+	V_VT(&params[2]) = VT_BOOL;
+	V_BOOL(&params[2]) = VARIANT_TRUE;
+	params[4] = _Settings.GetInterfaceLanguageName();
+	if (importedDocument)
+	{
+		params[5] = static_cast<IDispatch*>(importedDocument);
+	}
+	else if (rawSource)
 	{
 		// COM arguments are stored in reverse order. The stream and logical
 		// filename let apiLoadFB2 read archive bytes without a pseudo-path.
-		params[4] = static_cast<IUnknown*>(rawSource);
-		params[2] = filename;
+		params[5] = static_cast<IUnknown*>(rawSource);
+		params[3] = filename;
 	}
 	else
 	{
-		params[4] = filename;
+		params[5] = filename;
 	}
 	CComVariant res;
 
@@ -1129,7 +1137,12 @@ bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSour
 	StartupTrace::Event(L"document", L"J100", L"apiLoadFB2 begin");
 	StartupTrace::AppendTestStartupBreadcrumb("document-script-load-start");
 	FBE_BINARY_DIAG_BEGIN(ScriptLoad);
-	hr = InvokeFunc(L"apiLoadFB2", params, _countof(params), res);
+	if (importedDocument) {
+		hr = InvokeFunc(L"apiLoadImportedFB2", params + 4, 2, res);
+	} else {
+		const unsigned firstArgument = newDocument ? 0 : 1;
+		hr = InvokeFunc(L"apiLoadFB2", params + firstArgument, _countof(params) - firstArgument, res);
+	}
 	constexpr wchar_t pendingLoadPrefix[] = L"\x01" L"FBE pending";
 	constexpr size_t pendingLoadPrefixLength = _countof(pendingLoadPrefix) - 1;
 	if (SUCCEEDED(hr) && res.vt == VT_BSTR && res.bstrVal &&
@@ -1296,25 +1309,67 @@ bool Doc::Load(HWND hWndParent, const CString& storagePath, const CString& logic
     catch (_com_error& e) { U::ReportError(e); return false; }
 }
 
-bool  Doc::CreateBlank(HWND hWndParent) {
-  try {
-	TraceDocumentEvent(L"D120", L"blank book creation", L"blank.fb2");
-    // load document into DOM
-	  if (!LoadFromHTML(hWndParent, L"blank.fb2", nullptr, true) || !m_editor.HasDoc() ||
-	      !m_editor.Document()->body ||
-	      !MSHTML::IHTMLDocument3Ptr(m_editor.Document())->getElementById(L"fbw_body")) {
-	      StartupTrace::Error(L"document", L"D201", L"blank book was not loaded");
-	      return false;
-	  }
+bool Doc::LoadImported(HWND hWndParent, const MSXML2::IXMLDOMDocument2Ptr& document)
+{
+    if (!LoadFromHTML(hWndParent, CString(), nullptr, false, document)) return false;
+    // Keep the historical Save As encoding for imports when KeepEncoding is set.
+    // The plug-in DOM has no on-disk input encoding.
+    m_encoding = L"windows-1251";
     return true;
-    //LoadFromDOM(hWndParent,U::CreateDocument(true));
-  }
-  catch (_com_error& e) {
-    EXCEPINFO exceptionInfo = {};
-    StartupTrace::ComException(L"document", L"D202", e.Error(), &exceptionInfo, e.ErrorInfo(), L"blank book creation failed");
-    U::ReportError(e);
-  }
-  return false;
+}
+
+bool Doc::CreateBlank(HWND hWndParent)
+{
+    try {
+        const HINSTANCE module = _Module.GetModuleInstance();
+        const HRSRC resource = ::FindResourceW(module, MAKEINTRESOURCEW(IDR_NEW_DOCUMENT_FB2), RT_RCDATA);
+        if (!resource) CheckError(HRESULT_FROM_WIN32(::GetLastError()));
+        const DWORD size = ::SizeofResource(module, resource);
+        const HGLOBAL loaded = ::LoadResource(module, resource);
+        const void* bytes = loaded ? ::LockResource(loaded) : nullptr;
+        if (!size || !bytes) CheckError(HRESULT_FROM_WIN32(ERROR_RESOURCE_DATA_NOT_FOUND));
+        IStreamPtr stream;
+        CheckError(::CreateStreamOnHGlobal(nullptr, TRUE, &stream));
+        ULONG written = 0;
+        CheckError(stream->Write(bytes, size, &written));
+        if (written != size) CheckError(STG_E_WRITEFAULT);
+        const LARGE_INTEGER beginning = {};
+        CheckError(stream->Seek(beginning, STREAM_SEEK_SET, nullptr));
+        TraceDocumentEvent(L"D120", L"blank book creation from resource", CString());
+        if (!LoadFromHTML(hWndParent, CString(), stream, true) || !m_editor.HasDoc() ||
+            !m_editor.Document()->body ||
+            !MSHTML::IHTMLDocument3Ptr(m_editor.Document())->getElementById(L"fbw_body")) {
+            StartupTrace::Error(L"document", L"D201", L"blank book was not loaded");
+            return false;
+        }
+        return true;
+    } catch (_com_error& e) {
+        EXCEPINFO exceptionInfo = {};
+        StartupTrace::ComException(L"document", L"D202", e.Error(), &exceptionInfo, e.ErrorInfo(), L"blank book creation failed");
+        U::ReportError(e);
+        return false;
+    }
+}
+
+void Doc::PositionNewCaret()
+try {
+    const MSHTML::IHTMLDocument2Ptr document(m_editor.Document());
+    if (!document) return;
+    const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
+    if (!root) return;
+    const MSHTML::IHTMLElementCollectionPtr children(root->children);
+    for (long i = 0; children && i < children->length; ++i) {
+        const MSHTML::IHTMLElementPtr section(children->item(_variant_t(i), _variant_t()));
+        if (!section || U::scmp(section->className, L"body") != 0) continue;
+        const auto paragraphs = MSHTML::IHTMLElement2Ptr(section)->getElementsByTagName(L"P");
+        if (paragraphs && paragraphs->length) {
+            const MSHTML::IHTMLElementPtr first(paragraphs->item(_variant_t(0L), _variant_t()));
+            if (first) m_body.GoTo(first, false);
+        }
+        return;
+    }
+} catch (const _com_error& error) {
+    StartupTrace::HResult(L"document", L"D203", error.Error(), L"new book caret placement failed");
 }
 
 // indent something

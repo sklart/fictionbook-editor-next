@@ -3,14 +3,13 @@
 param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
-$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $iso = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'usercmd-subscript'
 $passed = $false
 $names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_SCRIPT_API_ROOT','FBE_NEXT_TEST_SETTINGS_DIRECTORY')
 $old = @{}; foreach ($name in $names) { $old[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
 try {
     $null = New-IsolatedFbeSettingsSeed $iso -StartupScriptsDirectory (Join-Path $iso.Root 'ProbeScripts')
-    Copy-Item -LiteralPath (Join-Path $root 'runtime/blank.fb2') -Destination (Join-Path $iso.Root 'fixture.fb2')
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fixtures/description/minimal.fb2') -Destination (Join-Path $iso.Root 'fixture.fb2')
     $script = @'
 var comboResult="not run";
 function Run(){var path=window.external.GetCurrentScriptDirectory()+"\\child.js";window.Run=function(){comboResult="fallback";};var script=document.getElementById("userCmd");script.src="file:///"+path;Run();}

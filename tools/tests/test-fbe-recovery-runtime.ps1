@@ -1,11 +1,15 @@
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$FbeExe, [ValidateRange(30,300)][int]$TimeoutSeconds = 180,
-    [switch]$Automatic, [string]$ImportedFb2, [string]$ImportPackage, [switch]$NewDocument, [switch]$NativeSaveAs)
+    [switch]$Automatic, [string]$ImportedFb2, [string]$ImportPackage, [string[]]$ExpectedImportedText,
+    [switch]$NewDocument, [switch]$NativeSaveAs)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs') }
 $isolation=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'normal-recovery'
+$desktop=$null
 $root=$isolation.Root; $FbeExe=$isolation.Exe; $passed=$false
 try {
+ $desktop=[FbeHiddenWindowsDesktop]::new()
  $file=Join-Path $root 'book.fb2'; $a=Join-Path $root 'create.txt'; $b=Join-Path $root 'verify.txt'; [IO.File]::WriteAllText($file,'<?xml version="1.0"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><genre>prose</genre><author><first-name>Runtime</first-name><last-name>Test</last-name></author><book-title>Runtime</book-title><lang>en</lang></title-info><document-info><author><nickname>FBE</nickname></author><program-used>FBE</program-used><date value="2026-01-01">1</date><id>1</id><version>1.0</version></document-info></description><body><section><p>x</p></section></body></FictionBook>',[Text.UTF8Encoding]::new($false))
  $environment=@{}
  foreach($name in 'FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_RECOVERY_SAVE_PATH',
@@ -20,9 +24,9 @@ try {
   $env:FBE_NEXT_TEST_RECOVERY_PACKAGE=if($ImportPackage){(Resolve-Path -LiteralPath $ImportPackage).Path}else{$null}
   $env:FBE_NEXT_TEST_RECOVERY_NEW_SOURCE=if($NewDocument){$file}else{$null}
   $env:FBE_NEXT_TEST_RECOVERY_WAIT_FOR_CRASH='1'
-  $arguments='--portable -b "{0}"' -f $a
-  if(!$ImportedFb2 -and !$ImportPackage -and !$NewDocument){ $arguments+=' "{0}"' -f $file }
-  $process=Start-Process $FbeExe -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru
+  $arguments=@('--portable','-b',$a)
+  if(!$ImportedFb2 -and !$ImportPackage -and !$NewDocument){ $arguments+=$file }
+  $process=$desktop.Start($FbeExe,$root,[string[]]$arguments,$null)
   try {
    $deadline=[DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
    while(!(Test-Path -LiteralPath $a) -and !$process.HasExited -and [DateTime]::UtcNow -lt $deadline) {
@@ -38,20 +42,31 @@ try {
    $null=Stop-IsolatedRuntimeProcess $process
    $process.Dispose()
   }
-  [xml]$snapshot=Get-Content -LiteralPath (Join-Path $isolation.DataPath 'Recovery/Recovery.fb2') -Raw -Encoding UTF8
+  $snapshot=[Xml.XmlDocument]::new()
+  $snapshot.Load((Join-Path $isolation.DataPath 'Recovery/Recovery.fb2'))
+  foreach($text in $ExpectedImportedText){
+   if(!$snapshot.DocumentElement.InnerText.Contains($text)){throw "Recovery snapshot changed the expected imported text: $text"}
+  }
   $env:FBE_NEXT_TEST_SCENARIO='normal-recovery-verify'
   $env:FBE_NEXT_TEST_RECOVERY_NATIVE_SAVE=if($NativeSaveAs){'1'}else{$null}
   $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH=Join-Path $root 'restored-as.fb2'
-  $windowStyle=if($NativeSaveAs){'Normal'}else{'Hidden'}
-  $process=Start-Process $FbeExe -ArgumentList ('--portable -b "{0}"' -f $b) -WorkingDirectory $root -WindowStyle $windowStyle -PassThru
+  $process=$desktop.Start($FbeExe,$root,@('--portable','-b',$b),$null)
   $exitCode=Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $b -TimeoutSeconds $TimeoutSeconds
   $state=Get-Content -LiteralPath $b -Raw
   foreach($marker in 'payload=1','identity=1','dirty=1','retained=1','busy=1','write_failed=1','preserved=1','saved=1','cleaned=1','reopened=1') {
    if($exitCode -ne 0 -or $state -notmatch [regex]::Escape($marker)) { throw "Normal recovery regression in $marker`n$state" }
   }
   if($ImportedFb2 -or $ImportPackage){
-   [xml]$before=if($ImportedFb2){Get-Content -LiteralPath $env:FBE_NEXT_TEST_RECOVERY_IMPORT -Raw -Encoding UTF8}else{$snapshot}
-   [xml]$after=Get-Content -LiteralPath $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH -Raw -Encoding UTF8
+   $before=$snapshot
+   if($ImportedFb2){
+    $before=[Xml.XmlDocument]::new()
+    $before.Load($env:FBE_NEXT_TEST_RECOVERY_IMPORT)
+   }
+   $after=[Xml.XmlDocument]::new()
+   $after.Load($env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH)
+   foreach($text in $ExpectedImportedText){
+    if(!$after.DocumentElement.InnerText.Contains($text)){throw "Restored FB2 changed the expected imported text: $text"}
+   }
    $ns=[Xml.XmlNamespaceManager]::new($before.NameTable)
    $ns.AddNamespace('f','http://www.gribuser.ru/xml/fictionbook/2.0')
    $ns.AddNamespace('l','http://www.w3.org/1999/xlink')
@@ -69,5 +84,5 @@ try {
   foreach($entry in $environment.GetEnumerator()){ [Environment]::SetEnvironmentVariable($entry.Key,$entry.Value,'Process') }
  }
  $passed=$true
-}finally{Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed}
+}finally{if($desktop){$desktop.Dispose()};Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed}
 Write-Host 'Normal recovery runtime regression passed.'

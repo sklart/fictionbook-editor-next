@@ -18,7 +18,9 @@ foreach($language in $catalog.targetLanguages) {
     }
 }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs') }
 $iso=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'file-close'
+$desktop=$null
 $passed=$false
 $names=@('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_CLOSE_SECOND','FBE_NEXT_TEST_SETTINGS_DIRECTORY','FBE_NEXT_TEST_CLOSE_EPUB')
 $old=@{};foreach($name in $names){$old[$name]=[Environment]::GetEnvironmentVariable($name)}
@@ -60,7 +62,8 @@ try {
     $before=(Get-FileHash $inputPath -Algorithm SHA256).Hash
     $env:FBE_NEXT_TEST_MODE='1';$env:FBE_NEXT_TEST_SCENARIO='file-close-runtime'
     $env:FBE_NEXT_TEST_CLOSE_SECOND=$second;$env:FBE_NEXT_TEST_SETTINGS_DIRECTORY=Join-Path $iso.DataPath 'Settings'
-    $process=Start-Process $iso.Exe -WorkingDirectory $iso.Root -ArgumentList @("--$Mode",'-b',$report,$inputPath) -WindowStyle Hidden -PassThru
+    $desktop=[FbeHiddenWindowsDesktop]::new()
+    $process=$desktop.Start($iso.Exe,$iso.Root,@("--$Mode",'-b',$report,$inputPath),$null)
     $code=Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario 'file-close' -Report $report -TimeoutSeconds 120
     $text=if(Test-Path $report){Get-Content $report -Raw}else{'missing report'}
     if($code -ne 0 -or $text -notmatch 'result=PASS'){throw "File Close failed (exit=$code): $text"}
@@ -69,6 +72,7 @@ try {
     if($Container -eq 'normal' -and (Get-Content $second -Raw) -notmatch 'CLOSE_UNSAVED'){throw 'Confirmed Save did not write Source changes'}
     Write-Host $text;$passed=$true;Write-Host "File Close $Mode/$Kind/$Theme/$Container PASS"
 }finally{
+    if($desktop){$desktop.Dispose()}
     foreach($name in $names){[Environment]::SetEnvironmentVariable($name,$old[$name])}
     Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
 }

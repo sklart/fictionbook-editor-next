@@ -1,9 +1,13 @@
 [CmdletBinding()]
 param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'), [switch]$BaselineDisabledForDiagnostic,
-    [ValidateSet('modern','classic')][string]$DescriptionLayout = 'modern')
+    [ValidateSet('modern','classic')][string]$DescriptionLayout = 'modern', [switch]$FirstInput)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+}
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'new-edit-state'
+$desktop = $null
 $passed = $false
 $names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_NEW_EDIT_OUTPUT','FBE_NEXT_TEST_NEW_EDIT_SCRIPT','FBE_NEXT_TEST_DISABLE_NEW_BASELINE','FBE_NEXT_TEST_DESCRIPTION_LAYOUT')
 $saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -11,6 +15,44 @@ try {
     $settings = New-IsolatedFbeSettingsSeed -Isolation $isolation -StartupScriptsDirectory (Join-Path $isolation.Root 'empty-scripts')
     $settingsXml = [IO.File]::ReadAllText($settings, [Text.Encoding]::UTF8).Replace('</Settings>', "<DescriptionLayout>$DescriptionLayout</DescriptionLayout></Settings>")
     [IO.File]::WriteAllText($settings, $settingsXml, [Text.UTF8Encoding]::new($false))
+    if ($FirstInput) {
+        $directory = (New-Item -ItemType Directory -Path (Join-Path $isolation.Root 'first-input')).FullName
+        [IO.File]::WriteAllText((Join-Path $directory 'first-input.batch.js'),
+            'function Run() { if (!window.external.NewDocument()) throw new Error("NewDocument failed"); }')
+        $environment = @{
+            FBE_NEXT_TEST_MODE = '1'
+            FBE_NEXT_TEST_SCENARIO = 'new-document-first-input-runtime'
+            FBE_NEXT_TEST_FIRST_INPUT_DIR = $directory
+            FBE_NEXT_TEST_DESCRIPTION_LAYOUT = $DescriptionLayout
+        }
+        $desktop = [FbeHiddenWindowsDesktop]::new()
+        foreach ($startup in 'body', 'description') {
+            $report = Join-Path $directory "$startup.txt"
+            $arguments = @('--portable', '-b', $report)
+            if ($startup -eq 'description') { $arguments += '-d' }
+            $process = $desktop.Start($isolation.Exe, $isolation.Root, [string[]]$arguments, $environment)
+            $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario "first-input/$startup" -Report $report -TimeoutSeconds 90
+            $result = Get-Content -LiteralPath $report -Raw
+            $expected = if ($startup -eq 'body') { 'startup', 'menu', 'Ctrl+N', 'after-close', 'script' } else { 'startup-description' }
+            if ($code -ne 0 -or $result -notmatch '(?m)^result=PASS\r?$') { throw "First input failed ($code): $result" }
+            foreach ($entry in $expected) {
+                if ($result -notmatch "(?m)^$([regex]::Escape($entry))=PASS\r?$") { throw "First input is missing evidence for $entry." }
+            }
+            Write-Host $result
+        }
+        $readerSettings = [Xml.XmlReaderSettings]::new()
+        $readerSettings.ValidationType = [Xml.ValidationType]::Schema
+        $readerSettings.Schemas.XmlResolver = [Xml.XmlUrlResolver]::new()
+        $schema = (Resolve-Path (Join-Path $PSScriptRoot '../../runtime/FictionBook.xsd')).Path
+        $null = $readerSettings.Schemas.Add('http://www.gribuser.ru/xml/fictionbook/2.0', $schema)
+        foreach ($entry in 'startup', 'menu', 'ctrl-n', 'after-close', 'script') {
+            $reader = [Xml.XmlReader]::Create((Join-Path $directory "$entry.fb2"), $readerSettings)
+            try { while ($reader.Read()) {} } finally { $reader.Dispose() }
+        }
+        Write-Host "First input ($DescriptionLayout): synthetic WM_CHAR with natural editor focus, undo/redo, save/reopen and independent XSD PASS."
+        $passed = $true
+        return
+    }
     $fixture = Join-Path $isolation.Root 'original.fb2'
     $report = Join-Path $isolation.Root 'edit-state.txt'
     $output = Join-Path $isolation.Root 'new-saved.fb2'
@@ -27,7 +69,8 @@ try {
     $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = 'new-document-edit-state-runtime'; $env:FBE_NEXT_TEST_NEW_EDIT_OUTPUT = $output; $env:FBE_NEXT_TEST_NEW_EDIT_SCRIPT = $script
     $env:FBE_NEXT_TEST_DISABLE_NEW_BASELINE = if ($BaselineDisabledForDiagnostic) { '1' } else { $null }
     $env:FBE_NEXT_TEST_DESCRIPTION_LAYOUT = $DescriptionLayout
-    $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable','-b',$report,$fixture) -WindowStyle Hidden -PassThru
+    $desktop = [FbeHiddenWindowsDesktop]::new()
+    $process = $desktop.Start($isolation.Exe, $isolation.Root, [string[]]@('--portable','-b',$report,$fixture), @{})
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds 90
     $result = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<missing report>' }
     if ($code -ne 0 -or $result -notmatch 'result=PASS') { throw "New document edit-state test failed ($code): $result" }
@@ -36,6 +79,7 @@ try {
     Write-Host $result
     $passed = $true
 } finally {
+    if ($desktop) { $desktop.Dispose() }
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

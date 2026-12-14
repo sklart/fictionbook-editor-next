@@ -54,6 +54,10 @@ pwsh ./tools/build/verify-release.ps1 -Configuration Release -FullValidation
 
 Не копируйте в установщик произвольное содержимое `runtime/` и не считайте portable-каталог единственным входом NSIS. Сопровождаемые ресурсы и скомпилированные DLL проходят разные проверки. См. [runtime и упаковка](architecture/runtime-packaging.md).
 
+Шаблон новой книги входит в `FBE.exe`. Свежие Portable и Installed поставки
+не содержат внешнего шаблона. При обновлении существующей установки оставшийся
+рядом с редактором `blank.fb2` сохраняется как обычный пользовательский файл.
+
 ```powershell
 pwsh ./tools/build/create-release.ps1 -Configuration Release -Platform Win32
 ```

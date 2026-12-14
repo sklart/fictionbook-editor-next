@@ -1325,7 +1325,6 @@ nthere:
 
   SetOutPath "$INSTDIR"
   File "${INPUTDIR}\symbols.ini"
-  File "${INPUTDIR}\blank.fb2"
   File "${INPUTDIR}\fb2.xsl"
   File "${INPUTDIR}\eng.xsl"
   File "${INPUTDIR}\rus.xsl"
@@ -2181,7 +2180,6 @@ fbd_uninstall_done:
   RMDir "$INSTDIR\pt-PT"
   RMDir "$INSTDIR\nl-NL"
 
-  Delete "$INSTDIR\blank.fb2"
   Delete "$INSTDIR\FBV.exe"
   Delete "$INSTDIR\res_rus.dll"
   Delete "$INSTDIR\res_ukr.dll"

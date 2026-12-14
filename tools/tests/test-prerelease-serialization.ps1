@@ -3,18 +3,21 @@ param([string]$FbeExe)
 $ErrorActionPreference='Stop'
 if(-not $FbeExe){$FbeExe=Join-Path $PSScriptRoot '../../out/Release/FBE.exe'}
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs') }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $isolation=New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'prerelease-serialization'
+$desktop=$null
 $passed=$false
 $oldMode,$oldScenario,$oldNbsp,$oldEntry=$env:FBE_NEXT_TEST_MODE,$env:FBE_NEXT_TEST_SCENARIO,$env:FBE_NEXT_TEST_NBSP,$env:FBE_NEXT_TEST_ARCHIVE_ENTRY
 function Invoke-SerializationFbe([string]$source,[string]$report,[string]$scenario='prerelease-serialization') {
     $env:FBE_NEXT_TEST_SCENARIO=$scenario
-    $process=Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Runtime -ArgumentList ('--portable -b "{0}" "{1}"' -f $report,$source) -WindowStyle Hidden -PassThru
+    $process=$desktop.Start($isolation.Exe,$isolation.Runtime,@('--portable','-b',$report,$source),$null)
     # Match the established archive contour: MSHTML owns a 120-second first-load timeout.
     $exitCode=Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $scenario -Report $report -TimeoutSeconds 150
     if($exitCode -ne 0){throw "Serialization failed: $report"}
 }
 try {
+    $desktop=[FbeHiddenWindowsDesktop]::new()
     $settings=New-IsolatedFbeSettingsSeed -Isolation $isolation
     $fixture=Join-Path $isolation.Root 'tables.fb2'
     $xml=@'
@@ -63,6 +66,7 @@ try {
     $passed=$true
     Write-Host 'PASS: tables; three NBSP markers; 64 unknown inline elements; invalid inline rejected; FB2/recovery editor reopen; production ZIP save and reopen; visual DOM unchanged.'
 } finally {
+    if($desktop){$desktop.Dispose()}
     $env:FBE_NEXT_TEST_MODE=$oldMode;$env:FBE_NEXT_TEST_SCENARIO=$oldScenario;$env:FBE_NEXT_TEST_NBSP=$oldNbsp;$env:FBE_NEXT_TEST_ARCHIVE_ENTRY=$oldEntry
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

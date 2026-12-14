@@ -1269,6 +1269,7 @@ END
 ABOUT_FILE              ABOUT_FILE              "..\\..\\runtime\\contributors.txt"
 
 IDR_EMPTY_IMAGE_PLACEHOLDER RCDATA               "res\\imgph.png"
+IDR_NEW_DOCUMENT_FB2 RCDATA                       "res\\new-document.fb2"
 IDR_THEME_DESIGNER_BOOK_ILLUSTRATION RCDATA       "res\\theme-designer-fisherman-bilibin.jpg"
 
 /////////////////////////////////////////////////////////////////////////////

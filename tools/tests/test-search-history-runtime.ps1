@@ -2,7 +2,6 @@
 param([Parameter(Mandatory)][string]$FbeExe)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
-$root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $names = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SCENARIO', 'FBE_NEXT_TEST_SETTINGS_DIRECTORY')
 $old = @{}; foreach ($name in $names) { $old[$name] = [Environment]::GetEnvironmentVariable($name) }
 try {
@@ -17,7 +16,7 @@ try {
             foreach ($phase in @('write', 'read')) {
                 $env:FBE_NEXT_TEST_SCENARIO = "search-history-$phase"
                 $report = Join-Path $iso.Root "history-$phase.txt"
-                $document = Join-Path $root 'runtime\blank.fb2'
+                $document = Join-Path $PSScriptRoot 'fixtures/existing-book.fb2'
                 $process = Start-Process -FilePath $iso.Exe -WorkingDirectory $iso.Runtime -WindowStyle Hidden `
                     -ArgumentList @("--$mode", '-b', ('"' + $report + '"'), ('"' + $document + '"')) -PassThru
                 $code = Wait-IsolatedFbeProcess -Process $process -Isolation $iso -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds 120

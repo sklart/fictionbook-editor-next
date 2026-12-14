@@ -1,3 +1,45 @@
+if (IsFbeTestScenario(L"new-document-localization-ui")) {
+    CStringA report;
+    bool passed = false;
+    CString locale;
+    try {
+        wchar_t expectedHistory[256] = {};
+        const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_NEW_HISTORY", expectedHistory, _countof(expectedHistory));
+        if (length >= _countof(expectedHistory)) CheckError(E_INVALIDARG);
+        const DWORD languages[] = {FBE_INTERFACE_LANGUAGE_RUSSIAN, FBE_INTERFACE_LANGUAGE_ENGLISH,
+            FBE_INTERFACE_LANGUAGE_UKRAINIAN, FBE_INTERFACE_LANGUAGE_GERMAN, FBE_INTERFACE_LANGUAGE_FRENCH,
+            FBE_INTERFACE_LANGUAGE_SPANISH, FBE_INTERFACE_LANGUAGE_ITALIAN, FBE_INTERFACE_LANGUAGE_POLISH,
+            FBE_INTERFACE_LANGUAGE_PORTUGUESE, FBE_INTERFACE_LANGUAGE_DUTCH, FBE_INTERFACE_LANGUAGE_CZECH,
+            FBE_INTERFACE_LANGUAGE_BULGARIAN};
+        std::set<CString> histories;
+        for (const DWORD language : languages) {
+            _Settings.SetInterfaceLanguage(language);
+            locale = _Settings.GetInterfaceLocaleName();
+            FbePublishRuntimeLocaleName(locale);
+            FbeResetRuntimeLocalization();
+            SendMessage(WM_COMMAND, ID_FILE_NEW);
+            const auto xml = m_doc->CreateDOMForAnalysis();
+            if (!xml || DocChanged()) CheckError(E_FAIL);
+            const auto history = xml->selectSingleNode(L"/fb:FictionBook/fb:description/fb:document-info/fb:history/fb:p");
+            const auto contentLanguage = xml->selectSingleNode(L"/fb:FictionBook/fb:description/fb:title-info/fb:lang");
+            const CString expected = length ? CString(expectedHistory) : FbeLoadRuntimeStringByKey(L"fbe.document.new_history");
+            if (!history || !contentLanguage || expected.IsEmpty() ||
+                CString(static_cast<LPCWSTR>(history->text)) != expected ||
+                CString(static_cast<LPCWSTR>(contentLanguage->text)) != L"ru" || !histories.insert(expected).second)
+                CheckError(E_FAIL);
+            if (length) break;
+        }
+        report.Format("locales=%u", static_cast<unsigned>(histories.size()));
+        passed = true;
+    } catch (const _com_error& error) {
+        report.Format("locale=%s HRESULT=0x%08lX", CStringA(locale).GetString(), static_cast<unsigned long>(error.Error()));
+    }
+    DWORD written = 0;
+    output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
 if (IsFbeTestScenario(L"new-document-metadata-ui")) {
     CStringA report;
     bool passed = false;
@@ -65,6 +107,116 @@ if (IsFbeTestScenario(L"new-document-metadata-ui")) {
     ::PostQuitMessage(passed ? 0 : 1);
     return 0;
 }
+if (IsFbeTestScenario(L"new-document-first-input-runtime")) {
+    CStringA report;
+    const char* entry = "startup";
+    const char* stage = "settings";
+    bool passed = false;
+    const auto require = [](bool condition) { if (!condition) CheckError(E_FAIL); };
+    try {
+        wchar_t directory[MAX_PATH] = {};
+        const DWORD length = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_FIRST_INPUT_DIR", directory, _countof(directory));
+        require(length && length < _countof(directory));
+        wchar_t layout[16] = {};
+        const DWORD layoutLength = ::GetEnvironmentVariableW(L"FBE_NEXT_TEST_DESCRIPTION_LAYOUT", layout, _countof(layout));
+        require(layoutLength && layoutLength < _countof(layout) && _Settings.GetDescriptionLayout() == layout);
+        const CString root(directory);
+        const auto pump = [this] {
+            MSG message = {};
+            while (::PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+                if (!PreTranslateMessage(&message)) {
+                    ::TranslateMessage(&message);
+                    ::DispatchMessageW(&message);
+                }
+            }
+        };
+        const auto textIs = [this](const wchar_t* expected) {
+            const auto xml = m_doc->CreateDOMForAnalysis();
+            if (!xml) return false;
+            const auto body = xml->selectSingleNode(L"/fb:FictionBook/fb:body");
+            const auto paragraph = xml->selectSingleNode(L"/fb:FictionBook/fb:body/fb:section/fb:p");
+            if (!body) return false;
+            CString text(static_cast<LPCWSTR>(body->text));
+            text.Trim();
+            return text == expected && (!*expected || (paragraph && CString(static_cast<LPCWSTR>(paragraph->text)) == expected));
+        };
+        const auto checkInput = [&](const wchar_t* name) {
+            pump();
+            stage = "natural editor focus";
+            const HWND target = ::GetFocus();
+            wchar_t windowClass[64] = {};
+            if (target) ::GetClassNameW(target, windowClass, _countof(windowClass));
+            require(target && ::IsChild(m_doc->m_body, target) && wcscmp(windowClass, L"Internet Explorer_Server") == 0);
+            stage = "initial clean book";
+            require(m_document_session.HasDocument() && !m_doc->m_namevalid && !DocChanged() && textIs(L""));
+            stage = "first synthetic character";
+            ::SendMessageW(target, WM_CHAR, L'Z', 1);
+            pump();
+            require(textIs(L"Z") && DocChanged());
+            stage = "undo";
+            SendMessage(WM_COMMAND, ID_EDIT_UNDO);
+            pump();
+            require(textIs(L"") && !DocChanged());
+            stage = "redo";
+            SendMessage(WM_COMMAND, ID_EDIT_REDO);
+            pump();
+            require(textIs(L"Z") && DocChanged());
+            stage = "save and reopen";
+            const CString path = root + L"\\" + name + L".fb2";
+            require(m_doc->Save(path) && LoadFile(path) == OK && textIs(L"Z") && !DocChanged());
+            report.AppendFormat("%s=PASS\r\n", entry);
+        };
+        ::SetActiveWindow(m_hWnd);
+        pump();
+        if (AU::_ARGS.start_in_desc_mode) {
+            stage = "startup in Description";
+            require(m_editor_view_state.Current() == DESC && !DocChanged());
+            report = "startup-description=PASS\r\n";
+        } else {
+            checkInput(L"startup");
+            entry = "menu";
+            SendMessage(WM_COMMAND, ID_FILE_NEW);
+            checkInput(L"menu");
+            entry = "Ctrl+N";
+            stage = "accelerator";
+            std::array<BYTE, 256> original{}, control{};
+            require(::GetKeyboardState(original.data()) != FALSE);
+            control = original;
+            control[VK_CONTROL] = 0x80;
+            control[VK_SHIFT] = control[VK_MENU] = 0;
+            require(::SetKeyboardState(control.data()) != FALSE);
+            MSG key{};
+            key.hwnd = m_hWnd;
+            key.message = WM_KEYDOWN;
+            key.wParam = 'N';
+            key.lParam = 1;
+            const BOOL translated = ::TranslateAcceleratorW(m_hWnd, m_hAccel, &key);
+            ::SetKeyboardState(original.data());
+            require(translated != FALSE);
+            checkInput(L"ctrl-n");
+            entry = "after-close";
+            stage = "close previous document";
+            SendMessage(WM_COMMAND, ID_FILE_CLOSE);
+            require(!m_document_session.HasDocument());
+            SendMessage(WM_COMMAND, ID_FILE_NEW);
+            checkInput(L"after-close");
+            entry = "script";
+            stage = "controller script";
+            RunScriptCommand(root + L"\\first-input.batch.js");
+            require(FbeScripts::ExecutionContexts().empty());
+            checkInput(L"script");
+        }
+        passed = true;
+    } catch (const _com_error& error) {
+        report.AppendFormat("entry=%s stage=%s HRESULT=0x%08lX\r\n", entry, stage, static_cast<unsigned long>(error.Error()));
+    }
+    report += passed ? "result=PASS\r\n" : "result=FAIL\r\n";
+    DWORD written = 0;
+    output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+    output.Close();
+    ::PostQuitMessage(passed ? 0 : 1);
+    return 0;
+}
 if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
     bool passed = false; CStringA details = "start";
     auto require = [&](bool value, const char* label) {
@@ -101,6 +253,16 @@ if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
         m_doc->RunScript(noopScript); pump();
         require(!DocChanged(), "new document no-op script preserves clean state");
         ::ShowWindow(m_hWnd, SW_SHOWNORMAL); ::SetForegroundWindow(m_hWnd);
+        m_doc->m_body.SetFocus(); pump();
+        const HWND newBodyFocus = ::GetFocus();
+        require(newBodyFocus && ::IsChild(m_doc->m_body, newBodyFocus), "initial new document body focus");
+        ::SendMessageW(newBodyFocus, WM_CHAR, L'Z', 1); pump();
+        const auto initialXml = m_doc->CreateDOMForAnalysis();
+        require(initialXml != nullptr, "read initial body after input");
+        const auto initialText = initialXml->selectSingleNode(L"/fb:FictionBook/fb:body/fb:section/fb:p");
+        require(initialText && CString(static_cast<LPCWSTR>(initialText->text)) == L"Z" && DocChanged(), "type in the initial body without clicking");
+        SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump();
+        require(!DocChanged(), "undo initial input restores clean state");
         ShowView(DESC); pump();
         MSHTML::IHTMLDocument3Ptr descriptionHtmlDoc(m_doc->m_body.Document());
         MSHTML::IHTMLInputTextElementPtr undoTitle(descriptionHtmlDoc->getElementById(L"tiTitle"));
@@ -142,9 +304,8 @@ if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
         MSHTML::IHTMLElementPtr paragraph(paragraphs->item(_variant_t(0L), _variant_t()));
         require(paragraph != nullptr, "initial paragraph");
         const CString original(static_cast<LPCWSTR>(paragraph->innerText));
-        MSHTML::IHTMLTxtRangePtr range(MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange());
         m_doc->m_body.SetFocus(); pump();
-        range->moveToElementText(paragraph); range->collapse(VARIANT_TRUE); range->move(L"character", 3); range->select();
+        m_doc->m_body.GoTo(paragraph, false);
         const HWND focused = ::GetFocus(); require(focused != NULL, "body focus");
         wchar_t focusClass[128] = {}; ::GetClassNameW(focused, focusClass, _countof(focusClass));
         MSHTML::IHTMLTxtRangePtr activeRange(document->selection->createRange());
@@ -162,7 +323,7 @@ if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
         const CString actual(static_cast<LPCWSTR>(paragraph->innerText));
         CStringA inputEvidence; inputEvidence.Format("typed_original_length=%d;typed_actual_length=%d;typed_z_delta=%d\r\n", original.GetLength(), actual.GetLength(), actual.GetLength() - original.GetLength());
         DWORD inputBytes = 0; output.Write(inputEvidence, inputEvidence.GetLength(), &inputBytes); output.Flush();
-        const CString edited = original.Left(3) + L"Z" + original.Mid(3);
+        const CString edited = L"Z" + original;
         require(CString(static_cast<LPCWSTR>(paragraph->innerText)) == edited, "body typed text");
         require(DocChanged(), "body edit dirty");
         SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump();
