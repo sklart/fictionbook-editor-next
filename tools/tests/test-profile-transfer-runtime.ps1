@@ -377,10 +377,15 @@ function Run() {
             $migrated.SelectSingleNode('/FBE/Settings[@ID="0"]').ShowFullPathInWindowTitle -ne 'true') {
             throw "Setting from $folder was not mapped after restart."
         }
+        $templatePath = Join-Path $settings 'SearchTemplates.xml'
+        $template = '<SearchTemplates version="1"><Template id="xml-' + $mode +
+            '" name="XML multiline" context="source" regexp="1" matchCase="0" wholeWord="0" unicodeProperties="1" hasReplacement="0" xmlMode="pcre2" xmlMultiline="1" xmlDotAll="0"><Find>&lt;title&gt;\s*&lt;empty-line/&gt;</Find></Template></SearchTemplates>'
+        $template | Set-Content -LiteralPath $templatePath -Encoding unicode -NoNewline
         $captured = Join-Path $runtime.Root 'transfer-v2.zip'
         $captureOptions = $options.Clone()
         $captureOptions.FBE_NEXT_TEST_SCENARIO = 'profile-capture-runtime'
         $captureOptions.FBE_NEXT_TEST_PROFILE_SOURCE = $captured
+        $captureOptions.FBE_NEXT_TEST_PROFILE_SEARCH_TEMPLATES = '1'
         $captureProcess = $desktop.Start($runtime.Exe, $runtime.Root, [string[]]@("--$mode", '-b', $report), $captureOptions)
         if ((Wait-IsolatedFbeProcess -Process $captureProcess -Isolation $runtime -Scenario "profile-capture-$mode" -Report $report -TimeoutSeconds 60) -ne 0) {
             throw "Could not capture ZIP v2 ($mode)"
@@ -399,6 +404,14 @@ function Run() {
                 $one.uid -ne '00000000-0000-4000-8000-000000000001') {
                 throw "Incorrect card objects, paths or identities in ZIP v2 ($mode)"
             }
+            $templateEntry = $zip.GetEntry('Settings/SearchTemplates.xml')
+            if (!$templateEntry) { throw "Search templates missing from the profile export ($mode)." }
+            $templateReader = [IO.StreamReader]::new($templateEntry.Open(), [Text.Encoding]::Unicode)
+            try {
+                if ($templateReader.ReadToEnd() -cne $template) {
+                    throw "Export changed the XML search mode or expression ($mode)."
+                }
+            } finally { $templateReader.Dispose() }
         } finally { $zip.Dispose() }
         $incomingV2 = $captured
         if ($mode -eq 'portable') { $portableTransfer = [IO.File]::ReadAllBytes($captured) }
@@ -406,6 +419,7 @@ function Run() {
             $incomingV2 = Join-Path $runtime.Root 'incoming-from-portable.zip'
             [IO.File]::WriteAllBytes($incomingV2, $portableTransfer)
         }
+        Move-Item -LiteralPath $templatePath -Destination (Join-Path $runtime.Root 'templates-before-v2.xml')
         Queue-TestProfile $incomingV2 'v2-transfer'
         $cardOptions = $options.Clone()
         $cardOptions.FBE_NEXT_TEST_SCENARIO = 'profile-card-state-runtime'
@@ -414,6 +428,13 @@ function Run() {
             (Get-Content -Raw -LiteralPath $report) -notmatch 'result=PASS' -or
             (Test-Path -LiteralPath $pending) -or (Test-Path -LiteralPath (Join-Path $settings 'ScriptCards/_objects'))) {
             throw "Card placement, identity or source verification failed in $mode"
+        }
+        [xml]$importedTemplates = Get-Content -Raw -LiteralPath $templatePath
+        $importedTemplate = $importedTemplates.SelectSingleNode('/SearchTemplates/Template[@id="xml-portable"]')
+        if (!$importedTemplate -or $importedTemplate.xmlMode -ne 'pcre2' -or
+            $importedTemplate.xmlMultiline -ne '1' -or
+            $importedTemplate.SelectSingleNode('Find').InnerText -ne '<title>\s*<empty-line/>') {
+            throw "Import changed the XML search template or mode ($mode)."
         }
         $passed = $true
         Write-Host "PASS: ZIP import, physical modal and modeless HTML dialogs, exact backup restore, stale-plan refusal, cancellation, rollback, ZIP v2 card bindings and revision status, $folder migration, selective settings and no script auto-run ($mode)."

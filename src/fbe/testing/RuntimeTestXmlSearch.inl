@@ -113,8 +113,14 @@ if (RuntimeTests::IsScenario(L"xml-search-engine-2")) {
 		options.Pattern = L"(?=a)";
 		check("cancel-before-matching", !AU::RegexBackend::VisitSourceMatches(options, L"a", 0,
 			[] { return true; }, {}, [](const SearchHit&) { return true; }, error) && !error.IsEmpty());
+		const CString cancellationError = error;
 		options.Pattern = LR"((*NO_AUTO_POSSESS)(*NO_START_OPT)(a+)+$)";
-		check("regex-limit", !AU::RegexBackend::VisitSourceMatches(options, std::wstring(120, L'a') + L"x",
+		const auto hardSubject = std::wstring(120, L'a') + L"x";
+		unsigned cancellationChecks = 0;
+		check("cancel-during-backtracking", !AU::RegexBackend::VisitSourceMatches(options, hardSubject,
+			0, [&] { return ++cancellationChecks == 2; }, {}, [](const SearchHit&) { return true; }, error) &&
+			cancellationChecks == 2 && error == cancellationError);
+		check("regex-limit", !AU::RegexBackend::VisitSourceMatches(options, hardSubject,
 			0, {}, {}, [](const SearchHit&) { return true; }, error) && !error.IsEmpty());
 		view.InvalidateSourceSearch();
 		check("source-buffer-invalidation", !view.AreFindResultsCurrent());
