@@ -25,6 +25,7 @@ $cases = @(
     @{Name='source-modes'; Mode='source'; Anchor='heading-1'; Width=1200; Height=950; Dark=$false},
     @{Name='source-table'; Mode='source'; Anchor='table-1'; Width=1200; Height=800; Dark=$false},
     @{Name='source-practice'; Mode='source'; Anchor='heading-2'; Width=1200; Height=1000; Dark=$false},
+    @{Name='source-replacement'; Mode='source'; Anchor='heading-5'; Width=1200; Height=1100; Dark=$false},
     @{Name='source-narrow'; Mode='source'; Anchor='regex-1'; Width=640; Height=800; Dark=$false},
     @{Name='source-wide'; Mode='source'; Anchor='table-1'; Width=1600; Height=800; Dark=$false},
     @{Name='design-dark'; Mode='design'; Anchor='example-1'; Width=1200; Height=800; Dark=$true},

@@ -416,8 +416,8 @@ function Run() {
             if (!$generalEntry) { throw "Search preferences missing from the profile export ($mode)." }
             $generalReader = [IO.StreamReader]::new($generalEntry.Open())
             try {
-                [xml]$general = $generalReader.ReadToEnd()
-                if ($general.SelectSingleNode('/FBE/Settings[@ID="0"]/XmlSearchOptions').InnerText -ne $xmlOptions.InnerText) {
+                [xml]$exportedGeneralSettings = $generalReader.ReadToEnd()
+                if ($exportedGeneralSettings.SelectSingleNode('/FBE/Settings[@ID="0"]/XmlSearchOptions').InnerText -ne $xmlOptions.InnerText) {
                     throw "Export changed the XML search preferences ($mode)."
                 }
             } finally { $generalReader.Dispose() }
