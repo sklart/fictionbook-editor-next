@@ -170,4 +170,3 @@ try {
     $desktop.Dispose()
     Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
 }
-
