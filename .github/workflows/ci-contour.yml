@@ -3,6 +3,9 @@ name: CI contour selection
 on:
   workflow_call:
     inputs:
+      classify_localization:
+        type: boolean
+        default: false
       requested:
         type: string
         default: STANDARD
@@ -29,6 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.classify_localization && github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'weblate/intake') && '0' || '1' }}
       - name: Choose the required checks
         id: selection
         shell: pwsh
@@ -37,6 +41,9 @@ jobs:
           REQUIRE_SANITIZER_SELECTION: ${{ inputs.require_sanitizer_selection }}
           SANITIZER_CASES: ${{ inputs.sanitizer_cases }}
           BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_TARGET: ${{ github.event.pull_request.base.ref }}
+          CLASSIFY_LOCALIZATION: ${{ inputs.classify_localization }}
         run: |
           if ($env:REQUIRE_SANITIZER_SELECTION -eq 'true' -and
               !(([string]$env:SANITIZER_CASES).Split(',') | Where-Object { $_.Trim() })) {
@@ -46,7 +53,8 @@ jobs:
           $changed = @()
           if ($env:GITHUB_REF_TYPE -ne 'tag' -and $env:GITHUB_EVENT_NAME -in @('push','pull_request') -and
               $env:BASE_REVISION -cmatch '^[0-9a-f]{40}$' -and $env:BASE_REVISION -ne ('0' * 40)) {
-            git fetch --no-tags --depth=1 origin $env:BASE_REVISION
+            git cat-file -e "$($env:BASE_REVISION)^{commit}" 2>$null
+            if ($LASTEXITCODE -ne 0) { git fetch --no-tags --depth=1 origin $env:BASE_REVISION }
             if ($LASTEXITCODE -eq 0) {
               # Disable rename detection so both paths must independently qualify.
               # Capture NUL-delimited names without shell or newline interpretation.
@@ -57,6 +65,42 @@ jobs:
             }
           }
           $mode = ./tools/build/Get-CiContour.ps1 -Requested $env:REQUESTED -ChangedPath $changed
+
+          # A PR cannot authorize itself to skip the ordinary Build.
+          if ($env:CLASSIFY_LOCALIZATION -eq 'true' -and $mode -eq 'STANDARD' -and $env:GITHUB_EVENT_NAME -eq 'pull_request' -and
+              $env:GITHUB_REF_TYPE -ne 'tag' -and
+              $env:BASE_REVISION -cmatch '^[0-9a-f]{40}$' -and
+              $env:PR_HEAD -cmatch '^[0-9a-f]{40}$' -and
+              $env:PR_TARGET -cin @('master', 'weblate/intake')) {
+            try {
+              $bases = @(git merge-base --all $env:BASE_REVISION $env:PR_HEAD)
+              if ($LASTEXITCODE -eq 0 -and $bases.Count -eq 1) {
+                $trusted = Join-Path $env:RUNNER_TEMP ("fbe-ci-classifier-" + [guid]::NewGuid().ToString('N'))
+                $archive = "$trusted.zip"
+                git archive --format=zip "--output=$archive" $env:BASE_REVISION -- tools/localization/classify_localization_ci.py tools/localization/weblate_bridge.py tools/localization/weblate_quality.py
+                if ($LASTEXITCODE -eq 0) {
+                  Expand-Archive -LiteralPath $archive -DestinationPath $trusted
+                  $classifier = Join-Path $trusted 'tools/localization/classify_localization_ci.py'
+                  $proposal = python -B $classifier --root $env:GITHUB_WORKSPACE --base $bases[0] --head $env:PR_HEAD --event pull_request
+                  if ($LASTEXITCODE -eq 0) {
+                    $category = ($proposal | ConvertFrom-Json).category
+                    if ($category -ceq 'weblate-proposal' -and $env:PR_TARGET -ceq 'weblate/intake') {
+                      $mode = 'FAST'
+                    } elseif ($category -cin @('translation-only','installer-translation-only') -and $env:PR_TARGET -ceq 'master') {
+                      # Verify the merge tree as well, so a stale yet valid proposal cannot skip Build after drift.
+                      $merged = python -B $classifier --root $env:GITHUB_WORKSPACE --base $env:BASE_REVISION --head HEAD --event pull_request
+                      if ($LASTEXITCODE -eq 0 -and ($merged | ConvertFrom-Json).category -ceq $category) {
+                        $mode = 'FAST'
+                      }
+                    }
+                    "Localization category: $category" >> $env:GITHUB_STEP_SUMMARY
+                  }
+                }
+              }
+            } catch {
+              Write-Warning 'Localization classification failed. Standard checks remain enabled.'
+            }
+          }
           "mode=$mode" >> $env:GITHUB_OUTPUT
           "CI contour: **$mode**" >> $env:GITHUB_STEP_SUMMARY
           exit 0

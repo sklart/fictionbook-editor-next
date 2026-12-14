@@ -43,6 +43,7 @@ jobs:
   scope:
     uses: ./.github/workflows/ci-contour.yml
     with:
+      classify_localization: true
       require_sanitizer_selection: ${{ inputs.diagnostic == 'sanitizers-selected' }}
       sanitizer_cases: ${{ inputs.sanitizer_cases || '' }}
       requested: ${{ (inputs.diagnostic || 'none') != 'none' && 'DIAGNOSTIC' || inputs.full_validation && 'FULL' || inputs.contour || 'STANDARD' }}
