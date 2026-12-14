@@ -149,6 +149,30 @@ Existing XML templates without an engine use Regex (Scintilla).
 Design mode is covered separately in [regex-design.md](regex-design.md).
 
 
+### The start of a new section with a title {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+In Source, select from `</section>` through `<p>`. Ctrl+F fills the search field and Ctrl+H does the same in Replace. Normal keeps the original line breaks and indentation. Extended turns them into reversible escapes, like literal search with escape sequences in AkelPad and Notepad++. With CRLF the query is shown below. Press ? for the special-character menu. Use the field’s context menu to paste an existing expression as written.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+PCRE2 also fills in an exact search, escaping regex metacharacters. Enter the expression below yourself when line endings or indentation vary between books.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla is limited to a physical line. Normal, Extended and PCRE2 highlight the whole match, including line breaks and indentation between tags.
+
 ## II. PCRE2 — recommended engine {#xml-pcre2}
 
 ### Matching and boundaries {#pcre2-boundaries}

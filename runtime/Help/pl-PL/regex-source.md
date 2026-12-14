@@ -141,6 +141,30 @@ Istniejące szablony XML bez wskazanego silnika używają Regex (Scintilla).
 Tryb Projekt opisano w [regex-design.md](regex-design.md).
 
 
+### Początek nowej sekcji z tytułem {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+W Kodzie zaznacz fragment od `</section>` do `<p>` włącznie. Ctrl+F wypełnia pole wyszukiwania, a Ctrl+H robi to samo w oknie zamiany. Tryb zwykły zachowuje końce wierszy i wcięcia. Tryb rozszerzony zapisuje je jako odwracalne sekwencje, podobnie jak wyszukiwanie dosłowne w AkelPadzie i Notepad++. Dla CRLF powstaje poniższe zapytanie. Przycisk ? pokazuje znaki specjalne. Menu kontekstowe pozwala wkleić gotowe wyrażenie bez zmian.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+PCRE2 również tworzy dokładne zapytanie, zabezpieczając metaznaki. Gdy końce wierszy lub wcięcia się różnią, wpisz poniższe wyrażenie ręcznie.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla działa w ramach jednego fizycznego wiersza. Tryby zwykły, rozszerzony i PCRE2 zaznaczają cały wynik z końcami wierszy i wcięciami.
+
 ## II. PCRE2 — zalecany silnik {#xml-pcre2}
 
 ### Dopasowania i granice {#pcre2-boundaries}

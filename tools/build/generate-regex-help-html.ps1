@@ -94,13 +94,19 @@ function Render-Page([string]$locale, [string]$mode, [string]$source, $strings) 
         if($trim -match '^```([^`]*)$' -or $trim -match '^:::(regex|example|note|warning)$') {
             $directive = $trim.StartsWith(':::')
             $kind = if($directive) { $Matches[1] } else { $Matches[1].Trim().ToLowerInvariant() }
+            $regexId = $null
+            if($kind -match '^regex\s+\{#([a-z][a-z0-9-]*)\}$') { $kind = 'regex'; $regexId = $Matches[1] }
             $closer = if($directive) { ':::' } else { '```' }
             $start = ++$index
             while($index -lt $lines.Length -and $lines[$index].Trim() -ne $closer) { ++$index }
             if($index -ge $lines.Length) { throw "$locale/$mode has an unclosed $closer block at line $start" }
             $content = if($index -gt $start) { $lines[$start..($index-1)] -join "`n" } else { '' }
             switch($kind) {
-                'regex' { ++$blockNumbers.regex; [void]$body.Append("<pre class=`"regex`" id=`"regex-$($blockNumbers.regex)`"><code>").Append((Highlight-Regex $content)).Append("</code></pre>`n") }
+                'regex' {
+                    if(!$regexId) { ++$blockNumbers.regex; $regexId = "regex-$($blockNumbers.regex)" }
+                    if(-not $ids.Add($regexId)) { throw "$locale/$mode duplicates anchor $regexId" }
+                    [void]$body.Append("<pre class=`"regex`" id=`"$regexId`"><code>").Append((Highlight-Regex $content)).Append("</code></pre>`n")
+                }
                 'example' { ++$blockNumbers.example; [void]$body.Append("<section class=`"example`" id=`"example-$($blockNumbers.example)`"><strong>").Append((Encode $strings.example)).Append('</strong><pre><code>').Append((Encode $content)).Append("</code></pre></section>`n") }
                 'note' { ++$blockNumbers.note; [void]$body.Append("<aside class=`"note`" id=`"note-$($blockNumbers.note)`"><strong>").Append((Encode $strings.note)).Append('</strong><p>').Append((Inline $content.Trim())).Append("</p></aside>`n") }
                 'warning' { ++$blockNumbers.warning; [void]$body.Append("<aside class=`"warning`" id=`"warning-$($blockNumbers.warning)`"><strong>").Append((Encode $strings.warning)).Append('</strong><p>').Append((Inline $content.Trim())).Append("</p></aside>`n") }

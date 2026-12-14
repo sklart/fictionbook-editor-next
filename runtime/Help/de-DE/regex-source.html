@@ -68,6 +68,17 @@
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
 <p>Vorhandene XML-Vorlagen ohne Engine-Auswahl verwenden Regex (Scintilla).</p>
 <p>Design wird in <a href="regex-design.html">regex-design.md</a>.</p>
+<h3 id="takir-section-title">Beginn eines neuen Abschnitts mit Titel</h3>
+<pre><code>&lt;/section&gt;
+&lt;section&gt;
+  &lt;title&gt;
+    &lt;p&gt;II&lt;/p&gt;
+  &lt;/title&gt;</code></pre>
+<p>Markieren Sie im Quelltext von <code>&lt;/section&gt;</code> bis einschließlich <code>&lt;p&gt;</code>. Strg+F füllt das Suchfeld, Strg+H das entsprechende Feld im Ersetzen-Dialog. Die normale Suche behält Zeilenumbrüche und Einrückungen bei. Die erweiterte Suche wandelt sie in umkehrbare Escape-Sequenzen um, wie die wörtliche Suche in AkelPad und Notepad++. Für CRLF ergibt sich die folgende Abfrage. Über ? erreichen Sie die Sonderzeichen. Im Kontextmenü können Sie einen fertigen Ausdruck unverändert einfügen.</p>
+<pre><code>&lt;/section&gt;\r\n&lt;section&gt;\r\n  &lt;title&gt;\r\n    &lt;p&gt;</code></pre>
+<p>Auch PCRE2 übernimmt die Auswahl für eine exakte Suche und maskiert Metazeichen. Bei unterschiedlichen Zeilenumbrüchen oder Einrückungen geben Sie den folgenden Ausdruck selbst ein.</p>
+<pre class="regex" id="takir-pcre2-pattern"><code>&lt;/section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;p&gt;</code></pre>
+<p>Scintilla bleibt auf eine physische Zeile beschränkt. Normale Suche, erweiterte Suche und PCRE2 markieren den ganzen Treffer einschließlich Zeilenumbrüchen und Einrückungen.</p>
 <h2 id="xml-pcre2">II. PCRE2 — empfohlene Engine</h2>
 <h3 id="pcre2-boundaries">Treffer und Grenzen</h3>
 <p>PCRE2 durchsucht den gesamten XML-Quelltext. Mit MULTILINE beziehen sich <code>^</code> und <code>$</code> auf physische Zeilen, <code>\A</code> und <code>\z</code> stets auf das Dokument. DOTALL lässt den Punkt unabhängig davon auch Zeilenumbrüche erfassen. <code>\R</code> findet eine Zeilenumbruchsequenz.</p>

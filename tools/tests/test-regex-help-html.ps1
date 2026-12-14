@@ -58,8 +58,13 @@ foreach($locale in $locales) {
             foreach ($part in 'xml-general', 'xml-pcre2', 'xml-scintilla') {
                 if ($part -cnotin $anchors -or !$html.Contains('href="regex-source.html#' + $part + '"')) { throw "$locale/source lacks the part or its contents link: $part" }
             }
+            if ('takir-section-title' -cnotin $anchors -or 'takir-pcre2-pattern' -cnotin $anchors -or
+                !$html.Contains('&lt;/section&gt;\r\n&lt;section&gt;\r\n  &lt;title&gt;\r\n    &lt;p&gt;') -or
+                !$markdown.Contains('</section>\s*<section>\s*<title>\s*<p>')) {
+                throw "$locale/source lacks the exact Extended or PCRE2 example"
+            }
         }
-        $sourceBlocks = @([regex]::Matches($markdown, '(?ms)^```regex\r?\n(.*?)^```\r?$', [Text.RegularExpressions.RegexOptions]::Multiline) | ForEach-Object { $_.Groups[1].Value -replace '\r?\n$', '' })
+        $sourceBlocks = @([regex]::Matches($markdown, '(?ms)^```regex(?: \{#[a-z][a-z0-9-]*\})?\r?\n(.*?)^```\r?$', [Text.RegularExpressions.RegexOptions]::Multiline) | ForEach-Object { $_.Groups[1].Value -replace '\r?\n$', '' })
         $renderedBlocks = @([regex]::Matches($html, '(?s)<pre class="regex" id="[^"]+"><code>(.*?)</code></pre>') | ForEach-Object {
             [Net.WebUtility]::HtmlDecode(($_.Groups[1].Value -replace '<span class="[^"]+">|</span>', ''))
         })

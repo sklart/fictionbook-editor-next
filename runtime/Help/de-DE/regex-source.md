@@ -141,6 +141,30 @@ Vorhandene XML-Vorlagen ohne Engine-Auswahl verwenden Regex (Scintilla).
 Design wird in [regex-design.md](regex-design.md).
 
 
+### Beginn eines neuen Abschnitts mit Titel {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+Markieren Sie im Quelltext von `</section>` bis einschließlich `<p>`. Strg+F füllt das Suchfeld, Strg+H das entsprechende Feld im Ersetzen-Dialog. Die normale Suche behält Zeilenumbrüche und Einrückungen bei. Die erweiterte Suche wandelt sie in umkehrbare Escape-Sequenzen um, wie die wörtliche Suche in AkelPad und Notepad++. Für CRLF ergibt sich die folgende Abfrage. Über ? erreichen Sie die Sonderzeichen. Im Kontextmenü können Sie einen fertigen Ausdruck unverändert einfügen.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+Auch PCRE2 übernimmt die Auswahl für eine exakte Suche und maskiert Metazeichen. Bei unterschiedlichen Zeilenumbrüchen oder Einrückungen geben Sie den folgenden Ausdruck selbst ein.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla bleibt auf eine physische Zeile beschränkt. Normale Suche, erweiterte Suche und PCRE2 markieren den ganzen Treffer einschließlich Zeilenumbrüchen und Einrückungen.
+
 ## II. PCRE2 — empfohlene Engine {#xml-pcre2}
 
 ### Treffer und Grenzen {#pcre2-boundaries}

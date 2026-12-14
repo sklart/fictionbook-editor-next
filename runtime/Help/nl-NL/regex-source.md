@@ -141,6 +141,30 @@ Bestaande XML-sjablonen zonder opgegeven engine gebruiken Regex (Scintilla).
 Ontwerp wordt beschreven in [regex-design.md](regex-design.md).
 
 
+### Begin van een nieuwe sectie met titel {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+Selecteer in Code vanaf `</section>` tot en met `<p>`. Ctrl+F vult het zoekveld en Ctrl+H doet hetzelfde in Vervangen. Normaal behoudt regeleinden en inspringing. Uitgebreid maakt er omkeerbare escape-reeksen van, net als letterlijk zoeken in AkelPad en Notepad++. Met CRLF ontstaat de onderstaande zoekopdracht. Met ? opent u de speciale tekens. Via het contextmenu plakt u een bestaande expressie ongewijzigd.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+PCRE2 maakt ook een exacte zoekopdracht door metatekens te maskeren. Typ de volgende expressie zelf wanneer regeleinden of inspringing variëren.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla blijft binnen één fysieke regel. Normaal, Uitgebreid en PCRE2 markeren de hele treffer, inclusief regeleinden en inspringing.
+
 ## II. PCRE2 — aanbevolen engine {#xml-pcre2}
 
 ### Treffers en grenzen {#pcre2-boundaries}

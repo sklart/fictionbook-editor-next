@@ -68,6 +68,17 @@
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
 <p>Istniejące szablony XML bez wskazanego silnika używają Regex (Scintilla).</p>
 <p>Tryb Projekt opisano w <a href="regex-design.html">regex-design.md</a>.</p>
+<h3 id="takir-section-title">Początek nowej sekcji z tytułem</h3>
+<pre><code>&lt;/section&gt;
+&lt;section&gt;
+  &lt;title&gt;
+    &lt;p&gt;II&lt;/p&gt;
+  &lt;/title&gt;</code></pre>
+<p>W Kodzie zaznacz fragment od <code>&lt;/section&gt;</code> do <code>&lt;p&gt;</code> włącznie. Ctrl+F wypełnia pole wyszukiwania, a Ctrl+H robi to samo w oknie zamiany. Tryb zwykły zachowuje końce wierszy i wcięcia. Tryb rozszerzony zapisuje je jako odwracalne sekwencje, podobnie jak wyszukiwanie dosłowne w AkelPadzie i Notepad++. Dla CRLF powstaje poniższe zapytanie. Przycisk ? pokazuje znaki specjalne. Menu kontekstowe pozwala wkleić gotowe wyrażenie bez zmian.</p>
+<pre><code>&lt;/section&gt;\r\n&lt;section&gt;\r\n  &lt;title&gt;\r\n    &lt;p&gt;</code></pre>
+<p>PCRE2 również tworzy dokładne zapytanie, zabezpieczając metaznaki. Gdy końce wierszy lub wcięcia się różnią, wpisz poniższe wyrażenie ręcznie.</p>
+<pre class="regex" id="takir-pcre2-pattern"><code>&lt;/section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;p&gt;</code></pre>
+<p>Scintilla działa w ramach jednego fizycznego wiersza. Tryby zwykły, rozszerzony i PCRE2 zaznaczają cały wynik z końcami wierszy i wcięciami.</p>
 <h2 id="xml-pcre2">II. PCRE2 — zalecany silnik</h2>
 <h3 id="pcre2-boundaries">Dopasowania i granice</h3>
 <p>PCRE2 przeszukuje cały dokument XML. Z MULTILINE kotwice <code>^</code> i <code>$</code> odnoszą się do fizycznych wierszy, a <code>\A</code> i <code>\z</code> zawsze do granic dokumentu. DOTALL osobno pozwala kropce dopasować koniec wiersza. <code>\R</code> wyszukuje sekwencję końca wiersza.</p>

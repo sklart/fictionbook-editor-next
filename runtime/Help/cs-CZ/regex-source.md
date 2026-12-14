@@ -141,6 +141,30 @@ Starší šablony XML bez určeného nástroje používají Regex (Scintilla).
 Návrh popisuje [regex-design.md](regex-design.md).
 
 
+### Začátek nového oddílu s názvem {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+V Kódu vyberte úsek od `</section>` po `<p>` včetně. Ctrl+F vyplní vyhledávací pole, Ctrl+H totéž udělá v okně pro nahrazení. Běžné hledání zachová konce řádků a odsazení. Rozšířené hledání je převede na vratné escape sekvence jako doslovné hledání v AkelPadu a Notepad++. Pro CRLF vznikne dotaz níže. Nabídku zvláštních znaků otevřete tlačítkem ?. Kontextová nabídka umožňuje vložit hotový výraz beze změny.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+PCRE2 také vyplní přesný dotaz a ošetří metaznaky. Pokud se konce řádků nebo odsazení liší, zadejte následující výraz ručně.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla hledá pouze v rámci jednoho fyzického řádku. Běžné, rozšířené i PCRE2 hledání zvýrazní celou shodu včetně konců řádků a odsazení.
+
 ## II. PCRE2 — doporučený modul {#xml-pcre2}
 
 ### Shody a hranice {#pcre2-boundaries}

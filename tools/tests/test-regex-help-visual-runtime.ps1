@@ -2,7 +2,8 @@
 param(
     [string]$ArtifactDirectory = (Join-Path $PSScriptRoot '..\..\out\tests\full-regex-help-html'),
     [string]$BrowserExe,
-    [ValidatePattern('^[a-z]{2}-[A-Z]{2}$')][string]$Locale = 'en-US'
+    [ValidatePattern('^[a-z]{2}-[A-Z]{2}$')][string]$Locale = 'en-US',
+    [switch]$TaKirOnly
 )
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -25,6 +26,7 @@ $cases = @(
     @{Name='source-modes'; Mode='source'; Anchor='heading-1'; Width=1200; Height=950; Dark=$false},
     @{Name='source-table'; Mode='source'; Anchor='table-1'; Width=1200; Height=800; Dark=$false},
     @{Name='source-practice'; Mode='source'; Anchor='heading-2'; Width=1200; Height=1000; Dark=$false},
+    @{Name='source-takir'; Mode='source'; Anchor='takir-section-title'; Width=1200; Height=1000; Dark=$false},
     @{Name='source-replacement'; Mode='source'; Anchor='heading-5'; Width=1200; Height=1100; Dark=$false},
     @{Name='source-pcre2'; Mode='source'; Anchor='xml-pcre2'; Width=1200; Height=950; Dark=$true},
     @{Name='source-scintilla'; Mode='source'; Anchor='xml-scintilla'; Width=1200; Height=850; Dark=$false},
@@ -33,6 +35,7 @@ $cases = @(
     @{Name='design-dark'; Mode='design'; Anchor='example-1'; Width=1200; Height=800; Dark=$true},
     @{Name='source-dark'; Mode='source'; Anchor='table-1'; Width=1200; Height=800; Dark=$true}
 )
+if($TaKirOnly) { $cases = @($cases | Where-Object Name -eq 'source-takir') }
 Add-Type -AssemblyName System.Drawing
 $results = @{}
 foreach($case in $cases) {
@@ -77,9 +80,11 @@ foreach($case in $cases) {
         if([IO.Path]::GetFullPath($profile).StartsWith($tempRoot,[StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $profile -Recurse -Force -ErrorAction SilentlyContinue }
     }
 }
-foreach($group in @(@('design-top','design-table','design-regex','design-example','design-note','design-warning'),@('source-top','source-table','source-narrow','source-wide'))) {
-    if(@($group | ForEach-Object { $results[$_] } | Select-Object -Unique).Count -ne $group.Count) { throw "HTML Help marker screenshots are identical: $($group -join ', ')" }
+if(!$TaKirOnly) {
+    foreach($group in @(@('design-top','design-table','design-regex','design-example','design-note','design-warning'),@('source-top','source-table','source-narrow','source-wide'))) {
+        if(@($group | ForEach-Object { $results[$_] } | Select-Object -Unique).Count -ne $group.Count) { throw "HTML Help marker screenshots are identical: $($group -join ', ')" }
+    }
+    if($results['design-dark'] -eq $results['design-example'] -or $results['source-dark'] -eq $results['source-table']) { throw 'HTML Help dark screenshots are identical to light.' }
 }
-if($results['design-dark'] -eq $results['design-example'] -or $results['source-dark'] -eq $results['source-table']) { throw 'HTML Help dark screenshots are identical to light.' }
 @("result=pass","screenshots=$($cases.Count)","browser=$BrowserExe") | Set-Content -LiteralPath (Join-Path $ArtifactDirectory 'report.txt') -Encoding utf8
 Write-Host "Regex Help HTML visual smoke passed: $($cases.Count) screenshots."

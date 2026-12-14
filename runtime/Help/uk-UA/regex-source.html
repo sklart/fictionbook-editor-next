@@ -68,6 +68,17 @@
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
 <p>Старі шаблони XML без зазначеного рушія використовують Регекс (Scintilla).</p>
 <p>Режим «Дизайн» описано в <a href="regex-design.html">regex-design.md</a>.</p>
+<h3 id="takir-section-title">Початок нового розділу із заголовком</h3>
+<pre><code>&lt;/section&gt;
+&lt;section&gt;
+  &lt;title&gt;
+    &lt;p&gt;II&lt;/p&gt;
+  &lt;/title&gt;</code></pre>
+<p>У «Коді» виділіть фрагмент від <code>&lt;/section&gt;</code> до <code>&lt;p&gt;</code> включно. Ctrl+F заповнить поле пошуку, а Ctrl+H зробить те саме у вікні заміни. Звичайний режим зберігає переведення рядків і відступи. Розширений перетворює їх на оборотні escape-послідовності, як у буквальному пошуку AkelPad і Notepad++. Для CRLF вийде запит нижче. Кнопка ? відкриває спеціальні символи. Готовий вираз можна вставити без повторного екранування через контекстне меню.</p>
+<pre><code>&lt;/section&gt;\r\n&lt;section&gt;\r\n  &lt;title&gt;\r\n    &lt;p&gt;</code></pre>
+<p>PCRE2 також заповнює точний запит і екранує метасимволи. Якщо закінчення рядків або відступи різняться, введіть наступний вираз вручну.</p>
+<pre class="regex" id="takir-pcre2-pattern"><code>&lt;/section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;p&gt;</code></pre>
+<p>Scintilla обмежена фізичним рядком. Звичайний, розширений і PCRE2-режими виділяють повний збіг разом із переведеннями рядків та відступами.</p>
 <h2 id="xml-pcre2">II. PCRE2 — рекомендований рушій</h2>
 <h3 id="pcre2-boundaries">Збіги й межі</h3>
 <p>PCRE2 зіставляє вираз із усім XML. У режимі MULTILINE <code>^</code> і <code>$</code> прив’язані до фізичних рядків, а <code>\A</code> і <code>\z</code> — до меж документа. DOTALL окремо дозволяє крапці знаходити переведення рядка. <code>\R</code> знаходить послідовність кінця рядка.</p>

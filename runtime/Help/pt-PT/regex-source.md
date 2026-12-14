@@ -141,6 +141,30 @@ Os modelos XML existentes sem motor indicado usam Regex (Scintilla).
 O modo Design é tratado em [regex-design.md](regex-design.md).
 
 
+### Início de uma nova secção com título {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+Em Código, selecione de `</section>` até `<p>` inclusive. Ctrl+F preenche o campo de pesquisa e Ctrl+H faz o mesmo na janela de substituição. O modo normal preserva as quebras de linha e os avanços. O modo expandido converte-os em sequências reversíveis, como a procura literal em AkelPad e Notepad++. Com CRLF obtém-se a consulta abaixo. Use ? para abrir os carateres especiais. O menu contextual permite colar uma expressão já preparada sem alterações.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+PCRE2 também prepara uma procura exata e escapa os metacarateres. Se variarem os fins de linha ou os avanços, introduza a expressão seguinte manualmente.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla fica limitado a uma linha física. Os modos normal, expandido e PCRE2 selecionam toda a correspondência, incluindo quebras e avanços.
+
 ## II. PCRE2 — motor recomendado {#xml-pcre2}
 
 ### Correspondências e limites {#pcre2-boundaries}

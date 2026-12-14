@@ -72,6 +72,17 @@
 <p>In Normal and PCRE2, pasted CR, LF, and tabs retain their values and are shown as ␍, ↵, and →. Extended mode shows the escapes and doubles literal backslashes. Selection limits the match range while lookaround and document anchors see the full XML. Esc cancels a long search. Find All reports the total and displays and highlights up to 20,000 matches. Replace All applies the full operation as a single Undo step.</p>
 <p>Existing XML templates without an engine use Regex (Scintilla).</p>
 <p>Design mode is covered separately in <a href="regex-design.html">regex-design.md</a>.</p>
+<h3 id="takir-section-title">The start of a new section with a title</h3>
+<pre><code>&lt;/section&gt;
+&lt;section&gt;
+  &lt;title&gt;
+    &lt;p&gt;II&lt;/p&gt;
+  &lt;/title&gt;</code></pre>
+<p>In Source, select from <code>&lt;/section&gt;</code> through <code>&lt;p&gt;</code>. Ctrl+F fills the search field and Ctrl+H does the same in Replace. Normal keeps the original line breaks and indentation. Extended turns them into reversible escapes, like literal search with escape sequences in AkelPad and Notepad++. With CRLF the query is shown below. Press ? for the special-character menu. Use the field’s context menu to paste an existing expression as written.</p>
+<pre><code>&lt;/section&gt;\r\n&lt;section&gt;\r\n  &lt;title&gt;\r\n    &lt;p&gt;</code></pre>
+<p>PCRE2 also fills in an exact search, escaping regex metacharacters. Enter the expression below yourself when line endings or indentation vary between books.</p>
+<pre class="regex" id="takir-pcre2-pattern"><code>&lt;/section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;p&gt;</code></pre>
+<p>Scintilla is limited to a physical line. Normal, Extended and PCRE2 highlight the whole match, including line breaks and indentation between tags.</p>
 <h2 id="xml-pcre2">II. PCRE2 — recommended engine</h2>
 <h3 id="pcre2-boundaries">Matching and boundaries</h3>
 <p>PCRE2 matches against the whole XML source. With MULTILINE, <code>^</code> and <code>$</code> use physical line boundaries, while <code>\A</code> and <code>\z</code> always refer to the document boundaries. DOTALL separately lets the dot match line breaks. <code>\R</code> matches a newline sequence.</p>

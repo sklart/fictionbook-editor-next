@@ -141,6 +141,30 @@ Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla).
 Diseño se describe en [regex-design.md](regex-design.md).
 
 
+### Inicio de una sección nueva con título {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+En Código, seleccione desde `</section>` hasta `<p>` inclusive. Ctrl+F rellena el campo de búsqueda y Ctrl+H lo hace en la ventana de reemplazo. El modo normal conserva saltos de línea y sangría. El modo extendido los convierte en secuencias de escape reversibles, como la búsqueda literal de AkelPad y Notepad++. Con CRLF se obtiene la consulta siguiente. Use ? para ver caracteres especiales. El menú contextual permite pegar una expresión ya escrita tal cual.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+PCRE2 también prepara una búsqueda exacta y escapa los metacaracteres. Si varían los saltos o la sangría, escriba manualmente la expresión siguiente.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla se limita a una línea física. Los modos normal, extendido y PCRE2 seleccionan toda la coincidencia, incluidos los saltos y la sangría.
+
 ## II. PCRE2 — motor recomendado {#xml-pcre2}
 
 ### Coincidencias y límites {#pcre2-boundaries}

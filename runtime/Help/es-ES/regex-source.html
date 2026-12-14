@@ -68,6 +68,17 @@
 <ul><li><code>&lt;title&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;/title&gt;</code></li><li><code>&lt;/section&gt;\s*&lt;section&gt;</code></li><li><code>&lt;section&gt;\s*&lt;title&gt;\s*&lt;p&gt;</code></li><li><code>&lt;/p&gt;\s*&lt;empty-line\s*/&gt;\s*&lt;image\b</code></li><li><code>(&lt;empty-line\s*/&gt;\s*){2,}</code></li><li><code>(?&lt;word&gt;\p{L}+)\R</code></li></ul>
 <p>Las plantillas XML antiguas sin motor indicado usan Regex (Scintilla).</p>
 <p>Diseño se describe en <a href="regex-design.html">regex-design.md</a>.</p>
+<h3 id="takir-section-title">Inicio de una sección nueva con título</h3>
+<pre><code>&lt;/section&gt;
+&lt;section&gt;
+  &lt;title&gt;
+    &lt;p&gt;II&lt;/p&gt;
+  &lt;/title&gt;</code></pre>
+<p>En Código, seleccione desde <code>&lt;/section&gt;</code> hasta <code>&lt;p&gt;</code> inclusive. Ctrl+F rellena el campo de búsqueda y Ctrl+H lo hace en la ventana de reemplazo. El modo normal conserva saltos de línea y sangría. El modo extendido los convierte en secuencias de escape reversibles, como la búsqueda literal de AkelPad y Notepad++. Con CRLF se obtiene la consulta siguiente. Use ? para ver caracteres especiales. El menú contextual permite pegar una expresión ya escrita tal cual.</p>
+<pre><code>&lt;/section&gt;\r\n&lt;section&gt;\r\n  &lt;title&gt;\r\n    &lt;p&gt;</code></pre>
+<p>PCRE2 también prepara una búsqueda exacta y escapa los metacaracteres. Si varían los saltos o la sangría, escriba manualmente la expresión siguiente.</p>
+<pre class="regex" id="takir-pcre2-pattern"><code>&lt;/section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;section&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;title&gt;<span class="rx-escape">\s</span><span class="rx-quantifier">*</span>&lt;p&gt;</code></pre>
+<p>Scintilla se limita a una línea física. Los modos normal, extendido y PCRE2 seleccionan toda la coincidencia, incluidos los saltos y la sangría.</p>
 <h2 id="xml-pcre2">II. PCRE2 — motor recomendado</h2>
 <h3 id="pcre2-boundaries">Coincidencias y límites</h3>
 <p>PCRE2 examina todo el XML. Con MULTILINE, <code>^</code> y <code>$</code> corresponden a líneas físicas, mientras que <code>\A</code> y <code>\z</code> delimitan el documento. DOTALL permite por separado que el punto abarque saltos de línea. <code>\R</code> encuentra una secuencia de salto de línea.</p>
