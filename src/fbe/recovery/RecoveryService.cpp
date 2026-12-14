@@ -3,6 +3,8 @@
 #include "..\\apputils.h"
 #include "..\\FBDoc.h"
 #include "..\\StartupTrace.h"
+#include "..\\XmlDeclaration.h"
+#include "..\\document\\DocumentXmlBytes.h"
 #include <atomic>
 #include <thread>
 
@@ -134,7 +136,8 @@ bool RecoveryService::SaveSourceSnapshot(const CString& filename, const char* so
 	}
 }
 
-static bool IsValidSourceRecovery(FB::Doc* document, const char* sourceText, size_t length)
+static bool PrepareSourceRecovery(FB::Doc* document, const char* sourceText, size_t length,
+    std::vector<unsigned char>& encoded) try
 {
     if (!document || !sourceText || length == 0 || length > INT_MAX) return false;
     const int chars = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, sourceText, static_cast<int>(length), NULL, 0);
@@ -143,8 +146,21 @@ static bool IsValidSourceRecovery(FB::Doc* document, const char* sourceText, siz
     if (!text.m_str || ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, sourceText, static_cast<int>(length), text.m_str, chars) != chars) return false;
     bool valid = false; int line = 0, column = 0; CString message;
     const HRESULT result = document->ValidateForScripting(text, valid, line, column, message);
-    return SUCCEEDED(result) && valid;
+    if (FAILED(result) || !valid) return false;
+
+    // Scintilla always stores UTF-8 bytes, even when the XML declaration
+    // contains the user's chosen Save As encoding.
+    const auto encoding = FbeExtractXmlDeclarationEncoding(std::wstring_view(text.m_str, static_cast<size_t>(chars)));
+    if (encoding.empty() || _wcsicmp(encoding.c_str(), L"utf-8") == 0) return true;
+    const auto snapshot = FB::Doc::CreateDetachedScriptingXml();
+    snapshot->preserveWhiteSpace = VARIANT_TRUE;
+    if (snapshot->loadXML(text.m_str) != VARIANT_TRUE) return false;
+    encoded = FbeScripts::DocumentSave::Bytes(snapshot, true);
+    return !encoded.empty();
 }
+catch (const _com_error&) { return false; }
+catch (const CAtlException&) { return false; }
+catch (const std::bad_alloc&) { return false; }
 
 bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceActive, bool sourceXmlInvalid,
 	const char* sourceText, size_t sourceTextLength, const DocumentLocation& location)
@@ -157,8 +173,13 @@ bool RecoveryService::Save(FB::Doc* document, bool documentChanged, bool sourceA
 	const CString snapshotPath(m_store.SnapshotPath());
 	if (!m_written && ::GetFileAttributes(snapshotPath) != INVALID_FILE_ATTRIBUTES) return false;
     // Never replace a confirmed recovery copy with malformed source text.
-    const bool sourceSafe = !sourceActive || (!sourceXmlInvalid && IsValidSourceRecovery(document, sourceText, sourceTextLength));
+    std::vector<unsigned char> encoded;
+    const bool sourceSafe = !sourceActive || (!sourceXmlInvalid && PrepareSourceRecovery(document, sourceText, sourceTextLength, encoded));
     if (!sourceSafe) { StartupTrace::Warning(L"recovery", L"R131", L"source recovery skipped: source validation failed"); return false; }
+	if (!encoded.empty()) {
+		sourceText = reinterpret_cast<const char*>(encoded.data());
+		sourceTextLength = encoded.size();
+	}
 	// Invalidate the old identity before replacing its snapshot. A failed
 	// deletion leaves the previous pair intact, including for identical books.
 	if (!m_store.InvalidateArchiveLocation()) return false;

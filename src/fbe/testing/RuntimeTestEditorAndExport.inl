@@ -1158,6 +1158,154 @@
 		::PostQuitMessage(passed ? 0 : 1);
 		return 0;
 	}
+	if (IsFbeTestScenario(L"editor-import-comparison"))
+	{
+		CStringA report;
+		const char* stage = "fixture";
+		bool passed = false;
+		const auto require = [](bool condition) { if (!condition) CheckError(E_FAIL); };
+		try {
+			const auto pathFrom = [&](const wchar_t* name) {
+				wchar_t path[MAX_PATH] = {};
+				const DWORD length = ::GetEnvironmentVariableW(name, path, _countof(path));
+				require(length && length < _countof(path));
+				return CString(path);
+			};
+			const CString package = pathFrom(L"FBE_NEXT_TEST_IMPORT_PACKAGE");
+			const CString saved = pathFrom(L"FBE_NEXT_TEST_SAVE_PATH");
+			const bool epub = package.Right(5).CompareNoCase(L".epub") == 0;
+			const wchar_t* pluginId = epub ? L"import-epub" : L"import-fb3";
+			const wchar_t* pathVariable = epub ? L"FBE_NEXT_TEST_IMPORT_EPUB_PATH" : L"FBE_NEXT_TEST_IMPORT_FB3_PATH";
+			WORD command = 0;
+			for (int index = 0; index < m_plugins.ImportPlugins().GetSize(); ++index) {
+				const auto* plugin = m_plugins.Manager().FindPlugin(m_plugins.ImportPlugins()[index]);
+				if (plugin && plugin->id == pluginId) {
+					command = static_cast<WORD>(ID_IMPORT_BASE + index);
+					break;
+				}
+			}
+			require(command && m_document_session.HasDocument() && !DocChanged());
+			wchar_t faultTest[2] = {};
+			if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_IMPORT_FAULTS", faultTest, _countof(faultTest)) == 1 && faultTest[0] == L'1') {
+				stage = "import preparation failure preserves the previous book";
+				const auto previous = m_doc;
+				const auto generation = m_document_session.OpenGeneration();
+				const CString location = m_document_session.Location().storagePath;
+				ShowView(SOURCE);
+				constexpr char edit[] = "\n<!-- unsaved before import -->";
+				m_source.SendMessage(SCI_APPENDTEXT, sizeof(edit) - 1, reinterpret_cast<LPARAM>(edit));
+				const auto source = FbeScripts::SourceBytes(m_source);
+				require(DocChanged() && m_source.SendMessage(SCI_CANUNDO));
+				const wchar_t* faults[] = {L"api-load-return-false", L"api-load-exception"};
+				for (const auto fault : faults) {
+					::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", pluginId);
+					::SetEnvironmentVariableW(pathVariable, package);
+					::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", fault);
+					struct Answer { HWND frame; bool sent = false; } answer{m_hWnd};
+					static Answer* pending = nullptr;
+					pending = &answer;
+					const auto timer = ::SetTimer(nullptr, 0, 20, [](HWND, UINT, UINT_PTR, DWORD) {
+						if (!pending || pending->sent) return;
+						::EnumThreadWindows(::GetCurrentThreadId(), [](HWND window, LPARAM value) -> BOOL {
+							auto& state = *reinterpret_cast<Answer*>(value);
+							if (::GetWindow(window, GW_OWNER) != state.frame || !::GetDlgItem(window, IDNO)) return TRUE;
+							state.sent = ::PostMessageW(window, WM_COMMAND, IDNO, 0) != FALSE;
+							return FALSE;
+						}, reinterpret_cast<LPARAM>(pending));
+					});
+					require(timer != 0);
+					SendMessage(WM_COMMAND, command);
+					::KillTimer(nullptr, timer);
+					pending = nullptr;
+					::SetEnvironmentVariableW(L"FBE_NEXT_FAULT_INJECT", nullptr);
+					::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", L"editor-import-comparison");
+					::SetEnvironmentVariableW(pathVariable, nullptr);
+					require(answer.sent && m_doc == previous && FB::Doc::m_active_doc == previous &&
+						m_document_session.OpenGeneration() == generation && m_document_session.Location().storagePath == location &&
+						IsSourceActive() && DocChanged() && m_source.SendMessage(SCI_CANUNDO) && FbeScripts::SourceBytes(m_source) == source);
+					report.AppendFormat("%S=PASS\r\n", fault);
+				}
+				m_source.SendMessage(SCI_UNDO);
+				require(!DocChanged());
+				ShowView(BODY);
+			}
+			const auto memory = [] {
+				PROCESS_MEMORY_COUNTERS_EX value = {};
+				value.cb = sizeof(value);
+				::GetProcessMemoryInfo(::GetCurrentProcess(), reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&value), value.cb);
+				return value;
+			};
+			stage = "import command";
+			const auto generation = m_document_session.OpenGeneration();
+			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", pluginId);
+			::SetEnvironmentVariableW(pathVariable, package);
+			const auto before = memory();
+			SIZE_T peakPrivate = before.PrivateUsage;
+			std::atomic<bool> stop(false);
+			std::thread sample([&] {
+				while (!stop.load()) {
+					peakPrivate = (std::max)(peakPrivate, memory().PrivateUsage);
+					::Sleep(5);
+				}
+			});
+			struct JoinSampler {
+				std::atomic<bool>& stop;
+				std::thread& sample;
+				~JoinSampler() { stop = true; if (sample.joinable()) sample.join(); }
+			} joinSampler{stop, sample};
+			const auto start = std::chrono::steady_clock::now();
+			SendMessage(WM_COMMAND, command);
+			const auto elapsed = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start).count();
+			stop = true;
+			sample.join();
+			const auto imported = memory();
+			::SetEnvironmentVariableW(L"FBE_NEXT_TEST_SCENARIO", L"editor-import-comparison");
+			::SetEnvironmentVariableW(pathVariable, nullptr);
+			require(m_document_session.OpenGeneration() != generation && !m_doc->m_namevalid && DocChanged() &&
+				m_document_session.Location().storagePath.IsEmpty() && m_editor_view_state.Current() == BODY);
+			stage = "proposed Save As name";
+			CString suggested(package);
+			suggested.Truncate(suggested.ReverseFind(L'.'));
+			suggested += L".fb2";
+			require(m_doc->m_filename.CompareNoCase(suggested) == 0);
+			const auto snapshot = [&](const CString& path) {
+				const auto xml = m_doc->CreateDOMForAnalysis();
+				require(xml != nullptr);
+				CheckError(xml->raw_save(_variant_t(static_cast<LPCWSTR>(path))));
+			};
+			stage = "Description and Source";
+			snapshot(saved + L".import.xml");
+			ShowView(DESC);
+			const MSHTML::IHTMLDocument3Ptr html(m_doc->m_body.Document());
+			require(m_editor_view_state.Current() == DESC && html->getElementById(L"tiTitle") && DocChanged());
+			ShowView(SOURCE);
+			require(IsSourceActive() && !FbeScripts::SourceBytes(m_source).empty() && DocChanged());
+			ShowView(BODY);
+			require(m_editor_view_state.Current() == BODY && DocChanged());
+			stage = "save, reopen and close";
+			const CString encoding = m_doc->EffectiveSaveEncoding();
+			require(m_doc->Save(saved) && LoadFile(saved) == OK && !DocChanged());
+			snapshot(saved + L".reopen.xml");
+			SendMessage(WM_COMMAND, ID_FILE_CLOSE);
+			require(!m_document_session.HasDocument());
+			::Sleep(100);
+			const auto closed = memory();
+			require(before.PrivateUsage && imported.PrivateUsage && closed.PrivateUsage);
+			const auto bytes = [](SIZE_T value) { return static_cast<unsigned long long>(value); };
+			report.AppendFormat("import_us=%lld\r\nprivate_before=%llu\r\nprivate_peak_sampled=%llu\r\nworking_peak=%llu\r\nprivate_closed=%llu\r\nworking_closed=%llu\r\nencoding=%s\r\n",
+				static_cast<long long>(elapsed), bytes(before.PrivateUsage), bytes((std::max)(peakPrivate, imported.PrivateUsage)),
+				bytes(imported.PeakWorkingSetSize), bytes(closed.PrivateUsage), bytes(closed.WorkingSetSize), CStringA(encoding).GetString());
+			passed = true;
+		} catch (const _com_error& error) {
+			report.AppendFormat("stage=%s HRESULT=0x%08lX\r\n", stage, static_cast<unsigned long>(error.Error()));
+		}
+		report += passed ? "result=PASS\r\n" : "result=FAIL\r\n";
+		DWORD written = 0;
+		output.Write(report, static_cast<DWORD>(report.GetLength()), &written);
+		output.Close();
+		::PostQuitMessage(passed ? 0 : 1);
+		return 0;
+	}
 	if (IsFbeTestScenario(L"fb3-editor-runtime"))
 	{
 		const auto commandFor = [&](const auto& plugins, WORD base, LPCWSTR id) -> WORD {

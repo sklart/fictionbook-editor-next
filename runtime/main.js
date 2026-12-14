@@ -2305,10 +2305,16 @@ function XmlFromText(text)
 
 var fbePendingFileLoad = null;
 
-function apiLoadFB2(path, lang, logicalPath, deferHeavyLoad, newDocumentProgram)
+function apiLoadFB2(path, lang, logicalPath, deferHeavyLoad, newDocumentProgram, newDocumentHistory)
 {
 	if(fbePendingFileLoad) return false;
-	return LoadFB2File(path, lang, logicalPath, deferHeavyLoad, null, newDocumentProgram);
+	return LoadFB2File(path, lang, logicalPath, deferHeavyLoad, null, newDocumentProgram, newDocumentHistory);
+}
+
+function apiLoadImportedFB2(book, lang)
+{
+	if (fbePendingFileLoad || !book) return false;
+	return LoadFB2File("", lang, "", false, null, null, null, book);
 }
 
 function apiContinueLoadFB2(restoreResult)
@@ -2320,9 +2326,9 @@ function apiContinueLoadFB2(restoreResult)
 	return LoadFB2File(null, null, pending.displayPath, false, pending, pending.newDocumentProgram);
 }
 
-function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocumentProgram)
+function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocumentProgram, newDocumentHistory, importedDocument)
 {
-	var displayPath=logicalPath || path;
+	var displayPath=typeof logicalPath == "string" ? logicalPath : path;
 	if(!pending) {
 		diagnosticFailureStage = "";
 		diagnosticOperationStage = "J100";
@@ -2387,19 +2393,22 @@ function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocume
 	css_filename = css.href;
 	TraceScript("J103", "operation=disable css");
 	css.href="";
-	TraceScript("J110", "operation=create DOMDocument");
-	var xml = new ActiveXObject("Msxml2.DOMDocument.6.0");
-	TraceScript("J111", "operation=configure DOM");
-	xml.async=false;
-	xml.preserveWhiteSpace = true;
-	TraceScript("J112", "operation=xml.load");
-	xml.load(path);
-	TraceScript("J113", "operation=xml.load result");
-	if(xml.parseError.errorCode)
-	{
-		TraceScript("J114", "operation=XML parse error");
-		errCantLoad(xml, displayPath);
-		failControlled();
+	var xml = importedDocument;
+	if (!xml) {
+		TraceScript("J110", "operation=create DOMDocument");
+		xml = new ActiveXObject("Msxml2.DOMDocument.6.0");
+		TraceScript("J111", "operation=configure DOM");
+		xml.async=false;
+		xml.preserveWhiteSpace = true;
+		TraceScript("J112", "operation=xml.load");
+		xml.load(path);
+		TraceScript("J113", "operation=xml.load result");
+		if(xml.parseError.errorCode)
+		{
+			TraceScript("J114", "operation=XML parse error");
+			errCantLoad(xml, displayPath);
+			failControlled();
+		}
 	}
 
 	TraceScript("J120", "operation=read declaration");
@@ -2420,10 +2429,16 @@ function LoadFB2File(path, lang, logicalPath, deferHeavyLoad, pending, newDocume
 
 	TraceScript("J130", "operation=SelectionNamespaces");
 	xml.setProperty("SelectionNamespaces", "xmlns:fb='"+fbNS+"' xmlns:xlink='"+xlNS+"'");
+	if (typeof newDocumentHistory == "string" && typeof newDocumentProgram == "string" && newDocumentProgram != "") {
+		var history = xml.selectSingleNode("/fb:FictionBook/fb:description/fb:document-info/fb:history/fb:p");
+		if (!history) failControlled();
+		history.text = newDocumentHistory;
+		history = null;
+	}
 	TraceScript("J160", "operation=LoadFromDOM");
 	pi = attr = enc = null;
 	var stages = deferHeavyLoad ? {} : null;
-	if(!LoadFromDOM(xml, lang, true, false, stages)) failBodyPreparation();
+	if(!LoadFromDOM(xml, lang, !importedDocument, false, stages)) failBodyPreparation();
 	if(stages && stages.spaceMarker) {
 		TraceScript("J591", "operation=restore body spaces pending");
 		TraceScript("J163", "operation=defer completion of chunked file loading");

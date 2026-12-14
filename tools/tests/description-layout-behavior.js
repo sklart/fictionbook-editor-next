@@ -5,9 +5,6 @@ var pluralCounts=[1,2,3,4,5,11,12,14,21,22,25,101,102,111,112];
 var pluralExpected=["файл","файла","файла","файла","файлов","файлов","файлов","файлов","файл","файла","файлов","файл","файла","файлов","файлов"];
 for(var pluralIndex=0;pluralIndex<pluralCounts.length;pluralIndex++)
  assert(DescriptionFileCount(pluralCounts[pluralIndex],"файл|файла|файлов|slavic")==pluralCounts[pluralIndex]+" "+pluralExpected[pluralIndex],"Russian attachment plural "+pluralCounts[pluralIndex]);
-assert(IsDescriptionNewTemplate(window.external.GetStylePath()+"\\blank.fb2"),"Actual New template is recognized");
-assert(!IsDescriptionNewTemplate(window.external.GetStylePath()+"\\books\\blank.fb2"),"Ordinary book named blank.fb2 is preserved");
-assert(!IsDescriptionNewTemplate(window.external.GetStylePath()+"\\books\\my-blank.fb2"),"Template detection does not use a filename substring");
 var fixtures=["minimal","full","multiple","binary","binary-geometry","missing-optional","unicode","invalid-ish","stress-100","stress-500"], timings=[];
 for(var fixtureIndex=0; fixtureIndex<fixtures.length; fixtureIndex++) {
 var input=new ActiveXObject("Msxml2.DOMDocument.6.0");input.async=false;

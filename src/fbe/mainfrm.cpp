@@ -4685,13 +4685,13 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
 		delete m_doc;
 		m_doc=new FB::Doc(*this);
 		FB::Doc::m_active_doc = m_doc;
-		m_doc->CreateBlank(m_view);
+		if (!m_doc->CreateBlank(m_view)) return -1;
 		m_document_session.NewDocument();
 		m_bad_xml = true;
 	}
   } else
   {
-	m_doc->CreateBlank(m_view);
+	if (!m_doc->CreateBlank(m_view)) return -1;
 	m_document_session.NewDocument();
   }
 
@@ -4704,6 +4704,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
     m_doc->SetFastMode(false);
 
   AttachDocument(m_doc, start_with_params);
+  if (!start_with_params) m_doc->PositionNewCaret();
 	StartupTrace::AppendTestStartupBreadcrumb("document-attached");
   StartupTrace::Event(L"mainframe", L"M140", L"document attached");
   UISetCheck(ID_VIEW_BODY,1);
@@ -6700,6 +6701,10 @@ void CMainFrame::PresentNewDocument()
 {
 	ResetSourceForNewDocument();
 	AttachDocument(m_doc);
+	// Closing a book leaves focus on the empty container. Focusing that same
+	// container again does not forward WM_SETFOCUS to the new editor.
+	if (::GetActiveWindow() == m_hWnd) m_doc->m_body.SetFocus();
+	m_doc->PositionNewCaret();
 	ResetStatusForDocument();
 	// Attaching the freshly created template visits Description and Body, whose
 	// initialization can update the DOM. Establish the baseline only here,
