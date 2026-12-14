@@ -6417,8 +6417,9 @@ bool CSciReplaceDlg::RunDiagnosticsForTest(CFBEView* view, CWindow source)
   passed = replace.m_selvalid && passed;
   replace.DoReplace();
   source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
-  passed = strcmp(text, "axb") == 0 && LegacyTodoTest::messageCount == messagesBeforeReplace + 1 &&
-    view->m_search_navigation_notice.IsEmpty() && passed;
+  // Exhausting the zero-length continuation is reported inline in Code.
+  passed = strcmp(text, "axb") == 0 && LegacyTodoTest::messageCount == messagesBeforeReplace &&
+    view->LastSearchError().IsEmpty() && view->m_search_navigation_notice.IsEmpty() && passed;
   source.SendMessage(SCI_UNDO);
   source.SendMessage(SCI_GETTEXT, _countof(text), reinterpret_cast<LPARAM>(text));
   passed = strcmp(text, "ab") == 0 && passed;

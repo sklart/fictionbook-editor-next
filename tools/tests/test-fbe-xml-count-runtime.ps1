@@ -80,6 +80,8 @@ try {
     [FbeXmlSearchWindows]::SetText([FbeXmlSearchWindows]::GetDlgItem($dialog,1017), 'absentproof')
     $null = Send $dialog 273 ((5 -shl 16) -bor 1017)
     WaitStatus $dialog '0/0'
+    $null = Send $dialog 273 1104
+    WaitStatus $dialog '0/0'
     'no-matches=PASS'
     $null = Send $dialog 16
     $null = Send $frame 273 0xE129
