@@ -242,7 +242,7 @@ bool RegexBackend::ExecuteText(
 bool RegexBackend::VisitSourceMatches(const SourceRegexOptions& options, std::wstring_view text,
 	std::size_t startOffset, const std::function<bool()>& cancelled,
 	const std::function<bool(const std::vector<std::wstring>&)>& prepare,
-	const std::function<bool(const Search::SearchHit&)>& visit, CString& error)
+	const std::function<bool(const Search::SearchHit&)>& visit, CString& error, bool reportErrors)
 {
 	error.Empty();
 	uint32_t flags = PCRE2_UTF | PCRE2_NEVER_BACKSLASH_C | PCRE2_AUTO_CALLOUT;
@@ -258,7 +258,7 @@ bool RegexBackend::VisitSourceMatches(const SourceRegexOptions& options, std::ws
 		return FbeLoadRuntimeStringByKey(L"fbe.regex.error.allocation", L"Failed to allocate PCRE2 resources.");
 	};
 	if (!g_regexCodeCache.Acquire(options.Pattern, flags, &number, &offset, &allocationError, lease, PCRE2_NEWLINE_ANYCRLF)) {
-		error = allocationError ? allocationMessage() : BuildCompileErrorText(number, offset);
+		if (reportErrors) error = allocationError ? allocationMessage() : BuildCompileErrorText(number, offset);
 		return false;
 	}
 	const auto code = lease.Get();
@@ -267,7 +267,7 @@ bool RegexBackend::VisitSourceMatches(const SourceRegexOptions& options, std::ws
 	std::unique_ptr<pcre2_match_context, decltype(&pcre2_match_context_free)> context(
 		pcre2_match_context_create(nullptr), pcre2_match_context_free);
 	if (!data || !context) {
-		error = allocationMessage();
+		if (reportErrors) error = allocationMessage();
 		return false;
 	}
 	pcre2_set_match_limit(context.get(), kRegexMatchLimit);
@@ -283,7 +283,7 @@ bool RegexBackend::VisitSourceMatches(const SourceRegexOptions& options, std::ws
 		return true;
 	bool stoppedByCancellation = false;
 	if (cancelled && cancelled()) {
-		error = BuildMatchErrorText(PCRE2_ERROR_CALLOUT);
+		if (reportErrors) error = BuildMatchErrorText(PCRE2_ERROR_CALLOUT);
 		return false;
 	}
 	const auto subject = reinterpret_cast<PCRE2_SPTR>(text.empty() ? L"" : text.data());
@@ -303,7 +303,7 @@ bool RegexBackend::VisitSourceMatches(const SourceRegexOptions& options, std::ws
 			return visit(hit);
 		}, false, startOffset, true);
 	if (result < 0 || stoppedByCancellation) {
-		error = BuildMatchErrorText(stoppedByCancellation ? PCRE2_ERROR_CALLOUT : result);
+		if (reportErrors) error = BuildMatchErrorText(stoppedByCancellation ? PCRE2_ERROR_CALLOUT : result);
 		return false;
 	}
 	return true;

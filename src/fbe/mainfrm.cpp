@@ -6170,9 +6170,7 @@ public:
       SaveString();
       SaveHistory();
     }
-    const CString status = m_view->LastSearchError().IsEmpty() ? m_view->SearchResultStatus() : m_view->LastSearchError();
-    SetFindStatus(status.IsEmpty() && !m_view->m_xml_has_last_hit
-      ? FbeLoadRuntimeStringByKey(L"fbe.search.source.no_matches", L"No matches found.") : status);
+    ShowXmlNavigationStatus();
   }
 };
 
@@ -6204,13 +6202,8 @@ public:
 	m_zero_length_guard_end = -1;
     const bool found = m_view->SciFindNext(m_source, false, false, skipCurrentZeroLength,
 		zeroLengthGuardStart, zeroLengthGuardEnd);
-    SetFindStatus(m_view->LastSearchError().IsEmpty() ? m_view->SearchResultStatus() : m_view->LastSearchError());
-    if (!found)
-    {
-      if (!m_view->LastSearchErrorIsRegexp())
-        SetFindStatus(FbeLoadRuntimeStringByKey(L"fbe.search.source.no_matches", L"No matches found."));
-    }
-    else {
+    ShowXmlNavigationStatus();
+    if (found) {
       MoveSourceSearchDialogAway(CModelessDialogImpl<CReplaceDlgBase>::m_hWnd, m_source);
       SaveString();
       SaveHistory();
@@ -6245,7 +6238,7 @@ public:
     m_view->ResetScintillaSearchError(m_source);
     if (m_selvalid) { // replace
       bool readyToReplace = true;
-      if (m_view->m_fo.fRegexp)
+      if (m_view->IsXmlRegexp())
         readyToReplace = PrepareScintillaRegexReplaceTarget(m_source, m_view->m_fo.pattern, m_view->m_fo.flags);
       else
         m_source.SendMessage(SCI_TARGETFROMSELECTION);
@@ -6264,7 +6257,7 @@ public:
 		        tmp.data(),len,NULL,NULL);
 	  tmp[len]='\0';
 	  if (matchLength != 0 || len != 0)
-	    m_source.SendMessage(m_view->m_fo.fRegexp ? SCI_REPLACETARGETRE : SCI_REPLACETARGET, len, (LPARAM)tmp.data());
+	    m_source.SendMessage(m_view->IsXmlRegexp() ? SCI_REPLACETARGETRE : SCI_REPLACETARGET, len, (LPARAM)tmp.data());
 	  if (matchLength == 0) {
 		// DoFind() advances through SCI_POSITIONAFTER, including for UTF-8/non-BMP
 		// text. Keep the complete source-to-result interval so the wrap pass
@@ -6279,7 +6272,7 @@ public:
         }
       }
       m_selvalid=false;
-      if (m_view->m_fo.fRegexp && m_view->ReportScintillaRegexError(m_source)) return;
+      if (m_view->IsXmlRegexp() && m_view->ReportScintillaRegexError(m_source)) return;
     }
     DoFind();
   }
@@ -6294,7 +6287,8 @@ public:
       }
       CString status;
       status.Format(FbeLoadRuntimeStringByKey(L"fbe.replace.preview.completed", L"Replaced: %d"), static_cast<int>(count));
-      SetFindStatus(status);
+      SetFindStatus(CString());
+      WriteFindStatus(status);
       SaveString();
       SaveHistory();
       if (count) MakeClose();
@@ -6305,7 +6299,7 @@ public:
     if (m_view->m_fo.pattern.IsEmpty())
       return;
 
-    const int flags = BuildScintillaSearchFlags(m_view->m_fo.flags, m_view->m_fo.fRegexp);
+    const int flags = BuildScintillaSearchFlags(m_view->m_fo.flags, m_view->IsXmlRegexp());
     m_source.SendMessage(SCI_SETSEARCHFLAGS, flags, 0);
     int end = m_source.SendMessage(SCI_GETLENGTH);
     m_source.SendMessage(SCI_SETTARGETSTART, 0);
@@ -6326,7 +6320,7 @@ public:
 
     m_source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
     int pos = m_source.SendMessage(SCI_SEARCHINTARGET, patlen, (LPARAM)pattern.get());
-    if (m_view->m_fo.fRegexp && m_view->ReportScintillaRegexError(m_source))
+    if (m_view->IsXmlRegexp() && m_view->ReportScintillaRegexError(m_source))
     {
       return;
     }
@@ -6339,7 +6333,7 @@ public:
         const int matchlen = m_source.SendMessage(SCI_GETTARGETEND) - m_source.SendMessage(SCI_GETTARGETSTART);
         int rlen = matchlen;
         if (matchlen != 0 || replen != 0) {
-          if (m_view->m_fo.fRegexp)
+          if (m_view->IsXmlRegexp())
             rlen = m_source.SendMessage(SCI_REPLACETARGETRE, replen, (LPARAM)replacement.get());
           else
             m_source.SendMessage(SCI_REPLACETARGET, replen, (LPARAM)replacement.get());
@@ -6349,14 +6343,14 @@ public:
         const int resume = matchlen == 0 ? static_cast<int>(m_source.SendMessage(SCI_GETTARGETEND)) : pos + rlen;
         last_match = matchlen == 0 ? ScintillaPositionAfter(m_source, resume) : resume;
         if (last_match > end || (matchlen == 0 && last_match == resume) ||
-            (!m_view->m_fo.fRegexp && last_match == end))
+            (!m_view->IsXmlRegexp() && last_match == end))
           pos = -1;
         else {
           m_source.SendMessage(SCI_SETTARGETSTART, last_match);
           m_source.SendMessage(SCI_SETTARGETEND, end);
           m_source.SendMessage(SCI_SETSTATUS, SC_STATUS_OK);
           pos = m_source.SendMessage(SCI_SEARCHINTARGET, patlen, (LPARAM)pattern.get());
-          if (m_view->m_fo.fRegexp && m_source.SendMessage(SCI_GETSTATUS) != SC_STATUS_OK) {
+          if (m_view->IsXmlRegexp() && m_source.SendMessage(SCI_GETSTATUS) != SC_STATUS_OK) {
             m_source.SendMessage(SCI_ENDUNDOACTION);
             m_view->ReportScintillaRegexError(m_source);
             return;
@@ -6384,7 +6378,7 @@ bool CSciReplaceDlg::RunDiagnosticsForTest(CFBEView* view, CWindow source)
   if (!messages.timer) return false;
   source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>("aba"));
   source.SendMessage(SCI_SETSEL, 0, 0);
-  view->m_fo.fRegexp = true;
+  view->m_xml_mode = AU::Search::XmlSearchMode::Scintilla;
   view->m_fo.flags = 0;
   view->m_fo.pattern = L"(";
   bool passed = !view->SciFindNext(source, false, false) && view->LastSearchErrorIsRegexp() &&

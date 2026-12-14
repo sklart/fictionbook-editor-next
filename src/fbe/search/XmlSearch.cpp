@@ -2,10 +2,14 @@
 #include "XmlSearch.h"
 #include "RegexBackend.h"
 #include "../RuntimeLocalization.h"
+#include "../StartupTrace.h"
 #include "Scintilla.h"
 
 #include <algorithm>
+#include <atomic>
 #include <climits>
+#include <thread>
+#include <type_traits>
 
 namespace AU::Search {
 namespace {
@@ -24,7 +28,15 @@ bool Cancelled()
 {
 	DWORD process = 0;
 	::GetWindowThreadProcessId(::GetForegroundWindow(), &process);
-	return process == ::GetCurrentProcessId() && (::GetAsyncKeyState(VK_ESCAPE) & 0x8000) != 0;
+	if (process != ::GetCurrentProcessId() || !(::GetAsyncKeyState(VK_ESCAPE) & 0x8000)) return false;
+	// This keystroke has already cancelled the synchronous search. Do not
+	// leave it queued for the modeless dialog's standard Cancel action.
+	MSG message = {};
+	constexpr UINT queuedInput = PM_NOYIELD | PM_QS_INPUT;
+	if (::PeekMessage(&message, nullptr, WM_KEYDOWN, WM_KEYDOWN, queuedInput | PM_NOREMOVE) &&
+		message.wParam == VK_ESCAPE)
+		::PeekMessage(&message, message.hwnd, WM_KEYDOWN, WM_KEYDOWN, queuedInput | PM_REMOVE);
+	return true;
 }
 
 CString PositionError(LPCWSTR key, LPCWSTR fallback, std::size_t offset)
@@ -272,11 +284,69 @@ CString EncodeXmlSearchEscapes(std::wstring_view input)
 	return output;
 }
 
+struct XmlSearch::SnapshotData {
+	std::wstring Text;
+	std::vector<Checkpoint> Checkpoints;
+};
+
+struct XmlSearch::CountJob {
+	struct Block {
+		std::size_t Index;
+		std::size_t Before;
+		std::uint64_t Starts;
+	};
+
+	CountJob(const XmlSearchQuery& query, const SearchRange& scope, std::uint64_t revision)
+		: Query(query), Scope(scope), Revision(revision) {}
+
+	~CountJob()
+	{
+		Cancelled = true;
+		if (Worker.joinable()) Worker.join();
+	}
+
+	void Add(std::size_t start)
+	{
+		const auto block = start / 64;
+		if (Blocks.empty() || Blocks.back().Index != block) Blocks.push_back({block, Total, 0});
+		Blocks.back().Starts |= std::uint64_t(1) << (start % 64);
+		++Total;
+	}
+
+	std::size_t Ordinal(std::size_t start) const
+	{
+		const auto block = start / 64;
+		const auto found = std::lower_bound(Blocks.begin(), Blocks.end(), block,
+			[](const Block& entry, std::size_t index) { return entry.Index < index; });
+		const auto bit = std::uint64_t(1) << (start % 64);
+		if (found == Blocks.end() || found->Index != block || !(found->Starts & bit)) return 0;
+		auto ordinal = found->Before + 1;
+		for (auto earlier = found->Starts & (bit - 1); earlier; earlier &= earlier - 1) ++ordinal;
+		return ordinal;
+	}
+
+	const XmlSearchQuery Query;
+	const SearchRange Scope;
+	const std::uint64_t Revision;
+	std::atomic<bool> Cancelled{false};
+	std::atomic<bool> Done{false};
+	std::thread Worker;
+	std::shared_ptr<const SnapshotData> Snapshot;
+	std::vector<Block> Blocks;
+	std::size_t Total = 0;
+	bool Succeeded = false;
+};
+
+XmlSearch::XmlSearch() = default;
+XmlSearch::~XmlSearch() = default;
+
 void XmlSearch::Invalidate()
 {
 	m_source = nullptr;
-	std::wstring().swap(m_text);
-	std::vector<Checkpoint>().swap(m_checkpoints);
+	m_snapshot.reset();
+	m_count_bytes.reset();
+	if (m_count) m_count->Cancelled = true;
+	++m_revision;
 	ResetScope();
 }
 
@@ -297,47 +367,57 @@ SearchRange XmlSearch::Scope(HWND source, bool inSelection)
 	return m_scope;
 }
 
+std::shared_ptr<const XmlSearch::SnapshotData> XmlSearch::BuildSnapshot(std::string_view bytes)
+{
+	if (bytes.size() > INT_MAX) return {};
+	const int length = static_cast<int>(bytes.size());
+	const int units = length ? ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), length, nullptr, 0) : 0;
+	if (length && !units) return {};
+	auto snapshot = std::make_shared<SnapshotData>();
+	auto& text = snapshot->Text;
+	text.resize(units);
+	if (units && ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), length, text.data(), units) != units)
+		return {};
+	snapshot->Checkpoints.push_back({0, 0});
+	std::size_t pos = 0;
+	std::size_t byte = 0;
+	while (pos < text.size()) {
+		std::size_t end = (std::min)(pos + 256, text.size());
+		if (end < text.size() && IsLowSurrogate(text[end])) ++end;
+		byte += ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, text.data() + pos,
+			static_cast<int>(end - pos), nullptr, 0, nullptr, nullptr);
+		pos = end;
+		snapshot->Checkpoints.push_back({pos, byte});
+	}
+	return snapshot;
+}
+
 bool XmlSearch::Snapshot(HWND source, CString& error)
 {
-	if (m_source == source) return true;
-	const int bytes = static_cast<int>(Send(source, SCI_GETLENGTH));
-	const auto text = reinterpret_cast<const char*>(Send(source, SCI_GETCHARACTERPOINTER));
-	const int units = text && bytes > 0 ? ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, bytes, nullptr, 0) : 0;
-	if (bytes > 0 && !units) {
+	if (m_snapshot && m_source == source) return true;
+	const auto length = static_cast<std::size_t>(Send(source, SCI_GETLENGTH));
+	const auto bytes = reinterpret_cast<const char*>(Send(source, SCI_GETCHARACTERPOINTER));
+	m_snapshot = bytes ? BuildSnapshot(std::string_view(bytes, length)) : nullptr;
+	if (!m_snapshot) {
 		error = FbeLoadRuntimeStringByKey(L"fbe.search.source.invalid_utf8", L"The XML buffer contains invalid UTF-8.");
 		return false;
 	}
-	std::wstring snapshot(units, L'\0');
-	if (units && ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, bytes, snapshot.data(), units) != units)
-		return false;
-	std::vector<Checkpoint> checkpoints;
-	checkpoints.push_back({0, 0});
-	std::size_t pos = 0;
-	std::size_t byte = 0;
-	while (pos < snapshot.size()) {
-		std::size_t end = (std::min)(pos + 256, snapshot.size());
-		if (end < snapshot.size() && IsLowSurrogate(snapshot[end])) ++end;
-		byte += ::WideCharToMultiByte(CP_UTF8, WC_ERR_INVALID_CHARS, snapshot.data() + pos,
-			static_cast<int>(end - pos), nullptr, 0, nullptr, nullptr);
-		pos = end;
-		checkpoints.push_back({pos, byte});
-	}
-	m_text.swap(snapshot);
-	m_checkpoints.swap(checkpoints);
 	m_source = source;
 	return true;
 }
 
 std::size_t XmlSearch::ToWide(std::size_t bytes) const
 {
-	const auto next = std::upper_bound(m_checkpoints.begin(), m_checkpoints.end(), bytes,
+	const auto& checkpoints = m_snapshot->Checkpoints;
+	const auto& text = m_snapshot->Text;
+	const auto next = std::upper_bound(checkpoints.begin(), checkpoints.end(), bytes,
 		[](std::size_t offset, const Checkpoint& point) { return offset < point.Bytes; });
 	const auto point = *(next - 1);
-	if (next != m_checkpoints.end() && next->Bytes - point.Bytes == next->Wide - point.Wide)
+	if (next != checkpoints.end() && next->Bytes - point.Bytes == next->Wide - point.Wide)
 		return point.Wide + bytes - point.Bytes;
 	std::size_t wide = point.Wide;
-	for (std::size_t byte = point.Bytes; byte < bytes && wide < m_text.size();) {
-		const wchar_t value = m_text[wide];
+	for (std::size_t byte = point.Bytes; byte < bytes && wide < text.size();) {
+		const wchar_t value = text[wide];
 		byte += Utf8Width(value);
 		wide += IsHighSurrogate(value) ? 2 : 1;
 	}
@@ -346,14 +426,16 @@ std::size_t XmlSearch::ToWide(std::size_t bytes) const
 
 std::size_t XmlSearch::ToBytes(std::size_t wide) const
 {
-	const auto next = std::upper_bound(m_checkpoints.begin(), m_checkpoints.end(), wide,
+	const auto& checkpoints = m_snapshot->Checkpoints;
+	const auto& text = m_snapshot->Text;
+	const auto next = std::upper_bound(checkpoints.begin(), checkpoints.end(), wide,
 		[](std::size_t offset, const Checkpoint& point) { return offset < point.Wide; });
 	const auto point = *(next - 1);
-	if (next != m_checkpoints.end() && next->Bytes - point.Bytes == next->Wide - point.Wide)
+	if (next != checkpoints.end() && next->Bytes - point.Bytes == next->Wide - point.Wide)
 		return point.Bytes + wide - point.Wide;
 	std::size_t byte = point.Bytes;
 	for (std::size_t i = point.Wide; i < wide;) {
-		const wchar_t value = m_text[i];
+		const wchar_t value = text[i];
 		byte += Utf8Width(value);
 		i += IsHighSurrogate(value) ? 2 : 1;
 	}
@@ -362,12 +444,16 @@ std::size_t XmlSearch::ToBytes(std::size_t wide) const
 
 bool XmlSearch::Visit(HWND source, const XmlSearchQuery& query, const SearchRange& scope, std::size_t start,
 	std::vector<Edit>* edits, const CString* replacement, const SearchRange* selected,
-	const std::function<bool(const SearchRange&)>& visit, CString& error)
+	const std::function<bool(const SearchRange&)>& visit, CString& error,
+	const std::function<bool()>& backgroundCancellation)
 {
 	error.Empty();
 	if (query.Pattern.IsEmpty()) return true;
+	const bool background = static_cast<bool>(backgroundCancellation);
+	const std::function<bool()> cancelled = background ? backgroundCancellation : Cancelled;
 	if (query.Mode == XmlSearchMode::Pcre2) {
 		if (!Snapshot(source, error)) return false;
+		const auto& text = m_snapshot->Text;
 		RegexBackend::SourceRegexOptions options;
 		options.Pattern = query.WholeWord ? RegexBackend::BuildWholeWordRegexPattern(query.Pattern) : query.Pattern;
 		options.MatchCase = query.MatchCase;
@@ -384,7 +470,7 @@ bool XmlSearch::Visit(HWND source, const XmlSearchQuery& query, const SearchRang
 			error = PositionError(L"fbe.search.source.replacement_error", L"Invalid replacement at position %llu.", offset);
 			return false;
 		};
-		const bool ok = RegexBackend::VisitSourceMatches(options, m_text, ToWide(start), Cancelled, prepare,
+		const bool ok = RegexBackend::VisitSourceMatches(options, text, ToWide(start), cancelled, prepare,
 			[&](const SearchHit& hit) {
 				if (hit.Start > end) return false;
 				if (hit.Start < first || hit.Length > end - hit.Start) return true;
@@ -392,8 +478,8 @@ bool XmlSearch::Visit(HWND source, const XmlSearchQuery& query, const SearchRang
 				const SearchRange range(byte, ToBytes(hit.Start + hit.Length) - byte);
 				if (selected && !SameRange(*selected, range)) return hit.Start < ToWide(selected->Start);
 				if (edits) {
-					const auto value = ExpandReplacement(m_text, hit, parts);
-					if (value != std::wstring_view(m_text).substr(hit.Start, hit.Length)) {
+					const auto value = ExpandReplacement(text, hit, parts);
+					if (value != std::wstring_view(text).substr(hit.Start, hit.Length)) {
 						Edit edit{range, {}};
 						if (!ToUtf8(value, edit.Text)) {
 							error = FbeLoadRuntimeStringByKey(L"fbe.search.source.invalid_replacement", L"Invalid Unicode in the replacement.");
@@ -403,7 +489,7 @@ bool XmlSearch::Visit(HWND source, const XmlSearchQuery& query, const SearchRang
 					}
 				}
 				return visit(range);
-			}, error);
+			}, error, !background);
 		return ok && error.IsEmpty();
 	}
 
@@ -412,14 +498,14 @@ bool XmlSearch::Visit(HWND source, const XmlSearchQuery& query, const SearchRang
 	auto pattern = View(query.Pattern);
 	if (query.Mode == XmlSearchMode::Extended) {
 		if (!DecodeXmlSearchEscapes(pattern, decoded, offset)) {
-			error = PositionError(L"fbe.search.source.escape_error", L"Invalid escape or character at position %llu.", offset);
+			if (!background) error = PositionError(L"fbe.search.source.escape_error", L"Invalid escape or character at position %llu.", offset);
 			return false;
 		}
 		pattern = decoded;
 	}
 	std::string patternUtf8;
 	if (!ToUtf8(pattern, patternUtf8)) {
-		error = FbeLoadRuntimeStringByKey(L"fbe.search.source.invalid_pattern", L"Invalid Unicode in the search text.");
+		if (!background) error = FbeLoadRuntimeStringByKey(L"fbe.search.source.invalid_pattern", L"Invalid Unicode in the search text.");
 		return false;
 	}
 	std::string replacementUtf8;
@@ -443,8 +529,8 @@ bool XmlSearch::Visit(HWND source, const XmlSearchQuery& query, const SearchRang
 	const std::size_t end = scope.Start + scope.Length;
 	unsigned iterations = 0;
 	for (std::size_t pos = start; pos <= end;) {
-		if ((iterations++ & 255) == 0 && Cancelled()) {
-			error = FbeLoadRuntimeStringByKey(L"fbe.search.source.cancelled", L"Search cancelled.");
+		if ((iterations++ & 255) == 0 && cancelled()) {
+			if (!background) error = FbeLoadRuntimeStringByKey(L"fbe.search.source.cancelled", L"Search cancelled.");
 			return false;
 		}
 		Sci_TextToFindFull search{{static_cast<Sci_PositionCR>(pos), static_cast<Sci_PositionCR>(end)},
@@ -452,7 +538,7 @@ bool XmlSearch::Visit(HWND source, const XmlSearchQuery& query, const SearchRang
 		Send(source, SCI_SETSTATUS, SC_STATUS_OK);
 		if (Send(source, SCI_FINDTEXTFULL, flags, reinterpret_cast<LPARAM>(&search)) < 0) {
 			if (Send(source, SCI_GETSTATUS) != SC_STATUS_OK) {
-				error = FbeLoadRuntimeStringByKey(L"fbe.regex.error.source", L"Invalid Scintilla regular expression.");
+				if (!background) error = FbeLoadRuntimeStringByKey(L"fbe.regex.error.source", L"Invalid Scintilla regular expression.");
 				return false;
 			}
 			break;
@@ -524,11 +610,101 @@ bool XmlSearch::Collect(HWND source, const XmlSearchQuery& query, const SearchRa
 {
 	count = 0;
 	hits.clear();
+	if (query.Mode == XmlSearchMode::Pcre2 && !query.Pattern.IsEmpty()) {
+		if (!Snapshot(source, error)) return false;
+		StartupTrace::Event(L"xml-search", L"XS210", L"snapshot ready");
+	}
 	return Visit(source, query, scope, scope.Start, nullptr, nullptr, nullptr, [&](const SearchRange& hit) {
 		if (hits.size() < displayLimit) hits.push_back(hit);
 		++count;
 		return true;
 	}, error);
+}
+
+XmlSearch::MatchCount XmlSearch::PollCount(HWND source, const XmlSearchQuery& query, const SearchRange& scope,
+	const SearchRange* current)
+{
+	using State = MatchCount::State;
+	if (m_count && m_count->Revision == m_revision && m_count->Query == query &&
+		SameRange(m_count->Scope, scope)) {
+		if (m_count->Cancelled) return {State::Cancelled};
+		if (!m_count->Done) return {State::Pending};
+		if (!m_count->Succeeded) return {State::Unavailable};
+		if (m_count->Snapshot && !m_snapshot) {
+			m_snapshot = m_count->Snapshot;
+			m_source = source;
+			m_count_bytes.reset();
+		}
+		return {State::Ready, m_count->Total, current ? m_count->Ordinal(current->Start) : 0};
+	}
+	if (m_count) {
+		m_count->Cancelled = true;
+		if (!m_count->Done) return {State::Pending};
+		m_count.reset();
+	}
+
+	try {
+		m_count = std::make_unique<CountJob>(query, scope, m_revision);
+		auto* job = m_count.get();
+		const bool pcre = query.Mode == XmlSearchMode::Pcre2;
+		job->Snapshot = pcre && m_source == source ? m_snapshot : nullptr;
+		if (!job->Snapshot && !m_count_bytes) {
+			const auto length = static_cast<std::size_t>(Send(source, SCI_GETLENGTH));
+			const auto bytes = reinterpret_cast<const char*>(Send(source, SCI_GETCHARACTERPOINTER));
+			if (!bytes && length) {
+				job->Done = true;
+				return {State::Unavailable};
+			}
+			m_count_bytes = std::make_shared<const std::string>(bytes ? bytes : "", length);
+		}
+		const auto codePage = static_cast<WPARAM>(Send(source, SCI_GETCODEPAGE));
+		job->Worker = std::thread([job, pcre, bytes = m_count_bytes, codePage] {
+			try {
+				XmlSearch search;
+				using Window = std::unique_ptr<std::remove_pointer_t<HWND>, decltype(&::DestroyWindow)>;
+				Window editor(nullptr, ::DestroyWindow);
+				if (pcre) {
+					if (!job->Snapshot && !job->Cancelled) job->Snapshot = BuildSnapshot(*bytes);
+					search.m_snapshot = job->Snapshot;
+				} else if (!job->Cancelled) {
+					// Keep Scintilla's exact word, case and legacy regex rules. The
+					// worker owns this control and never sends messages to the UI editor.
+					editor.reset(::CreateWindowExW(0, L"Scintilla", nullptr, WS_POPUP,
+						0, 0, 0, 0, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr));
+					if (editor) {
+						Send(editor.get(), SCI_SETCODEPAGE, codePage);
+						Send(editor.get(), SCI_SETUNDOCOLLECTION, 0);
+						Send(editor.get(), SCI_ADDTEXT, bytes->size(), reinterpret_cast<LPARAM>(bytes->data()));
+						if (Send(editor.get(), SCI_GETSTATUS) != SC_STATUS_OK ||
+							static_cast<std::size_t>(Send(editor.get(), SCI_GETLENGTH)) != bytes->size())
+							editor.reset();
+					}
+				}
+				if ((search.m_snapshot || editor) && !job->Cancelled) {
+					CString error;
+					job->Succeeded = search.Visit(editor.get(), job->Query, job->Scope, job->Scope.Start,
+						nullptr, nullptr, nullptr, [job](const SearchRange& hit) {
+							job->Add(hit.Start);
+							return true;
+						}, error, [job] { return job->Cancelled.load(); });
+				}
+			} catch (...) {
+				job->Succeeded = false;
+			}
+			job->Done = true;
+		});
+	} catch (...) {
+		if (m_count) m_count->Done = true;
+		return {State::Unavailable};
+	}
+	return {State::Pending};
+}
+
+bool XmlSearch::CancelCount()
+{
+	if (!m_count || m_count->Done || m_count->Cancelled) return false;
+	m_count->Cancelled = true;
+	return true;
 }
 
 bool XmlSearch::Replace(HWND source, const XmlSearchQuery& query, const SearchRange& scope,

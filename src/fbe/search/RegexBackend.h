@@ -70,7 +70,7 @@ struct SourceRegexOptions {
 bool VisitSourceMatches(const SourceRegexOptions& options, std::wstring_view text,
 	std::size_t startOffset, const std::function<bool()>& cancelled,
 	const std::function<bool(const std::vector<std::wstring>&)>& prepare,
-	const std::function<bool(const Search::SearchHit&)>& visit, CString& error);
+	const std::function<bool(const Search::SearchHit&)>& visit, CString& error, bool reportErrors = true);
 
 // Compatibility adapter for the new Search Core. MatchData remains the
 // legacy shape consumed by IRegExp2 and is intentionally not changed.

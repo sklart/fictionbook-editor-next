@@ -22,8 +22,7 @@ if (RuntimeTests::IsScenario(L"xml-search-engine-2")) {
 		m_source.SendMessage(SCI_EMPTYUNDOBUFFER);
 		m_source.SendMessage(SCI_SETSAVEPOINT);
 		m_source.SendMessage(SCI_SETSEL, 0, 0);
-		view.m_fo.fRegexp = true;
-		view.m_xml_pcre2 = true;
+		view.m_xml_mode = XmlSearchMode::Pcre2;
 		view.m_fo.flags = 0;
 		view.m_fo.scope = SearchScope::WholeDocument;
 		view.m_fo.pattern = LR"(<title>\s*<empty-line\s*/>\s*</title>|</section>\s*<section>)";
@@ -86,13 +85,13 @@ if (RuntimeTests::IsScenario(L"xml-search-engine-2")) {
 		check("multiline-flag-on", view.DoSearchFromScopeStart());
 		view.m_fo.pattern = LR"(\C)";
 		check("no-split-surrogates", !view.DoSearchFromScopeStart() && !view.LastSearchError().IsEmpty());
-		view.m_xml_pcre2 = false;
+		view.m_xml_mode = XmlSearchMode::Scintilla;
 		view.m_fo.pattern = LR"(<title>\s*<empty-line)";
 		check("scintilla-legacy-line-semantics", !view.DoSearchFromScopeStart());
-		view.m_fo.fRegexp = false;
+		view.m_xml_mode = XmlSearchMode::Text;
 		view.m_fo.pattern = L"</section>\r\n<section>";
 		check("normal-literal-crlf", view.DoSearchFromScopeStart());
-		view.m_xml_extended = true;
+		view.m_xml_mode = XmlSearchMode::Extended;
 		view.m_fo.pattern = LR"(<title>\n\t<empty-line/>)";
 		check("extended-with-tab", view.DoSearchFromScopeStart());
 		view.m_fo.replacement = LR"(<title>\r\n\t<p>\u0410\x{1F642}</p>)";
@@ -145,12 +144,12 @@ if (RuntimeTests::IsScenario(L"xml-search-engine-2")) {
 			::SendMessage(find, WM_COMMAND, MAKEWPARAM(IDC_XML_SEARCH_MODE, CBN_SELCHANGE), reinterpret_cast<LPARAM>(picker));
 			::SetDlgItemText(find, IDC_TEXT, LR"(<section>\R<title>[\s\S]+?</title>)");
 			::SendMessage(find, WM_COMMAND, IDC_FIND_ALL, 0);
-			check("find-dialog-multiline-results", view.m_xml_pcre2 && view.FindResultCount() == 1 &&
+			check("find-dialog-multiline-results", view.m_xml_mode == XmlSearchMode::Pcre2 && view.FindResultCount() == 1 &&
 				ScriptDialogProbe::CaptureFollowup(find, L"xml-find.png"));
 			::SendMessage(find, WM_COMMAND, IDCANCEL, 0);
 		}
 		const HWND replace = openSearch(ID_EDIT_REPLACE);
-		check("replace-dialog-keeps-pcre2-query", replace && view.m_xml_pcre2 &&
+		check("replace-dialog-keeps-pcre2-query", replace && view.m_xml_mode == XmlSearchMode::Pcre2 &&
 			U::GetWindowText(::GetDlgItem(replace, IDC_TEXT)) == LR"(<section>\R<title>[\s\S]+?</title>)");
 		if (replace) {
 			check("replace-dialog-find-all", ::IsWindowVisible(::GetDlgItem(replace, IDC_FIND_ALL)) &&

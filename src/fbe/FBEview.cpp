@@ -3747,6 +3747,35 @@ void CFBEView::NotifySearchContinuation(bool onlyMatch, bool previous)
 		reinterpret_cast<LPARAM>(m_search_navigation_notice.GetString()));
 }
 
+CString CFBEView::SourceCountStatus()
+{
+	using namespace AU::Search;
+	using State = XmlSearch::MatchCount::State;
+	const HWND source = m_xml_search_source;
+	const auto query = SourceSearchQuery();
+	if (!source || query.Pattern.IsEmpty()) return {};
+
+	const auto scope = m_xml_search.Scope(source, m_fo.scope == SearchScope::Selection);
+	const auto first = static_cast<std::size_t>(::SendMessage(source, SCI_GETSELECTIONSTART, 0, 0));
+	const auto last = static_cast<std::size_t>(::SendMessage(source, SCI_GETSELECTIONEND, 0, 0));
+	const SearchRange* current = m_xml_has_last_hit && m_xml_last_query == query &&
+		m_xml_last_hit.Start == first && m_xml_last_hit.Length == last - first ? &m_xml_last_hit : nullptr;
+
+	const auto count = m_fo.scope == SearchScope::Selection && !m_xml_search.HasScope()
+		? XmlSearch::MatchCount{State::Ready} : m_xml_search.PollCount(source, query, scope, current);
+	if (count.Status == State::Pending)
+		return FbeLoadRuntimeStringByKey(L"fbe.search.source.counting", L"Counting matches…");
+	if (count.Status == State::Cancelled)
+		return FbeLoadRuntimeStringByKey(L"fbe.search.source.cancelled", L"Search cancelled.");
+	if (count.Status != State::Ready) return {};
+
+	CString status;
+	if (count.Ordinal || !count.Total) status.Format(L"%Iu/%Iu", count.Ordinal, count.Total);
+	else status.Format(FbeLoadRuntimeStringByKey(L"fbe.search.results.found", L"%u found"),
+		static_cast<unsigned>(count.Total));
+	return status;
+}
+
 CString CFBEView::FindAllResultStatus()
 {
 	if (m_xml_search_source) {
@@ -5851,6 +5880,7 @@ bool CFBEView::DoFindAll(bool showResults, CString* errorText, HWND dialog)
 	if (m_xml_search_source) {
 		if (errorText) errorText->Empty();
 		if (!showResults) return true;
+		StartupTrace::Event(L"xml-search", L"XS190", L"find-all begin");
 		ClearSourceSearchResults(false);
 		m_find_results_completion_status.Empty();
 		const HWND source = m_xml_search_source;
@@ -5860,18 +5890,22 @@ bool CFBEView::DoFindAll(bool showResults, CString* errorText, HWND dialog)
 		CString error;
 		constexpr std::size_t displayLimit = 20000;
 		try {
+			StartupTrace::Event(L"xml-search", L"XS200", L"find-all collection begin");
 			if ((!selection || scope.Length) && m_xml_search.Collect(source, query, scope,
 				m_xml_results, m_xml_result_count, displayLimit, error)) {
+				StartupTrace::Event(L"xml-search", L"XS220", L"collection and coordinates ready");
 				m_xml_results_query = query;
 				m_xml_results_valid = true;
 				::SendMessage(source, SCI_SETINDICATORCURRENT, EDITOR_INDICATOR_SEARCH_RESULT, 0);
 				for (const auto& range : m_xml_results)
 					if (range.Length) ::SendMessage(source, SCI_INDICATORFILLRANGE, range.Start, range.Length);
+				StartupTrace::Event(L"xml-search", L"XS230", L"indicators filled");
 				if (m_xml_result_count > m_xml_results.size()) {
 					m_find_results_completion_status.Format(FbeLoadRuntimeStringByKey(L"fbe.search.source.display_limit",
 						L"Showing the first %Iu of %Iu matches."), m_xml_results.size(), m_xml_result_count);
 				}
 				ShowFindResults(dialog);
+				StartupTrace::Event(L"xml-search", L"XS240", L"results pane ready");
 				return true;
 			}
 		} catch (const std::bad_alloc&) {
@@ -6687,7 +6721,7 @@ void CFBEView::ResetScintillaSearchError(HWND src)
 	m_last_search_error.Empty();
 	m_last_search_error_is_regexp = false;
 	::SendMessage(src, SCI_SETSTATUS, SC_STATUS_OK, 0);
-	if (!m_fo.fRegexp || m_fo.pattern.IsEmpty()) m_last_reported_source_error.Empty();
+	if (!IsXmlRegexp() || m_fo.pattern.IsEmpty()) m_last_reported_source_error.Empty();
 }
 
 bool CFBEView::ReportScintillaRegexError(HWND src)
@@ -6716,8 +6750,7 @@ AU::Search::XmlSearchQuery CFBEView::SourceSearchQuery() const
 	using AU::Search::XmlSearchMode;
 	AU::Search::XmlSearchQuery query;
 	query.Pattern = m_fo.pattern;
-	query.Mode = m_fo.fRegexp ? (m_xml_pcre2 ? XmlSearchMode::Pcre2 : XmlSearchMode::Scintilla)
-		: (m_xml_extended ? XmlSearchMode::Extended : XmlSearchMode::Text);
+	query.Mode = m_xml_mode;
 	query.MatchCase = (m_fo.flags & FRF_CASE) != 0;
 	query.WholeWord = (m_fo.flags & FRF_WHOLE) != 0;
 	query.Multiline = m_xml_multiline;
@@ -6875,7 +6908,8 @@ bool CFBEView::ReplaceSource(HWND source, bool all, std::size_t& count, AU::Sear
 
 bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrentZeroLength,
 	int zeroLengthGuardStart, int zeroLengthGuardEnd) {
-  if ((m_fo.fRegexp && m_xml_pcre2) || (!m_fo.fRegexp && m_xml_extended) ||
+  const bool regexp = IsXmlRegexp();
+  if (m_xml_mode == AU::Search::XmlSearchMode::Pcre2 || m_xml_mode == AU::Search::XmlSearchMode::Extended ||
 	  m_fo.scope == AU::Search::SearchScope::Selection) {
 	  const AU::Search::SearchRange guard(static_cast<std::size_t>((std::max)(0, zeroLengthGuardStart)),
 		  static_cast<std::size_t>((std::max)(0, zeroLengthGuardEnd - zeroLengthGuardStart)));
@@ -6883,7 +6917,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
   }
   m_search_navigation_notice.Empty();
   m_xml_has_last_hit = false;
-  const bool sameSearchPoint = !skipCurrentZeroLength && m_fo.fRegexp && src == m_source_search_window &&
+  const bool sameSearchPoint = !skipCurrentZeroLength && regexp && src == m_source_search_window &&
       m_fo.pattern == m_source_search_pattern && (m_fo.flags & ~FRF_REVERSE) == m_source_search_flags &&
       ::SendMessage(src, SCI_GETSELECTIONSTART, 0, 0) == m_source_search_position &&
       ::SendMessage(src, SCI_GETSELECTIONEND, 0, 0) == m_source_search_position;
@@ -6898,7 +6932,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
     flags|=SCFIND_WHOLEWORD;
   if (m_fo.flags & FRF_CASE)
     flags|=SCFIND_MATCHCASE;
-  if (m_fo.fRegexp)
+  if (regexp)
     flags|=SCFIND_REGEXP|SCFIND_CXX11REGEX;
   int rev=m_fo.flags & FRF_REVERSE && !fFwdOnly;
 
@@ -6975,7 +7009,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 		if(rev && skipCurrentZeroLength && (ret == -1 || isProtectedZeroLengthHit()))
 		{
 			if (!AU::Search::FindPreviousSkippingZeroLengthGuard(src, flags, tmp.data(), static_cast<int>(len),
-				zeroLengthGuardFirst, zeroLengthGuardLast, rangeEnd, m_fo.fRegexp, ret, nullptr))
+				zeroLengthGuardFirst, zeroLengthGuardLast, rangeEnd, regexp, ret, nullptr))
 			{
 				ReportScintillaRegexError(src);
 				return false;
@@ -7000,7 +7034,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 			::SendMessage(src, SCI_SETSEARCHFLAGS, flags, 0);
 			::SendMessage(src, SCI_SETSTATUS, SC_STATUS_OK, 0);
 			ret = ::SendMessage(src, SCI_SEARCHINTARGET, len, (LPARAM)tmp.data());
-			if (ret == -1 && m_fo.fRegexp && ::SendMessage(src, SCI_GETSTATUS, 0, 0) != SC_STATUS_OK)
+			if (ret == -1 && regexp && ::SendMessage(src, SCI_GETSTATUS, 0, 0) != SC_STATUS_OK)
 			{
 				ReportScintillaRegexError(src);
 				return false;
@@ -7008,7 +7042,7 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
 		}
 		return true;
 	};
-    if (rev && m_fo.fRegexp && p2 != p3) {
+    if (rev && regexp && p2 != p3) {
         // Scintilla truncates the first reverse line at the caret. Search it
         // with full context, accepting only hits before the caret or guard.
         const int boundary = skipCurrentZeroLength ? zeroLengthGuardFirst : initialStart;
@@ -7017,30 +7051,30 @@ bool CFBEView::SciFindNext(HWND src, bool fFwdOnly, bool fBarf, bool skipCurrent
             ReportScintillaRegexError(src);
             return false;
         }
-    } else if (!exhaustedZeroLengthPosition && (p1 != p2 || (m_fo.fRegexp && !rev && p1 != p3)))
+    } else if (!exhaustedZeroLengthPosition && (p1 != p2 || (regexp && !rev && p1 != p3)))
         ret=::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data());
-    else if (m_fo.fRegexp && p1 == p2 && p1 == p3)
+    else if (regexp && p1 == p2 && p1 == p3)
         // Validate the pattern's status on an empty document while retaining
         // the existing no-match behavior for an empty search range.
         ::SendMessage(src, SCI_SEARCHINTARGET, len, (LPARAM)tmp.data());
-    if (ret == -1 && m_fo.fRegexp && ::SendMessage(src, SCI_GETSTATUS, 0, 0) != SC_STATUS_OK)
+    if (ret == -1 && regexp && ::SendMessage(src, SCI_GETSTATUS, 0, 0) != SC_STATUS_OK)
     {
         ReportScintillaRegexError(src);
         return false;
     }
-	if ((!rev || !m_fo.fRegexp) && !skipProtectedZeroLengthHits(p2)) return false;
+	if ((!rev || !regexp) && !skipProtectedZeroLengthHits(p2)) return false;
     if (ret==-1) 
 	{ // try wrap
 		if (p1!=p3) 
 		{
 			::SendMessage(src,SCI_SETTARGETSTART,p3,0);
 			// A partial regex target can hide lookahead context at the wrap point.
-			const int wrapEnd = m_fo.fRegexp ? p2 : p1;
+			const int wrapEnd = regexp ? p2 : p1;
 			::SendMessage(src,SCI_SETTARGETEND,wrapEnd,0);
 			::SendMessage(src,SCI_SETSEARCHFLAGS,flags,0);
             ::SendMessage(src, SCI_SETSTATUS, SC_STATUS_OK, 0);
 			ret=::SendMessage(src,SCI_SEARCHINTARGET,len,(LPARAM)tmp.data());
-            if (ret == -1 && m_fo.fRegexp && ::SendMessage(src, SCI_GETSTATUS, 0, 0) != SC_STATUS_OK)
+            if (ret == -1 && regexp && ::SendMessage(src, SCI_GETSTATUS, 0, 0) != SC_STATUS_OK)
             {
                 ReportScintillaRegexError(src);
                 return false;

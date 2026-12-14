@@ -364,10 +364,11 @@ public:
 	DWORD	GetSearchOptions()const;
 	enum XmlSearchOptions : DWORD {
 		XmlConfigured = 1, XmlRegexp = 2, XmlExtended = 4, XmlPcre2 = 8,
-		XmlAbsoluteAnchors = 16, XmlDotAll = 32, XmlAsciiClasses = 64
+		XmlAbsoluteAnchors = 16, XmlDotAll = 32, XmlAsciiClasses = 64,
+		XmlOwnCommonFlags = 128, XmlMatchCase = 256, XmlWholeWord = 512, XmlReverse = 1024
 	};
 	DWORD GetXmlSearchOptions() const { return m_xml_search_options; }
-	void SetXmlSearchOptions(DWORD options) { m_xml_search_options = options; }
+	void SetXmlSearchOptions(DWORD options, bool apply = false);
 	DWORD	GetColorBG()const;
 	DWORD	GetColorFG()const;
 	DWORD	GetFontSize()const;

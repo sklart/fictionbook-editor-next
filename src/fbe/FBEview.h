@@ -527,8 +527,7 @@ protected:
 	std::size_t m_xml_result_count = 0;
 	std::uint64_t m_xml_result_revision = 0;
 	bool m_xml_results_valid = false;
-	bool m_xml_extended = false;
-	bool m_xml_pcre2 = false;
+	AU::Search::XmlSearchMode m_xml_mode = AU::Search::XmlSearchMode::Text;
 	bool m_xml_multiline = true;
 	bool m_xml_dotall = false;
 	bool m_xml_ucp = true;
@@ -901,7 +900,7 @@ public:
 
 	// Searching
 #ifdef FBE_SOURCE_MEMORY_BENCHMARK
-	void SetSourceBenchmarkQuery(const CString& pattern) { m_fo.ClearMatch(); m_fo.pattern = pattern; m_fo.fRegexp = false; m_fo.flags = 0; m_fo.scope = AU::Search::SearchScope::WholeDocument; }
+	void SetSourceBenchmarkQuery(const CString& pattern) { m_fo.ClearMatch(); m_fo.pattern = pattern; m_xml_mode = AU::Search::XmlSearchMode::Text; m_fo.flags = 0; m_fo.scope = AU::Search::SearchScope::WholeDocument; }
 #endif
 	bool	CanFindNext()
 	{
@@ -930,6 +929,10 @@ public:
 	bool DoSearchFromScopeStart();
 	bool DoFindAll(bool showResults=true, CString* errorText=NULL, HWND dialog=NULL);
 	CString SearchResultStatus();
+	CString SourceCountStatus();
+	bool CancelSourceCount() { return m_xml_search.CancelCount(); }
+	std::uint64_t SourceSearchRevision() const { return m_xml_search.Revision(); }
+	bool IsXmlRegexp() const { return m_xml_mode == AU::Search::XmlSearchMode::Pcre2 || m_xml_mode == AU::Search::XmlSearchMode::Scintilla; }
 	CString FindAllResultStatus();
 	std::size_t FindResultCount() const;
 	std::size_t FindResultTotalCount() const { return m_xml_search_source ? m_xml_result_count : FindResultCount(); }

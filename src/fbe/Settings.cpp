@@ -883,6 +883,13 @@ void CSettings::SetSearchOptions(DWORD opt, bool apply)
 		Save();
 }
 
+void CSettings::SetXmlSearchOptions(DWORD options, bool apply)
+{
+	if (m_xml_search_options == options) return;
+	m_xml_search_options = options;
+	if (apply) Save();
+}
+
 void CSettings::SetFontSize(DWORD size, bool apply)
 {
 	if(m_font_size != size) SetComplexAppearanceId(ComplexAppearanceComponent::Fonts, {});
