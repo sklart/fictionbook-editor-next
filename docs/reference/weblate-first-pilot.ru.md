@@ -41,5 +41,48 @@ GitHub не позволяет автору одобрить собственн�
 1. В [украинском Editor](https://hosted.weblate.org/projects/fictionbook-editor-next/editor/uk/) найдите строку по точному ключу. Сохраните корректный вариант или отправьте suggestion. Рецензент проверяет смысл, формат и мнемонику, одобряет перевод. Остальные строки и болгарский Installer добавляйте при наличии согласованной формулировки.
 2. Перед Push убедитесь, что CI/CD 2.0 включён в `master` и `weblate/intake` уже получила эти workflows через fast-forward. Проверьте действующую защиту `master` по шагу 2. До выполнения обоих условий пилотный PR не открывайте. В настройках Editor перед публикацией сверьте три параметра: Create merge requests включён, Push on commit и Merge pull requests automatically выключены. Эти значения подтверждены публичным API. Поле Push branch сейчас пустое. Фактические head и base подтвердите в GitHub сразу после публикации. При готовности зафиксируйте отобранные переводы и вручную выполните Commit, затем Push в Repository maintenance Editor. [Публикация через GitHub App](https://docs.weblate.org/en/latest/admin/code-hosting.html#hosted-weblate-github-app).
 3. Сохраните реальный URL PR. В GitHub подтвердите base weblate/intake и отдельную head-ветку или fork. В diff допустимы только целевые JSON. Для предложения дождитесь предварительного импорта и отчёта. Если база указана как master, мастер-ветка получила запись напрямую или затронуты английские файлы, остановите публикацию и сначала разберите настройки.
-4. Из чистой копии master выполните предварительный импорт, используя подтверждённую базу Git и SHA предложения. Сверьте отчёт с согласованным набором. Примените перевод, проверьте экспорт и быстрый Localization checks. Синхронизированный PR направьте в master. Слияние выполняется после подтверждения владельца. [Команды импортёра](weblate-integration.md).
+4. Из чистой копии master выполните предварительный импорт, используя подтверждённую базу Git и SHA предложения. Сверьте отчёт с согласованным набором. Примените перевод, проверьте экспорт и быстрый Localization checks по командам ниже. Синхронизированный PR направьте в master. Слияние выполняется после подтверждения владельца. [Команды импортёра](weblate-integration.md).
 5. После слияния закройте или архивируйте сырой PR, перенесите принятый коммит в weblate/intake без force push и проверьте автоматическое обновление по шагу 1. Публичную ссылку проекта и приглашение рецензента размещайте после успешного пилота и согласия владельца.
+
+### Проверка Git-базы и импорт
+
+В отдельной чистой копии репозитория `origin` должен указывать на `sklart/fictionbook-editor-next`. Подставьте реальный номер сырого PR. Сначала выполните только часть предпросмотра.
+
+```powershell
+$number = Read-Host 'Номер PR из Weblate'
+if ($number -notmatch '^[1-9][0-9]*$') { throw 'Ожидался номер PR' }
+$pull = gh pr view $number --repo sklart/fictionbook-editor-next --json url,state,baseRefName,headRefOid | ConvertFrom-Json
+if ($LASTEXITCODE -or $pull.state -ne 'OPEN' -or $pull.baseRefName -cne 'weblate/intake') { throw 'Проверьте состояние и базу PR' }
+if (git status --porcelain) { throw 'Нужна чистая рабочая копия' }
+
+git fetch --no-tags origin refs/heads/master:refs/remotes/origin/master refs/heads/weblate/intake:refs/remotes/origin/weblate/intake
+if ($LASTEXITCODE) { throw 'Не удалось получить master и intake' }
+git fetch --no-tags origin "refs/pull/$number/head"
+if ($LASTEXITCODE) { throw 'Не удалось получить голову PR' }
+$incoming = git rev-parse FETCH_HEAD
+if ($LASTEXITCODE -or $incoming -cne $pull.headRefOid) { throw 'PR изменился, повторите проверку' }
+$bases = @(git merge-base --all origin/weblate/intake $incoming)
+if ($LASTEXITCODE -or $bases.Count -ne 1) { throw 'Нет единственной базы перевода' }
+$base = $bases[0]
+git merge-base --is-ancestor $base origin/master
+if ($LASTEXITCODE) { throw 'В master нет подтверждённой базы перевода' }
+
+git switch --detach origin/master
+if ($LASTEXITCODE) { throw 'Не удалось открыть актуальный master' }
+pwsh -NoProfile -File ./tools/localization/import-weblate.ps1 -BaseRef $base -IncomingRef $incoming -Check
+if ($LASTEXITCODE) { throw 'Предпросмотр импорта не прошёл' }
+```
+
+Сверьте статус `PASS`, пустой список конфликтов и точный список согласованных ключей и значений. После согласования создайте рабочую ветку и используйте те же SHA в том же сеансе PowerShell.
+
+```powershell
+git switch -c codex/weblate-uk-pilot-import
+if ($LASTEXITCODE) { throw 'Не удалось создать рабочую ветку' }
+pwsh -NoProfile -File ./tools/localization/import-weblate.ps1 -BaseRef $base -IncomingRef $incoming -Apply
+if ($LASTEXITCODE) { throw 'Импорт не прошёл' }
+pwsh -NoProfile -File ./tools/tests/Invoke-LocalizationChecks.ps1 -BaseRef origin/master
+if ($LASTEXITCODE) { throw 'Localization checks не прошёл' }
+git diff --stat origin/master
+```
+
+Перед отправкой синхронизированного PR проверьте diff и сохраните SHA и URL сырого предложения в описании. После согласованного слияния и закрытия сырого PR получите свежие ссылки `origin/master` и `origin/weblate/intake`. Проверьте, что принятый коммит есть в истории нового `master`, а текущая `origin/weblate/intake` является его предком. Отправьте проверенный SHA в `refs/heads/weblate/intake` обычным `git push origin "<SHA>:refs/heads/weblate/intake"`. При отказе Git остановитесь и проверьте, кто и почему обновил ветку. Время push и оба SHA понадобятся для проверки GitHub App.
