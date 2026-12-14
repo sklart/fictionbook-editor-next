@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0" xmlns:l="http://www.w3.org/1999/xlink">
+<description><title-info><genre>prose</genre><author><nickname>Test</nickname></author><book-title>poem-stars</book-title><lang>ru</lang></title-info><document-info><author><nickname>Test</nickname></author><date>2026-12-14</date><id>poem-stars</id><version>1.0</version></document-info></description>
+<body><section><title><p>Заголовок</p></title><p>Первая строка о море.</p><subtitle>* * *</subtitle><p>Следующая строка стиха.</p><p>Заключительная строка.</p><poem><stanza><v>Строка перед звёздами.</v><v>* * *</v><v>Строка после звёзд.</v></stanza></poem></section><section><title><p>Граница следующего раздела</p></title><p>Обычный текст.</p></section></body>
+
+</FictionBook>
