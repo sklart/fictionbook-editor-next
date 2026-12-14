@@ -1,0 +1,50 @@
+{
+  "baseline": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+  "catalog": "tools/tests/get-release-test-catalog.ps1 -AsJson -Validate",
+  "migrations": [
+    {
+      "from": "rc3-isolated-acceptance: validate, build, package",
+      "to": "build.yml: validate, build, package",
+      "scope": "FAST, STANDARD, FULL",
+      "proof": "Сравнение путей вызванных PowerShell/Python скриптов и существующие контракты CI"
+    },
+    {
+      "from": "rc3-isolated-acceptance: ubsan",
+      "to": "ubsan.yml: ubsan (Build FULL)",
+      "scope": "FULL",
+      "proof": "Проверка инфраструктуры, политики и полный каталог на отдельной Win32 сборке"
+    },
+    {
+      "from": "rc3-isolated-acceptance: compare",
+      "to": "build.yml: diagnostic-runtime (Release или Address)",
+      "scope": "DIAGNOSTIC",
+      "proof": "Штатный run-with-collector.ps1, MIDL, сборка проверяемого SHA и собственный отчёт"
+    },
+    {
+      "from": "rc3-release-repair: Release",
+      "to": "build.yml, verify-release.ps1, community-runtime",
+      "scope": "STANDARD, FULL",
+      "proof": "XML Undo/Redo, BODY, InputBox и Description остаются в verify-release; no-op и real edits в Build; отдельная политика Description в FULL"
+    },
+    {
+      "from": "rc3-release-repair: Address",
+      "to": "asan.yml: asan и каталог run-sanitizers.ps1",
+      "scope": "FULL, DIAGNOSTIC",
+      "selected": [
+        "release.fbe-xml-script-backend-runtime",
+        "release.fbe-body-theme-runtime",
+        "release.description-layout-runtime"
+      ]
+    },
+    {
+      "from": "build.yml: rc3 UBSan ImageImport A/B",
+      "to": "build.yml: diagnostic-ubsan-image",
+      "scope": "DIAGNOSTIC"
+    },
+    {
+      "from": "build.yml: сравнение с Portable 3.0.10",
+      "to": "tools/rc3-acceptance/compare-stage3c-noop.ps1",
+      "scope": "Ручная историческая диагностика в изолированном окружении"
+    }
+  ]
+}
