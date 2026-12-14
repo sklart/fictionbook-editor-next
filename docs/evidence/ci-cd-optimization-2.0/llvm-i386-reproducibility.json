@@ -1,0 +1,25 @@
+{
+  "scope": "same Windows host, same build path and pinned recipe",
+  "identity": {
+    "llvm": "23.1.7",
+    "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+    "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+    "recipeSha256": "9C18618D95870E0828DAE1C5979A1D72241E1C168DC90974DFF1D25D0EF39838",
+    "vcTools": "14.44.35207",
+    "sdk": "10.0.26100.0",
+    "cmake": "3.31.6-msvc6",
+    "ninja": "1.12.1"
+  },
+  "libraries": {
+    "clang_rt.ubsan_standalone-i386.lib": "8F7CC75EB48F176F905DA226548865B581C7D3331C6C78A1001E585ABC8569A1",
+    "clang_rt.ubsan_standalone_cxx-i386.lib": "E98D1AAE0405B19DA8C5841E5050535BB08416A6CCB746222BF3427920612C38",
+    "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+  },
+  "independentBuilds": 2,
+  "matchingSha256": true,
+  "results": {
+    "coverageExeAndDllProbe": "PASS",
+    "ubsanInfrastructure": "PASS",
+    "productionRejectsCoverageExe": "PASS"
+  }
+}

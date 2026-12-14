@@ -67,7 +67,21 @@ try {
         }
         if ((Get-FileHash -LiteralPath $archive).Hash -ine $sourcePin.sha256) { throw 'LLVM source archive SHA-256 mismatch.' }
 
-        $work = (New-Item -ItemType Directory (Join-Path $cache ('build-' + [guid]::NewGuid().ToString('N').Substring(0,8)))).FullName
+        # CodeView and COFF archive members record their build paths. Use a
+        # stable path for the same recipe, preserving failed builds for inspection.
+        $keySha = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($key)))
+        $work = [IO.Path]::GetFullPath((Join-Path $cache "build-$($keySha.Substring(0,16))"))
+        if (Test-Path -LiteralPath $work) {
+            $previous = Get-Item -LiteralPath $work
+            $prefix = [IO.Path]::GetFullPath($cache) + [IO.Path]::DirectorySeparatorChar
+            if (-not $previous.FullName.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase) -or
+                ($previous.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                throw 'Unexpected compiler-rt staging directory.'
+            }
+            $archived = Join-Path $cache ("previous-" + [guid]::NewGuid().ToString('N').Substring(0,8))
+            Move-Item -LiteralPath $previous.FullName -Destination $archived
+        }
+        New-Item -ItemType Directory $work | Out-Null
         $source = (New-Item -ItemType Directory (Join-Path $work 'src')).FullName
         $sourceRoot = "llvm-project-$($pin.version).src"
         & tar.exe -xf $archive -C $source --strip-components=1 "$sourceRoot/compiler-rt" "$sourceRoot/cmake" "$sourceRoot/llvm/cmake" "$sourceRoot/runtimes"
@@ -82,6 +96,7 @@ try {
             "-DCMAKE_C_COMPILER=$clang","-DCMAKE_CXX_COMPILER=$clang","-DCMAKE_ASM_COMPILER=$clang",
             "-DCMAKE_C_COMPILER_TARGET=$target","-DCMAKE_CXX_COMPILER_TARGET=$target","-DCMAKE_ASM_COMPILER_TARGET=$target",
             '-DCMAKE_BUILD_TYPE=Release',"-DCMAKE_AR=$archiver",
+            '-DCMAKE_C_FLAGS_INIT=/Brepro','-DCMAKE_CXX_FLAGS_INIT=/Brepro',
             '-DCOMPILER_RT_DEFAULT_TARGET_ONLY=ON','-DCOMPILER_RT_BUILD_BUILTINS=OFF',
             '-DCOMPILER_RT_SANITIZERS_TO_BUILD=','-DCOMPILER_RT_BUILD_PROFILE=ON',
             '-DCOMPILER_RT_BUILD_CTX_PROFILE=OFF','-DCOMPILER_RT_INCLUDE_TESTS=OFF','-DCOMPILER_RT_BUILD_XRAY=OFF',
