@@ -47,12 +47,15 @@ try {
     if ($LASTEXITCODE -ne 2) { throw 'Update checks must return 2 with FailOnUpdate.' }
     $summary = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
     if ($summary.revision -notmatch '^[0-9a-f]{40}$' -or !$summary.checkedAt -or $summary.exitCode -ne 2 -or $summary.results.Count -ne 5) { throw 'Invalid monitor JSON contract.' }
-    foreach ($pair in @(@('llvm-static','UpToDate'), @('llvm-runtime','UpdateAvailable'), @('pvs-studio','UpdateAvailable'), @('pillow','LocalNewer'), @('eslint','UpToDate'))) {
+    foreach ($pair in @(@('llvm-static','UpToDate'), @('llvm-runtime','UpToDate'), @('pvs-studio','UpdateAvailable'), @('pillow','LocalNewer'), @('eslint','UpToDate'))) {
         if (($summary.results | Where-Object Name -eq $pair[0]).Status -ne $pair[1]) { throw "Unexpected status for $($pair[0])." }
     }
-    $llvm = $summary.results | Where-Object Name -eq 'llvm-runtime'
-    if ($llvm.CompatibilityStatus -ne 'UpdateBlocked' -or $llvm.Compatibility -notmatch 'i386') { throw 'Verified LLVM package incompatibility is missing.' }
     if ($requests['https://api.github.com/repos/llvm/llvm-project/releases?per_page=100'] -ne 1) { throw 'LLVM lookups must share the same response.' }
+    $historicalRuntime = $catalog | Where-Object Name -eq 'llvm-runtime'
+    $historicalRuntime.LocalVersion = '21.1.8'
+    $llvm = Get-DevelopmentToolUpdateInfo $historicalRuntime @{}
+    if ($llvm.CompatibilityStatus -ne 'UpdateBlocked' -or $llvm.Compatibility -notmatch 'i386') { throw 'Verified LLVM package incompatibility is missing.' }
+
     $markdown = Get-Content -Raw -LiteralPath $env:GITHUB_STEP_SUMMARY
     if ($markdown -notmatch 'Development and diagnostic tools' -or $markdown -notmatch 'Resource generation tools' -or $markdown -notmatch 'compatibility not verified') { throw 'Section or compatibility note missing from Summary.' }
 

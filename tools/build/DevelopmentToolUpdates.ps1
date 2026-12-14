@@ -12,13 +12,10 @@ function Get-DevelopmentToolCatalog {
     $resources = Get-Content -Raw (Join-Path $PSScriptRoot 'toolbar-hidpi-tools.json') | ConvertFrom-Json
     $lock = Get-Content -Raw (Join-Path $root 'package-lock.json') | ConvertFrom-Json -AsHashtable
     $pvs = Get-Content -Raw (Join-Path $root 'tools/quality/pvs-studio.json') | ConvertFrom-Json
-    $llvmScript = Get-Content -Raw (Join-Path $PSScriptRoot 'prepare-ubsan-llvm.ps1')
-    $llvm = [regex]::Match($llvmScript, '(?m)^\$version\s*=\s*''([0-9.]+)''\s*$').Groups[1].Value
-    if (!$llvm) { throw 'Cannot read the LLVM pin from prepare-ubsan-llvm.ps1.' }
     if ($quality.'tracy-tools'.version -cne $quality.'tracy-source'.version) { throw 'Tracy source and capture tool pins disagree.' }
 
     New-DevelopmentToolEntry llvm-static 'LLVM (Clang-Tidy)' $quality.llvm.version github 'llvm/llvm-project' -Requirements 'Windows x64 Clang-Tidy and compile database compatibility'
-    New-DevelopmentToolEntry llvm-runtime 'LLVM (UBSan and Coverage)' $llvm github 'llvm/llvm-project' -Requirements 'Matching x64 host, i686 compiler-rt, clang-cl, lld-link, llvm-cov and llvm-profdata'
+    New-DevelopmentToolEntry llvm-runtime 'LLVM (UBSan and Coverage)' $quality.llvm.version github 'llvm/llvm-project' -Requirements 'Matching x64 host, i686 compiler-rt, clang-cl, lld-link, llvm-cov and llvm-profdata'
     New-DevelopmentToolEntry cppcheck Cppcheck $quality.cppcheck.version github 'cppcheck-opensource/cppcheck' -Requirements 'Windows CLI and diagnostics baseline'
     New-DevelopmentToolEntry osv-scanner OSV-Scanner $quality.osv.version github 'google/osv-scanner' -Requirements 'Windows x64 CLI, canary and exit codes'
     New-DevelopmentToolEntry tracy 'Tracy Profiler' $quality.'tracy-tools'.version github 'wolfpld/tracy' -Requirements 'Matching capture utilities and Win32 client'

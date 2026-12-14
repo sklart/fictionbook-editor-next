@@ -5,7 +5,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if (!$LlvmRoot -and !$RuntimeDirectory) {
     $prepared = & (Join-Path $root 'tools/build/prepare-ubsan-llvm.ps1')
     $LlvmRoot = Split-Path (Split-Path $prepared.compilerPath)
-    $RuntimeDirectory = Join-Path $root "out/tools/llvm-$($prepared.compilerVersion)/win32/lib/clang/$(([version]$prepared.compilerVersion).Major)/lib/windows"
+    $RuntimeDirectory = $prepared.runtimeDirectory
 }
 if (!$LlvmRoot -or !$RuntimeDirectory) { throw 'Specify both the LLVM host root and the matching i386 profile runtime directory.' }
 $native = (Resolve-Path -LiteralPath $LlvmRoot).Path

@@ -4,7 +4,12 @@
     "asset": "llvm-23.1.7.tar.zst",
     "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.zst",
     "sha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
-    "license": "Apache-2.0 WITH LLVM-exception"
+    "license": "Apache-2.0 WITH LLVM-exception",
+    "compilerRtSource": {
+      "asset": "llvm-project-23.1.7.src.tar.xz",
+      "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz",
+      "sha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c"
+    }
   },
   "cppcheck": {
     "version": "2.23.0",

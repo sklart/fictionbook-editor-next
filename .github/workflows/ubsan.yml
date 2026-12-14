@@ -38,7 +38,10 @@ jobs:
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           New-Item -ItemType Directory -Force out/tests/ubsan | Out-Null
-          ./tools/build/prepare-ubsan-llvm.ps1 *> out/tests/ubsan/toolchain.log
+          $toolchain = ./tools/build/prepare-ubsan-llvm.ps1 6> out/tests/ubsan/toolchain.log
+          $toolchain | ConvertTo-Json -Depth 4 | Set-Content out/tests/ubsan/toolchain.json -Encoding utf8
+          Copy-Item -LiteralPath (Join-Path $toolchain.runtimeDirectory '.fbe-i386-runtime.json') -Destination out/tests/ubsan/compiler-rt.json
+          "FBE_LLVM_ROOT=$(Split-Path (Split-Path $toolchain.compilerPath))" >> $env:GITHUB_ENV
       - name: Verify Clang probe before product integration
         shell: pwsh
         run: ./tools/tests/test-ubsan-infrastructure.ps1

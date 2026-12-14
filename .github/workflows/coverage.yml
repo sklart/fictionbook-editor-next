@@ -34,6 +34,7 @@ jobs:
         run: |
           $native = ./tools/quality/resolve-coverage-toolchain.ps1
           ./tools/quality/test-coverage-compiler.ps1 -LlvmRoot $native.llvmRoot -RuntimeDirectory $native.runtimeDirectory
+          Copy-Item -LiteralPath (Join-Path $native.runtimeDirectory '.fbe-i386-runtime.json') -Destination out/coverage/probe/compiler-rt.json
       - name: Build and collect first-party coverage
         shell: pwsh
         env:
@@ -56,6 +57,7 @@ jobs:
           path: |
             out/coverage/results/
             !out/coverage/results/**/*.profraw
+            out/coverage/probe/compiler-rt.json
             out/coverage/probe/probe.json
             out/coverage/probe/probe.txt
             out/coverage/Release/fbe-coverage.json

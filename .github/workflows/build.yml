@@ -55,7 +55,7 @@ jobs:
         run: |
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or '${{ inputs.full_validation || inputs.contour == 'FULL' }}' -eq 'true') { throw 'Partial diagnostics require a hosted runner and cannot be the full gate.' }
           ./tools/build/Initialize-CiUtf8.ps1
-          ./tools/build/prepare-ubsan-llvm.ps1
+          ./tools/build/prepare-ubsan-llvm.ps1 -Legacy
           ./tools/build/prepare-ubsan-type-libraries.ps1
           ./tools/build/build-libwebp.ps1 -Configuration Release -PlatformToolset v143
           ./tools/build/build-openjpeg.ps1 -Configuration Release -PlatformToolset v143

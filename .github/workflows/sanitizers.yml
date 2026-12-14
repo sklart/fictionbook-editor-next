@@ -39,7 +39,7 @@ jobs:
     uses: ./.github/workflows/asan.yml
     with:
       full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
-      diagnostic_cases: ${{ inputs.diagnostic_cases || '' }}
+      diagnostic_cases: ${{ needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic_cases || '' }}
 
   ubsan:
     needs: scope
@@ -47,4 +47,4 @@ jobs:
     uses: ./.github/workflows/ubsan.yml
     with:
       full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
-      diagnostic_cases: ${{ inputs.diagnostic_cases || '' }}
+      diagnostic_cases: ${{ needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic_cases || '' }}
