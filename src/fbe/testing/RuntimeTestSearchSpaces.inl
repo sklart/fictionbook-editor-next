@@ -353,6 +353,7 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			check("viewport-read-only", baseline == xml() && !DocChanged() && !HasNbspDisplayHistory());
 		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SOURCE_ZERO_LENGTH", nullptr, 0)) {
 			ShowView(SOURCE);
+			body.m_xml_mode = AU::Search::XmlSearchMode::Scintilla;
 			const CString only = FbeLoadRuntimeStringByKey(L"fbe.search.navigation.only_match");
 			const auto setText = [&](const char* text, LPCWSTR pattern, int caret) {
 				body.ClearSearchHighlights();
@@ -517,6 +518,8 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 				SendMessage(WM_COMMAND, command);
 				return ScriptDialogProbe::FindDialog(::GetCurrentThreadId(), nullptr, m_hWnd);
 			};
+			_Settings.SetXmlSearchOptions(CSettings::XmlConfigured | CSettings::XmlRegexp);
+			body.m_xml_mode = AU::Search::XmlSearchMode::Scintilla;
 			options.pattern = L"search-typographic-spac.s";
 			options.flags = 0;
 			options.fRegexp = true;
@@ -544,7 +547,10 @@ if (IsFbeTestScenario(L"search-typographic-spaces"))
 			close(find);
 			m_source.SendMessage(SCI_SETSEL, 0, m_source.SendMessage(SCI_POSITIONFROMLINE, 2));
 			find = showSourceSearch(ID_EDIT_FIND);
-			check("source-find-multiline-selection-keeps-pattern", find && text(find, IDC_TEXT) == L"search");
+			check("source-find-multiline-selection-keeps-pattern", find &&
+				::SendDlgItemMessage(find, IDC_XML_SEARCH_MODE, CB_GETCURSEL, 0, 0) ==
+					static_cast<LRESULT>(AU::Search::XmlSearchMode::Scintilla) &&
+				text(find, IDC_TEXT) == L"search");
 			close(find);
 		} else if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_SEARCH_OPTION_RESTART", nullptr, 0)) {
 			BOOL handled = FALSE;
