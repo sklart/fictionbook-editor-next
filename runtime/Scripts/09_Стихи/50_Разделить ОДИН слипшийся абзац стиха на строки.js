@@ -1,5 +1,5 @@
 // Название: «Разделить один слипшийся абзац стиха на строки» для редактора FBE
-// version 4.5
+// version 4.6
 // Идея - TaKir
 // Реализация - DeepSeek, TaKir
 
@@ -20,6 +20,7 @@
 // Поддержка отмены действий (Ctrl+Z)
 
 // version 4.5, 10.12.2025
+// 14.12.2026 — sklart. Границы строк синхронизированы с DOM, ссылки на сноски сохраняются целиком. PVS-Studio (V7009, L3-048).
 //======================================
 
 // Словарь коротких слов и паттернов для разбивки
@@ -333,397 +334,114 @@ function findContainingParagraph(range) {
     return (element && element.nodeName == "P") ? element : null;
 }
 
-function getPlainTextWithoutFootnotes(element) {
+function normalizeVerseCharacter(character) {
+    return character == "\u00A0" ? " " : character;
+}
+
+// PVS-Studio (L3-048): разметка и координаты берутся из одних узлов DOM.
+// Сноска целиком остаётся в текущей строке и не занимает позиции при поиске границ.
+function isVerseFootnote(node) {
+    if (node.nodeType != 1 || node.nodeName != "A") return false;
+    var href = node.getAttribute("l:href") || node.getAttribute("href", 2) || "";
+    return node.className == "note" || href.indexOf("#n_") == 0 || href.indexOf("#_") == 0;
+}
+
+function readVerseText(node) {
+    if (isVerseFootnote(node)) return "";
     var text = "";
-    
-    function walk(node) {
-        if (node.nodeType == 3) {
-            text += node.nodeValue;
-        } else if (node.nodeType == 1) {
-            // Пропускаем сноски
-            if (node.nodeName == "A") {
-                var href = node.getAttribute("l:href") || node.getAttribute("href") || "";
-                if (href.indexOf("#n_") == 0 || href.indexOf("#_") == 0) {
-                    return; // Это сноска - пропускаем
-                }
-            }
-            
-            // Обрабатываем остальные элементы
-            for (var i = 0; i < node.childNodes.length; i++) {
-                walk(node.childNodes[i]);
-            }
+    if (node.nodeType == 3) {
+        for (var i = 0; i < node.nodeValue.length; i++) {
+            text += normalizeVerseCharacter(node.nodeValue.charAt(i));
+        }
+    } else if (node.nodeType == 1) {
+        for (var j = 0; j < node.childNodes.length; j++) {
+            text += readVerseText(node.childNodes[j]);
         }
     }
-    
-    walk(element);
     return text;
 }
 
-function findBreakPositions(plainText, textLines) {
+function findBreakPositions(plainText, lines) {
     var positions = [];
-    var currentPos = 0;
-    
-    for (var i = 0; i < textLines.length - 1; i++) {
-        currentPos += textLines[i].length;
-        
-        // Пропускаем пробелы после конца строки
-        while (currentPos < plainText.length && isWhitespace(plainText.charAt(currentPos))) {
-            currentPos++;
-        }
-        
-        positions.push(currentPos);
+    var offset = 0;
+    for (var i = 0; i < lines.length; i++) {
+        var start = plainText.indexOf(lines[i], offset);
+        if (start < 0) return [];
+        if (i > 0) positions.push(start);
+        offset = start + lines[i].length;
     }
-    
     return positions;
 }
 
-function getPlainTextFromHTML(html) {
-    if (!html) return "";
-    
-    // Временный элемент для парсинга
-    var tempDiv = document.createElement("div");
-    tempDiv.innerHTML = html;
-    
-    // Рекурсивно извлекаем текст
-    function extractText(node) {
-        var text = "";
-        
+function splitVerseParagraph(paragraph, positions) {
+    var parts = [paragraph.cloneNode(false)];
+    var line = 0;
+    var offset = 0;
+    var nextBreak = 0;
+
+    function startLine() {
+        var part = paragraph.cloneNode(false);
+        part.removeAttribute("id");
+        parts.push(part);
+        line++;
+    }
+
+    function target(parent) {
+        if (!parent) return parts[line];
+        if (parent.line != line) {
+            var copy = parent.node.cloneNode(false);
+            if (parent.line >= 0) copy.removeAttribute("id");
+            target(parent.parent).appendChild(copy);
+            parent.copy = copy;
+            parent.line = line;
+        }
+        return parent.copy;
+    }
+
+    function copyText(node, parent) {
+        var value = node.nodeValue;
+        var start = 0;
+        for (var i = 0; i < value.length; i++) {
+            var length = normalizeVerseCharacter(value.charAt(i)).length;
+            if (length && nextBreak < positions.length && offset >= positions[nextBreak]) {
+                if (start < i) target(parent).appendChild(document.createTextNode(value.substring(start, i)));
+                do { nextBreak++; } while (nextBreak < positions.length && offset >= positions[nextBreak]);
+                startLine();
+                start = i;
+            }
+            offset += length;
+        }
+        if (start < value.length) target(parent).appendChild(document.createTextNode(value.substring(start)));
+    }
+
+    function copyNode(node, parent) {
         if (node.nodeType == 3) {
-            text += node.nodeValue;
-        } else if (node.nodeType == 1) {
-            // Пропускаем комментарии, скрипты, стили
-            var tagName = node.nodeName.toLowerCase();
-            if (tagName != "script" && tagName != "style" && tagName != "!--") {
-                for (var i = 0; i < node.childNodes.length; i++) {
-                    text += extractText(node.childNodes[i]);
-                }
+            copyText(node, parent);
+        } else if (node.nodeType == 1 && node.nodeName != "A" && node.childNodes.length) {
+            var entry = { node: node, parent: parent, line: -1 };
+            for (var i = 0; i < node.childNodes.length; i++) {
+                copyNode(node.childNodes[i], entry);
             }
-        }
-        
-        return text;
-    }
-    
-    return extractText(tempDiv);
-}
-
-function findFootnoteRangesInText(html, plainText) {
-    var ranges = [];
-    
-    // Простой поиск теги <a> с атрибутами сносок
-    var inTag = false;
-    var tagStart = -1;
-    var currentTextIndex = 0;
-    
-    for (var i = 0; i < html.length; i++) {
-        if (html.charAt(i) == '<' && html.substr(i, 2).toLowerCase() == '<a') {
-            // Нашли начало тега <a>
-            tagStart = i;
-            inTag = true;
-            
-            // Ищем конец тега
-            var tagEnd = html.indexOf('</a>', tagStart);
-            if (tagEnd == -1) {
-                tagEnd = html.indexOf('/>', tagStart);
-            }
-            
-            if (tagEnd != -1) {
-                // Полный тег
-                var fullTag = html.substring(tagStart, tagEnd + (html.charAt(tagEnd + 1) == '>' ? 2 : 4));
-                
-                // Проверяем, это сноска?
-                if (fullTag.indexOf('#n_') != -1 || fullTag.indexOf('#_') != -1) {
-                    // Текст до тега в HTML
-                    var htmlBefore = html.substring(0, tagStart);
-                    var textBefore = getPlainTextFromHTML(htmlBefore);
-                    
-                    // Текст сноски
-                    var footnoteText = getPlainTextFromHTML(fullTag);
-                    var footnoteLength = footnoteText.length;
-                    
-                    ranges.push({
-                        start: textBefore.length,
-                        end: textBefore.length + footnoteLength - 1,
-                        html: fullTag,
-                        text: footnoteText
-                    });
-                }
-                
-                i = tagEnd + (html.charAt(tagEnd + 1) == '>' ? 1 : 3);
-                inTag = false;
-            }
-        }
-    }
-    
-    return ranges;
-}
-
-function adjustBreakPositionsForFootnotes(html, plainText, positions) {
-    if (!html || !plainText || positions.length == 0) {
-        return positions;
-    }
-    
-    // Находим все теги сносок и их позиции в чистом тексте
-    var footnoteRanges = findFootnoteRangesInText(html, plainText);
-    
-    if (footnoteRanges.length == 0) {
-        return positions; // Сносок нет - возвращаем как есть
-    }
-    
-    var adjustedPositions = [];
-    
-    for (var i = 0; i < positions.length; i++) {
-        var pos = positions[i];
-        var shouldAdjust = false;
-        var adjustTo = pos;
-        
-        // Проверяем, попадает ли позиция в диапазон сноски
-        for (var j = 0; j < footnoteRanges.length; j++) {
-            var range = footnoteRanges[j];
-            if (pos >= range.start && pos <= range.end) {
-                // Позиция внутри сноски - смещаем после сноски
-                shouldAdjust = true;
-                adjustTo = range.end + 1;
-                break;
-            }
-        }
-        
-        adjustedPositions.push(adjustTo);
-    }
-    
-    return adjustedPositions;
-}
-
-function mapTextPositionsToHTML(html, plainText) {
-    var mapping = [];
-    var textIndex = 0;
-    var htmlIndex = 0;
-    var inTag = false;
-    
-    while (htmlIndex < html.length && textIndex <= plainText.length) {
-        var char = html.charAt(htmlIndex);
-        
-        if (char == '<') {
-            // Начало тега - пропускаем весь тег
-            inTag = true;
-            htmlIndex++;
-            
-            while (htmlIndex < html.length && html.charAt(htmlIndex) != '>') {
-                htmlIndex++;
-            }
-            
-            if (htmlIndex < html.length && html.charAt(htmlIndex) == '>') {
-                htmlIndex++;
-                inTag = false;
-            }
-            continue;
-        }
-        
-        if (!inTag && char != '>') {
-            // Это текстовый символ
-            if (textIndex < plainText.length) {
-                mapping.push({
-                    textPos: textIndex,
-                    htmlPos: htmlIndex
-                });
-                textIndex++;
-            }
-        }
-        
-        htmlIndex++;
-    }
-    
-    return mapping;
-}
-
-function insertMarkersAtPositions(html, plainText, positions) {
-    if (!html || !plainText || positions.length == 0) {
-        return html;
-    }
-    
-    // Находим соответствие между позициями в чистом тексте и позициями в HTML
-    var mapping = mapTextPositionsToHTML(html, plainText);
-    
-    if (mapping.length == 0) {
-        return html;
-    }
-    
-    // Вставляем маркеры в обратном порядке (чтобы индексы не сдвигались)
-    var result = html;
-    var positionsSorted = positions.slice();
-    
-    // Сортируем по убыванию (для IE6 совместимости без sort с функцией)
-    for (var x = 0; x < positionsSorted.length; x++) {
-        for (var y = x + 1; y < positionsSorted.length; y++) {
-            if (positionsSorted[x] < positionsSorted[y]) {
-                var temp = positionsSorted[x];
-                positionsSorted[x] = positionsSorted[y];
-                positionsSorted[y] = temp;
-            }
-        }
-    }
-    
-    for (var i = 0; i < positionsSorted.length; i++) {
-        var textPos = positionsSorted[i];
-        
-        // Находим соответствующую позицию в HTML
-        var htmlPos = -1;
-        for (var j = 0; j < mapping.length; j++) {
-            if (mapping[j].textPos == textPos) {
-                htmlPos = mapping[j].htmlPos;
-                break;
-            }
-        }
-        
-        if (htmlPos != -1 && htmlPos < result.length) {
-            // Вставляем маркер
-            result = result.substring(0, htmlPos) + '§§' + result.substring(htmlPos);
-        }
-    }
-    
-    return result;
-}
-
-// Разбивает HTML по маркерам с сохранением форматирования
-function splitHTMLByMarkers(html, marker) {
-    if (!html || !marker) return [html];
-    
-    var parts = [];
-    var stack = []; // Стек открытых тегов
-    var currentPart = '';
-    var i = 0;
-    var len = html.length;
-    var inTag = false;
-    var tagName = '';
-    var isClosing = false;
-    
-    while (i < len) {
-        var char = html.charAt(i);
-        
-        if (char === '<') {
-            // Начинается тег
-            inTag = true;
-            tagName = '';
-            isClosing = false;
-            currentPart += char;
-            i++;
-            
-            // Пропускаем пробелы и / в начале тега
-            while (i < len && (html.charAt(i) === ' ' || html.charAt(i) === '/' || html.charAt(i) === '>')) {
-                if (html.charAt(i) === '/') {
-                    isClosing = true;
-                }
-                currentPart += html.charAt(i);
-                i++;
-            }
-            
-            // Собираем имя тега
-            while (i < len && html.charAt(i) !== ' ' && html.charAt(i) !== '>' && html.charAt(i) !== '/') {
-                tagName += html.charAt(i);
-                currentPart += html.charAt(i);
-                i++;
-            }
-            
-            // Пропускаем остаток тега до >
-            while (i < len && html.charAt(i) !== '>') {
-                currentPart += html.charAt(i);
-                i++;
-            }
-            
-            if (i < len && html.charAt(i) === '>') {
-                currentPart += '>';
-                i++;
-                
-                // Обработка стека тегов
-                tagName = tagName.toLowerCase();
-                if (isClosing) {
-                    // Закрывающий тег
-                    for (var j = stack.length - 1; j >= 0; j--) {
-                        if (stack[j] === tagName) {
-                            stack.splice(j, 1);
-                            break;
-                        }
-                    }
-                } else if (tagName !== 'br' && tagName !== 'img' && tagName !== 'hr') {
-                    // Открывающий тег (кроме одиночных)
-                    if (html.charAt(i-2) !== '/') { // Проверяем, не самозакрывающийся ли тег
-                        stack.push(tagName);
-                    }
-                }
-                
-                inTag = false;
-            }
-            
-        } else if (!inTag && char === marker.charAt(0)) {
-            // Проверяем, это маркер или часть текста
-            var isFullMarker = true;
-            for (var m = 0; m < marker.length; m++) {
-                if (i + m >= len || html.charAt(i + m) !== marker.charAt(m)) {
-                    isFullMarker = false;
-                    break;
-                }
-            }
-            
-            if (isFullMarker) {
-                // Нашли маркер - завершаем текущую часть
-                if (currentPart.replace(/^\s+|\s+$/g, '').replace(/\s+/g, '') !== '') {
-                    // Закрываем все открытые теги в текущей части
-                    var closedPart = currentPart;
-                    for (var s = stack.length - 1; s >= 0; s--) {
-                        closedPart += '</' + stack[s] + '>';
-                    }
-                    parts.push(closedPart);
-                    
-                    // Начинаем новую часть с открытием тех же тегов
-                    currentPart = '';
-                    for (var s2 = 0; s2 < stack.length; s2++) {
-                        currentPart += '<' + stack[s2] + '>';
-                    }
-                }
-                
-                i += marker.length;
-                continue;
-            } else {
-                currentPart += char;
-                i++;
-            }
-            
         } else {
-            currentPart += char;
-            i++;
+            // Ссылки и нетекстовые узлы переносятся целиком.
+            target(parent).appendChild(node.cloneNode(true));
+            offset += readVerseText(node).length;
         }
     }
-    
-    // Добавляем последнюю часть
-    if (currentPart.replace(/^\s+|\s+$/g, '').replace(/\s+/g, '') !== '') {
-        parts.push(currentPart);
-    }
-    
-    // Если что-то пошло не так - возвращаем оригинал
-    return parts.length > 0 ? parts : [html];
-}
 
-// Очищает часть HTML (убирает лишние пробелы)
-function cleanHTMLPart(html) {
-    if (!html) return '';
-    
-    // Убираем пробелы в начале и конце, но сохраняем теги
-    var trimmed = html;
-    
-    // Убираем начальные пробелы (но не внутри тегов!)
-    trimmed = trimmed.replace(/^(\s*)([^<])/, '$2');
-    
-    // Убираем конечные пробелы
-    trimmed = trimmed.replace(/([^>])(\s*)$/, '$1');
-    
-    return trimmed;
+    for (var i = 0; i < paragraph.childNodes.length; i++) {
+        copyNode(paragraph.childNodes[i], null);
+    }
+    return parts;
 }
 
 // Главная функция
 function Run() {
-    var version = "4.5";
+    var version = "4.6";
     var scriptName = "Разделить один слипшийся абзац стиха на строки";
     var fullTitle = scriptName + " (версия " + version + ")";
     
+    var undoStarted = false;
     try {
         // Проверяем выделение
         var selection = document.selection;
@@ -745,79 +463,29 @@ function Run() {
             offsetTop: getElementOffsetTop(paragraph)
         };
         
-        // Начинаем Undo-транзакцию
-        window.external.BeginUndoUnit(document, scriptName);
-        
-        // Получаем HTML абзаца для сохранения форматирования
-        var originalHTML = paragraph.innerHTML;
-        
-        // Получаем чистый текст без сносок для анализа разбивки
-        var plainText = getPlainTextWithoutFootnotes(paragraph);
-        
-        if (!plainText || plainText.replace(/^\s+|\s+$/g, '').length == 0) {
+        var plainText = readVerseText(paragraph);
+        if (!trimString(plainText)) {
             MsgBox(fullTitle + "\n\nАбзац пуст", "FBE скрипт");
-            window.external.EndUndoUnit(document);
             return;
         }
-        
-        // Разбиваем на строки
+
         var textLines = splitIntoPoeticLines(plainText);
-        
-        if (textLines.length <= 1) {
+        var parts = splitVerseParagraph(paragraph, findBreakPositions(plainText, textLines));
+        if (parts.length <= 1) {
             MsgBox(fullTitle + "\n\nНе удалось разбить на стихотворные строки. Проверьте текст.", "FBE скрипт");
-            window.external.EndUndoUnit(document);
             return;
         }
-        
-        // Находим позиции разбивки в чистом тексте
-        var breakPositions = findBreakPositions(plainText, textLines);
-        
-        // Корректируем позиции разбивки, чтобы не разрывать теги сносок
-        var adjustedPositions = adjustBreakPositionsForFootnotes(originalHTML, plainText, breakPositions);
-        
-        // Подготавливаем текст с маркерами разбивки
-        var textWithMarkers = insertMarkersAtPositions(originalHTML, plainText, adjustedPositions);
-        
-        if (!textWithMarkers || textWithMarkers == originalHTML) {
-            MsgBox(fullTitle + "\n\nНе удалось вставить маркеры разбивки", "FBE скрипт");
-            window.external.EndUndoUnit(document);
-            return;
-        }
-        
-        // Разбиваем HTML по маркерам с сохранением форматирования
-        var htmlParts = splitHTMLByMarkers(textWithMarkers, '§§');
-        
-        // Удаляем маркеры из частей
-        for (var i = 0; i < htmlParts.length; i++) {
-            htmlParts[i] = htmlParts[i].replace(/§§/g, '');
-        }
-        
-        // Создаем новые абзацы
+
+        window.external.BeginUndoUnit(document, scriptName);
+        undoStarted = true;
         var parent = paragraph.parentNode;
-        var className = paragraph.className || "";
-        var firstNewParagraph = null;
-        
-        for (var i = 0; i < htmlParts.length; i++) {
-            var partHTML = cleanHTMLPart(htmlParts[i]);
-            if (!partHTML || partHTML.replace(/^\s+|\s+$/g, '').replace(/\s+/g, '') == '') {
-                continue;
-            }
-            
-            var newParagraph = document.createElement("P");
-            if (className) {
-                newParagraph.className = className;
-            }
-            newParagraph.innerHTML = partHTML;
-            
-            if (i == 0) {
-                parent.replaceChild(newParagraph, paragraph);
-                firstNewParagraph = newParagraph; // Сохраняем первый новый абзац
-            } else {
-                parent.insertBefore(newParagraph, paragraph.nextSibling);
-            }
-            paragraph = newParagraph;
+        var firstNewParagraph = parts[0];
+        parent.replaceChild(firstNewParagraph, paragraph);
+        var next = firstNewParagraph.nextSibling;
+        for (var i = 1; i < parts.length; i++) {
+            parent.insertBefore(parts[i], next);
         }
-        
+
         // Снимаем выделение после обработки
         try {
             var clearRange = document.body.createTextRange();
@@ -865,11 +533,10 @@ function Run() {
             // Игнорируем ошибки прокрутки
         }
         
-        MsgBox(fullTitle + "\n\nАбзац разбит на " + htmlParts.length + " строк\n\nФорматирование и сноски сохранены", "FBE скрипт");
-        window.external.EndUndoUnit(document);
-        
+        MsgBox(fullTitle + "\n\nАбзац разбит на " + parts.length + " строк\n\nФорматирование и сноски сохранены", "FBE скрипт");
     } catch (e) {
-        try { window.external.EndUndoUnit(document); } catch(e2) {}
         MsgBox(fullTitle + "\n\nОшибка: " + e.message, "FBE скрипт");
+    } finally {
+        if (undoStarted) window.external.EndUndoUnit(document);
     }
 }

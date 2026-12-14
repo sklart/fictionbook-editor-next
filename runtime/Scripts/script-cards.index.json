@@ -2262,6 +2262,11 @@
         {
           "name": "DeepSeek",
           "role": "ai_assistance"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "L3-031"
         }
       ],
       "tags": [
@@ -2269,7 +2274,7 @@
         "изображения",
         "параметры"
       ],
-      "codeSha256": "e5215779577dbe9dde635c2e7db358170feb8ab4eed926892d83ce15f934f3c1"
+      "codeSha256": "8613d439c3caccb121f278b3d74c2678adddde5e9c51fdc0874582442514d1eb"
     },
     {
       "path": "05_Иллюстрации/49_Расставить маркеры иллюстраций по реперной карте.js",
@@ -4177,13 +4182,18 @@
           "name": "DeepSeek",
           "role": "ai_assistance",
           "contribution": "реализация по указанию в шапке"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "L3-048"
         }
       ],
       "tags": [
         "Стихи",
         "параметры"
       ],
-      "codeSha256": "c9e7596adad52e557dd772af5b060418d2a7e03accea00b2a51db6f0bea44ef1"
+      "codeSha256": "f000abd2bd89024b6c4bba9b69dd66aec7b9776c2fadc1e05670e96139bc61f0"
     },
     {
       "path": "09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.js",
@@ -4201,12 +4211,17 @@
           "name": "DeepSeek",
           "role": "ai_assistance",
           "contribution": "реализация по указанию в шапке"
+        },
+        {
+          "name": "sklart",
+          "role": "modifier",
+          "contribution": "L3-048"
         }
       ],
       "tags": [
         "Стихи"
       ],
-      "codeSha256": "a587a459964195dd0395f4a9d5264c03baae11fbc2cf49d18f7a8a454df1a0dc"
+      "codeSha256": "6fa96e45166d47acd6a98af3ebbad5082f1f8e933418062edd0cad8ae7d07bb9"
     },
     {
       "path": "09_Стихи/56_Создать заголовок размеченного стиха из его первой строки.js",

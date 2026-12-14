@@ -1,5 +1,5 @@
 // Скрипт "Создать реперную карту fb2 документа для переноса иллюстраций" для редактора FBE
-// version 2.1
+// version 2.2
 // Идея - TaKir
 // Реализация - DeepSeek, TaKir
 
@@ -43,6 +43,7 @@
 // Подцепить на места пустышек реальные иллюстрации скриптом "15_Расставить иллюстрации по заданным местам.js"
 
 // version 2.1, 30.06.2026
+// 14.12.2026 — sklart. При подъёме по вложенным секциям сохранён режим пропуска иллюстраций при поиске реперов. PVS-Studio (V7009, L3-031).
 //======================================
 
 // ==================================================
@@ -90,7 +91,7 @@ function isEmptyText(text) {
 
 function Run() {
     var scriptName = "Создать реперную карту fb2 документа для переноса иллюстраций";
-    var version = "2.1";
+    var version = "2.2";
 
     // ==================================================
     // НАСТРОЙКИ СКРИПТА ====== можно менять по необходимости ======
@@ -705,7 +706,9 @@ function Run() {
             var container = currentElement.parentNode;
             if (!container) break;
 
-            var sibling = findNextSiblingSkipEmpty(currentElement, direction, container);
+            var sibling = findNextSiblingSkipEmpty(currentElement, direction, ignoreImages);
+            // PVS-Studio (L3-031): у непропускаемой иллюстрации поиск заканчивается.
+            if (isImage(sibling)) return [];
 
             if (sibling) {
                 if (isSection(sibling)) {
@@ -739,33 +742,16 @@ function Run() {
         return [];
     }
 
-    function findNextSiblingSkipEmpty(element, direction, parentContainer) {
-        var current = element;
-
-        while (current && current.parentNode != parentContainer) {
-            current = current.parentNode;
-        }
-
-        if (!current || current.parentNode != parentContainer) return null;
-
-        var sibling = (direction == 1) ? current.nextSibling : current.previousSibling;
-
+    function findNextSiblingSkipEmpty(element, direction, ignoreImages) {
+        var sibling = direction == 1 ? element.nextSibling : element.previousSibling;
         while (sibling) {
-            if (sibling.nodeType == 3) {
-                if (!isEmptyText(sibling.nodeValue || "")) return sibling;
-                sibling = (direction == 1) ? sibling.nextSibling : sibling.previousSibling;
-                continue;
-            }
-            if (sibling.nodeType == 1) {
-                if (sibling.nodeName == "P" && isEmptyParagraph(sibling)) {
-                    sibling = (direction == 1) ? sibling.nextSibling : sibling.previousSibling;
-                    continue;
-                }
+            if ((sibling.nodeType == 3 && !isEmptyText(sibling.nodeValue || "")) ||
+                (sibling.nodeType == 1 && !(ignoreImages && isImage(sibling)) &&
+                 !(sibling.nodeName == "P" && isEmptyParagraph(sibling)))) {
                 return sibling;
             }
-            sibling = (direction == 1) ? sibling.nextSibling : sibling.previousSibling;
+            sibling = direction == 1 ? sibling.nextSibling : sibling.previousSibling;
         }
-
         return null;
     }
 

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "title": "Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки",
-  "version": "3.4",
+  "version": "3.5",
   "authors": [
     {
       "name": "TaKir",
@@ -12,6 +12,11 @@
       "name": "DeepSeek",
       "role": "ai_assistance",
       "contribution": "реализация по указанию в шапке"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "L3-048"
     }
   ],
   "authorshipStatus": "declared",
@@ -33,7 +38,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "a587a459964195dd0395f4a9d5264c03baae11fbc2cf49d18f7a8a454df1a0dc",
+    "sha256": "6fa96e45166d47acd6a98af3ebbad5082f1f8e933418062edd0cad8ae7d07bb9",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -42,5 +47,8 @@
   "undo": {
     "status": "explicit_calls_found",
     "description": ""
-  }
+  },
+  "changelog": [
+    "14.12.2026 — sklart. Исправлено смещение границ строк после сносок и сущностей, связанное с PVS-Studio (V7009, L3-048)."
+  ]
 }
