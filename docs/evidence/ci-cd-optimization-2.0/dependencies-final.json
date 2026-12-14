@@ -1,0 +1,345 @@
+{
+  "revision": "4de92bc91907d9fbd50d69848dc367fd84fce0a6",
+  "checkedAt": "2026-12-14T15:08:01.2736458+00:00",
+  "sourceRun": 49317494111,
+  "exitCode": 2,
+  "results": [
+    {
+      "component": "Scintilla",
+      "baseline": "5.7.0",
+      "pinned": "5.7.0",
+      "upstream": "5.7.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "scintilla.org"
+    },
+    {
+      "component": "Lexilla",
+      "baseline": "5.6.0",
+      "pinned": "5.6.0",
+      "upstream": "5.6.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "PCRE2",
+      "baseline": "10.49",
+      "pinned": "10.49",
+      "upstream": "10.49",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Hunspell",
+      "baseline": "1.7.6",
+      "pinned": "1.7.6",
+      "upstream": "1.7.6",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "WTL",
+      "baseline": "10.0.1",
+      "pinned": "10.0.1",
+      "upstream": "10.0.1",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "SourceForge"
+    },
+    {
+      "component": "UPX",
+      "baseline": "5.3.1",
+      "pinned": "5.3.1",
+      "upstream": "5.3.1",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libheif",
+      "baseline": "1.23.7",
+      "pinned": "1.23.7",
+      "upstream": "1.23.7",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libde265",
+      "baseline": "1.1.3",
+      "pinned": "1.1.3",
+      "upstream": "1.1.3",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libaom (AOM)",
+      "baseline": "3.15.3",
+      "pinned": "3.15.3",
+      "upstream": "3.15.3",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libwebp",
+      "baseline": "1.6.0",
+      "pinned": "1.6.0",
+      "upstream": "1.6.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "OpenJPEG",
+      "baseline": "d33cbecc148d",
+      "pinned": "d33cbecc148d",
+      "upstream": "2.5.4",
+      "monitorStatus": "NeedsReview",
+      "status": "RETAINED",
+      "source": "https://github.com/uclouvain/openjpeg/compare/v2.5.4...d33cbecc148d3affcdf403211fddc2cc5d442379",
+      "reason": "Закреплённый upstream-коммит включает тег v2.5.4 и находится на семь коммитов впереди."
+    },
+    {
+      "component": "zlib",
+      "baseline": "1.3.2",
+      "pinned": "1.3.2",
+      "upstream": "1.3.2",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libarchive",
+      "baseline": "3.8.11",
+      "pinned": "3.8.11",
+      "upstream": "3.8.11",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Fluent Pin SVGs",
+      "baseline": "a347af95478f",
+      "pinned": "a347af95478f",
+      "upstream": "main",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "GitHub contents API"
+    },
+    {
+      "component": "LunaSVG",
+      "baseline": "3.5.0",
+      "pinned": "3.5.0",
+      "upstream": "3.5.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "PlutoVG (vendored by LunaSVG)",
+      "baseline": "1.3.3",
+      "pinned": "1.3.3",
+      "upstream": "1.3.3",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Dictionary en_US",
+      "baseline": "2026.02.25",
+      "pinned": "2026.02.25",
+      "upstream": "2026.02.25",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Dictionary ru_RU",
+      "baseline": "1.0.9",
+      "pinned": "1.0.9",
+      "upstream": "1.0.9",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Dictionary uk_UA",
+      "baseline": "6.8.6",
+      "pinned": "6.8.6",
+      "upstream": "6.8.6",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Dictionary de_DE",
+      "baseline": "20161207+frami20170109",
+      "pinned": "20161207+frami20170109",
+      "upstream": "20161207+frami20170109",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "LibreOffice master + SHA256"
+    },
+    {
+      "component": "LLVM (Clang-Tidy)",
+      "baseline": "23.1.7",
+      "pinned": "23.1.7",
+      "upstream": "23.1.7",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7"
+    },
+    {
+      "component": "LLVM (UBSan and Coverage)",
+      "baseline": "21.1.8",
+      "pinned": "23.1.7",
+      "upstream": "23.1.7",
+      "monitorStatus": "UpToDate",
+      "status": "UPDATED",
+      "source": "https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7"
+    },
+    {
+      "component": "Cppcheck",
+      "baseline": "2.22.0",
+      "pinned": "2.23.0",
+      "upstream": "2.23.0",
+      "monitorStatus": "UpToDate",
+      "status": "UPDATED",
+      "source": "https://github.com/cppcheck-opensource/cppcheck/releases/tag/2.23.0"
+    },
+    {
+      "component": "OSV-Scanner",
+      "baseline": "2.7.1",
+      "pinned": "2.7.1",
+      "upstream": "2.7.1",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://github.com/google/osv-scanner/releases/tag/v2.7.1"
+    },
+    {
+      "component": "Tracy Profiler",
+      "baseline": "0.15.0",
+      "pinned": "0.15.0",
+      "upstream": "0.15.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://github.com/wolfpld/tracy/releases/tag/v0.15.0"
+    },
+    {
+      "component": "PVS-Studio",
+      "baseline": "8.02",
+      "pinned": "8.02",
+      "upstream": "8.02",
+      "monitorStatus": "UpToDate",
+      "status": "BLOCKED",
+      "source": "https://pvs-studio.com/en/whatsnew/",
+      "reason": "Секрет PVS_STUDIO_LICENSE недоступен заданию GitHub Actions."
+    },
+    {
+      "component": "Pillow",
+      "baseline": "13.0.0",
+      "pinned": "13.0.0",
+      "upstream": "13.0.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://pypi.org/project/Pillow/13.0.0/"
+    },
+    {
+      "component": "resvg-py",
+      "baseline": "0.5.0",
+      "pinned": "0.5.0",
+      "upstream": "0.5.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://pypi.org/project/resvg-py/0.5.0/"
+    },
+    {
+      "component": "OxiPNG",
+      "baseline": "10.2.1",
+      "pinned": "10.2.1",
+      "upstream": "10.2.1",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://github.com/oxipng/oxipng/releases/tag/v10.2.1"
+    },
+    {
+      "component": "ESLint",
+      "baseline": "9.39.1",
+      "pinned": "10.17.0",
+      "upstream": "10.17.0",
+      "monitorStatus": "UpToDate",
+      "status": "UPDATED",
+      "source": "https://www.npmjs.com/package/eslint/v/10.17.0"
+    },
+    {
+      "component": "Node.js",
+      "baseline": "22.x",
+      "pinned": "22.24.0",
+      "upstream": "22.24.0 (22 LTS)",
+      "status": "UPDATED",
+      "source": "https://nodejs.org/en/download/archive/v22.24.0"
+    },
+    {
+      "component": "NSIS",
+      "baseline": "3.13",
+      "pinned": "3.13",
+      "upstream": "3.13",
+      "status": "UP TO DATE",
+      "source": "https://nsis.sourceforge.io/Download"
+    },
+    {
+      "component": "NSIS UAC",
+      "status": "RETAINED",
+      "reason": "Форк с закреплённым исходным снимком без проверенного идентификатора версии OSV."
+    },
+    {
+      "component": "7-Zip",
+      "baseline": "Образ runner",
+      "pinned": "Образ runner",
+      "upstream": "26.06",
+      "status": "RETAINED",
+      "localProbeVersion": "26.06",
+      "source": "https://www.7-zip.org/download.html"
+    },
+    {
+      "component": "Python",
+      "baseline": "3.12",
+      "pinned": "3.12",
+      "upstream": "3.12.15 в ветке 3.12",
+      "status": "RETAINED",
+      "source": "https://www.python.org/doc/versions/"
+    },
+    {
+      "component": "MSBuild / VC Tools",
+      "baseline": "v143 / 14.44",
+      "pinned": "v143 / 14.44",
+      "status": "RETAINED"
+    },
+    {
+      "component": "GitHub Actions",
+      "baseline": "Плавающие теги major",
+      "pinned": "См. action-pins.json",
+      "status": "UPDATED"
+    },
+    {
+      "component": "Windows runner",
+      "baseline": "windows-2022",
+      "pinned": "windows-2022",
+      "status": "RETAINED",
+      "source": "https://github.com/actions/runner-images"
+    },
+    {
+      "component": "actionlint",
+      "baseline": null,
+      "pinned": "1.7.12",
+      "upstream": "1.7.12",
+      "status": "UPDATED",
+      "source": "https://github.com/rhysd/actionlint/releases/tag/v1.7.12"
+    }
+  ]
+}
