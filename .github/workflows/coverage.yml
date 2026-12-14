@@ -30,6 +30,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Probe i386 profiling in an EXE and DLL
+        timeout-minutes: 15
         shell: pwsh
         run: |
           $native = ./tools/quality/resolve-coverage-toolchain.ps1
@@ -61,4 +62,6 @@ jobs:
             out/coverage/probe/probe.json
             out/coverage/probe/probe.txt
             out/coverage/Release/fbe-coverage.json
+            out/tools/llvm-runtime-*/build-*/configure.log
+            out/tools/llvm-runtime-*/build-*/build.log
           if-no-files-found: error

@@ -27,6 +27,7 @@ try {
     $receiptPath = Join-Path $destination '.fbe-i386-runtime.json'
 
     . (Join-Path $PSScriptRoot 'Import-VsDevEnvironment.ps1') -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
+    Write-Host 'Identifying the Visual Studio CMake and Ninja tools.'
     $vs = & (Join-Path $PSScriptRoot 'Resolve-VsCmake.ps1') -PlatformToolset v143
     $ninja = Join-Path $vs.GeneratorInstance 'Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe'
     if (-not (Test-Path -LiteralPath $ninja -PathType Leaf)) { throw 'The VC 14.44 compiler-rt build requires Ninja from Visual Studio.' }
@@ -56,7 +57,8 @@ try {
         if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
             $download = "$archive.$PID.download"
             try {
-                & curl.exe -fsSL --connect-timeout 30 --max-time 1200 --retry 2 -o $download $sourcePin.url
+                Write-Host "Downloading pinned compiler-rt sources from $($sourcePin.url)."
+                & curl.exe -fsSL --connect-timeout 30 --max-time 300 --speed-limit 32768 --speed-time 60 --retry 2 --retry-max-time 360 -o $download $sourcePin.url
                 if ($LASTEXITCODE -or (Get-FileHash -LiteralPath $download).Hash -ine $sourcePin.sha256) {
                     throw 'Cannot obtain official LLVM sources with the expected SHA-256.'
                 }
@@ -84,6 +86,7 @@ try {
         New-Item -ItemType Directory $work | Out-Null
         $source = (New-Item -ItemType Directory (Join-Path $work 'src')).FullName
         $sourceRoot = "llvm-project-$($pin.version).src"
+        Write-Host 'Extracting verified compiler-rt and CMake sources.'
         & tar.exe -xf $archive -C $source --strip-components=1 "$sourceRoot/compiler-rt" "$sourceRoot/cmake" "$sourceRoot/llvm/cmake" "$sourceRoot/runtimes"
         if ($LASTEXITCODE) { throw 'Cannot extract matching compiler-rt sources.' }
 
@@ -103,9 +106,11 @@ try {
             '-DCOMPILER_RT_BUILD_LIBFUZZER=OFF','-DCOMPILER_RT_BUILD_MEMPROF=OFF',
             '-DCOMPILER_RT_BUILD_ORC=OFF','-DCOMPILER_RT_BUILD_GWP_ASAN=OFF','-DLLVM_TARGETS_TO_BUILD=X86'
         )
+        Write-Host "Configuring compiler-rt for $target with CMake $($identity.cmake)."
         & $vs.CMake -S $compilerRt -B $output @options *> (Join-Path $work 'configure.log')
         if ($LASTEXITCODE) { Get-Content (Join-Path $work 'configure.log') -Tail 40 | Out-Host; throw "compiler-rt configuration failed: $work" }
         $targets = $libraries | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) }
+        Write-Host "Building i386 UBSan and profile libraries with Ninja $($identity.ninja)."
         & $vs.CMake --build $output --parallel 4 --target @targets *> (Join-Path $work 'build.log')
         if ($LASTEXITCODE) { Get-Content (Join-Path $work 'build.log') -Tail 40 | Out-Host; throw "compiler-rt build failed: $work" }
 

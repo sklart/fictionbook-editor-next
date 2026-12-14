@@ -34,11 +34,18 @@ jobs:
           [IO.File]::WriteAllLines((Join-Path (Get-Location) 'out/tests/ubsan/source-before.log'), [string[]]$status)
           if ($status.Count) { throw 'Source is dirty before build.' }
       - name: Prepare native LLVM with i386 UBSan runtime
+        timeout-minutes: 15
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           New-Item -ItemType Directory -Force out/tests/ubsan | Out-Null
-          $toolchain = ./tools/build/prepare-ubsan-llvm.ps1 6> out/tests/ubsan/toolchain.log
+          $toolchain = ./tools/build/prepare-ubsan-llvm.ps1 6>&1 | ForEach-Object {
+            if ($_ -is [Management.Automation.InformationRecord]) {
+              $message = $_.MessageData.ToString()
+              $message | Add-Content out/tests/ubsan/toolchain.log -Encoding utf8
+              Write-Host $message
+            } else { $_ }
+          }
           $toolchain | ConvertTo-Json -Depth 4 | Set-Content out/tests/ubsan/toolchain.json -Encoding utf8
           Copy-Item -LiteralPath (Join-Path $toolchain.runtimeDirectory '.fbe-i386-runtime.json') -Destination out/tests/ubsan/compiler-rt.json
           "FBE_LLVM_ROOT=$(Split-Path (Split-Path $toolchain.compilerPath))" >> $env:GITHUB_ENV
@@ -110,6 +117,10 @@ jobs:
             out/tests/ubsan/**/*.patch
             out/tests/ubsan/midl-reconciliation.json
             out/tests/ubsan/ci-summary.json
+            out/tests/ubsan/toolchain.json
+            out/tests/ubsan/compiler-rt.json
+            out/tools/llvm-runtime-*/build-*/configure.log
+            out/tools/llvm-runtime-*/build-*/build.log
             out/ubsan/Release/fbe-sanitizer.json
             out/ubsan/Release/fbe-ubsan-toolchain.json
           if-no-files-found: error
