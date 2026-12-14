@@ -38,6 +38,11 @@ public:
 		m_tooltips.SetDelayTime(TTDT_AUTOPOP, milliseconds);
 	}
 
+	void Activate(bool active)
+	{
+		m_tooltips.Activate(active ? TRUE : FALSE);
+	}
+
 	void UpdateText(HWND control, const CString& text)
 	{
 		if(control != NULL && m_tooltips.IsWindow())

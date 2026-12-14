@@ -24,8 +24,10 @@
             FbeProfile::Selection selected;
             selected.set(static_cast<size_t>(FbeProfile::Component::Scripts));
             selected.set(static_cast<size_t>(FbeProfile::Component::ScriptIdentity));
-            if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PROFILE_SEARCH_TEMPLATES", nullptr, 0))
+            if (::GetEnvironmentVariableW(L"FBE_NEXT_TEST_PROFILE_SEARCH_TEMPLATES", nullptr, 0)) {
                 selected.set(static_cast<size_t>(FbeProfile::Component::SearchHistory));
+                selected.set(static_cast<size_t>(FbeProfile::Component::General));
+            }
             passed = length && length < _countof(path) &&
                 FbeProfile::CaptureProfile(_Settings, profile, selected) == S_OK &&
                 FbeProfile::WriteArchive(path, profile, false) == S_OK;

@@ -105,6 +105,10 @@ public:
   CString m_sourceRaw[2];
   CString m_sourceDisplay[2];
   static constexpr UINT_PTR kXmlCountTimer = 0x4F02;
+  static constexpr DWORD kXmlModeOptions = CSettings::XmlConfigured | CSettings::XmlRegexp |
+      CSettings::XmlExtended | CSettings::XmlPcre2;
+  static constexpr DWORD kXmlCommonOptions = CSettings::XmlOwnCommonFlags | CSettings::XmlMatchCase |
+      CSettings::XmlWholeWord | CSettings::XmlReverse;
   CString m_find_status_text;
   bool m_hold_xml_status = false;
   std::uint64_t m_xml_status_revision = 0;
@@ -770,8 +774,6 @@ public:
             m_view->m_xml_multiline = preset->xmlMultiline;
             m_view->m_xml_dotall = preset->xmlDotAll;
             m_view->m_xml_ucp = preset->unicodeProperties;
-            m_view->ClearSourceSearchResults();
-            SetFindStatus(CString());
         } else {
             m_view->m_fo.fRegexp = preset->regexp;
             m_view->m_fo.unicodeProperties = preset->unicodeProperties;
@@ -783,7 +785,14 @@ public:
         PutData();
         UpdateUnicodeControl();
         UpdatePresetActions();
-        m_view->SyncSearchOptionsToOpenDialogs(this);
+        if (IsSourceSearch()) {
+            SyncSearchField(IDC_TEXT, m_view->m_fo.pattern);
+            if (IsReplaceDialog() && preset->hasReplacement)
+                SyncSearchField(IDC_REPLACE, m_view->m_fo.replacement);
+            ApplyXmlSearchControls();
+        } else {
+            m_view->SyncSearchOptionsToOpenDialogs(this);
+        }
         if (GetDlgItem(IDC_FIND_STATUS) && !GetDlgItem(IDC_REPLACE)) ::SetTimer(DialogWindow(), 0x4F01, 150, NULL);
         ::SetFocus(GetDlgItem(IDC_TEXT));
     }
@@ -1113,6 +1122,8 @@ public:
         COMMAND_HANDLER(IDC_TEXT, CBN_SELENDOK, OnSourceHistorySelection)
         COMMAND_HANDLER(IDC_REPLACE, CBN_SELENDOK, OnSourceHistorySelection)
         COMMAND_HANDLER(IDC_XML_SEARCH_MODE, CBN_SELCHANGE, OnXmlSearchModeChanged)
+        COMMAND_HANDLER(IDC_XML_SEARCH_MODE, CBN_DROPDOWN, OnXmlModeDropDown)
+        COMMAND_HANDLER(IDC_XML_SEARCH_MODE, CBN_CLOSEUP, OnXmlModeDropDown)
         COMMAND_ID_HANDLER(IDC_XML_SEARCH_OPTIONS, OnXmlSearchOptions)
         COMMAND_ID_HANDLER(IDC_FIND_PRESETS_PIN, OnTogglePresetPin)
         COMMAND_HANDLER(IDC_TEXT, CBN_SETFOCUS, OnRegexFieldFocus)
@@ -1533,25 +1544,27 @@ public:
 
 	void SaveSearchOptions()
 	{
-		if (IsSourceSearch()) {
-			using AU::Search::XmlSearchMode;
-			const auto mode = m_view->m_xml_mode;
-			const int flags = m_view->m_fo.flags;
-			_Settings.SetXmlSearchOptions(CSettings::XmlConfigured | CSettings::XmlOwnCommonFlags |
-				(m_view->IsXmlRegexp() ? CSettings::XmlRegexp : 0) |
-				(mode == XmlSearchMode::Extended ? CSettings::XmlExtended : 0) |
-				(mode == XmlSearchMode::Pcre2 ? CSettings::XmlPcre2 : 0) |
-				(m_view->m_xml_multiline ? 0 : CSettings::XmlAbsoluteAnchors) |
-				(m_view->m_xml_dotall ? CSettings::XmlDotAll : 0) |
-				(m_view->m_xml_ucp ? 0 : CSettings::XmlAsciiClasses) |
-				((flags & CFBEView::FRF_CASE) ? CSettings::XmlMatchCase : 0) |
-				((flags & CFBEView::FRF_WHOLE) ? CSettings::XmlWholeWord : 0) |
-				((flags & CFBEView::FRF_REVERSE) ? CSettings::XmlReverse : 0), true);
-			return;
-		}
 		_Settings.SetSearchOptions(m_view->m_fo.flags |
 			(m_view->m_fo.fRegexp ? CFBEView::FRF_REGEX : 0) |
 			(m_view->m_fo.unicodeProperties ? CFBEView::FRF_UNICODE_PROPERTIES : 0), true);
+	}
+
+	void SaveXmlSearchOptions(DWORD mask)
+	{
+		using AU::Search::XmlSearchMode;
+		const auto mode = m_view->m_xml_mode;
+		const int flags = m_view->m_fo.flags;
+		const DWORD options = CSettings::XmlConfigured | CSettings::XmlOwnCommonFlags |
+			(m_view->IsXmlRegexp() ? CSettings::XmlRegexp : 0) |
+			(mode == XmlSearchMode::Extended ? CSettings::XmlExtended : 0) |
+			(mode == XmlSearchMode::Pcre2 ? CSettings::XmlPcre2 : 0) |
+			(m_view->m_xml_multiline ? 0 : CSettings::XmlAbsoluteAnchors) |
+			(m_view->m_xml_dotall ? CSettings::XmlDotAll : 0) |
+			(m_view->m_xml_ucp ? 0 : CSettings::XmlAsciiClasses) |
+			((flags & CFBEView::FRF_CASE) ? CSettings::XmlMatchCase : 0) |
+			((flags & CFBEView::FRF_WHOLE) ? CSettings::XmlWholeWord : 0) |
+			((flags & CFBEView::FRF_REVERSE) ? CSettings::XmlReverse : 0);
+		_Settings.SetXmlSearchOptions((_Settings.GetXmlSearchOptions() & ~mask) | (options & mask), true);
 	}
 
 	void SyncSpaceSearchControl()
@@ -1610,7 +1623,13 @@ public:
 			static_cast<WPARAM>(m_view->SourceSearchQuery().Mode), 0);
 	}
 
-	void ApplyXmlSearchControls()
+	LRESULT OnXmlModeDropDown(WORD notification, WORD, HWND, BOOL&)
+	{
+		m_tooltips.Activate(notification == CBN_CLOSEUP);
+		return 0;
+	}
+
+	void ApplyXmlSearchControls(DWORD persist = 0)
 	{
 		SyncSearchOptionsFromView();
 		for (auto* other : OpenPresetPanels()) {
@@ -1624,7 +1643,7 @@ public:
 		m_view->ClearSearchHighlights();
 		m_view->ClearSourceSearchResults();
 		SetFindStatus(CString());
-		SaveSearchOptions();
+		if (persist) SaveXmlSearchOptions(persist);
 	}
 
 	LRESULT OnXmlSearchModeChanged(WORD, WORD, HWND field, BOOL&)
@@ -1634,7 +1653,7 @@ public:
 		if (selection == CB_ERR) return 0;
 		GetData();
 		m_view->m_xml_mode = static_cast<XmlSearchMode>(selection);
-		ApplyXmlSearchControls();
+		ApplyXmlSearchControls(kXmlModeOptions);
 		return 0;
 	}
 
@@ -1653,7 +1672,8 @@ public:
 			bounds.left, bounds.bottom, 0, DialogWindow(), nullptr);
 		if (command == 1) m_view->m_xml_multiline = !m_view->m_xml_multiline;
 		if (command == 2) m_view->m_xml_dotall = !m_view->m_xml_dotall;
-		if (command) ApplyXmlSearchControls();
+		if (command == 1) ApplyXmlSearchControls(CSettings::XmlAbsoluteAnchors);
+		if (command == 2) ApplyXmlSearchControls(CSettings::XmlDotAll);
 		return 0;
 	}
 
@@ -1795,9 +1815,11 @@ public:
 	{
 		GetData();
 		m_view->ResetSearchScope();
-		m_view->SyncSearchOptionsToOpenDialogs(this);
-		if (IsSourceSearch()) SetFindStatus(CString());
-		else ::SetTimer(m_hWnd, 0x4F01, 150, NULL);
+		if (IsSourceSearch()) ApplyXmlSearchControls();
+		else {
+			m_view->SyncSearchOptionsToOpenDialogs(this);
+			::SetTimer(m_hWnd, 0x4F01, 150, NULL);
+		}
 		return 0;
 	}
 
@@ -1815,7 +1837,7 @@ public:
 	{
 		GetData();
 		if (IsSourceSearch()) {
-			ApplyXmlSearchControls();
+			ApplyXmlSearchControls(id == IDC_FIND_UNICODE_PROPERTIES ? CSettings::XmlAsciiClasses : kXmlCommonOptions);
 			return 0;
 		}
 		if (id == IDC_FIND_DISTINGUISH_SPACES) SaveSearchOptions();
@@ -1954,8 +1976,9 @@ public:
 	return 0;
   }
   LRESULT OnScopeChanged(WORD, WORD, HWND, BOOL&) {
-	GetData(); m_view->ResetSearchScope(); m_view->SyncSearchOptionsToOpenDialogs(this); InvalidateSearchSelectionState();
-	if (IsSourceSearch()) SetFindStatus(CString());
+	GetData(); m_view->ResetSearchScope(); InvalidateSearchSelectionState();
+	if (IsSourceSearch()) ApplyXmlSearchControls();
+	else m_view->SyncSearchOptionsToOpenDialogs(this);
 	return 0;
   }
   LRESULT OnScopeDropDown(WORD, WORD, HWND, BOOL&) {
@@ -1966,7 +1989,10 @@ public:
   }
   LRESULT OnSearchOptionChanged(WORD, WORD id, HWND, BOOL&) {
 	GetData();
-	if (IsSourceSearch()) { ApplyXmlSearchControls(); return 0; }
+	if (IsSourceSearch()) {
+		ApplyXmlSearchControls(id == IDC_FIND_UNICODE_PROPERTIES ? CSettings::XmlAsciiClasses : kXmlCommonOptions);
+		return 0;
+	}
 	if (id == IDC_FIND_DISTINGUISH_SPACES) SaveSearchOptions();
 	UpdateUnicodeControl(); m_view->SyncSearchOptionsToOpenDialogs(this); InvalidateSearchSelectionState(); return 0;
   }

@@ -381,6 +381,12 @@ function Run() {
         $template = '<SearchTemplates version="1"><Template id="xml-' + $mode +
             '" name="XML multiline" context="source" regexp="1" matchCase="0" wholeWord="0" unicodeProperties="1" hasReplacement="0" xmlMode="pcre2" xmlMultiline="1" xmlDotAll="0"><Find>&lt;title&gt;\s*&lt;empty-line/&gt;</Find></Template></SearchTemplates>'
         $template | Set-Content -LiteralPath $templatePath -Encoding unicode -NoNewline
+        $profileSettings = $migrated.SelectSingleNode('/FBE/Settings[@ID="0"]')
+        $xmlOptions = $profileSettings.SelectSingleNode('XmlSearchOptions')
+        if (!$xmlOptions) { $xmlOptions = $profileSettings.AppendChild($migrated.CreateElement('XmlSearchOptions')) }
+        # Portable exports PCRE2 with absolute anchors, DOTALL, ASCII classes and Match case.
+        $xmlOptions.InnerText = if ($mode -eq 'portable') { '507' } else { '133' }
+        $migrated.Save($settingsXml)
         $captured = Join-Path $runtime.Root 'transfer-v2.zip'
         $captureOptions = $options.Clone()
         $captureOptions.FBE_NEXT_TEST_SCENARIO = 'profile-capture-runtime'
@@ -406,6 +412,15 @@ function Run() {
             }
             $templateEntry = $zip.GetEntry('Settings/SearchTemplates.xml')
             if (!$templateEntry) { throw "Search templates missing from the profile export ($mode)." }
+            $generalEntry = $zip.GetEntry('Settings/General.xml')
+            if (!$generalEntry) { throw "Search preferences missing from the profile export ($mode)." }
+            $generalReader = [IO.StreamReader]::new($generalEntry.Open())
+            try {
+                [xml]$general = $generalReader.ReadToEnd()
+                if ($general.SelectSingleNode('/FBE/Settings[@ID="0"]/XmlSearchOptions').InnerText -ne $xmlOptions.InnerText) {
+                    throw "Export changed the XML search preferences ($mode)."
+                }
+            } finally { $generalReader.Dispose() }
             $templateReader = [IO.StreamReader]::new($templateEntry.Open(), [Text.Encoding]::Unicode)
             try {
                 if ($templateReader.ReadToEnd() -cne $template) {
@@ -435,6 +450,10 @@ function Run() {
             $importedTemplate.xmlMultiline -ne '1' -or
             $importedTemplate.SelectSingleNode('Find').InnerText -ne '<title>\s*<empty-line/>') {
             throw "Import changed the XML search template or mode ($mode)."
+        }
+        [xml]$importedSettings = Get-Content -Raw -LiteralPath $settingsXml
+        if ($importedSettings.SelectSingleNode('/FBE/Settings[@ID="0"]/XmlSearchOptions').InnerText -ne '507') {
+            throw "Import changed the Portable XML search preferences ($mode)."
         }
         $passed = $true
         Write-Host "PASS: ZIP import, physical modal and modeless HTML dialogs, exact backup restore, stale-plan refusal, cancellation, rollback, ZIP v2 card bindings and revision status, $folder migration, selective settings and no script auto-run ($mode)."
