@@ -4,15 +4,15 @@
     "llvm": "23.1.7",
     "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
     "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
-    "recipeSha256": "9C18618D95870E0828DAE1C5979A1D72241E1C168DC90974DFF1D25D0EF39838",
+    "recipeSha256": "505CB17D4371AEE86914D19FEEDFA5B8917A36EFB0E9045DC7E4B62B660F5E91",
     "vcTools": "14.44.35207",
     "sdk": "10.0.26100.0",
     "cmake": "3.31.6-msvc6",
     "ninja": "1.12.1"
   },
   "libraries": {
-    "clang_rt.ubsan_standalone-i386.lib": "8F7CC75EB48F176F905DA226548865B581C7D3331C6C78A1001E585ABC8569A1",
-    "clang_rt.ubsan_standalone_cxx-i386.lib": "E98D1AAE0405B19DA8C5841E5050535BB08416A6CCB746222BF3427920612C38",
+    "clang_rt.ubsan_standalone-i386.lib": "72218186381CE878825A0A353840F7435540AA69E0F01106AD3B747E858736D6",
+    "clang_rt.ubsan_standalone_cxx-i386.lib": "9418D0058FAE77DADBC1F5B92AB300DD94267AF910260B14AAA841952269D285",
     "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
   },
   "independentBuilds": 2,
@@ -21,5 +21,51 @@
     "coverageExeAndDllProbe": "PASS",
     "ubsanInfrastructure": "PASS",
     "productionRejectsCoverageExe": "PASS"
-  }
+  },
+  "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+  "sourceExtraction": {
+    "method": "7-Zip XZ followed by selected paths from the uncompressed tar",
+    "sourceTarBytes": 2394839040,
+    "diagnosticRun": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49326668448",
+    "runnerProbeRun": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327805452"
+  },
+  "githubHostedRunnerEvidence": {
+    "scope": "Independent Windows Server 2022 jobs with the same workspace path and compiler-rt recipe",
+    "matchingSha256": true,
+    "identity": {
+      "llvm": "23.1.7",
+      "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+      "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+      "recipeSha256": "B3574043AC1750E7E2748F77ED8BB71E5662B6E52B010588FA0A8B618DEDC4F9",
+      "vcTools": "14.44.35207",
+      "sdk": "10.0.26100.0",
+      "cmake": "3.31.6-msvc6",
+      "ninja": "1.12.1"
+    },
+    "libraries": {
+      "clang_rt.ubsan_standalone-i386.lib": "4F4A215C71F1504EEF2B8904D2F8D384B61BF361B77DF7F1425EB3B06FA91321",
+      "clang_rt.ubsan_standalone_cxx-i386.lib": "F352C55C41F55CB6369907FB8F8DD2FD5335E798B25FE7DA479AF910CF2B5588",
+      "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+    },
+    "runs": [
+      {
+        "id": 49327857834,
+        "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/artifacts/16781560488"
+      },
+      {
+        "id": 49331953225,
+        "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331953225/artifacts/16781563109"
+      },
+      {
+        "id": 49334269084,
+        "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334269084/artifacts/16783352435"
+      },
+      {
+        "id": 49334276218,
+        "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334276218/artifacts/16782474436"
+      }
+    ]
+  },
+  "upstreamRevision": "6532c21545b74e8dbc62183785d397da73e2442e",
+  "upstreamTag": "llvmorg-23.1.7"
 }

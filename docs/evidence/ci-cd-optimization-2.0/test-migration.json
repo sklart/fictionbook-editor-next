@@ -46,5 +46,199 @@
       "to": "tools/rc3-acceptance/compare-stage3c-noop.ps1",
       "scope": "Ручная историческая диагностика в изолированном окружении"
     }
-  ]
+  ],
+  "catalogVerification": {
+    "validated": true,
+    "tests": 341,
+    "countsByContour": {
+      "FAST": 267,
+      "FULL": 36,
+      "TABLE": 39
+    },
+    "sanitizerEligible": 148,
+    "comparison": {
+      "variants": {
+        "baseline": {
+          "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "tests": 341,
+          "invocations": 359,
+          "sortedIdsSha256": "99af49096bc676745abf3286bdf391e39db1c4e02ee1fd4c738f288ac64fd896"
+        },
+        "optimized": {
+          "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+          "tests": 341,
+          "invocations": 359,
+          "sortedIdsSha256": "99af49096bc676745abf3286bdf391e39db1c4e02ee1fd4c738f288ac64fd896"
+        },
+        "final": {
+          "revision": "596c27d4071784017dda24d633f8552f8e737009",
+          "tests": 341,
+          "invocations": 359,
+          "sortedIdsSha256": "99af49096bc676745abf3286bdf391e39db1c4e02ee1fd4c738f288ac64fd896"
+        }
+      },
+      "sameIds": true,
+      "sameInvocationCommands": true,
+      "samePathsContoursRequirementsFixturesTimeoutsAndIsolation": true,
+      "sameSanitizerEligibility": true,
+      "changedExpectedChildExitCodes": {
+        "release.epub-diagnostic-copies": {
+          "baseline": [
+            0
+          ],
+          "final": [
+            0,
+            1,
+            5
+          ]
+        },
+        "release.fbe-batch-conversion-runtime": {
+          "baseline": [
+            0,
+            1
+          ],
+          "final": [
+            0,
+            1,
+            5
+          ]
+        },
+        "release.prerelease-epub-import": {
+          "baseline": [
+            0,
+            1,
+            2
+          ],
+          "final": [
+            0,
+            1,
+            2,
+            5
+          ]
+        }
+      }
+    }
+  },
+  "directCalls": {
+    "before": 183,
+    "after": 447,
+    "noLongerLiteral": [
+      {
+        "path": "tools/audit-script-cards.py",
+        "exists": true,
+        "note": "Инструмент сохранён. Локально пройдены исторический аудит 37 скриптов и проверка актуальности всех 579 карточек. Убрано старое условие путей для workflow документации."
+      },
+      {
+        "path": "tools/rc3-acceptance/compare-stage3c-noop.ps1",
+        "exists": true,
+        "note": "Ручное историческое сравнение с 3.0.10; текущая диагностика проверяет выбранный SHA."
+      }
+    ],
+    "migrated": [
+      {
+        "path": "tools/rc3-acceptance/run-with-collector.ps1",
+        "now": [
+          ".github/workflows/build.yml"
+        ]
+      },
+      {
+        "path": "tools/tests/test-description-layout-runtime.ps1",
+        "now": [
+          "tools/build/verify-release.ps1"
+        ]
+      },
+      {
+        "path": "tools/tests/test-fbe-body-theme-runtime.ps1",
+        "now": [
+          "tools/build/verify-release.ps1"
+        ]
+      },
+      {
+        "path": "tools/tests/test-fbe-inputbox-layout-runtime.ps1",
+        "now": [
+          "tools/build/verify-release.ps1"
+        ]
+      },
+      {
+        "path": "tools/tests/test-fbe-xml-script-backend-contract.ps1",
+        "now": [
+          "tools/build/verify-release.ps1"
+        ]
+      },
+      {
+        "path": "tools/tests/test-fbe-xml-script-backend-runtime.ps1",
+        "now": [
+          "tools/build/verify-release.ps1"
+        ]
+      }
+    ]
+  },
+  "ciSafetyChecks": {
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "gate": {
+      "status": "PASS",
+      "scope": "Local model of the actual workflow clause; all results combinations, no release dispatch",
+      "requiredJobs": [
+        "scope",
+        "validate",
+        "build",
+        "package",
+        "release-asan",
+        "release-ubsan",
+        "release-scripts",
+        "release-docs",
+        "community-runtime",
+        "description-paste"
+      ],
+      "evaluatedCombinations": 1048576,
+      "acceptedCombinations": 1,
+      "rejectedStatuses": [
+        "failure",
+        "cancelled",
+        "skipped"
+      ],
+      "publishDependsOnGateAndTagPush": true
+    },
+    "realNegativeProbes": {
+      "missingPreReleaseExe": {
+        "status": "PASS",
+        "test": "tools/tests/test-ci-suite-deduplication.ps1"
+      },
+      "invalidToolArchiveSha256": {
+        "status": "PASS",
+        "tool": "Cppcheck",
+        "exitCode": 1,
+        "extracted": false
+      },
+      "missingReleaseArtifacts": {
+        "status": "PASS",
+        "test": "tools/build/verify-artifacts.ps1",
+        "exitCode": 1
+      }
+    }
+  },
+  "currentMasterMergePreview": {
+    "mergeBase": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+    "masterObserved": "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03",
+    "candidate": "596c27d4071784017dda24d633f8552f8e737009",
+    "status": "CONFLICTS",
+    "method": "git merge-tree --write-tree --name-only --messages; objects redirected to a separate ignored directory",
+    "conflictedPaths": [
+      ".github/workflows/build.yml",
+      "runtime/ScriptCards/01_Регистр/07_Циклическое изменение регистра.json",
+      "runtime/ScriptCards/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.json",
+      "runtime/Scripts/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.js",
+      "runtime/Scripts/script-cards.index.json",
+      "tools/tests/test-fbe-shell-import-drop-runtime.ps1",
+      "tools/tests/test-import-epub-api-version.ps1",
+      "tools/tests/test-prerelease-epub-import.ps1"
+    ],
+    "mergedCandidateTested": false,
+    "previousMasterObserved": "e09320faa0fa5ce452914780a73d2c74dddb4fea",
+    "upstreamChangesObserved": [
+      "XML Search Engine 2.0",
+      "Weblate Integration 1.0"
+    ],
+    "additionalWorkflow": ".github/workflows/localization.yml"
+  }
 }

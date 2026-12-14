@@ -1,0 +1,497 @@
+{
+  "runs": {
+    "baselineFull": {
+      "run": 49315532219,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315532219",
+      "artifacts": [
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315532219/artifacts/16776664245"
+      ],
+      "results": {
+        "Full": {
+          "unresolvedCounterMismatches": {},
+          "unidentifiedProfiles": [],
+          "contour": "Full",
+          "status": "PASS",
+          "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+          "compiler": "21.1.8",
+          "completedInvocations": 183,
+          "incompleteInvocations": [],
+          "casesFingerprint": "1e23dad8a1484e41ad47da0d1b541d146a54fbdaf2d3d2027f9738e0dc8f79a3",
+          "modules": 11,
+          "sourceFiles": 550,
+          "mappedFilesFingerprint": "97f067a02b5fd863449ba1a8915c784c3b608d35a35193c22ec281f69550d914",
+          "totals": {
+            "lines": {
+              "percent": 60.25154062633136,
+              "covered": 100411,
+              "count": 166653
+            },
+            "functions": {
+              "percent": 64.3781266172158,
+              "covered": 7464,
+              "count": 11594
+            },
+            "regions": {
+              "percent": 56.79240119702333,
+              "covered": 128670,
+              "count": 226562
+            },
+            "branches": {
+              "percent": 42.23580277157972,
+              "covered": 63790,
+              "count": 151033
+            }
+          }
+        }
+      }
+    },
+    "baselineShortSelected": {
+      "run": 49315540232,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315540232",
+      "artifacts": [
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315540232/artifacts/16774522065"
+      ],
+      "results": {
+        "Selected": {
+          "unresolvedCounterMismatches": {},
+          "unidentifiedProfiles": [],
+          "contour": "Selected",
+          "status": "PASS",
+          "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+          "compiler": "21.1.8",
+          "completedInvocations": 1,
+          "incompleteInvocations": [],
+          "casesFingerprint": "d088f24eae35043381dd63777ddc76cc9b0e3fb06eb7b2c1c9c199697896a470",
+          "modules": 11,
+          "sourceFiles": 555,
+          "mappedFilesFingerprint": "3b5b6aac63dd3685b3ecbfd2483a75179ab0cf69ef735d6378215787fb2cdc55",
+          "totals": {
+            "lines": {
+              "percent": 9.12370917764952,
+              "covered": 15223,
+              "count": 166851
+            },
+            "functions": {
+              "percent": 13.289122383946259,
+              "covered": 1543,
+              "count": 11611
+            },
+            "regions": {
+              "percent": 7.2985581188018305,
+              "covered": 16537,
+              "count": 226579
+            },
+            "branches": {
+              "percent": 4.266617229347228,
+              "covered": 6444,
+              "count": 151033
+            }
+          }
+        },
+        "Short": {
+          "unresolvedCounterMismatches": {},
+          "unidentifiedProfiles": [],
+          "contour": "Short",
+          "status": "PASS",
+          "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+          "compiler": "21.1.8",
+          "completedInvocations": 12,
+          "incompleteInvocations": [],
+          "casesFingerprint": "b58da6a4aa608f82e1c0e9bc3612f257f7de2dce12b7d974676a4efded78d1df",
+          "modules": 11,
+          "sourceFiles": 550,
+          "mappedFilesFingerprint": "97f067a02b5fd863449ba1a8915c784c3b608d35a35193c22ec281f69550d914",
+          "totals": {
+            "lines": {
+              "percent": 35.632177011963186,
+              "covered": 59391,
+              "count": 166678
+            },
+            "functions": {
+              "percent": 41.8692878082428,
+              "covered": 4856,
+              "count": 11598
+            },
+            "regions": {
+              "percent": 29.093067803642207,
+              "covered": 65915,
+              "count": 226566
+            },
+            "branches": {
+              "percent": 21.021233770103223,
+              "covered": 31749,
+              "count": 151033
+            }
+          }
+        }
+      }
+    },
+    "finalFull": {
+      "run": 49327811527,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327811527",
+      "artifacts": [
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327811527/artifacts/16789284258"
+      ],
+      "results": {
+        "Full": {
+          "unresolvedCounterMismatches": {},
+          "unidentifiedProfiles": [],
+          "contour": "Full",
+          "status": "PASS",
+          "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "compiler": "23.1.7",
+          "completedInvocations": 183,
+          "incompleteInvocations": [],
+          "casesFingerprint": "1e23dad8a1484e41ad47da0d1b541d146a54fbdaf2d3d2027f9738e0dc8f79a3",
+          "modules": 11,
+          "sourceFiles": 547,
+          "mappedFilesFingerprint": "98d7342f5c04392915821544d83cd427fd338c7ef7e5dd048a26e138e3b66bf8",
+          "totals": {
+            "lines": {
+              "count": 166409,
+              "percent": 60.233521023502334,
+              "covered": 100234
+            },
+            "functions": {
+              "count": 11579,
+              "percent": 64.46152517488557,
+              "covered": 7464
+            },
+            "regions": {
+              "count": 226547,
+              "percent": 56.79880995996416,
+              "covered": 128676
+            },
+            "branches": {
+              "count": 148787,
+              "percent": 42.10851754521564,
+              "covered": 62652
+            }
+          }
+        }
+      }
+    },
+    "firstFinalShort": {
+      "run": 49327805452,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327805452",
+      "artifacts": [
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327805452/artifacts/16779706232"
+      ],
+      "results": {
+        "Short": {
+          "unresolvedCounterMismatches": {},
+          "unidentifiedProfiles": [],
+          "contour": "Short",
+          "status": "FAIL",
+          "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "compiler": "23.1.7",
+          "completedInvocations": 12,
+          "incompleteInvocations": [
+            "stabilization.profile"
+          ],
+          "casesFingerprint": "b58da6a4aa608f82e1c0e9bc3612f257f7de2dce12b7d974676a4efded78d1df",
+          "modules": 11,
+          "sourceFiles": 548,
+          "mappedFilesFingerprint": "a3d5ba840ac0a5c2448198e527356f99a99f8f640fa6340913b2d46dfcf8a84c",
+          "totals": {
+            "lines": {
+              "covered": 59157,
+              "count": 166536,
+              "percent": 35.52204928664073
+            },
+            "functions": {
+              "covered": 4853,
+              "count": 11591,
+              "percent": 41.86869122595117
+            },
+            "regions": {
+              "covered": 65887,
+              "count": 226559,
+              "percent": 29.08160788139072
+            },
+            "branches": {
+              "covered": 31135,
+              "count": 148787,
+              "percent": 20.925887342308133
+            }
+          }
+        }
+      }
+    },
+    "finalShort": {
+      "run": 49334269084,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334269084",
+      "artifacts": [
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334269084/artifacts/16783352435"
+      ],
+      "results": {
+        "Short": {
+          "unresolvedCounterMismatches": {},
+          "unidentifiedProfiles": [],
+          "contour": "Short",
+          "status": "PASS",
+          "revision": "6d13dc3bfe549ab79392febe4bd019a8773f3b19",
+          "compiler": "23.1.7",
+          "completedInvocations": 12,
+          "incompleteInvocations": [],
+          "casesFingerprint": "b58da6a4aa608f82e1c0e9bc3612f257f7de2dce12b7d974676a4efded78d1df",
+          "modules": 11,
+          "sourceFiles": 548,
+          "mappedFilesFingerprint": "a3d5ba840ac0a5c2448198e527356f99a99f8f640fa6340913b2d46dfcf8a84c",
+          "totals": {
+            "lines": {
+              "percent": 35.54765607642746,
+              "count": 166537,
+              "covered": 59200
+            },
+            "functions": {
+              "percent": 41.89457337589509,
+              "count": 11591,
+              "covered": 4856
+            },
+            "regions": {
+              "percent": 29.094408079131703,
+              "count": 226559,
+              "covered": 65916
+            },
+            "branches": {
+              "percent": 20.94067358035312,
+              "count": 148787,
+              "covered": 31157
+            }
+          }
+        }
+      }
+    },
+    "finalSelected": {
+      "run": 49334276218,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334276218",
+      "artifacts": [
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334276218/artifacts/16782474436"
+      ],
+      "results": {
+        "Selected": {
+          "unresolvedCounterMismatches": {},
+          "unidentifiedProfiles": [],
+          "contour": "Selected",
+          "status": "PASS",
+          "revision": "6d13dc3bfe549ab79392febe4bd019a8773f3b19",
+          "compiler": "23.1.7",
+          "completedInvocations": 1,
+          "incompleteInvocations": [],
+          "casesFingerprint": "d088f24eae35043381dd63777ddc76cc9b0e3fb06eb7b2c1c9c199697896a470",
+          "modules": 11,
+          "sourceFiles": 555,
+          "mappedFilesFingerprint": "3b5b6aac63dd3685b3ecbfd2483a75179ab0cf69ef735d6378215787fb2cdc55",
+          "totals": {
+            "lines": {
+              "covered": 15170,
+              "count": 166776,
+              "percent": 9.096033002350458
+            },
+            "functions": {
+              "covered": 1544,
+              "count": 11608,
+              "percent": 13.301171605789111
+            },
+            "regions": {
+              "covered": 16546,
+              "count": 226576,
+              "percent": 7.3026269331261915
+            },
+            "branches": {
+              "covered": 6388,
+              "count": 148787,
+              "percent": 4.293385846881784
+            }
+          }
+        }
+      }
+    },
+    "finalFb3": {
+      "run": 49331953225,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331953225",
+      "artifacts": [
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331953225/artifacts/16781563109"
+      ],
+      "results": {
+        "Selected": {
+          "unresolvedCounterMismatches": {},
+          "unidentifiedProfiles": [],
+          "contour": "Selected",
+          "status": "PASS",
+          "revision": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+          "compiler": "23.1.7",
+          "completedInvocations": 1,
+          "incompleteInvocations": [],
+          "casesFingerprint": "7c707f36a5666bfb107c931bc12c581d38b0e0c084a5573f62941c536ff42dee",
+          "modules": 11,
+          "sourceFiles": 555,
+          "mappedFilesFingerprint": "3b5b6aac63dd3685b3ecbfd2483a75179ab0cf69ef735d6378215787fb2cdc55",
+          "totals": {
+            "lines": {
+              "count": 166776,
+              "percent": 11.524439967381397,
+              "covered": 19220
+            },
+            "functions": {
+              "count": 11608,
+              "percent": 16.583390764989662,
+              "covered": 1925
+            },
+            "regions": {
+              "count": 226576,
+              "percent": 9.545141586046183,
+              "covered": 21627
+            },
+            "branches": {
+              "count": 148787,
+              "percent": 5.9077742007030185,
+              "covered": 8790
+            }
+          }
+        }
+      }
+    }
+  },
+  "comparisons": {
+    "Full": {
+      "comparableCaseSelection": true,
+      "sameMappedFileSet": false,
+      "sourceFilesDelta": -3,
+      "removedFiles": {
+        "src/fbe/scriptstoolbarcustomizedlg.h": {
+          "lines": 23,
+          "functions": 1,
+          "coveredLines": 0,
+          "coveredFunctions": 0
+        },
+        "src/fbe/settings/ui/settingsdlg.h": {
+          "lines": 22,
+          "functions": 1,
+          "coveredLines": 0,
+          "coveredFunctions": 0
+        },
+        "src/fbe/settings/ui/settingswordsdlg.h": {
+          "lines": 14,
+          "functions": 1,
+          "coveredLines": 0,
+          "coveredFunctions": 0
+        }
+      },
+      "addedFiles": {},
+      "percentagePointDelta": {
+        "lines": -0.018,
+        "functions": 0.0834,
+        "regions": 0.0064,
+        "branches": -0.1273
+      }
+    },
+    "Short": {
+      "comparableCaseSelection": true,
+      "sameMappedFileSet": false,
+      "sourceFilesDelta": -2,
+      "removedFiles": {
+        "src/fbe/settings/ui/settingsdlg.h": {
+          "lines": 22,
+          "functions": 1,
+          "coveredLines": 0,
+          "coveredFunctions": 0
+        },
+        "src/fbe/settings/ui/settingswordsdlg.h": {
+          "lines": 14,
+          "functions": 1,
+          "coveredLines": 0,
+          "coveredFunctions": 0
+        }
+      },
+      "addedFiles": {},
+      "percentagePointDelta": {
+        "lines": -0.0845,
+        "functions": 0.0253,
+        "regions": 0.0013,
+        "branches": -0.0806
+      }
+    },
+    "Selected": {
+      "comparableCaseSelection": true,
+      "sameMappedFileSet": true,
+      "sourceFilesDelta": 0,
+      "removedFiles": {},
+      "addedFiles": {},
+      "percentagePointDelta": {
+        "lines": -0.0277,
+        "functions": 0.012,
+        "regions": 0.0041,
+        "branches": 0.0268
+      }
+    }
+  },
+  "fullTiming": {
+    "LLVM21.1.8": {
+      "jobSeconds": 4761.0,
+      "probeSeconds": 41.0,
+      "buildUntilFirstCaseSeconds": 840.766102,
+      "firstCaseThroughSummarySeconds": 3829.075334,
+      "caseCount": 183
+    },
+    "LLVM23.1.7": {
+      "jobSeconds": 6826.0,
+      "probeSeconds": 88.0,
+      "buildUntilFirstCaseSeconds": 1115.597142,
+      "firstCaseThroughSummarySeconds": 5569.68491,
+      "caseCount": 183
+    },
+    "largestSingleSampleCaseTimeIncreases": [
+      {
+        "case": "stabilization.profile",
+        "deltaSeconds": 150.2,
+        "baselineSeconds": 283.9,
+        "resultSeconds": 434.0
+      },
+      {
+        "case": "release.search-core-suite.1",
+        "deltaSeconds": 57.9,
+        "baselineSeconds": 142.7,
+        "resultSeconds": 200.5
+      },
+      {
+        "case": "release.fbe-table-structural-production.1",
+        "deltaSeconds": 51.1,
+        "baselineSeconds": 100.5,
+        "resultSeconds": 151.6
+      },
+      {
+        "case": "release.fbd-production-roundtrip.1",
+        "deltaSeconds": 43.7,
+        "baselineSeconds": 86.5,
+        "resultSeconds": 130.2
+      },
+      {
+        "case": "release.image-import-fbe-roundtrip.1",
+        "deltaSeconds": 41.2,
+        "baselineSeconds": 78.6,
+        "resultSeconds": 119.7
+      },
+      {
+        "case": "release.fbe-cite-poem-undo-production.1",
+        "deltaSeconds": 40.1,
+        "baselineSeconds": 91.5,
+        "resultSeconds": 131.6
+      },
+      {
+        "case": "release.plugin-settings-runtime.1",
+        "deltaSeconds": 38.9,
+        "baselineSeconds": 118.2,
+        "resultSeconds": 157.0
+      },
+      {
+        "case": "release.fbe-split-container-production.1",
+        "deltaSeconds": 38.8,
+        "baselineSeconds": 82.0,
+        "resultSeconds": 120.9
+      }
+    ],
+    "scope": "GitHub logs from one run per LLVM version, including collection and report generation between the first case and the final summary. The samples do not isolate host variation."
+  }
+}

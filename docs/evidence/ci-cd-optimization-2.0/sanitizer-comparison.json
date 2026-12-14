@@ -1,0 +1,514 @@
+{
+  "baselineASanFocused": {
+    "run": 49312414524,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312414524/job/151733262267",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312414524/artifacts/16769670718",
+    "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+    "tool": "Address",
+    "contour": "Fast",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 10,
+    "expectedInvocations": 10,
+    "failedInvocations": [],
+    "casesFingerprint": "5ef85548c8453de96033a33366713851479e596297943ba98237bbe1d17588ce",
+    "expectedNegativeCanary": "PASS"
+  },
+  "finalASanFocused": {
+    "run": 49327857834,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/job/151788749858",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/artifacts/16779536547",
+    "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+    "tool": "Address",
+    "contour": "Fast",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 10,
+    "expectedInvocations": 10,
+    "failedInvocations": [],
+    "casesFingerprint": "5ef85548c8453de96033a33366713851479e596297943ba98237bbe1d17588ce",
+    "expectedNegativeCanary": "PASS"
+  },
+  "baselineUBSanFocused": {
+    "run": 49312421919,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312421919/job/151733281077",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312421919/artifacts/16768142163",
+    "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+    "tool": "Undefined",
+    "contour": "Fast",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 10,
+    "expectedInvocations": 10,
+    "failedInvocations": [],
+    "casesFingerprint": "5ef85548c8453de96033a33366713851479e596297943ba98237bbe1d17588ce",
+    "expectedNegativeCanary": "PASS",
+    "llvm": "21.1.8"
+  },
+  "finalUBSanFocused": {
+    "run": 49327857834,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/job/151788749503",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/artifacts/16781560488",
+    "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+    "tool": "Undefined",
+    "contour": "Fast",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 10,
+    "expectedInvocations": 10,
+    "failedInvocations": [],
+    "casesFingerprint": "5ef85548c8453de96033a33366713851479e596297943ba98237bbe1d17588ce",
+    "expectedNegativeCanary": "PASS",
+    "llvm": "23.1.7",
+    "compilerRt": {
+      "identity": {
+        "llvm": "23.1.7",
+        "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+        "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+        "recipeSha256": "B3574043AC1750E7E2748F77ED8BB71E5662B6E52B010588FA0A8B618DEDC4F9",
+        "vcTools": "14.44.35207",
+        "sdk": "10.0.26100.0",
+        "cmake": "3.31.6-msvc6",
+        "ninja": "1.12.1"
+      },
+      "libraries": {
+        "clang_rt.ubsan_standalone-i386.lib": "4F4A215C71F1504EEF2B8904D2F8D384B61BF361B77DF7F1425EB3B06FA91321",
+        "clang_rt.ubsan_standalone_cxx-i386.lib": "F352C55C41F55CB6369907FB8F8DD2FD5335E798B25FE7DA479AF910CF2B5588",
+        "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+      }
+    }
+  },
+  "priorASanFull": {
+    "run": 49315370812,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315370812/job/151743969792",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315370812/artifacts/16791275869",
+    "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+    "tool": "Address",
+    "contour": "Full",
+    "status": "FAIL",
+    "jobConclusion": "failure",
+    "selectionComplete": true,
+    "instrumentedModules": 11,
+    "testInvocations": 175,
+    "expectedInvocations": 175,
+    "failedInvocations": [
+      {
+        "name": "release.epub-diagnostic-copies.1",
+        "status": "FAIL",
+        "exitCode": 0
+      },
+      {
+        "name": "release.fbe-batch-conversion-runtime.1",
+        "status": "FAIL",
+        "exitCode": 0
+      },
+      {
+        "name": "release.fbe-fb2-operations-runtime.1",
+        "status": "FAIL",
+        "exitCode": 1
+      },
+      {
+        "name": "release.fbe-ui-defects-runtime.1",
+        "status": "FAIL",
+        "exitCode": 1
+      },
+      {
+        "name": "release.prerelease-epub-import.1",
+        "status": "FAIL",
+        "exitCode": 0
+      }
+    ],
+    "casesFingerprint": "e68ce27bae9bca24046c1c375b72d5fecdce24768fc46068fad3d90078969bda",
+    "expectedNegativeCanary": "PASS",
+    "guiTimeouts": [
+      {
+        "scenario": "release.fbe-fb2-operations-runtime.1",
+        "stage": "fb2-operations-localized-layout",
+        "timeoutSeconds": 90
+      },
+      {
+        "scenario": "release.fbe-ui-defects-runtime.1",
+        "stage": "restore:0",
+        "timeoutSeconds": 300
+      }
+    ]
+  },
+  "priorUBSanFull": {
+    "run": 49315370812,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315370812/job/151743969984",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315370812/artifacts/16781312700",
+    "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+    "tool": "Undefined",
+    "contour": "Full",
+    "status": "FAIL",
+    "jobConclusion": "failure",
+    "selectionComplete": true,
+    "instrumentedModules": 11,
+    "testInvocations": 175,
+    "expectedInvocations": 175,
+    "failedInvocations": [
+      {
+        "name": "release.epub-diagnostic-copies.1",
+        "status": "FAIL",
+        "exitCode": 0
+      },
+      {
+        "name": "release.fbe-batch-conversion-runtime.1",
+        "status": "FAIL",
+        "exitCode": 0
+      },
+      {
+        "name": "release.fbe-shell-drop-release-gate.1",
+        "status": "FAIL",
+        "exitCode": 1
+      },
+      {
+        "name": "release.import-epub-batch-dll-abi.1",
+        "status": "FAIL",
+        "exitCode": 1
+      },
+      {
+        "name": "release.prerelease-epub-import.1",
+        "status": "FAIL",
+        "exitCode": 0
+      }
+    ],
+    "casesFingerprint": "e68ce27bae9bca24046c1c375b72d5fecdce24768fc46068fad3d90078969bda",
+    "expectedNegativeCanary": "PASS",
+    "llvm": "21.1.8"
+  },
+  "interimASanFull": {
+    "run": 49327865214,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/job/151788880170",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16793438236",
+    "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+    "tool": "Address",
+    "contour": "Full",
+    "status": "FAIL",
+    "jobConclusion": "failure",
+    "selectionComplete": true,
+    "instrumentedModules": 11,
+    "testInvocations": 175,
+    "expectedInvocations": 175,
+    "failedInvocations": [
+      {
+        "name": "release.epub-diagnostic-copies.1",
+        "status": "FAIL",
+        "exitCode": 0
+      },
+      {
+        "name": "release.fbe-batch-conversion-runtime.1",
+        "status": "FAIL",
+        "exitCode": 0
+      },
+      {
+        "name": "release.fbe-fb2-operations-runtime.1",
+        "status": "FAIL",
+        "exitCode": 1
+      },
+      {
+        "name": "release.prerelease-epub-import.1",
+        "status": "FAIL",
+        "exitCode": 0
+      }
+    ],
+    "casesFingerprint": "e68ce27bae9bca24046c1c375b72d5fecdce24768fc46068fad3d90078969bda",
+    "expectedNegativeCanary": "PASS",
+    "guiTimeouts": [
+      {
+        "scenario": "release.fbe-fb2-operations-runtime.1",
+        "stage": "fb2-operations-localized-layout",
+        "timeoutSeconds": 90
+      }
+    ]
+  },
+  "interimUBSanFull": {
+    "run": 49327865214,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/job/151788879625",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16789838332",
+    "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+    "tool": "Undefined",
+    "contour": "Full",
+    "status": "FAIL",
+    "jobConclusion": "failure",
+    "selectionComplete": true,
+    "instrumentedModules": 11,
+    "testInvocations": 175,
+    "expectedInvocations": 175,
+    "failedInvocations": [
+      {
+        "name": "release.epub-diagnostic-copies.1",
+        "status": "FAIL",
+        "exitCode": 0
+      },
+      {
+        "name": "release.fbe-batch-conversion-runtime.1",
+        "status": "FAIL",
+        "exitCode": 0
+      },
+      {
+        "name": "release.fbe-shell-drop-release-gate.1",
+        "status": "FAIL",
+        "exitCode": 1
+      },
+      {
+        "name": "release.import-epub-batch-dll-abi.1",
+        "status": "FAIL",
+        "exitCode": 1
+      },
+      {
+        "name": "release.prerelease-epub-import.1",
+        "status": "FAIL",
+        "exitCode": 0
+      }
+    ],
+    "casesFingerprint": "e68ce27bae9bca24046c1c375b72d5fecdce24768fc46068fad3d90078969bda",
+    "expectedNegativeCanary": "PASS",
+    "llvm": "23.1.7",
+    "compilerRt": {
+      "identity": {
+        "llvm": "23.1.7",
+        "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+        "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+        "recipeSha256": "B3574043AC1750E7E2748F77ED8BB71E5662B6E52B010588FA0A8B618DEDC4F9",
+        "vcTools": "14.44.35207",
+        "sdk": "10.0.26100.0",
+        "cmake": "3.31.6-msvc6",
+        "ninja": "1.12.1"
+      },
+      "libraries": {
+        "clang_rt.ubsan_standalone-i386.lib": "4F4A215C71F1504EEF2B8904D2F8D384B61BF361B77DF7F1425EB3B06FA91321",
+        "clang_rt.ubsan_standalone_cxx-i386.lib": "F352C55C41F55CB6369907FB8F8DD2FD5335E798B25FE7DA479AF910CF2B5588",
+        "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+      }
+    }
+  },
+  "finalASanFull": {
+    "run": 49350899980,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871819307",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16805209181",
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "tool": "Address",
+    "contour": "Full",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": true,
+    "instrumentedModules": 11,
+    "testInvocations": 175,
+    "expectedInvocations": 175,
+    "failedInvocations": [],
+    "casesFingerprint": "e68ce27bae9bca24046c1c375b72d5fecdce24768fc46068fad3d90078969bda",
+    "expectedNegativeCanary": "PASS"
+  },
+  "finalUBSanFull": {
+    "run": 49350899980,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871819236",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16798416627",
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "tool": "Undefined",
+    "contour": "Full",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": true,
+    "instrumentedModules": 11,
+    "testInvocations": 175,
+    "expectedInvocations": 175,
+    "failedInvocations": [],
+    "casesFingerprint": "e68ce27bae9bca24046c1c375b72d5fecdce24768fc46068fad3d90078969bda",
+    "expectedNegativeCanary": "PASS",
+    "llvm": "23.1.7",
+    "compilerRt": {
+      "identity": {
+        "llvm": "23.1.7",
+        "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+        "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+        "recipeSha256": "B3574043AC1750E7E2748F77ED8BB71E5662B6E52B010588FA0A8B618DEDC4F9",
+        "vcTools": "14.44.35207",
+        "sdk": "10.0.26100.0",
+        "cmake": "3.31.6-msvc6",
+        "ninja": "1.12.1"
+      },
+      "libraries": {
+        "clang_rt.ubsan_standalone-i386.lib": "4F4A215C71F1504EEF2B8904D2F8D384B61BF361B77DF7F1425EB3B06FA91321",
+        "clang_rt.ubsan_standalone_cxx-i386.lib": "F352C55C41F55CB6369907FB8F8DD2FD5335E798B25FE7DA479AF910CF2B5588",
+        "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+      }
+    }
+  },
+  "asanFollowUp": {
+    "run": 49340821432,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/job/151835487816",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/artifacts/16789051571",
+    "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+    "tool": "Address",
+    "contour": "Full",
+    "status": "FAIL",
+    "jobConclusion": "failure",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 5,
+    "expectedInvocations": 5,
+    "failedInvocations": [
+      {
+        "name": "release.import-epub-batch-dll-abi.1",
+        "status": "FAIL",
+        "exitCode": 1
+      }
+    ],
+    "casesFingerprint": "77585e5c3bf97e6b804d6bafca4283cfccfa167ce20670ab934d37e1bcfc4599",
+    "expectedNegativeCanary": "PASS"
+  },
+  "ubsanFollowUp": {
+    "run": 49340821432,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/job/151835487557",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/artifacts/16788145995",
+    "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+    "tool": "Undefined",
+    "contour": "Full",
+    "status": "FAIL",
+    "jobConclusion": "failure",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 5,
+    "expectedInvocations": 5,
+    "failedInvocations": [
+      {
+        "name": "release.import-epub-batch-dll-abi.1",
+        "status": "FAIL",
+        "exitCode": 1
+      }
+    ],
+    "casesFingerprint": "77585e5c3bf97e6b804d6bafca4283cfccfa167ce20670ab934d37e1bcfc4599",
+    "expectedNegativeCanary": "PASS",
+    "llvm": "23.1.7",
+    "compilerRt": {
+      "identity": {
+        "llvm": "23.1.7",
+        "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+        "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+        "recipeSha256": "B3574043AC1750E7E2748F77ED8BB71E5662B6E52B010588FA0A8B618DEDC4F9",
+        "vcTools": "14.44.35207",
+        "sdk": "10.0.26100.0",
+        "cmake": "3.31.6-msvc6",
+        "ninja": "1.12.1"
+      },
+      "libraries": {
+        "clang_rt.ubsan_standalone-i386.lib": "4F4A215C71F1504EEF2B8904D2F8D384B61BF361B77DF7F1425EB3B06FA91321",
+        "clang_rt.ubsan_standalone_cxx-i386.lib": "F352C55C41F55CB6369907FB8F8DD2FD5335E798B25FE7DA479AF910CF2B5588",
+        "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+      }
+    }
+  },
+  "asanEpubAbi": {
+    "run": 49345695261,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261/job/151852956095",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261/artifacts/16790650238",
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "tool": "Address",
+    "contour": "Full",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 2,
+    "expectedInvocations": 2,
+    "failedInvocations": [],
+    "casesFingerprint": "72b3acbf2bd5d0de35f3f4b0aa904e8fa7ac7dc101adc3b0b96116cac0c99577",
+    "expectedNegativeCanary": "PASS"
+  },
+  "ubsanEpubAbi": {
+    "run": 49345695261,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261/job/151852956265",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261/artifacts/16789268959",
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "tool": "Undefined",
+    "contour": "Full",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 2,
+    "expectedInvocations": 2,
+    "failedInvocations": [],
+    "casesFingerprint": "72b3acbf2bd5d0de35f3f4b0aa904e8fa7ac7dc101adc3b0b96116cac0c99577",
+    "expectedNegativeCanary": "PASS",
+    "llvm": "23.1.7",
+    "compilerRt": {
+      "identity": {
+        "llvm": "23.1.7",
+        "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+        "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+        "recipeSha256": "B3574043AC1750E7E2748F77ED8BB71E5662B6E52B010588FA0A8B618DEDC4F9",
+        "vcTools": "14.44.35207",
+        "sdk": "10.0.26100.0",
+        "cmake": "3.31.6-msvc6",
+        "ninja": "1.12.1"
+      },
+      "libraries": {
+        "clang_rt.ubsan_standalone-i386.lib": "4F4A215C71F1504EEF2B8904D2F8D384B61BF361B77DF7F1425EB3B06FA91321",
+        "clang_rt.ubsan_standalone_cxx-i386.lib": "F352C55C41F55CB6369907FB8F8DD2FD5335E798B25FE7DA479AF910CF2B5588",
+        "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+      }
+    }
+  },
+  "asanGuiRepeat": {
+    "run": 49351902260,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49351902260/job/151875366086",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49351902260/artifacts/16793785280",
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "tool": "Address",
+    "contour": "Full",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 4,
+    "expectedInvocations": 4,
+    "failedInvocations": [],
+    "casesFingerprint": "2431761180f5dc8a6fcefc007f5541c9ed67611137373254fb34b42a21eb9b8e",
+    "expectedNegativeCanary": "PASS"
+  },
+  "ubsanGuiRepeat": {
+    "run": 49351902260,
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49351902260/job/151875366219",
+    "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49351902260/artifacts/16792401403",
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "tool": "Undefined",
+    "contour": "Full",
+    "status": "PASS",
+    "jobConclusion": "success",
+    "selectionComplete": false,
+    "instrumentedModules": 11,
+    "testInvocations": 4,
+    "expectedInvocations": 4,
+    "failedInvocations": [],
+    "casesFingerprint": "2431761180f5dc8a6fcefc007f5541c9ed67611137373254fb34b42a21eb9b8e",
+    "expectedNegativeCanary": "PASS",
+    "llvm": "23.1.7",
+    "compilerRt": {
+      "identity": {
+        "llvm": "23.1.7",
+        "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+        "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+        "recipeSha256": "B3574043AC1750E7E2748F77ED8BB71E5662B6E52B010588FA0A8B618DEDC4F9",
+        "vcTools": "14.44.35207",
+        "sdk": "10.0.26100.0",
+        "cmake": "3.31.6-msvc6",
+        "ninja": "1.12.1"
+      },
+      "libraries": {
+        "clang_rt.ubsan_standalone-i386.lib": "4F4A215C71F1504EEF2B8904D2F8D384B61BF361B77DF7F1425EB3B06FA91321",
+        "clang_rt.ubsan_standalone_cxx-i386.lib": "F352C55C41F55CB6369907FB8F8DD2FD5335E798B25FE7DA479AF910CF2B5588",
+        "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+      }
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "run": 49321735471,
+  "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+  "canary": "PASS",
+  "result": "FAIL",
+  "exitCode": 2,
+  "reasons": [
+    "incomplete",
+    "vulnerabilities"
+  ],
+  "history": [
+    {
+      "component": "Hunspell",
+      "revision": "15faca15532b34db3106d50f162e5edc2503d6d6",
+      "advisory": "OSV-2022-882",
+      "state": "PreviouslyRecorded",
+      "previousStatuses": [
+        "under_investigation"
+      ],
+      "previousProducts": [
+        "pkg:github/sklart/fictionbook-editor-next@fed8237ca8be8fc5d3561d19eb91de9e4d39ed7e"
+      ]
+    },
+    {
+      "component": "libheif",
+      "revision": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+      "advisory": "OSV-2020-2308",
+      "state": "PreviouslyRecorded",
+      "previousStatuses": [
+        "under_investigation"
+      ],
+      "previousProducts": [
+        "pkg:github/sklart/fictionbook-editor-next@fed8237ca8be8fc5d3561d19eb91de9e4d39ed7e"
+      ]
+    },
+    {
+      "component": "libheif",
+      "revision": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+      "advisory": "OSV-2023-1129",
+      "state": "PreviouslyRecorded",
+      "previousStatuses": [
+        "under_investigation"
+      ],
+      "previousProducts": [
+        "pkg:github/sklart/fictionbook-editor-next@fed8237ca8be8fc5d3561d19eb91de9e4d39ed7e"
+      ]
+    },
+    {
+      "component": "PCRE2",
+      "revision": "6f9d7c1373262c541324a16a358785b33ef116cf",
+      "advisory": "OSV-2026-343",
+      "state": "PreviouslyRecorded",
+      "previousStatuses": [
+        "not_affected"
+      ],
+      "previousProducts": [
+        "pkg:github/sklart/fictionbook-editor-next@fed8237ca8be8fc5d3561d19eb91de9e4d39ed7e"
+      ]
+    },
+    {
+      "component": "zlib",
+      "revision": "da607da739fa6047df13e66a2af6b8bec7c2a498",
+      "advisory": "CVE-2026-85091",
+      "state": "PreviouslyRecorded",
+      "previousStatuses": [
+        "not_affected"
+      ],
+      "previousProducts": [
+        "pkg:github/sklart/fictionbook-editor-next@fed8237ca8be8fc5d3561d19eb91de9e4d39ed7e"
+      ]
+    }
+  ],
+  "unverified": [
+    {
+      "component": "Scintilla",
+      "status": "unrecognized"
+    },
+    {
+      "component": "WTL",
+      "status": "unrecognized"
+    },
+    {
+      "component": "UPX",
+      "status": "unrecognized"
+    },
+    {
+      "component": "LunaSVG",
+      "status": "unrecognized"
+    },
+    {
+      "component": "PlutoVG (vendored by LunaSVG)",
+      "status": "unrecognized"
+    },
+    {
+      "component": "NSIS UAC (FBE fork)",
+      "status": "unrecognized"
+    }
+  ],
+  "utc": "2026-12-14T15:27:51.6220702Z",
+  "scanner": "osv-scanner version: 2.7.1\r\nosv-scalibr version: 0.5.3\r\ncommit: 02f96a40691c2d155fdda799af436e111231e365\r\nbuilt at: 2026-11-09T03:39:40Z",
+  "checkedComponents": 83,
+  "componentsWithAdvisories": 4,
+  "scannerErrors": [],
+  "newRelativeToHistoricalTriage": 0,
+  "fullArtifact": {
+    "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321735471/artifacts/16773531244",
+    "sizeBytes": 11467,
+    "digest": "sha256:5397a0efbe46fb7accf79d800734ed8cbfb4c460164bd2393beb2f8e2b0a3585"
+  }
+}

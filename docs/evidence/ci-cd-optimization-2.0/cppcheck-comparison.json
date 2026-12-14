@@ -1004,5 +1004,38 @@
       "review": "Перестал сообщаться потенциально непроинициализированный член агрегата; код и конфигурация неизменны. Проверять по точкам инициализации перед использованием."
     }
   ],
-  "baselineRegenerated": false
+  "baselineRegenerated": false,
+  "followUp": {
+    "fullComparisonRevision": "9b46332925a02b190535f895b4dc2426e937ce19",
+    "fullComparisonArtifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321734578/artifacts/16776795556",
+    "unexpectedNewSeriousBeforeFix": 1,
+    "rule": "containerOutOfBounds",
+    "finalChangedSourceRevision": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+    "fix": "Итераторы сохраняют порядок обхода FB3 и устраняют индексацию пустого диапазона и неявное преобразование индекса в знаковый тип.",
+    "analysisScope": "src/common/fb3/Fb3Import.cpp (ImportFB3, один командный вход)",
+    "gates": {
+      "cppcheck": {
+        "status": "PASS",
+        "diagnostics": 18,
+        "newSerious": 0,
+        "infrastructureErrors": 0
+      },
+      "clangTidy": {
+        "status": "PASS",
+        "diagnostics": 3,
+        "newSerious": 0,
+        "infrastructureErrors": 0
+      }
+    },
+    "baselineChanged": false,
+    "strictWin32Release": "PASS",
+    "pluginSha256": "0ee69abbb0fb0a8812d7e0018aa132f65ad00262f8e894ac1850d5795f517382",
+    "fb3PackageRegression": {
+      "Release": "PASS",
+      "ASan": "PASS",
+      "UBSan": "PASS"
+    },
+    "runnerAnalysisRun": 49331887771,
+    "runnerSelectedCoverageRun": 49331953225
+  }
 }
