@@ -8,11 +8,12 @@
 class CSettingsTooltips
 {
 public:
-	void Initialize(HWND owner)
+	void Initialize(HWND owner, DWORD style = 0)
 	{
 		m_owner = owner;
+		m_tipDpi = 0;
 		RECT tipBounds = {};
-		m_tooltips.Create(owner, tipBounds, NULL, WS_POPUP | TTS_ALWAYSTIP);
+		m_tooltips.Create(owner, tipBounds, NULL, WS_POPUP | TTS_ALWAYSTIP | style);
 		ATLASSERT(m_tooltips.IsWindow());
 		m_tooltips.Activate(TRUE);
 		m_tooltips.SetDelayTime(TTDT_INITIAL, 500);
@@ -31,6 +32,17 @@ public:
 			CToolInfo toolInfo(TTF_SUBCLASS, control, 0, NULL, text.GetBuffer());
 			m_tooltips.AddTool(&toolInfo);
 		}
+	}
+
+	void SetAutoPopDelay(int milliseconds)
+	{
+		m_tooltips.SetDelayTime(TTDT_AUTOPOP, milliseconds);
+	}
+
+	void Activate(bool active)
+	{
+		if (!active) m_tooltips.Pop();
+		m_tooltips.Activate(active ? TRUE : FALSE);
 	}
 
 	void UpdateText(HWND control, const CString& text)

@@ -379,6 +379,7 @@ public:
   // browser controls
   void	  AttachDocument(FB::Doc *doc, bool bodyAlreadyPresented = false);
   void DetachDocumentForClose();
+  void ReleaseSourceSearchDialogs();
   void PresentClosedDocument();
   void SetDocumentCommandAvailability(bool available);
   static bool RequiresOpenDocument(UINT command);
@@ -1217,6 +1218,7 @@ public:
     const auto& notification = *reinterpret_cast<const SCNotification*>(hdr);
     SciModified(notification);
     if (notification.modificationType & (SC_MOD_INSERTTEXT | SC_MOD_DELETETEXT)) {
+      if (m_doc) m_doc->m_body.InvalidateSourceSearch();
       ClearSourceValidationAnnotations();
       if (IsSourceActive()) ResetValidationStatus();
     }
@@ -1250,6 +1252,8 @@ public:
 		return 0;
 
     const SCNotification& scn = *reinterpret_cast<const SCNotification*>(hdr);
+    if (m_doc && (scn.updated & SC_UPDATE_SELECTION))
+        m_doc->m_body.ObserveSourceDialogSelection(m_source);
     if (scn.updated & SC_UPDATE_LINE_COUNT)
 		m_source.UpdateLineNumberMargin(false);
     if (scn.updated & SC_UPDATE_TEXT)

@@ -1,0 +1,35 @@
+{
+  "components": {
+    "editor": {
+      "baseFile": "localization/weblate/editor/en-US.json",
+      "fileMask": "localization/weblate/editor/*.json",
+      "format": "json"
+    },
+    "installer": {
+      "baseFile": "localization/weblate/installer/en-US.json",
+      "fileMask": "localization/weblate/installer/*.json",
+      "format": "json"
+    },
+    "plugins": {
+      "baseFile": "localization/weblate/plugins/en-US.json",
+      "fileMask": "localization/weblate/plugins/*.json",
+      "format": "json"
+    }
+  },
+  "formatVersion": 1,
+  "languages": {
+    "bg-BG": "bg",
+    "cs-CZ": "cs",
+    "de-DE": "de",
+    "en-US": "en",
+    "es-ES": "es",
+    "fr-FR": "fr",
+    "it-IT": "it",
+    "nl-NL": "nl",
+    "pl-PL": "pl",
+    "pt-PT": "pt",
+    "ru-RU": "ru",
+    "uk-UA": "uk"
+  },
+  "sourceLanguage": "en-US"
+}

@@ -92,6 +92,9 @@ public:
         RemoveRegexEditSubclass(IDC_REPLACE);
         std::vector<FRBase*>& panels = OpenPresetPanels();
         panels.erase(std::remove(panels.begin(), panels.end(), this), panels.end());
+        if (IsSourceSearch() && std::none_of(panels.begin(), panels.end(), [this](const FRBase* panel) {
+            return panel->m_view == m_view && panel->IsSourceSearch();
+        })) m_view->RetireActiveSourceCount();
         return 0;
     }
 
@@ -102,13 +105,64 @@ public:
   virtual HWND X_GetDlgItem(int id) = 0;
   BOOL	SetDlgItemText(int id,const TCHAR *str) { return ::SetWindowText(GetDlgItem(id),str); }
 
+  CString m_sourceRaw[2];
+  CString m_sourceDisplay[2];
+  static constexpr UINT_PTR kXmlCountTimer = 0x4F02;
+  static constexpr DWORD kXmlModeOptions = CSettings::XmlConfigured | CSettings::XmlRegexp |
+      CSettings::XmlExtended | CSettings::XmlPcre2;
+  static constexpr DWORD kXmlCommonOptions = CSettings::XmlOwnCommonFlags | CSettings::XmlMatchCase |
+      CSettings::XmlWholeWord | CSettings::XmlReverse;
+  CString m_find_status_text;
+  bool m_hold_xml_status = false;
+  bool m_xml_multiline_seed_notice = false;
+  std::uint64_t m_xml_status_revision = 0;
+
+  bool IsSourceSearch() const { return SearchContext() == FbeSearchPresets::SearchUiContext::Source; }
+
+  void SetSearchFieldValue(int id, const CString& value)
+  {
+    const HWND field = GetDlgItem(id);
+    if (!field) return;
+    if (!IsSourceSearch()) {
+      ::SetWindowText(field, value);
+      return;
+    }
+    const int slot = id == IDC_REPLACE ? 1 : 0;
+    m_sourceRaw[slot] = value;
+    m_sourceDisplay[slot] = value;
+    m_sourceDisplay[slot].Replace(L'\r', L'\x240d');
+    m_sourceDisplay[slot].Replace(L'\n', L'\x21b5');
+    m_sourceDisplay[slot].Replace(L'\t', L'\x2192');
+    ::SetWindowText(field, m_sourceDisplay[slot]);
+  }
+
+  CString SearchFieldValue(int id)
+  {
+    const CString input = U::GetWindowText(GetDlgItem(id));
+    if (!IsSourceSearch()) return input;
+    const int slot = id == IDC_REPLACE ? 1 : 0;
+    CString& raw = m_sourceRaw[slot];
+    CString& display = m_sourceDisplay[slot];
+    if (display != input) {
+      const int common = (std::min)(display.GetLength(), input.GetLength());
+      int prefix = 0;
+      while (prefix < common && display[prefix] == input[prefix]) ++prefix;
+      int suffix = 0;
+      while (suffix < common - prefix &&
+        display[display.GetLength() - suffix - 1] == input[input.GetLength() - suffix - 1]) ++suffix;
+      raw = raw.Left(prefix) + input.Mid(prefix, input.GetLength() - prefix - suffix) + raw.Right(suffix);
+      display = input;
+    }
+    return raw;
+  }
+
   void SyncSearchField(int id, const CString& value)
   {
     for (auto* dialog : OpenPresetPanels()) {
       if (dialog == this || dialog->m_view != m_view) continue;
       const HWND field = dialog->GetDlgItem(id);
-      if (field && U::GetWindowText(field) != value) {
-        ::SetWindowText(field, value);
+      if (field && dialog->SearchFieldValue(id) != value) {
+        dialog->SetSearchFieldValue(id, value);
         dialog->CheckInput();
       }
     }
@@ -116,21 +170,72 @@ public:
 
   void RememberSearchField(int id, CString& value)
   {
-    const CString input = U::GetWindowText(GetDlgItem(id));
+    const CString input = SearchFieldValue(id);
     if (input == value) return;
     value = input;
     SyncSearchField(id, input);
   }
 
-  void SetFindStatus(const CString& status)
+  void WriteFindStatus(const CString& status)
   {
     const HWND field = GetDlgItem(IDC_FIND_STATUS);
-    if (!field) return;
+    if (!field || status == m_find_status_text) return;
+    m_find_status_text = status;
     ::SetWindowText(field, status);
     const CString tooltip = status.IsEmpty()
       ? FbeLoadRuntimeStringByKey(L"fbe.tooltip.find.status", L"Search status and complete regular-expression diagnostic.")
       : status;
     m_tooltips.UpdateText(field, tooltip);
+  }
+
+  void SetFindStatus(const CString& status)
+  {
+    m_hold_xml_status = IsSourceSearch() && !status.IsEmpty();
+    m_xml_status_revision = m_view->SourceSearchRevision();
+    WriteFindStatus(status);
+  }
+
+  void ShowXmlNavigationStatus()
+  {
+    if (m_view->LastSearchError().IsEmpty()) {
+      m_hold_xml_status = false;
+      WriteFindStatus(m_view->SearchResultStatus());
+    } else {
+      SetFindStatus(m_view->LastSearchError());
+    }
+  }
+
+  LRESULT OnXmlCountTimer(UINT, WPARAM timer, LPARAM, BOOL& handled)
+  {
+    handled = timer == kXmlCountTimer;
+    if (handled && ::IsWindowVisible(DialogWindow()) &&
+        (!m_hold_xml_status || m_xml_status_revision != m_view->SourceSearchRevision())) {
+      m_hold_xml_status = false;
+      WriteFindStatus(m_view->SourceCountStatus());
+    }
+    return 0;
+  }
+
+  bool CancelXmlCountFromKeyboard()
+  {
+    if (!IsSourceSearch() || !(::GetAsyncKeyState(VK_ESCAPE) & 0x8000) ||
+        !m_view->CancelSourceCount()) return false;
+    m_hold_xml_status = false;
+    WriteFindStatus(m_view->SourceCountStatus());
+    return true;
+  }
+
+  void ReportFindAll(bool success, const CString& error)
+  {
+    if (success) {
+      SaveString();
+      SaveHistory();
+      SetFindStatus(m_view->FindAllResultStatus());
+    } else {
+      SetFindStatus(error.IsEmpty()
+        ? FbeLoadRuntimeStringByKey(L"fbe.search.error.mapping_failed", L"Search could not be mapped to the document.")
+        : error);
+    }
   }
 
   void SetRuntimeText(int id, LPCWSTR key, LPCWSTR fallback)
@@ -155,6 +260,7 @@ public:
     }
 
     virtual void InvalidateSearchSelectionState() {}
+    virtual void PrefillSourceSelection() {}
 
     HWND DialogWindow() const
     {
@@ -612,6 +718,15 @@ public:
         preset.wholeWord = (m_view->m_fo.flags & CFBEView::FRF_WHOLE) != 0;
         preset.unicodeProperties = SearchContext() == FbeSearchPresets::SearchUiContext::Design && m_view->m_fo.unicodeProperties;
         preset.context = SearchContext();
+        if (IsSourceSearch()) {
+            const auto query = m_view->SourceSearchQuery();
+            preset.regexp = m_view->IsXmlRegexp();
+            preset.hasXmlMode = true;
+            preset.xmlMode = query.Mode;
+            preset.xmlMultiline = query.Multiline;
+            preset.xmlDotAll = query.DotAll;
+            preset.unicodeProperties = query.UnicodeProperties;
+        }
         return preset;
     }
 
@@ -654,11 +769,20 @@ public:
         m_view->ClearSearchHighlights();
         m_view->m_fo.pattern = preset->findText;
         if (IsReplaceDialog() && preset->hasReplacement) m_view->m_fo.replacement = preset->replacementText;
-        m_view->m_fo.fRegexp = preset->regexp;
         m_view->m_fo.flags = (m_view->m_fo.flags & (CFBEView::FRF_REVERSE | CFBEView::FRF_DISTINGUISH_SPACES)) |
             (preset->matchCase ? CFBEView::FRF_CASE : 0) | (preset->wholeWord ? CFBEView::FRF_WHOLE : 0);
-        if (SearchContext() == FbeSearchPresets::SearchUiContext::Design)
+        if (IsSourceSearch()) {
+            using AU::Search::XmlSearchMode;
+            const auto mode = preset->hasXmlMode ? preset->xmlMode :
+                (preset->regexp ? XmlSearchMode::Scintilla : XmlSearchMode::Text);
+            m_view->m_xml_mode = mode;
+            m_view->m_xml_multiline = preset->xmlMultiline;
+            m_view->m_xml_dotall = preset->xmlDotAll;
+            m_view->m_xml_ucp = preset->unicodeProperties;
+        } else {
+            m_view->m_fo.fRegexp = preset->regexp;
             m_view->m_fo.unicodeProperties = preset->unicodeProperties;
+        }
         InvalidateSearchSelectionState();
         m_view->m_startMatch = m_view->m_endMatch = 0;
         m_view->m_fo.ClearMatch();
@@ -666,7 +790,14 @@ public:
         PutData();
         UpdateUnicodeControl();
         UpdatePresetActions();
-        m_view->SyncSearchOptionsToOpenDialogs(this);
+        if (IsSourceSearch()) {
+            SyncSearchField(IDC_TEXT, m_view->m_fo.pattern);
+            if (IsReplaceDialog() && preset->hasReplacement)
+                SyncSearchField(IDC_REPLACE, m_view->m_fo.replacement);
+            ApplyXmlSearchControls();
+        } else {
+            m_view->SyncSearchOptionsToOpenDialogs(this);
+        }
         if (GetDlgItem(IDC_FIND_STATUS) && !GetDlgItem(IDC_REPLACE)) ::SetTimer(DialogWindow(), 0x4F01, 150, NULL);
         ::SetFocus(GetDlgItem(IDC_TEXT));
     }
@@ -868,12 +999,19 @@ public:
     {
         NMTVKEYDOWN* key = reinterpret_cast<NMTVKEYDOWN*>(header); if (key && key->wVKey == VK_RETURN) ApplySelectedPreset(); return 0;
     }
+    enum class XmlPasteMode { Automatic, Literal, Expression };
+
     static LRESULT CALLBACK RegexEditSubclassProc(HWND edit, UINT message, WPARAM wParam, LPARAM lParam,
         UINT_PTR targetId, DWORD_PTR data)
     {
+        FRBase* dialog = reinterpret_cast<FRBase*>(data);
+        if (message == WM_PASTE && dialog->IsSourceSearch() && dialog->PasteXmlSearchText(edit, static_cast<int>(targetId)))
+            return 0;
+        if (message == WM_CONTEXTMENU && dialog->IsSourceSearch() &&
+            dialog->m_view->SourceSearchQuery().Mode == AU::Search::XmlSearchMode::Extended &&
+            dialog->ShowExtendedEditMenu(edit, static_cast<int>(targetId), lParam)) return 0;
         if (message == WM_KILLFOCUS)
         {
-            FRBase* dialog = reinterpret_cast<FRBase*>(data);
             DWORD start = 0, end = 0;
             ::SendMessage(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&start), reinterpret_cast<LPARAM>(&end));
             dialog->m_regexSelectionTarget = static_cast<int>(targetId);
@@ -882,6 +1020,90 @@ public:
             dialog->m_regexSelectionText = FbeComboBoxEdit::GetText(dialog->GetDlgItem(static_cast<int>(targetId)));
         }
         return ::DefSubclassProc(edit, message, wParam, lParam);
+    }
+
+    bool PasteXmlSearchText(HWND edit, int id, XmlPasteMode paste = XmlPasteMode::Automatic)
+    {
+        if (!::OpenClipboard(edit)) return false;
+        CString value;
+        HANDLE data = ::GetClipboardData(CF_UNICODETEXT);
+        if (data) {
+            const auto buffer = static_cast<LPCWSTR>(::GlobalLock(data));
+            if (buffer) {
+                const std::size_t capacity = ::GlobalSize(data) / sizeof(wchar_t);
+                std::size_t length = 0;
+                while (length < capacity && buffer[length]) ++length;
+                if (length < capacity && length <= INT_MAX)
+                    value.SetString(buffer, static_cast<int>(length));
+                ::GlobalUnlock(data);
+            }
+        }
+        ::CloseClipboard();
+        if (value.IsEmpty()) return false;
+        if (m_view->SourceSearchQuery().Mode == AU::Search::XmlSearchMode::Extended &&
+            (paste == XmlPasteMode::Literal || (paste == XmlPasteMode::Automatic && value.FindOneOf(L"\r\n\t") >= 0)))
+            value = AU::Search::EncodeXmlSearchEscapes(std::wstring_view(value.GetString(), value.GetLength()));
+        DWORD first = 0, last = 0;
+        ::SendMessage(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&first), reinterpret_cast<LPARAM>(&last));
+        const CString original = SearchFieldValue(id);
+        const CString updated = original.Left(static_cast<int>(first)) + value + original.Mid(static_cast<int>(last));
+        SetSearchFieldValue(id, updated);
+        const auto caret = first + value.GetLength();
+        ::SendMessage(edit, EM_SETSEL, caret, caret);
+        ::SendMessage(DialogWindow(), WM_COMMAND, MAKEWPARAM(id, CBN_EDITCHANGE), reinterpret_cast<LPARAM>(GetDlgItem(id)));
+        return true;
+    }
+
+    bool ShowExtendedEditMenu(HWND edit, int field, LPARAM position)
+    {
+        CMenu menu;
+        if (!menu.CreatePopupMenu()) return false;
+        DWORD first = 0, last = 0;
+        ::SendMessage(edit, EM_GETSEL, reinterpret_cast<WPARAM>(&first), reinterpret_cast<LPARAM>(&last));
+        const auto append = [&](UINT_PTR command, LPCWSTR key, LPCWSTR caption, bool enabled) {
+            menu.AppendMenu(MF_STRING | (enabled ? 0 : MF_GRAYED), command, FbeLoadRuntimeStringByKey(key, caption));
+        };
+        const bool selection = last > first;
+        const bool canPaste = ::IsClipboardFormatAvailable(CF_UNICODETEXT) != FALSE;
+        constexpr UINT pasteLiteral = 1, pasteExpression = 2, selectAll = 3;
+        append(WM_UNDO, L"fbe.hotkey.edit.undo", L"Undo", ::SendMessage(edit, EM_CANUNDO, 0, 0) != 0);
+        menu.AppendMenu(MF_SEPARATOR);
+        append(WM_CUT, L"fbe.context.cut", L"Cut", selection);
+        append(WM_COPY, L"fbe.context.copy", L"Copy", selection);
+        append(WM_PASTE, L"fbe.context.paste", L"Paste", canPaste);
+        append(pasteLiteral, L"fbe.search.symbol.paste_literal", L"Paste as literal text", canPaste);
+        append(pasteExpression, L"fbe.search.symbol.paste_expression", L"Paste as search expression", canPaste);
+        append(WM_CLEAR, L"fbe.search.symbol.delete", L"Delete", selection);
+        menu.AppendMenu(MF_SEPARATOR);
+        append(selectAll, L"fbe.dialog.idd_settings_words.select_all", L"Select all", ::GetWindowTextLength(edit) != 0);
+        POINT anchor{static_cast<short>(LOWORD(position)), static_cast<short>(HIWORD(position))};
+        if (position == -1) {
+            anchor = {};
+            ::GetCaretPos(&anchor);
+            ::ClientToScreen(edit, &anchor);
+        }
+        const UINT command = ::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON,
+            anchor.x, anchor.y, 0, DialogWindow(), nullptr);
+        if (!command || !::IsWindow(edit)) return true;
+        if (command == pasteLiteral || command == pasteExpression)
+            PasteXmlSearchText(edit, field, command == pasteLiteral ? XmlPasteMode::Literal : XmlPasteMode::Expression);
+        else if (command == selectAll) ::SendMessage(edit, EM_SETSEL, 0, -1);
+        else ::SendMessage(edit, command, 0, 0);
+        return true;
+    }
+
+    LRESULT OnSourceHistorySelection(WORD, WORD id, HWND field, BOOL& handled)
+    {
+        if (!IsSourceSearch()) {
+            handled = FALSE;
+            return 0;
+        }
+        const LRESULT item = ::SendMessage(field, CB_GETCURSEL, 0, 0);
+        if (item != CB_ERR) {
+            SetSearchFieldValue(id, U::GetCBString(field, static_cast<int>(item)));
+            ::SendMessage(DialogWindow(), WM_COMMAND, MAKEWPARAM(id, CBN_EDITCHANGE), reinterpret_cast<LPARAM>(field));
+        }
+        return 0;
     }
     void SetRegexEditSubclass(int targetId)
     {
@@ -897,6 +1119,13 @@ public:
     }
     LRESULT OnShowRegexHelp(WORD, WORD, HWND, BOOL&)
     {
+        using AU::Search::XmlSearchMode;
+        const bool xml = IsSourceSearch();
+        const auto engine = xml ? m_view->SourceSearchQuery().Mode : XmlSearchMode::Scintilla;
+        if (xml && engine == XmlSearchMode::Text) {
+            OpenFullRegexHelp(DialogWindow(), FbeSearchPresets::SearchUiContext::Source);
+            return 0;
+        }
         HWND target = GetDlgItem(IDC_TEXT);
         FbeSearchPresets::RegexQuickReferenceMode mode = FbeSearchPresets::RegexQuickReferenceMode::Search;
         if(IsReplaceDialog() && (m_lastRegexTarget == IDC_REPLACE || ::GetFocus() == GetDlgItem(IDC_REPLACE))) { target = GetDlgItem(IDC_REPLACE); mode = FbeSearchPresets::RegexQuickReferenceMode::Replacement; }
@@ -914,7 +1143,17 @@ public:
         RegexQuickReferencePopup* popup = new RegexQuickReferencePopup();
         // Show(false) means no HWND was created; on success the popup self-owns until WM_NCDESTROY.
         if(!popup->Show(DialogWindow(), GetDlgItem(IDC_FIND_REGEX_HELP), SearchContext(), mode,
-            [this, target, mode, first, last](const FbeSearchPresets::RegexQuickReferenceEntry& entry) {
+            [this, target, mode, first, last, xml, engine](const FbeSearchPresets::RegexQuickReferenceEntry& entry) {
+                if (xml) {
+                    if (m_view->SourceSearchQuery().Mode != engine) return;
+                    const int field = ::GetDlgCtrlID(target);
+                    const auto result = FbeSearchPresets::InsertRegexQuickReference(SearchFieldValue(field), first, last, entry);
+                    SetSearchFieldValue(field, result.text);
+                    ::SetFocus(target);
+                    FbeComboBoxEdit::SetSelection(target, result.selectionStart, result.selectionStart + result.selectionLength);
+                    ::SendMessage(DialogWindow(), WM_COMMAND, MAKEWPARAM(field, CBN_EDITCHANGE), reinterpret_cast<LPARAM>(target));
+                    return;
+                }
                 const CString current = FbeComboBoxEdit::GetText(target);
                 const FbeSearchPresets::RegexQuickReferenceInsertion result = FbeSearchPresets::InsertRegexQuickReference(current, first, last, entry);
                 FbeComboBoxEdit::SetText(target, result.text);
@@ -924,7 +1163,7 @@ public:
                 if(mode == FbeSearchPresets::RegexQuickReferenceMode::Search) m_view->m_fo.pattern = result.text; else m_view->m_fo.replacement = result.text;
                 InvalidateSearchSelectionState();
             },
-            [this]() { OpenFullRegexHelp(DialogWindow(), SearchContext()); })) delete popup;
+            [this]() { OpenFullRegexHelp(DialogWindow(), SearchContext()); }, engine)) delete popup;
         return 0;
     }
 	LRESULT OnSearchDialogPosition(UINT, WPARAM, LPARAM, BOOL& handled)
@@ -938,9 +1177,16 @@ public:
 		ALT_MSG_MAP(1)
 		MESSAGE_HANDLER(WM_WINDOWPOSCHANGED, OnSearchDialogPosition)
 		MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
+		MESSAGE_HANDLER(WM_TIMER, OnXmlCountTimer)
         MESSAGE_HANDLER(WM_DESTROY, OnDestroyPresetPanel)
         MESSAGE_HANDLER(WM_DRAWITEM, OnDrawItem)
 		COMMAND_HANDLER(IDC_TEXT,CBN_EDITCHANGE, OnTextChanged)        COMMAND_ID_HANDLER(IDC_FIND_TEMPLATES, OnTogglePresets)
+        COMMAND_HANDLER(IDC_TEXT, CBN_SELENDOK, OnSourceHistorySelection)
+        COMMAND_HANDLER(IDC_REPLACE, CBN_SELENDOK, OnSourceHistorySelection)
+        COMMAND_HANDLER(IDC_XML_SEARCH_MODE, CBN_SELCHANGE, OnXmlSearchModeChanged)
+        COMMAND_HANDLER(IDC_XML_SEARCH_MODE, CBN_DROPDOWN, OnXmlModeDropDown)
+        COMMAND_HANDLER(IDC_XML_SEARCH_MODE, CBN_CLOSEUP, OnXmlModeDropDown)
+        COMMAND_ID_HANDLER(IDC_XML_SEARCH_OPTIONS, OnXmlSearchOptions)
         COMMAND_ID_HANDLER(IDC_FIND_PRESETS_PIN, OnTogglePresetPin)
         COMMAND_HANDLER(IDC_TEXT, CBN_SETFOCUS, OnRegexFieldFocus)
         COMMAND_HANDLER(IDC_REPLACE, CBN_SETFOCUS, OnRegexFieldFocus)
@@ -956,9 +1202,11 @@ public:
 	END_MSG_MAP()
 
   BEGIN_DDX_MAP(FRBase)
-    DDX_TEXT(IDC_TEXT, m_view->m_fo.pattern)
-    if (GetDlgItem(IDC_REPLACE))
-      DDX_TEXT(IDC_REPLACE, m_view->m_fo.replacement);
+    if (!IsSourceSearch()) {
+      DDX_TEXT(IDC_TEXT, m_view->m_fo.pattern)
+      if (GetDlgItem(IDC_REPLACE))
+        DDX_TEXT(IDC_REPLACE, m_view->m_fo.replacement);
+    }
     DDX_CHECK(IDC_WHOLE, m_whole)
     DDX_CHECK(IDC_MATCHCASE, m_case)
     DDX_CHECK(IDC_REGEXP, m_regexp)
@@ -976,9 +1224,15 @@ public:
 		const int previousFlags = m_view->m_fo.flags & ~CFBEView::FRF_REVERSE;
 		const bool previousRegexp = m_view->m_fo.fRegexp;
 		const bool previousUnicode = m_view->m_fo.unicodeProperties;
+		const auto previousSource = m_view->SourceSearchQuery();
 		const auto previousScope = m_view->m_fo.scope;
 
 		DoDataExchange(TRUE);
+		if (IsSourceSearch()) {
+			m_view->m_fo.pattern = SearchFieldValue(IDC_TEXT);
+			if (GetDlgItem(IDC_REPLACE)) m_view->m_fo.replacement = SearchFieldValue(IDC_REPLACE);
+			m_view->m_xml_ucp = m_unicode != 0;
+		}
 		if (previousPattern != m_view->m_fo.pattern) SyncSearchField(IDC_TEXT, m_view->m_fo.pattern);
 		if (previousReplacement != m_view->m_fo.replacement) SyncSearchField(IDC_REPLACE, m_view->m_fo.replacement);
 
@@ -996,9 +1250,10 @@ public:
 		m_view->m_fo.flags = flags;
 		if (((previousFlags ^ flags) & CFBEView::FRF_DISTINGUISH_SPACES) != 0)
 			m_view->InvalidateSpaceSearchResults();
-		m_view->m_fo.fRegexp = m_regexp != 0;
-		if (SearchContext() == FbeSearchPresets::SearchUiContext::Design)
-		    m_view->m_fo.unicodeProperties = m_unicode != 0;
+		if (!IsSourceSearch()) {
+			m_view->m_fo.fRegexp = m_regexp != 0;
+			m_view->m_fo.unicodeProperties = m_unicode != 0;
+		}
 		HWND scope = FRBase::GetDlgItem(IDC_FIND_SCOPE);
 		if (scope)
 		{
@@ -1013,6 +1268,8 @@ public:
 			m_view->ClearSearchHighlights();
 			m_view->m_design_search.ResetZeroLengthHit();
 		}
+		if (IsSourceSearch() && (!(previousSource == m_view->SourceSearchQuery()) || previousScope != m_view->m_fo.scope))
+			m_view->ClearSourceSearchResults();
 	}
 
 	void PutData()
@@ -1020,10 +1277,15 @@ public:
 		m_case = (m_view->m_fo.flags & CFBEView::FRF_CASE) != 0;
 		m_whole = (m_view->m_fo.flags & CFBEView::FRF_WHOLE) != 0;
 		m_dir = (m_view->m_fo.flags & CFBEView::FRF_REVERSE) == 0;
-		m_regexp = m_view->m_fo.fRegexp;
-		m_unicode = SearchContext() == FbeSearchPresets::SearchUiContext::Design && m_view->m_fo.unicodeProperties;
+		m_regexp = IsSourceSearch() ? m_view->IsXmlRegexp() : m_view->m_fo.fRegexp;
+		m_unicode = IsSourceSearch() ? m_view->m_xml_ucp : m_view->m_fo.unicodeProperties;
 		m_scope = static_cast<int>(m_view->m_fo.scope);
 		DoDataExchange(FALSE);
+		if (IsSourceSearch()) {
+			SetSearchFieldValue(IDC_TEXT, m_view->m_fo.pattern);
+			SetSearchFieldValue(IDC_REPLACE, m_view->m_fo.replacement);
+			SyncXmlModeControl();
+		}
 		SyncSpaceSearchControl();
 	}
 
@@ -1041,6 +1303,7 @@ public:
 		};
 		for (int index = 0; index != _countof(values); ++index)
 		{
+			if (IsSourceSearch() && values[index].Value == AU::Search::SearchScope::CurrentSection) continue;
 			const LRESULT item = ::SendMessage(scope, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(values[index].Text));
 			::SendMessage(scope, CB_SETITEMDATA, item, static_cast<LPARAM>(values[index].Value));
 		}
@@ -1123,8 +1386,9 @@ public:
 			isReplaceDialog ? L"fbe.dialog.idd_replace.find_what" : L"fbe.dialog.idd_find.find_what",
 			isReplaceDialog ? L"Find:" : L"Find what:");
 		SetRuntimeText(ID_FIND_NEXT, isReplaceDialog ? L"fbe.dialog.idd_replace.find_next" : L"fbe.dialog.idd_find.find_next", L"&Find Next");
-		if (!isReplaceDialog)
+		if (!isReplaceDialog || IsSourceSearch())
 			SetRuntimeText(IDC_FIND_ALL, L"fbe.dialog.idd_find.find_all", L"Find &All");
+		if (isReplaceDialog && IsSourceSearch()) ::ShowWindow(GetDlgItem(IDC_FIND_ALL), SW_SHOWNA);
 		SetRuntimeText(IDC_WHOLE, isReplaceDialog ? L"fbe.dialog.idd_replace.whole_word" : L"fbe.dialog.idd_find.whole_word", L"Match &whole words");
 		SetRuntimeText(IDC_MATCHCASE, isReplaceDialog ? L"fbe.dialog.idd_replace.match_case" : L"fbe.dialog.idd_find.match_case", L"Match &case");
 		SetRuntimeText(IDC_REGEXP, isReplaceDialog ? L"fbe.dialog.idd_replace.regexp" : L"fbe.dialog.idd_find.regexp", L"Regular &expression");
@@ -1153,7 +1417,8 @@ public:
 		// One open dialog is the in-memory source of truth for the other one.
 		// Otherwise opening Replace while Find is modeless would reload registry
 		// defaults and visibly discard its unsaved common options.
-		const bool otherDialogOpen = isReplaceDialog
+		const bool otherDialogOpen = IsSourceSearch() ? std::any_of(OpenPresetPanels().begin(), OpenPresetPanels().end(),
+			[this](FRBase* other) { return other != this && other->m_view == m_view && other->IsSourceSearch(); }) : isReplaceDialog
 			? m_view->IsFindDialogOpen()
 			: m_view->IsReplaceDialogOpen();
 		if (!otherDialogOpen)
@@ -1162,6 +1427,22 @@ public:
 			m_view->m_fo.fRegexp = (flags & CFBEView::FRF_REGEX) != 0;
 			m_view->m_fo.unicodeProperties = (flags & CFBEView::FRF_UNICODE_PROPERTIES) != 0;
 			m_view->m_fo.flags = flags & ~(CFBEView::FRF_REGEX | CFBEView::FRF_UNICODE_PROPERTIES);
+			if (IsSourceSearch()) {
+				const DWORD xml = _Settings.GetXmlSearchOptions();
+				using AU::Search::XmlSearchMode;
+				const bool regexp = (xml & CSettings::XmlConfigured) ? (xml & CSettings::XmlRegexp) != 0
+					: (flags & CFBEView::FRF_REGEX) != 0;
+				m_view->m_xml_mode = regexp ? ((xml & CSettings::XmlPcre2) ? XmlSearchMode::Pcre2 : XmlSearchMode::Scintilla)
+					: ((xml & CSettings::XmlExtended) ? XmlSearchMode::Extended : XmlSearchMode::Text);
+				if (xml & CSettings::XmlOwnCommonFlags) {
+					m_view->m_fo.flags = ((xml & CSettings::XmlMatchCase) ? CFBEView::FRF_CASE : 0) |
+						((xml & CSettings::XmlWholeWord) ? CFBEView::FRF_WHOLE : 0) |
+						((xml & CSettings::XmlReverse) ? CFBEView::FRF_REVERSE : 0);
+				}
+				m_view->m_xml_multiline = (xml & CSettings::XmlAbsoluteAnchors) == 0;
+				m_view->m_xml_dotall = (xml & CSettings::XmlDotAll) != 0;
+				m_view->m_xml_ucp = (xml & CSettings::XmlAsciiClasses) == 0;
+			}
 		}
 
 		m_view->m_startMatch = m_view->m_endMatch = 0;
@@ -1170,6 +1451,10 @@ public:
 
 		// Set fields
 		ExpandDialogForAvailableWidth();
+		if (IsSourceSearch()) {
+			PopulateXmlModeControl();
+			PrefillSourceSelection();
+		}
 		PutData();
 		SetRegexEditSubclass(IDC_TEXT);
 		SetRegexEditSubclass(IDC_REPLACE);
@@ -1182,7 +1467,7 @@ public:
         if (pin) ::SetWindowSubclass(pin, PresetPinButtonSubclassProc, 1, reinterpret_cast<DWORD_PTR>(this));
         HWND tooltipOwner = pin ? ::GetParent(pin) : NULL;
         if (tooltipOwner) {
-            m_tooltips.Initialize(tooltipOwner);
+            m_tooltips.Initialize(tooltipOwner, IsSourceSearch() ? TTS_NOANIMATE | TTS_NOFADE : 0);
             m_tooltips.Add(pin, _Settings.SearchTemplatesPanelPinned() ? L"fbe.search_preset.unpin" : L"fbe.search_preset.pin", L"Pin templates panel");
         }
 
@@ -1215,14 +1500,13 @@ public:
 				}
                 m_tooltips.Add(GetDlgItem(IDC_FIND_TEMPLATES), L"fbe.tooltip.find.templates", L"Open built-in and saved search templates.");
                 const bool designContext = SearchContext() == FbeSearchPresets::SearchUiContext::Design;
+                if (!designContext) AddXmlModeTooltip();
                 m_tooltips.Add(GetDlgItem(IDC_FIND_REGEX_HELP),
                     designContext ? L"fbe.tooltip.find.regex_help_design" : L"fbe.tooltip.find.regex_help_source",
-                    designContext ? L"PCRE2 regular-expression help" : L"Scintilla regular-expression help");
+                    designContext ? L"PCRE2 regular-expression help" : L"XML search help");
 				m_tooltips.Add(GetDlgItem(IDC_FIND_SCOPE), L"fbe.tooltip.find.scope", L"Choose where to search.");
                 const LPCWSTR ucpKey = designContext ? L"fbe.tooltip.find.unicode_properties" : L"fbe.tooltip.find.unicode_properties_source";
-                const LPCWSTR ucpFallback = designContext
-                    ? L"Use Unicode properties for \\w, \\d, \\s and word boundaries \\b/\\B (for example with Cyrillic text). Available only when Regular expression is enabled."
-                    : L"Unicode UCP applies to PCRE2 in Design mode and is unavailable for the current Source regex engine.";
+                const LPCWSTR ucpFallback = L"Use Unicode properties for \\w, \\d, \\s and word boundaries \\b/\\B (for example with Cyrillic text). Available in PCRE2.";
                 m_tooltips.Add(GetDlgItem(IDC_FIND_UNICODE_PROPERTIES), ucpKey, ucpFallback);
                 m_tooltips.AddDisabledControlArea(GetDlgItem(IDC_FIND_UNICODE_PROPERTIES), ucpKey, ucpFallback);
 				m_tooltips.Add(GetDlgItem(IDC_FIND_STATUS), L"fbe.tooltip.find.status", L"Search status and complete regular-expression diagnostic.");
@@ -1232,6 +1516,14 @@ public:
 			}
 		}
 
+		if (IsSourceSearch()) {
+			::SetTimer(DialogWindow(), kXmlCountTimer, 180, nullptr);
+			if (m_xml_multiline_seed_notice) {
+				SetFindStatus(FbeLoadRuntimeStringByKey(L"fbe.search.source.selection_multiline_legacy",
+					L"Scintilla searches one line at a time. Choose Extended or PCRE2 for this selection."));
+				m_xml_multiline_seed_notice = false;
+			}
+		}
 		return 0;
 	}
 
@@ -1245,7 +1537,11 @@ public:
 		UpdatePresetActions();
 		// Find All is debounced so editing a query never synchronously invokes
 		// PCRE2 on every keystroke. Replace keeps its existing explicit flow.
-		if (GetDlgItem(IDC_FIND_STATUS) && !GetDlgItem(IDC_REPLACE))
+		if (IsSourceSearch()) {
+			m_view->ClearSourceSearchResults();
+			SetFindStatus(CString());
+			::SetTimer(DialogWindow(), kXmlCountTimer, 180, nullptr);
+		} else if (GetDlgItem(IDC_FIND_STATUS) && !GetDlgItem(IDC_REPLACE))
 			::SetTimer(::GetParent(GetDlgItem(IDC_TEXT)), 0x4F01, 150, NULL);
 		return 0;
 	}
@@ -1261,7 +1557,8 @@ public:
 		if(!hCB)
 			return;
 
-		CString cur = U::GetWindowText(hCB);
+		const int id = ::GetDlgCtrlID(hCB);
+		CString cur = SearchFieldValue(id);
 
 		if(cur.IsEmpty())
 			return;
@@ -1275,6 +1572,7 @@ public:
 		::SendMessage(hCB, CB_INSERTSTRING, 0,(LPARAM)(const TCHAR*)cur);
 		// fix for issue #136
 		::SendMessage(hCB, CB_SETCURSEL, 0, 0);
+		if (IsSourceSearch()) SetSearchFieldValue(id, cur);
 	}
 
 	void SaveString()
@@ -1311,7 +1609,7 @@ public:
 
 	void SaveHistory() 
 	{
-		SaveSearchOptions();
+		if (!IsSourceSearch()) SaveSearchOptions();
 		SaveHistoryImp(L"SearchHistory",GetDlgItem(IDC_TEXT));
 		SaveHistoryImp(L"ReplaceHistory",GetDlgItem(IDC_REPLACE));
 	}
@@ -1321,6 +1619,24 @@ public:
 		_Settings.SetSearchOptions(m_view->m_fo.flags |
 			(m_view->m_fo.fRegexp ? CFBEView::FRF_REGEX : 0) |
 			(m_view->m_fo.unicodeProperties ? CFBEView::FRF_UNICODE_PROPERTIES : 0), true);
+	}
+
+	void SaveXmlSearchOptions(DWORD mask)
+	{
+		using AU::Search::XmlSearchMode;
+		const auto mode = m_view->m_xml_mode;
+		const int flags = m_view->m_fo.flags;
+		const DWORD options = CSettings::XmlConfigured | CSettings::XmlOwnCommonFlags |
+			(m_view->IsXmlRegexp() ? CSettings::XmlRegexp : 0) |
+			(mode == XmlSearchMode::Extended ? CSettings::XmlExtended : 0) |
+			(mode == XmlSearchMode::Pcre2 ? CSettings::XmlPcre2 : 0) |
+			(m_view->m_xml_multiline ? 0 : CSettings::XmlAbsoluteAnchors) |
+			(m_view->m_xml_dotall ? CSettings::XmlDotAll : 0) |
+			(m_view->m_xml_ucp ? 0 : CSettings::XmlAsciiClasses) |
+			((flags & CFBEView::FRF_CASE) ? CSettings::XmlMatchCase : 0) |
+			((flags & CFBEView::FRF_WHOLE) ? CSettings::XmlWholeWord : 0) |
+			((flags & CFBEView::FRF_REVERSE) ? CSettings::XmlReverse : 0);
+		_Settings.SetXmlSearchOptions((_Settings.GetXmlSearchOptions() & ~mask) | (options & mask), true);
 	}
 
 	void SyncSpaceSearchControl()
@@ -1335,11 +1651,112 @@ public:
 		::EnableWindow(spaces, design && ::IsDlgButtonChecked(dialog, IDC_REGEXP) != BST_CHECKED);
 	}
 
+	void PopulateXmlModeControl()
+	{
+		const HWND modes = GetDlgItem(IDC_XML_SEARCH_MODE);
+		const struct { LPCWSTR Key; LPCWSTR Caption; } labels[] = {
+			{L"fbe.search.source.mode.text", L"Normal text"},
+			{L"fbe.search.source.mode.extended", LR"(Extended (\r \n \t))"},
+			{L"fbe.search.source.mode.pcre2", L"Regex (PCRE2)"},
+			{L"fbe.search.source.mode.scintilla", L"Regex (Scintilla)"}
+		};
+		for (const auto& label : labels) {
+			const CString caption = FbeLoadRuntimeStringByKey(label.Key, label.Caption);
+			::SendMessage(modes, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(caption.GetString()));
+		}
+		::ShowWindow(GetDlgItem(IDC_REGEXP), SW_HIDE);
+		::ShowWindow(modes, SW_SHOWNA);
+		::ShowWindow(GetDlgItem(IDC_XML_SEARCH_OPTIONS), SW_SHOWNA);
+		SetRuntimeText(IDC_XML_SEARCH_OPTIONS, L"fbe.search.source.options", L"Regex options...");
+	}
+
+	void AddXmlModeTooltip()
+	{
+		const HWND modes = GetDlgItem(IDC_XML_SEARCH_MODE);
+		constexpr LPCWSTR key = L"fbe.search.source.mode.tooltip";
+		constexpr LPCWSTR tip =
+			L"Search mode\r\n\r\n"
+			L"Normal text matches characters and backslashes literally.\r\n\r\n"
+			L"Extended is literal search with escapes such as \\r, \\n, \\t and Unicode codes.\r\n\r\n"
+			L"Regex (PCRE2) supports multiline expressions, Unicode properties and named groups. Use it for new expressions.\r\n\r\n"
+			L"Regex (Scintilla) runs older templates and matches within physical lines.";
+		m_tooltips.SetAutoPopDelay(30000);
+		m_tooltips.Add(modes, key, tip);
+		COMBOBOXINFO info = {};
+		info.cbSize = sizeof(info);
+		if (::GetComboBoxInfo(modes, &info) && info.hwndItem != modes)
+			m_tooltips.Add(info.hwndItem, key, tip);
+	}
+
+	void SyncXmlModeControl()
+	{
+		if (!IsSourceSearch()) return;
+		::SendMessage(GetDlgItem(IDC_XML_SEARCH_MODE), CB_SETCURSEL,
+			static_cast<WPARAM>(m_view->SourceSearchQuery().Mode), 0);
+	}
+
+	LRESULT OnXmlModeDropDown(WORD notification, WORD, HWND, BOOL&)
+	{
+		m_tooltips.Activate(notification == CBN_CLOSEUP);
+		return 0;
+	}
+
+	void ApplyXmlSearchControls(DWORD persist = 0)
+	{
+		SyncSearchOptionsFromView();
+		for (auto* other : OpenPresetPanels()) {
+			if (other != this && other->m_view == m_view && other->IsSourceSearch()) {
+				other->SyncSearchOptionsFromView();
+				other->InvalidateSearchSelectionState();
+				other->SetFindStatus(CString());
+			}
+		}
+		InvalidateSearchSelectionState();
+		m_view->ClearSearchHighlights();
+		m_view->ClearSourceSearchResults();
+		SetFindStatus(CString());
+		if (persist) SaveXmlSearchOptions(persist);
+	}
+
+	LRESULT OnXmlSearchModeChanged(WORD, WORD, HWND field, BOOL&)
+	{
+		using AU::Search::XmlSearchMode;
+		const LRESULT selection = ::SendMessage(field, CB_GETCURSEL, 0, 0);
+		if (selection == CB_ERR) return 0;
+		GetData();
+		m_view->m_xml_mode = static_cast<XmlSearchMode>(selection);
+		ApplyXmlSearchControls(kXmlModeOptions);
+		return 0;
+	}
+
+	LRESULT OnXmlSearchOptions(WORD, WORD, HWND button, BOOL&)
+	{
+		GetData();
+		CMenu menu;
+		if (!menu.CreatePopupMenu()) return 0;
+		menu.AppendMenu(MF_STRING | (m_view->m_xml_multiline ? MF_CHECKED : 0), 1,
+			FbeLoadRuntimeStringByKey(L"fbe.search.source.multiline", L"^ and $ match line boundaries"));
+		menu.AppendMenu(MF_STRING | (m_view->m_xml_dotall ? MF_CHECKED : 0), 2,
+			FbeLoadRuntimeStringByKey(L"fbe.search.source.dotall", L"Dot matches line breaks"));
+		CRect bounds;
+		::GetWindowRect(button, &bounds);
+		const UINT command = ::TrackPopupMenu(menu, TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN,
+			bounds.left, bounds.bottom, 0, DialogWindow(), nullptr);
+		if (command == 1) m_view->m_xml_multiline = !m_view->m_xml_multiline;
+		if (command == 2) m_view->m_xml_dotall = !m_view->m_xml_dotall;
+		if (command == 1) ApplyXmlSearchControls(CSettings::XmlAbsoluteAnchors);
+		if (command == 2) ApplyXmlSearchControls(CSettings::XmlDotAll);
+		return 0;
+	}
+
 	void UpdateUnicodeControl()
 	{
 		HWND unicode = GetDlgItem(IDC_FIND_UNICODE_PROPERTIES);
 		if (unicode)
-			::EnableWindow(unicode, SearchContext() == FbeSearchPresets::SearchUiContext::Design && ::IsDlgButtonChecked(::GetParent(unicode), IDC_REGEXP) == BST_CHECKED);
+			::EnableWindow(unicode, IsSourceSearch() ? m_view->SourceSearchQuery().Mode == AU::Search::XmlSearchMode::Pcre2
+				: ::IsDlgButtonChecked(DialogWindow(), IDC_REGEXP) == BST_CHECKED);
+		if (IsSourceSearch()) ::EnableWindow(GetDlgItem(IDC_XML_SEARCH_OPTIONS),
+			m_view->SourceSearchQuery().Mode == AU::Search::XmlSearchMode::Pcre2);
 		SyncSpaceSearchControl();
 	}
 
@@ -1351,8 +1768,8 @@ public:
 		m_case = (m_view->m_fo.flags & CFBEView::FRF_CASE) != 0;
 		m_whole = (m_view->m_fo.flags & CFBEView::FRF_WHOLE) != 0;
 		m_dir = (m_view->m_fo.flags & CFBEView::FRF_REVERSE) == 0;
-		m_regexp = m_view->m_fo.fRegexp;
-		m_unicode = SearchContext() == FbeSearchPresets::SearchUiContext::Design && m_view->m_fo.unicodeProperties;
+		m_regexp = IsSourceSearch() ? m_view->IsXmlRegexp() : m_view->m_fo.fRegexp;
+		m_unicode = IsSourceSearch() ? m_view->m_xml_ucp : m_view->m_fo.unicodeProperties;
 		m_scope = static_cast<int>(m_view->m_fo.scope);
 		const HWND dialog = ::GetParent(GetDlgItem(IDC_TEXT));
 		if (dialog)
@@ -1372,6 +1789,7 @@ public:
 					break;
 				}
 		UpdateUnicodeControl();
+		SyncXmlModeControl();
 	}
 };
 
@@ -1404,6 +1822,7 @@ public:
 
 	LRESULT OnCancel(WORD, WORD /* unused: wID */, HWND, BOOL&)
 	{
+		if (CancelXmlCountFromKeyboard()) return 0;
 		::KillTimer(m_hWnd, 0x4F01);
 		GetData();
 		SaveString(); SaveHistory();
@@ -1434,6 +1853,10 @@ public:
 		VBErr = false;
 		if (!m_view->DoSearchFromScopeStart())
 		{
+			if (IsSourceSearch()) {
+				ShowXmlNavigationStatus();
+				return 0;
+			}
 			if (!VBErr && !m_view->LastSearchError().IsEmpty())
 				SetFindStatus(m_view->LastSearchError());
 			else if (!VBErr)
@@ -1443,7 +1866,8 @@ public:
 		{
 			SaveString();
 			SaveHistory();
-			SetFindStatus(m_view->SearchResultStatus());
+			if (IsSourceSearch()) ShowXmlNavigationStatus();
+			else SetFindStatus(m_view->SearchResultStatus());
 		}
 		return 0;
 	}
@@ -1451,23 +1875,11 @@ public:
 	LRESULT OnDoFindAll(WORD, WORD, HWND, BOOL&)
 	{
 		::KillTimer(m_hWnd, 0x4F01);
-		GetData();
 		VBErr = false;
+		GetData();
 		CString error;
-		if (m_view->DoFindAll(true, &error, m_hWnd))
-		{
-			SaveString();
-			SaveHistory();
-			SetFindStatus(m_view->FindAllResultStatus());
-		}
-		else
-		{
-			// Find All is explicit but stays modeless: keep the PCRE2 diagnostic in
-			// the wide status row instead of leaving a previous result count visible.
-			SetFindStatus(error.IsEmpty()
-				? FbeLoadRuntimeStringByKey(L"fbe.search.error.mapping_failed", L"Search could not be mapped to the document.")
-				: error);
-		}
+		const bool success = m_view->DoFindAll(true, &error, m_hWnd);
+		ReportFindAll(success, error);
 		return 0;
 	}
 
@@ -1475,8 +1887,11 @@ public:
 	{
 		GetData();
 		m_view->ResetSearchScope();
-		m_view->SyncSearchOptionsToOpenDialogs(this);
-		::SetTimer(m_hWnd, 0x4F01, 150, NULL);
+		if (IsSourceSearch()) ApplyXmlSearchControls();
+		else {
+			m_view->SyncSearchOptionsToOpenDialogs(this);
+			::SetTimer(m_hWnd, 0x4F01, 150, NULL);
+		}
 		return 0;
 	}
 
@@ -1493,6 +1908,10 @@ public:
 	LRESULT OnSearchOptionChanged(WORD, WORD id, HWND, BOOL&)
 	{
 		GetData();
+		if (IsSourceSearch()) {
+			ApplyXmlSearchControls(id == IDC_FIND_UNICODE_PROPERTIES ? CSettings::XmlAsciiClasses : kXmlCommonOptions);
+			return 0;
+		}
 		if (id == IDC_FIND_DISTINGUISH_SPACES) SaveSearchOptions();
 		UpdateUnicodeControl();
 		m_view->SyncSearchOptionsToOpenDialogs(this);
@@ -1507,6 +1926,7 @@ public:
 		if (timerId != 0x4F01)
 			return 0;
 		::KillTimer(m_hWnd, 0x4F01);
+		if (IsSourceSearch()) return 0;
 		GetData();
 		CString error;
 		if (m_view->m_fo.pattern.IsEmpty())
@@ -1543,6 +1963,7 @@ public:
     COMMAND_ID_HANDLER(ID_FIND_NEXT, OnDoFind)
     COMMAND_ID_HANDLER(IDC_REPLACE_ONE, OnDoReplace)
     COMMAND_ID_HANDLER(IDC_REPLACE_ALL, OnDoReplaceAll)
+    COMMAND_ID_HANDLER(IDC_FIND_ALL, OnSourceFindAll)
 	COMMAND_HANDLER(IDC_FIND_FROM_START, BN_CLICKED, OnFindFromStart)
 	COMMAND_HANDLER(IDC_FIND_SCOPE, CBN_SELCHANGE, OnScopeChanged)
 	COMMAND_HANDLER(IDC_FIND_SCOPE, CBN_DROPDOWN, OnScopeDropDown)
@@ -1563,6 +1984,7 @@ public:
 
 
   LRESULT OnCancel(WORD, WORD /* unused: wID */, HWND, BOOL&) {
+	  if (CancelXmlCountFromKeyboard()) return 0;
 	  GetData();
 	  SaveString(); SaveHistory();
 	  m_view->CloseFindDialog(this);
@@ -1598,21 +2020,38 @@ public:
     DoReplaceAll();
     return 0;
   }
+  LRESULT OnSourceFindAll(WORD, WORD, HWND, BOOL&) {
+	if (IsSourceSearch()) {
+		GetData();
+		CString error;
+		const bool success = m_view->DoFindAll(true, &error, m_hWnd);
+		ReportFindAll(success, error);
+	}
+	return 0;
+  }
   LRESULT OnFindFromStart(WORD, WORD, HWND, BOOL&) {
 	GetData();
 	InvalidateSearchSelectionState();
 	if (!m_view->DoSearchFromScopeStart()) {
+		if (IsSourceSearch()) {
+			ShowXmlNavigationStatus();
+			return 0;
+		}
 		if (!m_view->LastSearchError().IsEmpty() && m_view->LastSearchErrorIsRegexp())
 			U::MessageBox(m_hWnd, m_view->LastSearchError(), FbeLoadRuntimeStringByKey(L"fbe.dialog.idd_replace.caption", L"Replace"), MB_OK | MB_ICONEXCLAMATION);
 		else
 			U::MessageBox(MB_OK | MB_ICONEXCLAMATION, IDR_MAINFRAME, IDS_SEARCH_FAIL_MSG, static_cast<LPCWSTR>(m_view->m_fo.pattern));
 	} else {
 		SaveString(); SaveHistory(); m_selvalid = true; MakeClose();
+		if (IsSourceSearch()) ShowXmlNavigationStatus();
 	}
 	return 0;
   }
   LRESULT OnScopeChanged(WORD, WORD, HWND, BOOL&) {
-	GetData(); m_view->ResetSearchScope(); m_view->SyncSearchOptionsToOpenDialogs(this); InvalidateSearchSelectionState(); return 0;
+	GetData(); m_view->ResetSearchScope(); InvalidateSearchSelectionState();
+	if (IsSourceSearch()) ApplyXmlSearchControls();
+	else m_view->SyncSearchOptionsToOpenDialogs(this);
+	return 0;
   }
   LRESULT OnScopeDropDown(WORD, WORD, HWND, BOOL&) {
 	HWND scope = FRBase::GetDlgItem(IDC_FIND_SCOPE);
@@ -1622,12 +2061,21 @@ public:
   }
   LRESULT OnSearchOptionChanged(WORD, WORD id, HWND, BOOL&) {
 	GetData();
+	if (IsSourceSearch()) {
+		ApplyXmlSearchControls(id == IDC_FIND_UNICODE_PROPERTIES ? CSettings::XmlAsciiClasses : kXmlCommonOptions);
+		return 0;
+	}
 	if (id == IDC_FIND_DISTINGUISH_SPACES) SaveSearchOptions();
 	UpdateUnicodeControl(); m_view->SyncSearchOptionsToOpenDialogs(this); InvalidateSearchSelectionState(); return 0;
   }
 
   LRESULT OnTextChanged(WORD, WORD /* unused: wID */, HWND, BOOL& bHandled) {
 	RememberSearchField(IDC_TEXT, m_view->m_fo.pattern);
+	if (IsSourceSearch()) {
+		m_view->ClearSourceSearchResults();
+		SetFindStatus(CString());
+		::SetTimer(DialogWindow(), kXmlCountTimer, 180, nullptr);
+	}
 	m_view->ClearSearchHighlights();
 	m_view->m_design_search.ResetZeroLengthHit();
     SendMessage(DM_SETDEFID,IDOK);

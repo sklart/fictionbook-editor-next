@@ -168,6 +168,9 @@ jobs:
       - name: Test CI contour selection
         shell: pwsh
         run: ./tools/tests/test-ci-contour.ps1
+      - name: Validate EPUB refusal and sanitizer observation
+        shell: pwsh
+        run: ./tools/tests/test-epub-import-observation.ps1
       - name: Check generated Regex Help HTML
         shell: pwsh
         run: |
@@ -943,6 +946,11 @@ jobs:
           ./tools/tests/test-pvs-js-mshtml.ps1 -FbeExe out/Release/FBE.exe -FinalAcceptance
           ./tools/tests/test-pvs-js-mshtml.ps1 -FbeExe out/Release/FBE.exe -InteractiveAcceptance
           ./tools/tests/test-pvs-js-mshtml.ps1 -FbeExe out/Release/FBE.exe -DescriptionAcceptance
+      - name: Multiline XML search and replace
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        run: |
+          ./tools/tests/test-fbe-xml-search-engine-2-runtime.ps1 -FbeExe out/Release/FBE.exe -Report out/tests/xml-search-engine-2-native.txt
+          ./tools/tests/test-fbe-xml-count-runtime.ps1 -FbeExe out/Release/FBE.exe | Tee-Object -FilePath out/tests/xml-search-engine-2-count.txt
       - name: Preserve community runtime reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -950,6 +958,8 @@ jobs:
           name: community-runtime-${{ github.sha }}
           path: |
             out/tests/description-noop-policy
+            out/tests/xml-search-engine-2-native.txt
+            out/tests/xml-search-engine-2-count.txt
             out/tests/runtime-failure
             build/community-feedback-replace-runtime
             build/community-body-input

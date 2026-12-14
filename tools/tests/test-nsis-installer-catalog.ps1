@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
     Проверяет экспортируемый каталог пользовательских строк установщика NSIS.
 .DESCRIPTION
@@ -17,7 +17,9 @@ $outputPath = Join-Path $outputDirectory "catalog.json"
 try {
     & (Join-Path $repoRoot "tools\localization\export-nsis-installer-catalog.ps1") -OutputPath $outputPath | Out-Host
     $catalog = Get-Content -Raw -LiteralPath $outputPath -Encoding UTF8 | ConvertFrom-Json
+    $production = Get-Content -Raw -Encoding UTF8 (Join-Path $repoRoot 'localization/installer-ui/catalog.json') | ConvertFrom-Json
     $entries = @($catalog.strings.PSObject.Properties)
+    if ($entries.Count -ne @($production.strings.PSObject.Properties).Count) { throw 'Набор LangString отличается от production.' }
     if ($entries.Count -lt 60) {
         throw "В каталоге установщика слишком мало строк: $($entries.Count)."
     }
@@ -25,8 +27,9 @@ try {
     foreach ($locale in @("en-US", "ru-RU", "uk-UA")) {
         foreach ($entry in $entries) {
             $value = $entry.Value.translations.PSObject.Properties[$locale].Value
-            if ([string]::IsNullOrWhiteSpace([string]$value)) {
-                throw "Пустой перевод $locale для $($entry.Name)."
+            $expected = $production.strings.PSObject.Properties[$entry.Name].Value.translations.PSObject.Properties[$locale].Value
+            if ([string]::IsNullOrWhiteSpace([string]$value) -or $value -cne $expected) {
+                throw "Неверное значение $locale для $($entry.Name)."
             }
         }
     }

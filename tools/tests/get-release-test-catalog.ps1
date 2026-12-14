@@ -16,10 +16,10 @@ $sourceLocations = @(for ($sourceIndex=0; $sourceIndex -lt $lines.Count; ++$sour
 # their real commands rather than claiming the local verifier covers them by name.
 $lines += 'if ($FullValidation) {'
 $sourceLocations += $null
-foreach ($suite in (& (Join-Path $PSScriptRoot 'get-required-ci-runtime-suites.ps1'))) {
+foreach ($suite in (& (Join-Path $PSScriptRoot 'get-required-ci-runtime-suites.ps1') -IncludeCommunity)) {
     $suiteLines = @($suite.Command.Replace('tools/tests/', 'tools\tests\') -split '\r?\n')
     $lines += $suiteLines
-    $sourceLocations += @(for ($suiteLine=0; $suiteLine -lt $suiteLines.Count; ++$suiteLine) { @{path='.github/workflows/build.yml'; line=$suite.SourceLine+$suiteLine} })
+    $sourceLocations += @(for ($suiteLine=0; $suiteLine -lt $suiteLines.Count; ++$suiteLine) { @{path='.github/workflows/build.yml'; line=$suite.SourceLine+$suiteLine; communityRuntime=$suite.CommunityRuntime} })
 }
 $lines += '}'
 $sourceLocations += $null
@@ -73,6 +73,9 @@ for ($index = 0; $index -lt $lines.Count; $index++) {
             $entries[$entryId] = [pscustomobject][ordered]@{ id = $entryId; path = ('tools/tests/' + $name); component = Get-Component $name; contours = @(); invocations = @(); fixtures = $null; requirements = $null; required = $true; timeoutSeconds = 'declared-by-test'; isolation = 'declared-by-test' }
         }
         $entry = $entries[$entryId]
+        if ($commandLocation.communityRuntime) {
+            $entry | Add-Member -NotePropertyName execution -NotePropertyValue 'community-runtime' -Force
+        }
         if ($entry.contours -notcontains $currentContour) { $entry.contours += $currentContour }
         if ($line -match 'FbeExe|FbeExecutable') { $entry.requirements = @('gui') }
         if ($name -match 'pcre2|scintilla|image-import-native|plugin-v2') {

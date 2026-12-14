@@ -8,6 +8,7 @@
 #include "FBE.h"
 
 #include <atlcom.h>
+#include <cstring>
 #include <limits>
 #include <shlwapi.h>
 
@@ -69,7 +70,10 @@ public:
     STDMETHOD(GetOwnerWindow)(LONGLONG* value) override
     {
         if (!value) return E_POINTER;
-        *value = 0;
+        // Win32 plug-ins built with MSVC can pass a four-byte-aligned slot
+        // for this 64-bit COM value. Copy the representation across the ABI.
+        const LONGLONG owner = 0;
+        std::memcpy(reinterpret_cast<unsigned char*>(value), &owner, sizeof(owner));
         return S_OK;
     }
     STDMETHOD(GetProgressSink)(IFBEProgressSink** value) override

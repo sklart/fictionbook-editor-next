@@ -397,10 +397,11 @@ function estimateNextLineLength(text) {
 function isBalancedSplit(line1, remainingText, isSpecialWordBreak) {
     var nextLineLength = estimateNextLineLength(remainingText);
     var currentLength = line1.length;
+    var ratio;
     
     if (isSpecialWordBreak) {
         if (currentLength < 3 || nextLineLength < 3) return false;
-        var ratio = currentLength > nextLineLength ? currentLength / nextLineLength : nextLineLength / currentLength;
+        ratio = currentLength > nextLineLength ? currentLength / nextLineLength : nextLineLength / currentLength;
         if (ratio > 4) return false;
         return true;
     }
@@ -531,9 +532,9 @@ function getParagraphsInSelection() {
                         }
                         
                         if (child.nodeType == 1) {
-                            firstParagraph = findFirstParagraphInElement(child);
-                            if (firstParagraph) {
-                                nextInParent = firstParagraph;
+                            var paragraphInSibling = findFirstParagraphInElement(child);
+                            if (paragraphInSibling) {
+                                nextInParent = paragraphInSibling;
                                 break;
                             }
                         }

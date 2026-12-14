@@ -11,6 +11,7 @@ const size_t kMaximumPresets = 256;
 const int kMaximumIdLength = 96;
 const int kMaximumNameLength = 256;
 const int kMaximumTextLength = 64 * 1024;
+const wchar_t* const kXmlModes[] = {L"text", L"extended", L"pcre2", L"scintilla"};
 
 CString WithTrailingSlash(const CString& directory)
 {
@@ -99,6 +100,9 @@ bool IsValidPreset(const FbeSearchPresets::SearchPreset& preset)
         !IsValidText(preset.name, kMaximumNameLength, false) ||
         !IsValidText(preset.findText, kMaximumTextLength, true) ||
         !IsValidText(preset.replacementText, kMaximumTextLength, true)) return false;
+    if (preset.hasXmlMode)
+        return preset.context == SearchUiContext::Source &&
+            static_cast<unsigned>(preset.xmlMode) < _countof(kXmlModes);
     return preset.context == SearchUiContext::Design || preset.context == SearchUiContext::Source;
 }
 
@@ -254,6 +258,14 @@ bool SearchPresetStore::Load(std::vector<SearchPreset>& presets) const
             if (context == L"design") preset.context = SearchUiContext::Design;
             else if (context == L"source") preset.context = SearchUiContext::Source;
             else continue;
+            if (preset.context == SearchUiContext::Source && GetAttribute(element, L"xmlMode", value)) {
+                const auto mode = std::find(kXmlModes, kXmlModes + _countof(kXmlModes), value);
+                if (mode == kXmlModes + _countof(kXmlModes)) continue;
+                preset.hasXmlMode = true;
+                preset.xmlMode = static_cast<AU::Search::XmlSearchMode>(mode - kXmlModes);
+                if (GetAttribute(element, L"xmlMultiline", value) && !ParseBool(value, preset.xmlMultiline)) continue;
+                if (GetAttribute(element, L"xmlDotAll", value) && !ParseBool(value, preset.xmlDotAll)) continue;
+            }
             if (preset.hasReplacement && !GetChildText(element, L"Replace", preset.replacementText)) continue;
             preset.builtIn = false;
             const std::wstring id(static_cast<LPCWSTR>(preset.id));
@@ -286,10 +298,14 @@ bool SearchPresetStore::Save(const std::vector<SearchPreset>& presets) const
     {
         const SearchPreset& preset = presets[index];
         const wchar_t* context = preset.context == SearchUiContext::Design ? L"design" : L"source";
-        xml.AppendFormat(L"  <Template id=\"%s\" name=\"%s\" context=\"%s\" regexp=\"%d\" matchCase=\"%d\" wholeWord=\"%d\" unicodeProperties=\"%d\" hasReplacement=\"%d\">\r\n",
+        xml.AppendFormat(L"  <Template id=\"%s\" name=\"%s\" context=\"%s\" regexp=\"%d\" matchCase=\"%d\" wholeWord=\"%d\" unicodeProperties=\"%d\" hasReplacement=\"%d\"",
             static_cast<LPCWSTR>(EscapeXml(preset.id)), static_cast<LPCWSTR>(EscapeXml(preset.name)), context,
             preset.regexp ? 1 : 0, preset.matchCase ? 1 : 0, preset.wholeWord ? 1 : 0,
             preset.unicodeProperties ? 1 : 0, preset.hasReplacement ? 1 : 0);
+        if (preset.hasXmlMode)
+            xml.AppendFormat(L" xmlMode=\"%s\" xmlMultiline=\"%d\" xmlDotAll=\"%d\"",
+                kXmlModes[static_cast<unsigned>(preset.xmlMode)], preset.xmlMultiline ? 1 : 0, preset.xmlDotAll ? 1 : 0);
+        xml += L">\r\n";
         xml.AppendFormat(L"    <Find>%s</Find>\r\n", static_cast<LPCWSTR>(EscapeXml(preset.findText)));
         if (preset.hasReplacement)
             xml.AppendFormat(L"    <Replace>%s</Replace>\r\n", static_cast<LPCWSTR>(EscapeXml(preset.replacementText)));

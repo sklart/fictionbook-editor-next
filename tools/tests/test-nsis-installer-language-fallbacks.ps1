@@ -1,59 +1,55 @@
-﻿<#
-.SYNOPSIS
-Проверяет fallback и стартовые переводы продуктовых строк для языков NSIS.
-
-.DESCRIPTION
-Сценарий генерирует include во временный каталог и убеждается, что каждый
-дополнительный язык получает полный английский fallback без пустых строк, а
-видимые строки компонентов и финальной страницы перекрываются переводами.
-#>
+# Проверяет полный набор значений после разворачивания fallback-макроса NSIS.
 [CmdletBinding()]
 param()
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$output = Join-Path ([IO.Path]::GetTempPath()) "fbe-nsis-fallback-$([guid]::NewGuid().ToString('N'))"
+$generated = Join-Path $output 'fallback.nsh'
 
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-$outputDirectory = Join-Path ([IO.Path]::GetTempPath()) "fbe-nsis-installer-fallbacks-$PID"
-$outputPath = Join-Path $outputDirectory "EuropeanFallback.generated.nsh"
+function Read-LangStrings([string]$Text) {
+    [regex]::Matches($Text, '(?m)^LangString (?<key>\w+) \$\{(?<lang>\w+)\} "(?<value>(?:\$\\\"|\\\n|[^"\n])*)"[\t ]*$')
+}
 
 try {
-    & (Join-Path $repoRoot "tools\localization\export-nsis-installer-fallbacks.ps1") -OutputPath $outputPath | Out-Host
-    $text = Get-Content -Raw -LiteralPath $outputPath -Encoding UTF8
-
-    foreach ($language in @("GERMAN", "FRENCH", "SPANISH", "ITALIAN", "POLISH", "PORTUGUESE", "DUTCH", "CZECH", "BULGARIAN")) {
-        if ($text -notmatch [regex]::Escape('!insertmacro FBE_DEFINE_ENGLISH_INSTALLER_FALLBACK ${LANG_' + $language + '}')) {
-            throw "В generated fallback отсутствует язык NSIS: $language."
+    & (Join-Path $root 'tools/localization/export-nsis-installer-fallbacks.ps1') -OutputPath $generated
+    $catalog = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'localization/installer-ui/catalog.json') | ConvertFrom-Json -AsHashtable
+    $overrides = Get-Content -Raw -Encoding UTF8 (Join-Path $root 'localization/installer-ui/european-overrides.json') | ConvertFrom-Json -AsHashtable
+    $languages = @{
+        'de-DE' = 'GERMAN'; 'fr-FR' = 'FRENCH'; 'es-ES' = 'SPANISH'; 'it-IT' = 'ITALIAN'
+        'pl-PL' = 'POLISH'; 'pt-PT' = 'PORTUGUESE'; 'nl-NL' = 'DUTCH'; 'cs-CZ' = 'CZECH'
+        'bg-BG' = 'BULGARIAN'
+    }
+    if ($languages.Count -ne $overrides.locales.Count) { throw 'Неверный список европейских локалей.' }
+    $text = (Get-Content -Raw -LiteralPath $generated -Encoding UTF8).Replace([string][char]13, '')
+    $macroStarts = [regex]::Matches($text, '(?m)^!macro FBE_DEFINE_ENGLISH_INSTALLER_FALLBACK LanguageId$')
+    $macroEnds = [regex]::Matches($text, '(?m)^!macroend$')
+    if ($macroStarts.Count -ne 1 -or $macroEnds.Count -ne 1) { throw 'Неоднозначный fallback-макрос NSIS.' }
+    $macro = $text.Substring($macroStarts[0].Index, $macroEnds[0].Index - $macroStarts[0].Index)
+    $direct = @(Read-LangStrings ($text.Remove($macroStarts[0].Index, $macro.Length)))
+    $common = @(Read-LangStrings $macro)
+    if ($common.Count + $direct.Count -ne [regex]::Matches($text, '(?m)^LangString ').Count) { throw 'Структура LangString повреждена.' }
+    foreach ($locale in $overrides.locales.Keys) {
+        if (-not $languages.ContainsKey($locale)) { throw "Неизвестный язык $locale." }
+        $language = 'LANG_' + $languages[$locale]
+        $call = ('!insertmacro FBE_DEFINE_ENGLISH_INSTALLER_FALLBACK '+ [char]36 + '{' + $language + '}')
+        if ([regex]::Matches($text, [regex]::Escape($call)).Count -ne 1) { throw "Нет единственного вызова макроса для $locale." }
+        $actual = @{}
+        foreach ($row in @($common) + @($direct | Where-Object { $_.Groups['lang'].Value -ceq $language })) {
+            $key = $row.Groups['key'].Value
+            if ($actual.ContainsKey($key)) { throw "Повторный LangString $locale/$key." }
+            $actual[$key] = $row.Groups['value'].Value
+        }
+        if ($actual.Count -ne $catalog.strings.Count) { throw "Неверное число LangString для $locale." }
+        foreach ($row in $catalog.strings.Values) {
+            $expected = $overrides.locales[$locale][$row.nsisName] ?? $row.translations['en-US']
+            if (-not $actual.ContainsKey($row.nsisName) -or $actual[$row.nsisName] -cne $expected) {
+                throw "Неверный перевод или fallback для $locale/$($row.nsisName)."
+            }
         }
     }
-
-    # Видимые строки компонентов перекрываются переводами ниже. Здесь
-    # проверяем именно технические строки, которые остаются английским fallback.
-    foreach ($name in @("EnglishDict", "DESC_Main", "ErrCheckMSXMLVersion", "UacRetryInstaller")) {
-        if ($text -notmatch ('LangString\s+' + [regex]::Escape($name) + '\s+\$\{LanguageId\}')) {
-            throw "В generated fallback отсутствует продуктовая строка: $name."
-        }
-    }
-
-    $expectedOverrides = @{
-        "GERMAN" = "Installation abgeschlossen"
-        "FRENCH" = "Installation terminée"
-        "SPANISH" = "Instalación completada"
-        "ITALIAN" = "Installazione completata"
-        "POLISH" = "Instalacja zakończona"
-        "PORTUGUESE" = "Instalação concluída"
-        "DUTCH" = "Installatie voltooid"
-        "CZECH" = "Instalace dokončena"
-        "BULGARIAN" = "Инсталирането завърши"
-    }
-    foreach ($language in $expectedOverrides.Keys) {
-        $pattern = 'LangString\s+FinishPageTitle\s+\$\{LANG_' + $language + '\}\s+"' + [regex]::Escape($expectedOverrides[$language]) + '"'
-        if ($text -notmatch $pattern) {
-            throw "В generated include отсутствует перевод финальной страницы для $language."
-        }
-    }
-
-    Write-Host "Fallback и стартовые переводы продуктовых строк NSIS прошли проверку."
+    Write-Host 'Все европейские LangString имеют ровно одно авторитетное значение.'
 }
 finally {
-    Remove-Item -LiteralPath $outputDirectory -Recurse -Force -ErrorAction SilentlyContinue
+    if (Test-Path -LiteralPath $output) { [IO.Directory]::Delete($output, $true) }
 }

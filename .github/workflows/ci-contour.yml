@@ -45,9 +45,12 @@ jobs:
           PR_TARGET: ${{ github.event.pull_request.base.ref }}
           CLASSIFY_LOCALIZATION: ${{ inputs.classify_localization }}
         run: |
-          if ($env:REQUIRE_SANITIZER_SELECTION -eq 'true' -and
-              !(([string]$env:SANITIZER_CASES).Split(',') | Where-Object { $_.Trim() })) {
-            throw 'Select at least one sanitizer catalog ID for this diagnostic.'
+          if ($env:REQUIRE_SANITIZER_SELECTION -eq 'true') {
+            $selected = @(([string]$env:SANITIZER_CASES).Split(',') | ForEach-Object Trim | Where-Object { $_ })
+            if (!$selected.Count) { throw 'Select at least one sanitizer catalog ID for this diagnostic.' }
+            if ('release.import-epub-batch-dll-abi' -in $selected -and 'release.export-epub-cyrillic' -notin $selected) {
+              throw 'Select release.export-epub-cyrillic with release.import-epub-batch-dll-abi: the export creates the required EPUB fixture.'
+            }
           }
           $PSNativeCommandUseErrorActionPreference = $false
           $changed = @()

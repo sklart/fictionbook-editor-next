@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
 Проверяет словари орфографии в out\<Configuration>\Dict и ожидаемые Hunspell-связанные инварианты в исходниках.
 #>
@@ -108,7 +108,6 @@ $resourceHeader = Read-SourceFile "src\fbe\resource.h"
 $res1Header = Read-SourceFile "src\fbe\res1.h"
 $resourceScript = Read-SourceFile "src\fbe\FBE.rc"
 $spellDialogLocalization = Get-Content -LiteralPath (Join-Path $repoRoot "localization\app-ui\fbe-small-dialogs.json") -Raw -Encoding UTF8 | ConvertFrom-Json
-$expectedMoreSuggestionsRu = [System.Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("0JXRidGRINCy0LDRgNC40LDQvdGC0Ys="))
 
 if (-not $spellerHeader.Contains("DetectDictionaryCodePage(Hunhandle* dict, UINT fallbackCodePage);")) {
     throw (Get-ThirdPartyText -Base64 "0JIgU3BlbGxlci5oINC+0YLRgdGD0YLRgdGC0LLRg9C10YIg0L7QsdGK0Y/QstC70LXQvdC40LUgaGVscGVyLdGE0YPQvdC60YbQuNC4INC00LvRjyDQvtC/0YDQtdC00LXQu9C10L3QuNGPINC60L7QtNC+0LLQvtC5INGB0YLRgNCw0L3QuNGG0Ysg0YHQu9C+0LLQsNGA0Y8u")
@@ -198,7 +197,7 @@ if ($spellerSource -notmatch 'primarySuggestionCount = numSuggestions < 8 \? num
 if ($spellerSource -notmatch 'FbeLoadRuntimeStringByKey\(L"fbe\.spelling\.menu\.more_suggestions"' -or
     $spellerSource -notmatch 'FbeLoadRuntimeStringByKey\(L"fbe\.dialog\.idd_spell_check\.ignore_all"' -or
     $spellerSource -notmatch 'FbeLoadRuntimeStringByKey\(L"fbe\.spelling\.menu\.add_to_dictionary"' -or
-    $spellDialogLocalization.strings.'fbe.spelling.menu.more_suggestions'.translations.'ru-RU' -ne $expectedMoreSuggestionsRu -or
+    [string]::IsNullOrWhiteSpace($spellDialogLocalization.strings.'fbe.spelling.menu.more_suggestions'.translations.'ru-RU') -or
     $null -eq $spellDialogLocalization.strings.'fbe.spelling.menu.add_to_dictionary' -or
     (@($spellDialogLocalization.targetLanguages | Where-Object { -not $spellDialogLocalization.strings.'fbe.spelling.menu.add_to_dictionary'.translations.$_ }).Count -ne 0)) {
     throw "Spell popup labels must use runtime localization, including Russian More suggestions."

@@ -12,19 +12,19 @@ function Get-FbeSanitizerMetadata {
     }
     if($Entry.id -match 'performance|benchmark') { $reason='Release performance thresholds are not sanitizer pass/fail criteria.' }
     if(@($Entry.requirements | Where-Object { $_ -in @('private-window-station','materialized-portable-package','external-ci-package') }).Count) { $reason='Separate user-logon/package boundary; not a child of the sanitizer worker.' }
+    if($Entry.execution -eq 'community-runtime') { $reason='Separate FULL job exercises the verified Release build with its GUI environment.' }
     if($errors.Count) { $reason='Existing script does not parse; not silently executed as sanitizer coverage.' }
     $contours=@($Entry.contours)
     if($Entry.id -match '^release\.(fbd-production-roundtrip|fbe-binary-production-roundtrip|fbe-clipboard-fallback-runtime|fbe-file-close-runtime|fbe-new-document-safety-runtime|plugin-settings-runtime)$') { $contours+= 'FAST' }
     $expected=@(0)
     if($Entry.id -match '^release\.(runtime-paths-cli|fbe-cli-argument-parsing|prerelease-serialization)$') { $expected+=2 }
     if($Entry.id -match '^release\.(export-epub-v2-runtime|export-epub-preflight-log|import-epub-fidelity|prerelease-epub-import)$') { $expected+=@(1,2) }
-    if($Entry.id -in 'release.export-epub-v2-runtime','release.import-epub-fidelity','release.prerelease-epub-import') { $expected+=5 }
-    # The diagnostic copy case validates warning exit 1 and schema rejection 5.
-    if($Entry.id -eq 'release.epub-diagnostic-copies') { $expected+=@(1,5) }
+    if($Entry.id -in 'release.export-epub-v2-runtime','release.import-epub-fidelity') { $expected+=5 }
+    # CLI refusal exit 5 is checked against the observed process by SanitizerHarness.
+    if($Entry.id -eq 'release.epub-diagnostic-copies') { $expected+=1 }
     if($Entry.id -eq 'release.import-epub-batch-dll-abi') { $expected+=@(1,5) }
     if($Entry.id -eq 'release.fbe-convert') { $expected+=@(1,2,5) }
-    # The GUI batch includes a damaged EPUB along with the two successful books.
-    if($Entry.id -eq 'release.fbe-batch-conversion-runtime') { $expected+=@(1,5) }
+    if($Entry.id -eq 'release.fbe-batch-conversion-runtime') { $expected+=1 }
     # The CLI test explicitly validates refused publication and invalid folders.
     if($Entry.id -eq 'release.fbe-fb2-operations-runtime') { $expected+=@(1,2) }
     # The secure ZIP suite intentionally invokes the batch importer with

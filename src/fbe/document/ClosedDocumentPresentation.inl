@@ -66,8 +66,7 @@ void CMainFrame::DetachDocumentForClose()
     if (m_Speller) m_Speller->DetachDocument();
     m_doc->m_body.CloseFindDialog(m_doc->m_body.m_find_dlg);
     m_doc->m_body.CloseFindDialog(m_doc->m_body.m_replace_dlg);
-    m_doc->m_body.CloseFindDialog(m_sci_find_dlg);
-    m_doc->m_body.CloseFindDialog(m_sci_replace_dlg);
+    ReleaseSourceSearchDialogs();
     m_find_results_pane.Detach(nullptr);
     HideFindResultsPane();
     m_document_tree.m_tree.ClearDocument();

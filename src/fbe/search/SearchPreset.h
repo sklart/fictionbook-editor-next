@@ -1,11 +1,11 @@
 #pragma once
 
 #include <atlstr.h>
+#include "SearchTypes.h"
 
 namespace FbeSearchPresets
 {
-// The body editor uses PCRE2, while Source uses Scintilla's C++11 regex mode.
-// Keep this explicit: neither presets nor help infer it from an HWND.
+// The context determines which document representation the preset searches.
 enum class SearchUiContext
 {
     Design,
@@ -39,6 +39,10 @@ struct SearchPreset
     SearchPresetCategory category;
     SearchPresetSafety safety;
     bool builtIn;
+    bool hasXmlMode = false;
+    AU::Search::XmlSearchMode xmlMode = AU::Search::XmlSearchMode::Text;
+    bool xmlMultiline = true;
+    bool xmlDotAll = false;
 
     SearchPreset()
         : hasReplacement(false), regexp(false), matchCase(false), wholeWord(false),

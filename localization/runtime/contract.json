@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "description": "Контракт будущей runtime-локализации FictionBook Editor Next. Пока не подключён к запуску программы.",
+  "description": "Контракт runtime-локализации FictionBook Editor Next. Сборка формирует Lang из production-каталогов по реестру; Weblate использует отдельное представление.",
   "catalogFormat": "json",
   "runtimeRoot": "Lang",
   "fallbackLanguage": "en-US",

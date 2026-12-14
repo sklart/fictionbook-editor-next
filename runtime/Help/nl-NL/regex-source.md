@@ -6,9 +6,186 @@ Russische woorden in de voorbeelden blijven ongewijzigd; controleer taalafhankel
 
 Een volledig overzicht van zoeken en vervangen in de XML-bron van boeken in FictionBook Editor Next.
 
-Ontwerp wordt beschreven in regex-design.md. Deze recepten gelden voor Code; neem geen PCRE2-patronen over zonder controle.
+- [I. Zoeken en vervangen in XML](regex-source.html#xml-general)
+- [II. PCRE2 — aanbevolen engine](regex-source.html#xml-pcre2)
+- [III. Scintilla — compatibiliteitsmodus](regex-source.html#xml-scintilla)
 
-## 1. Waarvoor zoeken in Code dient
+## I. Zoeken en vervangen in XML {#xml-general}
+
+### Zoekmodi in XML
+
+Kies een modus in de lijst boven de zoekopties.
+
+Gewone tekst zoekt woorden, tags en fragmenten letterlijk, inclusief backslashes. Uitgebreid zoekt ook letterlijk en kan regeleinden, tabs en Unicode-codes invoeren. Tekens van reguliere expressies zijn in beide modi letterlijk.
+
+Regex (PCRE2) wordt aanbevolen voor nieuwe patronen met verschillende inspringingen of attribuutwaarden. Regex (Scintilla) voert oude XML-sjablonen uit binnen elke fysieke regel. Controleer het patroon voordat u van engine wisselt.
+
+| Functie | Gewone tekst | Uitgebreid | PCRE2 | Scintilla |
+| --- | --- | --- | --- | --- |
+| Letterlijk zoeken | Ja | Ja | Met escapes | Met escapes |
+| Meerregelige fragmenten | Ja | Ja | Ja | Nee |
+| Escapes in de zoekopdracht | Nee | Ja | Ja | Beperkt |
+| Letterlijke tekens `.*+?[]()` | Ja | Ja | Nee | Nee |
+| Verschillende inspringingen en regeleinden in één zoekopdracht | Nee | Nee | Ja | Binnen een fysieke regel |
+| Vanggroepen | Nee | Nee | Ja | Ja |
+| Benoemde groepen | Nee | Nee | Ja | Nee |
+| Unicode-eigenschappen | Nee | Nee | Ja | Nee |
+| Terugkijkvoorwaarde (lookbehind) | Nee | Nee | Ja, binnen de grenzen van PCRE2 | Nee |
+| Oude XML-regexsjablonen | Niet van toepassing | Niet van toepassing | Niet gegarandeerd | Ja |
+| Kennis van reguliere expressies vereist | Nee | Nee | Ja | Ja |
+
+De tabel vergelijkt zoeken. Regels voor vervangen staan hieronder. Regelankers en het gedrag van de punt zijn afzonderlijke PCRE2-opties. UCP past Unicode-eigenschappen toe op klassen zoals `\w`.
+
+### Praktische FB2-voorbeelden
+
+#### Lege titel
+
+Dit bronfragment bevat CRLF en een inspringing van twee spaties.
+
+```xml
+<title>
+  <empty-line/>
+</title>
+```
+
+Kopieer in de gewone modus het hele fragment uit de broncode. Zowel de regeleinden als de twee spaties moeten overeenkomen. Vier spaties geven een ander resultaat.
+
+Gebruik in de uitgebreide modus de exacte zoekopdracht met CRLF. Gebruik de tweede zoekopdracht voor een boek met LF.
+
+```text
+<title>\r\n  <empty-line/>\r\n</title>
+```
+
+```text
+<title>\n  <empty-line/>\n</title>
+```
+
+PCRE2 vindt varianten met twee of vier spaties, tabs, regeleinden en zonder inspringing, waaronder `<title><empty-line/></title>` en de tag `<empty-line />`. DOTALL is overbodig omdat `\s` regeleinden omvat.
+
+```regex
+<title>\s*<empty-line\s*/>\s*</title>
+```
+
+In Scintilla kan dezelfde expressie de variant op één regel vinden. De andere varianten lopen over fysieke regels.
+
+#### Letterlijke haakjes en leestekens
+
+```text
+[1.2] (Примечание?)
+```
+
+Gebruik in de gewone en uitgebreide modus de brontekst als zoekopdracht. Gebruik de tweede zoekopdracht in Uitgebreid om ook de volgende CRLF te vinden.
+
+```text
+[1.2] (Примечание?)\r\n
+```
+
+Escape in PCRE2 de vierkante en ronde haakjes, de punt en het vraagteken. De tweede regel bevat CRLF.
+
+```regex
+\[1\.2\] \(Примечание\?\)
+```
+
+```regex
+\[1\.2\] \(Примечание\?\)\r\n
+```
+
+#### Twee opeenvolgende lege FB2-regels vervangen door één
+
+```xml
+<empty-line/>
+<empty-line/>
+```
+
+Uitgebreid vereist de exacte CRLF. PCRE2 accepteert ook andere spaties, tabs en regeleinden tussen de elementen. Vervang in beide gevallen door `<empty-line/>`. Controleer vóór Alles vervangen of de lege regels bedoeld zijn.
+
+```text
+<empty-line/>\r\n<empty-line/>
+```
+
+```regex
+<empty-line\s*/>\s*<empty-line\s*/>
+```
+
+Vervangen door
+
+```text
+<empty-line/>
+```
+
+#### Escapes in de uitgebreide modus
+
+| Reeks | Betekenis |
+| --- | --- |
+| `\r` | Wagenterugloop |
+| `\n` | Regeltransport |
+| `\t` | Tab |
+| `\\` | Letterlijke backslash |
+| `\x41` | Twee hexadecimale cijfers |
+| `\u00A0` | Vier hexadecimale cijfers |
+| `\x{202F}` | Een tot zes hexadecimale cijfers |
+
+CRLF is CR gevolgd door LF. LF is één regeltransport en CR één wagenterugloop. Uitgebreid vergelijkt inspringing en regeleinden exact. Typ `\\` voor een letterlijke backslash.
+
+#### Voorbeelden over meerdere regels
+
+- `<title>\s*<empty-line\s*/>\s*</title>`
+- `</section>\s*<section>`
+- `<section>\s*<title>\s*<p>`
+- `</p>\s*<empty-line\s*/>\s*<image\b`
+- `(<empty-line\s*/>\s*){2,}`
+- `(?<word>\p{L}+)\R`
+
+Bestaande XML-sjablonen zonder opgegeven engine gebruiken Regex (Scintilla).
+
+Ontwerp wordt beschreven in [regex-design.md](regex-design.md).
+
+
+### Begin van een nieuwe sectie met titel {#takir-section-title}
+
+```xml
+</section>
+<section>
+  <title>
+    <p>II</p>
+  </title>
+```
+
+Selecteer in Code vanaf `</section>` tot en met `<p>`. Ctrl+F vult het zoekveld en Ctrl+H doet hetzelfde in Vervangen. Normaal behoudt regeleinden en inspringing. Uitgebreid maakt er omkeerbare escape-reeksen van, net als letterlijk zoeken in AkelPad en Notepad++. Met CRLF ontstaat de onderstaande zoekopdracht. Met ? opent u de speciale tekens. Via het contextmenu plakt u een bestaande expressie ongewijzigd.
+
+```text
+</section>\r\n<section>\r\n  <title>\r\n    <p>
+```
+
+PCRE2 maakt ook een exacte zoekopdracht door metatekens te maskeren. Typ de volgende expressie zelf wanneer regeleinden of inspringing variëren.
+
+```regex {#takir-pcre2-pattern}
+</section>\s*<section>\s*<title>\s*<p>
+```
+
+Scintilla blijft binnen één fysieke regel. Normaal, Uitgebreid en PCRE2 markeren de hele treffer, inclusief regeleinden en inspringing.
+
+## II. PCRE2 — aanbevolen engine {#xml-pcre2}
+
+### Treffers en grenzen {#pcre2-boundaries}
+
+PCRE2 doorzoekt de volledige XML. Met MULTILINE volgen `^` en `$` de fysieke regels, terwijl `\A` en `\z` de documentgrenzen aangeven. DOTALL bepaalt afzonderlijk of een punt regeleinden vindt. `\R` vindt een regeleindereeks.
+
+### Unicode en groepen {#pcre2-groups}
+
+`\p{L}` vindt Unicode-letters. UCP past Unicode-eigenschappen toe op `\w`, `\d`, `\s` en de bijbehorende woordgrenzen. `(...)` legt een genummerde groep vast, `(?<name>...)` benoemt een groep en `(?:...)` groepeert zonder vastlegging. `(?=...)` en `(?!...)` kijken vooruit, `(?<=...)` en `(?<!...)` achteruit binnen de lengteregels van PCRE2.
+
+### Vervangen en afbreken {#pcre2-replacement}
+
+`$0` voegt de hele treffer in, `$1` de eerste groep en `${name}` een groep op naam. Controleer vóór bulkvervanging de bereiken met Alles zoeken. Escape breekt tellen, zoeken of de voorbereiding van Alles vervangen af. De toepassing van voorbereide wijzigingen vormt één groep voor Ongedaan maken. Gebruik bij lange regels specifieke tags en begrensde herhalingen.
+
+[Praktische voorbeelden voor meerregelig zoeken](regex-source.html#heading-2).
+
+## III. Scintilla — compatibiliteitsmodus {#xml-scintilla}
+
+Recepten K01–K29 zijn in Scintilla getest. Controleer expressie, bereik en vervanging op een kopie voordat u ze in PCRE2 gebruikt.
+
+### 1. Waarvoor zoeken in Code dient
 
 Code toont XML-tags, attributen, verwijzingen, entiteiten en boektekst. Het is geschikt voor FB2-controle: lege elementen, geïmporteerde HTML-tags, tijdelijke verwijzingen, onverwachte attributen en technische conversieresten.
 
@@ -20,9 +197,9 @@ Voor gewone tekstcorrectie is Ontwerp vaak handiger. In XML kan een treffer ook 
 
 “Alleen zoeken en controleren” geeft kandidaten, geen bewijs dat XML of tekst fout is. Zelfs spaties kunnen inhoudelijk van belang zijn. Geen vervanging is universeel veilig voor willekeurige XML.
 
-## 2. Snel beginnen
+### 2. Snel beginnen
 
-Bewaar een kopie, ga naar Code, open Zoeken en schakel Reguliere expressie in. XML-voorbeelden gebruiken normaal hoofdlettergevoeligheid met Alleen hele woorden uit. Tag- en attribuutgrenzen staan in het patroon.
+Sla een kopie van het boek op, open Zoeken in de broncode en kies Regex (Scintilla). De voorbeelden houden doorgaans rekening met hoofdletters en beperken zich niet tot hele woorden.
 
 Eenvoudige lege alinea:
 
@@ -41,7 +218,7 @@ Verwacht: Controleer deze alinea voordat u de XML wijzigt.
 
 Plak uitsluitend het patroon, zonder `/.../g`, C++-stringtekens en dubbele JSON-backslashes.
 
-## 3. Engine: Scintilla, niet PCRE2
+### 3. Compatibiliteitsengine Scintilla
 
 FBE gebruikt Scintilla met `SCFIND_REGEXP` en `SCFIND_CXX11REGEX`: C++-reguliere expressies met ECMAScript-grammatica, niet PCRE2 of alle functies van modern JavaScript. [S1]
 
@@ -49,9 +226,9 @@ Scintilla heeft ook een oudere basisengine met andere conventies. Verwar oude ca
 
 Unicode-tekst is toegestaan, maar er zijn geen UCP- of PCRE2-eigenschappen. Tekenklassen hangen af van de standaardbibliotheek: `\w` betekent niet automatisch alle letters uit elke taal. Gebruik `[A-Za-z0-9_]` voor voorspelbaar ASCII, of `[А-Яа-яЁё]` voor Russisch, niet voor geheel Cyrillisch.
 
-### 3.1. Belangrijkste verschillen met Ontwerp
+#### 3.1. Belangrijkste verschillen met Ontwerp
 
-| Eigenschap | Ontwerp | Code |
+| Eigenschap | PCRE2 · Ontwerp | Scintilla · Code |
 | --- | --- | --- |
 | Zoekobject | Tekstweergave van het boek | XML-bron |
 | Engine | PCRE2-16 | Scintilla C++11 |
@@ -61,12 +238,12 @@ Unicode-tekst is toegestaan, maar er zijn geen UCP- of PCRE2-eigenschappen. Teke
 | Opmaak bij vervangen | FBE-opdrachten | Alleen XML-tekst |
 | Fysieke regels oversteken | Afhankelijk van zoekweergave; vervanging tussen alinea’s beperkt | In huidig pad niet ondersteund |
 
-## 4. Regelgewijs zoeken: de belangrijkste beperking
+### 4. Regelgewijs zoeken in Scintilla
 
 In het gebruikte Scintilla-pad past `MatchOnLines` het patroon afzonderlijk op elke fysieke regel toe. Een regel kan zeer lang zijn; visueel afbreken aan de vensterrand schept geen nieuwe fysieke regel.
 
 :::warning
-In het huidige zoekpad kan regex in Broncode geen fysieke regels overschrijden; geen patroon voegt ze samen.
+Scintilla zoekt binnen één fysieke regel. Kies voor meerregelig zoeken in Code PCRE2, of Normaal of Uitgebreid voor een exact fragment.
 :::
 
 Vergelijk:
@@ -82,19 +259,19 @@ met:
 <empty-line/>
 ```
 
-Voor XML kan dit dezelfde opeenvolging van elementen zijn. Voor de huidige FBE-regex past de eerste in één treffer; de tweede overschrijdt een regelgrens en past niet.
+Scintilla vindt het paar in het eerste fragment. Het tweede fragment bevat een fysiek regeleinde. PCRE2 kan beide paren met één expressie vinden.
 
-`\r\n`, `\n`, `\x0D`, `\x0A`, `\s*` of een klasse voor “alles” toevoegen heft de beperking niet op. De engine ontvangt de twee regels niet als één fragment. Daarvoor is een codewijziging in het zoekpad nodig.
+[Praktische voorbeelden voor meerregelig zoeken](regex-source.html#heading-2).
 
 Regelgewijs zoeken verhindert niet dat een vervanging een regeleinde invoegt. Dat is een andere handeling, geïllustreerd in K28. Onderscheid zoeken over een grens van het invoegen van zo’n grens.
 
-### 4.1. Werken met meerregelige XML
+#### 4.1. Werken met meerregelige XML
 
 Zoek voor een attribuut op een eigen regel vaak alleen het attribuut, zonder hele openingstag. Gebruik voor relaties tussen regels structurele FBE-functies, validator, script of XML-gereedschap.
 
 Verwijder niet alle regeleinden voor één regex: dat kan tekst, commentaar, CDATA en leesbaarheid veranderen. Bepaal eerst of de taak werkelijk een meerregelige treffer vraagt.
 
-## 5. Tekens en escaping
+### 5. Tekens en escaping
 
 Een gewoon teken staat voor zichzelf. Gebruik een backslash om een metateken letterlijk te zoeken.
 
@@ -114,7 +291,7 @@ Een gewoon teken staat voor zichzelf. Gebruik een backslash om een metateken let
 
 PCRE2’s `\Q...\E` is hier geen overdraagbare manier om letterlijke tekst af te bakenen. Escape de speciale tekens afzonderlijk.
 
-## 6. Klassen, bereiken en woordgrenzen
+### 6. Klassen, bereiken en woordgrenzen
 
 `[abc]` vindt één teken uit de verzameling, `[a-z]` één uit het bereik en `[^abc]` één daarbuiten. Voeg zo nodig herhaling toe: `[0-9]+`.
 
@@ -133,7 +310,7 @@ Een negatieve klasse begrijpt XML niet. `[^<]*` helpt bij eenvoudige inhoud tuss
 
 `\b` is een woordgrens, `\B` juist niet. Voor attributen is dat vaak onvoldoende: `id` kan na een dubbele punt in een andere naam staan. Vereis expliciet een attribuutscheiding: regelbegin, spatie of tab.
 
-## 7. Ankers en herhalingen
+### 7. Ankers en herhalingen
 
 `^` en `$` verwijzen in het huidige pad naar begin en einde van de fysieke regel. Een regel met alleen horizontale witruimte:
 
@@ -162,7 +339,7 @@ Dit geldt voor dubbele quotes; enkele quotes vragen een overeenkomstig alternati
 
 Neem geen possessieve kwantoren, atomaire groepen of PCRE2-inlineopties over.
 
-## 8. Groepen, alternatieven en lookahead
+### 8. Groepen, alternatieven en lookahead
 
 `( ... )` bewaart tekst voor terugverwijzing en vervanging. `(?: ... )` groepeert zonder nummer.
 
@@ -188,11 +365,11 @@ Dit vereist dezelfde naam maar controleert geen willekeurige XML-nesting.
 
 Leg context links vast en voeg die bij de vervanging terug: lookbehind ontbreekt hier. Kopieer geen `(?<=...)` uit de Ontwerp-handleiding.
 
-## 9. Vervangen in Code
+### 9. Vervangen met Scintilla
 
-FBE gebruikt `SCI_REPLACETARGETRE`: de overeenkomst is gevonden en Scintilla werkt de vervangingsstring uit. Dit is niet `std::regex_replace` met `$1`, noch FBE’s Design-grammatica. [S1]
+Gebruik in Scintilla `\1` voor de eerste groep. `$1` en `${name}` zijn beschikbaar in PCRE2 in Code. [S1]
 
-### 9.1. Verwijzingen naar captures
+#### 9.1. Verwijzingen naar captures
 
 | In het vervangingsveld | Betekenis |
 | --- | --- |
@@ -216,7 +393,7 @@ Vervangen door:
 
 Een dollarteken in Source hoeft niet volgens een ander systeem te worden verdubbeld. De backslash is wel een stuurteken.
 
-### 9.2. Stuurtekens in de vervanging
+#### 9.2. Stuurtekens in de vervanging
 
 Scintilla interpreteert `\t`, `\n`, `\r` en `\\` in vervangingen als tab, LF, CR en een letterlijke backslash. Dit maakt zoeken over fysieke regels niet mogelijk.
 
@@ -224,13 +401,13 @@ Gebruik `\r\n` voor CRLF en `\n` voor LF, passend bij het document. Voorkom toev
 
 PCRE2-notatie `\x{00A0}` voegt hier geen Unicode-teken in. Gebruik de echte NBSP. Design-opdrachten `\U`, `\L`, `\T`, `\S`, `\E`, `\Q` regelen hier geen letterkast of opmaak.
 
-### 9.3. Verwijderen en XML behouden
+#### 9.3. Verwijderen en XML behouden
 
 Een leeg veld verwijdert het gevonden bereik. Het wissen van een leeg element, attribuut of verwijzing kan het document beschadigen, ondanks een geslaagde zoekopdracht. Structurele recepten zijn daarom vooral diagnostisch.
 
 Een `id` maar op één plaats wijzigen kan verwijzingen naar de oude waarde achterlaten. Gebruik FBE’s ID-hernoeming voor gekoppelde objecten, niet onafhankelijke tekstvervangingen.
 
-## 10. XML-recepten lezen
+### 10. XML-recepten lezen
 
 XML is hoofdlettergevoelig: `<p>` en `<P>` zijn andere namen. Attribuutvolgorde bepaalt hun betekenis niet. Waarden mogen enkele of dubbele quotes hebben en spaties rond `=` zijn toegestaan. De recepten behandelen gangbare vormen voor zover dat niet buitensporig ingewikkeld wordt. [S2]
 
@@ -240,11 +417,11 @@ Veel voorbeelden gebruiken `[^>]*` als benadering van de inhoud van een openings
 
 Een “leeg element” is niet altijd een schemafout; een “numerieke entiteit” niet noodzakelijk een beschadigd teken. Ook een tijdelijke naam, afwijkende naam of externe verwijzing kan legitiem zijn.
 
-## 11. Praktische FB2/XML-recepten
+### 11. Praktische FB2/XML-recepten
 
 Standaard moeten alle betrokken delen op één fysieke regel staan. Wordt de hele openingstag gezocht, dan moeten de gecontroleerde attributen ook op die regel staan. Een recept dat alleen een attribuut zoekt stelt die eis niet aan de gehele tag.
 
-### K01. Spaties aan het einde van een fysieke regel
+#### K01. Spaties aan het einde van een fysieke regel (Scintilla)
 
 Een staart van gewone spaties en tabs vinden.
 
@@ -289,7 +466,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Verwijdert geen regeleinde. In gemengde XML, CDATA of betekenisvolle witruimte kan de staart bij de tekst horen. Noem het opschonen van alle regels niet onvoorwaardelijk veilig.
 
-### K02. Een regel met alleen witruimte leegmaken
+#### K02. Een regel met alleen witruimte leegmaken (Scintilla)
 
 Witruimte verwijderen van een regel zonder andere inhoud.
 
@@ -337,7 +514,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: De regel blijft leeg: LF/CRLF zat niet in de treffer. Dit verwijdert niet alle lege fysieke regels.
 
-### K03. Spatie vóór het einde van een leeg element
+#### K03. Spatie vóór het einde van een leeg element (Scintilla)
 
 Gewone ruimte direct vóór /> vinden.
 
@@ -378,7 +555,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Beide schrijfwijzen zijn geldig XML. Het is cosmetisch, geen verplichte foutcorrectie. De reeks kan ook in tekst of commentaar staan; controleer bulkvervanging.
 
-### K04. Eenvoudige lege alinea
+#### K04. Eenvoudige lege alinea (Scintilla)
 
 Een p-paar zonder tekst controleren.
 
@@ -413,7 +590,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Exclusief attributen, regeleinde, NBSP-entiteit of geneste tag. Een lege alinea en empty-line zijn niet automatisch uitwisselbaar.
 
-### K05. Twee empty-line-elementen op één regel
+#### K05. Twee empty-line-elementen op één regel (Scintilla)
 
 Aangrenzende FB2-lege regels vinden die op dezelfde fysieke bronregel staan.
 
@@ -449,7 +626,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Alleen gewone spaties en tabs zijn toegestaan. Een regeleinde tussen elementen wordt bewust niet ondersteund. Twee lege regels kunnen een bewuste scènescheiding zijn.
 
-### K06. Lege belangrijke metadata
+#### K06. Lege belangrijke metadata (Scintilla)
 
 Verschillende eenvoudige metadatavelden zonder inhoud controleren.
 
@@ -484,7 +661,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Niet elk veld is in iedere context verplicht. Regex controleert geen FB2-schema, ouderstructuur of geldigheid van ingevulde waarden.
 
-### K07. Lege inline-opmaak
+#### K07. Lege inline-opmaak (Scintilla)
 
 Lege gepaarde opmaakelementen vinden.
 
@@ -519,7 +696,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: NBSP, attributen en nesting vragen een andere regel. Controleer vóór verwijdering of het element structureel van belang is.
 
-### K08. Dezelfde opmaak in zichzelf genest
+#### K08. Dezelfde opmaak in zichzelf genest (Scintilla)
 
 Herhaald strong/strong onderscheiden van toegestaan strong/emphasis.
 
@@ -554,7 +731,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: De tweede naam wordt niet onafhankelijk gekozen: een terugverwijzing eist de eerste. De treffer omvat niet het hele element en is niet bedoeld om direct te wissen.
 
-### K09. Mogelijke HTML-tags na import
+#### K09. Mogelijke HTML-tags na import (Scintilla)
 
 Gangbare HTML-namen vinden die in FB2 controle vragen.
 
@@ -590,7 +767,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Tekst in commentaar of CDATA kan ook passen. Verander b niet blind in strong en i in emphasis zonder inhoud en attributen te controleren.
 
-### K10. Tag volledig in hoofdletters
+#### K10. Tag volledig in hoofdletters (Scintilla)
 
 Gangbare volledig in hoofdletters geschreven tagnamen vinden.
 
@@ -626,7 +803,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Hoofdlettergevoeligheid is verplicht, anders past ook gewone p. Dit omvat niet alle legale Unicode-XML-namen en beoordeelt geen namespace.
 
-### K11. HTML-entiteit NBSP
+#### K11. HTML-entiteit NBSP (Scintilla)
 
 De letterlijke notatie &nbsp; in de bron vinden.
 
@@ -661,7 +838,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Zonder passende declaratie is &nbsp; niet een van de vijf voorgedefinieerde XML-entiteiten. Controleer DTD en commentaar. Decodeer niet alle entiteiten in bulk.
 
-### K12. Numerieke tekenverwijzingen
+#### K12. Numerieke tekenverwijzingen (Scintilla)
 
 Decimale of hexadecimale notatie van een teken vinden.
 
@@ -697,7 +874,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Beide kunnen correct zijn. Het patroon controleert vorm, niet de geldigheid van het codepunt. &lt; als < in tekst uitschrijven kan XML beschadigen.
 
-### K13. Lege id
+#### K13. Lege id (Scintilla)
 
 Een leeg gewoon id-attribuut vinden met beide soorten quotes.
 
@@ -732,7 +909,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: De voorafgaande spatie hoort bij de treffer. Namen zoals xml:id vallen erbuiten. Nieuwe ID’s vragen uniciteit en bijgewerkte verwijzingen, wat regex niet regelt.
 
-### K14. Lijst van id-waarden
+#### K14. Lijst van id-waarden (Scintilla)
 
 Gevulde gewone id-attributen vinden om naamgeving te beoordelen.
 
@@ -767,7 +944,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Een lijst bewijst geen uniciteit of geldigheid van alle ID’s. Gebruik de ingebouwde hernoemfunctie voor gekoppelde objecten.
 
-### K15. Externe HTTP(S)-verwijzingen
+#### K15. Externe HTTP(S)-verwijzingen (Scintilla)
 
 href met gebruikelijke XLink-prefix en extern adres vinden.
 
@@ -802,7 +979,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Zoekt het attribuut, niet ieder URL in de tekst. Alleen l en xlink zijn opgenomen; andere prefixen vragen aanpassing. Bereikbaarheid van het adres wordt niet getest.
 
-### K16. Lokale file://-verwijzingen
+#### K16. Lokale file://-verwijzingen (Scintilla)
 
 Een lokaal bestandspad vinden dat bij de lezer mogelijk niet werkt.
 
@@ -837,7 +1014,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Open onbekende adressen niet automatisch. Een treffer bepaalt niet of u moet insluiten, wijzigen of verwijderen.
 
-### K17. Leeg verwijzingsdoel
+#### K17. Leeg verwijzingsdoel (Scintilla)
 
 Een gewone lege XLink-verwijzing vinden.
 
@@ -872,7 +1049,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Controleer lege zichtbare linktekst en een geheel ontbrekend href-attribuut apart; dat zijn andere gevallen.
 
-### K18. Doel #undefined
+#### K18. Doel #undefined (Scintilla)
 
 Een letterlijke tijdelijke verwijzing vinden.
 
@@ -907,7 +1084,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Controleer of het object werkelijk bestaat. undefined is op zichzelf geen verboden XML-naam, maar wijst in de praktijk vaak op onvoltooide koppeling.
 
-### K19. Verwijzingen met bookmark-prefix
+#### K19. Verwijzingen met bookmark-prefix (Scintilla)
 
 Typische bookmark-doelen van conversie vinden, niet alle interne links.
 
@@ -942,7 +1119,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: href="#..." vindt zonder extra beperking iedere interne verwijzing. bookmark bewijst niet dat de link overbodig is; controleer vóór verwijderen.
 
-### K20. Word/FBD-terugverwijzingen
+#### K20. Word/FBD-terugverwijzingen (Scintilla)
 
 Gebruikelijke _ftnref en _ednref in verwijzingsdoelen vinden.
 
@@ -977,7 +1154,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Een teruglink kan voor navigatie nodig zijn. Verwijder hem niet alleen vanwege de herkomst van de naam.
 
-### K21. Nootverwijzingen ongeacht attribuutvolgorde
+#### K21. Nootverwijzingen ongeacht attribuutvolgorde (Scintilla)
 
 Een openingstag a met type=note en interne XLink-href in iedere volgorde vinden.
 
@@ -1012,7 +1189,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Ook type vóór href, xlink en enkele quotes zijn toegestaan. Alle gecontroleerde attributen moeten op één fysieke regel staan. > in waarden, commentaar en afwijkende markup vragen XML-parsing. De doelnoot wordt niet gecontroleerd.
 
-### K22. Mogelijke numerieke nootmarkeringen
+#### K22. Mogelijke numerieke nootmarkeringen (Scintilla)
 
 Getallen tussen vierkante, ronde of accoladehaken vinden.
 
@@ -1049,7 +1226,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Dit kunnen literatuurverwijzingen, formulenummers, toelichtingen of gewone tekst zijn. Het patroon maakt geen noten en controleert geen unieke nummering.
 
-### K23. Achtergebleven Your/Name-waarden
+#### K23. Achtergebleven Your/Name-waarden (Scintilla)
 
 Typische Engelse tijdelijke namen in metadata controleren.
 
@@ -1084,7 +1261,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Controleer auteur/makercontext en echte naam. Vervang niet automatisch door gegevens van een andere editie.
 
-### K24. Ongekoppelde afbeelding #undefined
+#### K24. Ongekoppelde afbeelding #undefined (Scintilla)
 
 image vinden die naar een gebruikelijke placeholder verwijst.
 
@@ -1119,7 +1296,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: FB2 gebruikt doorgaans XLink-href, niet HTML-src. Controleer binary met het juiste ID afzonderlijk. Een ontbrekende afbeelding en verkeerde link zijn andere oorzaken.
 
-### K25. windows-1251-declaratie
+#### K25. windows-1251-declaratie (Scintilla)
 
 Een oude codering in de XML-declaratie vinden.
 
@@ -1154,7 +1331,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Niet vanzelf een fout. windows-1251 tekstueel in utf-8 veranderen codeert geen bytes om. Gebruik een opslag- of conversiehandeling die bij de declaratie past.
 
-### K26. Ampersand zonder bekende standaardentiteit
+#### K26. Ampersand zonder bekende standaardentiteit (Scintilla)
 
 & vinden vóór een reeks die niet op de standaardvormen lijkt.
 
@@ -1189,7 +1366,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: & mag in CDATA en commentaar staan; een DTD kan andere entiteiten definiëren. Dit is een filter, geen XML-validator. Blind & → &amp; geeft dubbele escaping.
 
-### K27. Gewone interne verwijzingen
+#### K27. Gewone interne verwijzingen (Scintilla)
 
 Een lokaal #id-doel vinden zonder dit met bookmark te verwarren.
 
@@ -1224,7 +1401,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Regex toont de verwijzing, niet dat precies één doel-id bestaat. Ontbrekende of dubbele doelen vragen documentanalyse.
 
-### K28. Twee empty-line-elementen scheiden na een zoekopdracht op één regel
+#### K28. Twee empty-line-elementen scheiden na een zoekopdracht op één regel (Scintilla)
 
 Het verschil tonen tussen een zoekbeperking en regeleinden invoegen bij vervangen.
 
@@ -1267,7 +1444,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: Scintilla werkt de vervangingsreeksen uit tot CRLF. Gebruik \1\n\2 voor een LF-document. Dit is geen algemene XML-formatter en schakelt geen meerregelig zoeken in.
 
-### K29. Dubbele spaties in eenvoudige XML-tekst
+#### K29. Dubbele spaties in eenvoudige XML-tekst (Scintilla)
 
 Een tekststuk tussen tags met meerdere gewone spaties vinden.
 
@@ -1302,7 +1479,7 @@ Tegenvoorbeeld dat niet gevonden mag worden:
 
 Beperkingen en opmerkingen: De treffer bevat hoekdelimiters en het hele eenvoudige fragment. Voor woorden is Ontwerp vaak beter. Vervang het volledige XML-fragment niet door één spatie.
 
-## 12. Waarom regex XML-validatie niet vervangt
+### 12. Waarom regex XML-validatie niet vervangt
 
 Een expressie kan tonen dat tekst op de bedoelde tekenreeks lijkt. Ze bewijst niet dat het hele document klopt: nesting, FB2-schema, namespaces, unieke ID’s en bestaande verwijzingsdoelen.
 
@@ -1312,41 +1489,41 @@ Decodeer niet alle XML-entiteiten: `&lt;` en `&amp;` beschermen tekst vaak tegen
 
 Een tagvervanging moet paren, attributen en inhoud behouden. Alleen `<strong>` wijzigen laat de oude sluiting staan. Een voorbeeld met terugverwijzing maakt niet iedere vervolgbewerking structureel veilig.
 
-## 13. Veelvoorkomende fouten
+### 13. Veelvoorkomende fouten
 
-### 13.1. Kleine tags worden gevonden in plaats van hoofdletters
+#### 13.1. Kleine tags worden gevonden in plaats van hoofdletters
 
 Schakel Hoofdlettergevoelig in. Voor XML is dit niet cosmetisch: `[A-Z]` met genegeerde hoofdletters verliest zijn betekenis als controle op hoofdletters.
 
-### 13.2. Er verschijnt letterlijk $1 in de vervanging
+#### 13.2. Er verschijnt letterlijk $1 in de vervanging (Scintilla)
 
-Gebruik `\1`. Source-vervanging loopt via Scintilla, niet via JavaScript of de gewone `$1` van een andere API.
+Gebruik in Scintilla `\1` voor de eerste groep. `$1` en `${name}` zijn beschikbaar in PCRE2 in Code.
 
-### 13.3. \p, \K of lookbehind werkt niet
+#### 13.3. \p, \K of lookbehind werkt niet (Scintilla)
 
-Dit hoort bij een ander profiel. Gebruik Ontwerp voor tekstwerk of herschrijf XML-patronen met expliciete klassen, contextcaptures, niet-vastleggende groepen en lookahead.
+Unicode-eigenschappen, `\K` en lookbehind zijn beschikbaar in PCRE2 in Code. Controleer bij het overzetten van een oud sjabloon de expressie en vervanging.
 
-### 13.4. Twee aangrenzende tags worden niet gevonden
+#### 13.4. Twee aangrenzende tags worden niet gevonden
 
 Controleer fysieke regeleinden, spaties voor `/>`, enkele quotes, extra attributen en namespaceprefixen. Aangrenzend in opgemaakte bron is niet hetzelfde als aangrenzend in de XML-boom.
 
-### 13.5. Een noot wordt niet gevonden bij andere attribuutvolgorde
+#### 13.5. Een noot wordt niet gevonden bij andere attribuutvolgorde (Scintilla)
 
-“Eerst type, dan href” is volgordeafhankelijk. K21 controleert beide kenmerken met afzonderlijke lookahead. Staat de tag op meerdere regels, zoek dan het attribuut of gebruik de documentstructuur.
+K21 controleert attributen binnen één fysieke regel. Gebruik voor een tag over meerdere regels PCRE2 en controleer de grenzen van de treffer.
 
-### 13.6. strong/emphasis wordt als foutieve nesting gezien
+#### 13.6. strong/emphasis wordt als foutieve nesting gezien
 
 Verschillende geldige stijlen mogen genest zijn. Gebruik een terugverwijzing zoals K08 om herhaling van dezelfde naam te controleren, niet twee onafhankelijke groepen met dezelfde alternatieven.
 
-### 13.7. “Bookmark” vindt alle nootverwijzingen
+#### 13.7. “Bookmark” vindt alle nootverwijzingen
 
 Een interne `#`-link is niet automatisch een bookmarkrest. Houd algemene interne links K27 gescheiden van de specifieke prefix K19.
 
-### 13.8. De vervanging beschadigt de zichtbare tekst
+#### 13.8. De vervanging beschadigt de zichtbare tekst
 
 In Code kunnen spaties en fragmenten in tekst, attributen, commentaar of binaire gegevens staan. Maak de wijziging ongedaan en verklein bereik of patroon. Een sjabloonnaam “veilige vervanging” heft de XML-context niet op.
 
-## 14. Beperkingen van het Source-profiel
+### 14. Beperkingen van Scintilla
 
 Gebruik geen UCP, PCRE2-eigenschappen, lookbehind, moderne JavaScript/PCRE2-named groups, atomaire groepen, possessieve kwantoren, branch reset, subroutines, PCRE2-verbs, `\K`, `\G` of opmaakopdrachten uit Design-vervanging.
 
@@ -1354,9 +1531,9 @@ PCRE2-inlineopties vervangen niet de selectievakjes van Code. De nieuwste browse
 
 MatchOnLines blijft regelgewijs werken, ongeacht de genoteerde regeleindesequentie. Succesvol compileren met een andere engine bevestigt geen FBE-compatibiliteit.
 
-Gebruik Ontwerp voor Unicode-woorden en ingewikkelde boekcorrectie, en XML/FB2-functies voor structuur. Probeer niet alles met één onbeperkte `.*` op te lossen.
+Unicode-eigenschappen, `\K` en lookbehind zijn beschikbaar in PCRE2 in Code. Controleer bij het overzetten van een oud sjabloon de expressie en vervanging.
 
-## 15. Prestaties en lange XML-regels
+### 15. Prestaties en lange XML-regels
 
 Een kort patroon is niet noodzakelijk snel. Onbegrensde herhalingen en lange concurrerende alternatieven kunnen enorme regels vertragen, zeker wanneer één regel het hele document of veel binary bevat.
 
@@ -1364,13 +1541,13 @@ Begin waar mogelijk met een concrete tag- of attribuutnaam en gebruik begrensde 
 
 Voeg niet alle bronregels samen om MatchOnLines te omzeilen. Dat verandert het document en garandeert geen aanvaardbare snelheid.
 
-## 16. Controle na de vervanging
+### 16. Controle na de vervanging
 
 Vergelijk verwacht en werkelijk matchbereik. Controleer bij groepen quotes, prefixen, hoekhaken en sluitende tags. Let erop dat commentaar, CDATA en binary niet onbedoeld zijn gewijzigd.
 
 Valideer FB2, sla op en heropen na belangrijke wijzigingen. Controleer Code ↔ Ontwerp, voetnoten, afbeeldingen en zichtbare tekst. Controleer bij ID-hernoeming zowel het object als alle gekoppelde verwijzingen.
 
-## 17. Bronnen en geldigheidsgrenzen
+### 17. Bronnen en geldigheidsgrenzen
 
 [S1] [Officiële Scintilla-documentatie, Searching: C++11-modus, zoekvlaggen en SCI_REPLACETARGETRE.](https://www.scintilla.org/ScintillaDoc.html#Searching)
 

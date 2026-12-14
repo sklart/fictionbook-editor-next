@@ -67,8 +67,8 @@ foreach($id in @('release.fbe-table-failure-safety','release.fbe-table-failure-s
 }
 foreach($id in 'release.epub-diagnostic-copies','release.prerelease-epub-import','release.fbe-batch-conversion-runtime') {
     $entry=$catalog.tests | Where-Object id -eq $id
-    if(1 -notin $entry.sanitizer.expectedChildExitCodes -or 5 -notin $entry.sanitizer.expectedChildExitCodes -or
-        3 -in $entry.sanitizer.expectedChildExitCodes) { throw "Wrong expected CLI warning/rejection exits: $id" }
+    if(1 -notin $entry.sanitizer.expectedChildExitCodes -or 5 -in $entry.sanitizer.expectedChildExitCodes -or
+        3 -in $entry.sanitizer.expectedChildExitCodes) { throw "CLI refusal or ASan abort may not be accepted as a generic child exit: $id" }
 }
 $view=$catalog.tests | Where-Object id -eq 'release.fbe-editor-view-lifecycle-runtime'
 if(@(Get-FbeSanitizerCommands -Entry $view -Matrices @{})[0] -notmatch '-TimeoutSeconds 45\b') { throw 'ASan view lifecycle must use the supported diagnostic timeout.' }

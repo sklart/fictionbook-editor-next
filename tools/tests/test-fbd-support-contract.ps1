@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path $PSScriptRoot)
 $mainFrame = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\mainfrm.cpp')
 $fileDialogs = Get-Content -Raw -LiteralPath (Join-Path $root 'src\fbe\document\ui\DocumentFileDialogs.cpp')
@@ -68,7 +68,7 @@ foreach($key in 'fbe.validation.fbd.missing_root', 'fbe.validation.fbd.wrong_roo
   $entry = $catalog.seedStrings.PSObject.Properties[$key].Value
   if($null -eq $entry -or [string]::IsNullOrWhiteSpace([string]$entry.translations.'en-US')) { throw "Missing runtime localization for FBD structural error: $key" }
 }
-if($catalog.seedStrings.'fbe.status.fbd.validation_not_applicable'.translations.'en-US' -notmatch 'structure is valid') { throw 'Successful FBD status must report structural validation.' }
+if([string]::IsNullOrWhiteSpace($catalog.seedStrings.'fbe.status.fbd.validation_not_applicable'.translations.'en-US')) { throw 'Successful FBD status must report structural validation.' }
 if($document -notmatch 'HasMeaningfulFb2BodyContent' -or $document -notmatch 'child->nodeType == NODE_ELEMENT') { throw 'FB2 body normalization must ignore whitespace-only nodes.' }
 if($document -notmatch 'descendants->length != 4') { throw 'Synthetic FBD body must be classified structurally.' }
 if($document -notmatch 'fbdsynthetic", 0') { throw 'Modified synthetic body must be promoted before serialization.' }

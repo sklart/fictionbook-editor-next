@@ -1,0 +1,42 @@
+{
+  "previousAcceptedCheckpoint": "778cb553f09694c4a794aa985e6bb24cf5093da9",
+  "originalWorkingHead": "eb18831f165fc5e8f15d82a8e0080c23cbd03ca5",
+  "masterHead": "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03",
+  "mergeBase": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+  "workingCommits": 27,
+  "masterCommits": 44,
+  "conflicts": [
+    {
+      "path": ".github/workflows/build.yml",
+      "resolution": "Оба шага Community Runtime, сохранение SHA-закреплённых Actions и двух XML-отчётов."
+    },
+    {
+      "path": "runtime/ScriptCards/01_Регистр/07_Циклическое изменение регистра.json",
+      "resolution": "Отпечаток пересчитан по объединённому скрипту; одна декларация s."
+    },
+    {
+      "path": "runtime/ScriptCards/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.json",
+      "resolution": "Отпечаток пересчитан по объединённому скрипту; метаданные карточки сохранены."
+    },
+    {
+      "path": "runtime/Scripts/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.js",
+      "resolution": "Отдельная переменная для соседнего абзаца, одна декларация ratio, JScript-совместимый синтаксис."
+    },
+    {
+      "path": "runtime/Scripts/script-cards.index.json",
+      "resolution": "Штатная регенерация всех 579 карточек из исходников и внешних карточек."
+    },
+    {
+      "path": "tools/tests/test-fbe-shell-import-drop-runtime.ps1",
+      "resolution": "Явные /Fo и /OUT; библиотеки после /link, строгие предупреждения сохранены."
+    },
+    {
+      "path": "tools/tests/test-import-epub-api-version.ps1",
+      "resolution": "Явный объект и /OUT, /Zc:wchar_t- согласован с DLL, публичный тип функции сохранён."
+    },
+    {
+      "path": "tools/tests/test-prerelease-epub-import.ps1",
+      "resolution": "Точный выход 5, отсутствующий результат и stderr входного EPUB; успешный FB2 разбирается как XML."
+    }
+  ]
+}

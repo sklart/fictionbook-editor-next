@@ -446,7 +446,8 @@ Component EntryComponent(const std::wstring& path)
     if (path == L"Settings/ScriptPreferences.xml") return Component::ScriptIdentity;
     if (path == L"Settings/Words.xml" || path == L"Settings/DictionaryPreferences.xml" ||
         path == L"Settings/ProfileCustom.dic") return Component::Dictionaries;
-    if (path == L"Settings/SearchHistory.dat" || path == L"Settings/ReplaceHistory.dat") return Component::SearchHistory;
+    if (path == L"Settings/SearchHistory.dat" || path == L"Settings/ReplaceHistory.dat" ||
+        path == L"Settings/SearchTemplates.xml") return Component::SearchHistory;
     if (path == L"Settings/MRU.xml" || path == L"Settings/ArchiveMRU.txt" ||
         path == L"Settings/MRUOrder.txt") return Component::RecentDocuments;
     const auto extension = Extension(path);
