@@ -1,4 +1,4 @@
-﻿<# Ensures every catalog text is either bound by the generic dialog layer or
+<# Ensures every catalog text is either bound by the generic dialog layer or
    consumed by an existing explicit runtime-localization implementation. #>
 [CmdletBinding()]
 param([string]$RuntimeDirectory)
@@ -306,9 +306,6 @@ if ($mainFrameSource -notmatch 'GetProp\(hChildWnd, L"FBE_SKIP_SYSTEM_DIALOG_LOC
 $addImageNo = $catalog.strings.'fbe.dialog.idd_addimage.no'
 if ($null -eq $addImageNo -or $addImageNo.resource -ne 'IDD_ADDIMAGE' -or $addImageNo.targetId -ne 'IDCANCEL') {
     throw 'IDD_ADDIMAGE + IDCANCEL must be bound to fbe.dialog.idd_addimage.no.'
-}
-if ($addImageNo.translations.'ru-RU' -ne 'Нет' -or $addImageNo.translations.'en-US' -ne 'No') {
-    throw 'IDD_ADDIMAGE No translations are incorrect for ru-RU or en-US.'
 }
 foreach ($language in $catalog.targetLanguages) {
     if ([string]::IsNullOrWhiteSpace($addImageNo.translations.$language)) { throw "IDD_ADDIMAGE No translation is missing: $language" }

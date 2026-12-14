@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "description": "Weblate-friendly каталог собственных строк установщика FictionBook Editor Next. Английский, русский и украинский импортированы из действующих NSIS-файлов; остальные языки добавляются после вычитки.",
+  "description": "Сопровождаемый каталог продуктовых LangString NSIS для английского, русского и украинского. Остальные переводы хранятся в european-overrides.json.",
   "targetLanguages": [
     "en-US",
     "ru-RU",
@@ -651,9 +651,9 @@
       "component": "installer.nsi",
       "nsisName": "UacRetryInstaller",
       "translations": {
-        "en-US": "Administrator privileges are required to complete system integration. Retry elevation?",
-        "ru-RU": "Для завершения установки системной интеграции нужны права администратора. Повторить запрос прав?",
-        "uk-UA": "Для завершення встановлення системної інтеграції потрібні права адміністратора. Повторити запит на підвищення прав?"
+        "en-US": "Administrator privileges are required to install for all users or complete system integration. Retry elevation?",
+        "ru-RU": "Для установки для всех пользователей или системной интеграции нужны права администратора. Повторить запрос прав?",
+        "uk-UA": "Для встановлення для всіх користувачів або системної інтеграції потрібні права адміністратора. Повторити запит на підвищення прав?"
       }
     },
     "nsis.UacAbortInstaller": {
@@ -661,9 +661,9 @@
       "component": "installer.nsi",
       "nsisName": "UacAbortInstaller",
       "translations": {
-        "en-US": "System integration requires administrator privileges. Setup will be aborted.",
-        "ru-RU": "Установка системной интеграции требует прав администратора. Установка будет прервана.",
-        "uk-UA": "Системна інтеграція потребує прав адміністратора. Встановлення буде перервано."
+        "en-US": "Installing for all users or system integration requires administrator privileges. Setup will be aborted.",
+        "ru-RU": "Установка для всех пользователей или системная интеграция требует прав администратора. Установка будет прервана.",
+        "uk-UA": "Встановлення для всіх користувачів або системна інтеграція потребує прав адміністратора. Встановлення буде перервано."
       }
     },
     "nsis.UacLogonServiceInstaller": {
@@ -754,6 +754,206 @@
         "en-US": "Would you like to delete all application settings?",
         "ru-RU": "Вы желаете удалить файлы настроек программы?",
         "uk-UA": "Бажаєте видалити файли налаштувань програми?"
+      }
+    },
+    "nsis.DeploymentModeTitle": {
+      "source": "Deployment type",
+      "component": "installer.nsi",
+      "nsisName": "DeploymentModeTitle",
+      "translations": {
+        "en-US": "Deployment type",
+        "ru-RU": "Тип развёртывания",
+        "uk-UA": "Тип розгортання"
+      }
+    },
+    "nsis.DeploymentModeInstalled": {
+      "source": "Install FictionBook Editor Next",
+      "component": "installer.nsi",
+      "nsisName": "DeploymentModeInstalled",
+      "translations": {
+        "en-US": "Install FictionBook Editor Next",
+        "ru-RU": "Установить FictionBook Editor Next",
+        "uk-UA": "Встановити FictionBook Editor Next"
+      }
+    },
+    "nsis.DeploymentModePortable": {
+      "source": "Create a portable copy",
+      "component": "installer.nsi",
+      "nsisName": "DeploymentModePortable",
+      "translations": {
+        "en-US": "Create a portable copy",
+        "ru-RU": "Создать портативную копию",
+        "uk-UA": "Створити портативну копію"
+      }
+    },
+    "nsis.InstallScopeTitle": {
+      "source": "Installation scope",
+      "component": "installer.nsi",
+      "nsisName": "InstallScopeTitle",
+      "translations": {
+        "en-US": "Installation scope",
+        "ru-RU": "Область установки",
+        "uk-UA": "Область встановлення"
+      }
+    },
+    "nsis.InstallScopeCurrent": {
+      "source": "Only for me (recommended) — no administrator rights required",
+      "component": "installer.nsi",
+      "nsisName": "InstallScopeCurrent",
+      "translations": {
+        "en-US": "Only for me (recommended) — no administrator rights required",
+        "ru-RU": "Только для меня (рекомендуется) — без прав администратора",
+        "uk-UA": "Лише для мене (рекомендовано) — без прав адміністратора"
+      }
+    },
+    "nsis.InstallScopeAllUsers": {
+      "source": "For all users — administrator rights required",
+      "component": "installer.nsi",
+      "nsisName": "InstallScopeAllUsers",
+      "translations": {
+        "en-US": "For all users — administrator rights required",
+        "ru-RU": "Для всех пользователей — требуются права администратора",
+        "uk-UA": "Для всіх користувачів — потрібні права адміністратора"
+      }
+    },
+    "nsis.InstallScopeConflict": {
+      "source": "To change the installation scope, uninstall the existing FictionBook Editor Next copy first, then run this setup again. Your user settings will be preserved.",
+      "component": "installer.nsi",
+      "nsisName": "InstallScopeConflict",
+      "translations": {
+        "en-US": "To change the installation scope, uninstall the existing FictionBook Editor Next copy first, then run this setup again. Your user settings will be preserved.",
+        "ru-RU": "Чтобы изменить область установки, сначала удалите существующую копию FictionBook Editor Next, затем снова запустите этот установщик. Пользовательские настройки сохранятся.",
+        "uk-UA": "Щоб змінити область встановлення, спочатку видаліть наявну копію FictionBook Editor Next, а потім знову запустіть цей інсталятор. Користувацькі налаштування буде збережено."
+      }
+    },
+    "nsis.UacIpcInitializationFailed": {
+      "source": "Secure communication with the elevated setup could not be initialized. Setup will stop. Error code:",
+      "component": "installer.nsi",
+      "nsisName": "UacIpcInitializationFailed",
+      "translations": {
+        "en-US": "Secure communication with the elevated setup could not be initialized. Setup will stop. Error code:",
+        "ru-RU": "Не удалось установить защищённую связь с повышенным экземпляром установщика. Установка будет остановлена. Код ошибки:",
+        "uk-UA": "Не вдалося встановити захищений зв'язок із підвищеним екземпляром інсталятора. Встановлення буде зупинено. Код помилки:"
+      }
+    },
+    "nsis.UnsafeShellPayloadLocation": {
+      "source": "The system integration directory cannot be secured. Setup will stop without running administrative helpers.",
+      "component": "installer.nsi",
+      "nsisName": "UnsafeShellPayloadLocation",
+      "translations": {
+        "en-US": "The system integration directory cannot be secured. Setup will stop without running administrative helpers.",
+        "ru-RU": "Не удалось защитить каталог системной интеграции. Установка будет остановлена без запуска административных компонентов.",
+        "uk-UA": "Не вдалося захистити каталог системної інтеграції. Встановлення буде зупинено без запуску адміністративних компонентів."
+      }
+    },
+    "nsis.UacDifferentUserInstaller": {
+      "source": "The administrator account is different from the account installing FBE for the current user. Sign in with the original account and retry.",
+      "component": "installer.nsi",
+      "nsisName": "UacDifferentUserInstaller",
+      "translations": {
+        "en-US": "The administrator account is different from the account installing FBE for the current user. Sign in with the original account and retry.",
+        "ru-RU": "Учётная запись администратора отличается от учётной записи, для которой устанавливается FBE. Войдите под исходной учётной записью и повторите установку.",
+        "uk-UA": "Обліковий запис адміністратора відрізняється від облікового запису, для якого встановлюється FBE. Увійдіть під початковим обліковим записом і повторіть встановлення."
+      }
+    },
+    "nsis.UacDifferentUserUninstaller": {
+      "source": "The administrator account is different from the account that owns this per-user installation. Sign in with the original account and retry.",
+      "component": "installer.nsi",
+      "nsisName": "UacDifferentUserUninstaller",
+      "translations": {
+        "en-US": "The administrator account is different from the account that owns this per-user installation. Sign in with the original account and retry.",
+        "ru-RU": "Учётная запись администратора отличается от владельца установки для текущего пользователя. Войдите под исходной учётной записью и повторите удаление.",
+        "uk-UA": "Обліковий запис адміністратора відрізняється від власника встановлення для поточного користувача. Увійдіть під початковим обліковим записом і повторіть видалення."
+      }
+    },
+    "nsis.UacStateRestoreFailed": {
+      "source": "Could not restore the installation choices after elevation. Setup will stop before changing files.",
+      "component": "installer.nsi",
+      "nsisName": "UacStateRestoreFailed",
+      "translations": {
+        "en-US": "Could not restore the installation choices after elevation. Setup will stop before changing files.",
+        "ru-RU": "Не удалось восстановить выбранные параметры после повышения прав. Установка остановлена до изменения файлов.",
+        "uk-UA": "Не вдалося відновити вибрані параметри після підвищення прав. Встановлення зупинено до зміни файлів."
+      }
+    },
+    "nsis.UninstUserDataTitle": {
+      "source": "User data",
+      "component": "installer.nsi",
+      "nsisName": "UninstUserDataTitle",
+      "translations": {
+        "en-US": "User data",
+        "ru-RU": "Пользовательские данные",
+        "uk-UA": "Дані користувача"
+      }
+    },
+    "nsis.UninstUserDataCheckbox": {
+      "source": "Delete settings and user data for the current user",
+      "component": "installer.nsi",
+      "nsisName": "UninstUserDataCheckbox",
+      "translations": {
+        "en-US": "Delete settings and user data for the current user",
+        "ru-RU": "Удалить настройки и пользовательские данные текущего пользователя",
+        "uk-UA": "Видалити налаштування та дані поточного користувача"
+      }
+    },
+    "nsis.ShellUpdatePending": {
+      "source": "Shell components are in use. Close Explorer or restart Windows, then run this installer again. The previous registration has been retained.",
+      "component": "installer.nsi",
+      "nsisName": "ShellUpdatePending",
+      "translations": {
+        "en-US": "Shell components are in use. Close Explorer or restart Windows, then run this installer again. The previous registration has been retained.",
+        "ru-RU": "Компоненты Проводника заняты. Закройте Проводник или перезагрузите Windows, затем повторно запустите установщик. Прежняя регистрация сохранена.",
+        "uk-UA": "Компоненти Провідника зайняті. Закрийте Провідник або перезавантажте Windows, потім повторно запустіть інсталятор. Попередню реєстрацію збережено."
+      }
+    },
+    "nsis.ShellCleanupRetry": {
+      "source": "Some system components are still in use. Close applications or restart Windows, then run uninstall again. Ownership information has been retained.",
+      "component": "installer.nsi",
+      "nsisName": "ShellCleanupRetry",
+      "translations": {
+        "en-US": "Some system components are still in use. Close applications or restart Windows, then run uninstall again. Ownership information has been retained.",
+        "ru-RU": "Некоторые системные компоненты заняты. Закройте программы или перезагрузите Windows, затем повторите удаление. Сведения о владельце сохранены.",
+        "uk-UA": "Деякі системні компоненти зайняті. Закрийте програми або перезавантажте Windows, потім повторіть видалення. Відомості про власника збережено."
+      }
+    },
+    "nsis.ShellMaintenanceRetry": {
+      "source": "System integration needs another attempt. Close Explorer or restart Windows, then run this installer again.",
+      "component": "installer.nsi",
+      "nsisName": "ShellMaintenanceRetry",
+      "translations": {
+        "en-US": "System integration needs another attempt. Close Explorer or restart Windows, then run this installer again.",
+        "ru-RU": "Для завершения системной интеграции нужен повторный запуск. Закройте Проводник или перезагрузите Windows, затем снова запустите установщик.",
+        "uk-UA": "Для завершення системної інтеграції потрібен повторний запуск. Закрийте Провідник або перезавантажте Windows, потім знову запустіть інсталятор."
+      }
+    },
+    "nsis.ShellMaintenanceFailed": {
+      "source": "System integration could not be completed. Recovery information has been retained. See the installation log before retrying.",
+      "component": "installer.nsi",
+      "nsisName": "ShellMaintenanceFailed",
+      "translations": {
+        "en-US": "System integration could not be completed. Recovery information has been retained. See the installation log before retrying.",
+        "ru-RU": "Не удалось завершить изменение системной интеграции. Данные для восстановления сохранены. Перед повторным запуском проверьте журнал установки.",
+        "uk-UA": "Не вдалося завершити зміну системної інтеграції. Дані для відновлення збережено. Перед повторним запуском перевірте журнал встановлення."
+      }
+    },
+    "nsis.ShellForeignRetained": {
+      "source": "System integration belongs to another installation and has been retained.",
+      "component": "installer.nsi",
+      "nsisName": "ShellForeignRetained",
+      "translations": {
+        "en-US": "System integration belongs to another installation and has been retained.",
+        "ru-RU": "Системная интеграция принадлежит другой установке и сохранена.",
+        "uk-UA": "Системна інтеграція належить іншому встановленню та збережена."
+      }
+    },
+    "nsis.ShellMaintenancePrepareFailed": {
+      "source": "System integration tools could not be prepared. Existing integration state was retained. Close programs using the temporary files and retry. See the installation log.",
+      "component": "installer.nsi",
+      "nsisName": "ShellMaintenancePrepareFailed",
+      "translations": {
+        "en-US": "System integration tools could not be prepared. Existing integration state was retained. Close programs using the temporary files and retry. See the installation log.",
+        "ru-RU": "Не удалось подготовить средства обслуживания. Состояние системной интеграции сохранено. Закройте программы, использующие временные файлы, и повторите запуск. Подробности — в журнале установки.",
+        "uk-UA": "Не вдалося підготувати засоби обслуговування. Стан системної інтеграції збережено. Закрийте програми, що використовують тимчасові файли, і повторіть запуск. Подробиці — у журналі встановлення."
       }
     }
   }

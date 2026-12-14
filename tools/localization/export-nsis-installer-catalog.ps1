@@ -3,8 +3,8 @@
     Собирает редактируемый JSON-каталог продуктовых строк установщика NSIS.
 .DESCRIPTION
     Извлекает общие LangString из уже вычитанных English/Russian/Ukrainian.nsh
-    в Weblate-friendly JSON. Каталог является источником будущих переводов
-    дополнительных языков и пока не меняет поведение установщика напрямую.
+    в отдельный JSON для аудита. Production-каталог поддерживается отдельно,
+    а его значения применяются через мост Weblate.
 #>
 
 [CmdletBinding()]
@@ -16,8 +16,12 @@ $ErrorActionPreference = "Stop"
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $localizationDirectory = Join-Path $repoRoot "packaging\nsis\Installer\Localization"
 
+$productionPath = Join-Path $repoRoot "localization\installer-ui\catalog.json"
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
-    $OutputPath = Join-Path $repoRoot "localization\installer-ui\catalog.json"
+    $OutputPath = Join-Path $repoRoot "out\localization\nsis-catalog-audit.json"
+}
+if ($ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath) -eq $productionPath) {
+    throw "Экспорт для аудита не может перезаписать production-каталог."
 }
 
 function Get-NsisLanguageStrings {
@@ -26,7 +30,7 @@ function Get-NsisLanguageStrings {
     )
 
     $result = [ordered]@{}
-    $lines = Get-Content -LiteralPath $Path
+    $lines = Get-Content -LiteralPath $Path -Encoding UTF8
     for ($index = 0; $index -lt $lines.Count; $index++) {
         $line = $lines[$index]
         if ($line -notmatch '^\s*LangString\s+(?<name>\S+)\s+\$\{LANG_[A-Z]+\}\s+"(?<value>.*)$') {

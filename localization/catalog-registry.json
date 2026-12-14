@@ -1,0 +1,175 @@
+{
+  "formatVersion": 1,
+  "sourceLanguage": "en-US",
+  "languages": {
+    "en-US": "en",
+    "ru-RU": "ru",
+    "uk-UA": "uk",
+    "de-DE": "de",
+    "fr-FR": "fr",
+    "es-ES": "es",
+    "it-IT": "it",
+    "pl-PL": "pl",
+    "pt-PT": "pt",
+    "nl-NL": "nl",
+    "cs-CZ": "cs",
+    "bg-BG": "bg"
+  },
+  "sources": [
+    {
+      "path": "localization/app-ui/catalog.json",
+      "component": "editor",
+      "entries": "seedStrings",
+      "owner": "Интерфейс FBE и FBV",
+      "consumers": "Lang и вспомогательные Win32 RC2",
+      "checks": [
+        "format",
+        "menu-when-applicable",
+        "unicode"
+      ],
+      "fallback": "en-US, затем встроенный ресурс по контракту потребителя",
+      "format": "keyed-translations-json"
+    },
+    {
+      "path": "localization/app-ui/fbe-idr-mainframe-menu.json",
+      "component": "editor",
+      "entries": "strings",
+      "owner": "Главное меню FBE и диагностика",
+      "consumers": "Lang, структура меню в .rc",
+      "checks": [
+        "format",
+        "menu-when-applicable",
+        "unicode"
+      ],
+      "fallback": "en-US, затем встроенный ресурс по контракту потребителя",
+      "legacySourceLanguage": "ru-RU",
+      "format": "keyed-translations-json"
+    },
+    {
+      "path": "localization/app-ui/fbe-secondary-menus.json",
+      "component": "editor",
+      "entries": "strings",
+      "owner": "Контекстные меню FBE",
+      "consumers": "Lang, структура меню в .rc",
+      "checks": [
+        "format",
+        "menu-when-applicable",
+        "unicode"
+      ],
+      "fallback": "en-US, затем встроенный ресурс по контракту потребителя",
+      "legacySourceLanguage": "ru-RU",
+      "format": "keyed-translations-json"
+    },
+    {
+      "path": "localization/app-ui/fbe-small-dialogs.json",
+      "component": "editor",
+      "entries": "strings",
+      "owner": "Диалоги, контролы и строки FBE",
+      "consumers": "Lang и встроенные ресурсы FBE",
+      "checks": [
+        "format",
+        "menu-when-applicable",
+        "unicode"
+      ],
+      "fallback": "en-US, затем встроенный ресурс по контракту потребителя",
+      "legacySourceLanguage": "ru-RU",
+      "format": "keyed-translations-json"
+    },
+    {
+      "path": "localization/plugin-ui/catalog.json",
+      "component": "plugins",
+      "entries": "strings",
+      "owner": "ExportHTML, ExportDOCX, ExportEPUB, ImportEPUB и общие строки",
+      "consumers": "Lang, вспомогательные RC2 и встроенные ресурсы",
+      "checks": [
+        "format",
+        "menu-when-applicable",
+        "unicode"
+      ],
+      "fallback": "en-US, затем встроенный ресурс по контракту потребителя",
+      "format": "keyed-translations-json"
+    },
+    {
+      "path": "localization/installer-ui/catalog.json",
+      "component": "installer",
+      "entries": "strings",
+      "owner": "Продуктовые LangString NSIS",
+      "consumers": "Основные .nsh и европейский fallback",
+      "checks": [
+        "nsis"
+      ],
+      "fallback": "en-US",
+      "format": "keyed-translations-json"
+    }
+  ],
+  "overrides": {
+    "path": "localization/installer-ui/european-overrides.json",
+    "entries": "locales",
+    "component": "installer"
+  },
+  "owners": {
+    "fbe.settings.rollback_failed": {
+      "runtime": "localization/app-ui/fbe-small-dialogs.json",
+      "legacyRc2": "localization/app-ui/catalog.json"
+    },
+    "fbe.theme.delete.staged": {
+      "runtime": "localization/app-ui/fbe-small-dialogs.json",
+      "legacyRc2": "localization/app-ui/catalog.json"
+    },
+    "fbe.settings.save_failed": {
+      "runtime": "localization/app-ui/fbe-small-dialogs.json",
+      "legacyRc2": "localization/app-ui/catalog.json"
+    },
+    "fbe.settings.source.code_display": {
+      "runtime": "localization/app-ui/fbe-small-dialogs.json",
+      "legacyRc2": "localization/app-ui/catalog.json"
+    }
+  },
+  "excluded": {
+    "localization/regex-help-html.json": "deferred-translations",
+    "localization/scripting-api-html.json": "deferred-translations",
+    "localization/scripting-api-categories.json": "method-identifiers",
+    "localization/runtime/contract.json": "runtime-schema",
+    "localization/language-packs.json": "language-package-metadata",
+    "localization/incomplete-translations-baseline.json": "quality-baseline"
+  },
+  "importPolicy": {
+    "field": "translations",
+    "sourceEditable": false,
+    "overrides": "locales/<locale>/<nsisName>",
+    "metadataEditable": false
+  },
+  "sourceOwnerRule": "unique stable key; owners lists runtime precedence and read-only legacy RC2",
+  "menuGroups": {
+    "fbe.menu.idr_mainframe.popup.import": "fbe.menu.idr_mainframe.file",
+    "fbe.menu.idr_mainframe.popup.export": "fbe.menu.idr_mainframe.file",
+    "fbe.menu.idr_mainframe.popup.recent_documents": "fbe.menu.idr_mainframe.file",
+    "fbe.menu.idr_mainframe.popup.diagnostics": "fbe.menu.idr_mainframe.help",
+    "fbe.menu.idr_mainframe.table.structure": "fbe.menu.idr_mainframe.insert",
+    "fbe.menu.idr_mainframe.tools.open_diagnostic_log": "fbe.menu.idr_mainframe.diagnostics",
+    "fbe.menu.idr_mainframe.tools.open_diagnostic_folder": "fbe.menu.idr_mainframe.diagnostics",
+    "fbe.menu.idr_mainframe.tools.copy_diagnostic_log_path": "fbe.menu.idr_mainframe.diagnostics",
+    "fbe.menu.idr_mainframe.tools.clear_diagnostic_logs": "fbe.menu.idr_mainframe.diagnostics",
+    "fbe.menu.idr_mainframe.tools.create_diagnostic_package": "fbe.menu.idr_mainframe.diagnostics"
+  },
+  "inventoryOnly": {
+    "src/common/fb3/Fb3DiagnosticStrings.rc2": "Сообщения FB3, Win32 и английский fallback",
+    "src/import-fb3/ImportFB3.rc": "Встроенные ресурсы импорта FB3",
+    "src/export-fb3/ExportFB3.rc": "Встроенные ресурсы экспорта FB3",
+    "src/fbe-convert/FBEConvert.cpp": "Тексты справки и диагностики командной строки",
+    "tools/build/build-fbv-verb-mui.ps1": "Windows Explorer, надпись команды проверки FB2",
+    "runtime/Help": "Справка CHM и локализованные Markdown/HTML",
+    "runtime/ScriptCards": "Карточки скриптов, с сохранением авторства и структурной информации",
+    "runtime/genres*.txt*": "Названия и группы жанров по языковым таблицам",
+    "src/fbe/res/new-document.fb2": "Нейтральный встроенный шаблон. Переводимая история — fbe.document.new_history",
+    "src/fbe/FBE.rc": "Встроенный fallback, диалоги, меню и Win32-идентификаторы",
+    "src/fbv/FBV.rc": "Встроенный fallback валидатора",
+    "runtime/Scripts": "Авторские сценарии и комментарии вне моста"
+  },
+  "excludedKeys": {
+    "installer.languages.optional": {
+      "catalog": "localization/app-ui/catalog.json",
+      "reason": "Исторический TODO:NSIS_LANGUAGE_COMPONENTS. Используется только пробным RC2 и не имеет потребителя в production."
+    }
+  }
+}

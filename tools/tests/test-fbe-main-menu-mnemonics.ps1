@@ -1,12 +1,13 @@
-﻿<# Проверяет локализованные мнемоники непосредственно в runtime JSON catalog. #>
+# Проверяет POPUP тем же разбором мнемоник, что и импортёр.
 $ErrorActionPreference = 'Stop'
-$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$catalog = Get-Content -Raw -LiteralPath (Join-Path $repoRoot 'localization\app-ui\fbe-idr-mainframe-menu.json') | ConvertFrom-Json
-foreach ($entry in $catalog.strings.PSObject.Properties) {
-    if ($entry.Value.kind -ne 'POPUP') { continue }
-    foreach ($locale in $catalog.targetLanguages) {
-        $text = [string]$entry.Value.translations.PSObject.Properties[$locale].Value
-        if ($text -notmatch '(?<!&)&(?!&)') { throw "У POPUP $($entry.Name) нет mnemonic для $locale." }
-    }
+$root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+$python = $env:FBE_TEST_PYTHON
+$prefix = @()
+if (-not $python) {
+    $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
+    if ($launcher) { $python = $launcher.Source; $prefix = @('-3') }
+    else { $python = (Get-Command python).Source }
 }
-Write-Host 'Runtime menu mnemonic validation passed.'
+& $python @prefix -B (Join-Path $root 'tools/localization/weblate_quality.py') --popups (Join-Path $root 'localization/app-ui/fbe-idr-mainframe-menu.json')
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Write-Host 'Проверены мнемоники подменю FBE.'

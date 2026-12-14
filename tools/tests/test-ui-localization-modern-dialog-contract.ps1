@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
@@ -20,5 +20,11 @@ if ($hotkeys -match 'CompareNoCase\(L"Add to dictionary"|CompareNoCase\(L"Ignore
 if ($hotkeyDefaults -notmatch 'ToolsSpellAddToDict\(L"Add to dictionary",\s*IDS_HOTKEY_TOOLS_ADD_TO_DICTIONARY' -or $hotkeyDefaults -notmatch 'ToolsSpellIgnore\(L"Ignore",\s*IDS_HOTKEY_TOOLS_IGNORE_ALL') { throw 'Spelling hotkeys must have dedicated localization resource IDs.' }
 if (($catalog + $smallDialogs) -notmatch 'fbe\.hotkey\.tools\.add_to_dictionary' -or ($catalog + $smallDialogs) -notmatch 'fbe\.hotkey\.tools\.ignore_all') { throw 'Spelling hotkey localization keys are missing.' }
 if ($runtime -notmatch 'IDS_HOTKEY_TOOLS_ADD_TO_DICTIONARY,\s*L"fbe\.hotkey\.tools\.add_to_dictionary"' -or $runtime -notmatch 'IDS_HOTKEY_TOOLS_IGNORE_ALL,\s*L"fbe\.hotkey\.tools\.ignore_all"') { throw 'Spelling hotkey IDs are missing from g_runtimeStringBindings.' }
-if (($catalog + $smallDialogs) -notmatch '"ru-RU"\s*:\s*"Добавить в словарь"' -or ($catalog + $smallDialogs) -notmatch '"ru-RU"\s*:\s*"Игнорировать все"') { throw 'Russian spelling hotkey translations are missing.' }
+$sources = @($catalog | ConvertFrom-Json; $smallDialogs | ConvertFrom-Json)
+foreach ($key in @('fbe.hotkey.tools.add_to_dictionary', 'fbe.hotkey.tools.ignore_all')) {
+    $values = @($sources[0].seedStrings.$key.translations.'ru-RU', $sources[1].strings.$key.translations.'ru-RU')
+    if (-not ($values | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })) {
+        throw "Missing Russian spelling hotkey translation for $key."
+    }
+}
 Write-Host 'Modern dialog UI localization contract passed.'

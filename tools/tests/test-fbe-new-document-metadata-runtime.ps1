@@ -150,7 +150,8 @@ function Run() {
         $options.FBE_NEXT_TEST_NEW_HISTORY = $text
         Assert-LocalizedNewDocument 'history-xml-escaping' 1
         $enCatalog = Get-Content -Raw -LiteralPath $en | ConvertFrom-Json
-        if ($enCatalog.strings.'fbe.document.new_history' -cne '1.0 — document created') {
+        $historyCatalog = Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot '../../localization/app-ui/fbe-small-dialogs.json') | ConvertFrom-Json
+        if ($enCatalog.strings.'fbe.document.new_history' -cne $historyCatalog.strings.'fbe.document.new_history'.translations.'en-US') {
             throw 'The packaged English catalog lacks the expected history translation.'
         }
         $englishFallback = '1.0 — English JSON fallback probe'

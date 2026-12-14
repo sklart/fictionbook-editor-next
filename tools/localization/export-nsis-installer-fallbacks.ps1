@@ -12,30 +12,36 @@ NSIS требует определения каждого LangString в кажд
 #>
 [CmdletBinding()]
 param(
-    [string]$OutputPath
+    [string]$OutputPath,
+    [string]$EnglishPath,
+    [string]$OverridePath
 )
 
 $ErrorActionPreference = "Stop"
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-$englishPath = Join-Path $repoRoot "packaging\nsis\Installer\Localization\English.nsh"
-$overridePath = Join-Path $repoRoot "localization\installer-ui\european-overrides.json"
+if (-not $EnglishPath) { $EnglishPath = Join-Path $repoRoot "packaging\nsis\Installer\Localization\English.nsh" }
+if (-not $OverridePath) { $OverridePath = Join-Path $repoRoot "localization\installer-ui\european-overrides.json" }
 if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = Join-Path $repoRoot "packaging\nsis\Installer\Generated\EuropeanFallback.generated.nsh"
 }
 
 $englishLines = Get-Content -LiteralPath $englishPath -Encoding UTF8
+$blocks = [ordered]@{}
 $stringLines = New-Object System.Collections.Generic.List[string]
 for ($index = 0; $index -lt $englishLines.Count; $index++) {
     $line = $englishLines[$index]
-    if ($line -notmatch '^\s*(LicenseLangString|LangString)\s+') {
+    if ($line -notmatch '^\s*(?:LicenseLangString|LangString)\s+(?<name>\S+)') {
         continue
     }
 
     # В NSIS строка может продолжаться на следующей строке обратной косой
     # чертой. Сохраняем такой блок целиком, иначе следующая директива будет
     # ошибочно воспринята как часть незакрытого LangString.
-    $stringLines.Add($line)
+    $name = $Matches['name']
+    if ($blocks.Contains($name)) { throw "Повторная строка NSIS: $name." }
+    $block = [Collections.Generic.List[string]]::new()
+    $block.Add($line)
     while ($line.TrimEnd().EndsWith('\')) {
         $index++
         if ($index -ge $englishLines.Count) {
@@ -43,8 +49,10 @@ for ($index = 0; $index -lt $englishLines.Count; $index++) {
         }
 
         $line = $englishLines[$index]
-        $stringLines.Add($line)
+        $block.Add($line)
     }
+    $blocks[$name] = $block
+    $stringLines.AddRange($block)
 }
 if ($stringLines.Count -eq 0) {
     throw "В $englishPath не найдены English LangString для fallback."
@@ -67,16 +75,24 @@ $languageIds = [ordered]@{
     "bg-BG" = "BULGARIAN"
 }
 
-# Стартовые переводы не должны дублировать fallback в одной таблице NSIS:
-# предупреждение 6030 не влияет на файл, но скрывает реальные предупреждения сборки.
-$overrideNames = [System.Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+# Строки с хотя бы одним override разрешаются отдельно для каждого языка.
+# Полный блок продолжения переносится вместе с LangString.
+$overrideNames = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
 foreach ($locale in $languageIds.Keys) {
-    $localeOverrides = $overrides.locales.PSObject.Properties[$locale]
-    if ($null -eq $localeOverrides) {
-        throw "В $overridePath отсутствует секция $locale."
-    }
-    foreach ($entry in $localeOverrides.Value.PSObject.Properties) {
-        [void]$overrideNames.Add($entry.Name)
+    $section = $overrides.locales.PSObject.Properties[$locale]
+    if ($null -eq $section) { throw "В $overridePath отсутствует секция $locale." }
+    foreach ($entry in $section.Value.PSObject.Properties) {
+        $name = $entry.Name
+        if (-not $blocks.Contains($name) -or $blocks[$name][0] -notmatch '^\s*LangString\s') {
+            throw "Стартовый перевод $locale ссылается на неизвестную NSIS-строку $name."
+        }
+        $value = $entry.Value
+        if ($value -isnot [string] -or [string]::IsNullOrWhiteSpace($value) -or
+            ($value -replace '\$\\[rnt"''\\]|\$\$|\$\{\w+\}|\$\([\w.-]+\)|\$\w+', '') -match '["$\r\n]' -or
+            $value.EndsWith('\')) {
+            throw "Недопустимый литерал NSIS: $locale/$name."
+        }
+        [void]$overrideNames.Add($name)
     }
 }
 
@@ -86,11 +102,11 @@ $lines.Add("; Сгенерировано из Localization\\English.nsh.")
 $lines.Add("; Не редактируйте вручную: запускайте tools/localization/export-nsis-installer-fallbacks.ps1.")
 $lines.Add("")
 $lines.Add("!macro FBE_DEFINE_ENGLISH_INSTALLER_FALLBACK LanguageId")
-foreach ($line in $stringLines) {
-    if ($line -match '^\s*LangString\s+(?<name>\S+)\s+' -and $overrideNames.Contains($Matches['name'])) {
-        continue
+foreach ($name in $blocks.Keys) {
+    if ($overrideNames.Contains($name)) { continue }
+    foreach ($line in $blocks[$name]) {
+        $lines.Add(($line -replace '\$\{LANG_ENGLISH\}', '${LanguageId}'))
     }
-    $lines.Add(($line -replace '\$\{LANG_ENGLISH\}', '${LanguageId}'))
 }
 $lines.Add("!macroend")
 $lines.Add("")
@@ -111,13 +127,13 @@ foreach ($locale in $languageIds.Keys) {
     foreach ($entry in $localeOverrides.Value.PSObject.Properties) {
         $name = $entry.Name
         $value = [string]$entry.Value
-        $matchingSourceLines = @($stringLines | Where-Object {
-            $_ -match ('^\s*LangString\s+' + [regex]::Escape($name) + '\s+')
-        })
-        if ($matchingSourceLines.Count -eq 0) {
-            throw "Стартовый перевод $locale ссылается на неизвестную NSIS-строку $name."
-        }
         $lines.Add(('LangString {0} ${{LANG_{1}}} "{2}"' -f $name, $languageIds[$locale], $value))
+    }
+    foreach ($name in $blocks.Keys) {
+        if (-not $overrideNames.Contains($name) -or $localeOverrides.Value.PSObject.Properties[$name]) { continue }
+        foreach ($line in $blocks[$name]) {
+            $lines.Add(($line -replace '\$\{LANG_ENGLISH\}', ('${LANG_' + $languageIds[$locale] + '}')))
+        }
     }
 }
 

@@ -68,3 +68,8 @@ Lang\Shell\ru-RU\FBVVerbResources.dll.mui
 
 Если MUI-модуль недоступен, регистрация shell-команды должна использовать
 обычную fallback-строку, а не оставлять сломанное меню.
+
+## Weblate
+
+Список production-входов runtime-экспорта задаёт catalog-registry.json. Weblate-представление находится в соседнем каталоге и используется при вычитке и обмене переводами.
+[Порядок экспорта и импорта](../../docs/reference/weblate-integration.md).

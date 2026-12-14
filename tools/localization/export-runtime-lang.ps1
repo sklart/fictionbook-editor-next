@@ -75,18 +75,13 @@ function Get-ModuleName {
 }
 
 $contractPath = Join-Path $RepositoryRoot 'localization\runtime\contract.json'
-$appCatalogPath = Join-Path $RepositoryRoot 'localization\app-ui\catalog.json'
-$appMainMenuCatalogPath = Join-Path $RepositoryRoot 'localization\app-ui\fbe-idr-mainframe-menu.json'
-$appSecondaryMenuCatalogPath = Join-Path $RepositoryRoot 'localization\app-ui\fbe-secondary-menus.json'
-$appSmallDialogsCatalogPath = Join-Path $RepositoryRoot 'localization\app-ui\fbe-small-dialogs.json'
-$pluginCatalogPath = Join-Path $RepositoryRoot 'localization\plugin-ui\catalog.json'
-
+$registry = Read-JsonFile (Join-Path $RepositoryRoot 'localization/catalog-registry.json')
 $contract = Read-JsonFile $contractPath
-$appCatalog = Read-JsonFile $appCatalogPath
-$appMainMenuCatalog = Read-JsonFile $appMainMenuCatalogPath
-$appSecondaryMenuCatalog = Read-JsonFile $appSecondaryMenuCatalogPath
-$appSmallDialogsCatalog = Read-JsonFile $appSmallDialogsCatalogPath
-$pluginCatalog = Read-JsonFile $pluginCatalogPath
+$runtimeSources = @($registry.sources | Where-Object { $_.component -in @('editor', 'plugins') })
+$catalogs = @{}
+foreach ($source in $runtimeSources) {
+    $catalogs[$source.path] = Read-JsonFile (Join-Path $RepositoryRoot $source.path)
+}
 
 $fallbackLanguage = [string] $contract['fallbackLanguage']
 $moduleFiles = @{}
@@ -94,13 +89,7 @@ foreach ($moduleEntry in @($contract['modules'])) {
     $moduleFiles[[string] $moduleEntry['module']] = [string] $moduleEntry['file']
 }
 $modules = @($moduleFiles.Keys | Sort-Object)
-$languages = @($appCatalog['targetLanguages'])
-foreach ($language in @($pluginCatalog['targetLanguages'])) {
-    if ($languages -notcontains $language) {
-        $languages += $language
-    }
-}
-$languages = @($languages | Sort-Object)
+$languages = @($registry.languages.Keys | Sort-Object)
 
 if ($languages -notcontains $fallbackLanguage) {
     throw "Fallback-язык '$fallbackLanguage' отсутствует в списке языков."
@@ -117,9 +106,14 @@ foreach ($module in $modules) {
 }
 $commonStrings = @{}
 
-foreach ($catalog in @($appCatalog, $appMainMenuCatalog, $appSecondaryMenuCatalog, $appSmallDialogsCatalog, $pluginCatalog)) {
-    $strings = if ($catalog.ContainsKey('seedStrings')) { $catalog['seedStrings'] } else { $catalog['strings'] }
+$seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($source in $runtimeSources) {
+    $catalog = $catalogs[$source.path]
+    $strings = $catalog[$source.entries]
     foreach ($key in @($strings.Keys | Sort-Object)) {
+        if ($registry.excludedKeys.Contains($key) -and $registry.excludedKeys[$key].catalog -ceq $source.path) { continue }
+        if ($registry.owners.Contains($key) -and $registry.owners[$key].legacyRc2 -ceq $source.path) { continue }
+        if (-not $seen.Add($key)) { throw "Повторный runtime-ключ: $key." }
         $entry = $strings[$key]
         # Catalogs may keep a scalar source label next to translation entries.
         # It is metadata, not a runtime string with a component/translations map.

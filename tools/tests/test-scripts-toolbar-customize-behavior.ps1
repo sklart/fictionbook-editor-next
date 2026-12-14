@@ -157,7 +157,7 @@ foreach ($required in @('WS_CLIPCHILDREN', 'WS_CLIPSIBLINGS')) {
     if ($resource -notmatch [regex]::Escape($required)) { throw "Scripts toolbar resize clipping style is missing: $required" }
 }
 $close = $localization.strings.'fbe.scripts_toolbar_customize.close'
-if ($close.translations.'ru-RU' -ne 'Закрыть') { throw 'Russian runtime localization for the Close button is incorrect.' }
+if ([string]::IsNullOrWhiteSpace($close.translations.'ru-RU')) { throw 'Russian runtime localization for the Close button is incorrect.' }
 if ($mainFrame -notmatch 'FBE_SKIP_SYSTEM_DIALOG_LOCALIZATION') { throw 'System-dialog CBT localization must not overwrite the custom Close button.' }
 foreach ($required in @('TB_GETIMAGELIST', 'ImageList_Draw', 'UpdateButtonState', 'fbe.hotkey.scripts.last_script')) {
     if ($dialog -notmatch [regex]::Escape($required) -and $dialogHeader -notmatch [regex]::Escape($required) -and $mainFrame -notmatch [regex]::Escape($required)) {

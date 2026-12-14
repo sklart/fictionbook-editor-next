@@ -290,7 +290,7 @@ NSIS, извлечены в `localization/installer-ui/catalog.json`. Базов
 `localization/installer-ui/european-overrides.json`. Английский fallback
 сохраняется для редких технических сообщений, которые ещё не прошли вычитку
 носителем языка.
-Экспорт можно повторить командой:
+Отдельный снимок для аудита можно сформировать командой:
 
 ```powershell
 .\tools\localization\export-nsis-installer-catalog.ps1
@@ -298,8 +298,7 @@ NSIS, извлечены в `localization/installer-ui/catalog.json`. Базов
 
 Контракт проверяет `tools/tests/test-nsis-installer-catalog.ps1`.
 
-Практически это означает, что перед runtime-подключением Weblate-каталогов нужно
-разделить:
+Языковой пакет учитывает следующие группы ресурсов:
 
 - обязательные language-neutral файлы программы;
 - ресурсные DLL основного интерфейса;
@@ -308,44 +307,9 @@ NSIS, извлечены в `localization/installer-ui/catalog.json`. Базов
 - fallback-язык, который остаётся доступен даже при минимальной установке.
 
 
-## Экспорт seed-файлов для переводчиков
+## Обмен переводами через Weblate
 
-Для передачи текущего набора строк переводчику или для подготовки будущего
-Weblate-контура добавлен сценарий:
-
-```powershell
-.\tools\localization\export-weblate-seed.ps1
-```
-
-Он создаёт временный каталог `out\localization\weblate-seed` и кладёт туда
-отдельный JSON-файл для каждого целевого языка. Эти файлы не являются runtime-
-ресурсами и не должны вручную правиться как источник истины: пока источниками
-остаются `localization/app-ui/catalog.json`, `localization/plugin-ui/catalog.json`
-и `localization/installer-ui/catalog.json`.
-
-Формат seed-экспорта намеренно простой и проверяемый:
-
-- `manifest.json` содержит `formatVersion`, `fallbackLanguage`, список языков,
-  исходные каталоги, список файлов и ожидаемое число строк;
-- каждый `<locale>.json` содержит `formatVersion`, `language`,
-  `fallbackLanguage`, `stringCount` и объект `strings`;
-- у каждой строки сохраняются стабильный ключ, область (`app-ui`, `plugin-ui`
-  или `installer-ui`), переводимый текст, исходная строка `source`,
-  `resourceId`, компонент и комментарий для переводчика, если он задан в
-  исходном каталоге;
-- английский fallback редких технических строк установщика помечается
-  `needsTranslation: true`, чтобы не принять его за готовый перевод при
-  импорте в Weblate.
-
-Это промежуточный формат для вычитки и будущей интеграции с Weblate. Для
-запуска программы используются не эти seed-файлы напрямую, а сгенерированные
-`Lang/<язык>/<модуль>.json`; при их отсутствии приложение продолжает использовать
-встроенные Win32-ресурсы как безопасный fallback.
-
-Автоматическая проверка `tools/tests/test-localization-export.ps1` запускает
-экспорт во временный каталог и убеждается, что app/plugin/installer-строки
-реально попали во все языковые файлы, а английский fallback технических строк
-установщика помечен для последующей вычитки.
+[Реестр локализации](../../localization/catalog-registry.json) перечисляет production-источники. Экспортёр формирует отдельные плоские JSON для Editor, Plugins и Installer на 12 языках. Английский fallback установщика не записывается как европейский перевод. Инструкции по экспорту, трёхстороннему импорту и качеству описаны в [справочнике Weblate](weblate-integration.md). Hosted Weblate находится в плане подключения.
 
 Для упаковки добавлен отдельный package-gate `tools/tests/test-runtime-lang-package.ps1`. Он проверяет уже собранный `out/package/FictionBookEditor`, чтобы `Lang/<язык>/fbe.json`, `fbv.json`, `export-html.json`, `export-docx.json`, `export-epub.json` и `import-epub.json` реально попадали в portable/staging-каталог, а значит и во входные файлы NSIS-установщика.
 

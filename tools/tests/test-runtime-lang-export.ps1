@@ -1,125 +1,67 @@
-﻿# Проверяет экспорт будущих runtime JSON-файлов локализации Lang/<язык>/<модуль>.json.
+# Сверяет все runtime-строки и их модули с каталогами и контрактом.
 [CmdletBinding()]
-param(
-    [string] $RepositoryRoot
-)
+param([string]$RepositoryRoot = (Join-Path $PSScriptRoot '../..'))
 
-Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-
-if ([string]::IsNullOrWhiteSpace($RepositoryRoot)) {
-    $RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$root = (Resolve-Path -LiteralPath $RepositoryRoot).Path
+$temp = Join-Path ([IO.Path]::GetTempPath()) "fbe-lang-$([guid]::NewGuid().ToString('N'))"
+function Read-Json([string]$Path) {
+    Get-Content -Raw -LiteralPath $Path -Encoding UTF8 | ConvertFrom-Json -AsHashtable
 }
-else {
-    $RepositoryRoot = (Resolve-Path $RepositoryRoot).Path
-}
-
-$tempRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("fbe-runtime-lang-export-" + $PID)
-$langRoot = Join-Path $tempRoot 'Lang'
 
 try {
-    & (Join-Path $RepositoryRoot 'tools\localization\export-runtime-lang.ps1') -RepositoryRoot $RepositoryRoot -OutputDirectory $langRoot -Clean
-
-    $contract = Get-Content -Raw -LiteralPath (Join-Path $RepositoryRoot 'localization\runtime\contract.json') -Encoding UTF8 | ConvertFrom-Json -AsHashtable
-    $appCatalog = Get-Content -Raw -LiteralPath (Join-Path $RepositoryRoot 'localization\app-ui\catalog.json') -Encoding UTF8 | ConvertFrom-Json -AsHashtable
-    $pluginCatalog = Get-Content -Raw -LiteralPath (Join-Path $RepositoryRoot 'localization\plugin-ui\catalog.json') -Encoding UTF8 | ConvertFrom-Json -AsHashtable
-
-    $fallbackLanguage = [string] $contract['fallbackLanguage']
-    $moduleFiles = @{}
-foreach ($moduleEntry in @($contract['modules'])) {
-    $moduleFiles[[string] $moduleEntry['module']] = [string] $moduleEntry['file']
-}
-$modules = @($moduleFiles.Keys | Sort-Object)
-    $languages = @($appCatalog['targetLanguages'])
-    foreach ($language in @($pluginCatalog['targetLanguages'])) {
-        if ($languages -notcontains $language) {
-            $languages += $language
-        }
-    }
-    $languages = @($languages | Sort-Object)
-
-    foreach ($language in $languages) {
-        foreach ($module in $modules) {
-            $path = Join-Path (Join-Path $langRoot $language) $moduleFiles[$module]
-            if (-not (Test-Path -LiteralPath $path)) {
-                throw "Не создан runtime JSON: $path"
-            }
-            $json = Get-Content -Raw -LiteralPath $path -Encoding UTF8 | ConvertFrom-Json -AsHashtable
-            if ([int] $json['formatVersion'] -ne 1) {
-                throw "Некорректная версия формата в $path"
-            }
-            if ([string] $json['module'] -ne $module) {
-                throw "Некорректный module в $path"
-            }
-            if ([string] $json['locale'] -ne $language) {
-                throw "Некорректный locale в $path"
-            }
-            if ([string] $json['fallbackLocale'] -ne $fallbackLanguage) {
-                throw "Некорректный fallbackLocale в $path"
-            }
-            if (-not ($json['strings'] -is [hashtable])) {
-                throw "В $path отсутствует объект strings."
+    & (Join-Path $root 'tools/localization/export-runtime-lang.ps1') -RepositoryRoot $root -OutputDirectory $temp
+    $registry = Read-Json (Join-Path $root 'localization/catalog-registry.json')
+    $contract = Read-Json (Join-Path $root 'localization/runtime/contract.json')
+    $plugins = @('export-html', 'export-docx', 'export-epub', 'import-epub')
+    $modules = @{}
+    foreach ($module in $contract.modules) { $modules[$module.module] = @{} }
+    foreach ($spec in $registry.sources) {
+        if ($spec.component -eq 'installer') { continue }
+        $catalog = Read-Json (Join-Path $root $spec.path)
+        foreach ($pair in $catalog[$spec.entries].GetEnumerator()) {
+            $key = $pair.Key
+            if ($registry.owners[$key].legacyRc2 -ceq $spec.path -or $registry.excludedKeys[$key].catalog -ceq $spec.path) { continue }
+            $token = ($key -split '\.', 2)[0].Replace('_', '-')
+            $destinations = if ($token -eq 'common') { $plugins } else { @($token) }
+            foreach ($destination in $destinations) {
+                if (-not $modules.ContainsKey($destination) -or $modules[$destination].ContainsKey($key)) {
+                    throw "Неоднозначный ожидаемый модуль $destination для $key."
+                }
+                $modules[$destination][$key] = $pair.Value
             }
         }
     }
 
-    $checks = @(
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.about.caption' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.settings.next.caption'; Expected = 'Настройки FBE Next' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.dialog.idd_setting_next.saving'; Expected = 'Резервная копия' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.dialog.idd_setting_next.show_full_path_in_window_title'; Expected = 'Показывать полный путь к файлу в заголовке окна' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.settings.source.code_display'; Expected = 'Отображение кода' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.dialog.idd_setting_next.source_palette'; Expected = 'Тема подсветки:' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.dialog.idd_setting_next.source_palette.contrast'; Expected = 'Контрастная' },
-        @{ Path = Join-Path (Join-Path $langRoot 'en-US') 'fbv.json'; Key = 'fbv.validation.no_errors' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.menu.idr_mainframe.popup.file'; Expected = '&Datei' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.menu.idr_document_tree.view'; Expected = '&Zum Element gehen' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.menu.idr_toolbar_menu.customize'; Expected = 'Symbolleiste anpassen...' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.dialog.idd_options.wrap_lines'; Expected = 'Zeilen umbrechen' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.dialog.idd_setting_other.restore_position'; Expected = 'Dokumentposition wiederherstellen' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.dialog.idd_settings_words.select_all'; Expected = 'Alle auswählen' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.dialog.idd_hotkeys.assign'; Expected = 'Zuweisen' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.dialog.idd_find.caption'; Expected = 'Suchen' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.dialog.idd_replace.caption'; Expected = 'Ersetzen' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'fbe.json'; Key = 'fbe.dialog.idd_spell_check.ignore_all'; Expected = 'Alle ignorieren' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.spelling.menu.add_to_dictionary'; Expected = 'Добавить в словарь' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.menu.idr_mainframe.popup.diagnostics'; Expected = 'Диа&гностика' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.hotkey.plugins.import'; Expected = 'Импорт' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.hotkey.plugins.export'; Expected = 'Экспорт' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.toolbar.strikethrough'; Expected = 'Зачеркнутый' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.toolbar.code'; Expected = 'Код' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'fbe.json'; Key = 'fbe.tooltip.document_tree.move_right'; Expected = 'Сдвинуть узел на один уровень вправо' },
-        @{ Path = Join-Path (Join-Path $langRoot 'ru-RU') 'export-epub.json'; Key = 'export_epub.content.navigation_title' },
-        @{ Path = Join-Path (Join-Path $langRoot 'uk-UA') 'import-epub.json'; Key = 'import_epub.options.title' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'export-docx.json'; Key = 'export_docx.dialog.settings.export_cover'; Expected = 'Cover exportieren' },
-        @{ Path = Join-Path (Join-Path $langRoot 'fr-FR') 'export-docx.json'; Key = 'export_docx.dialog.file_options.settings_button'; Expected = "Paramètres d’export DOCX..." },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'export-docx.json'; Key = 'export_docx.dialog.settings.doc_language'; Expected = 'Dokumentsprache:' },
-        @{ Path = Join-Path (Join-Path $langRoot 'pl-PL') 'export-docx.json'; Key = 'export_docx.dialog.settings.font_points'; Expected = 'pkt' },
-        @{ Path = Join-Path (Join-Path $langRoot 'de-DE') 'export-docx.json'; Key = 'common.button.defaults' }
-    )
-
-    foreach ($check in $checks) {
-        $json = Get-Content -Raw -LiteralPath $check.Path -Encoding UTF8 | ConvertFrom-Json -AsHashtable
-        $strings = $json['strings']
-        if (-not $strings.ContainsKey($check.Key)) {
-            throw "В $($check.Path) отсутствует ключ $($check.Key)."
-        }
-        if ([string]::IsNullOrWhiteSpace([string] $strings[$check.Key])) {
-            throw "В $($check.Path) ключ $($check.Key) пустой."
-        }
-        if ($check.ContainsKey('Expected') -and [string] $strings[$check.Key] -ne [string] $check.Expected) {
-            throw "В $($check.Path) ключ $($check.Key) имеет значение '$($strings[$check.Key])', ожидалось '$($check.Expected)'."
+    $fallback = $contract.fallbackLanguage
+    if ($fallback -cne $registry.sourceLanguage) { throw 'Изменился исходный язык fallback.' }
+    if (@(Get-ChildItem -LiteralPath $temp -Directory).Count -ne $registry.languages.Count) { throw 'Неверное число локалей Lang.' }
+    foreach ($locale in $registry.languages.Keys) {
+        if (@(Get-ChildItem -LiteralPath (Join-Path $temp $locale) -File).Count -ne $contract.modules.Count) { throw "Неверное число модулей $locale." }
+        foreach ($module in $contract.modules) {
+            $path = Join-Path $temp "$locale/$($module.file)"
+            $actual = Read-Json $path
+            $rows = $modules[$module.module]
+            if ($actual.formatVersion -ne 1 -or $actual.module -cne $module.module -or
+                $actual.locale -cne $locale -or $actual.fallbackLocale -cne $fallback -or
+                $actual.strings -isnot [System.Collections.IDictionary] -or $actual.strings.Count -ne $rows.Count) {
+                throw "Неверная структура runtime-файла $path."
+            }
+            foreach ($key in $rows.Keys) {
+                $entry = $rows[$key]
+                $expected = @($entry.translations[$locale], $entry.translations[$fallback], $entry.source) |
+                    Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1
+                if (-not $expected -or -not $actual.strings.Contains($key) -or $actual.strings[$key] -cne $expected) {
+                    throw "Производное значение $path / $key не соответствует каталогу и fallback."
+                }
+            }
         }
     }
-
-    Write-Host "Экспорт runtime JSON-локализации прошёл проверку."
-    Write-Host "  Каталог: $langRoot"
-    Write-Host "  Языков: $($languages.Count)"
-    Write-Host "  Модулей: $($modules.Count)"
+    foreach ($key in @('fbe.document.new_history', 'fbe.toolbar.strikethrough', 'fbe.settings.source.code_display')) {
+        if (-not $modules.fbe.ContainsKey($key)) { throw "В каталоге FBE отсутствует обязательный ключ $key." }
+    }
+    Write-Host 'Все runtime-значения соответствуют авторитетным каталогам и модулям.'
 }
 finally {
-    if (Test-Path -LiteralPath $tempRoot) {
-        Remove-Item -LiteralPath $tempRoot -Recurse -Force -ErrorAction SilentlyContinue
-    }
+    if (Test-Path -LiteralPath $temp) { [IO.Directory]::Delete($temp, $true) }
 }
-
