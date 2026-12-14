@@ -1,10 +1,12 @@
 // добавление сноски между уже имеющимися
 // написал Sclex
-// версия 2.9
+// прежняя версия 2.9
+// версия 3.0
 // Sclex, помни: данный скрипт имеет собственный код, не такой,
 //   как остальные скрипты в этом наборе
 // 14.12.2026 — sklart. Восстановлен переход к первому элементу вставленного комментария, если прямого абзаца нет. PVS-Studio (V7013).
 
+// 14.12.2026 — sklart. Удаление пропускает унаследованные ключи и проверяет существование секции. Поведенческая проверка PVS-Studio (L3-015, V7013).
 
 function Run () {
  if (!confirm("Вы запустили скрипт «Перенумеровать комментарии, удаляя неиспользуемые разделы комментариев».\nВы действительно хотите, чтобы неиспользуемые разделы комментариев были удалены?")) return;
@@ -268,8 +270,12 @@ function Run () {
   } 
  }
  for (i in sectNumById_) {
-  sectNum--;
-  document.getElementById(i).removeNode(true);
+  if (!Object.prototype.hasOwnProperty.call(sectNumById_,i)) continue;
+  var unusedSection=document.getElementById(i);
+  if (unusedSection) {
+   sectNum--;
+   unusedSection.removeNode(true);
+  }
  }
  sectNumById_=undefined;
  //прочитаем в массив SectID ID-ы разделов примечаний

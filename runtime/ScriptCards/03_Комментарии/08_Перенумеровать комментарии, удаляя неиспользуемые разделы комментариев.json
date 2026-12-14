@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "title": "Перенумеровать комментарии, удаляя неиспользуемые разделы комментариев",
-  "version": "2.9",
+  "version": "3.0",
   "authors": [
     {
       "name": "Sclex",
@@ -33,7 +33,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "2847fdf20d74df5732e82fe0dd37da4abf5dad6822d00f8de9360fa9d1f7d5f2",
+    "sha256": "f493d21792da1ec7aaace267dbbcfadcced2b115fce338ce297ece5e461845b7",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -136,6 +136,7 @@
     }
   ],
   "changelog": [
+    "14.12.2026 — sklart. Удаление пропускает унаследованные ключи и проверяет существование секции. Поведенческая проверка PVS-Studio (L3-015, V7013).",
     "14.12.2026 — sklart. Восстановлен переход к первому элементу вставленного комментария, если прямого абзаца нет. PVS-Studio (V7013)."
   ]
 }

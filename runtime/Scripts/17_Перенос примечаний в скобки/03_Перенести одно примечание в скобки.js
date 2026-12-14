@@ -1,3 +1,4 @@
+// 14.12.2026 — sklart. После переноса последней сноски или комментария удаляется пустое тело. Поведенческая проверка PVS-Studio (L3-098, V7039).
 // 14.12.2026 — sklart. Восстановлен переход к первому элементу раздела в обеих вспомогательных процедурах вставки, если прямого абзаца нет. PVS-Studio (V7013).
 // 14.12.2026 — sklart. После выхода при ошибке убраны отдельные неисполняемые литералы. PVS-Studio (V7039).
 
@@ -5,7 +6,7 @@ function Run() {
 
  var addSpaceBeforeNoteInBrackets=true;
 
- var versionStr="Перенос одного примечания в скобки v1.1. Автор Sclex."
+ var versionStr="Перенос одного примечания в скобки v1.2. Автор Sclex."
  var myId,elem,elem2,bodyName,htmlStr1,htmlStr2,blockTag,pTag,insideWhatTag;
  var elem4,myHtmlStr,collectedText,aInnerText,range1,range2,bTag1,bTag2,firstP;
  var movedNotesCnt,elem5;
@@ -205,6 +206,11 @@ function Run() {
    el.innerHTML="<DIV class=title><P>"+strConst5+"</P></DIV>";
    bodyNotes=body.appendChild(el);
   } 
+  // PVS-Studio (L3-098): после удаления последней секции заголовок пустого тела не нужен.
+  if (!addSnoska && !bodyNotes.firstChild) {
+   bodyNotes.removeNode(true);
+   return;
+  }
  //создадим заголовок боди нотесов, если нет его
   if (!forsazh) {
    var bbb=bodyNotes.firstChild;
@@ -555,6 +561,11 @@ function Run() {
    el.innerHTML="<DIV class=title><P>"+strConst5+"</P></DIV>";
    bodyNotes=body.appendChild(el);
   } 
+  // PVS-Studio (L3-098): после удаления последней секции заголовок пустого тела не нужен.
+  if (!addSnoska && !bodyNotes.firstChild) {
+   bodyNotes.removeNode(true);
+   return;
+  }
  //создадим заголовок боди нотесов, если нет его
   if (!forsazh) {
    var bbb=bodyNotes.firstChild;
