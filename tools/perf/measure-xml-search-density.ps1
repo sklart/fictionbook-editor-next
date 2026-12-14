@@ -4,7 +4,9 @@ param(
     [string]$EvidenceDirectory = (Join-Path $PSScriptRoot '../../out/xml-search-engine-2.0/stabilization-density'),
     [int[]]$MatchCounts = @(100, 1000, 10000, 20000, 100000),
     [ValidateSet('text','extended','pcre2','scintilla')][string[]]$Modes = @('text','extended','pcre2','scintilla'),
-    [ValidateRange(1,5)][int]$Starts = 1
+    [ValidateRange(1,5)][int]$Starts = 1,
+    [ValidateRange(1,3)][int]$EditCycles = 3,
+    [switch]$CaptureTrace
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../tests/RuntimeTestIsolation.ps1')
@@ -28,7 +30,7 @@ $encoding = [Text.UTF8Encoding]::new($false)
     starts = $Starts
     sourceWrap = $false
     warmFindRepeats = 5
-    editRepeats = 3
+    editRepeats = $EditCycles
 } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $out 'environment.json') -Encoding utf8
 function Send($window,$message,$word = 0,$long = 0) { [FbeXmlSearchWindows]::Send($window,$message,$word,$long) }
 function WaitWindow($process,$classes,$control = 0) {
@@ -101,7 +103,7 @@ function MeasureCase($process, $matches, $mode, $start) {
     $dialog = WaitWindow $process '#32770' 1018
     PutQuery $dialog $find
     [FbeXmlSearchWindows]::SetText([FbeXmlSearchWindows]::GetDlgItem($dialog,1018),$replacement)
-    for ($i=0; $i -lt 3; ++$i) {
+    for ($i=0; $i -lt $EditCycles; ++$i) {
         $timer.Restart()
         if ($mode -eq 'scintilla') {
             if (![FbeXmlSearchWindows]::PostMessage($dialog,273,[IntPtr]1005,[IntPtr]::Zero)) { throw 'Could not start Replace All.' }
@@ -148,8 +150,15 @@ try {
                     $paragraph = '<p>' + ("$find " * 64) + '</p>'
                     $xml = $prefix + ($paragraph * [int][Math]::Floor($matches / 64)) + '<p>' + ("$find " * ($matches % 64)) + '</p></section></body></FictionBook>'
                     [IO.File]::WriteAllText($book,$xml,$encoding)
-                    $process = $desktop.Start($iso.Exe,$iso.Runtime,[string[]]@('--portable',$book),@{FBE_NEXT_TEST_MODE='1'})
+                    $options = @{FBE_NEXT_TEST_MODE='1'}
+                    if ($CaptureTrace) { $options.FBE_NEXT_TRACE = '1' }
+                    $process = $desktop.Start($iso.Exe,$iso.Runtime,[string[]]@('--portable',$book),$options)
                     MeasureCase $process $matches $mode $start
+                    if ($CaptureTrace) {
+                        Get-ChildItem -LiteralPath $iso.DataPath -Recurse -Filter '*.log' |
+                            Select-String -Pattern 'code=XS35[0-8]' | Select-Object -ExpandProperty Line |
+                            Set-Content -LiteralPath (Join-Path $out "$matches-$mode-$start-replace-trace.txt")
+                    }
                     $passed = $true
                     Write-Host "$matches $mode start=$start PASS"
                 } catch {
