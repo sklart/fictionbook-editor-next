@@ -1,4 +1,4 @@
-﻿<# Contract for the single Windows 7+ release pipeline. #>
+<# Contract for the single Windows 7+ release pipeline. #>
 [CmdletBinding()]
 param()
 $ErrorActionPreference = 'Stop'
@@ -50,8 +50,9 @@ if ($releaseVerification -match '(?m)^        (if|continue-on-error):') {
     throw 'The release verification step must run and block Build on failure.'
 }
 foreach ($dependency in @(@('build', 'validate'), @('package', 'validate'), @('package', 'build'),
-    @('publish', 'validate'), @('publish', 'package'), @('publish', 'release-asan'), @('publish', 'release-ubsan'),
-    @('publish', 'release-scripts'), @('publish', 'release-docs'), @('publish', 'description-paste'))) {
+    @('publish', 'manual-full-gate'), @('manual-full-gate', 'validate'), @('manual-full-gate', 'package'),
+    @('manual-full-gate', 'release-asan'), @('manual-full-gate', 'release-ubsan'), @('manual-full-gate', 'release-scripts'),
+    @('manual-full-gate', 'release-docs'), @('manual-full-gate', 'community-runtime'), @('manual-full-gate', 'description-paste'))) {
     $job = [regex]::Escape($dependency[0])
     $needed = [regex]::Escape($dependency[1])
     $body = [regex]::Match($workflow, "(?ms)^  $job\x3a\r?\n(?<job>.*?)(?=^  [\w-]+:|\z)").Groups['job'].Value
