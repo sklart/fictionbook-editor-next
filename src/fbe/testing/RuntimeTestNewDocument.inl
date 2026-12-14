@@ -143,6 +143,16 @@ if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
         m_doc->RunScript(noopScript); pump();
         require(!DocChanged(), "new document no-op script preserves clean state");
         ::ShowWindow(m_hWnd, SW_SHOWNORMAL); ::SetForegroundWindow(m_hWnd);
+        m_doc->m_body.SetFocus(); pump();
+        const HWND newBodyFocus = ::GetFocus();
+        require(newBodyFocus && ::IsChild(m_doc->m_body, newBodyFocus), "initial new document body focus");
+        ::SendMessageW(newBodyFocus, WM_CHAR, L'Z', 1); pump();
+        const auto initialXml = m_doc->CreateDOMForAnalysis();
+        require(initialXml != nullptr, "read initial body after input");
+        const auto initialText = initialXml->selectSingleNode(L"/fb:FictionBook/fb:body/fb:section/fb:p");
+        require(initialText && CString(static_cast<LPCWSTR>(initialText->text)) == L"Z" && DocChanged(), "type in the initial body without clicking");
+        SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump();
+        require(!DocChanged(), "undo initial input restores clean state");
         ShowView(DESC); pump();
         MSHTML::IHTMLDocument3Ptr descriptionHtmlDoc(m_doc->m_body.Document());
         MSHTML::IHTMLInputTextElementPtr undoTitle(descriptionHtmlDoc->getElementById(L"tiTitle"));
@@ -184,9 +194,8 @@ if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
         MSHTML::IHTMLElementPtr paragraph(paragraphs->item(_variant_t(0L), _variant_t()));
         require(paragraph != nullptr, "initial paragraph");
         const CString original(static_cast<LPCWSTR>(paragraph->innerText));
-        MSHTML::IHTMLTxtRangePtr range(MSHTML::IHTMLBodyElementPtr(document->body)->createTextRange());
         m_doc->m_body.SetFocus(); pump();
-        range->moveToElementText(paragraph); range->collapse(VARIANT_TRUE); range->move(L"character", 3); range->select();
+        m_doc->m_body.GoTo(paragraph, false);
         const HWND focused = ::GetFocus(); require(focused != NULL, "body focus");
         wchar_t focusClass[128] = {}; ::GetClassNameW(focused, focusClass, _countof(focusClass));
         MSHTML::IHTMLTxtRangePtr activeRange(document->selection->createRange());
@@ -204,7 +213,7 @@ if(IsFbeTestScenario(L"new-document-edit-state-runtime")) {
         const CString actual(static_cast<LPCWSTR>(paragraph->innerText));
         CStringA inputEvidence; inputEvidence.Format("typed_original_length=%d;typed_actual_length=%d;typed_z_delta=%d\r\n", original.GetLength(), actual.GetLength(), actual.GetLength() - original.GetLength());
         DWORD inputBytes = 0; output.Write(inputEvidence, inputEvidence.GetLength(), &inputBytes); output.Flush();
-        const CString edited = original.Left(3) + L"Z" + original.Mid(3);
+        const CString edited = L"Z" + original;
         require(CString(static_cast<LPCWSTR>(paragraph->innerText)) == edited, "body typed text");
         require(DocChanged(), "body edit dirty");
         SendMessage(WM_COMMAND, ID_EDIT_UNDO, 0); pump();

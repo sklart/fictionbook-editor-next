@@ -1343,6 +1343,27 @@ bool Doc::CreateBlank(HWND hWndParent)
     }
 }
 
+void Doc::PositionNewCaret()
+try {
+    const MSHTML::IHTMLDocument2Ptr document(m_editor.Document());
+    if (!document) return;
+    const MSHTML::IHTMLElementPtr root(MSHTML::IHTMLDocument3Ptr(document)->getElementById(L"fbw_body"));
+    if (!root) return;
+    const MSHTML::IHTMLElementCollectionPtr children(root->children);
+    for (long i = 0; children && i < children->length; ++i) {
+        const MSHTML::IHTMLElementPtr section(children->item(_variant_t(i), _variant_t()));
+        if (!section || U::scmp(section->className, L"body") != 0) continue;
+        const auto paragraphs = MSHTML::IHTMLElement2Ptr(section)->getElementsByTagName(L"P");
+        if (paragraphs && paragraphs->length) {
+            const MSHTML::IHTMLElementPtr first(paragraphs->item(_variant_t(0L), _variant_t()));
+            if (first) m_body.GoTo(first, false);
+        }
+        return;
+    }
+} catch (const _com_error& error) {
+    StartupTrace::HResult(L"document", L"D203", error.Error(), L"new book caret placement failed");
+}
+
 // indent something
 static void Indent(MSXML2::IXMLDOMNode *node, MSXML2::IXMLDOMDocument2 *xml, int len)
 {

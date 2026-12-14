@@ -3,7 +3,11 @@ param([string]$FbeExe = (Join-Path $PSScriptRoot '../../out/Release/FBE.exe'), [
     [ValidateSet('modern','classic')][string]$DescriptionLayout = 'modern')
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
+if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs')
+}
 $isolation = New-IsolatedFbeRuntime -FbeExe $FbeExe -Name 'new-edit-state'
+$desktop = $null
 $passed = $false
 $names = @('FBE_NEXT_TEST_MODE','FBE_NEXT_TEST_SCENARIO','FBE_NEXT_TEST_NEW_EDIT_OUTPUT','FBE_NEXT_TEST_NEW_EDIT_SCRIPT','FBE_NEXT_TEST_DISABLE_NEW_BASELINE','FBE_NEXT_TEST_DESCRIPTION_LAYOUT')
 $saved = @{}; foreach ($name in $names) { $saved[$name] = [Environment]::GetEnvironmentVariable($name) }
@@ -27,7 +31,8 @@ try {
     $env:FBE_NEXT_TEST_MODE = '1'; $env:FBE_NEXT_TEST_SCENARIO = 'new-document-edit-state-runtime'; $env:FBE_NEXT_TEST_NEW_EDIT_OUTPUT = $output; $env:FBE_NEXT_TEST_NEW_EDIT_SCRIPT = $script
     $env:FBE_NEXT_TEST_DISABLE_NEW_BASELINE = if ($BaselineDisabledForDiagnostic) { '1' } else { $null }
     $env:FBE_NEXT_TEST_DESCRIPTION_LAYOUT = $DescriptionLayout
-    $process = Start-Process -FilePath $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable','-b',$report,$fixture) -WindowStyle Hidden -PassThru
+    $desktop = [FbeHiddenWindowsDesktop]::new()
+    $process = $desktop.Start($isolation.Exe, $isolation.Root, [string[]]@('--portable','-b',$report,$fixture), @{})
     $code = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $report -TimeoutSeconds 90
     $result = if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report -Raw } else { '<missing report>' }
     if ($code -ne 0 -or $result -notmatch 'result=PASS') { throw "New document edit-state test failed ($code): $result" }
@@ -36,6 +41,7 @@ try {
     Write-Host $result
     $passed = $true
 } finally {
+    if ($desktop) { $desktop.Dispose() }
     foreach ($name in $names) { [Environment]::SetEnvironmentVariable($name, $saved[$name]) }
     Complete-IsolatedFbeRuntime -Isolation $isolation -Passed $passed
 }

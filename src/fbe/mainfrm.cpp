@@ -4704,6 +4704,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&)
     m_doc->SetFastMode(false);
 
   AttachDocument(m_doc, start_with_params);
+  if (!start_with_params) m_doc->PositionNewCaret();
 	StartupTrace::AppendTestStartupBreadcrumb("document-attached");
   StartupTrace::Event(L"mainframe", L"M140", L"document attached");
   UISetCheck(ID_VIEW_BODY,1);
@@ -6700,6 +6701,7 @@ void CMainFrame::PresentNewDocument()
 {
 	ResetSourceForNewDocument();
 	AttachDocument(m_doc);
+	m_doc->PositionNewCaret();
 	ResetStatusForDocument();
 	// Attaching the freshly created template visits Description and Body, whose
 	// initialization can update the DOM. Establish the baseline only here,
