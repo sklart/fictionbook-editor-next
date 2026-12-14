@@ -124,7 +124,7 @@ function Run() {
    // если нашли текст и находимся внутри P и внутри выделения...
    if (ptr.nodeType==3 && InsideP && InsideSelection) {
      // получаем текстовое содержимое узла
-     var s=ptr.nodeValue;
+     s=ptr.nodeValue;
      // проверим какие буквы (маленькие, большие) есть в выделении
      if (s.search(bigLetterRE)>=0) bigLetterFlag=true;
      if (s.search(smallLetterRE)>=0) smallLetterFlag=true;
@@ -182,7 +182,7 @@ function Run() {
    // если нашли текст и находимся внутри P и внутри выделения...
    if (ptr.nodeType==3 && InsideP && InsideSelection) {
      // получаем текстовое содержимое узла
-     var s=ptr.nodeValue;
+     s=ptr.nodeValue;
      // обрабатываем как надо
      if (ObrabotkaType==1) {s=s.toUpperCase();}
      else if (ObrabotkaType==2) {s=s.toLowerCase();}
