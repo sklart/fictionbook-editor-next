@@ -12,6 +12,8 @@ enum class SearchMode {
 	Regex
 };
 
+enum class XmlSearchMode { Text, Extended, Pcre2, Scintilla };
+
 enum class SearchDirection {
 	Forward,
 	Backward
