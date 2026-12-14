@@ -108,6 +108,38 @@ if (RuntimeTests::IsScenario(L"xml-search-engine-2")) {
 		check("escape-paste-roundtrip", DecodeXmlSearchEscapes(
 			std::wstring_view(encoded.GetString(), encoded.GetLength()), decoded, offset) && controls == decoded);
 
+		const auto beforeHelpExamples = read();
+		const char* helpExamples = u8"<title>\r\n  <empty-line/>\r\n</title>\r\n"
+			u8"<title>\n  <empty-line/>\n</title>\n<title>\n    <empty-line />\n</title>\n"
+			u8"<title><empty-line/></title>\r\n[1.2] (Примечание?)\r\n"
+			u8"<empty-line/>\r\n<empty-line/>\n";
+		m_source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(helpExamples));
+		const auto checkExample = [&](const char* name, XmlSearchMode mode, LPCWSTR query, std::size_t hits) {
+			view.m_xml_mode = mode;
+			view.m_fo.pattern = query;
+			check(name, view.DoFindAll(true, &error) && view.FindResultTotalCount() == hits);
+		};
+		view.m_xml_dotall = false;
+		checkExample("help-title-literal", XmlSearchMode::Text, L"<title>\r\n  <empty-line/>\r\n</title>", 1);
+		checkExample("help-title-extended-crlf", XmlSearchMode::Extended, LR"(<title>\r\n  <empty-line/>\r\n</title>)", 1);
+		checkExample("help-title-extended-lf", XmlSearchMode::Extended, LR"(<title>\n  <empty-line/>\n</title>)", 1);
+		checkExample("help-title-pcre2", XmlSearchMode::Pcre2, LR"(<title>\s*<empty-line\s*/>\s*</title>)", 4);
+		checkExample("help-title-scintilla", XmlSearchMode::Scintilla, LR"(<title>\s*<empty-line\s*/>\s*</title>)", 1);
+		checkExample("help-brackets-literal", XmlSearchMode::Text, L"[1.2] (Примечание?)", 1);
+		checkExample("help-brackets-extended", XmlSearchMode::Extended, LR"([1.2] (Примечание?)\r\n)", 1);
+		checkExample("help-brackets-pcre2", XmlSearchMode::Pcre2, LR"(\[1\.2\] \(Примечание\?\)\r\n)", 1);
+		view.m_fo.replacement = L"<empty-line/>";
+		view.m_xml_mode = XmlSearchMode::Extended;
+		view.m_fo.pattern = LR"(<empty-line/>\r\n<empty-line/>)";
+		check("help-replacement-extended", view.ReplaceSource(m_source, true, count, changed) && count == 1 &&
+			read().find(u8"[1.2] (Примечание?)\r\n<empty-line/>\n") != std::string::npos);
+		m_source.SendMessage(SCI_UNDO);
+		view.m_xml_mode = XmlSearchMode::Pcre2;
+		view.m_fo.pattern = LR"(<empty-line\s*/>\s*<empty-line\s*/>)";
+		check("help-replacement-pcre2", view.ReplaceSource(m_source, true, count, changed) && count == 1 &&
+			read().find(u8"[1.2] (Примечание?)\r\n<empty-line/>\n") != std::string::npos);
+		m_source.SendMessage(SCI_SETTEXT, 0, reinterpret_cast<LPARAM>(beforeHelpExamples.c_str()));
+
 		AU::RegexBackend::SourceRegexOptions options;
 		options.Pattern = L"(?=a)";
 		check("cancel-before-matching", !AU::RegexBackend::VisitSourceMatches(options, L"a", 0,

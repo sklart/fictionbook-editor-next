@@ -9,7 +9,8 @@ param(
     [ValidateSet('baseline','scintilla','pcre2')][string[]]$Modes = @('baseline','scintilla','pcre2'),
     [ValidateSet('Base64','Text')][string]$FixtureKind = 'Base64',
     [switch]$NoWrap,
-    [switch]$MeasureEdits
+    [switch]$MeasureEdits,
+    [switch]$CaptureTrace
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../tests/RuntimeTestIsolation.ps1')
@@ -211,6 +212,14 @@ try {
                 if ($process -and !$process.HasExited) {
                     if ($passed) { $null = Send $frame 16 }
                     if (!$process.WaitForExit(3000)) { $process.Kill(); $process.WaitForExit() }
+                }
+                if ($CaptureTrace) {
+                    $trace = Get-ChildItem -LiteralPath $iso.DataPath -Recurse -File -Filter 'fbe-trace-*.log' -ErrorAction SilentlyContinue |
+                        Select-Object -First 1
+                    if ($trace) {
+                        Get-Content -LiteralPath $trace.FullName | Select-String 'category=xml-search;' |
+                            ForEach-Object Line | Set-Content -LiteralPath (Join-Path $evidence "$bytes-$mode-$start-trace.txt") -Encoding utf8
+                    }
                 }
                 Complete-IsolatedFbeRuntime -Isolation $iso -Passed $passed
             }

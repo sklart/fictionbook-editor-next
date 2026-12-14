@@ -66,4 +66,12 @@ public static class FbeXmlSearchWindows {
                 throw new Win32Exception(Marshal.GetLastWin32Error());
         } finally { Marshal.FreeHGlobal(pointer); }
     }
+    public static string ReadText(IntPtr hwnd) {
+        int capacity = checked((int)Send(hwnd, 14, 0, 0) + 1);
+        var buffer = Marshal.AllocHGlobal(capacity * sizeof(char));
+        try {
+            int length = checked((int)Send(hwnd, 13, capacity, buffer.ToInt64()));
+            return Marshal.PtrToStringUni(buffer, length);
+        } finally { Marshal.FreeHGlobal(buffer); }
+    }
 }
