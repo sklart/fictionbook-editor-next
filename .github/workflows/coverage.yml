@@ -11,6 +11,10 @@ on:
       ids:
         description: IDs for Selected, or additional cases after Short
         type: string
+      legacy_comparison:
+        description: Use official LLVM 21.1.8 for an explicit Selected comparison
+        type: boolean
+        default: false
   schedule:
     - cron: '35 3 * * 0'
 
@@ -30,15 +34,37 @@ jobs:
         with:
           python-version: '3.12'
       - name: Probe i386 profiling in an EXE and DLL
-        timeout-minutes: 15
+        timeout-minutes: 25
         shell: pwsh
+        env:
+          LEGACY_COMPARISON: ${{ inputs.legacy_comparison }}
+          COVERAGE_CONTOUR: ${{ inputs.contour || 'Short' }}
+          COVERAGE_IDS: ${{ inputs.ids }}
         run: |
+          $legacy = $env:LEGACY_COMPARISON -eq 'true'
+          if ($legacy -and ($env:COVERAGE_CONTOUR -ne 'Selected' -or [string]::IsNullOrWhiteSpace($env:COVERAGE_IDS))) {
+            throw 'Legacy LLVM requires Selected and explicit test IDs.'
+          }
           New-Item -ItemType Directory -Force out/coverage/probe | Out-Null
           Start-Transcript -Path out/coverage/probe/toolchain.log | Out-Null
           try {
-            $native = ./tools/quality/resolve-coverage-toolchain.ps1
+            $prepare = [Diagnostics.Stopwatch]::StartNew()
+            $native = ./tools/quality/resolve-coverage-toolchain.ps1 -LegacyComparison:$legacy
+            $prepare.Stop()
+            $probe = [Diagnostics.Stopwatch]::StartNew()
             ./tools/quality/test-coverage-compiler.ps1 -LlvmRoot $native.llvmRoot -RuntimeDirectory $native.runtimeDirectory
-            Copy-Item -LiteralPath (Join-Path $native.runtimeDirectory '.fbe-i386-runtime.json') -Destination out/coverage/probe/compiler-rt.json
+            $probe.Stop()
+            [ordered]@{
+              llvmRoot = $native.llvmRoot; runtimeDirectory = $native.runtimeDirectory
+              compilerVersion = $native.compilerVersion; runtimeSha256 = $native.runtimeSha256
+              prepareSeconds = $prepare.Elapsed.TotalSeconds; probeSeconds = $probe.Elapsed.TotalSeconds
+              runnerImage = $env:ImageVersion; availableProcessors = [Environment]::ProcessorCount
+              processor = (Get-CimInstance Win32_Processor | Select-Object -First 1 -ExpandProperty Name)
+              physicalMemoryBytes = (Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory
+            } | ConvertTo-Json | Set-Content -LiteralPath out/coverage/probe/toolchain.json -Encoding utf8
+            if (!$legacy) {
+              Copy-Item -LiteralPath (Join-Path $native.runtimeDirectory '.fbe-i386-runtime.json') -Destination out/coverage/probe/compiler-rt.json
+            }
           } finally { Stop-Transcript | Out-Null }
       - name: Build and collect first-party coverage
         shell: pwsh
@@ -46,7 +72,8 @@ jobs:
           COVERAGE_CONTOUR: ${{ inputs.contour || 'Short' }}
           COVERAGE_IDS: ${{ inputs.ids }}
         run: |
-          $options = @{ Contour = $env:COVERAGE_CONTOUR }
+          $native = Get-Content -LiteralPath out/coverage/probe/toolchain.json -Raw | ConvertFrom-Json
+          $options = @{ Contour = $env:COVERAGE_CONTOUR; LlvmRoot = $native.llvmRoot; RuntimeDirectory = $native.runtimeDirectory }
           $ids = @($env:COVERAGE_IDS -split ',' | ForEach-Object Trim | Where-Object { $_ })
           if ($options.Contour -eq 'Full' -and $ids.Count) { throw 'Full already selects every eligible case.' }
           if ($options.Contour -eq 'Selected') { $options.Id = $ids }
@@ -66,6 +93,7 @@ jobs:
             out/coverage/probe/probe.json
             out/coverage/probe/probe.txt
             out/coverage/probe/toolchain.log
+            out/coverage/probe/toolchain.json
             out/tests/runtime-failure/
             out/coverage/Release/fbe-coverage.json
             out/tools/llvm-runtime-*/build-*/configure.log

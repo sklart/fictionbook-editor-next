@@ -17,6 +17,8 @@ $report = [ordered]@{
     revision=$null; toolchain=$null; scope=$null; cases=@(); modules=@(); excluded=@(); totals=$null; subsystems=@(); baselineDifference=$null
 }
 $summary = Join-Path $run 'summary.md'
+$totalClock = [Diagnostics.Stopwatch]::StartNew()
+$report.timings = [ordered]@{ buildSeconds = $null; workerSeconds = 0.0; reportSeconds = $null; totalSeconds = $null }
 $previousProfile = $env:LLVM_PROFILE_FILE
 try {
     if ($Contour -eq 'Selected' -and !$Id) { throw 'The Selected contour requires at least one test ID.' }
@@ -26,8 +28,11 @@ try {
         $arguments = @('-NoLogo','-NoProfile','-File',(Join-Path $root 'tools/build/build.ps1'),'-EnableCoverage')
         if ($LlvmRoot) { $arguments += @('-LlvmRoot',$LlvmRoot) }
         if ($RuntimeDirectory) { $arguments += @('-CoverageRuntimeDirectory',$RuntimeDirectory) }
+        $buildClock = [Diagnostics.Stopwatch]::StartNew()
         & pwsh @arguments
-        if ($LASTEXITCODE) { throw "Coverage build failed ($LASTEXITCODE)." }
+        $code = $LASTEXITCODE
+        $report.timings.buildSeconds = $buildClock.Elapsed.TotalSeconds
+        if ($code) { throw "Coverage build failed ($code)." }
     }
     $build = Get-Content -Raw -LiteralPath (Join-Path $outputDir 'fbe-coverage.json') | ConvertFrom-Json
     $report.revision = (& git -C $root rev-parse HEAD).Trim()
@@ -116,8 +121,11 @@ try {
         @{command=$case.command;outputDirectory=$outputDir;sanitizer='Coverage'} |
             ConvertTo-Json | Set-Content -LiteralPath $caseFile -Encoding utf8
         $env:LLVM_PROFILE_FILE = Join-Path $caseDir '%p-%m.profraw'
+        $workerClock = [Diagnostics.Stopwatch]::StartNew()
         & pwsh -NoLogo -NoProfile -File (Join-Path $root 'tools/tests/SanitizerWorker.ps1') -CaseFile $caseFile *> (Join-Path $caseDir 'test.log')
         $code = $LASTEXITCODE
+        $workerSeconds = $workerClock.Elapsed.TotalSeconds
+        $report.timings.workerSeconds += $workerSeconds
         $profileFiles = @(Get-ChildItem -LiteralPath $caseDir -Filter '*.profraw')
         $profiles = @($profileFiles | Where-Object Length -gt 0)
         $profileModules = @($profiles | ForEach-Object { ($_.Name -split '-',2)[0] })
@@ -126,9 +134,11 @@ try {
         $caseFailures = $caseFailures -or !$complete
         $raw += $profiles
         $report.cases += @{name=$case.name; exitCode=$code; rawProfiles=$profiles.Count;
+            workerSeconds=$workerSeconds; rawProfileBytes=[long](($profiles | Measure-Object Length -Sum).Sum);
             emptyProfiles=$profileFiles.Count-$profiles.Count; missingModules=$missing; complete=$complete}
     }
     if (!$raw.Count) { throw 'No nonempty raw coverage profiles.' }
+    $reportClock = [Diagnostics.Stopwatch]::StartNew()
     $moduleNames = @($build.modules | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_.path) })
     $rawByModule = $raw | Group-Object { ($_.Name -split '-',2)[0] } -AsHashTable
     $report.unidentifiedProfiles = @($rawByModule.Keys | Where-Object { $_ -notin $moduleNames })
@@ -146,16 +156,20 @@ try {
         $binary = Join-Path $outputDir $module.path
         $moduleProfiles = @($rawByModule[$name] | Where-Object { $_ })
         $profileOptions = @('-empty-profile',$filter)
+        $mergeSeconds = 0.0
         if ($moduleProfiles.Count) {
             $list = Join-Path $moduleDirectory 'profiles.txt'
             $moduleProfiles.FullName | Set-Content -LiteralPath $list -Encoding utf8NoBOM
             $profdata = Join-Path $moduleDirectory 'coverage.profdata'
+            $mergeClock = [Diagnostics.Stopwatch]::StartNew()
             & $build.toolchain.profileMerger merge -sparse --failure-mode=any "--input-files=$list" -o $profdata 2> (Join-Path $moduleDirectory 'profdata.log')
+            $mergeSeconds = $mergeClock.Elapsed.TotalSeconds
             if ($LASTEXITCODE) { throw "Coverage profiles for $name were unreadable or incompatible." }
             $profileOptions[0] = "-instr-profile=$profdata"
         }
         $json = Join-Path $moduleDirectory 'coverage.json'
         $exportLog = Join-Path $moduleDirectory 'export.log'
+        $moduleReportClock = [Diagnostics.Stopwatch]::StartNew()
         & $cov export $binary @profileOptions -summary-only 2> $exportLog | Set-Content -LiteralPath $json -Encoding utf8NoBOM
         if ($LASTEXITCODE) { throw "LLVM coverage JSON export failed for $name." }
         $dummy = @()
@@ -186,6 +200,7 @@ try {
         $data = (Get-Content -Raw -LiteralPath $json | ConvertFrom-Json).data[0]
         $sourceStats += $data.files
         $report.modules += @{path=$module.path; covered=$data.totals; profiles=$moduleProfiles.Count; dummyMappings=$dummy.Count
+            mergeSeconds=$mergeSeconds; reportSeconds=$moduleReportClock.Elapsed.TotalSeconds
             evidence=if ($moduleProfiles.Count) {'recorded profiles'} else {'no runtime profiles'}}
     }
     ($htmlIndex + '</ul>') | Set-Content -LiteralPath (Join-Path $html 'index.html') -Encoding utf8
@@ -224,12 +239,14 @@ try {
         }
     }
     if ($caseFailures) { throw 'A case failed, a profile was missing or unidentified, or LLVM reported mismatched counters. Measurements are partial.' }
+    $report.timings.reportSeconds = $reportClock.Elapsed.TotalSeconds
     $report.status = 'PASS'
 } catch {
     $report.error = $_.Exception.Message
     throw
 } finally {
     $env:LLVM_PROFILE_FILE = $previousProfile
+    $report.timings.totalSeconds = $totalClock.Elapsed.TotalSeconds
     $report | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $run 'summary.json') -Encoding utf8
     @(
         "### Code Coverage · $($report.status)"

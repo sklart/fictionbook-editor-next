@@ -1,11 +1,17 @@
 [CmdletBinding()]
-param([string]$LlvmRoot, [string]$RuntimeDirectory)
+param([string]$LlvmRoot, [string]$RuntimeDirectory, [switch]$LegacyComparison)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+if ($LegacyComparison -and ($LlvmRoot -or $RuntimeDirectory)) {
+    throw 'The legacy coverage comparison requires the matching official LLVM assets.'
+}
 if (!$LlvmRoot -and !$RuntimeDirectory) {
-    $prepared = & (Join-Path $root 'tools/build/prepare-ubsan-llvm.ps1')
+    $prepared = & (Join-Path $root 'tools/build/prepare-ubsan-llvm.ps1') -Legacy:$LegacyComparison
     $LlvmRoot = Split-Path (Split-Path $prepared.compilerPath)
     $RuntimeDirectory = $prepared.runtimeDirectory
+    if ($LegacyComparison) {
+        $RuntimeDirectory = Join-Path $root "out/tools/llvm-$($prepared.compilerVersion)/win32/lib/clang/$(([version]$prepared.compilerVersion).Major)/lib/windows"
+    }
 }
 if (!$LlvmRoot -or !$RuntimeDirectory) { throw 'Specify both the LLVM host root and the matching i386 profile runtime directory.' }
 $native = (Resolve-Path -LiteralPath $LlvmRoot).Path
