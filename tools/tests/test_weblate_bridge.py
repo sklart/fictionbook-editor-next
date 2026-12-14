@@ -1,0 +1,241 @@
+"""Адресные проверки моста на отдельном Git-каталоге."""
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/localization"))
+from weblate_bridge import (Catalogs, NSIS_DIRECTORY, NSIS_FALLBACK, PROJECTION,
+                            commit_files, encode, git, main, parse, replace_values)
+
+
+APP = "localization/app-ui/catalog.json"
+DIALOGS = "localization/app-ui/fbe-small-dialogs.json"
+KEY = "fbe.document.new_history"
+PLUGINS = "plugins"
+EDITOR = "editor"
+INSTALLER = "installer"
+
+
+class WeblateBridgeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fixture = tempfile.TemporaryDirectory(prefix="fbe-weblate-test-")
+        cls.addClassCleanup(cls.fixture.cleanup)
+        cls.root = Path(cls.fixture.name).resolve()
+        shutil.copytree(ROOT / "localization", cls.root / "localization")
+        shutil.copytree(ROOT / NSIS_DIRECTORY, cls.root / NSIS_DIRECTORY)
+        fallback = cls.root / NSIS_FALLBACK
+        fallback.parent.mkdir()
+        shutil.copyfile(ROOT / NSIS_FALLBACK, fallback)
+        git(cls.root, "init", "-q")
+        git(cls.root, "config", "user.name", "FBE fixture")
+        git(cls.root, "config", "user.email", "fixture@example.invalid")
+        git(cls.root, "config", "core.autocrlf", "false")
+        git(cls.root, "add", ".")
+        git(cls.root, "-c", "commit.gpgsign=false", "commit", "-qm", "Export baseline")
+        cls.base = git(cls.root, "rev-parse", "HEAD").decode().strip()
+        cls.projection = cls.root / PROJECTION
+
+    def tearDown(self):
+        git(self.root, "reset", "--hard", self.base)
+
+    def cli(self, *args, status="PASS"):
+        from contextlib import redirect_stdout
+        from io import StringIO
+
+        output = StringIO()
+        with patch.object(sys, "argv", ["bridge", "--root", str(self.root), *args]), redirect_stdout(output):
+            code = main()
+        report = parse(output.getvalue().encode(), "report")
+        self.assertEqual(code, int(status != "PASS"), report)
+        self.assertEqual(report["status"], status, report)
+        return report
+
+    def model(self):
+        return Catalogs(lambda path: (self.root / path).read_bytes())
+
+    def incoming(self, *changes):
+        temp = tempfile.TemporaryDirectory(prefix="fbe-weblate-incoming-")
+        self.addCleanup(temp.cleanup)
+        directory = Path(temp.name).resolve()
+        for component, locale, key, value in changes:
+            path = directory / component / f"{locale}.json"
+            path.parent.mkdir(exist_ok=True)
+            data = path.read_bytes() if path.exists() else (self.projection / component / path.name).read_bytes()
+            row = parse(data, path)
+            row[key] = value
+            path.write_bytes(encode(row))
+        return directory
+
+    def import_report(self, directory, *flags, status="PASS"):
+        return self.cli("import", "--base-ref", self.base, "--input-directory", str(directory), *flags, status=status)
+
+    def edit_production(self, key, locale, value):
+        model = self.model()
+        detail = model.origins[key]
+        path = self.root / detail["catalog"]
+        location = tuple(detail["valuePath"].split("/")[1:-1]) + (locale,)
+        path.write_bytes(replace_values(path.read_bytes(), {location: value}))
+
+    def test_inventory_and_round_trip(self):
+        report = self.cli("inventory")["inventory"]
+        self.assertEqual(len(report["sources"]), 7)
+        self.assertEqual(len(report["deferred"]), 2)
+        original = self.model()
+        self.assertEqual(len(original.languages), 12)
+        for locale in original.languages:
+            self.assertEqual(original.entries[KEY][locale],
+                             parse((self.projection / EDITOR / f"{locale}.json").read_bytes(), locale)[KEY])
+        for locale in original.override_locales:
+            actual = parse((self.projection / INSTALLER / f"{locale}.json").read_bytes(), locale)
+            source = parse(original.raw[original.overrides], original.overrides)["locales"][locale]
+            self.assertEqual(actual, {"nsis." + key: value for key, value in source.items()})
+            self.assertNotIn("nsis.DeploymentModeTitle", actual)
+        self.cli("export", "--check")
+        self.assertEqual(self.import_report(self.projection, "--apply")["changes"], [])
+        self.cli("export")
+        self.cli("installer", "--check")
+        self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_single_edit_preserves_catalog_bytes(self):
+        original = (self.root / DIALOGS).read_bytes()
+        previous = self.model().entries[KEY]["uk-UA"]
+        value = "Створення «книги» — ґ & \u00a0\r\nč\t\\"
+        expected = replace_values(original, {("strings", KEY, "translations", "uk-UA"): value})
+        directory = self.incoming((EDITOR, "uk-UA", KEY, value))
+        self.assertEqual(self.import_report(directory)["changes"][0]["base"], previous)
+        self.assertEqual((self.root / DIALOGS).read_bytes(), original)
+        self.import_report(directory, "--apply")
+        self.assertEqual((self.root / DIALOGS).read_bytes(), expected)
+        self.assertEqual(self.model().entries[KEY]["uk-UA"], value)
+        self.cli("export", "--check")
+
+    def test_multiple_edits_components_locales_and_sparse_nsis(self):
+        plugin = "export_html.runtime.error_open_file"
+        installer = "nsis.DeploymentModeTitle"
+        changes = [(EDITOR, "ru-RU", KEY, "Создание книги"),
+                   (EDITOR, "uk-UA", KEY, "Створення книги"),
+                   (PLUGINS, "fr-FR", plugin, "Échec de l’ouverture de %s : %s"),
+                   (INSTALLER, "ru-RU", installer, "Режим развёртывания"),
+                   (INSTALLER, "bg-BG", installer, "Начин на разполагане")]
+        directory = self.incoming(*changes)
+        self.assertEqual(len(self.import_report(directory, "--component", INSTALLER, "--locale", "bg-BG")["changes"]), 1)
+        self.assertEqual(len(self.import_report(directory, "--apply")["changes"]), len(changes))
+        for _, locale, key, value in changes:
+            self.assertEqual(self.model().entries[key][locale], value)
+        self.assertIn("Начин на разполагане", (self.root / NSIS_FALLBACK).read_text(encoding="utf-8"))
+        self.assertIn('LangString DeploymentModeTitle \u0024{LANG_GERMAN} "Deployment type"',
+                      (self.root / NSIS_FALLBACK).read_text(encoding="utf-8"))
+        self.assertIn("Режим развёртывания", (self.root / NSIS_DIRECTORY / "Russian.nsh").read_text(encoding="utf-8-sig"))
+        self.cli("installer", "--check")
+
+    def test_source_key_lifecycle(self):
+        path = self.root / DIALOGS
+        data = parse(path.read_bytes(), path)
+        data["strings"]["fbe.weblate.new_fixture"] = data["strings"].pop(KEY)
+        path.write_bytes(encode(data))
+        self.cli("export", "--check", status="FAIL")
+        self.cli("export", "--component", EDITOR)
+        editor = parse((self.projection / EDITOR / "en-US.json").read_bytes(), EDITOR)
+        self.assertIn("fbe.weblate.new_fixture", editor)
+        self.assertNotIn(KEY, editor)
+        directory = self.incoming()
+        (directory / EDITOR).mkdir()
+        old = git(self.root, "show", f"{self.base}:{PROJECTION}/editor/uk-UA.json")
+        data = parse(old, EDITOR)
+        data[KEY] = "Застаріла пропозиція"
+        (directory / EDITOR / "uk-UA.json").write_bytes(encode(data))
+        self.import_report(directory, status="CONFLICT")
+
+    def test_three_way_merge(self):
+        directory = self.incoming((EDITOR, "uk-UA", KEY, "Текст від Weblate"))
+        self.edit_production(KEY, "ru-RU", "Уточнение в production")
+        self.import_report(directory, "--apply")
+        self.cli("export", "--check")
+        self.assertEqual(self.model().entries[KEY]["ru-RU"], "Уточнение в production")
+        self.assertEqual(self.import_report(directory)["changes"], [])
+        self.edit_production(KEY, "uk-UA", "Інший текст у production")
+        conflict = self.import_report(directory, status="CONFLICT")["conflicts"][0]
+        self.assertEqual(conflict["incoming"], "Текст від Weblate")
+        self.assertEqual(conflict["current"], "Інший текст у production")
+        self.edit_production(KEY, "en-US", "New English source")
+        self.assertIn("Английская", self.import_report(directory, status="CONFLICT")["conflicts"][0]["reason"])
+
+    def test_bad_inputs_never_partially_apply(self):
+        cases = [
+            (EDITOR, "uk-UA", "fbe.unknown.key", "Нова строка"),
+            (EDITOR, "uk-UA", "fbe.theme.delete.staged", "Видалити %d?"),
+            (EDITOR, "de-DE", "fbe.menu.idr_mainframe.popup.profile", "Profil"),
+            (INSTALLER, "de-DE", "nsis.FinishPageText", "Weiter$\t"),
+            (INSTALLER, "de-DE", "nsis.FinishPageText", 'Unescaped " quote'),
+            (EDITOR, "uk-UA", "fbe.document.new_history", "Текст\u0000"),
+            (EDITOR, "uk-UA", "fbe.document.new_history", "<script>markup</script>"),
+            (EDITOR, "uk-UA", "fbe.document.new_history", ""),
+        ]
+        for component, locale, key, value in cases:
+            with self.subTest(key=key, value=value):
+                directory = self.incoming((EDITOR, "ru-RU", KEY, "Редактура"), (component, locale, key, value))
+                self.import_report(directory, "--apply", status="FAIL")
+                self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+        for basename, content in {"zh-CN.json": b"{}", "uk-UA.json": b"{",
+                                  "ru-RU.json": b'{"a":"b","a":"c"}',
+                                  "de-DE.json": b'{"a":"\\ud800"}',
+                                  "en-US.json": b'{}'}.items():
+            with self.subTest(file=basename):
+                directory = self.incoming()
+                (directory / EDITOR).mkdir()
+                (directory / EDITOR / basename).write_bytes(content)
+                self.import_report(directory, "--apply", status="FAIL")
+        directory = self.incoming()
+        (directory / "key-map.json").write_bytes(b"{}")
+        self.import_report(directory, "--apply", status="FAIL")
+
+    def test_ownership_collision(self):
+        path = self.root / APP
+        data = parse(path.read_bytes(), path)
+        data["seedStrings"][KEY] = data["seedStrings"]["fbe.settings.rollback_failed"]
+        path.write_bytes(encode(data))
+        self.cli("export", "--check", status="FAIL")
+
+    def test_incoming_revision_rejects_non_translation_paths(self):
+        (self.root / "outside.txt").write_text("outside", encoding="utf-8")
+        git(self.root, "add", "outside.txt")
+        git(self.root, "-c", "commit.gpgsign=false", "commit", "-qm", "Invalid incoming file")
+        head = git(self.root, "rev-parse", "HEAD").decode().strip()
+        self.cli("import", "--base-ref", self.base, "--incoming-ref", head, status="FAIL")
+
+    def test_incoming_revision_accepts_translation_only(self):
+        path = self.projection / EDITOR / "uk-UA.json"
+        data = parse(path.read_bytes(), path)
+        data[KEY] = "Запис історії"
+        path.write_bytes(encode(data))
+        git(self.root, "add", path.relative_to(self.root).as_posix())
+        git(self.root, "-c", "commit.gpgsign=false", "commit", "-qm", "Valid translation proposal")
+        incoming = git(self.root, "rev-parse", "HEAD").decode().strip()
+        git(self.root, "reset", "--hard", self.base)
+        report = self.cli("import", "--base-ref", self.base, "--incoming-ref", incoming)
+        self.assertEqual(report["changes"][0]["incoming"], data[KEY])
+        self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_write_failure_rolls_back(self):
+        first, second = self.root / APP, self.root / DIALOGS
+        before = {path: path.read_bytes() for path in (first, second)}
+        from os import replace
+
+        def fail_second(src, dest):
+            if dest == second:
+                raise OSError("Имитированная ошибка записи")
+            replace(src, dest)
+
+        with patch("weblate_bridge.os.replace", side_effect=fail_second), self.assertRaises(OSError):
+            commit_files(self.root, {path: b"Updated" for path in before}, before)
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
+        self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

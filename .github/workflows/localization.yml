@@ -1,0 +1,98 @@
+name: Localization checks
+
+on:
+  pull_request:
+    paths:
+      - 'localization/**'
+      - 'tools/localization/**'
+      - 'tools/tests/**localization**'
+      - 'tools/tests/**weblate**'
+      - 'tools/tests/test-runtime-lang-export.ps1'
+      - 'tools/tests/test-fbe-main-menu-*.ps1'
+      - 'tools/tests/test-nsis-*.ps1'
+      - 'packaging/nsis/Installer/Localization/**'
+      - 'packaging/nsis/Installer/Generated/**'
+      - '.gitattributes'
+      - '.github/workflows/localization.yml'
+  push:
+    branches: [master, localization/weblate-integration-1.0]
+    paths:
+      - 'localization/**'
+      - 'tools/localization/**'
+      - 'tools/tests/**localization**'
+      - 'tools/tests/**weblate**'
+      - 'tools/tests/test-runtime-lang-export.ps1'
+      - 'tools/tests/test-fbe-main-menu-*.ps1'
+      - 'tools/tests/test-nsis-*.ps1'
+      - 'packaging/nsis/Installer/Localization/**'
+      - 'packaging/nsis/Installer/Generated/**'
+      - '.gitattributes'
+      - '.github/workflows/localization.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: localization-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  localization:
+    runs-on: windows-2022
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Validate catalogs, source differences and synchronized exports
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          ./tools/build/Initialize-CiUtf8.ps1
+          $env:FBE_TEST_PYTHON = (Get-Command python).Source
+          $base = $env:BASE_SHA
+          if (-not $base -or $base -match '^0+$') { $base = git merge-base HEAD origin/master }
+          $arguments = @()
+          if ($base -and (git ls-tree $base -- localization/catalog-registry.json)) {
+              $arguments = @('--baseline-ref', $base)
+          }
+          $report = python -B tools/localization/weblate_bridge.py inventory @arguments | ConvertFrom-Json
+          $report.warnings | ForEach-Object { Write-Warning $_ }
+          if ($report.status -ne 'PASS') { throw ($report.errors -join [Environment]::NewLine) }
+          pwsh -NoProfile -File ./tools/tests/test-localization-preflight.ps1 -SkipStaticTests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tools/localization/export-weblate.ps1 -Check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/localization/weblate_bridge.py installer --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Exercise export, round-trip and conflicts on disposable fixtures
+        run: |
+          $env:FBE_TEST_PYTHON = (Get-Command python).Source
+          python -B tools/tests/test_weblate_bridge.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tools/tests/test-localization-export.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check runtime, Win32, menu and NSIS generators
+        run: |
+          foreach ($test in @(
+              'test-runtime-lang-export.ps1',
+              'test-weblate-production-equivalence.ps1',
+              'test-localization-win32-resource-fragments.ps1',
+              'test-fbe-main-menu-catalog.ps1',
+              'test-fbe-main-menu-mnemonics.ps1',
+              'test-nsis-installer-catalog.ps1',
+              'test-nsis-installer-language-fallbacks.ps1',
+              'test-nsis-language-pack-plan.ps1'
+          )) {
+              pwsh -NoProfile -File (Join-Path 'tools/tests' $test)
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          if (git status --porcelain) { throw 'Проверки изменили файлы рабочего дерева.' }
