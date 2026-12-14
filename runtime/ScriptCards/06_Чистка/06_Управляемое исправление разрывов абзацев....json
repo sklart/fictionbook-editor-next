@@ -6,6 +6,11 @@
     {
       "name": "Sclex",
       "role": "author"
+    },
+    {
+      "name": "sklart",
+      "role": "modifier",
+      "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
     }
   ],
   "authorshipStatus": "declared",
@@ -48,7 +53,7 @@
   "dependenciesComplete": true,
   "sourceRevision": {
     "algorithm": "sha256-raw-js-v1",
-    "sha256": "e68d98854635a4f4df7b8d759b3ffb1a847fa366a5558eb2d43e0f62bd2d3941",
+    "sha256": "57cd84e04c516034d46ac9459349deb9deb640da65a8a86c4b285045065790b4",
     "reviewStatus": "generated"
   },
   "tags": [
@@ -57,5 +62,8 @@
   "undo": {
     "status": "explicit_calls_found",
     "description": ""
-  }
+  },
+  "changelog": [
+    "14.12.2026 — sklart. Убрано самоприсваивание указателя при обходе текста с конца. PVS-Studio (V7005)."
+  ]
 }

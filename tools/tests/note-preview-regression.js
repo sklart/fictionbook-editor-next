@@ -1,3 +1,5 @@
+// 14.12.2026 — sklart. Заглушка ссылки различает сырой и развёрнутый href. PVS-Studio (V7012).
+
 import assert from "node:assert";
 import fs from "node:fs";
 import vm from "node:vm";
@@ -34,12 +36,14 @@ function link(rawHref, expandedHref, hash, rect, align) {
   return {
     nodeType: 1, tagName: "A", className: "note", href: expandedHref, hash,
     currentStyle: { verticalAlign: align || "" }, parentNode: null,
-    getAttribute: (name, flags) => name === "href" && flags === 2 ? rawHref : rawHref,
+    getAttribute: (name, flags) => name === "href" ? (flags === 2 ? rawHref : expandedHref) : null,
     getBoundingClientRect: () => rect || { left: 10, top: 10, right: 20, bottom: 20 }
   };
 }
 
 assert.strictEqual(GetNotePreviewTargetId(link("#n1", "file:///book.fb2#n1", "#n1")), "n1");
+assert.strictEqual(GetNotePreviewTargetId(link("#n1", "https://example.com/other#external", "#external")), "n1",
+  "MSHTML flag 2 must read the raw href instead of the expanded href");
 assert.strictEqual(GetNotePreviewTargetId(link(null, "file:///book.fb2#n1", "#n1")), "n1");
 assert.strictEqual(GetNotePreviewTargetId(link("", "", "#n1")), "n1");
 assert.strictEqual(GetNotePreviewTargetId(link("#", "file:///book.fb2#", "")), "");
