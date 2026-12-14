@@ -33,7 +33,7 @@ GitHub Actions также включает тесты редактора. `Full`
 | Инструмент | Источник версии | Артефакты |
 | --- | --- | --- |
 | Clang-Tidy 23.1.7 | `tools/quality/toolchain.json` | `out/tests/static-analysis/clang-tidy` |
-| Cppcheck 2.22.0 | `tools/quality/toolchain.json` | `out/tests/static-analysis/cppcheck` |
+| Cppcheck 2.23.0 | `tools/quality/toolchain.json` | `out/tests/static-analysis/cppcheck` |
 | OSV-Scanner 2.7.1 | `tools/quality/toolchain.json` | `out/tests/third-party-security` |
 | clang-cl, llvm-profdata, llvm-cov и i386 compiler-rt 21.1.8 | `tools/build/prepare-ubsan-llvm.ps1` | `out/coverage/results/<id>`, Win32-проба в `out/coverage/probe` |
 | Tracy 0.15.0 | `tools/quality/toolchain.json` | `out/tracy/results/<id>` |

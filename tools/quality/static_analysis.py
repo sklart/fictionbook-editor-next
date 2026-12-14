@@ -20,10 +20,12 @@ CPP_INFRASTRUCTURE = {
     "missingInclude", "missingIncludeSystem", "syntaxError", "internalError",
     "preprocessorErrorDirective", "cppcheckError", "failedToParse", "internalAstError",
 }
+# Cppcheck 2.23 lowered the native severity of conditional defects.
+# Preserve their eligibility for the CI gate while reporting the native severity.
 CPP_DEFECTS = {
-    "accessMoved", "arrayIndexOutOfBounds", "bufferAccessOutOfBounds", "danglingLifetime",
-    "deallocuse", "doubleFree", "invalidLifetime", "memleak", "nullPointer",
-    "nullPointerRedundantCheck", "resourceLeak", "uninitStructMember", "uninitvar", "zerodiv",
+    "accessMoved", "arrayIndexOutOfBounds", "bufferAccessOutOfBounds", "containerOutOfBounds", "danglingLifetime",
+    "deallocuse", "doubleFree", "invalidFunctionArg", "invalidLifetime", "memleak", "negativeIndex", "nullPointer",
+    "nullPointerRedundantCheck", "resourceLeak", "shiftNegative", "uninitStructMember", "uninitvar", "zerodiv", "zerodivcond",
 }
 
 
