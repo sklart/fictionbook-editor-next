@@ -8,13 +8,13 @@ $ErrorActionPreference='Stop'
 $catalog=Get-Content (Join-Path $PSScriptRoot '../../localization/app-ui/fbe-idr-mainframe-menu.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $close=$catalog.strings.'fbe.menu.idr_mainframe.file.close'
 foreach($language in $catalog.targetLanguages) {
-    $caption=$close.translations.$language
-    if($caption -notmatch '&([^&])'){throw "Close mnemonic missing: $language"}
+    $caption=($close.translations.$language -split [char]9,2)[0] -replace '&&',''
+    if($caption -notmatch '&([\p{L}\p{Nd}])'){throw "Close mnemonic missing: $language"}
     $mnemonic=$Matches[1]
     foreach($item in $catalog.strings.PSObject.Properties) {
         if($item.Name -eq 'fbe.menu.idr_mainframe.file.close'){continue}
         if($item.Name -notlike 'fbe.menu.idr_mainframe.file.*' -and $item.Name -notin @('fbe.menu.idr_mainframe.popup.import','fbe.menu.idr_mainframe.popup.export','fbe.menu.idr_mainframe.popup.recent_documents')){continue}
-        if($item.Value.translations.$language -match '&([^&])' -and $Matches[1] -ieq $mnemonic){throw "Close mnemonic conflict: $language / $($item.Name)"}
+        if(((($item.Value.translations.$language -split [char]9,2)[0]) -replace '&&','') -match '&([\p{L}\p{Nd}])' -and $Matches[1] -ieq $mnemonic){throw "Close mnemonic conflict: $language / $($item.Name)"}
     }
 }
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')

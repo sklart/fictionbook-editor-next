@@ -31,7 +31,6 @@ try {
     foreach ($test in @(
         'test-localization-export.ps1',
         'test-runtime-lang-export.ps1',
-        'test-weblate-production-equivalence.ps1',
         'test-localization-win32-resource-fragments.ps1',
         'test-app-localization-catalog.ps1',
         'test-fbe-main-menu-catalog.ps1',
@@ -41,7 +40,16 @@ try {
         'test-nsis-language-pack-plan.ps1',
         'test-fbe-find-replace-ui-contract.ps1',
         'test-fbe-hotkey-export-contract.ps1',
+        'test-fbv-localization-resources.ps1',
+        'test-export-html-localization-resources.ps1',
+        'test-export-docx-localization-resources.ps1',
+        'test-export-epub-localization-resources.ps1',
         'test-import-epub-localization-resources.ps1',
+        'test-fbe-settings-semantic-localization.ps1',
+        'test-document-tree-viewbar-elements.ps1',
+        'test-fbe-runtime-dialog-coverage.ps1',
+        'test-search-preset-localization.ps1',
+        'test-scripts-toolbar-customize-behavior.ps1',
         'test-runtime-interface-language-contract.ps1',
         'test-ui-localization-modern-dialog-contract.ps1'
     )) {

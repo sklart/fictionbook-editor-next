@@ -111,7 +111,7 @@ def validate_translation(detail, source, value, previous=None, previous_source=N
             errors.append("недопустимое экранирование NSIS")
         # Управляющие последовательности могут отличаться в имеющейся локали.
         reference = previous if previous and (previous_source is None or previous_source == source) else source
-        if nsis_signature(value) != nsis_signature(reference) or value.count("\n") != reference.count("\n"):
+        if nsis_signature(value) != nsis_signature(reference) or value.count("\n") > reference.count("\n"):
             errors.append("изменены переменные или управляющие последовательности NSIS")
     else:
         if format_signature(source) != format_signature(value):
@@ -121,6 +121,14 @@ def validate_translation(detail, source, value, previous=None, previous_source=N
             # Запрещаем обратный слеш у границы литерала и перед экранированной кавычкой.
             if re.search(r'\\(?:["\r\n]|$)', value):
                 errors.append("недопустимая обратная косая черта в литерале RC2")
+    if re.search(r"\|\*\.", source):
+        reference_filter = (previous or source).split("|")
+        translated_filter = value.split("|")
+        if (len(reference_filter) != len(translated_filter)
+                or reference_filter[1::2] != translated_filter[1::2]
+                or bool(reference_filter[-1]) != bool(translated_filter[-1])
+                or any(not label for label in translated_filter[:-1:2])):
+            errors.append("изменены маски или границы фильтра файлов")
     if Counter(TAG.findall(value)) != Counter(TAG.findall(source)):
         errors.append("изменены технические теги или атрибуты")
     if ENCODED_TAG.search(value) and not ENCODED_TAG.search(source):

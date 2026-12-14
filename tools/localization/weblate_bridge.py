@@ -473,6 +473,45 @@ NSIS_DIRECTORY = "packaging/nsis/Installer/Localization"
 NSIS_FALLBACK = "packaging/nsis/Installer/Generated/EuropeanFallback.generated.nsh"
 
 
+RC2_FILES = {
+    "fbv": ("src/fbv/FBVStrings.generated.rc2", "localization/app-ui/catalog.json"),
+    "export-html": ("src/export-html/ExportHTMLStrings.generated.rc2", "localization/plugin-ui/catalog.json"),
+    "export-docx": ("src/export-docx/ExportDOCXStrings.generated.rc2", "localization/plugin-ui/catalog.json"),
+    "export-epub": ("src/export-epub/ExportEPUBStrings.generated.rc2", "localization/plugin-ui/catalog.json"),
+    "import-epub": ("src/import-epub/ImportEPUBStrings.generated.rc2", "localization/plugin-ui/catalog.json"),
+}
+
+
+def rc2_resources(model, changes):
+    modules = set()
+    for change in changes:
+        detail = model.origins[change["key"]]
+        module = detail.get("component", "").partition(".")[0]
+        if module in RC2_FILES and re.fullmatch(r"(?:IDR|IDS)_[A-Z0-9_]+", detail.get("resourceId", "")):
+            modules.add(module)
+    if not modules:
+        return {}
+    shell = shutil.which("pwsh") or shutil.which("powershell")
+    if not shell:
+        raise ValueError("Для генерации Win32-ресурсов требуется PowerShell.")
+    files = {}
+    with tempfile.TemporaryDirectory(prefix="fbe-rc2-") as directory:
+        staged = Path(directory)
+        for module in sorted(modules):
+            path, catalog = RC2_FILES[module]
+            source = staged / "catalog.json"
+            source.write_bytes(model.raw[catalog])
+            output = staged / Path(path).name
+            generator = ROOT / f"tools/localization/update-{module}-resource-strings.ps1"
+            result = subprocess.run(
+                [shell, "-NoProfile", "-File", str(generator), "-CatalogPath", str(source),
+                 "-OutputPath", str(output)], capture_output=True, check=False,
+            )
+            if result.returncode:
+                raise ValueError("Генератор RC2: " + result.stderr.decode("utf-8", errors="replace").strip())
+            files[path] = output.read_bytes()
+    return files
+
 def installer_files(model, root):
     files = {}
     for locale, language in NSIS_FILES.items():
@@ -605,7 +644,7 @@ def compare(directory, files, component=None):
         raise ValueError(f"Экспорт рассинхронизирован: {', '.join(sorted(extra) + drift)}")
 
 
-def apply_import(root, current, updated, edits, received, nsis_files, nsis_observations, args):
+def apply_import(root, current, updated, edits, received, resources, resource_observations, args):
     directory = root / PROJECTION
     current_files = current.files()
     updated_files = updated.files()
@@ -615,7 +654,7 @@ def apply_import(root, current, updated, edits, received, nsis_files, nsis_obser
         raise ValueError(f"Лишние файлы в Weblate: {', '.join(sorted(unexpected))}")
     files = {repository_file(root, name): data for name, data in edits.items()}
     files.update({repository_file(root, f"{PROJECTION}/{name}"): data for name, data in updated_files.items()})
-    files.update({repository_file(root, name): data for name, data in nsis_files.items()})
+    files.update({repository_file(root, name): data for name, data in resources.items()})
     observations = {repository_file(root, name): data for name, data in current.raw.items()}
     for name in updated_files:
         data = disk.get(name)
@@ -629,7 +668,7 @@ def apply_import(root, current, updated, edits, received, nsis_files, nsis_obser
             if not from_incoming and data != git(root, "show", f"HEAD:{PROJECTION}/{name}"):
                 raise ValueError(f"Локальные правки в {name}: используйте чистый production checkout.")
         observations[repository_file(root, f"{PROJECTION}/{name}")] = data
-    observations.update(nsis_observations)
+    observations.update(resource_observations)
     commit_files(root, files, observations)
 
 
@@ -653,14 +692,24 @@ def run_import(root, current, args, report):
     report["errors"].extend(updated.gaps())
     nsis_paths = [f"{NSIS_DIRECTORY}/{name}.nsh" for name in NSIS_FILES.values()] + [NSIS_FALLBACK]
     nsis_observations = {repository_file(root, name): existing(repository_file(root, name)) for name in nsis_paths}
-    nsis_files = installer_files(updated, root)
+    rc2_paths = {name: repository_file(root, name) for name, _ in RC2_FILES.values()}
+    rc2_observations = {path: existing(path) for path in rc2_paths.values()}
+    updated_rc2 = rc2_resources(updated, report["changes"])
+    resources = installer_files(updated, root) | updated_rc2
     if not report["errors"] and args.apply:
         # Изменённые пользователем производные NSIS-файлы требуют отдельной синхронизации.
         current_nsis = installer_files(current, root)
         for name, data in current_nsis.items():
             if nsis_observations[repository_file(root, name)] != data:
                 raise ValueError(f"Сначала синхронизируйте локальный NSIS-ресурс: {name}")
-        apply_import(root, current, updated, replacement, received, nsis_files, nsis_observations, args)
+        resource_observations = dict(nsis_observations)
+        for name in updated_rc2:
+            path = rc2_paths[name]
+            previous = rc2_observations[path]
+            if previous != git(root, "show", f"HEAD:{name}"):
+                raise ValueError(f"Локальные правки в производном ресурсе {name}.")
+            resource_observations[path] = previous
+        apply_import(root, current, updated, replacement, received, resources, resource_observations, args)
 
 
 def arguments():

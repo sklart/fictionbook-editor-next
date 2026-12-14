@@ -7,11 +7,14 @@ import re
 
 from weblate_bridge import (
     Catalogs, NSIS_DIRECTORY, NSIS_FALLBACK, NSIS_FILES, PROJECTION,
-    ROOT, git, parse, revision, target_file,
+    RC2_FILES, ROOT, git, parse, revision, target_file,
 )
 
 INSTALLER_FILES = {f"{NSIS_DIRECTORY}/{name}.nsh" for name in NSIS_FILES.values()}
 NSIS_LITERALS = re.compile(r'(?m)(^[ \t]*LangString[ \t]+\w+[ \t]+\$\{LANG_[A-Z]+\}[ \t]+").*?("[ \t]*$)')
+
+RC2_PATHS = {path for path, _ in RC2_FILES.values()}
+RC2_LITERALS = re.compile(r'(?m)(^[ \t]*(?:IDS|IDR)_[A-Z0-9_]+[ \t]+L")(?:""|[^"\r\n])*("[ \t]*$)')
 
 
 def changes(root, base, head):
@@ -54,6 +57,10 @@ def translations_only(before, after, paths, read):
             old, new = (read(side, path).decode("utf-8-sig").replace("\r\n", "\n") for side in (0, 1))
             if NSIS_LITERALS.sub(r"\1\2", old) != NSIS_LITERALS.sub(r"\1\2", new):
                 return None
+        elif path in RC2_PATHS:
+            old, new = (read(side, path).decode("utf-16").replace("\r\n", "\n") for side in (0, 1))
+            if RC2_LITERALS.sub(r"\1\2", old) != RC2_LITERALS.sub(r"\1\2", new):
+                return None
         elif path != NSIS_FALLBACK:
             allowed = {spec["path"] for spec in before.registry["sources"]} | {before.overrides}
             if path not in allowed:
@@ -90,7 +97,7 @@ def classify(root, base, head, *, event="pull_request", ref_type="branch", full_
         return "documentation-only"
     local = {path for path in paths if (
         path.startswith(("localization/", "tools/localization/", "packaging/nsis/Installer/Localization/"))
-        or path == NSIS_FALLBACK or path == ".github/workflows/localization.yml"
+        or path in RC2_PATHS or path == NSIS_FALLBACK or path == ".github/workflows/localization.yml"
         or path.startswith("tools/tests/") and any(part in path for part in ("weblate", "localization", "nsis-"))
         or path in {"tools/tests/test-runtime-lang-export.ps1", "tools/tests/test-fbe-main-menu-mnemonics.ps1",
                     "tools/tests/test-fbe-main-menu-catalog.ps1"}

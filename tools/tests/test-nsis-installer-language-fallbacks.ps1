@@ -26,8 +26,8 @@ try {
     $macroEnds = [regex]::Matches($text, '(?m)^!macroend$')
     if ($macroStarts.Count -ne 1 -or $macroEnds.Count -ne 1) { throw 'Неоднозначный fallback-макрос NSIS.' }
     $macro = $text.Substring($macroStarts[0].Index, $macroEnds[0].Index - $macroStarts[0].Index)
-    $direct = Read-LangStrings ($text.Remove($macroStarts[0].Index, $macro.Length))
-    $common = Read-LangStrings $macro
+    $direct = @(Read-LangStrings ($text.Remove($macroStarts[0].Index, $macro.Length)))
+    $common = @(Read-LangStrings $macro)
     if ($common.Count + $direct.Count -ne [regex]::Matches($text, '(?m)^LangString ').Count) { throw 'Структура LangString повреждена.' }
     foreach ($locale in $overrides.locales.Keys) {
         if (-not $languages.ContainsKey($locale)) { throw "Неизвестный язык $locale." }

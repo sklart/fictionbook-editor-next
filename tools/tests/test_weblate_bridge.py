@@ -1,5 +1,6 @@
 """Адресные проверки моста на отдельном Git-каталоге."""
 from pathlib import Path
+import re
 import shutil
 import sys
 import tempfile
@@ -8,7 +9,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/localization"))
-from weblate_bridge import (Catalogs, NSIS_DIRECTORY, NSIS_FALLBACK, PROJECTION,
+from weblate_bridge import (Catalogs, NSIS_DIRECTORY, NSIS_FALLBACK, PROJECTION, RC2_FILES,
                             commit_files, encode, git, installer_files, main, parse, replace_values)
 from classify_localization_ci import classify
 from weblate_quality import format_signature, mnemonic_error, mnemonic_chars
@@ -30,6 +31,10 @@ class WeblateBridgeTests(unittest.TestCase):
         cls.root = Path(cls.fixture.name).resolve()
         shutil.copytree(ROOT / "localization", cls.root / "localization")
         shutil.copytree(ROOT / NSIS_DIRECTORY, cls.root / NSIS_DIRECTORY)
+        for name, _ in RC2_FILES.values():
+            path = cls.root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, path)
         fallback = cls.root / NSIS_FALLBACK
         fallback.parent.mkdir()
         shutil.copyfile(ROOT / NSIS_FALLBACK, fallback)
@@ -243,6 +248,8 @@ class WeblateBridgeTests(unittest.TestCase):
             (INSTALLER, "bg-BG", "nsis.DeploymentModeTitle", "Режим на инсталиране"),
             (INSTALLER, "de-DE", "nsis.FinishPageTitle", "Der Installationsvorgang ist abgeschlossen."),
         ]
+        changes = [(component, locale, key, value if value != before.entries[key].get(locale) else value + "!")
+                   for component, locale, key, value in changes]
         directory = self.incoming(*changes)
         shutil.copytree(directory, self.projection, dirs_exist_ok=True)
         git(self.root, "add", PROJECTION)
@@ -262,12 +269,32 @@ class WeblateBridgeTests(unittest.TestCase):
             expected[key][locale] = value
         self.assertEqual(after.entries, expected)
         self.assertEqual(after.origins, before.origins)
+        html_rc = self.root / RC2_FILES["export-html"][0]
+        self.assertIn(after.entries["export_html.runtime.error_open_file"]["uk-UA"], html_rc.read_text(encoding="utf-16"))
         git(self.root, "add", ".")
         git(self.root, "-c", "commit.gpgsign=false", "commit", "-qm", "Imported translations")
         synchronized = git(self.root, "rev-parse", "HEAD").decode().strip()
         self.assertEqual(classify(self.root, self.base, synchronized), "installer-translation-only")
         self.assertEqual(self.cli(*arguments, "--apply")["changes"], [])
         self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_installer_proposal_can_fill_all_european_languages(self):
+        before = self.model()
+        changes = []
+        for key, origin in before.origins.items():
+            if origin["weblateComponent"] != INSTALLER:
+                continue
+            english = before.entries[key]["en-US"]
+            one_line = re.sub(r"\\\n[ \t]*", " ", english)
+            for locale in sorted(before.override_locales):
+                if locale not in before.entries[key]:
+                    changes.append((INSTALLER, locale, key, one_line))
+        directory = self.incoming(*changes)
+        self.assertEqual(len(self.import_report(directory, "--apply")["changes"]), len(changes))
+        after = self.model()
+        self.assertTrue(all(set(values) == after.languages.keys() for key, values in after.entries.items()
+                            if after.origins[key]["weblateComponent"] == INSTALLER))
+        self.cli("installer", "--check")
 
     def test_quality_mnemonics_brands_and_formats(self):
         key = "fbe.menu.idr_mainframe.popup.file"
@@ -330,6 +357,30 @@ class WeblateBridgeTests(unittest.TestCase):
             commit_files(self.root, {path: b"Updated" for path in before}, before)
         self.assertEqual({path: path.read_bytes() for path in before}, before)
         self.assertEqual(git(self.root, "status", "--porcelain"), b"")
+
+    def test_incomplete_rollback_preserves_backup(self):
+        from os import replace
+
+        with tempfile.TemporaryDirectory(prefix="fbe-rollback-") as directory:
+            root = Path(directory).resolve()
+            first, second = root / "first", root / "second"
+            first.write_bytes(b"First original")
+            second.write_bytes(b"Second original")
+            originals = {first: first.read_bytes(), second: second.read_bytes()}
+
+            def concurrent_change(source, target):
+                if target == second:
+                    first.write_bytes(b"Concurrent user change")
+                    raise OSError("Имитированная ошибка записи")
+                replace(source, target)
+
+            with patch("weblate_bridge.os.replace", side_effect=concurrent_change):
+                with self.assertRaisesRegex(ValueError, "сохранены резервные копии"):
+                    commit_files(root, {first: b"Updated", second: b"Updated"}, originals)
+            self.assertEqual(first.read_bytes(), b"Concurrent user change")
+            self.assertEqual(second.read_bytes(), b"Second original")
+            backups = set(root.iterdir()) - {first, second}
+            self.assertEqual([path.read_bytes() for path in backups], [b"First original"])
 
 
 if __name__ == "__main__":
