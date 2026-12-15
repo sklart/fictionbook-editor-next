@@ -2461,5 +2461,83 @@
         "exitAfterFileCloseMs": 221.699
       }
     ]
+  },
+  "fileCloseDuringSearchCount": {
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "hiddenDesktop": true,
+    "targetRuns": 3,
+    "evidenceScope": "Counting status, then one additional process thread, closing the file, disappearance of the extra thread, closed-document frame and no surviving search dialog. The thread identity is inferred by difference, not by a debugger stack.",
+    "control": "Disabled-counter comparison aborted before a complete comparison; original failed scratch retained.",
+    "samples": {
+      "close-active-count": {
+        "csvSha256": "7bf7e950054a412199b62fd6a6fbc579974fdb7ed5e011c9ff6509aaa365afa1",
+        "results": [
+          {
+            "fixture": "attachment-50-mib",
+            "xmlBytes": 52429033,
+            "matches": 1,
+            "pair": 1,
+            "counter": "on",
+            "firstMs": "52,722",
+            "repeatsMs": "3,322;5,738;5,319;5,401;6,408",
+            "countReadyMs": 3029.1904,
+            "maxUiPingMs": 1.2793,
+            "privateBefore": 470622208,
+            "privateAfter": 893202432,
+            "peakWorkingSet": 928329728,
+            "closePendingMs": 179.587,
+            "pendingSeen": true,
+            "extraThreadCount": 1,
+            "extraThreadGoneMs": 136.3275,
+            "mshtmlGoneMs": "",
+            "afterClosePrivate": 474247168
+          }
+        ]
+      },
+      "close-active-count-repeat": {
+        "csvSha256": "b5f7904773197abfc72321407a0c827a0608187ca8715bfac9a4fe0076bd59b5",
+        "results": [
+          {
+            "fixture": "attachment-50-mib",
+            "xmlBytes": 52429033,
+            "matches": 1,
+            "pair": 1,
+            "counter": "on",
+            "firstMs": "54,602",
+            "repeatsMs": "3,967;6,001;5,548;5,466;5,127",
+            "countReadyMs": 3009.4602,
+            "maxUiPingMs": 1.342,
+            "privateBefore": 456011776,
+            "privateAfter": 878780416,
+            "peakWorkingSet": 928641024,
+            "closePendingMs": 170.71,
+            "pendingSeen": true,
+            "extraThreadCount": 1,
+            "extraThreadGoneMs": 134.4062,
+            "afterClosePrivate": 459833344
+          },
+          {
+            "fixture": "attachment-50-mib",
+            "xmlBytes": 52429033,
+            "matches": 1,
+            "pair": 2,
+            "counter": "on",
+            "firstMs": "50,294",
+            "repeatsMs": "4,764;5,89;5,44;6,123;7,022",
+            "countReadyMs": 3020.9657,
+            "maxUiPingMs": 1.3049,
+            "privateBefore": 456548352,
+            "privateAfter": 879325184,
+            "peakWorkingSet": 928886784,
+            "closePendingMs": 167.4819,
+            "pendingSeen": true,
+            "extraThreadCount": 1,
+            "extraThreadGoneMs": 124.5067,
+            "afterClosePrivate": 460206080
+          }
+        ]
+      }
+    }
   }
 }
