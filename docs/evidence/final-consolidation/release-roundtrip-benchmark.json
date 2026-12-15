@@ -2198,6 +2198,176 @@
           "binaryTransferMs": 15
         }
       ]
+    },
+    "tracyInclusiveZoneCallsAndTime": {
+      "text-10mib": {
+        "baseline-01": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 1835357115
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 9205691651
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 9107335784
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 85005329
+          }
+        },
+        "baseline-02": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 1868410427
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 9199195028
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 9213077636
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 84348936
+          }
+        },
+        "baseline-03": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 1899062174
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 9390390194
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 9251874120
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 351919137
+          }
+        }
+      },
+      "text-1mib": {
+        "baseline-01": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 188280700
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 985137895
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 726190141
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 13638996
+          }
+        },
+        "baseline-02": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 188997722
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 1009457282
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 695871896
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 13856690
+          }
+        },
+        "baseline-03": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 191024502
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 955982923
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 692574864
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 12738006
+          }
+        }
+      },
+      "text-5mib": {
+        "baseline-01": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 928754561
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 4377307644
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 4139321761
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 78376368
+          }
+        },
+        "baseline-02": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 954008377
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 4351338640
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 4081490234
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 66581645
+          }
+        },
+        "baseline-03": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 925253288
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 4543588492
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 4185639184
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 60052135
+          }
+        }
+      }
     }
   },
   "largePngRoundtrip": {
