@@ -371,12 +371,114 @@
     },
     "fixtureSource": "Local dependency checkouts at the exact recorded gitlinks. Integration checkout keeps its local build outputs and production source.",
     "selectedCoverage": {
-      "revision": "99525cfebc725015a64524152e2e96be41163c7b",
       "run": 49577602376,
-      "cases": [
-        "release.fbe-image-document-inserter-runtime",
-        "coverage.epub-svg"
-      ]
+      "artifactId": 16901936206,
+      "artifactSha256": "1852016d229167b4637a526baa589983f1c7c5ebc2f59ea956b1a369f93a267d",
+      "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+      "baselineFullRun": 49501734131,
+      "status": "PASS",
+      "tests": {
+        "coverage.epub-svg": {
+          "sha256": "e72fa9692027e2286ad422c5278555bfa7455aa5b89b5c727af50eaeb1e81e3f",
+          "logExcerpt": [
+            "test_svg_relative_raster_image_matches_embedded_image (__main__.Fidelity.test_svg_relative_raster_image_matches_embedded_image) ... ok",
+            "",
+            "----------------------------------------------------------------------",
+            "Ran 1 test in 2.198s",
+            "",
+            "OK",
+            "Independent FB2 XSD validation: PASS"
+          ]
+        },
+        "release.fbe-image-document-inserter-runtime.1": {
+          "sha256": "5ba214879fd63a08f36a9cfc9aa50dfdd9672d10f755f9c0a5f60ff74035b127",
+          "logExcerpt": [
+            "image-document-inserter-contract-test.cpp",
+            "Image document inserter error-result contract passed.",
+            "Production image import generated-id -> Save -> Reopen -> Save passed.",
+            "Production image import generated-id -> Save -> Reopen -> Save passed.",
+            "Image document inserter block/inline runtime passed."
+          ]
+        }
+      },
+      "editorFiles": {
+        "ImageImport.cpp": {
+          "fullBaseline": {
+            "lines": [
+              107,
+              408
+            ],
+            "functions": [
+              15,
+              48
+            ],
+            "branches": [
+              88,
+              898
+            ]
+          },
+          "selected": {
+            "lines": [
+              71,
+              408
+            ],
+            "functions": [
+              13,
+              48
+            ],
+            "branches": [
+              58,
+              898
+            ]
+          },
+          "newBranchSides": []
+        },
+        "ImageDocumentInserter.cpp": {
+          "fullBaseline": {
+            "lines": [
+              246,
+              335
+            ],
+            "functions": [
+              19,
+              29
+            ],
+            "branches": [
+              89,
+              230
+            ]
+          },
+          "selected": {
+            "lines": [
+              141,
+              335
+            ],
+            "functions": [
+              15,
+              29
+            ],
+            "branches": [
+              56,
+              230
+            ]
+          },
+          "newBranchSides": []
+        }
+      },
+      "importEpubLunaSvg": {
+        "lines": [
+          37,
+          65
+        ],
+        "functions": [
+          4,
+          4
+        ],
+        "branches": [
+          19,
+          38
+        ]
+      }
     }
   },
   "saveCommitDiskFull": {
