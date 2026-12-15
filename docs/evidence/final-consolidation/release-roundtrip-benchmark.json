@@ -2091,6 +2091,113 @@
           "buildToBinariesCompleteMs": 4000
         }
       ]
+    },
+    "ordinaryReleaseMshtmlLoadPhasesMs": {
+      "text-10mib": [
+        {
+          "loadStartToCompleteMs": 9047,
+          "xsltBodyTransformMs": 109,
+          "prepareHtmlBeforeInsertionMs": 563,
+          "insertHtmlToRestoreSpacesMarkerMs": 1609,
+          "restoreSpacesToInflateMarkerMs": 2891,
+          "inflateParagraphsMs": 78,
+          "afterScriptToLoadCompleteMs": 3531,
+          "spellingSetupMs": 2141,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 8828,
+          "xsltBodyTransformMs": 110,
+          "prepareHtmlBeforeInsertionMs": 515,
+          "insertHtmlToRestoreSpacesMarkerMs": 1547,
+          "restoreSpacesToInflateMarkerMs": 2766,
+          "inflateParagraphsMs": 78,
+          "afterScriptToLoadCompleteMs": 3562,
+          "spellingSetupMs": 2141,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 8781,
+          "xsltBodyTransformMs": 93,
+          "prepareHtmlBeforeInsertionMs": 485,
+          "insertHtmlToRestoreSpacesMarkerMs": 1578,
+          "restoreSpacesToInflateMarkerMs": 2797,
+          "inflateParagraphsMs": 78,
+          "afterScriptToLoadCompleteMs": 3500,
+          "spellingSetupMs": 2094,
+          "binaryTransferMs": 0
+        }
+      ],
+      "text-1mib": [
+        {
+          "loadStartToCompleteMs": 828,
+          "xsltBodyTransformMs": 16,
+          "prepareHtmlBeforeInsertionMs": 46,
+          "insertHtmlToRestoreSpacesMarkerMs": 141,
+          "restoreSpacesToInflateMarkerMs": 188,
+          "inflateParagraphsMs": 15,
+          "afterScriptToLoadCompleteMs": 344,
+          "spellingSetupMs": 187,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 1000,
+          "xsltBodyTransformMs": 16,
+          "prepareHtmlBeforeInsertionMs": 47,
+          "insertHtmlToRestoreSpacesMarkerMs": 172,
+          "restoreSpacesToInflateMarkerMs": 265,
+          "inflateParagraphsMs": 16,
+          "afterScriptToLoadCompleteMs": 391,
+          "spellingSetupMs": 219,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 860,
+          "xsltBodyTransformMs": 16,
+          "prepareHtmlBeforeInsertionMs": 47,
+          "insertHtmlToRestoreSpacesMarkerMs": 140,
+          "restoreSpacesToInflateMarkerMs": 203,
+          "inflateParagraphsMs": 0,
+          "afterScriptToLoadCompleteMs": 360,
+          "spellingSetupMs": 203,
+          "binaryTransferMs": 0
+        }
+      ],
+      "text-5mib": [
+        {
+          "loadStartToCompleteMs": 4109,
+          "xsltBodyTransformMs": 46,
+          "prepareHtmlBeforeInsertionMs": 250,
+          "insertHtmlToRestoreSpacesMarkerMs": 750,
+          "restoreSpacesToInflateMarkerMs": 1141,
+          "inflateParagraphsMs": 47,
+          "afterScriptToLoadCompleteMs": 1703,
+          "spellingSetupMs": 1031,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 4031,
+          "xsltBodyTransformMs": 47,
+          "prepareHtmlBeforeInsertionMs": 266,
+          "insertHtmlToRestoreSpacesMarkerMs": 687,
+          "restoreSpacesToInflateMarkerMs": 1141,
+          "inflateParagraphsMs": 47,
+          "afterScriptToLoadCompleteMs": 1687,
+          "spellingSetupMs": 1031,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 4172,
+          "xsltBodyTransformMs": 46,
+          "prepareHtmlBeforeInsertionMs": 250,
+          "insertHtmlToRestoreSpacesMarkerMs": 782,
+          "restoreSpacesToInflateMarkerMs": 1156,
+          "inflateParagraphsMs": 47,
+          "afterScriptToLoadCompleteMs": 1734,
+          "spellingSetupMs": 1093,
+          "binaryTransferMs": 15
+        }
+      ]
     }
   },
   "largePngRoundtrip": {
@@ -2313,5 +2420,46 @@
         "peakPrivateBytes": 665960448
       }
     }
+  },
+  "fileCloseObservablePhases": {
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "measuredFrom": "Asynchronous File Close command in the private desktop. Polling old MSHTML HWND every 5 ms, then checking closed frame title.",
+    "limitation": "HWND destruction is observable. This does not isolate COM release completion or individual background jobs.",
+    "samples": [
+      {
+        "fixture": "text-10mib",
+        "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+        "status": "PASS",
+        "hiddenDesktop": true,
+        "fixtureSha256": "BF7F794D76FB2E86BFE62639D887080924C25886ED5A7C9A31FF7D2B0D77D8F3",
+        "startupReadyMs": 15970.2033,
+        "preCloseTitle": "FBE",
+        "privateBytesBeforeClose": 334508032,
+        "peakPrivateBytesBeforeClose": 670920704,
+        "originalMshtmlWindowGoneMs": 584.7477,
+        "closedFrameObservedMs": 758.396,
+        "fileCloseMs": 758.396,
+        "privateBytesImmediatelyAfterClose": 119111680,
+        "privateBytesAfterOneSecond": 111005696,
+        "exitAfterFileCloseMs": 186.0913
+      },
+      {
+        "fixture": "large-png-dense",
+        "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+        "status": "PASS",
+        "hiddenDesktop": true,
+        "fixtureSha256": "17E0508E3122B505F343CFE028EDD1E7FEEE4605083073725978518783EF49D8",
+        "startupReadyMs": 2131.0104,
+        "preCloseTitle": "large-png-dense - FB Editor Next [Диагностика]",
+        "privateBytesBeforeClose": 225947648,
+        "peakPrivateBytesBeforeClose": 482168832,
+        "originalMshtmlWindowGoneMs": 133.0306,
+        "closedFrameObservedMs": 144.1333,
+        "fileCloseMs": 144.1333,
+        "privateBytesImmediatelyAfterClose": 89616384,
+        "privateBytesAfterOneSecond": 88694784,
+        "exitAfterFileCloseMs": 221.699
+      }
+    ]
   }
 }
