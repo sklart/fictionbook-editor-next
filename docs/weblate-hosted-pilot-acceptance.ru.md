@@ -23,6 +23,10 @@ Build на входящем PR № 82 завершился успешно. `scop
 
 Синхронизированный PR № 83 к `master` открыт с head `d3e6db80889e68af95254556bb32e8282bd9f243` от базы `d69a8ddd6`. Предпросмотр и применение прошли с двумя строками, SHA предложения зафиксирован. Локально успешно выполнены повторный экспорт, Localization checks и `git diff --check`. Изменены два production-каталога, один украинский JSON и одна строка в RC2 с сохранением UTF-16. Категория `translation-only`. Проверка GUI и фактическое состояние после слияния ожидаются. [PR № 83](https://github.com/sklart/fictionbook-editor-next/pull/83).
 
+На PR № 83 быстрый Build завершился успешно. `localization` и `synchronized-for-master` отработали с success. OSV вернул тот же результат, что на `master`: в `summary.json` изменились только SHA и время. На обоих PR продолжали выполняться отдельные Sanitizers. [Build № 83](https://github.com/sklart/fictionbook-editor-next/actions/runs/49650182808) · [Localization checks № 83](https://github.com/sklart/fictionbook-editor-next/actions/runs/49650182421) · [OSV № 83](https://github.com/sklart/fictionbook-editor-next/actions/runs/49650182605).
+
+Количество заполненных значений в `d69a8ddd6` и `d3e6db808` совпадает. В 36 JSON сохранены 35 601 значение: 27 780 Editor, 7 332 Plugins и 489 Installer. Локальная Git-имитация обратного слияния с head Weblate совпала по дереву с синхронизированным PR. Поведение фактического Hosted Weblate после слияния проверяется отдельно.
+
 Предыдущие прогоны, глоссарий и контекст сохранены ниже. История подготовки доступна в исходной ветке. [Материалы редакции 2](https://github.com/sklart/fictionbook-editor-next/tree/07b5334033d9e2b81613185a7ca7e923b1651639).
 
 ## Архив проверки редакции 2
