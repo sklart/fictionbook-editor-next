@@ -1,0 +1,110 @@
+{
+  "tool": "PVS-Studio",
+  "version": "CompilerCommandsAnalyzer Beta 8.02.113474.98 x86_64",
+  "installerProductVersion": null,
+  "platform": "Win32",
+  "configuration": "Release",
+  "vcToolsVersion": "14.44.35207",
+  "status": "FAIL",
+  "exitCode": 1,
+  "licenseExpiring": false,
+  "units": 2,
+  "started": 2.0,
+  "analyzedFiles": [],
+  "components": [
+    "FBE"
+  ],
+  "diagnostics": 2.0,
+  "threads": 1,
+  "batchSize": 1,
+  "analysisTimeoutSeconds": 1500,
+  "compilationSha256": "2A8AA5FE8EAB7977FFAAE1D5D44B01022FB152523C3269EDD03856288725EFEB",
+  "chunks": [
+    {
+      "status": "FAIL",
+      "exitCode": 1,
+      "units": 1,
+      "started": 1,
+      "analyzedFiles": [
+        "src/fbe/ArchiveEntryPicker.cpp"
+      ],
+      "unmatched": [],
+      "infrastructureDiagnostics": [
+        {
+          "rule": "V006",
+          "path": [
+            "src/fbe/ArchiveEntryPicker.cpp"
+          ],
+          "message": "File cannot be processed. The analysis was aborted after 25m 0s."
+        }
+      ],
+      "unreadableDiagnostics": 0,
+      "diagnostics": 1,
+      "offset": 0,
+      "seconds": 1506.4245773,
+      "compilationSha256": "D6A16DC01052AAA0C05AFF25A053D292A309BE1B8CBE2999232AA6C782BBD85C"
+    },
+    {
+      "status": "FAIL",
+      "exitCode": 1,
+      "units": 1,
+      "started": 1,
+      "analyzedFiles": [
+        "src/fbe/search/XmlSearch.cpp"
+      ],
+      "unmatched": [],
+      "infrastructureDiagnostics": [
+        {
+          "rule": "V006",
+          "path": [
+            "src/fbe/search/XmlSearch.cpp"
+          ],
+          "message": "File cannot be processed. The analysis was aborted after 25m 0s."
+        }
+      ],
+      "unreadableDiagnostics": 0,
+      "diagnostics": 1,
+      "offset": 1,
+      "seconds": 1519.8145465,
+      "compilationSha256": "66326A773F7D89D4E857A808D17F3DA5B5B17227A34BD53057FDA1B48A3CF080"
+    }
+  ],
+  "schemaVersion": 1,
+  "classification": "BLOCKED for full analysis; two out of two selected files returned V006 at 1500 seconds each",
+  "analysisSource": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "host": {
+    "os": "Windows 11 Pro build 26300",
+    "cpu": "Intel Core i5-13400F",
+    "cores": 10,
+    "logicalProcessors": 16,
+    "physicalMemoryGiB": 32
+  },
+  "license": "Local CompilerCommandsAnalyzer accepted its provisioned license without expiry notice. GitHub Actions reported missing PVS_STUDIO_LICENSE.",
+  "observedProcessSamples": [
+    {
+      "file": "src/fbe/ArchiveEntryPicker.cpp",
+      "utc": "2026-12-15T08:32:27Z",
+      "cpuSeconds": 1054.6875,
+      "peakWorkingSetObservedBytes": 3791302656
+    },
+    {
+      "file": "src/fbe/search/XmlSearch.cpp",
+      "utc": "2026-12-15T08:40:23Z",
+      "cpuSeconds": 264.703125,
+      "peakWorkingSetObservedBytes": 3511914496
+    }
+  ],
+  "lastStatus": {
+    "launcherExit": 1,
+    "remainingAnalyzerProcesses": 0,
+    "rawReportSha256": "6A7BAA387ADE39A935F6740AED27BE79B78E1067E38A4BADF33F3007A7A3A1B9",
+    "rawOutputSha256": "E3651399C3087D98B7174F0824D8956C67CA70F9D01281225471038EF9D35588"
+  },
+  "hosted": {
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "run": 49501734786,
+    "workflowFailureStep": "Check PVS-Studio configuration",
+    "status": "BLOCKED",
+    "analysisStarted": false
+  }
+}
