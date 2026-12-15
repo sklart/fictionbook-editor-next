@@ -272,5 +272,15 @@
         }
       ]
     }
+  },
+  "imageImportIdCollision": {
+    "status": "PASS",
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "hiddenDesktop": true,
+    "inline": true,
+    "existingIdCollision": true,
+    "undoRedo": true,
+    "saveReopenSave": true
   }
 }
