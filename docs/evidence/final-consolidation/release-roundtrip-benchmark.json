@@ -2709,5 +2709,307 @@
         ]
       }
     }
+  },
+  "candidateLargePngRoundtrip": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "portableArtifactId": 16900127478,
+    "editorSha256": "4aceaa2c10e5343643e8f271e7a2c16681530d08dfb46e5aefdf8a2723a724d1",
+    "hiddenDesktop": true,
+    "environment": {
+      "cpu": [
+        "13th Gen Intel(R) Core(TM) i5-13400F"
+      ],
+      "logicalCpus": 16,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+      "runtimeSha256": {
+        "baseline": {
+          "main.js": "DDE61460BC06A726F290719208C0B9C1942DEAD6B3B4D574961CC13BD7BFF99A",
+          "main.css": "73C121338A9BC432889A0F597F37C1C87360073FDF3B2F325772EA04BD7F746B",
+          "main_fast.css": "812674327DE9F9709788C9EBAB25E0CBB03FBE6BFEAF9286931196B655F4D8C4",
+          "fb2.xsl": "1C0E573A36BFD2CC7C2EBCE43CDD6F40DADC304A91921C558114F6A1E1B720CE",
+          "Scintilla.dll": "F19E5D57303C6DCC747D1FA7ED0EF9D73E89604F4BE7760F3783F202870183B9",
+          "Lexilla.dll": "B5AEF8FBB887C949F755039C6DA5B62CE4F8ACF68FE05B8F422A2394B36AAFCA",
+          "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+          "general-statistics.js": "CA6E2DBE92EC583E1182076DFE2936ECBCE8C6BCBE94837E34D114302ECAC5F7",
+          "FBE.exe": "4ACEAA2C10E5343643E8F271E7A2C16681530D08DFB46E5AEFDF8A2723A724D1"
+        }
+      },
+      "repeats": 2,
+      "warmups": 1,
+      "transitionRepeatsPerProcess": 5,
+      "transitionKind": "caret",
+      "scenario": "workload",
+      "fixtures": [
+        "large-png-compact",
+        "large-png-dense"
+      ],
+      "fastMode": false,
+      "compareFastModes": false,
+      "trackWorkloadUi": false,
+      "hiddenDesktop": true,
+      "traceWorkloadPhases": false,
+      "compareRecoveryModes": false,
+      "recoveryOnly": false,
+      "roundtripOnly": true,
+      "compareSaveValidationModes": false,
+      "sourceTransitionsOnly": false,
+      "sourceEdit": null,
+      "treeBranchEdit": false,
+      "largePasteLines": 0,
+      "searchSnapshotOnly": false,
+      "pasteOnly": false,
+      "compareSourceBlockModes": false,
+      "comparePasteCaretModes": false,
+      "compareNormalizationModes": false,
+      "verifyNormalizationRollback": false,
+      "readySettleMs": 0,
+      "traceEnabled": true,
+      "timeoutSeconds": 160
+    },
+    "fixtures": {
+      "large-png-compact": {
+        "file": "large-png-compact.fb2",
+        "sha256": "5a1562e337ef67af80eb52a1a9a2cda57d3cb3fd4e4203c5addabfb6d009f6ce",
+        "bytes": 63967,
+        "width": 4096,
+        "height": 3072,
+        "binaryBytes": 47577,
+        "binarySha256": "eb42a2cfe520235228512e11b9aab3c42ef5decdc9b860f8a84826319461254e",
+        "bodySha256": "9c1bc6eb4d6273802e9a9425cfb9132eed74b0a8b7e5ce9859033b1ba48048df",
+        "proof": [
+          {
+            "repeat": 0,
+            "warmup": true,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 230.392,
+              "save": 35.597,
+              "close": 586.287
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 0,
+              "fromStartToBinariesComplete": 15
+            },
+            "peakPrivateBytes": 129785856,
+            "documentIoPhasesMs": {
+              "xsd": 0,
+              "temporaryWrite": 0
+            }
+          },
+          {
+            "repeat": 1,
+            "warmup": false,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 217.588,
+              "save": 29.957,
+              "close": 562.877
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 0,
+              "fromStartToBinariesComplete": 16
+            },
+            "peakPrivateBytes": 129630208,
+            "documentIoPhasesMs": {
+              "xsd": 0,
+              "temporaryWrite": 0
+            }
+          },
+          {
+            "repeat": 2,
+            "warmup": false,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 235.963,
+              "save": 30.343,
+              "close": 606.447
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 15,
+              "getBodies": 0,
+              "getBinaries": 0,
+              "fromStartToBinariesComplete": 15
+            },
+            "peakPrivateBytes": 129642496,
+            "documentIoPhasesMs": {
+              "xsd": 0,
+              "temporaryWrite": 0
+            }
+          }
+        ],
+        "warmMedianMs": {
+          "open_document": 226.7755,
+          "save": 30.15,
+          "close": 584.662
+        },
+        "warmXmlBuildPhasesMedianMs": {
+          "normalize": 7.5,
+          "getBodies": 0.0,
+          "getBinaries": 0.0,
+          "fromStartToBinariesComplete": 15.5
+        },
+        "peakPrivateBytes": 129785856,
+        "warmDocumentIoPhasesMedianMs": {
+          "xsd": 0.0,
+          "temporaryWrite": 0.0
+        }
+      },
+      "large-png-dense": {
+        "file": "large-png-dense.fb2",
+        "sha256": "17e0508e3122b505f343cfe028edd1e7feee4605083073725978518783ef49d8",
+        "bytes": 50351719,
+        "width": 4096,
+        "height": 3072,
+        "binaryBytes": 37763391,
+        "binarySha256": "c24283832111ded546682d7a6bbdb18fbe3e0821703ffca9bb2261383fbb8daf",
+        "bodySha256": "9c1bc6eb4d6273802e9a9425cfb9132eed74b0a8b7e5ce9859033b1ba48048df",
+        "proof": [
+          {
+            "repeat": 0,
+            "warmup": true,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 657.596,
+              "save": 1447.33,
+              "close": 197.859
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 172,
+              "fromStartToBinariesComplete": 172
+            },
+            "peakPrivateBytes": 670916608,
+            "documentIoPhasesMs": {
+              "xsd": 610,
+              "temporaryWrite": 359
+            }
+          },
+          {
+            "repeat": 1,
+            "warmup": false,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 638.074,
+              "save": 1533.264,
+              "close": 202.347
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 156,
+              "fromStartToBinariesComplete": 172
+            },
+            "peakPrivateBytes": 663527424,
+            "documentIoPhasesMs": {
+              "xsd": 672,
+              "temporaryWrite": 360
+            }
+          },
+          {
+            "repeat": 2,
+            "warmup": false,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 649.521,
+              "save": 1404.023,
+              "close": 185.114
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 157,
+              "fromStartToBinariesComplete": 157
+            },
+            "peakPrivateBytes": 664633344,
+            "documentIoPhasesMs": {
+              "xsd": 578,
+              "temporaryWrite": 343
+            }
+          }
+        ],
+        "warmMedianMs": {
+          "open_document": 643.7974999999999,
+          "save": 1468.6435,
+          "close": 193.7305
+        },
+        "warmXmlBuildPhasesMedianMs": {
+          "normalize": 0.0,
+          "getBodies": 0.0,
+          "getBinaries": 156.5,
+          "fromStartToBinariesComplete": 164.5
+        },
+        "peakPrivateBytes": 670916608,
+        "warmDocumentIoPhasesMedianMs": {
+          "xsd": 625.0,
+          "temporaryWrite": 351.5
+        }
+      }
+    }
   }
 }
