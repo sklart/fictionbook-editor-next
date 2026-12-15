@@ -378,5 +378,20 @@
         "coverage.epub-svg"
       ]
     }
+  },
+  "saveCommitDiskFull": {
+    "status": "PASS",
+    "platform": "Win32 v143 14.44 /W4 /WX",
+    "injectedFailure": "ReplaceFile callback returns ERROR_DISK_FULL",
+    "hresult": "0x80070070",
+    "replaceCalls": 1,
+    "preserveTemporary": true,
+    "unchangedFileHashes": {
+      "book.fb2": "0682C5F2076F099C34CFDD15A9E063849ED437A49677E6FCC5B4198C76575BE5",
+      "book.tmp": "A88950323FB82C3015F6922E754867EFDF33141A09DFF2B85AC92926EFC6A057",
+      "book.fb2.bak": "861345528CA0F214BCB922BAA30D3F1A86A3D3EB2111661BA3AF46F5C3857074"
+    },
+    "productSourceSha256": "3C487585A6EF7329F467D33FBC13F004C9B69FC664D25C1278D6F914709C1CE2",
+    "testSourceSha256": "E9C353723D59130B2F502612F2436CD1E46D83EAFA0A20DD9BD5FC2E9333C361"
   }
 }
