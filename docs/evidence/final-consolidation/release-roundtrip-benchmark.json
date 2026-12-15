@@ -3011,5 +3011,31 @@
         }
       }
     }
+  },
+  "candidateFileCloseDebuggerAttribution": {
+    "status": "OBSERVED",
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "binarySha256": "4ACEAA2C10E5343643E8F271E7A2C16681530D08DFB46E5AEFDF8A2723A724D1",
+    "fixtureSha256": "BF7F794D76FB2E86BFE62639D887080924C25886ED5A7C9A31FF7D2B0D77D8F3",
+    "hiddenDesktop": true,
+    "closeMsUnderDebugger": 2184.5442,
+    "events": [
+      "FBE_CLOSE_MAIN",
+      "FBE_CLOSE_CONTROLLER",
+      "FBE_CLOSE_DETACH",
+      "FBE_CLOSE_DOC_DESTRUCTOR",
+      "FBE_CLOSE_PRESENT",
+      "FBE_CLOSE_SOURCE_RESET"
+    ],
+    "debuggerLogSha256": "f1fa5a6777b508ca670e6f9854189960c425b8aa00c7b36f4fcf31794bcf294e",
+    "durationsMsUnderDebugger": {
+      "closedHostPreparation": 259.0,
+      "detachEditorOwnedReferences": 272.0,
+      "destroyOldDocumentAndFinalizeSession": 296.0,
+      "commandBodyThroughPresentation": 831.0
+    },
+    "observedCleanupOfPrivateBlankHostOnExit": true,
+    "scope": "Durations between entry breakpoints include debugger overhead and adjacent code. They are for attribution, not an ordinary Release timing or the duration of a single COM Release.",
+    "firstProbe": "The first trial checked the caption while MSHTML was still pumping messages. A later probe waited for closed presentation."
   }
 }
