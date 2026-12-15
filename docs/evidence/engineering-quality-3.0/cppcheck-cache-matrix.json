@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 1,
+  "scope": "One disposable Win32 fixture through checked-in cppcheck_unit path",
+  "gitRevision": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "analyzers": {
+    "2.22.0": "1962c7fa80a83c5b447262ac967231fd801e48228a9b91a641864a72b74532d2",
+    "2.23.0": "d5320b932006555be6ec7649596892536be89b18c384424188ae90163f25fbba"
+  },
+  "observations": [
+    {
+      "mode": "uncached",
+      "version": "2.23.0",
+      "seconds": 0.68,
+      "findings": [
+        "8f9114c9780666114447a57c"
+      ],
+      "rules": [
+        "zerodiv"
+      ],
+      "snapshotSha256": "312bb8d3302c11ef491032a91f77527be220e947e49dbc1660fc14769494b312"
+    },
+    {
+      "mode": "cold",
+      "version": "2.23.0",
+      "seconds": 0.2338,
+      "findings": [
+        "8f9114c9780666114447a57c"
+      ],
+      "rules": [
+        "zerodiv"
+      ],
+      "snapshotSha256": "312bb8d3302c11ef491032a91f77527be220e947e49dbc1660fc14769494b312"
+    },
+    {
+      "mode": "warm-1",
+      "version": "2.23.0",
+      "seconds": 0.1347,
+      "findings": [
+        "8f9114c9780666114447a57c"
+      ],
+      "rules": [
+        "zerodiv"
+      ],
+      "snapshotSha256": "312bb8d3302c11ef491032a91f77527be220e947e49dbc1660fc14769494b312"
+    },
+    {
+      "mode": "warm-2",
+      "version": "2.23.0",
+      "seconds": 0.1126,
+      "findings": [
+        "8f9114c9780666114447a57c"
+      ],
+      "rules": [
+        "zerodiv"
+      ],
+      "snapshotSha256": "312bb8d3302c11ef491032a91f77527be220e947e49dbc1660fc14769494b312"
+    },
+    {
+      "mode": "warm-3",
+      "version": "2.23.0",
+      "seconds": 0.1262,
+      "findings": [
+        "8f9114c9780666114447a57c"
+      ],
+      "rules": [
+        "zerodiv"
+      ],
+      "snapshotSha256": "312bb8d3302c11ef491032a91f77527be220e947e49dbc1660fc14769494b312"
+    },
+    {
+      "mode": "source-uncached",
+      "version": "2.23.0",
+      "seconds": 0.1946,
+      "findings": [],
+      "rules": [],
+      "snapshotSha256": "12b4de381ffb60a7b1ddd61f742c75faf06e0bfa6ee8fea31482c27f7ec401ff"
+    },
+    {
+      "mode": "source-old-cache",
+      "version": "2.23.0",
+      "seconds": 0.2129,
+      "findings": [],
+      "rules": [],
+      "snapshotSha256": "12b4de381ffb60a7b1ddd61f742c75faf06e0bfa6ee8fea31482c27f7ec401ff"
+    },
+    {
+      "mode": "header-uncached",
+      "version": "2.23.0",
+      "seconds": 0.262,
+      "findings": [],
+      "rules": [],
+      "snapshotSha256": "2de1d868cab2423a64b582835bc80c218bdd9126e06f9ee12aa1fc1787d0f934"
+    },
+    {
+      "mode": "header-old-cache",
+      "version": "2.23.0",
+      "seconds": 0.2533,
+      "findings": [],
+      "rules": [],
+      "snapshotSha256": "2de1d868cab2423a64b582835bc80c218bdd9126e06f9ee12aa1fc1787d0f934"
+    },
+    {
+      "mode": "options-uncached",
+      "version": "2.23.0",
+      "seconds": 0.2018,
+      "findings": [],
+      "rules": [],
+      "snapshotSha256": "2407d3c3a37655f3323d35140671be5683e1d92662b57beb294a223c929fda33"
+    },
+    {
+      "mode": "options-old-cache",
+      "version": "2.23.0",
+      "seconds": 0.1995,
+      "findings": [],
+      "rules": [],
+      "snapshotSha256": "2407d3c3a37655f3323d35140671be5683e1d92662b57beb294a223c929fda33"
+    },
+    {
+      "mode": "vendor-uncached",
+      "version": "2.23.0",
+      "seconds": 0.1384,
+      "findings": [],
+      "rules": [],
+      "snapshotSha256": "6a3cd43dd33b56f5418bdc3a82b04c24af6be572d148d50c102acb94d3e3d485"
+    },
+    {
+      "mode": "vendor-old-cache",
+      "version": "2.23.0",
+      "seconds": 0.1399,
+      "findings": [],
+      "rules": [],
+      "snapshotSha256": "6a3cd43dd33b56f5418bdc3a82b04c24af6be572d148d50c102acb94d3e3d485"
+    },
+    {
+      "mode": "other-version-uncached",
+      "version": "2.22.0",
+      "seconds": 0.2718,
+      "findings": [
+        "8f9114c9780666114447a57c"
+      ],
+      "rules": [
+        "zerodiv"
+      ],
+      "snapshotSha256": "312bb8d3302c11ef491032a91f77527be220e947e49dbc1660fc14769494b312"
+    },
+    {
+      "mode": "other-version-shared-cache",
+      "version": "2.22.0",
+      "seconds": 0.1483,
+      "findings": [
+        "8f9114c9780666114447a57c"
+      ],
+      "rules": [
+        "zerodiv"
+      ],
+      "snapshotSha256": "312bb8d3302c11ef491032a91f77527be220e947e49dbc1660fc14769494b312"
+    },
+    {
+      "mode": "other-version-fresh-cache",
+      "version": "2.22.0",
+      "seconds": 0.1307,
+      "findings": [
+        "8f9114c9780666114447a57c"
+      ],
+      "rules": [
+        "zerodiv"
+      ],
+      "snapshotSha256": "312bb8d3302c11ef491032a91f77527be220e947e49dbc1660fc14769494b312"
+    }
+  ],
+  "versionSharedCacheMatches": true,
+  "versionSeparateCacheMatches": true,
+  "invalidation": {
+    "source": true,
+    "header": true,
+    "options": true,
+    "vendor": true
+  },
+  "disposition": "Controlled fixture. Full CI enablement requires real-project comparison and stable, input-keyed reuse."
+}

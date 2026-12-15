@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "status": "MERGED",
+  "recordedAt": "2026-12-15T07:56:51.9183962Z",
+  "pullRequest": "https://github.com/sklart/fictionbook-editor-next/pull/76",
+  "mergedAt": "2026-12-15T07:39:39Z",
+  "merge": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "mergeTree": "60427c2cf64457dfc06a1c96ebbdff5ee2afa3a8",
+  "parents": [
+    "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03",
+    "746cb588347cdfe1f07e093f51c185178ca46eb4"
+  ],
+  "functionalFreeze": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+  "priorDocumentationHead": "9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12",
+  "correctedDocumentationHead": "746cb588347cdfe1f07e093f51c185178ca46eb4",
+  "functionalComparison": "No changed paths outside docs between the accepted FULL and merged tree",
+  "priorAcceptedRuns": {
+    "releaseArtifact": 16843304683,
+    "standard": 49447329357,
+    "coverage": 49448784923,
+    "full": 49447319385
+  },
+  "preflightChecks": {
+    "standardEquivalentHead": 49470534519,
+    "localizationExact": 49489484365,
+    "strictOsvExact": 49489484030,
+    "fastExact": 49489484229,
+    "focusedEquivalentHead": 49470534651
+  },
+  "postMerge": [
+    {
+      "run": 49489971534,
+      "name": "Build",
+      "status": "in_progress",
+      "conclusion": null,
+      "sha": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478"
+    },
+    {
+      "run": 49489972139,
+      "name": "Localization checks",
+      "status": "completed",
+      "conclusion": "success",
+      "sha": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478"
+    },
+    {
+      "run": 49489971476,
+      "name": "Sanitizers",
+      "status": "completed",
+      "conclusion": "success",
+      "sha": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+      "artifacts": {
+        "asan": 16857595872,
+        "ubsan": 16857731152
+      }
+    },
+    {
+      "run": 49489971507,
+      "name": "Check third-party security",
+      "status": "completed",
+      "conclusion": "failure",
+      "sha": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478"
+    },
+    {
+      "run": 49489971462,
+      "name": "Fast Checks",
+      "status": "completed",
+      "conclusion": "success",
+      "sha": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478"
+    }
+  ],
+  "osv": {
+    "canary": "PASS",
+    "newAdvisories": 0,
+    "unverified": 6,
+    "knownAdvisories": 5,
+    "artifact": 16855047280,
+    "exitCode": 2
+  },
+  "weblate": {
+    "intakeHead": "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03",
+    "runtimeLanguages": 12,
+    "hostedPilot": "separate task",
+    "bridgeFixtures": 15,
+    "routingFixtures": 8,
+    "contourCases": 27
+  },
+  "pvsDurationCorrection": {
+    "end": "2026-12-15T04:48:54.1671927Z",
+    "correctedMarkdown": "3h 38m 38s",
+    "seconds": 13118.453509,
+    "started": "2026-12-15T01:10:15.7136837Z",
+    "priorMarkdown": "4h 38m"
+  }
+}
