@@ -1,0 +1,59 @@
+{
+  "tool": "PVS-Studio",
+  "version": "CompilerCommandsAnalyzer Beta 8.02.113474.98 x86_64",
+  "installerProductVersion": null,
+  "platform": "Win32",
+  "configuration": "Release",
+  "vcToolsVersion": "14.44.35207",
+  "status": "PASS",
+  "exitCode": 0,
+  "licenseExpiring": false,
+  "units": 2,
+  "started": 2.0,
+  "analyzedFiles": [
+    "src/fbv/FBV.cpp",
+    "src/fbv/stdafx.cpp"
+  ],
+  "components": [
+    "FBV"
+  ],
+  "diagnostics": 1.0,
+  "threads": 1,
+  "batchSize": 1,
+  "analysisTimeoutSeconds": 600,
+  "compilationSha256": "12DF93A61EB31D576E758A54D84AD8529D7251BA17306FC8B9E73B974F856357",
+  "chunks": [
+    {
+      "status": "PASS",
+      "exitCode": 0,
+      "units": 1,
+      "started": 1,
+      "analyzedFiles": [
+        "src/fbv/stdafx.cpp"
+      ],
+      "unmatched": [],
+      "infrastructureDiagnostics": [],
+      "unreadableDiagnostics": 0,
+      "diagnostics": 0,
+      "offset": 0,
+      "seconds": 10.0418969,
+      "compilationSha256": "5D5C45F7B46AA4042DDEBF1DF5789D3BACF13F4BF95895D889DA8BE9A4674834"
+    },
+    {
+      "status": "PASS",
+      "exitCode": 0,
+      "units": 1,
+      "started": 1,
+      "analyzedFiles": [
+        "src/fbv/FBV.cpp"
+      ],
+      "unmatched": [],
+      "infrastructureDiagnostics": [],
+      "unreadableDiagnostics": 0,
+      "diagnostics": 1,
+      "offset": 1,
+      "seconds": 9.0163578,
+      "compilationSha256": "8AF65FD0C231F3D5435BC36AAF5E036BCD0E3211897BBF4945D273BD0F09FFF2"
+    }
+  ]
+}
