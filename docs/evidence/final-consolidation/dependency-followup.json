@@ -63,5 +63,39 @@
       172
     ],
     "historicalWrapperFailuresPreserved": true
+  },
+  "candidateChecks": {
+    "push": {
+      "run": 49572649857,
+      "artifactId": 16895544091,
+      "artifactSha256": "8bf19630c6c73a153269abe4fb2cf178c07e1be84ada5901b09da651bd1b1ad7",
+      "revision": "0401f32b56bdff60f7de1104cc1731c3e69bd7b5",
+      "status": "REVIEW_REQUIRED",
+      "strictScanner": {
+        "exitCode": 2,
+        "status": "FAIL",
+        "canary": "PASS",
+        "sha256": "C8EC506DB0E6DF17C2B601D139C527929694DD9FEF73ED40285764A5A4ADB5C8"
+      },
+      "productInputsMatch": false,
+      "findings": 5,
+      "componentsWithoutCoverage": 6
+    },
+    "pullRequest": {
+      "run": 49572674242,
+      "artifactId": 16893664830,
+      "artifactSha256": "9a0c128e39efa76a638bb9ac612821f3eb9413a36d0c3f74e08308bc23aea8dc",
+      "revision": "1989a128f70dbd9e8935bbe4c2a7cb00a403ad10",
+      "status": "REVIEW_REQUIRED",
+      "strictScanner": {
+        "sha256": "EDE12F86DB3C5366C429A8EF833955B8C905C564279C2170C6474CA41501CD32",
+        "exitCode": 2,
+        "canary": "PASS",
+        "status": "FAIL"
+      },
+      "productInputsMatch": false,
+      "findings": 5,
+      "componentsWithoutCoverage": 6
+    }
   }
 }
