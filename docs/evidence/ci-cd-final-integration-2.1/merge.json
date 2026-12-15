@@ -31,9 +31,16 @@
     {
       "run": 49489971534,
       "name": "Build",
-      "status": "in_progress",
-      "conclusion": null,
-      "sha": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478"
+      "status": "completed",
+      "conclusion": "success",
+      "sha": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+      "artifacts": {
+        "compiled": 16858723341,
+        "release": 16859158542,
+        "prereleaseP0": 16859328633,
+        "descriptionClipboard": 16859699551
+      },
+      "publish": "skipped"
     },
     {
       "run": 49489972139,
