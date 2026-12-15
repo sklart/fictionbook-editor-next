@@ -31,6 +31,8 @@
 
 Для ревизии `99525cfeb` отдельно запущены сборка STANDARD с обновлением с официального v3.0.12, адресное покрытие сохранения и восстановления и трассировка производительности. [Сборка](https://github.com/sklart/fictionbook-editor-next/actions/runs/49564419796), [покрытие](https://github.com/sklart/fictionbook-editor-next/actions/runs/49564419646), [трассировка](https://github.com/sklart/fictionbook-editor-next/actions/runs/49564660881).
 
+Для этой ревизии ASan Fast и UBSan Fast прошли по 10/10 сценариев. Оба отчёта включают проверку инфраструктуры и помечены `selectionComplete=false`. Полные результаты 175/175 каждого санитайзера привязаны к историческому `61d720ffa`. [GitHub Actions](https://github.com/sklart/fictionbook-editor-next/actions/runs/49564419796), [состав сценариев и SHA-256 отчётов](evidence/final-consolidation/release-preparation.json).
+
 ## Границы работ
 
 PVS-Studio продолжает выполняться на сервере GitHub. Штатный браузер и рабочий стол пользователя в рамках консолидации не используются. Исходные отчёты, существующие рабочие ветки и опубликованный v3.0.12 сохраняются.

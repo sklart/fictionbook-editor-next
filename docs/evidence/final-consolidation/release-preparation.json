@@ -334,5 +334,113 @@
         "FictionBookEditorNext-3.1.0-rc-win32-symbols.zip"
       ]
     }
+  },
+  "candidateSanitizers": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419796,
+    "results": {
+      "Address": {
+        "artifactId": 16893722166,
+        "artifactSha256": "1ee6094578bd2e3e284ab5808baf53d2f6f1a78b744f497bc6f5ff4320ae0a69",
+        "status": "PASS",
+        "contour": "Fast",
+        "selfTest": "PASS",
+        "expectedCount": 10,
+        "selectionComplete": false,
+        "scenarios": [
+          {
+            "name": "release.fbe-binary-production-roundtrip.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-editor-view-lifecycle-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.2",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.3",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.4",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-malformed-source-fallback-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-save-decision-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-table-attributes-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.issue64-runtime.1",
+            "status": "PASS"
+          }
+        ]
+      },
+      "Undefined": {
+        "artifactId": 16894602878,
+        "artifactSha256": "a2ce8caf3779c213d6ad49bf03a65946dd1f3c897ca9157f80932fd73ab0507c",
+        "status": "PASS",
+        "contour": "Fast",
+        "selfTest": "PASS",
+        "expectedCount": 10,
+        "selectionComplete": false,
+        "scenarios": [
+          {
+            "name": "release.fbe-binary-production-roundtrip.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-editor-view-lifecycle-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.2",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.3",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.4",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-malformed-source-fallback-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-save-decision-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-table-attributes-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.issue64-runtime.1",
+            "status": "PASS"
+          }
+        ]
+      }
+    }
   }
 }
