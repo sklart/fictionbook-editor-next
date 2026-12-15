@@ -195,5 +195,16 @@
   "previousV006FilesAbsentFromSavedBatchPaths": [
     "ArchiveEntryPicker.cpp",
     "XmlSearch.cpp"
-  ]
+  ],
+  "followupCaseV1028": {
+    "status": "PASS",
+    "toolset": "v143 14.44.35207 x86",
+    "productPath": "src/common/conversion/ConversionWorker.cpp",
+    "diagnostic": "V1028",
+    "typeProofSha256": "E7ED47928924957BDA1AD342D779D60C2A7D608B730FB01E7F885E2F72FD4A36",
+    "sizeTypeBytes": 4,
+    "wcharBytes": 2,
+    "streamsizeType": "long long",
+    "bounds": "MSVC wstring::max_size <= maximum difference_type; multiplication by sizeof(wchar_t) fits size_type; the cast fits streamsize."
+  }
 }
