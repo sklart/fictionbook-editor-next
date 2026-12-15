@@ -1,0 +1,338 @@
+{
+  "checkedOn": "2026-12-15",
+  "github": {
+    "master": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+    "protected": false,
+    "classicProtectionHttpStatus": 404,
+    "rulesets": [],
+    "rulesApplyingToMaster": [],
+    "mergeSettings": {
+      "allow_merge_commit": true,
+      "allow_squash_merge": true,
+      "allow_rebase_merge": true,
+      "allow_auto_merge": false,
+      "delete_branch_on_merge": false
+    },
+    "presentInMasterAndCandidate": [
+      ".github/workflows/asan.yml",
+      ".github/workflows/build.yml",
+      ".github/workflows/check-scripts.yml",
+      ".github/workflows/check-third-party-security.yml",
+      ".github/workflows/check-third-party-updates.yml",
+      ".github/workflows/ci-contour.yml",
+      ".github/workflows/coverage.yml",
+      ".github/workflows/docs.yml",
+      ".github/workflows/engineering-quality-performance.yml",
+      ".github/workflows/fast-checks.yml",
+      ".github/workflows/localization.yml",
+      ".github/workflows/pvs-studio.yml",
+      ".github/workflows/sanitizers.yml",
+      ".github/workflows/static-analysis.yml",
+      ".github/workflows/ubsan.yml"
+    ],
+    "registeredActiveWithoutYaml": [
+      {
+        "id": 430896512,
+        "name": "3.0.12 affected runtime regression",
+        "path": ".github/workflows/affected-3012.yml",
+        "state": "active"
+      },
+      {
+        "id": 430935926,
+        "name": "Isolated background process diagnostic",
+        "path": ".github/workflows/background-repeat.yml",
+        "state": "active"
+      },
+      {
+        "id": 430892895,
+        "name": "Compare title paste regression",
+        "path": ".github/workflows/baseline-regression.yml",
+        "state": "active"
+      },
+      {
+        "id": 431524989,
+        "name": "Clipboard unavailable format diagnostic",
+        "path": ".github/workflows/clipboard-unavailable-diagnostic.yml",
+        "state": "active"
+      },
+      {
+        "id": 430773991,
+        "name": "Description paste baseline diagnostic",
+        "path": ".github/workflows/description-paste-baseline.yml",
+        "state": "active"
+      },
+      {
+        "id": 430864060,
+        "name": "Description paste UI diagnostic",
+        "path": ".github/workflows/description-ui-diagnostic.yml",
+        "state": "active"
+      },
+      {
+        "id": 445312206,
+        "name": "Engineering Quality clipboard check",
+        "path": ".github/workflows/engineering-quality-clipboard-check.yml",
+        "state": "active"
+      },
+      {
+        "id": 449962669,
+        "name": "Engineering Quality font preview probe",
+        "path": ".github/workflows/engineering-quality-font-probe.yml",
+        "state": "active"
+      },
+      {
+        "id": 431339845,
+        "name": "Final 3.0.12 affected regressions",
+        "path": ".github/workflows/final-affected.yml",
+        "state": "active"
+      },
+      {
+        "id": 431662186,
+        "name": "Final sequence diagnostic",
+        "path": ".github/workflows/final-sequence-diagnostic.yml",
+        "state": "active"
+      },
+      {
+        "id": 431347169,
+        "name": "Compare clipboard test sequence",
+        "path": ".github/workflows/html-sequence-compare.yml",
+        "state": "active"
+      },
+      {
+        "id": 431224126,
+        "name": "ASan menu focus diagnostic",
+        "path": ".github/workflows/menu-asan-diagnostic.yml",
+        "state": "active"
+      },
+      {
+        "id": 431059520,
+        "name": "3.0.12 packaged upgrade and paste",
+        "path": ".github/workflows/packaged-profile-3012.yml",
+        "state": "active"
+      },
+      {
+        "id": 431019911,
+        "name": "3.0.12 control package upgrade",
+        "path": ".github/workflows/packaged-profile-control.yml",
+        "state": "active"
+      },
+      {
+        "id": 430398213,
+        "name": "Packaged profile upgrade",
+        "path": ".github/workflows/packaged-profile.yml",
+        "state": "active"
+      },
+      {
+        "id": 430945854,
+        "name": "Custom Undo probe ordering investigation",
+        "path": ".github/workflows/undo-probe-investigation.yml",
+        "state": "active"
+      }
+    ],
+    "candidateRevision": "ba7cffeb4b546614d1b9950f7d1d2f8e5579cfc4",
+    "profileCoverageRun": 49554039376
+  },
+  "packages": {
+    "plannedPrerelease": "3.1.0-rc",
+    "prereleaseStatus": "PROPOSED",
+    "officialV3012": [
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-portable.zip",
+        "bytes": 38734698,
+        "sha256": "39b852d606e91c08ab21ec79a63856dc286eab64dcda49f65d734dc69219748e"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-setup.exe",
+        "bytes": 31116473,
+        "sha256": "677fafd961a4855ef69a1addbfe87767560b720a454c3f29ec5ed6ac0514075c"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-symbols.zip",
+        "bytes": 46849097,
+        "sha256": "1ba1c01f1975a2150494d11f5618bfd82980a790830cc54f20c51314453e911c"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 341,
+        "sha256": "c1a6d60682e9c5d512cc32511069a6e93a484f2fac9d36f45eddb837fdcc4197"
+      }
+    ],
+    "earlierAcceptanceV3012": [
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-portable.zip",
+        "bytes": 51980343,
+        "sha256": "15cb775448fae6ec46f8592a6876078728de519c24b011e0ea4b06884babbdcf"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-setup.exe",
+        "bytes": 43296422,
+        "sha256": "94c9cbdc6a310340e40504440291f01835380d09c084da02ff84348af98d909f"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-symbols.zip",
+        "bytes": 58367525,
+        "sha256": "a7a15a75e93ecfa48e51d5478032104e5a28c40cc641835d3232be83d3fbe55e"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 341,
+        "sha256": "54375c06fc2cd1ac4a431a84a8833c3d75697e4263332833076fefa393e90c7e"
+      }
+    ],
+    "earlierAcceptanceRevision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "earlierArtifact": 16871352718,
+    "currentPackageStatus": "PENDING",
+    "zipAnalysis": [
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-portable.zip",
+        "oldFiles": 2062,
+        "newFiles": 2093,
+        "byExtensionCompressedBytes": {
+          ".dll": 10438571,
+          ".exe": 1559321,
+          ".html": 732581,
+          ".md": 282274,
+          ".json": 184951,
+          ".js": 25600,
+          ".xsd": 16108,
+          ".css": 1670,
+          ".txt": 1651,
+          ".xsl": 315,
+          ".png": 0,
+          "(no extension)": 0,
+          ".aff": 0,
+          ".dic": 0,
+          ".gif": 0,
+          ".chm": 0,
+          ".xml": 0,
+          ".ico": 0,
+          ".fbetheme": 0,
+          ".hta": 0,
+          ".txt_l": 0,
+          ".ini": 0,
+          ".reg": 0,
+          ".fb2": -544,
+          ".htm": -1195
+        },
+        "largestMemberChanges": [
+          [
+            "Resources/easter_egg.dll",
+            9055418
+          ],
+          [
+            "FBE.exe",
+            1955157
+          ],
+          [
+            "Plugins/ImportFB3.dll",
+            555750
+          ],
+          [
+            "Plugins/ExportFB3.dll",
+            499734
+          ],
+          [
+            "Help/scripting-api.md",
+            251742
+          ],
+          [
+            "FBEConvertCLI.exe",
+            224196
+          ],
+          [
+            "ExportDOCXBatch.exe",
+            -209928
+          ],
+          [
+            "ExportEPUBBatch.exe",
+            -188309
+          ],
+          [
+            "ImportEPUBBatch.exe",
+            -124485
+          ],
+          [
+            "Help/ru-RU/scripting-api.html",
+            122733
+          ],
+          [
+            "Help/en-US/scripting-api.html",
+            106351
+          ],
+          [
+            "Plugins/ExportHTML.dll",
+            105213
+          ]
+        ]
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-symbols.zip",
+        "oldFiles": 15,
+        "newFiles": 15,
+        "byExtensionCompressedBytes": {
+          ".pdb": 11518456,
+          ".txt": 0
+        },
+        "largestMemberChanges": [
+          [
+            "FBE.pdb",
+            6187568
+          ],
+          [
+            "ImportFB3.pdb",
+            3719259
+          ],
+          [
+            "ExportFB3.pdb",
+            2980773
+          ],
+          [
+            "FBEConvertCLI.pdb",
+            2606431
+          ],
+          [
+            "ImportEPUBBatch.pdb",
+            -1950622
+          ],
+          [
+            "ExportEPUBBatch.pdb",
+            -1731679
+          ],
+          [
+            "ExportDOCXBatch.pdb",
+            -1386482
+          ],
+          [
+            "FBV.pdb",
+            722211
+          ],
+          [
+            "ImportEPUB.pdb",
+            169802
+          ],
+          [
+            "ExportDOCX.pdb",
+            109581
+          ],
+          [
+            "FBShell.pdb",
+            -79509
+          ],
+          [
+            "ExportHTML.pdb",
+            78907
+          ]
+        ]
+      }
+    ],
+    "prereleaseArtifactPlan": {
+      "test": "create-release.ps1 -ReleaseTag v3.1.0-rc -Prerelease -PrintArtifactPlan",
+      "input": "Disposable copy of the release script, with 3.1.0 in the copied version header",
+      "status": "PASS",
+      "names": [
+        "FictionBookEditorNext-3.1.0-rc-win32-setup.exe",
+        "FictionBookEditorNext-3.1.0-rc-win32-portable.zip",
+        "FictionBookEditorNext-3.1.0-rc-win32-symbols.zip"
+      ]
+    }
+  }
+}
