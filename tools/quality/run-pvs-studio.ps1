@@ -62,6 +62,31 @@ if (!$commands.Count -or $commands.Count -ne $inputs.Count) {
 $report = Join-Path $output 'diagnostics.log'
 $analyzerLog = Join-Path $output 'analyzer.log'
 $chunks = [Collections.Generic.List[object]]::new()
+
+$metadata = [ordered]@{
+    tool = 'PVS-Studio'
+    version = $version
+    installerProductVersion = $env:FBE_PVS_INSTALLER_VERSION
+    platform = 'Win32'
+    configuration = 'Release'
+    vcToolsVersion = $env:VCToolsVersion
+    components = @($inputs.project | Sort-Object -Unique)
+    threads = $Threads
+    batchSize = $BatchSize
+    analysisTimeoutSeconds = $AnalysisTimeoutSeconds
+    compilationSha256 = (Get-FileHash -LiteralPath $compilation).Hash
+}
+$summaryPath = Join-Path $output 'summary.json'
+function Save-FbePvsCheckpoint {
+    $result = Get-FbePvsRunResult -Units $inputs.Count -Chunks $chunks.ToArray()
+    $summary = $metadata + $result
+    $temporary = "$summaryPath.tmp"
+    $summary | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath $temporary -Encoding utf8NoBOM
+    [IO.File]::Move($temporary, $summaryPath, $true)
+    $result
+}
+$summary = Save-FbePvsCheckpoint
+
 for ($offset = 0; $offset -lt $commands.Count; $offset += $BatchSize) {
     $end = [Math]::Min($offset + $BatchSize, $commands.Count) - 1
     $batch = @($commands[$offset..$end])
@@ -91,34 +116,14 @@ for ($offset = 0; $offset -lt $commands.Count; $offset += $BatchSize) {
     $row['compilationSha256'] = (Get-FileHash -LiteralPath $batchDatabase).Hash
     $chunks.Add($row)
     ConvertTo-Json -InputObject $row -Depth 12 | Set-Content -LiteralPath (Join-Path $folder 'summary.json') -Encoding utf8NoBOM
+    $summary = Save-FbePvsCheckpoint
     Write-Host "PVS-Studio $heading $($row.status), started $($row.started)/$($row.units)."
 }
 
-$failed = @($chunks | Where-Object { $_.status -ne 'PASS' })
-$expiring = $chunks | Where-Object { $_.exitCode -eq 2 }
-[ordered]@{
-    tool = 'PVS-Studio'
-    version = $version
-    installerProductVersion = $env:FBE_PVS_INSTALLER_VERSION
-    platform = 'Win32'
-    configuration = 'Release'
-    vcToolsVersion = $env:VCToolsVersion
-    status = if ($failed.Count) { 'FAIL' } else { 'PASS' }
-    exitCode = if ($failed.Count) { $failed[0].exitCode } elseif ($expiring) { 2 } else { 0 }
-    licenseExpiring = [bool]$expiring
-    units = $inputs.Count
-    started = ($chunks | ForEach-Object { $_.started } | Measure-Object -Sum).Sum
-    analyzedFiles = @($chunks | Where-Object { $_.status -eq 'PASS' } | ForEach-Object { $_.analyzedFiles } | Sort-Object -Unique)
-    components = @($inputs.project | Sort-Object -Unique)
-    diagnostics = ($chunks | ForEach-Object { $_.diagnostics } | Measure-Object -Sum).Sum
-    threads = $Threads
-    batchSize = $BatchSize
-    analysisTimeoutSeconds = $AnalysisTimeoutSeconds
-    compilationSha256 = (Get-FileHash -LiteralPath $compilation).Hash
-    chunks = $chunks.ToArray()
-} | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $output 'summary.json') -Encoding utf8NoBOM
-
 Write-Host "PVS-Studio reports: $output"
-if ($failed.Count) { throw "PVS-Studio did not complete $($failed.Count) of $($chunks.Count) batches. See the saved reports." }
-if ($expiring) { Write-Warning 'The PVS-Studio license expires within a month.' }
+if ($summary.status -ne 'PASS') {
+    $failed = @($chunks | Where-Object status -ne 'PASS')
+    throw "PVS-Studio did not complete $($failed.Count) of $($chunks.Count) batches. See the saved reports."
+}
+if ($summary.licenseExpiring) { Write-Warning 'The PVS-Studio license expires within a month.' }
 $global:LASTEXITCODE = 0

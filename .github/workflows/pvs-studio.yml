@@ -98,4 +98,5 @@ jobs:
             out/tests/static-analysis/pvs-studio/*/summary.json
             out/tests/static-analysis/pvs-studio/*/diagnostics.log
             out/tests/static-analysis/pvs-studio/*/chunk-*/summary.json
+            out/tests/static-analysis/pvs-studio/*/chunk-*/diagnostics.log
           if-no-files-found: warn

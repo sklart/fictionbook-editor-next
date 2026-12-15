@@ -60,3 +60,33 @@ function Get-FbePvsChunkResult {
         diagnostics = $diagnosticCount
     }
 }
+
+function Get-FbePvsRunResult {
+    param([int]$Units, [AllowEmptyCollection()][object[]]$Chunks)
+
+    $processed = [int](($Chunks | ForEach-Object { $_.units } | Measure-Object -Sum).Sum)
+    $started = [int](($Chunks | ForEach-Object { $_.started } | Measure-Object -Sum).Sum)
+    $failed = @($Chunks | Where-Object status -ne 'PASS')
+    $passed = @($Chunks | Where-Object status -eq 'PASS')
+    $expiring = $Chunks.exitCode -contains 2
+    $state = if ($processed -lt $Units) { 'INCOMPLETE' }
+        elseif ($processed -ne $Units -or $started -ne $Units -or $failed.Count) { 'FAIL' }
+        else { 'PASS' }
+    $nativeFailure = @($failed | Where-Object exitCode -notin 0, 2 | Select-Object -First 1)
+
+    [ordered]@{
+        status = $state
+        exitCode = if ($state -eq 'INCOMPLETE') { $null }
+            elseif ($state -eq 'FAIL') { if ($nativeFailure.Count) { $nativeFailure[0].exitCode } else { 1 } }
+            elseif ($expiring) { 2 }
+            else { 0 }
+        licenseExpiring = $expiring
+        units = $Units
+        started = $started
+        processedCommands = $processed
+        passedCommands = [int](($passed | ForEach-Object { $_.units } | Measure-Object -Sum).Sum)
+        analyzedFiles = @($passed | ForEach-Object analyzedFiles | Sort-Object -Unique)
+        diagnostics = [int](($Chunks | ForEach-Object { $_.diagnostics } | Measure-Object -Sum).Sum)
+        chunks = $Chunks
+    }
+}

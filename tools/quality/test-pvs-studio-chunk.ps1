@@ -25,4 +25,26 @@ $timeout = '{"code":"V006","level":0,"message":"File timeout","positions":[{"fil
 Assert-Equal (Evaluate $progress @($timeout)).status 'FAIL' 'V006 with successful analyzer exit'
 $ordinary = '{"code":"V1048","level":2,"message":"Test warning","positions":[{"file":"src/first.cpp"}]}'
 Assert-Equal (Evaluate $progress @($ordinary)).status 'PASS' 'ordinary diagnostic retains analysis completion'
+
+$initial = Get-FbePvsRunResult -Units 4 -Chunks @()
+Assert-Equal $initial.status 'INCOMPLETE' 'checkpoint before starting the analyzer'
+Assert-Equal $initial.passedCommands 0 'empty checkpoint confirms no work'
+$checkpoint = Get-FbePvsRunResult -Units 4 -Chunks @($ok)
+Assert-Equal $checkpoint.status 'INCOMPLETE' 'interruption after a passing chunk'
+Assert-Equal $checkpoint.processedCommands 2 'partial checkpoint preserves processed command count'
+Assert-Equal $checkpoint.started 2 'partial checkpoint preserves started command count'
+Assert-Equal $checkpoint.exitCode $null 'an interruption is not an analyzer exit'
+$clean = Get-FbePvsRunResult -Units 4 -Chunks @($ok, $ok)
+Assert-Equal $clean.status 'PASS' 'all commands analyzed'
+Assert-Equal $clean.exitCode 0 'complete successful exit'
+$failed = Get-FbePvsRunResult -Units 4 -Chunks @($ok, (Evaluate $progress @($timeout)))
+Assert-Equal $failed.status 'FAIL' 'final timeout cannot become a successful run'
+Assert-Equal $failed.exitCode 1 'failed coverage overrides a zero native exit'
+Assert-Equal $failed.chunks[1].exitCode 0 'original native exit remains available'
+Assert-Equal $failed.diagnostics 1 'diagnostic survives an unsuccessful run'
+Assert-Equal $failed.passedCommands 2 'failed chunk contributes no passing commands'
+Assert-Equal (Get-FbePvsRunResult -Units 4 -Chunks @($ok, (Evaluate $progress @() 128))).exitCode 128 'native failure remains available'
+Assert-Equal (Get-FbePvsRunResult -Units 4 -Chunks @($ok, (Evaluate $progress @() 2))).exitCode 2 'complete run retains license expiry notice'
+Assert-Equal (Get-FbePvsRunResult -Units 2 -Chunks @($ok, $ok)).status 'FAIL' 'extra command count cannot pass'
+
 Write-Host 'PVS-Studio chunk and coverage contract passed.'
