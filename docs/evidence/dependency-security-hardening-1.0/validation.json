@@ -173,6 +173,82 @@
         "failures": []
       }
     ],
-    "limitation": "Standalone tests ran on benign fixtures. They do not prove OSV applicability or instrument the affected vendor with ASan/UBSan."
+    "limitation": "Standalone tests ran on benign fixtures. They do not prove OSV applicability or instrument the affected vendor with ASan/UBSan.",
+    "instrumentedFileOperationProbe": {
+      "cases": 7,
+      "result": "PASS in all seven isolated reruns",
+      "patchScope": "the standalone fixture logs GetLastError after a failed ReplaceFile; actual save logic unchanged",
+      "failedOperationReproduced": false,
+      "cause": "UNKNOWN"
+    }
+  },
+  "hostedStrictAndApplicability": {
+    "run": 49495625424,
+    "artifact": 16856783640,
+    "workflow": "FAIL",
+    "assessmentStep": "SUCCESS",
+    "revision": "d014437d08ec3b985a22540ab7f0ae6dc8fe9092",
+    "strictScanner": {
+      "canary": "PASS",
+      "status": "FAIL",
+      "exitCode": 2,
+      "sha256": "4956709A0D23B1726A5DD2B922E3C99DCD52242BE3AB4D0F233492B9C7490132"
+    },
+    "assessment": "REVIEW_REQUIRED",
+    "assessmentSha256": "D6B103E7617AA2A08A728DAFD866D8E18F052323F76AFA59C7FDEF5611436ADB",
+    "productInputsMatch": true,
+    "findings": {
+      "OSV-2022-882": "UNDER_INVESTIGATION",
+      "OSV-2020-2308": "UNDER_INVESTIGATION",
+      "OSV-2023-1129": "UNDER_INVESTIGATION",
+      "OSV-2026-343": "NOT_AFFECTED",
+      "CVE-2026-85091": "NOT_AFFECTED"
+    }
+  },
+  "hostedSelectedSanitizers": {
+    "run": 49495630091,
+    "revision": "d014437d08ec3b985a22540ab7f0ae6dc8fe9092",
+    "selection": [
+      "release.image-import-fbe-roundtrip",
+      "release.fbe-spellcheck-scroll-runtime"
+    ],
+    "results": [
+      {
+        "tool": "Address",
+        "status": "PASS",
+        "selected": 2,
+        "completeCatalog": false,
+        "artifact": 16859496693,
+        "reportSha256": "58B6CB492FBD93572D8FB2056E9230B9D3B8B0B2FE5B7D37CB32EE1B4E262324",
+        "uninstrumented": [
+          "Scintilla",
+          "Lexilla",
+          "PCRE2",
+          "Hunspell",
+          "libarchive",
+          "image stack",
+          "lunasvg/plutovg vendor libraries",
+          "Windows/COM/MSHTML"
+        ]
+      },
+      {
+        "tool": "Undefined",
+        "status": "PASS",
+        "selected": 2,
+        "completeCatalog": false,
+        "artifact": 16858018660,
+        "reportSha256": "6451C898E41C8E97B9A49452FDE9BDD58EAB94E3EE68D54162C816F563CE01C9",
+        "uninstrumented": [
+          "Scintilla",
+          "Lexilla",
+          "PCRE2",
+          "Hunspell",
+          "libarchive",
+          "image stack",
+          "lunasvg/plutovg vendor libraries",
+          "Windows/COM/MSHTML"
+        ]
+      }
+    ]
   }
 }
