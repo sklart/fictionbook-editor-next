@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "revision": "1976232eade94bbf03b602e650fb734c92414cf5",
+  "run": 49529563520,
+  "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49529563520",
+  "job": 152490013296,
+  "status": "PASS",
+  "workflowConclusion": "success",
+  "jobConclusion": "success",
+  "expectedCompiledCommands": 2,
+  "steps": [
+    {
+      "name": "Check PVS-Studio configuration",
+      "conclusion": "success",
+      "started_at": "2026-12-15T11:28:32Z",
+      "completed_at": "2026-12-15T11:28:33Z"
+    },
+    {
+      "name": "Verify the batch coverage contract",
+      "conclusion": "success",
+      "started_at": "2026-12-15T11:29:17Z",
+      "completed_at": "2026-12-15T11:29:18Z"
+    },
+    {
+      "name": "Install PVS-Studio CLI",
+      "conclusion": "success",
+      "started_at": "2026-12-15T11:29:18Z",
+      "completed_at": "2026-12-15T11:29:42Z"
+    },
+    {
+      "name": "Analyze Win32 Release projects",
+      "conclusion": "success",
+      "started_at": "2026-12-15T11:29:42Z",
+      "completed_at": "2026-12-15T11:47:43Z"
+    }
+  ],
+  "artifact": {
+    "id": 16877050639,
+    "digest": "sha256:0a914b2ae5720d3f3f2b7cbb1df9d0365333a3497e7fc8b7a0a2adb272a19270",
+    "size_in_bytes": 1611
+  },
+  "report": {
+    "status": "PASS",
+    "sha256": "4E4EFF9D2DD3CAA5A4483E2A463DA81A42C674A372220115779A5D408BDF4E7E",
+    "compilerCommandsAnalyzer": "CompilerCommandsAnalyzer  8.02.113439.95 x86_64",
+    "installerProductVersion": "8.02.113575.2409",
+    "vcToolsVersion": "14.44.35207",
+    "units": 2,
+    "started": 2.0,
+    "passingBatches": 1,
+    "totalBatches": 1,
+    "unitsFromPassingBatches": 2.0,
+    "threads": 2,
+    "batchSize": 24,
+    "timeoutSeconds": 1200,
+    "diagnostics": 1.0,
+    "licenseExpiring": false,
+    "compilationSha256": "9A2CF3F4251566D3E9093CF065FE2A73C58A9D957CEEA202286E8756C14D3CFA",
+    "analyzedFiles": [
+      "src/fbv/FBV.cpp",
+      "src/fbv/stdafx.cpp"
+    ]
+  },
+  "batchSummaries": [
+    {
+      "offset": 0,
+      "units": 2,
+      "started": 2,
+      "status": "PASS",
+      "exitCode": 0,
+      "unmatched": [],
+      "infrastructure": [],
+      "unreadable": 0,
+      "seconds": 11.625606,
+      "diagnostics": 1,
+      "sha256": "8406AA6113350E6FF08A598D12DEF0FFDB3AA59114BE273A1BFED75ADC3E29E7"
+    }
+  ],
+  "timeouts": [],
+  "diagnostics": {
+    "sha256": "CD11CFECD6ED5C33B182941E55DD1AA8A931729ABA544D1C34F31A6E2DBFA5ED",
+    "items": [
+      {
+        "code": "V1048",
+        "level": 3
+      }
+    ]
+  }
+}
