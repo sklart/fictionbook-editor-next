@@ -1756,5 +1756,226 @@
         }
       ]
     }
+  },
+  "largePngRoundtrip": {
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "editorSha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "hiddenDesktop": true,
+    "environment": {
+      "cpu": [
+        "13th Gen Intel(R) Core(TM) i5-13400F"
+      ],
+      "logicalCpus": 16,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+      "runtimeSha256": {
+        "baseline": {
+          "main.js": "DDE61460BC06A726F290719208C0B9C1942DEAD6B3B4D574961CC13BD7BFF99A",
+          "main.css": "73C121338A9BC432889A0F597F37C1C87360073FDF3B2F325772EA04BD7F746B",
+          "main_fast.css": "812674327DE9F9709788C9EBAB25E0CBB03FBE6BFEAF9286931196B655F4D8C4",
+          "fb2.xsl": "1C0E573A36BFD2CC7C2EBCE43CDD6F40DADC304A91921C558114F6A1E1B720CE",
+          "Scintilla.dll": "F19E5D57303C6DCC747D1FA7ED0EF9D73E89604F4BE7760F3783F202870183B9",
+          "Lexilla.dll": "B5AEF8FBB887C949F755039C6DA5B62CE4F8ACF68FE05B8F422A2394B36AAFCA",
+          "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+          "general-statistics.js": "CA6E2DBE92EC583E1182076DFE2936ECBCE8C6BCBE94837E34D114302ECAC5F7",
+          "FBE.exe": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A"
+        }
+      },
+      "repeats": 2,
+      "warmups": 1,
+      "transitionRepeatsPerProcess": 5,
+      "transitionKind": "caret",
+      "scenario": "workload",
+      "fixtures": [
+        "large-png-compact",
+        "large-png-dense"
+      ],
+      "fastMode": false,
+      "compareFastModes": false,
+      "trackWorkloadUi": false,
+      "hiddenDesktop": true,
+      "traceWorkloadPhases": false,
+      "compareRecoveryModes": false,
+      "recoveryOnly": false,
+      "roundtripOnly": true,
+      "compareSaveValidationModes": false,
+      "sourceTransitionsOnly": false,
+      "sourceEdit": null,
+      "treeBranchEdit": false,
+      "largePasteLines": 0,
+      "searchSnapshotOnly": false,
+      "pasteOnly": false,
+      "compareSourceBlockModes": false,
+      "comparePasteCaretModes": false,
+      "compareNormalizationModes": false,
+      "verifyNormalizationRollback": false,
+      "readySettleMs": 0,
+      "traceEnabled": true,
+      "timeoutSeconds": 240
+    },
+    "fixtures": {
+      "large-png-compact": {
+        "file": "large-png-compact.fb2",
+        "sha256": "5a1562e337ef67af80eb52a1a9a2cda57d3cb3fd4e4203c5addabfb6d009f6ce",
+        "bytes": 63967,
+        "width": 4096,
+        "height": 3072,
+        "binaryBytes": 47577,
+        "binarySha256": "eb42a2cfe520235228512e11b9aab3c42ef5decdc9b860f8a84826319461254e",
+        "bodySha256": "9c1bc6eb4d6273802e9a9425cfb9132eed74b0a8b7e5ce9859033b1ba48048df",
+        "proof": [
+          {
+            "repeat": 0,
+            "warmup": true,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 251.652,
+              "save": 36.42,
+              "close": 563.653
+            },
+            "peakPrivateBytes": 130240512
+          },
+          {
+            "repeat": 1,
+            "warmup": false,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 222.876,
+              "save": 30.125,
+              "close": 707.56
+            },
+            "peakPrivateBytes": 130150400
+          },
+          {
+            "repeat": 2,
+            "warmup": false,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 220.162,
+              "save": 30.546,
+              "close": 590.738
+            },
+            "peakPrivateBytes": 129867776
+          }
+        ],
+        "warmMedianMs": {
+          "open_document": 221.519,
+          "save": 30.3355,
+          "close": 649.149
+        },
+        "peakPrivateBytes": 130240512
+      },
+      "large-png-dense": {
+        "file": "large-png-dense.fb2",
+        "sha256": "17e0508e3122b505f343cfe028edd1e7feee4605083073725978518783ef49d8",
+        "bytes": 50351719,
+        "width": 4096,
+        "height": 3072,
+        "binaryBytes": 37763391,
+        "binarySha256": "c24283832111ded546682d7a6bbdb18fbe3e0821703ffca9bb2261383fbb8daf",
+        "bodySha256": "9c1bc6eb4d6273802e9a9425cfb9132eed74b0a8b7e5ce9859033b1ba48048df",
+        "proof": [
+          {
+            "repeat": 0,
+            "warmup": true,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 736.656,
+              "save": 1516.967,
+              "close": 188.941
+            },
+            "peakPrivateBytes": 664887296
+          },
+          {
+            "repeat": 1,
+            "warmup": false,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 660.492,
+              "save": 1550.504,
+              "close": 193.203
+            },
+            "peakPrivateBytes": 665960448
+          },
+          {
+            "repeat": 2,
+            "warmup": false,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 733.861,
+              "save": 1528.625,
+              "close": 181.963
+            },
+            "peakPrivateBytes": 664354816
+          }
+        ],
+        "warmMedianMs": {
+          "open_document": 697.1765,
+          "save": 1539.5645,
+          "close": 187.583
+        },
+        "peakPrivateBytes": 665960448
+      }
+    }
   }
 }
