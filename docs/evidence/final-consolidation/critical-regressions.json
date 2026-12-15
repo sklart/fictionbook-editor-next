@@ -346,5 +346,37 @@
     "snapshotSha256After": "59D99B8F24D326AF6A69989BBD90BCA0F440553D3D9C5D886FBBA9E85E4EC5BF",
     "partialSha256Before": "CC2B305C4C1788C0AF170AE626EF8501CAC2E616CFE5C772FAEE4014DF195C28",
     "partialSha256After": "CC2B305C4C1788C0AF170AE626EF8501CAC2E616CFE5C772FAEE4014DF195C28"
+  },
+  "imageImportAllocationFailure": {
+    "status": "PASS",
+    "fixtureSha256": "DDFF497B817C8ED141582B60FAAFC5BC735B018FBB26C08F9D93B13EC54588EE",
+    "fixtureBytes": 3513,
+    "importerSourceSha256": "6EC353AECAC8F8C5D415D3A366D0738421A72E2720C99DAB90B3A2E1FEF418DB",
+    "testSourceSha256": "5A42412D440C4475DE972357512CC003553589B4B4E1295DBA0C767F58A1F703",
+    "platform": "Win32 v143 14.44 /W4 /WX",
+    "injectedFailure": "throw std::bad_alloc on input buffer allocation",
+    "hresult": "0x8007000E",
+    "trace": "I100",
+    "clearedResult": true,
+    "byteIdenticalRetry": true
+  },
+  "imageImportNativeSuite": {
+    "status": "PASS",
+    "libheifVersion": "1.23.7",
+    "toolset": "v143 14.44",
+    "logSha256": "bb6abd55473a638ab6d4567e8c3564354b9973ad96865f84ea8104dd05843807",
+    "fixturePins": {
+      "libheif": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+      "libwebp": "4fa21912338357f89e4fd51cf2368325b59e9bd9"
+    },
+    "fixtureSource": "Local dependency checkouts at the exact recorded gitlinks. Integration checkout keeps its local build outputs and production source.",
+    "selectedCoverage": {
+      "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+      "run": 49577602376,
+      "cases": [
+        "release.fbe-image-document-inserter-runtime",
+        "coverage.epub-svg"
+      ]
+    }
   }
 }
