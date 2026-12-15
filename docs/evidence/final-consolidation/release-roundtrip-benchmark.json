@@ -1389,5 +1389,310 @@
         ]
       }
     }
+  },
+  "exactCandidateHostedTracyAndRelease": {
+    "run": 49564660881,
+    "artifactId": 16893578961,
+    "artifactSha256": "174dbdb5b65a058e87832fe3c9dd7e87c79717229679abf9245c80000bb430e5",
+    "environment": {
+      "commit": "99525cfebc725015a64524152e2e96be41163c7b",
+      "operatingSystem": "10.0.20348",
+      "image": "20261207.389.1",
+      "cpu": "AMD EPYC 9V74 80-Core Processor                "
+    },
+    "releaseBinarySha256": "0ED3FD48839AB5516B02F5419D1D8FEB4DA3107C90CB241F91BBCE1D284F0246",
+    "fixtures": {
+      "text-1mib": {
+        "inputSha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "bodySha256": "da5470008911e8c81a255084e9bf61e9c631259b50a526fcc53b544ddbbc3669",
+        "verifiedXsdAndBody": 8,
+        "records": {
+          "release": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 1300.44,
+              "save": 866.924,
+              "close": 5266.911
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 1291.86,
+                "median": 1330.946,
+                "max": 1446.023
+              },
+              "save": {
+                "min": 868.002,
+                "median": 924.688,
+                "max": 941.619
+              },
+              "close": {
+                "min": 3530.454,
+                "median": 4147.811,
+                "max": 4830.196
+              }
+            },
+            "peakPrivateBytes": 119275520,
+            "zoneSelfNs": {}
+          },
+          "tracy": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 2749.187,
+              "save": 999.972,
+              "close": 8757.546
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 1276.742,
+                "median": 1304.124,
+                "max": 1316.198
+              },
+              "save": {
+                "min": 869.998,
+                "median": 874.765,
+                "max": 905.053
+              },
+              "close": {
+                "min": 4539.475,
+                "median": 5105.309,
+                "max": 6506.971
+              }
+            },
+            "peakPrivateBytes": 267976704,
+            "zoneSelfNs": {
+              "Editor.SwitchView": {
+                "min": 69374631,
+                "median": 70096681,
+                "max": 84685408
+              },
+              "Spelling.CheckPage": {
+                "min": 188280700,
+                "median": 188997722,
+                "max": 191024502
+              },
+              "FB2.LoadIntoMSHTML": {
+                "min": 943843332,
+                "median": 972037095,
+                "max": 996228380
+              },
+              "FB2.OpenDocument": {
+                "min": 13690,
+                "median": 14161,
+                "max": 14742
+              },
+              "FB2.SaveFile": {
+                "min": 104152474,
+                "median": 106529119,
+                "max": 107751517
+              },
+              "XML.BuildDocument": {
+                "min": 692562686,
+                "median": 695861210,
+                "max": 726179376
+              },
+              "Scripting.Invoke": {
+                "min": 12738006,
+                "median": 13638996,
+                "max": 13856690
+              }
+            }
+          }
+        }
+      },
+      "text-5mib": {
+        "inputSha256": "bfe3830042af027d67e9aa096ebfef05a1b228e7ea52682577229551a1226746",
+        "bodySha256": "8a9be64448b88e843de920c8353676b233bbd2ee5692f6e5f3e57b9616af8f97",
+        "verifiedXsdAndBody": 8,
+        "records": {
+          "release": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 6475.189,
+              "save": 4890.687,
+              "close": 1253.468
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 6157.314,
+                "median": 6215.292,
+                "max": 6388.021
+              },
+              "save": {
+                "min": 4786.622,
+                "median": 4819.503,
+                "max": 4862.111
+              },
+              "close": {
+                "min": 1255.27,
+                "median": 1275.456,
+                "max": 1287.521
+              }
+            },
+            "peakPrivateBytes": 376135680,
+            "zoneSelfNs": {}
+          },
+          "tracy": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 6213.941,
+              "save": 5060.839,
+              "close": 1277.372
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 6496.549,
+                "median": 6512.609,
+                "max": 6602.86
+              },
+              "save": {
+                "min": 4949.313,
+                "median": 5038.287,
+                "max": 5057.931
+              },
+              "close": {
+                "min": 1273.818,
+                "median": 1298.163,
+                "max": 1680.066
+              }
+            },
+            "peakPrivateBytes": 524484608,
+            "zoneSelfNs": {
+              "Editor.SwitchView": {
+                "min": 73457574,
+                "median": 73888866,
+                "max": 74443291
+              },
+              "Spelling.CheckPage": {
+                "min": 925253288,
+                "median": 928754561,
+                "max": 954008377
+              },
+              "FB2.LoadIntoMSHTML": {
+                "min": 4285361147,
+                "median": 4299603980,
+                "max": 4484145610
+              },
+              "FB2.OpenDocument": {
+                "min": 16955,
+                "median": 19578,
+                "max": 19789
+              },
+              "FB2.SaveFile": {
+                "min": 512175832,
+                "median": 512196173,
+                "max": 544478032
+              },
+              "XML.BuildDocument": {
+                "min": 4081476564,
+                "median": 4139309293,
+                "max": 4185626785
+              },
+              "Scripting.Invoke": {
+                "min": 60052135,
+                "median": 66581645,
+                "max": 78376368
+              }
+            }
+          }
+        }
+      },
+      "text-10mib": {
+        "inputSha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "bodySha256": "e5cd494a3374562154f976b520e1513d41547ff055e8dfda9b44f811253502b9",
+        "verifiedXsdAndBody": 8,
+        "records": {
+          "release": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 12995.819,
+              "save": 10695.774,
+              "close": 2418.253
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 12909.861,
+                "median": 13014.669,
+                "max": 13246.044
+              },
+              "save": {
+                "min": 10469.118,
+                "median": 10858.751,
+                "max": 10989.251
+              },
+              "close": {
+                "min": 2286.17,
+                "median": 2314.014,
+                "max": 2427.812
+              }
+            },
+            "peakPrivateBytes": 692928512,
+            "zoneSelfNs": {}
+          },
+          "tracy": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 13297.562,
+              "save": 11062.731,
+              "close": 2315.261
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 13291.76,
+                "median": 13295.115,
+                "max": 13475.072
+              },
+              "save": {
+                "min": 10916.621,
+                "median": 11012.247,
+                "max": 11021.574
+              },
+              "close": {
+                "min": 2374.375,
+                "median": 2446.94,
+                "max": 2548.924
+              }
+            },
+            "peakPrivateBytes": 838684672,
+            "zoneSelfNs": {
+              "Editor.SwitchView": {
+                "min": 72372146,
+                "median": 73516629,
+                "max": 73584306
+              },
+              "Spelling.CheckPage": {
+                "min": 1835357115,
+                "median": 1868410427,
+                "max": 1899062174
+              },
+              "FB2.LoadIntoMSHTML": {
+                "min": 9039072280,
+                "median": 9115464235,
+                "max": 9121349564
+              },
+              "FB2.OpenDocument": {
+                "min": 19789,
+                "median": 22453,
+                "max": 22684
+              },
+              "FB2.SaveFile": {
+                "min": 1011814283,
+                "median": 1039351020,
+                "max": 1054033814
+              },
+              "XML.BuildDocument": {
+                "min": 9107323415,
+                "median": 9213064046,
+                "max": 9251861381
+              },
+              "Scripting.Invoke": {
+                "min": 84348936,
+                "median": 85005329,
+                "max": 351919137
+              }
+            }
+          }
+        }
+      }
+    }
   }
 }
