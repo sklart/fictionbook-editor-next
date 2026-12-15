@@ -442,5 +442,164 @@
         ]
       }
     }
+  },
+  "candidateBuiltInputs": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419796,
+    "artifactId": 16900141623,
+    "artifactSha256": "42ae8ae3055c619b0aab2f48efb46f7ed835b9bfc4e4b8199b6a636f8a2525a5",
+    "editorSha256": "4aceaa2c10e5343643e8f271e7a2c16681530d08dfb46e5aefdf8a2723a724d1",
+    "toolset": "v143 14.44.35207",
+    "p0": {
+      "artifactId": 16900036728,
+      "artifactSha256": "03bab1f5bdc057ad6550843c5958e0e8c9f7dc314069b2a6600aae031f918f27",
+      "contour": "FAST",
+      "passed": 12,
+      "scenarioIds": [
+        "issue72-history",
+        "issue72-normal-save-valid",
+        "issue72-normal-save-nested",
+        "issue72-normal-save-as-nested",
+        "issue72-save-valid",
+        "save-timer-save-body",
+        "save-timer-save-description",
+        "recovery-history",
+        "binary-save-error",
+        "binary-reentrant-save",
+        "reentrant-close",
+        "description-script-save"
+      ]
+    },
+    "win7ImportInspection": {
+      "status": "PASS",
+      "scope": "15 PE inputs in compiled Release directory",
+      "logSha256": "94af9181cb72537ef21e9b75e1a4b099d6363d12fcd56f861c6172a42908200c",
+      "binaries": [
+        {
+          "name": "FBE.exe",
+          "bytes": 15003648,
+          "sha256": "4ACEAA2C10E5343643E8F271E7A2C16681530D08DFB46E5AEFDF8A2723A724D1",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "FBEConvertCLI.exe",
+          "bytes": 432128,
+          "sha256": "BF1B1EF0465ED6454F188A90CD83F474ACE895FF378B6EA749502247BE79CFE4",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "FBShell.dll",
+          "bytes": 208384,
+          "sha256": "C0ABF36470BB6FCC7F4A15D6084BEE731A2647E85B7C49C2B281758B18230CCD",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "FBV.exe",
+          "bytes": 249856,
+          "sha256": "9B5C68FD4A540A924DCF15230CF36520CA7FA376FE9486CF32C35613968E9DF4",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Lexilla.dll",
+          "bytes": 1135104,
+          "sha256": "B5AEF8FBB887C949F755039C6DA5B62CE4F8ACF68FE05B8F422A2394B36AAFCA",
+          "fileVersion": "5.6.0",
+          "productVersion": "5.6.0"
+        },
+        {
+          "name": "Scintilla.dll",
+          "bytes": 842240,
+          "sha256": "F19E5D57303C6DCC747D1FA7ED0EF9D73E89604F4BE7760F3783F202870183B9",
+          "fileVersion": "5.7.0",
+          "productVersion": "5.7.0"
+        },
+        {
+          "name": "Lang\\Shell\\FBVVerbResources.dll",
+          "bytes": 1536,
+          "sha256": "58E38997D035C1B71D1A7F718E6AA6AACC2B58CA89EABAC4A5EF105795587819",
+          "fileVersion": null,
+          "productVersion": null
+        },
+        {
+          "name": "Plugins\\ExportDOCX.dll",
+          "bytes": 862720,
+          "sha256": "05A235BDA1CE9058B4D7436DA89F1057E82350F3CFE487EC8023030F32A8EA86",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ExportEPUB.dll",
+          "bytes": 888832,
+          "sha256": "C905FDDFE76B50B64B461075FDEBED801AB507BBA816610A271D8DB3F19B9943",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ExportFB3.dll",
+          "bytes": 891904,
+          "sha256": "BEBE45868349738B9A5B4A326B187BEF82C32865D8E2A9B970342BE64CB8CB69",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ExportHTML.dll",
+          "bytes": 727552,
+          "sha256": "30B5FD3B23905B3CFCBEEF70F0471136EB1A5827EADB4B8155847F81A8926B67",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ImportEPUB.dll",
+          "bytes": 1612800,
+          "sha256": "E312C14BA9A204A979521DC42B2A0E52828164B7B80003FB7FE21F8DCE5E21C4",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ImportEPUBLunaSVG.dll",
+          "bytes": 562688,
+          "sha256": "E15411B922B6DC4F69E191331CDF8E03E814ED3894C6AABCF816DB0022B9EC5C",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ImportFB3.dll",
+          "bytes": 1014272,
+          "sha256": "A1EA3E9ED0A795772DF668C033DAEC3C17C61203136959C562A57732F20C3B10",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Resources\\easter_egg.dll",
+          "bytes": 9070592,
+          "sha256": "948CA64DCD32FB4EE4AB2234D57C54A98CA3486A25C627B8D500D33BED6418FE",
+          "fileVersion": null,
+          "productVersion": null
+        }
+      ]
+    }
+  },
+  "candidatePackageHosted": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419796,
+    "artifactId": 16900127478,
+    "artifactSha256": "7441d12ed1572928eaf7d789fc2d22853e5cd3f8f6ce493a22e1a9742d7a861a",
+    "jobLogSha256": "5777e97479e85aeb485b86af9be723947a0b43e0d185f037ba41546b318b5e6a",
+    "build": "PASS",
+    "package": "PASS",
+    "cleanInstall": "PASS",
+    "officialUpgrade": "PASS",
+    "installerUninstall": "PASS",
+    "verifyArchives": "PASS",
+    "previousOfficialInstallerSha256": "677fafd961a4855ef69a1addbfe87767560b720a454c3f29ec5ed6ac0514075c",
+    "assetSha256FromJobLog": {
+      "FictionBookEditorNext-3.0.12-win32-portable.zip": "274c12c54c684edc115c3970132a7c368e2bb054e2cbef0000f5102fa275ff75",
+      "FictionBookEditorNext-3.0.12-win32-setup.exe": "e8c90a5056508526148b62e9a490494525614659fb7aeb3c7971031077bfec7d",
+      "FictionBookEditorNext-3.0.12-win32-symbols.zip": "68fc2a21d8398173a83f2ae2cac69061cb0e913216055a4d35699d05916d43c5"
+    }
   }
 }
