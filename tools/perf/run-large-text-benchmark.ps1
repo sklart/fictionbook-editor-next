@@ -23,6 +23,7 @@ param(
     [switch]$CompareNormalizationModes,
     [switch]$VerifyNormalizationRollback,
     [string]$TracyCliDirectory,
+    [switch]$HiddenDesktop,
     [ValidateRange(1,30)][int]$Repeats = 5,
     [ValidateRange(0,120000)][int]$ReadySettleMs = 0,
     [ValidateRange(1,1800)][int]$TimeoutSeconds = 600
@@ -75,9 +76,9 @@ if ($TracyCliDirectory) {
     if ($CandidateExe) { throw 'Capture one diagnostic executable at a time.' }
     $TracyCliDirectory = (Resolve-Path -LiteralPath $TracyCliDirectory).Path
     . (Join-Path $PSScriptRoot '../quality/TracyCapture.ps1')
-    if (-not ('FbeHiddenWindowsDesktop' -as [type])) {
-        Add-Type -Path (Join-Path $PSScriptRoot '../tests/HiddenWindowsDesktop.cs')
-    }
+}
+if (($HiddenDesktop -or $TracyCliDirectory) -and -not ('FbeHiddenWindowsDesktop' -as [type])) {
+    Add-Type -Path (Join-Path $PSScriptRoot '../tests/HiddenWindowsDesktop.cs')
 }
 $builds = [ordered]@{ baseline = (Resolve-Path -LiteralPath $FbeExe).Path }
 if ($CandidateExe) { $builds.optimized = (Resolve-Path -LiteralPath $CandidateExe).Path }
@@ -371,6 +372,7 @@ if ($CandidateExe) {
     fastMode = [bool]$FastMode
     compareFastModes = [bool]$CompareFastModes
     trackWorkloadUi = [bool]$TrackWorkloadUi
+    hiddenDesktop = [bool]($HiddenDesktop -or $TracyCliDirectory)
     traceWorkloadPhases = [bool]$TraceWorkloadPhases
     compareRecoveryModes = [bool]$CompareRecoveryModes
     recoveryOnly = [bool]$RecoveryOnly
@@ -475,10 +477,10 @@ try {
                     } else { $null }
                 }
                 $launch = [Diagnostics.Stopwatch]::StartNew()
-                if ($TracyCliDirectory) {
+                if ($HiddenDesktop -or $TracyCliDirectory) {
                     $desktop = [FbeHiddenWindowsDesktop]::new()
                     $environment = @{TRACY_PORT=$null;FBE_TRACY_WAIT_FOR_CAPTURE=$null}
-                    if ($repeat -gt 0) {
+                    if ($TracyCliDirectory -and $repeat -gt 0) {
                         $capture = Start-FbeTracyCapture -Directory $sample -CliDirectory $TracyCliDirectory -TimeoutSeconds $TimeoutSeconds
                         $environment.TRACY_PORT = [string]$capture.port
                         $environment.FBE_TRACY_WAIT_FOR_CAPTURE = '1'

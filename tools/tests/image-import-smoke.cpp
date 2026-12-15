@@ -1,4 +1,4 @@
-﻿#include "../../src/fbe/stdafx.h"
+#include "../../src/fbe/stdafx.h"
 #include "../../src/fbe/ImageImport.h"
 #include "../../src/fbe/RuntimeLocalization.h"
 
@@ -274,6 +274,21 @@ static bool TestJpeg2000OriginSampling()
 	const bool ok = SUCCEEDED(hr) && result.converted && result.width == 4 && result.height == 4 && HasJpegMagic(result.data) && OutputPixelAt(result.data, 0, 0, topLeft) && OutputPixelAt(result.data, 3, 0, topRight) && OutputPixelAt(result.data, 0, 3, bottomLeft) && OutputPixelAt(result.data, 3, 3, bottomRight) && topLeft.GetRed() > topLeft.GetBlue() + 50 && topRight.GetGreen() > topRight.GetRed() + 50 && bottomLeft.GetBlue() > bottomLeft.GetRed() + 50 && abs(int(bottomRight.GetRed()) - int(bottomRight.GetGreen())) < 32 && abs(int(bottomRight.GetGreen()) - int(bottomRight.GetBlue())) < 32;
 	if (!ok) std::wcerr << L"JPEG 2000 origin: hr=" << std::hex << hr << L" dimensions=" << std::dec << result.width << L"x" << result.height << L" error=" << error.GetString() << L" pixels=" << topLeft.GetRed() << L"," << topLeft.GetGreen() << L"," << topLeft.GetBlue() << L" / " << topRight.GetRed() << L"," << topRight.GetGreen() << L"," << topRight.GetBlue() << L" / " << bottomLeft.GetRed() << L"," << bottomLeft.GetGreen() << L"," << bottomLeft.GetBlue() << std::endl;
 	return ok;
+}
+
+static bool TestImageReadRefusal(const wchar_t* path)
+{
+	ImageImportOptions options;
+	ImageImportResult result;
+	CString error;
+	if (FAILED(ImportImageForFb2(path, options, result, error)) || result.data.empty()) return false;
+	const auto expected = result.data;
+	const HANDLE lock = CreateFileW(path, GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+	if (lock == INVALID_HANDLE_VALUE) return false;
+	const HRESULT refused = ImportImageForFb2(path, options, result, error);
+	CloseHandle(lock);
+	if (refused != HRESULT_FROM_WIN32(ERROR_SHARING_VIOLATION) || !result.data.empty() || !result.mimeType.IsEmpty() || error.IsEmpty()) return false;
+	return SUCCEEDED(ImportImageForFb2(path, options, result, error)) && result.data == expected && error.IsEmpty();
 }
 
 static bool TestCorruptImages()
@@ -668,6 +683,8 @@ int wmain(int argc, wchar_t** argv)
 {
 	if (heif_get_version_number() != LIBHEIF_NUMERIC_VERSION) return 48;
 	std::cout << "Linked libheif: " << heif_get_version() << "\n";
+	if (argc == 3 && wcscmp(argv[1], L"--retry-locked") == 0)
+		return TestImageReadRefusal(argv[2]) ? 0 : 50;
 	if (argc == 3 && wcscmp(argv[1], L"--make-jp2") == 0)
 		return WriteJpeg2000Fixture(argv[2]) ? 0 : 42;
 	if ((argc == 4 || argc == 5) && wcscmp(argv[1], L"--export") == 0) {
@@ -685,7 +702,9 @@ int wmain(int argc, wchar_t** argv)
 				static_cast<unsigned __int64>(imported.data.size()));
 			HANDLE metadataOutput = CreateFileW(argv[4], GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 			written = 0;
-			const bool metadataOk = metadataOutput != INVALID_HANDLE_VALUE && WriteFile(metadataOutput, metadata.GetString(), static_cast<DWORD>(metadata.GetLength()), &written, NULL) && written == metadata.GetLength();
+			const DWORD metadataLength = static_cast<DWORD>(metadata.GetLength());
+			const bool metadataOk = metadataOutput != INVALID_HANDLE_VALUE &&
+				WriteFile(metadataOutput, metadata.GetString(), metadataLength, &written, NULL) && written == metadataLength;
 			if (metadataOutput != INVALID_HANDLE_VALUE) CloseHandle(metadataOutput);
 			if (!metadataOk) return 43;
 		}
@@ -762,6 +781,7 @@ int wmain(int argc, wchar_t** argv)
 	std::vector<BYTE> jpegPassThrough;
 	if (!ReadFile(argv[17], jpegPassThrough) || FAILED(ImportImageForFb2(argv[17], passThrough, result, error)) || result.converted || result.mimeType != L"image/jpeg" || result.data != jpegPassThrough || result.logicalFileName.CompareNoCase(L"original.jpeg") != 0) return 30;
 	if (!TestTransparentWebp()) return 31;
+	if (!TestImageReadRefusal(argv[1])) return 50;
 	if (!TestCorruptImages()) return 32;
 	if (!TestBmffFiletypeClassification()) return 36;
 	if (!TestJpeg2000Fixture(true) || !TestJpeg2000Fixture(false) || !TestJpeg2000Fixture(true, true) || !TestJpeg2000SyccSubsampled() || !TestJpeg2000OriginSampling()) return 33;

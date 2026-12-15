@@ -1,0 +1,139 @@
+{
+  "baselineRevision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "editorSha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+  "coverageRun": 49501734131,
+  "coverageFiles": {
+    "ImageImport.cpp": {
+      "lines": {
+        "count": 408,
+        "covered": 107,
+        "percent": 26.225490196078432
+      },
+      "functions": {
+        "count": 48,
+        "covered": 15,
+        "percent": 31.25
+      },
+      "instantiations": {
+        "count": 48,
+        "covered": 15,
+        "percent": 31.25
+      },
+      "regions": {
+        "count": 1379,
+        "covered": 200,
+        "notcovered": 1179,
+        "percent": 14.5032632342277
+      },
+      "branches": {
+        "count": 898,
+        "covered": 88,
+        "notcovered": 810,
+        "percent": 9.799554565701559
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    },
+    "DocumentSaveController.cpp": {
+      "lines": {
+        "count": 99,
+        "covered": 98,
+        "percent": 98.98989898989899
+      },
+      "functions": {
+        "count": 6,
+        "covered": 6,
+        "percent": 100
+      },
+      "instantiations": {
+        "count": 6,
+        "covered": 6,
+        "percent": 100
+      },
+      "regions": {
+        "count": 116,
+        "covered": 92,
+        "notcovered": 24,
+        "percent": 79.3103448275862
+      },
+      "branches": {
+        "count": 54,
+        "covered": 35,
+        "notcovered": 19,
+        "percent": 64.81481481481481
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    },
+    "RecoveryController.cpp": {
+      "lines": {
+        "count": 29,
+        "covered": 17,
+        "percent": 58.620689655172406
+      },
+      "functions": {
+        "count": 8,
+        "covered": 6,
+        "percent": 75
+      },
+      "instantiations": {
+        "count": 8,
+        "covered": 6,
+        "percent": 75
+      },
+      "regions": {
+        "count": 11,
+        "covered": 8,
+        "notcovered": 3,
+        "percent": 72.72727272727273
+      },
+      "branches": {
+        "count": 2,
+        "covered": 1,
+        "notcovered": 1,
+        "percent": 50
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "save-as",
+      "logSha256": "9a1f522727e07ce14375d47a08be9f6ab2da70dbdf159ab68fba6318e3f43e18",
+      "exitCode": 0,
+      "scope": "hidden desktop exact 61d720ffa Portable"
+    },
+    {
+      "name": "recovery-missing-valid",
+      "logSha256": "2ba0447048fd761a601cbb6c634a48703c120bb8efc7c39455248dd8a73104a2",
+      "exitCode": 0,
+      "scope": "hidden desktop exact 61d720ffa Portable"
+    },
+    {
+      "name": "recovery-truncated",
+      "logSha256": "a7a7ea2b23520eaf2767686f67e4526a96e2a85c2704c7e2828ed3e2a387c648",
+      "exitCode": 1,
+      "scope": "hidden desktop exact 61d720ffa Portable"
+    },
+    {
+      "name": "image-read-refusal",
+      "logSha256": "78f1feecb5ebb64ce67183ce0a157ce72c66fc7444a0afcdf1eb70958a2cd8e9",
+      "exitCode": 0,
+      "scope": "native helper Win32 v143 14.44 /W4 /WX"
+    }
+  ],
+  "selectedCoverageAfter": "PENDING"
+}

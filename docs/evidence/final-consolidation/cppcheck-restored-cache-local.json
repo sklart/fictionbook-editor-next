@@ -1,0 +1,109 @@
+{
+  "scope": "One disposable Win32 fixture. Archive and restore are simulated locally. No GitHub cache service or full project included.",
+  "cacheMatches": {
+    "same input": true,
+    "transitive header": true,
+    "compilation database": true,
+    "suppressions file": true
+  },
+  "records": [
+    {
+      "label": "uncached",
+      "secondsIncludingPreprocessing": 0.3238509000002523,
+      "rules": [
+        "zerodiv"
+      ],
+      "fingerprints": [
+        "6e6fa45f6537179e643b5be1"
+      ],
+      "preprocessedSha256": "8c2076c1718bf590e5d43fa85f3f21cc0e97b252a5f392d78b7d8ecbcd098537"
+    },
+    {
+      "label": "cold cache",
+      "secondsIncludingPreprocessing": 0.08571010000014212,
+      "rules": [
+        "zerodiv"
+      ],
+      "fingerprints": [
+        "6e6fa45f6537179e643b5be1"
+      ],
+      "preprocessedSha256": "8c2076c1718bf590e5d43fa85f3f21cc0e97b252a5f392d78b7d8ecbcd098537"
+    },
+    {
+      "label": "warm cache",
+      "secondsIncludingPreprocessing": 0.052644299998064525,
+      "rules": [
+        "zerodiv"
+      ],
+      "fingerprints": [
+        "6e6fa45f6537179e643b5be1"
+      ],
+      "preprocessedSha256": "8c2076c1718bf590e5d43fa85f3f21cc0e97b252a5f392d78b7d8ecbcd098537"
+    },
+    {
+      "label": "same input, uncached",
+      "secondsIncludingPreprocessing": 0.08455770000000484,
+      "rules": [
+        "zerodiv"
+      ],
+      "fingerprints": [
+        "6e6fa45f6537179e643b5be1"
+      ],
+      "preprocessedSha256": "8c2076c1718bf590e5d43fa85f3f21cc0e97b252a5f392d78b7d8ecbcd098537"
+    },
+    {
+      "label": "same input, restored",
+      "secondsIncludingPreprocessing": 0.0560951000006753,
+      "rules": [
+        "zerodiv"
+      ],
+      "fingerprints": [
+        "6e6fa45f6537179e643b5be1"
+      ],
+      "preprocessedSha256": "8c2076c1718bf590e5d43fa85f3f21cc0e97b252a5f392d78b7d8ecbcd098537"
+    },
+    {
+      "label": "transitive header, uncached",
+      "secondsIncludingPreprocessing": 0.08498719999624882,
+      "rules": [],
+      "fingerprints": [],
+      "preprocessedSha256": "337ae27f7d4df8b3138ed18d4fa25273909e3669365b7166ff8e197fa4563e4c"
+    },
+    {
+      "label": "transitive header, restored",
+      "secondsIncludingPreprocessing": 0.0800359999993816,
+      "rules": [],
+      "fingerprints": [],
+      "preprocessedSha256": "337ae27f7d4df8b3138ed18d4fa25273909e3669365b7166ff8e197fa4563e4c"
+    },
+    {
+      "label": "compilation database, uncached",
+      "secondsIncludingPreprocessing": 0.08078019999811659,
+      "rules": [],
+      "fingerprints": [],
+      "preprocessedSha256": "f13040c9a43de803be6271726d3b5965926e0f4988a254a55600c38d4dd80daf"
+    },
+    {
+      "label": "compilation database, restored",
+      "secondsIncludingPreprocessing": 0.08723160000226926,
+      "rules": [],
+      "fingerprints": [],
+      "preprocessedSha256": "f13040c9a43de803be6271726d3b5965926e0f4988a254a55600c38d4dd80daf"
+    },
+    {
+      "label": "suppressions file, uncached",
+      "secondsIncludingPreprocessing": 0.08422960000461899,
+      "rules": [],
+      "fingerprints": [],
+      "preprocessedSha256": "8c2076c1718bf590e5d43fa85f3f21cc0e97b252a5f392d78b7d8ecbcd098537"
+    },
+    {
+      "label": "suppressions file, restored",
+      "secondsIncludingPreprocessing": 0.08555010000418406,
+      "rules": [],
+      "fingerprints": [],
+      "preprocessedSha256": "8c2076c1718bf590e5d43fa85f3f21cc0e97b252a5f392d78b7d8ecbcd098537"
+    }
+  ],
+  "versionSha256": "d5320b932006555be6ec7649596892536be89b18c384424188ae90163f25fbba"
+}

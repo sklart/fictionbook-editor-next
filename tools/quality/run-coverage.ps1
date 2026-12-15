@@ -60,6 +60,8 @@ try {
     $approvedHidden = @(
         @{id='stabilization.scripting'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-script-stabilization.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"}
         @{id='stabilization.profile'; command="& (Join-Path `$repoRoot 'tools/tests/test-profile-transfer-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"}
+        @{id='stabilization.document-save'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-document-save-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe')"; selectedOnly=$true}
+        @{id='stabilization.recovery-snapshot'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbe-recovery-runtime.ps1') -FbeExe (Join-Path `$outputDir 'FBE.exe') -VerifyMissingSnapshot"; selectedOnly=$true}
     )
     $ciCases = @(
         @{name='coverage.fbv-layout'; command="& (Join-Path `$repoRoot 'tools/tests/test-fbv-layout-runtime.ps1') -FbvExe (Join-Path `$outputDir 'FBV.exe') -AuditPath (Join-Path (Split-Path -Parent `$env:LLVM_PROFILE_FILE) 'layout-audit.json')"; requiredModules=@('FBV')}
@@ -102,7 +104,9 @@ try {
     })
     if ($IncludeHiddenDesktopTests -or $env:GITHUB_ACTIONS -eq 'true') {
         foreach ($case in $approvedHidden) {
-            if ($Contour -ne 'Selected' -or $case.id -in $Id) { $cases += @{name=$case.id;command=$case.command;requiredModules=@('FBE')} }
+            if (($Contour -eq 'Selected' -and $case.id -in $Id) -or ($Contour -ne 'Selected' -and !$case.ContainsKey('selectedOnly'))) {
+                $cases += @{name=$case.id;command=$case.command;requiredModules=@('FBE')}
+            }
         }
     }
     if ($env:GITHUB_ACTIONS -eq 'true' -and $Contour -ne 'Short') {
