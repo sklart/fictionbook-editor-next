@@ -1221,5 +1221,173 @@
     "exitAfterFileCloseMs": 357.5735,
     "openVerifiedByTrace": true,
     "firstAttemptTimedOutBeforeReadySeconds": 150
+  },
+  "base64SourceSearch": {
+    "sourceRevision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "sourceExeSha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "fixtureBase64Bytes": 52428800,
+    "startsPerVariant": 2,
+    "warmSearchSamplesPerStart": 5,
+    "memoryScope": "Peak working set within the process. The CSV privateBefore field is before the first search, not immediately before close.",
+    "paneTraceScope": "Code markers XS230 and XS240. Does not isolate WM_PAINT or scrolling.",
+    "variants": {
+      "base64-50mib-wrap": {
+        "csvSha256": "e3c74b8729901f78913f4ccd338d0326771b1fcc02188c7a2125df424d6a6424",
+        "peakWorkingSetBytes": 1118572544,
+        "operations": {
+          "find_all": {
+            "count": 12,
+            "minimumMs": 19.1271,
+            "maximumMs": 3041.8931,
+            "warmMedianMs": 21.0318
+          },
+          "find_next": {
+            "count": 12,
+            "minimumMs": 18.0037,
+            "maximumMs": 83.6721,
+            "warmMedianMs": 18.9819
+          }
+        },
+        "traces": [
+          {
+            "sha256": "ca8057c3c8437700eaa7fa70b4a5cf4a55aa10f7c3bf0fdf23e7fb7ef7ce3ba6",
+            "indicatorsFilledToPaneReadyMs": [
+              15,
+              0,
+              16,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "sha256": "cc3d51d7226a86c4f7fea34f286a4c3c39a830ac7b122100b4b205be487ab338",
+            "indicatorsFilledToPaneReadyMs": [
+              15,
+              16,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "base64-50mib-no-wrap": {
+        "csvSha256": "bb35926eb5549c3e3fbd469e773ea6762be5e4ab1780554e28d2ed22579cd9c1",
+        "peakWorkingSetBytes": 838639616,
+        "operations": {
+          "find_all": {
+            "count": 12,
+            "minimumMs": 19.791,
+            "maximumMs": 59.5323,
+            "warmMedianMs": 22.7119
+          },
+          "find_next": {
+            "count": 12,
+            "minimumMs": 17.9754,
+            "maximumMs": 76.3776,
+            "warmMedianMs": 21.6327
+          }
+        },
+        "traces": [
+          {
+            "sha256": "de24c074b606a31848317a983678372a505aa898e56e0df0f5d7e47c13ae51fb",
+            "indicatorsFilledToPaneReadyMs": [
+              31,
+              15,
+              16,
+              0,
+              0,
+              16
+            ]
+          },
+          {
+            "sha256": "8034a3994986966308fa989cd6e06a79621823af8ce705e4c6af607b9e1ac439",
+            "indicatorsFilledToPaneReadyMs": [
+              31,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "base64-50mib-edit-close": {
+        "csvSha256": "c2174b78dd5e0d72548b1086072012ced9207e06185010329fa6861779c9c28d",
+        "peakWorkingSetBytes": 1118138368,
+        "operations": {
+          "document_close": {
+            "count": 2,
+            "minimumMs": 549.2675,
+            "maximumMs": 552.752,
+            "samplesMs": [
+              552.752,
+              549.2675
+            ],
+            "privateBytesAfterClose": [
+              461344768,
+              463056896
+            ]
+          },
+          "find_all": {
+            "count": 12,
+            "minimumMs": 22.0955,
+            "maximumMs": 3063.9508,
+            "warmMedianMs": 48.2561
+          },
+          "find_next": {
+            "count": 12,
+            "minimumMs": 23.9353,
+            "maximumMs": 204.399,
+            "warmMedianMs": 44.5682
+          },
+          "redo": {
+            "count": 12,
+            "minimumMs": 0.8171,
+            "maximumMs": 396.269,
+            "warmMedianMs": 362.8478
+          },
+          "replace_all_ui": {
+            "count": 12,
+            "minimumMs": 35.3377,
+            "maximumMs": 169.3959,
+            "warmMedianMs": 136.8187
+          },
+          "undo": {
+            "count": 12,
+            "minimumMs": 0.9708,
+            "maximumMs": 395.2256,
+            "warmMedianMs": 372.2328
+          }
+        },
+        "traces": [
+          {
+            "sha256": "659d6f8d443b5ddfb06c22ebf82242ec711663b06c87e3f7982654cb19ad4269",
+            "indicatorsFilledToPaneReadyMs": [
+              16,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "sha256": "3492f59972e50d20db6a59173de4df4db1508ed23161893652a882a483c7a14c",
+            "indicatorsFilledToPaneReadyMs": [
+              16,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    }
   }
 }
