@@ -1,5 +1,15 @@
 # Подключение Hosted Weblate и украинский пилот
 
+## Редакция 2. Готовность пилота из двух строк
+
+**Текущий этап — ожидание слияния CI/CD.** Владелец подтвердил `Помилка COM: %x [%s]` и `При&брати зовнішній розділ`, а также разрешил применить согласованный ruleset после слияния [№ 76](https://github.com/sklart/fictionbook-editor-next/pull/76). Настройки GitHub и переводы пока без изменений. Остальные строки из таблицы переносятся на отдельный этап. Разделы ниже сохраняют протокол первой редакции.
+
+- `master` и `weblate/intake` на `e6c5e8be5`. PR № 76 открыт как черновик на `9e4d9705e3c4`, правил для master нет, пилотный PR отсутствует. Решение по OSV и PVS-Studio остаётся в задаче CI/CD.
+- На `f53f1331169a` подтверждены [FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49447319385) и [Coverage](https://github.com/sklart/fictionbook-editor-next/actions/runs/49448784923). До текущего head изменились 26 файлов в docs. На текущем head прошли [Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534519), [Fast Checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534668), [Sanitizers](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534651) и оба задания [Localization checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534624). Источник обоих обязательных статусов — GitHub Actions, App ID `15368`. [OSV завершился с FAIL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534633/job/152289458148).
+- Локально на `9e4d9705e3c4` сырой пакет меняет ровно две строки в одном украинском JSON и классифицируется как `weblate-proposal`. Check и Apply прошли с двумя изменениями и нулём конфликтов. Синхронизированное дерево меняет четыре ожидаемых файла и классифицируется как `translation-only`. Оба прогона scope выбрали FAST, штатный Localization checks прошёл.
+- PowerShell 7 повторно сформировал тот же RC2 байт в байт. В ресурсе изменилась одна строка FBV, в меню сохранилась ровно одна мнемоника `&б`. Повторный импорт показал ноль изменений и конфликтов. Интерфейс приложения на сборке с переводом пока не проверен.
+- У Editor срабатывает `auto-safe-html`. Проверку реального сохранения второй строки в Hosted Weblate провести после слияния № 76 и согласованной защиты. Публичный API при повторном обращении к строкам вернул HTTP 429. Если после сохранения значение изменится, остановить Commit и Push и сверить версию текста. [Проверка Unsafe HTML](https://docs.weblate.org/en/latest/user/checks.html#unsafe-html).
+
 Дата сверки — 15 декабря 2026 года. [Репозиторий FictionBook Editor Next](https://github.com/sklart/fictionbook-editor-next).
 
 | Критерий | Статус | Подтверждение или условие |
