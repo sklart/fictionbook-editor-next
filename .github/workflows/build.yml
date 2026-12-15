@@ -651,12 +651,41 @@ jobs:
             out/build-provenance
           if-no-files-found: error
           retention-days: 3
+      - name: Record PR editor artifact provenance
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $revision = (git rev-parse HEAD).Trim()
+          $core = Get-Content out/build-provenance/CommonCore-Release.json -Raw | ConvertFrom-Json
+          $runtime = Get-Content out/build-provenance/Runtime-Release.json -Raw | ConvertFrom-Json
+          if ($core.gitCommit -ne $revision -or $runtime.gitCommit -ne $revision) {
+            throw 'PR editor input provenance does not match the checked-out revision.'
+          }
+          $artifacts = [ordered]@{
+            'FBE.exe' = $core.artifacts.'FBE.exe'.sha256
+            'Scintilla.dll' = $runtime.artifacts.'Scintilla.dll'.sha256
+            'Lexilla.dll' = $runtime.artifacts.'Lexilla.dll'.sha256
+          }
+          foreach ($item in $artifacts.GetEnumerator()) {
+            $actual = (Get-FileHash -LiteralPath (Join-Path out/Release $item.Key)).Hash
+            if ($actual -ne $item.Value) { throw "PR editor provenance mismatch: $($item.Key)" }
+          }
+          @{ gitCommit = $revision; artifacts = $artifacts } |
+            ConvertTo-Json | Set-Content -LiteralPath out/Release/clipboard-provenance.json -Encoding utf8
       - name: Upload verified editor for PR clipboard tests
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: FictionBookEditorNext-${{ github.sha }}-editor
-          path: out/Release
+          path: |
+            out/Release
+            !out/Release/**/*.pdb
+            !out/Release/**/*.exp
+            !out/Release/**/*.lib
+            !out/Release/**/*.obj
+            !out/Release/FBV.exe
+            !out/Release/FBEConvertCLI.exe
+            !out/Release/FBShell.dll
           if-no-files-found: error
           retention-days: 3
       - name: Preserve diagnostic build inputs after a failed manual release check
@@ -969,6 +998,18 @@ jobs:
         with:
           name: FictionBookEditorNext-${{ github.sha }}-${{ github.event_name == 'pull_request' && 'editor' || 'compiled' }}
           path: ${{ github.event_name == 'pull_request' && 'out/Release' || 'out' }}
+      - name: Verify PR editor artifact provenance
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $receipt = Get-Content out/Release/clipboard-provenance.json -Raw | ConvertFrom-Json
+          if ($receipt.gitCommit -ne (git rev-parse HEAD).Trim()) {
+            throw 'Downloaded editor provenance does not match the checked-out revision.'
+          }
+          foreach ($name in 'FBE.exe', 'Scintilla.dll', 'Lexilla.dll') {
+            $actual = (Get-FileHash -LiteralPath (Join-Path out/Release $name)).Hash
+            if ($actual -ne $receipt.artifacts.$name) { throw "Downloaded editor provenance mismatch: $name" }
+          }
       - name: Verify metadata clipboard behavior
         shell: pwsh
         run: |
