@@ -1,0 +1,981 @@
+{
+  "schemaVersion": 1,
+  "master": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "preConsolidationIntegration": "ab729798344e1b489ec0f0789e2e7ac51a24a3a6",
+  "qualifiedPackage": "61d720ffa8811b465205fca4560f24537fe32967",
+  "pulls": [
+    {
+      "number": 78,
+      "head": "ab729798344e1b489ec0f0789e2e7ac51a24a3a6",
+      "mergeBaseWithMaster": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+      "mergeBaseWithIntegration": "ab729798344e1b489ec0f0789e2e7ac51a24a3a6",
+      "integrationIsAncestor": true,
+      "headInIntegration": true,
+      "pathSummary": {
+        "IDENTICAL": 49
+      },
+      "files": [
+        {
+          "path": ".github/workflows/check-third-party-security.yml",
+          "sourceBlob": "014a3280b2d474f12828d97a2b194a07f5fd13af",
+          "integratedBlob": "014a3280b2d474f12828d97a2b194a07f5fd13af",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": ".github/workflows/pvs-studio.yml",
+          "sourceBlob": "4e526b99bb5a1103d6320a066ac91f748f7879d5",
+          "integratedBlob": "4e526b99bb5a1103d6320a066ac91f748f7879d5",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/ci-cd-final-integration-2.1.ru.md",
+          "sourceBlob": "980fd2c5353138b1a65972604f5881ee9b96b620",
+          "integratedBlob": "980fd2c5353138b1a65972604f5881ee9b96b620",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/dependency-security-hardening-1.0.ru.md",
+          "sourceBlob": "975d07b222eb1dc62afceace4781887f3e152ea5",
+          "integratedBlob": "975d07b222eb1dc62afceace4781887f3e152ea5",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/engineering-quality-3.0.ru.md",
+          "sourceBlob": "d1382614b4ed927ae96a38cc9117be1bf3f4a0e9",
+          "integratedBlob": "d1382614b4ed927ae96a38cc9117be1bf3f4a0e9",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/ci-cd-final-integration-2.1/merge.json",
+          "sourceBlob": "cfd495ef2ff2c38bfe64347b8a7f3adfa44aae81",
+          "integratedBlob": "cfd495ef2ff2c38bfe64347b8a7f3adfa44aae81",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/dependency-security-hardening-1.0/inventory.json",
+          "sourceBlob": "59daa80e3944480208ccc6230e5a8730e60804ba",
+          "integratedBlob": "59daa80e3944480208ccc6230e5a8730e60804ba",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/dependency-security-hardening-1.0/product-applicability.json",
+          "sourceBlob": "41396341bf8c68445b065be10ff681f9c76951b9",
+          "integratedBlob": "41396341bf8c68445b065be10ff681f9c76951b9",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/dependency-security-hardening-1.0/supplemental-coverage.json",
+          "sourceBlob": "b12e9b3abee82957dd7f311046a3d1745dbea6d7",
+          "integratedBlob": "b12e9b3abee82957dd7f311046a3d1745dbea6d7",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/dependency-security-hardening-1.0/validation.json",
+          "sourceBlob": "0823e7d582d038f9e7a1a7e53c954c55d39f2898",
+          "integratedBlob": "0823e7d582d038f9e7a1a7e53c954c55d39f2898",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/engineering-quality-3.0/cppcheck-cache-matrix.json",
+          "sourceBlob": "0022ffcdffe5bc0f65867b9c08fa93fa7fa58661",
+          "integratedBlob": "0022ffcdffe5bc0f65867b9c08fa93fa7fa58661",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/engineering-quality-3.0/file-close.json",
+          "sourceBlob": "5e169d913cfbbb12a91b42eb648dff21721fb461",
+          "integratedBlob": "5e169d913cfbbb12a91b42eb648dff21721fb461",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/engineering-quality-3.0/warning-review.json",
+          "sourceBlob": "9b4cad1e025a9bb33249e9c41a441c4e0f9b1141",
+          "integratedBlob": "9b4cad1e025a9bb33249e9c41a441c4e0f9b1141",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/checkpoint-validation.json",
+          "sourceBlob": "54186593c5cf882457dc234ed2a0b9e8e8435ac1",
+          "integratedBlob": "54186593c5cf882457dc234ed2a0b9e8e8435ac1",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/diagnostic-review.json",
+          "sourceBlob": "ceee96a0a76d211a84124672df1c712dfb17c44c",
+          "integratedBlob": "ceee96a0a76d211a84124672df1c712dfb17c44c",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/fbv-hosted.json",
+          "sourceBlob": "767a8828f29bd24fa1846750562054be2ddf8bcc",
+          "integratedBlob": "767a8828f29bd24fa1846750562054be2ddf8bcc",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/fbv.json",
+          "sourceBlob": "4059660e733c45b4246f751e21e84af554097d17",
+          "integratedBlob": "4059660e733c45b4246f751e21e84af554097d17",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/full-hosted-observation.json",
+          "sourceBlob": "f83ded71f87dd78bbe8ea315d210411c9972921f",
+          "integratedBlob": "f83ded71f87dd78bbe8ea315d210411c9972921f",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/heavy-units.json",
+          "sourceBlob": "32687f604159c04356440985d4d9c38f5637ff3f",
+          "integratedBlob": "32687f604159c04356440985d4d9c38f5637ff3f",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/installer.json",
+          "sourceBlob": "4b0630440e43b7797c23dced44c313b3fee8f2e0",
+          "integratedBlob": "4b0630440e43b7797c23dced44c313b3fee8f2e0",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/old-parser-probe.json",
+          "sourceBlob": "c92a4c2a77dd65cb7a3225d1e2a5d2b5ffeb51e5",
+          "integratedBlob": "c92a4c2a77dd65cb7a3225d1e2a5d2b5ffeb51e5",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/preprocessed-origins.json",
+          "sourceBlob": "241782fc8c1ac5238eaed5dc68915c4f4b151cd4",
+          "integratedBlob": "241782fc8c1ac5238eaed5dc68915c4f4b151cd4",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/preprocessing.json",
+          "sourceBlob": "df5d3b8c713b4fa001c25417816ae520d08fa63d",
+          "integratedBlob": "df5d3b8c713b4fa001c25417816ae520d08fa63d",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/stable-archive-probe.json",
+          "sourceBlob": "8581ea6373a91667ce675b9257dc635809b10296",
+          "integratedBlob": "8581ea6373a91667ce675b9257dc635809b10296",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/ci-final.json",
+          "sourceBlob": "3ec9da5190c9240ff39ad65e76f70e11ab345f6d",
+          "integratedBlob": "3ec9da5190c9240ff39ad65e76f70e11ab345f6d",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/clang-tidy-review.json",
+          "sourceBlob": "23b65fb4a7de4101c48282ddfb83be183ec6b84a",
+          "integratedBlob": "23b65fb4a7de4101c48282ddfb83be183ec6b84a",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/coverage.json",
+          "sourceBlob": "d66548cc39d7d7a7bc31e102c29993c5828f0226",
+          "integratedBlob": "d66548cc39d7d7a7bc31e102c29993c5828f0226",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/cppcheck-review.json",
+          "sourceBlob": "b981c679ed93a4388970e83a9e5a75a169cc4cde",
+          "integratedBlob": "b981c679ed93a4388970e83a9e5a75a169cc4cde",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/dictionary-smoke.json",
+          "sourceBlob": "12e643d82eeae5004867ca023b117883f80be846",
+          "integratedBlob": "12e643d82eeae5004867ca023b117883f80be846",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/javascript.json",
+          "sourceBlob": "9a95029bb635435670dadf237854e5292f6115af",
+          "integratedBlob": "9a95029bb635435670dadf237854e5292f6115af",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/osv-hosted-confirmation.json",
+          "sourceBlob": "c36c26b97a0efe8835bcab09ed61f95c5a0f0f9b",
+          "integratedBlob": "c36c26b97a0efe8835bcab09ed61f95c5a0f0f9b",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/package-job-shell.json",
+          "sourceBlob": "ac31dcecd9d8415e4160d4a7869eb239e3fd2181",
+          "integratedBlob": "ac31dcecd9d8415e4160d4a7869eb239e3fd2181",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/product-security.json",
+          "sourceBlob": "55f77ae305531fabc7401fd24b2ab16f6c7e0b5c",
+          "integratedBlob": "55f77ae305531fabc7401fd24b2ab16f6c7e0b5c",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/production-symbols.json",
+          "sourceBlob": "02f9138558fa8680aeab63b4241156dd5b8428a4",
+          "integratedBlob": "02f9138558fa8680aeab63b4241156dd5b8428a4",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/pvs-input-equivalence.json",
+          "sourceBlob": "65d48ec1966d5a3ee5ad7db4b57773330ff07a9b",
+          "integratedBlob": "65d48ec1966d5a3ee5ad7db4b57773330ff07a9b",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/timings.json",
+          "sourceBlob": "8ca73df5c54c245958401391d004cf54b245dfe3",
+          "integratedBlob": "8ca73df5c54c245958401391d004cf54b245dfe3",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/windows7-master-control.json",
+          "sourceBlob": "20154ea363cbe845ae0848bacaf677de0ad0d6df",
+          "integratedBlob": "20154ea363cbe845ae0848bacaf677de0ad0d6df",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/release-3.0.12-final-acceptance/windows7.json",
+          "sourceBlob": "4b7bcc39afb76d651a4b887d55bac21611c2f27a",
+          "integratedBlob": "4b7bcc39afb76d651a4b887d55bac21611c2f27a",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/pvs-studio-cpp-optimization-1.0.ru.md",
+          "sourceBlob": "4f9f2167cbf11975240b8757bac0e99542ae56a0",
+          "integratedBlob": "4f9f2167cbf11975240b8757bac0e99542ae56a0",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/release-3.0.12-final-acceptance.ru.md",
+          "sourceBlob": "ce6b381808e28a72f85008a611d1e01d4e5ef0bc",
+          "integratedBlob": "ce6b381808e28a72f85008a611d1e01d4e5ef0bc",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "src/fbe/FBDoc.cpp",
+          "sourceBlob": "600f5bfa5dfdb195f4bcdb191d1efaae8d29abc6",
+          "integratedBlob": "600f5bfa5dfdb195f4bcdb191d1efaae8d29abc6",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "src/fbe/testing/RuntimeTestFileClose.inl",
+          "sourceBlob": "97972e06a3aa6f18376243b4cbf605224569c8e2",
+          "integratedBlob": "97972e06a3aa6f18376243b4cbf605224569c8e2",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/ProductSecurityAssessment.ps1",
+          "sourceBlob": "a03787a22da6d27f55c3cd0035665a96df7d21c0",
+          "integratedBlob": "a03787a22da6d27f55c3cd0035665a96df7d21c0",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/PvsStudioChunk.ps1",
+          "sourceBlob": "1dd602bb525ddb86ff93b5f7249543ef60ea26d3",
+          "integratedBlob": "1dd602bb525ddb86ff93b5f7249543ef60ea26d3",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/pvs-studio.json",
+          "sourceBlob": "65325809223efb8d6fbdb099c1c061fced91abce",
+          "integratedBlob": "65325809223efb8d6fbdb099c1c061fced91abce",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/run-pvs-studio.ps1",
+          "sourceBlob": "029631752d6c07bed90061588f079113a257b24c",
+          "integratedBlob": "029631752d6c07bed90061588f079113a257b24c",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/test-product-security-assessment.ps1",
+          "sourceBlob": "a7f77cdfdc8e785c06f3a05069adad59a653bbc6",
+          "integratedBlob": "a7f77cdfdc8e785c06f3a05069adad59a653bbc6",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/test-pvs-studio-chunk.ps1",
+          "sourceBlob": "a68e905e777e3bcf744bb3ec6489d701e7affda0",
+          "integratedBlob": "a68e905e777e3bcf744bb3ec6489d701e7affda0",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/write-product-security-assessment.ps1",
+          "sourceBlob": "638f67e2131fb9b68cc19a16eba9085bcf57aa90",
+          "integratedBlob": "638f67e2131fb9b68cc19a16eba9085bcf57aa90",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        }
+      ],
+      "commitHistory": [
+        {
+          "sha": "ab729798344e1b489ec0f0789e2e7ac51a24a3a6",
+          "author": "sklart",
+          "subject": "Verify uploaded PVS checkpoints in hosted FBV run"
+        },
+        {
+          "sha": "588cedc85b70ec958e306d226e22da64a84630d2",
+          "author": "sklart",
+          "subject": "Persist PVS coverage checkpoints and chunk diagnostics"
+        },
+        {
+          "sha": "08efc63532c706113df51d9446baaa94ce2cf4a9",
+          "author": "sklart",
+          "subject": "Verify packaged dictionaries with native smoke test"
+        },
+        {
+          "sha": "879e3b00f3e4f21b7344d3c41b4b5f3493cdc574",
+          "author": "sklart",
+          "subject": "Classify all remaining PVS level-three occurrences"
+        },
+        {
+          "sha": "e4ac72f3bed1b0863f9793804d2447f944f0c9a4",
+          "author": "sklart",
+          "subject": "Document owner decisions before a release"
+        },
+        {
+          "sha": "4388eec27490bee7979aff7d3895ee6d0a327e44",
+          "author": "sklart",
+          "subject": "Measure COM header contribution to PVS inputs"
+        },
+        {
+          "sha": "96864ead42f112653b6193566b7c6117f74cc428",
+          "author": "sklart",
+          "subject": "Reserve time for PVS batch artifact upload"
+        },
+        {
+          "sha": "51b5c6d6261e5d4bd572d6625260ec6d089dc7d1",
+          "author": "sklart",
+          "subject": "Confirm licensed hosted PVS analysis of FBV"
+        },
+        {
+          "sha": "010be635d91c244480f876f31c3a04f0393db66f",
+          "author": "sklart",
+          "subject": "Record full CI acceptance and security reassessment"
+        },
+        {
+          "sha": "ee52839f1832fc62a89ad43a78c83656725e505b",
+          "author": "sklart",
+          "subject": "Document candidate artifacts and Windows 7 acceptance"
+        },
+        {
+          "sha": "1976232eade94bbf03b602e650fb734c92414cf5",
+          "author": "sklart",
+          "subject": "Merge branch 'pvs-studio-cpp-optimization-1.0' into codex/release-3.0.12-final-acceptance"
+        },
+        {
+          "sha": "6daae8066abd73efccfeb7c1f500c797d4920923",
+          "author": "sklart",
+          "subject": "Pin verified PVS-Studio installer refresh and installed analyzer hashes"
+        },
+        {
+          "sha": "ea756cb204a7401ea975917bc239dee89da35bc9",
+          "author": "sklart",
+          "subject": "Document isolated PVS timeouts and hosted license block"
+        },
+        {
+          "sha": "61d720ffa8811b465205fca4560f24537fe32967",
+          "author": "sklart",
+          "subject": "Merge branch 'codex/engineering-quality-3.0' into codex/release-3.0.12-final-acceptance"
+        },
+        {
+          "sha": "b7792772ecbefb6a277c7165dd6615ca915c7fa8",
+          "author": "sklart",
+          "subject": "Merge branch 'pvs-studio-cpp-optimization-1.0' into codex/release-3.0.12-final-acceptance"
+        },
+        {
+          "sha": "23c43708ea0b34cd72e59aa52e7023addf0e6853",
+          "author": "sklart",
+          "subject": "Merge branch 'dependency-security-hardening-1.0' into codex/release-3.0.12-final-acceptance"
+        },
+        {
+          "sha": "30e4f7573a13b625d63d2dd8d8b2a776f9d87187",
+          "author": "sklart",
+          "subject": "Discard initial MSHTML undo units after loading a new document"
+        },
+        {
+          "sha": "7f396b3e88c306a997a8496a1c1cd2549fdb789a",
+          "author": "sklart",
+          "subject": "Record hosted OSV and selected sanitizer evidence"
+        },
+        {
+          "sha": "d5dab544fa4885877ad45d855ffeb03e05cd195c",
+          "author": "sklart",
+          "subject": "Record PVS-Studio preprocessing, FBV and finding review"
+        },
+        {
+          "sha": "d1c68ccb4a6f571dbde7885a371dacdbc5b554c0",
+          "author": "sklart",
+          "subject": "Merge branch 'codex/engineering-quality-3.0' into codex/release-3.0.12-final-acceptance"
+        },
+        {
+          "sha": "8be8998f1138156d0b462270b1870e8c00ac94d3",
+          "author": "sklart",
+          "subject": "Merge branch 'pvs-studio-cpp-optimization-1.0' into codex/release-3.0.12-final-acceptance"
+        },
+        {
+          "sha": "b12811d111537d3d1f9d395df43215b5d0729a4b",
+          "author": "sklart",
+          "subject": "Merge branch 'dependency-security-hardening-1.0' into codex/release-3.0.12-final-acceptance"
+        },
+        {
+          "sha": "268f5d26338091f40c62d092c0affd47a5d5e384",
+          "author": "sklart",
+          "subject": "Diagnose File Close undo history and review static findings"
+        },
+        {
+          "sha": "3945f61aa053dce21d486e8ec31d0e6d5ab222f6",
+          "author": "sklart",
+          "subject": "Bound PVS-Studio analysis and verify translation unit coverage"
+        },
+        {
+          "sha": "d014437d08ec3b985a22540ab7f0ae6dc8fe9092",
+          "author": "sklart",
+          "subject": "ci(security): report applicability separately from strict OSV"
+        }
+      ],
+      "rightOnlyAndPatchEquivalent": []
+    },
+    {
+      "number": 79,
+      "head": "7f396b3e88c306a997a8496a1c1cd2549fdb789a",
+      "mergeBaseWithMaster": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+      "mergeBaseWithIntegration": "7f396b3e88c306a997a8496a1c1cd2549fdb789a",
+      "integrationIsAncestor": false,
+      "headInIntegration": true,
+      "pathSummary": {
+        "IDENTICAL": 7,
+        "CANDIDATE_EVIDENCE_UPDATE": 2
+      },
+      "files": [
+        {
+          "path": ".github/workflows/check-third-party-security.yml",
+          "sourceBlob": "014a3280b2d474f12828d97a2b194a07f5fd13af",
+          "integratedBlob": "014a3280b2d474f12828d97a2b194a07f5fd13af",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/dependency-security-hardening-1.0.ru.md",
+          "sourceBlob": "8798b191c9d8bd1e656706ca3bb93ca8b2e1972a",
+          "integratedBlob": "975d07b222eb1dc62afceace4781887f3e152ea5",
+          "present": true,
+          "disposition": "CANDIDATE_EVIDENCE_UPDATE",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/dependency-security-hardening-1.0/inventory.json",
+          "sourceBlob": "59daa80e3944480208ccc6230e5a8730e60804ba",
+          "integratedBlob": "59daa80e3944480208ccc6230e5a8730e60804ba",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/dependency-security-hardening-1.0/product-applicability.json",
+          "sourceBlob": "69c5a3a9e9d42ed58dadf7d06dd9fe38329600b3",
+          "integratedBlob": "41396341bf8c68445b065be10ff681f9c76951b9",
+          "present": true,
+          "disposition": "CANDIDATE_EVIDENCE_UPDATE",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/dependency-security-hardening-1.0/supplemental-coverage.json",
+          "sourceBlob": "b12e9b3abee82957dd7f311046a3d1745dbea6d7",
+          "integratedBlob": "b12e9b3abee82957dd7f311046a3d1745dbea6d7",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/dependency-security-hardening-1.0/validation.json",
+          "sourceBlob": "0823e7d582d038f9e7a1a7e53c954c55d39f2898",
+          "integratedBlob": "0823e7d582d038f9e7a1a7e53c954c55d39f2898",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/ProductSecurityAssessment.ps1",
+          "sourceBlob": "a03787a22da6d27f55c3cd0035665a96df7d21c0",
+          "integratedBlob": "a03787a22da6d27f55c3cd0035665a96df7d21c0",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/test-product-security-assessment.ps1",
+          "sourceBlob": "a7f77cdfdc8e785c06f3a05069adad59a653bbc6",
+          "integratedBlob": "a7f77cdfdc8e785c06f3a05069adad59a653bbc6",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/write-product-security-assessment.ps1",
+          "sourceBlob": "638f67e2131fb9b68cc19a16eba9085bcf57aa90",
+          "integratedBlob": "638f67e2131fb9b68cc19a16eba9085bcf57aa90",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        }
+      ],
+      "commitHistory": [
+        {
+          "sha": "7f396b3e88c306a997a8496a1c1cd2549fdb789a",
+          "author": "sklart",
+          "subject": "Record hosted OSV and selected sanitizer evidence"
+        },
+        {
+          "sha": "d014437d08ec3b985a22540ab7f0ae6dc8fe9092",
+          "author": "sklart",
+          "subject": "ci(security): report applicability separately from strict OSV"
+        }
+      ],
+      "rightOnlyAndPatchEquivalent": []
+    },
+    {
+      "number": 80,
+      "head": "1d4442b0f418a8fab00c59644360a1f908ab2f31",
+      "mergeBaseWithMaster": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+      "mergeBaseWithIntegration": "6daae8066abd73efccfeb7c1f500c797d4920923",
+      "integrationIsAncestor": false,
+      "headInIntegration": false,
+      "pathSummary": {
+        "IDENTICAL": 17
+      },
+      "files": [
+        {
+          "path": ".github/workflows/pvs-studio.yml",
+          "sourceBlob": "4e526b99bb5a1103d6320a066ac91f748f7879d5",
+          "integratedBlob": "4e526b99bb5a1103d6320a066ac91f748f7879d5",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/checkpoint-validation.json",
+          "sourceBlob": "54186593c5cf882457dc234ed2a0b9e8e8435ac1",
+          "integratedBlob": "54186593c5cf882457dc234ed2a0b9e8e8435ac1",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/diagnostic-review.json",
+          "sourceBlob": "ceee96a0a76d211a84124672df1c712dfb17c44c",
+          "integratedBlob": "ceee96a0a76d211a84124672df1c712dfb17c44c",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/fbv-hosted.json",
+          "sourceBlob": "767a8828f29bd24fa1846750562054be2ddf8bcc",
+          "integratedBlob": "767a8828f29bd24fa1846750562054be2ddf8bcc",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/fbv.json",
+          "sourceBlob": "4059660e733c45b4246f751e21e84af554097d17",
+          "integratedBlob": "4059660e733c45b4246f751e21e84af554097d17",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/full-hosted-observation.json",
+          "sourceBlob": "f83ded71f87dd78bbe8ea315d210411c9972921f",
+          "integratedBlob": "f83ded71f87dd78bbe8ea315d210411c9972921f",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/heavy-units.json",
+          "sourceBlob": "32687f604159c04356440985d4d9c38f5637ff3f",
+          "integratedBlob": "32687f604159c04356440985d4d9c38f5637ff3f",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/installer.json",
+          "sourceBlob": "4b0630440e43b7797c23dced44c313b3fee8f2e0",
+          "integratedBlob": "4b0630440e43b7797c23dced44c313b3fee8f2e0",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/old-parser-probe.json",
+          "sourceBlob": "c92a4c2a77dd65cb7a3225d1e2a5d2b5ffeb51e5",
+          "integratedBlob": "c92a4c2a77dd65cb7a3225d1e2a5d2b5ffeb51e5",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/preprocessed-origins.json",
+          "sourceBlob": "241782fc8c1ac5238eaed5dc68915c4f4b151cd4",
+          "integratedBlob": "241782fc8c1ac5238eaed5dc68915c4f4b151cd4",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/preprocessing.json",
+          "sourceBlob": "df5d3b8c713b4fa001c25417816ae520d08fa63d",
+          "integratedBlob": "df5d3b8c713b4fa001c25417816ae520d08fa63d",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/pvs-studio-cpp-optimization-1.0/stable-archive-probe.json",
+          "sourceBlob": "8581ea6373a91667ce675b9257dc635809b10296",
+          "integratedBlob": "8581ea6373a91667ce675b9257dc635809b10296",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/pvs-studio-cpp-optimization-1.0.ru.md",
+          "sourceBlob": "4f9f2167cbf11975240b8757bac0e99542ae56a0",
+          "integratedBlob": "4f9f2167cbf11975240b8757bac0e99542ae56a0",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/PvsStudioChunk.ps1",
+          "sourceBlob": "1dd602bb525ddb86ff93b5f7249543ef60ea26d3",
+          "integratedBlob": "1dd602bb525ddb86ff93b5f7249543ef60ea26d3",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/pvs-studio.json",
+          "sourceBlob": "65325809223efb8d6fbdb099c1c061fced91abce",
+          "integratedBlob": "65325809223efb8d6fbdb099c1c061fced91abce",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/run-pvs-studio.ps1",
+          "sourceBlob": "029631752d6c07bed90061588f079113a257b24c",
+          "integratedBlob": "029631752d6c07bed90061588f079113a257b24c",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "tools/quality/test-pvs-studio-chunk.ps1",
+          "sourceBlob": "a68e905e777e3bcf744bb3ec6489d701e7affda0",
+          "integratedBlob": "a68e905e777e3bcf744bb3ec6489d701e7affda0",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        }
+      ],
+      "commitHistory": [
+        {
+          "sha": "1d4442b0f418a8fab00c59644360a1f908ab2f31",
+          "author": "sklart",
+          "subject": "Verify uploaded PVS checkpoints in hosted FBV run"
+        },
+        {
+          "sha": "fe3405a50c545523f4b112f729ab5460abc73082",
+          "author": "sklart",
+          "subject": "Persist PVS coverage checkpoints and chunk diagnostics"
+        },
+        {
+          "sha": "37068b08630a8309c854fe8ed7930b945428f925",
+          "author": "sklart",
+          "subject": "Classify all remaining PVS level-three occurrences"
+        },
+        {
+          "sha": "4d88e788428b3b8df413b4a67024356a5e2f0166",
+          "author": "sklart",
+          "subject": "Measure COM header contribution to PVS inputs"
+        },
+        {
+          "sha": "45c67f599fc385cf3c20dbc79bf7faed45a30348",
+          "author": "sklart",
+          "subject": "Reserve time for PVS batch artifact upload"
+        },
+        {
+          "sha": "1c3c55f5b13b4b94f10cd726d497262e2adb7242",
+          "author": "sklart",
+          "subject": "Confirm licensed hosted PVS analysis of FBV"
+        },
+        {
+          "sha": "c3a890653f1fba936190c2bfae283c739178571c",
+          "author": "sklart",
+          "subject": "Review PVS diagnostics from the bounded run"
+        },
+        {
+          "sha": "11fbdcc2f99912e93edddaf0d5bd47c15360c64b",
+          "author": "sklart",
+          "subject": "Record stable engine and previous-parser diagnostic results"
+        },
+        {
+          "sha": "6daae8066abd73efccfeb7c1f500c797d4920923",
+          "author": "sklart",
+          "subject": "Pin verified PVS-Studio installer refresh and installed analyzer hashes"
+        },
+        {
+          "sha": "ea756cb204a7401ea975917bc239dee89da35bc9",
+          "author": "sklart",
+          "subject": "Document isolated PVS timeouts and hosted license block"
+        },
+        {
+          "sha": "d5dab544fa4885877ad45d855ffeb03e05cd195c",
+          "author": "sklart",
+          "subject": "Record PVS-Studio preprocessing, FBV and finding review"
+        },
+        {
+          "sha": "3945f61aa053dce21d486e8ec31d0e6d5ab222f6",
+          "author": "sklart",
+          "subject": "Bound PVS-Studio analysis and verify translation unit coverage"
+        }
+      ],
+      "rightOnlyAndPatchEquivalent": [
+        "+ 11fbdcc2f99912e93edddaf0d5bd47c15360c64b Record stable engine and previous-parser diagnostic results",
+        "+ c3a890653f1fba936190c2bfae283c739178571c Review PVS diagnostics from the bounded run",
+        "+ 1c3c55f5b13b4b94f10cd726d497262e2adb7242 Confirm licensed hosted PVS analysis of FBV",
+        "- 45c67f599fc385cf3c20dbc79bf7faed45a30348 Reserve time for PVS batch artifact upload",
+        "- 4d88e788428b3b8df413b4a67024356a5e2f0166 Measure COM header contribution to PVS inputs",
+        "- 37068b08630a8309c854fe8ed7930b945428f925 Classify all remaining PVS level-three occurrences",
+        "- fe3405a50c545523f4b112f729ab5460abc73082 Persist PVS coverage checkpoints and chunk diagnostics",
+        "- 1d4442b0f418a8fab00c59644360a1f908ab2f31 Verify uploaded PVS checkpoints in hosted FBV run"
+      ]
+    },
+    {
+      "number": 81,
+      "head": "9657035e31978f890266d3938cc512311aaf841e",
+      "mergeBaseWithMaster": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+      "mergeBaseWithIntegration": "30e4f7573a13b625d63d2dd8d8b2a776f9d87187",
+      "integrationIsAncestor": false,
+      "headInIntegration": false,
+      "pathSummary": {
+        "IDENTICAL": 8
+      },
+      "files": [
+        {
+          "path": "docs/ci-cd-final-integration-2.1.ru.md",
+          "sourceBlob": "980fd2c5353138b1a65972604f5881ee9b96b620",
+          "integratedBlob": "980fd2c5353138b1a65972604f5881ee9b96b620",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/engineering-quality-3.0.ru.md",
+          "sourceBlob": "d1382614b4ed927ae96a38cc9117be1bf3f4a0e9",
+          "integratedBlob": "d1382614b4ed927ae96a38cc9117be1bf3f4a0e9",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/ci-cd-final-integration-2.1/merge.json",
+          "sourceBlob": "cfd495ef2ff2c38bfe64347b8a7f3adfa44aae81",
+          "integratedBlob": "cfd495ef2ff2c38bfe64347b8a7f3adfa44aae81",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/engineering-quality-3.0/cppcheck-cache-matrix.json",
+          "sourceBlob": "0022ffcdffe5bc0f65867b9c08fa93fa7fa58661",
+          "integratedBlob": "0022ffcdffe5bc0f65867b9c08fa93fa7fa58661",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/engineering-quality-3.0/file-close.json",
+          "sourceBlob": "5e169d913cfbbb12a91b42eb648dff21721fb461",
+          "integratedBlob": "5e169d913cfbbb12a91b42eb648dff21721fb461",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "docs/evidence/engineering-quality-3.0/warning-review.json",
+          "sourceBlob": "9b4cad1e025a9bb33249e9c41a441c4e0f9b1141",
+          "integratedBlob": "9b4cad1e025a9bb33249e9c41a441c4e0f9b1141",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "src/fbe/FBDoc.cpp",
+          "sourceBlob": "600f5bfa5dfdb195f4bcdb191d1efaae8d29abc6",
+          "integratedBlob": "600f5bfa5dfdb195f4bcdb191d1efaae8d29abc6",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        },
+        {
+          "path": "src/fbe/testing/RuntimeTestFileClose.inl",
+          "sourceBlob": "97972e06a3aa6f18376243b4cbf605224569c8e2",
+          "integratedBlob": "97972e06a3aa6f18376243b4cbf605224569c8e2",
+          "present": true,
+          "disposition": "IDENTICAL",
+          "transferRequired": false
+        }
+      ],
+      "commitHistory": [
+        {
+          "sha": "9657035e31978f890266d3938cc512311aaf841e",
+          "author": "sklart",
+          "subject": "Align Cppcheck cache measurements with recorded samples"
+        },
+        {
+          "sha": "2c41429ae405ad3d6eb8c900c70d174f31781a99",
+          "author": "sklart",
+          "subject": "Record fixed File Close matrix and completed master checks"
+        },
+        {
+          "sha": "30e4f7573a13b625d63d2dd8d8b2a776f9d87187",
+          "author": "sklart",
+          "subject": "Discard initial MSHTML undo units after loading a new document"
+        },
+        {
+          "sha": "268f5d26338091f40c62d092c0affd47a5d5e384",
+          "author": "sklart",
+          "subject": "Diagnose File Close undo history and review static findings"
+        }
+      ],
+      "rightOnlyAndPatchEquivalent": [
+        "+ 2c41429ae405ad3d6eb8c900c70d174f31781a99 Record fixed File Close matrix and completed master checks",
+        "+ 9657035e31978f890266d3938cc512311aaf841e Align Cppcheck cache measurements with recorded samples"
+      ]
+    }
+  ],
+  "nonDocumentationDeltaAfterPackage": [
+    ".github/workflows/pvs-studio.yml",
+    "tools/quality/PvsStudioChunk.ps1",
+    "tools/quality/pvs-studio.json",
+    "tools/quality/run-pvs-studio.ps1",
+    "tools/quality/test-pvs-studio-chunk.ps1"
+  ],
+  "identicalProductInputs": {
+    "src": "82c46de677e9f099630539b28a7d4887d29d6c00",
+    "runtime": "00afd7e5511d57e0e503e1d3a97640a423152e60",
+    "localization": "bb49f7fa9d605bf8b1c45290d4bfd29ad58e95f3",
+    "packaging": "d29cfcc2b3dd828658a5ec290648ac774bf6d978",
+    "third_party": "a46022c2b655d5ce300bd8cfe6457844af95205c",
+    "tools/build": "1454ff399d18ea39c3fb56182b1dc776f66cdf7e",
+    "tools/msbuild": "b2b8f36371c2e3b18b6ff351d24bcc2e25b0b269",
+    "FBE.sln": "8b2178c4111c619baf91b5849819fdad084dda60"
+  }
+}
