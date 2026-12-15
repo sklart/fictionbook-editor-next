@@ -1,0 +1,547 @@
+{
+  "schemaVersion": 1,
+  "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "runResults": {
+    "fast": {
+      "id": 49501698794,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501698794",
+      "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+      "event": "pull_request",
+      "conclusion": "success",
+      "elapsedSeconds": 269.0,
+      "jobs": [
+        {
+          "name": "scope / scope",
+          "id": 152393501932,
+          "conclusion": "success",
+          "seconds": 10.0
+        },
+        {
+          "name": "documentation / documentation",
+          "id": 152393502314,
+          "conclusion": "success",
+          "seconds": 37.0
+        },
+        {
+          "name": "lint / lint",
+          "id": 152393686954,
+          "conclusion": "success",
+          "seconds": 64.0
+        }
+      ],
+      "artifacts": []
+    },
+    "standard": {
+      "id": 49501698697,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501698697",
+      "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+      "event": "pull_request",
+      "conclusion": "success",
+      "elapsedSeconds": 5673.0,
+      "jobs": [
+        {
+          "name": "scope / scope",
+          "id": 152393616408,
+          "conclusion": "success",
+          "seconds": 17.0
+        },
+        {
+          "name": "diagnostic-runtime",
+          "id": 152393618061,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "diagnostic-ubsan-image",
+          "id": 152393692040,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "validate",
+          "id": 152394161190,
+          "conclusion": "success",
+          "seconds": 123.0
+        },
+        {
+          "name": "release-docs",
+          "id": 152394163540,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "release-ubsan",
+          "id": 152394163584,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "release-asan",
+          "id": 152394163739,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "release-scripts",
+          "id": 152394163750,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "build",
+          "id": 152395603200,
+          "conclusion": "success",
+          "seconds": 5150.0
+        },
+        {
+          "name": "description-paste",
+          "id": 152448734028,
+          "conclusion": "success",
+          "seconds": 283.0
+        },
+        {
+          "name": "package",
+          "id": 152448736985,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "community-runtime",
+          "id": 152448736992,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "manual-full-gate",
+          "id": 152451738638,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "publish",
+          "id": 152451738796,
+          "conclusion": "skipped",
+          "seconds": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16867139054,
+          "name": "prerelease-p0-405c980e1fb7de0f9f86bb5f81e78adcea393e24",
+          "size_in_bytes": 5447,
+          "digest": "sha256:91a98646724e193565d1a523a1a2d2cad18441b684cf5883d24c50688fc58e1e"
+        },
+        {
+          "id": 16867118317,
+          "name": "description-clipboard-405c980e1fb7de0f9f86bb5f81e78adcea393e24",
+          "size_in_bytes": 80182,
+          "digest": "sha256:ac520e86fe9082bdc28a783b67d96b4923ade455da52d8bccbe32368c76860b8"
+        },
+        {
+          "id": 16866208708,
+          "name": "FictionBookEditorNext-405c980e1fb7de0f9f86bb5f81e78adcea393e24-editor",
+          "size_in_bytes": 52656440,
+          "digest": "sha256:51c01ca1db5057c6b7edc402c1ccca993c8f9b3855147abb66022015cfa8fd2f"
+        },
+        {
+          "id": 16864268397,
+          "name": "nbsp-runtime-405c980e1fb7de0f9f86bb5f81e78adcea393e24",
+          "size_in_bytes": 25348,
+          "digest": "sha256:d0e422e88da6a6defd8bd8bd7e14a5e56e94a27d16fc6b74d2415710be908917"
+        },
+        {
+          "id": 16864172503,
+          "name": "full-regex-help-html-405c980e1fb7de0f9f86bb5f81e78adcea393e24",
+          "size_in_bytes": 1028510,
+          "digest": "sha256:e2b90eb561b3d260e4811e69a64dd6002aaed8f7245da083a1d99210917c4aa5"
+        },
+        {
+          "id": 16863141724,
+          "name": "fb2-quality-ui-405c980e1fb7de0f9f86bb5f81e78adcea393e24",
+          "size_in_bytes": 171069,
+          "digest": "sha256:393b93d4b7596ac2b88b2cbc644d021d4de176b38ca1a17bb2baf83b55511e00"
+        },
+        {
+          "id": 16862513843,
+          "name": "required-ci-runtime-405c980e1fb7de0f9f86bb5f81e78adcea393e24",
+          "size_in_bytes": 425,
+          "digest": "sha256:3de1e9832e299b9f854fd9a9751fbee6cb145a368f28186d5e447237de0e1572"
+        },
+        {
+          "id": 16861422912,
+          "name": "shell-import-drop-405c980e1fb7de0f9f86bb5f81e78adcea393e24",
+          "size_in_bytes": 7910,
+          "digest": "sha256:a28eee49afd76a8406a6b4f8b0ca0b3af25116cd7db39511adc1aff449e9a834"
+        }
+      ],
+      "packageBehaviorEvidence": 152395603200
+    },
+    "full": {
+      "id": 49501718948,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948",
+      "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "elapsedSeconds": 9687.0,
+      "jobs": [
+        {
+          "name": "scope / scope",
+          "id": 152393612196,
+          "conclusion": "success",
+          "seconds": 21.0
+        },
+        {
+          "name": "diagnostic-ubsan-image",
+          "id": 152393613925,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "diagnostic-runtime",
+          "id": 152393614537,
+          "conclusion": "skipped",
+          "seconds": null
+        },
+        {
+          "name": "validate",
+          "id": 152394384320,
+          "conclusion": "success",
+          "seconds": 132.0
+        },
+        {
+          "name": "release-ubsan / ubsan",
+          "id": 152394384376,
+          "conclusion": "success",
+          "seconds": 5424.0
+        },
+        {
+          "name": "release-scripts / lint",
+          "id": 152394384520,
+          "conclusion": "success",
+          "seconds": 59.0
+        },
+        {
+          "name": "release-docs / documentation",
+          "id": 152394384570,
+          "conclusion": "success",
+          "seconds": 30.0
+        },
+        {
+          "name": "release-asan / asan",
+          "id": 152394384781,
+          "conclusion": "success",
+          "seconds": 9568.0
+        },
+        {
+          "name": "build",
+          "id": 152396720515,
+          "conclusion": "success",
+          "seconds": 7514.0
+        },
+        {
+          "name": "description-paste",
+          "id": 152474533461,
+          "conclusion": "success",
+          "seconds": 313.0
+        },
+        {
+          "name": "package",
+          "id": 152474533509,
+          "conclusion": "success",
+          "seconds": 326.0
+        },
+        {
+          "name": "community-runtime",
+          "id": 152474533700,
+          "conclusion": "success",
+          "seconds": 740.0
+        },
+        {
+          "name": "manual-full-gate",
+          "id": 152493296586,
+          "conclusion": "success",
+          "seconds": 3.0
+        },
+        {
+          "name": "publish",
+          "id": 152493348522,
+          "conclusion": "skipped",
+          "seconds": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16872624477,
+          "name": "asan-summary",
+          "size_in_bytes": 255971,
+          "digest": "sha256:0157ef4fa7210921c30424659803387b137fff065ab033ed38d1bb54948c68af"
+        },
+        {
+          "id": 16871352718,
+          "name": "FictionBookEditorNext-61d720ffa8811b465205fca4560f24537fe32967-release",
+          "size_in_bytes": 152743674,
+          "digest": "sha256:fe561098a6b8f3bcbdbc2289e2d392f740f65d88b3b3a34f9eac318e1fe6533d"
+        },
+        {
+          "id": 16871146182,
+          "name": "FictionBookEditorNext-61d720ffa8811b465205fca4560f24537fe32967-compiled",
+          "size_in_bytes": 111604198,
+          "digest": "sha256:8dcab56b7d499137921817dd01eb509a52f25787a3eeee351916fe33694d1d86"
+        },
+        {
+          "id": 16871038428,
+          "name": "description-clipboard-61d720ffa8811b465205fca4560f24537fe32967",
+          "size_in_bytes": 80068,
+          "digest": "sha256:6659560d73f8f43f587f4b72830466cb96e149d29b699bc8c6d20fc912201738"
+        },
+        {
+          "id": 16870889011,
+          "name": "community-runtime-61d720ffa8811b465205fca4560f24537fe32967",
+          "size_in_bytes": 11848,
+          "digest": "sha256:be81e0c396dfeae29ad0983eb9f283be5de1515f99047122f7c887559610e89d"
+        },
+        {
+          "id": 16869499054,
+          "name": "prerelease-p0-61d720ffa8811b465205fca4560f24537fe32967",
+          "size_in_bytes": 11383,
+          "digest": "sha256:30ae5126c90621dbf1af8caa661a4d24c858d61e9ec342305842959808ab2dc1"
+        },
+        {
+          "id": 16866508848,
+          "name": "ubsan-diagnostics",
+          "size_in_bytes": 902025,
+          "digest": "sha256:b225496c60789c4508544b827158218902523e9e81cd68af35f8ad3e96d93e23"
+        },
+        {
+          "id": 16864755960,
+          "name": "nbsp-runtime-61d720ffa8811b465205fca4560f24537fe32967",
+          "size_in_bytes": 25348,
+          "digest": "sha256:0711ad7db87734402014adbd1838855236a6c48dc785728145b4323f773c99ab"
+        },
+        {
+          "id": 16864416236,
+          "name": "full-regex-help-html-61d720ffa8811b465205fca4560f24537fe32967",
+          "size_in_bytes": 1028510,
+          "digest": "sha256:3df86c28f515ebeaa5e8f939b5e850980463e2dc45a391bf76a7529ff7bcc32d"
+        },
+        {
+          "id": 16863326579,
+          "name": "required-ci-runtime-61d720ffa8811b465205fca4560f24537fe32967",
+          "size_in_bytes": 427,
+          "digest": "sha256:f304735cbc4975c5e72cdd23399e59dad46e4e466c673e666fb03a3aa9b49c1f"
+        },
+        {
+          "id": 16862439491,
+          "name": "fb2-quality-ui-61d720ffa8811b465205fca4560f24537fe32967",
+          "size_in_bytes": 171069,
+          "digest": "sha256:5b51e57723170524ecaff85a9f68ec2b384c7c1d3a0d676612edbed01245803e"
+        },
+        {
+          "id": 16860704921,
+          "name": "shell-import-drop-61d720ffa8811b465205fca4560f24537fe32967",
+          "size_in_bytes": 7911,
+          "digest": "sha256:81a70bdd78f8182956fb564814911857ec04f4661e9356ae87e5f669dbb2b024"
+        }
+      ]
+    },
+    "coverage": {
+      "id": 49501734131,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501734131",
+      "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "elapsedSeconds": 6182.0,
+      "jobs": [
+        {
+          "name": "coverage",
+          "id": 152393631454,
+          "conclusion": "success",
+          "seconds": 6136.0
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16868077209,
+          "name": "code-coverage",
+          "size_in_bytes": 8917998,
+          "digest": "sha256:a3472233b266201134ef59841247d1d1b1e9280077fabee94fc7e3d49aa2dc7b"
+        }
+      ]
+    },
+    "static": {
+      "id": 49501734510,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501734510",
+      "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "elapsedSeconds": 2966.0,
+      "jobs": [
+        {
+          "name": "clang-tidy",
+          "id": 152393632369,
+          "conclusion": "success",
+          "seconds": 2949.0
+        },
+        {
+          "name": "cppcheck",
+          "id": 152393632992,
+          "conclusion": "success",
+          "seconds": 1658.0
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16862329572,
+          "name": "clang-tidy-analysis",
+          "size_in_bytes": 784213,
+          "digest": "sha256:6cfe75e832d442df7f5643e3c2c01d433e67002bc263597d322e5bae17afd25f"
+        },
+        {
+          "id": 16862032303,
+          "name": "cppcheck-analysis",
+          "size_in_bytes": 2021119,
+          "digest": "sha256:3f3be9e5687343d23c02666ff4aa24d12eec849e213e5bfe87893672dde9dbdd"
+        }
+      ]
+    },
+    "localization": {
+      "id": 49501698612,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501698612",
+      "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+      "event": "pull_request",
+      "conclusion": "success",
+      "elapsedSeconds": 169.0,
+      "jobs": [
+        {
+          "name": "localization",
+          "id": 152393501825,
+          "conclusion": "success",
+          "seconds": 28.0
+        },
+        {
+          "name": "synchronized-for-master",
+          "id": 152393894330,
+          "conclusion": "success",
+          "seconds": 3.0
+        }
+      ],
+      "artifacts": []
+    },
+    "osv": {
+      "id": 49501689912,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501689912",
+      "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+      "event": "push",
+      "conclusion": "failure",
+      "elapsedSeconds": 58.0,
+      "jobs": [
+        {
+          "name": "osv",
+          "id": 152393473717,
+          "conclusion": "failure",
+          "seconds": 54.0
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16860386634,
+          "name": "third-party-security",
+          "size_in_bytes": 13520,
+          "digest": "sha256:0c79405e51a97329792e70c01a2fed5d00d6119b592de9166c5f319976659ac8"
+        }
+      ]
+    },
+    "pvs": {
+      "id": 49501734786,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501734786",
+      "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+      "event": "workflow_dispatch",
+      "conclusion": "failure",
+      "elapsedSeconds": 69.0,
+      "jobs": [
+        {
+          "name": "analyze",
+          "id": 152393636726,
+          "conclusion": "failure",
+          "seconds": 3.0
+        }
+      ],
+      "artifacts": []
+    }
+  },
+  "catalogs": {
+    "Address": {
+      "status": "PASS",
+      "count": 175,
+      "sha256": "78F3BD6A63187F082BA90101C113AA47AFD9F13CBEE80BFE6B3A42548E033AF7"
+    },
+    "Undefined": {
+      "status": "PASS",
+      "count": 175,
+      "sha256": "84C76A7D73E020FC30FF0CACC6D830A819193B2E8B6BD07E9F3C3A2A6489B8AA"
+    },
+    "P0": {
+      "status": "PASS",
+      "count": 25,
+      "sha256": "396205EEEF0028D831DD944368F2FC7D294393BBF5BA4204EDD769447956A73B"
+    },
+    "Coverage": {
+      "status": "PASS",
+      "count": 183,
+      "totals": {
+        "lines": {
+          "covered": 100581,
+          "percent": 59.7522723222242,
+          "count": 168330
+        },
+        "functions": {
+          "covered": 7501,
+          "percent": 64.04542349726776,
+          "count": 11712
+        },
+        "regions": {
+          "covered": 129068,
+          "percent": 56.35812657741448,
+          "count": 229014
+        },
+        "branches": {
+          "covered": 62837,
+          "percent": 41.77075508698224,
+          "count": 150433
+        }
+      },
+      "timings": {
+        "buildSeconds": 1100.0286198,
+        "workerSeconds": 4846.130327800001,
+        "reportSeconds": 51.2698742,
+        "totalSeconds": 6000.8452645
+      },
+      "sha256": "DDD9109EF81DD3ADCA6B0FC500F099F0E89C6F2F1321FE996AFA6A66B7FB5B3F"
+    },
+    "clang-tidy": {
+      "status": "PASS",
+      "version": "23.1.7",
+      "count": 251,
+      "totalDiagnostics": 4150,
+      "new": 17,
+      "sha256": "77EBA0C37B053AEAE347F8536CC992DECF388888EEA687D5859900AF1FF39C84"
+    },
+    "cppcheck": {
+      "status": "PASS",
+      "version": "2.23.0",
+      "count": 251,
+      "totalDiagnostics": 4684,
+      "new": 44,
+      "sha256": "0F0F88D6B7163F1450CFB302123DEA09DAE26984E92672900B8881021A090C93"
+    }
+  },
+  "branchTree": {
+    "pr": 78,
+    "candidate": "61d720ffa8811b465205fca4560f24537fe32967",
+    "synthetic": "405c980e1fb7de0f9f86bb5f81e78adcea393e24",
+    "tree": "77e37eb7717a50d7f53f13fd90c898d578b1ffe0",
+    "prBuild": 49501698697,
+    "fast": 49501698794,
+    "localization": 49501698612
+  }
+}

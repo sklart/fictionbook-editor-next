@@ -6,7 +6,7 @@
 
 - [CI/CD Final Integration 2.1](ci-cd-final-integration-2.1.ru.md). Слияние № 76 выполнено с сохранением обоих родителей. Расхождение в длительности PVS исправлено по исходным меткам. Подтверждена маршрутизация Weblate для допустимых PR. Реальный Hosted Pilot выполняется отдельно.
 - [Dependency Security Hardening 1.0](dependency-security-hardening-1.0.ru.md). Добавлены инвентаризация, реестр неполного охвата и отдельная продуктовая оценка. Pin библиотек продукта сохранён, в том числе OpenJPEG с исправлением 91d08b11a727. Из инструментов разработки обновлён PVS-Studio Setup до 8.02.113575.2409 с отдельным закреплением хешей двух C++-бинарников. Новых закрытых advisory нет. Три записи Hunspell и HEIF/HEVC сохраняют открытый статус.
-- [PVS-Studio C++ Optimization 1.0](pvs-studio-cpp-optimization-1.0.ru.md). Группы анализа сохраняют кратность команд, диагностические результаты и причины отказов. Первый облачный прогон остановился на проверке лицензии. После добавления секрета первая повторная проверка приняла лицензию и остановилась на смене официального установщика. Новый pin подтверждён подписью и хешами. Полный PVS запущен с ним на дереве тех же исходников. [Первый запуск с секретом](https://github.com/sklart/fictionbook-editor-next/actions/runs/49504949594), [новый полный запуск](https://github.com/sklart/fictionbook-editor-next/actions/runs/49506560065), [совпадение дерева исходников](evidence/release-3.0.12-final-acceptance/pvs-input-equivalence.json).
+- [PVS-Studio C++ Optimization 1.0](pvs-studio-cpp-optimization-1.0.ru.md). Группы анализа сохраняют кратность команд, диагностические результаты и причины отказов. Первый облачный прогон остановился на проверке лицензии. После добавления секрета проверка наличия лицензии прошла, затем сработала проверка версии официального установщика. Новый pin подтверждён подписью и хешами. Полный PVS запущен с ним на дереве тех же исходников. [Первый запуск с секретом](https://github.com/sklart/fictionbook-editor-next/actions/runs/49504949594), [новый полный запуск](https://github.com/sklart/fictionbook-editor-next/actions/runs/49506560065), [отдельный контроль FBV](https://github.com/sklart/fictionbook-editor-next/actions/runs/49529563520), [совпадение дерева исходников](evidence/release-3.0.12-final-acceptance/pvs-input-equivalence.json).
 - [Engineering Quality 3.0](engineering-quality-3.0.ru.md). Проверены 17 диагностик Clang-Tidy и 43 диагностики Cppcheck. Исправлена запись MSHTML Undo, возникавшая при открытии на Windows 7. Проверки File Close и пользовательского Undo/Redo прошли с отдельной локальной сборкой на двух ОС.
 
 Комбинация v143/14.44 и Win32 сохранена. Изменения касаются отчётности, управления PVS и инициализации истории документа. Библиотеки продукта, COM-контракты и код упаковки совпадают с принятыми исходниками `2ddef9f8be4a`.
@@ -17,7 +17,7 @@
 | --- | --- |
 | FAST | PASS. [Fast Checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501698794) |
 | STANDARD | PASS. [PR Build и Description Clipboard](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501698697) |
-| FULL, ASan, Release Gate | [Build FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948) |
+| FULL, ASan, Release Gate | PASS, включая ASan 175/175 и итоговый gate. [Build FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948), [ASan](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948/artifacts/16872624477), [Release Gate](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948/job/152493296586) |
 | UBSan и предрелизный P0 | PASS, 175/175 и 25/25 соответственно. [Build FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948) |
 | PVS JavaScript, Community Runtime и Description Clipboard | PASS, включая шаг PVS JavaScript regressions in MSHTML. [Community Runtime](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948/job/152474533700), [Build FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948) |
 | Coverage Full | PASS, 183/183. [Code Coverage](https://github.com/sklart/fictionbook-editor-next/actions/runs/49501734131), [счётчики и время](evidence/release-3.0.12-final-acceptance/coverage.json) |
@@ -29,7 +29,18 @@
 
 Строгий OSV сохранил FAIL, код 2 и Canary PASS. Первичная оценка потребовала пересмотра после правки Undo. Проверка 14 PDB точного архива символов подтвердила PCRE2-16 и deflate/inflate как положительные контроли. Символы PCRE2-32 и затронутые gzip отсутствуют. Повторная продуктовая оценка на проверенном дереве сохранила два решения NOT AFFECTED, три UNDER INVESTIGATION и шесть пробелов автоматизированного охвата. Итог оценки — REVIEW_REQUIRED. [Оценка продукта](evidence/release-3.0.12-final-acceptance/product-security.json), [проверка символов](evidence/release-3.0.12-final-acceptance/production-symbols.json).
 
+[Сводка обязательных заданий, артефактов и счётчиков](evidence/release-3.0.12-final-acceptance/ci-final.json). Повторный запуск строгого OSV подтвердил совпадение входов продукта с обновлённым реестром. Итог оценки остался REVIEW_REQUIRED, строгий сканер сохранил FAIL с кодом 2, канарейка прошла. [Артефакт повторной оценки](https://github.com/sklart/fictionbook-editor-next/actions/runs/49530047655/artifacts/16874330048), [хеши результатов](evidence/release-3.0.12-final-acceptance/osv-hosted-confirmation.json).
+
 ## Сравнительные измерения
+
+| Показатель | Этап 2.1 | Приёмочная ревизия |
+| --- | ---: | ---: |
+| FULL, длительность | 2 ч 49 мин 12 с | 2 ч 41 мин 27 с |
+| STANDARD, длительность | 1 ч 34 мин 37 с | 1 ч 34 мин 33 с |
+| Архив редактора STANDARD, байты | 52 653 706 | 52 656 440 |
+| Итоговый архив Actions, байты | 152 833 102 | 152 743 674 |
+
+Сравнение основано на независимых hosted runner. [Исходные задания, размеры и времена](evidence/release-3.0.12-final-acceptance/timings.json).
 
 Coverage Full выполнил 183 сценария на обеих ревизиях. Итоговый прогон занял 6 000,85 с против 4 342,61 с. На сборку ушло 1 100,03 с против 740,37 с. Прогоны работали на разных hosted runner, поэтому разница описывает наблюдаемое время заданий. [Два отчёта Coverage](evidence/release-3.0.12-final-acceptance/coverage.json).
 

@@ -15,8 +15,8 @@
       "lines": [
         110
       ],
-      "category": "POTENTIAL_DEFECT",
-      "reason": "Входные настройки ограничены 512 Ки единиц UTF-16. Для текстов результата нужно отдельно подтвердить верхнюю границу, включая диагностические данные. Переполнение в фактическом сценарии не подтверждено."
+      "category": "FALSE_POSITIVE",
+      "reason": "В MSVC 14.44 в Win32 std::wstring::max_size() ограничен PTRDIFF_MAX. Умножение числа двухбайтовых wchar_t на 2 укладывается в 32-битный size_t, а std::streamsize имеет тип long long. Это справедливо для всех трёх вызовов WriteWorkerText."
     },
     {
       "code": "V1028",
@@ -24,8 +24,8 @@
       "lines": [
         110
       ],
-      "category": "POTENTIAL_DEFECT",
-      "reason": "Входные настройки ограничены 512 Ки единиц UTF-16. Для текстов результата нужно отдельно подтвердить верхнюю границу, включая диагностические данные. Переполнение в фактическом сценарии не подтверждено."
+      "category": "FALSE_POSITIVE",
+      "reason": "В MSVC 14.44 в Win32 std::wstring::max_size() ограничен PTRDIFF_MAX. Умножение числа двухбайтовых wchar_t на 2 укладывается в 32-битный size_t, а std::streamsize имеет тип long long. Это справедливо для всех трёх вызовов WriteWorkerText."
     },
     {
       "code": "V1109",
@@ -244,5 +244,761 @@
   "otherLowerSeverity": "UNREVIEWED",
   "references": [
     "https://learn.microsoft.com/windows/win32/api/icm/nf-icm-getstandardcolorspaceprofilew"
-  ]
+  ],
+  "level2Decisions": [
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V536",
+      "file": "src/common/fb3/Fb3Export.cpp",
+      "lines": [
+        251
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Восьмеричное 0644 задаёт обычные POSIX-права записи в ZIP."
+    },
+    {
+      "code": "V519",
+      "file": "src/common/fb3/Fb3Export.cpp",
+      "lines": [
+        465,
+        463
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Первая запись false при ведущей пустой строке избыточна. Block не получает first, следующая запись завершает итерацию."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/fb3/Fb3Import.cpp",
+      "lines": [
+        218
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "В m_anchors помещается Anchor{output, note}. Флаг note передан при создании."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V1073",
+      "file": "src/export-epub/ExportEPUBPlugin.cpp",
+      "lines": [
+        2582,
+        2583
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Ошибка открытия настроек выбрасывает COM-исключение. Следующий блок ограничивает область чтения настроек и выполняется после успешного открытия."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V506",
+      "file": "src/export-html/ExportHTMLPlugin.cpp",
+      "lines": [
+        273
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Передача указателя действует внутри синхронного Show. Регистрация обработчика снята до возврата, ссылки Request и events уничтожаются раньше options."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V764",
+      "file": "src/fbe/AboutBox.cpp",
+      "lines": [
+        1092
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Для std::clamp верхняя граница вычисляется через max с нижней границей. Даже слишком широкое окно сохраняет допустимый порядок аргументов."
+    },
+    {
+      "code": "V1071",
+      "file": "src/fbe/AboutWinterModel.cpp",
+      "lines": [
+        72,
+        231
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Подпись uint32_t считывается из проверенного ресурса размером от 12 байт. У отдельного чтения нет явной обработки результата, а сокращённый ресурс отбрасывается до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/AboutWinterScene.cpp",
+      "lines": [
+        610
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Точка PickPixel создаётся с обеими координатами перед чтением пикселя."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/search/SearchDocumentAdapter.h",
+      "lines": [
+        58
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Все пути добавления SourceRange в m_sources используют агрегатную инициализацию идентификатора и индекса DOM."
+    },
+    {
+      "code": "V640",
+      "file": "src/fbe/diagnostics/DiagnosticCrashDiscovery.h",
+      "lines": [
+        33
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Только join зависит от joinable. После проверки done чтение результата и возврат выполняются безусловно. Строка затрудняет чтение."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/fbe/SearchReplace.h",
+      "lines": [
+        1036
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "В Win32 GlobalSize измеряется в байтах, деление на sizeof(wchar_t) ограничивает число символов INT_MAX. Проверка сохраняет явную границу перед преобразованием в int."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/search/SearchDocumentAdapter.h",
+      "lines": [
+        58
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Все пути добавления SourceRange в m_sources используют агрегатную инициализацию идентификатора и индекса DOM."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V1004",
+      "file": "src/fbe/scripts/ScriptBinaryDocument.h",
+      "lines": [
+        66,
+        64
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V1004",
+      "file": "src/fbe/binary/BinaryDocumentStore.inl",
+      "lines": [
+        87,
+        86
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V1004",
+      "file": "src/fbe/FBDoc.cpp",
+      "lines": [
+        1565,
+        1564
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/search/SearchDocumentAdapter.h",
+      "lines": [
+        58
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Все пути добавления SourceRange в m_sources используют агрегатную инициализацию идентификатора и индекса DOM."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/scripts/ScriptExecutionContext.h",
+      "lines": [
+        29
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "ScriptExecutionContext создаётся агрегатно с известным token вызова."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/scripts/ScriptBinaryEdit.h",
+      "lines": [
+        194
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Локальный guard InvalidateOnExit агрегатно получает owner."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V640",
+      "file": "src/fbe/diagnostics/DiagnosticCrashDiscovery.h",
+      "lines": [
+        33
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Только join зависит от joinable. После проверки done чтение результата и возврат выполняются безусловно. Строка затрудняет чтение."
+    },
+    {
+      "code": "V560",
+      "file": "src/fbe/SearchReplace.h",
+      "lines": [
+        1036
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "В Win32 GlobalSize измеряется в байтах, деление на sizeof(wchar_t) ограничивает число символов INT_MAX. Проверка сохраняет явную границу перед преобразованием в int."
+    },
+    {
+      "code": "V1051",
+      "file": "src/fbe/ExternalHelper.h",
+      "lines": [
+        128,
+        127
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "J410, J582, J590 и J591 являются кодами событий. Разрешённый текст передаётся как отдельный параметр в StartupTrace::ScriptEvent."
+    },
+    {
+      "code": "V581",
+      "file": "src/fbe/FBE.cpp",
+      "lines": [
+        377,
+        366
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Проверка защищает чтение описания типа и его отдельное освобождение через ITypeInfo::ReleaseFuncDesc."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/search/SearchDocumentAdapter.h",
+      "lines": [
+        58
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Все пути добавления SourceRange в m_sources используют агрегатную инициализацию идентификатора и индекса DOM."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/scripts/ScriptExecutionContext.h",
+      "lines": [
+        29
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "ScriptExecutionContext создаётся агрегатно с известным token вызова."
+    },
+    {
+      "code": "V560",
+      "file": "src/fbe/ImageImport.cpp",
+      "lines": [
+        220
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "На Win32 диапазоны SIZE_T и ULONG совпадают. Проверка верхней границы сохраняет контракт при более широком SIZE_T. Лимит изображения проверяется отдельно."
+    },
+    {
+      "code": "V640",
+      "file": "src/fbe/ImageImport.cpp",
+      "lines": [
+        393
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Проверка альфа-канала управляет определением прозрачности. Выбор выходного формата требуется и для непрозрачного изображения. Компактная запись затрудняет чтение."
+    }
+  ],
+  "level3SelectedDecisions": [
+    {
+      "code": "V1059",
+      "file": "build/zlib/install/Release/include/zconf.h",
+      "lines": [
+        246
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется."
+    },
+    {
+      "code": "V658",
+      "file": "src/common/fb3/Fb3Export.cpp",
+      "lines": [
+        978
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Размер буфера стартует с нуля. Перед каждой вставкой проверяется, что новые данные помещаются в остаток лимита."
+    },
+    {
+      "code": "V1059",
+      "file": "build/zlib/install/Release/include/zconf.h",
+      "lines": [
+        246
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется."
+    },
+    {
+      "code": "V658",
+      "file": "src/common/fb3/Fb3Package.cpp",
+      "lines": [
+        44
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Цикл проверяет i < segment.size() перед вычитанием."
+    },
+    {
+      "code": "V522",
+      "file": "src/common/fb3/Fb3Package.cpp",
+      "lines": [
+        280
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "RelatedPart с required=true завершает выполнение исключением, если обязательная часть отсутствует."
+    },
+    {
+      "code": "V658",
+      "file": "src/common/fb3/Fb3Package.cpp",
+      "lines": [
+        44
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Цикл проверяет i < segment.size() перед вычитанием."
+    },
+    {
+      "code": "V522",
+      "file": "src/common/fb3/Fb3Package.cpp",
+      "lines": [
+        280
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "RelatedPart с required=true завершает выполнение исключением, если обязательная часть отсутствует."
+    },
+    {
+      "code": "V1059",
+      "file": "build/zlib/install/Release/include/zconf.h",
+      "lines": [
+        246
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется."
+    },
+    {
+      "code": "V522",
+      "file": "src/fbe/extras/http_download.h",
+      "lines": [
+        1057
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Менеджер сам добавляет непустой указатель после throwing new. Итерация обращается к индексу в пределах его списка объектов."
+    },
+    {
+      "code": "V1059",
+      "file": "build/zlib/install/Release/include/zconf.h",
+      "lines": [
+        246
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется."
+    },
+    {
+      "code": "V769",
+      "file": "src/fbe/BinaryFileSave.h",
+      "lines": [
+        65
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится."
+    },
+    {
+      "code": "V769",
+      "file": "src/fbe/BinaryFileSave.h",
+      "lines": [
+        65
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится."
+    },
+    {
+      "code": "V1027",
+      "file": "src/fbe/mainfrm.h",
+      "lines": [
+        1236
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Scintilla передаёт SCNotification через WM_NOTIFY. Его первым полем является NMHDR, по которому отобрано уведомление."
+    },
+    {
+      "code": "V769",
+      "file": "src/fbe/BinaryFileSave.h",
+      "lines": [
+        65
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится."
+    },
+    {
+      "code": "V690",
+      "file": "src/fbe/scripts/ScriptBinaryDocument.h",
+      "lines": [
+        14
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Перемещение при создании и замена содержимого имеют разные контракты; требование общего move assignment не установлено."
+    },
+    {
+      "code": "V1004",
+      "file": "src/fbe/scripts/ScriptBinaryEdit.h",
+      "lines": [
+        220,
+        216
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V783",
+      "file": "src/fbe/scripts/ScriptBinaryEdit.h",
+      "lines": [
+        313
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V522",
+      "file": "src/fbe/FBDoc.cpp",
+      "lines": [
+        1197
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Путь проверяет VT_BSTR и передаёт значение в CString. Анализируемая строка сама не разыменовывает BSTR."
+    },
+    {
+      "code": "V769",
+      "file": "src/fbe/BinaryFileSave.h",
+      "lines": [
+        65
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится."
+    },
+    {
+      "code": "V522",
+      "file": "src/fbe/extras/http_download.h",
+      "lines": [
+        1057
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Менеджер сам добавляет непустой указатель после throwing new. Итерация обращается к индексу в пределах его списка объектов."
+    },
+    {
+      "code": "V1027",
+      "file": "src/fbe/mainfrm.h",
+      "lines": [
+        1236
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Scintilla передаёт SCNotification через WM_NOTIFY. Его первым полем является NMHDR, по которому отобрано уведомление."
+    }
+  ],
+  "level3RuleCounts": {
+    "V1004": 1,
+    "V1027": 2,
+    "V1048": 84,
+    "V1059": 4,
+    "V1096": 69,
+    "V513": 7,
+    "V522": 5,
+    "V525": 3,
+    "V526": 2,
+    "V537": 1,
+    "V550": 6,
+    "V560": 1,
+    "V565": 34,
+    "V656": 5,
+    "V658": 3,
+    "V688": 2860,
+    "V690": 1,
+    "V760": 27,
+    "V769": 4,
+    "V783": 1
+  },
+  "level3RemainingIndividualReview": 3099
 }
