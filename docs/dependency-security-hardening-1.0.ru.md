@@ -1,5 +1,7 @@
 # FBE Next. Dependency Security Hardening 1.0
 
+Повторный OSV, проверка отказа замены словаря и обращения к сопровождающим сведены в [предрелизную приёмку](final-consolidation-acceptance.ru.md#контроль-зависимостей-после-изменения-профилей).
+
 Статус — **PARTIALLY ACCEPTED**. Ветка основана на merge-коммите `2ddef9f8be4a`. Закреплённые версии на этой ревизии сверены с фактическим составом production. Отдельная оценка продукта сохраняет исходный статус, код, SHA-256 и канарейку строгого OSV. [Инвентаризация](evidence/dependency-security-hardening-1.0/inventory.json), [первичная проверка](evidence/dependency-security-hardening-1.0/validation.json).
 
 ## Решения по advisory

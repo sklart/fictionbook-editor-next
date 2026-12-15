@@ -1,0 +1,208 @@
+{
+  "historicalPvsRevision": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+  "reviewedRevision": "ba7cffeb4b546614d1b9950f7d1d2f8e5579cfc4",
+  "mapping": "Unchanged matching line blocks, followed by +/-3 lines as a navigation hint. This does not imply matching semantics.",
+  "sites": [
+    {
+      "pvsCode": "V513",
+      "repoPath": "src/fbe/FBDoc.cpp",
+      "historicalLines": [
+        617
+      ],
+      "currentLines": [
+        617
+      ],
+      "historicalOccurrences": 1,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [
+          {
+            "rule": "modernize-use-nullptr",
+            "line": 617,
+            "id": "d8ceaabf5dfe820e7c01725a"
+          }
+        ],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V513",
+      "repoPath": "src/fbe/extras/http_download.h",
+      "historicalLines": [
+        677
+      ],
+      "currentLines": [
+        677
+      ],
+      "historicalOccurrences": 2,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V513",
+      "repoPath": "src/fbe/extras/http_download.h",
+      "historicalLines": [
+        777
+      ],
+      "currentLines": [
+        777
+      ],
+      "historicalOccurrences": 2,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V513",
+      "repoPath": "src/fbe/extras/http_download.h",
+      "historicalLines": [
+        1023
+      ],
+      "currentLines": [
+        1023
+      ],
+      "historicalOccurrences": 2,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/AboutBox.cpp",
+      "historicalLines": [
+        902
+      ],
+      "currentLines": [
+        902
+      ],
+      "historicalOccurrences": 1,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/FBDoc.cpp",
+      "historicalLines": [
+        378
+      ],
+      "currentLines": [
+        378
+      ],
+      "historicalOccurrences": 2,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/FBDoc.cpp",
+      "historicalLines": [
+        418
+      ],
+      "currentLines": [
+        418
+      ],
+      "historicalOccurrences": 2,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/FBDoc.cpp",
+      "historicalLines": [
+        434
+      ],
+      "currentLines": [
+        434
+      ],
+      "historicalOccurrences": 2,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/FBDoc.cpp",
+      "historicalLines": [
+        3301
+      ],
+      "currentLines": [
+        3311
+      ],
+      "historicalOccurrences": 1,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/FBDoc.cpp",
+      "historicalLines": [
+        3328
+      ],
+      "currentLines": [
+        3338
+      ],
+      "historicalOccurrences": 1,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/FBDoc.cpp",
+      "historicalLines": [
+        3391
+      ],
+      "currentLines": [
+        3401
+      ],
+      "historicalOccurrences": 1,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/FBDoc.cpp",
+      "historicalLines": [
+        3414
+      ],
+      "currentLines": [
+        3424
+      ],
+      "historicalOccurrences": 1,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    },
+    {
+      "pvsCode": "V565",
+      "repoPath": "src/fbe/extras/atlctrlsext.h",
+      "historicalLines": [
+        557
+      ],
+      "currentLines": [
+        557
+      ],
+      "historicalOccurrences": 2,
+      "staticBaselineNearCurrentLine": {
+        "clang-tidy": [],
+        "cppcheck": []
+      }
+    }
+  ]
+}

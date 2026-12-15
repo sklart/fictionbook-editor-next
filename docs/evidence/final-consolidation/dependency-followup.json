@@ -1,0 +1,67 @@
+{
+  "checkedOn": "2026-12-15",
+  "strictOsv": {
+    "run": 49553967483,
+    "artifact": 16886560225,
+    "artifactDigest": "sha256:299d35fb5519736547250c2e3ccf8003e4442271f5be5f266d6a5a13fc5482cb",
+    "mergeRevision": "868ba4a68e26a38cd151c25181e82afd5e285727",
+    "productInputsMatch": false,
+    "scanner": {
+      "exitCode": 2,
+      "status": "FAIL",
+      "sha256": "D4DF9BF28EE8C7E62F929284EB3C41B3F13D3A2CE2BE75DBA19E26C11029BC43",
+      "canary": "PASS"
+    },
+    "productStatus": "REVIEW_REQUIRED",
+    "remainingCoverageGaps": 6
+  },
+  "openJpeg": {
+    "pin": "d33cbecc148d3affcdf403211fddc2cc5d442379",
+    "verifiedAncestor": "91d08b11a727",
+    "commitsFromTagV254": 7
+  },
+  "additionalSourceFeeds": [
+    {
+      "repo": "upx/upx",
+      "publicRepositoryAdvisoryCount": 0,
+      "exitCode": 0
+    },
+    {
+      "repo": "sammycage/lunasvg",
+      "publicRepositoryAdvisoryCount": 0,
+      "exitCode": 0
+    },
+    {
+      "repo": "sammycage/plutovg",
+      "publicRepositoryAdvisoryCount": 0,
+      "exitCode": 0
+    },
+    {
+      "repo": "tpn/nsis-uac",
+      "publicRepositoryAdvisoryCount": 0,
+      "exitCode": 0
+    }
+  ],
+  "dictionaryWrite": {
+    "libraryPin": "15faca15532b34db3106d50f162e5edc2503d6d6",
+    "runs": [
+      {
+        "case": "wrapped_repeat",
+        "sha256": "2ca1d944b5324acbc145079b5196c3cfbf819732d9cda7eafec0aa01face54f0",
+        "exitCode": 1,
+        "replacementRefusalCase": "PASS"
+      },
+      {
+        "case": "wrapped_named_checks",
+        "sha256": "45c243ab7c999e72031385a5abecc6b1f79b14e795c1e593a1b49464d0cc089a",
+        "exitCode": 0,
+        "replacementRefusalCase": "PASS"
+      }
+    ],
+    "standaloneTempPathLengthsWithExitZero": [
+      86,
+      172
+    ],
+    "historicalWrapperFailuresPreserved": true
+  }
+}

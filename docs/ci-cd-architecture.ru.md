@@ -1,5 +1,7 @@
 # Контуры CI/CD FictionBook Editor Next
 
+Снимок регистрируемых workflows, правил `master` и текущих проверок кандидата приведён в [предрелизной приёмке](final-consolidation-acceptance.ru.md#github-actions-и-защита-master).
+
 | Контур | Как запускается | Состав |
 |---|---|---|
 | Проверка документации | PR или push с проверяемым diff, состоящим только из README, CHANGELOG или обычного Markdown в docs | Документация, проверка конфигураций Actions |
