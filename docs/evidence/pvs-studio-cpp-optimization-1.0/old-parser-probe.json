@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "label": "previous C++ parser, diagnostic only",
+  "installerProductVersion": "8.02.113575.2409",
+  "version": "CompilerCommandsAnalyzer 8.02.113439.95 x86_64",
+  "settings": {
+    "threads": 1,
+    "analysisTimeoutSeconds": 900,
+    "rulesConfig": "//V_USE_OLD_PARSER",
+    "logOptions": "skip-sensitive"
+  },
+  "requested": 2,
+  "completed": 0,
+  "status": "BLOCKED",
+  "scope": "two previously timed out translation units, unchanged Win32 Release commands and baseline rules",
+  "reference": "https://pvs-studio.com/en/docs/manual/6630/",
+  "results": [
+    {
+      "status": "FAIL",
+      "exitCode": 1,
+      "units": 1,
+      "started": 1,
+      "analyzedFiles": [
+        "src/fbe/ArchiveEntryPicker.cpp"
+      ],
+      "unmatched": [],
+      "infrastructureDiagnostics": [
+        {
+          "rule": "V006",
+          "path": [
+            "src/fbe/ArchiveEntryPicker.cpp"
+          ],
+          "message": "File cannot be processed. The analysis was aborted after 15m 0s."
+        }
+      ],
+      "unreadableDiagnostics": 0,
+      "diagnostics": 1,
+      "seconds": 908.1206301,
+      "commandSha256": "D6A16DC01052AAA0C05AFF25A053D292A309BE1B8CBE2999232AA6C782BBD85C",
+      "stages": {
+        "analysis": {
+          "returnCode": 3,
+          "isFailed": true
+        },
+        "preprocessing": {
+          "returnCode": 0,
+          "isFailed": false
+        }
+      },
+      "traceSha256": "FE91658C832CDA83A0C1DD0697487B661216AF762D0C51F7ADC1AE99B9F4556C",
+      "tracePathIsLocalOnly": true,
+      "observedEngineMemory": {
+        "utc": "2026-12-15T10:04:53Z",
+        "cpuSeconds": 755.5,
+        "peakWorkingSetObservedBytes": 2983559168
+      }
+    },
+    {
+      "status": "FAIL",
+      "exitCode": 1,
+      "units": 1,
+      "started": 1,
+      "analyzedFiles": [
+        "src/fbe/search/XmlSearch.cpp"
+      ],
+      "unmatched": [],
+      "infrastructureDiagnostics": [
+        {
+          "rule": "V006",
+          "path": [
+            "src/fbe/search/XmlSearch.cpp"
+          ],
+          "message": "File cannot be processed. The analysis was aborted after 15m 0s."
+        }
+      ],
+      "unreadableDiagnostics": 0,
+      "diagnostics": 1,
+      "seconds": 906.2605247,
+      "commandSha256": "66326A773F7D89D4E857A808D17F3DA5B5B17227A34BD53057FDA1B48A3CF080",
+      "stages": {
+        "analysis": {
+          "returnCode": 3,
+          "isFailed": true
+        },
+        "preprocessing": {
+          "returnCode": 0,
+          "isFailed": false
+        }
+      },
+      "traceSha256": "C071C99D67637ABF41C824BEC35FB6E3A74BCBB171EBDB7805CA3CD14052BE51",
+      "tracePathIsLocalOnly": true,
+      "observedEngineMemory": {
+        "utc": "2026-12-15T10:21:01Z",
+        "cpuSeconds": 809.828125,
+        "peakWorkingSetObservedBytes": 3018280960
+      }
+    }
+  ]
+}

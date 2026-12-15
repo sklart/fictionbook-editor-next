@@ -1,0 +1,42 @@
+{
+  "status": "PASS",
+  "date": "2026-12-15",
+  "baseRevision": "c1c6efb397bf9984e194838c5e09aa4f8e361c73",
+  "platform": "Win32",
+  "vctoolsVersion": "14.44.35207",
+  "nativeWarnings": "/W4 /WX",
+  "entryPoint": "tools/tests/test-profile-archive.ps1",
+  "exitCode": 0,
+  "gitBlobByPath": {
+    "src/fbe/settings/ProfileFiles.h": "aae29a705a027663f7fa001eab60c527db0687e3",
+    "src/fbe/settings/ProfileArchive.cpp": "f85d4081554d1290cc6a17c53e5cfe9061ccf614",
+    "src/fbe/settings/ProfileTransfer.cpp": "6c976da9e1754c48789970ae7224f9ec5419fe68",
+    "tools/tests/profile-archive-test.cpp": "a5767bf5fd81b19465f960111e90398752fa7bd9",
+    "tools/tests/test-profile-archive.ps1": "237831c9deb3feb946e335c77bb739506abf1125"
+  },
+  "logSha256": "ba41f519bcba462a9a6cf9d548d4f506cff4decbb4e5633dcb6e974f2ed130a2",
+  "results": [
+    "Profile rollback report: original and actual recovery copy verified after rollback refusal.",
+    "Profile files: checked leaf, original verification, rollback, cleanup, external file and long path passed.",
+    "Profile committed with retained backup and Win32 cleanup error 5.",
+    "Profile directory handle, reparse refusal, interrupted staging and retry verified.",
+    "Profile ZIP: v1 compatibility, v2 deduplication and bindings, checksums and unsafe archive rejection passed."
+  ],
+  "fullEditorBuild": "PASS in instrumented Win32 Release Coverage build",
+  "portableAndInstalledRuntime": "PASS",
+  "hostedRuntime": {
+    "revision": "ba7cffeb4b546614d1b9950f7d1d2f8e5579cfc4",
+    "run": 49554039376,
+    "job": 152575696607,
+    "artifact": 16888746535,
+    "artifactDigest": "sha256:e0559ffc8a60ccd03158784d7bb541519279a54523616bcc7d7da27d470a8d2b",
+    "scope": "isolated CI",
+    "rawProfiles": 64,
+    "exitCode": 0,
+    "logSha256": "95e1bd357b2548e8b561fb9d1f7213294d5b869fc12a3700c950c7f9b0473539",
+    "reportLines": {
+      "portable": "PASS: ZIP import, physical modal and modeless HTML dialogs, exact backup restore, stale-plan refusal, cancellation, rollback, ZIP v2 card bindings and revision status, Classic/Data migration, selective settings and no script auto-run (portable).",
+      "installed": "PASS: ZIP import, physical modal and modeless HTML dialogs, exact backup restore, stale-plan refusal, cancellation, rollback, ZIP v2 card bindings and revision status, Next/Settings migration, selective settings and no script auto-run (installed)."
+    }
+  }
+}

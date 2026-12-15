@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "acceptedBase": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "runtimeTree": "00afd7e5511d57e0e503e1d3a97640a423152e60",
+  "trackedScriptOrMarkupPaths": 763,
+  "changedScriptOrMarkupPaths": [],
+  "nativeRegressionJob": 152474533700,
+  "nativeRegressionStep": "Run PVS JavaScript regressions in MSHTML",
+  "nativeRegressionStatus": "PASS",
+  "scope": "Source equivalence to accepted 2.1 and native JS regressions. Independent full static JS rerun not performed."
+}

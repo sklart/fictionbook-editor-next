@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "master": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "security": {
+    "sourceRun": 49489971507,
+    "artifact": 16855047280,
+    "rawExit": 2,
+    "canary": "PASS",
+    "rawSha256": "8E37DC07594FAC3E10DEAC7889099AAC03A193BC900942389CF8A3C2D4B9214B",
+    "productStatus": "REVIEW_REQUIRED",
+    "productAssessmentSha256": "6D0B3A493BD1FC06F3A163A1FD1E2786519B63E43CC0F81324A24A0512456513"
+  },
+  "productPackage": {
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "compiledArtifact": 16842939406,
+    "releaseArtifact": 16843304683,
+    "applicability": "Source, product build and package inputs match master 2ddef9f8be4a. BuildProvenance records the original frozen revision.",
+    "publicSymbols": [
+      {
+        "file": "FBE.pdb",
+        "sha256": "D6BC5154B013A6ED4592ABCA051B126992E315B43395AE55F8CD1A336C767434",
+        "pcre2Compile16": 1,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 5
+      },
+      {
+        "file": "FBEConvertCLI.pdb",
+        "sha256": "0ADB3C25D88FD07FB97515DBF340004A8D9710A19D0E5A0E9C1F9A90AE166B92",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 0
+      },
+      {
+        "file": "FBShell.pdb",
+        "sha256": "A420B4624B875D2DDFE92D96FFBC148ABB6FEE8D5ED66A099C576326ABD81DC9",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 0
+      },
+      {
+        "file": "FBV.pdb",
+        "sha256": "00459A2B01F641FE847F09619EFB1578BF4F2AB033D0F900779E1CB088CF3C6B",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 0
+      },
+      {
+        "file": "ExportDOCX.pdb",
+        "sha256": "A63A951C9B1A435CCFC4B104B7A74F9E19E3288CC5460B1A7B4C8B50E3933757",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 0
+      },
+      {
+        "file": "ExportEPUB.pdb",
+        "sha256": "AE25F585C7B1D0BC80C7E7645F3CA80DC773C00F32349DF1CF25796EB658F0B1",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 1
+      },
+      {
+        "file": "ExportFB3.pdb",
+        "sha256": "9ED7E93A9CAE1CFA0A35AE6542832E68A5EB243C87A4A699BE70053CF53D3DA2",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 4
+      },
+      {
+        "file": "ExportHTML.pdb",
+        "sha256": "E9F20721BCD22CF36717D3106F8C85558A28E84861EB42B78A24C87337E98DC1",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 0
+      },
+      {
+        "file": "ImportEPUB.pdb",
+        "sha256": "E2935A9ABE5CE4158A2469B2DF35A83D347AADC46B6B4C56D1A93BFB66A9C43F",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 2
+      },
+      {
+        "file": "ImportEPUBLunaSVG.pdb",
+        "sha256": "9073D42C5890363F85339ED29210B8776958588E83F9A33E0A5BA8632F16EA81",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 0
+      },
+      {
+        "file": "ImportFB3.pdb",
+        "sha256": "66DD82D70C7C96674DE1BF0FF4D9734A054552A0B4B4758EB5606B952C2C058C",
+        "pcre2Compile16": 0,
+        "pcre2Compile32": 0,
+        "gzipWriteFunctions": 0,
+        "deflateInflate": 1
+      }
+    ]
+  },
+  "updateCheck": {
+    "observedAt": "2026-12-15T10:52:14.1795966+03:00",
+    "sourceReportSha256": "BE675813A4AA0FFA414C7FC57AD7A932FDDB63831A9BC061B133157A449D94C7",
+    "exitCode": 0,
+    "manual": [
+      {
+        "Name": "openjpeg",
+        "LocalCommit": "d33cbecc148d3affcdf403211fddc2cc5d442379",
+        "LocalVersion": "d33cbecc148d",
+        "RemoteVersion": "2.5.4",
+        "RemoteCommit": "6c4a29b00211eb0430fa0e5e890f1ce5c80f409f",
+        "Status": "NeedsReview"
+      }
+    ]
+  },
+  "localRuntime": {
+    "host": "Windows 11 Pro",
+    "results": [
+      {
+        "test": "image-import",
+        "exitCode": 0,
+        "logSha256": "DB934B2316DEA1617C849634F37A8BB2EBA82F61F47CF702F542D924AE792529"
+      },
+      {
+        "test": "spellcheck-dictionaries",
+        "exitCode": 1,
+        "logSha256": "17FB58DCB8E7C0A4E31592A210C4567A012AEAB6706B500101CCE0A27D57FEA5"
+      },
+      {
+        "test": "spellcheck-dictionaries-repeat",
+        "exitCode": 1,
+        "logSha256": "862AAAFA86AB0AB6B7896F28504838C7FA90253C875977252EA4756B544E3212"
+      },
+      {
+        "test": "spellcheck-short-root",
+        "exitCode": 0,
+        "logSha256": "9F60D98B354A1D9D5D111BB5C2081F7CF45CEB19BA12FEE72F93C23D5F031FC8"
+      },
+      {
+        "test": "spellcheck-corpus-regression",
+        "exitCode": 0,
+        "logSha256": "5B12080C0496FA521DD343625B4D7F243520B544659AAE80DC560A1A86F64508"
+      }
+    ],
+    "customDictionaryTempControls": [
+      {
+        "case": "c-short",
+        "pathLength": 50,
+        "exit": 0,
+        "logSha256": "C625DAECBFCB54A1A697A91DD10DAF1266F67404E1A0EABCDB0D175636EDE444",
+        "failures": []
+      },
+      {
+        "case": "c-worktree",
+        "pathLength": 95,
+        "exit": 0,
+        "logSha256": "A261AA85EB1EBE8CAD330C31B4B0E2E2A4888716072F059AFC79AEF47E0653DC",
+        "failures": []
+      },
+      {
+        "case": "d-long",
+        "pathLength": 133,
+        "exit": 0,
+        "logSha256": "FAE182ECFDB12637D29044CAA2CC0A2BC436E6A0CF88CC1640E4B9E3E782CC07",
+        "failures": []
+      }
+    ],
+    "limitation": "Standalone tests ran on benign fixtures. They do not prove OSV applicability or instrument the affected vendor with ASan/UBSan.",
+    "instrumentedFileOperationProbe": {
+      "cases": 7,
+      "result": "PASS in all seven isolated reruns",
+      "patchScope": "the standalone fixture logs GetLastError after a failed ReplaceFile; actual save logic unchanged",
+      "failedOperationReproduced": false,
+      "cause": "UNKNOWN"
+    }
+  },
+  "hostedStrictAndApplicability": {
+    "run": 49495625424,
+    "artifact": 16856783640,
+    "workflow": "FAIL",
+    "assessmentStep": "SUCCESS",
+    "revision": "d014437d08ec3b985a22540ab7f0ae6dc8fe9092",
+    "strictScanner": {
+      "canary": "PASS",
+      "status": "FAIL",
+      "exitCode": 2,
+      "sha256": "4956709A0D23B1726A5DD2B922E3C99DCD52242BE3AB4D0F233492B9C7490132"
+    },
+    "assessment": "REVIEW_REQUIRED",
+    "assessmentSha256": "D6B103E7617AA2A08A728DAFD866D8E18F052323F76AFA59C7FDEF5611436ADB",
+    "productInputsMatch": true,
+    "findings": {
+      "OSV-2022-882": "UNDER_INVESTIGATION",
+      "OSV-2020-2308": "UNDER_INVESTIGATION",
+      "OSV-2023-1129": "UNDER_INVESTIGATION",
+      "OSV-2026-343": "NOT_AFFECTED",
+      "CVE-2026-85091": "NOT_AFFECTED"
+    }
+  },
+  "hostedSelectedSanitizers": {
+    "run": 49495630091,
+    "revision": "d014437d08ec3b985a22540ab7f0ae6dc8fe9092",
+    "selection": [
+      "release.image-import-fbe-roundtrip",
+      "release.fbe-spellcheck-scroll-runtime"
+    ],
+    "results": [
+      {
+        "tool": "Address",
+        "status": "PASS",
+        "selected": 2,
+        "completeCatalog": false,
+        "artifact": 16859496693,
+        "reportSha256": "58B6CB492FBD93572D8FB2056E9230B9D3B8B0B2FE5B7D37CB32EE1B4E262324",
+        "uninstrumented": [
+          "Scintilla",
+          "Lexilla",
+          "PCRE2",
+          "Hunspell",
+          "libarchive",
+          "image stack",
+          "lunasvg/plutovg vendor libraries",
+          "Windows/COM/MSHTML"
+        ]
+      },
+      {
+        "tool": "Undefined",
+        "status": "PASS",
+        "selected": 2,
+        "completeCatalog": false,
+        "artifact": 16858018660,
+        "reportSha256": "6451C898E41C8E97B9A49452FDE9BDD58EAB94E3EE68D54162C816F563CE01C9",
+        "uninstrumented": [
+          "Scintilla",
+          "Lexilla",
+          "PCRE2",
+          "Hunspell",
+          "libarchive",
+          "image stack",
+          "lunasvg/plutovg vendor libraries",
+          "Windows/COM/MSHTML"
+        ]
+      }
+    ]
+  }
+}

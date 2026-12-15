@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "compiler": "MSVC 14.44.35207 x86",
+  "commandsAvailable": 251,
+  "sourcePathsAvailable": 234,
+  "workers": 2,
+  "measurement": "wall time for MSVC /E and streaming SHA-256",
+  "results": [
+    {
+      "file": "src/export-docx/RuntimeLocalization.cpp",
+      "seconds": 1.025,
+      "bytes": 9649181,
+      "sha256": "05064262df4bd742f9aad02ad8d0f719ff6fef8322005a548cac945fd0a585db",
+      "exitCode": 0
+    },
+    {
+      "file": "src/export-epub/RuntimeLocalization.cpp",
+      "seconds": 0.844,
+      "bytes": 7763628,
+      "sha256": "5a31231a744fce8aa77f53d52b8d2adac350f74acf37188e733846b4a6e3fec6",
+      "exitCode": 0
+    },
+    {
+      "file": "src/export-html/RuntimeLocalization.cpp",
+      "seconds": 1.047,
+      "bytes": 9644904,
+      "sha256": "f03f997fafaed47526b75817c1e8b692b0a4436c1f134f438dbccd8747b4d724",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/ArchiveEntryPicker.cpp",
+      "seconds": 2.083,
+      "bytes": 29350289,
+      "sha256": "4a59f4d7bb81054f5ef558a80b680bb351d955a1e46a8f4cf13a1b2d6fa1bc57",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/CrashHandler.cpp",
+      "seconds": 2.044,
+      "bytes": 29625251,
+      "sha256": "10e894fb9f084cbc141d559b54378a59fd0f2c0475312df65719c5a3d5d340a0",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/DocumentTree.cpp",
+      "seconds": 2.258,
+      "bytes": 30196849,
+      "sha256": "3fe5355e66b39e19516001f30e4c780e6787dec272ec8ec43ec25c1dc8f5f7f8",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/ExternalHelper.cpp",
+      "seconds": 2.569,
+      "bytes": 31423981,
+      "sha256": "8857ab16d302ce83085bd7a2c3cb2cc19928fb718d409198569f1f182aee7ad3",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/search/RegexBackendPcre2.cpp",
+      "seconds": 2.325,
+      "bytes": 29688908,
+      "sha256": "9675c3f49bbb4e3d590a9d164cf8fd86ac5ed051e241f3ef2b58a795a2262cd5",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/search/XmlSearch.cpp",
+      "seconds": 2.458,
+      "bytes": 29996271,
+      "sha256": "c87469b3ab00d3e0c33ec3f344dc43eb9b7a9441d8af84da306a66d6ffc7c6f2",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/search/ui/RegexQuickReferencePopup.cpp",
+      "seconds": 2.536,
+      "bytes": 29823796,
+      "sha256": "76de6ad20bcaca8a6d4a5eaf80880256dd7d2a4807e1f585aa3ed3d9b7c2fae8",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/ReplacementPreflight.cpp",
+      "seconds": 2.267,
+      "bytes": 29008191,
+      "sha256": "8306dc0bc3ccab1e24de2f7770555375032ad9e9c0ceb1d011487a9d9f3913c6",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/RuntimeLocalization.cpp",
+      "seconds": 2.375,
+      "bytes": 29376335,
+      "sha256": "9e6a38e02f99158c715da38e69d016bbbeeac53f9f51bc53205659c227b7972a",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/ScriptsToolbarCustomizeDlg.cpp",
+      "seconds": 2.413,
+      "bytes": 30155802,
+      "sha256": "4e8b4d3066c1b408bb4d3bc529faacb2dbb9fe31afd524c1cd28a7b83ca623e6",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/ScriptToolbarManagerDlg.cpp",
+      "seconds": 2.49,
+      "bytes": 29672663,
+      "sha256": "150c9e94ad8d3d1c9bad8c87c77bee0625bde7b3e7e25314ab6c6ab3d2da4004",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/FBEview.cpp",
+      "seconds": 2.645,
+      "bytes": 30901484,
+      "sha256": "505748d72dea2f7b75dfafe4a62e44c623c588bbe48157044ac234e119393dd1",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/FindResultsPane.cpp",
+      "seconds": 2.656,
+      "bytes": 30341051,
+      "sha256": "311126295e9cbb694c6dc0909bcaf5e7d8f19c48411112a7428e331960e9fdbf",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/Fb2QualityChecker.cpp",
+      "seconds": 2.712,
+      "bytes": 30299338,
+      "sha256": "e76836bcf65f898412b4c3e52dc871cc2adfda7a5699655e5d96d97dd9171e89",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/GLLogo.cpp",
+      "seconds": 2.951,
+      "bytes": 29888585,
+      "sha256": "8db552299ae4c7f71a57ad09cda1e887b2966ee0db01bdb90e3a9e73fd1bde96",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/XMLSerializer/XMLSerializer.cpp",
+      "seconds": 2.548,
+      "bytes": 29595948,
+      "sha256": "24e7f39d4be3880e0a42bc2048ffe8ef85e713727493cbc361b6a9e7ad9cd0ee",
+      "exitCode": 0
+    },
+    {
+      "file": "src/fbe/DiagnosticPackage.cpp",
+      "seconds": 2.682,
+      "bytes": 30049944,
+      "sha256": "f04259f9c23305e3b3df28fbac73322b3255680d1a6c40adb7278333534d2be2",
+      "exitCode": 0
+    },
+    {
+      "file": "src/import-epub/RuntimeLocalization.cpp",
+      "seconds": 1.176,
+      "bytes": 7712874,
+      "sha256": "1ef994a78213a2346fcc67c4cd8f098e28544866412845e95931d6b4e113d19a",
+      "exitCode": 0
+    }
+  ]
+}

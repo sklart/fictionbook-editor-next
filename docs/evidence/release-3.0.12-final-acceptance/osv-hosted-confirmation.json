@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "packageRevision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "assessmentRevision": "ee52839f1832fc62a89ad43a78c83656725e505b",
+  "run": 49530047655,
+  "artifact": 16874330048,
+  "status": "REVIEW_REQUIRED",
+  "productInputsMatch": true,
+  "strictScanner": {
+    "exitCode": 2,
+    "sha256": "29CCF22B3668E0ABD3BB8132798C4E5C6903A76A0880538F31ACE6E91AFD34FE",
+    "status": "FAIL",
+    "canary": "PASS"
+  },
+  "assessmentSha256": "5BC0A774E916DF5485E91FB0B19A6DA00B9FE7849FEC46EAD3C598804507F910",
+  "findings": [
+    {
+      "advisory": "OSV-2022-882",
+      "status": "UNDER_INVESTIGATION"
+    },
+    {
+      "advisory": "OSV-2020-2308",
+      "status": "UNDER_INVESTIGATION"
+    },
+    {
+      "advisory": "OSV-2023-1129",
+      "status": "UNDER_INVESTIGATION"
+    },
+    {
+      "advisory": "OSV-2026-343",
+      "status": "NOT_AFFECTED"
+    },
+    {
+      "advisory": "CVE-2026-85091",
+      "status": "NOT_AFFECTED"
+    }
+  ],
+  "componentsWithoutCoverage": 6
+}

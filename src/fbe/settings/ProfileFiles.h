@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ProfileArchive.h"
+#include "../../common/DiagnosticLog.h"
 #include <winternl.h>
 #include <climits>
 #include <cstring>
@@ -212,6 +213,19 @@ public:
     }
 };
 
+struct CleanupIssue {
+    std::filesystem::path backup;
+    DWORD error;
+};
+using CleanupReport = std::vector<CleanupIssue>;
+
+inline void LogIncompleteCleanup(const CleanupReport& cleanup) noexcept
+{
+    for (const auto& issue : cleanup)
+        FbeDiagnostic::HResult(L"settings", L"PROFILE_CLEANUP", HRESULT_FROM_WIN32(issue.error),
+            L"Could not remove a backup after committing profile files");
+}
+
 // Every entry retains its checked directory and owns handles to both versions
 // until the batch finishes. An original whose rollback is blocked stays backed up.
 class Transaction {
@@ -267,8 +281,12 @@ public:
 
     using VerifyOriginal = std::function<void(const std::filesystem::path&, HANDLE)>;
 
-    void Commit(const VerifyOriginal& verify = {}, RollbackReport* rollback = nullptr)
+    CleanupReport Commit(const VerifyOriginal& verify = {}, RollbackReport* rollback = nullptr)
     {
+        CleanupReport cleanup;
+        // Reserve storage before installing any files. Cleanup failures occur
+        // after commit and must not change its outcome.
+        cleanup.reserve(m_entries.size());
         if (rollback) {
             rollback->clear();
             rollback->reserve(m_entries.size());
@@ -280,8 +298,12 @@ public:
         }
         for (auto& entry : m_entries) {
             if (entry.staged) entry.staged->Keep();
-            if (entry.saved) Delete(entry.original.get());
+            if (entry.saved && !Delete(entry.original.get())) {
+                const DWORD error = ::GetLastError();
+                cleanup.push_back({std::move(entry.backup), error});
+            }
         }
+        return cleanup;
     }
 
 private:

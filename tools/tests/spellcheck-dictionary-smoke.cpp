@@ -146,14 +146,28 @@ static bool LockedCustomDictionaryIsPreserved() {
     const bool preserved = readAfterUnlock && recovered.GetSize() == 1 &&
         FbeCustomDictionaryContains(recovered, L"original-entry");
     recovered.Add(L"newword");
+    // Let reads and staging succeed, but deny the final replacement of the original.
+    HANDLE replaceLock = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (replaceLock == INVALID_HANDLE_VALUE) { DeleteFileW(path); return false; }
+    const bool replacedWhileLocked = FbeSaveCustomDictionary(path, CP_UTF8, recovered, readAfterUnlock);
+    CloseHandle(replaceLock);
+    CSimpleArray<CString> afterRefusal;
+    const bool preservedAfterRefusal = FbeLoadCustomDictionary(path, CP_UTF8, afterRefusal) &&
+        afterRefusal.GetSize() == 1 && FbeCustomDictionaryContains(afterRefusal, L"original-entry");
+    const bool cleanedAfterRefusal = !ATLPath::FileExists(CString(path) + L".tmp");
     const bool savedAfterRetry = FbeSaveCustomDictionary(path, CP_UTF8, recovered, readAfterUnlock);
     CSimpleArray<CString> reopened;
     const bool reopenedOk = savedAfterRetry && FbeLoadCustomDictionary(path, CP_UTF8, reopened) && reopened.GetSize() == 2 &&
         FbeCustomDictionaryContains(reopened, L"original-entry") && FbeCustomDictionaryContains(reopened, L"newword");
     DeleteFileW(path);
-    if (!missingIsEmpty || readWhileLocked || wroteWhileUnreadable || !preserved || !reopenedOk)
-        std::cerr << "custom dictionary changed after read failure or failed retry\n";
-    return missingIsEmpty && !readWhileLocked && !wroteWhileUnreadable && preserved && reopenedOk;
+    const bool ok = missingIsEmpty && !readWhileLocked && !wroteWhileUnreadable && preserved &&
+        !replacedWhileLocked && preservedAfterRefusal && cleanedAfterRefusal && reopenedOk;
+    if (ok)
+        std::cout << "Custom dictionary replacement refusal, preserved entries, temporary cleanup and retry passed.\n";
+    else
+        std::cerr << "custom dictionary changed after a lock or failed retry\n";
+    return ok;
 }
 
 static bool ProductionApostropheSpellFlow(Hunhandle* dict, UINT cp, const std::initializer_list<const wchar_t*> words) {
@@ -237,7 +251,12 @@ static bool CustomWordRoundTrip(Hunhandle* dict, const std::string& base, UINT c
 
 static bool IconvAddRemoveSmoke() {
     char directory[MAX_PATH], path[MAX_PATH];
-    if (!GetTempPathA(_countof(directory), directory) || !GetTempFileNameA(directory, "fbe", 0, path)) return false;
+    const DWORD directoryLength = GetTempPathA(_countof(directory), directory);
+    if (!directoryLength || directoryLength >= _countof(directory) || !GetTempFileNameA(directory, "fbe", 0, path)) {
+        const DWORD error = GetLastError();
+        std::cerr << "ICONV fixture creation failed: temp path length=" << directoryLength << " Win32=" << error << "\n";
+        return false;
+    }
     DeleteFileA(path);
     const std::string aff = std::string(path) + ".aff", dic = std::string(path) + ".dic";
     { std::ofstream file(aff, std::ios::binary); file << "SET UTF-8\nICONV 2\nICONV a b\nICONV b c\nSFX S Y 1\nSFX S 0 s .\n"; }
@@ -314,7 +333,16 @@ static bool TestDictionary(const std::string& directory, const char* name, const
 
 int main(int argc, char** argv) {
     if (argc != 2) return 2;
-    bool ok = ProductionTokenizerSmoke() && ProductionApostropheRestoreSmoke() && ProductionCustomDictionarySmoke() && LongCustomDictionaryRoundTrip() && LockedCustomDictionaryIsPreserved() && IconvAddRemoveSmoke();
+    const auto report = [](const char* description, bool passed) {
+        if (!passed) std::cerr << description << " failed\n";
+        return passed;
+    };
+    bool ok = report("Production tokenizer", ProductionTokenizerSmoke());
+    ok &= report("Apostrophe restoration", ProductionApostropheRestoreSmoke());
+    ok &= report("Custom dictionary encoding", ProductionCustomDictionarySmoke());
+    ok &= report("Long custom dictionary entries", LongCustomDictionaryRoundTrip());
+    ok &= report("Custom dictionary lock recovery", LockedCustomDictionaryIsPreserved());
+    ok &= report("Hunspell ICONV add/remove", IconvAddRemoveSmoke());
     ok &= TestDictionary(argv[1], "en_US", "UTF-8", CP_UTF8);
     ok &= TestDictionary(argv[1], "ru_RU", "KOI8-R", 20866);
     ok &= TestDictionary(argv[1], "uk_UA", "UTF-8", CP_UTF8);

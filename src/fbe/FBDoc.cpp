@@ -1245,6 +1245,16 @@ bool Doc::LoadFromHTML(HWND hWndParent,const CString& filename, IStream* rawSour
 
 	}
 
+	// MSHTML can record initial Body population as a text edit. The new
+	// browser belongs to this document and has received no user edits yet.
+	const CComQIPtr<IServiceProvider> undoServices(m_editor.Document().GetInterfacePtr());
+	CComPtr<IOleUndoManager> undoManager;
+	if (undoServices && SUCCEEDED(undoServices->QueryService(SID_SOleUndoManager, IID_PPV_ARGS(&undoManager)))) {
+		const HRESULT discardResult = undoManager->DiscardFrom(nullptr);
+		if (FAILED(discardResult))
+			StartupTrace::HResult(L"document", L"D118", discardResult, L"Discard initial MSHTML undo units");
+	}
+
 	// Отмечаем документ неизменённым только после подтверждённой загрузки JavaScript.
 	MarkSavePoint();
 	StartupTrace::AppendTestStartupBreadcrumb("document-script-load-complete");

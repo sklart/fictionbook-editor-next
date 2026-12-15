@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param([Parameter(Mandatory = $true)][string]$FbeExe, [ValidateRange(30,300)][int]$TimeoutSeconds = 180,
     [switch]$Automatic, [string]$ImportedFb2, [string]$ImportPackage, [string[]]$ExpectedImportedText,
-    [switch]$NewDocument, [switch]$NativeSaveAs)
+    [switch]$NewDocument, [switch]$NativeSaveAs, [switch]$VerifyMissingSnapshot)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
 if (-not ('FbeHiddenWindowsDesktop' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot 'HiddenWindowsDesktop.cs') }
@@ -43,11 +43,31 @@ try {
    $process.Dispose()
   }
   $snapshot=[Xml.XmlDocument]::new()
-  $snapshot.Load((Join-Path $isolation.DataPath 'Recovery/Recovery.fb2'))
+  $snapshotPath = Join-Path $isolation.DataPath 'Recovery/Recovery.fb2'
+  $snapshot.Load($snapshotPath)
   foreach($text in $ExpectedImportedText){
    if(!$snapshot.DocumentElement.InnerText.Contains($text)){throw "Recovery snapshot changed the expected imported text: $text"}
   }
   $env:FBE_NEXT_TEST_SCENARIO='normal-recovery-verify'
+  if ($VerifyMissingSnapshot) {
+   $originalHash = (Get-FileHash -LiteralPath $file).Hash
+   $validBytes = [IO.File]::ReadAllBytes($snapshotPath)
+   [IO.File]::Delete($snapshotPath)
+   $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH = $null
+   $probe = Join-Path $root 'missing-snapshot.txt'
+   $process = $desktop.Start($FbeExe,$root,@('--portable','-b',$probe),$null)
+   try { $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario 'missing-snapshot' -Report $probe -TimeoutSeconds $TimeoutSeconds }
+   finally { $process.Dispose() }
+   $state = Get-Content -LiteralPath $probe
+   if ($exitCode -ne 1 -or $state -notcontains 'payload=0' -or $state -notcontains 'retained=0') {
+    throw "Unexpected report without a recovery snapshot`n$state"
+   }
+   if ((Get-FileHash -LiteralPath $file).Hash -cne $originalHash -or (Test-Path -LiteralPath $snapshotPath)) {
+    throw 'Startup without a recovery snapshot changed the original or created an unexpected snapshot.'
+   }
+   Write-Host 'Recovery with no snapshot preserved the original book.'
+   [IO.File]::WriteAllBytes($snapshotPath, $validBytes)
+  }
   $env:FBE_NEXT_TEST_RECOVERY_NATIVE_SAVE=if($NativeSaveAs){'1'}else{$null}
   $env:FBE_NEXT_TEST_RECOVERY_SAVE_PATH=Join-Path $root 'restored-as.fb2'
   $process=$desktop.Start($FbeExe,$root,@('--portable','-b',$b),$null)

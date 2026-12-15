@@ -1,0 +1,57 @@
+{
+  "tool": "PVS-Studio",
+  "version": "CompilerCommandsAnalyzer  8.02.113439.95 x86_64",
+  "installerProductVersion": "8.02.113575.2409",
+  "platform": "Win32",
+  "configuration": "Release",
+  "vcToolsVersion": "14.44.35207",
+  "status": "FAIL",
+  "exitCode": 1,
+  "licenseExpiring": false,
+  "units": 1,
+  "started": 1.0,
+  "analyzedFiles": [],
+  "components": [
+    "FBE"
+  ],
+  "diagnostics": 1.0,
+  "threads": 1,
+  "batchSize": 1,
+  "analysisTimeoutSeconds": 1500,
+  "compilationSha256": "B8459D146D0C254D64E6769A5B0041E4BD323D9E3BE7E0AB16AEC275200E044D",
+  "chunks": [
+    {
+      "status": "FAIL",
+      "exitCode": 1,
+      "units": 1,
+      "started": 1,
+      "analyzedFiles": [
+        "src/fbe/ArchiveEntryPicker.cpp"
+      ],
+      "unmatched": [],
+      "infrastructureDiagnostics": [
+        {
+          "rule": "V006",
+          "path": [
+            "src/fbe/ArchiveEntryPicker.cpp"
+          ],
+          "message": "File cannot be processed. The analysis was aborted after 25m 0s."
+        }
+      ],
+      "unreadableDiagnostics": 0,
+      "diagnostics": 1,
+      "offset": 0,
+      "seconds": 1549.9984376,
+      "compilationSha256": "B8459D146D0C254D64E6769A5B0041E4BD323D9E3BE7E0AB16AEC275200E044D"
+    }
+  ],
+  "schemaVersion": 1,
+  "sourceRevision": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "timingObservation": {
+    "utc": "2026-12-15T09:36:49Z",
+    "cpuSeconds": 580.609375,
+    "peakWorkingSetObservedBytes": 3649290240
+  },
+  "diagnosticsSha256": "62244FEA44DFC3161CD5812210311E5265569C416FAC62CF2CD0EAB9E6BBFEB6",
+  "hostedValidation": 49506560065
+}

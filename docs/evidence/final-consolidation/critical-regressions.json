@@ -1,0 +1,513 @@
+{
+  "baselineRevision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "editorSha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+  "coverageRun": 49501734131,
+  "coverageFiles": {
+    "ImageImport.cpp": {
+      "lines": {
+        "count": 408,
+        "covered": 107,
+        "percent": 26.225490196078432
+      },
+      "functions": {
+        "count": 48,
+        "covered": 15,
+        "percent": 31.25
+      },
+      "instantiations": {
+        "count": 48,
+        "covered": 15,
+        "percent": 31.25
+      },
+      "regions": {
+        "count": 1379,
+        "covered": 200,
+        "notcovered": 1179,
+        "percent": 14.5032632342277
+      },
+      "branches": {
+        "count": 898,
+        "covered": 88,
+        "notcovered": 810,
+        "percent": 9.799554565701559
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    },
+    "DocumentSaveController.cpp": {
+      "lines": {
+        "count": 99,
+        "covered": 98,
+        "percent": 98.98989898989899
+      },
+      "functions": {
+        "count": 6,
+        "covered": 6,
+        "percent": 100
+      },
+      "instantiations": {
+        "count": 6,
+        "covered": 6,
+        "percent": 100
+      },
+      "regions": {
+        "count": 116,
+        "covered": 92,
+        "notcovered": 24,
+        "percent": 79.3103448275862
+      },
+      "branches": {
+        "count": 54,
+        "covered": 35,
+        "notcovered": 19,
+        "percent": 64.81481481481481
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    },
+    "RecoveryController.cpp": {
+      "lines": {
+        "count": 29,
+        "covered": 17,
+        "percent": 58.620689655172406
+      },
+      "functions": {
+        "count": 8,
+        "covered": 6,
+        "percent": 75
+      },
+      "instantiations": {
+        "count": 8,
+        "covered": 6,
+        "percent": 75
+      },
+      "regions": {
+        "count": 11,
+        "covered": 8,
+        "notcovered": 3,
+        "percent": 72.72727272727273
+      },
+      "branches": {
+        "count": 2,
+        "covered": 1,
+        "notcovered": 1,
+        "percent": 50
+      },
+      "mcdc": {
+        "count": 0,
+        "covered": 0,
+        "notcovered": 0,
+        "percent": 0
+      }
+    }
+  },
+  "checks": [
+    {
+      "name": "save-as",
+      "logSha256": "9a1f522727e07ce14375d47a08be9f6ab2da70dbdf159ab68fba6318e3f43e18",
+      "exitCode": 0,
+      "scope": "hidden desktop exact 61d720ffa Portable"
+    },
+    {
+      "name": "recovery-missing-valid",
+      "logSha256": "2ba0447048fd761a601cbb6c634a48703c120bb8efc7c39455248dd8a73104a2",
+      "exitCode": 0,
+      "scope": "hidden desktop exact 61d720ffa Portable"
+    },
+    {
+      "name": "recovery-truncated",
+      "logSha256": "a7a7ea2b23520eaf2767686f67e4526a96e2a85c2704c7e2828ed3e2a387c648",
+      "exitCode": 1,
+      "scope": "hidden desktop exact 61d720ffa Portable"
+    },
+    {
+      "name": "image-read-refusal",
+      "logSha256": "78f1feecb5ebb64ce67183ce0a157ce72c66fc7444a0afcdf1eb70958a2cd8e9",
+      "exitCode": 0,
+      "scope": "native helper Win32 v143 14.44 /W4 /WX"
+    }
+  ],
+  "selectedCoverageAfter": "PENDING",
+  "damagedSnapshot": {
+    "status": "PASS",
+    "hiddenDesktop": true,
+    "earlierAutomationTimeouts": 2,
+    "alert": "Следующие теги не закрыты: FictionBook, body, section.",
+    "alertAcknowledgedViaButtonId": 2,
+    "report": [
+      "payload=0",
+      "identity=1",
+      "dirty=1",
+      "retained=1"
+    ],
+    "snapshotSha256Before": "8B54E976F79330432A9956CF8E431660DC4927293F443252F680655C275736F9",
+    "snapshotSha256After": "8B54E976F79330432A9956CF8E431660DC4927293F443252F680655C275736F9"
+  },
+  "selectedCoverage": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419646,
+    "artifact": 16894890828,
+    "artifactSha256": "e8fd0cac202b4289f81c997342d7c9191bd8fc9aa1dd3e751ac629461c106d9b",
+    "scenarios": {
+      "stabilization.document-save": {
+        "testLogSha256": "9a1f522727e07ce14375d47a08be9f6ab2da70dbdf159ab68fba6318e3f43e18",
+        "result": [
+          "Document Save As temporary-file refusal, final replacement refusal and cancellation passed."
+        ]
+      },
+      "stabilization.recovery-snapshot": {
+        "testLogSha256": "2ba0447048fd761a601cbb6c634a48703c120bb8efc7c39455248dd8a73104a2",
+        "result": [
+          "Recovery with no snapshot preserved the original book.",
+          "Normal recovery runtime regression passed."
+        ]
+      }
+    },
+    "fileSummaries": {
+      "DocumentSaveController.cpp": {
+        "lines": {
+          "count": 99,
+          "covered": 13,
+          "percent": 13.131313131313133
+        },
+        "functions": {
+          "count": 6,
+          "covered": 1,
+          "percent": 16.666666666666664
+        },
+        "branches": {
+          "count": 54,
+          "covered": 2,
+          "notcovered": 52,
+          "percent": 3.7037037037037033
+        }
+      },
+      "RecoveryController.cpp": {
+        "lines": {
+          "count": 29,
+          "covered": 13,
+          "percent": 44.827586206896555
+        },
+        "functions": {
+          "count": 8,
+          "covered": 5,
+          "percent": 62.5
+        },
+        "branches": {
+          "count": 2,
+          "covered": 1,
+          "notcovered": 1,
+          "percent": 50
+        }
+      },
+      "RecoveryStore.cpp": {
+        "lines": {
+          "count": 111,
+          "covered": 19,
+          "percent": 17.117117117117118
+        },
+        "functions": {
+          "count": 10,
+          "covered": 5,
+          "percent": 50
+        },
+        "branches": {
+          "count": 128,
+          "covered": 4,
+          "notcovered": 124,
+          "percent": 3.125
+        }
+      }
+    },
+    "branchComparison": {
+      "baselineFullRun": 49501734131,
+      "method": "Same source locations in both llvm-cov HTML artifacts. True/false counts are per run.",
+      "branches": [
+        {
+          "file": "DocumentSaveController.cpp",
+          "line": 112,
+          "column": 6,
+          "before": [
+            1,
+            15
+          ],
+          "after": [
+            4,
+            1
+          ]
+        },
+        {
+          "file": "RecoveryController.cpp",
+          "line": 26,
+          "column": 6,
+          "before": [
+            3,
+            0
+          ],
+          "after": [
+            0,
+            1
+          ]
+        },
+        {
+          "file": "RecoveryStore.cpp",
+          "line": 118,
+          "column": 6,
+          "before": [
+            0,
+            3
+          ],
+          "after": [
+            1,
+            0
+          ]
+        }
+      ]
+    }
+  },
+  "imageImportIdCollision": {
+    "status": "PASS",
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "hiddenDesktop": true,
+    "inline": true,
+    "existingIdCollision": true,
+    "undoRedo": true,
+    "saveReopenSave": true
+  },
+  "recoveryArchiveIdentityFaults": {
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "hiddenDesktop": true,
+    "results": [
+      {
+        "details": [
+          "create=first=1 loaded=1 second=0 candidate=1 stale=0 consumed=1\n verify=contentB=1 archive=0 save_as_required=1\n exit=0 snapshot_before=91E5512064F0324FC31A48B146755822F2F1C191A7FAC9F2AD8E5532EA63F173 snapshot_after=55227A6461FEA79D5B88D8E7D05DC0F225EAEA1B8A7E81CA0D697CC245E9CE42 sidecar_before=33B5F5AC26D9CBCB7040EA4CBA12B7EA6E6BD7DD37583BCF4A3AF254F67598D1 sidecar_after=missing A_before=88075F19142339D5EA88964D9D0B876F2DE9CE42A5C4A49A0C69C7789D58CE93 A_after=88075F19142339D5EA88964D9D0B876F2DE9CE42A5C4A49A0C69C7789D58CE93 B_before=44D98CE734831C978338E654A77BE3BD78117247A9456BD1328A1A9C4CD85AA6 B_after=44D98CE734831C978338E654A77BE3BD78117247A9456BD1328A1A9C4CD85AA6"
+        ],
+        "status": "PASS",
+        "scenario": "sidecar-write"
+      },
+      {
+        "details": [
+          "create=first=1 loaded=1 second=0 candidate=1 stale=0 consumed=1\n verify=contentB=1 archive=0 save_as_required=1\n exit=0 snapshot_before=91E5512064F0324FC31A48B146755822F2F1C191A7FAC9F2AD8E5532EA63F173 snapshot_after=55227A6461FEA79D5B88D8E7D05DC0F225EAEA1B8A7E81CA0D697CC245E9CE42 sidecar_before=59D5F18F61FF19B360457955C59E4C7915C8D80282BB8A7E399038FC279F8A4D sidecar_after=missing A_before=8981A8CF9E8066EC342DF2CA9C884A9FFE7FE598CCC1FA7E98E63AD41106D1A9 A_after=8981A8CF9E8066EC342DF2CA9C884A9FFE7FE598CCC1FA7E98E63AD41106D1A9 B_before=EF60E9D7C5E26C4C60422D8685E60BF2D412B674B47BAAE41DA68C0FB50CD8DC B_after=EF60E9D7C5E26C4C60422D8685E60BF2D412B674B47BAAE41DA68C0FB50CD8DC"
+        ],
+        "status": "PASS",
+        "scenario": "sidecar-flush"
+      },
+      {
+        "details": [
+          "create=first=1 loaded=1 second=0 candidate=1 stale=0 consumed=1\n verify=contentB=1 archive=0 save_as_required=1\n exit=0 snapshot_before=91E5512064F0324FC31A48B146755822F2F1C191A7FAC9F2AD8E5532EA63F173 snapshot_after=55227A6461FEA79D5B88D8E7D05DC0F225EAEA1B8A7E81CA0D697CC245E9CE42 sidecar_before=0CE2938707413E877CC94D3199EFB268223E4F6CA635031922A022A3A30BE135 sidecar_after=missing A_before=F365DE76B9C4271838965FD5D851072A39F21DC9054D597AC728480A1B730FDA A_after=F365DE76B9C4271838965FD5D851072A39F21DC9054D597AC728480A1B730FDA B_before=062786870754FA425655F78F7848A146EC74E895A31382D22F07B43F1A78EC8B B_after=062786870754FA425655F78F7848A146EC74E895A31382D22F07B43F1A78EC8B"
+        ],
+        "status": "PASS",
+        "scenario": "sidecar-rename"
+      },
+      {
+        "details": [
+          "create=first=1 loaded=1 second=0 candidate=1 stale=0 consumed=1\n verify=contentB=1 archive=0 save_as_required=1\n exit=0 snapshot_before=91E5512064F0324FC31A48B146755822F2F1C191A7FAC9F2AD8E5532EA63F173 snapshot_after=55227A6461FEA79D5B88D8E7D05DC0F225EAEA1B8A7E81CA0D697CC245E9CE42 sidecar_before=817B69689E2E2895514E865BC9B87CC72AE264C8DB4207347A67D2E3163F9655 sidecar_after=missing A_before=76C239FC41F7F56F3D336000898C266E88964FAE2171261C6E888A0506AA2D67 A_after=76C239FC41F7F56F3D336000898C266E88964FAE2171261C6E888A0506AA2D67 B_before=9E2A7007E7DF736DBBD234CE943FC975DBD211B47593040AA4C927CDB2A7072B B_after=9E2A7007E7DF736DBBD234CE943FC975DBD211B47593040AA4C927CDB2A7072B"
+        ],
+        "status": "PASS",
+        "scenario": "after-snapshot"
+      },
+      {
+        "details": [
+          "create=first=1 loaded=1 second=0 candidate=1 stale=1 consumed=1\n verify=contentB=0 archive=1 save_as_required=0\n exit=0 snapshot_before=91E5512064F0324FC31A48B146755822F2F1C191A7FAC9F2AD8E5532EA63F173 snapshot_after=91E5512064F0324FC31A48B146755822F2F1C191A7FAC9F2AD8E5532EA63F173 sidecar_before=6A8F67737E0ADD75BEDA990A06AD5A0585F4916A8B167BCA0B4C36D9E1C4A69A sidecar_after=6A8F67737E0ADD75BEDA990A06AD5A0585F4916A8B167BCA0B4C36D9E1C4A69A A_before=1F744457313BB3CA8CCE27C84DDEF2CA0C2F2BE81E09DA9BEB7B3BD63BDC7C2A A_after=1F744457313BB3CA8CCE27C84DDEF2CA0C2F2BE81E09DA9BEB7B3BD63BDC7C2A B_before=A6D47F76F6F1413BB1DB843F837EEE1836211A51945DAE1F5647F6F4BA36F2DF B_after=A6D47F76F6F1413BB1DB843F837EEE1836211A51945DAE1F5647F6F4BA36F2DF"
+        ],
+        "status": "PASS",
+        "scenario": "locked-sidecar"
+      },
+      {
+        "details": [
+          "create=first=1 loaded=1 second=0 candidate=1 stale=0 consumed=1\n verify=contentB=0 archive=0 save_as_required=1\n exit=0 snapshot_before=91E5512064F0324FC31A48B146755822F2F1C191A7FAC9F2AD8E5532EA63F173 snapshot_after=91E5512064F0324FC31A48B146755822F2F1C191A7FAC9F2AD8E5532EA63F173 sidecar_before=B1CC2CBB979B32B208768BAE2C38C25E5B0B991849F1627D4B3771C84003CC92 sidecar_after=missing A_before=1FAB71E317458E99018111717A3BF6DBCEC357A1FD17D8DCCBA6FB1BDB138E2C A_after=1FAB71E317458E99018111717A3BF6DBCEC357A1FD17D8DCCBA6FB1BDB138E2C B_before=0AD4BE298EA7BB2D74D74B5BBA15FB9AA17742272E7D719353DF80CF63A9C147 B_after=0AD4BE298EA7BB2D74D74B5BBA15FB9AA17742272E7D719353DF80CF63A9C147"
+        ],
+        "status": "PASS",
+        "scenario": "locked-snapshot"
+      }
+    ]
+  },
+  "recoveryCancelled": {
+    "status": "PASS",
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "hiddenDesktop": true,
+    "dialog": "Восстановление документа",
+    "buttonId": 7,
+    "startupReadyTrace": true,
+    "frameTitle": "FBE",
+    "exitCode": 0,
+    "snapshotSha256Before": "59D99B8F24D326AF6A69989BBD90BCA0F440553D3D9C5D886FBBA9E85E4EC5BF",
+    "snapshotSha256After": "59D99B8F24D326AF6A69989BBD90BCA0F440553D3D9C5D886FBBA9E85E4EC5BF",
+    "partialSha256Before": "CC2B305C4C1788C0AF170AE626EF8501CAC2E616CFE5C772FAEE4014DF195C28",
+    "partialSha256After": "CC2B305C4C1788C0AF170AE626EF8501CAC2E616CFE5C772FAEE4014DF195C28"
+  },
+  "imageImportAllocationFailure": {
+    "status": "PASS",
+    "fixtureSha256": "DDFF497B817C8ED141582B60FAAFC5BC735B018FBB26C08F9D93B13EC54588EE",
+    "fixtureBytes": 3513,
+    "importerSourceSha256": "6EC353AECAC8F8C5D415D3A366D0738421A72E2720C99DAB90B3A2E1FEF418DB",
+    "testSourceSha256": "5A42412D440C4475DE972357512CC003553589B4B4E1295DBA0C767F58A1F703",
+    "platform": "Win32 v143 14.44 /W4 /WX",
+    "injectedFailure": "throw std::bad_alloc on input buffer allocation",
+    "hresult": "0x8007000E",
+    "trace": "I100",
+    "clearedResult": true,
+    "byteIdenticalRetry": true
+  },
+  "imageImportNativeSuite": {
+    "status": "PASS",
+    "libheifVersion": "1.23.7",
+    "toolset": "v143 14.44",
+    "logSha256": "bb6abd55473a638ab6d4567e8c3564354b9973ad96865f84ea8104dd05843807",
+    "fixturePins": {
+      "libheif": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+      "libwebp": "4fa21912338357f89e4fd51cf2368325b59e9bd9"
+    },
+    "fixtureSource": "Local dependency checkouts at the exact recorded gitlinks. Integration checkout keeps its local build outputs and production source.",
+    "selectedCoverage": {
+      "run": 49577602376,
+      "artifactId": 16901936206,
+      "artifactSha256": "1852016d229167b4637a526baa589983f1c7c5ebc2f59ea956b1a369f93a267d",
+      "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+      "baselineFullRun": 49501734131,
+      "status": "PASS",
+      "tests": {
+        "coverage.epub-svg": {
+          "sha256": "e72fa9692027e2286ad422c5278555bfa7455aa5b89b5c727af50eaeb1e81e3f",
+          "logExcerpt": [
+            "test_svg_relative_raster_image_matches_embedded_image (__main__.Fidelity.test_svg_relative_raster_image_matches_embedded_image) ... ok",
+            "",
+            "----------------------------------------------------------------------",
+            "Ran 1 test in 2.198s",
+            "",
+            "OK",
+            "Independent FB2 XSD validation: PASS"
+          ]
+        },
+        "release.fbe-image-document-inserter-runtime.1": {
+          "sha256": "5ba214879fd63a08f36a9cfc9aa50dfdd9672d10f755f9c0a5f60ff74035b127",
+          "logExcerpt": [
+            "image-document-inserter-contract-test.cpp",
+            "Image document inserter error-result contract passed.",
+            "Production image import generated-id -> Save -> Reopen -> Save passed.",
+            "Production image import generated-id -> Save -> Reopen -> Save passed.",
+            "Image document inserter block/inline runtime passed."
+          ]
+        }
+      },
+      "editorFiles": {
+        "ImageImport.cpp": {
+          "fullBaseline": {
+            "lines": [
+              107,
+              408
+            ],
+            "functions": [
+              15,
+              48
+            ],
+            "branches": [
+              88,
+              898
+            ]
+          },
+          "selected": {
+            "lines": [
+              71,
+              408
+            ],
+            "functions": [
+              13,
+              48
+            ],
+            "branches": [
+              58,
+              898
+            ]
+          },
+          "newBranchSides": []
+        },
+        "ImageDocumentInserter.cpp": {
+          "fullBaseline": {
+            "lines": [
+              246,
+              335
+            ],
+            "functions": [
+              19,
+              29
+            ],
+            "branches": [
+              89,
+              230
+            ]
+          },
+          "selected": {
+            "lines": [
+              141,
+              335
+            ],
+            "functions": [
+              15,
+              29
+            ],
+            "branches": [
+              56,
+              230
+            ]
+          },
+          "newBranchSides": []
+        }
+      },
+      "importEpubLunaSvg": {
+        "lines": [
+          37,
+          65
+        ],
+        "functions": [
+          4,
+          4
+        ],
+        "branches": [
+          19,
+          38
+        ]
+      }
+    }
+  },
+  "saveCommitDiskFull": {
+    "status": "PASS",
+    "platform": "Win32 v143 14.44 /W4 /WX",
+    "injectedFailure": "ReplaceFile callback returns ERROR_DISK_FULL",
+    "hresult": "0x80070070",
+    "replaceCalls": 1,
+    "preserveTemporary": true,
+    "unchangedFileHashes": {
+      "book.fb2": "0682C5F2076F099C34CFDD15A9E063849ED437A49677E6FCC5B4198C76575BE5",
+      "book.tmp": "A88950323FB82C3015F6922E754867EFDF33141A09DFF2B85AC92926EFC6A057",
+      "book.fb2.bak": "861345528CA0F214BCB922BAA30D3F1A86A3D3EB2111661BA3AF46F5C3857074"
+    },
+    "productSourceSha256": "3C487585A6EF7329F467D33FBC13F004C9B69FC664D25C1278D6F914709C1CE2",
+    "testSourceSha256": "E9C353723D59130B2F502612F2436CD1E46D83EAFA0A20DD9BD5FC2E9333C361"
+  },
+  "imageImportInsertFailure": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419796,
+    "artifactId": 16892914720,
+    "artifactSha256": "b6af4170b0fc5530353b1211870cca9860c01cc3c321609d9220a07a8d7fba79",
+    "logSha256": "b78247ac3b38f896b3ba1237874bb7af6fa6303b46ccc0c7603f87355cd1e425",
+    "status": "PASS",
+    "checks": {
+      "insert-failure-atomic": 4,
+      "middle-failure-no-orphan": 1,
+      "partial-batch-undo": 1,
+      "partial-batch-redo": 1
+    }
+  }
+}

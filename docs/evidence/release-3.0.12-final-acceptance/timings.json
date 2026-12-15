@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "candidate": "61d720ffa8811b465205fca4560f24537fe32967",
+  "source": "GitHub Actions workflow and job timestamps and artifact sizes",
+  "full": {
+    "baselineRun": 49447319385,
+    "baselineRevision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "baselineSeconds": 10152,
+    "candidateRun": 49501718948,
+    "candidateSeconds": 9687,
+    "baselineBuildSeconds": 7499,
+    "candidateBuildSeconds": 7514,
+    "baselineReleaseArtifact": 16843304683,
+    "baselineReleaseArtifactBytes": 152833102,
+    "candidateReleaseArtifact": 16871352718,
+    "candidateReleaseArtifactBytes": 152743674
+  },
+  "standard": {
+    "baselineRun": 49470534519,
+    "baselineSeconds": 5677,
+    "candidateRun": 49501698697,
+    "candidateSeconds": 5673,
+    "baselineBuildSeconds": 5210,
+    "candidateBuildSeconds": 5150,
+    "baselineEditorArtifact": 16852420862,
+    "baselineEditorArtifactBytes": 52653706,
+    "candidateEditorArtifact": 16866208708,
+    "candidateEditorArtifactBytes": 52656440
+  },
+  "comparisonLimits": "Independent hosted runners without control of CPU and resource contention. Skipped job durations are omitted."
+}

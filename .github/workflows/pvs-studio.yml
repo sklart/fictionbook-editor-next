@@ -13,7 +13,7 @@ permissions:
 jobs:
   analyze:
     runs-on: windows-2022
-    timeout-minutes: 180
+    timeout-minutes: 360
     steps:
       - name: Check PVS-Studio configuration
         shell: pwsh
@@ -31,6 +31,9 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.12'
+      - name: Verify the batch coverage contract
+        shell: pwsh
+        run: ./tools/quality/test-pvs-studio-chunk.ps1
       - name: Install PVS-Studio CLI
         shell: pwsh
         run: |
@@ -41,7 +44,7 @@ jobs:
           if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.GetNameInfo('SimpleName', $false) -ine $pin.publisher) {
             throw 'The PVS-Studio installer did not pass publisher verification.'
           }
-          $version = (Get-Item -LiteralPath $installer).VersionInfo.ProductVersion
+          $version = ((Get-Item -LiteralPath $installer).VersionInfo.ProductVersion).Trim()
           if ($version -cne $pin.installerProductVersion) {
             throw "The vendor download provides $version. Obtain the pinned setup $($pin.installerProductVersion) from PVS-Studio support."
           }
@@ -51,11 +54,18 @@ jobs:
           $process = Start-Process -FilePath $installer -ArgumentList '/verysilent', '/suppressmsgboxes', '/norestart', '/nocloseapplications', '/components=Core' -WindowStyle Hidden -Wait -PassThru
           if ($process.ExitCode) { throw "Pinned PVS-Studio setup failed ($($process.ExitCode))." }
           $cli = Join-Path ${env:ProgramFiles(x86)} 'PVS-Studio/CompilerCommandsAnalyzer.exe'
+          $engine = Join-Path (Split-Path -Parent $cli) 'x64/PVS-Studio.exe'
+          if ((Get-FileHash -LiteralPath $cli).Hash -ine $pin.compilerCommandsAnalyzerSha256 -or
+              (Get-FileHash -LiteralPath $engine).Hash -ine $pin.analyzerX64Sha256) {
+            throw 'The installed PVS-Studio C++ binaries do not match the pin.'
+          }
           $escaped = [regex]::Escape($pin.compilerCommandsAnalyzerVersion)
           $installed = ((& $cli --version) -join "`n").Trim()
           if ($LASTEXITCODE -or $installed -notmatch "^CompilerCommandsAnalyzer\s+$escaped\s+x86_64$") { throw 'Installed PVS-Studio CLI does not match the pin.' }
           "FBE_PVS_INSTALLER_VERSION=$version" >> $env:GITHUB_ENV
       - name: Analyze Win32 Release projects
+        # Leave time to upload finished batches before the job timeout.
+        timeout-minutes: 340
         shell: pwsh
         env:
           PVS_LICENSE: ${{ secrets.PVS_STUDIO_LICENSE }}
@@ -87,4 +97,6 @@ jobs:
           path: |
             out/tests/static-analysis/pvs-studio/*/summary.json
             out/tests/static-analysis/pvs-studio/*/diagnostics.log
+            out/tests/static-analysis/pvs-studio/*/chunk-*/summary.json
+            out/tests/static-analysis/pvs-studio/*/chunk-*/diagnostics.log
           if-no-files-found: warn

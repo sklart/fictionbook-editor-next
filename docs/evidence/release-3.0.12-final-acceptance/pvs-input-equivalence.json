@@ -1,0 +1,13 @@
+{
+  "packageSource": "61d720ffa8811b465205fca4560f24537fe32967",
+  "pvsSource": "1976232eade94bbf03b602e650fb734c92414cf5",
+  "branch": "codex/fbe-3.0.12-pvs-validation",
+  "onlyNonDocumentationChanges": [
+    ".github/workflows/pvs-studio.yml",
+    "tools/quality/pvs-studio.json"
+  ],
+  "sourceTree": "82c46de677e9f099630539b28a7d4887d29d6c00",
+  "initialMissingSecretRun": 49501734786,
+  "republishedInstallerMismatchRun": 49504949594,
+  "updatedInstallerRun": 49506560065
+}

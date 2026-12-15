@@ -1,0 +1,2019 @@
+{
+  "schemaVersion": 1,
+  "historicalReport": "partial run, 85 starts of 251",
+  "reportSha256": "48507D6CE8889D4079E1CBE622B4DA5696031A95466546D50F57AF35821ED5E6",
+  "countsByLevel": {
+    "0": 13,
+    "1": 23,
+    "2": 59,
+    "3": 3120
+  },
+  "level1Decisions": [
+    {
+      "code": "V1028",
+      "file": "src/common/conversion/ConversionWorker.cpp",
+      "lines": [
+        110
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "В MSVC 14.44 в Win32 std::wstring::max_size() ограничен PTRDIFF_MAX. Умножение числа двухбайтовых wchar_t на 2 укладывается в 32-битный size_t, а std::streamsize имеет тип long long. Это справедливо для всех трёх вызовов WriteWorkerText."
+    },
+    {
+      "code": "V1028",
+      "file": "src/common/conversion/ConversionWorker.cpp",
+      "lines": [
+        110
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "В MSVC 14.44 в Win32 std::wstring::max_size() ограничен PTRDIFF_MAX. Умножение числа двухбайтовых wchar_t на 2 укладывается в 32-битный size_t, а std::streamsize имеет тип long long. Это справедливо для всех трёх вызовов WriteWorkerText."
+    },
+    {
+      "code": "V1109",
+      "file": "src/common/fb3/Fb3Export.cpp",
+      "lines": [
+        142
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Устаревший вызов для UUIDv5 SHA-1 по спецификации формата. Подтверждённой поломки сохранения нет. Замена API требует проверки побайтовой стабильности идентификаторов и Windows 7."
+    },
+    {
+      "code": "V773",
+      "file": "src/common/win32/FontPreviewCoverage.h",
+      "lines": [
+        104,
+        99
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Успешный SetPropW передаёт объект оконному свойству. Uninstall освобождает его через RemovePropW, при неудаче SetPropW вызывается delete."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        97
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        97
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        97
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        97
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V773",
+      "file": "src/common/win32/FontPreviewCoverage.h",
+      "lines": [
+        104,
+        99
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Успешный SetPropW передаёт объект оконному свойству. Uninstall освобождает его через RemovePropW, при неудаче SetPropW вызывается delete."
+    },
+    {
+      "code": "V557",
+      "file": "src/fbe/AboutSceneOverlay.cpp",
+      "lines": [
+        109
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "reach равен ceil(radius) и не превышает 3. Оба смещения ограничены интервалом [-reach,+reach], поэтому оба индекса попадают в [0,6]."
+    },
+    {
+      "code": "V609",
+      "file": "src/fbe/AboutWinterScene.cpp",
+      "lines": [
+        109
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Единственный вызов SpruceCrown передаёт slices 21 или 36 и bands 3 или 7."
+    },
+    {
+      "code": "V1042",
+      "file": "src/fbe/xmlMatchedTagsHighlighter.h",
+      "lines": [
+        5
+      ],
+      "category": "KNOWN",
+      "reason": "Отметка об авторском праве в существующем исходнике. Исходник находится в открытом дереве, это не диагностика исполнения."
+    },
+    {
+      "code": "V1042",
+      "file": "src/fbe/xmlMatchedTagsHighlighter.h",
+      "lines": [
+        5
+      ],
+      "category": "KNOWN",
+      "reason": "Отметка об авторском праве в существующем исходнике. Исходник находится в открытом дереве, это не диагностика исполнения."
+    },
+    {
+      "code": "V575",
+      "file": "src/fbe/ImageImport.cpp",
+      "lines": [
+        150
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "GetStandardColorSpaceProfileW поддерживает первый запрос размера с пустым буфером; вызывающий проверяет HRESULT Win32 и лимит перед выделением."
+    },
+    {
+      "code": "V522",
+      "file": "src/fbe/ImageImport.cpp",
+      "lines": [
+        128,
+        333
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "NULL передаётся по запасному пути без NCLX. IsHeifHdr требует ненулевой указатель до ветки HDR, остальные чтения полей имеют собственную проверку."
+    }
+  ],
+  "confirmedDefects": 0,
+  "otherCategories": [
+    {
+      "code": "V006",
+      "count": 13,
+      "category": "INFRASTRUCTURE",
+      "reason": "Тайм-аут единицы трансляции."
+    },
+    {
+      "code": "V688",
+      "count": 2860,
+      "category": "CODE_QUALITY",
+      "reason": "Одноимённые параметры и члены класса, без установления дефекта поведения."
+    },
+    {
+      "code": "V1048",
+      "category": "KNOWN",
+      "file": "src/fbv/FBV.cpp",
+      "reason": "Повторное присваивание bHandled в раскрытии существующего макроса карты сообщений WM_INITDIALOG."
+    }
+  ],
+  "otherLowerSeverity": "CLASSIFIED_BY_CONTEXT_AND_RULE",
+  "references": [
+    "https://learn.microsoft.com/windows/win32/api/icm/nf-icm-getstandardcolorspaceprofilew"
+  ],
+  "level2Decisions": [
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V1048",
+      "file": "src/common/fb2/Fb2BinaryInspector.cpp",
+      "lines": [
+        136
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "InvalidBase64 совпадает с исходным состоянием Inspection. Присваивание перед немедленным возвратом явно фиксирует исход проверки."
+    },
+    {
+      "code": "V536",
+      "file": "src/common/fb3/Fb3Export.cpp",
+      "lines": [
+        251
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Восьмеричное 0644 задаёт обычные POSIX-права записи в ZIP."
+    },
+    {
+      "code": "V519",
+      "file": "src/common/fb3/Fb3Export.cpp",
+      "lines": [
+        465,
+        463
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Первая запись false при ведущей пустой строке избыточна. Block не получает first, следующая запись завершает итерацию."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/fb3/Fb3Import.cpp",
+      "lines": [
+        218
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "В m_anchors помещается Anchor{output, note}. Флаг note передан при создании."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V1073",
+      "file": "src/export-epub/ExportEPUBPlugin.cpp",
+      "lines": [
+        2582,
+        2583
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Ошибка открытия настроек выбрасывает COM-исключение. Следующий блок ограничивает область чтения настроек и выполняется после успешного открытия."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V506",
+      "file": "src/export-html/ExportHTMLPlugin.cpp",
+      "lines": [
+        273
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Передача указателя действует внутри синхронного Show. Регистрация обработчика снята до возврата, ссылки Request и events уничтожаются раньше options."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        12
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/common/conversion/ConversionRun.h",
+      "lines": [
+        18
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Рабочий Result создаётся агрегатно с JobResult{Outcome::Pending, ...}. Статус задан до чтения."
+    },
+    {
+      "code": "V764",
+      "file": "src/fbe/AboutBox.cpp",
+      "lines": [
+        1092
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Для std::clamp верхняя граница вычисляется через max с нижней границей. Даже слишком широкое окно сохраняет допустимый порядок аргументов."
+    },
+    {
+      "code": "V1071",
+      "file": "src/fbe/AboutWinterModel.cpp",
+      "lines": [
+        72,
+        231
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Подпись uint32_t считывается из проверенного ресурса размером от 12 байт. У отдельного чтения нет явной обработки результата, а сокращённый ресурс отбрасывается до чтения."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/AboutWinterScene.cpp",
+      "lines": [
+        610
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Точка PickPixel создаётся с обеими координатами перед чтением пикселя."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/search/SearchDocumentAdapter.h",
+      "lines": [
+        58
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Все пути добавления SourceRange в m_sources используют агрегатную инициализацию идентификатора и индекса DOM."
+    },
+    {
+      "code": "V640",
+      "file": "src/fbe/diagnostics/DiagnosticCrashDiscovery.h",
+      "lines": [
+        33
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Только join зависит от joinable. После проверки done чтение результата и возврат выполняются безусловно. Строка затрудняет чтение."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V560",
+      "file": "src/fbe/SearchReplace.h",
+      "lines": [
+        1036
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "В Win32 GlobalSize измеряется в байтах, деление на sizeof(wchar_t) ограничивает число символов INT_MAX. Проверка сохраняет явную границу перед преобразованием в int."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/search/SearchDocumentAdapter.h",
+      "lines": [
+        58
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Все пути добавления SourceRange в m_sources используют агрегатную инициализацию идентификатора и индекса DOM."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V1004",
+      "file": "src/fbe/scripts/ScriptBinaryDocument.h",
+      "lines": [
+        66,
+        64
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V1004",
+      "file": "src/fbe/binary/BinaryDocumentStore.inl",
+      "lines": [
+        87,
+        86
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V1004",
+      "file": "src/fbe/FBDoc.cpp",
+      "lines": [
+        1565,
+        1564
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/search/SearchDocumentAdapter.h",
+      "lines": [
+        58
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Все пути добавления SourceRange в m_sources используют агрегатную инициализацию идентификатора и индекса DOM."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/scripts/ScriptExecutionContext.h",
+      "lines": [
+        29
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "ScriptExecutionContext создаётся агрегатно с известным token вызова."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/scripts/ScriptBinaryEdit.h",
+      "lines": [
+        194
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Локальный guard InvalidateOnExit агрегатно получает owner."
+    },
+    {
+      "code": "V560",
+      "file": "src/common/ModernFileDialog.h",
+      "lines": [
+        54
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "После раннего возврата проверка ненулевого state в условии уведомления повторяет инвариант."
+    },
+    {
+      "code": "V640",
+      "file": "src/fbe/diagnostics/DiagnosticCrashDiscovery.h",
+      "lines": [
+        33
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Только join зависит от joinable. После проверки done чтение результата и возврат выполняются безусловно. Строка затрудняет чтение."
+    },
+    {
+      "code": "V560",
+      "file": "src/fbe/SearchReplace.h",
+      "lines": [
+        1036
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "В Win32 GlobalSize измеряется в байтах, деление на sizeof(wchar_t) ограничивает число символов INT_MAX. Проверка сохраняет явную границу перед преобразованием в int."
+    },
+    {
+      "code": "V1051",
+      "file": "src/fbe/ExternalHelper.h",
+      "lines": [
+        128,
+        127
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "J410, J582, J590 и J591 являются кодами событий. Разрешённый текст передаётся как отдельный параметр в StartupTrace::ScriptEvent."
+    },
+    {
+      "code": "V581",
+      "file": "src/fbe/FBE.cpp",
+      "lines": [
+        377,
+        366
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Проверка защищает чтение описания типа и его отдельное освобождение через ITypeInfo::ReleaseFuncDesc."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/search/SearchDocumentAdapter.h",
+      "lines": [
+        58
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Все пути добавления SourceRange в m_sources используют агрегатную инициализацию идентификатора и индекса DOM."
+    },
+    {
+      "code": "V730",
+      "file": "src/fbe/scripts/ScriptExecutionContext.h",
+      "lines": [
+        29
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "ScriptExecutionContext создаётся агрегатно с известным token вызова."
+    },
+    {
+      "code": "V560",
+      "file": "src/fbe/ImageImport.cpp",
+      "lines": [
+        220
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "На Win32 диапазоны SIZE_T и ULONG совпадают. Проверка верхней границы сохраняет контракт при более широком SIZE_T. Лимит изображения проверяется отдельно."
+    },
+    {
+      "code": "V640",
+      "file": "src/fbe/ImageImport.cpp",
+      "lines": [
+        393
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Проверка альфа-канала управляет определением прозрачности. Выбор выходного формата требуется и для непрозрачного изображения. Компактная запись затрудняет чтение."
+    }
+  ],
+  "level3SelectedDecisions": [
+    {
+      "code": "V1059",
+      "file": "build/zlib/install/Release/include/zconf.h",
+      "lines": [
+        246
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется."
+    },
+    {
+      "code": "V658",
+      "file": "src/common/fb3/Fb3Export.cpp",
+      "lines": [
+        978
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Размер буфера стартует с нуля. Перед каждой вставкой проверяется, что новые данные помещаются в остаток лимита."
+    },
+    {
+      "code": "V1059",
+      "file": "build/zlib/install/Release/include/zconf.h",
+      "lines": [
+        246
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется."
+    },
+    {
+      "code": "V658",
+      "file": "src/common/fb3/Fb3Package.cpp",
+      "lines": [
+        44
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Цикл проверяет i < segment.size() перед вычитанием."
+    },
+    {
+      "code": "V522",
+      "file": "src/common/fb3/Fb3Package.cpp",
+      "lines": [
+        280
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "RelatedPart с required=true завершает выполнение исключением, если обязательная часть отсутствует."
+    },
+    {
+      "code": "V658",
+      "file": "src/common/fb3/Fb3Package.cpp",
+      "lines": [
+        44
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Цикл проверяет i < segment.size() перед вычитанием."
+    },
+    {
+      "code": "V522",
+      "file": "src/common/fb3/Fb3Package.cpp",
+      "lines": [
+        280
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "RelatedPart с required=true завершает выполнение исключением, если обязательная часть отсутствует."
+    },
+    {
+      "code": "V1059",
+      "file": "build/zlib/install/Release/include/zconf.h",
+      "lines": [
+        246
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется."
+    },
+    {
+      "code": "V522",
+      "file": "src/fbe/extras/http_download.h",
+      "lines": [
+        1057
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Менеджер сам добавляет непустой указатель после throwing new. Итерация обращается к индексу в пределах его списка объектов."
+    },
+    {
+      "code": "V1059",
+      "file": "build/zlib/install/Release/include/zconf.h",
+      "lines": [
+        246
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется."
+    },
+    {
+      "code": "V769",
+      "file": "src/fbe/BinaryFileSave.h",
+      "lines": [
+        65
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится."
+    },
+    {
+      "code": "V769",
+      "file": "src/fbe/BinaryFileSave.h",
+      "lines": [
+        65
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится."
+    },
+    {
+      "code": "V1027",
+      "file": "src/fbe/mainfrm.h",
+      "lines": [
+        1236
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Scintilla передаёт SCNotification через WM_NOTIFY. Его первым полем является NMHDR, по которому отобрано уведомление."
+    },
+    {
+      "code": "V769",
+      "file": "src/fbe/BinaryFileSave.h",
+      "lines": [
+        65
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится."
+    },
+    {
+      "code": "V690",
+      "file": "src/fbe/scripts/ScriptBinaryDocument.h",
+      "lines": [
+        14
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Перемещение при создании и замена содержимого имеют разные контракты; требование общего move assignment не установлено."
+    },
+    {
+      "code": "V1004",
+      "file": "src/fbe/scripts/ScriptBinaryEdit.h",
+      "lines": [
+        220,
+        216
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V783",
+      "file": "src/fbe/scripts/ScriptBinaryEdit.h",
+      "lines": [
+        313
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции."
+    },
+    {
+      "code": "V522",
+      "file": "src/fbe/FBDoc.cpp",
+      "lines": [
+        1197
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Путь проверяет VT_BSTR и передаёт значение в CString. Анализируемая строка сама не разыменовывает BSTR."
+    },
+    {
+      "code": "V769",
+      "file": "src/fbe/BinaryFileSave.h",
+      "lines": [
+        65
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится."
+    },
+    {
+      "code": "V522",
+      "file": "src/fbe/extras/http_download.h",
+      "lines": [
+        1057
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Менеджер сам добавляет непустой указатель после throwing new. Итерация обращается к индексу в пределах его списка объектов."
+    },
+    {
+      "code": "V1027",
+      "file": "src/fbe/mainfrm.h",
+      "lines": [
+        1236
+      ],
+      "category": "KNOWN_BEHAVIOR",
+      "reason": "Scintilla передаёт SCNotification через WM_NOTIFY. Его первым полем является NMHDR, по которому отобрано уведомление."
+    }
+  ],
+  "level3RuleCounts": {
+    "V1004": 1,
+    "V1027": 2,
+    "V1048": 84,
+    "V1059": 4,
+    "V1096": 69,
+    "V513": 7,
+    "V522": 5,
+    "V525": 3,
+    "V526": 2,
+    "V537": 1,
+    "V550": 6,
+    "V560": 1,
+    "V565": 34,
+    "V656": 5,
+    "V658": 3,
+    "V688": 2860,
+    "V690": 1,
+    "V760": 27,
+    "V769": 4,
+    "V783": 1
+  },
+  "level3RemainingIndividualReview": 20,
+  "level3GroupedReview": [
+    {
+      "code": "V1004",
+      "category": "FALSE_POSITIVE",
+      "count": 1,
+      "distinctPositions": 1,
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции.",
+      "positions": [
+        {
+          "file": "src/fbe/scripts/ScriptBinaryEdit.h",
+          "lines": [
+            220,
+            216
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V1027",
+      "category": "KNOWN_BEHAVIOR",
+      "count": 2,
+      "distinctPositions": 1,
+      "reason": "Scintilla передаёт SCNotification через WM_NOTIFY. Его первым полем является NMHDR, по которому отобрано уведомление.",
+      "positions": [
+        {
+          "file": "src/fbe/mainfrm.h",
+          "lines": [
+            1236
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V1048",
+      "category": "CODE_QUALITY",
+      "count": 10,
+      "distinctPositions": 1,
+      "reason": "Повторное E_FAIL совпадает с исходным значением результата и явно помечает отсутствие выбранных путей. Прежний код возврата не меняется.",
+      "positions": [
+        {
+          "file": "src/common/ModernFileDialog.h",
+          "lines": [
+            244
+          ],
+          "occurrences": 10
+        }
+      ]
+    },
+    {
+      "code": "V1048",
+      "category": "CODE_QUALITY",
+      "count": 1,
+      "distinctPositions": 1,
+      "reason": "Поля SCROLLINFO заполняются горизонтальными и вертикальными параметрами между двумя отдельными вызовами SetScrollInfo.",
+      "positions": [
+        {
+          "file": "src/export-html/HtmlExportOptionsDialog.cpp",
+          "lines": [
+            228
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V1048",
+      "category": "KNOWN_BEHAVIOR",
+      "count": 73,
+      "distinctPositions": 33,
+      "reason": "Диагностика относится к повторному присваиванию в раскрытии существующего макроса карты сообщений ATL/WTL.",
+      "positions": [
+        {
+          "file": "src/export-html/HtmlExportAppearancePage.h",
+          "lines": [
+            18
+          ],
+          "occurrences": 3
+        },
+        {
+          "file": "src/export-html/HtmlExportGeneralPage.h",
+          "lines": [
+            20
+          ],
+          "occurrences": 3
+        },
+        {
+          "file": "src/export-html/HtmlExportImagesPage.h",
+          "lines": [
+            18
+          ],
+          "occurrences": 3
+        },
+        {
+          "file": "src/export-html/HtmlExportNotesMetadataPage.h",
+          "lines": [
+            18
+          ],
+          "occurrences": 3
+        },
+        {
+          "file": "src/export-html/HtmlExportOptionsDialog.h",
+          "lines": [
+            76
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/AboutBox.cpp",
+          "lines": [
+            1139
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/AboutBox.h",
+          "lines": [
+            29
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/AboutBox.h",
+          "lines": [
+            89
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/ContainerWnd.h",
+          "lines": [
+            19
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/DocumentTree.h",
+          "lines": [
+            56
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/DocumentTree.h",
+          "lines": [
+            204
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/FBEview.h",
+          "lines": [
+            152
+          ],
+          "occurrences": 4
+        },
+        {
+          "file": "src/fbe/FBEview.h",
+          "lines": [
+            297
+          ],
+          "occurrences": 4
+        },
+        {
+          "file": "src/fbe/FBEview.h",
+          "lines": [
+            666
+          ],
+          "occurrences": 4
+        },
+        {
+          "file": "src/fbe/FindResultsPane.h",
+          "lines": [
+            17
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/GLLogo.h",
+          "lines": [
+            16
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/SearchReplace.h",
+          "lines": [
+            1178
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/SearchReplace.h",
+          "lines": [
+            1804
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/SearchReplace.h",
+          "lines": [
+            1961
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/Speller.h",
+          "lines": [
+            101
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/TreeView.h",
+          "lines": [
+            126
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/extras/atlctrlsext.h",
+          "lines": [
+            96
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/extras/atlctrlsext.h",
+          "lines": [
+            162
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/extras/atlctrlsext.h",
+          "lines": [
+            164
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/extras/atlctrlsext.h",
+          "lines": [
+            325
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/extras/atlctrlsext.h",
+          "lines": [
+            532
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/mainfrm.h",
+          "lines": [
+            571
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/scripts/ScriptCardDlg.h",
+          "lines": [
+            39
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/search/ui/RegexQuickReferencePopup.h",
+          "lines": [
+            21
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/settings/ui/ProfileTransferDialog.h",
+          "lines": [
+            21
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/settings/ui/ProfileTransferDialog.h",
+          "lines": [
+            376
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/ui/ContextAttributeControls.h",
+          "lines": [
+            15
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/ui/ContextAttributeControls.h",
+          "lines": [
+            38
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V1059",
+      "category": "KNOWN_BEHAVIOR",
+      "count": 4,
+      "distinctPositions": 1,
+      "reason": "Строка расположена в условной секции заголовка zlib для нестандартного C. Файл build/zlib взят из установленного дерева сборки. Изменение vendor не требуется.",
+      "positions": [
+        {
+          "file": "build/zlib/install/Release/include/zconf.h",
+          "lines": [
+            246
+          ],
+          "occurrences": 4
+        }
+      ]
+    },
+    {
+      "code": "V1096",
+      "category": "KNOWN_BEHAVIOR",
+      "count": 69,
+      "distinctPositions": 26,
+      "reason": "Обычные локальные static в inline-определениях, в том числе в раскрывшихся макросах ATL/WTL. В C++ такое объявление само по себе допустимо. Различие определений между единицами трансляции не установлено.",
+      "positions": [
+        {
+          "file": "src/common/win32/atlimage.h",
+          "lines": [
+            772
+          ],
+          "occurrences": 9
+        },
+        {
+          "file": "src/export-epub/ExportEPUBPlugin.h",
+          "lines": [
+            23
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/export-html/ExportHTMLPlugin.h",
+          "lines": [
+            19
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/export-html/HtmlExportOptionsDialog.h",
+          "lines": [
+            111
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/export-html/utils.h",
+          "lines": [
+            23
+          ],
+          "occurrences": 10
+        },
+        {
+          "file": "src/fbe/ContainerWnd.h",
+          "lines": [
+            15
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/DocumentTree.h",
+          "lines": [
+            48
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/ExternalHelper.h",
+          "lines": [
+            79
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/FBEview.h",
+          "lines": [
+            653
+          ],
+          "occurrences": 4
+        },
+        {
+          "file": "src/fbe/FBEview.h",
+          "lines": [
+            735
+          ],
+          "occurrences": 4
+        },
+        {
+          "file": "src/fbe/FindResultsPane.h",
+          "lines": [
+            15
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/MemProtocol.h",
+          "lines": [
+            29
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/SearchReplace.h",
+          "lines": [
+            51
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/SearchReplace.h",
+          "lines": [
+            76
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/Speller.h",
+          "lines": [
+            215
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/TreeView.h",
+          "lines": [
+            119
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/mainfrm.h",
+          "lines": [
+            99
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/mainfrm.h",
+          "lines": [
+            108
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/mainfrm.h",
+          "lines": [
+            129
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/mainfrm.h",
+          "lines": [
+            175
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/mainfrm.h",
+          "lines": [
+            496
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/search/ui/RegexQuickReferencePopup.h",
+          "lines": [
+            11
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/ui/ContextAttributeControls.h",
+          "lines": [
+            13
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/ui/ContextAttributeControls.h",
+          "lines": [
+            46
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/undo/UndoFailureRecovery.h",
+          "lines": [
+            125
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/utils/utils.h",
+          "lines": [
+            38
+          ],
+          "occurrences": 5
+        }
+      ]
+    },
+    {
+      "code": "V513",
+      "category": "POTENTIAL_DEFECT",
+      "count": 7,
+      "distinctPositions": 4,
+      "reason": "Проверить освобождение ресурсов и контракт вызванного кода для загрузки HTTP и XML-преобразования в потоках, созданных CreateThread. Само предупреждение о выборе Win32 API не доказывает утечку.",
+      "positions": [
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            617
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/extras/http_download.h",
+          "lines": [
+            677
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/extras/http_download.h",
+          "lines": [
+            777
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/extras/http_download.h",
+          "lines": [
+            1023
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V522",
+      "category": "FALSE_POSITIVE",
+      "count": 2,
+      "distinctPositions": 1,
+      "reason": "RelatedPart с required=true завершает выполнение исключением, если обязательная часть отсутствует.",
+      "positions": [
+        {
+          "file": "src/common/fb3/Fb3Package.cpp",
+          "lines": [
+            280
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V522",
+      "category": "FALSE_POSITIVE",
+      "count": 2,
+      "distinctPositions": 1,
+      "reason": "Менеджер сам добавляет непустой указатель после throwing new. Итерация обращается к индексу в пределах его списка объектов.",
+      "positions": [
+        {
+          "file": "src/fbe/extras/http_download.h",
+          "lines": [
+            1057
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V522",
+      "category": "FALSE_POSITIVE",
+      "count": 1,
+      "distinctPositions": 1,
+      "reason": "Путь проверяет VT_BSTR и передаёт значение в CString. Анализируемая строка сама не разыменовывает BSTR.",
+      "positions": [
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            1197
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V525",
+      "category": "KNOWN_BEHAVIOR",
+      "count": 3,
+      "distinctPositions": 2,
+      "reason": "Макросы карт сообщений выглядят одинаково, но связывают разные идентификаторы или коды уведомлений с разными обработчиками.",
+      "positions": [
+        {
+          "file": "src/fbe/SearchReplace.h",
+          "lines": [
+            1199,
+            1200,
+            1201
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/settings/ui/ProfileTransferDialog.h",
+          "lines": [
+            22,
+            23,
+            24
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V526",
+      "category": "FALSE_POSITIVE",
+      "count": 2,
+      "distinctPositions": 2,
+      "reason": "Ненулевой результат сравнения строк используется для пропуска несовпадения, а нулевой разрешает обработку совпавшего префикса или тестовой точки.",
+      "positions": [
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            1608
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/undo/UndoFailureRecovery.h",
+          "lines": [
+            13
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V537",
+      "category": "FALSE_POSITIVE",
+      "count": 1,
+      "distinctPositions": 1,
+      "reason": "Ширина передаётся в вычисление высоты перенесённого текста. Это штатный параметр раскладки, который затем используется и для размещения элементов.",
+      "positions": [
+        {
+          "file": "src/fbe/settings/ui/ProfileTransferDialog.h",
+          "lines": [
+            206
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V550",
+      "category": "KNOWN_BEHAVIOR",
+      "count": 6,
+      "distinctPositions": 4,
+      "reason": "Ноль используется как явно заданное состояние остановки или отсутствия эффекта. Для возраста снежинок нижняя граница равна нулю вследствие clamp.",
+      "positions": [
+        {
+          "file": "src/fbe/AboutSceneMath.h",
+          "lines": [
+            73
+          ],
+          "occurrences": 3
+        },
+        {
+          "file": "src/fbe/AboutWinterScene.cpp",
+          "lines": [
+            919
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/AboutWinterScene.cpp",
+          "lines": [
+            1013
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/AboutWinterScene.cpp",
+          "lines": [
+            1014
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V560",
+      "category": "CODE_QUALITY",
+      "count": 1,
+      "distinctPositions": 1,
+      "reason": "STATSTG.cbSize представляет беззнаковый размер. Отрицательная проверка избыточна, реальная верхняя граница в 512 МиБ проверяется отдельно.",
+      "positions": [
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            3213
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V565",
+      "category": "KNOWN_BEHAVIOR",
+      "count": 2,
+      "distinctPositions": 1,
+      "reason": "Отказ быстрого доступа к бинарному объекту ведёт к существующему вызову apiGetBinary.",
+      "positions": [
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            523
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V565",
+      "category": "KNOWN_BEHAVIOR",
+      "count": 19,
+      "distinctPositions": 7,
+      "reason": "Отказ необязательного журнала, считывания readyState или фоновой диагностики не должен отменять основную операцию. Отсутствие результата этих операций сохраняет значение по умолчанию.",
+      "positions": [
+        {
+          "file": "src/common/DiagnosticLog.h",
+          "lines": [
+            48
+          ],
+          "occurrences": 11
+        },
+        {
+          "file": "src/common/fb3/Fb3PluginDiagnostics.h",
+          "lines": [
+            58
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/common/fb3/Fb3PluginDiagnostics.h",
+          "lines": [
+            72
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            980
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            999
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/diagnostics/DiagnosticCrashDiscovery.h",
+          "lines": [
+            22
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/diagnostics/DiagnosticCrashDiscovery.h",
+          "lines": [
+            26
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V565",
+      "category": "POTENTIAL_DEFECT",
+      "count": 13,
+      "distinctPositions": 9,
+      "reason": "Исключение перехватывается без отдельного сообщения. Для пользовательских операций и изменения состояния требуется отдельное подтверждение видимого результата при отказе. Дефект поведения не установлен.",
+      "positions": [
+        {
+          "file": "src/fbe/AboutBox.cpp",
+          "lines": [
+            902
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            378
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            418
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            434
+          ],
+          "occurrences": 2
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            3301
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            3328
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            3391
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/FBDoc.cpp",
+          "lines": [
+            3414
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/extras/atlctrlsext.h",
+          "lines": [
+            557
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V656",
+      "category": "FALSE_POSITIVE",
+      "count": 5,
+      "distinctPositions": 2,
+      "reason": "Одинаковые операции создают отдельные выходы OPC или задают два независимых параметра отступов с одинаковым значением при текущем DPI.",
+      "positions": [
+        {
+          "file": "src/common/fb3/Fb3Export.cpp",
+          "lines": [
+            947
+          ],
+          "occurrences": 1
+        },
+        {
+          "file": "src/fbe/FBEview.h",
+          "lines": [
+            229,
+            228
+          ],
+          "occurrences": 4
+        }
+      ]
+    },
+    {
+      "code": "V658",
+      "category": "FALSE_POSITIVE",
+      "count": 1,
+      "distinctPositions": 1,
+      "reason": "Размер буфера стартует с нуля. Перед каждой вставкой проверяется, что новые данные помещаются в остаток лимита.",
+      "positions": [
+        {
+          "file": "src/common/fb3/Fb3Export.cpp",
+          "lines": [
+            978
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V658",
+      "category": "FALSE_POSITIVE",
+      "count": 2,
+      "distinctPositions": 1,
+      "reason": "Цикл проверяет i < segment.size() перед вычитанием.",
+      "positions": [
+        {
+          "file": "src/common/fb3/Fb3Package.cpp",
+          "lines": [
+            44
+          ],
+          "occurrences": 2
+        }
+      ]
+    },
+    {
+      "code": "V688",
+      "category": "CODE_QUALITY",
+      "count": 2860,
+      "distinctPositions": 262,
+      "reason": "Совпадение имени аргумента с именем члена класса. Проверка не подтверждает ошибочный выбор значения."
+    },
+    {
+      "code": "V690",
+      "category": "CODE_QUALITY",
+      "count": 1,
+      "distinctPositions": 1,
+      "reason": "Перемещение при создании и замена содержимого имеют разные контракты; требование общего move assignment не установлено.",
+      "positions": [
+        {
+          "file": "src/fbe/scripts/ScriptBinaryDocument.h",
+          "lines": [
+            14
+          ],
+          "occurrences": 1
+        }
+      ]
+    },
+    {
+      "code": "V760",
+      "category": "CODE_QUALITY",
+      "count": 27,
+      "distinctPositions": 3,
+      "reason": "Повторяющиеся ATLASSUME сохраняют явные инварианты разных методов или ветвей CImage. Само сходство строк не подтверждает ошибку.",
+      "positions": [
+        {
+          "file": "src/common/win32/atlimage.h",
+          "lines": [
+            630,
+            631
+          ],
+          "occurrences": 9
+        },
+        {
+          "file": "src/common/win32/atlimage.h",
+          "lines": [
+            745,
+            746
+          ],
+          "occurrences": 9
+        },
+        {
+          "file": "src/common/win32/atlimage.h",
+          "lines": [
+            1620,
+            1621
+          ],
+          "occurrences": 9
+        }
+      ]
+    },
+    {
+      "code": "V769",
+      "category": "FALSE_POSITIVE",
+      "count": 4,
+      "distinctPositions": 1,
+      "reason": "При ненулевом размере вход с null отклоняется до цикла. При нулевом размере цикл обходится.",
+      "positions": [
+        {
+          "file": "src/fbe/BinaryFileSave.h",
+          "lines": [
+            65
+          ],
+          "occurrences": 4
+        }
+      ]
+    },
+    {
+      "code": "V783",
+      "category": "FALSE_POSITIVE",
+      "count": 1,
+      "distinctPositions": 1,
+      "reason": "На ветке ошибки вызов _com_util::CheckError с отрицательным HRESULT выбрасывает COM-исключение до следующей операции.",
+      "positions": [
+        {
+          "file": "src/fbe/scripts/ScriptBinaryEdit.h",
+          "lines": [
+            313
+          ],
+          "occurrences": 1
+        }
+      ]
+    }
+  ],
+  "level3GroupedCategoryCounts": {
+    "CODE_QUALITY": 2900,
+    "FALSE_POSITIVE": 22,
+    "KNOWN_BEHAVIOR": 178,
+    "POTENTIAL_DEFECT": 20
+  },
+  "level3Disposition": "All occurrences classified for triage. None added to baseline. Potential findings still need individually confirmed failure behavior."
+}

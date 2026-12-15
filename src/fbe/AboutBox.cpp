@@ -900,6 +900,8 @@ void CAboutDlg::OnAfterDownloadFinish (FCHttpDownload* pTask)
 		}
 		catch (...)
 		{
+			SetDlgItemText(IDC_TEXT_STATUS, m_sDownloadError);
+			m_UpdatePict.SetBitmap(m_StatusBitmaps[2]);
 		}
 		// wrong checksum
 		else

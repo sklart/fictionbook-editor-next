@@ -1,0 +1,1052 @@
+{
+  "checkedOn": "2026-12-15",
+  "github": {
+    "master": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+    "protected": false,
+    "classicProtectionHttpStatus": 404,
+    "rulesets": [],
+    "rulesApplyingToMaster": [],
+    "mergeSettings": {
+      "allow_merge_commit": true,
+      "allow_squash_merge": true,
+      "allow_rebase_merge": true,
+      "allow_auto_merge": false,
+      "delete_branch_on_merge": false
+    },
+    "presentInMasterAndCandidate": [
+      ".github/workflows/asan.yml",
+      ".github/workflows/build.yml",
+      ".github/workflows/check-scripts.yml",
+      ".github/workflows/check-third-party-security.yml",
+      ".github/workflows/check-third-party-updates.yml",
+      ".github/workflows/ci-contour.yml",
+      ".github/workflows/coverage.yml",
+      ".github/workflows/docs.yml",
+      ".github/workflows/engineering-quality-performance.yml",
+      ".github/workflows/fast-checks.yml",
+      ".github/workflows/localization.yml",
+      ".github/workflows/pvs-studio.yml",
+      ".github/workflows/sanitizers.yml",
+      ".github/workflows/static-analysis.yml",
+      ".github/workflows/ubsan.yml"
+    ],
+    "registeredActiveWithoutYaml": [
+      {
+        "id": 430896512,
+        "name": "3.0.12 affected runtime regression",
+        "path": ".github/workflows/affected-3012.yml",
+        "state": "active"
+      },
+      {
+        "id": 430935926,
+        "name": "Isolated background process diagnostic",
+        "path": ".github/workflows/background-repeat.yml",
+        "state": "active"
+      },
+      {
+        "id": 430892895,
+        "name": "Compare title paste regression",
+        "path": ".github/workflows/baseline-regression.yml",
+        "state": "active"
+      },
+      {
+        "id": 431524989,
+        "name": "Clipboard unavailable format diagnostic",
+        "path": ".github/workflows/clipboard-unavailable-diagnostic.yml",
+        "state": "active"
+      },
+      {
+        "id": 430773991,
+        "name": "Description paste baseline diagnostic",
+        "path": ".github/workflows/description-paste-baseline.yml",
+        "state": "active"
+      },
+      {
+        "id": 430864060,
+        "name": "Description paste UI diagnostic",
+        "path": ".github/workflows/description-ui-diagnostic.yml",
+        "state": "active"
+      },
+      {
+        "id": 445312206,
+        "name": "Engineering Quality clipboard check",
+        "path": ".github/workflows/engineering-quality-clipboard-check.yml",
+        "state": "active"
+      },
+      {
+        "id": 449962669,
+        "name": "Engineering Quality font preview probe",
+        "path": ".github/workflows/engineering-quality-font-probe.yml",
+        "state": "active"
+      },
+      {
+        "id": 431339845,
+        "name": "Final 3.0.12 affected regressions",
+        "path": ".github/workflows/final-affected.yml",
+        "state": "active"
+      },
+      {
+        "id": 431662186,
+        "name": "Final sequence diagnostic",
+        "path": ".github/workflows/final-sequence-diagnostic.yml",
+        "state": "active"
+      },
+      {
+        "id": 431347169,
+        "name": "Compare clipboard test sequence",
+        "path": ".github/workflows/html-sequence-compare.yml",
+        "state": "active"
+      },
+      {
+        "id": 431224126,
+        "name": "ASan menu focus diagnostic",
+        "path": ".github/workflows/menu-asan-diagnostic.yml",
+        "state": "active"
+      },
+      {
+        "id": 431059520,
+        "name": "3.0.12 packaged upgrade and paste",
+        "path": ".github/workflows/packaged-profile-3012.yml",
+        "state": "active"
+      },
+      {
+        "id": 431019911,
+        "name": "3.0.12 control package upgrade",
+        "path": ".github/workflows/packaged-profile-control.yml",
+        "state": "active"
+      },
+      {
+        "id": 430398213,
+        "name": "Packaged profile upgrade",
+        "path": ".github/workflows/packaged-profile.yml",
+        "state": "active"
+      },
+      {
+        "id": 430945854,
+        "name": "Custom Undo probe ordering investigation",
+        "path": ".github/workflows/undo-probe-investigation.yml",
+        "state": "active"
+      }
+    ],
+    "candidateRevision": "ba7cffeb4b546614d1b9950f7d1d2f8e5579cfc4",
+    "profileCoverageRun": 49554039376
+  },
+  "packages": {
+    "plannedPrerelease": "3.1.0-rc",
+    "prereleaseStatus": "PROPOSED",
+    "officialV3012": [
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-portable.zip",
+        "bytes": 38734698,
+        "sha256": "39b852d606e91c08ab21ec79a63856dc286eab64dcda49f65d734dc69219748e"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-setup.exe",
+        "bytes": 31116473,
+        "sha256": "677fafd961a4855ef69a1addbfe87767560b720a454c3f29ec5ed6ac0514075c"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-symbols.zip",
+        "bytes": 46849097,
+        "sha256": "1ba1c01f1975a2150494d11f5618bfd82980a790830cc54f20c51314453e911c"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 341,
+        "sha256": "c1a6d60682e9c5d512cc32511069a6e93a484f2fac9d36f45eddb837fdcc4197"
+      }
+    ],
+    "earlierAcceptanceV3012": [
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-portable.zip",
+        "bytes": 51980343,
+        "sha256": "15cb775448fae6ec46f8592a6876078728de519c24b011e0ea4b06884babbdcf"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-setup.exe",
+        "bytes": 43296422,
+        "sha256": "94c9cbdc6a310340e40504440291f01835380d09c084da02ff84348af98d909f"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-symbols.zip",
+        "bytes": 58367525,
+        "sha256": "a7a15a75e93ecfa48e51d5478032104e5a28c40cc641835d3232be83d3fbe55e"
+      },
+      {
+        "name": "SHA256SUMS.txt",
+        "bytes": 341,
+        "sha256": "54375c06fc2cd1ac4a431a84a8833c3d75697e4263332833076fefa393e90c7e"
+      }
+    ],
+    "earlierAcceptanceRevision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "earlierArtifact": 16871352718,
+    "currentPackageStatus": "PASS",
+    "zipAnalysis": [
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-portable.zip",
+        "oldFiles": 2062,
+        "newFiles": 2093,
+        "byExtensionCompressedBytes": {
+          ".dll": 10438571,
+          ".exe": 1559321,
+          ".html": 732581,
+          ".md": 282274,
+          ".json": 184951,
+          ".js": 25600,
+          ".xsd": 16108,
+          ".css": 1670,
+          ".txt": 1651,
+          ".xsl": 315,
+          ".png": 0,
+          "(no extension)": 0,
+          ".aff": 0,
+          ".dic": 0,
+          ".gif": 0,
+          ".chm": 0,
+          ".xml": 0,
+          ".ico": 0,
+          ".fbetheme": 0,
+          ".hta": 0,
+          ".txt_l": 0,
+          ".ini": 0,
+          ".reg": 0,
+          ".fb2": -544,
+          ".htm": -1195
+        },
+        "largestMemberChanges": [
+          [
+            "Resources/easter_egg.dll",
+            9055418
+          ],
+          [
+            "FBE.exe",
+            1955157
+          ],
+          [
+            "Plugins/ImportFB3.dll",
+            555750
+          ],
+          [
+            "Plugins/ExportFB3.dll",
+            499734
+          ],
+          [
+            "Help/scripting-api.md",
+            251742
+          ],
+          [
+            "FBEConvertCLI.exe",
+            224196
+          ],
+          [
+            "ExportDOCXBatch.exe",
+            -209928
+          ],
+          [
+            "ExportEPUBBatch.exe",
+            -188309
+          ],
+          [
+            "ImportEPUBBatch.exe",
+            -124485
+          ],
+          [
+            "Help/ru-RU/scripting-api.html",
+            122733
+          ],
+          [
+            "Help/en-US/scripting-api.html",
+            106351
+          ],
+          [
+            "Plugins/ExportHTML.dll",
+            105213
+          ]
+        ]
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-symbols.zip",
+        "oldFiles": 15,
+        "newFiles": 15,
+        "byExtensionCompressedBytes": {
+          ".pdb": 11518456,
+          ".txt": 0
+        },
+        "largestMemberChanges": [
+          [
+            "FBE.pdb",
+            6187568
+          ],
+          [
+            "ImportFB3.pdb",
+            3719259
+          ],
+          [
+            "ExportFB3.pdb",
+            2980773
+          ],
+          [
+            "FBEConvertCLI.pdb",
+            2606431
+          ],
+          [
+            "ImportEPUBBatch.pdb",
+            -1950622
+          ],
+          [
+            "ExportEPUBBatch.pdb",
+            -1731679
+          ],
+          [
+            "ExportDOCXBatch.pdb",
+            -1386482
+          ],
+          [
+            "FBV.pdb",
+            722211
+          ],
+          [
+            "ImportEPUB.pdb",
+            169802
+          ],
+          [
+            "ExportDOCX.pdb",
+            109581
+          ],
+          [
+            "FBShell.pdb",
+            -79509
+          ],
+          [
+            "ExportHTML.pdb",
+            78907
+          ]
+        ]
+      }
+    ],
+    "prereleaseArtifactPlan": {
+      "test": "create-release.ps1 -ReleaseTag v3.1.0-rc -Prerelease -PrintArtifactPlan",
+      "input": "Disposable copy of the release script, with 3.1.0 in the copied version header",
+      "status": "PASS",
+      "names": [
+        "FictionBookEditorNext-3.1.0-rc-win32-setup.exe",
+        "FictionBookEditorNext-3.1.0-rc-win32-portable.zip",
+        "FictionBookEditorNext-3.1.0-rc-win32-symbols.zip"
+      ]
+    },
+    "currentPackageRevision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "currentPackageArtifact": 16900127478
+  },
+  "candidateSanitizers": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419796,
+    "results": {
+      "Address": {
+        "artifactId": 16893722166,
+        "artifactSha256": "1ee6094578bd2e3e284ab5808baf53d2f6f1a78b744f497bc6f5ff4320ae0a69",
+        "status": "PASS",
+        "contour": "Fast",
+        "selfTest": "PASS",
+        "expectedCount": 10,
+        "selectionComplete": false,
+        "scenarios": [
+          {
+            "name": "release.fbe-binary-production-roundtrip.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-editor-view-lifecycle-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.2",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.3",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.4",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-malformed-source-fallback-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-save-decision-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-table-attributes-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.issue64-runtime.1",
+            "status": "PASS"
+          }
+        ]
+      },
+      "Undefined": {
+        "artifactId": 16894602878,
+        "artifactSha256": "a2ce8caf3779c213d6ad49bf03a65946dd1f3c897ca9157f80932fd73ab0507c",
+        "status": "PASS",
+        "contour": "Fast",
+        "selfTest": "PASS",
+        "expectedCount": 10,
+        "selectionComplete": false,
+        "scenarios": [
+          {
+            "name": "release.fbe-binary-production-roundtrip.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-editor-view-lifecycle-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.2",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.3",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-file-close-runtime.4",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-malformed-source-fallback-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-save-decision-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.fbe-table-attributes-runtime.1",
+            "status": "PASS"
+          },
+          {
+            "name": "release.issue64-runtime.1",
+            "status": "PASS"
+          }
+        ]
+      }
+    }
+  },
+  "candidateBuiltInputs": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419796,
+    "artifactId": 16900141623,
+    "artifactSha256": "42ae8ae3055c619b0aab2f48efb46f7ed835b9bfc4e4b8199b6a636f8a2525a5",
+    "editorSha256": "4aceaa2c10e5343643e8f271e7a2c16681530d08dfb46e5aefdf8a2723a724d1",
+    "toolset": "v143 14.44.35207",
+    "p0": {
+      "artifactId": 16900036728,
+      "artifactSha256": "03bab1f5bdc057ad6550843c5958e0e8c9f7dc314069b2a6600aae031f918f27",
+      "contour": "FAST",
+      "passed": 12,
+      "scenarioIds": [
+        "issue72-history",
+        "issue72-normal-save-valid",
+        "issue72-normal-save-nested",
+        "issue72-normal-save-as-nested",
+        "issue72-save-valid",
+        "save-timer-save-body",
+        "save-timer-save-description",
+        "recovery-history",
+        "binary-save-error",
+        "binary-reentrant-save",
+        "reentrant-close",
+        "description-script-save"
+      ]
+    },
+    "win7ImportInspection": {
+      "status": "PASS",
+      "scope": "15 PE inputs in compiled Release directory",
+      "logSha256": "94af9181cb72537ef21e9b75e1a4b099d6363d12fcd56f861c6172a42908200c",
+      "binaries": [
+        {
+          "name": "FBE.exe",
+          "bytes": 15003648,
+          "sha256": "4ACEAA2C10E5343643E8F271E7A2C16681530D08DFB46E5AEFDF8A2723A724D1",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "FBEConvertCLI.exe",
+          "bytes": 432128,
+          "sha256": "BF1B1EF0465ED6454F188A90CD83F474ACE895FF378B6EA749502247BE79CFE4",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "FBShell.dll",
+          "bytes": 208384,
+          "sha256": "C0ABF36470BB6FCC7F4A15D6084BEE731A2647E85B7C49C2B281758B18230CCD",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "FBV.exe",
+          "bytes": 249856,
+          "sha256": "9B5C68FD4A540A924DCF15230CF36520CA7FA376FE9486CF32C35613968E9DF4",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Lexilla.dll",
+          "bytes": 1135104,
+          "sha256": "B5AEF8FBB887C949F755039C6DA5B62CE4F8ACF68FE05B8F422A2394B36AAFCA",
+          "fileVersion": "5.6.0",
+          "productVersion": "5.6.0"
+        },
+        {
+          "name": "Scintilla.dll",
+          "bytes": 842240,
+          "sha256": "F19E5D57303C6DCC747D1FA7ED0EF9D73E89604F4BE7760F3783F202870183B9",
+          "fileVersion": "5.7.0",
+          "productVersion": "5.7.0"
+        },
+        {
+          "name": "Lang\\Shell\\FBVVerbResources.dll",
+          "bytes": 1536,
+          "sha256": "58E38997D035C1B71D1A7F718E6AA6AACC2B58CA89EABAC4A5EF105795587819",
+          "fileVersion": null,
+          "productVersion": null
+        },
+        {
+          "name": "Plugins\\ExportDOCX.dll",
+          "bytes": 862720,
+          "sha256": "05A235BDA1CE9058B4D7436DA89F1057E82350F3CFE487EC8023030F32A8EA86",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ExportEPUB.dll",
+          "bytes": 888832,
+          "sha256": "C905FDDFE76B50B64B461075FDEBED801AB507BBA816610A271D8DB3F19B9943",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ExportFB3.dll",
+          "bytes": 891904,
+          "sha256": "BEBE45868349738B9A5B4A326B187BEF82C32865D8E2A9B970342BE64CB8CB69",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ExportHTML.dll",
+          "bytes": 727552,
+          "sha256": "30B5FD3B23905B3CFCBEEF70F0471136EB1A5827EADB4B8155847F81A8926B67",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ImportEPUB.dll",
+          "bytes": 1612800,
+          "sha256": "E312C14BA9A204A979521DC42B2A0E52828164B7B80003FB7FE21F8DCE5E21C4",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ImportEPUBLunaSVG.dll",
+          "bytes": 562688,
+          "sha256": "E15411B922B6DC4F69E191331CDF8E03E814ED3894C6AABCF816DB0022B9EC5C",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Plugins\\ImportFB3.dll",
+          "bytes": 1014272,
+          "sha256": "A1EA3E9ED0A795772DF668C033DAEC3C17C61203136959C562A57732F20C3B10",
+          "fileVersion": "3.0.12",
+          "productVersion": "3.0.12"
+        },
+        {
+          "name": "Resources\\easter_egg.dll",
+          "bytes": 9070592,
+          "sha256": "948CA64DCD32FB4EE4AB2234D57C54A98CA3486A25C627B8D500D33BED6418FE",
+          "fileVersion": null,
+          "productVersion": null
+        }
+      ]
+    }
+  },
+  "candidatePackageHosted": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419796,
+    "artifactId": 16900127478,
+    "artifactSha256": "7441d12ed1572928eaf7d789fc2d22853e5cd3f8f6ce493a22e1a9742d7a861a",
+    "jobLogSha256": "5777e97479e85aeb485b86af9be723947a0b43e0d185f037ba41546b318b5e6a",
+    "build": "PASS",
+    "package": "PASS",
+    "cleanInstall": "PASS",
+    "officialUpgrade": "PASS",
+    "installerUninstall": "PASS",
+    "verifyArchives": "PASS",
+    "previousOfficialInstallerSha256": "677fafd961a4855ef69a1addbfe87767560b720a454c3f29ec5ed6ac0514075c",
+    "assetSha256FromJobLog": {
+      "FictionBookEditorNext-3.0.12-win32-portable.zip": "274c12c54c684edc115c3970132a7c368e2bb054e2cbef0000f5102fa275ff75",
+      "FictionBookEditorNext-3.0.12-win32-setup.exe": "e8c90a5056508526148b62e9a490494525614659fb7aeb3c7971031077bfec7d",
+      "FictionBookEditorNext-3.0.12-win32-symbols.zip": "68fc2a21d8398173a83f2ae2cac69061cb0e913216055a4d35699d05916d43c5"
+    }
+  },
+  "candidatePackageIndependent": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "assetVersion": "3.0.12",
+    "current": {
+      "SHA256SUMS.txt": {
+        "bytes": 341,
+        "sha256": "137914308df1b8e3a9074d119b03b1dfb0a7b1d9e981fe59fb97750191daf3fd"
+      },
+      "FictionBookEditorNext-3.0.12-win32-portable.zip": {
+        "bytes": 51981203,
+        "sha256": "274c12c54c684edc115c3970132a7c368e2bb054e2cbef0000f5102fa275ff75"
+      },
+      "FictionBookEditorNext-3.0.12-win32-setup.exe": {
+        "bytes": 43296877,
+        "sha256": "e8c90a5056508526148b62e9a490494525614659fb7aeb3c7971031077bfec7d"
+      },
+      "FictionBookEditorNext-3.0.12-win32-symbols.zip": {
+        "bytes": 58559048,
+        "sha256": "68fc2a21d8398173a83f2ae2cac69061cb0e913216055a4d35699d05916d43c5"
+      }
+    },
+    "officialV3012": {
+      "SHA256SUMS.txt": {
+        "bytes": 341,
+        "sha256": "c1a6d60682e9c5d512cc32511069a6e93a484f2fac9d36f45eddb837fdcc4197"
+      },
+      "FictionBookEditorNext-3.0.12-win32-portable.zip": {
+        "bytes": 38734698,
+        "sha256": "39b852d606e91c08ab21ec79a63856dc286eab64dcda49f65d734dc69219748e"
+      },
+      "FictionBookEditorNext-3.0.12-win32-setup.exe": {
+        "bytes": 31116473,
+        "sha256": "677fafd961a4855ef69a1addbfe87767560b720a454c3f29ec5ed6ac0514075c"
+      },
+      "FictionBookEditorNext-3.0.12-win32-symbols.zip": {
+        "bytes": 46849097,
+        "sha256": "1ba1c01f1975a2150494d11f5618bfd82980a790830cc54f20c51314453e911c"
+      }
+    },
+    "byteDeltas": {
+      "SHA256SUMS.txt": 0,
+      "FictionBookEditorNext-3.0.12-win32-portable.zip": 13246505,
+      "FictionBookEditorNext-3.0.12-win32-setup.exe": 12180404,
+      "FictionBookEditorNext-3.0.12-win32-symbols.zip": 11709951
+    },
+    "portableFbeSha256": "4aceaa2c10e5343643e8f271e7a2c16681530d08dfb46e5aefdf8a2723a724d1",
+    "zipComparison": {
+      "FictionBookEditorNext-3.0.12-win32-portable.zip": {
+        "currentFiles": 2093,
+        "officialFiles": 2062,
+        "included": [
+          "FB3Schemas/fb3_body.xsd",
+          "FB3Schemas/fb3_descr.xsd",
+          "FB3Schemas/fb3_descr_classes.xsd",
+          "FB3Schemas/fb3_general.xsd",
+          "FB3Schemas/fb3_links.xsd",
+          "FB3Schemas/fb3_relations.xsd",
+          "FB3Schemas/license.txt",
+          "FBEConvertCLI.exe",
+          "HTML/Создать сноски или комментарии из выделенных абзацев - задание параметров.htm",
+          "HTML/Создать сноски или комментарии из выделенных абзацев - показ текстов сносок.htm",
+          "Help/bg-BG/scripting-api.html",
+          "Help/conversion.md",
+          "Help/cs-CZ/scripting-api.html",
+          "Help/de-DE/scripting-api.html",
+          "Help/en-US/scripting-api.html",
+          "Help/es-ES/scripting-api.html",
+          "Help/examples/batch-processing-ui.batch.js",
+          "Help/examples/batch-processing.batch.js",
+          "Help/examples/batch-results-table.js",
+          "Help/examples/batch-results-text.js",
+          "Help/examples/preview-and-apply.batch.js",
+          "Help/examples/preview-changes.js",
+          "Help/examples/processing-form.batch.js",
+          "Help/fr-FR/scripting-api.html",
+          "Help/help-common.css",
+          "Help/it-IT/scripting-api.html",
+          "Help/nl-NL/scripting-api.html",
+          "Help/pl-PL/scripting-api.html",
+          "Help/pt-PT/scripting-api.html",
+          "Help/ru-RU/scripting-api.html",
+          "Help/scripting-api.css",
+          "Help/scripting-api.js",
+          "Help/scripting-api.md",
+          "Help/uk-UA/scripting-api.html",
+          "Plugins/ExportFB3.dll",
+          "Plugins/ImportFB3.dll",
+          "Resources/easter_egg.dll",
+          "THIRD-PARTY-LICENSES/Bootstrap-Icons-MIT.txt"
+        ],
+        "removed": [
+          "ExportDOCXBatch.exe",
+          "ExportEPUBBatch.exe",
+          "HTML/Создать сноски из выделенных абзацев - задание параметров.htm",
+          "HTML/Создать сноски из выделенных абзацев - показ текстов сносок.htm",
+          "Help/regex-help.css",
+          "ImportEPUBBatch.exe",
+          "blank.fb2"
+        ],
+        "largestCompressedByteDeltas": [
+          [
+            "Resources/easter_egg.dll",
+            9055418
+          ],
+          [
+            "FBE.exe",
+            1956016
+          ],
+          [
+            "Plugins/ImportFB3.dll",
+            555751
+          ],
+          [
+            "Plugins/ExportFB3.dll",
+            499734
+          ],
+          [
+            "Help/scripting-api.md",
+            251742
+          ],
+          [
+            "FBEConvertCLI.exe",
+            224193
+          ],
+          [
+            "ExportDOCXBatch.exe",
+            -209928
+          ],
+          [
+            "ExportEPUBBatch.exe",
+            -188309
+          ],
+          [
+            "ImportEPUBBatch.exe",
+            -124485
+          ],
+          [
+            "Help/ru-RU/scripting-api.html",
+            122733
+          ],
+          [
+            "Help/en-US/scripting-api.html",
+            106351
+          ],
+          [
+            "Plugins/ExportHTML.dll",
+            105214
+          ]
+        ]
+      },
+      "FictionBookEditorNext-3.0.12-win32-symbols.zip": {
+        "currentFiles": 15,
+        "officialFiles": 15,
+        "included": [
+          "ExportFB3.pdb",
+          "FBEConvertCLI.pdb",
+          "ImportFB3.pdb"
+        ],
+        "removed": [
+          "ExportDOCXBatch.pdb",
+          "ExportEPUBBatch.pdb",
+          "ImportEPUBBatch.pdb"
+        ],
+        "largestCompressedByteDeltas": [
+          [
+            "FBE.pdb",
+            6205778
+          ],
+          [
+            "ImportFB3.pdb",
+            3736395
+          ],
+          [
+            "ExportFB3.pdb",
+            2951298
+          ],
+          [
+            "FBEConvertCLI.pdb",
+            2608725
+          ],
+          [
+            "ImportEPUBBatch.pdb",
+            -1950622
+          ],
+          [
+            "ExportEPUBBatch.pdb",
+            -1731679
+          ],
+          [
+            "ExportDOCXBatch.pdb",
+            -1386482
+          ],
+          [
+            "FBV.pdb",
+            708048
+          ],
+          [
+            "ImportEPUB.pdb",
+            152886
+          ],
+          [
+            "ExportHTML.pdb",
+            139953
+          ],
+          [
+            "ExportDOCX.pdb",
+            126520
+          ],
+          [
+            "ExportEPUB.pdb",
+            110097
+          ]
+        ]
+      }
+    },
+    "symbolControls": [
+      {
+        "file": "ExportDOCX.pdb",
+        "sha256": "bf336f32ee86d4470ca30ae6af046aba24d6189ea61b2cf298ca90124b7606b7",
+        "symbols": []
+      },
+      {
+        "file": "ExportEPUB.pdb",
+        "sha256": "b2780c261c4a0dc6409af652b3d4219192978552d5d82589b5ac8fe2ba2c41e9",
+        "symbols": [
+          "deflate"
+        ]
+      },
+      {
+        "file": "ExportFB3.pdb",
+        "sha256": "f28c52690fa004751f6588c45601413a7fa3a7b6d4bbedc1eca0fe2a0a6b969f",
+        "symbols": [
+          "deflate",
+          "inflate"
+        ]
+      },
+      {
+        "file": "ExportHTML.pdb",
+        "sha256": "ae4e80209909c84f91283045035f9f5b894181accc718025076fdf67ccd96bb5",
+        "symbols": []
+      },
+      {
+        "file": "FBE.pdb",
+        "sha256": "9796f4510d6cb0c244184e572b3d0bf9991e5ff72fd9f9a6471697cd3dd3f620",
+        "symbols": [
+          "deflate",
+          "inflate",
+          "pcre2_compile_16"
+        ]
+      },
+      {
+        "file": "FBEConvertCLI.pdb",
+        "sha256": "f9af6c9cab08aab188878bfa5eb8eb9c4f7e18331dfc2929ccda126b74a2a77d",
+        "symbols": []
+      },
+      {
+        "file": "FBShell.pdb",
+        "sha256": "60dce6a4ec19f7480089a0df4ce020a0e99b57c407268a9e77df8386c7ee1f5a",
+        "symbols": []
+      },
+      {
+        "file": "FBShell.propertyhandler.win32.pdb",
+        "sha256": "cfe251b496f66f095f12ad4dbc40f8f301de97baac208bd4f92b1fff8bb128d1",
+        "symbols": []
+      },
+      {
+        "file": "FBShell.propertyhandler.x64.pdb",
+        "sha256": "e7bee9c440b60c75c2874953647a0697dd449f6162115baa852c0e65f0662a1f",
+        "symbols": []
+      },
+      {
+        "file": "FBShell.x64.pdb",
+        "sha256": "e7bee9c440b60c75c2874953647a0697dd449f6162115baa852c0e65f0662a1f",
+        "symbols": []
+      },
+      {
+        "file": "FBV.pdb",
+        "sha256": "76473897deaf038465daebefd02100c6bd7c6b62d744a174235d8efa50631877",
+        "symbols": []
+      },
+      {
+        "file": "ImportEPUB.pdb",
+        "sha256": "d850c5b1ea43382fc8b5c29d679efce1a0cf26daaf0c6bd91953d72b289fa003",
+        "symbols": [
+          "deflate",
+          "inflate"
+        ]
+      },
+      {
+        "file": "ImportEPUBLunaSVG.pdb",
+        "sha256": "fe10c2b999109b6fa3e572ee64718d71cf425f57354303d2d51594e965c41bdd",
+        "symbols": []
+      },
+      {
+        "file": "ImportFB3.pdb",
+        "sha256": "c17eb45140565cd493cc755c6a97b653609de35bd6aa886bf9a0e78d82bb5c72",
+        "symbols": [
+          "inflate"
+        ]
+      }
+    ],
+    "githubArtifactSha256": "7441d12ed1572928eaf7d789fc2d22853e5cd3f8f6ce493a22e1a9742d7a861a",
+    "compiledArtifactId": 16900141623,
+    "verifiedPdbToCompiledInputs": {
+      "ExportDOCX.pdb": {
+        "compiledPath": "Release/Plugins/ExportDOCX.pdb",
+        "sha256": "bf336f32ee86d4470ca30ae6af046aba24d6189ea61b2cf298ca90124b7606b7"
+      },
+      "ExportEPUB.pdb": {
+        "compiledPath": "Release/Plugins/ExportEPUB.pdb",
+        "sha256": "b2780c261c4a0dc6409af652b3d4219192978552d5d82589b5ac8fe2ba2c41e9"
+      },
+      "ExportFB3.pdb": {
+        "compiledPath": "Release/Plugins/ExportFB3.pdb",
+        "sha256": "f28c52690fa004751f6588c45601413a7fa3a7b6d4bbedc1eca0fe2a0a6b969f"
+      },
+      "ExportHTML.pdb": {
+        "compiledPath": "Release/Plugins/ExportHTML.pdb",
+        "sha256": "ae4e80209909c84f91283045035f9f5b894181accc718025076fdf67ccd96bb5"
+      },
+      "FBE.pdb": {
+        "compiledPath": "Release/FBE.pdb",
+        "sha256": "9796f4510d6cb0c244184e572b3d0bf9991e5ff72fd9f9a6471697cd3dd3f620"
+      },
+      "FBEConvertCLI.pdb": {
+        "compiledPath": "target-batches/FBEConvertCLI.pdb",
+        "sha256": "f9af6c9cab08aab188878bfa5eb8eb9c4f7e18331dfc2929ccda126b74a2a77d"
+      },
+      "FBShell.pdb": {
+        "compiledPath": "Release/FBShell.pdb",
+        "sha256": "60dce6a4ec19f7480089a0df4ce020a0e99b57c407268a9e77df8386c7ee1f5a"
+      },
+      "FBShell.propertyhandler.win32.pdb": {
+        "compiledPath": "package/shell-build/Win32/Release/FBShell.pdb",
+        "sha256": "cfe251b496f66f095f12ad4dbc40f8f301de97baac208bd4f92b1fff8bb128d1"
+      },
+      "FBShell.propertyhandler.x64.pdb": {
+        "compiledPath": "package/shell-build/x64/Release/FBShell.pdb",
+        "sha256": "e7bee9c440b60c75c2874953647a0697dd449f6162115baa852c0e65f0662a1f"
+      },
+      "FBShell.x64.pdb": {
+        "compiledPath": "package/shell-build/x64/Release/FBShell.pdb",
+        "sha256": "e7bee9c440b60c75c2874953647a0697dd449f6162115baa852c0e65f0662a1f"
+      },
+      "FBV.pdb": {
+        "compiledPath": "Release/FBV.pdb",
+        "sha256": "76473897deaf038465daebefd02100c6bd7c6b62d744a174235d8efa50631877"
+      },
+      "ImportEPUB.pdb": {
+        "compiledPath": "Release/Plugins/ImportEPUB.pdb",
+        "sha256": "d850c5b1ea43382fc8b5c29d679efce1a0cf26daaf0c6bd91953d72b289fa003"
+      },
+      "ImportEPUBLunaSVG.pdb": {
+        "compiledPath": "Release/Plugins/ImportEPUBLunaSVG.pdb",
+        "sha256": "fe10c2b999109b6fa3e572ee64718d71cf425f57354303d2d51594e965c41bdd"
+      },
+      "ImportFB3.pdb": {
+        "compiledPath": "Release/Plugins/ImportFB3.pdb",
+        "sha256": "c17eb45140565cd493cc755c6a97b653609de35bd6aa886bf9a0e78d82bb5c72"
+      }
+    },
+    "verifiedPortableBinariesToCompiledInputs": {
+      "Plugins/ExportDOCX.dll": {
+        "compiledPath": "Release/Plugins/ExportDOCX.dll",
+        "sha256": "05a235bda1ce9058b4d7436da89f1057e82350f3cfe487ec8023030f32a8ea86"
+      },
+      "Plugins/ExportEPUB.dll": {
+        "compiledPath": "Release/Plugins/ExportEPUB.dll",
+        "sha256": "c905fddfe76b50b64b461075fdebed801ab507bba816610a271d8db3f19b9943"
+      },
+      "Plugins/ExportFB3.dll": {
+        "compiledPath": "Release/Plugins/ExportFB3.dll",
+        "sha256": "bebe45868349738b9a5b4a326b187bef82c32865d8e2a9b970342be64cb8cb69"
+      },
+      "Plugins/ExportHTML.dll": {
+        "compiledPath": "Release/Plugins/ExportHTML.dll",
+        "sha256": "30b5fd3b23905b3cfcbeef70f0471136eb1a5827eadb4b8155847f81a8926b67"
+      },
+      "Plugins/ImportEPUB.dll": {
+        "compiledPath": "Release/Plugins/ImportEPUB.dll",
+        "sha256": "e312c14ba9a204a979521dc42b2a0e52828164b7b80003fb7fe21f8dce5e21c4"
+      },
+      "Plugins/ImportEPUBLunaSVG.dll": {
+        "compiledPath": "Release/Plugins/ImportEPUBLunaSVG.dll",
+        "sha256": "e15411b922b6dc4f69e191331cdf8e03e814ed3894c6aabcf816db0022b9ec5c"
+      },
+      "Plugins/ImportFB3.dll": {
+        "compiledPath": "Release/Plugins/ImportFB3.dll",
+        "sha256": "a1ea3e9ed0a795772df668c033daec3c17c61203136959c562a57732f20c3b10"
+      },
+      "Resources/easter_egg.dll": {
+        "compiledPath": "Release/Resources/easter_egg.dll",
+        "sha256": "948ca64dcd32fb4ee4ab2234d57c54a98ca3486a25c627b8d500d33bed6418fe"
+      },
+      "FBE.exe": {
+        "compiledPath": "Release/FBE.exe",
+        "sha256": "4aceaa2c10e5343643e8f271e7a2c16681530d08dfb46e5aefdf8a2723a724d1"
+      },
+      "FBEConvertCLI.exe": {
+        "compiledPath": "target-batches/FBEConvertCLI.exe",
+        "sha256": "bf1b1ef0465ed6454f188a90cd83f474ace895ff378b6ea749502247be79cfe4"
+      },
+      "FBV.exe": {
+        "compiledPath": "Release/FBV.exe",
+        "sha256": "9b5c68fd4a540a924dcf15230cf36520ca7fa376fe9486cf32c35613968e9df4"
+      },
+      "Lexilla.dll": {
+        "compiledPath": "Release/Lexilla.dll",
+        "sha256": "b5aef8fbb887c949f755039c6da5b62ce4f8acf68fe05b8f422a2394b36aafca"
+      },
+      "Scintilla.dll": {
+        "compiledPath": "Release/Scintilla.dll",
+        "sha256": "f19e5d57303c6dcc747d1fa7ed0ef9d73e89604f4be7760f3783f202870183b9"
+      }
+    }
+  },
+  "candidateBuildWorkflowStatus": "PASS",
+  "ownerReview": {
+    "status": "READY_FOR_OWNER_REVIEW",
+    "pr": 78,
+    "productRevision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "packageArtifact": 16900127478,
+    "processedChecklistItems": 49,
+    "completedChecklistItems": 48,
+    "technicalException": "Full PVS-Studio baseline BLOCKED, covered by the documented fallback in the acceptance criteria.",
+    "validatedPrHead": "0401f32b56bdff60f7de1104cc1731c3e69bd7b5",
+    "validatedPrRun": 49572674093,
+    "validatedJobs": {
+      "scope / scope": "success",
+      "diagnostic-ubsan-image": "skipped",
+      "diagnostic-runtime": "skipped",
+      "validate": "success",
+      "release-asan": "skipped",
+      "release-docs": "skipped",
+      "release-scripts": "skipped",
+      "release-ubsan": "skipped",
+      "build": "success",
+      "description-paste": "success",
+      "package": "skipped",
+      "community-runtime": "skipped",
+      "manual-full-gate": "skipped",
+      "publish": "skipped"
+    },
+    "publicationState": "Owner approval pending"
+  }
+}

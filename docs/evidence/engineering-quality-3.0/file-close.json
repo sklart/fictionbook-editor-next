@@ -1,0 +1,143 @@
+{
+  "schemaVersion": 1,
+  "issue": "https://github.com/sklart/fictionbook-editor-next/issues/77",
+  "scenario": "extended file-close-runtime",
+  "windows11": {
+    "os": {
+      "Caption": "Майкрософт Windows 11 Pro",
+      "Version": "10.0.26300",
+      "BuildNumber": "26300"
+    },
+    "results": [
+      {
+        "label": "historical",
+        "sha256": "8A2B21D871BDA71F73F9AC83AB19B22224F3558204A07656B4C698B4C99F00E4",
+        "exit": 0,
+        "logSha256": "1C54C7E6380662D82AA638853894C1FA0F04A3BABDFD4C2A98BF41515CFB79BF"
+      },
+      {
+        "label": "accepted-f53",
+        "sha256": "62D0C99971C2F7A6B57C6E23003F80846AAED9E577890F819780218FAF55953D",
+        "exit": 0,
+        "logSha256": "F778AB4EF5D91EDC6C2A5D3C8403833008BD3504E80287A5AAEF748D0C39C29C"
+      }
+    ]
+  },
+  "windows7Sp1X64": {
+    "status": "FAIL",
+    "editorSha256": "E795A6D46746AA97F56869F3FC897B3C707C758B4F32FF53EA5D2D975AB2C88D",
+    "scenarioExit": 1,
+    "failingAssertion": "reopen history empty",
+    "testHr": "0x80004005",
+    "nativeEnumerator": "EnumUndoable",
+    "nativeNextHr": "0x00000000",
+    "unitType": "{25336920-03F9-11CF-8FD0-00AA00686F13}",
+    "unitId": 2262,
+    "unitDescription": "Действие с текстом",
+    "logSha256": "A8BBF83DA8852DF5C25323DC0CAA6AEAD7C4E3F50FF6CDA704C1F5D6B0031AB0"
+  },
+  "windows7Sp1X86": {
+    "status": "NOT TESTED",
+    "reason": "All available Windows 7 guest definitions are x64"
+  },
+  "productFix": true,
+  "bisectionWin7": {
+    "native": {
+      "editorSha256": "602D4FE5F78EA0A98258DFF6E956730AF208F0C301DB1AB60EE224A3B6B1DD99",
+      "traceSha256": "9EF3FD0989C2B3AA66D72688DCF9309B26765A48017C66B1B0997E9DA7F9370D",
+      "fileCloseLogSha256": "A8BBF83DA8852DF5C25323DC0CAA6AEAD7C4E3F50FF6CDA704C1F5D6B0031AB0",
+      "lastEmpty": "doc-before-load-script",
+      "firstNonempty": "doc-after-load-script",
+      "beforeFrameAttach": true
+    },
+    "script": {
+      "editorSha256": "8F82AAB7C365CF6289ABAED37994293A263D9D2840961A87C144CD6B17B8A25E",
+      "traceSha256": "431EC26E2EF49484617D08EEE2F15BA74606D0A4E4DDCD98DD440C505BB8519E",
+      "fileCloseLogSha256": "A8BBF83DA8852DF5C25323DC0CAA6AEAD7C4E3F50FF6CDA704C1F5D6B0031AB0",
+      "lastEmpty": "J590",
+      "firstNonempty": "J591",
+      "transitions": 13,
+      "action": "programmatic initial BODY population (small second.fb2 has no deferred chunks or leading body comments)"
+    }
+  },
+  "afterFix": {
+    "editorSha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+    "strictWarnings": "PASS /W4 /WX MSVC 14.44.35207",
+    "windows7Sp1X64": {
+      "status": "PASS",
+      "exit": 0,
+      "logSha256": "123B4B7DEF4ECCA676461B3CCD00C285DE558A590B7EDAD3C5C94BE8D66603FE"
+    },
+    "windows11PortableFB2": {
+      "status": "PASS",
+      "exit": 0,
+      "logSha256": "ED13663F414900B37494C3151A9C3FE0128F4EDE72389C96F7CF897B8428D9FA"
+    },
+    "windows11Variants": [
+      {
+        "name": "fixed-win11-fb2",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "ED13663F414900B37494C3151A9C3FE0128F4EDE72389C96F7CF897B8428D9FA"
+      },
+      {
+        "name": "fixed-win11-fbd",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "A2D1099E59F0063F6932EE6320D8B1F9B324348E03BFE259310D4382E93BE946"
+      },
+      {
+        "name": "fixed-win11-zip",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "CDD1987CE887140E64ADB95ECF8ED8B8AD03204D37BB34E19D2B1A81DA6641C8"
+      },
+      {
+        "name": "fixed-win11-rar",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "55D0878970D2F5F3FA92D7E10B500EC6343A12C60F8B9985C71B28553D55E4E3"
+      },
+      {
+        "name": "fixed-win11-new-document",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "81CEEFBD8882AC79E2B1553D2FEA04E596F1DA00A6BB0E807F63BAF74F0F9B59"
+      }
+    ],
+    "selectedStatic": [
+      {
+        "tool": "clang-tidy",
+        "version": "23.1.7",
+        "commit": "30e4f7573a13b625d63d2dd8d8b2a776f9d87187",
+        "status": "PASS",
+        "analyzedUnits": 2,
+        "findingsInFix": [],
+        "reportSha256": "B3D673EAB27D09DE8FDAB48748E1348CB441490B30E58D186282C4F13A96B36D"
+      },
+      {
+        "tool": "cppcheck",
+        "version": "2.23.0",
+        "commit": "30e4f7573a13b625d63d2dd8d8b2a776f9d87187",
+        "status": "PASS",
+        "analyzedUnits": 2,
+        "findingsInFix": [
+          {
+            "id": "10f6dd66f161c79fefb25ef7",
+            "file": "src/fbe/FBDoc.cpp",
+            "line": 1252,
+            "column": 92,
+            "severity": "style",
+            "rule": "redundantPointerOp",
+            "message": "Redundant pointer operation on 'undoManager' - it's already a variable.",
+            "category": "maintainability",
+            "confidence": "normal",
+            "review": "FALSE_POSITIVE",
+            "rationale": "ATL CComPtr overloads operator& to provide the T** COM output parameter. IID_PPV_ARGS consumes that output slot."
+          }
+        ],
+        "reportSha256": "AFAC571268675E3FAF6BF626062F99A95E6AF790F2513BA76099366F9ADB17DC"
+      }
+    ]
+  }
+}

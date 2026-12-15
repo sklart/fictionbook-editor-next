@@ -1,0 +1,3076 @@
+{
+  "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "platform": "Win32",
+  "configuration": "Release",
+  "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+  "environment": {
+    "cpu": [
+      "13th Gen Intel(R) Core(TM) i5-13400F"
+    ],
+    "logicalCpus": 16,
+    "os": "Microsoft Windows NT 10.0.26300.0",
+    "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+    "runtimeSha256": {
+      "baseline": {
+        "main.js": "DDE61460BC06A726F290719208C0B9C1942DEAD6B3B4D574961CC13BD7BFF99A",
+        "main.css": "73C121338A9BC432889A0F597F37C1C87360073FDF3B2F325772EA04BD7F746B",
+        "main_fast.css": "812674327DE9F9709788C9EBAB25E0CBB03FBE6BFEAF9286931196B655F4D8C4",
+        "fb2.xsl": "1C0E573A36BFD2CC7C2EBCE43CDD6F40DADC304A91921C558114F6A1E1B720CE",
+        "Scintilla.dll": "F19E5D57303C6DCC747D1FA7ED0EF9D73E89604F4BE7760F3783F202870183B9",
+        "Lexilla.dll": "B5AEF8FBB887C949F755039C6DA5B62CE4F8ACF68FE05B8F422A2394B36AAFCA",
+        "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+        "general-statistics.js": "CA6E2DBE92EC583E1182076DFE2936ECBCE8C6BCBE94837E34D114302ECAC5F7",
+        "FBE.exe": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A"
+      }
+    },
+    "repeats": 2,
+    "warmups": 1,
+    "transitionRepeatsPerProcess": 5,
+    "transitionKind": "caret",
+    "scenario": "workload",
+    "fixtures": [
+      "text-1mib",
+      "text-5mib",
+      "text-10mib",
+      "text-25mib",
+      "text-50mib"
+    ],
+    "fastMode": false,
+    "compareFastModes": false,
+    "trackWorkloadUi": false,
+    "hiddenDesktop": true,
+    "traceWorkloadPhases": false,
+    "compareRecoveryModes": false,
+    "recoveryOnly": false,
+    "roundtripOnly": true,
+    "compareSaveValidationModes": false,
+    "sourceTransitionsOnly": false,
+    "sourceEdit": null,
+    "treeBranchEdit": false,
+    "largePasteLines": 0,
+    "searchSnapshotOnly": false,
+    "pasteOnly": false,
+    "compareSourceBlockModes": false,
+    "comparePasteCaretModes": false,
+    "compareNormalizationModes": false,
+    "verifyNormalizationRollback": false,
+    "readySettleMs": 0,
+    "traceEnabled": true,
+    "timeoutSeconds": 160
+  },
+  "roundtrip": [
+    {
+      "fixture": "text-1mib",
+      "bytes": 1050259,
+      "inputSha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+      "repeats": [
+        {
+          "repeat": 0,
+          "warmup": true,
+          "workloadSha256": "866e78724fd11ea26e569d4bd7b6f75d51638862c6df4d8d7c1352cfe13351f1",
+          "phaseMs": {
+            "open_document": 1643.959,
+            "save": 1040.875,
+            "close": 464.082,
+            "integrated": 3152.621
+          },
+          "peakPrivateBytes": 116817920,
+          "peakWorkingSetBytes": 160661504,
+          "privateBytesAtCloseRequest": 110264320,
+          "freshProcessWallMs": 5012.652
+        },
+        {
+          "repeat": 1,
+          "warmup": false,
+          "workloadSha256": "1e91830afb9af53d4cdf6d2767bd265fa10bed0fae344a90866b88128b378d9e",
+          "phaseMs": {
+            "open_document": 1571.055,
+            "save": 1118.786,
+            "close": 450.559,
+            "integrated": 3143.665
+          },
+          "peakPrivateBytes": 119472128,
+          "peakWorkingSetBytes": 164360192,
+          "privateBytesAtCloseRequest": 109318144,
+          "freshProcessWallMs": 5062.7924
+        },
+        {
+          "repeat": 2,
+          "warmup": false,
+          "workloadSha256": "f1933df9fe3c2b682649a26221f00cc6f27866cab5c75c7d380d71906260027b",
+          "phaseMs": {
+            "open_document": 1850.894,
+            "save": 918.436,
+            "close": 441.304,
+            "integrated": 3214.142
+          },
+          "peakPrivateBytes": 119590912,
+          "peakWorkingSetBytes": 164425728,
+          "privateBytesAtCloseRequest": 111800320,
+          "freshProcessWallMs": 5422.5991
+        }
+      ],
+      "warmStatsMs": {
+        "open_document": {
+          "median": 1710.9745,
+          "min": 1571.055,
+          "max": 1850.894
+        },
+        "save": {
+          "median": 1018.6110000000001,
+          "min": 918.436,
+          "max": 1118.786
+        },
+        "close": {
+          "median": 445.9315,
+          "min": 441.304,
+          "max": 450.559
+        },
+        "integrated": {
+          "median": 3178.9035,
+          "min": 3143.665,
+          "max": 3214.142
+        }
+      },
+      "correctness": {
+        "fixture": "text-1mib",
+        "input_sha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "source": {
+          "bodies": 2,
+          "element_counts": {
+            "http://www.gribuser.ru/xml/fictionbook/2.0 a": 1200,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 100,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 1200,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 100,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 p": 1629,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 100,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 section": 329,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 100,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 1200,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 table": 100,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 td": 2888,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 100,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 1444,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 v": 200
+          },
+          "text_characters": 567445,
+          "body_sha256": "da5470008911e8c81a255084e9bf61e9c631259b50a526fcc53b544ddbbc3669"
+        },
+        "checks": [
+          {
+            "build": "baseline",
+            "repeat": 0,
+            "warmup": true,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 1629,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 329,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 2888,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 1444,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 200
+              },
+              "text_characters": 567445,
+              "body_sha256": "da5470008911e8c81a255084e9bf61e9c631259b50a526fcc53b544ddbbc3669"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 1,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 1629,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 329,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 2888,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 1444,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 200
+              },
+              "text_characters": 567445,
+              "body_sha256": "da5470008911e8c81a255084e9bf61e9c631259b50a526fcc53b544ddbbc3669"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 2,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 1629,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 329,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 1200,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 2888,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 100,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 1444,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 200
+              },
+              "text_characters": 567445,
+              "body_sha256": "da5470008911e8c81a255084e9bf61e9c631259b50a526fcc53b544ddbbc3669"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          }
+        ],
+        "equivalent": true,
+        "validated": true
+      }
+    },
+    {
+      "fixture": "text-5mib",
+      "bytes": 5245320,
+      "inputSha256": "bfe3830042af027d67e9aa096ebfef05a1b228e7ea52682577229551a1226746",
+      "repeats": [
+        {
+          "repeat": 0,
+          "warmup": true,
+          "workloadSha256": "6f01b2ea67be07e81a909c45f4aa33c23ecf4fae97ec530f86829eea861d69c0",
+          "phaseMs": {
+            "open_document": 8308.71,
+            "save": 5566.951,
+            "close": 1970.332,
+            "integrated": 15851.119
+          },
+          "peakPrivateBytes": 362713088,
+          "peakWorkingSetBytes": 400052224,
+          "privateBytesAtCloseRequest": 224604160,
+          "freshProcessWallMs": 17897.3985
+        },
+        {
+          "repeat": 1,
+          "warmup": false,
+          "workloadSha256": "eb32b7a9674f036159bfd09d1e738d2dc3891fb98504f8e832877138d6b157a0",
+          "phaseMs": {
+            "open_document": 12369.694,
+            "save": 6848.177,
+            "close": 1971.234,
+            "integrated": 21200.5
+          },
+          "peakPrivateBytes": 364900352,
+          "peakWorkingSetBytes": 388542464,
+          "privateBytesAtCloseRequest": 237355008,
+          "freshProcessWallMs": 24654.8795
+        },
+        {
+          "repeat": 2,
+          "warmup": false,
+          "workloadSha256": "9c2cc9fe5b4f191dcaeeadeb07b9bd94924aef75a043c45a05e981ba27eb2491",
+          "phaseMs": {
+            "open_document": 6730.12,
+            "save": 4078.766,
+            "close": 1285.154,
+            "integrated": 12099.971
+          },
+          "peakPrivateBytes": 358682624,
+          "peakWorkingSetBytes": 396943360,
+          "privateBytesAtCloseRequest": 224206848,
+          "freshProcessWallMs": 14425.6695
+        }
+      ],
+      "warmStatsMs": {
+        "open_document": {
+          "median": 9549.907,
+          "min": 6730.12,
+          "max": 12369.694
+        },
+        "save": {
+          "median": 5463.4715,
+          "min": 4078.766,
+          "max": 6848.177
+        },
+        "close": {
+          "median": 1628.194,
+          "min": 1285.154,
+          "max": 1971.234
+        },
+        "integrated": {
+          "median": 16650.2355,
+          "min": 12099.971,
+          "max": 21200.5
+        }
+      },
+      "correctness": {
+        "fixture": "text-5mib",
+        "input_sha256": "bfe3830042af027d67e9aa096ebfef05a1b228e7ea52682577229551a1226746",
+        "source": {
+          "bodies": 2,
+          "element_counts": {
+            "http://www.gribuser.ru/xml/fictionbook/2.0 a": 6036,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 503,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 6036,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 503,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 p": 8186,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 503,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 section": 1647,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 503,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 6036,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 table": 503,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 td": 12560,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 503,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 6280,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 v": 1006
+          },
+          "text_characters": 2843612,
+          "body_sha256": "8a9be64448b88e843de920c8353676b233bbd2ee5692f6e5f3e57b9616af8f97"
+        },
+        "checks": [
+          {
+            "build": "baseline",
+            "repeat": 0,
+            "warmup": true,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 8186,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 1647,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 12560,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 6280,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 1006
+              },
+              "text_characters": 2843612,
+              "body_sha256": "8a9be64448b88e843de920c8353676b233bbd2ee5692f6e5f3e57b9616af8f97"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 1,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 8186,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 1647,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 12560,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 6280,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 1006
+              },
+              "text_characters": 2843612,
+              "body_sha256": "8a9be64448b88e843de920c8353676b233bbd2ee5692f6e5f3e57b9616af8f97"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 2,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 8186,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 1647,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 6036,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 12560,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 503,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 6280,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 1006
+              },
+              "text_characters": 2843612,
+              "body_sha256": "8a9be64448b88e843de920c8353676b233bbd2ee5692f6e5f3e57b9616af8f97"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          }
+        ],
+        "equivalent": true,
+        "validated": true
+      }
+    },
+    {
+      "fixture": "text-10mib",
+      "bytes": 10492379,
+      "inputSha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+      "repeats": [
+        {
+          "repeat": 0,
+          "warmup": true,
+          "workloadSha256": "d380bcf7264d126a18ea8b65718940ec128968440e56f2eee162da0c5dc17166",
+          "phaseMs": {
+            "open_document": 12509.844,
+            "save": 8354.275,
+            "close": 2291.329,
+            "integrated": 23159.106
+          },
+          "peakPrivateBytes": 678014976,
+          "peakWorkingSetBytes": 707248128,
+          "privateBytesAtCloseRequest": 401113088,
+          "freshProcessWallMs": 25146.1672
+        },
+        {
+          "repeat": 1,
+          "warmup": false,
+          "workloadSha256": "cc1c12e6a354588df946c7bb6b1671a0d2005302e6f50f4be3fd252385127227",
+          "phaseMs": {
+            "open_document": 12142.799,
+            "save": 12138.552,
+            "close": 4387.927,
+            "integrated": 28673.065
+          },
+          "peakPrivateBytes": 672350208,
+          "peakWorkingSetBytes": 707723264,
+          "privateBytesAtCloseRequest": 398614528,
+          "freshProcessWallMs": 30652.7811
+        },
+        {
+          "repeat": 2,
+          "warmup": false,
+          "workloadSha256": "a569aacc1c229c380be70cfc831bd62ff311534af31e0fcd51eb51a94110ee46",
+          "phaseMs": {
+            "open_document": 18967.205,
+            "save": 12184.983,
+            "close": 2339.076,
+            "integrated": 33494.291
+          },
+          "peakPrivateBytes": 626200576,
+          "peakWorkingSetBytes": 660922368,
+          "privateBytesAtCloseRequest": 393539584,
+          "freshProcessWallMs": 36892.4643
+        }
+      ],
+      "warmStatsMs": {
+        "open_document": {
+          "median": 15555.002,
+          "min": 12142.799,
+          "max": 18967.205
+        },
+        "save": {
+          "median": 12161.7675,
+          "min": 12138.552,
+          "max": 12184.983
+        },
+        "close": {
+          "median": 3363.5015,
+          "min": 2339.076,
+          "max": 4387.927
+        },
+        "integrated": {
+          "median": 31083.678,
+          "min": 28673.065,
+          "max": 33494.291
+        }
+      },
+      "correctness": {
+        "fixture": "text-10mib",
+        "input_sha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "source": {
+          "bodies": 2,
+          "element_counts": {
+            "http://www.gribuser.ru/xml/fictionbook/2.0 a": 12084,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 1007,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 12084,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 1007,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 p": 16386,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 1007,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 section": 3295,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 1007,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 12084,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 table": 1007,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 td": 24656,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 1007,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 12328,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 v": 2014
+          },
+          "text_characters": 5690508,
+          "body_sha256": "e5cd494a3374562154f976b520e1513d41547ff055e8dfda9b44f811253502b9"
+        },
+        "checks": [
+          {
+            "build": "baseline",
+            "repeat": 0,
+            "warmup": true,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 16386,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 3295,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 24656,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 12328,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 2014
+              },
+              "text_characters": 5690508,
+              "body_sha256": "e5cd494a3374562154f976b520e1513d41547ff055e8dfda9b44f811253502b9"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 1,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 16386,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 3295,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 24656,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 12328,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 2014
+              },
+              "text_characters": 5690508,
+              "body_sha256": "e5cd494a3374562154f976b520e1513d41547ff055e8dfda9b44f811253502b9"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 2,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 16386,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 3295,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 12084,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 24656,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 1007,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 12328,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 2014
+              },
+              "text_characters": 5690508,
+              "body_sha256": "e5cd494a3374562154f976b520e1513d41547ff055e8dfda9b44f811253502b9"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          }
+        ],
+        "equivalent": true,
+        "validated": true
+      }
+    },
+    {
+      "fixture": "text-25mib",
+      "bytes": 26221019,
+      "inputSha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+      "repeats": [
+        {
+          "repeat": 0,
+          "warmup": true,
+          "workloadSha256": "afe1c7761f4b0d10af824b14ca9fe11ebd2d7f789b796292167be89136205ff5",
+          "phaseMs": {
+            "open_document": 31101.32,
+            "save": 25157.697,
+            "close": 5707.402,
+            "integrated": 61969.683
+          },
+          "peakPrivateBytes": 1447399424,
+          "peakWorkingSetBytes": 1477828608,
+          "privateBytesAtCloseRequest": 942301184,
+          "freshProcessWallMs": 63855.0058
+        },
+        {
+          "repeat": 1,
+          "warmup": false,
+          "workloadSha256": "676ba58136ce5cdbd5f46bb8aa1f3c422696f959442572ff48ce4509744a73d5",
+          "phaseMs": {
+            "open_document": 30910.003,
+            "save": 23934.985,
+            "close": 5505.438,
+            "integrated": 60354.185
+          },
+          "peakPrivateBytes": 1447157760,
+          "peakWorkingSetBytes": 1481146368,
+          "privateBytesAtCloseRequest": 1101766656,
+          "freshProcessWallMs": 61938.987
+        },
+        {
+          "repeat": 2,
+          "warmup": false,
+          "workloadSha256": "1756d072f0fa81cd70e0471982b3920121157fcf57481056139f68208a2c4402",
+          "phaseMs": {
+            "open_document": 31862.488,
+            "save": 25097.353,
+            "close": 5999.331,
+            "integrated": 62962.396
+          },
+          "peakPrivateBytes": 1444749312,
+          "peakWorkingSetBytes": 1477636096,
+          "privateBytesAtCloseRequest": 934436864,
+          "freshProcessWallMs": 64835.8991
+        }
+      ],
+      "warmStatsMs": {
+        "open_document": {
+          "median": 31386.2455,
+          "min": 30910.003,
+          "max": 31862.488
+        },
+        "save": {
+          "median": 24516.169,
+          "min": 23934.985,
+          "max": 25097.353
+        },
+        "close": {
+          "median": 5752.3845,
+          "min": 5505.438,
+          "max": 5999.331
+        },
+        "integrated": {
+          "median": 61658.2905,
+          "min": 60354.185,
+          "max": 62962.396
+        }
+      },
+      "correctness": {
+        "fixture": "text-25mib",
+        "input_sha256": "c5c6edf6d270ab805609587908e3d653b06e74f549630e6f66c07d95ee3ac789",
+        "source": {
+          "bodies": 2,
+          "element_counts": {
+            "http://www.gribuser.ru/xml/fictionbook/2.0 a": 30204,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 2517,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 30204,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 2517,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 p": 40756,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 2517,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 section": 8035,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 2517,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 30204,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 table": 2517,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 td": 60896,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 2517,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 30448,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 v": 5034
+          },
+          "text_characters": 14217818,
+          "body_sha256": "c9e0b04a2b3d0a7ee19300c811039db17bfbda81562de1b7008524bdaf25af2d"
+        },
+        "checks": [
+          {
+            "build": "baseline",
+            "repeat": 0,
+            "warmup": true,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 40756,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 8035,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 60896,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 30448,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 5034
+              },
+              "text_characters": 14217818,
+              "body_sha256": "c9e0b04a2b3d0a7ee19300c811039db17bfbda81562de1b7008524bdaf25af2d"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 1,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 40756,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 8035,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 60896,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 30448,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 5034
+              },
+              "text_characters": 14217818,
+              "body_sha256": "c9e0b04a2b3d0a7ee19300c811039db17bfbda81562de1b7008524bdaf25af2d"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 2,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 40756,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 8035,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 30204,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 60896,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 2517,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 30448,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 5034
+              },
+              "text_characters": 14217818,
+              "body_sha256": "c9e0b04a2b3d0a7ee19300c811039db17bfbda81562de1b7008524bdaf25af2d"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          }
+        ],
+        "equivalent": true,
+        "validated": true
+      }
+    },
+    {
+      "fixture": "text-50mib",
+      "bytes": 52429939,
+      "inputSha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+      "repeats": [
+        {
+          "repeat": 0,
+          "warmup": true,
+          "workloadSha256": "3822f8fe7448720cd332f2a35916e2c4bd60f08822bfe4137064deab71469f07",
+          "phaseMs": {
+            "open_document": 75957.307,
+            "save": 65218.866,
+            "close": 13333.375,
+            "integrated": 154519.824
+          },
+          "peakPrivateBytes": 2505584640,
+          "peakWorkingSetBytes": 2523230208,
+          "privateBytesAtCloseRequest": 1837801472,
+          "freshProcessWallMs": 156231.5476
+        },
+        {
+          "repeat": 1,
+          "warmup": false,
+          "workloadSha256": "66ff0d7c0ba58f491d5053a6d134d737a2d8b9711fd50bfb45bd6f662a830b0b",
+          "phaseMs": {
+            "open_document": 74148.296,
+            "save": 66567.888,
+            "close": 11787.097,
+            "integrated": 152507.262
+          },
+          "peakPrivateBytes": 2496106496,
+          "peakWorkingSetBytes": 2520948736,
+          "privateBytesAtCloseRequest": 1797480448,
+          "freshProcessWallMs": 154588.6682
+        },
+        {
+          "repeat": 2,
+          "warmup": false,
+          "workloadSha256": "a90360aeb662a13fa5f375ffb6b8eabc04907b203b45e4d3307a0cbd76d2e65e",
+          "phaseMs": {
+            "open_document": 73890.847,
+            "save": 64019.705,
+            "close": 12633.441,
+            "integrated": 150575.181
+          },
+          "peakPrivateBytes": 2514649088,
+          "peakWorkingSetBytes": 2523734016,
+          "privateBytesAtCloseRequest": 1847660544,
+          "freshProcessWallMs": 152216.9386
+        }
+      ],
+      "warmStatsMs": {
+        "open_document": {
+          "median": 74019.57149999999,
+          "min": 73890.847,
+          "max": 74148.296
+        },
+        "save": {
+          "median": 65293.796500000004,
+          "min": 64019.705,
+          "max": 66567.888
+        },
+        "close": {
+          "median": 12210.269,
+          "min": 11787.097,
+          "max": 12633.441
+        },
+        "integrated": {
+          "median": 151541.22149999999,
+          "min": 150575.181,
+          "max": 152507.262
+        }
+      },
+      "correctness": {
+        "fixture": "text-50mib",
+        "input_sha256": "865a3da777c897a57d6a02196867fdbfb7ceac32afbffa2e26828594b48696e5",
+        "source": {
+          "bodies": 2,
+          "element_counts": {
+            "http://www.gribuser.ru/xml/fictionbook/2.0 a": 60636,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 5053,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 60636,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 5053,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 p": 78796,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 5053,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 section": 13107,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 5053,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 60636,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 table": 5053,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 td": 121760,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 5053,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 60880,
+            "http://www.gribuser.ru/xml/fictionbook/2.0 v": 10106
+          },
+          "text_characters": 28492962,
+          "body_sha256": "468039e3844f6d2c06df9bc58c1a82ff0b4237560aa9bef7a4e934319a140266"
+        },
+        "checks": [
+          {
+            "build": "baseline",
+            "repeat": 0,
+            "warmup": true,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 78796,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 13107,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 121760,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 60880,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 10106
+              },
+              "text_characters": 28492962,
+              "body_sha256": "468039e3844f6d2c06df9bc58c1a82ff0b4237560aa9bef7a4e934319a140266"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 1,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 78796,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 13107,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 121760,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 60880,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 10106
+              },
+              "text_characters": 28492962,
+              "body_sha256": "468039e3844f6d2c06df9bc58c1a82ff0b4237560aa9bef7a4e934319a140266"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          },
+          {
+            "build": "baseline",
+            "repeat": 2,
+            "warmup": false,
+            "equivalent": true,
+            "status": "PASS",
+            "saved": {
+              "bodies": 2,
+              "element_counts": {
+                "http://www.gribuser.ru/xml/fictionbook/2.0 a": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 body": 2,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 cite": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 emphasis": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 epigraph": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 p": 78796,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 poem": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 section": 13107,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 stanza": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 strong": 60636,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 table": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 td": 121760,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 text-author": 5053,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 tr": 60880,
+                "http://www.gribuser.ru/xml/fictionbook/2.0 v": 10106
+              },
+              "text_characters": 28492962,
+              "body_sha256": "468039e3844f6d2c06df9bc58c1a82ff0b4237560aa9bef7a4e934319a140266"
+            },
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            }
+          }
+        ],
+        "equivalent": true,
+        "validated": true
+      }
+    }
+  ],
+  "traceScope": "Existing Release StartupTrace events for verification. No instrumented or Tracy-enabled executable.",
+  "startupTraceExcerpt": {
+    "fileSha256": "f01c4f2a7ca1e3d8c78350a5f43ecad6a2d4237184d196e7f2ac3c15967ff3cd",
+    "fixture": "text-50mib",
+    "repeat": 2,
+    "lastElapsedMsByCode": {
+      "D110": 1703,
+      "N111": 77344,
+      "N112": 82828,
+      "N113": 91578,
+      "J590": 6641,
+      "J591": 13141,
+      "J595": 33860,
+      "J596": 34281,
+      "D113": 51735,
+      "SP100": 53078,
+      "SP110": 64469,
+      "D200": 75610,
+      "N138": 116156,
+      "D212": 129266,
+      "D213": 130469,
+      "D214": 130469,
+      "D215": 130906,
+      "D222": 130906
+    }
+  },
+  "fileClose": [
+    {
+      "fixture": "text-1mib",
+      "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+      "status": "PASS",
+      "hiddenDesktop": true,
+      "fixtureSha256": "B2DE269B687E3BA14B63CE1B0C7940EF42C4CC7B4EC47599D7A966373A564609",
+      "privateBytesBeforeClose": 98877440,
+      "peakPrivateBytesBeforeClose": 108920832,
+      "fileCloseMs": 278.5117,
+      "privateBytesImmediatelyAfterClose": 88670208,
+      "privateBytesAfterOneSecond": 69533696,
+      "exitAfterFileCloseMs": 231.6847
+    }
+  ],
+  "fileClose50MiB": {
+    "fixture": "text-50mib",
+    "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "status": "PASS",
+    "hiddenDesktop": true,
+    "fixtureSha256": "865A3DA777C897A57D6A02196867FDBFB7CEAC32AFBFFA2E26828594B48696E5",
+    "startupReadyMs": 114072.7087,
+    "privateBytesBeforeClose": 1561194496,
+    "peakPrivateBytesBeforeClose": 2492887040,
+    "fileCloseMs": 3408.9375,
+    "privateBytesImmediatelyAfterClose": 658862080,
+    "privateBytesAfterOneSecond": 658870272,
+    "exitAfterFileCloseMs": 357.5735,
+    "openVerifiedByTrace": true,
+    "firstAttemptTimedOutBeforeReadySeconds": 150
+  },
+  "base64SourceSearch": {
+    "sourceRevision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "sourceExeSha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "fixtureBase64Bytes": 52428800,
+    "startsPerVariant": 2,
+    "warmSearchSamplesPerStart": 5,
+    "memoryScope": "Peak working set within the process. The CSV privateBefore field is before the first search, not immediately before close.",
+    "paneTraceScope": "Code markers XS230 and XS240. Does not isolate WM_PAINT or scrolling.",
+    "variants": {
+      "base64-50mib-wrap": {
+        "csvSha256": "e3c74b8729901f78913f4ccd338d0326771b1fcc02188c7a2125df424d6a6424",
+        "peakWorkingSetBytes": 1118572544,
+        "operations": {
+          "find_all": {
+            "count": 12,
+            "minimumMs": 19.1271,
+            "maximumMs": 3041.8931,
+            "warmMedianMs": 21.0318
+          },
+          "find_next": {
+            "count": 12,
+            "minimumMs": 18.0037,
+            "maximumMs": 83.6721,
+            "warmMedianMs": 18.9819
+          }
+        },
+        "traces": [
+          {
+            "sha256": "ca8057c3c8437700eaa7fa70b4a5cf4a55aa10f7c3bf0fdf23e7fb7ef7ce3ba6",
+            "indicatorsFilledToPaneReadyMs": [
+              15,
+              0,
+              16,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "sha256": "cc3d51d7226a86c4f7fea34f286a4c3c39a830ac7b122100b4b205be487ab338",
+            "indicatorsFilledToPaneReadyMs": [
+              15,
+              16,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "base64-50mib-no-wrap": {
+        "csvSha256": "bb35926eb5549c3e3fbd469e773ea6762be5e4ab1780554e28d2ed22579cd9c1",
+        "peakWorkingSetBytes": 838639616,
+        "operations": {
+          "find_all": {
+            "count": 12,
+            "minimumMs": 19.791,
+            "maximumMs": 59.5323,
+            "warmMedianMs": 22.7119
+          },
+          "find_next": {
+            "count": 12,
+            "minimumMs": 17.9754,
+            "maximumMs": 76.3776,
+            "warmMedianMs": 21.6327
+          }
+        },
+        "traces": [
+          {
+            "sha256": "de24c074b606a31848317a983678372a505aa898e56e0df0f5d7e47c13ae51fb",
+            "indicatorsFilledToPaneReadyMs": [
+              31,
+              15,
+              16,
+              0,
+              0,
+              16
+            ]
+          },
+          {
+            "sha256": "8034a3994986966308fa989cd6e06a79621823af8ce705e4c6af607b9e1ac439",
+            "indicatorsFilledToPaneReadyMs": [
+              31,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "base64-50mib-edit-close": {
+        "csvSha256": "c2174b78dd5e0d72548b1086072012ced9207e06185010329fa6861779c9c28d",
+        "peakWorkingSetBytes": 1118138368,
+        "operations": {
+          "document_close": {
+            "count": 2,
+            "minimumMs": 549.2675,
+            "maximumMs": 552.752,
+            "samplesMs": [
+              552.752,
+              549.2675
+            ],
+            "privateBytesAfterClose": [
+              461344768,
+              463056896
+            ]
+          },
+          "find_all": {
+            "count": 12,
+            "minimumMs": 22.0955,
+            "maximumMs": 3063.9508,
+            "warmMedianMs": 48.2561
+          },
+          "find_next": {
+            "count": 12,
+            "minimumMs": 23.9353,
+            "maximumMs": 204.399,
+            "warmMedianMs": 44.5682
+          },
+          "redo": {
+            "count": 12,
+            "minimumMs": 0.8171,
+            "maximumMs": 396.269,
+            "warmMedianMs": 362.8478
+          },
+          "replace_all_ui": {
+            "count": 12,
+            "minimumMs": 35.3377,
+            "maximumMs": 169.3959,
+            "warmMedianMs": 136.8187
+          },
+          "undo": {
+            "count": 12,
+            "minimumMs": 0.9708,
+            "maximumMs": 395.2256,
+            "warmMedianMs": 372.2328
+          }
+        },
+        "traces": [
+          {
+            "sha256": "659d6f8d443b5ddfb06c22ebf82242ec711663b06c87e3f7982654cb19ad4269",
+            "indicatorsFilledToPaneReadyMs": [
+              16,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          },
+          {
+            "sha256": "3492f59972e50d20db6a59173de4df4db1508ed23161893652a882a483c7a14c",
+            "indicatorsFilledToPaneReadyMs": [
+              16,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      }
+    },
+    "reopenSameProcess": {
+      "closeCommand": "File Close",
+      "reopenCommand": "top document in isolated MRU",
+      "sameProcess": true,
+      "exactSourceLengthAndFinalTagMatch": true,
+      "memoryScope": "Before reopening is 500 ms after document close. Closing the Replace dialog is a separate step, with the document remaining open.",
+      "csvSha256": "d2f3df638345cd5ff7ced5c19dcf89aafb800cd6433e4bd73911d49fc518d7bc",
+      "traceSha256": [
+        "55dd03296ffa7c0da11cabf957e4673bb3ca09ddb76002a8ce393323c966e10a",
+        "b65c90c748af5e8e7d7167f43824de039a4bad7ec0d983dda5d4da12569a4df1"
+      ],
+      "measurements": [
+        {
+          "start": 1,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 958050304,
+          "privateBytes": 958251008,
+          "peakWorkingSet": 1112539136,
+          "milliseconds": 68.3186,
+          "operation": "search_dialog_close"
+        },
+        {
+          "start": 1,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 958251008,
+          "privateBytes": 461574144,
+          "peakWorkingSet": 1112539136,
+          "milliseconds": 566.2589,
+          "operation": "document_close"
+        },
+        {
+          "start": 1,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 143757312,
+          "privateBytes": 498302976,
+          "peakWorkingSet": 1112539136,
+          "milliseconds": 1389.2552,
+          "operation": "reopen_same_process"
+        },
+        {
+          "start": 1,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 143757312,
+          "privateBytes": 604524544,
+          "peakWorkingSet": 1112539136,
+          "milliseconds": 62.8031,
+          "operation": "search_after_reopen"
+        },
+        {
+          "start": 2,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 957784064,
+          "privateBytes": 957984768,
+          "peakWorkingSet": 1112444928,
+          "milliseconds": 58.5811,
+          "operation": "search_dialog_close"
+        },
+        {
+          "start": 2,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 957984768,
+          "privateBytes": 460722176,
+          "peakWorkingSet": 1112444928,
+          "milliseconds": 536.2809,
+          "operation": "document_close"
+        },
+        {
+          "start": 2,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 142905344,
+          "privateBytes": 498053120,
+          "peakWorkingSet": 1112444928,
+          "milliseconds": 1331.8134,
+          "operation": "reopen_same_process"
+        },
+        {
+          "start": 2,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 142905344,
+          "privateBytes": 604270592,
+          "peakWorkingSet": 1112444928,
+          "milliseconds": 65.9334,
+          "operation": "search_after_reopen"
+        }
+      ]
+    },
+    "viewportProbe": {
+      "initialAttempt": "No scroll displacement before wrapped-line layout was ready.",
+      "method": "Follow Find All with explicit SCI_WRAPCOUNT and a 500 ms settle. Separate scroll dispatch and RedrawWindow with a consumed update rectangle on the private desktop. No measurement of desktop composition.",
+      "variants": {
+        "wrap": {
+          "scrollPaint": [
+            {
+              "start": 1,
+              "sample": 1,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 26,
+              "newPosition": 51,
+              "moved": true,
+              "scrollMs": 1.128,
+              "paintMs": 2.5025,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 1,
+              "sample": 2,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 51,
+              "newPosition": 26,
+              "moved": true,
+              "scrollMs": 0.5207,
+              "paintMs": 1.7582,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 1,
+              "sample": 3,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 26,
+              "newPosition": 51,
+              "moved": true,
+              "scrollMs": 0.4424,
+              "paintMs": 1.7884,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 1,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 26,
+              "newPosition": 51,
+              "moved": true,
+              "scrollMs": 0.5492,
+              "paintMs": 2.3078,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 2,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 51,
+              "newPosition": 26,
+              "moved": true,
+              "scrollMs": 0.4493,
+              "paintMs": 3.4654,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 3,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 26,
+              "newPosition": 51,
+              "moved": true,
+              "scrollMs": 0.7812,
+              "paintMs": 2.3451,
+              "paintRegionFlushed": true
+            }
+          ],
+          "closeResultsPane": [
+            {
+              "start": 1,
+              "wrap": true,
+              "hideMs": 1.9341,
+              "beforePrivateBytes": 1066057728,
+              "afterPrivateBytes": 1066057728,
+              "after500msPrivateBytes": 1065816064
+            },
+            {
+              "start": 2,
+              "wrap": true,
+              "hideMs": 1.8782,
+              "beforePrivateBytes": 1066221568,
+              "afterPrivateBytes": 1066221568,
+              "after500msPrivateBytes": 1065979904
+            }
+          ],
+          "scrollMedianMs": 0.53495,
+          "paintMedianMs": 2.32645,
+          "hashes": {
+            "scroll-paint.csv": "ce7c05e8d05d1091d8c35c5854dd6ad5dca720347fac501ea0ce466f20c1846b",
+            "pane-close.csv": "91b2a86ced029fc97d34415b154978cca598af82dfec5339f24752a5c03792a9"
+          }
+        },
+        "no-wrap": {
+          "scrollPaint": [
+            {
+              "start": 1,
+              "sample": 1,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 0,
+              "newPosition": 256,
+              "moved": true,
+              "scrollMs": 0.4206,
+              "paintMs": 0.8951,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 1,
+              "sample": 2,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 256,
+              "newPosition": 0,
+              "moved": true,
+              "scrollMs": 0.3649,
+              "paintMs": 5.0357,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 1,
+              "sample": 3,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 0,
+              "newPosition": 256,
+              "moved": true,
+              "scrollMs": 0.3654,
+              "paintMs": 1.2364,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 1,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 0,
+              "newPosition": 256,
+              "moved": true,
+              "scrollMs": 0.4276,
+              "paintMs": 4.1352,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 2,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 256,
+              "newPosition": 0,
+              "moved": true,
+              "scrollMs": 0.3743,
+              "paintMs": 1.1246,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 3,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 0,
+              "newPosition": 256,
+              "moved": true,
+              "scrollMs": 0.3607,
+              "paintMs": 0.9249,
+              "paintRegionFlushed": true
+            }
+          ],
+          "closeResultsPane": [
+            {
+              "start": 1,
+              "wrap": false,
+              "hideMs": 7.9933,
+              "beforePrivateBytes": 1063559168,
+              "afterPrivateBytes": 1063559168,
+              "after500msPrivateBytes": 1063333888
+            },
+            {
+              "start": 2,
+              "wrap": false,
+              "hideMs": 2.2902,
+              "beforePrivateBytes": 1062023168,
+              "afterPrivateBytes": 1062023168,
+              "after500msPrivateBytes": 1061670912
+            }
+          ],
+          "scrollMedianMs": 0.36985,
+          "paintMedianMs": 1.1804999999999999,
+          "hashes": {
+            "scroll-paint.csv": "66b39712a260b67ff2dcd6c38e3ef6b9f6a30ca8b13e53edcdc815e490afc3b0",
+            "pane-close.csv": "4cfbf542572a828ba3cd64f74fd1bf8fd0c49ab2d74b12893ff88dbcd2ac1d78"
+          }
+        }
+      }
+    }
+  },
+  "exactCandidateHostedTracyAndRelease": {
+    "run": 49564660881,
+    "artifactId": 16893578961,
+    "artifactSha256": "174dbdb5b65a058e87832fe3c9dd7e87c79717229679abf9245c80000bb430e5",
+    "environment": {
+      "commit": "99525cfebc725015a64524152e2e96be41163c7b",
+      "operatingSystem": "10.0.20348",
+      "image": "20261207.389.1",
+      "cpu": "AMD EPYC 9V74 80-Core Processor                "
+    },
+    "releaseBinarySha256": "0ED3FD48839AB5516B02F5419D1D8FEB4DA3107C90CB241F91BBCE1D284F0246",
+    "fixtures": {
+      "text-1mib": {
+        "inputSha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609",
+        "bodySha256": "da5470008911e8c81a255084e9bf61e9c631259b50a526fcc53b544ddbbc3669",
+        "verifiedXsdAndBody": 8,
+        "records": {
+          "release": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 1300.44,
+              "save": 866.924,
+              "close": 5266.911
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 1291.86,
+                "median": 1330.946,
+                "max": 1446.023
+              },
+              "save": {
+                "min": 868.002,
+                "median": 924.688,
+                "max": 941.619
+              },
+              "close": {
+                "min": 3530.454,
+                "median": 4147.811,
+                "max": 4830.196
+              }
+            },
+            "peakPrivateBytes": 119275520,
+            "zoneSelfNs": {}
+          },
+          "tracy": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 2749.187,
+              "save": 999.972,
+              "close": 8757.546
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 1276.742,
+                "median": 1304.124,
+                "max": 1316.198
+              },
+              "save": {
+                "min": 869.998,
+                "median": 874.765,
+                "max": 905.053
+              },
+              "close": {
+                "min": 4539.475,
+                "median": 5105.309,
+                "max": 6506.971
+              }
+            },
+            "peakPrivateBytes": 267976704,
+            "zoneSelfNs": {
+              "Editor.SwitchView": {
+                "min": 69374631,
+                "median": 70096681,
+                "max": 84685408
+              },
+              "Spelling.CheckPage": {
+                "min": 188280700,
+                "median": 188997722,
+                "max": 191024502
+              },
+              "FB2.LoadIntoMSHTML": {
+                "min": 943843332,
+                "median": 972037095,
+                "max": 996228380
+              },
+              "FB2.OpenDocument": {
+                "min": 13690,
+                "median": 14161,
+                "max": 14742
+              },
+              "FB2.SaveFile": {
+                "min": 104152474,
+                "median": 106529119,
+                "max": 107751517
+              },
+              "XML.BuildDocument": {
+                "min": 692562686,
+                "median": 695861210,
+                "max": 726179376
+              },
+              "Scripting.Invoke": {
+                "min": 12738006,
+                "median": 13638996,
+                "max": 13856690
+              }
+            }
+          }
+        }
+      },
+      "text-5mib": {
+        "inputSha256": "bfe3830042af027d67e9aa096ebfef05a1b228e7ea52682577229551a1226746",
+        "bodySha256": "8a9be64448b88e843de920c8353676b233bbd2ee5692f6e5f3e57b9616af8f97",
+        "verifiedXsdAndBody": 8,
+        "records": {
+          "release": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 6475.189,
+              "save": 4890.687,
+              "close": 1253.468
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 6157.314,
+                "median": 6215.292,
+                "max": 6388.021
+              },
+              "save": {
+                "min": 4786.622,
+                "median": 4819.503,
+                "max": 4862.111
+              },
+              "close": {
+                "min": 1255.27,
+                "median": 1275.456,
+                "max": 1287.521
+              }
+            },
+            "peakPrivateBytes": 376135680,
+            "zoneSelfNs": {}
+          },
+          "tracy": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 6213.941,
+              "save": 5060.839,
+              "close": 1277.372
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 6496.549,
+                "median": 6512.609,
+                "max": 6602.86
+              },
+              "save": {
+                "min": 4949.313,
+                "median": 5038.287,
+                "max": 5057.931
+              },
+              "close": {
+                "min": 1273.818,
+                "median": 1298.163,
+                "max": 1680.066
+              }
+            },
+            "peakPrivateBytes": 524484608,
+            "zoneSelfNs": {
+              "Editor.SwitchView": {
+                "min": 73457574,
+                "median": 73888866,
+                "max": 74443291
+              },
+              "Spelling.CheckPage": {
+                "min": 925253288,
+                "median": 928754561,
+                "max": 954008377
+              },
+              "FB2.LoadIntoMSHTML": {
+                "min": 4285361147,
+                "median": 4299603980,
+                "max": 4484145610
+              },
+              "FB2.OpenDocument": {
+                "min": 16955,
+                "median": 19578,
+                "max": 19789
+              },
+              "FB2.SaveFile": {
+                "min": 512175832,
+                "median": 512196173,
+                "max": 544478032
+              },
+              "XML.BuildDocument": {
+                "min": 4081476564,
+                "median": 4139309293,
+                "max": 4185626785
+              },
+              "Scripting.Invoke": {
+                "min": 60052135,
+                "median": 66581645,
+                "max": 78376368
+              }
+            }
+          }
+        }
+      },
+      "text-10mib": {
+        "inputSha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3",
+        "bodySha256": "e5cd494a3374562154f976b520e1513d41547ff055e8dfda9b44f811253502b9",
+        "verifiedXsdAndBody": 8,
+        "records": {
+          "release": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 12995.819,
+              "save": 10695.774,
+              "close": 2418.253
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 12909.861,
+                "median": 13014.669,
+                "max": 13246.044
+              },
+              "save": {
+                "min": 10469.118,
+                "median": 10858.751,
+                "max": 10989.251
+              },
+              "close": {
+                "min": 2286.17,
+                "median": 2314.014,
+                "max": 2427.812
+              }
+            },
+            "peakPrivateBytes": 692928512,
+            "zoneSelfNs": {}
+          },
+          "tracy": {
+            "passed": 4,
+            "coldMs": {
+              "open_document": 13297.562,
+              "save": 11062.731,
+              "close": 2315.261
+            },
+            "warmMs": {
+              "open_document": {
+                "min": 13291.76,
+                "median": 13295.115,
+                "max": 13475.072
+              },
+              "save": {
+                "min": 10916.621,
+                "median": 11012.247,
+                "max": 11021.574
+              },
+              "close": {
+                "min": 2374.375,
+                "median": 2446.94,
+                "max": 2548.924
+              }
+            },
+            "peakPrivateBytes": 838684672,
+            "zoneSelfNs": {
+              "Editor.SwitchView": {
+                "min": 72372146,
+                "median": 73516629,
+                "max": 73584306
+              },
+              "Spelling.CheckPage": {
+                "min": 1835357115,
+                "median": 1868410427,
+                "max": 1899062174
+              },
+              "FB2.LoadIntoMSHTML": {
+                "min": 9039072280,
+                "median": 9115464235,
+                "max": 9121349564
+              },
+              "FB2.OpenDocument": {
+                "min": 19789,
+                "median": 22453,
+                "max": 22684
+              },
+              "FB2.SaveFile": {
+                "min": 1011814283,
+                "median": 1039351020,
+                "max": 1054033814
+              },
+              "XML.BuildDocument": {
+                "min": 9107323415,
+                "median": 9213064046,
+                "max": 9251861381
+              },
+              "Scripting.Invoke": {
+                "min": 84348936,
+                "median": 85005329,
+                "max": 351919137
+              }
+            }
+          }
+        }
+      }
+    },
+    "ordinaryReleaseXmlPhasesMs": {
+      "text-10mib": [
+        {
+          "normalizeMs": 6922,
+          "getBodiesMs": 1047,
+          "getBinariesMs": 16,
+          "buildToBinariesCompleteMs": 9219
+        },
+        {
+          "normalizeMs": 6516,
+          "getBodiesMs": 1078,
+          "getBinariesMs": 15,
+          "buildToBinariesCompleteMs": 8734
+        },
+        {
+          "normalizeMs": 6843,
+          "getBodiesMs": 1031,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 9078
+        }
+      ],
+      "text-1mib": [
+        {
+          "normalizeMs": 484,
+          "getBodiesMs": 94,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 687
+        },
+        {
+          "normalizeMs": 531,
+          "getBodiesMs": 93,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 750
+        },
+        {
+          "normalizeMs": 531,
+          "getBodiesMs": 93,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 750
+        }
+      ],
+      "text-5mib": [
+        {
+          "normalizeMs": 2890,
+          "getBodiesMs": 500,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 3938
+        },
+        {
+          "normalizeMs": 2906,
+          "getBodiesMs": 484,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 3922
+        },
+        {
+          "normalizeMs": 2969,
+          "getBodiesMs": 484,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 4000
+        }
+      ]
+    },
+    "ordinaryReleaseMshtmlLoadPhasesMs": {
+      "text-10mib": [
+        {
+          "loadStartToCompleteMs": 9047,
+          "xsltBodyTransformMs": 109,
+          "prepareHtmlBeforeInsertionMs": 563,
+          "insertHtmlToRestoreSpacesMarkerMs": 1609,
+          "restoreSpacesToInflateMarkerMs": 2891,
+          "inflateParagraphsMs": 78,
+          "afterScriptToLoadCompleteMs": 3531,
+          "spellingSetupMs": 2141,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 8828,
+          "xsltBodyTransformMs": 110,
+          "prepareHtmlBeforeInsertionMs": 515,
+          "insertHtmlToRestoreSpacesMarkerMs": 1547,
+          "restoreSpacesToInflateMarkerMs": 2766,
+          "inflateParagraphsMs": 78,
+          "afterScriptToLoadCompleteMs": 3562,
+          "spellingSetupMs": 2141,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 8781,
+          "xsltBodyTransformMs": 93,
+          "prepareHtmlBeforeInsertionMs": 485,
+          "insertHtmlToRestoreSpacesMarkerMs": 1578,
+          "restoreSpacesToInflateMarkerMs": 2797,
+          "inflateParagraphsMs": 78,
+          "afterScriptToLoadCompleteMs": 3500,
+          "spellingSetupMs": 2094,
+          "binaryTransferMs": 0
+        }
+      ],
+      "text-1mib": [
+        {
+          "loadStartToCompleteMs": 828,
+          "xsltBodyTransformMs": 16,
+          "prepareHtmlBeforeInsertionMs": 46,
+          "insertHtmlToRestoreSpacesMarkerMs": 141,
+          "restoreSpacesToInflateMarkerMs": 188,
+          "inflateParagraphsMs": 15,
+          "afterScriptToLoadCompleteMs": 344,
+          "spellingSetupMs": 187,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 1000,
+          "xsltBodyTransformMs": 16,
+          "prepareHtmlBeforeInsertionMs": 47,
+          "insertHtmlToRestoreSpacesMarkerMs": 172,
+          "restoreSpacesToInflateMarkerMs": 265,
+          "inflateParagraphsMs": 16,
+          "afterScriptToLoadCompleteMs": 391,
+          "spellingSetupMs": 219,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 860,
+          "xsltBodyTransformMs": 16,
+          "prepareHtmlBeforeInsertionMs": 47,
+          "insertHtmlToRestoreSpacesMarkerMs": 140,
+          "restoreSpacesToInflateMarkerMs": 203,
+          "inflateParagraphsMs": 0,
+          "afterScriptToLoadCompleteMs": 360,
+          "spellingSetupMs": 203,
+          "binaryTransferMs": 0
+        }
+      ],
+      "text-5mib": [
+        {
+          "loadStartToCompleteMs": 4109,
+          "xsltBodyTransformMs": 46,
+          "prepareHtmlBeforeInsertionMs": 250,
+          "insertHtmlToRestoreSpacesMarkerMs": 750,
+          "restoreSpacesToInflateMarkerMs": 1141,
+          "inflateParagraphsMs": 47,
+          "afterScriptToLoadCompleteMs": 1703,
+          "spellingSetupMs": 1031,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 4031,
+          "xsltBodyTransformMs": 47,
+          "prepareHtmlBeforeInsertionMs": 266,
+          "insertHtmlToRestoreSpacesMarkerMs": 687,
+          "restoreSpacesToInflateMarkerMs": 1141,
+          "inflateParagraphsMs": 47,
+          "afterScriptToLoadCompleteMs": 1687,
+          "spellingSetupMs": 1031,
+          "binaryTransferMs": 0
+        },
+        {
+          "loadStartToCompleteMs": 4172,
+          "xsltBodyTransformMs": 46,
+          "prepareHtmlBeforeInsertionMs": 250,
+          "insertHtmlToRestoreSpacesMarkerMs": 782,
+          "restoreSpacesToInflateMarkerMs": 1156,
+          "inflateParagraphsMs": 47,
+          "afterScriptToLoadCompleteMs": 1734,
+          "spellingSetupMs": 1093,
+          "binaryTransferMs": 15
+        }
+      ]
+    },
+    "tracyInclusiveZoneCallsAndTime": {
+      "text-10mib": {
+        "baseline-01": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 1835357115
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 9205691651
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 9107335784
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 85005329
+          }
+        },
+        "baseline-02": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 1868410427
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 9199195028
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 9213077636
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 84348936
+          }
+        },
+        "baseline-03": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 1899062174
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 9390390194
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 9251874120
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 351919137
+          }
+        }
+      },
+      "text-1mib": {
+        "baseline-01": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 188280700
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 985137895
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 726190141
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 13638996
+          }
+        },
+        "baseline-02": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 188997722
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 1009457282
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 695871896
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 13856690
+          }
+        },
+        "baseline-03": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 191024502
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 955982923
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 692574864
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 12738006
+          }
+        }
+      },
+      "text-5mib": {
+        "baseline-01": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 928754561
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 4377307644
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 4139321761
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 78376368
+          }
+        },
+        "baseline-02": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 954008377
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 4351338640
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 4081490234
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 66581645
+          }
+        },
+        "baseline-03": {
+          "Spelling.CheckPage": {
+            "calls": 4,
+            "totalNs": 925253288
+          },
+          "FB2.LoadIntoMSHTML": {
+            "calls": 2,
+            "totalNs": 4543588492
+          },
+          "XML.BuildDocument": {
+            "calls": 1,
+            "totalNs": 4185639184
+          },
+          "Scripting.Invoke": {
+            "calls": 283,
+            "totalNs": 60052135
+          }
+        }
+      }
+    }
+  },
+  "largePngRoundtrip": {
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "editorSha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "hiddenDesktop": true,
+    "environment": {
+      "cpu": [
+        "13th Gen Intel(R) Core(TM) i5-13400F"
+      ],
+      "logicalCpus": 16,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+      "runtimeSha256": {
+        "baseline": {
+          "main.js": "DDE61460BC06A726F290719208C0B9C1942DEAD6B3B4D574961CC13BD7BFF99A",
+          "main.css": "73C121338A9BC432889A0F597F37C1C87360073FDF3B2F325772EA04BD7F746B",
+          "main_fast.css": "812674327DE9F9709788C9EBAB25E0CBB03FBE6BFEAF9286931196B655F4D8C4",
+          "fb2.xsl": "1C0E573A36BFD2CC7C2EBCE43CDD6F40DADC304A91921C558114F6A1E1B720CE",
+          "Scintilla.dll": "F19E5D57303C6DCC747D1FA7ED0EF9D73E89604F4BE7760F3783F202870183B9",
+          "Lexilla.dll": "B5AEF8FBB887C949F755039C6DA5B62CE4F8ACF68FE05B8F422A2394B36AAFCA",
+          "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+          "general-statistics.js": "CA6E2DBE92EC583E1182076DFE2936ECBCE8C6BCBE94837E34D114302ECAC5F7",
+          "FBE.exe": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A"
+        }
+      },
+      "repeats": 2,
+      "warmups": 1,
+      "transitionRepeatsPerProcess": 5,
+      "transitionKind": "caret",
+      "scenario": "workload",
+      "fixtures": [
+        "large-png-compact",
+        "large-png-dense"
+      ],
+      "fastMode": false,
+      "compareFastModes": false,
+      "trackWorkloadUi": false,
+      "hiddenDesktop": true,
+      "traceWorkloadPhases": false,
+      "compareRecoveryModes": false,
+      "recoveryOnly": false,
+      "roundtripOnly": true,
+      "compareSaveValidationModes": false,
+      "sourceTransitionsOnly": false,
+      "sourceEdit": null,
+      "treeBranchEdit": false,
+      "largePasteLines": 0,
+      "searchSnapshotOnly": false,
+      "pasteOnly": false,
+      "compareSourceBlockModes": false,
+      "comparePasteCaretModes": false,
+      "compareNormalizationModes": false,
+      "verifyNormalizationRollback": false,
+      "readySettleMs": 0,
+      "traceEnabled": true,
+      "timeoutSeconds": 240
+    },
+    "fixtures": {
+      "large-png-compact": {
+        "file": "large-png-compact.fb2",
+        "sha256": "5a1562e337ef67af80eb52a1a9a2cda57d3cb3fd4e4203c5addabfb6d009f6ce",
+        "bytes": 63967,
+        "width": 4096,
+        "height": 3072,
+        "binaryBytes": 47577,
+        "binarySha256": "eb42a2cfe520235228512e11b9aab3c42ef5decdc9b860f8a84826319461254e",
+        "bodySha256": "9c1bc6eb4d6273802e9a9425cfb9132eed74b0a8b7e5ce9859033b1ba48048df",
+        "proof": [
+          {
+            "repeat": 0,
+            "warmup": true,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 251.652,
+              "save": 36.42,
+              "close": 563.653
+            },
+            "peakPrivateBytes": 130240512
+          },
+          {
+            "repeat": 1,
+            "warmup": false,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 222.876,
+              "save": 30.125,
+              "close": 707.56
+            },
+            "peakPrivateBytes": 130150400
+          },
+          {
+            "repeat": 2,
+            "warmup": false,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 220.162,
+              "save": 30.546,
+              "close": 590.738
+            },
+            "peakPrivateBytes": 129867776
+          }
+        ],
+        "warmMedianMs": {
+          "open_document": 221.519,
+          "save": 30.3355,
+          "close": 649.149
+        },
+        "peakPrivateBytes": 130240512
+      },
+      "large-png-dense": {
+        "file": "large-png-dense.fb2",
+        "sha256": "17e0508e3122b505f343cfe028edd1e7feee4605083073725978518783ef49d8",
+        "bytes": 50351719,
+        "width": 4096,
+        "height": 3072,
+        "binaryBytes": 37763391,
+        "binarySha256": "c24283832111ded546682d7a6bbdb18fbe3e0821703ffca9bb2261383fbb8daf",
+        "bodySha256": "9c1bc6eb4d6273802e9a9425cfb9132eed74b0a8b7e5ce9859033b1ba48048df",
+        "proof": [
+          {
+            "repeat": 0,
+            "warmup": true,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 736.656,
+              "save": 1516.967,
+              "close": 188.941
+            },
+            "peakPrivateBytes": 664887296
+          },
+          {
+            "repeat": 1,
+            "warmup": false,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 660.492,
+              "save": 1550.504,
+              "close": 193.203
+            },
+            "peakPrivateBytes": 665960448
+          },
+          {
+            "repeat": 2,
+            "warmup": false,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 733.861,
+              "save": 1528.625,
+              "close": 181.963
+            },
+            "peakPrivateBytes": 664354816
+          }
+        ],
+        "warmMedianMs": {
+          "open_document": 697.1765,
+          "save": 1539.5645,
+          "close": 187.583
+        },
+        "peakPrivateBytes": 665960448
+      }
+    }
+  },
+  "fileCloseObservablePhases": {
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "measuredFrom": "Asynchronous File Close command in the private desktop. Polling old MSHTML HWND every 5 ms, then checking closed frame title.",
+    "limitation": "HWND destruction is observable. This does not isolate COM release completion or individual background jobs.",
+    "samples": [
+      {
+        "fixture": "text-10mib",
+        "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+        "status": "PASS",
+        "hiddenDesktop": true,
+        "fixtureSha256": "BF7F794D76FB2E86BFE62639D887080924C25886ED5A7C9A31FF7D2B0D77D8F3",
+        "startupReadyMs": 15970.2033,
+        "preCloseTitle": "FBE",
+        "privateBytesBeforeClose": 334508032,
+        "peakPrivateBytesBeforeClose": 670920704,
+        "originalMshtmlWindowGoneMs": 584.7477,
+        "closedFrameObservedMs": 758.396,
+        "fileCloseMs": 758.396,
+        "privateBytesImmediatelyAfterClose": 119111680,
+        "privateBytesAfterOneSecond": 111005696,
+        "exitAfterFileCloseMs": 186.0913
+      },
+      {
+        "fixture": "large-png-dense",
+        "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+        "status": "PASS",
+        "hiddenDesktop": true,
+        "fixtureSha256": "17E0508E3122B505F343CFE028EDD1E7FEEE4605083073725978518783EF49D8",
+        "startupReadyMs": 2131.0104,
+        "preCloseTitle": "large-png-dense - FB Editor Next [Диагностика]",
+        "privateBytesBeforeClose": 225947648,
+        "peakPrivateBytesBeforeClose": 482168832,
+        "originalMshtmlWindowGoneMs": 133.0306,
+        "closedFrameObservedMs": 144.1333,
+        "fileCloseMs": 144.1333,
+        "privateBytesImmediatelyAfterClose": 89616384,
+        "privateBytesAfterOneSecond": 88694784,
+        "exitAfterFileCloseMs": 221.699
+      }
+    ]
+  },
+  "fileCloseDuringSearchCount": {
+    "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+    "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "hiddenDesktop": true,
+    "targetRuns": 3,
+    "evidenceScope": "Counting status, then one additional process thread, closing the file, disappearance of the extra thread, closed-document frame and no surviving search dialog. The thread identity is inferred by difference, not by a debugger stack.",
+    "control": "Disabled-counter comparison aborted before a complete comparison; original failed scratch retained.",
+    "samples": {
+      "close-active-count": {
+        "csvSha256": "7bf7e950054a412199b62fd6a6fbc579974fdb7ed5e011c9ff6509aaa365afa1",
+        "results": [
+          {
+            "fixture": "attachment-50-mib",
+            "xmlBytes": 52429033,
+            "matches": 1,
+            "pair": 1,
+            "counter": "on",
+            "firstMs": "52,722",
+            "repeatsMs": "3,322;5,738;5,319;5,401;6,408",
+            "countReadyMs": 3029.1904,
+            "maxUiPingMs": 1.2793,
+            "privateBefore": 470622208,
+            "privateAfter": 893202432,
+            "peakWorkingSet": 928329728,
+            "closePendingMs": 179.587,
+            "pendingSeen": true,
+            "extraThreadCount": 1,
+            "extraThreadGoneMs": 136.3275,
+            "mshtmlGoneMs": "",
+            "afterClosePrivate": 474247168
+          }
+        ]
+      },
+      "close-active-count-repeat": {
+        "csvSha256": "b5f7904773197abfc72321407a0c827a0608187ca8715bfac9a4fe0076bd59b5",
+        "results": [
+          {
+            "fixture": "attachment-50-mib",
+            "xmlBytes": 52429033,
+            "matches": 1,
+            "pair": 1,
+            "counter": "on",
+            "firstMs": "54,602",
+            "repeatsMs": "3,967;6,001;5,548;5,466;5,127",
+            "countReadyMs": 3009.4602,
+            "maxUiPingMs": 1.342,
+            "privateBefore": 456011776,
+            "privateAfter": 878780416,
+            "peakWorkingSet": 928641024,
+            "closePendingMs": 170.71,
+            "pendingSeen": true,
+            "extraThreadCount": 1,
+            "extraThreadGoneMs": 134.4062,
+            "afterClosePrivate": 459833344
+          },
+          {
+            "fixture": "attachment-50-mib",
+            "xmlBytes": 52429033,
+            "matches": 1,
+            "pair": 2,
+            "counter": "on",
+            "firstMs": "50,294",
+            "repeatsMs": "4,764;5,89;5,44;6,123;7,022",
+            "countReadyMs": 3020.9657,
+            "maxUiPingMs": 1.3049,
+            "privateBefore": 456548352,
+            "privateAfter": 879325184,
+            "peakWorkingSet": 928886784,
+            "closePendingMs": 167.4819,
+            "pendingSeen": true,
+            "extraThreadCount": 1,
+            "extraThreadGoneMs": 124.5067,
+            "afterClosePrivate": 460206080
+          }
+        ]
+      }
+    }
+  },
+  "candidateLargePngRoundtrip": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "portableArtifactId": 16900127478,
+    "editorSha256": "4aceaa2c10e5343643e8f271e7a2c16681530d08dfb46e5aefdf8a2723a724d1",
+    "hiddenDesktop": true,
+    "environment": {
+      "cpu": [
+        "13th Gen Intel(R) Core(TM) i5-13400F"
+      ],
+      "logicalCpus": 16,
+      "os": "Microsoft Windows NT 10.0.26300.0",
+      "powerPlan": "GUID схемы питания: 381b4222-f694-41f0-9685-ff5bb260df2e  (Сбалансированная)",
+      "runtimeSha256": {
+        "baseline": {
+          "main.js": "DDE61460BC06A726F290719208C0B9C1942DEAD6B3B4D574961CC13BD7BFF99A",
+          "main.css": "73C121338A9BC432889A0F597F37C1C87360073FDF3B2F325772EA04BD7F746B",
+          "main_fast.css": "812674327DE9F9709788C9EBAB25E0CBB03FBE6BFEAF9286931196B655F4D8C4",
+          "fb2.xsl": "1C0E573A36BFD2CC7C2EBCE43CDD6F40DADC304A91921C558114F6A1E1B720CE",
+          "Scintilla.dll": "F19E5D57303C6DCC747D1FA7ED0EF9D73E89604F4BE7760F3783F202870183B9",
+          "Lexilla.dll": "B5AEF8FBB887C949F755039C6DA5B62CE4F8ACF68FE05B8F422A2394B36AAFCA",
+          "FictionBook.xsd": "1DD9456918E432A247CB38BDC253CC118FADA27CA71F996456C4571095874840",
+          "general-statistics.js": "CA6E2DBE92EC583E1182076DFE2936ECBCE8C6BCBE94837E34D114302ECAC5F7",
+          "FBE.exe": "4ACEAA2C10E5343643E8F271E7A2C16681530D08DFB46E5AEFDF8A2723A724D1"
+        }
+      },
+      "repeats": 2,
+      "warmups": 1,
+      "transitionRepeatsPerProcess": 5,
+      "transitionKind": "caret",
+      "scenario": "workload",
+      "fixtures": [
+        "large-png-compact",
+        "large-png-dense"
+      ],
+      "fastMode": false,
+      "compareFastModes": false,
+      "trackWorkloadUi": false,
+      "hiddenDesktop": true,
+      "traceWorkloadPhases": false,
+      "compareRecoveryModes": false,
+      "recoveryOnly": false,
+      "roundtripOnly": true,
+      "compareSaveValidationModes": false,
+      "sourceTransitionsOnly": false,
+      "sourceEdit": null,
+      "treeBranchEdit": false,
+      "largePasteLines": 0,
+      "searchSnapshotOnly": false,
+      "pasteOnly": false,
+      "compareSourceBlockModes": false,
+      "comparePasteCaretModes": false,
+      "compareNormalizationModes": false,
+      "verifyNormalizationRollback": false,
+      "readySettleMs": 0,
+      "traceEnabled": true,
+      "timeoutSeconds": 160
+    },
+    "fixtures": {
+      "large-png-compact": {
+        "file": "large-png-compact.fb2",
+        "sha256": "5a1562e337ef67af80eb52a1a9a2cda57d3cb3fd4e4203c5addabfb6d009f6ce",
+        "bytes": 63967,
+        "width": 4096,
+        "height": 3072,
+        "binaryBytes": 47577,
+        "binarySha256": "eb42a2cfe520235228512e11b9aab3c42ef5decdc9b860f8a84826319461254e",
+        "bodySha256": "9c1bc6eb4d6273802e9a9425cfb9132eed74b0a8b7e5ce9859033b1ba48048df",
+        "proof": [
+          {
+            "repeat": 0,
+            "warmup": true,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 230.392,
+              "save": 35.597,
+              "close": 586.287
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 0,
+              "fromStartToBinariesComplete": 15
+            },
+            "peakPrivateBytes": 129785856,
+            "documentIoPhasesMs": {
+              "xsd": 0,
+              "temporaryWrite": 0
+            }
+          },
+          {
+            "repeat": 1,
+            "warmup": false,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 217.588,
+              "save": 29.957,
+              "close": 562.877
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 0,
+              "fromStartToBinariesComplete": 16
+            },
+            "peakPrivateBytes": 129630208,
+            "documentIoPhasesMs": {
+              "xsd": 0,
+              "temporaryWrite": 0
+            }
+          },
+          {
+            "repeat": 2,
+            "warmup": false,
+            "savedSha256": "c3fdd4cf0d815a87ead8d68f95bcf07277ce84bb7966b04b2d622e3ba7089fd6",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 235.963,
+              "save": 30.343,
+              "close": 606.447
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 15,
+              "getBodies": 0,
+              "getBinaries": 0,
+              "fromStartToBinariesComplete": 15
+            },
+            "peakPrivateBytes": 129642496,
+            "documentIoPhasesMs": {
+              "xsd": 0,
+              "temporaryWrite": 0
+            }
+          }
+        ],
+        "warmMedianMs": {
+          "open_document": 226.7755,
+          "save": 30.15,
+          "close": 584.662
+        },
+        "warmXmlBuildPhasesMedianMs": {
+          "normalize": 7.5,
+          "getBodies": 0.0,
+          "getBinaries": 0.0,
+          "fromStartToBinariesComplete": 15.5
+        },
+        "peakPrivateBytes": 129785856,
+        "warmDocumentIoPhasesMedianMs": {
+          "xsd": 0.0,
+          "temporaryWrite": 0.0
+        }
+      },
+      "large-png-dense": {
+        "file": "large-png-dense.fb2",
+        "sha256": "17e0508e3122b505f343cfe028edd1e7feee4605083073725978518783ef49d8",
+        "bytes": 50351719,
+        "width": 4096,
+        "height": 3072,
+        "binaryBytes": 37763391,
+        "binarySha256": "c24283832111ded546682d7a6bbdb18fbe3e0821703ffca9bb2261383fbb8daf",
+        "bodySha256": "9c1bc6eb4d6273802e9a9425cfb9132eed74b0a8b7e5ce9859033b1ba48048df",
+        "proof": [
+          {
+            "repeat": 0,
+            "warmup": true,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 657.596,
+              "save": 1447.33,
+              "close": 197.859
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 172,
+              "fromStartToBinariesComplete": 172
+            },
+            "peakPrivateBytes": 670916608,
+            "documentIoPhasesMs": {
+              "xsd": 610,
+              "temporaryWrite": 359
+            }
+          },
+          {
+            "repeat": 1,
+            "warmup": false,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 638.074,
+              "save": 1533.264,
+              "close": 202.347
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 156,
+              "fromStartToBinariesComplete": 172
+            },
+            "peakPrivateBytes": 663527424,
+            "documentIoPhasesMs": {
+              "xsd": 672,
+              "temporaryWrite": 360
+            }
+          },
+          {
+            "repeat": 2,
+            "warmup": false,
+            "savedSha256": "b2d88496b5b60cdad9c9d38114ea123d541d7c010743752c2b942a054a251515",
+            "xsd": {
+              "validated": true,
+              "temporary_file": false,
+              "events": [
+                "D212",
+                "D213",
+                "D214",
+                "D215"
+              ]
+            },
+            "timingsMs": {
+              "open_document": 649.521,
+              "save": 1404.023,
+              "close": 185.114
+            },
+            "xmlBuildPhasesMs": {
+              "normalize": 0,
+              "getBodies": 0,
+              "getBinaries": 157,
+              "fromStartToBinariesComplete": 157
+            },
+            "peakPrivateBytes": 664633344,
+            "documentIoPhasesMs": {
+              "xsd": 578,
+              "temporaryWrite": 343
+            }
+          }
+        ],
+        "warmMedianMs": {
+          "open_document": 643.7974999999999,
+          "save": 1468.6435,
+          "close": 193.7305
+        },
+        "warmXmlBuildPhasesMedianMs": {
+          "normalize": 0.0,
+          "getBodies": 0.0,
+          "getBinaries": 156.5,
+          "fromStartToBinariesComplete": 164.5
+        },
+        "peakPrivateBytes": 670916608,
+        "warmDocumentIoPhasesMedianMs": {
+          "xsd": 625.0,
+          "temporaryWrite": 351.5
+        }
+      }
+    }
+  },
+  "candidateFileCloseDebuggerAttribution": {
+    "status": "OBSERVED",
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "binarySha256": "4ACEAA2C10E5343643E8F271E7A2C16681530D08DFB46E5AEFDF8A2723A724D1",
+    "fixtureSha256": "BF7F794D76FB2E86BFE62639D887080924C25886ED5A7C9A31FF7D2B0D77D8F3",
+    "hiddenDesktop": true,
+    "closeMsUnderDebugger": 2184.5442,
+    "events": [
+      "FBE_CLOSE_MAIN",
+      "FBE_CLOSE_CONTROLLER",
+      "FBE_CLOSE_DETACH",
+      "FBE_CLOSE_DOC_DESTRUCTOR",
+      "FBE_CLOSE_PRESENT",
+      "FBE_CLOSE_SOURCE_RESET"
+    ],
+    "debuggerLogSha256": "f1fa5a6777b508ca670e6f9854189960c425b8aa00c7b36f4fcf31794bcf294e",
+    "durationsMsUnderDebugger": {
+      "closedHostPreparation": 259.0,
+      "detachEditorOwnedReferences": 272.0,
+      "destroyOldDocumentAndFinalizeSession": 296.0,
+      "commandBodyThroughPresentation": 831.0
+    },
+    "observedCleanupOfPrivateBlankHostOnExit": true,
+    "scope": "Durations between entry breakpoints include debugger overhead and adjacent code. They are for attribution, not an ordinary Release timing or the duration of a single COM Release.",
+    "firstProbe": "The first trial checked the caption while MSHTML was still pumping messages. A later probe waited for closed presentation."
+  },
+  "candidateLoadDomPropertyCounts": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "binarySha256": "4ACEAA2C10E5343643E8F271E7A2C16681530D08DFB46E5AEFDF8A2723A724D1",
+    "unmodifiedMainScriptSha256": "DDE61460BC06A726F290719208C0B9C1942DEAD6B3B4D574961CC13BD7BFF99A",
+    "instrumentedMainScriptSha256": "1C8599ED63AA5DB1DBE72F0EA0B9F592C242491C9D0F950E296E4B6E8E0A3993",
+    "hiddenDesktop": true,
+    "scope": "One existing JScript restore-spaces loop during opening. Counters do not include COM AddRef/Release or other stages. Trace ranges from real file load start to successful completion.",
+    "captureLimitation": "The original harness tried to hash an open trace file. The raw retained copies were hashed after process exit. Counts were independently matched to successful file load and did not use startup or close-created blank documents.",
+    "fixtures": {
+      "text-1mib": {
+        "fixtureSha256": "B2DE269B687E3BA14B63CE1B0C7940EF42C4CC7B4EC47599D7A966373A564609",
+        "traceSha256": "9df35728e216c1d7511c72b25aa08d70ef1d041d1369edba83066f224d08024a",
+        "counts": {
+          "nodeTypeReads": 21614,
+          "nodeValueReads": 10817,
+          "nodeValueWrites": 5129,
+          "lastChildReads": 10797,
+          "previousSiblingReads": 21613
+        },
+        "total": 69970
+      },
+      "text-10mib": {
+        "fixtureSha256": "BF7F794D76FB2E86BFE62639D887080924C25886ED5A7C9A31FF7D2B0D77D8F3",
+        "traceSha256": "f2c749cbabcde34c2447de2e694b768d512b6215196e46285cecc3930998dd50",
+        "counts": {
+          "nodeTypeReads": 206470,
+          "nodeValueReads": 104483,
+          "nodeValueWrites": 51631,
+          "lastChildReads": 101987,
+          "previousSiblingReads": 206469
+        },
+        "total": 671040
+      }
+    }
+  }
+}

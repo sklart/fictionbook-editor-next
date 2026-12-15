@@ -19,7 +19,7 @@ on:
         type: boolean
         default: false
       embedded_template_installer:
-        description: Check clean setup and official 3.0.11 upgrade for the embedded document template
+        description: Check clean setup and official 3.0.12 upgrade for the embedded document template
         type: boolean
         default: false
       diagnostic:
@@ -828,9 +828,9 @@ jobs:
           ./tools/build/Initialize-CiUtf8.ps1
           $setup = Get-ChildItem -LiteralPath out/artifacts -Filter '*-setup.exe' -File | Where-Object { $_.Name -notmatch '-win7-' } | Select-Object -First 1 -ExpandProperty FullName
           if (-not $setup) { throw 'The package job did not produce the canonical setup artifact.' }
-          $previous = Join-Path $env:RUNNER_TEMP 'FictionBookEditorNext-3.0.11-win32-setup.exe'
-          Invoke-WebRequest -Uri 'https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.11/FictionBookEditorNext-3.0.11-win32-setup.exe' -OutFile $previous
-          if ((Get-FileHash -LiteralPath $previous).Hash -ne '0c224a405f025965a39c3a438d5c5e39b0d8418aaabc120c3716cdba74305c7b') { throw 'Official 3.0.11 installer hash mismatch.' }
+          $previous = Join-Path $env:RUNNER_TEMP 'FictionBookEditorNext-3.0.12-win32-setup.exe'
+          Invoke-WebRequest -Uri 'https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.12/FictionBookEditorNext-3.0.12-win32-setup.exe' -OutFile $previous
+          if ((Get-FileHash -LiteralPath $previous).Hash -ne '677fafd961a4855ef69a1addbfe87767560b720a454c3f29ec5ed6ac0514075c') { throw 'Official 3.0.12 installer hash mismatch.' }
           $editorHash = (Get-FileHash -LiteralPath out/package/InstallerInput/FBE.exe).Hash
           ./tools/tests/test-embedded-template-installer.ps1 -InstallerPath $setup -PreviousInstallerPath $previous -ExpectedFbeSha256 $editorHash
           Get-Content -LiteralPath out/artifacts/SHA256SUMS.txt

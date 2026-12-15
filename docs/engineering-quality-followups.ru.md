@@ -1,5 +1,7 @@
 # Следующие задачи Engineering Quality
 
+Текущее состояние PVS-Studio, Windows 7, OSV и адресных регрессий зафиксировано в [предрелизной приёмке](final-consolidation-acceptance.ru.md).
+
 ## Безопасность и совместимость
 
 1. Исследовать три открытые записи OSV для Hunspell, libheif/libde265 и

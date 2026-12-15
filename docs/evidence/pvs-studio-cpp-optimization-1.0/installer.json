@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "previous": {
+    "release": "8.02",
+    "releasePage": "https://pvs-studio.com/en/whatsnew/",
+    "installerUrl": "https://files.pvs-studio.com/PVS-Studio_setup.exe",
+    "installerProductVersion": "8.02.113439.2402",
+    "installerSha256": "8fbab2044a12f3e19e33eee7a26a86d6c18ec4c69c3da504c6e25f0e519981f9",
+    "compilerCommandsAnalyzerVersion": "8.02.113439.95",
+    "publisher": "PVS-STUDIO LLC"
+  },
+  "observedInstaller": {
+    "release": "8.02",
+    "releasePage": "https://pvs-studio.com/en/whatsnew/",
+    "installerUrl": "https://files.pvs-studio.com/PVS-Studio_setup.exe",
+    "installerProductVersion": "8.02.113575.2409",
+    "installerSha256": "0a6d7cdb3398255a12bce69d5538420fa033996c2005eb8230863ca0ed27b330",
+    "compilerCommandsAnalyzerVersion": "8.02.113439.95",
+    "publisher": "PVS-STUDIO LLC",
+    "compilerCommandsAnalyzerSha256": "cf7db6405d938461e1fcaacefe1afc6a96090951f9eb3113e32b1a7e5d884e87",
+    "analyzerX64Sha256": "bc1e88dd2e9d459e745abded2f3b46c6b2ba6db021358b9bcf7e07202314edac"
+  },
+  "signature": {
+    "status": "Valid",
+    "publisher": "PVS-STUDIO LLC"
+  },
+  "downloadBytes": 264323040,
+  "cliOutput": "CompilerCommandsAnalyzer  8.02.113439.95 x86_64",
+  "setupDisplayVersionHadTrailingWhitespace": true,
+  "licensePresentRun": 49504949594,
+  "licensePreflight": "PASS",
+  "installerFirstRun": "FAILED: the official rolling URL returned a new version",
+  "previousExtractedBinaryHashes": {
+    "CompilerCommandsAnalyzer.exe": "1C318FCB62CF275AA21D7CA91F59159CD0C0DD31B19BFC86F9C44BAC5FE1CB28",
+    "x64/PVS-Studio.exe": "F78160A1D79E45D3B5F185B2C90BBA6DDBF4D366263936AE17C6476349884766"
+  },
+  "officialDownload": "https://pvs-studio.com/en/pvs-studio/download/"
+}

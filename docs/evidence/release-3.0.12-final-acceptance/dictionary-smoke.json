@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "packageRevision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "sourceComparison": "39dc4accabec and 61d720ffa881 have identical smoke, reviewed helper, Hunspell pin and dictionary sources",
+  "libraryPin": "15faca15532b34db3106d50f162e5edc2503d6d6",
+  "smokeBinarySha256": "347806CBEE28CC673E9BD2C16CA0F32E56620D05A8E8AFF8C45EF2D0D4006FC4",
+  "dictHashes": {
+    "en_US.aff": "526E1DC32D1C0E8806DD72809C017B5546F2104B08B9424A4C47311ACA526CCA",
+    "en_US.dic": "AB012AE86CE4B46B60DB5B150869288DE9C4A87BC747911764E582125B1B961E",
+    "ru_RU.aff": "AEBB6F2D4F80C38F3ED559B74AA6F178564CD98704F61970168F5436375F8448",
+    "ru_RU.dic": "A76C323B7342DE1A2C26F11713603604E4C9A7B7EF45631FAB2960F10450FB2D",
+    "uk_UA.aff": "C608FA229B68403AC182F2AF546FA45425DCF678C2F2E9D292DF15E9B72A5AA8",
+    "uk_UA.dic": "E7F2ED8543F14A8D69F63120470E602500E06F8C5BE8C3AC86B586C29966E2FC",
+    "de_DE.aff": "646BF3333AC69C23E9D794533EE5241D6F755C359E8FE10A648F87613743D594",
+    "de_DE.dic": "4CA3C958B0E5545910999BC246F668840BF8EDE3DF8E5E6790D05EDD5A586C38"
+  },
+  "portableAndCompiledHashesMatch": true,
+  "tempPathLength": 82,
+  "exitCode": 0,
+  "logSha256": "E052EE5D020672E5D6C1747288B1DFBF8440791C1E3AB194D171FA4C73FF7BA4",
+  "scope": "Standalone smoke with stock program and exact Portable dictionary data on Windows host. Historical two failed wrapped retries remain unchanged.",
+  "checkedSourcePaths": [
+    "tools/tests/spellcheck-dictionary-smoke.cpp",
+    "src/fbe/Splitter.cpp",
+    "src/fbe/Splitter.h",
+    "src/fbe/SpellText.h",
+    "src/fbe/CustomDictionaryIO.h",
+    "third_party/hunspell",
+    "runtime/Dict"
+  ],
+  "testedLanguages": [
+    "en-US",
+    "ru-RU",
+    "uk-UA",
+    "de-DE"
+  ],
+  "status": "PASS"
+}

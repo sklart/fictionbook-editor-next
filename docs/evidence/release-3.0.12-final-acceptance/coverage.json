@@ -1,0 +1,71 @@
+{
+  "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "status": "PASS",
+  "run": 49501734131,
+  "artifact": 16868077209,
+  "sha256": "DDD9109EF81DD3ADCA6B0FC500F099F0E89C6F2F1321FE996AFA6A66B7FB5B3F",
+  "passed": 183,
+  "cases": 183,
+  "totals": {
+    "lines": {
+      "covered": 100581,
+      "percent": 59.7522723222242,
+      "count": 168330
+    },
+    "functions": {
+      "covered": 7501,
+      "percent": 64.04542349726776,
+      "count": 11712
+    },
+    "regions": {
+      "covered": 129068,
+      "percent": 56.35812657741448,
+      "count": 229014
+    },
+    "branches": {
+      "covered": 62837,
+      "percent": 41.77075508698224,
+      "count": 150433
+    }
+  },
+  "timings": {
+    "buildSeconds": 1100.0286198,
+    "workerSeconds": 4846.130327800001,
+    "reportSeconds": 51.2698742,
+    "totalSeconds": 6000.8452645
+  },
+  "previousAccepted": {
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "run": 49448784923,
+    "cases": 183,
+    "totals": {
+      "lines": {
+        "covered": 100563,
+        "percent": 59.75968480915622,
+        "count": 168279
+      },
+      "functions": {
+        "covered": 7499,
+        "percent": 64.04475190024768,
+        "count": 11709
+      },
+      "regions": {
+        "covered": 129034,
+        "percent": 56.35558428399224,
+        "count": 228964
+      },
+      "branches": {
+        "covered": 62806,
+        "percent": 41.75847556232256,
+        "count": 150403
+      }
+    },
+    "timings": {
+      "buildSeconds": 740.3721017,
+      "workerSeconds": 3564.6605377,
+      "reportSeconds": 35.2603299,
+      "totalSeconds": 4342.6142551
+    }
+  },
+  "comparisonLimits": "Two separate hosted runners; CPU, workload, cache state and I/O are not controlled."
+}

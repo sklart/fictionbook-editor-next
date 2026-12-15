@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "fixture": {
+    "status": "INCOMPLETE",
+    "units": 2,
+    "started": 1,
+    "processedCommands": 1,
+    "passedCommands": 1,
+    "exitCode": null,
+    "sha256": "6210FDFD5D8341D98CAFC8D3039CB12B864556EAE940A961B4B152FF1243F4AA"
+  },
+  "native": {
+    "status": "PASS",
+    "units": 2,
+    "started": 2,
+    "processedCommands": 2,
+    "passedCommands": 2,
+    "version": "CompilerCommandsAnalyzer  8.02.113439.95 x86_64",
+    "threads": 1,
+    "batchSize": 1,
+    "timeout": 90,
+    "sha256": "FBB0A411195255463548F5CA838FD16B2F9B3266FC24631B8F536F3684DCD362"
+  },
+  "contract": "PASS",
+  "actionlint": "PASS",
+  "hosted": {
+    "run": 49543272592,
+    "job": 152537802067,
+    "revision": "588cedc85b70ec958e306d226e22da64a84630d2",
+    "sourceTree": "82c46de677e9f099630539b28a7d4887d29d6c00",
+    "status": "PASS",
+    "artifact": {
+      "id": 16881169298,
+      "digest": "sha256:fff6da1dd421f803cedffa1d117ee4041ec7740ff8e2c96b4da46e8cc63a0227",
+      "size_in_bytes": 2122
+    },
+    "units": 2,
+    "started": 2,
+    "processedCommands": 2,
+    "passedCommands": 2,
+    "v006": 0,
+    "summarySha256": "E48098920B4EDE192264ECF0947DE746963B9B5417D25A2D5098A1AFE493ACAD",
+    "chunkSummarySha256": "DBF25EA31B4913F7CAB77DC6E64640E8D046043C5B593A6ADC39CA57DEE0D1E5",
+    "repeatedRawDiagnosticSha256": "CD11CFECD6ED5C33B182941E55DD1AA8A931729ABA544D1C34F31A6E2DBFA5ED",
+    "analysisSeconds": 12.1833658,
+    "jobSeconds": 1179.0
+  }
+}

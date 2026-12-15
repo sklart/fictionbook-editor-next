@@ -1,0 +1,210 @@
+{
+  "schemaVersion": 1,
+  "revision": "1976232eade94bbf03b602e650fb734c92414cf5",
+  "run": 49506560065,
+  "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49506560065",
+  "job": 152410144593,
+  "status": "BLOCKED",
+  "workflowConclusion": "cancelled",
+  "jobConclusion": "cancelled",
+  "expectedCompiledCommands": 251,
+  "steps": [
+    {
+      "name": "Check PVS-Studio configuration",
+      "conclusion": "success",
+      "started_at": "2026-12-15T09:20:29Z",
+      "completed_at": "2026-12-15T09:20:29Z"
+    },
+    {
+      "name": "Verify the batch coverage contract",
+      "conclusion": "success",
+      "started_at": "2026-12-15T09:21:03Z",
+      "completed_at": "2026-12-15T09:21:03Z"
+    },
+    {
+      "name": "Install PVS-Studio CLI",
+      "conclusion": "success",
+      "started_at": "2026-12-15T09:21:03Z",
+      "completed_at": "2026-12-15T09:21:26Z"
+    },
+    {
+      "name": "Analyze Win32 Release projects",
+      "conclusion": "cancelled",
+      "started_at": "2026-12-15T09:21:26Z",
+      "completed_at": "2026-12-15T15:20:43Z"
+    }
+  ],
+  "artifact": {
+    "id": 16895989967,
+    "digest": "sha256:7187d4b89736423a201a0f6d08075e31ccd45e347443eb673697c73644ab5509",
+    "size_in_bytes": 27276
+  },
+  "report": null,
+  "batchSummaries": [
+    {
+      "offset": 0,
+      "units": 24,
+      "started": 24,
+      "status": "PASS",
+      "exitCode": 0,
+      "unmatched": [],
+      "infrastructure": [],
+      "unreadable": 0,
+      "seconds": 101.393586,
+      "diagnostics": 24,
+      "sha256": "493EE066AC97EA492E4296346C960F7EA43D0851359A73A435B2D720E8A174A0",
+      "compilationSha256": "464B927BB67D66852B6B7DE85D1BA182797988D3156DD0BBC17D747DFA6DC11B",
+      "reportedUniquePaths": 22
+    },
+    {
+      "offset": 24,
+      "units": 24,
+      "started": 24,
+      "status": "PASS",
+      "exitCode": 0,
+      "unmatched": [],
+      "infrastructure": [],
+      "unreadable": 0,
+      "seconds": 3122.910214,
+      "diagnostics": 346,
+      "sha256": "A39BE4E4C745A34471A3FDDEF4FAB4FD98FF1E10922B59B6D70B2478CB75801A",
+      "compilationSha256": "9DF83293760D91315828E507816ADE6BFF571CF4A81FF79123DE7C77A391F057",
+      "reportedUniquePaths": 24
+    },
+    {
+      "offset": 48,
+      "units": 24,
+      "started": 24,
+      "status": "FAIL",
+      "exitCode": 0,
+      "unmatched": [],
+      "infrastructure": [
+        {
+          "rule": "V006",
+          "paths": [
+            "src/fbe/source/SourceViewDiagnostics.cpp"
+          ]
+        },
+        {
+          "rule": "V006",
+          "paths": [
+            "src/fbe/view/EditorViewController.cpp"
+          ]
+        },
+        {
+          "rule": "V006",
+          "paths": [
+            "src/fbe/view/EditorViewState.cpp"
+          ]
+        },
+        {
+          "rule": "V006",
+          "paths": [
+            "src/fbe/view/EditorViewTransition.cpp"
+          ]
+        }
+      ],
+      "unreadable": 0,
+      "seconds": 4633.2300317,
+      "diagnostics": 353,
+      "sha256": "AA391CF03BB59CABB504A23561D9300ADA6B99CDE9C84F061FA141B2F3270E30",
+      "compilationSha256": "20AEC0B92DD82E6DD4CBBAF34549CD4B143C8570BD3DB1DE0D91ACE287C9AE74",
+      "reportedUniquePaths": 24
+    }
+  ],
+  "timeouts": [
+    {
+      "rule": "V006",
+      "paths": [
+        "src/fbe/source/SourceViewDiagnostics.cpp"
+      ]
+    },
+    {
+      "rule": "V006",
+      "paths": [
+        "src/fbe/view/EditorViewController.cpp"
+      ]
+    },
+    {
+      "rule": "V006",
+      "paths": [
+        "src/fbe/view/EditorViewState.cpp"
+      ]
+    },
+    {
+      "rule": "V006",
+      "paths": [
+        "src/fbe/view/EditorViewTransition.cpp"
+      ]
+    }
+  ],
+  "jobTiming": {
+    "startedAt": "2026-12-15T09:20:27Z",
+    "completedAt": "2026-12-15T15:20:51Z",
+    "elapsedSeconds": 21624.0,
+    "uploadConclusion": "success"
+  },
+  "journal": {
+    "compilerCommands": [
+      {
+        "units": 251,
+        "components": 11
+      }
+    ],
+    "batches": [
+      {
+        "batch": 1,
+        "status": "PASS",
+        "started": 24,
+        "units": 24
+      },
+      {
+        "batch": 2,
+        "status": "PASS",
+        "started": 24,
+        "units": 24
+      },
+      {
+        "batch": 3,
+        "status": "FAIL",
+        "started": 24,
+        "units": 24
+      }
+    ],
+    "notices": [
+      "The operation was canceled"
+    ],
+    "provenPassingCommands": 48
+  },
+  "artifactVerifiedLocally": true,
+  "provenStartedCommandsInSavedBatches": 72,
+  "aggregateReportAvailable": false,
+  "partialDiagnostics": {
+    "count": 723,
+    "sha256": "cca33074fafae544e09a949473d7dc4746f931cb41ec667f43703ff4792ea188",
+    "levels": {
+      "0": 4,
+      "1": 11,
+      "2": 17,
+      "3": 691
+    },
+    "levelZeroByCode": {
+      "V006": 4
+    }
+  },
+  "previousV006FilesAbsentFromSavedBatchPaths": [
+    "ArchiveEntryPicker.cpp",
+    "XmlSearch.cpp"
+  ],
+  "followupCaseV1028": {
+    "status": "PASS",
+    "toolset": "v143 14.44.35207 x86",
+    "productPath": "src/common/conversion/ConversionWorker.cpp",
+    "diagnostic": "V1028",
+    "typeProofSha256": "E7ED47928924957BDA1AD342D779D60C2A7D608B730FB01E7F885E2F72FD4A36",
+    "sizeTypeBytes": 4,
+    "wcharBytes": 2,
+    "streamsizeType": "long long",
+    "bounds": "MSVC wstring::max_size <= maximum difference_type; multiplication by sizeof(wchar_t) fits size_type; the cast fits streamsize."
+  }
+}

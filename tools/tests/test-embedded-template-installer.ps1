@@ -110,7 +110,7 @@ try {
     $legacy = [Xml.XmlDocument]::new()
     $legacy.Load($oldTemplate)
     $paragraph = $legacy.SelectSingleNode('/*[local-name()="FictionBook"]/*[local-name()="body"]//*[local-name()="p"]')
-    if (!$paragraph) { throw 'The official 3.0.11 template lacks a body paragraph.' }
+    if (!$paragraph) { throw 'The previous official template lacks a body paragraph.' }
     $null = $paragraph.AppendChild($legacy.CreateTextNode(' LEGACY_UPGRADE_BOOK'))
     $legacy.Save($oldTemplate)
     $oldTemplateHash = (Get-FileHash -LiteralPath $oldTemplate).Hash
@@ -128,7 +128,7 @@ try {
     if (Test-Path -LiteralPath $editor) { throw 'Upgrade uninstall left FBE.exe.' }
     Write-Host "Official upgrade, installed startup/New, explicit opening and uninstall PASS. Legacy SHA-256 $oldTemplateHash."
     Write-Host "Candidate setup SHA-256 $((Get-FileHash -LiteralPath $installer).Hash)"
-    Write-Host "Official 3.0.11 setup SHA-256 $((Get-FileHash -LiteralPath $previous).Hash)"
+    Write-Host "Previous official setup SHA-256 $((Get-FileHash -LiteralPath $previous).Hash)"
     $installedChecksPassed = $true
 } finally {
     try { if (Test-Path -LiteralPath $uninstaller -PathType Leaf) { Invoke-Nsis $uninstaller @('/S') } }
