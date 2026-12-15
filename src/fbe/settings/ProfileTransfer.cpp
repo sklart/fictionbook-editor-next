@@ -737,8 +737,8 @@ void Apply(const Archive& profile, CSettings& settings, const Location& location
         if (target != expected.end() && target->second != (original ? Digest(ReadBytes(original)) : L"-"))
             CheckError(StalePlan);
     };
-    if (profile.removeMissing) files.Commit(verify, &rollback);
-    else files.Commit({}, &rollback);
+    const auto cleanup = profile.removeMissing ? files.Commit(verify, &rollback) : files.Commit({}, &rollback);
+    ProfileFiles::LogIncompleteCleanup(cleanup);
 }
 
 void RetireQueuedProfile(const Location& location, HRESULT reason = S_OK)

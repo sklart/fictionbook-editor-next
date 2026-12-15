@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <memory>
 #include <stdexcept>
+#include <thread>
 
 namespace {
 
@@ -131,6 +132,109 @@ void VerifyProfileTransactions(const fs::path& root)
     puts("Profile files: checked leaf, original verification, rollback, cleanup, external file and long path passed.");
 }
 
+void VerifyCleanupRefusal(const fs::path& root)
+{
+    const auto destination = root / L"cleanup" / L"original.dat";
+    {
+        Files::Transaction seed;
+        WriteByte(seed.Stage(destination, true), 'O');
+        Require(seed.Commit().empty(), "a new file has no backup to clean");
+    }
+    FbeProfile::RollbackReport rollback;
+    Files::CleanupReport cleanup;
+    {
+        const auto attributes = Files::Find(destination, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_DELETE);
+        Require(!!attributes, "retain a metadata-only handle to the original");
+        FILE_BASIC_INFO basic = {};
+        Require(::GetFileInformationByHandleEx(attributes.get(), FileBasicInfo, &basic, sizeof(basic)), "read original attributes");
+        FILE_BASIC_INFO readOnly = basic;
+        readOnly.FileAttributes = FILE_ATTRIBUTE_READONLY;
+
+        Files::Transaction transaction;
+        WriteByte(transaction.Stage(destination, false), 'R');
+        cleanup = transaction.Commit([&](const fs::path&, HANDLE original) {
+            Require(ReadByte(original) == 'O', "original is retained during installation");
+            Require(::SetFileInformationByHandle(attributes.get(), FileBasicInfo, &readOnly, sizeof(readOnly)),
+                "make the retained backup undeletable through its handle");
+        }, &rollback);
+        Require(::SetFileInformationByHandle(attributes.get(), FileBasicInfo, &basic, sizeof(basic)), "restore original attributes");
+    }
+
+    Require(rollback.empty(), "a committed replacement requires no rollback");
+    Require(cleanup.size() == 1 && cleanup.front().error != ERROR_SUCCESS &&
+        cleanup.front().backup.parent_path() == destination.parent_path() && cleanup.front().backup != destination,
+        "cleanup errors identify the actual retained backup separately from rollback");
+    const auto value = [](const fs::path& path) {
+        return ReadByte(Files::Find(path, GENERIC_READ, FILE_SHARE_READ).get());
+    };
+    Require(value(destination) == 'R' && value(cleanup.front().backup) == 'O',
+        "the committed replacement and the original backup both survive");
+    std::printf("Profile committed with retained backup and Win32 cleanup error %lu.\n", cleanup.front().error);
+}
+
+void VerifyDirectoryAndStagingFailures(const fs::path& root)
+{
+    const auto managed = root / L"held-directory";
+    const auto original = managed / L"profile.dat";
+    const auto displaced = root / L"displaced-directory";
+    {
+        Files::Transaction seed;
+        WriteByte(seed.Stage(original, true), 'N');
+        seed.Commit();
+    }
+
+    DWORD renameError = ERROR_SUCCESS;
+    {
+        Files::Transaction transaction;
+        WriteByte(transaction.Stage(original, false), 'C');
+        transaction.Commit([&](const fs::path&, HANDLE backup) {
+            Require(ReadByte(backup) == 'N', "verification keeps the original accessible");
+            std::thread concurrentRename([&] {
+                if (!::MoveFileExW(managed.c_str(), displaced.c_str(), 0)) renameError = ::GetLastError();
+            });
+            concurrentRename.join();
+            Require(renameError != ERROR_SUCCESS, "the held directory cannot be moved while committing");
+        });
+    }
+
+    Require(Refused([&] {
+        Files::Transaction interrupted;
+        WriteByte(interrupted.Stage(original, false), 'X');
+        CheckError(HRESULT_FROM_WIN32(ERROR_DISK_FULL));
+    }), "simulated staging failure after partial write");
+    Require(ReadByte(Files::Find(original, GENERIC_READ, FILE_SHARE_READ).get()) == 'C' && !fs::exists(displaced),
+        "staging failure and rename refusal preserve the successfully committed file");
+    for (const auto& entry : fs::directory_iterator(managed))
+        Require(entry.path().extension() != L".tmp", "partial staging is cleaned up");
+
+    {
+        Files::Transaction retry;
+        WriteByte(retry.Stage(original, false), 'R');
+        Require(retry.Commit().empty(), "a new transaction can commit after interrupted staging");
+    }
+    Require(ReadByte(Files::Find(original, GENERIC_READ, FILE_SHARE_READ).get()) == 'R',
+        "retry installs the intended profile file");
+
+    const auto junction = root / L"linked-directory";
+    const auto outside = root / L"junction-target" / L"outside.dat";
+    const DWORD attributes = ::GetFileAttributesW(junction.c_str());
+    Require(attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_REPARSE_POINT),
+        "the native fixture includes a directory reparse point");
+    {
+        Files::Transaction seed;
+        WriteByte(seed.Stage(outside, true, Files::DirectoryMode::Existing), 'E');
+        seed.Commit();
+    }
+    Require(Refused([&] { (void)Files::Directory{junction}; }), "profile directories reject a reparse point");
+    Require(Refused([&] {
+        Files::Transaction transaction;
+        (void)transaction.Stage(junction / L"outside.dat", false);
+    }), "staging rejects the linked directory before opening its target");
+    Require(ReadByte(Files::Find(outside, GENERIC_READ, FILE_SHARE_READ).get()) == 'E',
+        "the synthetic external file is unchanged");
+    puts("Profile directory handle, reparse refusal, interrupted staging and retry verified.");
+}
+
 std::vector<std::wstring> ZipPaths(const CString& path)
 {
     std::unique_ptr<archive, decltype(&archive_read_free)> reader(archive_read_new(), archive_read_free);
@@ -177,6 +281,8 @@ try {
     VerifyRollbackReport(root.GetString());
     if (argc == 3) return 0;
     VerifyProfileTransactions(root.GetString());
+    VerifyCleanupRefusal(root.GetString());
+    VerifyDirectoryAndStagingFailures(root.GetString());
     const CString good = root + L"\\profile.zip";
     const CString bad = root + L"\\invalid.zip";
     const FbeProfile::Archive expected{L"3.0.12", {

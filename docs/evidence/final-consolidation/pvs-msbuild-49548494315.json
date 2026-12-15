@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "revision": "1086a4b75a881719f18024621ad9d1cc5de00b41",
+  "sourceTree": "82c46de677e9f099630539b28a7d4887d29d6c00",
+  "status": "ANALYZER_FAILED",
+  "phase": "complete",
+  "selectedSources": [
+    "src/fbe/ArchiveEntryPicker.cpp",
+    "src/fbe/search/XmlSearch.cpp"
+  ],
+  "platform": "Win32",
+  "configuration": "Release",
+  "threads": 2,
+  "analysisTimeoutMinutesPerFile": 10,
+  "cliSha256": "96A21513006FCE45A5CB316BE6F983C96AEF3384E01282786342DF3F9E8873EB",
+  "installerProductVersion": "8.02.113575.2409",
+  "registrationExitCode": 0,
+  "buildExitCode": 0,
+  "buildSeconds": 1067.5235361,
+  "vcToolsVersion": "14.44.35207",
+  "analyzerExitCode": 128,
+  "analysisSeconds": 39.7218677,
+  "timeout": false,
+  "nativeFailure": true,
+  "reportProduced": false,
+  "progressFiles": [],
+  "traceSha256": "3AB27346B163603CF5A7213AEBF339FD298B91EDFB7B3DE0C28977D873AAD97C",
+  "traceFileReferences": [
+    {
+      "file": "src/fbe/ArchiveEntryPicker.cpp",
+      "matchingLines": 0
+    },
+    {
+      "file": "src/fbe/search/XmlSearch.cpp",
+      "matchingLines": 0
+    }
+  ],
+  "workflowRun": 49548494315,
+  "workflowArtifact": 16884413544,
+  "workflowArtifactSha256": "1ce12c6a6d1d856dac2e285930eb79a9a0049436645119e611ecf192f030d500"
+}
