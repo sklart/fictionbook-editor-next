@@ -1,0 +1,72 @@
+[
+  {
+    "file": "FBE.pdb",
+    "sha256": "A5C9599EDC35A8FDF67FABD97B6CEC90F65D6177B78C7885DB3237F0473CFB6F",
+    "matched": [
+      "deflate",
+      "inflate",
+      "opj_setup_decoder",
+      "pcre2_compile_16"
+    ]
+  },
+  {
+    "file": "FBEConvertCLI.pdb",
+    "sha256": "B1A1F7816663AF4054FAE1C0C8B7AC06285E72CFB96BF161A786AE4AFB70F03E",
+    "matched": []
+  },
+  {
+    "file": "FBShell.pdb",
+    "sha256": "1C8DB253A3C68F676499FDC46BE07AE42C74C580C66C5469BA4B8698827A7473",
+    "matched": []
+  },
+  {
+    "file": "FBV.pdb",
+    "sha256": "6A40A98E1E2041A8C5425E729735E01DD2033B42812194586D36984B371C6F21",
+    "matched": []
+  },
+  {
+    "file": "ExportDOCX.pdb",
+    "sha256": "7D92967F5D39FF26A65AF9DF5D852CE4A0C65A1BBDE37E236D842779FE627B08",
+    "matched": []
+  },
+  {
+    "file": "ExportEPUB.pdb",
+    "sha256": "C0E46EC434E703186486D9F4AABFC6B503FB606A765823A1A457404E94FBFEA2",
+    "matched": [
+      "deflate"
+    ]
+  },
+  {
+    "file": "ExportFB3.pdb",
+    "sha256": "0F4DF3B5A4734D2647798E93CD0066B5C7C7A5E95861FA4790F7BF16E56F8F26",
+    "matched": [
+      "deflate",
+      "inflate"
+    ]
+  },
+  {
+    "file": "ExportHTML.pdb",
+    "sha256": "4165F09C5835234575566D86E19FE3BDCAE2F10FB956953B5472A3C934396FE4",
+    "matched": []
+  },
+  {
+    "file": "ImportEPUB.pdb",
+    "sha256": "92DD1C73D43A22AD93DF983AE66D12946D4D69BDCB4EE979E6E8C8FD184F866F",
+    "matched": [
+      "deflate",
+      "inflate"
+    ]
+  },
+  {
+    "file": "ImportEPUBLunaSVG.pdb",
+    "sha256": "62311B057EF4F7C69923B0CC3DA5519ACA4DE67D17B12CA12C6606C9F5FF410A",
+    "matched": []
+  },
+  {
+    "file": "ImportFB3.pdb",
+    "sha256": "0AB819482E7BB6B3DD2D5797EBC620DAF208F8CF2D674E1994E5444C108198D1",
+    "matched": [
+      "inflate"
+    ]
+  }
+]

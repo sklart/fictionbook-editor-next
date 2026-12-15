@@ -1,0 +1,494 @@
+{
+  "schemaVersion": 1,
+  "environment": {
+    "vm": "FBE-CI21-Win7",
+    "isolation": "independent offline VirtualBox clone",
+    "version": "6.1.7601",
+    "servicePack": 1,
+    "architecture": "x64"
+  },
+  "localIntegrationBuild": {
+    "FbeSha256": "B64A8D2C3308D8034EE4B7CEA8A46FAD11E51D605A40BDB669978130FC86D2F9",
+    "FbvSha256": "BBA46497245CE7FBF56095AEB2E4766F8FABF062B6CE0EB3DC8AA347FF08D915",
+    "provenance": "local Win32 Release built from the resolved integration tree before the merge commit was recorded",
+    "evidence": {
+      "xmlSearch": {
+        "status": "PASS",
+        "assertions": 63,
+        "includes": [
+          "regular expressions",
+          "multiline PCRE2",
+          "replacement",
+          "Find and Replace dialogs",
+          "search-results selection",
+          "legacy Scintilla behavior"
+        ]
+      },
+      "guiEdit": {
+        "status": "PASS",
+        "actions": [
+          "open FB2",
+          "edit in Scintilla",
+          "save valid FictionBook XML",
+          "close",
+          "reopen and copy saved marker"
+        ]
+      },
+      "bundledJScript": {
+        "status": "PASS",
+        "fixture": "530 bundled subtitle cleanup, invoked through native scripting compatibility",
+        "scriptSha256": "A43805258DB70DC77189169AF6C1367F6AE0ACA4AA495F5A9D2F0ECC60417458"
+      },
+      "fbv": {
+        "status": "PASS_WITH_APP_LOCAL_CRT",
+        "before": "Windows loader reported missing MSVCP140.dll",
+        "after": "FBV validated the fixture and displayed Ready",
+        "runtimePrerequisite": "Inherited Win32 /MD links MSVCP140, VCRUNTIME140 and Universal CRT. Official standalone redist elevation was cancelled in the guest; signed VS CRT and SDK UCRT were staged only adjacent to the isolated diagnostic executable."
+      },
+      "extendedFileClose": {
+        "status": "FAIL",
+        "reason": "The longer isolated case reached native saves but reported empty reopen history. Independent GUI edit/save/reopen passed its narrower scope."
+      },
+      "peImports": {
+        "status": "PASS_WITH_UCRT_WARNINGS",
+        "warningBinary": "FBV.exe",
+        "scope": "local Win32 Release and negative PE test fixture"
+      }
+    }
+  },
+  "exactGitHubPackage": {
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "run": 49447319385,
+    "artifactId": 16843304683,
+    "outerDigest": "sha256:2222dfafca68047a6f85abc1f118cacbffbea09e0349b03252e0e1d8d22474d7",
+    "outerSizeBytes": 152833102,
+    "zip": {
+      "bytes": 51977941,
+      "sha256": "01A9ABBE3D38CAFF4989B60E90D015FB3C55D0D78A65B38A29CEA3BD65B3CC10",
+      "file": "FictionBookEditorNext-3.0.12-win32-portable.zip"
+    },
+    "installer": {
+      "bytes": 43291947,
+      "sha256": "44076895F6849A69CD36299F00537344C21B84453EF63CF5498CE3623096D91E",
+      "file": "FictionBookEditorNext-3.0.12-win32-setup.exe"
+    },
+    "installedCandidate": {
+      "editorSha256": "62D0C99971C2F7A6B57C6E23003F80846AAED9E577890F819780218FAF55953D",
+      "viewerSha256": "BB8F4439D4528839E82138902199A5ECD8313AED1840B321A7D4105E6F1CA0D8"
+    },
+    "status": "PASS",
+    "compiledArtifactId": 16842939406,
+    "checks": {
+      "editorAndViewer": "PASS",
+      "editSaveReopen": "PASS",
+      "xmlSearchAndDialogs": 63,
+      "bundledScript": "PASS",
+      "cleanInstall": "PASS",
+      "official3011Upgrade": "PASS",
+      "uninstall": "PASS",
+      "userTemplatePreserved": "PASS",
+      "win7PeImports": "PASS"
+    },
+    "shell": {
+      "x86": {
+        "sha256": "B01D669335B5F8A5339A9032EEE189763B54C63D7CE3F72EAE4F09F10BCDDA2F",
+        "thumbnailExit": 0,
+        "propertyStoreExit": 0
+      },
+      "x64": {
+        "sha256": "8F0F490E7984B05310707EB4A095B74E69533E58DC1EAF808797CD36E15C6551",
+        "thumbnailExit": 0,
+        "propertyStoreExit": 0
+      }
+    },
+    "compiledEditorAndViewerMatch": "PASS",
+    "installerShellManifest": {
+      "status": "PASS",
+      "packageJobLogSha256": "E06F59E1D70DCB9D459286B21721F2E4D7C5CE9625CD3039ED3867DBCB32EF38"
+    },
+    "logs": [
+      {
+        "file": "installer.log",
+        "sha256": "6CF392BF667DEBF0D655368A91A7246FF845140DB8877C004598DA4AE09EAAA4"
+      },
+      {
+        "file": "runtime.log",
+        "sha256": "EF743F7D2F5468019903E40774CE1D71D6489415406C437221A84CFDF76DA00E"
+      },
+      {
+        "file": "gui-edit.log",
+        "sha256": "AD9BDFF0C8399B499D49CDB2D246E65123CC689292ECF1E455665B9C5CFEBB8A"
+      },
+      {
+        "file": "script-native.txt",
+        "sha256": "6DA74AF35A14A43A5C5583B347D83444CFC35A46AE727F16C1A44D3E19BFD88F"
+      },
+      {
+        "file": "xml-native.txt",
+        "sha256": "AD60E802AF501EE5B5D2AB0D6ED1797373B0556C79BE68940C66D7B7EBC85BBA"
+      },
+      {
+        "file": "shell.log",
+        "sha256": "804EA944E1D412CFC9432DCB74AD67DF649DCF0EAAF7AD594551C40DF7B520C8"
+      },
+      {
+        "file": "shell-property.log",
+        "sha256": "01D3D5366AC6821103B633075EA6C6875907A9B1BF528F9E76120544A8CCCDE9"
+      }
+    ],
+    "peImportsLog": {
+      "sha256": "4C071139B20CB7494C1AB0070D4872226A7B01FE8A714024AC12982A5407A863",
+      "pluginsSha256": "25815D0D39684F98316B9255D6ADE750E89A02C732116AA1507776BD4F014082"
+    }
+  },
+  "localPrInstaller": {
+    "revision": "734e4dbf596424a3b3b15319fd3b6efbd5be317c",
+    "status": "PASS",
+    "architecture": "Win32 installer, current user",
+    "candidateSetupSha256": "0F7F2D53C38C8868AA727294DC432A04B5221832AC86DDC49F233FC936457920",
+    "preservedTemplateSha256": "F4E8B582471719AB1802E521A784D2FEA4D6A957C5859D4A0675AC4B3DEA2C6D",
+    "cases": [
+      "clean install",
+      "uninstall",
+      "upgrade from official 3.0.11",
+      "uninstall preserves the user template"
+    ]
+  },
+  "compatibilityFollowup": {
+    "revision": "1009b30271a63067787fe8744db9206c23437b88",
+    "precedingRevision": "734e4dbf596424a3b3b15319fd3b6efbd5be317c",
+    "provenance": "Local isolated Release builds (v143 14.44.35207, SDK 10.0.26100.0); verified behavior before packaging",
+    "originalFailure": {
+      "x86": 18,
+      "x64": 18,
+      "hresult": "0x8007000B",
+      "detail": "Reading FB2 and locating the 68-byte PNG succeeded. WIC factory activation failed. Win32 FBV loader required MSVCP140.dll."
+    },
+    "outcome": {
+      "x86": 0,
+      "x64": 0,
+      "validator": "Valid FB2 with Ready status and no app-local CRT",
+      "hostCoverTest": "PASS",
+      "strictPEImportAudit": "PASS, no UCRT warnings in the three changed binaries"
+    },
+    "hashes": {
+      "shellX86": "CB664495F2D5395B848AC01CE5286AF68E0FED6F8347918E51DD17D35F7F3A7E",
+      "shellX64": "2DCF4DAAAEB0FDCC786DE1B522715E962502C786537AEF2AD48A8D575B3B9340",
+      "validator": "AF5A7C3BC9AFED7660B5ABF0FBB322FEDE222CDF802BB131FB6CCD21527F5B4A",
+      "shellLog": "E3ADDF3CD892512297BCEE40274D544A224E35D382A812548436F069741E7CC8",
+      "validatorScreenshot": "DDFDDA129C0DA7A3AC485AA8169882566BE8B7884714E83980E051A110FB74A5",
+      "originalTrace": "3751A6DA2870949C05EF114AD6BD268B29B68E366EF2E5CF96CFBF27814DF357",
+      "installerLog": "D43C290C32000DE10FB7D3E34D3345B7C21635578C373BBC7F963045343697DC"
+    },
+    "sdkReference": "https://learn.microsoft.com/en-gb/windows/win32/wic/what-s-new-in-wic-for-windows-8-1"
+  },
+  "localCorrectedPackage": {
+    "revision": "1009b30271a63067787fe8744db9206c23437b88",
+    "status": "PASS",
+    "provenance": "Local strict Win32 Release, standard stage/layout, identical MUI inputs reused, fresh NSIS package assembled from verified stages",
+    "setup": "95B9550068BC29CC1CDBD9DCDECD10D98F1DEEA185D05904D559E19B16AD54FA",
+    "editor": "5B5A38DFA23A101EDE20D8E5FD12FEE7EC36733EF3471AFE9DAC102F6F94578D",
+    "validator": "5BB61CA0EB5A016B5A9F8D346C497310B9B862D71E7E7BF100CE82BFDA391663",
+    "shellWin32": "0A0C975C590C0818AC577974222F70F06D966DF052E671E59BE3CBD8BCB07CB6",
+    "shellX64": "946DDD2FD2EADC751ED28E3E270A9D369A7EE301979D20C84FF5A4B3C02CCF93",
+    "verified": [
+      "clean install and uninstall",
+      "upgrade from official 3.0.11 and uninstall preserving template",
+      "63 XML Search assertions",
+      "FBV window without local CRT",
+      "native GUI edit, save and reopen",
+      "bundled subtitle cleanup script",
+      "x86 and x64 COM thumbnail from installer payload",
+      "x86 and x64 COM property store returns the expected title"
+    ],
+    "hashes": {
+      "installer": "1F6641A4FDAE32B19F06929755F727637AD6029952D8774AE0A70855D9C351B6",
+      "gui": "258404EF62BDC89B283659486CE5BB19EC9584C0CECCCDD3A95EC6A01BB57FF5",
+      "script": "6DA74AF35A14A43A5C5583B347D83444CFC35A46AE727F16C1A44D3E19BFD88F",
+      "xml": "AD60E802AF501EE5B5D2AB0D6ED1797373B0556C79BE68940C66D7B7EBC85BBA",
+      "shellThumbnail": "28B5BF4961B8401E0BD461616437E03F075A26C69E310D56CDAF6F5E841DAEC2",
+      "shellProperty": "01D3D5366AC6821103B633075EA6C6875907A9B1BF528F9E76120544A8CCCDE9"
+    },
+    "extendedFileClose": {
+      "status": "KNOWN_FAILURE_REPRODUCED_IN_BASE",
+      "reason": "reopen history empty hr=0x80004005",
+      "baselineRevision": "ba29f9184c64f171737662a7ebcea0a20ca8b49f",
+      "baselineEditorSha256": "8A2B21D871BDA71F73F9AC83AB19B22224F3558204A07656B4C698B4C99F00E4",
+      "identicalReportSha256": "514B6B07D1ACDCE5024EEC8C54A29076F2A11695C63252C1D77CB1A027DDCFD9",
+      "scope": "Same offline Windows 7 SP1 clone and same inputs, separate directories. Extended test additionally inspects MSHTML Undo history after two EPUB imports and their native Save As cycles."
+    },
+    "directImportComparison": {
+      "shellWin32": {
+        "previousSha256": "95DF330CA083D37C8A6E26126651F520B295125BDA892C5B8FB711B2BC4E09AB",
+        "currentSha256": "0A0C975C590C0818AC577974222F70F06D966DF052E671E59BE3CBD8BCB07CB6",
+        "previousSystemDlls": [
+          "gdiplus.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "propsys.dll",
+          "kernel32.dll",
+          "user32.dll",
+          "gdi32.dll",
+          "advapi32.dll",
+          "xmllite.dll",
+          "crypt32.dll"
+        ],
+        "currentSystemDlls": [
+          "gdiplus.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "propsys.dll",
+          "kernel32.dll",
+          "user32.dll",
+          "gdi32.dll",
+          "advapi32.dll",
+          "xmllite.dll",
+          "crypt32.dll"
+        ],
+        "previousImportCount": 114,
+        "currentImportCount": 114,
+        "added": [],
+        "removed": []
+      },
+      "shellX64": {
+        "previousSha256": "5E3CD5068A9879A3DF0BB4E9729DCA51796D0775FC864A7E1D6A7067A1A99979",
+        "currentSha256": "946DDD2FD2EADC751ED28E3E270A9D369A7EE301979D20C84FF5A4B3C02CCF93",
+        "previousSystemDlls": [
+          "gdiplus.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "propsys.dll",
+          "kernel32.dll",
+          "user32.dll",
+          "gdi32.dll",
+          "advapi32.dll",
+          "xmllite.dll",
+          "crypt32.dll"
+        ],
+        "currentSystemDlls": [
+          "gdiplus.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "propsys.dll",
+          "kernel32.dll",
+          "user32.dll",
+          "gdi32.dll",
+          "advapi32.dll",
+          "xmllite.dll",
+          "crypt32.dll"
+        ],
+        "previousImportCount": 118,
+        "currentImportCount": 118,
+        "added": [],
+        "removed": []
+      },
+      "validator": {
+        "previousSha256": "BBA46497245CE7FBF56095AEB2E4766F8FABF062B6CE0EB3DC8AA347FF08D915",
+        "currentSha256": "5BB61CA0EB5A016B5A9F8D346C497310B9B862D71E7E7BF100CE82BFDA391663",
+        "previousSystemDlls": [
+          "comctl32.dll",
+          "kernel32.dll",
+          "user32.dll",
+          "gdi32.dll",
+          "advapi32.dll",
+          "shell32.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "shlwapi.dll",
+          "msvcp140.dll",
+          "vcruntime140.dll",
+          "api-ms-win-crt-runtime-l1-1-0.dll",
+          "api-ms-win-crt-stdio-l1-1-0.dll",
+          "api-ms-win-crt-string-l1-1-0.dll",
+          "api-ms-win-crt-heap-l1-1-0.dll",
+          "api-ms-win-crt-math-l1-1-0.dll",
+          "api-ms-win-crt-locale-l1-1-0.dll"
+        ],
+        "currentSystemDlls": [
+          "comctl32.dll",
+          "kernel32.dll",
+          "user32.dll",
+          "gdi32.dll",
+          "advapi32.dll",
+          "shell32.dll",
+          "ole32.dll",
+          "oleaut32.dll",
+          "shlwapi.dll"
+        ],
+        "previousImportCount": 184,
+        "currentImportCount": 163,
+        "added": [
+          "kernel32.dll!ExitProcess",
+          "kernel32.dll!FindFirstFileExW",
+          "kernel32.dll!FlsAlloc",
+          "kernel32.dll!FlsFree",
+          "kernel32.dll!FlsGetValue",
+          "kernel32.dll!FlsSetValue",
+          "kernel32.dll!FlushFileBuffers",
+          "kernel32.dll!FreeEnvironmentStringsW",
+          "kernel32.dll!GetACP",
+          "kernel32.dll!GetCommandLineA",
+          "kernel32.dll!GetConsoleMode",
+          "kernel32.dll!GetConsoleOutputCP",
+          "kernel32.dll!GetCPInfo",
+          "kernel32.dll!GetEnvironmentStringsW",
+          "kernel32.dll!GetFileType",
+          "kernel32.dll!GetModuleHandleExW",
+          "kernel32.dll!GetOEMCP",
+          "kernel32.dll!GetStdHandle",
+          "kernel32.dll!GetStringTypeW",
+          "kernel32.dll!InitializeCriticalSectionAndSpinCount",
+          "kernel32.dll!IsValidCodePage",
+          "kernel32.dll!LCMapStringW",
+          "kernel32.dll!RtlUnwind",
+          "kernel32.dll!SetFilePointerEx",
+          "kernel32.dll!SetStdHandle",
+          "kernel32.dll!TlsAlloc",
+          "kernel32.dll!TlsFree",
+          "kernel32.dll!TlsGetValue",
+          "kernel32.dll!TlsSetValue",
+          "kernel32.dll!VirtualProtect",
+          "kernel32.dll!WideCharToMultiByte",
+          "kernel32.dll!WriteConsoleW",
+          "kernel32.dll!WriteFile"
+        ],
+        "removed": [
+          "api-ms-win-crt-heap-l1-1-0.dll!_callnewh",
+          "api-ms-win-crt-heap-l1-1-0.dll!_recalloc",
+          "api-ms-win-crt-heap-l1-1-0.dll!_set_new_mode",
+          "api-ms-win-crt-heap-l1-1-0.dll!free",
+          "api-ms-win-crt-heap-l1-1-0.dll!malloc",
+          "api-ms-win-crt-heap-l1-1-0.dll!realloc",
+          "api-ms-win-crt-locale-l1-1-0.dll!_configthreadlocale",
+          "api-ms-win-crt-math-l1-1-0.dll!__setusermatherr",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_c_exit",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_cexit",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_configure_wide_argv",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_controlfp_s",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_crt_atexit",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_errno",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_exit",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_get_wide_winmain_command_line",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_initialize_onexit_table",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_initialize_wide_environment",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_initterm",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_initterm_e",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_invalid_parameter_noinfo",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_invoke_watson",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_register_onexit_function",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_register_thread_local_exe_atexit_callback",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_seh_filter_exe",
+          "api-ms-win-crt-runtime-l1-1-0.dll!_set_app_type",
+          "api-ms-win-crt-runtime-l1-1-0.dll!exit",
+          "api-ms-win-crt-runtime-l1-1-0.dll!terminate",
+          "api-ms-win-crt-stdio-l1-1-0.dll!__p__commode",
+          "api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vsnwprintf_s",
+          "api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vswprintf",
+          "api-ms-win-crt-stdio-l1-1-0.dll!__stdio_common_vswprintf_s",
+          "api-ms-win-crt-stdio-l1-1-0.dll!_set_fmode",
+          "api-ms-win-crt-string-l1-1-0.dll!wcscat_s",
+          "api-ms-win-crt-string-l1-1-0.dll!wcscpy_s",
+          "api-ms-win-crt-string-l1-1-0.dll!wcsncmp",
+          "api-ms-win-crt-string-l1-1-0.dll!wcsncpy_s",
+          "api-ms-win-crt-string-l1-1-0.dll!wcsnlen",
+          "api-ms-win-crt-string-l1-1-0.dll!wmemcpy_s",
+          "msvcp140.dll!?_Xlength_error@std@@YAXPBD@Z",
+          "msvcp140.dll!?_Xout_of_range@std@@YAXPBD@Z",
+          "vcruntime140.dll!__current_exception",
+          "vcruntime140.dll!__current_exception_context",
+          "vcruntime140.dll!__CxxFrameHandler3",
+          "vcruntime140.dll!__std_exception_copy",
+          "vcruntime140.dll!__std_exception_destroy",
+          "vcruntime140.dll!__std_terminate",
+          "vcruntime140.dll!_CxxThrowException",
+          "vcruntime140.dll!_except_handler4_common",
+          "vcruntime140.dll!memcpy",
+          "vcruntime140.dll!memmove",
+          "vcruntime140.dll!memset",
+          "vcruntime140.dll!wcsrchr",
+          "vcruntime140.dll!wcsstr"
+        ]
+      }
+    }
+  },
+  "functionalFreezeGitHubPackage": {
+    "revision": "1009b30271a63067787fe8744db9206c23437b88",
+    "run": 49432695152,
+    "artifactId": 16837941609,
+    "outerDigest": "sha256:bdff33d42210286d0d9e0a6abab0e25f509dbdcd1795a7395b401a7111c20e79",
+    "outerSizeBytes": 152625366,
+    "zip": {
+      "sha256": "3953B773795D50507FD83C6070A45BE9C9DD58ED379E221E8E8761A0E077922B",
+      "file": "FictionBookEditorNext-3.0.12-win32-portable.zip",
+      "bytes": 51977928
+    },
+    "installer": {
+      "sha256": "A24B414DA015734DE297566B2668B6093CE9F19675F566A815D5E8FC84D368E1",
+      "file": "FictionBookEditorNext-3.0.12-win32-setup.exe",
+      "bytes": 43293295
+    },
+    "installedCandidate": {
+      "viewerSha256": "33678ED8E5072647E72428B1A1D6FB559C65421E6FEF538E0FEBD1A060F461C2",
+      "editorSha256": "58B8C41FB5F737F7F2D9C6B47B00655CD6174B7388EFF7E2EFDC78FABB6375EE"
+    },
+    "status": "PASS",
+    "compiledArtifactId": 16837915684,
+    "checks": {
+      "editorAndViewer": "PASS",
+      "editSaveReopen": "PASS",
+      "xmlSearchAndDialogs": 63,
+      "bundledScript": "PASS",
+      "cleanInstall": "PASS",
+      "official3011Upgrade": "PASS",
+      "uninstall": "PASS",
+      "userTemplatePreserved": "PASS",
+      "win7PeImports": "PASS"
+    },
+    "shell": {
+      "x86": {
+        "sha256": "4FCAC2DEF197C5B9083390F0DE733F4FDB2323C50A73C544F2233CE88326FED8",
+        "thumbnailExit": 0,
+        "propertyStoreExit": 0
+      },
+      "x64": {
+        "sha256": "C0F589440E92E261F17C30AF26EDDCC1A36F3F44EFA29CC4084F9FC01046B4D6",
+        "thumbnailExit": 0,
+        "propertyStoreExit": 0
+      }
+    },
+    "logs": [
+      {
+        "file": "installer.log",
+        "sha256": "63FCA99CD697A3138ECFD9BB215FF9ECCF2343A33FEFE1A274B2BA9AB07323D2"
+      },
+      {
+        "file": "runtime.log",
+        "sha256": "1C9AD680856A074C9C1DC28FE612B222978B770F6D13785FD6A3AD0C9440AC2D"
+      },
+      {
+        "file": "gui-edit.log",
+        "sha256": "CD8AEF531DCF419465906A25A19AD131CD82A3C0C0A07F75E491621E8349B547"
+      },
+      {
+        "file": "script-native.txt",
+        "sha256": "6DA74AF35A14A43A5C5583B347D83444CFC35A46AE727F16C1A44D3E19BFD88F"
+      },
+      {
+        "file": "xml-native.txt",
+        "sha256": "AD60E802AF501EE5B5D2AB0D6ED1797373B0556C79BE68940C66D7B7EBC85BBA"
+      },
+      {
+        "file": "shell.log",
+        "sha256": "62C09D90F8C6E47F94DC2DE62544362992F4C8B795F666FAFF531C72E2764AFE"
+      },
+      {
+        "file": "shell-property.log",
+        "sha256": "01D3D5366AC6821103B633075EA6C6875907A9B1BF528F9E76120544A8CCCDE9"
+      }
+    ],
+    "peImportsLog": {
+      "sha256": "77CAAB21B1DA82D51644F4CC8D1DD7B739A5D38ABB672CF8A31A54B53DF11C40",
+      "pluginsSha256": "902BBECE50D59409819B2AFFCE337A18806976350992DA99D8C30FB2EFB2E175"
+    }
+  }
+}

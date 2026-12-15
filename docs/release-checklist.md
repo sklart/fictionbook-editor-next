@@ -12,6 +12,8 @@
 
 ## Проверка реализации
 
+Для кандидата фиксируйте SHA ручного Build FULL, результаты его обязательных заданий, идентификаторы Portable ZIP и NSIS, а также доказательства проверки чистой установки, обновления, удаления и пользовательских данных. Сверяйте происхождение пакетных файлов с SHA сборки. Результаты отдельных инженерных workflow добавляйте к приёмке кандидата. [Граф CI/CD](ci-cd-architecture.ru.md), [пример приёмки 2.1](ci-cd-optimization-2.1-acceptance.ru.md).
+
 ```powershell
 pwsh ./tools/build/build.ps1 -Configuration Release -Platform Win32
 pwsh ./tools/build/verify-release.ps1 -Configuration Release -FullValidation

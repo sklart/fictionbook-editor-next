@@ -1,0 +1,753 @@
+{
+  "schemaVersion": 1,
+  "workflow": ".github/workflows/build.yml",
+  "candidate": "6884d620c02dbd83a0e843065c737fd749634451",
+  "mandatoryJobs": [
+    "scope",
+    "validate",
+    "build",
+    "package",
+    "release-asan",
+    "release-ubsan",
+    "release-scripts",
+    "release-docs",
+    "community-runtime",
+    "description-paste"
+  ],
+  "publish": {
+    "requiredEvent": "push",
+    "requiredRef": "tag",
+    "requires": "manual-full-gate",
+    "artifactUsesCheckoutSha": true
+  },
+  "localBehaviorChecks": {
+    "contourCases": 27,
+    "updateReleasePipeline": "PASS",
+    "deduplicationContract": "PASS",
+    "buildProvenanceWrongOrModifiedInputsRejected": "PASS",
+    "stableAndPrereleaseCandidates": "PASS"
+  },
+  "observedFailure": {
+    "run": 49408465020,
+    "step": "Run Search Core regressions",
+    "build": "failure",
+    "package": "skipped",
+    "communityRuntime": "skipped",
+    "descriptionClipboard": "skipped"
+  },
+  "wrongSelection": {
+    "run": 49406793371,
+    "stage": "scope",
+    "outcome": "expected failure"
+  },
+  "candidateFullRun": 49415809062,
+  "finalReleaseCandidate": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+  "finalFullRun": 49447319385,
+  "finalPrRun": 49447329357,
+  "decisionSimulation": {
+    "source": "Unchanged manual-full-gate expression in .github/workflows/build.yml",
+    "allSuccess": "accept",
+    "negativeDecisions": [
+      {
+        "job": "scope",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "scope",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "scope",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "validate",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "validate",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "validate",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "build",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "build",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "build",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "package",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "package",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "package",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-asan",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-asan",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-asan",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-ubsan",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-ubsan",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-ubsan",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-scripts",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-scripts",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-scripts",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-docs",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-docs",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "release-docs",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "community-runtime",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "community-runtime",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "community-runtime",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "description-paste",
+        "observed": "failure",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "description-paste",
+        "observed": "cancelled",
+        "simulatedGate": "reject"
+      },
+      {
+        "job": "description-paste",
+        "observed": "skipped",
+        "simulatedGate": "reject"
+      }
+    ],
+    "coverage": "GitHub verified hosted success and observed failures remain separate from this local decision simulation"
+  },
+  "workflowOverlap": {
+    "automaticPr": "Build STANDARD, Focused Sanitizers, Fast Checks and independent Weblate checks",
+    "buildAutomaticPrSkips": [
+      "release-scripts",
+      "release-docs",
+      "release-asan",
+      "release-ubsan",
+      "package"
+    ],
+    "reusableHostedRelease": [
+      "release-docs",
+      "release-scripts",
+      "release-asan",
+      "release-ubsan"
+    ],
+    "packagingUses": "One successful compiled artifact from build; package does not compile",
+    "scriptCards": "One catalog and generated index check in Build validate; producer and full runtime validate different things",
+    "localization": "Weblate synchronized-for-master verifies permitted merge-tree synchronization; Build preflight verifies runtime resource inventory and runtime dialogs",
+    "cancellation": "Previous PR attempt 49429456898 cancelled when updated commit was pushed; manual FULL 49415809062 remained independent"
+  },
+  "wrongShaDownload": {
+    "run": 49432695152,
+    "requested": "full-regex-help-html-6884d620c02dbd83a0e843065c737fd749634451",
+    "available": "full-regex-help-html-1009b30271a63067787fe8744db9206c23437b88",
+    "availableId": 16833235985,
+    "exitCode": 1,
+    "status": "EXPECTED_FAILURE",
+    "diagnostics": "no artifact matches any of the names or patterns provided",
+    "scope": "Actual read-only GitHub download. Publication uses the same run-local exact-name selection for the release archive."
+  },
+  "previousFullAsanFailure": {
+    "run": 49415809062,
+    "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+    "summaryArtifact": 16833991628,
+    "diagnosticsArtifact": 16834016511,
+    "status": "FAIL",
+    "expected": 175,
+    "observed": 175,
+    "passed": 172,
+    "summarySha256": "8BE5FC93435D632969561BCB2C405E9C6413795BF5E1F49CF53EFD6409B0EFAD",
+    "failed": [
+      {
+        "name": "release.fbe-body-theme-runtime.1",
+        "workerExit": 1,
+        "childObservation": [
+          {
+            "Id": 5420,
+            "Parent": 0,
+            "ExitCode": 1,
+            "Time": 0,
+            "Name": "FBE.exe",
+            "Executable": "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fr-e2c056ab546d48b998da59ab477fdf00\\FBE.exe",
+            "Started": false,
+            "Instrumented": true
+          }
+        ],
+        "stackTraceCount": 0,
+        "visibleFailure": "Toolbar Redo did not become available after verified Undo; body theme assertions before toolbar commands passed."
+      },
+      {
+        "name": "release.fbe-fb2-operations-runtime.1",
+        "workerExit": 1,
+        "childObservation": [
+          {
+            "Id": 3344,
+            "Parent": 0,
+            "ExitCode": 4294967295,
+            "Time": 0,
+            "Name": "FBE.exe",
+            "Executable": "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fr-d30dfeea22f8455b88843cbe63546557\\FBE.exe",
+            "Started": false,
+            "Instrumented": true
+          }
+        ],
+        "stackTraceCount": 0,
+        "visibleFailure": "Isolated localized layout reached its 90-second deadline with a partial report."
+      },
+      {
+        "name": "release.fbe-ui-defects-runtime.1",
+        "workerExit": 1,
+        "childObservation": [
+          {
+            "Id": 6680,
+            "Parent": 0,
+            "ExitCode": 4294967295,
+            "Time": 0,
+            "Name": "FBE.exe",
+            "Executable": "C:\\Users\\runneradmin\\AppData\\Local\\Temp\\fr-b321d635ac344a18ae05198e7e19f670\\FBE.exe",
+            "Started": false,
+            "Instrumented": true
+          }
+        ],
+        "stackTraceCount": 0,
+        "visibleFailure": "Isolated UI scenario exceeded 300 seconds after completing 40 menu loops; restore started at elapsed 287063 ms."
+      }
+    ],
+    "gateConclusion": "failure",
+    "publishConclusion": "skipped",
+    "followup": {
+      "run": 49442902309,
+      "revision": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+      "selection": "Same three catalog IDs, same invocation assertions and deadlines"
+    }
+  },
+  "localAsanDiagnostic": {
+    "status": "FAIL",
+    "revision": "7ae57a76c755716036d2958a45e3f8bf4c37ce89",
+    "unchangedInputDesktop": "Default",
+    "diagnosticsSelfTest": "PASS",
+    "reportSha256": "27814BE2163F014F9D7930CEADD18D13E1C81BC84BE843A577F1C396D05B88AE",
+    "outcomes": [
+      {
+        "name": "release.fbe-body-theme-runtime.1",
+        "status": "PASS",
+        "exitCode": 0,
+        "stackCount": 0
+      },
+      {
+        "name": "release.fbe-fb2-operations-runtime.1",
+        "status": "FAIL",
+        "exitCode": 1,
+        "stackCount": 0
+      },
+      {
+        "name": "release.fbe-ui-defects-runtime.1",
+        "status": "FAIL",
+        "exitCode": 1,
+        "stackCount": 0
+      },
+      {
+        "name": "release.fbe-ui-defects-runtime.2",
+        "status": "PASS",
+        "exitCode": 0,
+        "stackCount": 0
+      },
+      {
+        "name": "release.fbe-ui-defects-runtime.3",
+        "status": "FAIL",
+        "exitCode": 1,
+        "stackCount": 0
+      }
+    ],
+    "interpretation": "BODY Theme passed. The FB2 suite reproduced localized-layout timeout. Hidden desktop UI menu checks must be taken separately because the input desktop remains Default, the owner cannot activate it, and native menu capture flags fail."
+  },
+  "localAsanLayoutOnly": {
+    "reportSha256": "90DD5C13F3C2676D84E35999BA37999F6F1782A2AB48A2F3E44A992305EBC913",
+    "successfulLanguages": 12,
+    "cumulativeLocaleMilliseconds": 77391.0,
+    "status": "result=PASS",
+    "upperSeconds": 180
+  },
+  "functionalFreeze": "1009b30271a63067787fe8744db9206c23437b88",
+  "asanBudgetValidation": {
+    "reproducedRun": 49442902309,
+    "asanSummaryArtifact": 16836366350,
+    "asanDiagnosticArtifact": 16835712594,
+    "reproductionSummarySha256": "6ECE38BEE8B5CA8A7574B62C3981BEC5FDBB10572AC88390D8057059F561D6DD",
+    "reproducedWorkerTimeouts": [
+      "release.fbe-fb2-operations-runtime.1",
+      "release.fbe-ui-defects-runtime.1"
+    ],
+    "bodyTheme": "PASS on repeated hosted and local ASan selections; assertions unchanged.",
+    "elapsedLocaleLayoutSeconds": 102.727692,
+    "localeCount": 12,
+    "nativeDialogCount": 24,
+    "uiPreviousRestoreMilliseconds": 287063,
+    "uiReproductionRestoreMilliseconds": 273578,
+    "uiLocalRestorationMilliseconds": 18500,
+    "asanLocalizedLayoutSeconds": 150,
+    "asanMenuSeconds": 360,
+    "ordinaryLocalizedLayoutSeconds": 90,
+    "ordinaryMenuSeconds": 300,
+    "unchanged": [
+      "Unix and Windows compiler versions",
+      "24 localized dialogs",
+      "40 UI menu cycles",
+      "expected process exits",
+      "production build",
+      "UBSan command routing",
+      "maximum 900 seconds for whole sanitizer worker"
+    ],
+    "exactTestRun": 49447324133,
+    "status": "PASS",
+    "localContracts": [
+      "508 sanitizer TU/mode build checks",
+      "344 catalog IDs",
+      "duplicate suite contract"
+    ],
+    "exactTestArtifacts": {
+      "asan": 16837927266,
+      "ubsan": 16835779784
+    },
+    "exactCases": [
+      {
+        "case": "release.fbe-body-theme-runtime.1",
+        "sanitizer": "Address",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "74392E1B14DD5947A9C7036CA5BF49144F053CD879CB991EF10A93FF0C2812AE"
+      },
+      {
+        "case": "release.fbe-fb2-operations-runtime.1",
+        "sanitizer": "Address",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "71386419698793B7401C8DEBDBA51056090B88D82FEC0FB030570FDEF1B56D2F"
+      },
+      {
+        "case": "release.fbe-ui-defects-runtime.1",
+        "sanitizer": "Address",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "A5E8036B59E07B1D8888967C4CD6E856D6AE3C76E8CD5E8F3A623275B41EEDB4"
+      },
+      {
+        "case": "release.fbe-ui-defects-runtime.2",
+        "sanitizer": "Address",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "A3749E6526D25015BEC92BA668493D52AB559E42CFCAE377BE82697BF3B0B039"
+      },
+      {
+        "case": "release.fbe-ui-defects-runtime.3",
+        "sanitizer": "Address",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "40E558C1E4F3085570E0E190F94365F57056A53624697B7C0D48B4AFA560E376"
+      },
+      {
+        "case": "release.fbe-body-theme-runtime.1",
+        "sanitizer": "Undefined",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "FB368D6D44EA5C72E70E5C31F67AFC2715506ECF0E7D10FFB44D152724922B75"
+      },
+      {
+        "case": "release.fbe-fb2-operations-runtime.1",
+        "sanitizer": "Undefined",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "5FE3BD74FCE8F67B920ABE7256FBF2AD614161C37E47C57C5084BBD048AAB262"
+      },
+      {
+        "case": "release.fbe-ui-defects-runtime.1",
+        "sanitizer": "Undefined",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "835FD159B809468B5613607DFC156E80710236E4F4E7588A7E384C7DDCD87A3F"
+      },
+      {
+        "case": "release.fbe-ui-defects-runtime.2",
+        "sanitizer": "Undefined",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "37E342B4AC81B0F31A9FDEAE00577B7F6ED11CD5C9097936AFCF5AEA26F644CB"
+      },
+      {
+        "case": "release.fbe-ui-defects-runtime.3",
+        "sanitizer": "Undefined",
+        "status": "PASS",
+        "exitCode": 0,
+        "sha256": "3821D128364D0A4A5566F2EF07A82B84F5A3807A1F612E213D0C99974E2F10A4"
+      }
+    ]
+  },
+  "localAsanMeasuredBudgets": {
+    "localizedLayout": {
+      "timeout": 180,
+      "seconds": 102.727692,
+      "exit": 0,
+      "pass": true
+    },
+    "uiError": "UI defects runtime failed: light/ru-RU (exit=1)",
+    "uiDefects": {
+      "timeout": 420,
+      "seconds": 281.6391871,
+      "pass": false
+    },
+    "sha": "7ae57a76c755716036d2958a45e3f8bf4c37ce89",
+    "editorSha256": "ED12C867C0FADDD6EC182EBDDA283778080477907ABD0B39CD957233EA85D823"
+  },
+  "localAsanFb2WithRevisedLayoutBudget": {
+    "status": "PASS",
+    "fullScenarioSeconds": 269.6738541,
+    "testRevision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "binaryRevision": "7ae57a76c755716036d2958a45e3f8bf4c37ce89",
+    "editorSha256": "ED12C867C0FADDD6EC182EBDDA283778080477907ABD0B39CD957233EA85D823",
+    "locales": 12,
+    "runtimeLogSha256": "81BC2C14B07DD16E88F9CBBCD12BE0C38E784E9B07222FEFB388E400DE93C36C"
+  },
+  "functionalFreezeFullResult": {
+    "run": 49432695152,
+    "revision": "1009b30271a63067787fe8744db9206c23437b88",
+    "status": "PASS",
+    "gateJob": 152231172975,
+    "publishJob": 152231213390,
+    "publishStatus": "SKIPPED",
+    "mandatoryJobs": [
+      {
+        "name": "scope / scope",
+        "job": 152161610430,
+        "status": "PASS",
+        "seconds": 10.0
+      },
+      {
+        "name": "validate",
+        "job": 152161723200,
+        "status": "PASS",
+        "seconds": 125.0
+      },
+      {
+        "name": "build",
+        "job": 152162855300,
+        "status": "PASS",
+        "seconds": 6964.0
+      },
+      {
+        "name": "package",
+        "job": 152220127785,
+        "status": "PASS",
+        "seconds": 282.0
+      },
+      {
+        "name": "release-asan / asan",
+        "job": 152161723471,
+        "status": "PASS",
+        "seconds": 8534.0
+      },
+      {
+        "name": "release-ubsan / ubsan",
+        "job": 152161723362,
+        "status": "PASS",
+        "seconds": 6839.0
+      },
+      {
+        "name": "release-scripts / lint",
+        "job": 152161723306,
+        "status": "PASS",
+        "seconds": 62.0
+      },
+      {
+        "name": "release-docs / documentation",
+        "job": 152161723363,
+        "status": "PASS",
+        "seconds": 31.0
+      },
+      {
+        "name": "community-runtime",
+        "job": 152220127745,
+        "status": "PASS",
+        "seconds": 838.0
+      },
+      {
+        "name": "description-paste",
+        "job": 152220127906,
+        "status": "PASS",
+        "seconds": 274.0
+      }
+    ],
+    "reports": [
+      {
+        "kind": "Address",
+        "status": "PASS",
+        "issues": 0,
+        "count": 175,
+        "sha256": "380AD03A9D23FA53DB8127464444EB0D1B65C446A39A5AFD00EA74DBCBE5BC6A"
+      },
+      {
+        "kind": "Prerelease P0",
+        "status": "PASS",
+        "issues": 0,
+        "count": 25,
+        "sha256": "4CAD35B1790781B1B7179E2872FA6C16C2A796A687AF594A8B4F4154AF3341C6"
+      },
+      {
+        "kind": "Undefined",
+        "status": "PASS",
+        "issues": 0,
+        "count": 175,
+        "sha256": "52B2F47FC44018A1C7D1DD219E51A0DE23BA36DF53288F74F00561735F40EEC3"
+      }
+    ],
+    "assets": [
+      {
+        "id": 16839106698,
+        "name": "asan-summary",
+        "size_in_bytes": 256231,
+        "digest": "sha256:dcf1cc1faaf05c8f1b092b880e420ed2c0ae5397bae9cb066aeb722cff726397"
+      },
+      {
+        "id": 16837941609,
+        "name": "FictionBookEditorNext-1009b30271a63067787fe8744db9206c23437b88-release",
+        "size_in_bytes": 152625366,
+        "digest": "sha256:bdff33d42210286d0d9e0a6abab0e25f509dbdcd1795a7395b401a7111c20e79"
+      },
+      {
+        "id": 16837930748,
+        "name": "prerelease-p0-1009b30271a63067787fe8744db9206c23437b88",
+        "size_in_bytes": 11382,
+        "digest": "sha256:489f81173e7925dc6b19e5af99201338c5d4155870f8ef2b9287c53d11d5804b"
+      },
+      {
+        "id": 16837915684,
+        "name": "FictionBookEditorNext-1009b30271a63067787fe8744db9206c23437b88-compiled",
+        "size_in_bytes": 111432752,
+        "digest": "sha256:37382228b790789cf16a446cee7f5d830b955e93d99d695c3c44592fca9f45fc"
+      },
+      {
+        "id": 16835878353,
+        "name": "ubsan-diagnostics",
+        "size_in_bytes": 893754,
+        "digest": "sha256:fbb1d0e26ecead65b45abd1af8d59b0a7bc7d81d0f3a9810c7a83202c37bbdc2"
+      }
+    ]
+  },
+  "finalUbsanReceipt": {
+    "run": 49447319385,
+    "job": 152211873106,
+    "artifact": 16842287473,
+    "status": "PASS",
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "invocations": 175,
+    "sha256": "A5E91D9EF2FB372386898119D8C63FF3FF8F27259E93C4FB678DBF015A716787"
+  },
+  "finalFullResult": {
+    "run": 49447319385,
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "status": "PASS",
+    "gateJob": 152287967932,
+    "publishJob": 152288003388,
+    "publishStatus": "SKIPPED",
+    "mandatoryJobs": [
+      {
+        "name": "scope / scope",
+        "job": 152211749522,
+        "status": "PASS",
+        "seconds": 13.0
+      },
+      {
+        "name": "validate",
+        "job": 152211872826,
+        "status": "PASS",
+        "seconds": 120.0
+      },
+      {
+        "name": "build",
+        "job": 152212866591,
+        "status": "PASS",
+        "seconds": 7499.0
+      },
+      {
+        "name": "package",
+        "job": 152269708874,
+        "status": "PASS",
+        "seconds": 317.0
+      },
+      {
+        "name": "release-asan / asan",
+        "job": 152211873148,
+        "status": "PASS",
+        "seconds": 10128.0
+      },
+      {
+        "name": "release-ubsan / ubsan",
+        "job": 152211873106,
+        "status": "PASS",
+        "seconds": 5500.0
+      },
+      {
+        "name": "release-scripts / lint",
+        "job": 152211873136,
+        "status": "PASS",
+        "seconds": 51.0
+      },
+      {
+        "name": "release-docs / documentation",
+        "job": 152211873144,
+        "status": "PASS",
+        "seconds": 33.0
+      },
+      {
+        "name": "community-runtime",
+        "job": 152269708767,
+        "status": "PASS",
+        "seconds": 827.0
+      },
+      {
+        "name": "description-paste",
+        "job": 152269708887,
+        "status": "PASS",
+        "seconds": 302.0
+      }
+    ],
+    "reports": [
+      {
+        "kind": "Address",
+        "status": "PASS",
+        "issues": 0,
+        "count": 175,
+        "sha256": "2A36CDF8E7A7E0FF5B4A6FE3304CD9D6241A23BCECCFE53DEE61400E125BEB44"
+      },
+      {
+        "kind": "Prerelease P0",
+        "status": "PASS",
+        "issues": 0,
+        "count": 25,
+        "sha256": "4EF3E2FA9BB0B4AA8D54D842EB5C30010941BAC855BBCE2F5EA20ADAB9037E2F"
+      },
+      {
+        "kind": "Undefined",
+        "status": "PASS",
+        "issues": 0,
+        "count": 175,
+        "sha256": "A5E91D9EF2FB372386898119D8C63FF3FF8F27259E93C4FB678DBF015A716787"
+      }
+    ],
+    "assets": [
+      {
+        "id": 16847400459,
+        "name": "asan-summary",
+        "size_in_bytes": 255780,
+        "digest": "sha256:45d255da1ae1d735ecf47a001e917d56fab31de6ee7a03dc1dab9ac1fd83d165"
+      },
+      {
+        "id": 16844670807,
+        "name": "prerelease-p0-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+        "size_in_bytes": 11382,
+        "digest": "sha256:6fb6c6da51e32db05c517cf87bd67292ea63a9e8b05a355c47a5a98e9947ce51"
+      },
+      {
+        "id": 16843304683,
+        "name": "FictionBookEditorNext-f53f1331169a6aefd1b58be8ee1cb234c391a3b9-release",
+        "size_in_bytes": 152833102,
+        "digest": "sha256:2222dfafca68047a6f85abc1f118cacbffbea09e0349b03252e0e1d8d22474d7"
+      },
+      {
+        "id": 16842939406,
+        "name": "FictionBookEditorNext-f53f1331169a6aefd1b58be8ee1cb234c391a3b9-compiled",
+        "size_in_bytes": 111703110,
+        "digest": "sha256:a9f3ece26926cf11ea030b12834b760eab13382fd1a8653a078aa5ec4b3f0fe9"
+      },
+      {
+        "id": 16842287473,
+        "name": "ubsan-diagnostics",
+        "size_in_bytes": 900613,
+        "digest": "sha256:15ab5f9d7d4d888efd90cf8ae4ea90b8a737db0cbcc83c932187507b9e86c48b"
+      }
+    ]
+  }
+}

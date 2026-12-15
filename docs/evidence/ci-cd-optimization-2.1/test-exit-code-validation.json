@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "initialRevision": "c076ab3e2bf8b7d502c0ef311a6605139d897e9a",
+  "definition": "Each expected EPUB refusal requires exit 5, input-specific stderr and no FB2. Positive import validates actual FictionBook XML and two chapters. ASan/UBSan observations must name the instrumented FBEConvertCLI and use the exact count.",
+  "cases": [
+    {
+      "id": "release.epub-diagnostic-copies",
+      "expectedExit": 5,
+      "expectedProcessObservations": 4,
+      "local": "PASS"
+    },
+    {
+      "id": "release.fbe-batch-conversion-runtime",
+      "expectedExit": 5,
+      "expectedProcessObservations": 1,
+      "local": "PASS"
+    },
+    {
+      "id": "release.prerelease-epub-import",
+      "expectedExit": 5,
+      "expectedProcessObservations": 26,
+      "local": "PASS"
+    },
+    {
+      "id": "release.import-epub-batch-dll-abi",
+      "requires": "release.export-epub-cyrillic",
+      "local": "PASS",
+      "abiVersions": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "negativeSelection": {
+    "run": 49406793371,
+    "result": "EXPECTED_FAILURE",
+    "stage": "scope",
+    "diagnostic": "Select release.export-epub-cyrillic with release.import-epub-batch-dll-abi: the export creates the required EPUB fixture."
+  },
+  "firstRequest": {
+    "run": 49406786578,
+    "result": "FAIL",
+    "reason": "The manually selected Shell Drop ID belongs to standard Release, outside the sanitizer catalog."
+  },
+  "correctedRequest": {
+    "run": 49411542086,
+    "revision": "67988d6636a11426b0d9877119e1a137d62b027f"
+  },
+  "contraryCases": [
+    "unexpected status and simulated crash",
+    "wrong or absent diagnostic",
+    "damaged input creates FB2",
+    "successful input missing or malformed FB2",
+    "wrong process or unexpected observation counts"
+  ],
+  "confirmedDiagnostic": {
+    "run": 49429008980,
+    "asanArtifact": 16829755281,
+    "ubsanArtifact": 16828708376,
+    "results": {
+      "asan": {
+        "status": "PASS",
+        "commit": "6884d620c02dbd83a0e843065c737fd749634451",
+        "selected": 5,
+        "expected": 5,
+        "runs": [
+          {
+            "name": "release.epub-diagnostic-copies.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": {
+              "expected": 4,
+              "confirmed": true,
+              "processes": [
+                892,
+                6004,
+                8032,
+                1568
+              ]
+            }
+          },
+          {
+            "name": "release.export-epub-cyrillic.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": null
+          },
+          {
+            "name": "release.fbe-batch-conversion-runtime.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": {
+              "expected": 1,
+              "confirmed": true,
+              "processes": 4008
+            }
+          },
+          {
+            "name": "release.import-epub-batch-dll-abi.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": null
+          },
+          {
+            "name": "release.prerelease-epub-import.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": {
+              "expected": 26,
+              "confirmed": true,
+              "processes": [
+                7472,
+                2676,
+                3652,
+                5752,
+                6028,
+                6548,
+                3496,
+                5320,
+                1368,
+                4764,
+                6196,
+                2552,
+                2440,
+                2348,
+                5736,
+                6472,
+                4328,
+                1760,
+                6252,
+                4532,
+                5848,
+                6392,
+                2620,
+                7692,
+                6976,
+                4308
+              ]
+            }
+          }
+        ],
+        "reportSha256": "122449E3C20AA008E056B3E15A493C9D0B4AC98EB3F526AC4BF2242BBF1E7903"
+      },
+      "ubsan": {
+        "status": "PASS",
+        "commit": "6884d620c02dbd83a0e843065c737fd749634451",
+        "selected": 5,
+        "expected": 5,
+        "runs": [
+          {
+            "name": "release.epub-diagnostic-copies.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": {
+              "expected": 4,
+              "confirmed": true,
+              "processes": [
+                832,
+                7952,
+                5764,
+                1976
+              ]
+            }
+          },
+          {
+            "name": "release.export-epub-cyrillic.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": null
+          },
+          {
+            "name": "release.fbe-batch-conversion-runtime.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": {
+              "expected": 1,
+              "confirmed": true,
+              "processes": 3724
+            }
+          },
+          {
+            "name": "release.import-epub-batch-dll-abi.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": null
+          },
+          {
+            "name": "release.prerelease-epub-import.1",
+            "status": "PASS",
+            "exit": 0,
+            "matchedRefusals": {
+              "expected": 26,
+              "confirmed": true,
+              "processes": [
+                7456,
+                7464,
+                2640,
+                7684,
+                6964,
+                7516,
+                6868,
+                7780,
+                6688,
+                3580,
+                2916,
+                5328,
+                3036,
+                6156,
+                3976,
+                1488,
+                3164,
+                3788,
+                1636,
+                4864,
+                3748,
+                6604,
+                6028,
+                7080,
+                6124,
+                4656
+              ]
+            }
+          }
+        ],
+        "reportSha256": "D857C8A5FF59C4F07484C58B0B6C0393937DBC427F85919041FF708F9D4F5D90"
+      }
+    }
+  },
+  "finalDiagnostic": {
+    "run": 49432913330,
+    "revision": "1009b30271a63067787fe8744db9206c23437b88",
+    "status": "PASS",
+    "reports": {
+      "asan": {
+        "artifact": 16830437894,
+        "reportSha256": "DE58F008D506FF10F6C2871B246FBD693360294776AE4F5199AA32781AC3560C",
+        "status": "PASS",
+        "cases": [
+          {
+            "name": "release.epub-diagnostic-copies.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": 4
+          },
+          {
+            "name": "release.export-epub-cyrillic.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": null
+          },
+          {
+            "name": "release.fbe-batch-conversion-runtime.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": 1
+          },
+          {
+            "name": "release.import-epub-batch-dll-abi.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": null
+          },
+          {
+            "name": "release.prerelease-epub-import.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": 26
+          }
+        ]
+      },
+      "ubsan": {
+        "artifact": 16831542436,
+        "reportSha256": "3C21D3FBCBEF136454CB45C1420D3C3E7BC52AE03B144BF1F45DD1160AFEAFD9",
+        "status": "PASS",
+        "cases": [
+          {
+            "name": "release.epub-diagnostic-copies.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": 4
+          },
+          {
+            "name": "release.export-epub-cyrillic.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": null
+          },
+          {
+            "name": "release.fbe-batch-conversion-runtime.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": 1
+          },
+          {
+            "name": "release.import-epub-batch-dll-abi.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": null
+          },
+          {
+            "name": "release.prerelease-epub-import.1",
+            "workerExit": 0,
+            "status": "PASS",
+            "confirmedRefusalCount": 26
+          }
+        ]
+      }
+    }
+  }
+}

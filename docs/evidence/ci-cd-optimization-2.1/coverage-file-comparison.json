@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "historicalRuns": {
+    "21.1.8": 49315532219,
+    "23.1.7": 49327811527
+  },
+  "comparisonUnit": "Module report entries grouped by normalized first-party source path",
+  "revisions": {
+    "21.1.8": "c81b823abc1f9a147c1cd859120039948d81338c",
+    "23.1.7": "04c0db0d2efeb980c25acd1fddb200d460534c33"
+  },
+  "uniqueFiles": {
+    "21.1.8": 550,
+    "23.1.7": 547,
+    "intersection": 547
+  },
+  "missingIn23.1.7": {
+    "src/fbe/scriptstoolbarcustomizedlg.h": {
+      "lines": {
+        "count": 23,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "functions": {
+        "count": 1,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "regions": {
+        "count": 1,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "branches": {
+        "count": 0,
+        "covered": 0,
+        "percent": 0
+      }
+    },
+    "src/fbe/settings/ui/settingsdlg.h": {
+      "lines": {
+        "count": 22,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "functions": {
+        "count": 1,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "regions": {
+        "count": 1,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "branches": {
+        "count": 0,
+        "covered": 0,
+        "percent": 0
+      }
+    },
+    "src/fbe/settings/ui/settingswordsdlg.h": {
+      "lines": {
+        "count": 14,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "functions": {
+        "count": 1,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "regions": {
+        "count": 1,
+        "covered": 0,
+        "percent": 0.0
+      },
+      "branches": {
+        "count": 0,
+        "covered": 0,
+        "percent": 0
+      }
+    }
+  },
+  "addedIn23.1.7": {},
+  "sameFiles": {
+    "21.1.8": {
+      "lines": {
+        "count": 166594,
+        "covered": 100411,
+        "percent": 60.27288
+      },
+      "functions": {
+        "count": 11591,
+        "covered": 7464,
+        "percent": 64.39479
+      },
+      "regions": {
+        "count": 226559,
+        "covered": 128670,
+        "percent": 56.79315
+      },
+      "branches": {
+        "count": 151033,
+        "covered": 63790,
+        "percent": 42.2358
+      }
+    },
+    "23.1.7": {
+      "lines": {
+        "count": 166409,
+        "covered": 100234,
+        "percent": 60.23352
+      },
+      "functions": {
+        "count": 11579,
+        "covered": 7464,
+        "percent": 64.46153
+      },
+      "regions": {
+        "count": 226547,
+        "covered": 128676,
+        "percent": 56.79881
+      },
+      "branches": {
+        "count": 148787,
+        "covered": 62652,
+        "percent": 42.10852
+      }
+    }
+  },
+  "fullFiles": {
+    "21.1.8": {
+      "lines": {
+        "count": 166653,
+        "covered": 100411,
+        "percent": 60.25154
+      },
+      "functions": {
+        "count": 11594,
+        "covered": 7464,
+        "percent": 64.37813
+      },
+      "regions": {
+        "count": 226562,
+        "covered": 128670,
+        "percent": 56.7924
+      },
+      "branches": {
+        "count": 151033,
+        "covered": 63790,
+        "percent": 42.2358
+      }
+    },
+    "23.1.7": {
+      "lines": {
+        "count": 166409,
+        "covered": 100234,
+        "percent": 60.23352
+      },
+      "functions": {
+        "count": 11579,
+        "covered": 7464,
+        "percent": 64.46153
+      },
+      "regions": {
+        "count": 226547,
+        "covered": 128676,
+        "percent": 56.79881
+      },
+      "branches": {
+        "count": 148787,
+        "covered": 62652,
+        "percent": 42.10852
+      }
+    }
+  }
+}

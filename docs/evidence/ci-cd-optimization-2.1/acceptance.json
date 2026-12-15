@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "status": "READY TO MERGE WITH DOCUMENTED LIMITATIONS",
+  "observedAt": "2026-12-15T05:21:19.0637233Z",
+  "pullRequest": {
+    "number": 76,
+    "state": "DRAFT",
+    "base": "master",
+    "head": "ci-cd-optimization-2.0",
+    "url": "https://github.com/sklart/fictionbook-editor-next/pull/76"
+  },
+  "revision": {
+    "base": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+    "previousBranch": "eb18831f165fc5e8f15d82a8e0080c23cbd03ca5",
+    "integratedMaster": "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03",
+    "merge": "c076ab3e2bf8b7d502c0ef311a6605139d897e9a",
+    "release": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "prOnlyFollowup": "7ae57a76c755716036d2958a45e3f8bf4c37ce89",
+    "functionalFreeze": "1009b30271a63067787fe8744db9206c23437b88",
+    "selectedAsanBudgetFollowup": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9"
+  },
+  "categories": {
+    "MASTER INTEGRATION 2.1": {
+      "status": "ACCEPTED",
+      "reason": "Both histories retained. Eight resolved conflicts. Catalogue contains 344 cases and 364 invocations."
+    },
+    "CI/CD OPTIMIZATION 2.1": {
+      "status": "ACCEPTED",
+      "reason": "Actual PR STANDARD and Clipboard both passed with an independently verified reduced artifact and real installer smoke. Tested automatic FAST and manual FULL remain distinct."
+    },
+    "DEVELOPMENT TOOLS & DEPENDENCY UPDATE 2.1": {
+      "status": "PARTIALLY ACCEPTED",
+      "reason": "Coverage 183/183, affected static analysis, benchmark and dependency-update policy passed. Full PVS-Studio C++ BLOCKED."
+    },
+    "SECURITY TRIAGE 2.1": {
+      "status": "PARTIALLY ACCEPTED",
+      "reason": "OSV FAIL exit 2, Canary PASS. Five known advisories, two NOT AFFECTED and 3 under investigation, with six required components outside exact coverage."
+    },
+    "FINAL RELEASE VALIDATION": {
+      "status": "ACCEPTED",
+      "reason": "Exact manual FULL, both 175-case sanitizers, P0 25/25, exact package provenance and Windows 7 SP1 package and PE smoke passed."
+    }
+  },
+  "artifacts": {
+    "integration": "master-integration.json",
+    "tests": "test-migration.json",
+    "security": "security-triage.json",
+    "windows7": "windows7-smoke.json",
+    "buildGate": "release-gate.json",
+    "measurements": "ci-performance-comparison.json",
+    "prArtifact": "pr-artifact-comparison.json",
+    "validation": "final-validation.json",
+    "pvs": "pvs-studio.json"
+  },
+  "functionalChangesSinceMerge": [
+    "M\t.github/workflows/build.yml",
+    "M\t.github/workflows/coverage.yml",
+    "M\tsrc/common/fb2/Fb2CoverThumbnail.cpp",
+    "M\tsrc/fbe/testing/RuntimeTestSearchSpaces.inl",
+    "M\tsrc/fbv/FBV.vcxproj",
+    "M\ttools/quality/resolve-coverage-toolchain.ps1",
+    "M\ttools/quality/run-coverage.ps1",
+    "M\ttools/tests/SanitizerCatalog.ps1",
+    "M\ttools/tests/run-sanitizers.ps1",
+    "M\ttools/tests/test-fbe-fb2-operations-runtime.ps1",
+    "M\ttools/tests/test-sanitizer-build-policy.ps1"
+  ],
+  "ownerDecisionRequired": {
+    "advisoryIds": [
+      "OSV-2022-882",
+      "OSV-2020-2308",
+      "OSV-2023-1129"
+    ],
+    "requiredComponentsOutsideOsv": 6,
+    "pvsStudioCpp": "BLOCKED",
+    "performance": "Historical STANDARD total and cold hosted comparison remain NOT COMPARABLE or NOT MEASURED.",
+    "disposition": "Repository owner decides on the documented residual risks before merging or releasing."
+  },
+  "finalRunIds": {
+    "full": 49447319385,
+    "standard": 49447329357,
+    "coverage": 49448784923,
+    "windows7": 49447319385,
+    "osv": 49447329293
+  }
+}

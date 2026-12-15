@@ -1,0 +1,215 @@
+{
+  "baseline": "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03",
+  "head": "67988d6636a11426b0d9877119e1a137d62b027f",
+  "defaultFiles": 14,
+  "defaultUserEntries": 10,
+  "defaultReusable": [
+    ".github/workflows/asan.yml",
+    ".github/workflows/check-scripts.yml",
+    ".github/workflows/docs.yml",
+    ".github/workflows/ubsan.yml"
+  ],
+  "candidateFiles": 15,
+  "candidateUserEntries": 10,
+  "candidateReusable": [
+    ".github/workflows/asan.yml",
+    ".github/workflows/check-scripts.yml",
+    ".github/workflows/ci-contour.yml",
+    ".github/workflows/docs.yml",
+    ".github/workflows/ubsan.yml"
+  ],
+  "githubRegistered": 32,
+  "notInDefault": [
+    {
+      "id": 430896512,
+      "state": "active",
+      "path": ".github/workflows/affected-3012.yml"
+    },
+    {
+      "id": 430935926,
+      "state": "active",
+      "path": ".github/workflows/background-repeat.yml"
+    },
+    {
+      "id": 430892895,
+      "state": "active",
+      "path": ".github/workflows/baseline-regression.yml"
+    },
+    {
+      "id": 431524989,
+      "state": "active",
+      "path": ".github/workflows/clipboard-unavailable-diagnostic.yml"
+    },
+    {
+      "id": 430773991,
+      "state": "active",
+      "path": ".github/workflows/description-paste-baseline.yml"
+    },
+    {
+      "id": 430864060,
+      "state": "active",
+      "path": ".github/workflows/description-ui-diagnostic.yml"
+    },
+    {
+      "id": 445312206,
+      "state": "active",
+      "path": ".github/workflows/engineering-quality-clipboard-check.yml"
+    },
+    {
+      "id": 449962669,
+      "state": "active",
+      "path": ".github/workflows/engineering-quality-font-probe.yml"
+    },
+    {
+      "id": 454304497,
+      "state": "active",
+      "path": ".github/workflows/fast-checks.yml"
+    },
+    {
+      "id": 431339845,
+      "state": "active",
+      "path": ".github/workflows/final-affected.yml"
+    },
+    {
+      "id": 431662186,
+      "state": "active",
+      "path": ".github/workflows/final-sequence-diagnostic.yml"
+    },
+    {
+      "id": 431347169,
+      "state": "active",
+      "path": ".github/workflows/html-sequence-compare.yml"
+    },
+    {
+      "id": 431224126,
+      "state": "active",
+      "path": ".github/workflows/menu-asan-diagnostic.yml"
+    },
+    {
+      "id": 431059520,
+      "state": "active",
+      "path": ".github/workflows/packaged-profile-3012.yml"
+    },
+    {
+      "id": 431019911,
+      "state": "active",
+      "path": ".github/workflows/packaged-profile-control.yml"
+    },
+    {
+      "id": 430398213,
+      "state": "active",
+      "path": ".github/workflows/packaged-profile.yml"
+    },
+    {
+      "id": 454304498,
+      "state": "active",
+      "path": ".github/workflows/sanitizers.yml"
+    },
+    {
+      "id": 430945854,
+      "state": "active",
+      "path": ".github/workflows/undo-probe-investigation.yml"
+    }
+  ],
+  "absentBothBranches": [
+    {
+      "id": 430896512,
+      "state": "active",
+      "path": ".github/workflows/affected-3012.yml"
+    },
+    {
+      "id": 430935926,
+      "state": "active",
+      "path": ".github/workflows/background-repeat.yml"
+    },
+    {
+      "id": 430892895,
+      "state": "active",
+      "path": ".github/workflows/baseline-regression.yml"
+    },
+    {
+      "id": 431524989,
+      "state": "active",
+      "path": ".github/workflows/clipboard-unavailable-diagnostic.yml"
+    },
+    {
+      "id": 430773991,
+      "state": "active",
+      "path": ".github/workflows/description-paste-baseline.yml"
+    },
+    {
+      "id": 430864060,
+      "state": "active",
+      "path": ".github/workflows/description-ui-diagnostic.yml"
+    },
+    {
+      "id": 445312206,
+      "state": "active",
+      "path": ".github/workflows/engineering-quality-clipboard-check.yml"
+    },
+    {
+      "id": 449962669,
+      "state": "active",
+      "path": ".github/workflows/engineering-quality-font-probe.yml"
+    },
+    {
+      "id": 431339845,
+      "state": "active",
+      "path": ".github/workflows/final-affected.yml"
+    },
+    {
+      "id": 431662186,
+      "state": "active",
+      "path": ".github/workflows/final-sequence-diagnostic.yml"
+    },
+    {
+      "id": 431347169,
+      "state": "active",
+      "path": ".github/workflows/html-sequence-compare.yml"
+    },
+    {
+      "id": 431224126,
+      "state": "active",
+      "path": ".github/workflows/menu-asan-diagnostic.yml"
+    },
+    {
+      "id": 431059520,
+      "state": "active",
+      "path": ".github/workflows/packaged-profile-3012.yml"
+    },
+    {
+      "id": 431019911,
+      "state": "active",
+      "path": ".github/workflows/packaged-profile-control.yml"
+    },
+    {
+      "id": 430398213,
+      "state": "active",
+      "path": ".github/workflows/packaged-profile.yml"
+    },
+    {
+      "id": 430945854,
+      "state": "active",
+      "path": ".github/workflows/undo-probe-investigation.yml"
+    }
+  ],
+  "finalCandidate": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+  "yamlVolume": {
+    "integrationBase": {
+      "sha": "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03",
+      "lines": 2969,
+      "bytes": 144079
+    },
+    "incomingBranch": {
+      "sha": "eb18831f165fc5e8f15d82a8e0080c23cbd03ca5",
+      "lines": 2011,
+      "bytes": 97682
+    },
+    "finalCandidate": {
+      "sha": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "lines": 2263,
+      "bytes": 110748
+    },
+    "measure": "Tracked YAML blobs under .github/workflows"
+  }
+}

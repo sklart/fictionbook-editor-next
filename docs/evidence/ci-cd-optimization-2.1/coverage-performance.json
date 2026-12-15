@@ -1,0 +1,847 @@
+{
+  "schemaVersion": 1,
+  "candidate": "67988d6636a11426b0d9877119e1a137d62b027f",
+  "timingStatus": "NOT COMPARABLE",
+  "reason": "Same image, revision and selected cases; different CPU family, combined wall times and both Search Core cases incomplete.",
+  "reportStage": "PARTIAL: both workers retained coverage evidence but Search Core failed the same assertions.",
+  "historicalFileComparison": "coverage-file-comparison.json",
+  "runs": [
+    {
+      "run": 49407817105,
+      "llvm": "21.1.8",
+      "revision": "67988d6636a11426b0d9877119e1a137d62b027f",
+      "status": "FAIL",
+      "runnerImage": "20261207.389.1",
+      "availableProcessors": 4,
+      "processor": "AMD EPYC 9V74 80-Core Processor                ",
+      "physicalMemoryBytes": 17174360064,
+      "profileRuntimeSha256": "CFDF9689D703FEC5BFAE9D404595D86206A802C2D2513762246CA5F781C074C2",
+      "prepareSeconds": 38.3951225,
+      "probeSeconds": 9.9817033,
+      "timings": {
+        "buildSeconds": 968.7227654,
+        "workerSeconds": 947.1720496,
+        "reportSeconds": null,
+        "totalSeconds": 1927.6123527
+      },
+      "cases": [
+        {
+          "missingModules": [],
+          "rawProfiles": 6,
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 116.8521069,
+          "complete": true,
+          "name": "release.fbd-production-roundtrip.1",
+          "rawProfileBytes": 359497920
+        },
+        {
+          "missingModules": [],
+          "rawProfiles": 45,
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 119.2075402,
+          "complete": true,
+          "name": "release.fbe-cite-poem-undo-production.1",
+          "rawProfileBytes": 2696234400
+        },
+        {
+          "missingModules": [],
+          "rawProfiles": 30,
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 130.8921096,
+          "complete": true,
+          "name": "release.fbe-table-structural-production.1",
+          "rawProfileBytes": 1797489600
+        },
+        {
+          "missingModules": [],
+          "rawProfiles": 3,
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 92.1902431,
+          "complete": true,
+          "name": "release.image-import-fbe-roundtrip.1",
+          "rawProfileBytes": 179748960
+        },
+        {
+          "missingModules": [],
+          "rawProfiles": 5,
+          "exitCode": 1,
+          "emptyProfiles": 0,
+          "workerSeconds": 97.6548184,
+          "complete": false,
+          "name": "release.search-core-suite.1",
+          "rawProfileBytes": 299581600
+        },
+        {
+          "missingModules": [],
+          "rawProfiles": 63,
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 390.3752314,
+          "complete": true,
+          "name": "stabilization.profile",
+          "rawProfileBytes": 3774728160
+        }
+      ],
+      "totalRawBytes": 9107280640.0,
+      "moduleTimings": [
+        {
+          "path": "FBE.exe",
+          "mergeSeconds": 6.0047792,
+          "reportSeconds": 2.4494502,
+          "profiles": 152,
+          "dummyMappings": 29
+        },
+        {
+          "path": "FBEConvertCLI.exe",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0409854,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "FBV.exe",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0307752,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "FBShell.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.042176,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ExportHTML.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0705322,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ExportDOCX.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0763393,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ExportEPUB.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0692724,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ImportEPUB.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.1065445,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ImportEPUBLunaSVG.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0229176,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ImportFB3.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0660062,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ExportFB3.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0554137,
+          "profiles": 0,
+          "dummyMappings": 0
+        }
+      ]
+    },
+    {
+      "run": 49407810942,
+      "llvm": "23.1.7",
+      "revision": "67988d6636a11426b0d9877119e1a137d62b027f",
+      "status": "FAIL",
+      "runnerImage": "20261207.389.1",
+      "availableProcessors": 4,
+      "processor": "INTEL(R) XEON(R) PLATINUM 8573C",
+      "physicalMemoryBytes": 17174360064,
+      "profileRuntimeSha256": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37",
+      "prepareSeconds": 75.8784864,
+      "probeSeconds": 1.6514534,
+      "timings": {
+        "buildSeconds": 992.0434592,
+        "workerSeconds": 910.9619112,
+        "reportSeconds": null,
+        "totalSeconds": 1918.6417512
+      },
+      "cases": [
+        {
+          "complete": true,
+          "missingModules": [],
+          "name": "release.fbd-production-roundtrip.1",
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 120.0670477,
+          "rawProfileBytes": 39883248,
+          "rawProfiles": 6
+        },
+        {
+          "complete": true,
+          "missingModules": [],
+          "name": "release.fbe-cite-poem-undo-production.1",
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 122.5193131,
+          "rawProfileBytes": 299124360,
+          "rawProfiles": 45
+        },
+        {
+          "complete": true,
+          "missingModules": [],
+          "name": "release.fbe-table-structural-production.1",
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 135.5841969,
+          "rawProfileBytes": 199416240,
+          "rawProfiles": 30
+        },
+        {
+          "complete": true,
+          "missingModules": [],
+          "name": "release.image-import-fbe-roundtrip.1",
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 94.3143766,
+          "rawProfileBytes": 19941624,
+          "rawProfiles": 3
+        },
+        {
+          "complete": false,
+          "missingModules": [],
+          "name": "release.search-core-suite.1",
+          "exitCode": 1,
+          "emptyProfiles": 0,
+          "workerSeconds": 93.7028167,
+          "rawProfileBytes": 33236040,
+          "rawProfiles": 5
+        },
+        {
+          "complete": true,
+          "missingModules": [],
+          "name": "stabilization.profile",
+          "exitCode": 0,
+          "emptyProfiles": 0,
+          "workerSeconds": 344.7741602,
+          "rawProfileBytes": 425421312,
+          "rawProfiles": 64
+        }
+      ],
+      "totalRawBytes": 1017022824.0,
+      "moduleTimings": [
+        {
+          "path": "FBE.exe",
+          "mergeSeconds": 9.4820746,
+          "reportSeconds": 2.702514,
+          "profiles": 153,
+          "dummyMappings": 38
+        },
+        {
+          "path": "FBEConvertCLI.exe",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0520132,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "FBV.exe",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0406311,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "FBShell.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0512024,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ExportHTML.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0846595,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ExportDOCX.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0805102,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ExportEPUB.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0771072,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ImportEPUB.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.1262851,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ImportEPUBLunaSVG.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0346979,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ImportFB3.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0579965,
+          "profiles": 0,
+          "dummyMappings": 0
+        },
+        {
+          "path": "Plugins/ExportFB3.dll",
+          "mergeSeconds": 0.0,
+          "reportSeconds": 0.0603967,
+          "profiles": 0,
+          "dummyMappings": 0
+        }
+      ]
+    }
+  ],
+  "sameRunnerForward": {
+    "run": 49415811853,
+    "scope": "Selected, same host, current toolchain first",
+    "primaryEnvironment": {
+      "llvmRoot": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150",
+      "runtimeDirectory": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\lib\\clang\\23\\lib\\windows",
+      "compilerVersion": "23.1.7",
+      "runtimeSha256": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37",
+      "prepareSeconds": 73.7548765,
+      "probeSeconds": 1.8857034,
+      "runnerImage": "20261207.389.1",
+      "availableProcessors": 4,
+      "processor": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+      "physicalMemoryBytes": 17174360064,
+      "processorLoadPercent": 1
+    },
+    "secondaryPreparation": {
+      "compilerVersion": "21.1.8",
+      "runtimeSha256": "CFDF9689D703FEC5BFAE9D404595D86206A802C2D2513762246CA5F781C074C2",
+      "prepareSeconds": 43.6181537,
+      "probeSeconds": 2.6149289,
+      "precedingBuild": true,
+      "processorLoadPercent": 10
+    },
+    "current": {
+      "status": "PASS",
+      "timings": {
+        "buildSeconds": 1156.2225889,
+        "workerSeconds": 1281.6376549000001,
+        "reportSeconds": 15.3683016,
+        "totalSeconds": 2456.3899078
+      }
+    },
+    "legacy": {
+      "status": "FAIL",
+      "timings": {
+        "buildSeconds": 505.2172434,
+        "workerSeconds": 846.6835958,
+        "reportSeconds": null,
+        "totalSeconds": 1361.0855602
+      },
+      "failed": [
+        "stabilization.profile"
+      ]
+    },
+    "commonCompletedCases": [
+      {
+        "case": "release.fbd-production-roundtrip.1",
+        "worker23Seconds": 143.4798077,
+        "worker21Seconds": 137.9115278,
+        "rawBytes23": 39883344,
+        "rawBytes21": 359498016
+      },
+      {
+        "case": "release.fbe-cite-poem-undo-production.1",
+        "worker23Seconds": 148.5457225,
+        "worker21Seconds": 155.1265668,
+        "rawBytes23": 299125080,
+        "rawBytes21": 2696235120
+      },
+      {
+        "case": "release.fbe-table-structural-production.1",
+        "worker23Seconds": 166.2567765,
+        "worker21Seconds": 196.7727341,
+        "rawBytes23": 199416720,
+        "rawBytes21": 1797490080
+      },
+      {
+        "case": "release.image-import-fbe-roundtrip.1",
+        "worker23Seconds": 114.9062627,
+        "worker21Seconds": 114.9297414,
+        "rawBytes23": 19941672,
+        "rawBytes21": 179749008
+      },
+      {
+        "case": "release.search-core-suite.1",
+        "worker23Seconds": 226.5345677,
+        "worker21Seconds": 221.1298503,
+        "rawBytes23": 46530568,
+        "rawBytes21": 419414352
+      }
+    ],
+    "timingStatus": "PARTIAL: five complete paired cases. The legacy profile scenario did not finish, and the second build used warm common dependencies."
+  },
+  "sameRunnerReverse": {
+    "run": 49428308008,
+    "status": "PASS",
+    "artifact": 16831124302,
+    "artifactDigest": "sha256:d3f35433d1af0daeeac145cd5106f60680c3184441702db980e15a85b32dac63",
+    "image": "20261207.389.1",
+    "processor": "AMD EPYC 7763 64-Core Processor",
+    "logicalCores": 4,
+    "order": [
+      "21.1.8",
+      "23.1.7"
+    ],
+    "preparation": {
+      "legacySeconds": 45.7946047,
+      "currentSeconds": 64.3647837,
+      "legacyProbeSeconds": 8.3947104,
+      "currentProbeSeconds": 1.721114
+    },
+    "rawProfileReductionPercent": 88.91,
+    "workerComparison": [
+      {
+        "name": "release.fbd-production-roundtrip.1",
+        "legacySeconds": 140.8804269,
+        "currentSeconds": 135.874858,
+        "legacyProfiles": 6,
+        "currentProfiles": 6
+      },
+      {
+        "name": "release.fbe-cite-poem-undo-production.1",
+        "legacySeconds": 140.022095,
+        "currentSeconds": 138.5688718,
+        "legacyProfiles": 45,
+        "currentProfiles": 45
+      },
+      {
+        "name": "release.fbe-table-structural-production.1",
+        "legacySeconds": 155.5050742,
+        "currentSeconds": 156.3406736,
+        "legacyProfiles": 30,
+        "currentProfiles": 30
+      },
+      {
+        "name": "release.image-import-fbe-roundtrip.1",
+        "legacySeconds": 113.2977015,
+        "currentSeconds": 113.3748857,
+        "legacyProfiles": 3,
+        "currentProfiles": 3
+      },
+      {
+        "name": "release.search-core-suite.1",
+        "legacySeconds": 217.2953218,
+        "currentSeconds": 213.2494647,
+        "legacyProfiles": 7,
+        "currentProfiles": 7
+      },
+      {
+        "name": "stabilization.profile",
+        "legacySeconds": 399.920966,
+        "currentSeconds": 393.2056948,
+        "legacyProfiles": 62,
+        "currentProfiles": 62
+      }
+    ],
+    "results": {
+      "21.1.8": {
+        "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+        "status": "PASS",
+        "reportSha256": "9EA3AA7988257B452414FB4F1D068465A842D8CEC2412C5145C84619EC3C7CE3",
+        "timings": {
+          "buildSeconds": 1218.5094162,
+          "workerSeconds": 1166.9215854,
+          "reportSeconds": 10.7496701,
+          "totalSeconds": 2399.3605192
+        },
+        "rawProfileBytes": 9167199408,
+        "cases": [
+          {
+            "name": "release.fbd-production-roundtrip.1",
+            "workerSeconds": 140.8804269,
+            "rawProfiles": 6,
+            "rawProfileBytes": 359498016,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "release.fbe-cite-poem-undo-production.1",
+            "workerSeconds": 140.022095,
+            "rawProfiles": 45,
+            "rawProfileBytes": 2696235120,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "release.fbe-table-structural-production.1",
+            "workerSeconds": 155.5050742,
+            "rawProfiles": 30,
+            "rawProfileBytes": 1797490080,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "release.image-import-fbe-roundtrip.1",
+            "workerSeconds": 113.2977015,
+            "rawProfiles": 3,
+            "rawProfileBytes": 179749008,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "release.search-core-suite.1",
+            "workerSeconds": 217.2953218,
+            "rawProfiles": 7,
+            "rawProfileBytes": 419414352,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "stabilization.profile",
+            "workerSeconds": 399.920966,
+            "rawProfiles": 62,
+            "rawProfileBytes": 3714812832,
+            "exitCode": 0,
+            "complete": true
+          }
+        ],
+        "modules": [
+          {
+            "path": "FBE.exe",
+            "mergeSeconds": 6.9407464,
+            "reportSeconds": 2.9920386,
+            "profiles": 153
+          },
+          {
+            "path": "FBEConvertCLI.exe",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0633428,
+            "profiles": 0
+          },
+          {
+            "path": "FBV.exe",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0376809,
+            "profiles": 0
+          },
+          {
+            "path": "FBShell.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0512166,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ExportHTML.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0923778,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ExportDOCX.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0862753,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ExportEPUB.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0796092,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ImportEPUB.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.1301408,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ImportEPUBLunaSVG.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0289784,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ImportFB3.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0583047,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ExportFB3.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0926941,
+            "profiles": 0
+          }
+        ]
+      },
+      "23.1.7": {
+        "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+        "status": "PASS",
+        "reportSha256": "675E020D277C1F8BD2D0F1EE83543BC0AB36A7CEB2A5BD6376AF6CDE8062EDD3",
+        "timings": {
+          "buildSeconds": 519.8266432,
+          "workerSeconds": 1150.6144486,
+          "reportSeconds": 14.0555641,
+          "totalSeconds": 1685.5910941
+        },
+        "rawProfileBytes": 1017025272,
+        "cases": [
+          {
+            "name": "release.fbd-production-roundtrip.1",
+            "workerSeconds": 135.874858,
+            "rawProfiles": 6,
+            "rawProfileBytes": 39883344,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "release.fbe-cite-poem-undo-production.1",
+            "workerSeconds": 138.5688718,
+            "rawProfiles": 45,
+            "rawProfileBytes": 299125080,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "release.fbe-table-structural-production.1",
+            "workerSeconds": 156.3406736,
+            "rawProfiles": 30,
+            "rawProfileBytes": 199416720,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "release.image-import-fbe-roundtrip.1",
+            "workerSeconds": 113.3748857,
+            "rawProfiles": 3,
+            "rawProfileBytes": 19941672,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "release.search-core-suite.1",
+            "workerSeconds": 213.2494647,
+            "rawProfiles": 7,
+            "rawProfileBytes": 46530568,
+            "exitCode": 0,
+            "complete": true
+          },
+          {
+            "name": "stabilization.profile",
+            "workerSeconds": 393.2056948,
+            "rawProfiles": 62,
+            "rawProfileBytes": 412127888,
+            "exitCode": 0,
+            "complete": true
+          }
+        ],
+        "modules": [
+          {
+            "path": "FBE.exe",
+            "mergeSeconds": 10.2199484,
+            "reportSeconds": 2.9487634,
+            "profiles": 153
+          },
+          {
+            "path": "FBEConvertCLI.exe",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0535505,
+            "profiles": 0
+          },
+          {
+            "path": "FBV.exe",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.04223,
+            "profiles": 0
+          },
+          {
+            "path": "FBShell.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0554593,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ExportHTML.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.1016838,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ExportDOCX.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0914505,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ExportEPUB.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.1060346,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ImportEPUB.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.1448501,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ImportEPUBLunaSVG.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0342128,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ImportFB3.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.0620924,
+            "profiles": 0
+          },
+          {
+            "path": "Plugins/ExportFB3.dll",
+            "mergeSeconds": 0.0,
+            "reportSeconds": 0.072656,
+            "profiles": 0
+          }
+        ]
+      }
+    },
+    "inference": "Same runner and six identical complete invocations. Second compiler uses warm common dependencies. Build phase totals and aggregate wall time do not isolate a compiler speedup. Profile emission is part of worker time. Both runs retained explicit report-stage timings."
+  },
+  "fullCandidate": 49415806643,
+  "fullIntegration": {
+    "run": 49415806643,
+    "artifact": 16829533660,
+    "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+    "expectedCases": 183,
+    "status": "PASS",
+    "cases": 183,
+    "completedCases": 183,
+    "rawProfileBytes": 4448399584.0,
+    "timings": {
+      "buildSeconds": 1221.7430978,
+      "workerSeconds": 5281.958860300003,
+      "reportSeconds": 47.8209026,
+      "totalSeconds": 6555.2154344
+    },
+    "firstPartyEditor": {
+      "profiles": 656,
+      "profileMergeSeconds": 43.2562956,
+      "reportSeconds": 2.8472823
+    },
+    "toolchain": {
+      "compiler": "clang-cl",
+      "compilerPath": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\bin\\clang-cl.exe",
+      "compilerVersion": "23.1.7",
+      "versionText": "clang version 23.1.7 (https://github.com/llvm/llvm-project 6532c21545b74e8dbc62183785d397da73e2442e)\r\nTarget: x86_64-pc-windows-msvc\r\nThread model: posix\r\nInstalledDir: D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\bin\r\nBuild config: +alloc:rpmalloc",
+      "linker": "lld-link",
+      "linkerPath": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\bin\\lld-link.exe",
+      "linkerVersion": "23.1.7",
+      "llvmRoot": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150",
+      "profileMerger": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\bin\\llvm-profdata.exe",
+      "reportTool": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\bin\\llvm-cov.exe",
+      "runtimeDirectory": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\lib\\clang\\23\\lib\\windows",
+      "runtimeLibrary": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\lib\\clang\\23\\lib\\windows\\clang_rt.profile-i386.lib",
+      "resourceDirectory": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\tools\\engineering-quality\\llvm-23.1.7-525654af4150\\lib\\clang\\23",
+      "runtimeSha256": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+    },
+    "resultsHash": "DE013C09F2290820D2E4FFAB77174B8C1172E5E013A467B2A475177E6549C104"
+  },
+  "finalValidation": {
+    "run": 49448784923,
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "status": "PASS",
+    "contour": "Full",
+    "compiler": "23.1.7",
+    "runtimeSha256": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37",
+    "executed": 183,
+    "passed": 183,
+    "runner": "windows-2022",
+    "image": "20261207.389.1",
+    "hostedWallSeconds": 4455,
+    "timings": {
+      "buildSeconds": 740.3721017,
+      "workerSeconds": 3564.6605377,
+      "reportSeconds": 35.2603299,
+      "totalSeconds": 4342.6142551
+    },
+    "rawProfiles": 2134.0,
+    "rawProfileBytes": 4428617432.0,
+    "artifactId": 16841662623,
+    "artifactBytes": 8915796,
+    "artifactDigest": "sha256:5e29b5153b0609896f3b92cc2e793a9ee53a1fa9aa6e79af5effdb607301e0c0",
+    "summarySha256": "965E411D448775EB195349AD81BFC07F87E205F8AB24AA2E08F874372D9FCB64",
+    "runnerLogSha256": "D424C3E7B7609924BA09F77EC427D2CEF1D1EF62F0643D3B4EFED662D4F54E27",
+    "comparison": "The final job used the same compiler and runner image as previous runs. This sample establishes completeness. Hardware model and effective workload timing are not controlled across full jobs."
+  },
+  "fullCompatibilityCandidate": {
+    "run": 49432831447,
+    "artifact": 16837486107,
+    "revision": "1009b30271a63067787fe8744db9206c23437b88",
+    "status": "PASS",
+    "planned": 183,
+    "completed": 183,
+    "rawProfileBytes": 4451400200.0,
+    "timings": {
+      "buildSeconds": 927.217246,
+      "workerSeconds": 5300.366643800001,
+      "reportSeconds": 40.0460548,
+      "totalSeconds": 6270.63281
+    },
+    "metrics": {
+      "lines": {
+        "count": 168279,
+        "covered": 100561,
+        "percent": 59.75849630672871
+      },
+      "functions": {
+        "count": 11709,
+        "covered": 7499,
+        "percent": 64.04475190024768
+      },
+      "regions": {
+        "count": 228964,
+        "covered": 129044,
+        "percent": 56.35995178281302
+      },
+      "branches": {
+        "count": 150403,
+        "covered": 62826,
+        "percent": 41.77177316941816
+      }
+    },
+    "summarySha256": "2753B7E67D09FDE23C326FAC52D60BDC0E05A846C6D842B52B288B3320E5901D"
+  }
+}

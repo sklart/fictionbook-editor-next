@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "67988d6636a11426b0d9877119e1a137d62b027f",
+  "rawScanner": {
+    "integrationRun": 49406804753,
+    "candidatePrRun": 49407839709,
+    "status": "FAIL",
+    "exitCode": 2,
+    "reasons": [
+      "incomplete",
+      "vulnerabilities"
+    ],
+    "canary": "PASS",
+    "checked": 83,
+    "affectedComponents": 4,
+    "historicalAdvisories": 5,
+    "newAdvisories": 0,
+    "requiredUnverified": 6,
+    "scannerErrors": 0
+  },
+  "advisories": [
+    {
+      "id": "OSV-2022-882",
+      "component": "Hunspell",
+      "pin": "15faca15532b34db3106d50f162e5edc2503d6d6",
+      "status": "under_investigation",
+      "evidence": [
+        "FBE calls Hunspell_suggest on document words using installed dictionaries.",
+        "The n-gram suggestion path calls expand_rootword; SfxEntry::test_condition is present.",
+        "OSV publishes no closing revision."
+      ],
+      "remaining": "Match the reported condition against the installed and user-supplied dictionary formats and current suffix handling.",
+      "source": "https://osv.dev/vulnerability/OSV-2022-882",
+      "osvRange": {
+        "modifiedUtc": "2026-10-27T14:30:07Z",
+        "checkedTag": "v1.7.6",
+        "affectedReleaseNotes": "v1.7.2 through v1.7.6 are listed",
+        "issue": "Uninitialized-value read in Hunspell suffix evaluation",
+        "productInputScope": "Document words and configured dictionaries reach the product suggestion subsystem.",
+        "events": [
+          {
+            "event": "introduced",
+            "revision": "74b08bfb8b611b7ae4bea2a6f1f74d9f73c1d0e3",
+            "ancestorOfPin": true
+          }
+        ],
+        "fixedPublished": false
+      }
+    },
+    {
+      "id": "OSV-2020-2308",
+      "component": "libheif / libde265",
+      "pin": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+      "decoderPin": "ba62bf4cfb3242f3bf0a45617ff09e35236e4d82",
+      "status": "under_investigation",
+      "evidence": [
+        "FBE calls heif_decode_image for imported images.",
+        "The Win32 configuration statically enables libde265 and its HEVC motion code.",
+        "OSV maps the finding to libheif revisions and publishes no closing revision."
+      ],
+      "remaining": "Obtain an upstream mapping of the reported condition to the independent libde265 revision range.",
+      "source": "https://osv.dev/vulnerability/OSV-2020-2308",
+      "osvRange": {
+        "modifiedUtc": "2026-10-26T14:45:05Z",
+        "checkedTag": "v1.23.7",
+        "affectedReleaseNotes": "Listed releases span v1.8.0 through v1.23.7",
+        "issue": "Out-of-bounds read in the HEVC motion-vector decoder",
+        "productInputScope": "External HEIF is decoded. The advisory range is for libheif and has no separate libde265 bound.",
+        "events": [
+          {
+            "event": "introduced",
+            "revision": "2490273566a1690d7ca28f7bd30fd3ac0977796f",
+            "ancestorOfPin": true
+          }
+        ],
+        "fixedPublished": false
+      }
+    },
+    {
+      "id": "OSV-2023-1129",
+      "component": "libheif",
+      "pin": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+      "status": "under_investigation",
+      "evidence": [
+        "FBE calls heif_decode_image for external images; overlay composition is available.",
+        "The pin contains overlay change 64a5bba75ad64aa8c010b8ad61e32091025442b3, which handles multiple sample widths.",
+        "The later overlay advisory GHSA-vv35-6hxg-95x8 is separate; no published equivalence or OSV fixed revision was found."
+      ],
+      "remaining": "Confirm the original issue with upstream and verify that the exact original path is covered by the existing guards.",
+      "source": "https://osv.dev/vulnerability/OSV-2023-1129",
+      "osvRange": {
+        "modifiedUtc": "2026-10-26T15:00:02Z",
+        "checkedTag": "v1.23.7",
+        "affectedReleaseNotes": "Listed releases span v1.16.2 through v1.23.7",
+        "issue": "Invalid read reported in HEIF overlay composition",
+        "productInputScope": "External HEIF is decoded with overlay support. Product-level applicability is open.",
+        "events": [
+          {
+            "event": "introduced",
+            "revision": "8bec5d258e1e6a1a9a6b04fd15716925cceadd17",
+            "ancestorOfPin": true
+          },
+          {
+            "event": "introduced",
+            "revision": "48efb63cdc9e0610d5db7303205c3489c7f937cd",
+            "ancestorOfPin": true
+          }
+        ],
+        "fixedPublished": false
+      }
+    },
+    {
+      "id": "OSV-2026-343",
+      "component": "PCRE2",
+      "pin": "6f9d7c1373262c541324a16a358785b33ef116cf",
+      "status": "not_affected",
+      "scope": "Win32 Release product",
+      "evidence": [
+        "Advisory concerns pcre2_compile_32; build explicitly disables PCRE2-32.",
+        "Win32 Release FBE.pdb contains pcre2_compile_16 and lacks pcre2_compile_32."
+      ],
+      "reassessOn": "Changes to compiled PCRE2 widths or product linkage.",
+      "source": "https://osv.dev/vulnerability/OSV-2026-343",
+      "osvRange": {
+        "modifiedUtc": "2026-10-20T17:25:19Z",
+        "checkedTag": "pcre2-10.49",
+        "affectedReleaseNotes": "The list covers pcre2-10.45 through pcre2-10.49",
+        "issue": "Out-of-bounds write in the 32-bit pattern compiler",
+        "productInputScope": "Product regex input goes through PCRE2-16. The affected 32-bit code is absent.",
+        "events": [
+          {
+            "event": "introduced",
+            "revision": "24f9d8df0b8ddabc217ec4e7856a678e09f52773",
+            "ancestorOfPin": true
+          },
+          {
+            "event": "fixed",
+            "revision": "e19e76ad8e5bbdf8a22b69e0f408692329e1e516",
+            "ancestorOfPin": false
+          }
+        ],
+        "fixedPublished": true
+      }
+    },
+    {
+      "id": "CVE-2026-85091",
+      "component": "zlib",
+      "pin": "da607da739fa6047df13e66a2af6b8bec7c2a498",
+      "status": "not_affected",
+      "scope": "Win32 Release product",
+      "evidence": [
+        "Pinned revision predates df84af25dc1942490e1d1c899a07619152a46148.",
+        "Product source has no gzopen/gzwrite consumers. Public symbols in all eleven checked Win32 Release PDBs lack these API entry points; compression code uses deflate/inflate."
+      ],
+      "reassessOn": "Changes to gzip API use, static-link flags or redistributed zlib binaries.",
+      "source": "https://osv.dev/vulnerability/CVE-2026-85091",
+      "osvRange": {
+        "modifiedUtc": "2026-12-11T01:01:24Z",
+        "checkedTag": "v1.3.2",
+        "affectedReleaseNotes": "1.2.11 through 1.3.2",
+        "issue": "Out-of-bounds write in the gzip writer error path",
+        "productInputScope": "Packaged consumers use deflate/inflate. The vulnerable gzip write API is absent from the audited product symbols.",
+        "events": [
+          {
+            "event": "introduced",
+            "revision": "cacf7f1d4e3d44d871b605da3b647f07d718623f",
+            "ancestorOfPin": true
+          },
+          {
+            "event": "fixed",
+            "revision": "df84af25dc1942490e1d1c899a07619152a46148",
+            "ancestorOfPin": false
+          }
+        ],
+        "fixedPublished": true
+      }
+    }
+  ],
+  "dependencyUpdates": {
+    "run": 49406810540,
+    "rawStatus": "FAIL",
+    "exitCode": 2,
+    "contract": "PASS_WITH_REVIEW",
+    "needsReview": {
+      "component": "OpenJPEG",
+      "pinned": "d33cbecc148d3affcdf403211fddc2cc5d442379",
+      "latestMonitoredTag": "v2.5.4",
+      "commitsPastTag": 7,
+      "decoderFixAncestor": "91d08b11a72764f6d199f32fa0c1b1abd4edc2ad",
+      "decision": "Keep the pinned decoder fix. Downgrade to tag would lose it."
+    }
+  },
+  "win32PublicSymbolsFile": "security-pdb-symbols.json",
+  "finalPrScan": {
+    "run": 49447329293,
+    "artifact": 16837091564,
+    "revision": "aab9da235011fddfe885012690ec46bf9ca9420b",
+    "tree": "4ddcae9ae8aa9c71df5fa7ee4607f6e57c9789bc",
+    "status": "FAIL",
+    "exitCode": 2,
+    "canary": "PASS",
+    "errors": [],
+    "reasons": [
+      "incomplete",
+      "vulnerabilities"
+    ],
+    "summarySha256": "1B8DE3CE2621E1341D719C677DA9B1C11A9E22C05192807BB82B2A252B1103BF",
+    "checked": 83,
+    "withAdvisories": 4,
+    "historicalAdvisories": 5,
+    "newAdvisories": 0,
+    "requiredUnverified": 6
+  },
+  "finalUpdates": {
+    "run": 49432961925,
+    "artifact": 16829996689,
+    "revision": "1009b30271a63067787fe8744db9206c23437b88",
+    "rawExit": 2,
+    "disposition": "PASS_BY_CONTRACT: manual NeedsReview for OpenJPEG only",
+    "needsReview": [
+      {
+        "Name": "openjpeg",
+        "Status": "NeedsReview",
+        "LocalCommit": "d33cbecc148d3affcdf403211fddc2cc5d442379",
+        "LocalVersion": "d33cbecc148d",
+        "RemoteVersion": "2.5.4"
+      }
+    ],
+    "summarySha256": "E58EFD7A16F6823D22480802BB1A235C74AF6195C1A2D3F30191DCE79775365E"
+  },
+  "previousPrScan": {
+    "run": 49433661568,
+    "artifact": 16830263555,
+    "revision": "4bd870a8544e8f3413470b00042592c0d954a32c",
+    "status": "FAIL",
+    "exitCode": 2,
+    "canary": "PASS",
+    "errors": [],
+    "reasons": [
+      "incomplete",
+      "vulnerabilities"
+    ],
+    "summarySha256": "A21D07B9994A4EED87551608247DFC592339A58B13BF484676DC9B49792BC646"
+  },
+  "npmRegistryAudit": {
+    "status": "PASS",
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "observedUtc": "2026-12-15T05:16:12.9079519Z",
+    "scanned": 76,
+    "vulnerabilities": 0,
+    "lockfileSha256": "87BCD957D49BBCF2B86A5F18983F2399B86691C97CE42022BCDEBA339797D8D1",
+    "reportSha256": "AC566CA02313F93E251EDD1EC6461346726F38F38BA0950A1C4E8E6EDD178922"
+  }
+}
