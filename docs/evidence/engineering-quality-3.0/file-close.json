@@ -40,5 +40,38 @@
     "status": "NOT TESTED",
     "reason": "All available Windows 7 guest definitions are x64"
   },
-  "productFix": false
+  "productFix": true,
+  "bisectionWin7": {
+    "native": {
+      "editorSha256": "602D4FE5F78EA0A98258DFF6E956730AF208F0C301DB1AB60EE224A3B6B1DD99",
+      "traceSha256": "9EF3FD0989C2B3AA66D72688DCF9309B26765A48017C66B1B0997E9DA7F9370D",
+      "fileCloseLogSha256": "A8BBF83DA8852DF5C25323DC0CAA6AEAD7C4E3F50FF6CDA704C1F5D6B0031AB0",
+      "lastEmpty": "doc-before-load-script",
+      "firstNonempty": "doc-after-load-script",
+      "beforeFrameAttach": true
+    },
+    "script": {
+      "editorSha256": "8F82AAB7C365CF6289ABAED37994293A263D9D2840961A87C144CD6B17B8A25E",
+      "traceSha256": "431EC26E2EF49484617D08EEE2F15BA74606D0A4E4DDCD98DD440C505BB8519E",
+      "fileCloseLogSha256": "A8BBF83DA8852DF5C25323DC0CAA6AEAD7C4E3F50FF6CDA704C1F5D6B0031AB0",
+      "lastEmpty": "J590",
+      "firstNonempty": "J591",
+      "transitions": 13,
+      "action": "programmatic initial BODY population (small second.fb2 has no deferred chunks or leading body comments)"
+    }
+  },
+  "afterFix": {
+    "editorSha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+    "strictWarnings": "PASS /W4 /WX MSVC 14.44.35207",
+    "windows7Sp1X64": {
+      "status": "PASS",
+      "exit": 0,
+      "logSha256": "123B4B7DEF4ECCA676461B3CCD00C285DE558A590B7EDAD3C5C94BE8D66603FE"
+    },
+    "windows11PortableFB2": {
+      "status": "PASS",
+      "exit": 0,
+      "logSha256": "ED13663F414900B37494C3151A9C3FE0128F4EDE72389C96F7CF897B8428D9FA"
+    }
+  }
 }
