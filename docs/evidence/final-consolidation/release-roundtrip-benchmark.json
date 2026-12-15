@@ -1206,5 +1206,20 @@
       "exitAfterFileCloseMs": 231.6847
     }
   ],
-  "fileClose50MiB": "BLOCKED BEFORE TIMING: separate open did not reach the ready marker within 150 seconds; first attempt was retained. Longer isolated timing pending."
+  "fileClose50MiB": {
+    "fixture": "text-50mib",
+    "binarySha256": "E25179DD682B25CEC4F8A149FFD7A36C5134C03790CD92A712279E1DDFD2D85A",
+    "status": "PASS",
+    "hiddenDesktop": true,
+    "fixtureSha256": "865A3DA777C897A57D6A02196867FDBFB7CEAC32AFBFFA2E26828594B48696E5",
+    "startupReadyMs": 114072.7087,
+    "privateBytesBeforeClose": 1561194496,
+    "peakPrivateBytesBeforeClose": 2492887040,
+    "fileCloseMs": 3408.9375,
+    "privateBytesImmediatelyAfterClose": 658862080,
+    "privateBytesAfterOneSecond": 658870272,
+    "exitAfterFileCloseMs": 357.5735,
+    "openVerifiedByTrace": true,
+    "firstAttemptTimedOutBeforeReadySeconds": 150
+  }
 }

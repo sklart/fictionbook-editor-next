@@ -135,5 +135,20 @@
       "scope": "native helper Win32 v143 14.44 /W4 /WX"
     }
   ],
-  "selectedCoverageAfter": "PENDING"
+  "selectedCoverageAfter": "PENDING",
+  "damagedSnapshot": {
+    "status": "PASS",
+    "hiddenDesktop": true,
+    "earlierAutomationTimeouts": 2,
+    "alert": "Следующие теги не закрыты: FictionBook, body, section.",
+    "alertAcknowledgedViaButtonId": 2,
+    "report": [
+      "payload=0",
+      "identity=1",
+      "dirty=1",
+      "retained=1"
+    ],
+    "snapshotSha256Before": "8B54E976F79330432A9956CF8E431660DC4927293F443252F680655C275736F9",
+    "snapshotSha256After": "8B54E976F79330432A9956CF8E431660DC4927293F443252F680655C275736F9"
+  }
 }
