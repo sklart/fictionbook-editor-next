@@ -309,6 +309,8 @@ NSIS, извлечены в `localization/installer-ui/catalog.json`. Базов
 
 ## Обмен переводами через Weblate
 
+Правила CI и способ проверки входящего PR описаны в [инструкции Weblate](weblate-integration.md#маршрутизация-ci-и-входящие-предложения).
+
 [Реестр локализации](../../localization/catalog-registry.json) перечисляет production-источники. Экспортёр формирует отдельные плоские JSON для Editor, Plugins и Installer на 12 языках. Английский fallback установщика не записывается как европейский перевод. Инструкции по экспорту, трёхстороннему импорту и качеству описаны в [справочнике Weblate](weblate-integration.md). Hosted Weblate находится в плане подключения.
 
 Для упаковки добавлен отдельный package-gate `tools/tests/test-runtime-lang-package.ps1`. Он проверяет уже собранный `out/package/FictionBookEditor`, чтобы `Lang/<язык>/fbe.json`, `fbv.json`, `export-html.json`, `export-docx.json`, `export-epub.json` и `import-epub.json` реально попадали в portable/staging-каталог, а значит и во входные файлы NSIS-установщика.

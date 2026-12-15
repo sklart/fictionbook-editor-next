@@ -1,0 +1,40 @@
+{
+  "comparison": {
+    "ci-2.0": {
+      "ids": 341,
+      "commands": 359,
+      "missingIds": [],
+      "removedCommands": [],
+      "changedMetadata": []
+    },
+    "master": {
+      "ids": 341,
+      "commands": 359,
+      "missingIds": [],
+      "removedCommands": [],
+      "changedMetadata": []
+    }
+  },
+  "integratedIds": 344,
+  "integratedCommands": 364,
+  "addedExternalCoverage": [
+    {
+      "id": "release.fbe-xml-count-runtime",
+      "execution": "community-runtime",
+      "eligibleForSanitizers": false,
+      "commands": 1
+    },
+    {
+      "id": "release.fbe-xml-search-engine-2-runtime",
+      "execution": "community-runtime",
+      "eligibleForSanitizers": false,
+      "commands": 1
+    },
+    {
+      "id": "release.pvs-js-mshtml",
+      "execution": "community-runtime",
+      "eligibleForSanitizers": false,
+      "commands": 3
+    }
+  ]
+}

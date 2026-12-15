@@ -1,0 +1,584 @@
+{
+  "schemaVersion": 1,
+  "baselineRevision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+  "fullValidationRevision": "596c27d4071784017dda24d633f8552f8e737009",
+  "finalSourceRevision": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+  "finalWorkflowRevision": "596c27d4071784017dda24d633f8552f8e737009",
+  "branch": "ci-cd-optimization-2.0",
+  "ciCdOptimization": "ACCEPTED",
+  "developmentToolsAndDependencies": "PARTIALLY ACCEPTED",
+  "overall": "PARTIALLY ACCEPTED",
+  "readyToMerge": false,
+  "acceptanceScope": "Рабочая ветка на зафиксированной исходной базе. Текущий master с изменениями XML Search Engine 2.0 проверен только на конфликты.",
+  "integrationBlockers": [
+    "В пробном объединении с актуальным master восемь конфликтов.",
+    "OSV сохраняет код 2: пять ранее зарегистрированных advisories и шесть обязательных компонентов без проверенной идентичности.",
+    "PVS-Studio C++ ограничен отсутствием лицензии. Реальный запуск на Windows 7 SP1 в доступном окружении не выполнен."
+  ],
+  "fullSanitizers": {
+    "finalASanFull": {
+      "run": 49350899980,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871819307",
+      "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16805209181",
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "tool": "Address",
+      "contour": "Full",
+      "status": "PASS",
+      "jobConclusion": "success",
+      "selectionComplete": true,
+      "instrumentedModules": 11,
+      "testInvocations": 175,
+      "expectedInvocations": 175,
+      "failedInvocations": [],
+      "casesFingerprint": "e68ce27bae9bca24046c1c375b72d5fecdce24768fc46068fad3d90078969bda",
+      "expectedNegativeCanary": "PASS"
+    },
+    "finalUBSanFull": {
+      "run": 49350899980,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871819236",
+      "artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16798416627",
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "tool": "Undefined",
+      "contour": "Full",
+      "status": "PASS",
+      "jobConclusion": "success",
+      "selectionComplete": true,
+      "instrumentedModules": 11,
+      "testInvocations": 175,
+      "expectedInvocations": 175,
+      "failedInvocations": [],
+      "casesFingerprint": "e68ce27bae9bca24046c1c375b72d5fecdce24768fc46068fad3d90078969bda",
+      "expectedNegativeCanary": "PASS",
+      "llvm": "23.1.7",
+      "compilerRt": {
+        "identity": {
+          "llvm": "23.1.7",
+          "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+          "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+          "recipeSha256": "B3574043AC1750E7E2748F77ED8BB71E5662B6E52B010588FA0A8B618DEDC4F9",
+          "vcTools": "14.44.35207",
+          "sdk": "10.0.26100.0",
+          "cmake": "3.31.6-msvc6",
+          "ninja": "1.12.1"
+        },
+        "libraries": {
+          "clang_rt.ubsan_standalone-i386.lib": "4F4A215C71F1504EEF2B8904D2F8D384B61BF361B77DF7F1425EB3B06FA91321",
+          "clang_rt.ubsan_standalone_cxx-i386.lib": "F352C55C41F55CB6369907FB8F8DD2FD5335E798B25FE7DA479AF910CF2B5588",
+          "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+        }
+      }
+    }
+  },
+  "merged": false,
+  "published": false,
+  "tagCreated": false,
+  "packageAndNativeEvidence": {
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "build": {
+      "status": "PASS",
+      "job": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151873337389",
+      "p0Artifact": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16804336285",
+      "p0Cases": 25
+    },
+    "baselinePackageJob": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/job/151800514311",
+    "finalPackageJob": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151976218805",
+    "status": "PASS",
+    "archives": [
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-portable.zip",
+        "baselineBytes": 51815536,
+        "finalBytes": 51815580,
+        "deltaBytes": 44,
+        "finalSha256": "533E592B2A90A5814987900133F9F864A8C8D56852C006B8A2500C0A18A46CC6"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-setup.exe",
+        "baselineBytes": 2026,
+        "finalBytes": 2026,
+        "deltaBytes": 0,
+        "finalSha256": "D23613BC87146749E745E012328D5FDA9C0698A8F047735FA0B4D141434C4F5A"
+      },
+      {
+        "name": "FictionBookEditorNext-3.0.12-win32-symbols.zip",
+        "baselineBytes": 57540728,
+        "finalBytes": 57466975,
+        "deltaBytes": -73753,
+        "finalSha256": "3295CE61CECE9B3CC091207D90980AB81DA5771824DDDB2C2F64757EF995B728"
+      }
+    ],
+    "githubArtifact": {
+      "id": 16805066319,
+      "bytes": 151618161,
+      "digest": "sha256:d158e288029b50c568aa64abb86760098aa309f02e58daf6cde40fcaca811df9",
+      "baselineBytes": 151685712,
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16805066319"
+    },
+    "installedFbeSha256": "6A0AD1B2B5CA2CF7DBB10CB87D4284F1A124BCDD116798035D454A84CEFEB7F8",
+    "statusByScenario": {
+      "freshInstall": "PASS",
+      "upgradeFromOfficial3.0.11": "PASS",
+      "uninstall": "PASS",
+      "bundledPluginPersistenceAndUninstall": "PASS",
+      "independentArchiveValidation": "PASS"
+    }
+  },
+  "masterIntegration": {
+    "mergeBase": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+    "masterObserved": "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03",
+    "candidate": "596c27d4071784017dda24d633f8552f8e737009",
+    "status": "CONFLICTS",
+    "method": "git merge-tree --write-tree --name-only --messages; objects redirected to a separate ignored directory",
+    "conflictedPaths": [
+      ".github/workflows/build.yml",
+      "runtime/ScriptCards/01_Регистр/07_Циклическое изменение регистра.json",
+      "runtime/ScriptCards/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.json",
+      "runtime/Scripts/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.js",
+      "runtime/Scripts/script-cards.index.json",
+      "tools/tests/test-fbe-shell-import-drop-runtime.ps1",
+      "tools/tests/test-import-epub-api-version.ps1",
+      "tools/tests/test-prerelease-epub-import.ps1"
+    ],
+    "mergedCandidateTested": false,
+    "previousMasterObserved": "e09320faa0fa5ce452914780a73d2c74dddb4fea",
+    "upstreamChangesObserved": [
+      "XML Search Engine 2.0",
+      "Weblate Integration 1.0"
+    ],
+    "additionalWorkflow": ".github/workflows/localization.yml"
+  },
+  "checks": [
+    {
+      "name": "FAST",
+      "run": 49341741978,
+      "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49341741978",
+      "status": "PASS"
+    },
+    {
+      "name": "STANDARD",
+      "run": 49328591138,
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138",
+      "status": "PASS"
+    },
+    {
+      "name": "FULL",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151991197209",
+      "job": "manual-full-gate",
+      "status": "PASS"
+    },
+    {
+      "name": "Release Win32, Shell Integration и нативная регрессия",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151873337389",
+      "job": "build",
+      "status": "PASS"
+    },
+    {
+      "name": "Portable, NSIS, чистая установка, обновление 3.0.11, удаление и происхождение",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151976218805",
+      "job": "package",
+      "status": "PASS"
+    },
+    {
+      "name": "Community Runtime, значки меню и три PVS-регрессии JS/MSHTML",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151976218842",
+      "job": "community-runtime",
+      "status": "PASS"
+    },
+    {
+      "name": "Description Clipboard",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151976218776",
+      "job": "description-paste",
+      "status": "PASS"
+    },
+    {
+      "name": "DIAGNOSTIC Release",
+      "run": 49322719310,
+      "revision": "57428482a62c02aa17bacb5198cea49583a2ba44",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49322719310/job/151770146951",
+      "job": "diagnostic-runtime",
+      "status": "PASS"
+    },
+    {
+      "name": "Итоговый тест меню пакетной конвертации",
+      "run": 49344716017,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49344716017/job/151849302467",
+      "job": "diagnostic-runtime",
+      "status": "PASS"
+    },
+    {
+      "name": "Контрольный FULL до исправления оснастки",
+      "run": 49327865214,
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/job/151909215398",
+      "job": "manual-full-gate",
+      "status": "FAIL"
+    },
+    {
+      "name": "Ранняя проверка Release Win32 и Shell Integration",
+      "run": 49320596054,
+      "revision": "782b806390aee2456c5ae5b056c1e53617aa60c5",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/job/151764413067",
+      "job": "build",
+      "status": "PASS"
+    },
+    {
+      "name": "Ранняя проверка ZIP, NSIS, обновления 3.0.11 и удаления",
+      "run": 49320596054,
+      "revision": "782b806390aee2456c5ae5b056c1e53617aa60c5",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/job/151834207487",
+      "job": "package",
+      "status": "PASS"
+    },
+    {
+      "name": "Исходный Community Runtime с устаревшим ожиданием меню",
+      "run": 49320596054,
+      "revision": "782b806390aee2456c5ae5b056c1e53617aa60c5",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/job/151834207617",
+      "job": "community-runtime",
+      "status": "FAIL"
+    },
+    {
+      "name": "ASan Focused",
+      "run": 49327857834,
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/job/151788749858",
+      "job": "release-asan / asan",
+      "status": "PASS"
+    },
+    {
+      "name": "UBSan Focused",
+      "run": 49327857834,
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/job/151788749503",
+      "job": "release-ubsan / ubsan",
+      "status": "PASS"
+    },
+    {
+      "name": "ASan FULL",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871819307",
+      "job": "release-asan / asan",
+      "status": "PASS"
+    },
+    {
+      "name": "UBSan FULL",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871819236",
+      "job": "release-ubsan / ubsan",
+      "status": "PASS"
+    },
+    {
+      "name": "ASan: пять исправленных сценариев",
+      "run": 49340821432,
+      "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/job/151835487816",
+      "job": "release-asan / asan",
+      "status": "FAIL"
+    },
+    {
+      "name": "UBSan: пять исправленных сценариев",
+      "run": 49340821432,
+      "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/job/151835487557",
+      "job": "release-ubsan / ubsan",
+      "status": "FAIL"
+    },
+    {
+      "name": "ASan: EPUB ABI с генерацией фикстуры",
+      "run": 49345695261,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261/job/151852956095",
+      "job": "release-asan / asan",
+      "status": "PASS"
+    },
+    {
+      "name": "UBSan: EPUB ABI с генерацией фикстуры",
+      "run": 49345695261,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261/job/151852956265",
+      "job": "release-ubsan / ubsan",
+      "status": "PASS"
+    },
+    {
+      "name": "Повтор GUI после исходных тайм-аутов",
+      "run": 49351902260,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49351902260",
+      "status": "PASS"
+    },
+    {
+      "run": 49340827593,
+      "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340827593/job/151835323931",
+      "job": "scope / scope",
+      "status": "PASS",
+      "name": "Отказ пустой диагностической выборки",
+      "expectedWorkflowConclusion": "failure"
+    },
+    {
+      "name": "Clang-Tidy",
+      "run": 49321734578,
+      "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321734578/job/151766624812",
+      "job": "clang-tidy",
+      "status": "PASS"
+    },
+    {
+      "name": "Cppcheck",
+      "run": 49321734578,
+      "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321734578/job/151766624463",
+      "job": "cppcheck",
+      "status": "PASS"
+    },
+    {
+      "name": "Целевой статический анализ ImportFB3",
+      "run": 49331887771,
+      "revision": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331887771",
+      "status": "PASS"
+    },
+    {
+      "name": "Coverage Selected для FB3",
+      "run": 49331953225,
+      "revision": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331953225",
+      "status": "PASS"
+    },
+    {
+      "name": "Строгая сборка и регрессия изменения FB3",
+      "status": "PASS",
+      "revision": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+      "scope": "ImportFB3 Win32 Release и test-fb3-package.ps1 в обычном режиме, ASan и UBSan; локальные gates Cppcheck и Clang-Tidy с прежними baseline."
+    },
+    {
+      "name": "ESLint и Microsoft JScript",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871819342",
+      "job": "release-scripts / lint",
+      "status": "PASS"
+    },
+    {
+      "name": "Локализация, Script Cards, контракты CI",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871818698",
+      "job": "validate",
+      "status": "PASS"
+    },
+    {
+      "name": "Проверки документации",
+      "run": 49350899980,
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151871819339",
+      "job": "release-docs / documentation",
+      "status": "PASS"
+    },
+    {
+      "name": "Исходный Coverage Short LLVM 23.1.7",
+      "run": 49327805452,
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327805452",
+      "status": "FAIL"
+    },
+    {
+      "name": "Итоговый Coverage Short",
+      "run": 49334269084,
+      "revision": "6d13dc3bfe549ab79392febe4bd019a8773f3b19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334269084",
+      "status": "PASS"
+    },
+    {
+      "name": "Итоговый Coverage Selected",
+      "run": 49334276218,
+      "revision": "6d13dc3bfe549ab79392febe4bd019a8773f3b19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334276218",
+      "status": "PASS"
+    },
+    {
+      "name": "Coverage Full",
+      "run": 49327811527,
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327811527",
+      "status": "PASS"
+    },
+    {
+      "name": "Performance Benchmarks",
+      "run": 49315547654,
+      "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315547654",
+      "status": "PASS"
+    },
+    {
+      "name": "OSV",
+      "run": 49321735471,
+      "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321735471",
+      "status": "FAIL"
+    },
+    {
+      "run": 49315561212,
+      "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315561212",
+      "status": "BLOCKED",
+      "name": "PVS-Studio C++",
+      "reason": "На runner отсутствует PVS_STUDIO_LICENSE."
+    },
+    {
+      "run": 49317494111,
+      "revision": "4de92bc91907d9fbd50d69848dc367fd84fce0a6",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49317494111",
+      "status": "PASS",
+      "name": "Мониторинг обновлений",
+      "expectedExitCode": 2,
+      "reason": "OpenJPEG закреплён на содержащем последний стабильный тег коммите. Сценарий мониторинга требует ручной сверки такого закрепления."
+    },
+    {
+      "name": "Совместимость импортов Win32 с Windows 7",
+      "status": "PASS",
+      "scope": "Локальные синтетические и отрицательные PE-пробы."
+    },
+    {
+      "name": "Реальный запуск на Windows 7 SP1",
+      "status": "BLOCKED",
+      "reason": "В доступной среде нет Windows 7 SP1."
+    },
+    {
+      "name": "Публикация релиза",
+      "status": "SKIPPED",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/job/151991263257",
+      "reason": "Проверена модель gate. Публикация не разрешена до отдельного согласования."
+    }
+  ],
+  "commits": [
+    {
+      "sha": "bd85ba7c2000bb79e8ed99c1a3e486eabe400e7c",
+      "subject": "ci: согласовать ручной и релизный FULL"
+    },
+    {
+      "sha": "5b6f9328663a9f3e40ddfc8ed686939ea173cf73",
+      "subject": "ci: перенести диагностику и архивировать RC3 workflows"
+    },
+    {
+      "sha": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+      "subject": "ci: объединить входы проверок и выбрать контур по изменениям"
+    },
+    {
+      "sha": "9929875c38dfc56411c59a276b9c4be65c326cfe",
+      "subject": "build: обновить Cppcheck до 2.23.0"
+    },
+    {
+      "sha": "799925078107712fdcc38c89ab8338155d6e72e6",
+      "subject": "scripts: устранить расхождения ESLint после приёмки PVS"
+    },
+    {
+      "sha": "edee658af3e515ffe9e34b4582b9d95cc8dcb9cd",
+      "subject": "build: обновить ESLint до 10.17.0 и закрепить Node.js 22.24.0"
+    },
+    {
+      "sha": "686923c72e7872f6be156fe7768e164922cb069f",
+      "subject": "ci: закрепить Actions и ограничить межзаданные артефакты"
+    },
+    {
+      "sha": "c2f873c2e72bbc4a0c5115a8fd74ecd87810e158",
+      "subject": "ci: отражать проверенные ограничения обновлений в мониторинге"
+    },
+    {
+      "sha": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "subject": "docs: зафиксировать исходную статистику и карту переноса проверок"
+    },
+    {
+      "sha": "4a1ebdf526aee6539bd04c607f30fac25158b748",
+      "subject": "scripts: обновить четыре карточки и поисковый индекс"
+    },
+    {
+      "sha": "4de92bc91907d9fbd50d69848dc367fd84fce0a6",
+      "subject": "build: использовать LLVM 23.1.7 с compiler-rt для Win32"
+    },
+    {
+      "sha": "d086197919c051c03fb7f9ce59eea6de7cd9f8ab",
+      "subject": "test: восстановить историю ревью изменённых Script Cards"
+    },
+    {
+      "sha": "9bb9c5412a5b7219a2bba83295a28647ae36ebd3",
+      "subject": "ci: запускать Focused ASan и UBSan без Release-сборки"
+    },
+    {
+      "sha": "cb50232a8cf0e4e0c15dbc2116729802f2b1e19f",
+      "subject": "build: сделать сборку i386 compiler-rt побайтово повторяемой"
+    },
+    {
+      "sha": "782b806390aee2456c5ae5b056c1e53617aa60c5",
+      "subject": "docs: описать обновлённые инструменты и локальные проверки"
+    },
+    {
+      "sha": "a0e896985f76369a42f4dbafdf204a80671ae8d0",
+      "subject": "quality: сохранить строгость gate после изменения уровней Cppcheck"
+    },
+    {
+      "sha": "9b46332925a02b190535f895b4dc2426e937ce19",
+      "subject": "quality: отличать предыдущие записи OSV от новых предупреждений"
+    },
+    {
+      "sha": "57428482a62c02aa17bacb5198cea49583a2ba44",
+      "subject": "test: проверять ожидаемый код завершения Clipboard worker"
+    },
+    {
+      "sha": "f3e9daaf81f3de07e3eb4cc24ac63a0ff3284604",
+      "subject": "ci: ограничить и протоколировать подготовку LLVM Win32"
+    },
+    {
+      "sha": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "subject": "build: распаковывать исходники LLVM через 7-Zip на Windows"
+    },
+    {
+      "sha": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+      "subject": "fix: обходить разделы FB3 без преобразования индекса"
+    },
+    {
+      "sha": "6d13dc3bfe549ab79392febe4bd019a8773f3b19",
+      "subject": "ci: сохранять диагностику отказавших GUI-тестов Coverage"
+    },
+    {
+      "sha": "f202df23ec181052af33859967c56048bfecfdb2",
+      "subject": "test: исправить ложные отказы полного контура санитайзеров"
+    },
+    {
+      "sha": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+      "subject": "ci: запускать выбранные тесты санитайзеров из Build"
+    },
+    {
+      "sha": "596c27d4071784017dda24d633f8552f8e737009",
+      "subject": "test: проверять значки плагинов в меню пакетной конвертации"
+    }
+  ],
+  "evidence": {
+    "initialInventory": "inventory-baseline.json",
+    "testMigrations": "test-migration.json",
+    "ciMetrics": "ci-run-metrics.json",
+    "dependencyUpdates": "dependencies-final.json",
+    "cppcheck": "cppcheck-comparison.json",
+    "eslint": "eslint-comparison.json",
+    "llvmCanaries": "llvm-canary-comparison.json",
+    "sanitizers": "sanitizer-comparison.json",
+    "coverage": "coverage-comparison.json",
+    "compilerRt": "llvm-i386-reproducibility.json",
+    "releasePerformance": "release-performance.json",
+    "security": "osv-result.json"
+  }
+}

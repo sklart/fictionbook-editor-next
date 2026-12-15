@@ -35,6 +35,26 @@ function Complete-SanitizerStack {
         }
     }
 }
+function Get-FbeObservedEpubRefusal {
+    param([string]$CaseName, [int]$WorkerExit, [object[]]$Children)
+    # The first two cases launch a CLI which relays its isolated worker's exit.
+    $expected = switch -Regex ($CaseName) {
+        '^release\.epub-diagnostic-copies\.1$'       { 4; break }
+        '^release\.prerelease-epub-import\.1$'     { 26; break }
+        '^release\.fbe-batch-conversion-runtime\.1$' { 1; break }
+        default { 0 }
+    }
+    $refusals = @($Children | Where-Object {
+        $_.ExitCode -eq 5 -and $_.Name -ieq 'FBEConvertCLI.exe' -and $_.Instrumented
+    })
+    $confirmed = $expected -gt 0 -and $WorkerExit -eq 0 -and $refusals.Count -eq $expected
+    [pscustomobject]@{
+        expected = $expected
+        confirmed = $confirmed
+        processes = if ($confirmed) { @($refusals | ForEach-Object Id) } else { @() }
+    }
+}
+
 function Invoke-SanitizerCase {
     param([Parameter(Mandatory)][string]$Name, [Parameter(Mandatory)][string]$Worker,
         [string[]]$WorkerArguments=@(), [Parameter(Mandatory)][string]$Directory,
@@ -99,13 +119,11 @@ function Invoke-SanitizerCase {
                 $cancelledBatchId=[uint32]$receipts[0].Matches[0].Groups[1].Value
             }
         }
-        # These tests deliberately refuse invalid EPUBs. Their assertions
-        # verify the refusal independently of the observer.
-        $expectsConversionRefusal = $workerExit -eq 0 -and $Name -match
-            '^release\.(epub-diagnostic-copies|fbe-batch-conversion-runtime|prerelease-epub-import)\.\d+$'
+        # The worker must also verify the output and diagnostics for each refusal.
+        $epubRefusal = Get-FbeObservedEpubRefusal -CaseName $Name -WorkerExit $workerExit -Children $children
         $childFailures=@($children | Where-Object {
             $_.ExitCode -notin $ExpectedChildExitCodes -and
-                -not ($expectsConversionRefusal -and $_.ExitCode -eq 5 -and $_.Name -eq 'FBEConvertCLI.exe' -and $_.Instrumented) -and
+                $_.Id -notin $epubRefusal.processes -and
                 -not ($_.Id -eq $cancelledBatchId -and $_.ExitCode -eq 3 -and $_.Name -eq 'FBE.exe' -and $_.Instrumented)
         })
         $uninstrumented=@($children | Where-Object { $_.Name -in @('FBE.exe','FBEConvertCLI.exe','FBV.exe') -and -not $_.Instrumented })
@@ -119,9 +137,11 @@ function Invoke-SanitizerCase {
             }
         }
         $dumps=@(Get-ChildItem -LiteralPath $directoryPath -File -Filter '*.dmp')
-        $failure=($null -ne $monitor.ObservationError) -or $timedOut -or $workerExit -ne 0 -or $childFailures.Count -gt 0 -or $diagnostics.Count -gt 0 -or $dumps.Count -gt 0 -or $uninstrumented.Count -gt 0
+        $missingRefusal = $epubRefusal.expected -gt 0 -and !$epubRefusal.confirmed
+        $failure=($null -ne $monitor.ObservationError) -or $timedOut -or $workerExit -ne 0 -or $childFailures.Count -gt 0 -or $diagnostics.Count -gt 0 -or $dumps.Count -gt 0 -or $uninstrumented.Count -gt 0 -or $missingRefusal
         $result=[ordered]@{name=$Name;executable=$Executable;commit=(& git -C (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path rev-parse HEAD).Trim();sanitizer=$Sanitizer;status=$(if($failure){'FAIL'}else{'PASS'});exitCode=$workerExit;workerId=$workerId;allProcesses=$trace;timedOut=$timedOut;stdout=$stdout;stderr=$stderr;observationError=$monitor.ObservationError;stackTraceFiles=@($diagnostics | ForEach-Object FullName);dumpPaths=@($dumps | ForEach-Object FullName);childFailures=$childFailures;processes=$children}
         $result['expectedChildExitCodes']=$ExpectedChildExitCodes
+        if ($epubRefusal.expected) { $result['epubRefusal'] = $epubRefusal }
         $result['infrastructureCleanup']=$monitor.InfrastructureCleanup
         $result.stackTraceFiles+=@($completedStacks)
         $result['uninstrumentedProductProcesses']=$uninstrumented

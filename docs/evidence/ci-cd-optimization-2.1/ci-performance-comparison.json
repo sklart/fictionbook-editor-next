@@ -1,0 +1,1183 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-15T05:20:23.509994+00:00",
+  "measurement": "Wall clock uses run creation to completion. Runner minutes add measured elapsed job intervals. In-progress runner minutes only include completed jobs.",
+  "historicalStandard": [
+    {
+      "name": "baseline-standard",
+      "runs": [
+        49312149218,
+        49312414524,
+        49312421919
+      ],
+      "conclusions": [
+        "success",
+        "success",
+        "success"
+      ],
+      "summedRunnerMinutes": 147.17,
+      "artifactsBytes": 263733478,
+      "maxObservedElapsedSeconds": 5580.0,
+      "comparison": "Single sample",
+      "reason": "Job times are reported independently when a workflow fails or has a different successful test composition. Separate baseline dispatches have different start times."
+    },
+    {
+      "name": "ci-optimized-standard",
+      "runs": [
+        49312539190
+      ],
+      "conclusions": [
+        "failure"
+      ],
+      "summedRunnerMinutes": 124.7,
+      "artifactsBytes": 263827622,
+      "maxObservedElapsedSeconds": 4400.0,
+      "comparison": "NOT MEASURED",
+      "reason": "Job times are reported independently when a workflow fails or has a different successful test composition. Separate baseline dispatches have different start times."
+    },
+    {
+      "name": "final-standard",
+      "runs": [
+        49328591138
+      ],
+      "conclusions": [
+        "success"
+      ],
+      "summedRunnerMinutes": 139.75,
+      "artifactsBytes": 263757169,
+      "maxObservedElapsedSeconds": 5073.0,
+      "comparison": "Single sample",
+      "reason": "Job times are reported independently when a workflow fails or has a different successful test composition. Separate baseline dispatches have different start times."
+    }
+  ],
+  "fast": {
+    "status": "MEASURED",
+    "prSamples": [
+      {
+        "run": 49415772554,
+        "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+        "event": "pull_request",
+        "conclusion": "success",
+        "wallSeconds": 78.0,
+        "completedJobRunnerMinutes": 1.78,
+        "artifactsBytes": 0,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 12.0
+          },
+          {
+            "name": "documentation / documentation",
+            "conclusion": "success",
+            "seconds": 34.0
+          },
+          {
+            "name": "lint / lint",
+            "conclusion": "success",
+            "seconds": 61.0
+          }
+        ]
+      },
+      {
+        "run": 49429456708,
+        "revision": "734e4dbf596424a3b3b15319fd3b6efbd5be317c",
+        "event": "pull_request",
+        "conclusion": "success",
+        "wallSeconds": 84.0,
+        "completedJobRunnerMinutes": 1.87,
+        "artifactsBytes": 0,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 13.0
+          },
+          {
+            "name": "documentation / documentation",
+            "conclusion": "success",
+            "seconds": 32.0
+          },
+          {
+            "name": "lint / lint",
+            "conclusion": "success",
+            "seconds": 67.0
+          }
+        ]
+      },
+      {
+        "run": 49433661571,
+        "revision": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+        "event": "pull_request",
+        "conclusion": "success",
+        "wallSeconds": 87.0,
+        "completedJobRunnerMinutes": 1.8,
+        "artifactsBytes": 0,
+        "namedJobs": [
+          {
+            "name": "documentation / documentation",
+            "conclusion": "success",
+            "seconds": 33.0
+          },
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 14.0
+          },
+          {
+            "name": "lint / lint",
+            "conclusion": "success",
+            "seconds": 61.0
+          }
+        ]
+      },
+      {
+        "run": 49447329342,
+        "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+        "event": "pull_request",
+        "conclusion": "success",
+        "wallSeconds": 86.0,
+        "completedJobRunnerMinutes": 1.78,
+        "artifactsBytes": 0,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 24.0
+          },
+          {
+            "name": "documentation / documentation",
+            "conclusion": "success",
+            "seconds": 27.0
+          },
+          {
+            "name": "lint / lint",
+            "conclusion": "success",
+            "seconds": 56.0
+          }
+        ]
+      }
+    ],
+    "prMedianWallSeconds": 85.0,
+    "prRangeWallSeconds": [
+      78.0,
+      87.0
+    ],
+    "prMedianRunnerMinutes": 1.79,
+    "prRangeRunnerMinutes": [
+      1.78,
+      1.87
+    ],
+    "manual": {
+      "run": 49429006327,
+      "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+      "event": "workflow_dispatch",
+      "conclusion": "success",
+      "wallSeconds": 162.0,
+      "completedJobRunnerMinutes": 4.17,
+      "artifactsBytes": 0,
+      "namedJobs": [
+        {
+          "name": "scope / scope",
+          "conclusion": "success",
+          "seconds": 11.0
+        },
+        {
+          "name": "validate",
+          "conclusion": "success",
+          "seconds": 144.0
+        },
+        {
+          "name": "release-docs / documentation",
+          "conclusion": "success",
+          "seconds": 32.0
+        },
+        {
+          "name": "release-scripts / lint",
+          "conclusion": "success",
+          "seconds": 63.0
+        }
+      ]
+    },
+    "manualNotes": "Manual Build FAST includes its own documentation and trigger path. Its timing is independent of the PR Fast Checks samples.",
+    "prSampleCount": 4
+  },
+  "standard": {
+    "historicalComparison": "NOT COMPARABLE",
+    "reason": "2.0 manual and 2.1 PR events have different mandatory test inventories. The intermediate comparison failed ESLint, early 2.1 attempts failed native Search Core or NSIS.",
+    "observations": [
+      {
+        "run": 49407839823,
+        "revision": "67988d6636a11426b0d9877119e1a137d62b027f",
+        "event": "pull_request",
+        "conclusion": "failure",
+        "wallSeconds": 2270.0,
+        "completedJobRunnerMinutes": 37.62,
+        "artifactsBytes": 284885,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 29.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 138.0
+          },
+          {
+            "name": "build",
+            "conclusion": "failure",
+            "seconds": 2090.0
+          }
+        ]
+      },
+      {
+        "run": 49415772613,
+        "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+        "event": "pull_request",
+        "conclusion": "failure",
+        "wallSeconds": 4836.0,
+        "completedJobRunnerMinutes": 80.47,
+        "artifactsBytes": 4200415,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 20.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 138.0
+          },
+          {
+            "name": "build",
+            "conclusion": "failure",
+            "seconds": 4670.0
+          }
+        ]
+      },
+      {
+        "run": 49429456898,
+        "revision": "734e4dbf596424a3b3b15319fd3b6efbd5be317c",
+        "event": "pull_request",
+        "conclusion": "cancelled",
+        "wallSeconds": 1266.0,
+        "completedJobRunnerMinutes": 20.97,
+        "artifactsBytes": 7912,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 16.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 142.0
+          },
+          {
+            "name": "build",
+            "conclusion": "cancelled",
+            "seconds": 1100.0
+          },
+          {
+            "name": "community-runtime",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          },
+          {
+            "name": "description-paste",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          },
+          {
+            "name": "package",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          },
+          {
+            "name": "publish",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          },
+          {
+            "name": "manual-full-gate",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          }
+        ]
+      },
+      {
+        "run": 49433661583,
+        "revision": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+        "event": "pull_request",
+        "conclusion": "failure",
+        "wallSeconds": 3975.0,
+        "completedJobRunnerMinutes": 66.0,
+        "artifactsBytes": 4200249,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 16.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 119.0
+          },
+          {
+            "name": "build",
+            "conclusion": "failure",
+            "seconds": 3825.0
+          }
+        ]
+      },
+      {
+        "run": 49443697994,
+        "revision": "7ae57a76c755716036d2958a45e3f8bf4c37ce89",
+        "event": "pull_request",
+        "conclusion": "cancelled",
+        "wallSeconds": 1564.0,
+        "completedJobRunnerMinutes": 25.9,
+        "artifactsBytes": 7913,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 17.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 189.0
+          },
+          {
+            "name": "build",
+            "conclusion": "cancelled",
+            "seconds": 1348.0
+          },
+          {
+            "name": "community-runtime",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          },
+          {
+            "name": "package",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          },
+          {
+            "name": "description-paste",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          },
+          {
+            "name": "manual-full-gate",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          },
+          {
+            "name": "publish",
+            "conclusion": "cancelled",
+            "seconds": 0.0
+          }
+        ]
+      },
+      {
+        "run": 49447329357,
+        "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+        "event": "pull_request",
+        "conclusion": "success",
+        "wallSeconds": 4815.0,
+        "completedJobRunnerMinutes": 79.93,
+        "artifactsBytes": 53972603,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 17.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 132.0
+          },
+          {
+            "name": "build",
+            "conclusion": "success",
+            "seconds": 4357.0
+          },
+          {
+            "name": "description-paste",
+            "conclusion": "success",
+            "seconds": 290.0
+          }
+        ]
+      }
+    ]
+  },
+  "full": {
+    "observations": [
+      {
+        "run": 49415809062,
+        "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+        "event": "workflow_dispatch",
+        "conclusion": "failure",
+        "wallSeconds": 10326.0,
+        "completedJobRunnerMinutes": 439.72,
+        "artifactsBytes": 265901130,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 10.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 141.0
+          },
+          {
+            "name": "release-docs / documentation",
+            "conclusion": "success",
+            "seconds": 34.0
+          },
+          {
+            "name": "release-scripts / lint",
+            "conclusion": "success",
+            "seconds": 63.0
+          },
+          {
+            "name": "release-ubsan / ubsan",
+            "conclusion": "success",
+            "seconds": 5264.0
+          },
+          {
+            "name": "release-asan / asan",
+            "conclusion": "failure",
+            "seconds": 10169.0
+          },
+          {
+            "name": "build",
+            "conclusion": "success",
+            "seconds": 9395.0
+          },
+          {
+            "name": "package",
+            "conclusion": "success",
+            "seconds": 292.0
+          },
+          {
+            "name": "community-runtime",
+            "conclusion": "success",
+            "seconds": 764.0
+          },
+          {
+            "name": "description-paste",
+            "conclusion": "success",
+            "seconds": 248.0
+          },
+          {
+            "name": "manual-full-gate",
+            "conclusion": "failure",
+            "seconds": 3.0
+          }
+        ]
+      },
+      {
+        "run": 49432695152,
+        "revision": "1009b30271a63067787fe8744db9206c23437b88",
+        "event": "workflow_dispatch",
+        "conclusion": "success",
+        "wallSeconds": 8556.0,
+        "completedJobRunnerMinutes": 399.35,
+        "artifactsBytes": 266547821,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 10.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 125.0
+          },
+          {
+            "name": "release-scripts / lint",
+            "conclusion": "success",
+            "seconds": 62.0
+          },
+          {
+            "name": "release-ubsan / ubsan",
+            "conclusion": "success",
+            "seconds": 6839.0
+          },
+          {
+            "name": "release-docs / documentation",
+            "conclusion": "success",
+            "seconds": 31.0
+          },
+          {
+            "name": "release-asan / asan",
+            "conclusion": "success",
+            "seconds": 8534.0
+          },
+          {
+            "name": "build",
+            "conclusion": "success",
+            "seconds": 6964.0
+          },
+          {
+            "name": "community-runtime",
+            "conclusion": "success",
+            "seconds": 838.0
+          },
+          {
+            "name": "package",
+            "conclusion": "success",
+            "seconds": 282.0
+          },
+          {
+            "name": "description-paste",
+            "conclusion": "success",
+            "seconds": 274.0
+          },
+          {
+            "name": "manual-full-gate",
+            "conclusion": "success",
+            "seconds": 2.0
+          }
+        ]
+      },
+      {
+        "run": 49447319385,
+        "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+        "event": "workflow_dispatch",
+        "conclusion": "success",
+        "wallSeconds": 10152.0,
+        "completedJobRunnerMinutes": 413.22,
+        "artifactsBytes": 267029158,
+        "namedJobs": [
+          {
+            "name": "scope / scope",
+            "conclusion": "success",
+            "seconds": 13.0
+          },
+          {
+            "name": "validate",
+            "conclusion": "success",
+            "seconds": 120.0
+          },
+          {
+            "name": "release-ubsan / ubsan",
+            "conclusion": "success",
+            "seconds": 5500.0
+          },
+          {
+            "name": "release-scripts / lint",
+            "conclusion": "success",
+            "seconds": 51.0
+          },
+          {
+            "name": "release-docs / documentation",
+            "conclusion": "success",
+            "seconds": 33.0
+          },
+          {
+            "name": "release-asan / asan",
+            "conclusion": "success",
+            "seconds": 10128.0
+          },
+          {
+            "name": "build",
+            "conclusion": "success",
+            "seconds": 7499.0
+          },
+          {
+            "name": "community-runtime",
+            "conclusion": "success",
+            "seconds": 827.0
+          },
+          {
+            "name": "package",
+            "conclusion": "success",
+            "seconds": 317.0
+          },
+          {
+            "name": "description-paste",
+            "conclusion": "success",
+            "seconds": 302.0
+          },
+          {
+            "name": "manual-full-gate",
+            "conclusion": "success",
+            "seconds": 3.0
+          }
+        ]
+      }
+    ],
+    "extraMeasurement": "Selected successful integration coverage is reported independently in coverage-performance.json"
+  },
+  "coldHostedStandard": "NOT MEASURED",
+  "cacheObservations": "cache-comparison.json",
+  "transferObservations": "pr-artifact-comparison.json",
+  "mainStageSamples": [
+    {
+      "run": 49415809062,
+      "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+      "jobs": [
+        {
+          "name": "scope / scope",
+          "conclusion": "success",
+          "seconds": 10.0
+        },
+        {
+          "name": "validate",
+          "conclusion": "success",
+          "seconds": 141.0
+        },
+        {
+          "name": "release-docs / documentation",
+          "conclusion": "success",
+          "seconds": 34.0
+        },
+        {
+          "name": "release-scripts / lint",
+          "conclusion": "success",
+          "seconds": 63.0
+        },
+        {
+          "name": "release-ubsan / ubsan",
+          "conclusion": "success",
+          "seconds": 5264.0
+        },
+        {
+          "name": "release-asan / asan",
+          "conclusion": "failure",
+          "seconds": 10169.0
+        },
+        {
+          "name": "build",
+          "conclusion": "success",
+          "seconds": 9395.0
+        },
+        {
+          "name": "package",
+          "conclusion": "success",
+          "seconds": 292.0
+        },
+        {
+          "name": "community-runtime",
+          "conclusion": "success",
+          "seconds": 764.0
+        },
+        {
+          "name": "description-paste",
+          "conclusion": "success",
+          "seconds": 248.0
+        },
+        {
+          "name": "manual-full-gate",
+          "conclusion": "failure",
+          "seconds": 3.0
+        }
+      ],
+      "stages": [
+        {
+          "job": "release-ubsan / ubsan",
+          "name": "Run UBSan FULL",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4139.0
+        },
+        {
+          "job": "release-asan / asan",
+          "name": "Run sanitizer FULL",
+          "status": "completed",
+          "conclusion": "failure",
+          "seconds": 8923.0
+        },
+        {
+          "job": "build",
+          "name": "Build Release Win32",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 667.0
+        },
+        {
+          "job": "build",
+          "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 6139.0
+        },
+        {
+          "job": "build",
+          "name": "Upload compiled inputs",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 13.0
+        },
+        {
+          "job": "build",
+          "name": "Upload verified editor for PR clipboard tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "job": "package",
+          "name": "Download compiled inputs",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 3.0
+        },
+        {
+          "job": "package",
+          "name": "Create release artifacts without compiling",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 136.0
+        },
+        {
+          "job": "package",
+          "name": "Verify release archives",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 3.0
+        },
+        {
+          "job": "package",
+          "name": "Upload release artifacts",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Download verified editor",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify metadata clipboard behavior",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 67.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify clipboard sequence and restoration",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 154.0
+        }
+      ]
+    },
+    {
+      "run": 49432695152,
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "jobs": [
+        {
+          "name": "scope / scope",
+          "conclusion": "success",
+          "seconds": 10.0
+        },
+        {
+          "name": "validate",
+          "conclusion": "success",
+          "seconds": 125.0
+        },
+        {
+          "name": "release-scripts / lint",
+          "conclusion": "success",
+          "seconds": 62.0
+        },
+        {
+          "name": "release-ubsan / ubsan",
+          "conclusion": "success",
+          "seconds": 6839.0
+        },
+        {
+          "name": "release-docs / documentation",
+          "conclusion": "success",
+          "seconds": 31.0
+        },
+        {
+          "name": "release-asan / asan",
+          "conclusion": "success",
+          "seconds": 8534.0
+        },
+        {
+          "name": "build",
+          "conclusion": "success",
+          "seconds": 6964.0
+        },
+        {
+          "name": "community-runtime",
+          "conclusion": "success",
+          "seconds": 838.0
+        },
+        {
+          "name": "package",
+          "conclusion": "success",
+          "seconds": 282.0
+        },
+        {
+          "name": "description-paste",
+          "conclusion": "success",
+          "seconds": 274.0
+        },
+        {
+          "name": "manual-full-gate",
+          "conclusion": "success",
+          "seconds": 2.0
+        }
+      ],
+      "stages": [
+        {
+          "job": "release-ubsan / ubsan",
+          "name": "Run UBSan FULL",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 5450.0
+        },
+        {
+          "job": "release-asan / asan",
+          "name": "Run sanitizer FULL",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 7579.0
+        },
+        {
+          "job": "build",
+          "name": "Build Release Win32",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 536.0
+        },
+        {
+          "job": "build",
+          "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4520.0
+        },
+        {
+          "job": "build",
+          "name": "Upload compiled inputs",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 9.0
+        },
+        {
+          "job": "build",
+          "name": "Upload verified editor for PR clipboard tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "job": "package",
+          "name": "Download compiled inputs",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 5.0
+        },
+        {
+          "job": "package",
+          "name": "Create release artifacts without compiling",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 141.0
+        },
+        {
+          "job": "package",
+          "name": "Verify release archives",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4.0
+        },
+        {
+          "job": "package",
+          "name": "Upload release artifacts",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 5.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Download verified editor",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 5.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify metadata clipboard behavior",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 70.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify clipboard sequence and restoration",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 176.0
+        }
+      ]
+    },
+    {
+      "run": 49447319385,
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "jobs": [
+        {
+          "name": "scope / scope",
+          "conclusion": "success",
+          "seconds": 13.0
+        },
+        {
+          "name": "validate",
+          "conclusion": "success",
+          "seconds": 120.0
+        },
+        {
+          "name": "release-ubsan / ubsan",
+          "conclusion": "success",
+          "seconds": 5500.0
+        },
+        {
+          "name": "release-scripts / lint",
+          "conclusion": "success",
+          "seconds": 51.0
+        },
+        {
+          "name": "release-docs / documentation",
+          "conclusion": "success",
+          "seconds": 33.0
+        },
+        {
+          "name": "release-asan / asan",
+          "conclusion": "success",
+          "seconds": 10128.0
+        },
+        {
+          "name": "build",
+          "conclusion": "success",
+          "seconds": 7499.0
+        },
+        {
+          "name": "community-runtime",
+          "conclusion": "success",
+          "seconds": 827.0
+        },
+        {
+          "name": "package",
+          "conclusion": "success",
+          "seconds": 317.0
+        },
+        {
+          "name": "description-paste",
+          "conclusion": "success",
+          "seconds": 302.0
+        },
+        {
+          "name": "manual-full-gate",
+          "conclusion": "success",
+          "seconds": 3.0
+        }
+      ],
+      "stages": [
+        {
+          "job": "release-ubsan / ubsan",
+          "name": "Run UBSan FULL",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4366.0
+        },
+        {
+          "job": "release-asan / asan",
+          "name": "Run sanitizer FULL",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 8942.0
+        },
+        {
+          "job": "build",
+          "name": "Build Release Win32",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 679.0
+        },
+        {
+          "job": "build",
+          "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4795.0
+        },
+        {
+          "job": "build",
+          "name": "Upload compiled inputs",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 12.0
+        },
+        {
+          "job": "build",
+          "name": "Upload verified editor for PR clipboard tests",
+          "status": "completed",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "job": "package",
+          "name": "Download compiled inputs",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 6.0
+        },
+        {
+          "job": "package",
+          "name": "Create release artifacts without compiling",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 148.0
+        },
+        {
+          "job": "package",
+          "name": "Verify release archives",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4.0
+        },
+        {
+          "job": "package",
+          "name": "Upload release artifacts",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 6.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Download verified editor",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 5.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify PR editor artifact provenance",
+          "status": "completed",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify metadata clipboard behavior",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 70.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify clipboard sequence and restoration",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 208.0
+        }
+      ]
+    },
+    {
+      "run": 49447329357,
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "jobs": [
+        {
+          "name": "scope / scope",
+          "conclusion": "success",
+          "seconds": 17.0
+        },
+        {
+          "name": "validate",
+          "conclusion": "success",
+          "seconds": 132.0
+        },
+        {
+          "name": "build",
+          "conclusion": "success",
+          "seconds": 4357.0
+        },
+        {
+          "name": "description-paste",
+          "conclusion": "success",
+          "seconds": 290.0
+        }
+      ],
+      "stages": [
+        {
+          "job": "build",
+          "name": "Build Release Win32",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 612.0
+        },
+        {
+          "job": "build",
+          "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 1919.0
+        },
+        {
+          "job": "build",
+          "name": "Upload compiled inputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "seconds": 0.0
+        },
+        {
+          "job": "build",
+          "name": "Upload verified editor for PR clipboard tests",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 7.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Download verified editor",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 4.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify PR editor artifact provenance",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 1.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify metadata clipboard behavior",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 69.0
+        },
+        {
+          "job": "description-paste",
+          "name": "Verify clipboard sequence and restoration",
+          "status": "completed",
+          "conclusion": "success",
+          "seconds": 191.0
+        }
+      ]
+    }
+  ]
+}

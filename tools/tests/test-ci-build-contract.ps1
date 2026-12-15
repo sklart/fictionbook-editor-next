@@ -75,10 +75,10 @@ foreach ($script in @('tools\build\build-libwebp.ps1','tools\build\build-openjpe
     $scriptText = Get-Content -Raw -LiteralPath (Join-Path $root $script)
     foreach ($required in @('Resolve-VsCmake.ps1','CmakeBuildTree.ps1','-Action Prepare','-Action Write')) { if (-not $scriptText.Contains($required)) { throw "$script must use the shared CMake resolver and fingerprint." } }
 }
-if ($workflow -notmatch '(?m)^\s*build:\s*\r?\n\s*needs:\s*validate\s*$' -or
-    $workflow -notmatch '(?m)^\s*package:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*\[validate, build\]\s*$' -or
-    $workflow -notmatch '(?m)^\s*publish:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*\[validate, package, release-asan, release-ubsan, release-scripts, release-docs, description-paste\]\s*$') {
-    throw 'Publication must depend on validate, package and both release sanitizer jobs.'
+if ($workflow -notmatch '(?m)^\s*build:\s*\r?\n\s*needs:\s*\[scope, validate\]\s*$' -or
+    $workflow -notmatch '(?m)^\s*package:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*\[scope, validate, build\]\s*$' -or
+    $workflow -notmatch '(?m)^\s*publish:\s*\r?\n\s*if:.*\r?\n\s*needs:\s*manual-full-gate\s*$') {
+    throw 'Publication must depend on the shared FULL gate.'
 }
 
 foreach ($artifact in @(
@@ -91,7 +91,7 @@ foreach ($artifact in @(
     }
 }
 
-$validateCheckout = [regex]::Match($workflow, '(?s)validate:.*?actions/checkout@v7\s*\r?\n\s*with:(?<options>.*?)\r?\n\s*# validate reads.*?- name: Initialize MSBuild policy fixtures\s*\r?\n\s*shell: pwsh\s*\r?\n\s*run: (?<command>.*?)\r?\n\s*- name: Check generated')
+$validateCheckout = [regex]::Match($workflow, '(?s)validate:.*?actions/checkout@[a-f0-9]{40}(?: #[^\r\n]+)?\s*\r?\n\s*with:(?<options>.*?)\r?\n\s*# validate reads.*?- name: Initialize MSBuild policy fixtures\s*\r?\n\s*shell: pwsh\s*\r?\n\s*run: (?<command>.*?)\r?\n\s*- name: Check generated')
 if(-not $validateCheckout.Success -or $validateCheckout.Groups['options'].Value -match '(?m)^\s*submodules:\s*recursive\s*$' -or
     $validateCheckout.Groups['command'].Value -notmatch 'git submodule update --init --depth=1 third_party/lexilla third_party/hunspell') {
     throw 'Validate must initialize only the vendored MSBuild policy fixtures.'

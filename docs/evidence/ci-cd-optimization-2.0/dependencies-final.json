@@ -1,0 +1,928 @@
+{
+  "revision": "4de92bc91907d9fbd50d69848dc367fd84fce0a6",
+  "checkedAt": "2026-12-14T15:08:01.2736458+00:00",
+  "sourceRun": 49317494111,
+  "exitCode": 2,
+  "results": [
+    {
+      "component": "Scintilla",
+      "baseline": "5.7.0",
+      "pinned": "5.7.0",
+      "upstream": "5.7.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "scintilla.org"
+    },
+    {
+      "component": "Lexilla",
+      "baseline": "5.6.0",
+      "pinned": "5.6.0",
+      "upstream": "5.6.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "PCRE2",
+      "baseline": "10.49",
+      "pinned": "10.49",
+      "upstream": "10.49",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Hunspell",
+      "baseline": "1.7.6",
+      "pinned": "1.7.6",
+      "upstream": "1.7.6",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "WTL",
+      "baseline": "10.0.1",
+      "pinned": "10.0.1",
+      "upstream": "10.0.1",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "SourceForge"
+    },
+    {
+      "component": "UPX",
+      "baseline": "5.3.1",
+      "pinned": "5.3.1",
+      "upstream": "5.3.1",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libheif",
+      "baseline": "1.23.7",
+      "pinned": "1.23.7",
+      "upstream": "1.23.7",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libde265",
+      "baseline": "1.1.3",
+      "pinned": "1.1.3",
+      "upstream": "1.1.3",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libaom (AOM)",
+      "baseline": "3.15.3",
+      "pinned": "3.15.3",
+      "upstream": "3.15.3",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libwebp",
+      "baseline": "1.6.0",
+      "pinned": "1.6.0",
+      "upstream": "1.6.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "OpenJPEG",
+      "baseline": "d33cbecc148d",
+      "pinned": "d33cbecc148d",
+      "upstream": "2.5.4",
+      "monitorStatus": "NeedsReview",
+      "status": "RETAINED",
+      "source": "https://github.com/uclouvain/openjpeg/compare/v2.5.4...d33cbecc148d3affcdf403211fddc2cc5d442379",
+      "reason": "Закреплённый upstream-коммит включает тег v2.5.4 и находится на семь коммитов впереди."
+    },
+    {
+      "component": "zlib",
+      "baseline": "1.3.2",
+      "pinned": "1.3.2",
+      "upstream": "1.3.2",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "libarchive",
+      "baseline": "3.8.11",
+      "pinned": "3.8.11",
+      "upstream": "3.8.11",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Fluent Pin SVGs",
+      "baseline": "a347af95478f",
+      "pinned": "a347af95478f",
+      "upstream": "main",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "GitHub contents API"
+    },
+    {
+      "component": "LunaSVG",
+      "baseline": "3.5.0",
+      "pinned": "3.5.0",
+      "upstream": "3.5.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "PlutoVG (vendored by LunaSVG)",
+      "baseline": "1.3.3",
+      "pinned": "1.3.3",
+      "upstream": "1.3.3",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Dictionary en_US",
+      "baseline": "2026.02.25",
+      "pinned": "2026.02.25",
+      "upstream": "2026.02.25",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Dictionary ru_RU",
+      "baseline": "1.0.9",
+      "pinned": "1.0.9",
+      "upstream": "1.0.9",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Dictionary uk_UA",
+      "baseline": "6.8.6",
+      "pinned": "6.8.6",
+      "upstream": "6.8.6",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "git ls-remote"
+    },
+    {
+      "component": "Dictionary de_DE",
+      "baseline": "20161207+frami20170109",
+      "pinned": "20161207+frami20170109",
+      "upstream": "20161207+frami20170109",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "LibreOffice master + SHA256"
+    },
+    {
+      "component": "LLVM (Clang-Tidy)",
+      "baseline": "23.1.7",
+      "pinned": "23.1.7",
+      "upstream": "23.1.7",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7"
+    },
+    {
+      "component": "LLVM (UBSan and Coverage)",
+      "baseline": "21.1.8",
+      "pinned": "23.1.7",
+      "upstream": "23.1.7",
+      "monitorStatus": "UpToDate",
+      "status": "UPDATED",
+      "source": "https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7"
+    },
+    {
+      "component": "Cppcheck",
+      "baseline": "2.22.0",
+      "pinned": "2.23.0",
+      "upstream": "2.23.0",
+      "monitorStatus": "UpToDate",
+      "status": "UPDATED",
+      "source": "https://github.com/cppcheck-opensource/cppcheck/releases/tag/2.23.0"
+    },
+    {
+      "component": "OSV-Scanner",
+      "baseline": "2.7.1",
+      "pinned": "2.7.1",
+      "upstream": "2.7.1",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://github.com/google/osv-scanner/releases/tag/v2.7.1"
+    },
+    {
+      "component": "Tracy Profiler",
+      "baseline": "0.15.0",
+      "pinned": "0.15.0",
+      "upstream": "0.15.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://github.com/wolfpld/tracy/releases/tag/v0.15.0"
+    },
+    {
+      "component": "PVS-Studio",
+      "baseline": "8.02",
+      "pinned": "8.02",
+      "upstream": "8.02",
+      "monitorStatus": "UpToDate",
+      "status": "BLOCKED",
+      "source": "https://pvs-studio.com/en/whatsnew/",
+      "reason": "Секрет PVS_STUDIO_LICENSE недоступен заданию GitHub Actions."
+    },
+    {
+      "component": "Pillow",
+      "baseline": "13.0.0",
+      "pinned": "13.0.0",
+      "upstream": "13.0.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://pypi.org/project/Pillow/13.0.0/"
+    },
+    {
+      "component": "resvg-py",
+      "baseline": "0.5.0",
+      "pinned": "0.5.0",
+      "upstream": "0.5.0",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://pypi.org/project/resvg-py/0.5.0/"
+    },
+    {
+      "component": "OxiPNG",
+      "baseline": "10.2.1",
+      "pinned": "10.2.1",
+      "upstream": "10.2.1",
+      "monitorStatus": "UpToDate",
+      "status": "UP TO DATE",
+      "source": "https://github.com/oxipng/oxipng/releases/tag/v10.2.1"
+    },
+    {
+      "component": "ESLint",
+      "baseline": "9.39.1",
+      "pinned": "10.17.0",
+      "upstream": "10.17.0",
+      "monitorStatus": "UpToDate",
+      "status": "UPDATED",
+      "source": "https://www.npmjs.com/package/eslint/v/10.17.0"
+    },
+    {
+      "component": "Node.js",
+      "baseline": "22.x",
+      "pinned": "22.24.0",
+      "upstream": "22.24.0 (22 LTS)",
+      "status": "UPDATED",
+      "source": "https://nodejs.org/en/download/archive/v22.24.0"
+    },
+    {
+      "component": "NSIS",
+      "baseline": "3.13",
+      "pinned": "3.13",
+      "upstream": "3.13",
+      "status": "UP TO DATE",
+      "source": "https://nsis.sourceforge.io/Download"
+    },
+    {
+      "component": "NSIS UAC",
+      "status": "RETAINED",
+      "reason": "Форк с закреплённым исходным снимком без проверенного идентификатора версии OSV."
+    },
+    {
+      "component": "7-Zip",
+      "baseline": "Образ runner",
+      "pinned": "Образ runner",
+      "upstream": "26.06",
+      "status": "RETAINED",
+      "localProbeVersion": "26.06",
+      "source": "https://www.7-zip.org/download.html"
+    },
+    {
+      "component": "Python",
+      "baseline": "3.12",
+      "pinned": "3.12",
+      "upstream": "3.12.15 в ветке 3.12",
+      "status": "RETAINED",
+      "source": "https://www.python.org/doc/versions/"
+    },
+    {
+      "component": "MSBuild / VC Tools",
+      "baseline": "v143 / 14.44",
+      "pinned": "v143 / 14.44",
+      "status": "RETAINED"
+    },
+    {
+      "component": "GitHub Actions",
+      "baseline": "Плавающие теги major",
+      "pinned": "См. action-pins.json",
+      "status": "UPDATED"
+    },
+    {
+      "component": "Windows runner",
+      "baseline": "windows-2022",
+      "pinned": "windows-2022",
+      "status": "RETAINED",
+      "source": "https://github.com/actions/runner-images"
+    },
+    {
+      "component": "actionlint",
+      "baseline": null,
+      "pinned": "1.7.12",
+      "upstream": "1.7.12",
+      "status": "UPDATED",
+      "source": "https://github.com/rhysd/actionlint/releases/tag/v1.7.12"
+    }
+  ],
+  "releaseAuthenticity": {
+    "LLVM 23.1.7": {
+      "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.zst": {
+        "sha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+        "gpg": "VALIDSIG",
+        "signingFingerprint": "FFB3368980F3E6BB5737145A316C56D064CACBA5",
+        "releaseKeys": "https://releases.llvm.org/release-keys.asc",
+        "attestation": "VERIFIED",
+        "predicate": "https://slsa.dev/provenance/v1",
+        "workflow": {
+          "path": ".github/workflows/release-tasks.yml",
+          "ref": "refs/tags/llvmorg-23.1.7",
+          "repository": "https://github.com/llvm/llvm-project"
+        }
+      },
+      "llvm-project-23.1.7.src.tar.xz": {
+        "sha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+        "gpg": "VALIDSIG",
+        "signingFingerprint": "FFB3368980F3E6BB5737145A316C56D064CACBA5",
+        "releaseKeys": "https://releases.llvm.org/release-keys.asc",
+        "attestation": "VERIFIED",
+        "predicate": "https://slsa.dev/provenance/v1",
+        "workflow": {
+          "path": ".github/workflows/release-tasks.yml",
+          "ref": "refs/tags/llvmorg-23.1.7",
+          "repository": "https://github.com/llvm/llvm-project"
+        }
+      }
+    },
+    "Node.js 22.24.0": {
+      "sha256": "4263b6f719b291ceec663d4416100e745429f3981e76eb97d362409e635e3366",
+      "checksumSignature": "VALIDSIG",
+      "signingFingerprint": "5BE8A3F6C8A5C01D106C0AD820B1A390B168D356",
+      "keyring": "https://github.com/nodejs/release-keys",
+      "nodeExeAuthenticode": "Valid",
+      "nodeExeSigner": "OpenJS Foundation"
+    },
+    "ESLint 10.17.0": {
+      "sha256": "a162884e80353f0a7931c38b55885104700a563b90e9d0994c00a9e7c4067248",
+      "integrity": "sha512-R1P81bAAOJ6qFbOHejCVcrTNSYJkXGLeCbl5Uv6nCUmJwZ5VhCMp/69aFerVxFLe2hfD14vudMFsI9JeLmoMgQ==",
+      "matchesPublishedNpmIntegrity": true,
+      "registryAudit": {
+        "verifiedSignatures": 76,
+        "verifiedAttestations": 17,
+        "missing": 0,
+        "invalid": 0
+      }
+    },
+    "Cppcheck 2.23.0": {
+      "authenticode": "NotSigned",
+      "detachedSignatureInRelease": false,
+      "sha256": "538b608bf1db0cea30b08a8b56bdff45ac6e3a434c95418968e5a28fea5ad943"
+    }
+  },
+  "releaseReview": {
+    "node": {
+      "license": "MIT with bundled third-party notices",
+      "licenseSource": "https://github.com/nodejs/node/blob/v22.24.0/LICENSE",
+      "releaseNotes": "https://github.com/nodejs/node/releases/tag/v22.24.0",
+      "arch": "windows/amd64",
+      "versions": {
+        "node": "22.24.0",
+        "acorn": "8.16.0",
+        "ada": "2.9.2",
+        "amaro": "1.1.8",
+        "ares": "1.34.9",
+        "brotli": "1.1.0",
+        "cjs_module_lexer": "2.2.0",
+        "cldr": "48.0",
+        "icu": "78.3",
+        "llhttp": "9.5.0",
+        "modules": "127",
+        "napi": "10",
+        "nbytes": "0.1.5",
+        "ncrypto": "0.0.1",
+        "nghttp2": "1.69.0",
+        "openssl": "3.5.10",
+        "simdjson": "5.3.0",
+        "simdutf": "6.4.2",
+        "sqlite": "3.54.1",
+        "tz": "2026e",
+        "undici": "6.29.2",
+        "unicode": "17.0",
+        "uv": "1.51.0",
+        "uvwasi": "0.0.23",
+        "v8": "12.4.254.21-node.57",
+        "zlib": "1.4-02826db",
+        "zstd": "1.6.0"
+      },
+      "review": "Upstream security release; includes fixes in TLS, HTTP/2, crypto and permission handling and updates to embedded dependencies."
+    },
+    "cppcheck": {
+      "license": "GPL version 3 text in COPYING",
+      "licenseSource": "https://github.com/cppcheck-opensource/cppcheck/blob/2.23.0/COPYING",
+      "releaseNotes": "https://github.com/cppcheck-opensource/cppcheck/releases/tag/2.23.0",
+      "sourcePublicRepositoryAdvisoriesReturned": 0,
+      "review": "Upstream rules support switches from PCRE to PCRE2; Cppcheck is a development tool outside the FBE installation."
+    },
+    "eslint": {
+      "license": "MIT",
+      "licenseSource": "https://github.com/eslint/eslint/blob/v10.17.0/LICENSE",
+      "releaseNotes": "https://github.com/eslint/eslint/releases/tag/v10.17.0",
+      "baselineLockEntries": 86,
+      "finalLockEntries": 76,
+      "changedVersions": [
+        {
+          "path": "node_modules/@eslint/config-array",
+          "baseline": "0.21.2",
+          "final": "0.23.7"
+        },
+        {
+          "path": "node_modules/@eslint/config-helpers",
+          "baseline": "0.4.2",
+          "final": "0.7.0"
+        },
+        {
+          "path": "node_modules/@eslint/core",
+          "baseline": "0.17.0",
+          "final": "1.2.1"
+        },
+        {
+          "path": "node_modules/@eslint/object-schema",
+          "baseline": "2.1.7",
+          "final": "3.0.5"
+        },
+        {
+          "path": "node_modules/@eslint/plugin-kit",
+          "baseline": "0.4.1",
+          "final": "0.7.3"
+        },
+        {
+          "path": "node_modules/acorn",
+          "baseline": "8.18.0",
+          "final": "8.19.2"
+        },
+        {
+          "path": "node_modules/balanced-match",
+          "baseline": "1.0.2",
+          "final": "4.0.4"
+        },
+        {
+          "path": "node_modules/brace-expansion",
+          "baseline": "1.1.22",
+          "final": "5.1.4"
+        },
+        {
+          "path": "node_modules/eslint",
+          "baseline": "9.39.1",
+          "final": "10.17.0"
+        },
+        {
+          "path": "node_modules/eslint-scope",
+          "baseline": "8.4.0",
+          "final": "9.1.3"
+        },
+        {
+          "path": "node_modules/eslint-visitor-keys",
+          "baseline": "4.2.1",
+          "final": "5.0.1"
+        },
+        {
+          "path": "node_modules/espree",
+          "baseline": "10.4.0",
+          "final": "11.2.0"
+        },
+        {
+          "path": "node_modules/file-entry-cache",
+          "baseline": "8.0.0",
+          "final": "11.1.5"
+        },
+        {
+          "path": "node_modules/flat-cache",
+          "baseline": "4.0.1",
+          "final": "6.1.23"
+        },
+        {
+          "path": "node_modules/flatted",
+          "baseline": "3.4.4",
+          "final": "3.6.1"
+        },
+        {
+          "path": "node_modules/keyv",
+          "baseline": "4.5.4",
+          "final": "5.6.0"
+        },
+        {
+          "path": "node_modules/minimatch",
+          "baseline": "3.1.5",
+          "final": "11.0.13"
+        }
+      ],
+      "addedLockEntries": [
+        {
+          "path": "node_modules/@cacheable/memory",
+          "version": "2.2.0",
+          "license": "MIT"
+        },
+        {
+          "path": "node_modules/@cacheable/utils",
+          "version": "2.5.0",
+          "license": "MIT"
+        },
+        {
+          "path": "node_modules/@isaacs/nonrecursive-glob-match",
+          "version": "1.1.0",
+          "license": "BlueOak-1.0.0"
+        },
+        {
+          "path": "node_modules/@keyv/bigmap",
+          "version": "1.3.1",
+          "license": "MIT"
+        },
+        {
+          "path": "node_modules/@keyv/serialize",
+          "version": "1.1.1",
+          "license": "MIT"
+        },
+        {
+          "path": "node_modules/cacheable",
+          "version": "2.5.0",
+          "license": "MIT"
+        },
+        {
+          "path": "node_modules/hashery",
+          "version": "1.5.1",
+          "license": "MIT"
+        },
+        {
+          "path": "node_modules/hookified",
+          "version": "1.15.1",
+          "license": "MIT"
+        },
+        {
+          "path": "node_modules/qified",
+          "version": "0.10.1",
+          "license": "MIT"
+        },
+        {
+          "path": "node_modules/qified/node_modules/hookified",
+          "version": "2.2.0",
+          "license": "MIT"
+        }
+      ],
+      "removedLockEntries": [
+        "node_modules/@eslint/eslintrc",
+        "node_modules/@eslint/js",
+        "node_modules/ansi-styles",
+        "node_modules/argparse",
+        "node_modules/callsites",
+        "node_modules/chalk",
+        "node_modules/color-convert",
+        "node_modules/color-name",
+        "node_modules/concat-map",
+        "node_modules/esrecurse",
+        "node_modules/globals",
+        "node_modules/has-flag",
+        "node_modules/import-fresh",
+        "node_modules/js-yaml",
+        "node_modules/json-buffer",
+        "node_modules/lodash.merge",
+        "node_modules/parent-module",
+        "node_modules/resolve-from",
+        "node_modules/strip-json-comments",
+        "node_modules/supports-color"
+      ],
+      "npmAudit": {
+        "vulnerabilities": {
+          "info": 0,
+          "low": 0,
+          "moderate": 0,
+          "high": 0,
+          "critical": 0,
+          "total": 0
+        },
+        "dependencies": {
+          "prod": 1,
+          "dev": 76,
+          "optional": 0,
+          "peer": 0,
+          "peerOptional": 0,
+          "total": 76
+        }
+      }
+    },
+    "llvm": {
+      "license": "Apache-2.0 WITH LLVM-exception; upstream compiler-rt license file preserves legacy notices",
+      "licenseSource": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.7/compiler-rt/LICENSE.TXT",
+      "releaseNotes": "https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7",
+      "advisorySource": "https://github.com/llvm/llvm-security-repo/security/advisories",
+      "reviewedAdvisories": [
+        {
+          "id": "GHSA-p57v-c3wj-w37w",
+          "range": "<21"
+        },
+        {
+          "id": "GHSA-hrx2-grgx-9vhg",
+          "range": "15.0.0 to 19.1.1"
+        },
+        {
+          "id": "GHSA-wh65-j229-6wfp",
+          "range": "11.0.0 to 19.0.0"
+        }
+      ],
+      "reviewedRangesContainPinnedVersion": false
+    },
+    "githubActions": {
+      "license": "MIT in all six repositories at the pinned revisions",
+      "versionsChanged": false
+    },
+    "actionlint": {
+      "license": "MIT",
+      "licenseSource": "https://github.com/rhysd/actionlint/blob/v1.7.12/LICENSE.txt",
+      "releaseNotes": "https://github.com/rhysd/actionlint/releases/tag/v1.7.12",
+      "dependencyManifest": "https://github.com/rhysd/actionlint/blob/v1.7.12/go.mod",
+      "attestations": [
+        {
+          "name": "actionlint_1.7.12_windows_amd64.zip",
+          "sha256": "6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9",
+          "verified": true,
+          "predicateType": "https://slsa.dev/provenance/v1",
+          "workflow": {
+            "path": ".github/workflows/release.yaml",
+            "ref": "refs/tags/v1.7.12",
+            "repository": "https://github.com/rhysd/actionlint"
+          },
+          "sourceCommit": "914e7df21a07ef503a81201c76d2b11c789d3fca"
+        },
+        {
+          "name": "actionlint_1.7.12_linux_amd64.tar.gz",
+          "sha256": "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8",
+          "verified": true,
+          "predicateType": "https://slsa.dev/provenance/v1",
+          "workflow": {
+            "path": ".github/workflows/release.yaml",
+            "ref": "refs/tags/v1.7.12",
+            "repository": "https://github.com/rhysd/actionlint"
+          },
+          "sourceCommit": "914e7df21a07ef503a81201c76d2b11c789d3fca"
+        }
+      ],
+      "goSecurityReview": {
+        "versionOfGoUsedForOfficialBuilds": "go1.26.1",
+        "standaloneModuleCheckSource": "https://api.osv.dev/",
+        "moduleVersionMatches": [
+          {
+            "module": "stdlib",
+            "version": "1.26.1",
+            "advisories": [
+              "GO-2026-4864",
+              "GO-2026-4865",
+              "GO-2026-4866",
+              "GO-2026-4869",
+              "GO-2026-4870",
+              "GO-2026-4918",
+              "GO-2026-4946",
+              "GO-2026-4947",
+              "GO-2026-4970",
+              "GO-2026-4971",
+              "GO-2026-4976",
+              "GO-2026-4977",
+              "GO-2026-4980",
+              "GO-2026-4981",
+              "GO-2026-4982",
+              "GO-2026-4986",
+              "GO-2026-5026",
+              "GO-2026-5037",
+              "GO-2026-5038",
+              "GO-2026-5039",
+              "GO-2026-5856",
+              "GO-2026-5942",
+              "GO-2026-5972",
+              "GO-2026-6088",
+              "GO-2026-6089",
+              "GO-2026-6090",
+              "GO-2026-6091",
+              "GO-2026-6218",
+              "GO-2026-6599",
+              "GO-2026-6600",
+              "GO-2026-6603",
+              "GO-2026-6604",
+              "GO-2026-6605",
+              "GO-2026-6607",
+              "GO-2026-6608",
+              "GO-2026-6609",
+              "GO-2026-6610",
+              "GO-2026-6611",
+              "GO-2026-6612",
+              "GO-2026-6613",
+              "GO-2026-6617",
+              "GO-2026-6809",
+              "GO-2026-6859",
+              "GO-2026-7037",
+              "GO-2026-7039",
+              "GO-2026-7049",
+              "GO-2026-7051",
+              "GO-2026-7052"
+            ]
+          },
+          {
+            "module": "golang.org/x/net",
+            "version": "v0.52.0",
+            "advisories": [
+              "GHSA-5cv4-jp36-h3mw",
+              "GO-2026-4918",
+              "GO-2026-5025",
+              "GO-2026-5026",
+              "GO-2026-5027",
+              "GO-2026-5028",
+              "GO-2026-5029",
+              "GO-2026-5030",
+              "GO-2026-5942",
+              "GO-2026-6603",
+              "GO-2026-6610",
+              "GO-2026-6611",
+              "GO-2026-6612",
+              "GO-2026-6617",
+              "GO-2026-6860",
+              "GO-2026-6866",
+              "GO-2026-7051",
+              "GO-2026-7052"
+            ]
+          },
+          {
+            "module": "golang.org/x/sys",
+            "version": "v0.42.0",
+            "advisories": [
+              "GO-2026-5024"
+            ]
+          }
+        ],
+        "analysisScope": "Authenticated official binaries plus tagged source ./cmd/actionlint, Linux and Windows amd64 with Go 1.26.1 and CGO disabled. Binary scan cannot establish reachability.",
+        "source": "https://github.com/rhysd/actionlint/tree/914e7df21a07ef503a81201c76d2b11c789d3fca",
+        "sourceEntrypoint": "./cmd/actionlint",
+        "scanner": "govulncheck 1.11.0",
+        "database": "https://vuln.go.dev",
+        "scans": {
+          "linux": {
+            "binary": {
+              "databaseUpdatedAt": "2026-12-11T21:51:05Z",
+              "moduleCount": 47,
+              "packageCount": 47,
+              "packageAdvisoryIds": [
+                "GO-2026-4864",
+                "GO-2026-4865",
+                "GO-2026-4866",
+                "GO-2026-4869",
+                "GO-2026-4870",
+                "GO-2026-4918",
+                "GO-2026-4946",
+                "GO-2026-4947",
+                "GO-2026-4970",
+                "GO-2026-4971",
+                "GO-2026-4976",
+                "GO-2026-4977",
+                "GO-2026-4980",
+                "GO-2026-4981",
+                "GO-2026-4982",
+                "GO-2026-4986",
+                "GO-2026-5026",
+                "GO-2026-5037",
+                "GO-2026-5038",
+                "GO-2026-5039",
+                "GO-2026-5856",
+                "GO-2026-5942",
+                "GO-2026-5972",
+                "GO-2026-6088",
+                "GO-2026-6089",
+                "GO-2026-6090",
+                "GO-2026-6091",
+                "GO-2026-6218",
+                "GO-2026-6599",
+                "GO-2026-6600",
+                "GO-2026-6603",
+                "GO-2026-6605",
+                "GO-2026-6607",
+                "GO-2026-6608",
+                "GO-2026-6609",
+                "GO-2026-6610",
+                "GO-2026-6611",
+                "GO-2026-6612",
+                "GO-2026-6613",
+                "GO-2026-6617",
+                "GO-2026-6809",
+                "GO-2026-6859",
+                "GO-2026-7037",
+                "GO-2026-7039",
+                "GO-2026-7049",
+                "GO-2026-7051",
+                "GO-2026-7052"
+              ],
+              "symbolCount": 47
+            },
+            "source": {
+              "databaseUpdatedAt": "2026-12-11T21:51:05Z",
+              "moduleCount": 49,
+              "packageCount": 4,
+              "packageAdvisoryIds": [
+                "GO-2026-4864",
+                "GO-2026-4970",
+                "GO-2026-6218",
+                "GO-2026-6604"
+              ],
+              "symbolCount": 0
+            }
+          },
+          "windows": {
+            "binary": {
+              "databaseUpdatedAt": "2026-12-11T21:51:05Z",
+              "moduleCount": 48,
+              "packageCount": 48,
+              "packageAdvisoryIds": [
+                "GO-2026-4865",
+                "GO-2026-4866",
+                "GO-2026-4869",
+                "GO-2026-4870",
+                "GO-2026-4918",
+                "GO-2026-4946",
+                "GO-2026-4947",
+                "GO-2026-4970",
+                "GO-2026-4971",
+                "GO-2026-4976",
+                "GO-2026-4977",
+                "GO-2026-4980",
+                "GO-2026-4981",
+                "GO-2026-4982",
+                "GO-2026-4986",
+                "GO-2026-5024",
+                "GO-2026-5026",
+                "GO-2026-5037",
+                "GO-2026-5038",
+                "GO-2026-5039",
+                "GO-2026-5856",
+                "GO-2026-5942",
+                "GO-2026-5972",
+                "GO-2026-6088",
+                "GO-2026-6089",
+                "GO-2026-6090",
+                "GO-2026-6091",
+                "GO-2026-6218",
+                "GO-2026-6599",
+                "GO-2026-6600",
+                "GO-2026-6603",
+                "GO-2026-6604",
+                "GO-2026-6605",
+                "GO-2026-6607",
+                "GO-2026-6608",
+                "GO-2026-6609",
+                "GO-2026-6610",
+                "GO-2026-6611",
+                "GO-2026-6612",
+                "GO-2026-6613",
+                "GO-2026-6617",
+                "GO-2026-6809",
+                "GO-2026-6859",
+                "GO-2026-7037",
+                "GO-2026-7039",
+                "GO-2026-7049",
+                "GO-2026-7051",
+                "GO-2026-7052"
+              ],
+              "symbolCount": 48
+            },
+            "source": {
+              "databaseUpdatedAt": "2026-12-11T21:51:05Z",
+              "moduleCount": 49,
+              "packageCount": 7,
+              "packageAdvisoryIds": [
+                "GO-2026-4970",
+                "GO-2026-4971",
+                "GO-2026-4981",
+                "GO-2026-5024",
+                "GO-2026-5942",
+                "GO-2026-6218",
+                "GO-2026-6604"
+              ],
+              "symbolCount": 0
+            }
+          }
+        },
+        "conclusion": "Known version-level advisories remain visible. Source symbol scan found no call paths from the CLI to affected functions for either platform."
+      }
+    }
+  }
+}

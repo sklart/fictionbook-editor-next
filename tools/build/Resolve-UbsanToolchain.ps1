@@ -8,6 +8,9 @@ if($explicit) { $candidates += Join-Path $explicit 'bin/clang-cl.exe' }
 else {
     $llvmCaches = @(Get-ChildItem (Join-Path $root 'out/tools') -Directory -Filter 'llvm-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending)
     if([Environment]::Is64BitOperatingSystem) {
+        $pin = (Get-Content -Raw (Join-Path $root 'tools/quality/toolchain.json') | ConvertFrom-Json).llvm
+        $native = "out/tools/engineering-quality/llvm-$($pin.version)-$($pin.sha256.Substring(0,12))"
+        $candidates += Join-Path $root "$native/bin/clang-cl.exe"
         foreach($cache in $llvmCaches) { $candidates += Join-Path $cache.FullName 'win64/bin/clang-cl.exe' }
     }
     $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'

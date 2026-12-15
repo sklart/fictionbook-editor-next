@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "releaseAndEngineeringCandidate": "6884d620c02dbd83a0e843065c737fd749634451",
+  "prPackagingFollowup": "734e4dbf596424a3b3b15319fd3b6efbd5be317c",
+  "changedPaths": [
+    ".github/workflows/build.yml"
+  ],
+  "outsidePrOnlyStepByteEquivalent": true,
+  "initialPrBuild": 49415772613,
+  "failedStep": "Smoke bundled plugin upgrade and uninstall",
+  "cause": "The raw NSIS command did not pass the two Shell DLL SHA-256 values or the property schema SHA-256 value required by the canonical script.",
+  "correction": "Use tools/build/build-installer.ps1 with the same stage directories and run the same existing install/upgrade/uninstall regression.",
+  "releaseFullRun": 49415809062,
+  "confirmedLongPathFailure": {
+    "run": 49433661583,
+    "sha": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+    "step": "Smoke bundled plugin upgrade and uninstall",
+    "prerequisiteResult": "Core and Integration stages validated, canonical installer builder supplied all three verified SHA-256 definitions.",
+    "failedInput": "Longest path for an existing Cyrillic Script Card exceeded MAX_PATH; NSIS failed opening it on MakeInstaller.nsi line 1729.",
+    "longestObservedChars": 262,
+    "shortBaseLongestChars": 196,
+    "correction": "Pass a short private RUNNER_TEMP directory to the same canonical staging, NSIS builder and bundled plugin smoke.",
+    "correctedRevision": "7ae57a76c755716036d2958a45e3f8bf4c37ce89",
+    "correctedRun": 49443697994
+  },
+  "exactHosted": {
+    "status": "PASS",
+    "run": 49447329357,
+    "job": 152213087703,
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "checkout": "aab9da235011fddfe885012690ec46bf9ca9420b",
+    "executedPath": "D:\\a\\_temp\\fbe-pr-installer\\setup.exe",
+    "logSha256": "E9439FFF58118E344AA58A4CF8072F33B108229CF1EE298498E8940AE18A8D15",
+    "steps": [
+      {
+        "name": "Smoke bundled plugin upgrade and uninstall",
+        "conclusion": "success",
+        "started_at": "2026-12-15T03:44:43Z",
+        "completed_at": "2026-12-15T03:45:46Z"
+      },
+      {
+        "name": "Record PR editor artifact provenance",
+        "conclusion": "success",
+        "started_at": "2026-12-15T03:45:46Z",
+        "completed_at": "2026-12-15T03:45:46Z"
+      },
+      {
+        "name": "Upload verified editor for PR clipboard tests",
+        "conclusion": "success",
+        "started_at": "2026-12-15T03:45:46Z",
+        "completed_at": "2026-12-15T03:45:53Z"
+      }
+    ],
+    "editorArtifact": 16840806657
+  }
+}

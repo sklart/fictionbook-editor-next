@@ -71,6 +71,9 @@ try {
         'export-light-batch-conversion.png', 'import-dark-batch-conversion.png') {
         if (!(Test-Path -LiteralPath (Join-Path $iso.Root $relative) -PathType Leaf)) { throw "Missing $relative." }
     }
+    if (Test-Path -LiteralPath (Join-Path $iso.Root 'imported/damaged.fb2')) {
+        throw 'The refused EPUB produced an FB2 file.'
+    }
     $cliImport = Join-Path $iso.Root 'cli-imported'
     $settingNames = @('FBE_NEXT_TEST_MODE', 'FBE_NEXT_TEST_SETTINGS_DIRECTORY', 'FBE_NEXT_UI_LOCALE')
     $previousSettings = @{}

@@ -1,0 +1,52 @@
+{
+  "run": 49315547654,
+  "environment": {
+    "commit": "c81b823abc1f9a147c1cd859120039948d81338c",
+    "operatingSystem": "10.0.20348",
+    "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "image": "20261207.389.1"
+  },
+  "tracy": {
+    "fixtures": [
+      "text-1mib",
+      "text-5mib",
+      "text-10mib"
+    ],
+    "schemaVersion": 1,
+    "tracy": "0.15.0",
+    "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+    "status": "PASS",
+    "repeats": 3
+  },
+  "releaseBinarySha256": "FF79F6C6CE00FBDE318B305D5E071B5B7B3F08DFB3493EC5CC1A04EAE20988F5",
+  "releaseWorkload": [
+    {
+      "fixture": "text-10mib",
+      "repeats": 3,
+      "medianWallMs": 26747.15,
+      "maximumWallMs": 26892.52,
+      "medianCpuMs": 30687.5,
+      "sourceSha256": "bf7f794d76fb2e86bfe62639d887080924c25886ed5a7c9a31ff7d2b0d77d8f3"
+    },
+    {
+      "fixture": "text-1mib",
+      "repeats": 3,
+      "medianWallMs": 7407.1,
+      "maximumWallMs": 7703.34,
+      "medianCpuMs": 4703.12,
+      "sourceSha256": "b2de269b687e3ba14b63ce1b0c7940ef42c4cc7b4ec47599d7a966373a564609"
+    },
+    {
+      "fixture": "text-5mib",
+      "repeats": 3,
+      "medianWallMs": 13279.78,
+      "maximumWallMs": 13319.36,
+      "medianCpuMs": 14984.38,
+      "sourceSha256": "bfe3830042af027d67e9aa096ebfef05a1b228e7ea52682577229551a1226746"
+    }
+  ],
+  "profilePreview": [
+    "portable scripts=579 cards=579 events=40 p95_ms=16 max_ms=16 close_ms=0 latest_and_refresh=1 closed_active=1",
+    "installed scripts=579 cards=579 events=40 p95_ms=15 max_ms=16 close_ms=0 latest_and_refresh=1 closed_active=1"
+  ]
+}

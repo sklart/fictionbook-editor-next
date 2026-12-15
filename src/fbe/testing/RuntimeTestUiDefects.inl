@@ -187,7 +187,13 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
     const FilePluginMenus positions = FindFilePluginMenus(file);
     const HMENU importMenu = positions.importPosition >= 0 ? ::GetSubMenu(file, positions.importPosition) : nullptr;
     const HMENU exportMenu = positions.exportPosition >= 0 ? ::GetSubMenu(file, positions.exportPosition) : nullptr;
-    bool passed = ::GetMenuItemCount(importMenu) == 2 && ::GetMenuItemCount(exportMenu) == 4;
+    const auto hasBatchCommand = [](HMENU menu, int pluginCount, UINT command) {
+        return ::GetMenuItemCount(menu) == pluginCount + 1 && ::GetMenuItemID(menu, pluginCount) == command;
+    };
+    const bool importLayout = hasBatchCommand(importMenu, 2, ID_FILE_BATCH_IMPORT);
+    const bool exportLayout = hasBatchCommand(exportMenu, 4, ID_FILE_BATCH_EXPORT);
+    report.AppendFormat("import_layout=%d export_layout=%d\n", importLayout, exportLayout);
+    bool passed = importLayout && exportLayout;
     const HINSTANCE module = ATL::_AtlBaseModule.GetModuleInstance();
     for(UINT dpi : {96U, 120U, 144U, 192U}) {
         RebuildOwnedNativeMenuBitmaps(module, dpi);
@@ -195,8 +201,10 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
         const int size = UiMetrics::ScaleForDpi(16, dpi);
         std::set<std::vector<DWORD>> images;
         for(HMENU menu : {importMenu, exportMenu}) {
+            const UINT batchCommand = menu == importMenu ? ID_FILE_BATCH_IMPORT : ID_FILE_BATCH_EXPORT;
             for(int index = 0; index < ::GetMenuItemCount(menu); ++index) {
                 const UINT command = ::GetMenuItemID(menu, index);
+                if(command == batchCommand) continue;
                 CIcon icon(m_plugins.LoadMenuIcon(command, size));
                 CBitmap expected(FbeScripts::Detail::CreateMenuBitmap(icon, size));
                 const HBITMAP actual = ThemeManager::NativeMenuBitmap(command);
@@ -408,8 +416,10 @@ if(IsFbeTestScenario(L"plugin-menu-icons-runtime")) {
             DWORD previousGdi = 0, previousUser = 0;
             for(int cycle = 0; cycle != 2; ++cycle) {
                 for(HMENU menu : {importMenu, exportMenu}) {
+                    const UINT batchCommand = menu == importMenu ? ID_FILE_BATCH_IMPORT : ID_FILE_BATCH_EXPORT;
                     for(int index = 0; index < ::GetMenuItemCount(menu); ++index) {
                         const UINT command = ::GetMenuItemID(menu, index);
+                        if(command == batchCommand) continue;
                         const auto& clsids = menu == importMenu ? m_plugins.ImportPlugins() : m_plugins.ExportPlugins();
                         const PluginDescriptor* plugin = index < clsids.GetSize() ? m_plugins.Manager().FindPlugin(clsids[index]) : nullptr;
                         if(!plugin) { passed = false; continue; }

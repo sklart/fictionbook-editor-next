@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param([string]$Importer)
 $ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'EpubImportExpectation.ps1')
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if(-not $Importer){$Importer=Join-Path $repo 'out/Release/FBEConvertCLI.exe'}
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -72,6 +73,7 @@ function Invoke-Import([string]$path,[string]$name,[bool]$success,[switch]$Repar
     $process=[Diagnostics.Process]::new()
     $process.StartInfo.FileName=$Importer
     $process.StartInfo.WorkingDirectory=$repo
+    if (![IO.File]::Exists($path)) { throw "EPUB fixture was not prepared: $path" }
     $process.StartInfo.Arguments='import "{0}" "{1}" --no-report --set import-epub.ImportImages=0 --set import-epub.ImportCover=0 --set import-epub.ImportNotes=0 --set import-epub.ValidateResult=0' -f $path,$output
     $process.StartInfo.UseShellExecute=$false;$process.StartInfo.CreateNoWindow=$true
     $process.StartInfo.RedirectStandardOutput=$true;$process.StartInfo.RedirectStandardError=$true
@@ -97,12 +99,8 @@ function Invoke-Import([string]$path,[string]$name,[bool]$success,[switch]$Repar
     }
     if(-not $process.WaitForExit(75000)){Stop-Process -Id $process.Id -Force;throw "Import timeout: $log"}
     $process.WaitForExit();[IO.File]::WriteAllText($log,$stdout.Result);[IO.File]::WriteAllText($log+'.stderr',$stderr.Result)
-    $code=$process.ExitCode
-    if($success) {
-        if($code -notin 0,1 -or -not [IO.File]::Exists($output)){throw "Valid import failed ($code): $log"}
-        $text=[IO.File]::ReadAllText($output)
-        if(-not $text.Contains('FIRST_REQUIRED_CHAPTER') -or -not $text.Contains('LAST_REQUIRED_CHAPTER')){throw 'Required chapter was silently lost'}
-    } elseif($code -ne 5 -or [IO.File]::Exists($output)){throw "Expected CLI refusal (exit 5, no FB2) for $name, got exit ${code}: $log"}
+    Assert-FbeEpubImportResult -InputPath $path -OutputPath $output -ExpectSuccess $success `
+        -ExitCode $process.ExitCode -Stderr $stderr.Result -LogPath $log
     } finally {
         if(-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
         $process.Dispose()

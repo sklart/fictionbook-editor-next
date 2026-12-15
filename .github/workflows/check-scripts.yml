@@ -1,47 +1,26 @@
 name: Check embedded scripts
 
 on:
-  push:
-    branches: [master]
-    paths:
-      - "runtime/**/*.js"
-      - "runtime/**/*.html"
-      - "runtime/**/*.htm"
-      - "tools/lint-scripts/**"
-      - "eslint.config.js"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/check-scripts.yml"
-  pull_request:
-    paths:
-      - "runtime/**/*.js"
-      - "runtime/**/*.html"
-      - "runtime/**/*.htm"
-      - "tools/lint-scripts/**"
-      - "eslint.config.js"
-      - "package.json"
-      - "package-lock.json"
-      - ".github/workflows/check-scripts.yml"
-  workflow_dispatch:
   workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: check-scripts-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
-
 jobs:
   lint:
+    timeout-minutes: 10
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.24.0
           cache: npm
       - run: npm ci
       - run: npm run lint:scripts
       - run: npm run test:lint-scripts:fingerprint
       - run: npm run test:lint-scripts:jscript
+      - run: node tools/tests/pvs-js-regression.cjs
+      - run: node tools/tests/pvs-js-final-regression.cjs

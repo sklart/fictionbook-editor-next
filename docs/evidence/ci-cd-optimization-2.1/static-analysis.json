@@ -1,0 +1,1365 @@
+{
+  "schemaVersion": 1,
+  "fullIntegrationRun": 49408458626,
+  "affectedCandidateRun": 49415809468,
+  "policy": "Manual full analysis preserves the published baseline and does not change repository PR gate policy.",
+  "disposition": "New normal-confidence Clang-Tidy findings concern size_t/DWORD to signed Win32 message arguments in code identical to merged master. Runtime tests and specific bounds were reviewed; no baseline or diagnostic suppression was changed.",
+  "reports": [
+    {
+      "tool": "clang-tidy",
+      "version": "23.1.7",
+      "revision": "67988d6636a11426b0d9877119e1a137d62b027f",
+      "full": true,
+      "units": 251,
+      "status": "PASS",
+      "infrastructure": 0,
+      "totalFindings": 4150,
+      "new": 17,
+      "resolved": 11,
+      "newNormalDefectFindings": [
+        {
+          "id": "13f4c8ad1b0687a50684f90e",
+          "file": "src/fbe/search/XmlSearch.cpp",
+          "line": 768,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "3137049090d5443beb1ea5bc",
+          "file": "src/fbe/search/XmlSearch.cpp",
+          "line": 563,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "35d4456b1449303c9a68cfec",
+          "file": "src/fbe/FBEview.cpp",
+          "line": 5903,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "6517af0b64ef1b0224c0d124",
+          "file": "src/fbe/testing/RuntimeTestXmlSearch.inl",
+          "line": 64,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "6c1e0d82f4d0e375f34a6bf5",
+          "file": "src/fbe/source/ui/SourceEditorControl.cpp",
+          "line": 195,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "81b8fa018486f825fa357209",
+          "file": "src/fbe/mainfrm.cpp",
+          "line": 6220,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "8377608f17328a835d9e6713",
+          "file": "src/fbe/source/ui/SourceEditorControl.cpp",
+          "line": 195,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "9681682ce645a9b6bf19a759",
+          "file": "src/fbe/FBEview.cpp",
+          "line": 6844,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "a0988e7e70740b396f1a2cd7",
+          "file": "src/fbe/search/XmlSearch.cpp",
+          "line": 235,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "b45ead4e1e84b06ef0c8b10f",
+          "file": "src/fbe/FBEview.cpp",
+          "line": 3831,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "e7f34de8cc130f3e4f9d1f22",
+          "file": "src/fbe/FBEview.cpp",
+          "line": 6845,
+          "rule": "bugprone-narrowing-conversions"
+        },
+        {
+          "id": "f34ce1b71d707b4ee33eb216",
+          "file": "src/fbe/SearchReplace.h",
+          "line": 1052,
+          "rule": "bugprone-narrowing-conversions"
+        }
+      ],
+      "differencesFromMasterInTheseFiles": []
+    },
+    {
+      "tool": "cppcheck",
+      "version": "2.23.0",
+      "revision": "67988d6636a11426b0d9877119e1a137d62b027f",
+      "full": true,
+      "units": 251,
+      "status": "PASS",
+      "infrastructure": 0,
+      "totalFindings": 4685,
+      "new": 43,
+      "resolved": 62,
+      "newNormalDefectFindings": [],
+      "differencesFromMasterInTheseFiles": []
+    }
+  ],
+  "finalAffected": {
+    "run": 49432831099,
+    "revision": "1009b30271a63067787fe8744db9206c23437b88",
+    "files": [
+      "src/common/fb2/Fb2CoverThumbnail.cpp",
+      "src/fbv/FBV.cpp",
+      "src/fbv/stdafx.cpp"
+    ],
+    "reports": {
+      "clang-tidy": {
+        "status": "PASS",
+        "units": 4,
+        "artifactId": 16831730361,
+        "summarySha256": "2832D2D7DBDA5F5C6E4A61F1CC5F187AF51F237B4C165CA90060C239B1548EBF",
+        "findings": [
+          {
+            "id": "4a4c28263beb87e1da85930f",
+            "file": "src/common/RuntimeLocalizationCommon.h",
+            "line": 15,
+            "column": 26,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "da22b05890f86b8cf04f21fa",
+            "file": "src/common/RuntimeLocalizationCommon.h",
+            "line": 280,
+            "column": 114,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "0fee1361af8a164893652f19",
+            "file": "src/common/RuntimeLocalizationCommon.h",
+            "line": 292,
+            "column": 93,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "97d9033596543fe0aea6d169",
+            "file": "src/common/RuntimeLocalizationCommon.h",
+            "line": 306,
+            "column": 93,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "315be9ce479f296fcc5f5fea",
+            "file": "src/fbv/FBV.cpp",
+            "line": 60,
+            "column": 16,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "ba25013594cfe61c7d0fe980",
+            "file": "src/fbv/FBV.cpp",
+            "line": 157,
+            "column": 69,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "2576d580efe0f0332f248646",
+            "file": "src/fbv/FBV.cpp",
+            "line": 175,
+            "column": 29,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "917eccc0d98ccdcd7acf122a",
+            "file": "src/fbv/FBV.cpp",
+            "line": 207,
+            "column": 14,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "49c044c5db75ae4fc6eb6b95",
+            "file": "src/fbv/FBV.cpp",
+            "line": 319,
+            "column": 14,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "16cc955ad31685ce2a473748",
+            "file": "src/fbv/FBV.cpp",
+            "line": 337,
+            "column": 7,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "e7f0736a4b775cda28b38053",
+            "file": "src/fbv/FBV.cpp",
+            "line": 340,
+            "column": 7,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "e018012b774a87e7c7893e79",
+            "file": "src/fbv/FBV.cpp",
+            "line": 345,
+            "column": 40,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "af51de6f38665b074fc2dc4e",
+            "file": "src/fbv/FBV.cpp",
+            "line": 361,
+            "column": 16,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "de0a18a9b5720c98d17e4ce4",
+            "file": "src/fbv/FBV.cpp",
+            "line": 380,
+            "column": 82,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "00e1273d92c5c9f0d2fc3cd2",
+            "file": "src/fbv/FBV.cpp",
+            "line": 393,
+            "column": 33,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "f06288042c735c400785cc2b",
+            "file": "src/fbv/FBV.cpp",
+            "line": 399,
+            "column": 19,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "bd0333008765fa07d8019acd",
+            "file": "src/fbv/FBV.cpp",
+            "line": 405,
+            "column": 23,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "3e7c41ac331772b097e81a4a",
+            "file": "src/fbv/FBV.cpp",
+            "line": 525,
+            "column": 53,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "f71da6349f075e5fe07afb8c",
+            "file": "src/fbv/FBV.cpp",
+            "line": 533,
+            "column": 25,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "53b215efa432c72b7aee3bc3",
+            "file": "src/fbv/FBV.cpp",
+            "line": 687,
+            "column": 21,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "27652c2275b1ce29270cec21",
+            "file": "src/fbv/FBV.cpp",
+            "line": 700,
+            "column": 80,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "9814c00aa3b3960a660bc819",
+            "file": "src/fbv/FBV.cpp",
+            "line": 755,
+            "column": 47,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          },
+          {
+            "id": "7531f71388098d4063573d49",
+            "file": "src/fbv/FBV.cpp",
+            "line": 783,
+            "column": 55,
+            "severity": "warning",
+            "rule": "modernize-use-nullptr",
+            "message": "use nullptr",
+            "category": "style",
+            "confidence": "normal"
+          }
+        ],
+        "newFindings": null
+      },
+      "cppcheck": {
+        "status": "PASS",
+        "units": 4,
+        "artifactId": 16831920013,
+        "summarySha256": "0DA6E8DCAEBC69F67736B6952335E7B596A42385C846EC9444DE9452BE95F224",
+        "findings": [
+          {
+            "id": "22c56e7b9add2392d97b8f84",
+            "file": "src/fbv/FBV.cpp",
+            "line": 26,
+            "column": 9,
+            "severity": "warning",
+            "rule": "uninitMemberVarNoCtor",
+            "message": "Member variable 'FileInfo::state' has no initializer.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "b488915b24fa5a2a1d916698",
+            "file": "src/fbv/FBV.cpp",
+            "line": 35,
+            "column": 6,
+            "severity": "warning",
+            "rule": "uninitMemberVarNoCtor",
+            "message": "Member variable 'ControlInfo::id' has no initializer.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "c2e13f72fd29d7de421baba6",
+            "file": "src/fbv/FBV.cpp",
+            "line": 36,
+            "column": 11,
+            "severity": "warning",
+            "rule": "uninitMemberVarNoCtor",
+            "message": "Member variable 'ControlInfo::borders' has no initializer.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "7123b97e02f6e0278fce8be8",
+            "file": "src/fbv/FBV.cpp",
+            "line": 37,
+            "column": 6,
+            "severity": "warning",
+            "rule": "uninitMemberVarNoCtor",
+            "message": "Member variable 'ControlInfo::flags' has no initializer.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "9d5bf256a6bdef747438c010",
+            "file": "src/fbv/FBV.cpp",
+            "line": 522,
+            "column": 89,
+            "severity": "style",
+            "rule": "badBitmaskCheck",
+            "message": "Operator '|' with one operand equal to zero is redundant.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "c193cb666f4342dd305530a8",
+            "file": "src/fbv/FBV.cpp",
+            "line": 741,
+            "column": 134,
+            "severity": "style",
+            "rule": "badBitmaskCheck",
+            "message": "Operator '|' with one operand equal to zero is redundant.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "e87892f4610118e3858a9df4",
+            "file": "src/fbv/FBV.cpp",
+            "line": 246,
+            "column": 15,
+            "severity": "style",
+            "rule": "lstrlenWCalled",
+            "message": "Due to security concerns it is not recommended to use this function, see MSDN for details.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "76fa2f98759f9aac46c36db2",
+            "file": "src/fbv/FBV.cpp",
+            "line": 269,
+            "column": 16,
+            "severity": "style",
+            "rule": "lstrlenWCalled",
+            "message": "Due to security concerns it is not recommended to use this function, see MSDN for details.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "36943c09ee2deaf2bbc8514c",
+            "file": "src/fbv/FBV.cpp",
+            "line": 295,
+            "column": 13,
+            "severity": "style",
+            "rule": "lstrlenWCalled",
+            "message": "Due to security concerns it is not recommended to use this function, see MSDN for details.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "a837388353032c5a0e79aac3",
+            "file": "src/fbv/FBV.cpp",
+            "line": 396,
+            "column": 12,
+            "severity": "style",
+            "rule": "lstrlenWCalled",
+            "message": "Due to security concerns it is not recommended to use this function, see MSDN for details.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "1ad81fc5ef5fed07e1d3315b",
+            "file": "src/fbv/FBV.cpp",
+            "line": 397,
+            "column": 15,
+            "severity": "style",
+            "rule": "lstrlenWCalled",
+            "message": "Due to security concerns it is not recommended to use this function, see MSDN for details.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "c4297df37b38a2e6155b7afb",
+            "file": "src/fbv/FBV.cpp",
+            "line": 584,
+            "column": 14,
+            "severity": "style",
+            "rule": "lstrlenWCalled",
+            "message": "Due to security concerns it is not recommended to use this function, see MSDN for details.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "8d376ba440bb6f4d2350b5a6",
+            "file": "src/fbv/FBV.cpp",
+            "line": 589,
+            "column": 14,
+            "severity": "style",
+            "rule": "lstrlenWCalled",
+            "message": "Due to security concerns it is not recommended to use this function, see MSDN for details.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "542a7279174260828b3f12dd",
+            "file": "src/fbv/FBV.cpp",
+            "line": 881,
+            "column": 13,
+            "severity": "style",
+            "rule": "lstrlenWCalled",
+            "message": "Due to security concerns it is not recommended to use this function, see MSDN for details.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "4c7ee02b33576c5346b07447",
+            "file": "src/fbv/FBV.cpp",
+            "line": 399,
+            "column": 20,
+            "severity": "error",
+            "rule": "nullPointer",
+            "message": "Null pointer dereference",
+            "category": "defect",
+            "confidence": "normal"
+          },
+          {
+            "id": "ee84ae2d740c1848f588c567",
+            "file": "src/common/RuntimeLocalizationCommon.h",
+            "line": 281,
+            "column": 18,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "b39939f5ef14d6c7446e6ed7",
+            "file": "src/fbv/FBV.cpp",
+            "line": 67,
+            "column": 198,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "a4ae36426e2f7b1447d87b03",
+            "file": "src/fbv/FBV.cpp",
+            "line": 68,
+            "column": 203,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "706d2805ec6d5b88cd4b7510",
+            "file": "src/fbv/FBV.cpp",
+            "line": 192,
+            "column": 16,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "6f1c7ed6ac4319e2675106ef",
+            "file": "src/fbv/FBV.cpp",
+            "line": 263,
+            "column": 16,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "6e8ae2b95b5d71cc37dad7e5",
+            "file": "src/fbv/FBV.cpp",
+            "line": 285,
+            "column": 15,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "3f8e11783e75434a95720a48",
+            "file": "src/fbv/FBV.cpp",
+            "line": 303,
+            "column": 16,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "8a317bb0176e466739464a89",
+            "file": "src/fbv/FBV.cpp",
+            "line": 703,
+            "column": 51,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "ba5c6f1e4909b0ebf45a7686",
+            "file": "src/fbv/FBV.cpp",
+            "line": 341,
+            "column": 17,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "9adb1450add2c90f448a5091",
+            "file": "src/fbv/FBV.cpp",
+            "line": 577,
+            "column": 69,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "9502021347019a1c78d371c3",
+            "file": "src/fbv/FBV.cpp",
+            "line": 578,
+            "column": 13,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "484ee03c03fe84104afaf098",
+            "file": "src/fbv/FBV.cpp",
+            "line": 624,
+            "column": 17,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "e5cd015ac3c808d6ea3bef9c",
+            "file": "src/fbv/FBV.cpp",
+            "line": 699,
+            "column": 38,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "165f3372a223a12e1b359d29",
+            "file": "src/fbv/FBV.cpp",
+            "line": 700,
+            "column": 44,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "80f0b612e080d89850f94fad",
+            "file": "src/fbv/FBV.cpp",
+            "line": 722,
+            "column": 53,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "968c28943ccf87422c4a84d3",
+            "file": "src/fbv/FBV.cpp",
+            "line": 751,
+            "column": 35,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "55ffc6204bd9a29b45020a64",
+            "file": "src/fbv/FBV.cpp",
+            "line": 787,
+            "column": 60,
+            "severity": "style",
+            "rule": "cstyleCast",
+            "message": "C-style pointer casting",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "ad2b3054e8210bdbe547dcfa",
+            "file": "src/fbv/FBV.cpp",
+            "line": 598,
+            "column": 36,
+            "severity": "warning",
+            "rule": "dangerousTypeCast",
+            "message": "Potentially invalid type conversion in old-style C cast, clarify/fix with C++ cast",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "26ce557faca54f42226205df",
+            "file": "src/fbv/FBV.cpp",
+            "line": 405,
+            "column": 8,
+            "severity": "style",
+            "rule": "redundantInitialization",
+            "message": "Redundant initialization for 'hRes'. The initialized value is overwritten before it is read.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "ede2e76b693f5672876e6234",
+            "file": "src/fbv/FBV.cpp",
+            "line": 852,
+            "column": 41,
+            "severity": "style",
+            "rule": "funcArgNamesDifferentUnnamed",
+            "message": "Function 'OnTimer' argument 2 names different: declaration '<unnamed>' definition 'wParam'.",
+            "category": "maintainability",
+            "confidence": "low"
+          },
+          {
+            "id": "c6f74c3e3ef9b109a3938582",
+            "file": "src/fbv/FBV.cpp",
+            "line": 65,
+            "column": 151,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Unused variable value 'hWnd'",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "788d07a8f8f2d4a6b2e75631",
+            "file": "src/fbv/FBV.cpp",
+            "line": 65,
+            "column": 159,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Unused variable value 'uMsg'",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "e454c9d5bacf969b95a48eb4",
+            "file": "src/fbv/FBV.cpp",
+            "line": 65,
+            "column": 167,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Unused variable value 'wParam'",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "60dc2f4ab958f327ad4cf2a5",
+            "file": "src/fbv/FBV.cpp",
+            "line": 65,
+            "column": 177,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Unused variable value 'lParam'",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "fd81d550d31a3f18269f34f9",
+            "file": "src/fbv/FBV.cpp",
+            "line": 65,
+            "column": 187,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Unused variable value 'lResult'",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "656dcfad694467136d8c66fd",
+            "file": "src/fbv/FBV.cpp",
+            "line": 65,
+            "column": 198,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Unused variable value 'bHandled'",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "0f0344dc2506e8da9ab4e870",
+            "file": "src/fbv/FBV.cpp",
+            "line": 75,
+            "column": 118,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Redundant code: Found unused cast in expression '(void)0'.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "6c8833ca86b004c0c5873939",
+            "file": "src/fbv/FBV.cpp",
+            "line": 406,
+            "column": 4,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Redundant code: Found unused cast in expression '(void)0'.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "2b6b1a2a9eef2647e8b30031",
+            "file": "src/fbv/FBV.cpp",
+            "line": 453,
+            "column": 15,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Redundant code: Found unused cast in expression '(void)0'.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "1216f0231c8cef60a3665dfd",
+            "file": "src/fbv/FBV.cpp",
+            "line": 486,
+            "column": 15,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Redundant code: Found unused cast in expression '(void)0'.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "94a620e376e8b7e9f13c4b70",
+            "file": "src/fbv/FBV.cpp",
+            "line": 493,
+            "column": 15,
+            "severity": "warning",
+            "rule": "constStatement",
+            "message": "Redundant code: Found unused cast in expression '(void)0'.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "a2b2af483da082221aee485e",
+            "file": "src/common/RuntimeLocalizationCommon.h",
+            "line": 481,
+            "column": 13,
+            "severity": "style",
+            "rule": "unreadVariable",
+            "message": "Variable 'pos' is assigned a value that is never used.",
+            "category": "maintainability",
+            "confidence": "normal"
+          },
+          {
+            "id": "d993b42d7f6f9bbdd84dfe2d",
+            "file": "src/fbv/FBV.cpp",
+            "line": 405,
+            "column": 8,
+            "severity": "style",
+            "rule": "unreadVariable",
+            "message": "Variable 'hRes' is assigned a value that is never used.",
+            "category": "maintainability",
+            "confidence": "normal"
+          }
+        ],
+        "newFindings": null
+      }
+    }
+  },
+  "functionalReview": {
+    "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+    "fb3Import": {
+      "source": "src/common/fb3/Fb3Import.cpp",
+      "sourceSha256": "24b3724e0935f3b628104424b8a4caac509929f19cadd7dcc51223660c7ddb1f",
+      "implementationEquivalentTo": "eb18831f165fc5e8f15d82a8e0080c23cbd03ca5",
+      "portableAndInstalledSmokeLogSha256": "0867bbdebeb4235d0fc73733ed51336001e70887fe9fb7f2a617418b225faa5b",
+      "batchGuiCliEquivalenceLogSha256": "eb47dd4f3e12138368b854ff7205cb5f1d53acbe9c7a0eef9a02222faf28fa13"
+    },
+    "scripts": [
+      {
+        "script": "runtime/Scripts/01_Регистр/07_Циклическое изменение регистра.js",
+        "card": "runtime/ScriptCards/01_Регистр/07_Циклическое изменение регистра.json",
+        "version": "1.5",
+        "authors": [
+          {
+            "name": "Sclex",
+            "role": "author"
+          },
+          {
+            "name": "sklart",
+            "role": "modifier",
+            "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+          }
+        ],
+        "sourceSha256": "6851777c7ae706a6fd3ce9456d837cafd856148967552da1da8e2095c2a57b1b",
+        "revisions": {
+          "2d4ef2ba19e8981d868d251618e3fa7d4300513d": {
+            "version": "1.5",
+            "authors": [
+              {
+                "name": "Sclex",
+                "role": "author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          },
+          "eb18831f165fc5e8f15d82a8e0080c23cbd03ca5": {
+            "version": "1.5",
+            "authors": [
+              {
+                "name": "Sclex",
+                "role": "author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          },
+          "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03": {
+            "version": "1.5",
+            "authors": [
+              {
+                "name": "Sclex",
+                "role": "author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          }
+        },
+        "retainedHistory": [
+          "799925078107712fdcc38c89ab8338155d6e72e6"
+        ]
+      },
+      {
+        "script": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+        "card": "runtime/ScriptCards/09_Стихи/11_Разметка стихов между разделами с заголовками.json",
+        "version": "1.23",
+        "authors": [
+          {
+            "name": "stokber",
+            "role": "author"
+          },
+          {
+            "name": "sklart",
+            "role": "modifier",
+            "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+          }
+        ],
+        "sourceSha256": "999b76270dd971290dbe74c7e72614076db6cbe00aa1fb3fbbfd4ff156092db6",
+        "revisions": {
+          "2d4ef2ba19e8981d868d251618e3fa7d4300513d": {
+            "version": "1.23",
+            "authors": [
+              {
+                "name": "stokber",
+                "role": "author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          },
+          "eb18831f165fc5e8f15d82a8e0080c23cbd03ca5": {
+            "version": "1.23",
+            "authors": [
+              {
+                "name": "stokber",
+                "role": "author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          },
+          "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03": {
+            "version": "1.23",
+            "authors": [
+              {
+                "name": "stokber",
+                "role": "author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          }
+        },
+        "retainedHistory": [
+          "799925078107712fdcc38c89ab8338155d6e72e6"
+        ]
+      },
+      {
+        "script": "runtime/Scripts/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.js",
+        "card": "runtime/ScriptCards/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.json",
+        "version": "3.5",
+        "authors": [
+          {
+            "name": "TaKir",
+            "role": "author",
+            "contribution": "идея и реализация"
+          },
+          {
+            "name": "DeepSeek",
+            "role": "ai_assistance",
+            "contribution": "реализация по указанию в шапке"
+          },
+          {
+            "name": "sklart",
+            "role": "modifier",
+            "contribution": "L3-048"
+          }
+        ],
+        "sourceSha256": "c2abfc1218b26e65fad312c2d62500e441a392b283fb599db631e768564b3658",
+        "revisions": {
+          "2d4ef2ba19e8981d868d251618e3fa7d4300513d": {
+            "version": "3.5",
+            "authors": [
+              {
+                "name": "TaKir",
+                "role": "author",
+                "contribution": "идея и реализация"
+              },
+              {
+                "name": "DeepSeek",
+                "role": "ai_assistance",
+                "contribution": "реализация по указанию в шапке"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "L3-048"
+              }
+            ],
+            "changedMetadataFields": []
+          },
+          "eb18831f165fc5e8f15d82a8e0080c23cbd03ca5": {
+            "version": "3.5",
+            "authors": [
+              {
+                "name": "TaKir",
+                "role": "author",
+                "contribution": "идея и реализация"
+              },
+              {
+                "name": "DeepSeek",
+                "role": "ai_assistance",
+                "contribution": "реализация по указанию в шапке"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "L3-048"
+              }
+            ],
+            "changedMetadataFields": []
+          },
+          "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03": {
+            "version": "3.5",
+            "authors": [
+              {
+                "name": "TaKir",
+                "role": "author",
+                "contribution": "идея и реализация"
+              },
+              {
+                "name": "DeepSeek",
+                "role": "ai_assistance",
+                "contribution": "реализация по указанию в шапке"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "L3-048"
+              }
+            ],
+            "changedMetadataFields": []
+          }
+        },
+        "retainedHistory": [
+          "3a143ef94eb4bd392be43b41f1377d41bc8a1602"
+        ]
+      },
+      {
+        "script": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+        "card": "runtime/ScriptCards/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.json",
+        "version": "1.03",
+        "authors": [
+          {
+            "name": "jurgennt",
+            "role": "author"
+          },
+          {
+            "name": "Sclex",
+            "role": "original_author"
+          },
+          {
+            "name": "sklart",
+            "role": "modifier",
+            "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+          }
+        ],
+        "sourceSha256": "a43805258db70dc77189169af6c1367f6ae0aca4aa495f5a9d2f0ecc60417458",
+        "revisions": {
+          "2d4ef2ba19e8981d868d251618e3fa7d4300513d": {
+            "version": "1.03",
+            "authors": [
+              {
+                "name": "jurgennt",
+                "role": "author"
+              },
+              {
+                "name": "Sclex",
+                "role": "original_author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          },
+          "eb18831f165fc5e8f15d82a8e0080c23cbd03ca5": {
+            "version": "1.03",
+            "authors": [
+              {
+                "name": "jurgennt",
+                "role": "author"
+              },
+              {
+                "name": "Sclex",
+                "role": "original_author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          },
+          "e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03": {
+            "version": "1.03",
+            "authors": [
+              {
+                "name": "jurgennt",
+                "role": "author"
+              },
+              {
+                "name": "Sclex",
+                "role": "original_author"
+              },
+              {
+                "name": "sklart",
+                "role": "modifier",
+                "contribution": "Исправления по результатам PVS-Studio, 14.12.2026"
+              }
+            ],
+            "changedMetadataFields": []
+          }
+        },
+        "retainedHistory": [
+          "799925078107712fdcc38c89ab8338155d6e72e6"
+        ]
+      }
+    ],
+    "cardsAndIndex": {
+      "run": 49447319385,
+      "job": 152211872826,
+      "count": 579,
+      "status": "PASS"
+    },
+    "mshtmlCommunityRegression": {
+      "previousFunctionalRun": 49432695152,
+      "status": "PASS",
+      "finalRun": 49447319385,
+      "finalJob": 152269708767,
+      "artifact": 16845191596,
+      "finalSteps": [
+        {
+          "name": "Run PVS JavaScript regressions in MSHTML",
+          "conclusion": "success"
+        },
+        {
+          "name": "Multiline XML search and replace",
+          "conclusion": "success"
+        }
+      ],
+      "reportFiles": [
+        {
+          "name": "exe-sha256.txt",
+          "sha256": "2E725AB73C2ABD793317817EC7239A62BDAD9C53796146E8018B74016612FEFC"
+        },
+        {
+          "name": "input.fb2",
+          "sha256": "34CDCD225BC5C4980CF3267F65FB739C1BF8D073DD6857C4A5C912A4EC9FB884"
+        },
+        {
+          "name": "report.txt",
+          "sha256": "105A3945B6FE0CD713C75497DE2718973E1A8177917172B58B4070DE3782D26B"
+        },
+        {
+          "name": "saved.fb2",
+          "sha256": "6ACDAF7FA71B0CD6F5C048AF3C7B9D2C9044B69385F065C033D52E20968E549E"
+        },
+        {
+          "name": "after.fb2",
+          "sha256": "CC266787138431FD5C59999FABDA38E7A1470554754F5AF4C9D7937405B22F9A"
+        },
+        {
+          "name": "before.fb2",
+          "sha256": "CC266787138431FD5C59999FABDA38E7A1470554754F5AF4C9D7937405B22F9A"
+        },
+        {
+          "name": "report.txt",
+          "sha256": "36499D7E67CFF3859A2D8310B7C800A8587D872923875A0DDAECD293D34E21FC"
+        },
+        {
+          "name": "after.fb2",
+          "sha256": "2ED50F691704F30A00D755BE3F015D7C34492CD3D862C05F97F78C15D86B8ACD"
+        },
+        {
+          "name": "before.fb2",
+          "sha256": "CC266787138431FD5C59999FABDA38E7A1470554754F5AF4C9D7937405B22F9A"
+        },
+        {
+          "name": "report.txt",
+          "sha256": "488A5114E698F68B8487B1527DA99EF83C87093421ABBEC8873692A40E18ED7A"
+        },
+        {
+          "name": "reopen.txt",
+          "sha256": "FAF1D0DF6C240EE385D53D44D67C52E29ECC9F437FB21C9CC5195E99E9A9983C"
+        },
+        {
+          "name": "report.txt",
+          "sha256": "BC8B13D4C8B9A468D00EEA09F5B95295F7153D9FBD23B09FBC2C837EAF1B43A8"
+        },
+        {
+          "name": "xml-search-engine-2-count.txt",
+          "sha256": "301798147BA90A73E1676027DDE8C9AE5FAD599561529436BE8FF76DCF366F12"
+        },
+        {
+          "name": "xml-search-engine-2-native.txt",
+          "sha256": "AD60E802AF501EE5B5D2AB0D6ED1797373B0556C79BE68940C66D7B7EBC85BBA"
+        },
+        {
+          "name": "accepted-noop.txt",
+          "sha256": "8142F8DD1CA189FB5240AD3FFC864E78FF49AF7ECABF96E4B9B71A4630E75936"
+        },
+        {
+          "name": "binary-edit.txt",
+          "sha256": "15315AE9FEB63DDCE9AFCE2E52589A4A24F4540B919EF32F8BB5BD511E8BF110"
+        },
+        {
+          "name": "body-edit.txt",
+          "sha256": "716F57F1E91536AC5CC3E30F7892B2802FFE919FA88D37F84BC527292DA031F1"
+        },
+        {
+          "name": "bundled-noop-matrix.txt",
+          "sha256": "1F31CC27F334C5FBFEBF1C0B1C98A9753BAEF26AD412F224758565B80B35FB13"
+        },
+        {
+          "name": "checkbox-live.txt",
+          "sha256": "92DD59EB788585541BD61EAA51BCA63A481D67CF70A4B7A3BEE2207D467C01FE"
+        },
+        {
+          "name": "checkpoint-save.txt",
+          "sha256": "3805119CBC9CD21D1F0AE4FBE0E6CDEE166FA9C38C330EE267939D78ECF063CB"
+        },
+        {
+          "name": "description-edit.txt",
+          "sha256": "15DF5A6CA595D9B5DF2BDF71FC3B7F13A9BE004E124A548A92A34F6D4621B1E6"
+        },
+        {
+          "name": "multiselect-live.txt",
+          "sha256": "92DD59EB788585541BD61EAA51BCA63A481D67CF70A4B7A3BEE2207D467C01FE"
+        },
+        {
+          "name": "native-history.txt",
+          "sha256": "32ED47C90CF21DD3188D08F0C87545B5E6C9BD50703844636543064BC13DAB99"
+        },
+        {
+          "name": "strict-noop.txt",
+          "sha256": "80375EC7DF7DBFD0C983092E5ADC184977B3E19593816873906FD3BB29188D50"
+        },
+        {
+          "name": "summary.json",
+          "sha256": "68E857C39F438968A5BBBADE4AB109F0C1DCCE41961BDF181C65CF666ADFE95A"
+        }
+      ]
+    }
+  }
+}

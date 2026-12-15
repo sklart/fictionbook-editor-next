@@ -1,0 +1,50 @@
+name: Sanitizers
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      full_validation:
+        description: Run FULL for both sanitizers
+        type: boolean
+        default: true
+      diagnostic_cases:
+        description: Comma-separated catalog IDs for a partial diagnostic
+        type: string
+        default: ''
+      diagnostic_sanitizer:
+        description: Sanitizer to use for selected cases
+        type: choice
+        default: Undefined
+        options: [Address, Undefined]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sanitizer-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
+jobs:
+  scope:
+    uses: ./.github/workflows/ci-contour.yml
+    with:
+      requested: ${{ inputs.diagnostic_cases != '' && github.event_name == 'workflow_dispatch' && 'DIAGNOSTIC' || inputs.full_validation && 'FULL' || 'STANDARD' }}
+
+  asan:
+    needs: scope
+    if: needs.scope.outputs.mode != 'DOCUMENTATION' && (needs.scope.outputs.mode != 'DIAGNOSTIC' || inputs.diagnostic_sanitizer == 'Address')
+    uses: ./.github/workflows/asan.yml
+    with:
+      full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
+      diagnostic_cases: ${{ needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic_cases || '' }}
+
+  ubsan:
+    needs: scope
+    if: needs.scope.outputs.mode != 'DOCUMENTATION' && (needs.scope.outputs.mode != 'DIAGNOSTIC' || inputs.diagnostic_sanitizer == 'Undefined')
+    uses: ./.github/workflows/ubsan.yml
+    with:
+      full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
+      diagnostic_cases: ${{ needs.scope.outputs.mode == 'DIAGNOSTIC' && inputs.diagnostic_cases || '' }}

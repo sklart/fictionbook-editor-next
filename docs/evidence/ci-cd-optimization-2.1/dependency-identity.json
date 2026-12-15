@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "revision": "67988d6636a11426b0d9877119e1a137d62b027f",
+  "osvCoverage": "incomplete",
+  "comparisonMethod": "Git tree equality with the independently compared Stage 2 sources, with explicit local diverging files or fork identity.",
+  "priorProof": "../../engineering-quality-2.0-acceptance.ru.md",
+  "components": [
+    {
+      "component": "Scintilla",
+      "path": "third_party/scintilla",
+      "version": "5.7.0",
+      "tree": "8275e05d5137e347b683f4e99314251102223639",
+      "archiveSha256": "3c295e5d84694b35e5cb7094b78fad617fcc0287390935e381ec2b66d09bb32e",
+      "licenseFile": "third_party/scintilla/License.txt",
+      "role": "runtime editor control",
+      "comparison": "102 files in include, src and win32",
+      "source": "https://www.scintilla.org/ScintillaDownload.html",
+      "identity": "verified",
+      "osv": "unverified"
+    },
+    {
+      "component": "WTL",
+      "path": "third_party/wtl",
+      "version": "10.0.1",
+      "tree": "691e3dd1dd5bde33829cb1ccefd6336a7dcb2a12",
+      "upstreamCommit": "011be908a1122e7bc9fd1106ecc48f22f5f86f00",
+      "license": "Microsoft Public License (MS-PL); WTL headers carry the notice",
+      "role": "compile-time headers",
+      "comparison": "19 unchanged headers and local RECT initialization in atlctrlx.h",
+      "source": "https://wtl.sourceforge.io/",
+      "identity": "verified",
+      "osv": "unverified"
+    },
+    {
+      "component": "UPX",
+      "path": "tools/upx",
+      "version": "5.3.1",
+      "tree": "fbb5cb9d834e4520fad4bbeed62a3af6ccf4c032",
+      "fileSha256": "3e47c1f34ebe98cfdd3a3c0c1c94cf28fa299b41957b147a5289a0289d6ee7bf",
+      "licenseFile": "tools/upx/LICENSE",
+      "role": "build-time executable packer",
+      "comparison": "Bundled EXE equals official Win32 archive payload",
+      "source": "https://github.com/upx/upx/releases/tag/v5.3.1",
+      "githubPublishedAdvisories": 0,
+      "identity": "verified",
+      "osv": "unverified"
+    },
+    {
+      "component": "LunaSVG",
+      "path": "third_party/lunasvg",
+      "version": "3.5.0",
+      "tree": "56b16fe0004b85616b6bf87061f500193d11f748",
+      "upstreamCommit": "83c58df8103dc7dca423dfd824992af94d49bed6",
+      "licenseFile": "third_party/lunasvg/LICENSE",
+      "role": "SVG rasterization",
+      "comparison": "20 files in include and source",
+      "source": "https://github.com/sammycage/lunasvg/tree/v3.5.0",
+      "githubPublishedAdvisories": 0,
+      "identity": "verified",
+      "osv": "unverified"
+    },
+    {
+      "component": "PlutoVG",
+      "path": "third_party/lunasvg/plutovg",
+      "version": "1.3.3",
+      "tree": "43be619bdd8a671c0f94396e5e9d2fae6ab89f2a",
+      "upstreamCommit": "bbd91f0d06a71491691b36330f29dffa4af87ccf",
+      "licenseFile": "third_party/lunasvg/plutovg/LICENSE",
+      "role": "SVG rasterization dependency",
+      "comparison": "21 files in include and source",
+      "source": "https://github.com/sammycage/plutovg/tree/v1.3.3",
+      "githubPublishedAdvisories": 0,
+      "identity": "verified",
+      "osv": "unverified"
+    },
+    {
+      "component": "NSIS UAC fork",
+      "path": "third_party/uac",
+      "version": "0.2.4c + FBE fork",
+      "tree": "fe836704836080b970d3301f2d9220b900a23680",
+      "upstreamArchiveSha256": "20e3192af5598568887c16d88de59a52c2ce4a26e42c5fb8bee8105dcbbd1760",
+      "initialForkCommit": "1501738b948c3ccd6c058044b4260c2efa1416ac",
+      "licenseFile": "third_party/uac/License.txt",
+      "role": "Win32 Unicode installer elevation and handshake",
+      "comparison": "11 of 18 files match upstream at the fork base; current Unicode fork identified separately",
+      "source": "https://nsis.sourceforge.io/UAC_plug-in",
+      "forkNotes": "third_party/uac/FBE-REVISION.md",
+      "identity": "verified",
+      "osv": "unverified"
+    }
+  ]
+}

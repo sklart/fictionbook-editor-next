@@ -65,6 +65,28 @@ foreach($id in @('release.fbe-table-failure-safety','release.fbe-table-failure-s
     $entry=$catalog.tests | Where-Object id -eq $id
     if(1 -notin $entry.sanitizer.expectedChildExitCodes -or 3 -in $entry.sanitizer.expectedChildExitCodes) { throw "Table Save rejection must expect exit 1, never an ASan abort: $id" }
 }
+foreach($id in 'release.epub-diagnostic-copies','release.prerelease-epub-import','release.fbe-batch-conversion-runtime') {
+    $entry=$catalog.tests | Where-Object id -eq $id
+    if(1 -notin $entry.sanitizer.expectedChildExitCodes -or 5 -in $entry.sanitizer.expectedChildExitCodes -or
+        3 -in $entry.sanitizer.expectedChildExitCodes) { throw "CLI refusal or ASan abort may not be accepted as a generic child exit: $id" }
+}
+$asanFb2 = @(Get-FbeSanitizerCommands -Entry $fb2Operations -Matrices @{} -Sanitizer Address)
+$ubsanFb2 = @(Get-FbeSanitizerCommands -Entry $fb2Operations -Matrices @{} -Sanitizer Undefined)
+if ($asanFb2.Count -ne 1 -or $ubsanFb2.Count -ne 1 -or
+    $asanFb2[0] -cne ($ubsanFb2[0] + ' -LocalizedLayoutTimeoutSeconds 150')) {
+    throw 'Only the ASan FB2 localized-layout budget may differ.'
+}
+$ui = $catalog.tests | Where-Object id -eq 'release.fbe-ui-defects-runtime'
+$asanUi = @(Get-FbeSanitizerCommands -Entry $ui -Matrices @{} -Sanitizer Address)
+$ubsanUi = @(Get-FbeSanitizerCommands -Entry $ui -Matrices @{} -Sanitizer Undefined)
+$expectedUi = @($ubsanUi | ForEach-Object {
+    if ($_ -match '\s-Part\s+Menu(?:\s|$)') { $_ + ' -TimeoutSeconds 360' } else { $_ }
+})
+if ($asanUi.Count -ne 3 -or $expectedUi.Count -ne 3 -or
+    ($asanUi -join "|") -cne ($expectedUi -join "|") -or
+    @($asanUi | Where-Object { $_ -match '-TimeoutSeconds 360$' }).Count -ne 1) {
+    throw 'Only the ASan UI menu invocation may use the extended budget.'
+}
 $view=$catalog.tests | Where-Object id -eq 'release.fbe-editor-view-lifecycle-runtime'
 if(@(Get-FbeSanitizerCommands -Entry $view -Matrices @{})[0] -notmatch '-TimeoutSeconds 45\b') { throw 'ASan view lifecycle must use the supported diagnostic timeout.' }
 Write-Host "PASS: $checks evaluated TU/mode checks, actual compiler evidence and three production-payload rejection cases."

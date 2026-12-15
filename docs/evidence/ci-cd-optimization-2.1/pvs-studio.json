@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "status": "BLOCKED",
+  "license": "AVAILABLE locally; PVS_STUDIO_LICENSE unavailable in GitHub Actions",
+  "finalRevision": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+  "currentFull": {
+    "started": "2026-12-15T01:10:15.7136837Z",
+    "pid": 29232,
+    "units": 251,
+    "threads": 2,
+    "timeoutSeconds": 1200,
+    "revision": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+    "compilerDatabaseSha256": "BE05927CDA3DEAD734E7820717E29F9A091B611AC4761633711B341B817FB27C",
+    "observedAt": "2026-12-15T04:48:54.1671927Z",
+    "analysisStartedCount": 85,
+    "lastProgress": "[ 33%] Analyzing: src\\fbe\\ScriptsToolbarCustomizeDlg.cpp",
+    "timeoutCount": 13,
+    "terminalStatus": "STOPPED AFTER REPEATED V006",
+    "exitCode": null,
+    "logSha256": "33F28B19087DCF3EF41A90854A42CC920959D5D2B6350D0218417E29710B0642",
+    "diagnosticsSha256": "48507D6CE8889D4079E1CBE622B4DA5696031A95466546D50F57AF35821ED5E6",
+    "preservedSourceIntermediates": 4,
+    "verifiedStoppedProcesses": [
+      {
+        "pid": 29232,
+        "name": "pwsh.exe"
+      },
+      {
+        "pid": 2132,
+        "name": "CompilerCommandsAnalyzer.exe"
+      },
+      {
+        "pid": 20160,
+        "name": "PVS-Studio.exe"
+      },
+      {
+        "pid": 29288,
+        "name": "PVS-Studio.exe"
+      },
+      {
+        "pid": 18864,
+        "name": "conhost.exe"
+      }
+    ],
+    "elapsedSeconds": 13118.453509
+  },
+  "affectedFiles": {
+    "report": {
+      "tool": "PVS-Studio",
+      "version": "CompilerCommandsAnalyzer Beta 8.02.113474.98 x86_64",
+      "installerProductVersion": null,
+      "platform": "Win32",
+      "configuration": "Release",
+      "vcToolsVersion": "14.44.35207",
+      "status": "PASS",
+      "exitCode": 0,
+      "licenseExpiring": false,
+      "units": 4,
+      "analyzedFiles": [
+        "src/common/fb2/Fb2CoverThumbnail.cpp",
+        "src/fbv/FBV.cpp",
+        "src/fbv/stdafx.cpp"
+      ],
+      "components": [
+        "FBE",
+        "FBShell",
+        "FBV"
+      ],
+      "diagnostics": 1
+    },
+    "revision": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+    "fingerprints": [
+      {
+        "code": "V1048",
+        "location": "src/fbv/FBV.cpp:66",
+        "reason": "Existing WM_INITDIALOG message-map macro assigns bHandled twice; no modified source line"
+      }
+    ],
+    "summarySha256": "5A56935227FE0EA7C5C30728B3FC7D58193CC4E0A556445CBB0C24F3863C4361",
+    "diagnosticsSha256": "129ABF495B6D1CA4FA7CF52F1EB74FE9AB7D4B2BABAF8777321E49080B447EC6"
+  },
+  "serialProbe": {
+    "unitCount": 3,
+    "limitSeconds": 600,
+    "exitCode": 1,
+    "fileStatus": [
+      {
+        "code": "V006",
+        "file": "AboutBox.cpp"
+      },
+      {
+        "code": "V006",
+        "file": "FBEview.cpp"
+      },
+      {
+        "code": "V006",
+        "file": "ImageImport.cpp"
+      }
+    ]
+  },
+  "xmlProbe": {
+    "unitCount": 4,
+    "limitSeconds": 900,
+    "abortedUnits": [
+      "XMLSerializer.cpp",
+      "RegexBackendPcre2.cpp",
+      "XmlSearch.cpp",
+      "RegexQuickReferencePopup.cpp"
+    ],
+    "exitCode": 1,
+    "logSha256": "4D676E5B85CD737FA23E9AFE65519DF2D5656F8E885C4CDB3E781B87C995B7E6"
+  },
+  "references": [
+    "https://pvs-studio.com/en/docs/manual/6615/",
+    "https://pvs-studio.com/en/docs/warnings/v006/"
+  ],
+  "fullObservedFailures": [
+    {
+      "code": "V006",
+      "file": "ArchiveEntryPicker.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "CrashHandler.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "DiagnosticPackage.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "DocumentTree.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "ExternalHelper.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "FBEview.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "Fb2QualityChecker.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "FindResultsPane.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "GLLogo.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "ReplacementPreflight.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "RuntimeLocalization.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "ScriptToolbarManagerDlg.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    },
+    {
+      "code": "V006",
+      "file": "ScriptsToolbarCustomizeDlg.cpp",
+      "message": "File cannot be processed. The analysis was aborted after 20m 0s."
+    }
+  ],
+  "sourceEquivalence": "The current test-only changes after 39dc4acc leave first-party C++ and MSBuild source inputs unchanged.",
+  "alternativeMsbuildFrontend": {
+    "status": "BLOCKED",
+    "version": "8.02.113474.107",
+    "file": "src/fbe/ArchiveEntryPicker.cpp",
+    "started": "2026-12-15T03:11:35.7929588Z",
+    "exitCode": 128,
+    "reason": "The separate PVS-Studio_Cmd MSBuild front end rejected the available licensing context before analysis. CompilerCommandsAnalyzer remains licensed on the same host.",
+    "documentation": "https://pvs-studio.com/en/docs/manual/0035/"
+  },
+  "vendorTimeoutReference": "https://pvs-studio.com/en/docs/warnings/v006/",
+  "reason": "A locally licensed pinned analyzer timed out while processing first-party C++ units. Full comparison with an accepted C++ baseline remains unavailable. The four-unit affected run is retained separately."
+}

@@ -9592,13 +9592,6 @@
   {
     "file": "runtime/Scripts/01_Регистр/07_Циклическое изменение регистра.js",
     "ruleId": "no-redeclare",
-    "message": "'s' is already defined.",
-    "sourceContext": "var s=ptr.nodeValue;",
-    "occurrence": 1
-  },
-  {
-    "file": "runtime/Scripts/01_Регистр/07_Циклическое изменение регистра.js",
-    "ruleId": "no-redeclare",
     "message": "'tr1' is already defined.",
     "sourceContext": "var tr1=document.body.createTextRange();",
     "occurrence": 1

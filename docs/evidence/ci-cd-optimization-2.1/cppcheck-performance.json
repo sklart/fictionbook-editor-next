@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 1,
+  "environment": {
+    "revision": "67988d6636a11426b0d9877119e1a137d62b027f",
+    "databaseSha256": "7B5A191CA8F0626A791A7C6ABE56F84451F64D313A13B2C0A03E9DB9277DAF3E",
+    "os": "10.0.26300",
+    "cpu": [
+      "13th Gen Intel(R) Core(TM) i5-13400F"
+    ],
+    "logicalProcessors": 16,
+    "physicalMemory": 34142842880,
+    "vsTools": "14.44.35207",
+    "workers": 4,
+    "units": 9,
+    "method": "Alternating runs with identical compiler commands; fresh per-unit preprocessing and output for every run. OS filesystem cache is unmanaged."
+  },
+  "historicalGithubSeconds": {
+    "2.22.0": 1223,
+    "2.23.0": 1759
+  },
+  "historicalComparisonStatus": "NOT COMPARABLE to local timings",
+  "selected": {
+    "samples": [
+      {
+        "ordinal": 1,
+        "version": "2.22.0",
+        "seconds": 13.04,
+        "exit": 0,
+        "startedUtc": "2026-12-14T22:32:19.8716882Z",
+        "loadBefore": 54,
+        "loadAfter": 30,
+        "executableSha256": "1962C7FA80A83C5B447262AC967231FD801E48228A9B91A641864A72B74532D2"
+      },
+      {
+        "ordinal": 2,
+        "version": "2.23.0",
+        "seconds": 13.3,
+        "exit": 0,
+        "startedUtc": "2026-12-14T22:32:35.0291606Z",
+        "loadBefore": 35,
+        "loadAfter": 33,
+        "executableSha256": "D5320B932006555BE6EC7649596892536BE89B18C384424188AE90163F25FBBA"
+      },
+      {
+        "ordinal": 3,
+        "version": "2.23.0",
+        "seconds": 13.23,
+        "exit": 0,
+        "startedUtc": "2026-12-14T22:32:50.4246266Z",
+        "loadBefore": 40,
+        "loadAfter": 37,
+        "executableSha256": "D5320B932006555BE6EC7649596892536BE89B18C384424188AE90163F25FBBA"
+      },
+      {
+        "ordinal": 4,
+        "version": "2.22.0",
+        "seconds": 12.14,
+        "exit": 0,
+        "startedUtc": "2026-12-14T22:33:05.743037Z",
+        "loadBefore": 44,
+        "loadAfter": 41,
+        "executableSha256": "1962C7FA80A83C5B447262AC967231FD801E48228A9B91A641864A72B74532D2"
+      }
+    ],
+    "medians": {
+      "2.22.0": 12.59,
+      "2.23.0": 13.265
+    },
+    "metrics": {
+      "units": 9,
+      "compilationInputs": [
+        [
+          "src/fbe/AboutBox.cpp",
+          "FBE"
+        ],
+        [
+          "src/fbe/DocumentTree.cpp",
+          "FBE"
+        ],
+        [
+          "src/fbe/FBDoc.cpp",
+          "FBE"
+        ],
+        [
+          "src/fbe/FBEview.cpp",
+          "FBE"
+        ],
+        [
+          "src/fbe/Fb2QualityChecker.cpp",
+          "FBE"
+        ],
+        [
+          "src/fbe/FindResultsPane.cpp",
+          "FBE"
+        ],
+        [
+          "src/fbe/ImageImport.cpp",
+          "FBE"
+        ],
+        [
+          "src/fbe/Settings.cpp",
+          "FBE"
+        ],
+        [
+          "src/fbe/Speller.cpp",
+          "FBE"
+        ]
+      ],
+      "previousFindings": 1063,
+      "currentFindings": 1059,
+      "removed": [
+        {
+          "id": "90142bcf1bb6f98d53da0aff",
+          "rule": "knownConditionTrueFalse",
+          "severity": "style",
+          "file": "src/common/win32/atlimage.h",
+          "line": 691
+        },
+        {
+          "id": "959eabd765732897378cd5ea",
+          "rule": "knownConditionTrueFalse",
+          "severity": "style",
+          "file": "src/common/win32/atlimage.h",
+          "line": 696
+        },
+        {
+          "id": "2cd8b806f275ed97302c46fc",
+          "rule": "uninitMemberVarNoCtor",
+          "severity": "warning",
+          "file": "src/fbe/table/TableGrid.h",
+          "line": 23
+        },
+        {
+          "id": "54fd328f9fdcd03fbc005300",
+          "rule": "uninitMemberVarNoCtor",
+          "severity": "warning",
+          "file": "src/fbe/Fb2QualityChecker.cpp",
+          "line": 1146
+        }
+      ],
+      "added": []
+    }
+  },
+  "full": {
+    "revision": "67988d6636a11426b0d9877119e1a137d62b027f",
+    "workers": 4,
+    "databaseSha256": "ABF9A72966F90F76DC9583A4394DCD3752D97A9CE0D96E870EB56C590247BF36",
+    "preparationSeconds": 2.747093,
+    "samples": [
+      {
+        "version": "2.22.0",
+        "seconds": 280.33,
+        "exit": 0,
+        "status": "PASS",
+        "units": 251,
+        "findings": 4723,
+        "warnings": 1097,
+        "errors": 90,
+        "infrastructure": [],
+        "loadBefore": [
+          5
+        ],
+        "loadAfter": [
+          35
+        ]
+      },
+      {
+        "version": "2.23.0",
+        "seconds": 267.62,
+        "exit": 0,
+        "status": "PASS",
+        "units": 251,
+        "findings": 4685,
+        "warnings": 1084,
+        "errors": 89,
+        "infrastructure": [],
+        "loadBefore": [
+          13
+        ],
+        "loadAfter": [
+          26
+        ]
+      }
+    ]
+  },
+  "fullDelta": {
+    "added": 17,
+    "removed": 55,
+    "addedErrors": []
+  },
+  "incrementalReplay": {
+    "snapshotPreparationIncludingUncachedSanitySeconds": 39.478,
+    "method": "Serial replay of preprocessed verified snapshots with the normal Cppcheck 2.23 flags",
+    "samples": [
+      {
+        "mode": "disabled",
+        "seconds": 32.387,
+        "units": 9,
+        "identicalXmlToUncached": true,
+        "identicalParsedFindingsToUncached": true,
+        "reportedFindings": 2726
+      },
+      {
+        "mode": "cold",
+        "seconds": 33.603,
+        "units": 9,
+        "identicalXmlToUncached": true,
+        "identicalParsedFindingsToUncached": true,
+        "reportedFindings": 2726
+      },
+      {
+        "mode": "warm",
+        "seconds": 3.104,
+        "units": 9,
+        "identicalXmlToUncached": false,
+        "identicalParsedFindingsToUncached": true,
+        "reportedFindings": 2726
+      },
+      {
+        "mode": "warm-repeat",
+        "seconds": 1.056,
+        "units": 9,
+        "identicalXmlToUncached": false,
+        "identicalParsedFindingsToUncached": true,
+        "reportedFindings": 2726
+      }
+    ]
+  },
+  "disposition": "Retain 2.23.0 and complete production analysis. Local full result did not reproduce a tool-wide slowdown. Incremental replay preserved parsed findings on the sample but still needs preprocessing, guarded invalidation and CI validation for general use."
+}

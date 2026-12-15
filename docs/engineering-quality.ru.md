@@ -33,7 +33,7 @@ GitHub Actions также включает тесты редактора. `Full`
 | Инструмент | Источник версии | Артефакты |
 | --- | --- | --- |
 | Clang-Tidy 23.1.7 | `tools/quality/toolchain.json` | `out/tests/static-analysis/clang-tidy` |
-| Cppcheck 2.22.0 | `tools/quality/toolchain.json` | `out/tests/static-analysis/cppcheck` |
+| Cppcheck 2.23.0 | `tools/quality/toolchain.json` | `out/tests/static-analysis/cppcheck` |
 | OSV-Scanner 2.7.1 | `tools/quality/toolchain.json` | `out/tests/third-party-security` |
 | clang-cl, llvm-profdata, llvm-cov и i386 compiler-rt 21.1.8 | `tools/build/prepare-ubsan-llvm.ps1` | `out/coverage/results/<id>`, Win32-проба в `out/coverage/probe` |
 | Tracy 0.15.0 | `tools/quality/toolchain.json` | `out/tracy/results/<id>` |
@@ -138,6 +138,8 @@ runtime покрытия x64. Для Win32-покрытия использует
 [Метаданные PVS-Studio](https://pvs-studio.com/version.xml).
 
 ### OSV
+
+Для разбора результатов сверяйте точный pin, установленную конфигурацию, вызовы из продукта и контрольные символы итоговой сборки. Идентичность vendored-дерева и охват OSV фиксируются независимо. Для текущего примера см. [разбор OSV](ci-cd-optimization-2.1-acceptance.ru.md#безопасность-и-зависимости).
 
 Сканер читает npm lock-файл, включая dev- и транзитивные пакеты. Для подмодулей,
 включая вложенные, проверяется точный Git-коммит через OSV API. Для компонентов

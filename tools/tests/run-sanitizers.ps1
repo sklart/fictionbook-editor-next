@@ -22,6 +22,9 @@ $catalog=(& (Join-Path $PSScriptRoot 'get-release-test-catalog.ps1') -AsJson -Va
 $effective=if($Contour -eq 'Full') { @('FAST','TABLE','FULL') } else { @('FAST') }
 $selected=@($catalog.tests | Where-Object { $_.sanitizer.eligible -and @($_.sanitizer.contours | Where-Object { $_ -in $effective }).Count })
 if($Id.Count) {
+    if ('release.import-epub-batch-dll-abi' -in $Id -and 'release.export-epub-cyrillic' -notin $Id) {
+        throw 'Select release.export-epub-cyrillic with release.import-epub-batch-dll-abi: the export creates the required EPUB fixture.'
+    }
     foreach($requested in $Id) { if($requested -notin $selected.id) { throw "Unknown/ineligible sanitizer case: $requested" } }
     $selected=@($selected | Where-Object id -in $Id)
 }
@@ -61,7 +64,7 @@ try {
     $matrices=Get-FbeSanitizerMatrices -RepositoryRoot $root
     $cases=@(foreach($entry in $selected) {
         $variant=0
-        foreach($command in @(Get-FbeSanitizerCommands -Entry $entry -Matrices $matrices)) {
+        foreach($command in @(Get-FbeSanitizerCommands -Entry $entry -Matrices $matrices -Sanitizer $Sanitizer)) {
             @{name=$entry.id+'.'+(++$variant);command=$command;expectedChildExitCodes=$entry.sanitizer.expectedChildExitCodes}
         }
     })

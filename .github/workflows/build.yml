@@ -5,8 +5,15 @@ on:
     branches: [master]
     tags: ["v*"]
   pull_request:
+  schedule:
+    - cron: '17 2 * * 1'
   workflow_dispatch:
     inputs:
+      contour:
+        description: Select the automatic checks for a manual invocation
+        type: choice
+        default: STANDARD
+        options: [FAST, STANDARD, FULL]
       full_validation:
         description: Run full release validation without publishing a release
         type: boolean
@@ -15,43 +22,47 @@ on:
         description: Check clean setup and official 3.0.11 upgrade for the embedded document template
         type: boolean
         default: false
-      diagnostic_dirty:
-        description: Run only the partial RC3 no-op and real-edit diagnostic
-        type: boolean
-        default: false
-      diagnostic_stage3c:
-        description: Collect Stage3C and theme diagnostics after the normal build
-        type: boolean
-        default: false
-      diagnostic_image_ab:
-        description: 'Run partial ImageImport UBSan toolchain comparison only'
-        required: false
-        type: boolean
-        default: false
+      diagnostic:
+        description: Run a partial diagnostic on this revision
+        type: choice
+        default: none
+        options: [none, release-runtime, release-collector, asan-collector, ubsan-image-ab, sanitizers-focused, sanitizers-selected]
+      sanitizer_cases:
+        description: Comma-separated catalog IDs for sanitizers-selected
+        type: string
+        default: ''
 
 permissions:
   contents: read
-  actions: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.ref_type != 'tag' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_id || '' }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' && (github.event_name == 'push' || github.event_name == 'pull_request') }}
 
 jobs:
-  rc3-ubsan-image-ab:
-    if: github.event_name == 'workflow_dispatch' && inputs.diagnostic_dirty && inputs.diagnostic_image_ab
+  scope:
+    uses: ./.github/workflows/ci-contour.yml
+    with:
+      classify_localization: true
+      require_sanitizer_selection: ${{ inputs.diagnostic == 'sanitizers-selected' }}
+      sanitizer_cases: ${{ inputs.sanitizer_cases || '' }}
+      requested: ${{ (inputs.diagnostic || 'none') != 'none' && 'DIAGNOSTIC' || inputs.full_validation && 'FULL' || inputs.contour || 'STANDARD' }}
+
+  diagnostic-ubsan-image:
+    if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag' && inputs.diagnostic == 'ubsan-image-ab'
     runs-on: windows-2022
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           submodules: recursive
       - name: Prepare diagnostic toolchain and dependencies
         shell: pwsh
         run: |
-          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or '${{ inputs.full_validation }}' -eq 'true') { throw 'Partial diagnostics require a hosted runner and cannot be the full gate.' }
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or '${{ inputs.full_validation || inputs.contour == 'FULL' }}' -eq 'true') { throw 'Partial diagnostics require a hosted runner and cannot be the full gate.' }
           ./tools/build/Initialize-CiUtf8.ps1
-          ./tools/build/prepare-ubsan-llvm.ps1
+          ./tools/build/prepare-ubsan-llvm.ps1 -Legacy
           ./tools/build/prepare-ubsan-type-libraries.ps1
           ./tools/build/build-libwebp.ps1 -Configuration Release -PlatformToolset v143
           ./tools/build/build-openjpeg.ps1 -Configuration Release -PlatformToolset v143
@@ -61,7 +72,7 @@ jobs:
         run: ./tools/rc3-acceptance/test-ubsan-image-ab.ps1
       - name: Upload diagnostic evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rc3-ubsan-image-ab
           path: |
@@ -69,106 +80,97 @@ jobs:
             out/tests/runtime-failure/**
           if-no-files-found: warn
           retention-days: 14
-  rc3-dirty-diagnostic:
-    if: github.event_name == 'workflow_dispatch' && inputs.diagnostic_dirty && !inputs.diagnostic_image_ab
+
+  diagnostic-runtime:
+    if: github.event_name == 'workflow_dispatch' && github.ref_type != 'tag' && contains(fromJSON('["release-runtime","release-collector","asan-collector"]'), inputs.diagnostic)
     runs-on: windows-2022
-    timeout-minutes: 30
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      DIAGNOSTIC: ${{ inputs.diagnostic }}
+      FBE_RUNTIME_FAILURE_ARTIFACTS: ${{ github.workspace }}/out/tests/runtime-failure
     steps:
-      - uses: actions/checkout@v7
+      - name: Require an isolated diagnostic invocation
+        env:
+          FULL_VALIDATION: ${{ inputs.full_validation || inputs.contour == 'FULL' }}
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:FULL_VALIDATION -eq 'true') {
+            throw 'Diagnostics require a hosted runner and a partial invocation.'
+          }
+          'Partial diagnostic on the workflow revision.' >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-      - name: Require disposable runner and unchanged production sources
-        shell: pwsh
+          persist-credentials: false
+          submodules: recursive
+      - name: Build and verify diagnostic inputs
         run: |
-          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or '${{ inputs.full_validation }}' -eq 'true') { throw 'Partial diagnostics require a hosted runner and cannot be the full gate.' }
-          $candidate = 'c4bcb76c3cd03d1dff88fa557aa75261b4ec0461'
-          $changed = @(git diff --name-only $candidate HEAD --)
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot compare source revisions.' }
-          # These exact blobs alter test-mode observations only. The reused
-          # executable remains the older candidate, never the release build.
-          $testBlobs = @{
-            'src/fbe/testing/RuntimeTestEditorAndExport.inl' = '846fad70afee50142556eb6b866fa7e5420f2485'
-            'src/fbe/testing/RuntimeTestScriptingStage3C.inl' = '2c5bd271506b238379007d9db8dd9bbbdd47e28b'
-          }
-          $unexpected = @($changed | Where-Object { $_ -notmatch '^(\.github/workflows/|tools/tests/|tools/rc3-acceptance/|docs/3\.0\.11-release-decision\.md$)' -and -not $testBlobs.ContainsKey($_) })
-          if ($unexpected.Count) { throw "Production sources changed since the candidate: $($unexpected -join ', ')" }
-          foreach ($path in $testBlobs.Keys) {
-            if ($changed -contains $path) {
-              $blob = git rev-parse ('HEAD:' + $path)
-              if ($LASTEXITCODE -ne 0 -or $blob -cne $testBlobs[$path]) { throw "Unrecognized test instrumentation: $path" }
-            }
-          }
-          'Partial diagnostic on an earlier production build; this is not the release gate.' >> $env:GITHUB_STEP_SUMMARY
-      - name: Download candidate build from isolated acceptance
-        uses: actions/download-artifact@v8
-        with:
-          name: FictionBookEditorNext-c4bcb76c3cd03d1dff88fa557aa75261b4ec0461-compiled
-          path: out
-          run-id: 45169083125
-          github-token: ${{ github.token }}
-      - name: Validate candidate binary provenance
-        id: candidate-provenance
-        shell: pwsh
+          ./tools/build/Initialize-CiUtf8.ps1
+          $evidence = 'out/tests/diagnostic-build'
+          New-Item -ItemType Directory -Force $evidence | Out-Null
+          $head = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -cne $env:GITHUB_SHA) { throw 'Diagnostic checkout SHA mismatch.' }
+          $arguments = @{ Configuration='Release'; Platform='Win32'; PlatformToolset='v143'; SkipVersionSync=$true; StrictFirstPartyWarnings=$true }
+          if ($env:DIAGNOSTIC -eq 'asan-collector') { $arguments.Sanitizer = 'Address' }
+          ./tools/build/build.ps1 @arguments *> "$evidence/build.log"
+          if (-not $? -or $LASTEXITCODE -ne 0) { throw 'Diagnostic build failed.' }
+          ./tools/rc3-acceptance/ReconcileMidl.ps1 -RepositoryRoot . -EvidenceDirectory $evidence -ExpectedSource $env:GITHUB_SHA
+          $directory = if ($env:DIAGNOSTIC -eq 'asan-collector') { 'out/asan/Release' } else { 'out/Release' }
+          @{
+            revision = $head
+            executableSha256 = (Get-FileHash -LiteralPath "$directory/FBE.exe" -Algorithm SHA256).Hash
+          } | ConvertTo-Json | Set-Content "$evidence/identity.json" -Encoding utf8
+      - name: Inspect dirty state, theme, UI Automation and clipboard
+        if: inputs.diagnostic == 'release-runtime'
         run: |
-          $expected = 'c4bcb76c3cd03d1dff88fa557aa75261b4ec0461'
-          foreach ($name in @('CommonCore-Release.json','Runtime-Release.json')) {
-            $manifest = Get-Content -Raw -LiteralPath (Join-Path 'out/build-provenance' $name) | ConvertFrom-Json
-            if ($manifest.gitCommit -cne $expected -or $manifest.sanitizer -cne 'None') { throw "Unexpected candidate provenance: $name" }
-          }
-          if ((Get-FileHash -Algorithm SHA256 out/Release/FBE.exe).Hash -cne 'BFDA648AE2AC25278FDDD49932831E59AD853029C44B4C84025167F672AAFC7A') { throw 'Unexpected candidate FBE.exe hash.' }
-          ./tools/build/build-provenance.ps1 -Action Validate -Kind CommonCore -Configuration Release -CommonDirectory out/Release
-          ./tools/build/build-provenance.ps1 -Action Validate -Kind Runtime -Configuration Release -ProfileDirectory out/editor-runtime -BatchDirectory out/target-batches
-      - name: Run no-op and real-edit diagnostic
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-noop-real-edits.ps1 -FbeExe out/Release/FBE.exe
-      - name: Download and verify official 3.0.10 baseline
-        id: baseline
-        if: ${{ !cancelled() && steps.candidate-provenance.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          $archive = Join-Path $env:RUNNER_TEMP 'rc3-3.0.10-portable.zip'
-          Invoke-WebRequest -Uri 'https://github.com/sklart/fictionbook-editor-next/releases/download/v3.0.10/FictionBookEditorNext-3.0.10-win32-portable.zip' -OutFile $archive
-          if ((Get-FileHash -Algorithm SHA256 $archive).Hash -cne 'E63B235C23179297F8D9BF71288C7C82EA29FAAA4D2B5C2B8D64455873E5BC3C') { throw 'Official 3.0.10 archive hash mismatch.' }
-          $destination = Join-Path (Get-Location) 'out/tests/rc3-baseline-3010'
-          New-Item -ItemType Directory -Force -Path $destination | Out-Null
-          & 7z x $archive "-o$destination" -y | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the verified baseline.' }
-          if ((Get-FileHash -Algorithm SHA256 (Join-Path $destination 'FBE.exe')).Hash -cne '835543F13FE014A48E13660B082EEAC0FEB2340840F3CB939024E625FBFAF0D6') { throw 'Official 3.0.10 executable hash mismatch.' }
-      - name: Compare identical no-op sequence with 3.0.10
-        if: ${{ !cancelled() && steps.baseline.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/compare-stage3c-noop.ps1 -BaselineExe out/tests/rc3-baseline-3010/FBE.exe -CandidateExe out/Release/FBE.exe
-      - name: Capture theme surfaces and UI Automation state
-        if: ${{ !cancelled() && steps.candidate-provenance.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-theme-capture.ps1 -FbeExe out/Release/FBE.exe
-      - name: Exercise native Copy and Paste in private batch logon
-        if: ${{ !cancelled() && steps.candidate-provenance.outcome == 'success' }}
-        shell: pwsh
-        run: |
+          ./tools/rc3-acceptance/test-noop-classification.ps1
+          ./tools/rc3-acceptance/test-stage3c-isolation-mocked.ps1
+          ./tools/rc3-acceptance/test-stage3c-isolation.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/rc3-acceptance/test-noop-real-edits.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/rc3-acceptance/test-theme-capture.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/rc3-acceptance/test-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/rc3-acceptance/test-settings-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/tests/test-plugin-menu-icons-runtime.ps1 -FbeExe out/Release/FBE.exe
           ./tools/rc3-acceptance/test-clipboard-worker-mocked.ps1
           ./tools/tests/test-fbe-scripting-clipboard-ole-ci.ps1 -FbeExe out/Release/FBE.exe
-      - name: Upload partial diagnostic evidence
+      - name: Run the crash collector
+        if: inputs.diagnostic == 'release-collector' || inputs.diagnostic == 'asan-collector'
+        timeout-minutes: 25
+        run: |
+          $variant = if ($env:DIAGNOSTIC -eq 'asan-collector') { 'Address' } else { 'Release' }
+          ./tools/rc3-acceptance/run-with-collector.ps1 -Variant $variant -RepositoryRoot . -EvidenceRoot out/tests/diagnostic-collector
+      - name: Preserve diagnostic evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rc3-noop-real-edits
+          name: diagnostic-${{ inputs.diagnostic }}-${{ github.sha }}
           path: |
-            out/tests/rc3-noop-real-edits/**
-            out/tests/rc3-stage3c-comparison/**
-            out/tests/rc3-theme-capture/**
-            out/tests/clipboard-ole/**
-            out/tests/runtime-failure/**
+            out/tests/diagnostic-*/
+            out/tests/rc3-*/
+            out/tests/runtime-failure/
+            out/tests/clipboard-ole/
+            out/Release/*.pdb
+            out/asan/Release/*.pdb
           if-no-files-found: warn
           retention-days: 14
 
   validate:
-    if: github.event_name != 'workflow_dispatch' || !inputs.diagnostic_dirty
+    needs: scope
+    if: contains(fromJSON('["FAST","STANDARD","FULL"]'), needs.scope.outputs.mode)
     runs-on: windows-2022
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 1
+      - name: Test CI contour selection
+        shell: pwsh
+        run: ./tools/tests/test-ci-contour.ps1
+      - name: Validate EPUB refusal and sanitizer observation
+        shell: pwsh
+        run: ./tools/tests/test-epub-import-observation.ps1
       - name: Check generated Regex Help HTML
         shell: pwsh
         run: |
@@ -258,11 +260,14 @@ jobs:
         run: '"### Validate`nStatus: $env:STAGE_STATUS" >> $env:GITHUB_STEP_SUMMARY'
 
   build:
-    needs: validate
+    needs: [scope, validate]
+    if: needs.scope.outputs.mode == 'STANDARD' || needs.scope.outputs.mode == 'FULL'
     runs-on: windows-2022
+    timeout-minutes: 165
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           submodules: recursive
           fetch-depth: 1
       - name: Identify cache toolchain
@@ -275,19 +280,19 @@ jobs:
           $compilerHash = (Get-FileHash -LiteralPath $compiler -Algorithm SHA256).Hash.ToLowerInvariant()
           "identity=$($env:ImageVersion)-$($env:VCToolsVersion)-$compilerHash" >> $env:GITHUB_OUTPUT
       - name: Restore PCRE2 cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: pcre2-cache
         with:
           path: build/pcre2
           key: ${{ runner.os }}-pcre2-v2-release-win32-v143-${{ steps.cache-toolchain.outputs.identity }}-${{ hashFiles('third_party/pcre2/**', 'tools/build/build-pcre2.ps1', 'tools/build/CmakeBuildTree.ps1', 'tools/build/Resolve-VsCmake.ps1') }}
       - name: Restore Hunspell cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: hunspell-cache
         with:
           path: build/hunspell
           key: ${{ runner.os }}-hunspell-v2-release-win32-v143-mt-${{ steps.cache-toolchain.outputs.identity }}-${{ hashFiles('third_party/hunspell/**', 'tools/build/build-hunspell.ps1') }}
       - name: Restore prepared image stack cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: image-stack-cache
         with:
           path: |
@@ -298,7 +303,7 @@ jobs:
             build/libheif
           key: ${{ runner.os }}-image-stack-v2-release-win32-v143-${{ steps.cache-toolchain.outputs.identity }}-${{ hashFiles('third_party/libwebp/**', 'third_party/openjpeg/**', 'third_party/aom/**', 'third_party/libde265/**', 'third_party/libheif/**', 'tools/build/Resolve-VsCmake.ps1', 'tools/build/CmakeBuildTree.ps1', 'tools/build/build-libwebp.ps1', 'tools/build/build-openjpeg.ps1', 'tools/build/build-aom.ps1', 'tools/build/build-libde265.ps1', 'tools/build/build-libheif.ps1') }}
       - name: Restore universal editor runtime cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: editor-runtime-cache
         with:
           path: out/editor-runtime
@@ -327,7 +332,7 @@ jobs:
           ./tools/tests/test-fbe-shell-drop-release-gate.ps1 -FbeExe out/Release/FBE.exe -EvidenceDirectory out/tests/shell-import-drop
       - name: Upload shell import Drag & Drop evidence
         if: always() && steps.shell-drop-verification.outcome != 'skipped' && steps.shell-drop-verification.outcome != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: shell-import-drop-${{ github.sha }}
           path: |
@@ -362,19 +367,19 @@ jobs:
           Get-Content -Raw out/tests/build-midl/midl-reconciliation.json
       - name: Save PCRE2 cache
         if: steps.pcre2-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/pcre2
           key: ${{ steps.pcre2-cache.outputs.cache-primary-key }}
       - name: Save Hunspell cache
         if: steps.hunspell-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build/hunspell
           key: ${{ steps.hunspell-cache.outputs.cache-primary-key }}
       - name: Save prepared image stack cache
         if: steps.image-stack-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/libwebp
@@ -385,7 +390,7 @@ jobs:
           key: ${{ steps.image-stack-cache.outputs.cache-primary-key }}
       - name: Save universal editor runtime cache
         if: steps.editor-runtime-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: out/editor-runtime
           key: ${{ steps.editor-runtime-cache.outputs.cache-primary-key }}
@@ -436,53 +441,6 @@ jobs:
           ./tools/rc3-acceptance/test-stage3c-isolation-mocked.ps1
           ./tools/rc3-acceptance/test-stage3c-isolation.ps1 -FbeExe out/Release/FBE.exe
           ./tools/tests/test-status-bar-state.ps1
-      - name: Check strict warnings for changed editor project
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          . ./tools/build/Import-VsDevEnvironment.ps1 -Arch x86 -HostArch x64 -PlatformToolset v143 -VcVarsVersion 14.44
-          $paths = @('out/Release/FBE.exe','runtime/Scintilla.dll','runtime/Lexilla.dll')
-          $hashes = @{}; foreach($path in $paths) { $hashes[$path]=(Get-FileHash -Algorithm SHA256 $path).Hash }
-          $msbuild=Join-Path $env:VSINSTALLDIR 'MSBuild/Current/Bin/MSBuild.exe'
-          $strictOut=Join-Path (Get-Location) 'out/strict-warnings'
-          $strictInt=Join-Path (Get-Location) 'build/strict-warnings'
-          try {
-            & $msbuild src/fbe/FBE.vcxproj /t:Rebuild /m:1 /v:minimal /nologo /p:Configuration=Release /p:Platform=Win32 /p:PlatformToolset=v143 "/p:FbeStrictWarningsOutRoot=$strictOut\" "/p:FbeStrictWarningsIntRoot=$strictInt\" /p:FbeStrictWarnings=true /p:FbeStrictWarningsIsolatedOutput=true /p:BuildProjectReferences=false
-            if($LASTEXITCODE -ne 0){throw 'Strict editor build failed.'}
-          } finally {
-            foreach($path in $paths) { if((Get-FileHash -Algorithm SHA256 $path).Hash -cne $hashes[$path]) { throw "Strict build modified $path" } }
-          }
-      - name: Diagnose Stage3C isolation with empty and nonempty history
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: |
-          ./tools/rc3-acceptance/test-stage3c-isolation-mocked.ps1
-          ./tools/rc3-acceptance/test-stage3c-isolation.ps1 -FbeExe out/Release/FBE.exe
-      - name: Diagnose real edits after no-op
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-noop-real-edits.ps1 -FbeExe out/Release/FBE.exe
-      - name: Diagnose theme pixel availability
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
-      - name: Diagnose settings ComboBox measurement
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        shell: pwsh
-        run: ./tools/rc3-acceptance/test-settings-theme-diagnostic.ps1 -FbeExe out/Release/FBE.exe
-      - name: Upload targeted Stage3C and theme evidence
-        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && inputs.diagnostic_stage3c && steps.compile.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: rc3-stage3c-theme-diagnostic
-          path: |
-            out/tests/rc3-stage3c-isolation/**
-            out/tests/rc3-noop-real-edits/**
-            out/tests/rc3-theme-capture/**
-            out/tests/rc3-theme-diagnostic/**
-            out/tests/runtime-failure/**
-          if-no-files-found: warn
-          retention-days: 14
       - name: Run File Close lifecycle regression in isolated profiles
         shell: pwsh
         run: |
@@ -514,7 +472,7 @@ jobs:
         if: ${{ !cancelled() && steps.compile.outcome == 'success' }}
         shell: pwsh
         env:
-          FBE_FULL_NATIVE_MATRIX: ${{ github.event_name == 'workflow_dispatch' && inputs.full_validation }}
+          FBE_FULL_NATIVE_MATRIX: ${{ needs.scope.outputs.mode == 'FULL' }}
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
           $fullMatrix = $env:FBE_FULL_NATIVE_MATRIX -eq 'true'
@@ -522,7 +480,7 @@ jobs:
           ./tools/tests/write-ci-ole-runtime-receipt.ps1 -FbeExe out/Release/FBE.exe
       - name: Upload OLE Clipboard failure evidence
         if: failure() && steps.clipboard-ole.outcome == 'failure'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: clipboard-ole-failure
           path: out/tests/clipboard-ole/**
@@ -530,7 +488,7 @@ jobs:
           retention-days: 7
       - name: Upload isolated OLE runtime receipt
         if: ${{ !cancelled() && steps.clipboard-ole.outcome == 'success' }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: required-ci-runtime-${{ github.sha }}
           path: out/tests/required-ci-runtime/clipboard-ole.json
@@ -550,7 +508,7 @@ jobs:
           ./tools/tests/test-fb2-quality-checker-runtime.ps1 -FbeExe out/Release/FBE.exe -ArtifactDirectory ./out/tests/fb2-quality-ui
       - name: Upload FB2 quality checker visual capture
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fb2-quality-ui-${{ github.sha }}
           path: out/tests/fb2-quality-ui/**
@@ -581,7 +539,7 @@ jobs:
           ./tools/tests/test-nbsp-input-runtime.ps1 -FbeExe out/Release/FBE.exe -Modes square -Context plain -CheckHistoryGuard
       - name: Preserve NBSP runtime reports
         if: always() && steps.nbsp.outcome != 'skipped' && steps.nbsp.outcome != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nbsp-runtime-${{ github.sha }}
           path: build/community-feedback-nbsp
@@ -598,7 +556,7 @@ jobs:
           ./tools/tests/test-regex-help-visual-runtime.ps1 -ArtifactDirectory ./out/tests/full-regex-help-html
       - name: Upload Full Regex Help visual smoke captures
         if: always() && steps.full-regex-help.outcome != 'skipped' && steps.full-regex-help.outcome != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: full-regex-help-html-${{ github.sha }}
           path: out/tests/full-regex-help-html/**
@@ -658,12 +616,12 @@ jobs:
           $watch = [Diagnostics.Stopwatch]::StartNew()
           try {
             $arguments = @{ Configuration = 'Release'; PlatformToolset = 'v143'; SkipUpdateManifest = $true; SkipLocalizationPreflight = $true; SkipEarlyRuntimeSuites = $true; BatchOutputDirectory = 'out/target-batches' }
-            if ($env:GITHUB_REF_TYPE -eq 'tag' -or '${{ inputs.full_validation }}' -eq 'true') { $arguments.FullValidation = $true; $arguments.AllowUserComRegistration = $true }
+            if ('${{ needs.scope.outputs.mode }}' -eq 'FULL') { $arguments.FullValidation = $true; $arguments.AllowUserComRegistration = $true }
             ./tools/build/verify-release.ps1 @arguments
           } finally { $watch.Stop(); "seconds=$([math]::Round($watch.Elapsed.TotalSeconds, 1))" >> $env:GITHUB_OUTPUT }
       - name: Upload prerequisite P0 reports
         if: always() && steps.release-verification.outcome != 'skipped' && steps.release-verification.outcome != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: prerelease-p0-${{ github.sha }}
           path: out/tests/prerelease-p0/**
@@ -674,25 +632,15 @@ jobs:
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
-          $testRoot = 'out/tests/bundled-plugin-installer-smoke'
-          $repoRoot = (Get-Location).Path
+          $testRoot = Join-Path $env:RUNNER_TEMP 'fbe-pr-installer'
+          $setup = "$testRoot/setup.exe"
           ./tools/build/stage-core.ps1 -Configuration Release -OutputDirectory "$testRoot/Core" -EditorRuntimeDirectory out/editor-runtime -BatchOutputDirectory out/target-batches
           ./tools/build/stage-integration.ps1 -Configuration Release -OutputDirectory "$testRoot/Integration"
-          ./tools/build/prepare-installer.ps1 -CoreDirectory "$testRoot/Core" -IntegrationDirectory "$testRoot/Integration" -OutputDirectory "$testRoot/Input"
-          $makensis = ./tools/build/resolve-nsis.ps1
-          $installerDirectory = Join-Path $PWD 'packaging/nsis/Installer'
-          $setup = Join-Path $PWD "$testRoot/setup.exe"
-          $input = Join-Path $repoRoot "$testRoot/Input"
-          Push-Location $installerDirectory
-          try {
-            & $makensis '/X!addincludedir ..\NSIS' '/X!addplugindir /x86-unicode ..\NSIS' ('/DINPUTDIR=' + $input) ('/DOUTPUTFILE=' + $setup) 'MakeInstaller.nsi'
-            if ($LASTEXITCODE -ne 0) { throw "makensis failed for bundled plugin upgrade smoke: $LASTEXITCODE" }
-          }
-          finally { Pop-Location }
+          ./tools/build/build-installer.ps1 -CoreDirectory "$testRoot/Core" -IntegrationDirectory "$testRoot/Integration" -OutputDirectory "$testRoot/Input" -OutputFile $setup
           ./tools/tests/test-bundled-plugin-upgrade-uninstall.ps1 -InstallerPath $setup -PluginSourceDirectory "$testRoot/Input/Plugins" -TestDirectory "$testRoot/run"
       - name: Upload compiled inputs
         if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: FictionBookEditorNext-${{ github.sha }}-compiled
           path: |
@@ -703,9 +651,46 @@ jobs:
             out/build-provenance
           if-no-files-found: error
           retention-days: 3
+      - name: Record PR editor artifact provenance
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $revision = (git rev-parse HEAD).Trim()
+          $core = Get-Content out/build-provenance/CommonCore-Release.json -Raw | ConvertFrom-Json
+          $runtime = Get-Content out/build-provenance/Runtime-Release.json -Raw | ConvertFrom-Json
+          if ($core.gitCommit -ne $revision -or $runtime.gitCommit -ne $revision) {
+            throw 'PR editor input provenance does not match the checked-out revision.'
+          }
+          $artifacts = [ordered]@{
+            'FBE.exe' = $core.artifacts.'FBE.exe'.sha256
+            'Scintilla.dll' = $runtime.artifacts.'Scintilla.dll'.sha256
+            'Lexilla.dll' = $runtime.artifacts.'Lexilla.dll'.sha256
+          }
+          foreach ($item in $artifacts.GetEnumerator()) {
+            $actual = (Get-FileHash -LiteralPath (Join-Path out/Release $item.Key)).Hash
+            if ($actual -ne $item.Value) { throw "PR editor provenance mismatch: $($item.Key)" }
+          }
+          @{ gitCommit = $revision; artifacts = $artifacts } |
+            ConvertTo-Json | Set-Content -LiteralPath out/Release/clipboard-provenance.json -Encoding utf8
+      - name: Upload verified editor for PR clipboard tests
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FictionBookEditorNext-${{ github.sha }}-editor
+          path: |
+            out/Release
+            !out/Release/**/*.pdb
+            !out/Release/**/*.exp
+            !out/Release/**/*.lib
+            !out/Release/**/*.obj
+            !out/Release/FBV.exe
+            !out/Release/FBEConvertCLI.exe
+            !out/Release/FBShell.dll
+          if-no-files-found: error
+          retention-days: 3
       - name: Preserve diagnostic build inputs after a failed manual release check
-        if: failure() && github.event_name == 'workflow_dispatch' && inputs.full_validation && steps.compile.outcome == 'success'
-        uses: actions/upload-artifact@v7
+        if: failure() && needs.scope.outputs.mode == 'FULL' && steps.compile.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: FictionBookEditorNext-${{ github.sha }}-diagnostic-inputs
           path: |
@@ -729,7 +714,7 @@ jobs:
           "issue64_has_files=$(Test-DiagnosticFiles 'out/issue64')" >> $env:GITHUB_OUTPUT
       - name: Upload failed issue64 capture diagnostics
         if: failure() && steps.runtime-diagnostics.outputs.issue64_has_files == 'True'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: issue64-capture-diagnostics-${{ github.sha }}
           path: out/issue64/**
@@ -737,7 +722,7 @@ jobs:
           retention-days: 7
       - name: Upload editor background runtime diagnostics
         if: failure() && steps.runtime-diagnostics.outputs.editor_background_has_files == 'True'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: editor-background-runtime-diagnostics
           path: out/tests/editor-background-runtime-failure/**
@@ -745,7 +730,7 @@ jobs:
           retention-days: 7
       - name: Upload failed runtime diagnostics
         if: failure() && steps.runtime-diagnostics.outputs.runtime_has_files == 'True'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: runtime-failure-diagnostics
           path: out/tests/runtime-failure/**
@@ -783,11 +768,13 @@ jobs:
 
   package:
     if: github.event_name != 'pull_request'
-    needs: [validate, build]
+    needs: [scope, validate, build]
     runs-on: windows-2022
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 1
       - name: Initialize package license submodules
         shell: pwsh
@@ -798,7 +785,7 @@ jobs:
           git submodule update --init --depth=1 third_party/scintilla third_party/pcre2 third_party/hunspell third_party/libwebp third_party/openjpeg third_party/libheif third_party/libde265 third_party/aom third_party/lunasvg third_party/uac
           git -C third_party/lunasvg submodule update --init --depth=1 plutovg
       - name: Download compiled inputs
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: FictionBookEditorNext-${{ github.sha }}-compiled
           path: out
@@ -824,7 +811,7 @@ jobs:
             $arguments.FullValidation = $true
             if ($env:GITHUB_REF_NAME -match '^v\d+\.\d+\.\d+-') { $arguments.Prerelease = $true }
           }
-          elseif ('${{ inputs.full_validation }}' -eq 'true') { $arguments.FullValidation = $true }
+          elseif ('${{ needs.scope.outputs.mode }}' -eq 'FULL') { $arguments.FullValidation = $true }
           ./tools/build/create-release.ps1 @arguments
       - name: Smoke packaged installer upgrade and uninstall
         shell: pwsh
@@ -835,7 +822,7 @@ jobs:
           ./tools/tests/test-bundled-plugin-upgrade-uninstall.ps1 -InstallerPath $setup -PluginSourceDirectory out/package/InstallerInput/Plugins -TestDirectory out/tests/packaged-plugin-installer-smoke
       - name: Verify embedded template on clean install and official upgrade
         id: embedded-template-installer
-        if: github.event_name == 'workflow_dispatch' && inputs.embedded_template_installer
+        if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && inputs.embedded_template_installer)
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
@@ -849,7 +836,7 @@ jobs:
           Get-Content -LiteralPath out/artifacts/SHA256SUMS.txt
       - name: Preserve installed template test diagnostics
         if: failure() && steps.embedded-template-installer.outcome == 'failure'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: embedded-template-installer-diagnostics-${{ github.sha }}
           path: out/tests/runtime-failure/**
@@ -872,9 +859,9 @@ jobs:
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
-          ./tools/build/new-update-manifest-candidate.ps1 -ArtifactsRoot out/artifacts -OutputPath out/release/update.xml -ReleaseTag "${{ github.ref_name }}"
+          ./tools/build/new-update-manifest-candidate.ps1 -ArtifactsRoot out/artifacts -OutputPath out/release/update.xml -ReleaseTag "$env:GITHUB_REF_NAME"
       - name: Upload release artifacts
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: FictionBookEditorNext-${{ github.sha }}-release
           path: |
@@ -890,37 +877,46 @@ jobs:
         run: '"### Package`nStatus: $env:STAGE_STATUS" >> $env:GITHUB_STEP_SUMMARY'
 
   release-asan:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    needs: scope
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD') || (needs.scope.outputs.mode == 'DIAGNOSTIC' && contains(fromJSON('["sanitizers-focused","sanitizers-selected"]'), inputs.diagnostic))
     uses: ./.github/workflows/asan.yml
     with:
-      full_validation: true
+      full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
+      diagnostic_cases: ${{ inputs.diagnostic == 'sanitizers-selected' && inputs.sanitizer_cases || '' }}
 
   release-ubsan:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    needs: scope
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && needs.scope.outputs.mode == 'STANDARD') || (needs.scope.outputs.mode == 'DIAGNOSTIC' && contains(fromJSON('["sanitizers-focused","sanitizers-selected"]'), inputs.diagnostic))
     uses: ./.github/workflows/ubsan.yml
     with:
-      full_validation: true
+      full_validation: ${{ needs.scope.outputs.mode == 'FULL' }}
+      diagnostic_cases: ${{ inputs.diagnostic == 'sanitizers-selected' && inputs.sanitizer_cases || '' }}
 
   release-scripts:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    needs: scope
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["FAST","STANDARD"]'), needs.scope.outputs.mode))
     uses: ./.github/workflows/check-scripts.yml
 
   release-docs:
-    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.full_validation)
+    needs: scope
+    if: needs.scope.outputs.mode == 'FULL' || (github.event_name == 'workflow_dispatch' && contains(fromJSON('["FAST","STANDARD"]'), needs.scope.outputs.mode))
     uses: ./.github/workflows/docs.yml
 
   community-runtime:
-    if: github.event_name == 'workflow_dispatch' && inputs.full_validation
-    needs: build
+    needs: [scope, build]
+    if: needs.scope.outputs.mode == 'FULL'
     runs-on: windows-2022
+    timeout-minutes: 45
     defaults:
       run:
         shell: pwsh
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Download the verified release build
         id: inputs
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: FictionBookEditorNext-${{ github.sha }}-compiled
           path: out
@@ -963,18 +959,26 @@ jobs:
         run: |
           ./tools/tests/test-replace-all-runtime.ps1 -FbeExe out/Release/FBE.exe -Mode digits
           ./tools/tests/test-replace-all-runtime.ps1 -FbeExe out/Release/FBE.exe -Mode cancel-preview
+      - name: Run PVS JavaScript regressions in MSHTML
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        run: |
+          ./tools/tests/test-pvs-js-mshtml.ps1 -FbeExe out/Release/FBE.exe -FinalAcceptance
+          ./tools/tests/test-pvs-js-mshtml.ps1 -FbeExe out/Release/FBE.exe -InteractiveAcceptance
+          ./tools/tests/test-pvs-js-mshtml.ps1 -FbeExe out/Release/FBE.exe -DescriptionAcceptance
       - name: Multiline XML search and replace
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
         run: |
           ./tools/tests/test-fbe-xml-search-engine-2-runtime.ps1 -FbeExe out/Release/FBE.exe -Report out/tests/xml-search-engine-2-native.txt
-          ./tools/tests/test-fbe-xml-count-runtime.ps1 -FbeExe out/Release/FBE.exe
+          ./tools/tests/test-fbe-xml-count-runtime.ps1 -FbeExe out/Release/FBE.exe | Tee-Object -FilePath out/tests/xml-search-engine-2-count.txt
       - name: Preserve community runtime reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: community-runtime-${{ github.sha }}
           path: |
             out/tests/description-noop-policy
+            out/tests/xml-search-engine-2-native.txt
+            out/tests/xml-search-engine-2-count.txt
             out/tests/runtime-failure
             build/community-feedback-replace-runtime
             build/community-body-input
@@ -986,14 +990,26 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Download verified editor
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: FictionBookEditorNext-${{ github.sha }}-compiled
-          path: out
+          name: FictionBookEditorNext-${{ github.sha }}-${{ github.event_name == 'pull_request' && 'editor' || 'compiled' }}
+          path: ${{ github.event_name == 'pull_request' && 'out/Release' || 'out' }}
+      - name: Verify PR editor artifact provenance
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $receipt = Get-Content out/Release/clipboard-provenance.json -Raw | ConvertFrom-Json
+          if ($receipt.gitCommit -ne (git rev-parse HEAD).Trim()) {
+            throw 'Downloaded editor provenance does not match the checked-out revision.'
+          }
+          foreach ($name in 'FBE.exe', 'Scintilla.dll', 'Lexilla.dll') {
+            $actual = (Get-FileHash -LiteralPath (Join-Path out/Release $name)).Hash
+            if ($actual -ne $receipt.artifacts.$name) { throw "Downloaded editor provenance mismatch: $name" }
+          }
       - name: Verify metadata clipboard behavior
         shell: pwsh
         run: |
@@ -1009,34 +1025,37 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Clipboard sequence regression failed.' }
       - name: Preserve metadata clipboard evidence
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: description-clipboard-${{ github.sha }}
           path: out/tests/description-clipboard/
           if-no-files-found: warn
 
   manual-full-gate:
-    if: always() && github.event_name == 'workflow_dispatch' && inputs.full_validation
-    needs: [validate, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
+    if: always() && needs.scope.outputs.mode == 'FULL'
+    needs: [scope, validate, build, package, release-asan, release-ubsan, release-scripts, release-docs, community-runtime, description-paste]
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Require every full validation job
-        if: ${{ needs.validate.result != 'success' || needs.package.result != 'success' || needs.release-asan.result != 'success' || needs.release-ubsan.result != 'success' || needs.release-scripts.result != 'success' || needs.release-docs.result != 'success' || needs.community-runtime.result != 'success' || needs.description-paste.result != 'success' }}
+        if: ${{ needs.scope.result != 'success' || needs.validate.result != 'success' || needs.build.result != 'success' || needs.package.result != 'success' || needs.release-asan.result != 'success' || needs.release-ubsan.result != 'success' || needs.release-scripts.result != 'success' || needs.release-docs.result != 'success' || needs.community-runtime.result != 'success' || needs.description-paste.result != 'success' }}
         run: exit 1
       - run: echo "Full validation passed"
 
   publish:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: [validate, package, release-asan, release-ubsan, release-scripts, release-docs, description-paste]
+    needs: manual-full-gate
     runs-on: windows-2022
+    timeout-minutes: 30
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 1
       - name: Download release artifacts
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: FictionBookEditorNext-${{ github.sha }}-release
           # The uploaded paths have `out` as their common ancestor. Restore
@@ -1047,14 +1066,14 @@ jobs:
         shell: pwsh
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
-          ./tools/build/new-release-notes.ps1 -Version "${{ github.ref_name }}" -OutputPath out/RELEASE_NOTES.md
+          ./tools/build/new-release-notes.ps1 -Version "$env:GITHUB_REF_NAME" -OutputPath out/RELEASE_NOTES.md
       - name: Publish GitHub release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ./tools/build/Initialize-CiUtf8.ps1
-          $releaseTag = "${{ github.ref_name }}"
+          $releaseTag = "$env:GITHUB_REF_NAME"
           $assets = @(Get-ChildItem out/artifacts -Recurse -File | Where-Object { $_.Name -ne "SHA256SUMS.txt" })
           if ($assets.Count -eq 0) { throw "Не найдены файлы для публикации release." }
 
@@ -1070,15 +1089,18 @@ jobs:
             # Existing release body is the authoritative, possibly manually edited notes.
             if ($releaseTag -match '^v\d+\.\d+\.\d+-') {
               gh release edit $releaseTag --prerelease=true
+              if ($LASTEXITCODE) { throw "GitHub could not mark $releaseTag as a prerelease." }
             }
           } else {
             $arguments = @("release", "create", $releaseTag, "--verify-tag", "--notes-file", "out/RELEASE_NOTES.md")
             if ($releaseTag -match '^v\d+\.\d+\.\d+-') { $arguments += "--prerelease" }
             gh @arguments
+            if ($LASTEXITCODE) { throw "GitHub could not create release $releaseTag." }
           }
 
           $uploadAssets = @($assets.FullName) + $checksumsPath
           gh release upload $releaseTag @uploadAssets --clobber
+          if ($LASTEXITCODE) { throw "GitHub could not upload assets for $releaseTag." }
       - name: Synchronize update manifests
         shell: pwsh
         env:
@@ -1087,14 +1109,16 @@ jobs:
           ./tools/build/Initialize-CiUtf8.ps1
           $manifestContent = [IO.File]::ReadAllText("out/release/update.xml", [Text.UTF8Encoding]::new($false))
           $encodedContent = [Convert]::ToBase64String([Text.UTF8Encoding]::new($false).GetBytes($manifestContent))
-          $feeds = if ('${{ github.ref_name }}' -match '^v\d+\.\d+\.\d+-') { @('update-prerelease.xml') } else { @('update.xml', 'update-prerelease.xml') }
+          $feeds = if ($env:GITHUB_REF_NAME -match '^v\d+\.\d+\.\d+-') { @('update-prerelease.xml') } else { @('update.xml', 'update-prerelease.xml') }
           foreach ($feed in $feeds) {
-            $remoteFile = gh api "repos/${{ github.repository }}/contents/$feed`?ref=master" | ConvertFrom-Json
+            $remoteFile = gh api "repos/$env:GITHUB_REPOSITORY/contents/$feed`?ref=master" | ConvertFrom-Json
+            if ($LASTEXITCODE -or -not $remoteFile.sha) { throw "Cannot read update manifest $feed." }
             if ($remoteFile.content) {
               $remoteContent = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String(($remoteFile.content -replace "\s", "")))
               if ($remoteContent -eq $manifestContent) { continue }
             }
-            gh api --method PUT "repos/${{ github.repository }}/contents/$feed" -f "message=Синхронизировать манифест обновления ${{ github.ref_name }}" -f "content=$encodedContent" -f "sha=$($remoteFile.sha)" -f "branch=master"
+            gh api --method PUT "repos/$env:GITHUB_REPOSITORY/contents/$feed" -f "message=Synchronize update manifest $env:GITHUB_REF_NAME" -f "content=$encodedContent" -f "sha=$($remoteFile.sha)" -f "branch=master"
+            if ($LASTEXITCODE) { throw "Cannot synchronize update manifest $feed." }
           }
       - name: Summarize publication
         if: always()

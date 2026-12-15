@@ -1,0 +1,385 @@
+{
+  "schemaVersion": 1,
+  "run": 49417516969,
+  "artifact": 16824464985,
+  "environment": {
+    "commit": "6884d620c02dbd83a0e843065c737fd749634451",
+    "cpu": "AMD EPYC 7763 64-Core Processor                ",
+    "image": "20261207.389.1",
+    "operatingSystem": "10.0.20348"
+  },
+  "revisionUnderFinalValidation": "1009b30271a63067787fe8744db9206c23437b88",
+  "profilePreview": [
+    "portable scripts=579 cards=579 events=40 p95_ms=16 max_ms=16 close_ms=0 latest_and_refresh=1 closed_active=1",
+    "installed scripts=579 cards=579 events=40 p95_ms=16 max_ms=16 close_ms=0 latest_and_refresh=1 closed_active=1"
+  ],
+  "release": {
+    "text-1mib": {
+      "open_document": {
+        "warmupMs": 1748.943,
+        "samples": [
+          1724.565,
+          1738.019,
+          1744.365
+        ],
+        "medianMs": 1738.019,
+        "minMs": 1724.565,
+        "maxMs": 1744.365
+      },
+      "ready_repaint": {
+        "warmupMs": 0.003,
+        "samples": [
+          0.003,
+          0.004,
+          0.004
+        ],
+        "medianMs": 0.004,
+        "minMs": 0.003,
+        "maxMs": 0.004
+      },
+      "save": {
+        "warmupMs": 1125.683,
+        "samples": [
+          1121.17,
+          1123.055,
+          1273.152
+        ],
+        "medianMs": 1123.055,
+        "minMs": 1121.17,
+        "maxMs": 1273.152
+      },
+      "close": {
+        "warmupMs": 4025.973,
+        "samples": [
+          4089.745,
+          4241.551,
+          5691.314
+        ],
+        "medianMs": 4241.551,
+        "minMs": 4089.745,
+        "maxMs": 5691.314
+      },
+      "integrated": {
+        "warmupMs": 6902.485,
+        "samples": [
+          6937.676,
+          7104.782,
+          8866.997
+        ],
+        "medianMs": 7104.782,
+        "minMs": 6937.676,
+        "maxMs": 8866.997
+      }
+    },
+    "text-5mib": {
+      "open_document": {
+        "warmupMs": 8234.942,
+        "samples": [
+          8206.176,
+          8264.888,
+          8339.694
+        ],
+        "medianMs": 8264.888,
+        "minMs": 8206.176,
+        "maxMs": 8339.694
+      },
+      "ready_repaint": {
+        "warmupMs": 0.004,
+        "samples": [
+          0.004,
+          0.006,
+          0.007
+        ],
+        "medianMs": 0.006,
+        "minMs": 0.004,
+        "maxMs": 0.007
+      },
+      "save": {
+        "warmupMs": 5952.162,
+        "samples": [
+          5853.919,
+          5869.873,
+          5895.612
+        ],
+        "medianMs": 5869.873,
+        "minMs": 5853.919,
+        "maxMs": 5895.612
+      },
+      "close": {
+        "warmupMs": 1643.288,
+        "samples": [
+          1628.241,
+          1652.214,
+          1661.311
+        ],
+        "medianMs": 1652.214,
+        "minMs": 1628.241,
+        "maxMs": 1661.311
+      },
+      "integrated": {
+        "warmupMs": 15832.809,
+        "samples": [
+          15749.428,
+          15756.351,
+          15873.208
+        ],
+        "medianMs": 15756.351,
+        "minMs": 15749.428,
+        "maxMs": 15873.208
+      }
+    },
+    "text-10mib": {
+      "open_document": {
+        "warmupMs": 16492.415,
+        "samples": [
+          16336.965,
+          16537.931,
+          16604.954
+        ],
+        "medianMs": 16537.931,
+        "minMs": 16336.965,
+        "maxMs": 16604.954
+      },
+      "ready_repaint": {
+        "warmupMs": 0.004,
+        "samples": [
+          0.004,
+          0.004,
+          0.004
+        ],
+        "medianMs": 0.004,
+        "minMs": 0.004,
+        "maxMs": 0.004
+      },
+      "save": {
+        "warmupMs": 12951.649,
+        "samples": [
+          12731.728,
+          12792.267,
+          13366.982
+        ],
+        "medianMs": 12792.267,
+        "minMs": 12731.728,
+        "maxMs": 13366.982
+      },
+      "close": {
+        "warmupMs": 3011.498,
+        "samples": [
+          3002.692,
+          3025.063,
+          3035.262
+        ],
+        "medianMs": 3025.063,
+        "minMs": 3002.692,
+        "maxMs": 3035.262
+      },
+      "integrated": {
+        "warmupMs": 32457.606,
+        "samples": [
+          32106.037,
+          32335.175,
+          32999.247
+        ],
+        "medianMs": 32335.175,
+        "minMs": 32106.037,
+        "maxMs": 32999.247
+      }
+    }
+  },
+  "final": {
+    "status": "PASS",
+    "run": 49432830511,
+    "artifact": 16832069725,
+    "digest": "sha256:a4bcef92a36ba0b17693fc84c30463f280157af9be214c7feb5157260ffc550d",
+    "environment": {
+      "operatingSystem": "10.0.20348",
+      "cpu": "AMD EPYC 7763 64-Core Processor                ",
+      "commit": "1009b30271a63067787fe8744db9206c23437b88",
+      "image": "20261207.389.1"
+    },
+    "releaseBinary": {
+      "Algorithm": "SHA256",
+      "Hash": "E95FD4137DEA5547C182157DECE94853981D362E31A3F304E78CF4C9EFF33F33",
+      "Path": "D:\\a\\fictionbook-editor-next\\fictionbook-editor-next\\out\\Release\\FBE.exe"
+    },
+    "profilePreview": [
+      "portable scripts=579 cards=579 events=40 p95_ms=16 max_ms=16 close_ms=0 latest_and_refresh=1 closed_active=1",
+      "installed scripts=579 cards=579 events=40 p95_ms=16 max_ms=16 close_ms=0 latest_and_refresh=1 closed_active=1"
+    ],
+    "tracyScope": "Three measured repetitions plus warm-up at each size",
+    "release": {
+      "text-1mib": {
+        "open_document": {
+          "warmupMs": 1733.806,
+          "samples": [
+            1713.854,
+            1714.588,
+            1772.069
+          ],
+          "medianMs": 1714.588,
+          "minMs": 1713.854,
+          "maxMs": 1772.069
+        },
+        "ready_repaint": {
+          "warmupMs": 0.004,
+          "samples": [
+            0.003,
+            0.003,
+            0.004
+          ],
+          "medianMs": 0.003,
+          "minMs": 0.003,
+          "maxMs": 0.004
+        },
+        "save": {
+          "warmupMs": 1108.858,
+          "samples": [
+            1099.265,
+            1111.72,
+            1146.131
+          ],
+          "medianMs": 1111.72,
+          "minMs": 1099.265,
+          "maxMs": 1146.131
+        },
+        "close": {
+          "warmupMs": 3610.707,
+          "samples": [
+            3731.058,
+            3755.335,
+            4097.97
+          ],
+          "medianMs": 3755.335,
+          "minMs": 3731.058,
+          "maxMs": 4097.97
+        },
+        "integrated": {
+          "warmupMs": 6455.428,
+          "samples": [
+            6604.283,
+            6617.484,
+            6926.006
+          ],
+          "medianMs": 6617.484,
+          "minMs": 6604.283,
+          "maxMs": 6926.006
+        }
+      },
+      "text-5mib": {
+        "open_document": {
+          "warmupMs": 8153.922,
+          "samples": [
+            8016.234,
+            8102.237,
+            8184.076
+          ],
+          "medianMs": 8102.237,
+          "minMs": 8016.234,
+          "maxMs": 8184.076
+        },
+        "ready_repaint": {
+          "warmupMs": 0.004,
+          "samples": [
+            0.004,
+            0.004,
+            0.004
+          ],
+          "medianMs": 0.004,
+          "minMs": 0.004,
+          "maxMs": 0.004
+        },
+        "save": {
+          "warmupMs": 5768.132,
+          "samples": [
+            5696.109,
+            5753.105,
+            5850.062
+          ],
+          "medianMs": 5753.105,
+          "minMs": 5696.109,
+          "maxMs": 5850.062
+        },
+        "close": {
+          "warmupMs": 1649.281,
+          "samples": [
+            1621.433,
+            1621.633,
+            1651.625
+          ],
+          "medianMs": 1621.633,
+          "minMs": 1621.433,
+          "maxMs": 1651.625
+        },
+        "integrated": {
+          "warmupMs": 15573.733,
+          "samples": [
+            15366.167,
+            15562.362,
+            15576.202
+          ],
+          "medianMs": 15562.362,
+          "minMs": 15366.167,
+          "maxMs": 15576.202
+        }
+      },
+      "text-10mib": {
+        "open_document": {
+          "warmupMs": 16294.351,
+          "samples": [
+            16397.913,
+            16437.642,
+            16505.727
+          ],
+          "medianMs": 16437.642,
+          "minMs": 16397.913,
+          "maxMs": 16505.727
+        },
+        "ready_repaint": {
+          "warmupMs": 0.004,
+          "samples": [
+            0.004,
+            0.004,
+            0.004
+          ],
+          "medianMs": 0.004,
+          "minMs": 0.004,
+          "maxMs": 0.004
+        },
+        "save": {
+          "warmupMs": 12529.835,
+          "samples": [
+            12592.191,
+            12613.231,
+            12772.964
+          ],
+          "medianMs": 12613.231,
+          "minMs": 12592.191,
+          "maxMs": 12772.964
+        },
+        "close": {
+          "warmupMs": 2966.728,
+          "samples": [
+            2989.556,
+            2992.443,
+            2997.909
+          ],
+          "medianMs": 2992.443,
+          "minMs": 2989.556,
+          "maxMs": 2997.909
+        },
+        "integrated": {
+          "warmupMs": 31792.984,
+          "samples": [
+            31984.774,
+            32110.791,
+            32210.582
+          ],
+          "medianMs": 32110.791,
+          "minMs": 31984.774,
+          "maxMs": 32210.582
+        }
+      }
+    }
+  },
+  "sampleTreatment": "One warm-up excluded from each median and measured range; three retained measurements."
+}

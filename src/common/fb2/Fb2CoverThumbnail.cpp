@@ -16,6 +16,18 @@ namespace {
 const int kMaximumSourceImageDimension = 16384;
 const long long kMaximumSourceImagePixels = 64000000LL;
 
+HRESULT CreateImagingFactory(IWICImagingFactory** factory)
+{
+    HRESULT hr = ::CoCreateInstance(CLSID_WICImagingFactory, nullptr,
+        CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory));
+    if (hr == REGDB_E_CLASSNOTREG) {
+        // Windows 7 without the Platform Update only registers the original WIC factory.
+        hr = ::CoCreateInstance(CLSID_WICImagingFactory1, nullptr,
+            CLSCTX_INPROC_SERVER, IID_PPV_ARGS(factory));
+    }
+    return hr;
+}
+
 HRESULT CreateStreamFromBytes(const std::vector<unsigned char>& bytes, IStream** stream)
 {
     if (stream == nullptr) return E_POINTER;
@@ -149,7 +161,7 @@ bool TryDecode(const std::vector<unsigned char>& bytes, DecodedImage& image, ATL
         return false;
     }
     CComPtr<IWICImagingFactory> factory;
-    hr = ::CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    hr = CreateImagingFactory(&factory);
     if (FAILED(hr)) {
         if (errorMessage != nullptr) *errorMessage = L"The Windows image stack could not be initialized.";
         return false;
@@ -189,7 +201,7 @@ bool TryResizeToFit(const DecodedImage& sourceImage, unsigned int maxEdge, Decod
         return false;
     }
     CComPtr<IWICImagingFactory> factory;
-    HRESULT hr = ::CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&factory));
+    HRESULT hr = CreateImagingFactory(&factory);
     if (FAILED(hr)) {
         if (errorMessage != nullptr) errorMessage->Format(L"The Windows image stack could not be initialized for resize: 0x%08X", static_cast<unsigned int>(hr));
         return false;

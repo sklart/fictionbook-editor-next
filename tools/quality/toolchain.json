@@ -4,13 +4,18 @@
     "asset": "llvm-23.1.7.tar.zst",
     "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/clang%2Bllvm-23.1.7-x86_64-pc-windows-msvc.tar.zst",
     "sha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
-    "license": "Apache-2.0 WITH LLVM-exception"
+    "license": "Apache-2.0 WITH LLVM-exception",
+    "compilerRtSource": {
+      "asset": "llvm-project-23.1.7.src.tar.xz",
+      "url": "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz",
+      "sha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c"
+    }
   },
   "cppcheck": {
-    "version": "2.22.0",
-    "asset": "cppcheck-2.22.0.msi",
-    "url": "https://github.com/cppcheck-opensource/cppcheck/releases/download/2.22.0/cppcheck-2.22.0-x64-Setup.msi",
-    "sha256": "3929162bab7e71d1b9b18708ec054fb0188bfc8ea1660979ed95837f5a9f547b",
+    "version": "2.23.0",
+    "asset": "cppcheck-2.23.0.msi",
+    "url": "https://github.com/cppcheck-opensource/cppcheck/releases/download/2.23.0/cppcheck-2.23.0-x64-Setup.msi",
+    "sha256": "538b608bf1db0cea30b08a8b56bdff45ac6e3a434c95418968e5a28fea5ad943",
     "license": "GPL-3.0-or-later"
   },
   "osv": {

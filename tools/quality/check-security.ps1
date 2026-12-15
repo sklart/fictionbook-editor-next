@@ -159,5 +159,13 @@ foreach ($item in (Get-Content -Raw (Join-Path $PSScriptRoot 'toolchain.json') |
         reason='Release asset checksum is pinned. An applicable OSV identity has not been verified.'
     })
 }
+$history = $null
+try {
+    $history = Get-Content -Raw (Join-Path $root 'docs/engineering-quality-2.0-vex.json') | ConvertFrom-Json
+    if (-not $history.statements) { throw 'No historical statements found.' }
+} catch {
+    $history = $null
+    Write-Warning "Cannot annotate advisory history: $($_.Exception.Message)"
+}
 exit (Write-FbeSecurityReport -Directory $out -Commit $commit -ScannerVersion $scannerVersion `
-    -Canary $canary -Components @($components) -Errors @($errors))
+    -Canary $canary -Components @($components) -Errors @($errors) -PreviousTriage $history)

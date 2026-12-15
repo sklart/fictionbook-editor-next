@@ -97,6 +97,7 @@ try {
         Copy-Item -LiteralPath (Join-Path $root "tools/build/$file") -Destination $testRoot
     }
     @'
+function Get-ThirdPartyRepoRoot { $PSScriptRoot }
 function Get-DependencyEntry([string]$Name) {
     [pscustomobject]@{ Name=$Name; DisplayName=$Name; Repository='ScintillaOrg/lexilla'; Kind='Library' }
 }
@@ -110,6 +111,7 @@ function Get-DependencyUpdateInfo($Dependency) {
 }
 '@ | Set-Content -LiteralPath (Join-Path $testRoot 'ThirdPartySources.ps1') -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $testRoot 'DictionarySources.ps1') -Value ''
+    Set-Content -LiteralPath (Join-Path $testRoot 'DevelopmentToolUpdates.ps1') -Value 'function Get-DevelopmentToolCatalog {}'
     $env:GITHUB_ACTIONS = 'true'
     $env:GITHUB_STEP_SUMMARY = $summary
 
@@ -128,7 +130,8 @@ function Get-DependencyUpdateInfo($Dependency) {
     )) {
         Set-Content -LiteralPath $summary -Value '' -NoNewline
         # Use the same -File runner as Actions so exit 2 reaches the caller unchanged.
-        $command = "& '$($script.Replace("'", "''"))' $($case.Mode) -Dependency $($case.Items)"
+        $reportPath = (Join-Path $testRoot 'summary.json').Replace("'", "''")
+        $command = "& '$($script.Replace("'", "''"))' $($case.Mode) -Dependency $($case.Items) -ReportPath '$reportPath'"
         Set-Content -LiteralPath $step -Value @($command, 'exit $LASTEXITCODE')
         $output = @(& $hostExe -NoProfile -File $step)
         $exitCode = $LASTEXITCODE

@@ -108,10 +108,16 @@ function Write-ThirdPartyUpdateSummary {
                 $local = ConvertTo-ThirdPartySummaryCell $item.LocalVersion
                 $latest = ConvertTo-ThirdPartySummaryCell $item.RemoteVersion
                 $page = Get-ThirdPartyUpdatesPage -Item $item
-                if ($item.ReleaseUrl -match '^https://[^\s()]+$') { $latest = "[$latest]($($item.ReleaseUrl))" }
+                $versionPage = if ($item.ReleaseUrl -match '^https://[^\s()]+$') { $item.ReleaseUrl } else { $page }
+                if ($item.RemoteVersion -and $versionPage) { $latest = "[$latest]($versionPage)" }
                 $source = if ($page) { "[Upstream]($page)" } else { '-' }
-                '| {0} | {1} | {2} | {3} | {4} | {5} |' -f $name,$local,$latest,$item.Status,$source,(ConvertTo-ThirdPartySummaryCell $item.Compatibility)
+                $status = if ($item.CompatibilityStatus) { "$($item.Status) / $($item.CompatibilityStatus)" } else { $item.Status }
+                '| {0} | {1} | {2} | {3} | {4} | {5} |' -f $name,$local,$latest,$status,$source,(ConvertTo-ThirdPartySummaryCell $item.Compatibility)
             }
+            ''
+        }
+        if ($reviews.Count) {
+            "### Manual review required: **$($reviews.Count)**"
             ''
         }
         if ($errors.Count) {

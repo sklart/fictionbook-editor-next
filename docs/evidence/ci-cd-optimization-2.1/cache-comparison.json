@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+  "localReleaseEditorRuntime": {
+    "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+    "stage": "Scintilla and Lexilla build and cache validation",
+    "cpu": [
+      "13th Gen Intel(R) Core(TM) i5-13400F"
+    ],
+    "logicalProcessors": 16,
+    "compiler": "v143 / 14.44",
+    "trackedInputsMatch": true,
+    "samples": [
+      {
+        "trial": 1,
+        "phase": "cold",
+        "cacheHit": false,
+        "seconds": 23.965,
+        "utc": "2026-12-14T23:08:06.2692762Z",
+        "beforeLoad": [
+          38
+        ],
+        "afterLoad": [
+          35
+        ],
+        "scintillaSha256": "C9E8311D11AE2E98FD3FB0DDA557EAB82F14D446F503152657AD6309341C9CDA",
+        "lexillaSha256": "551BA9FC6B5A97ADF34AE8B4400E051C29C7D9851E8F38C228695A1104E1684F"
+      },
+      {
+        "trial": 1,
+        "phase": "warm",
+        "cacheHit": true,
+        "seconds": 0.086,
+        "utc": "2026-12-14T23:08:32.4997413Z",
+        "beforeLoad": [
+          21
+        ],
+        "afterLoad": [
+          12
+        ],
+        "scintillaSha256": "C9E8311D11AE2E98FD3FB0DDA557EAB82F14D446F503152657AD6309341C9CDA",
+        "lexillaSha256": "551BA9FC6B5A97ADF34AE8B4400E051C29C7D9851E8F38C228695A1104E1684F"
+      },
+      {
+        "trial": 2,
+        "phase": "cold",
+        "cacheHit": false,
+        "seconds": 22.156,
+        "utc": "2026-12-14T23:08:34.6892289Z",
+        "beforeLoad": [
+          29
+        ],
+        "afterLoad": [
+          18
+        ],
+        "scintillaSha256": "364CB2403202B68D87652EB7E2DDEAC88525F46BBF1A06C76F6493302231C451",
+        "lexillaSha256": "DA730C691A8F43BC68F8746D101122EA25C628CBE41A8DB8184FF3A1904228E0"
+      },
+      {
+        "trial": 2,
+        "phase": "warm",
+        "cacheHit": true,
+        "seconds": 0.074,
+        "utc": "2026-12-14T23:08:59.0697785Z",
+        "beforeLoad": [
+          18
+        ],
+        "afterLoad": [
+          27
+        ],
+        "scintillaSha256": "364CB2403202B68D87652EB7E2DDEAC88525F46BBF1A06C76F6493302231C451",
+        "lexillaSha256": "DA730C691A8F43BC68F8746D101122EA25C628CBE41A8DB8184FF3A1904228E0"
+      }
+    ]
+  },
+  "localCompilerRt": {
+    "revision": "6884d620c02dbd83a0e843065c737fd749634451",
+    "host": "same local Windows installation",
+    "identity": {
+      "llvm": "23.1.7",
+      "llvmSha256": "525654af41500b4ead89a02f1657d23fc1351ffb3950a936155fd19bf77c5322",
+      "sourcesSha256": "dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c",
+      "recipeSha256": "505CB17D4371AEE86914D19FEEDFA5B8917A36EFB0E9045DC7E4B62B660F5E91",
+      "vcTools": "14.44.35207",
+      "sdk": "10.0.26100.0",
+      "cmake": "3.31.6-msvc6",
+      "ninja": "1.12.1"
+    },
+    "libraries": {
+      "clang_rt.ubsan_standalone-i386.lib": "72218186381CE878825A0A353840F7435540AA69E0F01106AD3B747E858736D6",
+      "clang_rt.ubsan_standalone_cxx-i386.lib": "9418D0058FAE77DADBC1F5B92AB300DD94267AF910260B14AAA841952269D285",
+      "clang_rt.profile-i386.lib": "F0A9ED1E4DFD7E73C76ED08096EAF5AEEA505BC1DC82B506A7BECF031DACBE37"
+    },
+    "buildInputs": "verified archives kept; receipt absent only for cold-build",
+    "samples": [
+      {
+        "phase": "warm-before",
+        "seconds": 2.648,
+        "receiptAndLibrariesMatch": true,
+        "beforeLoad": [
+          27
+        ],
+        "afterLoad": [
+          24
+        ],
+        "compilerVersion": "23.1.7"
+      },
+      {
+        "phase": "cold-build",
+        "seconds": 56.211,
+        "receiptAndLibrariesMatch": true,
+        "beforeLoad": [
+          32
+        ],
+        "afterLoad": [
+          21
+        ],
+        "compilerVersion": "23.1.7"
+      },
+      {
+        "phase": "warm-after",
+        "seconds": 0.716,
+        "receiptAndLibrariesMatch": true,
+        "beforeLoad": [
+          22
+        ],
+        "afterLoad": [
+          29
+        ],
+        "compilerVersion": "23.1.7"
+      }
+    ]
+  },
+  "githubCombinedStandardColdVsWarm": "NOT MEASURED",
+  "warmGithubBuildJobs": [
+    152078771836,
+    152076658820
+  ],
+  "warmGithubRunnerImage": "20261207.389.1",
+  "warmGithubCacheHits": [
+    "PCRE2",
+    "Hunspell",
+    "image-stack",
+    "editor-runtime"
+  ],
+  "notes": "Local timings cover dependency preparation only. Hosted workflow duration combines independent jobs and concurrent traffic."
+}

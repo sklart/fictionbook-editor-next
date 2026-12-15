@@ -1,0 +1,3157 @@
+{
+  "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+  "earliestRequested": "2026-10-30",
+  "recordedRunCount": 993,
+  "branchNames": [
+    "fbe-next-integration-3010",
+    "fbe-undo-architecture-feasibility",
+    "feature/xml-search-engine-2.0",
+    "master"
+  ],
+  "workflows": [
+    {
+      "id": 430896512,
+      "name": "3.0.12 affected runtime regression",
+      "path": ".github/workflows/affected-3012.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45794231377,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "bef642421534c477d663ed7f410cca4a0c3fd6db",
+          "event": "workflow_dispatch",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-26T09:40:58Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45794231377"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 1,
+        "failure": 2
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45794231377,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 25.87,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1552.0,
+            "p90": 1552.0,
+            "maximum": 1552.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 395665768,
+      "name": "AddressSanitizer",
+      "path": ".github/workflows/asan.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 128,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "push",
+        "pull_request",
+        "schedule",
+        "workflow_call",
+        "workflow_dispatch"
+      ],
+      "jobs": [
+        "asan"
+      ],
+      "latestRun": [
+        {
+          "id": 48871857298,
+          "head_branch": "master",
+          "head_sha": "24392511bdafbbefedfe0eebddfef1aaaa961217",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-11T20:43:50Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857298"
+        }
+      ],
+      "decision": "Объединить пользовательские входы санитайзеров; сохранить ASan сборку и результаты.",
+      "conclusions": {
+        "success": 90,
+        "cancelled": 76,
+        "failure": 23
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45158611296,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 109.63,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 1.0,
+            "p90": 1.0,
+            "maximum": 1.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 6578.0,
+            "p90": 6578.0,
+            "maximum": 6578.0
+          }
+        },
+        {
+          "run": 46409906427,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 165.12,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 1.0,
+            "p90": 1.0,
+            "maximum": 1.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 9907.0,
+            "p90": 9907.0,
+            "maximum": 9907.0
+          }
+        },
+        {
+          "run": 47810523487,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 2.3,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 138.0,
+            "p90": 138.0,
+            "maximum": 138.0
+          }
+        },
+        {
+          "run": 48049795209,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 26.32,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1579.0,
+            "p90": 1579.0,
+            "maximum": 1579.0
+          }
+        },
+        {
+          "run": 48089623658,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 21.58,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 3.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1295.0,
+            "p90": 1295.0,
+            "maximum": 1295.0
+          }
+        },
+        {
+          "run": 48295284398,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 22.32,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1339.0,
+            "p90": 1339.0,
+            "maximum": 1339.0
+          }
+        },
+        {
+          "run": 48871857298,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 22.43,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1346.0,
+            "p90": 1346.0,
+            "maximum": 1346.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 430935926,
+      "name": "Isolated background process diagnostic",
+      "path": ".github/workflows/background-repeat.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45714642893,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "53a22ff8480b353ec7ccf0e109d5b796f06cf9f0",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-25T22:36:13Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45714642893"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45714642893,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.22,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 73.0,
+            "p90": 73.0,
+            "maximum": 73.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 430892895,
+      "name": "Compare title paste regression",
+      "path": ".github/workflows/baseline-regression.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45712611459,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "721c2fd72a8768ca86b8a08d66e771c4b3ac9c20",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "failure",
+          "created_at": "2026-11-25T22:22:04Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45712611459"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "failure": 4,
+        "success": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45712611459,
+          "attempt": 1,
+          "jobs": 4,
+          "runnerMinutes": 10.62,
+          "jobQueueSeconds": {
+            "count": 4,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 4,
+            "median": 93.5,
+            "p90": 405.0,
+            "maximum": 405.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 304497966,
+      "name": "Build",
+      "path": ".github/workflows/build.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 1099,
+      "runners": [
+        "ubuntu-latest",
+        "windows-2022"
+      ],
+      "triggers": [
+        "push",
+        "pull_request",
+        "workflow_dispatch"
+      ],
+      "jobs": [
+        "rc3-ubsan-image-ab",
+        "rc3-dirty-diagnostic",
+        "validate",
+        "build",
+        "package",
+        "release-asan",
+        "release-ubsan",
+        "release-scripts",
+        "release-docs",
+        "community-runtime",
+        "description-paste",
+        "manual-full-gate",
+        "publish"
+      ],
+      "latestRun": [
+        {
+          "id": 49294939756,
+          "head_branch": "feature/xml-search-engine-2.0",
+          "head_sha": "3552b513f1d992e628407090f9355cd1321f171c",
+          "event": "workflow_dispatch",
+          "status": "in_progress",
+          "conclusion": null,
+          "created_at": "2026-12-14T13:15:53Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49294939756"
+        }
+      ],
+      "decision": "Сохранить сборку, проверку продукта, упаковку и публикацию; согласовать FULL.",
+      "conclusions": {
+        "in_progress": 1,
+        "cancelled": 91,
+        "failure": 144,
+        "success": 30
+      },
+      "rerunCount": 7,
+      "jobSamples": [
+        {
+          "run": 48005654603,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 94.17,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 3.0,
+            "p90": 4.0,
+            "maximum": 4.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 2825.0,
+            "p90": 5511.0,
+            "maximum": 5511.0
+          }
+        },
+        {
+          "run": 48049795013,
+          "attempt": 1,
+          "jobs": 4,
+          "runnerMinutes": 71.18,
+          "jobQueueSeconds": {
+            "count": 4,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 4,
+            "median": 210.5,
+            "p90": 3718.0,
+            "maximum": 3718.0
+          }
+        },
+        {
+          "run": 48089623990,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 29.68,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 1.0,
+            "p90": 1.0,
+            "maximum": 1.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 890.5,
+            "p90": 1666.0,
+            "maximum": 1666.0
+          }
+        },
+        {
+          "run": 48089623990,
+          "attempt": 2,
+          "jobs": 4,
+          "runnerMinutes": 92.15,
+          "jobQueueSeconds": {
+            "count": 4,
+            "median": 2.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 4,
+            "median": 224.0,
+            "p90": 4966.0,
+            "maximum": 4966.0
+          }
+        },
+        {
+          "run": 48295284268,
+          "attempt": 1,
+          "jobs": 4,
+          "runnerMinutes": 87.78,
+          "jobQueueSeconds": {
+            "count": 4,
+            "median": 2.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 4,
+            "median": 240.5,
+            "p90": 4675.0,
+            "maximum": 4675.0
+          }
+        },
+        {
+          "run": 48871857498,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.12,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 67.0,
+            "p90": 67.0,
+            "maximum": 67.0
+          }
+        },
+        {
+          "run": 48872405020,
+          "attempt": 1,
+          "jobs": 4,
+          "runnerMinutes": 104.13,
+          "jobQueueSeconds": {
+            "count": 4,
+            "median": 2.5,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 4,
+            "median": 206.0,
+            "p90": 5693.0,
+            "maximum": 5693.0
+          }
+        },
+        {
+          "run": 49287457449,
+          "attempt": 1,
+          "jobs": 7,
+          "runnerMinutes": 119.9,
+          "jobQueueSeconds": {
+            "count": 7,
+            "median": 1.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 7,
+            "median": 134.0,
+            "p90": 2415.0,
+            "maximum": 2415.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 330503590,
+      "name": "Check embedded scripts",
+      "path": ".github/workflows/check-scripts.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 47,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "push",
+        "pull_request",
+        "workflow_dispatch",
+        "workflow_call"
+      ],
+      "jobs": [
+        "lint"
+      ],
+      "latestRun": [
+        {
+          "id": 49242176695,
+          "head_branch": "embedded-new-document-template",
+          "head_sha": "c6789788717ca02cb19bec2258c6853e0ade8b5d",
+          "event": "workflow_dispatch",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-14T08:14:03Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49242176695"
+        }
+      ],
+      "decision": "Общий вход FAST; сохранить фактический JScript на Windows.",
+      "conclusions": {
+        "success": 39,
+        "failure": 8
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 47104524364,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.83,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 50.0,
+            "p90": 50.0,
+            "maximum": 50.0
+          }
+        },
+        {
+          "run": 47196490453,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.83,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 50.0,
+            "p90": 50.0,
+            "maximum": 50.0
+          }
+        },
+        {
+          "run": 47202746463,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.97,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 58.0,
+            "p90": 58.0,
+            "maximum": 58.0
+          }
+        },
+        {
+          "run": 47221442055,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.0,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 60.0,
+            "p90": 60.0,
+            "maximum": 60.0
+          }
+        },
+        {
+          "run": 47233556801,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.95,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 57.0,
+            "p90": 57.0,
+            "maximum": 57.0
+          }
+        },
+        {
+          "run": 47935813086,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.88,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 53.0,
+            "p90": 53.0,
+            "maximum": 53.0
+          }
+        },
+        {
+          "run": 48033959083,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.87,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 52.0,
+            "p90": 52.0,
+            "maximum": 52.0
+          }
+        },
+        {
+          "run": 48871857276,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.98,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 3.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 59.0,
+            "p90": 59.0,
+            "maximum": 59.0
+          }
+        },
+        {
+          "run": 49242176695,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.2,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 72.0,
+            "p90": 72.0,
+            "maximum": 72.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 444544402,
+      "name": "Check third-party security",
+      "path": ".github/workflows/check-third-party-security.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 53,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "workflow_dispatch",
+        "schedule",
+        "push",
+        "pull_request"
+      ],
+      "jobs": [
+        "osv"
+      ],
+      "latestRun": [
+        {
+          "id": 49144484781,
+          "head_branch": "master",
+          "head_sha": "117387f87770dc2689fe2b2b2cc5d7fc0c660d82",
+          "event": "schedule",
+          "status": "completed",
+          "conclusion": "failure",
+          "created_at": "2026-12-13T18:04:45Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49144484781"
+        }
+      ],
+      "decision": "Сохранить независимую проверку OSV.",
+      "conclusions": {
+        "failure": 14
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 47935775677,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.13,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 68.0,
+            "p90": 68.0,
+            "maximum": 68.0
+          }
+        },
+        {
+          "run": 47935898177,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.0,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 60.0,
+            "p90": 60.0,
+            "maximum": 60.0
+          }
+        },
+        {
+          "run": 47990344377,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.12,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 67.0,
+            "p90": 67.0,
+            "maximum": 67.0
+          }
+        },
+        {
+          "run": 48618359938,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.07,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 3.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 64.0,
+            "p90": 64.0,
+            "maximum": 64.0
+          }
+        },
+        {
+          "run": 48862951568,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.95,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 3.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 57.0,
+            "p90": 57.0,
+            "maximum": 57.0
+          }
+        },
+        {
+          "run": 48871857270,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.22,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 73.0,
+            "p90": 73.0,
+            "maximum": 73.0
+          }
+        },
+        {
+          "run": 49011026762,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.83,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 3.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 50.0,
+            "p90": 50.0,
+            "maximum": 50.0
+          }
+        },
+        {
+          "run": 49144484781,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.98,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 59.0,
+            "p90": 59.0,
+            "maximum": 59.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 349135981,
+      "name": "Check third-party updates",
+      "path": ".github/workflows/check-third-party-updates.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 41,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "workflow_dispatch",
+        "schedule"
+      ],
+      "jobs": [
+        "check"
+      ],
+      "latestRun": [
+        {
+          "id": 49306111930,
+          "head_branch": "master",
+          "head_sha": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "event": "workflow_dispatch",
+          "status": "completed",
+          "conclusion": "failure",
+          "created_at": "2026-12-14T14:13:15Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49306111930"
+        }
+      ],
+      "decision": "Сохранить мониторинг и коды завершения.",
+      "conclusions": {
+        "failure": 8,
+        "success": 12
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 43901174013,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.38,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 23.0,
+            "p90": 23.0,
+            "maximum": 23.0
+          }
+        },
+        {
+          "run": 45236530328,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.33,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 1.0,
+            "p90": 1.0,
+            "maximum": 1.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 20.0,
+            "p90": 20.0,
+            "maximum": 20.0
+          }
+        },
+        {
+          "run": 46494106034,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.33,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 20.0,
+            "p90": 20.0,
+            "maximum": 20.0
+          }
+        },
+        {
+          "run": 47902464990,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.3,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 18.0,
+            "p90": 18.0,
+            "maximum": 18.0
+          }
+        },
+        {
+          "run": 48252871120,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.32,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 19.0,
+            "p90": 19.0,
+            "maximum": 19.0
+          }
+        },
+        {
+          "run": 48771891410,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.32,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 19.0,
+            "p90": 19.0,
+            "maximum": 19.0
+          }
+        },
+        {
+          "run": 48871915102,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.6,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 36.0,
+            "p90": 36.0,
+            "maximum": 36.0
+          }
+        },
+        {
+          "run": 49306111930,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.4,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 24.0,
+            "p90": 24.0,
+            "maximum": 24.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 431524989,
+      "name": "Clipboard unavailable format diagnostic",
+      "path": ".github/workflows/clipboard-unavailable-diagnostic.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 46002093911,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "e27b1b5dbbf88b0f366bdd0397fa08f27aaf906a",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-27T12:51:03Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/46002093911"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 10,
+        "failure": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 46002093911,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.28,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 17.0,
+            "p90": 17.0,
+            "maximum": 17.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 444544404,
+      "name": "Code Coverage",
+      "path": ".github/workflows/coverage.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 61,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "workflow_dispatch",
+        "schedule"
+      ],
+      "jobs": [
+        "coverage"
+      ],
+      "latestRun": [
+        {
+          "id": 49146399673,
+          "head_branch": "master",
+          "head_sha": "117387f87770dc2689fe2b2b2cc5d7fc0c660d82",
+          "event": "schedule",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-13T18:22:34Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49146399673"
+        }
+      ],
+      "decision": "Сохранить Short, Full, Selected и профили EXE/DLL.",
+      "conclusions": {
+        "success": 4,
+        "failure": 4,
+        "queued": 1,
+        "cancelled": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 47935856559,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 20.87,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1252.0,
+            "p90": 1252.0,
+            "maximum": 1252.0
+          }
+        },
+        {
+          "run": 49146399673,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 31.33,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1880.0,
+            "p90": 1880.0,
+            "maximum": 1880.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 430773991,
+      "name": "Description paste baseline diagnostic",
+      "path": ".github/workflows/description-paste-baseline.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45702494069,
+          "head_branch": "codex/3.0.12-description-paste",
+          "head_sha": "04d7c783a8841af110c12d8cfefecf632f37fd87",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "created_at": "2026-11-25T21:14:29Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45702494069"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "cancelled": 2,
+        "failure": 4,
+        "success": 9
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45702494069,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 7.25,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 217.5,
+            "p90": 357.0,
+            "maximum": 357.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 430864060,
+      "name": "Description paste UI diagnostic",
+      "path": ".github/workflows/description-ui-diagnostic.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45706512593,
+          "head_branch": "codex/3.0.12-description-paste",
+          "head_sha": "cffd233ea29c29de5e236a63d591a6af4c72b9e2",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "failure",
+          "created_at": "2026-11-25T21:40:37Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45706512593"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "failure": 10,
+        "success": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45706512593,
+          "attempt": 1,
+          "jobs": 3,
+          "runnerMinutes": 3.17,
+          "jobQueueSeconds": {
+            "count": 3,
+            "median": 2.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 3,
+            "median": 55.0,
+            "p90": 92.0,
+            "maximum": 92.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 390277762,
+      "name": "Documentation checks",
+      "path": ".github/workflows/docs.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 62,
+      "runners": [
+        "ubuntu-latest"
+      ],
+      "triggers": [
+        "pull_request",
+        "push",
+        "workflow_dispatch",
+        "workflow_call"
+      ],
+      "jobs": [
+        "documentation"
+      ],
+      "latestRun": [
+        {
+          "id": 49254742574,
+          "head_branch": "embedded-new-document-template",
+          "head_sha": "2133a7b182eb653e1e0681ad071e9feb9570ad7d",
+          "event": "workflow_dispatch",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-14T09:29:40Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49254742574"
+        }
+      ],
+      "decision": "Общий вход FAST; сохранить документационную проверку на Linux.",
+      "conclusions": {
+        "success": 92,
+        "failure": 27
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 48049795133,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.45,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 27.0,
+            "p90": 27.0,
+            "maximum": 27.0
+          }
+        },
+        {
+          "run": 48089624236,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.43,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 26.0,
+            "p90": 26.0,
+            "maximum": 26.0
+          }
+        },
+        {
+          "run": 48295284453,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.57,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 34.0,
+            "p90": 34.0,
+            "maximum": 34.0
+          }
+        },
+        {
+          "run": 48871857374,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.53,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 32.0,
+            "p90": 32.0,
+            "maximum": 32.0
+          }
+        },
+        {
+          "run": 49254742574,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.58,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 3.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 35.0,
+            "p90": 35.0,
+            "maximum": 35.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 445312206,
+      "name": "Engineering Quality clipboard check",
+      "path": ".github/workflows/engineering-quality-clipboard-check.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 48033118009,
+          "head_branch": "engineering-quality-clipboard-check",
+          "head_sha": "4da2cab317f1f206b177d34f91a34627d2f7de06",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-08T09:48:07Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/48033118009"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 48033118009,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 4.77,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 286.0,
+            "p90": 286.0,
+            "maximum": 286.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 449962669,
+      "name": "Engineering Quality font preview probe",
+      "path": ".github/workflows/engineering-quality-font-probe.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 48810922597,
+          "head_branch": "engineering-quality-2.0",
+          "head_sha": "03fe0f7ca36bc1481c31343e88390de49fe5217a",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-11T15:12:42Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/48810922597"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 1,
+        "failure": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 48810922597,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 4.08,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 17.0,
+            "p90": 17.0,
+            "maximum": 17.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 245.0,
+            "p90": 245.0,
+            "maximum": 245.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 445978934,
+      "name": "Engineering Quality performance",
+      "path": ".github/workflows/engineering-quality-performance.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 74,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "workflow_dispatch"
+      ],
+      "jobs": [
+        "benchmark"
+      ],
+      "latestRun": [
+        {
+          "id": 48761274547,
+          "head_branch": "engineering-quality-2.0",
+          "head_sha": "85bcf24e70b9738e82104fb413062bdcf391a6cf",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-11T10:11:32Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/48761274547"
+        }
+      ],
+      "decision": "Сохранить выбранные бенчмарки и Tracy.",
+      "conclusions": {
+        "success": 1,
+        "failure": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 48761274547,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 26.83,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1610.0,
+            "p90": 1610.0,
+            "maximum": 1610.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 431339845,
+      "name": "Final 3.0.12 affected regressions",
+      "path": ".github/workflows/final-affected.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45780775057,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "4275f61ef1bb4d4f13f07cb0c7aecad0abd008da",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "failure",
+          "created_at": "2026-11-26T08:09:18Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45780775057"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "failure": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45780775057,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 6.35,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 381.0,
+            "p90": 381.0,
+            "maximum": 381.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 431662186,
+      "name": "Final sequence diagnostic",
+      "path": ".github/workflows/final-sequence-diagnostic.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 46002093734,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "e27b1b5dbbf88b0f366bdd0397fa08f27aaf906a",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-27T12:51:03Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/46002093734"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 4,
+        "failure": 3
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 46002093734,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 2.75,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 1.0,
+            "p90": 1.0,
+            "maximum": 1.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 165.0,
+            "p90": 165.0,
+            "maximum": 165.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 431347169,
+      "name": "Compare clipboard test sequence",
+      "path": ".github/workflows/html-sequence-compare.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 46002093688,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "e27b1b5dbbf88b0f366bdd0397fa08f27aaf906a",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-27T12:51:03Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/46002093688"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 17,
+        "failure": 7
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 46002093688,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 1.48,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 89.0,
+            "p90": 89.0,
+            "maximum": 89.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 431224126,
+      "name": "ASan menu focus diagnostic",
+      "path": ".github/workflows/menu-asan-diagnostic.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45762799826,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "956c31fcda0de0e486741fdfc93718df2118dec7",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-26T05:37:22Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45762799826"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45762799826,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 13.73,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 824.0,
+            "p90": 824.0,
+            "maximum": 824.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 431059520,
+      "name": "3.0.12 packaged upgrade and paste",
+      "path": ".github/workflows/packaged-profile-3012.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 46066161488,
+          "head_branch": "codex/3.0.12-tag-package-check",
+          "head_sha": "c6bbf2b234867fb216b0ee3fdb37b4dd5c780bc4",
+          "event": "workflow_dispatch",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-27T20:48:51Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/46066161488"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 6,
+        "failure": 2
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 46066161488,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 3.12,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 93.5,
+            "p90": 104.0,
+            "maximum": 104.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 431019911,
+      "name": "3.0.12 control package upgrade",
+      "path": ".github/workflows/packaged-profile-control.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45729740269,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "ea987c56e4d84429c342c386abe363f15deaf50b",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-26T00:34:47Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45729740269"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 1,
+        "failure": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45729740269,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 3.38,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 2.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 101.5,
+            "p90": 105.0,
+            "maximum": 105.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 430398213,
+      "name": "Packaged profile upgrade",
+      "path": ".github/workflows/packaged-profile.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45653416814,
+          "head_branch": "codex/3.0.11-packaged-profile-check",
+          "head_sha": "aa9c09f65b5deeac0bef838fa3eea23a3ef37744",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-25T16:23:55Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45653416814"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 2
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45653416814,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 0.42,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 3.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 25.0,
+            "p90": 25.0,
+            "maximum": 25.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 450349480,
+      "name": "PVS-Studio Analysis",
+      "path": ".github/workflows/pvs-studio.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 89,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "workflow_dispatch"
+      ],
+      "jobs": [
+        "analyze"
+      ],
+      "latestRun": [],
+      "decision": "Сохранить отдельный доступ к лицензии и отчётам.",
+      "conclusions": {},
+      "rerunCount": 0,
+      "jobSamples": []
+    },
+    {
+      "id": 427567766,
+      "name": "RC3 isolated acceptance",
+      "path": ".github/workflows/rc3-isolated-acceptance.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 845,
+      "runners": [
+        "ubuntu-latest",
+        "windows-2022"
+      ],
+      "triggers": [
+        "push"
+      ],
+      "jobs": [
+        "candidate",
+        "compare",
+        "ubsan",
+        "validate",
+        "build",
+        "package",
+        "acceptance-result"
+      ],
+      "latestRun": [
+        {
+          "id": 45169083125,
+          "head_branch": "codex/rc3-acceptance",
+          "head_sha": "516f9fc17b236b2823226fb4fb40b794124f65ae",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "failure",
+          "created_at": "2026-11-23T11:52:37Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45169083125"
+        }
+      ],
+      "decision": "Архивировать после переноса актуального контроля и диагностики.",
+      "conclusions": {
+        "failure": 4
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45169083125,
+          "attempt": 1,
+          "jobs": 8,
+          "runnerMinutes": 192.45,
+          "jobQueueSeconds": {
+            "count": 8,
+            "median": 2.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 8,
+            "median": 558.5,
+            "p90": 6402.0,
+            "maximum": 6402.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 429429316,
+      "name": "RC3 release repair",
+      "path": ".github/workflows/rc3-release-repair.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 117,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "push",
+        "workflow_dispatch"
+      ],
+      "jobs": [
+        "affected"
+      ],
+      "latestRun": [
+        {
+          "id": 45631151396,
+          "head_branch": "codex/3.0.11-finalization",
+          "head_sha": "2cb31d085927df30a0e82cd9958c73b57478ce49",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-25T14:10:22Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45631151396"
+        }
+      ],
+      "decision": "Мигрировать уникальные проверки в FULL, сохранив Git-историю.",
+      "conclusions": {
+        "success": 11,
+        "cancelled": 1,
+        "failure": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45631151396,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 29.35,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 1.5,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 880.5,
+            "p90": 932.0,
+            "maximum": 932.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 444544401,
+      "name": "Static Code Analysis",
+      "path": ".github/workflows/static-analysis.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 79,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "workflow_dispatch",
+        "schedule",
+        "pull_request"
+      ],
+      "jobs": [
+        "analyze"
+      ],
+      "latestRun": [
+        {
+          "id": 48783050546,
+          "head_branch": "engineering-quality-2.0",
+          "head_sha": "17ed40445012e7fcae05d7ea8511c8acde0836f9",
+          "event": "workflow_dispatch",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-11T12:30:46Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/48783050546"
+        }
+      ],
+      "decision": "Сохранить Clang-Tidy и Cppcheck; проверить дублирование подготовки.",
+      "conclusions": {
+        "success": 5,
+        "failure": 1,
+        "cancelled": 5,
+        "startup_failure": 2
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 47935814445,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 39.13,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 1.5,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 1174.0,
+            "p90": 1211.0,
+            "maximum": 1211.0
+          }
+        },
+        {
+          "run": 48126024917,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 63.72,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 1911.5,
+            "p90": 2607.0,
+            "maximum": 2607.0
+          }
+        },
+        {
+          "run": 48783050546,
+          "attempt": 1,
+          "jobs": 2,
+          "runnerMinutes": 87.7,
+          "jobQueueSeconds": {
+            "count": 2,
+            "median": 3.0,
+            "p90": 4.0,
+            "maximum": 4.0
+          },
+          "jobExecutionSeconds": {
+            "count": 2,
+            "median": 2631.0,
+            "p90": 3441.0,
+            "maximum": 3441.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 395665769,
+      "name": "UndefinedBehaviorSanitizer",
+      "path": ".github/workflows/ubsan.yml",
+      "apiState": "active",
+      "inMaster": true,
+      "lines": 129,
+      "runners": [
+        "windows-2022"
+      ],
+      "triggers": [
+        "push",
+        "pull_request",
+        "schedule",
+        "workflow_call",
+        "workflow_dispatch"
+      ],
+      "jobs": [
+        "ubsan"
+      ],
+      "latestRun": [
+        {
+          "id": 48871857519,
+          "head_branch": "master",
+          "head_sha": "24392511bdafbbefedfe0eebddfef1aaaa961217",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-12-11T20:43:50Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/48871857519"
+        }
+      ],
+      "decision": "Объединить пользовательские входы санитайзеров; сохранить Win32 UBSan сборку и результаты.",
+      "conclusions": {
+        "success": 87,
+        "failure": 38,
+        "cancelled": 76
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45163782539,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 15.67,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 940.0,
+            "p90": 940.0,
+            "maximum": 940.0
+          }
+        },
+        {
+          "run": 46417869414,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 98.2,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 5892.0,
+            "p90": 5892.0,
+            "maximum": 5892.0
+          }
+        },
+        {
+          "run": 47268470284,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 24.43,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1466.0,
+            "p90": 1466.0,
+            "maximum": 1466.0
+          }
+        },
+        {
+          "run": 47816919388,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 43.55,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 2613.0,
+            "p90": 2613.0,
+            "maximum": 2613.0
+          }
+        },
+        {
+          "run": 48049795114,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 28.07,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1684.0,
+            "p90": 1684.0,
+            "maximum": 1684.0
+          }
+        },
+        {
+          "run": 48089623587,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 28.92,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1735.0,
+            "p90": 1735.0,
+            "maximum": 1735.0
+          }
+        },
+        {
+          "run": 48295284220,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 28.27,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1696.0,
+            "p90": 1696.0,
+            "maximum": 1696.0
+          }
+        },
+        {
+          "run": 48871857519,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 25.52,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 2.0,
+            "p90": 2.0,
+            "maximum": 2.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1531.0,
+            "p90": 1531.0,
+            "maximum": 1531.0
+          }
+        }
+      ]
+    },
+    {
+      "id": 430945854,
+      "name": "Custom Undo probe ordering investigation",
+      "path": ".github/workflows/undo-probe-investigation.yml",
+      "apiState": "active",
+      "inMaster": false,
+      "lines": null,
+      "runners": [],
+      "triggers": [],
+      "jobs": [],
+      "latestRun": [
+        {
+          "id": 45716410458,
+          "head_branch": "codex/3.0.12-package-check",
+          "head_sha": "ec86a7ab4b1a18cb92a5bceb5cf3699ef121ba9a",
+          "event": "push",
+          "status": "completed",
+          "conclusion": "success",
+          "created_at": "2026-11-25T22:49:05Z",
+          "html_url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/45716410458"
+        }
+      ],
+      "decision": "Историческая запись; сохранить историю запусков.",
+      "conclusions": {
+        "success": 1
+      },
+      "rerunCount": 0,
+      "jobSamples": [
+        {
+          "run": 45716410458,
+          "attempt": 1,
+          "jobs": 1,
+          "runnerMinutes": 17.72,
+          "jobQueueSeconds": {
+            "count": 1,
+            "median": 3.0,
+            "p90": 3.0,
+            "maximum": 3.0
+          },
+          "jobExecutionSeconds": {
+            "count": 1,
+            "median": 1063.0,
+            "p90": 1063.0,
+            "maximum": 1063.0
+          }
+        }
+      ]
+    }
+  ],
+  "cohorts": [
+    {
+      "workflow": "3.0.12 affected runtime regression",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "3.0.12 affected runtime regression",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1556.0,
+        "p90": 1556.0,
+        "maximum": 1556.0
+      }
+    },
+    {
+      "workflow": "3.0.12 control package upgrade",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 107.0,
+        "p90": 107.0,
+        "maximum": 107.0
+      }
+    },
+    {
+      "workflow": "3.0.12 packaged upgrade and paste",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 2,
+        "median": 116.0,
+        "p90": 116.0,
+        "maximum": 116.0
+      }
+    },
+    {
+      "workflow": "3.0.12 packaged upgrade and paste",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "success": 4,
+        "failure": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 4,
+        "median": 116.0,
+        "p90": 131.0,
+        "maximum": 131.0
+      }
+    },
+    {
+      "workflow": "ASan menu focus diagnostic",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 826.0,
+        "p90": 826.0,
+        "maximum": 826.0
+      }
+    },
+    {
+      "workflow": "AddressSanitizer",
+      "event": "pull_request",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "cancelled": 3
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1541.0,
+        "p90": 1541.0,
+        "maximum": 1541.0
+      }
+    },
+    {
+      "workflow": "AddressSanitizer",
+      "event": "push",
+      "branch": "master",
+      "conclusions": {
+        "success": 84,
+        "cancelled": 72,
+        "failure": 19
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 84,
+        "median": 1475.0,
+        "p90": 1687.0,
+        "maximum": 1787.0
+      }
+    },
+    {
+      "workflow": "AddressSanitizer",
+      "event": "schedule",
+      "branch": "master",
+      "conclusions": {
+        "cancelled": 1,
+        "failure": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "AddressSanitizer",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "success": 5,
+        "failure": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 5,
+        "median": 1527.0,
+        "p90": 1616.0,
+        "maximum": 1616.0
+      }
+    },
+    {
+      "workflow": "Build",
+      "event": "pull_request",
+      "branch": "other",
+      "conclusions": {
+        "failure": 4
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "Build",
+      "event": "push",
+      "branch": "master",
+      "conclusions": {
+        "failure": 100,
+        "success": 10,
+        "cancelled": 65
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 9,
+        "median": 4137.0,
+        "p90": 5299.0,
+        "maximum": 5299.0
+      }
+    },
+    {
+      "workflow": "Build",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "cancelled": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "Build",
+      "event": "workflow_dispatch",
+      "branch": "master",
+      "conclusions": {
+        "success": 1,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 6066.0,
+        "p90": 6066.0,
+        "maximum": 6066.0
+      }
+    },
+    {
+      "workflow": "Build",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "cancelled": 25,
+        "failure": 39,
+        "success": 18
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 16,
+        "median": 1227.5,
+        "p90": 8714.0,
+        "maximum": 8905.0
+      }
+    },
+    {
+      "workflow": "Check embedded scripts",
+      "event": "push",
+      "branch": "master",
+      "conclusions": {
+        "success": 22,
+        "failure": 8
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 22,
+        "median": 62.0,
+        "p90": 69.0,
+        "maximum": 72.0
+      }
+    },
+    {
+      "workflow": "Check embedded scripts",
+      "event": "workflow_dispatch",
+      "branch": "master",
+      "conclusions": {
+        "success": 5
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 5,
+        "median": 61.0,
+        "p90": 63.0,
+        "maximum": 63.0
+      }
+    },
+    {
+      "workflow": "Check embedded scripts",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "success": 12
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 12,
+        "median": 65.0,
+        "p90": 73.0,
+        "maximum": 76.0
+      }
+    },
+    {
+      "workflow": "Check third-party security",
+      "event": "push",
+      "branch": "master",
+      "conclusions": {
+        "failure": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "Check third-party security",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "failure": 4
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "Check third-party security",
+      "event": "schedule",
+      "branch": "master",
+      "conclusions": {
+        "failure": 6
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "Check third-party security",
+      "event": "workflow_dispatch",
+      "branch": "master",
+      "conclusions": {
+        "failure": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "Check third-party updates",
+      "event": "schedule",
+      "branch": "master",
+      "conclusions": {
+        "failure": 1,
+        "success": 5
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 5,
+        "median": 25.0,
+        "p90": 45.0,
+        "maximum": 45.0
+      }
+    },
+    {
+      "workflow": "Check third-party updates",
+      "event": "workflow_dispatch",
+      "branch": "master",
+      "conclusions": {
+        "failure": 5,
+        "success": 7
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 7,
+        "median": 24.0,
+        "p90": 28.0,
+        "maximum": 28.0
+      }
+    },
+    {
+      "workflow": "Check third-party updates",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "failure": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "Clipboard unavailable format diagnostic",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 10,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 10,
+        "median": 23.0,
+        "p90": 24.0,
+        "maximum": 70.0
+      }
+    },
+    {
+      "workflow": "Code Coverage",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "cancelled": 1,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1902.0,
+        "p90": 1902.0,
+        "maximum": 1902.0
+      }
+    },
+    {
+      "workflow": "Code Coverage",
+      "event": "schedule",
+      "branch": "master",
+      "conclusions": {
+        "success": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1884.0,
+        "p90": 1884.0,
+        "maximum": 1884.0
+      }
+    },
+    {
+      "workflow": "Code Coverage",
+      "event": "workflow_dispatch",
+      "branch": "master",
+      "conclusions": {
+        "success": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1257.0,
+        "p90": 1257.0,
+        "maximum": 1257.0
+      }
+    },
+    {
+      "workflow": "Code Coverage",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "failure": 3
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 7102.0,
+        "p90": 7102.0,
+        "maximum": 7102.0
+      }
+    },
+    {
+      "workflow": "Compare clipboard test sequence",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 17,
+        "failure": 7
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 17,
+        "median": 97.0,
+        "p90": 109.0,
+        "maximum": 116.0
+      }
+    },
+    {
+      "workflow": "Compare title paste regression",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "failure": 4,
+        "success": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 49.0,
+        "p90": 49.0,
+        "maximum": 49.0
+      }
+    },
+    {
+      "workflow": "Custom Undo probe ordering investigation",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1067.0,
+        "p90": 1067.0,
+        "maximum": 1067.0
+      }
+    },
+    {
+      "workflow": "Description paste UI diagnostic",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "failure": 10,
+        "success": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 86.0,
+        "p90": 86.0,
+        "maximum": 86.0
+      }
+    },
+    {
+      "workflow": "Description paste baseline diagnostic",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "cancelled": 2,
+        "failure": 4,
+        "success": 9
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 9,
+        "median": 64.0,
+        "p90": 1117.0,
+        "maximum": 1117.0
+      }
+    },
+    {
+      "workflow": "Documentation checks",
+      "event": "pull_request",
+      "branch": "other",
+      "conclusions": {
+        "success": 3,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 3,
+        "median": 36.0,
+        "p90": 38.0,
+        "maximum": 38.0
+      }
+    },
+    {
+      "workflow": "Documentation checks",
+      "event": "push",
+      "branch": "master",
+      "conclusions": {
+        "success": 76,
+        "failure": 26
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 76,
+        "median": 22.5,
+        "p90": 37.0,
+        "maximum": 288.0
+      }
+    },
+    {
+      "workflow": "Documentation checks",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "success": 13
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 13,
+        "median": 14.0,
+        "p90": 37.0,
+        "maximum": 41.0
+      }
+    },
+    {
+      "workflow": "Engineering Quality clipboard check",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 289.0,
+        "p90": 289.0,
+        "maximum": 289.0
+      }
+    },
+    {
+      "workflow": "Engineering Quality font preview probe",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 263.0,
+        "p90": 263.0,
+        "maximum": 263.0
+      }
+    },
+    {
+      "workflow": "Engineering Quality performance",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1614.0,
+        "p90": 1614.0,
+        "maximum": 1614.0
+      }
+    },
+    {
+      "workflow": "Final 3.0.12 affected regressions",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "Final sequence diagnostic",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 4,
+        "failure": 3
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 4,
+        "median": 169.5,
+        "p90": 183.0,
+        "maximum": 183.0
+      }
+    },
+    {
+      "workflow": "Isolated background process diagnostic",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 75.0,
+        "p90": 75.0,
+        "maximum": 75.0
+      }
+    },
+    {
+      "workflow": "Packaged profile upgrade",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 2,
+        "median": 25.5,
+        "p90": 29.0,
+        "maximum": 29.0
+      }
+    },
+    {
+      "workflow": "RC3 isolated acceptance",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "failure": 4
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "RC3 release repair",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 11,
+        "cancelled": 1,
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 11,
+        "median": 1320.0,
+        "p90": 1495.0,
+        "maximum": 1681.0
+      }
+    },
+    {
+      "workflow": "Static Code Analysis",
+      "event": "push",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "failure": 1,
+        "cancelled": 5,
+        "startup_failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1999.0,
+        "p90": 1999.0,
+        "maximum": 1999.0
+      }
+    },
+    {
+      "workflow": "Static Code Analysis",
+      "event": "workflow_dispatch",
+      "branch": "master",
+      "conclusions": {
+        "success": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 2,
+        "median": 1914.0,
+        "p90": 2612.0,
+        "maximum": 2612.0
+      }
+    },
+    {
+      "workflow": "Static Code Analysis",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "success": 2,
+        "startup_failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 2,
+        "median": 2509.0,
+        "p90": 3445.0,
+        "maximum": 3445.0
+      }
+    },
+    {
+      "workflow": "UndefinedBehaviorSanitizer",
+      "event": "pull_request",
+      "branch": "other",
+      "conclusions": {
+        "success": 1,
+        "failure": 1,
+        "cancelled": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 1,
+        "median": 1265.0,
+        "p90": 1265.0,
+        "maximum": 1265.0
+      }
+    },
+    {
+      "workflow": "UndefinedBehaviorSanitizer",
+      "event": "push",
+      "branch": "master",
+      "conclusions": {
+        "success": 76,
+        "failure": 26,
+        "cancelled": 73
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 76,
+        "median": 1689.0,
+        "p90": 1884.0,
+        "maximum": 2076.0
+      }
+    },
+    {
+      "workflow": "UndefinedBehaviorSanitizer",
+      "event": "schedule",
+      "branch": "master",
+      "conclusions": {
+        "cancelled": 1,
+        "failure": 2
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "UndefinedBehaviorSanitizer",
+      "event": "workflow_dispatch",
+      "branch": "master",
+      "conclusions": {
+        "failure": 1
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": null
+    },
+    {
+      "workflow": "UndefinedBehaviorSanitizer",
+      "event": "workflow_dispatch",
+      "branch": "other",
+      "conclusions": {
+        "success": 10,
+        "failure": 8
+      },
+      "successfulWorkflowElapsedIncludingQueueSeconds": {
+        "count": 10,
+        "median": 1523.0,
+        "p90": 2008.0,
+        "maximum": 2009.0
+      }
+    }
+  ]
+}

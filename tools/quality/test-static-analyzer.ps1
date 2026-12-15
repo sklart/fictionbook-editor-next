@@ -18,6 +18,16 @@ if ($Tool -eq 'clang-tidy') {
     $failure = (& $analyzer @arguments $negative @flags 2>&1) -join "`n"
     if (!$LASTEXITCODE -or $failure -notmatch 'expected_analyzer_infrastructure_failure') { throw 'Clang-Tidy did not fail on an invalid input.' }
 } else {
+    @'
+import sys
+sys.path.insert(0, sys.argv[1])
+from static_analysis import category
+
+for rule in ("containerOutOfBounds", "negativeIndex", "shiftNegative", "invalidFunctionArg", "uninitvar", "zerodiv", "zerodivcond"):
+    if category(rule, "warning") != "defect":
+        raise RuntimeError(f"Native Cppcheck severity change weakened the gate for {rule}.")
+'@ | python - $PSScriptRoot
+    if ($LASTEXITCODE) { throw 'Cppcheck defect classification contract failed.' }
     $cppcheck = & (Join-Path $PSScriptRoot 'prepare-tool.ps1') -Tool cppcheck
     $analyzer = Join-Path $cppcheck 'cppcheck.exe'
     $arguments = @('--platform=win32W','--library=windows','--std=c++17','--enable=warning','--xml','--xml-version=2','--quiet')

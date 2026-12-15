@@ -1,56 +1,28 @@
 name: Documentation checks
 on:
-  pull_request:
-    paths:
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'docs/**'
-      - 'tools/docs/**'
-      - 'tools/audit-script-cards.py'
-      - 'tools/tests/test-docs-tools.py'
-      - 'tools/tests/test-scripting-api-examples.py'
-      - 'tools/tests/test-scripting-api-help.py'
-      - 'runtime/Help/**'
-      - 'localization/scripting-api-html.json'
-      - 'localization/regex-help-html.json'
-      - 'localization/app-ui/fbe-idr-mainframe-menu.json'
-      - 'packaging/package-manifest.json'
-      - 'src/contracts/fbe.idl'
-      - 'src/fbe/ExternalHelper.cpp'
-      - 'src/fbe/scripts/**'
-      - '.github/workflows/docs.yml'
-  push:
-    branches: [master]
-    paths:
-      - 'README.md'
-      - 'CHANGELOG.md'
-      - 'docs/**'
-      - 'tools/docs/**'
-      - 'tools/audit-script-cards.py'
-      - 'tools/tests/test-docs-tools.py'
-      - 'tools/tests/test-scripting-api-examples.py'
-      - 'tools/tests/test-scripting-api-help.py'
-      - 'runtime/Help/**'
-      - 'localization/scripting-api-html.json'
-      - 'localization/regex-help-html.json'
-      - 'localization/app-ui/fbe-idr-mainframe-menu.json'
-      - 'packaging/package-manifest.json'
-      - 'src/contracts/fbe.idl'
-      - 'src/fbe/ExternalHelper.cpp'
-      - 'src/fbe/scripts/**'
-      - '.github/workflows/docs.yml'
-  workflow_dispatch:
   workflow_call:
+
 permissions:
   contents: read
 jobs:
   documentation:
+    timeout-minutes: 10
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           submodules: false
+      - name: Check GitHub Actions syntax
+        shell: bash
+        run: |
+          scratch="$(mktemp -d)"
+          cd "$scratch"
+          curl --fail --silent --show-error --location --retry 2 -o actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz' | sha256sum --check
+          tar -xzf actionlint.tar.gz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$scratch/actionlint" -shellcheck= -pyflakes=
       - name: Test documentation structure, tools and isolated audit output
         run: |
           python3 tools/tests/test-docs-tools.py

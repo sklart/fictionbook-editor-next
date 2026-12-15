@@ -1,6 +1,9 @@
 <# The existing workflow is the single source for these required runtime matrices. #>
 [CmdletBinding()]
-param([string]$WorkflowPath=(Join-Path $PSScriptRoot '../../.github/workflows/build.yml'))
+param(
+    [string]$WorkflowPath=(Join-Path $PSScriptRoot '../../.github/workflows/build.yml'),
+    [switch]$IncludeCommunity
+)
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $workflow = Get-Content -LiteralPath $WorkflowPath -Raw
@@ -10,6 +13,10 @@ $required = [ordered]@{
     'scripting15' = 'Run scripting API 1.5 save and snapshot regression'
     'clipboard-ole' = 'Run real OLE Clipboard in a disposable user logon'
 }
+if ($IncludeCommunity) {
+    $required['community-xml-search'] = 'Multiline XML search and replace'
+    $required['community-pvs-mshtml'] = 'Run PVS JavaScript regressions in MSHTML'
+}
 foreach ($id in $required.Keys) {
     $pattern = '(?ms)^      - name: ' + [regex]::Escape($required[$id]) + '\r?\n(?<step>.*?)(?=^      - |^  \w|\z)'
     $match = [regex]::Match($workflow, $pattern)
@@ -18,5 +25,5 @@ foreach ($id in $required.Keys) {
     $body = [regex]::Replace($run.Groups['body'].Value, '(?m)^          ', '').Replace("`r`n", "`n").TrimEnd() + "`n"
     $bodyOffset = $match.Groups['step'].Index + $run.Groups['body'].Index
     $sourceLine = [regex]::Matches($workflow.Substring(0, $bodyOffset), '\n').Count + 1
-    [pscustomobject]@{ Id=$id; Name=$required[$id]; Command=$body; SourceLine=$sourceLine; RequiresGitHubHosted=($id -eq 'clipboard-ole') }
+    [pscustomobject]@{ Id=$id; Name=$required[$id]; Command=$body; SourceLine=$sourceLine; RequiresGitHubHosted=($id -eq 'clipboard-ole'); CommunityRuntime=($id.StartsWith('community-')) }
 }

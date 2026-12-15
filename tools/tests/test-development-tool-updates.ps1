@@ -12,6 +12,8 @@ if (@(Get-DependencyCatalog | Where-Object Name -in $catalog.Name).Count) { thro
 
 $requests = @{}
 $networkFailure = $false
+$llvmCandidate = '23.1.7'
+$pinnedEslint = ($catalog | Where-Object Name -eq eslint).LocalVersion
 function Invoke-WebRequest {
     param($Uri, $Headers, $TimeoutSec)
     $requests[$Uri] = 1 + $requests[$Uri]
@@ -21,12 +23,15 @@ function Invoke-WebRequest {
             ConvertTo-Json -InputObject @(
                 @{ tag_name='llvmorg-24.0.0-rc1'; prerelease=$true; published_at='2026-01-01' },
                 @{ tag_name='llvmorg-23.1.9'; draft=$true; published_at='2026-01-01' },
-                @{ tag_name='llvmorg-23.1.7'; published_at='2026-01-01'; html_url='https://github.com/llvm/llvm-project/releases/tag/llvmorg-23.1.7' }
+                @{ tag_name="llvmorg-$llvmCandidate"; published_at='2026-01-01'; html_url="https://github.com/llvm/llvm-project/releases/tag/llvmorg-$llvmCandidate" }
             ) -Compress
         }
         'https://pypi.org/pypi/Pillow/json' { '{"releases":{"13.0.0":[{"yanked":true}],"12.5.0":[{"yanked":false}],"14.0.0rc1":[{"yanked":false}]}}' }
         'https://pvs-studio.com/*' { '<h1 class="heading-2">What&#x27;s new in PVS-Studio 8.10</h1>' }
-        'https://registry.npmjs.org/eslint' { '{"versions":{"9.39.1":{},"10.0.0-rc.1":{}},"time":{"9.39.1":"2026-01-01","10.0.0-rc.1":"2026-01-01"}}' }
+        'https://registry.npmjs.org/eslint' {
+            @{ versions = @{ $pinnedEslint = @{}; '99.0.0-rc.1' = @{} }; time = @{ $pinnedEslint = '2026-01-01'; '99.0.0-rc.1' = '2026-01-01' } } |
+                ConvertTo-Json -Compress -Depth 4
+        }
         default { throw "Unexpected upstream request: $Uri" }
     }
     [pscustomobject]@{ Content = $content }
@@ -42,12 +47,23 @@ try {
     if ($LASTEXITCODE -ne 2) { throw 'Update checks must return 2 with FailOnUpdate.' }
     $summary = Get-Content -Raw -LiteralPath $report | ConvertFrom-Json
     if ($summary.revision -notmatch '^[0-9a-f]{40}$' -or !$summary.checkedAt -or $summary.exitCode -ne 2 -or $summary.results.Count -ne 5) { throw 'Invalid monitor JSON contract.' }
-    foreach ($pair in @(@('llvm-static','UpToDate'), @('llvm-runtime','UpdateAvailable'), @('pvs-studio','UpdateAvailable'), @('pillow','LocalNewer'), @('eslint','UpToDate'))) {
+    foreach ($pair in @(@('llvm-static','UpToDate'), @('llvm-runtime','UpToDate'), @('pvs-studio','UpdateAvailable'), @('pillow','LocalNewer'), @('eslint','UpToDate'))) {
         if (($summary.results | Where-Object Name -eq $pair[0]).Status -ne $pair[1]) { throw "Unexpected status for $($pair[0])." }
     }
     if ($requests['https://api.github.com/repos/llvm/llvm-project/releases?per_page=100'] -ne 1) { throw 'LLVM lookups must share the same response.' }
+    $historicalRuntime = $catalog | Where-Object Name -eq 'llvm-runtime'
+    $historicalRuntime.LocalVersion = '21.1.8'
+    $llvm = Get-DevelopmentToolUpdateInfo $historicalRuntime @{}
+    if ($llvm.CompatibilityStatus -ne 'UpdateBlocked' -or $llvm.Compatibility -notmatch 'i386') { throw 'Verified LLVM package incompatibility is missing.' }
+
     $markdown = Get-Content -Raw -LiteralPath $env:GITHUB_STEP_SUMMARY
     if ($markdown -notmatch 'Development and diagnostic tools' -or $markdown -notmatch 'Resource generation tools' -or $markdown -notmatch 'compatibility not verified') { throw 'Section or compatibility note missing from Summary.' }
+
+    $llvmCandidate = '23.1.8'
+    & $check -Dependency llvm-runtime -FailOnUpdate -ReportPath $report | Out-Null
+    $compatibilityExit = $LASTEXITCODE
+    $llvm = (Get-Content -Raw -LiteralPath $report | ConvertFrom-Json).results[0]
+    if ($compatibilityExit -ne 2 -or $llvm.CompatibilityStatus -ne 'CompatibilityNotVerified') { throw 'A later LLVM release must be evaluated independently.' }
 
     & $check -Dependency pvs-studio -ReportPath $report | Out-Null
     if ($LASTEXITCODE -ne 0) { throw 'Report-only mode must return 0 for an available update.' }

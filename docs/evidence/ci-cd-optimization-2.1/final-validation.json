@@ -1,0 +1,1080 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-15T05:20:43.7536810Z",
+  "releaseRevision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+  "prHead": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+  "prMerge": "aab9da235011fddfe885012690ec46bf9ca9420b",
+  "prTree": "4ddcae9ae8aa9c71df5fa7ee4607f6e57c9789bc",
+  "checks": {
+    "actionlint": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "tool": "actionlint 1.7.12"
+    },
+    "ciContracts": {
+      "status": "PASS",
+      "sharedReleaseGraph": "Unified release pipeline contract",
+      "classificationCases": 27
+    },
+    "classification": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329342,
+      "job": "scope / scope",
+      "step": "",
+      "jobId": 152211772810
+    },
+    "fast": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329342,
+      "job": "documentation / documentation",
+      "step": "",
+      "jobId": 152211773308
+    },
+    "standard": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329357,
+      "job": "build",
+      "step": "",
+      "jobId": 152213087703
+    },
+    "full": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "manual-full-gate",
+      "step": "",
+      "jobId": 152287967932
+    },
+    "diagnosticAsan": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447324133,
+      "job": "release-asan / asan",
+      "step": "",
+      "jobId": 152211881565
+    },
+    "diagnosticUbsan": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447324133,
+      "job": "release-ubsan / ubsan",
+      "step": "",
+      "jobId": 152211881706
+    },
+    "releaseWin32": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "build",
+      "step": "Build Release Win32",
+      "jobId": 152212866591
+    },
+    "shellIntegrationWin32": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "build",
+      "step": "Build Win32 shell integration",
+      "jobId": 152212866591
+    },
+    "shellIntegrationX64": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "build",
+      "step": "Build x64 shell integration",
+      "jobId": 152212866591
+    },
+    "shellRuntime": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "build",
+      "step": "Verify shell integration build outputs",
+      "jobId": 152212866591
+    },
+    "xmlSearch": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "build",
+      "step": "Run Search Core regressions",
+      "jobId": 152212866591
+    },
+    "webLate": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329284,
+      "job": "synchronized-for-master",
+      "step": "",
+      "jobId": 152213255348
+    },
+    "communityRuntime": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "community-runtime",
+      "step": "",
+      "jobId": 152269708767
+    },
+    "descriptionClipboardFull": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "description-paste",
+      "step": "",
+      "jobId": 152269708887
+    },
+    "descriptionClipboardPr": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329357,
+      "job": "description-paste",
+      "step": "",
+      "jobId": 152246495979
+    },
+    "asanFocused": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329492,
+      "job": "asan / asan",
+      "step": "",
+      "jobId": 152211959620
+    },
+    "ubsanFocused": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329492,
+      "job": "ubsan / ubsan",
+      "step": "",
+      "jobId": 152211959518
+    },
+    "asanFull": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "release-asan / asan",
+      "step": "",
+      "jobId": 152211873148
+    },
+    "ubsanFull": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "release-ubsan / ubsan",
+      "step": "",
+      "jobId": 152211873106
+    },
+    "clangTidy": {
+      "status": "PASS",
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "run": 49432831099,
+      "job": "clang-tidy",
+      "step": "",
+      "jobId": 152162060394
+    },
+    "cppcheck": {
+      "status": "PASS",
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "run": 49432831099,
+      "job": "cppcheck",
+      "step": "",
+      "jobId": 152162059919
+    },
+    "eslint": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "release-scripts / lint",
+      "step": "Run npm run lint:scripts",
+      "jobId": 152211873136
+    },
+    "jscript": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "release-scripts / lint",
+      "step": "",
+      "jobId": 152211873136
+    },
+    "scriptCards": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "validate",
+      "step": "Check embedded Script Cards and search index",
+      "jobId": 152211872826
+    },
+    "coverage": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49448784923,
+      "job": "coverage",
+      "step": "",
+      "jobId": 152216737346
+    },
+    "performance": {
+      "status": "PASS",
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "run": 49432830511,
+      "job": "benchmark",
+      "step": "",
+      "jobId": 152162058869
+    },
+    "documentation": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "release-docs / documentation",
+      "step": "",
+      "jobId": 152211873144
+    },
+    "packages": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "package",
+      "step": "",
+      "jobId": 152269708874
+    },
+    "nsisPr": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329357,
+      "job": "build",
+      "step": "Smoke bundled plugin upgrade and uninstall",
+      "jobId": 152213087703
+    },
+    "releaseGate": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "manual-full-gate",
+      "step": "",
+      "jobId": 152287967932
+    },
+    "publication": {
+      "status": "SKIPPED",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "job": "publish",
+      "step": "",
+      "jobId": 152288003388
+    },
+    "osvStrict": {
+      "status": "FAIL",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447329293,
+      "job": "osv",
+      "step": "",
+      "jobId": 152211772645
+    },
+    "updatesStrict": {
+      "status": "FAIL",
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "run": 49432961925,
+      "job": "check",
+      "step": "",
+      "jobId": 152162513190
+    },
+    "osvCanary": {
+      "status": "PASS",
+      "revision": "aab9da235011fddfe885012690ec46bf9ca9420b",
+      "run": 49447329293,
+      "artifact": 16837091564,
+      "evidence": "security-triage.json"
+    },
+    "dependencyUpdatePolicy": {
+      "status": "PASS_BY_CONTRACT",
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "run": 49432961925,
+      "evidence": "security-triage.json",
+      "reason": "Raw exit 2 requests manual OpenJPEG review. The pin contains the documented fix and is ahead of the release tag."
+    },
+    "pvsStudioCpp": {
+      "status": "BLOCKED",
+      "revision": "39dc4accabec8e4e8f0439ec203a318fe714df4f",
+      "evidence": "pvs-studio.json"
+    },
+    "portableZip": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "artifact": 16843304683,
+      "evidence": "windows7-smoke.json"
+    },
+    "nsisPackage": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "artifact": 16843304683,
+      "evidence": "windows7-smoke.json"
+    },
+    "cleanInstallation": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "artifact": 16843304683,
+      "evidence": "windows7-smoke.json"
+    },
+    "official3011Upgrade": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "artifact": 16843304683,
+      "evidence": "windows7-smoke.json"
+    },
+    "uninstall": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "artifact": 16843304683,
+      "evidence": "windows7-smoke.json"
+    },
+    "preserveUserData": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "artifact": 16843304683,
+      "evidence": "windows7-smoke.json"
+    },
+    "win7PeImports": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "artifact": 16843304683,
+      "evidence": "windows7-smoke.json"
+    },
+    "win7Sp1Runtime": {
+      "status": "PASS",
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "run": 49447319385,
+      "artifact": 16843304683,
+      "evidence": "windows7-smoke.json"
+    },
+    "buildProvenance": {
+      "status": "PASS",
+      "revision": "aab9da235011fddfe885012690ec46bf9ca9420b",
+      "run": 49447329357,
+      "evidence": "pr-artifact-comparison.json",
+      "fullRun": 49447319385
+    }
+  },
+  "githubRuns": {
+    "49447324133": {
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152211767762,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211769721,
+          "name": "diagnostic-runtime",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211770274,
+          "name": "diagnostic-ubsan-image",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211881565,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211881706,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211882919,
+          "name": "release-docs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211883415,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211883605,
+          "name": "release-scripts",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211883951,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211885046,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211885192,
+          "name": "community-runtime",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211885665,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152224035986,
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152224036377,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16837927266,
+          "name": "asan-summary",
+          "bytes": 21524,
+          "digest": "sha256:e8a035baa56a67908fc829b250fd8145bdd78f2ddf0cb2c4428b3f00a6aec32d",
+          "expired": false
+        },
+        {
+          "id": 16835779784,
+          "name": "ubsan-diagnostics",
+          "bytes": 365444,
+          "digest": "sha256:bd14f2da2866f671146b76d35f3b20bcce89f7d8a053a806b2c71368c768043b",
+          "expired": false
+        }
+      ]
+    },
+    "49447329284": {
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152211772747,
+          "name": "localization",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152213255348,
+          "name": "synchronized-for-master",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        }
+      ],
+      "artifacts": []
+    },
+    "49447329357": {
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152211843315,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211845678,
+          "name": "diagnostic-ubsan-image",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211845765,
+          "name": "diagnostic-runtime",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211996718,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211998534,
+          "name": "release-scripts",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211999300,
+          "name": "release-asan",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152212000154,
+          "name": "release-docs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152212002246,
+          "name": "release-ubsan",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152213087703,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152246495979,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152246498013,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152246498938,
+          "name": "community-runtime",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152248653616,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152248655120,
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16841745774,
+          "name": "prerelease-p0-aab9da235011fddfe885012690ec46bf9ca9420b",
+          "bytes": 5445,
+          "digest": "sha256:5a920e9e63be245d949c2ffff6004a5a00ed213d4460624accb9b7927ae49d90",
+          "expired": false
+        },
+        {
+          "id": 16840806657,
+          "name": "FictionBookEditorNext-aab9da235011fddfe885012690ec46bf9ca9420b-editor",
+          "bytes": 52653714,
+          "digest": "sha256:d6dba860c94cbbc78d63eb7af96f1cd8bf4adcaa8ef3ce85893069f3363e7c3e",
+          "expired": false
+        },
+        {
+          "id": 16840632607,
+          "name": "description-clipboard-aab9da235011fddfe885012690ec46bf9ca9420b",
+          "bytes": 80181,
+          "digest": "sha256:38fd09ea6e56e4928d831bd93de6377b654b71294b40afc46faa10e187479f17",
+          "expired": false
+        },
+        {
+          "id": 16839190480,
+          "name": "fb2-quality-ui-aab9da235011fddfe885012690ec46bf9ca9420b",
+          "bytes": 171069,
+          "digest": "sha256:5d8c592c242aee120de3f8ee24d8399f8514ac40e0873993158dfa7c5912665a",
+          "expired": false
+        },
+        {
+          "id": 16838891274,
+          "name": "full-regex-help-html-aab9da235011fddfe885012690ec46bf9ca9420b",
+          "bytes": 1028510,
+          "digest": "sha256:05471cda896756ecf4b8bbb79f1667179a03f0c7e1f91ffedf31ecd488fab456",
+          "expired": false
+        },
+        {
+          "id": 16838816319,
+          "name": "nbsp-runtime-aab9da235011fddfe885012690ec46bf9ca9420b",
+          "bytes": 25348,
+          "digest": "sha256:4400911702aa4931aa9d62d5f56e814bc481a29e948664189e50e5025badd23c",
+          "expired": false
+        },
+        {
+          "id": 16837014680,
+          "name": "required-ci-runtime-aab9da235011fddfe885012690ec46bf9ca9420b",
+          "bytes": 425,
+          "digest": "sha256:c08f506eb3e70284ea186cc23fb88d56e11a052b7ec9bbe71065f856cb0383ae",
+          "expired": false
+        },
+        {
+          "id": 16836318137,
+          "name": "shell-import-drop-aab9da235011fddfe885012690ec46bf9ca9420b",
+          "bytes": 7911,
+          "digest": "sha256:bf1c5eb3cde1b3bd41fd81335fac6b10c1d754386701e4158700fb16fd60cad7",
+          "expired": false
+        }
+      ]
+    },
+    "49432830511": {
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152162058869,
+          "name": "benchmark",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16832069725,
+          "name": "engineering-quality-performance",
+          "bytes": 1417964,
+          "digest": "sha256:a4bcef92a36ba0b17693fc84c30463f280157af9be214c7feb5157260ffc550d",
+          "expired": false
+        }
+      ]
+    },
+    "49432831099": {
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152162059919,
+          "name": "cppcheck",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152162060394,
+          "name": "clang-tidy",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16831920013,
+          "name": "cppcheck-analysis",
+          "bytes": 16762,
+          "digest": "sha256:c5246df716dac2a100dbc469be1ac38f767f0c971dacf391384d630b6020d35f",
+          "expired": false
+        },
+        {
+          "id": 16831730361,
+          "name": "clang-tidy-analysis",
+          "bytes": 8295,
+          "digest": "sha256:bbfc7431c2611e55bf01c008bdb57f30ed3482e479fed144e31ecac00cc37083",
+          "expired": false
+        }
+      ]
+    },
+    "49447329492": {
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152211844726,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211959518,
+          "name": "ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211959620,
+          "name": "asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16838255625,
+          "name": "ubsan-diagnostics",
+          "bytes": 381207,
+          "digest": "sha256:b264ed240dc36724068eb8288e60a8dd463001a1281a9444feab82edeb861bf7",
+          "expired": false
+        },
+        {
+          "id": 16837488974,
+          "name": "asan-summary",
+          "bytes": 26896,
+          "digest": "sha256:22dc87ab420858a739299a8241b31b32196a5abb5f6d0780b48f9c881d5efe44",
+          "expired": false
+        }
+      ]
+    },
+    "49447329342": {
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152211772810,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211773308,
+          "name": "documentation / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211986422,
+          "name": "lint / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        }
+      ],
+      "artifacts": []
+    },
+    "49432961925": {
+      "revision": "1009b30271a63067787fe8744db9206c23437b88",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "failure",
+      "jobs": [
+        {
+          "id": 152162513190,
+          "name": "check",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16829996689,
+          "name": "third-party-updates",
+          "bytes": 3090,
+          "digest": "sha256:b2ad5e1b45d3dfa1ded56d6f901e3b7de44984f62c645adfb61bf4623b5033be",
+          "expired": false
+        }
+      ]
+    },
+    "49447319385": {
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152211749522,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211751075,
+          "name": "diagnostic-runtime",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211751261,
+          "name": "diagnostic-ubsan-image",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        },
+        {
+          "id": 152211872826,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211873106,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211873136,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211873144,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152211873148,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152212866591,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152269708767,
+          "name": "community-runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152269708874,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152269708887,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152287967932,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        },
+        {
+          "id": 152288003388,
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16847400459,
+          "name": "asan-summary",
+          "bytes": 255780,
+          "digest": "sha256:45d255da1ae1d735ecf47a001e917d56fab31de6ee7a03dc1dab9ac1fd83d165",
+          "expired": false
+        },
+        {
+          "id": 16845191596,
+          "name": "community-runtime-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+          "bytes": 11848,
+          "digest": "sha256:1ed661176af069c5bc30e61411b48677c5f7a63320165a3be031eb41c89a6adc",
+          "expired": false
+        },
+        {
+          "id": 16845015269,
+          "name": "description-clipboard-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+          "bytes": 80056,
+          "digest": "sha256:97fa6a087dfeef5bf784b41aa41b3ac53ea8a8850951bcf71b03b2c8e3dddf59",
+          "expired": false
+        },
+        {
+          "id": 16844670807,
+          "name": "prerelease-p0-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+          "bytes": 11382,
+          "digest": "sha256:6fb6c6da51e32db05c517cf87bd67292ea63a9e8b05a355c47a5a98e9947ce51",
+          "expired": false
+        },
+        {
+          "id": 16843304683,
+          "name": "FictionBookEditorNext-f53f1331169a6aefd1b58be8ee1cb234c391a3b9-release",
+          "bytes": 152833102,
+          "digest": "sha256:2222dfafca68047a6f85abc1f118cacbffbea09e0349b03252e0e1d8d22474d7",
+          "expired": false
+        },
+        {
+          "id": 16842939406,
+          "name": "FictionBookEditorNext-f53f1331169a6aefd1b58be8ee1cb234c391a3b9-compiled",
+          "bytes": 111703110,
+          "digest": "sha256:a9f3ece26926cf11ea030b12834b760eab13382fd1a8653a078aa5ec4b3f0fe9",
+          "expired": false
+        },
+        {
+          "id": 16842287473,
+          "name": "ubsan-diagnostics",
+          "bytes": 900613,
+          "digest": "sha256:15ab5f9d7d4d888efd90cf8ae4ea90b8a737db0cbcc83c932187507b9e86c48b",
+          "expired": false
+        },
+        {
+          "id": 16839271324,
+          "name": "fb2-quality-ui-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+          "bytes": 171069,
+          "digest": "sha256:0496bb883bd43497ee460c0b3fd306784680b4beb0477ec487609cb2a5206309",
+          "expired": false
+        },
+        {
+          "id": 16839066243,
+          "name": "required-ci-runtime-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+          "bytes": 428,
+          "digest": "sha256:3537a3d4493f2dafeb9914ee5487c90c80cd4ca4cf27d079a765182ae88a17fc",
+          "expired": false
+        },
+        {
+          "id": 16838702059,
+          "name": "full-regex-help-html-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+          "bytes": 1028510,
+          "digest": "sha256:cfb072d329e768025d41d4894cb35faecf6f7a24364cc4fa0c63b7a65721809c",
+          "expired": false
+        },
+        {
+          "id": 16838502517,
+          "name": "nbsp-runtime-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+          "bytes": 25348,
+          "digest": "sha256:94aaf405c135780e51f4865e7dd590091511392bc2bcbaa1a0f52b3c5d74bdec",
+          "expired": false
+        },
+        {
+          "id": 16836099917,
+          "name": "shell-import-drop-f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+          "bytes": 7912,
+          "digest": "sha256:7cb89c6bc67a8480686f49d115f6ededc04c96054b0684a8711afdac7307d0f3",
+          "expired": false
+        }
+      ]
+    },
+    "49448784923": {
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "event": "workflow_dispatch",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 152216737346,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "success",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16841662623,
+          "name": "code-coverage",
+          "bytes": 8915796,
+          "digest": "sha256:5e29b5153b0609896f3b92cc2e793a9ee53a1fa9aa6e79af5effdb607301e0c0",
+          "expired": false
+        }
+      ]
+    },
+    "49447329293": {
+      "revision": "f53f1331169a6aefd1b58be8ee1cb234c391a3b9",
+      "event": "pull_request",
+      "status": "completed",
+      "conclusion": "failure",
+      "jobs": [
+        {
+          "id": 152211772645,
+          "name": "osv",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentStep": null
+        }
+      ],
+      "artifacts": [
+        {
+          "id": 16837091564,
+          "name": "third-party-security",
+          "bytes": 11444,
+          "digest": "sha256:6fb1387c97a965e947aa373639fbbc48064eb70e01934079a8f4b4141d2f347e",
+          "expired": false
+        }
+      ]
+    }
+  },
+  "windows7": "windows7-smoke.json",
+  "dependencies": "security-triage.json"
+}

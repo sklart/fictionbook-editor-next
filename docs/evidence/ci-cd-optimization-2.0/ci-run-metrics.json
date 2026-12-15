@@ -1,0 +1,4649 @@
+{
+  "baseline": {
+    "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+    "yamlFiles": 13,
+    "publicWorkflows": 13,
+    "technicalWorkflows": 0,
+    "lines": 2824
+  },
+  "optimized": {
+    "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+    "yamlFiles": 14,
+    "publicWorkflows": 9,
+    "technicalWorkflows": 5,
+    "lines": 1864
+  },
+  "final": {
+    "revision": "596c27d4071784017dda24d633f8552f8e737009",
+    "yamlFiles": 14,
+    "publicWorkflows": 9,
+    "technicalWorkflows": 5,
+    "lines": 1966
+  },
+  "comparativeRuns": [
+    {
+      "name": "baseline-standard",
+      "runs": [
+        49312149218,
+        49312414524,
+        49312421919
+      ],
+      "conclusions": [
+        "success",
+        "success",
+        "success"
+      ],
+      "summedRunnerMinutes": 147.17,
+      "artifactsBytes": 263733478,
+      "maxObservedElapsedSeconds": 5580.0,
+      "comparison": "Single sample",
+      "reason": "Job times are reported independently when a workflow fails or has a different successful test composition. Separate baseline dispatches have different start times."
+    },
+    {
+      "name": "ci-optimized-standard",
+      "runs": [
+        49312539190
+      ],
+      "conclusions": [
+        "failure"
+      ],
+      "summedRunnerMinutes": 124.7,
+      "artifactsBytes": 263827622,
+      "maxObservedElapsedSeconds": 4400.0,
+      "comparison": "NOT MEASURED",
+      "reason": "Job times are reported independently when a workflow fails or has a different successful test composition. Separate baseline dispatches have different start times."
+    },
+    {
+      "name": "final-standard",
+      "runs": [
+        49328591138
+      ],
+      "conclusions": [
+        "success"
+      ],
+      "summedRunnerMinutes": 139.75,
+      "artifactsBytes": 263757169,
+      "maxObservedElapsedSeconds": 5073.0,
+      "comparison": "Single sample",
+      "reason": "Job times are reported independently when a workflow fails or has a different successful test composition. Separate baseline dispatches have different start times."
+    }
+  ],
+  "cacheObservations": {
+    "baseline-standard": {
+      "run": 49312149218,
+      "sourceJob": 151734234981,
+      "runnerImage": "20261207.389.1",
+      "vcTools": "14.44.35207",
+      "cacheState": "warm",
+      "hits": [
+        "PCRE2",
+        "Hunspell",
+        "image stack",
+        "editor runtime"
+      ]
+    },
+    "ci-optimized-standard": {
+      "run": 49312539190,
+      "sourceJob": 151736395991,
+      "runnerImage": "20261207.389.1",
+      "vcTools": "14.44.35207",
+      "cacheState": "warm",
+      "hits": [
+        "PCRE2",
+        "Hunspell",
+        "image stack",
+        "editor runtime"
+      ]
+    },
+    "coldControlledComparison": {
+      "status": "NOT MEASURED",
+      "reason": "Both independent comparison jobs restored the same four cache keys from the same runner image. There is no matched cold sample in these runs."
+    },
+    "final-standard": {
+      "run": 49328591138,
+      "sourceJob": 151793380247,
+      "runnerImage": "20261207.389.1",
+      "vcTools": "14.44.35207",
+      "cacheState": "warm",
+      "hits": [
+        "PCRE2",
+        "Hunspell",
+        "image stack",
+        "editor runtime"
+      ]
+    },
+    "final-full": {
+      "run": 49350899980,
+      "sourceJob": 151873337389,
+      "runnerImage": "20261207.389.1",
+      "vcTools": "14.44.35207",
+      "cacheState": "warm",
+      "hits": [
+        "PCRE2",
+        "Hunspell",
+        "image stack",
+        "editor runtime"
+      ]
+    }
+  },
+  "comparisonDetails": {
+    "focusedAsanJob": {
+      "baseline": {
+        "run": 49312414524,
+        "jobId": 151733262267,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 1689.0
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151733909970,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 1348.0
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151791426647,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 1594.0
+      }
+    },
+    "focusedUbsanJob": {
+      "baseline": {
+        "run": 49312421919,
+        "jobId": 151733281077,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 1427.0
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151733909857,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 1484.0
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151791426659,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 1602.0
+      }
+    },
+    "lintOnlyStep": {
+      "baseline": null,
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151733909742,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "failure",
+        "seconds": 26.0,
+        "step": "Run npm run lint:scripts"
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151791426782,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 25.0,
+        "step": "Run npm run lint:scripts"
+      }
+    },
+    "cppcheckToolVersionSamples": [
+      {
+        "run": 49312607925,
+        "jobId": 151733949255,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 1223.0,
+        "step": "Run analysis with Win32 compiler arguments"
+      },
+      {
+        "run": 49312765599,
+        "jobId": 151734498617,
+        "revision": "9929875c38dfc56411c59a276b9c4be65c326cfe",
+        "conclusion": "success",
+        "seconds": 1759.0,
+        "step": "Run analysis with Win32 compiler arguments"
+      },
+      {
+        "run": 49321734578,
+        "jobId": 151766624463,
+        "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+        "conclusion": "success",
+        "seconds": 1670.0,
+        "step": "Run analysis with Win32 compiler arguments"
+      }
+    ],
+    "clangTidyWithSameVersion": [
+      {
+        "run": 49312607925,
+        "jobId": 151733949831,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 3095.0,
+        "step": "Run analysis with Win32 compiler arguments"
+      },
+      {
+        "run": 49312765599,
+        "jobId": 151734499008,
+        "revision": "9929875c38dfc56411c59a276b9c4be65c326cfe",
+        "conclusion": "success",
+        "seconds": 2896.0,
+        "step": "Run analysis with Win32 compiler arguments"
+      },
+      {
+        "run": 49321734578,
+        "jobId": 151766624812,
+        "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+        "conclusion": "success",
+        "seconds": 2420.0,
+        "step": "Run analysis with Win32 compiler arguments"
+      }
+    ],
+    "coverageFullToolVersionSamples": [
+      {
+        "run": 49315532219,
+        "jobId": 151744422226,
+        "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+        "conclusion": "success",
+        "seconds": 4761.0
+      },
+      {
+        "run": 49327811527,
+        "jobId": 151788388802,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 6826.0
+      }
+    ],
+    "releaseCompilation": {
+      "baseline": {
+        "run": 49312149218,
+        "jobId": 151734234981,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 667.0,
+        "step": "Build Release Win32"
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151736395991,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 477.0,
+        "step": "Build Release Win32"
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151793380247,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 626.0,
+        "step": "Build Release Win32"
+      }
+    },
+    "shellIntegrationX86": {
+      "baseline": {
+        "run": 49312149218,
+        "jobId": 151734234981,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 14.0,
+        "step": "Build Win32 shell integration"
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151736395991,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 9.0,
+        "step": "Build Win32 shell integration"
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151793380247,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 13.0,
+        "step": "Build Win32 shell integration"
+      }
+    },
+    "shellIntegrationX64": {
+      "baseline": {
+        "run": 49312149218,
+        "jobId": 151734234981,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 21.0,
+        "step": "Build x64 shell integration"
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151736395991,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 17.0,
+        "step": "Build x64 shell integration"
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151793380247,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 19.0,
+        "step": "Build x64 shell integration"
+      }
+    },
+    "compiledArtifactUpload": {
+      "baseline": {
+        "run": 49312149218,
+        "jobId": 151734234981,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 12.0,
+        "step": "Upload compiled inputs"
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151736395991,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 8.0,
+        "step": "Upload compiled inputs"
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151793380247,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 13.0,
+        "step": "Upload compiled inputs"
+      }
+    },
+    "compiledArtifactDownload": {
+      "baseline": {
+        "run": 49312149218,
+        "jobId": 151800514311,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 5.0,
+        "step": "Download compiled inputs"
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151787336323,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 5.0,
+        "step": "Download compiled inputs"
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151853266669,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 8.0,
+        "step": "Download compiled inputs"
+      }
+    },
+    "releaseArtifactUpload": {
+      "baseline": {
+        "run": 49312149218,
+        "jobId": 151800514311,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 4.0,
+        "step": "Upload release artifacts"
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151787336323,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 5.0,
+        "step": "Upload release artifacts"
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151853266669,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 5.0,
+        "step": "Upload release artifacts"
+      }
+    },
+    "editorArtifactDownload": {
+      "baseline": {
+        "run": 49312149218,
+        "jobId": 151800514332,
+        "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+        "conclusion": "success",
+        "seconds": 5.0,
+        "step": "Download verified editor"
+      },
+      "optimized": {
+        "run": 49312539190,
+        "jobId": 151787336498,
+        "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+        "conclusion": "success",
+        "seconds": 5.0,
+        "step": "Download verified editor"
+      },
+      "final": {
+        "run": 49328591138,
+        "jobId": 151853266582,
+        "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+        "conclusion": "success",
+        "seconds": 6.0,
+        "step": "Download verified editor"
+      }
+    },
+    "unavailable": {
+      "fastAcrossAllThree": "NOT MEASURED: the original branch has separate workflows. Final unified FAST is 49341741978.",
+      "fullAcrossAllThree": "NOT MEASURED: the baseline did not have a unified FULL workflow. The comparison records native and instrumented jobs separately.",
+      "baselineEslintStep": "NOT MEASURED: no matched baseline GitHub job for the exact lint inputs. The local analyzer comparison runs the two tool versions on the same input.",
+      "prArtifactTransfer": "NOT MEASURED: manual STANDARD runs exercise the compiled input and package, while the editor-only artifact is the PR path.",
+      "cachePortionOfElapsedDifference": "NOT MEASURED: all selected jobs restored the same dependencies. Cold-start effect cannot be isolated."
+    }
+  },
+  "runs": [
+    {
+      "id": 49312149218,
+      "purpose": "Исходный STANDARD",
+      "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:42:14Z",
+      "runStartedAt": "2026-12-14T14:42:14Z",
+      "updatedAt": "2026-12-14T16:15:14Z",
+      "workflowElapsedSecondsIncludingQueue": 5580.0,
+      "runnerMinutes": 95.23,
+      "artifactsBytes": 263377789,
+      "artifacts": [
+        {
+          "name": "description-clipboard-2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "id": 16776883755,
+          "sizeBytes": 80175,
+          "digest": "sha256:8ffca601ef719da9383e36ea472ab68a7bf00c2ce865f5a0f652d0a51564bf34",
+          "createdAt": "2026-12-14T16:15:10Z",
+          "expiresAt": "2027-03-14T14:42:16Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16776883755"
+        },
+        {
+          "name": "prerelease-p0-2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "id": 16776053859,
+          "sizeBytes": 5446,
+          "digest": "sha256:af170f50897ded00c60d41f69cffb0ef8b769da98196e897d412a6c16595c3e3",
+          "createdAt": "2026-12-14T16:09:54Z",
+          "expiresAt": "2026-12-28T16:09:53Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16776053859"
+        },
+        {
+          "name": "FictionBookEditorNext-2d4ef2ba19e8981d868d251618e3fa7d4300513d-compiled",
+          "id": 16775898936,
+          "sizeBytes": 110733878,
+          "digest": "sha256:2c2057bb93d2b1d1fc99c53e5dc99132869e4a98e1099a79eda34e9e8fc43d8c",
+          "createdAt": "2026-12-14T16:10:06Z",
+          "expiresAt": "2026-12-17T16:09:55Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16775898936"
+        },
+        {
+          "name": "FictionBookEditorNext-2d4ef2ba19e8981d868d251618e3fa7d4300513d-release",
+          "id": 16775729467,
+          "sizeBytes": 151685712,
+          "digest": "sha256:de47671b71e42738a76adc609366862be1dba41a42372ec5d0ecd0d922cd1ec0",
+          "createdAt": "2026-12-14T16:12:36Z",
+          "expiresAt": "2026-12-28T16:12:32Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16775729467"
+        },
+        {
+          "name": "nbsp-runtime-2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "id": 16773976336,
+          "sizeBytes": 25348,
+          "digest": "sha256:1cd69866b5110ae7e976d39b0c6360715923be4505c0e20b4ac66099fc2a6ee9",
+          "createdAt": "2026-12-14T15:29:39Z",
+          "expiresAt": "2027-03-14T14:42:16Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16773976336"
+        },
+        {
+          "name": "full-regex-help-html-2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "id": 16773366880,
+          "sizeBytes": 667826,
+          "digest": "sha256:544830714c45e6a22546a4d848431d07c9e9b57348f9a417fe18abcbb3020d2b",
+          "createdAt": "2026-12-14T15:30:23Z",
+          "expiresAt": "2026-12-17T15:30:23Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16773366880"
+        },
+        {
+          "name": "required-ci-runtime-2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "id": 16768613855,
+          "sizeBytes": 424,
+          "digest": "sha256:b6282e33060f28437c35b900a464cbef42d117220194114e9d9a785a12605f0a",
+          "createdAt": "2026-12-14T15:16:50Z",
+          "expiresAt": "2026-12-21T15:16:50Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16768613855"
+        },
+        {
+          "name": "shell-import-drop-2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "id": 16768440297,
+          "sizeBytes": 7911,
+          "digest": "sha256:be81d370b9663b8ba05e4fb770888325d3177351c3028fb325a7eb0305cc02b4",
+          "createdAt": "2026-12-14T14:58:57Z",
+          "expiresAt": "2026-12-28T14:58:56Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16768440297"
+        },
+        {
+          "name": "fb2-quality-ui-2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+          "id": 16767514105,
+          "sizeBytes": 171069,
+          "digest": "sha256:6ace393a78d919c7becb87827ba6b57b468b956224829ed74e6ab45440f32eb3",
+          "createdAt": "2026-12-14T15:17:56Z",
+          "expiresAt": "2026-12-17T15:17:56Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312149218/artifacts/16767514105"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151732299191,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008284",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 4.0,
+          "elapsedSeconds": 152.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 7.0
+            }
+          ]
+        },
+        {
+          "id": 151734234981,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008295",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 5120.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Build Release Win32",
+              "status": "success",
+              "seconds": 667.0
+            },
+            {
+              "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+              "status": "success",
+              "seconds": 2326.0
+            }
+          ]
+        },
+        {
+          "id": 151800514311,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008386",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 145.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151800514332,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008385",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 297.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49312414524,
+      "purpose": "Исходный Focused ASan",
+      "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312414524",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:43:32Z",
+      "runStartedAt": "2026-12-14T14:43:32Z",
+      "updatedAt": "2026-12-14T15:11:47Z",
+      "workflowElapsedSecondsIncludingQueue": 1695.0,
+      "runnerMinutes": 28.15,
+      "artifactsBytes": 26821,
+      "artifacts": [
+        {
+          "name": "asan-summary",
+          "id": 16769670718,
+          "sizeBytes": 26821,
+          "digest": "sha256:064d8729131b8fa02aca73ea63deaa3ca440d4317f9a49d6007dcce5e63f4043",
+          "createdAt": "2026-12-14T15:11:38Z",
+          "expiresAt": "2026-12-28T15:11:37Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312414524/artifacts/16769670718"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151733262267,
+          "name": "asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008285",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1689.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49312421919,
+      "purpose": "Исходный Focused UBSan",
+      "revision": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312421919",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:43:34Z",
+      "runStartedAt": "2026-12-14T14:43:34Z",
+      "updatedAt": "2026-12-14T15:07:26Z",
+      "workflowElapsedSecondsIncludingQueue": 1432.0,
+      "runnerMinutes": 23.78,
+      "artifactsBytes": 328868,
+      "artifacts": [
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16768142163,
+          "sizeBytes": 328868,
+          "digest": "sha256:fb62ef8e4aec30f58153b262f8385105572257dceb8e3aaa452125ec85681bcb",
+          "createdAt": "2026-12-14T15:07:20Z",
+          "expiresAt": "2026-12-28T15:07:19Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312421919/artifacts/16768142163"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151733281077,
+          "name": "ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008286",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1427.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 37.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49312539190,
+      "purpose": "STANDARD после реорганизации",
+      "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:44:08Z",
+      "runStartedAt": "2026-12-14T14:44:08Z",
+      "updatedAt": "2026-12-14T15:57:28Z",
+      "workflowElapsedSecondsIncludingQueue": 4400.0,
+      "runnerMinutes": 124.7,
+      "artifactsBytes": 263827622,
+      "artifacts": [
+        {
+          "name": "description-clipboard-4cef27f8defe7d8925d40a889d6730003f37fc50",
+          "id": 16777400283,
+          "sizeBytes": 80163,
+          "digest": "sha256:b9a9f944020fbb1a0465478d29f13985a76377f45f0d6b6b711e5d0955e50a6e",
+          "createdAt": "2026-12-14T15:57:24Z",
+          "expiresAt": "2027-03-14T14:44:09Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16777400283"
+        },
+        {
+          "name": "FictionBookEditorNext-4cef27f8defe7d8925d40a889d6730003f37fc50-compiled",
+          "id": 16776225687,
+          "sizeBytes": 110758567,
+          "digest": "sha256:e031ebb7a329058f862c0fb7dd8dc10e74d2938a1eb0ea7a14ea432d4a2e5c66",
+          "createdAt": "2026-12-14T15:53:12Z",
+          "expiresAt": "2026-12-17T15:53:05Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16776225687"
+        },
+        {
+          "name": "prerelease-p0-4cef27f8defe7d8925d40a889d6730003f37fc50",
+          "id": 16776060879,
+          "sizeBytes": 5447,
+          "digest": "sha256:f9fa44807f97919b6a96330f08ac589dbf341e3b4612abcc99b7208c972d9636",
+          "createdAt": "2026-12-14T15:53:04Z",
+          "expiresAt": "2026-12-28T15:53:03Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16776060879"
+        },
+        {
+          "name": "FictionBookEditorNext-4cef27f8defe7d8925d40a889d6730003f37fc50-release",
+          "id": 16775486986,
+          "sizeBytes": 151748732,
+          "digest": "sha256:06c3927f10107fc150967b0d2c0cac0d4f4e1b6e45b03902199e57ec9c5fb9b6",
+          "createdAt": "2026-12-14T15:56:11Z",
+          "expiresAt": "2026-12-28T15:56:06Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16775486986"
+        },
+        {
+          "name": "full-regex-help-html-4cef27f8defe7d8925d40a889d6730003f37fc50",
+          "id": 16772540487,
+          "sizeBytes": 667826,
+          "digest": "sha256:1d8282eafe43d28bcee557ec7999b912780c036c31668ca89f6de9be424f52f3",
+          "createdAt": "2026-12-14T15:23:23Z",
+          "expiresAt": "2026-12-17T15:23:22Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16772540487"
+        },
+        {
+          "name": "nbsp-runtime-4cef27f8defe7d8925d40a889d6730003f37fc50",
+          "id": 16771780835,
+          "sizeBytes": 25348,
+          "digest": "sha256:baf46ed77dcb71ba388d3414f450d4b9504ef990326d9a9b4854c5ca3c27b8d8",
+          "createdAt": "2026-12-14T15:22:46Z",
+          "expiresAt": "2027-03-14T14:44:09Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16771780835"
+        },
+        {
+          "name": "asan-summary",
+          "id": 16768511660,
+          "sizeBytes": 26831,
+          "digest": "sha256:4f96d786ea292c07803708602f7fe33c42f00444fd994b3a371ff956182a44cc",
+          "createdAt": "2026-12-14T15:06:51Z",
+          "expiresAt": "2026-12-28T15:06:50Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16768511660"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16766803355,
+          "sizeBytes": 332132,
+          "digest": "sha256:59b45f780ce3102e2b1c7d61c2e8d4e221fdd74d66b333205e27708cb07a5056",
+          "createdAt": "2026-12-14T15:09:08Z",
+          "expiresAt": "2026-12-28T15:09:07Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16766803355"
+        },
+        {
+          "name": "required-ci-runtime-4cef27f8defe7d8925d40a889d6730003f37fc50",
+          "id": 16766798923,
+          "sizeBytes": 428,
+          "digest": "sha256:a78afef270279899f2d61d230360b94ad30020b01a77c313a760af81467a7887",
+          "createdAt": "2026-12-14T15:12:38Z",
+          "expiresAt": "2026-12-21T15:12:37Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16766798923"
+        },
+        {
+          "name": "shell-import-drop-4cef27f8defe7d8925d40a889d6730003f37fc50",
+          "id": 16766731864,
+          "sizeBytes": 7912,
+          "digest": "sha256:067810669b33df4272e8d6e8731c5956f7509d0cb041740cdec260650b5a4cf5",
+          "createdAt": "2026-12-14T14:58:20Z",
+          "expiresAt": "2026-12-28T14:58:19Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16766731864"
+        },
+        {
+          "name": "fb2-quality-ui-4cef27f8defe7d8925d40a889d6730003f37fc50",
+          "id": 16766454419,
+          "sizeBytes": 174236,
+          "digest": "sha256:1804863afb25a87949dc65ae479ca7e68d36fd4bcdbaf63cd30b9b20e3c9a7d4",
+          "createdAt": "2026-12-14T15:13:24Z",
+          "expiresAt": "2026-12-17T15:13:23Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312539190/artifacts/16766454419"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151733703903,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008287",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 14.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151733909583,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008288",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 194.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 6.0
+            }
+          ]
+        },
+        {
+          "id": 151733909742,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008289",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 57.0,
+          "failedSteps": [
+            "Run npm run lint:scripts"
+          ],
+          "steps": [
+            {
+              "name": "Run npm run lint:scripts",
+              "status": "failure",
+              "seconds": 26.0
+            }
+          ]
+        },
+        {
+          "id": 151733909857,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008290",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1484.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 38.0
+            }
+          ]
+        },
+        {
+          "id": 151733909970,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008291",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1348.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151733909975,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008292",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 31.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151736395991,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008299",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 3933.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Build Release Win32",
+              "status": "success",
+              "seconds": 477.0
+            },
+            {
+              "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+              "status": "success",
+              "seconds": 1747.0
+            }
+          ]
+        },
+        {
+          "id": 151787336323,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008364",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 175.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151787336498,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008365",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 246.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49312607925,
+      "purpose": "Исходный статический анализ",
+      "revision": "4cef27f8defe7d8925d40a889d6730003f37fc50",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312607925",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:44:28Z",
+      "runStartedAt": "2026-12-14T14:44:28Z",
+      "updatedAt": "2026-12-14T15:37:38Z",
+      "workflowElapsedSecondsIncludingQueue": 3190.0,
+      "runnerMinutes": 74.88,
+      "artifactsBytes": 2820396,
+      "artifacts": [
+        {
+          "name": "clang-tidy-analysis",
+          "id": 16772848005,
+          "sizeBytes": 784867,
+          "digest": "sha256:e3d8dbe7b845cea69f29860f131748ace11e2cbc18ed727d894b3f2bf65de5e6",
+          "createdAt": "2026-12-14T15:37:27Z",
+          "expiresAt": "2027-03-14T14:44:29Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312607925/artifacts/16772848005"
+        },
+        {
+          "name": "cppcheck-analysis",
+          "id": 16767192481,
+          "sizeBytes": 2035529,
+          "digest": "sha256:818b824729a24fe672b429c9360ca6e51e4e70ad1c646c8739863faf8bef8caa",
+          "createdAt": "2026-12-14T15:06:16Z",
+          "expiresAt": "2027-03-14T14:44:29Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312607925/artifacts/16767192481"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151733949255,
+          "name": "cppcheck",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008293",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1311.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Run analysis with Win32 compiler arguments",
+              "status": "success",
+              "seconds": 1223.0
+            }
+          ]
+        },
+        {
+          "id": 151733949831,
+          "name": "clang-tidy",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008294",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 4.0,
+          "elapsedSeconds": 3182.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Run analysis with Win32 compiler arguments",
+              "status": "success",
+              "seconds": 3095.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49312765599,
+      "purpose": "Сравнительный статический анализ",
+      "revision": "9929875c38dfc56411c59a276b9c4be65c326cfe",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312765599",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:45:12Z",
+      "runStartedAt": "2026-12-14T14:45:12Z",
+      "updatedAt": "2026-12-14T15:35:01Z",
+      "workflowElapsedSecondsIncludingQueue": 2989.0,
+      "runnerMinutes": 80.4,
+      "artifactsBytes": 2794478,
+      "artifacts": [
+        {
+          "name": "clang-tidy-analysis",
+          "id": 16772013024,
+          "sizeBytes": 784862,
+          "digest": "sha256:17675dadec62f46282e0c590e81e683da515fb995a79fc62f41861ca236e332b",
+          "createdAt": "2026-12-14T15:34:51Z",
+          "expiresAt": "2027-03-14T14:45:13Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312765599/artifacts/16772013024"
+        },
+        {
+          "name": "cppcheck-analysis",
+          "id": 16766889272,
+          "sizeBytes": 2009616,
+          "digest": "sha256:a636216b6d5936bc1f89555bff8d05f43bd67e6754d5e7a804ed67e72dfba880",
+          "createdAt": "2026-12-14T15:15:49Z",
+          "expiresAt": "2027-03-14T14:45:13Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49312765599/artifacts/16766889272"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151734498617,
+          "name": "cppcheck",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008297",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1841.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Run analysis with Win32 compiler arguments",
+              "status": "success",
+              "seconds": 1759.0
+            }
+          ]
+        },
+        {
+          "id": 151734499008,
+          "name": "clang-tidy",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008298",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 2983.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Run analysis with Win32 compiler arguments",
+              "status": "success",
+              "seconds": 2896.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49315370812,
+      "purpose": "Санитайзеры FULL на предыдущем LLVM",
+      "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315370812",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:57:32Z",
+      "runStartedAt": "2026-12-14T14:57:32Z",
+      "updatedAt": "2026-12-14T17:44:05Z",
+      "workflowElapsedSecondsIncludingQueue": 9993.0,
+      "runnerMinutes": 268.17,
+      "artifactsBytes": 1727563,
+      "artifacts": [
+        {
+          "name": "asan-diagnostics",
+          "id": 16791300957,
+          "sizeBytes": 618789,
+          "digest": "sha256:d8a535c471fbfc82457ad152eba79107726be81c7e82682b8851a4718c68e687",
+          "createdAt": "2026-12-14T17:43:52Z",
+          "expiresAt": "2026-12-28T17:43:50Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315370812/artifacts/16791300957"
+        },
+        {
+          "name": "asan-summary",
+          "id": 16791275869,
+          "sizeBytes": 255322,
+          "digest": "sha256:94137232e184d246bb732afc1978dc108af4cece86b3f48b1d9097348bff19b0",
+          "createdAt": "2026-12-14T17:43:49Z",
+          "expiresAt": "2026-12-28T17:43:48Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315370812/artifacts/16791275869"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16781312700,
+          "sizeBytes": 853452,
+          "digest": "sha256:9779868e59006fe6f580190569ebffc68d7deb51486fe9462d458b021e1984a1",
+          "createdAt": "2026-12-14T16:36:51Z",
+          "expiresAt": "2026-12-28T16:36:49Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315370812/artifacts/16781312700"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151743834469,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008301",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 1.0,
+          "elapsedSeconds": 9.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151743969619,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008305",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 55.0,
+          "failedSteps": [
+            "Check embedded Script Cards and search index"
+          ],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "failure",
+              "seconds": 3.0
+            }
+          ]
+        },
+        {
+          "id": 151743969792,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008303",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 9972.0,
+          "failedSteps": [
+            "Run sanitizer FULL"
+          ],
+          "steps": [
+            {
+              "name": "Run sanitizer FULL",
+              "status": "failure",
+              "seconds": 8755.0
+            }
+          ]
+        },
+        {
+          "id": 151743969914,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008306",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 34.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151743969966,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008304",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 66.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151743969984,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008302",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 5951.0,
+          "failedSteps": [
+            "Run UBSan FULL"
+          ],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 46.0
+            },
+            {
+              "name": "Run UBSan FULL",
+              "status": "failure",
+              "seconds": 4638.0
+            }
+          ]
+        },
+        {
+          "id": 151873205478,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008423",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 3.0,
+          "failedSteps": [
+            "Require every full validation job"
+          ],
+          "steps": [
+            {
+              "name": "Require every full validation job",
+              "status": "failure",
+              "seconds": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49315525510,
+      "purpose": "Release DIAGNOSTIC",
+      "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315525510",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:58:17Z",
+      "runStartedAt": "2026-12-14T14:58:17Z",
+      "updatedAt": "2026-12-14T15:23:11Z",
+      "workflowElapsedSecondsIncludingQueue": 1494.0,
+      "runnerMinutes": 24.98,
+      "artifactsBytes": 28425247,
+      "artifacts": [
+        {
+          "name": "diagnostic-release-runtime-c81b823abc1f9a147c1cd859120039948d81338c",
+          "id": 16772680440,
+          "sizeBytes": 28425247,
+          "digest": "sha256:616966ebbd46796493e3311f36782badbf7a1482b00ebdd4f7b619c2a3355cea",
+          "createdAt": "2026-12-14T15:23:05Z",
+          "expiresAt": "2026-12-28T15:23:01Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315525510/artifacts/16772680440"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151744401753,
+          "name": "diagnostic-runtime",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008308",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1490.0,
+          "failedSteps": [
+            "Inspect dirty state, theme, UI Automation and clipboard"
+          ],
+          "steps": [
+            {
+              "name": "Inspect dirty state, theme, UI Automation and clipboard",
+              "status": "failure",
+              "seconds": 279.0
+            }
+          ]
+        },
+        {
+          "id": 151744402493,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008309",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 4.0,
+          "elapsedSeconds": 9.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49315532219,
+      "purpose": "Coverage Full на предыдущем LLVM",
+      "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315532219",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:58:19Z",
+      "runStartedAt": "2026-12-14T14:58:19Z",
+      "updatedAt": "2026-12-14T16:17:56Z",
+      "workflowElapsedSecondsIncludingQueue": 4777.0,
+      "runnerMinutes": 79.35,
+      "artifactsBytes": 8804666,
+      "artifacts": [
+        {
+          "name": "code-coverage",
+          "id": 16776664245,
+          "sizeBytes": 8804666,
+          "digest": "sha256:a3c7a7b2d8101335db853129ac2d0da8437cb713277848305aff2e7de5618d93",
+          "createdAt": "2026-12-14T16:17:49Z",
+          "expiresAt": "2027-03-14T14:58:20Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315532219/artifacts/16776664245"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151744422226,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008312",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 13.0,
+          "elapsedSeconds": 4761.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "success",
+              "seconds": 41.0
+            },
+            {
+              "name": "Build and collect first-party coverage",
+              "status": "success",
+              "seconds": 4670.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49315540232,
+      "purpose": "Coverage Short и Selected на предыдущем LLVM",
+      "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315540232",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:58:21Z",
+      "runStartedAt": "2026-12-14T14:58:21Z",
+      "updatedAt": "2026-12-14T15:36:27Z",
+      "workflowElapsedSecondsIncludingQueue": 2286.0,
+      "runnerMinutes": 37.65,
+      "artifactsBytes": 16283331,
+      "artifacts": [
+        {
+          "name": "code-coverage",
+          "id": 16774522065,
+          "sizeBytes": 16283331,
+          "digest": "sha256:750d4e9e4a866e29aa297b94c9eebe5f6a1ae8e05986f09fbd8aa3e308d92acf",
+          "createdAt": "2026-12-14T15:36:18Z",
+          "expiresAt": "2027-03-14T14:58:22Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315540232/artifacts/16774522065"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151744449302,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008313",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 22.0,
+          "elapsedSeconds": 2259.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "success",
+              "seconds": 50.0
+            },
+            {
+              "name": "Build and collect first-party coverage",
+              "status": "success",
+              "seconds": 2155.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49315547654,
+      "purpose": "Performance Benchmarks",
+      "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315547654",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:58:23Z",
+      "runStartedAt": "2026-12-14T14:58:23Z",
+      "updatedAt": "2026-12-14T15:29:14Z",
+      "workflowElapsedSecondsIncludingQueue": 1851.0,
+      "runnerMinutes": 30.67,
+      "artifactsBytes": 1415227,
+      "artifacts": [
+        {
+          "name": "engineering-quality-performance",
+          "id": 16774635970,
+          "sizeBytes": 1415227,
+          "digest": "sha256:fbf4bfe373f38860c0e5957119225e839a8d075142bc9f17b9c4b573ecaef955",
+          "createdAt": "2026-12-14T15:29:08Z",
+          "expiresAt": "2027-03-14T14:58:24Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315547654/artifacts/16774635970"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151744477595,
+          "name": "benchmark",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008311",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 8.0,
+          "elapsedSeconds": 1840.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49315561212,
+      "purpose": "PVS-Studio",
+      "revision": "c81b823abc1f9a147c1cd859120039948d81338c",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49315561212",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T14:58:27Z",
+      "runStartedAt": "2026-12-14T14:58:27Z",
+      "updatedAt": "2026-12-14T15:00:05Z",
+      "workflowElapsedSecondsIncludingQueue": 98.0,
+      "runnerMinutes": 0.07,
+      "artifactsBytes": 0,
+      "artifacts": [],
+      "jobs": [
+        {
+          "id": 151744525725,
+          "name": "analyze",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008317",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 92.0,
+          "elapsedSeconds": 4.0,
+          "failedSteps": [
+            "Check PVS-Studio configuration"
+          ],
+          "steps": [
+            {
+              "name": "Check PVS-Studio configuration",
+              "status": "failure",
+              "seconds": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49317494111,
+      "purpose": "Обновления зависимостей",
+      "revision": "4de92bc91907d9fbd50d69848dc367fd84fce0a6",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49317494111",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:07:25Z",
+      "runStartedAt": "2026-12-14T15:07:25Z",
+      "updatedAt": "2026-12-14T15:08:06Z",
+      "workflowElapsedSecondsIncludingQueue": 41.0,
+      "runnerMinutes": 0.62,
+      "artifactsBytes": 3091,
+      "artifacts": [
+        {
+          "name": "third-party-updates",
+          "id": 16766603446,
+          "sizeBytes": 3091,
+          "digest": "sha256:95e12d13b205b172d476c8c44e67cdb826fbc5fef36a5606ba37f31f2f071707",
+          "createdAt": "2026-12-14T15:08:02Z",
+          "expiresAt": "2027-03-14T15:07:26Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49317494111/artifacts/16766603446"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151751411174,
+          "name": "check",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008323",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 37.0,
+          "failedSteps": [
+            "Check third-party libraries, dictionaries and tools"
+          ],
+          "steps": [
+            {
+              "name": "Check third-party libraries, dictionaries and tools",
+              "status": "failure",
+              "seconds": 14.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49320596054,
+      "purpose": "Предыдущий FULL: Release и пакет прошли, сохранены причины отказа Community и зависания LLVM",
+      "revision": "782b806390aee2456c5ae5b056c1e53617aa60c5",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:21:38Z",
+      "runStartedAt": "2026-12-14T15:21:38Z",
+      "updatedAt": "2026-12-14T17:13:05Z",
+      "workflowElapsedSecondsIncludingQueue": 6687.0,
+      "runnerMinutes": 336.52,
+      "artifactsBytes": 264087605,
+      "artifacts": [
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16788995555,
+          "sizeBytes": 856,
+          "digest": "sha256:3215ebc7baa961d9b6dda88f9d62a2ad7544a38efeb197c3e309739b47ff4631",
+          "createdAt": "2026-12-14T17:12:49Z",
+          "expiresAt": "2026-12-28T17:12:48Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16788995555"
+        },
+        {
+          "name": "asan-diagnostics",
+          "id": 16788810768,
+          "sizeBytes": 281002,
+          "digest": "sha256:4e158b5da9be6e340f0c89eedf90bc3c6bc4756ba7749a88b4368fb242670492",
+          "createdAt": "2026-12-14T17:12:52Z",
+          "expiresAt": "2026-12-28T17:12:51Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16788810768"
+        },
+        {
+          "name": "asan-summary",
+          "id": 16788670721,
+          "sizeBytes": 248025,
+          "digest": "sha256:3c8236958f86ca473abfea079b684be093efbffab6d8fd2d35125d12a7819b8c",
+          "createdAt": "2026-12-14T17:12:50Z",
+          "expiresAt": "2026-12-28T17:12:49Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16788670721"
+        },
+        {
+          "name": "community-runtime-782b806390aee2456c5ae5b056c1e53617aa60c5",
+          "id": 16784028760,
+          "sizeBytes": 158835,
+          "digest": "sha256:df3aa02f5f3fe9e4e785e3799c63bda208a4fae81aab9df0876954130aa3df61",
+          "createdAt": "2026-12-14T17:05:06Z",
+          "expiresAt": "2027-03-14T15:21:39Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16784028760"
+        },
+        {
+          "name": "description-clipboard-782b806390aee2456c5ae5b056c1e53617aa60c5",
+          "id": 16783977503,
+          "sizeBytes": 80066,
+          "digest": "sha256:5d23e0219b50fb6123a058545b56937277b757ffc190e2e5ed43c29723b9d444",
+          "createdAt": "2026-12-14T16:57:51Z",
+          "expiresAt": "2027-03-14T15:21:39Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16783977503"
+        },
+        {
+          "name": "FictionBookEditorNext-782b806390aee2456c5ae5b056c1e53617aa60c5-release",
+          "id": 16783492741,
+          "sizeBytes": 151695342,
+          "digest": "sha256:3d011a8f4d8abeae92e96c091986767d73e0ab6dc4924bde0f28dd7c10f00332",
+          "createdAt": "2026-12-14T16:57:43Z",
+          "expiresAt": "2026-12-28T16:57:37Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16783492741"
+        },
+        {
+          "name": "prerelease-p0-782b806390aee2456c5ae5b056c1e53617aa60c5",
+          "id": 16782836747,
+          "sizeBytes": 11380,
+          "digest": "sha256:610647ae18532e4cd6f387a18e58e34a8493d31c1c87af8ea4115109e6806b82",
+          "createdAt": "2026-12-14T16:52:45Z",
+          "expiresAt": "2026-12-28T16:52:45Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16782836747"
+        },
+        {
+          "name": "FictionBookEditorNext-782b806390aee2456c5ae5b056c1e53617aa60c5-compiled",
+          "id": 16782801997,
+          "sizeBytes": 110736353,
+          "digest": "sha256:a0a643caa9476891f52e22aba9920d180858d4c90687b3b6a0f20d3afcdbb19e",
+          "createdAt": "2026-12-14T16:52:53Z",
+          "expiresAt": "2026-12-17T16:52:46Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16782801997"
+        },
+        {
+          "name": "nbsp-runtime-782b806390aee2456c5ae5b056c1e53617aa60c5",
+          "id": 16777255070,
+          "sizeBytes": 25348,
+          "digest": "sha256:94e44e332c4a34f5a01c2f9995df2c0cc40346a6ed8b155dc9d9383b6a7b35ca",
+          "createdAt": "2026-12-14T15:54:42Z",
+          "expiresAt": "2027-03-14T15:21:39Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16777255070"
+        },
+        {
+          "name": "full-regex-help-html-782b806390aee2456c5ae5b056c1e53617aa60c5",
+          "id": 16775816308,
+          "sizeBytes": 667826,
+          "digest": "sha256:81732ff716873af345e703e54d020f6d08e9257c3c4a8c394d8427c090375123",
+          "createdAt": "2026-12-14T15:55:13Z",
+          "expiresAt": "2026-12-17T15:55:12Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16775816308"
+        },
+        {
+          "name": "required-ci-runtime-782b806390aee2456c5ae5b056c1e53617aa60c5",
+          "id": 16774313964,
+          "sizeBytes": 425,
+          "digest": "sha256:5756f9672ace4607a15a2db1d4cc31e7148d273dd40fbf63b9b2e8b377ad028c",
+          "createdAt": "2026-12-14T15:46:40Z",
+          "expiresAt": "2026-12-21T15:46:39Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16774313964"
+        },
+        {
+          "name": "fb2-quality-ui-782b806390aee2456c5ae5b056c1e53617aa60c5",
+          "id": 16773354654,
+          "sizeBytes": 174236,
+          "digest": "sha256:02d2a03f0b16673d4751c62c1fe78382070ddc63589c8553e5fbed8a3264a932",
+          "createdAt": "2026-12-14T15:47:22Z",
+          "expiresAt": "2026-12-17T15:47:21Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16773354654"
+        },
+        {
+          "name": "shell-import-drop-782b806390aee2456c5ae5b056c1e53617aa60c5",
+          "id": 16772022613,
+          "sizeBytes": 7911,
+          "digest": "sha256:8e8bcec16f7c1cafbd1418e9c9f56be1e13e1699640e504b1051fc5adf7d6208",
+          "createdAt": "2026-12-14T15:33:17Z",
+          "expiresAt": "2026-12-28T15:33:17Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320596054/artifacts/16772022613"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151762481912,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008333",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 9.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151762640742,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008337",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 133.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 6.0
+            }
+          ]
+        },
+        {
+          "id": 151762641363,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008340",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 6.0,
+          "elapsedSeconds": 54.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151762641509,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008339",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 6.0,
+          "elapsedSeconds": 35.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151762641553,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": "GitHub Actions 1000008338",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 4.0,
+          "elapsedSeconds": 6658.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "cancelled",
+              "seconds": 6612.0
+            }
+          ]
+        },
+        {
+          "id": 151762641727,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": "GitHub Actions 1000008341",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 8.0,
+          "elapsedSeconds": 6657.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151764413067,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008345",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 1.0,
+          "elapsedSeconds": 5329.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Build Release Win32",
+              "status": "success",
+              "seconds": 422.0
+            },
+            {
+              "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+              "status": "success",
+              "seconds": 3424.0
+            }
+          ]
+        },
+        {
+          "id": 151834207487,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008393",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 288.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151834207584,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008392",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 294.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151834207617,
+          "name": "community-runtime",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008394",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 729.0,
+          "failedSteps": [
+            "Plugin menu and dialog icons"
+          ],
+          "steps": [
+            {
+              "name": "Plugin menu and dialog icons",
+              "status": "failure",
+              "seconds": 34.0
+            }
+          ]
+        },
+        {
+          "id": 151849577407,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008405",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 5.0,
+          "failedSteps": [
+            "Require every full validation job"
+          ],
+          "steps": [
+            {
+              "name": "Require every full validation job",
+              "status": "failure",
+              "seconds": 1.0
+            }
+          ]
+        },
+        {
+          "id": 151849678913,
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": null,
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 0.0,
+          "elapsedSeconds": 0.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49320604897,
+      "purpose": "Focused с исходной распаковкой LLVM (остановлен для получения журнала)",
+      "revision": "782b806390aee2456c5ae5b056c1e53617aa60c5",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320604897",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:21:40Z",
+      "runStartedAt": "2026-12-14T15:21:40Z",
+      "updatedAt": "2026-12-14T15:48:02Z",
+      "workflowElapsedSecondsIncludingQueue": 1582.0,
+      "runnerMinutes": 48.12,
+      "artifactsBytes": 27672,
+      "artifacts": [
+        {
+          "name": "asan-summary",
+          "id": 16774528075,
+          "sizeBytes": 26817,
+          "digest": "sha256:0d9e370e5c40b9207bcd92067782dc7f4e1400e6c0bd5799423c9827a521f257",
+          "createdAt": "2026-12-14T15:43:58Z",
+          "expiresAt": "2026-12-28T15:43:57Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320604897/artifacts/16774528075"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16773659283,
+          "sizeBytes": 855,
+          "digest": "sha256:3f8e107a4310501ccad41a664fa4cca700799e5844c3a14572803b75d4b9059f",
+          "createdAt": "2026-12-14T15:47:56Z",
+          "expiresAt": "2026-12-28T15:47:56Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320604897/artifacts/16773659283"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151762513793,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008334",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 22.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151762843235,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": "GitHub Actions 1000008344",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1552.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "cancelled",
+              "seconds": 1512.0
+            }
+          ]
+        },
+        {
+          "id": 151762843454,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008343",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1313.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151783221981,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": null,
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 0.0,
+          "elapsedSeconds": -1.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151783222378,
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": null,
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 0.0,
+          "elapsedSeconds": 0.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49320612271,
+      "purpose": "Итоговый Coverage Full",
+      "revision": "782b806390aee2456c5ae5b056c1e53617aa60c5",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320612271",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:21:42Z",
+      "runStartedAt": "2026-12-14T15:21:42Z",
+      "updatedAt": "2026-12-14T15:56:53Z",
+      "workflowElapsedSecondsIncludingQueue": 2111.0,
+      "runnerMinutes": 35.1,
+      "artifactsBytes": 0,
+      "artifacts": [],
+      "jobs": [
+        {
+          "id": 151762538059,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": "GitHub Actions 1000008335",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 2106.0,
+          "failedSteps": [
+            "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+          ],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "cancelled",
+              "seconds": 2057.0
+            },
+            {
+              "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+              "status": "failure",
+              "seconds": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49320621198,
+      "purpose": "Итоговый Coverage Short и Selected",
+      "revision": "782b806390aee2456c5ae5b056c1e53617aa60c5",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49320621198",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:21:45Z",
+      "runStartedAt": "2026-12-14T15:21:45Z",
+      "updatedAt": "2026-12-14T15:56:55Z",
+      "workflowElapsedSecondsIncludingQueue": 2110.0,
+      "runnerMinutes": 35.08,
+      "artifactsBytes": 0,
+      "artifacts": [],
+      "jobs": [
+        {
+          "id": 151762571811,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": "GitHub Actions 1000008336",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 2105.0,
+          "failedSteps": [
+            "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+          ],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "cancelled",
+              "seconds": 2058.0
+            },
+            {
+              "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+              "status": "failure",
+              "seconds": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49321734578,
+      "purpose": "Итоговый статический анализ",
+      "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321734578",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:26:52Z",
+      "runStartedAt": "2026-12-14T15:26:52Z",
+      "updatedAt": "2026-12-14T16:08:37Z",
+      "workflowElapsedSecondsIncludingQueue": 2505.0,
+      "runnerMinutes": 70.78,
+      "artifactsBytes": 2794505,
+      "artifacts": [
+        {
+          "name": "cppcheck-analysis",
+          "id": 16776795556,
+          "sizeBytes": 2009635,
+          "digest": "sha256:9d465e841a6399179647a864e6d4bfe7aeb4682c316ce855d9bccdc54864c557",
+          "createdAt": "2026-12-14T15:55:57Z",
+          "expiresAt": "2027-03-14T15:26:54Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321734578/artifacts/16776795556"
+        },
+        {
+          "name": "clang-tidy-analysis",
+          "id": 16775069744,
+          "sizeBytes": 784870,
+          "digest": "sha256:f5f26230e7f5da8c9ac3ace30d6e0f4a0bfd800edfe35a79e6b93f3f3050aba4",
+          "createdAt": "2026-12-14T16:08:31Z",
+          "expiresAt": "2027-03-14T15:26:54Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321734578/artifacts/16775069744"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151766624463,
+          "name": "cppcheck",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008348",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1746.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Run analysis with Win32 compiler arguments",
+              "status": "success",
+              "seconds": 1670.0
+            }
+          ]
+        },
+        {
+          "id": 151766624812,
+          "name": "clang-tidy",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008347",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 2501.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Run analysis with Win32 compiler arguments",
+              "status": "success",
+              "seconds": 2420.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49321735471,
+      "purpose": "OSV с разбором истории",
+      "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321735471",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:26:53Z",
+      "runStartedAt": "2026-12-14T15:26:53Z",
+      "updatedAt": "2026-12-14T15:27:58Z",
+      "workflowElapsedSecondsIncludingQueue": 65.0,
+      "runnerMinutes": 1.03,
+      "artifactsBytes": 11467,
+      "artifacts": [
+        {
+          "name": "third-party-security",
+          "id": 16773531244,
+          "sizeBytes": 11467,
+          "digest": "sha256:5397a0efbe46fb7accf79d800734ed8cbfb4c460164bd2393beb2f8e2b0a3585",
+          "createdAt": "2026-12-14T15:27:53Z",
+          "expiresAt": "2027-03-14T15:26:53Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321735471/artifacts/16773531244"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151766611413,
+          "name": "osv",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008346",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 62.0,
+          "failedSteps": [
+            "Scan recorded dependencies and verify the advisory canary"
+          ],
+          "steps": [
+            {
+              "name": "Scan recorded dependencies and verify the advisory canary",
+              "status": "failure",
+              "seconds": 6.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49321878224,
+      "purpose": "Итоговый FAST",
+      "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321878224",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:27:32Z",
+      "runStartedAt": "2026-12-14T15:27:32Z",
+      "updatedAt": "2026-12-14T15:31:24Z",
+      "workflowElapsedSecondsIncludingQueue": 232.0,
+      "runnerMinutes": 3.8,
+      "artifactsBytes": 0,
+      "artifacts": [],
+      "jobs": [
+        {
+          "id": 151767140133,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008349",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 26.0,
+          "elapsedSeconds": 13.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151767659075,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008351",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 16.0,
+          "elapsedSeconds": 139.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 6.0
+            }
+          ]
+        },
+        {
+          "id": 151767659799,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008352",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 62.0,
+          "elapsedSeconds": 45.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151767659915,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008354",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 157.0,
+          "elapsedSeconds": 31.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49321886681,
+      "purpose": "Предыдущий STANDARD с зависающей распаковкой LLVM",
+      "revision": "9b46332925a02b190535f895b4dc2426e937ce19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:27:35Z",
+      "runStartedAt": "2026-12-14T15:27:35Z",
+      "updatedAt": "2026-12-14T17:04:15Z",
+      "workflowElapsedSecondsIncludingQueue": 5800.0,
+      "runnerMinutes": 183.48,
+      "artifactsBytes": 1089412,
+      "artifacts": [
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16786250324,
+          "sizeBytes": 860,
+          "digest": "sha256:f933e48ec67abaa1bf6112ff9e7be66f3bac93e36eb629f564693bf8f71f9e6d",
+          "createdAt": "2026-12-14T17:04:08Z",
+          "expiresAt": "2026-12-28T17:04:07Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16786250324"
+        },
+        {
+          "name": "nbsp-runtime-9b46332925a02b190535f895b4dc2426e937ce19",
+          "id": 16782070474,
+          "sizeBytes": 25348,
+          "digest": "sha256:5e5c49cab9c9a242ca593f079deceb387391cebfb6225577a403b09646f27549",
+          "createdAt": "2026-12-14T16:24:40Z",
+          "expiresAt": "2027-03-14T15:27:36Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16782070474"
+        },
+        {
+          "name": "full-regex-help-html-9b46332925a02b190535f895b4dc2426e937ce19",
+          "id": 16781715718,
+          "sizeBytes": 667826,
+          "digest": "sha256:10fbc8db73f1d1cb2de8e7805b1a54ca75c786af3837c71702a7efe35301f893",
+          "createdAt": "2026-12-14T16:25:25Z",
+          "expiresAt": "2026-12-17T16:25:25Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16781715718"
+        },
+        {
+          "name": "runtime-failure-diagnostics",
+          "id": 16781703162,
+          "sizeBytes": 183701,
+          "digest": "sha256:da395f92cfc2e9c4c6448c5df07a03e570bb059a4eb42641238c9b0bf683f577",
+          "createdAt": "2026-12-14T16:36:55Z",
+          "expiresAt": "2026-12-21T16:36:55Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16781703162"
+        },
+        {
+          "name": "prerelease-p0-9b46332925a02b190535f895b4dc2426e937ce19",
+          "id": 16781133288,
+          "sizeBytes": 5447,
+          "digest": "sha256:d1e9f617f279b9f69173c04db82d4f95369c755ad9995f4bd9e2e95cf7d2fc86",
+          "createdAt": "2026-12-14T16:36:54Z",
+          "expiresAt": "2026-12-28T16:36:53Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16781133288"
+        },
+        {
+          "name": "fb2-quality-ui-9b46332925a02b190535f895b4dc2426e937ce19",
+          "id": 16779140356,
+          "sizeBytes": 171069,
+          "digest": "sha256:f4a8fc9cc0553a6953f68a67ef056c2444f9351ed9ece3139c6e0fabe79dc189",
+          "createdAt": "2026-12-14T16:12:07Z",
+          "expiresAt": "2026-12-17T16:12:06Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16779140356"
+        },
+        {
+          "name": "asan-summary",
+          "id": 16775861901,
+          "sizeBytes": 26824,
+          "digest": "sha256:200b123fc6680f175495d69d6c764a60f25151fdaa21e445adb99614baebaa4d",
+          "createdAt": "2026-12-14T15:58:17Z",
+          "expiresAt": "2026-12-28T15:58:16Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16775861901"
+        },
+        {
+          "name": "required-ci-runtime-9b46332925a02b190535f895b4dc2426e937ce19",
+          "id": 16775364996,
+          "sizeBytes": 426,
+          "digest": "sha256:a9f381d8db4c7de65e53f249bce43273b6ca572f765dbe12aa34c0bd9d1339cb",
+          "createdAt": "2026-12-14T16:10:59Z",
+          "expiresAt": "2026-12-21T16:10:58Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16775364996"
+        },
+        {
+          "name": "shell-import-drop-9b46332925a02b190535f895b4dc2426e937ce19",
+          "id": 16775266287,
+          "sizeBytes": 7911,
+          "digest": "sha256:240f1a6f8afd2d2c5080829ed5f5032aa7e510b24409c835b860b5a38cd83ef3",
+          "createdAt": "2026-12-14T15:52:09Z",
+          "expiresAt": "2026-12-28T15:52:09Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49321886681/artifacts/16775266287"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151767169470,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008350",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 39.0,
+          "elapsedSeconds": 12.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151767849534,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": "GitHub Actions 1000008353",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 95.0,
+          "elapsedSeconds": 5652.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "cancelled",
+              "seconds": 5604.0
+            }
+          ]
+        },
+        {
+          "id": 151767849718,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008355",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 176.0,
+          "elapsedSeconds": 55.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151767849743,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008357",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 394.0,
+          "elapsedSeconds": 132.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 6.0
+            }
+          ]
+        },
+        {
+          "id": 151767849905,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008358",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 479.0,
+          "elapsedSeconds": 28.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151767849911,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008356",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 234.0,
+          "elapsedSeconds": 1561.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151774744469,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008361",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 20.0,
+          "elapsedSeconds": 3569.0,
+          "failedSteps": [
+            "Verify universal release binaries, font preview, document tree and theme runtime"
+          ],
+          "steps": [
+            {
+              "name": "Build Release Win32",
+              "status": "success",
+              "seconds": 684.0
+            },
+            {
+              "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+              "status": "failure",
+              "seconds": 642.0
+            }
+          ]
+        },
+        {
+          "id": 151842831957,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": null,
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 0.0,
+          "elapsedSeconds": 0.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151842833847,
+          "name": "publish",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": null,
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 0.0,
+          "elapsedSeconds": 0.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49322719310,
+      "purpose": "Повтор Release DIAGNOSTIC",
+      "revision": "57428482a62c02aa17bacb5198cea49583a2ba44",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49322719310",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:31:20Z",
+      "runStartedAt": "2026-12-14T15:31:20Z",
+      "updatedAt": "2026-12-14T16:01:53Z",
+      "workflowElapsedSecondsIncludingQueue": 1833.0,
+      "runnerMinutes": 25.23,
+      "artifactsBytes": 28569747,
+      "artifacts": [
+        {
+          "name": "diagnostic-release-runtime-57428482a62c02aa17bacb5198cea49583a2ba44",
+          "id": 16775627589,
+          "sizeBytes": 28569747,
+          "digest": "sha256:1ee4ee842bc43535a74efb3284528424036d5ab8f9c8fdfbf469086a0fdbc3e7",
+          "createdAt": "2026-12-14T16:01:46Z",
+          "expiresAt": "2026-12-28T16:01:42Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49322719310/artifacts/16775627589"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151770146951,
+          "name": "diagnostic-runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008359",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 333.0,
+          "elapsedSeconds": 1497.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151770147872,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008360",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 353.0,
+          "elapsedSeconds": 17.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49326668448,
+      "purpose": "Диагностика задержки распаковки LLVM",
+      "revision": "f3e9daaf81f3de07e3eb4cc24ac63a0ff3284604",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49326668448",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:49:23Z",
+      "runStartedAt": "2026-12-14T15:49:23Z",
+      "updatedAt": "2026-12-14T15:53:20Z",
+      "workflowElapsedSecondsIncludingQueue": 237.0,
+      "runnerMinutes": 3.88,
+      "artifactsBytes": 0,
+      "artifacts": [],
+      "jobs": [
+        {
+          "id": 151784295308,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "runner": "GitHub Actions 1000008362",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 233.0,
+          "failedSteps": [
+            "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"
+          ],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "cancelled",
+              "seconds": 189.0
+            },
+            {
+              "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+              "status": "failure",
+              "seconds": 1.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49327805452,
+      "purpose": "Исходный Coverage Short LLVM 23.1.7: отказ сценария профиля",
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327805452",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:54:39Z",
+      "runStartedAt": "2026-12-14T15:54:39Z",
+      "updatedAt": "2026-12-14T16:19:57Z",
+      "workflowElapsedSecondsIncludingQueue": 1518.0,
+      "runnerMinutes": 25.23,
+      "artifactsBytes": 8361397,
+      "artifacts": [
+        {
+          "name": "code-coverage",
+          "id": 16779706232,
+          "sizeBytes": 8361397,
+          "digest": "sha256:6c9fc8eede2f4fe040f0bd7971d95af2a9cafe032616ddef665e135c2dcb6114",
+          "createdAt": "2026-12-14T16:19:51Z",
+          "expiresAt": "2027-03-14T15:54:40Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327805452/artifacts/16779706232"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151788364644,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008366",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1514.0,
+          "failedSteps": [
+            "Build and collect first-party coverage"
+          ],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "success",
+              "seconds": 67.0
+            },
+            {
+              "name": "Build and collect first-party coverage",
+              "status": "failure",
+              "seconds": 1399.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49327811527,
+      "purpose": "LLVM 23.1.7: итоговый Coverage Full",
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327811527",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:54:40Z",
+      "runStartedAt": "2026-12-14T15:54:40Z",
+      "updatedAt": "2026-12-14T17:48:31Z",
+      "workflowElapsedSecondsIncludingQueue": 6831.0,
+      "runnerMinutes": 113.77,
+      "artifactsBytes": 8821985,
+      "artifacts": [
+        {
+          "name": "code-coverage",
+          "id": 16789284258,
+          "sizeBytes": 8821985,
+          "digest": "sha256:e4615c2c101a2b68ef76e7bef90fba70a2c88d1a2ecdfc9050da40178a4b239a",
+          "createdAt": "2026-12-14T17:48:24Z",
+          "expiresAt": "2027-03-14T15:54:42Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327811527/artifacts/16789284258"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151788388802,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008367",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 6826.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "success",
+              "seconds": 88.0
+            },
+            {
+              "name": "Build and collect first-party coverage",
+              "status": "success",
+              "seconds": 6685.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49327857834,
+      "purpose": "LLVM 23.1.7: итоговые Focused ASan и UBSan",
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:54:53Z",
+      "runStartedAt": "2026-12-14T15:54:53Z",
+      "updatedAt": "2026-12-14T16:24:09Z",
+      "workflowElapsedSecondsIncludingQueue": 1756.0,
+      "runnerMinutes": 52.52,
+      "artifactsBytes": 400908,
+      "artifacts": [
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16781560488,
+          "sizeBytes": 374121,
+          "digest": "sha256:f3a52858f06d5feab1c8bf9a19e43882a47104d542c0e4bf0a3659d341a0cfe2",
+          "createdAt": "2026-12-14T16:24:02Z",
+          "expiresAt": "2026-12-28T16:24:01Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/artifacts/16781560488"
+        },
+        {
+          "name": "asan-summary",
+          "id": 16779536547,
+          "sizeBytes": 26787,
+          "digest": "sha256:978b6cf0b65408e131f6895244962036e3ae08af16500ec99b14338ca0ab29d4",
+          "createdAt": "2026-12-14T16:20:11Z",
+          "expiresAt": "2026-12-28T16:20:10Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327857834/artifacts/16779536547"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151788561959,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008368",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 12.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151788749503,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008370",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 12.0,
+          "elapsedSeconds": 1726.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 71.0
+            }
+          ]
+        },
+        {
+          "id": 151788749858,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008373",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 93.0,
+          "elapsedSeconds": 1413.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49327865214,
+      "purpose": "Контрольный FULL до исправления оснастки санитайзеров и меню",
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:54:55Z",
+      "runStartedAt": "2026-12-14T15:54:55Z",
+      "updatedAt": "2026-12-14T18:32:30Z",
+      "workflowElapsedSecondsIncludingQueue": 9455.0,
+      "runnerMinutes": 399.3,
+      "artifactsBytes": 265282107,
+      "artifacts": [
+        {
+          "name": "asan-diagnostics",
+          "id": 16794992450,
+          "sizeBytes": 512986,
+          "digest": "sha256:547fa8ea1339e334f6e594fc893ac11dfe8bdc032912272db69c9a70cb703fc9",
+          "createdAt": "2026-12-14T18:32:19Z",
+          "expiresAt": "2026-12-28T18:32:17Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16794992450"
+        },
+        {
+          "name": "asan-summary",
+          "id": 16793438236,
+          "sizeBytes": 254931,
+          "digest": "sha256:e0b1d3d351ce3482858738d497d38a3e2e32fa0b2f7ffaa208e738b162f9defe",
+          "createdAt": "2026-12-14T18:32:17Z",
+          "expiresAt": "2026-12-28T18:32:15Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16793438236"
+        },
+        {
+          "name": "community-runtime-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16791426467,
+          "sizeBytes": 158815,
+          "digest": "sha256:51fc0475187a617620ebc2695d18a4c3c0d2688d9a162584dc9f5ed8e9759278",
+          "createdAt": "2026-12-14T17:48:15Z",
+          "expiresAt": "2027-03-14T15:54:56Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16791426467"
+        },
+        {
+          "name": "FictionBookEditorNext-04c0db0d2efeb980c25acd1fddb200d460534c33-release",
+          "id": 16790520993,
+          "sizeBytes": 151712779,
+          "digest": "sha256:08c106cd7bc5ff8ed352ce8191db4e02e6a9893aa2aa29a836a1de0765c164f7",
+          "createdAt": "2026-12-14T17:38:18Z",
+          "expiresAt": "2026-12-28T17:38:14Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16790520993"
+        },
+        {
+          "name": "FictionBookEditorNext-04c0db0d2efeb980c25acd1fddb200d460534c33-compiled",
+          "id": 16790290450,
+          "sizeBytes": 110777728,
+          "digest": "sha256:bb9ef5f228c7bcc09e245e736bd9919b81a1be20cd5b5922ed8edc01aa7cbc61",
+          "createdAt": "2026-12-14T17:34:49Z",
+          "expiresAt": "2026-12-17T17:34:41Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16790290450"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16789838332,
+          "sizeBytes": 897690,
+          "digest": "sha256:adbe81a8fdb415f0ebb9060626332ac950674a1b1fd618ff042e3e386eb7ab73",
+          "createdAt": "2026-12-14T17:58:40Z",
+          "expiresAt": "2026-12-28T17:58:38Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16789838332"
+        },
+        {
+          "name": "description-clipboard-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16789406538,
+          "sizeBytes": 80051,
+          "digest": "sha256:9043fe230416373f5b18cb49453fd8dee487169c617136c3179199c1c7c10fe9",
+          "createdAt": "2026-12-14T17:39:47Z",
+          "expiresAt": "2027-03-14T15:54:56Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16789406538"
+        },
+        {
+          "name": "prerelease-p0-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16787569613,
+          "sizeBytes": 11382,
+          "digest": "sha256:133fdc7ff29b9987bda181e54322a201a01a24ef1c7e45c144f65e27860770f1",
+          "createdAt": "2026-12-14T17:34:40Z",
+          "expiresAt": "2026-12-28T17:34:39Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16787569613"
+        },
+        {
+          "name": "nbsp-runtime-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16782371496,
+          "sizeBytes": 25348,
+          "digest": "sha256:30c449cc03ba687ed2b9f771e1b4f32ae048226a8f73dde47e6cca30b5bf12d7",
+          "createdAt": "2026-12-14T16:31:15Z",
+          "expiresAt": "2027-03-14T15:54:56Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16782371496"
+        },
+        {
+          "name": "fb2-quality-ui-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16781550399,
+          "sizeBytes": 174236,
+          "digest": "sha256:9003ce948c576cbcfcc2b2a7d8ab72289d5b0a185a0ac179ecabfdd7506c1e81",
+          "createdAt": "2026-12-14T16:23:20Z",
+          "expiresAt": "2026-12-17T16:23:19Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16781550399"
+        },
+        {
+          "name": "required-ci-runtime-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16781105391,
+          "sizeBytes": 425,
+          "digest": "sha256:93f72ff25ccb9013a0e4db52713b7a6a59b1d96533df97bf3feb0ae1a4784d74",
+          "createdAt": "2026-12-14T16:22:36Z",
+          "expiresAt": "2026-12-21T16:22:35Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16781105391"
+        },
+        {
+          "name": "full-regex-help-html-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16779937996,
+          "sizeBytes": 667826,
+          "digest": "sha256:a9c71c8d9727a27c307b0f2512ce2502c7354472b9c72a8cd509ab5fdd0d9f50",
+          "createdAt": "2026-12-14T16:31:50Z",
+          "expiresAt": "2026-12-17T16:31:49Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16779937996"
+        },
+        {
+          "name": "shell-import-drop-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16775803632,
+          "sizeBytes": 7910,
+          "digest": "sha256:6de84a618cdc1e7dfa7ef57f012b047ccf076a94560e34f2ee657b7b5cad14d3",
+          "createdAt": "2026-12-14T16:08:10Z",
+          "expiresAt": "2026-12-28T16:08:10Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49327865214/artifacts/16775803632"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151788576556,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008369",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 15.0,
+          "elapsedSeconds": 9.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151788879312,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008372",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 57.0,
+          "elapsedSeconds": 129.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 4.0
+            }
+          ]
+        },
+        {
+          "id": 151788879625,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008374",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 94.0,
+          "elapsedSeconds": 7311.0,
+          "failedSteps": [
+            "Run UBSan FULL"
+          ],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 72.0
+            },
+            {
+              "name": "Run UBSan FULL",
+              "status": "failure",
+              "seconds": 5910.0
+            }
+          ]
+        },
+        {
+          "id": 151788879662,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008371",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 45.0,
+          "elapsedSeconds": 34.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151788879728,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008376",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 129.0,
+          "elapsedSeconds": 54.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151788880170,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008375",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 96.0,
+          "elapsedSeconds": 9329.0,
+          "failedSteps": [
+            "Run sanitizer FULL"
+          ],
+          "steps": [
+            {
+              "name": "Run sanitizer FULL",
+              "status": "failure",
+              "seconds": 8258.0
+            }
+          ]
+        },
+        {
+          "id": 151791275460,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008378",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 5786.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Build Release Win32",
+              "status": "success",
+              "seconds": 445.0
+            },
+            {
+              "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+              "status": "success",
+              "seconds": 3736.0
+            }
+          ]
+        },
+        {
+          "id": 151866408978,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008414",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 1.0,
+          "elapsedSeconds": 206.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151866408992,
+          "name": "community-runtime",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008415",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 802.0,
+          "failedSteps": [
+            "Plugin menu and dialog icons"
+          ],
+          "steps": [
+            {
+              "name": "Plugin menu and dialog icons",
+              "status": "failure",
+              "seconds": 32.0
+            }
+          ]
+        },
+        {
+          "id": 151866409035,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008416",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 295.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151909215398,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008438",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 3.0,
+          "failedSteps": [
+            "Require every full validation job"
+          ],
+          "steps": [
+            {
+              "name": "Require every full validation job",
+              "status": "failure",
+              "seconds": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49328591138,
+      "purpose": "Итоговый STANDARD с двухэтапной распаковкой LLVM",
+      "revision": "04c0db0d2efeb980c25acd1fddb200d460534c33",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T15:58:17Z",
+      "runStartedAt": "2026-12-14T15:58:17Z",
+      "updatedAt": "2026-12-14T17:22:50Z",
+      "workflowElapsedSecondsIncludingQueue": 5073.0,
+      "runnerMinutes": 139.75,
+      "artifactsBytes": 263757169,
+      "artifacts": [
+        {
+          "name": "FictionBookEditorNext-04c0db0d2efeb980c25acd1fddb200d460534c33-compiled",
+          "id": 16788741567,
+          "sizeBytes": 110714265,
+          "digest": "sha256:731620e16a0d9f751bac5fc45512be623b64fc85356b085998dc8d380e8360be",
+          "createdAt": "2026-12-14T17:17:37Z",
+          "expiresAt": "2026-12-17T17:17:25Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16788741567"
+        },
+        {
+          "name": "prerelease-p0-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16788266791,
+          "sizeBytes": 5446,
+          "digest": "sha256:15e8ed102c5c8728966e516ba64129308d4c8417cdb49a467c6ccf4d639efe76",
+          "createdAt": "2026-12-14T17:17:24Z",
+          "expiresAt": "2026-12-28T17:17:24Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16788266791"
+        },
+        {
+          "name": "description-clipboard-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16787697897,
+          "sizeBytes": 81317,
+          "digest": "sha256:1ba6ebfae2b7bb30d7f99ee0e9cfe06d84c62aec085027acd3c3893bd9ab745e",
+          "createdAt": "2026-12-14T17:22:45Z",
+          "expiresAt": "2027-03-14T15:58:18Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16787697897"
+        },
+        {
+          "name": "FictionBookEditorNext-04c0db0d2efeb980c25acd1fddb200d460534c33-release",
+          "id": 16787497616,
+          "sizeBytes": 151677780,
+          "digest": "sha256:96ac587d76eb62ce3f35b64a81455bc3d138fb26163078b4b791bfa43b465836",
+          "createdAt": "2026-12-14T17:20:43Z",
+          "expiresAt": "2026-12-28T17:20:38Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16787497616"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16781901400,
+          "sizeBytes": 378973,
+          "digest": "sha256:18cc1eb1a944943c84e11b4c85054284ee80633b528ea607c9cd7e6cdcd312df",
+          "createdAt": "2026-12-14T16:27:47Z",
+          "expiresAt": "2026-12-28T16:27:46Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16781901400"
+        },
+        {
+          "name": "full-regex-help-html-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16781083698,
+          "sizeBytes": 667826,
+          "digest": "sha256:50651a935bc3d5b058a468a9256d846a3a24ea46103e30e212e69ca63f6a91c1",
+          "createdAt": "2026-12-14T16:42:52Z",
+          "expiresAt": "2026-12-17T16:42:52Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16781083698"
+        },
+        {
+          "name": "required-ci-runtime-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16780247478,
+          "sizeBytes": 429,
+          "digest": "sha256:fc37ae3a3880967b2d69e60d525e6e8ff099e05edd0a0f8a72de7cd0e944a6ba",
+          "createdAt": "2026-12-14T16:31:42Z",
+          "expiresAt": "2026-12-21T16:31:42Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16780247478"
+        },
+        {
+          "name": "shell-import-drop-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16780025431,
+          "sizeBytes": 7911,
+          "digest": "sha256:7384527f72110fff751b050545936f31fe43da2d17460dada9e74a312887534f",
+          "createdAt": "2026-12-14T16:17:08Z",
+          "expiresAt": "2026-12-28T16:17:07Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16780025431"
+        },
+        {
+          "name": "fb2-quality-ui-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16779733268,
+          "sizeBytes": 171069,
+          "digest": "sha256:9f50a286c9188243a8338c1a0a9ded3b038596e4c2d031598f1f646d20315a62",
+          "createdAt": "2026-12-14T16:32:43Z",
+          "expiresAt": "2026-12-17T16:32:43Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16779733268"
+        },
+        {
+          "name": "nbsp-runtime-04c0db0d2efeb980c25acd1fddb200d460534c33",
+          "id": 16779544984,
+          "sizeBytes": 25348,
+          "digest": "sha256:b93b96a5ce198355623d450e56b9961b2d1d0f423343444be50ba17245534280",
+          "createdAt": "2026-12-14T16:42:15Z",
+          "expiresAt": "2027-03-14T15:58:18Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16779544984"
+        },
+        {
+          "name": "asan-summary",
+          "id": 16779277602,
+          "sizeBytes": 26805,
+          "digest": "sha256:1c7d5ed8b7fa0288174983847fe28b0278c4d99b788f436efb8792b3e702c77c",
+          "createdAt": "2026-12-14T16:25:08Z",
+          "expiresAt": "2026-12-28T16:25:08Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49328591138/artifacts/16779277602"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151791186392,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008377",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 5.0,
+          "elapsedSeconds": 14.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151791426424,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008380",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 149.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 6.0
+            }
+          ]
+        },
+        {
+          "id": 151791426647,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008379",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1594.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151791426659,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008381",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 153.0,
+          "elapsedSeconds": 1602.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 103.0
+            }
+          ]
+        },
+        {
+          "id": 151791426782,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008382",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 199.0,
+          "elapsedSeconds": 87.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151791427290,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008383",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 288.0,
+          "elapsedSeconds": 27.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151793380247,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008384",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 168.0,
+          "elapsedSeconds": 4427.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Build Release Win32",
+              "status": "success",
+              "seconds": 626.0
+            },
+            {
+              "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+              "status": "success",
+              "seconds": 2029.0
+            }
+          ]
+        },
+        {
+          "id": 151853266582,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008409",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 303.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151853266669,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008410",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 182.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49331887771,
+      "purpose": "Дополнительный статический анализ ImportFB3 на итоговом SHA",
+      "revision": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331887771",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T16:13:26Z",
+      "runStartedAt": "2026-12-14T16:13:26Z",
+      "updatedAt": "2026-12-14T16:34:50Z",
+      "workflowElapsedSecondsIncludingQueue": 1284.0,
+      "runnerMinutes": 38.07,
+      "artifactsBytes": 14045,
+      "artifacts": [
+        {
+          "name": "clang-tidy-analysis",
+          "id": 16781531828,
+          "sizeBytes": 5276,
+          "digest": "sha256:475d80432985d1cf6bfcbd7aa4fb7c5834d9225821188bf9072cc9323d145429",
+          "createdAt": "2026-12-14T16:31:54Z",
+          "expiresAt": "2027-03-14T16:13:28Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331887771/artifacts/16781531828"
+        },
+        {
+          "name": "cppcheck-analysis",
+          "id": 16778879334,
+          "sizeBytes": 8769,
+          "digest": "sha256:c52328040f453dd2bb59256943327daeb455ef50cb47d5d5a164d9018e9c3ae9",
+          "createdAt": "2026-12-14T16:34:43Z",
+          "expiresAt": "2027-03-14T16:13:28Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331887771/artifacts/16778879334"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151803055291,
+          "name": "cppcheck",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008387",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1279.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Run analysis with Win32 compiler arguments",
+              "status": "success",
+              "seconds": 1187.0
+            }
+          ]
+        },
+        {
+          "id": 151803055871,
+          "name": "clang-tidy",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008388",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 107.0,
+          "elapsedSeconds": 1005.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Run analysis with Win32 compiler arguments",
+              "status": "success",
+              "seconds": 931.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49331953225,
+      "purpose": "Coverage Selected для ImportFB3 на итоговом SHA",
+      "revision": "cfb8ebf56b62ab4cd1b457ff8edeac5781d38df6",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331953225",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T16:13:44Z",
+      "runStartedAt": "2026-12-14T16:13:44Z",
+      "updatedAt": "2026-12-14T16:40:24Z",
+      "workflowElapsedSecondsIncludingQueue": 1600.0,
+      "runnerMinutes": 22.45,
+      "artifactsBytes": 8013756,
+      "artifacts": [
+        {
+          "name": "code-coverage",
+          "id": 16781563109,
+          "sizeBytes": 8013756,
+          "digest": "sha256:be40118c0a8e03c70931f03b0aea89e8c3ae831b02e06b306cb1f84fc20d5e46",
+          "createdAt": "2026-12-14T16:40:17Z",
+          "expiresAt": "2027-03-14T16:13:45Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49331953225/artifacts/16781563109"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151803283633,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008389",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 251.0,
+          "elapsedSeconds": 1347.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "success",
+              "seconds": 76.0
+            },
+            {
+              "name": "Build and collect first-party coverage",
+              "status": "success",
+              "seconds": 1212.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49334269084,
+      "purpose": "Повтор Coverage Short с сохранением артефактов runtime",
+      "revision": "6d13dc3bfe549ab79392febe4bd019a8773f3b19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334269084",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T16:24:18Z",
+      "runStartedAt": "2026-12-14T16:24:18Z",
+      "updatedAt": "2026-12-14T16:59:43Z",
+      "workflowElapsedSecondsIncludingQueue": 2125.0,
+      "runnerMinutes": 35.33,
+      "artifactsBytes": 8362101,
+      "artifacts": [
+        {
+          "name": "code-coverage",
+          "id": 16783352435,
+          "sizeBytes": 8362101,
+          "digest": "sha256:1b291215fe0a02bed2e050f594d87e7f2573231bcf1d8b476d0ae7fc20cc3b75",
+          "createdAt": "2026-12-14T16:59:36Z",
+          "expiresAt": "2027-03-14T16:24:20Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334269084/artifacts/16783352435"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151811635571,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008390",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 2120.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "success",
+              "seconds": 112.0
+            },
+            {
+              "name": "Build and collect first-party coverage",
+              "status": "success",
+              "seconds": 1959.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49334276218,
+      "purpose": "Сопоставимый Coverage Selected на LLVM 23.1.7",
+      "revision": "6d13dc3bfe549ab79392febe4bd019a8773f3b19",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334276218",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T16:24:20Z",
+      "runStartedAt": "2026-12-14T16:24:20Z",
+      "updatedAt": "2026-12-14T16:46:57Z",
+      "workflowElapsedSecondsIncludingQueue": 1357.0,
+      "runnerMinutes": 22.53,
+      "artifactsBytes": 7962458,
+      "artifacts": [
+        {
+          "name": "code-coverage",
+          "id": 16782474436,
+          "sizeBytes": 7962458,
+          "digest": "sha256:7da6a683c01337c49b677d48ca2bbe471638ffe3858794ba10f13a0774635037",
+          "createdAt": "2026-12-14T16:46:50Z",
+          "expiresAt": "2027-03-14T16:24:21Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49334276218/artifacts/16782474436"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151811653824,
+          "name": "coverage",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008391",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1352.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Probe i386 profiling in an EXE and DLL",
+              "status": "success",
+              "seconds": 90.0
+            },
+            {
+              "name": "Build and collect first-party coverage",
+              "status": "success",
+              "seconds": 1214.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49340821432,
+      "purpose": "Выборочный повтор четырёх успешных тестов и проверка зависимости ABI от фикстуры",
+      "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T16:54:23Z",
+      "runStartedAt": "2026-12-14T16:54:23Z",
+      "updatedAt": "2026-12-14T17:17:31Z",
+      "workflowElapsedSecondsIncludingQueue": 1388.0,
+      "runnerMinutes": 42.03,
+      "artifactsBytes": 431446,
+      "artifacts": [
+        {
+          "name": "asan-summary",
+          "id": 16789051571,
+          "sizeBytes": 25015,
+          "digest": "sha256:74121b81e7259f5e445fb48ef3d872c48fe2f2da5419987ffbfe9f5598eaa3ed",
+          "createdAt": "2026-12-14T17:17:24Z",
+          "expiresAt": "2026-12-28T17:17:23Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/artifacts/16789051571"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16788145995,
+          "sizeBytes": 368928,
+          "digest": "sha256:063447ec1781de825129251ece2457fac6958291f25bb8aa60e539de6940e029",
+          "createdAt": "2026-12-14T17:13:35Z",
+          "expiresAt": "2026-12-28T17:13:34Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/artifacts/16788145995"
+        },
+        {
+          "name": "asan-diagnostics",
+          "id": 16787656864,
+          "sizeBytes": 37503,
+          "digest": "sha256:1ba8c99152b18164b3700b2766e61526a1e0c333ffdf3d2cb0dfa814fc13f59c",
+          "createdAt": "2026-12-14T17:17:25Z",
+          "expiresAt": "2026-12-28T17:17:24Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340821432/artifacts/16787656864"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151835303520,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008395",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 13.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151835487557,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008398",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1140.0,
+          "failedSteps": [
+            "Run selected diagnostic cases"
+          ],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 62.0
+            },
+            {
+              "name": "Run selected diagnostic cases",
+              "status": "failure",
+              "seconds": 155.0
+            }
+          ]
+        },
+        {
+          "id": 151835487816,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008397",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1369.0,
+          "failedSteps": [
+            "Run selected diagnostic cases"
+          ],
+          "steps": [
+            {
+              "name": "Run selected diagnostic cases",
+              "status": "failure",
+              "seconds": 255.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49340827593,
+      "purpose": "Отрицательный тест пустой выборки санитайзеров",
+      "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49340827593",
+      "status": "completed",
+      "conclusion": "failure",
+      "attempt": 1,
+      "createdAt": "2026-12-14T16:54:25Z",
+      "runStartedAt": "2026-12-14T16:54:25Z",
+      "updatedAt": "2026-12-14T16:54:45Z",
+      "workflowElapsedSecondsIncludingQueue": 20.0,
+      "runnerMinutes": 0.27,
+      "artifactsBytes": 0,
+      "artifacts": [],
+      "jobs": [
+        {
+          "id": 151835323931,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "failure",
+          "runner": "GitHub Actions 1000008396",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 16.0,
+          "failedSteps": [
+            "Choose the required checks"
+          ],
+          "steps": [
+            {
+              "name": "Choose the required checks",
+              "status": "failure",
+              "seconds": 5.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49341741978,
+      "purpose": "Итоговый FAST после проверки оснастки санитайзеров",
+      "revision": "73f6ffeff6720a6c2c10105639b41d845e4dd26e",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49341741978",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T16:58:43Z",
+      "runStartedAt": "2026-12-14T16:58:43Z",
+      "updatedAt": "2026-12-14T17:01:45Z",
+      "workflowElapsedSecondsIncludingQueue": 182.0,
+      "runnerMinutes": 4.52,
+      "artifactsBytes": 0,
+      "artifacts": [],
+      "jobs": [
+        {
+          "id": 151838630975,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008399",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 23.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151838943859,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008400",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 34.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151838943939,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008402",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 152.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 14.0
+            }
+          ]
+        },
+        {
+          "id": 151838944000,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008401",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 62.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49344716017,
+      "purpose": "Выборочная Release-диагностика исправленного теста меню",
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49344716017",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T17:12:34Z",
+      "runStartedAt": "2026-12-14T17:12:34Z",
+      "updatedAt": "2026-12-14T17:30:20Z",
+      "workflowElapsedSecondsIncludingQueue": 1066.0,
+      "runnerMinutes": 17.97,
+      "artifactsBytes": 28613903,
+      "artifacts": [
+        {
+          "name": "diagnostic-release-runtime-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16788234315,
+          "sizeBytes": 28613903,
+          "digest": "sha256:a15cc5d71f4ca3c26f5c246cf8a1ce1b21ce4f03182e5d9dbb5db9b58e263c32",
+          "createdAt": "2026-12-14T17:30:15Z",
+          "expiresAt": "2026-12-28T17:30:12Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49344716017/artifacts/16788234315"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151849302467,
+          "name": "diagnostic-runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008403",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1061.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151849303404,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008404",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 17.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49345695261,
+      "purpose": "Точечная проверка EPUB API вместе с созданием EPUB на ASan и UBSan",
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T17:17:03Z",
+      "runStartedAt": "2026-12-14T17:17:03Z",
+      "updatedAt": "2026-12-14T17:40:25Z",
+      "workflowElapsedSecondsIncludingQueue": 1402.0,
+      "runnerMinutes": 43.8,
+      "artifactsBytes": 379164,
+      "artifacts": [
+        {
+          "name": "asan-summary",
+          "id": 16790650238,
+          "sizeBytes": 18337,
+          "digest": "sha256:d12092661912658f59f51d649cff05d2a563c8bd497405fa6914f27ecabc471e",
+          "createdAt": "2026-12-14T17:37:51Z",
+          "expiresAt": "2026-12-28T17:37:49Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261/artifacts/16790650238"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16789268959,
+          "sizeBytes": 360827,
+          "digest": "sha256:7c57094cb2c65bf99a9d9e15155ef5f595de9385549feda8637efce31b7a6c0e",
+          "createdAt": "2026-12-14T17:40:18Z",
+          "expiresAt": "2026-12-28T17:40:17Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49345695261/artifacts/16789268959"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151852782341,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008406",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 11.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151852956095,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008408",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1235.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151852956265,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008407",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1382.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 70.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": 49350899980,
+      "purpose": "Единый итоговый FULL на ревизии со всеми исправлениями",
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T17:41:48Z",
+      "runStartedAt": "2026-12-14T17:41:48Z",
+      "updatedAt": "2026-12-14T20:24:25Z",
+      "workflowElapsedSecondsIncludingQueue": 9757.0,
+      "runnerMinutes": 403.47,
+      "artifactsBytes": 264355353,
+      "artifacts": [
+        {
+          "name": "description-clipboard-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16805326137,
+          "sizeBytes": 80058,
+          "digest": "sha256:f918d75ce75b838780db5b79975572d746648f760e52aa87f73609b310f50507",
+          "createdAt": "2026-12-14T20:09:17Z",
+          "expiresAt": "2027-03-14T17:41:50Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16805326137"
+        },
+        {
+          "name": "asan-summary",
+          "id": 16805209181,
+          "sizeBytes": 255418,
+          "digest": "sha256:7acd417b3b148ac586019b201fc92ac450464d86dd4d586d75d4eb1fc603742c",
+          "createdAt": "2026-12-14T20:24:14Z",
+          "expiresAt": "2026-12-28T20:24:12Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16805209181"
+        },
+        {
+          "name": "FictionBookEditorNext-596c27d4071784017dda24d633f8552f8e737009-release",
+          "id": 16805066319,
+          "sizeBytes": 151618161,
+          "digest": "sha256:d158e288029b50c568aa64abb86760098aa309f02e58daf6cde40fcaca811df9",
+          "createdAt": "2026-12-14T20:08:41Z",
+          "expiresAt": "2026-12-28T20:08:34Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16805066319"
+        },
+        {
+          "name": "prerelease-p0-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16804336285,
+          "sizeBytes": 11383,
+          "digest": "sha256:0a83f872ae36aa8ce41f2c73bcd8ba07bda33ee94b85a8812c2250491f121f7c",
+          "createdAt": "2026-12-14T20:03:25Z",
+          "expiresAt": "2026-12-28T20:03:24Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16804336285"
+        },
+        {
+          "name": "community-runtime-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16803239604,
+          "sizeBytes": 10768,
+          "digest": "sha256:3cfd48aae8e4326ef470a86e353df0e7a76c0acbe4a0dce2928d4aac26cbc0c6",
+          "createdAt": "2026-12-14T20:17:15Z",
+          "expiresAt": "2027-03-14T17:41:50Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16803239604"
+        },
+        {
+          "name": "FictionBookEditorNext-596c27d4071784017dda24d633f8552f8e737009-compiled",
+          "id": 16803122517,
+          "sizeBytes": 110600812,
+          "digest": "sha256:938289be8fd5a4852f89714970b58034a6cc80663ade4edb2c346905171fe5c4",
+          "createdAt": "2026-12-14T20:03:38Z",
+          "expiresAt": "2026-12-17T20:03:26Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16803122517"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16798416627,
+          "sizeBytes": 906174,
+          "digest": "sha256:585f1a27f1e774f928f90dd38f098a86476f928e195436d42831230595ce6279",
+          "createdAt": "2026-12-14T18:55:41Z",
+          "expiresAt": "2026-12-28T18:55:39Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16798416627"
+        },
+        {
+          "name": "nbsp-runtime-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16795771542,
+          "sizeBytes": 25348,
+          "digest": "sha256:c0765b77e1f922e3cccb9a14199a7ec6aaf88438feab94362304c1fc365815a2",
+          "createdAt": "2026-12-14T18:30:39Z",
+          "expiresAt": "2027-03-14T17:41:50Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16795771542"
+        },
+        {
+          "name": "required-ci-runtime-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16794580788,
+          "sizeBytes": 425,
+          "digest": "sha256:df3ba296ebab7efe1eddef8f03de30e84cb3fbb40d7ea0eb690cf293e4f50347",
+          "createdAt": "2026-12-14T18:18:17Z",
+          "expiresAt": "2026-12-21T18:18:16Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16794580788"
+        },
+        {
+          "name": "fb2-quality-ui-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16794176394,
+          "sizeBytes": 171069,
+          "digest": "sha256:9407c024237a2d64b46d3f723d8a13dd358da225e38781c06a2f8cba671d1f16",
+          "createdAt": "2026-12-14T18:19:23Z",
+          "expiresAt": "2026-12-17T18:19:21Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16794176394"
+        },
+        {
+          "name": "full-regex-help-html-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16794013333,
+          "sizeBytes": 667826,
+          "digest": "sha256:94818b7a4bb9af70049ac1388d38c905bee5aca7d5c1762dfb59a2b674109840",
+          "createdAt": "2026-12-14T18:31:21Z",
+          "expiresAt": "2026-12-17T18:31:20Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16794013333"
+        },
+        {
+          "name": "shell-import-drop-596c27d4071784017dda24d633f8552f8e737009",
+          "id": 16789478847,
+          "sizeBytes": 7911,
+          "digest": "sha256:10e50958eaaa3534c939255df9404e37f68414ef735cc6b9d378187741015eaa",
+          "createdAt": "2026-12-14T17:58:26Z",
+          "expiresAt": "2026-12-28T17:58:25Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49350899980/artifacts/16789478847"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151871606614,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008417",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 15.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151871818698,
+          "name": "validate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008418",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 120.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Check embedded Script Cards and search index",
+              "status": "success",
+              "seconds": 4.0
+            }
+          ]
+        },
+        {
+          "id": 151871819236,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008419",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 4416.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 72.0
+            }
+          ]
+        },
+        {
+          "id": 151871819307,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008420",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 9729.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151871819339,
+          "name": "release-docs / documentation",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008422",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 35.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151871819342,
+          "name": "release-scripts / lint",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008421",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 75.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151873337389,
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008424",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 8374.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Build Release Win32",
+              "status": "success",
+              "seconds": 660.0
+            },
+            {
+              "name": "Verify universal release binaries, font preview, document tree and theme runtime",
+              "status": "success",
+              "seconds": 5479.0
+            }
+          ]
+        },
+        {
+          "id": 151976218776,
+          "name": "description-paste",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008451",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 332.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151976218805,
+          "name": "package",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008449",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 299.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151976218842,
+          "name": "community-runtime",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008450",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 810.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151991197209,
+          "name": "manual-full-gate",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008452",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 3.0,
+          "failedSteps": [],
+          "steps": []
+        }
+      ]
+    },
+    {
+      "id": 49351902260,
+      "purpose": "Повтор двух исходных тайм-аутов GUI в ASan и UBSan",
+      "revision": "596c27d4071784017dda24d633f8552f8e737009",
+      "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49351902260",
+      "status": "completed",
+      "conclusion": "success",
+      "attempt": 1,
+      "createdAt": "2026-12-14T17:46:35Z",
+      "runStartedAt": "2026-12-14T17:46:35Z",
+      "updatedAt": "2026-12-14T18:11:56Z",
+      "workflowElapsedSecondsIncludingQueue": 1521.0,
+      "runnerMinutes": 42.67,
+      "artifactsBytes": 376616,
+      "artifacts": [
+        {
+          "name": "asan-summary",
+          "id": 16793785280,
+          "sizeBytes": 20398,
+          "digest": "sha256:c4f75f15fb91ebfe95644378c1fa1cca9d3e65c26d2dd38858e591d9d900377c",
+          "createdAt": "2026-12-14T18:11:50Z",
+          "expiresAt": "2026-12-28T18:11:50Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49351902260/artifacts/16793785280"
+        },
+        {
+          "name": "ubsan-diagnostics",
+          "id": 16792401403,
+          "sizeBytes": 356218,
+          "digest": "sha256:3e324286c1a22ab5a10cae3675b2fb8076e2ce3139e34c7a1b397b16997798aa",
+          "createdAt": "2026-12-14T18:04:17Z",
+          "expiresAt": "2026-12-28T18:04:15Z",
+          "expired": false,
+          "url": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49351902260/artifacts/16792401403"
+        }
+      ],
+      "jobs": [
+        {
+          "id": 151875182194,
+          "name": "scope / scope",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008425",
+          "labels": [
+            "ubuntu-latest"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 12.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151875366086,
+          "name": "release-asan / asan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008426",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 2.0,
+          "elapsedSeconds": 1501.0,
+          "failedSteps": [],
+          "steps": []
+        },
+        {
+          "id": 151875366219,
+          "name": "release-ubsan / ubsan",
+          "status": "completed",
+          "conclusion": "success",
+          "runner": "GitHub Actions 1000008427",
+          "labels": [
+            "windows-2022"
+          ],
+          "queueSeconds": 3.0,
+          "elapsedSeconds": 1047.0,
+          "failedSteps": [],
+          "steps": [
+            {
+              "name": "Prepare native LLVM with i386 UBSan runtime",
+              "status": "success",
+              "seconds": 67.0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

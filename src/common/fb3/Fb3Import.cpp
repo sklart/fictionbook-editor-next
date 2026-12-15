@@ -726,22 +726,23 @@ void Converter::Section(const Node& node, bool note) {
     m_xml += L"<section"; AnchorId(node, note); Lang(node); m_xml += L'>';
     const auto children = Children(node);
     const auto start = m_xml.size();
-    size_t next = 0;
-    if (next < children.size() && Name(children[next]) == L"title") Title(children[next++]);
-    while (next < children.size() && Name(children[next]) == L"epigraph") Quote(children[next++], true);
-    if (next < children.size() && Name(children[next]) == L"annotation") {
-        const auto& annotation = children[next++];
+    auto next = children.cbegin();
+    const auto end = children.cend();
+    if (next != end && Name(*next) == L"title") Title(*next++);
+    while (next != end && Name(*next) == L"epigraph") Quote(*next++, true);
+    if (next != end && Name(*next) == L"annotation") {
+        const auto& annotation = *next++;
         m_xml += L"<annotation"; AnchorId(annotation); Lang(annotation); m_xml += L'>';
         for (const auto& child : Children(annotation)) Block(child, BlockContext::Annotation);
         m_xml += L"</annotation>";
     }
-    const bool nested = std::any_of(children.begin() + next, children.end(), [](const Node& child) {
+    const bool nested = std::any_of(next, end, [](const Node& child) {
         return Name(child) == L"section" || Name(child) == L"notebody";
     });
     bool wrapper = false;
     bool content = false;
-    for (; next < children.size(); ++next) {
-        const auto& child = children[next];
+    for (; next != end; ++next) {
+        const auto& child = *next;
         const auto tag = Name(child);
         if (tag == L"section" || tag == L"notebody") {
             if (wrapper) { m_xml += L"</section>"; wrapper = false; }

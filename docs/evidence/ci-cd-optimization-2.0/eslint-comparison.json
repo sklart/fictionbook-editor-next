@@ -1,0 +1,375 @@
+{
+  "sourceCommit": "2d4ef2ba19e8981d868d251618e3fa7d4300513d",
+  "node": "22.24.0",
+  "baseline": {
+    "version": "9.39.1",
+    "javascriptFiles": 585,
+    "htmlFiles": 72,
+    "inlineBlocks": 77,
+    "diagnostics": 30165,
+    "findingsSha256": "dcbd779977883bf4d47d2cb6d77693c90e66c456d4cfad7a220848ffab085e35",
+    "scriptsSha256": "ec68d50d26ecc8e52feb3cf78558dd04ef1cf2abb0a7f7cea50a98ace279fd8d",
+    "htmlFilesSha256": "9b2d4af548dbe3f9e46b25473cedb812721d0defd6b53146e115bfdcbbc809e3"
+  },
+  "candidate": {
+    "version": "10.17.0",
+    "javascriptFiles": 585,
+    "htmlFiles": 72,
+    "inlineBlocks": 77,
+    "diagnostics": 30165,
+    "findingsSha256": "dcbd779977883bf4d47d2cb6d77693c90e66c456d4cfad7a220848ffab085e35",
+    "scriptsSha256": "ec68d50d26ecc8e52feb3cf78558dd04ef1cf2abb0a7f7cea50a98ace279fd8d",
+    "htmlFilesSha256": "9b2d4af548dbe3f9e46b25473cedb812721d0defd6b53146e115bfdcbbc809e3"
+  },
+  "referencesWithChangedFingerprints": [
+    {
+      "file": "runtime/Scripts/01_Регистр/07_Циклическое изменение регистра.js",
+      "ruleId": "no-redeclare",
+      "message": "'s' is already defined.",
+      "sourceContext": "var s=ptr.nodeValue;",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "else SaveNext = SaveNext.nextSibling; //и переходим на соседний элемент",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "else SaveNext = SaveNext.nextSibling; //и переходим на соседний элемент",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if (SaveNext == body) ProcessingEnding = true;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "while(SaveNext != body && SaveNext.nextSibling == null) {",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "while(SaveNext != body && SaveNext.nextSibling == null) {",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.js",
+      "ruleId": null,
+      "message": "Parsing error: The keyword 'char' is reserved",
+      "sourceContext": "function isUpperCase(char) {",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "else SaveNext=SaveNext.nextSibling; //и переходим на соседний элемент",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "else SaveNext=SaveNext.nextSibling; //и переходим на соседний элемент",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if (SaveNext==body) ProcessingEnding=true;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "while (SaveNext!=body && SaveNext.nextSibling==null) {",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "while (SaveNext!=body && SaveNext.nextSibling==null) {",
+      "occurrence": 2
+    }
+  ],
+  "afterCorrections": {
+    "version": "10.17.0",
+    "javascriptFiles": 585,
+    "htmlFiles": 72,
+    "inlineBlocks": 77,
+    "diagnostics": 30130,
+    "findingsSha256": "bd977ea8b8f3e0d69eb95c68c77b037cfe1e26c84a1306f61a07f99e476cecd2",
+    "scriptsSha256": "ec68d50d26ecc8e52feb3cf78558dd04ef1cf2abb0a7f7cea50a98ace279fd8d",
+    "htmlFilesSha256": "9b2d4af548dbe3f9e46b25473cedb812721d0defd6b53146e115bfdcbbc809e3"
+  },
+  "removedReviewedBaselineEntries": [
+    {
+      "file": "runtime/Scripts/01_Регистр/07_Циклическое изменение регистра.js",
+      "ruleId": "no-redeclare",
+      "message": "'ProcessingEnded' is already defined.",
+      "sourceContext": "var ProcessingEnded=false; // true, когда обработка закончена и пора выходить",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/01_Регистр/07_Циклическое изменение регистра.js",
+      "ruleId": "no-redeclare",
+      "message": "'s' is already defined.",
+      "sourceContext": "var s=ptr.nodeValue;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/01_Регистр/07_Циклическое изменение регистра.js",
+      "ruleId": "no-undef",
+      "message": "'ProcessindEnded' is not defined.",
+      "sourceContext": "if (oneLetterWords) ProcessindEnded=true;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/06_Чистка/06_Управляемое исправление разрывов абзацев....js",
+      "ruleId": "no-self-assign",
+      "message": "'ptr' is assigned to itself.",
+      "sourceContext": "ptr=ptr;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if(SaveNext == body) {",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if(SaveNext.firstChild != null && SaveNext.nodeName != \"P\" && !(SaveNext.nodeName == \"DIV\" && ((SaveNext.className == \"history\" && !ObrabotkaHistory) || (SaveNext.className == \"annotation\" && !ObrabotkaAnnotation)))) {",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if(SaveNext.firstChild != null && SaveNext.nodeName != \"P\" && !(SaveNext.nodeName == \"DIV\" && ((SaveNext.className == \"history\" && !ObrabotkaHistory) || (SaveNext.className == \"annotation\" && !ObrabotkaAnnotation)))) {",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if(SaveNext.firstChild != null && SaveNext.nodeName != \"P\" && !(SaveNext.nodeName == \"DIV\" && ((SaveNext.className == \"history\" && !ObrabotkaHistory) || (SaveNext.className == \"annotation\" && !ObrabotkaAnnotation)))) {",
+      "occurrence": 3
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if(SaveNext.firstChild != null && SaveNext.nodeName != \"P\" && !(SaveNext.nodeName == \"DIV\" && ((SaveNext.className == \"history\" && !ObrabotkaHistory) || (SaveNext.className == \"annotation\" && !ObrabotkaAnnotation)))) {",
+      "occurrence": 4
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if(SaveNext.firstChild != null && SaveNext.nodeName != \"P\" && !(SaveNext.nodeName == \"DIV\" && ((SaveNext.className == \"history\" && !ObrabotkaHistory) || (SaveNext.className == \"annotation\" && !ObrabotkaAnnotation)))) {",
+      "occurrence": 5
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "ptr = SaveNext;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext = ptr;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext = SaveNext.firstChild;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext = SaveNext.firstChild;",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext = SaveNext.nextSibling; //и переходим на соседний элемент",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext = SaveNext.nextSibling; //и переходим на соседний элемент",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext = SaveNext.parentNode; // ...либо поднимаемся (если уже сходили вглубь)",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext = SaveNext.parentNode; // ...либо поднимаемся (если уже сходили вглубь)",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/11_Разметка стихов между разделами с заголовками.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "while(SaveNext.nextSibling == null) {",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/09_Стихи/55_Разделить НЕСКОЛЬКО слипшихся абзацев стиха на строки.js",
+      "ruleId": null,
+      "message": "Parsing error: The keyword 'char' is reserved",
+      "sourceContext": "function isWhitespace(char) {",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "!(SaveNext.nodeName==\"DIV\" &&",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "((SaveNext.className==\"history\" && !ObrabotkaHistory) ||",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "(SaveNext.className==\"annotation\" && !ObrabotkaAnnotation))))",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "{ SaveNext=SaveNext.firstChild; } // либо углубляемся...",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "{ SaveNext=SaveNext.firstChild; } // либо углубляемся...",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if (SaveNext.firstChild!=null && SaveNext.nodeName!=\"P\" &&",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if (SaveNext.firstChild!=null && SaveNext.nodeName!=\"P\" &&",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "if (SaveNext==body) {ProcessingEnding=true;}",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "ptr=SaveNext;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext=ptr;",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext=SaveNext.nextSibling; //и переходим на соседний элемент",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext=SaveNext.nextSibling; //и переходим на соседний элемент",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext=SaveNext.parentNode; // ...либо поднимаемся (если уже сходили вглубь)",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "SaveNext=SaveNext.parentNode; // ...либо поднимаемся (если уже сходили вглубь)",
+      "occurrence": 2
+    },
+    {
+      "file": "runtime/Scripts/13_Заголовки, подзаголовки, пустые строки/530_Удаление жирности и курсива в подзаголовках.js",
+      "ruleId": "no-undef",
+      "message": "'SaveNext' is not defined.",
+      "sourceContext": "while (SaveNext.nextSibling==null) {",
+      "occurrence": 1
+    },
+    {
+      "file": "runtime/Scripts/19_Обработка форматирования/58_Расформатировать абзац(ы) от совмещений курсива с жирностью.js",
+      "ruleId": "no-unreachable",
+      "message": "Unreachable code.",
+      "sourceContext": "return match;",
+      "occurrence": 1
+    }
+  ],
+  "newAcceptedBaselineEntries": []
+}

@@ -21,6 +21,23 @@ foreach ($selection in @(
 }
 $fullProfile = (& $catalogTool -AsJson -Contour FULL | ConvertFrom-Json)
 $fastProfile = (& $catalogTool -AsJson -Contour FAST | ConvertFrom-Json)
+foreach ($scenario in @(
+    @{ Id = 'release.fbe-xml-search-engine-2-runtime'; Arguments = @('-Report out/tests/xml-search-engine-2-native.txt') },
+    @{ Id = 'release.fbe-xml-count-runtime'; Arguments = @('-FbeExe out/Release/FBE.exe') },
+    @{ Id = 'release.pvs-js-mshtml'; Arguments = @('-FinalAcceptance', '-InteractiveAcceptance', '-DescriptionAcceptance') }
+)) {
+    $entry = @($fullProfile.tests | Where-Object id -eq $scenario.Id)
+    if ($entry.Count -ne 1 -or $entry[0].execution -ne 'community-runtime' -or
+        $entry[0].sanitizer.eligible -or $fastProfile.tests.id -contains $scenario.Id -or
+        $entry[0].invocations.Count -ne $scenario.Arguments.Count) {
+        throw "Wrong FULL Community Runtime catalog entry: $($scenario.Id)"
+    }
+    foreach ($argument in $scenario.Arguments) {
+        if (@($entry[0].invocations | Where-Object { $_.command.Contains($argument) }).Count -ne 1) {
+            throw "Community Runtime catalog lost $argument for $($scenario.Id)"
+        }
+    }
+}
 $packageState=@($fullProfile.tests | Where-Object id -eq 'release.portable-gui-state')
 if($packageState.Count -ne 1 -or $packageState[0].execution -ne 'package-stage' -or
     $packageState[0].requirements -notcontains 'materialized-portable-package' -or

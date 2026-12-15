@@ -1,5 +1,7 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90, [string[]]$CorpusBooks, [string]$SplitCorpusBook, [switch]$BatchOnly)
+param([Parameter(Mandatory)][string]$FbeExe, [int]$TimeoutSeconds = 90, [string[]]$CorpusBooks,
+    [string]$SplitCorpusBook, [switch]$BatchOnly,
+    [ValidateRange(1,600)][int]$LocalizedLayoutTimeoutSeconds = $TimeoutSeconds)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'RuntimeTestIsolation.ps1')
@@ -132,12 +134,12 @@ try {
         }
     }
     if (-not $BatchOnly) {
-        # The 24 localized dialogs have their own process budget. Keep both
-        # contours mandatory and use the same per-process timeout.
-        $layoutReport = "$report.localized-layout"
+        # The 24 localized dialogs have a separate process budget so ASan can
+        # cover all twelve languages without changing the other operations.
+        $layoutReport = "$report.localized-layout.txt"
         $env:FBE_NEXT_TEST_SCENARIO = 'fb2-operations-localized-layout'
         $process = Start-Process $isolation.Exe -WorkingDirectory $isolation.Root -ArgumentList @('--portable', '-b', $layoutReport, $fixture) -WindowStyle Hidden -PassThru
-        $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $layoutReport -TimeoutSeconds $TimeoutSeconds
+        $exitCode = Wait-IsolatedFbeProcess -Process $process -Isolation $isolation -Scenario $env:FBE_NEXT_TEST_SCENARIO -Report $layoutReport -TimeoutSeconds $LocalizedLayoutTimeoutSeconds
         $layoutEvidence = Get-Content -LiteralPath $layoutReport -Raw
         if ($exitCode -ne 0 -or $layoutEvidence -notmatch '(?m)^result=PASS\r?$' -or
             ([regex]::Matches($layoutEvidence, '(?m)^fb2-dialog-localized-layout-[a-z]{2}-[A-Z]{2}=1\r?$')).Count -ne 12) {
