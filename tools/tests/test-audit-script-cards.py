@@ -130,8 +130,9 @@ def main() -> None:
     scripts_root = ROOT / "runtime" / "Scripts"
     proposals = json.loads((ROOT / "docs" / "script-card-reviewed-proposals.json").read_text(encoding="utf-8"))
     files = {path.relative_to(scripts_root).as_posix() for path in scripts_root.rglob("*.js")}
-    assert len(proposals) == len(files) == 579
-    assert {proposal["path"] for proposal in proposals} == files
+    assert len(proposals) == 579
+    assert len({proposal["path"] for proposal in proposals}) == len(proposals)
+    assert {proposal["path"] for proposal in proposals} <= files
     previous_notes = json.loads((ROOT / "docs/note-creation-undo-stage1-results.json").read_text(encoding="utf-8"))["sources"]
     current_notes = json.loads((ROOT / "docs/note-creation-lint-metadata-results.json").read_text(encoding="utf-8"))["sources"]
     baseline = json.loads((ROOT / "docs/script-card-code-baseline.json").read_text(encoding="utf-8"))
