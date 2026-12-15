@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "historicalReport": "partial run, 85 starts of 251",
+  "reportSha256": "48507D6CE8889D4079E1CBE622B4DA5696031A95466546D50F57AF35821ED5E6",
+  "countsByLevel": {
+    "0": 13,
+    "1": 23,
+    "2": 59,
+    "3": 3120
+  },
+  "level1Decisions": [
+    {
+      "code": "V1028",
+      "file": "src/common/conversion/ConversionWorker.cpp",
+      "lines": [
+        110
+      ],
+      "category": "POTENTIAL_DEFECT",
+      "reason": "Входные настройки ограничены 512 Ки единиц UTF-16. Для текстов результата нужно отдельно подтвердить верхнюю границу, включая диагностические данные. Переполнение в фактическом сценарии не подтверждено."
+    },
+    {
+      "code": "V1028",
+      "file": "src/common/conversion/ConversionWorker.cpp",
+      "lines": [
+        110
+      ],
+      "category": "POTENTIAL_DEFECT",
+      "reason": "Входные настройки ограничены 512 Ки единиц UTF-16. Для текстов результата нужно отдельно подтвердить верхнюю границу, включая диагностические данные. Переполнение в фактическом сценарии не подтверждено."
+    },
+    {
+      "code": "V1109",
+      "file": "src/common/fb3/Fb3Export.cpp",
+      "lines": [
+        142
+      ],
+      "category": "CODE_QUALITY",
+      "reason": "Устаревший вызов для UUIDv5 SHA-1 по спецификации формата. Подтверждённой поломки сохранения нет. Замена API требует проверки побайтовой стабильности идентификаторов и Windows 7."
+    },
+    {
+      "code": "V773",
+      "file": "src/common/win32/FontPreviewCoverage.h",
+      "lines": [
+        104,
+        99
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Успешный SetPropW передаёт объект оконному свойству. Uninstall освобождает его через RemovePropW, при неудаче SetPropW вызывается delete."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        97
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        97
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        97
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        97
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V501",
+      "file": "src/export-docx/ExportDOCXPlugin.cpp",
+      "lines": [
+        113
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Последовательные вызовы пишут отдельные поля заголовков ZIP. Даже одинаковые значения должны записываться в каждое поле."
+    },
+    {
+      "code": "V773",
+      "file": "src/common/win32/FontPreviewCoverage.h",
+      "lines": [
+        104,
+        99
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Успешный SetPropW передаёт объект оконному свойству. Uninstall освобождает его через RemovePropW, при неудаче SetPropW вызывается delete."
+    },
+    {
+      "code": "V557",
+      "file": "src/fbe/AboutSceneOverlay.cpp",
+      "lines": [
+        109
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "reach равен ceil(radius) и не превышает 3. Оба смещения ограничены интервалом [-reach,+reach], поэтому оба индекса попадают в [0,6]."
+    },
+    {
+      "code": "V609",
+      "file": "src/fbe/AboutWinterScene.cpp",
+      "lines": [
+        109
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "Единственный вызов SpruceCrown передаёт slices 21 или 36 и bands 3 или 7."
+    },
+    {
+      "code": "V1042",
+      "file": "src/fbe/xmlMatchedTagsHighlighter.h",
+      "lines": [
+        5
+      ],
+      "category": "KNOWN",
+      "reason": "Отметка об авторском праве в существующем исходнике. Исходник находится в открытом дереве, это не диагностика исполнения."
+    },
+    {
+      "code": "V1042",
+      "file": "src/fbe/xmlMatchedTagsHighlighter.h",
+      "lines": [
+        5
+      ],
+      "category": "KNOWN",
+      "reason": "Отметка об авторском праве в существующем исходнике. Исходник находится в открытом дереве, это не диагностика исполнения."
+    },
+    {
+      "code": "V575",
+      "file": "src/fbe/ImageImport.cpp",
+      "lines": [
+        150
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "GetStandardColorSpaceProfileW поддерживает первый запрос размера с пустым буфером; вызывающий проверяет HRESULT Win32 и лимит перед выделением."
+    },
+    {
+      "code": "V522",
+      "file": "src/fbe/ImageImport.cpp",
+      "lines": [
+        128,
+        333
+      ],
+      "category": "FALSE_POSITIVE",
+      "reason": "NULL передаётся по запасному пути без NCLX. IsHeifHdr требует ненулевой указатель до ветки HDR, остальные чтения полей имеют собственную проверку."
+    }
+  ],
+  "confirmedDefects": 0,
+  "otherCategories": [
+    {
+      "code": "V006",
+      "count": 13,
+      "category": "INFRASTRUCTURE",
+      "reason": "Тайм-аут единицы трансляции."
+    },
+    {
+      "code": "V688",
+      "count": 2860,
+      "category": "CODE_QUALITY",
+      "reason": "Одноимённые параметры и члены класса, без установления дефекта поведения."
+    },
+    {
+      "code": "V1048",
+      "category": "KNOWN",
+      "file": "src/fbv/FBV.cpp",
+      "reason": "Повторное присваивание bHandled в раскрытии существующего макроса карты сообщений WM_INITDIALOG."
+    }
+  ],
+  "otherLowerSeverity": "UNREVIEWED",
+  "references": [
+    "https://learn.microsoft.com/windows/win32/api/icm/nf-icm-getstandardcolorspaceprofilew"
+  ]
+}
