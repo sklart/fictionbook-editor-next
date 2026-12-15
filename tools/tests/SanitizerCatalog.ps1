@@ -73,7 +73,7 @@ function Get-FbeSanitizerMatrices {
 }
 
 function Get-FbeSanitizerCommands {
-    param($Entry,[hashtable]$Matrices)
+    param($Entry,[hashtable]$Matrices,[ValidateSet('Address','Undefined')][string]$Sanitizer)
     $commands=@()
     foreach($invocation in $Entry.invocations) {
         $command=$invocation.command
@@ -95,6 +95,20 @@ function Get-FbeSanitizerCommands {
         # Instrumented view transitions need the harness's existing upper
         # budget; ordinary Release retains its default 25-second timeout.
         if($Entry.id -eq 'release.fbe-editor-view-lifecycle-runtime' -and $command -notmatch '-TimeoutSeconds\b') { $command+=' -TimeoutSeconds 45' }
+        if ($Sanitizer -eq 'Address') {
+            # The 24 localized dialogs took 103 s with ASan. Only their
+            # process budget changes; other FB2 operation budgets stay at 90 s.
+            if ($Entry.id -eq 'release.fbe-fb2-operations-runtime' -and
+                $command -notmatch '-LocalizedLayoutTimeoutSeconds\b') {
+                $command += ' -LocalizedLayoutTimeoutSeconds 150'
+            }
+            # The 40-cycle menu probe reached restoration between 273 s and
+            # 287 s on hosted ASan. Allow it to verify restoration and close.
+            if ($Entry.id -eq 'release.fbe-ui-defects-runtime' -and
+                $command -match '\s-Part\s+Menu(?:\s|$)' -and $command -notmatch '-TimeoutSeconds\b') {
+                $command += ' -TimeoutSeconds 360'
+            }
+        }
         $expanded=@($command)
         foreach($name in $Matrices.Keys) {
             $pattern='\$'+[regex]::Escape($name)+'\b'
