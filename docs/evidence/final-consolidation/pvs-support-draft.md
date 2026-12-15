@@ -6,11 +6,15 @@
 
 На той же базе команд прежний C++-парсер достиг лимита 900 секунд. Повтор первого файла с официальной сборкой PVS-Studio также достиг 1500 секунд. Две контрольные команды FBV успешно завершились в том же облачном контуре. Отдельная попытка использовать `PVS-Studio_Cmd` через MSBuild завершилась кодом 128 после успешной регистрации и сборки, до зафиксированной обработки выбранных файлов. Можно ли проверить, какие диагностические данные в этом режиме определяют причину кода 128?
 
+Дополнительный полный прогон GitHub достиг шестичасового лимита. Из 251 команды сохранились контрольные отчёты первых 72. В двух пакетах полностью прошли 48 команд. В третьем пакете четыре V006 затронули `SourceViewDiagnostics.cpp`, `EditorViewController.cpp`, `EditorViewState.cpp` и `EditorViewTransition.cpp`. В сохранившихся списках путей нет двух исходников из последовательного эксперимента. [Данные облачного запуска](pvs-full-49506560065.json).
+
 ## English
 
 Hello. Two FBE Next Win32 Release translation units (`ArchiveEntryPicker.cpp` and `XmlSearch.cpp`) reach V006 with one analyzer worker and a 1,500-second limit per file. MSVC preprocessing succeeds for both in about one second each. Could you suggest a supported way to profile a single translation unit in the analyzer and indicate which diagnostic flags or files would help investigate the delay?
 
 The legacy C++ parser reached the 900-second limit on the same compilation inputs. The official PVS-Studio build also reproduced the 1,500-second timeout on the first input. Two FBV control commands completed in the hosted workflow. A separate `PVS-Studio_Cmd` MSBuild probe exited with code 128 after successful registration and build and before either selected file appeared in the trace. Which diagnostics can help identify the cause of exit code 128 in this mode?
+
+A separate full GitHub job hit its six-hour limit. Batch receipts cover the first 72 of 251 compiler commands, including 48 in two passing batches. The third batch recorded four V006 diagnostics for `SourceViewDiagnostics.cpp`, `EditorViewController.cpp`, `EditorViewState.cpp`, and `EditorViewTransition.cpp`. Neither of the two inputs from the sequential experiment appears in the saved batch path lists. [Hosted run evidence](pvs-full-49506560065.json).
 
 ## Воспроизведение и приложения
 
