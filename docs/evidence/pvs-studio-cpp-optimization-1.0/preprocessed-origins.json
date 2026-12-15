@@ -1,0 +1,238 @@
+{
+  "schemaVersion": 1,
+  "application": "MSVC preprocessing output /E with the same exported Win32 Release inputs",
+  "interpretation": "Line directives identify origins of output bytes. Byte counts are not PVS engine CPU cost.",
+  "revision": "2ddef9f8be4ac5df50ee8e8093815ff55e96d478",
+  "results": [
+    {
+      "file": "src/fbe/ArchiveEntryPicker.cpp",
+      "seconds": 1.039,
+      "bytes": 29383857,
+      "sha256": "4379091baa56ed5d7dcc544e2c6581761f4f1d77f68b52100f4329d841b9f014",
+      "lineDirectiveBytes": 1856033,
+      "sourceFilesWithOutput": 395,
+      "bytesByOrigin": {
+        "repository source": 77374,
+        "ATL/MFC": 1201058,
+        "Windows SDK": 6115911,
+        "MSVC library": 1702906,
+        "dependencies and generated headers": 921771,
+        "COM type-library declarations": 17508804
+      },
+      "largestSources": [
+        {
+          "origin": "COM type-library declarations",
+          "file": "mshtml.tli",
+          "bytes": 11413900
+        },
+        {
+          "origin": "COM type-library declarations",
+          "file": "mshtml.tlh",
+          "bytes": 5683649
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "MsHTML.h",
+          "bytes": 1334835
+        },
+        {
+          "origin": "MSVC library",
+          "file": "zmmintrin.h",
+          "bytes": 454055
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "shobjidl_core.h",
+          "bytes": 305500
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "winnt.h",
+          "bytes": 287080
+        },
+        {
+          "origin": "dependencies and generated headers",
+          "file": "THIRD_PARTY/WTL/atlctrls.h",
+          "bytes": 233613
+        },
+        {
+          "origin": "MSVC library",
+          "file": "type_traits",
+          "bytes": 218719
+        }
+      ]
+    },
+    {
+      "file": "src/fbe/search/XmlSearch.cpp",
+      "seconds": 1.024,
+      "bytes": 30030860,
+      "sha256": "74f49ff5bdeea0ea1c32be5e230d570bca79f73b8ee69a7350e3fd05f229fd15",
+      "lineDirectiveBytes": 1929558,
+      "sourceFilesWithOutput": 411,
+      "bytesByOrigin": {
+        "repository source": 97566,
+        "ATL/MFC": 1201058,
+        "Windows SDK": 6115911,
+        "MSVC library": 2251200,
+        "dependencies and generated headers": 926763,
+        "COM type-library declarations": 17508804
+      },
+      "largestSources": [
+        {
+          "origin": "COM type-library declarations",
+          "file": "mshtml.tli",
+          "bytes": 11413900
+        },
+        {
+          "origin": "COM type-library declarations",
+          "file": "mshtml.tlh",
+          "bytes": 5683649
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "MsHTML.h",
+          "bytes": 1334835
+        },
+        {
+          "origin": "MSVC library",
+          "file": "zmmintrin.h",
+          "bytes": 454055
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "shobjidl_core.h",
+          "bytes": 305500
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "winnt.h",
+          "bytes": 287080
+        },
+        {
+          "origin": "dependencies and generated headers",
+          "file": "THIRD_PARTY/WTL/atlctrls.h",
+          "bytes": 233613
+        },
+        {
+          "origin": "MSVC library",
+          "file": "type_traits",
+          "bytes": 218719
+        }
+      ]
+    },
+    {
+      "file": "src/fbv/stdafx.cpp",
+      "seconds": 0.499,
+      "bytes": 9642332,
+      "sha256": "3e161240abd6e5c6e3a94f0abf625f372c926628721ae5e9f012dd71d49fb8a0",
+      "lineDirectiveBytes": 1669234,
+      "sourceFilesWithOutput": 289,
+      "bytesByOrigin": {
+        "repository source": 485998,
+        "Windows SDK": 5523488,
+        "ATL/MFC": 888024,
+        "MSVC library": 965757,
+        "dependencies and generated headers": 109831
+      },
+      "largestSources": [
+        {
+          "origin": "Windows SDK",
+          "file": "MsHTML.h",
+          "bytes": 1334835
+        },
+        {
+          "origin": "MSVC library",
+          "file": "zmmintrin.h",
+          "bytes": 454055
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "shobjidl_core.h",
+          "bytes": 330879
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "winnt.h",
+          "bytes": 286676
+        },
+        {
+          "origin": "repository source",
+          "file": "SRC/FBV/../../THIRD_PARTY/WTL/atlctrls.h",
+          "bytes": 233613
+        },
+        {
+          "origin": "MSVC library",
+          "file": "type_traits",
+          "bytes": 218719
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "wincrypt.h",
+          "bytes": 193183
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "winioctl.h",
+          "bytes": 162456
+        }
+      ]
+    },
+    {
+      "file": "src/fbv/FBV.cpp",
+      "seconds": 0.521,
+      "bytes": 10540253,
+      "sha256": "eef8fe6161ce1cdb3ee447219f85875c2a64b80e2b93cca70973ae8a520bdc64",
+      "lineDirectiveBytes": 1785212,
+      "sourceFilesWithOutput": 326,
+      "bytesByOrigin": {
+        "repository source": 531804,
+        "Windows SDK": 5527713,
+        "ATL/MFC": 888024,
+        "MSVC library": 1697669,
+        "dependencies and generated headers": 109831
+      },
+      "largestSources": [
+        {
+          "origin": "Windows SDK",
+          "file": "MsHTML.h",
+          "bytes": 1334835
+        },
+        {
+          "origin": "MSVC library",
+          "file": "zmmintrin.h",
+          "bytes": 454055
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "shobjidl_core.h",
+          "bytes": 330879
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "winnt.h",
+          "bytes": 286676
+        },
+        {
+          "origin": "repository source",
+          "file": "SRC/FBV/../../THIRD_PARTY/WTL/atlctrls.h",
+          "bytes": 233613
+        },
+        {
+          "origin": "MSVC library",
+          "file": "type_traits",
+          "bytes": 218719
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "wincrypt.h",
+          "bytes": 193183
+        },
+        {
+          "origin": "Windows SDK",
+          "file": "winioctl.h",
+          "bytes": 162456
+        }
+      ]
+    }
+  ]
+}
