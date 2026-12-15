@@ -150,5 +150,127 @@
     ],
     "snapshotSha256Before": "8B54E976F79330432A9956CF8E431660DC4927293F443252F680655C275736F9",
     "snapshotSha256After": "8B54E976F79330432A9956CF8E431660DC4927293F443252F680655C275736F9"
+  },
+  "selectedCoverage": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "run": 49564419646,
+    "artifact": 16894890828,
+    "artifactSha256": "e8fd0cac202b4289f81c997342d7c9191bd8fc9aa1dd3e751ac629461c106d9b",
+    "scenarios": {
+      "stabilization.document-save": {
+        "testLogSha256": "9a1f522727e07ce14375d47a08be9f6ab2da70dbdf159ab68fba6318e3f43e18",
+        "result": [
+          "Document Save As temporary-file refusal, final replacement refusal and cancellation passed."
+        ]
+      },
+      "stabilization.recovery-snapshot": {
+        "testLogSha256": "2ba0447048fd761a601cbb6c634a48703c120bb8efc7c39455248dd8a73104a2",
+        "result": [
+          "Recovery with no snapshot preserved the original book.",
+          "Normal recovery runtime regression passed."
+        ]
+      }
+    },
+    "fileSummaries": {
+      "DocumentSaveController.cpp": {
+        "lines": {
+          "count": 99,
+          "covered": 13,
+          "percent": 13.131313131313133
+        },
+        "functions": {
+          "count": 6,
+          "covered": 1,
+          "percent": 16.666666666666664
+        },
+        "branches": {
+          "count": 54,
+          "covered": 2,
+          "notcovered": 52,
+          "percent": 3.7037037037037033
+        }
+      },
+      "RecoveryController.cpp": {
+        "lines": {
+          "count": 29,
+          "covered": 13,
+          "percent": 44.827586206896555
+        },
+        "functions": {
+          "count": 8,
+          "covered": 5,
+          "percent": 62.5
+        },
+        "branches": {
+          "count": 2,
+          "covered": 1,
+          "notcovered": 1,
+          "percent": 50
+        }
+      },
+      "RecoveryStore.cpp": {
+        "lines": {
+          "count": 111,
+          "covered": 19,
+          "percent": 17.117117117117118
+        },
+        "functions": {
+          "count": 10,
+          "covered": 5,
+          "percent": 50
+        },
+        "branches": {
+          "count": 128,
+          "covered": 4,
+          "notcovered": 124,
+          "percent": 3.125
+        }
+      }
+    },
+    "branchComparison": {
+      "baselineFullRun": 49501734131,
+      "method": "Same source locations in both llvm-cov HTML artifacts. True/false counts are per run.",
+      "branches": [
+        {
+          "file": "DocumentSaveController.cpp",
+          "line": 112,
+          "column": 6,
+          "before": [
+            1,
+            15
+          ],
+          "after": [
+            4,
+            1
+          ]
+        },
+        {
+          "file": "RecoveryController.cpp",
+          "line": 26,
+          "column": 6,
+          "before": [
+            3,
+            0
+          ],
+          "after": [
+            0,
+            1
+          ]
+        },
+        {
+          "file": "RecoveryStore.cpp",
+          "line": 118,
+          "column": 6,
+          "before": [
+            0,
+            3
+          ],
+          "after": [
+            1,
+            0
+          ]
+        }
+      ]
+    }
   }
 }
