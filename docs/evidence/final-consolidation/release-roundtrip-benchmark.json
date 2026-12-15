@@ -1693,6 +1693,68 @@
           }
         }
       }
+    },
+    "ordinaryReleaseXmlPhasesMs": {
+      "text-10mib": [
+        {
+          "normalizeMs": 6922,
+          "getBodiesMs": 1047,
+          "getBinariesMs": 16,
+          "buildToBinariesCompleteMs": 9219
+        },
+        {
+          "normalizeMs": 6516,
+          "getBodiesMs": 1078,
+          "getBinariesMs": 15,
+          "buildToBinariesCompleteMs": 8734
+        },
+        {
+          "normalizeMs": 6843,
+          "getBodiesMs": 1031,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 9078
+        }
+      ],
+      "text-1mib": [
+        {
+          "normalizeMs": 484,
+          "getBodiesMs": 94,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 687
+        },
+        {
+          "normalizeMs": 531,
+          "getBodiesMs": 93,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 750
+        },
+        {
+          "normalizeMs": 531,
+          "getBodiesMs": 93,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 750
+        }
+      ],
+      "text-5mib": [
+        {
+          "normalizeMs": 2890,
+          "getBodiesMs": 500,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 3938
+        },
+        {
+          "normalizeMs": 2906,
+          "getBodiesMs": 484,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 3922
+        },
+        {
+          "normalizeMs": 2969,
+          "getBodiesMs": 484,
+          "getBinariesMs": 0,
+          "buildToBinariesCompleteMs": 4000
+        }
+      ]
     }
   }
 }
