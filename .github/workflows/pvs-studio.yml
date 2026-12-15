@@ -13,7 +13,7 @@ permissions:
 jobs:
   analyze:
     runs-on: windows-2022
-    timeout-minutes: 180
+    timeout-minutes: 360
     steps:
       - name: Check PVS-Studio configuration
         shell: pwsh
@@ -31,6 +31,9 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: '3.12'
+      - name: Verify the batch coverage contract
+        shell: pwsh
+        run: ./tools/quality/test-pvs-studio-chunk.ps1
       - name: Install PVS-Studio CLI
         shell: pwsh
         run: |
@@ -87,4 +90,5 @@ jobs:
           path: |
             out/tests/static-analysis/pvs-studio/*/summary.json
             out/tests/static-analysis/pvs-studio/*/diagnostics.log
+            out/tests/static-analysis/pvs-studio/*/chunk-*/summary.json
           if-no-files-found: warn
