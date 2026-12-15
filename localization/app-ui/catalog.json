@@ -4893,7 +4893,7 @@
       "translations": {
         "en-US": "COM Error: %x [%s]",
         "ru-RU": "COM Error: %x [%s]",
-        "uk-UA": "COM Error: %x [%s]",
+        "uk-UA": "Помилка COM: %x [%s]",
         "de-DE": "COM-Fehler: %x [%s]",
         "fr-FR": "Erreur COM : %x [%s]",
         "es-ES": "Error COM: %x [%s]",
