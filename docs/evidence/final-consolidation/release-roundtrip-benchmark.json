@@ -1388,6 +1388,100 @@
           }
         ]
       }
+    },
+    "reopenSameProcess": {
+      "closeCommand": "File Close",
+      "reopenCommand": "top document in isolated MRU",
+      "sameProcess": true,
+      "exactSourceLengthAndFinalTagMatch": true,
+      "memoryScope": "Before reopening is 500 ms after document close. Closing the Replace dialog is a separate step, with the document remaining open.",
+      "csvSha256": "d2f3df638345cd5ff7ced5c19dcf89aafb800cd6433e4bd73911d49fc518d7bc",
+      "traceSha256": [
+        "55dd03296ffa7c0da11cabf957e4673bb3ca09ddb76002a8ce393323c966e10a",
+        "b65c90c748af5e8e7d7167f43824de039a4bad7ec0d983dda5d4da12569a4df1"
+      ],
+      "measurements": [
+        {
+          "start": 1,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 958050304,
+          "privateBytes": 958251008,
+          "peakWorkingSet": 1112539136,
+          "milliseconds": 68.3186,
+          "operation": "search_dialog_close"
+        },
+        {
+          "start": 1,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 958251008,
+          "privateBytes": 461574144,
+          "peakWorkingSet": 1112539136,
+          "milliseconds": 566.2589,
+          "operation": "document_close"
+        },
+        {
+          "start": 1,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 143757312,
+          "privateBytes": 498302976,
+          "peakWorkingSet": 1112539136,
+          "milliseconds": 1389.2552,
+          "operation": "reopen_same_process"
+        },
+        {
+          "start": 1,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 143757312,
+          "privateBytes": 604524544,
+          "peakWorkingSet": 1112539136,
+          "milliseconds": 62.8031,
+          "operation": "search_after_reopen"
+        },
+        {
+          "start": 2,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 957784064,
+          "privateBytes": 957984768,
+          "peakWorkingSet": 1112444928,
+          "milliseconds": 58.5811,
+          "operation": "search_dialog_close"
+        },
+        {
+          "start": 2,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 957984768,
+          "privateBytes": 460722176,
+          "peakWorkingSet": 1112444928,
+          "milliseconds": 536.2809,
+          "operation": "document_close"
+        },
+        {
+          "start": 2,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 142905344,
+          "privateBytes": 498053120,
+          "peakWorkingSet": 1112444928,
+          "milliseconds": 1331.8134,
+          "operation": "reopen_same_process"
+        },
+        {
+          "start": 2,
+          "bytes": 52428800,
+          "xmlBytes": 52429033,
+          "privateBefore": 142905344,
+          "privateBytes": 604270592,
+          "peakWorkingSet": 1112444928,
+          "milliseconds": 65.9334,
+          "operation": "search_after_reopen"
+        }
+      ]
     }
   },
   "exactCandidateHostedTracyAndRelease": {
