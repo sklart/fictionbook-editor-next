@@ -3037,5 +3037,40 @@
     "observedCleanupOfPrivateBlankHostOnExit": true,
     "scope": "Durations between entry breakpoints include debugger overhead and adjacent code. They are for attribution, not an ordinary Release timing or the duration of a single COM Release.",
     "firstProbe": "The first trial checked the caption while MSHTML was still pumping messages. A later probe waited for closed presentation."
+  },
+  "candidateLoadDomPropertyCounts": {
+    "revision": "99525cfebc725015a64524152e2e96be41163c7b",
+    "binarySha256": "4ACEAA2C10E5343643E8F271E7A2C16681530D08DFB46E5AEFDF8A2723A724D1",
+    "unmodifiedMainScriptSha256": "DDE61460BC06A726F290719208C0B9C1942DEAD6B3B4D574961CC13BD7BFF99A",
+    "instrumentedMainScriptSha256": "1C8599ED63AA5DB1DBE72F0EA0B9F592C242491C9D0F950E296E4B6E8E0A3993",
+    "hiddenDesktop": true,
+    "scope": "One existing JScript restore-spaces loop during opening. Counters do not include COM AddRef/Release or other stages. Trace ranges from real file load start to successful completion.",
+    "captureLimitation": "The original harness tried to hash an open trace file. The raw retained copies were hashed after process exit. Counts were independently matched to successful file load and did not use startup or close-created blank documents.",
+    "fixtures": {
+      "text-1mib": {
+        "fixtureSha256": "B2DE269B687E3BA14B63CE1B0C7940EF42C4CC7B4EC47599D7A966373A564609",
+        "traceSha256": "9df35728e216c1d7511c72b25aa08d70ef1d041d1369edba83066f224d08024a",
+        "counts": {
+          "nodeTypeReads": 21614,
+          "nodeValueReads": 10817,
+          "nodeValueWrites": 5129,
+          "lastChildReads": 10797,
+          "previousSiblingReads": 21613
+        },
+        "total": 69970
+      },
+      "text-10mib": {
+        "fixtureSha256": "BF7F794D76FB2E86BFE62639D887080924C25886ED5A7C9A31FF7D2B0D77D8F3",
+        "traceSha256": "f2c749cbabcde34c2447de2e694b768d512b6215196e46285cecc3930998dd50",
+        "counts": {
+          "nodeTypeReads": 206470,
+          "nodeValueReads": 104483,
+          "nodeValueWrites": 51631,
+          "lastChildReads": 101987,
+          "previousSiblingReads": 206469
+        },
+        "total": 671040
+      }
+    }
   }
 }
