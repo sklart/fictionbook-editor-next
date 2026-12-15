@@ -1,0 +1,104 @@
+# Подключение Hosted Weblate и украинский пилот
+
+## Редакция 3. Состояние перед обновлением intake
+
+Текущий блокер — вход в Hosted Weblate под учётной записью с доступом к Repository maintenance. Доступ нужен, чтобы до первого fast-forward зафиксировать SHA общей рабочей копии Editor и сверить очередь неопубликованных переводов. Статус Libre в интерфейсе — пробный период. [Editor](https://hosted.weblate.org/projects/fictionbook-editor-next/editor/).
+
+| Проверка | Результат |
+|---|---|
+| Маршрутизация | PR № 76 влит коммитом `2ddef9f8b`. На `master` подтверждены вызов классификатора из доверенной базы, FAST для перевода и два задания Localization checks. [PR № 76](https://github.com/sklart/fictionbook-editor-next/pull/76) |
+| Проверки на CI/CD 2.1 | PR № 78 влит коммитом `d18d64ecf`. На head `a9391bea1` обе проверки локализации завершились success, источник GitHub Actions `15368`. [PR № 78](https://github.com/sklart/fictionbook-editor-next/pull/78) · [Localization checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49607787316) |
+| Защита `master` | GitHub подтвердил активное правило № 29624553 и `protected=true`. Цель — только `refs/heads/master`. Требуются PR, актуальная база, `localization` и `synchronized-for-master`; обязательных одобрений 0. Force push и удаление ветки запрещены. Список bypass пуст. [Ruleset](https://github.com/sklart/fictionbook-editor-next/rules/29624553) |
+| SHA до обновления | `master=d69a8ddd6e09de5fe77c0bf7774acf62af00cdc9`, `weblate/intake=e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03`. Подтверждено отношение предка и совпадение `localization/weblate`. SHA Weblate ожидает авторизованной сверки. |
+| Проверки на `master` | Fast Checks прошли. Build и Sanitizers выполнялись на момент сверки. OSV завершился с FAIL. [Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/49642419415) · [Sanitizers](https://github.com/sklart/fictionbook-editor-next/actions/runs/49642419600) · [Fast Checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49642419670) · [OSV](https://github.com/sklart/fictionbook-editor-next/actions/runs/49642419594) |
+| Фактические PR и изменения Weblate | Входящего PR пока нет. Создание синхронизированного PR, проверка автоматической доставки, повторный импорт после слияния и проверка GUI ожидают живого пилота. |
+
+Предыдущие прогоны, глоссарий и контекст сохранены ниже. История подготовки доступна в исходной ветке. [Материалы редакции 2](https://github.com/sklart/fictionbook-editor-next/tree/07b5334033d9e2b81613185a7ca7e923b1651639).
+
+## Архив проверки редакции 2
+
+Владелец подтвердил `Помилка COM: %x [%s]` и `При&брати зовнішній розділ`, а также разрешил применить согласованный ruleset после слияния [№ 76](https://github.com/sklart/fictionbook-editor-next/pull/76). Настройки GitHub и переводы пока без изменений. Остальные строки из таблицы переносятся на отдельный этап. Разделы ниже сохраняют протокол первой редакции.
+
+- `master` и `weblate/intake` на `e6c5e8be5`. Исходный кандидат № 76 проверялся на `9e4d9705e3c4` до активации ruleset. Решение по OSV и PVS-Studio остаётся в задаче CI/CD.
+- На `f53f1331169a` подтверждены [FULL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49447319385) и [Coverage](https://github.com/sklart/fictionbook-editor-next/actions/runs/49448784923). До текущего head изменились 26 файлов в docs. На текущем head прошли [Build](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534519), [Fast Checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534668), [Sanitizers](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534651) и оба задания [Localization checks](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534624). Источник обоих обязательных статусов — GitHub Actions, App ID `15368`. [OSV завершился с FAIL](https://github.com/sklart/fictionbook-editor-next/actions/runs/49470534633/job/152289458148).
+- Локально на `9e4d9705e3c4` сырой пакет меняет ровно две строки в одном украинском JSON и классифицируется как `weblate-proposal`. Check и Apply прошли с двумя изменениями и нулём конфликтов. Синхронизированное дерево меняет четыре ожидаемых файла и классифицируется как `translation-only`. Оба прогона scope выбрали FAST, штатный Localization checks прошёл.
+- PowerShell 7 повторно сформировал тот же RC2 байт в байт. В ресурсе изменилась одна строка FBV, в меню сохранилась ровно одна мнемоника `&б`. Повторный импорт показал ноль изменений и конфликтов. Интерфейс приложения на сборке с переводом пока не проверен.
+- У Editor срабатывает `auto-safe-html`. Проверку реального сохранения второй строки в Hosted Weblate провести после слияния № 76 и согласованной защиты. Публичный API при повторном обращении к строкам вернул HTTP 429. Если после сохранения значение изменится, остановить Commit и Push и сверить версию текста. [Проверка Unsafe HTML](https://docs.weblate.org/en/latest/user/checks.html#unsafe-html).
+
+Дата сверки — 15 декабря 2026 года. [Репозиторий FictionBook Editor Next](https://github.com/sklart/fictionbook-editor-next).
+
+| Критерий | Статус | Подтверждение или условие |
+|---|---|---|
+| Репозиторий и синхронизация | PASS | master и [weblate/intake](https://github.com/sklart/fictionbook-editor-next/tree/weblate/intake) на e6c5e8be5575bb7980d61c00ac0f48bc8ad15d03. Экспорт и проверка NSIS совпадают с production. |
+| Локальная поставка строк | PASS | 3 020 ключей, 12 языков, 36 плоских JSON, 207 европейских переводов Installer, 639 позиций английского fallback. Эти данные относятся к Git. |
+| Защита master | PENDING | Публичный GitHub API вернул пустой список действующих ruleset-правил. Параметры для единственного принимающего владельца подготовлены. Активация требует отдельного согласования. |
+| Маршрутизация CI/CD 2.0 | PASS в рабочей ветке | Патч опубликован в `ci-cd-optimization-2.0` и проверен локально. Перед пилотом маршрутизация должна войти в `master`, затем в `weblate/intake`. |
+| Профиль Hosted Weblate | PASS | [Проект](https://hosted.weblate.org/projects/fictionbook-editor-next/) доступен через API. Владелец подтвердил установку App для одного репозитория. API подтверждает backend github-app у Editor. |
+| Libre-хостинг | PENDING | По сообщению владельца заявка отправлена. Одобрение ожидается. Исходный код опубликован под GPL-3.0-or-later. [Планы Weblate](https://weblate.org/en/hosting/). |
+| Импорт компонентов в Hosted Weblate | PASS | Проверено полное совпадение ключей и значений 36 публичных файлов с Git. 36 240 позиций, 35 601 заполнена, 639 пустых позиций Installer остаются без английской подстановки. |
+| Автоматическое извлечение | PARTIAL | Editor использует GitHub App. Поле `linked_component` подтверждает, что Plugins и Installer используют рабочую копию Editor. Доставка реального push ожидает проверки в Weblate. |
+| Черновики пилотных строк | PASS локально | Все семь черновиков прошли предварительный импорт, применение и повторный импорт в одноразовой локальной копии. Статус человеческой вычитки ожидается. |
+| Настоящий PR Weblate | NOT RUN | Адрес появится после согласования правок и разрешённой ручной публикации. |
+| Синхронизированный PR в master | NOT RUN | Адрес появится после проверки настоящего предложения. Для слияния требуется отдельное подтверждение владельца. |
+| Localization checks | PASS на исходной ревизии и локальном прогоне семи правок | [Прогон на исходном master](https://github.com/sklart/fictionbook-editor-next/actions/runs/49376459911). Прогоны для обоих пилотных PR ожидаются. |
+| Повторная синхронизация Hosted Weblate | NOT RUN | Проверить после закрытия исходного PR и переноса принятого коммита master в intake. |
+| Глоссарий | PARTIAL | Компонент glossary создан. Через API подтвердили, что он пуст. Три TBX проверены локально. Украинская терминология предварительная до вычитки. |
+| Приглашение Vitalii и публичная ссылка | PENDING | Черновик подготовлен. Отправка приглашения и публикация фактической ссылки потребуют согласия. |
+
+## Компоненты
+
+Editor владеет общей рабочей копией и использует GitHub via Hosted Weblate GitHub App. У Plugins и Installer поле `linked_component` указывает на Editor. Значения `vcs=git` у этих двух компонентов и внешний URL `repo` корректны для конфигурации `weblate://fictionbook-editor-next/editor`. Поле `repository_url` — ссылка на API состояния, которое требует доступа. Прежний вывод об отдельных Git-копиях опровергнут публичным API. [Описание полей API Weblate](https://docs.weblate.org/en/latest/api.html#get--api-components-(string-project)-(string-component)-).
+
+| Компонент | `vcs` | `repo` | `linked_component` | Ветка |
+|---|---|---|---|---|
+| [Editor](https://hosted.weblate.org/api/components/fictionbook-editor-next/editor/) | `github-app` | `https://github.com/sklart/fictionbook-editor-next.git` | пусто | `weblate/intake` |
+| [Plugins](https://hosted.weblate.org/api/components/fictionbook-editor-next/plugins/) | `git` | тот же GitHub URL | Editor | `weblate/intake` |
+| [Installer](https://hosted.weblate.org/api/components/fictionbook-editor-next/installer/) | `git` | тот же GitHub URL | Editor | `weblate/intake` |
+
+Исходный язык — `en`, формат — простой monolingual JSON. У Editor публичный API подтвердил `vcs_params.create_merge_request=true`, `vcs_params.merge_request_automerge=false`, `push_on_commit=false` и пустое `push_branch`. Фактические head и base определяются по первому разрешённому PR. [GitHub App и его уведомления](https://docs.weblate.org/en/latest/admin/code-hosting.html#github-notifications).
+
+| Компонент | Slug | Маска | Английский базовый файл | Ключей |
+|---|---|---|---|---:|
+| Editor | editor | localization/weblate/editor/*.json | localization/weblate/editor/en-US.json | 2 315 |
+| Plugins | plugins | localization/weblate/plugins/*.json | localization/weblate/plugins/en-US.json | 611 |
+| Installer | installer | localization/weblate/installer/*.json | localization/weblate/installer/en-US.json | 94 |
+
+Алиасы с учётом регистра:
+
+    en-US:en,ru-RU:ru,uk-UA:uk,de-DE:de,fr-FR:fr,es-ES:es,it-IT:it,pl-PL:pl,pt-PT:pt,nl-NL:nl,cs-CZ:cs,bg-BG:bg
+
+Сравнение в каждом компоненте подтвердило количество ключей, 12 языков, точные пути файлов, точки в стабильных ключах и отсутствие дублирующих компонентов. Все значения 36 файлов совпали с Git. В Installer есть 94 значения в en-US, ru-RU и uk-UA, по 23 в остальных девяти языках. Отсутствующие 71 значение на язык остаются отсутствующими. Через публичный API подтверждены `translation_review=true`, предложения во всех трёх компонентах и `suggestion_autoaccept=0`. Шесть украинских строк доступны по прямым ссылкам, а болгарская строка Installer имеет пустой перевод. У трёх украинских строк с плейсхолдерами поля `flags` и `extra_flags` пусты. На всех семи строках пока нет предложений и комментариев. Права переводчика и рецензента на отправку и приём предложения и публикацию комментария проверяются при первом входе с соответствующей ролью. [Предложения и комментарии в Weblate](https://docs.weblate.org/en/latest/user/translating.html#suggestions).
+
+## Защита веток и CI/CD 2.0
+
+Параметры ruleset приведены в [инструкции владельцу](reference/weblate-first-pilot.ru.md#2-защитить-master-после-отдельного-согласования). Защита требует PR, обе проверки GitHub Actions и актуальную базу. Force push и удаление ветки блокируются, список bypass пуст. Принимающий владелец сам сливает PR после проверок. Ноль обязательных одобрений позволяет ему провести собственный синхронизирующий PR. Правила репозитория не изменялись. [Правила GitHub](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+
+Маршрутизация в общем Build переиспользует `tools/localization/classify_localization_ci.py` из доверенной ревизии базы и классифицирует реальную разницу Git. Для синхронизированного PR к `master` дополнительно проверяется результат слияния в GitHub. Localization checks выполняет предпросмотр сырого PR и проверку production-каталогов после импорта, включая NSIS для Installer. Остальные workflows, использующие общий scope, сохраняют прежние настройки. [Коммит CI/CD 2.0](https://github.com/sklart/fictionbook-editor-next/commit/eb18831f165fc5e8f15d82a8e0080c23cbd03ca5).
+
+| Сценарий | Контур Build |
+|---|---|
+| Сырой PR Weblate к `weblate/intake` | FAST |
+| Синхронизированный PR с переводом Installer к `master` | FAST |
+| Сырой PR к `master` | STANDARD, обязательная проверка `synchronized-for-master` отклоняет его |
+| Смешанный diff, отсутствующий коммит или классификатор, общий scope без опции Weblate | STANDARD |
+| Тег, расписание, ручной FullValidation | FULL |
+
+Проверены 10 сценариев интеграции PowerShell на одноразовых Git-деревьях и 27 случаев штатного теста контура. Релизные jobs и их зависимости сохранены, длительный Build не запускался. Для GitHub-подтверждения на реальном переводе нужны workflows с этим коммитом в `master` и `weblate/intake`, а также согласованная защита `master`.
+
+Пробное слияние `master` (`e6c5e8be5`) и CI/CD 2.0 (`eb18831f1`) выявило восемь конфликтов. В `.github/workflows/build.yml` конфликтуют два блока `community-runtime`: XML-регрессии из `master` и PVS-регрессии в MSHTML из CI/CD 2.0. В локальном варианте сохранены оба блока, подключение классификатора, точное определение `manual-full-gate` из CI/CD 2.0 и существующий `localization.yml` из `master`. Семь других конфликтов относятся к скриптам, карточкам и тестам импорта. Их разбор относится к интеграции CI/CD 2.0. Ветки `master` и `weblate/intake` пока остаются на исходном SHA.
+
+## Локальный прогон семи правок
+
+Из чистой одноразовой копии `e6c5e8be5` проверены все семь строк из таблицы. Сырое предложение меняет ровно три целевых JSON, классификатор возвращает `weblate-proposal`. `import-weblate.ps1 -Check` и `-Apply` обнаружили семь изменений и ноль конфликтов. Синхронизированное дерево меняет 12 файлов: три проекции, пять production-каталогов, производный NSIS fallback и три ресурса RC2. В проекциях подтверждены ровно семь предложенных значений. Классификатор возвращает `installer-translation-only`.
+
+`Invoke-LocalizationChecks.ps1 -BaseRef e6c5e8be5` завершился успешно. Пройдены повторный экспорт, проверки NSIS, тесты моста и классификатора, а также сверка ресурсов. После прогонов Git-дерево оставалось чистым. Повторный запуск импорта того же предложения завершился с нулём изменений и конфликтов. Этот результат относится к локальному прогону. Повторную синхронизацию реального Hosted Weblate проверят после принятия согласованного PR.
+
+## Материалы и протокол пилота
+
+- [Руководство на русском](reference/translator-guide.md) и [на английском](reference/translator-guide.en.md).
+- [Трёхъязычный TBX](reference/weblate-pilot-glossary-en-ru-uk.tbx), отдельные файлы [ru](reference/weblate-pilot-glossary-ru.tbx) и [uk](reference/weblate-pilot-glossary-uk.tbx) для режима Add в соответствующих языках глоссария. По 28 записей. Проверены XML, UTF-8, коды `en`, `ru`, `uk`, уникальность ID и терминов с учётом регистра и нормализации Unicode, а также совпадение двуязычных файлов с трёхъязычным. Украинские значения предварительны до вычитки. [Формат TBX](https://docs.weblate.org/en/latest/formats/tbx.html).
+- [Таблица семи пилотных правок и контекст](reference/weblate-pilot-context.ru.md).
+
+После согласования переводов выполнить ручную публикацию. Проверить через GitHub head/base, разрешённые пути и отчёт предпросмотра. Из чистой копии master применить согласованные изменения через импортёр, сверить diff и выполнить Localization checks. Подготовить PR в master и дождаться подтверждения владельца. После слияния проверить состояние исходного PR, обновить intake только движением вперёд и проверить после обновления Hosted Weblate отсутствие повторных изменений и новых предложений. Публикация реальной ссылки в README, документации локализации и руководстве участника выполняется после этого отдельно по подтверждению.
+
+[Пошаговая инструкция владельцу для первого PR, защиты master и диагностики автоматического обновления](reference/weblate-first-pilot.ru.md).
