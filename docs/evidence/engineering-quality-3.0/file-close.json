@@ -72,6 +72,72 @@
       "status": "PASS",
       "exit": 0,
       "logSha256": "ED13663F414900B37494C3151A9C3FE0128F4EDE72389C96F7CF897B8428D9FA"
-    }
+    },
+    "windows11Variants": [
+      {
+        "name": "fixed-win11-fb2",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "ED13663F414900B37494C3151A9C3FE0128F4EDE72389C96F7CF897B8428D9FA"
+      },
+      {
+        "name": "fixed-win11-fbd",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "A2D1099E59F0063F6932EE6320D8B1F9B324348E03BFE259310D4382E93BE946"
+      },
+      {
+        "name": "fixed-win11-zip",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "CDD1987CE887140E64ADB95ECF8ED8B8AD03204D37BB34E19D2B1A81DA6641C8"
+      },
+      {
+        "name": "fixed-win11-rar",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "55D0878970D2F5F3FA92D7E10B500EC6343A12C60F8B9985C71B28553D55E4E3"
+      },
+      {
+        "name": "fixed-win11-new-document",
+        "exit": 0,
+        "sha256": "8A19553B30EEAB5A4C9E730CC0D1BD60A538002CB8D82C013F1C858244A6C375",
+        "logSha256": "81CEEFBD8882AC79E2B1553D2FEA04E596F1DA00A6BB0E807F63BAF74F0F9B59"
+      }
+    ],
+    "selectedStatic": [
+      {
+        "tool": "clang-tidy",
+        "version": "23.1.7",
+        "commit": "30e4f7573a13b625d63d2dd8d8b2a776f9d87187",
+        "status": "PASS",
+        "analyzedUnits": 2,
+        "findingsInFix": [],
+        "reportSha256": "B3D673EAB27D09DE8FDAB48748E1348CB441490B30E58D186282C4F13A96B36D"
+      },
+      {
+        "tool": "cppcheck",
+        "version": "2.23.0",
+        "commit": "30e4f7573a13b625d63d2dd8d8b2a776f9d87187",
+        "status": "PASS",
+        "analyzedUnits": 2,
+        "findingsInFix": [
+          {
+            "id": "10f6dd66f161c79fefb25ef7",
+            "file": "src/fbe/FBDoc.cpp",
+            "line": 1252,
+            "column": 92,
+            "severity": "style",
+            "rule": "redundantPointerOp",
+            "message": "Redundant pointer operation on 'undoManager' - it's already a variable.",
+            "category": "maintainability",
+            "confidence": "normal",
+            "review": "FALSE_POSITIVE",
+            "rationale": "ATL CComPtr overloads operator& to provide the T** COM output parameter. IID_PPV_ARGS consumes that output slot."
+          }
+        ],
+        "reportSha256": "AFAC571268675E3FAF6BF626062F99A95E6AF790F2513BA76099366F9ADB17DC"
+      }
+    ]
   }
 }

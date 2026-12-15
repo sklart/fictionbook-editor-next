@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "tool": "cppcheck",
+  "version": "2.23.0",
+  "status": "PASS",
+  "run": 49501734510,
+  "artifact": 16862032303,
+  "units": 251,
+  "totalDiagnostics": 4684,
+  "matchedPreviouslyReviewed": 43,
+  "additionalComparedWithStage21": [
+    {
+      "id": "10f6dd66f161c79fefb25ef7",
+      "file": "src/fbe/FBDoc.cpp",
+      "line": 1252,
+      "column": 92,
+      "severity": "style",
+      "rule": "redundantPointerOp",
+      "message": "Redundant pointer operation on 'undoManager' - it's already a variable.",
+      "category": "maintainability",
+      "confidence": "normal",
+      "review": "False positive: overloaded ATL CComPtr::operator& supplies the required T** output argument."
+    }
+  ],
+  "fullReportSha256": "0F0F88D6B7163F1450CFB302123DEA09DAE26984E92672900B8881021A090C93"
+}

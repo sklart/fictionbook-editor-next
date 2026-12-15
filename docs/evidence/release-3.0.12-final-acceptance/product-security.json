@@ -1,0 +1,191 @@
+{
+  "schemaVersion": 1,
+  "revision": "61d720ffa8811b465205fca4560f24537fe32967",
+  "assessedOn": "2026-12-15",
+  "status": "REVIEW_REQUIRED",
+  "strictScanner": {
+    "sha256": "692E85226C18CBC1CC066AEC67B1C2AD9B16EBD11D9C8ECCEA5A178756BE233D",
+    "exitCode": 2,
+    "canary": "PASS",
+    "status": "FAIL"
+  },
+  "productInputsMatch": true,
+  "findings": [
+    {
+      "advisory": "OSV-2022-882",
+      "component": "Hunspell",
+      "origin": "third_party/hunspell",
+      "revision": "15faca15532b34db3106d50f162e5edc2503d6d6",
+      "status": "UNDER_INVESTIGATION",
+      "reason": null,
+      "decision": {
+        "advisory": "OSV-2022-882",
+        "origin": "third_party/hunspell",
+        "revision": "15faca15532b34db3106d50f162e5edc2503d6d6",
+        "status": "UNDER_INVESTIGATION",
+        "scope": "FBE Next 3.0.12 Win32 Release product and associated production packages",
+        "rationale": "FBE calls Hunspell_suggest on document words using installed dictionaries. The n-gram suggestion path calls expand_rootword; SfxEntry::test_condition is present. OSV publishes no closing revision.",
+        "evidence": [
+          "https://osv.dev/vulnerability/OSV-2022-882",
+          "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-triage.json"
+        ],
+        "checkedOn": "2026-12-15",
+        "reviewBefore": "2027-03-15",
+        "reconsiderWhen": "On new upstream fix or evidence, dependency pin change, decoder/consumer changes or the review deadline."
+      },
+      "source": "https://osv.dev/vulnerability/OSV-2022-882"
+    },
+    {
+      "advisory": "OSV-2020-2308",
+      "component": "libheif",
+      "origin": "third_party/libheif",
+      "revision": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+      "status": "UNDER_INVESTIGATION",
+      "reason": null,
+      "decision": {
+        "advisory": "OSV-2020-2308",
+        "origin": "third_party/libheif",
+        "revision": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+        "status": "UNDER_INVESTIGATION",
+        "scope": "FBE Next 3.0.12 Win32 Release product and associated production packages",
+        "rationale": "FBE calls heif_decode_image for imported images. The Win32 configuration statically enables libde265 and its HEVC motion code. OSV maps the finding to libheif revisions and publishes no closing revision.",
+        "evidence": [
+          "https://osv.dev/vulnerability/OSV-2020-2308",
+          "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-triage.json"
+        ],
+        "checkedOn": "2026-12-15",
+        "reviewBefore": "2027-03-15",
+        "reconsiderWhen": "On new upstream fix or evidence, dependency pin change, decoder/consumer changes or the review deadline."
+      },
+      "source": "https://osv.dev/vulnerability/OSV-2020-2308"
+    },
+    {
+      "advisory": "OSV-2023-1129",
+      "component": "libheif",
+      "origin": "third_party/libheif",
+      "revision": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+      "status": "UNDER_INVESTIGATION",
+      "reason": null,
+      "decision": {
+        "advisory": "OSV-2023-1129",
+        "origin": "third_party/libheif",
+        "revision": "12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
+        "status": "UNDER_INVESTIGATION",
+        "scope": "FBE Next 3.0.12 Win32 Release product and associated production packages",
+        "rationale": "FBE calls heif_decode_image for external images; overlay composition is available. The pin contains overlay change 64a5bba75ad64aa8c010b8ad61e32091025442b3, which handles multiple sample widths. The later overlay advisory GHSA-vv35-6hxg-95x8 is separate; no published equivalence or OSV fixed revision was found.",
+        "evidence": [
+          "https://osv.dev/vulnerability/OSV-2023-1129",
+          "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-triage.json"
+        ],
+        "checkedOn": "2026-12-15",
+        "reviewBefore": "2027-03-15",
+        "reconsiderWhen": "On new upstream fix or evidence, dependency pin change, decoder/consumer changes or the review deadline."
+      },
+      "source": "https://osv.dev/vulnerability/OSV-2023-1129"
+    },
+    {
+      "advisory": "OSV-2026-343",
+      "component": "PCRE2",
+      "origin": "third_party/pcre2",
+      "revision": "6f9d7c1373262c541324a16a358785b33ef116cf",
+      "status": "NOT_AFFECTED",
+      "reason": null,
+      "decision": {
+        "advisory": "OSV-2026-343",
+        "origin": "third_party/pcre2",
+        "revision": "6f9d7c1373262c541324a16a358785b33ef116cf",
+        "status": "NOT_AFFECTED",
+        "scope": "FBE Next 3.0.12 Win32 Release product and associated production packages",
+        "rationale": "Advisory concerns pcre2_compile_32; build explicitly disables PCRE2-32. Win32 Release FBE.pdb contains pcre2_compile_16 and lacks pcre2_compile_32.",
+        "evidence": [
+          "https://osv.dev/vulnerability/OSV-2026-343",
+          "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-triage.json",
+          "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-pdb-symbols.json",
+          "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948/artifacts/16871352718"
+        ],
+        "checkedOn": "2026-12-15",
+        "reviewBefore": "2027-03-15",
+        "reconsiderWhen": "Changes to compiled PCRE2 widths or product linkage."
+      },
+      "source": "https://osv.dev/vulnerability/OSV-2026-343"
+    },
+    {
+      "advisory": "CVE-2026-85091",
+      "component": "zlib",
+      "origin": "third_party/zlib",
+      "revision": "da607da739fa6047df13e66a2af6b8bec7c2a498",
+      "status": "NOT_AFFECTED",
+      "reason": null,
+      "decision": {
+        "advisory": "CVE-2026-85091",
+        "origin": "third_party/zlib",
+        "revision": "da607da739fa6047df13e66a2af6b8bec7c2a498",
+        "status": "NOT_AFFECTED",
+        "scope": "FBE Next 3.0.12 Win32 Release product and associated production packages",
+        "rationale": "Pinned revision predates df84af25dc1942490e1d1c899a07619152a46148. Product source has no gzopen/gzwrite consumers. Public symbols in all eleven checked Win32 Release PDBs lack these API entry points; compression code uses deflate/inflate.",
+        "evidence": [
+          "https://osv.dev/vulnerability/CVE-2026-85091",
+          "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-triage.json",
+          "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-pdb-symbols.json",
+          "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948/artifacts/16871352718"
+        ],
+        "checkedOn": "2026-12-15",
+        "reviewBefore": "2027-03-15",
+        "reconsiderWhen": "Changes to gzip API use, static-link flags or redistributed zlib binaries."
+      },
+      "source": "https://osv.dev/vulnerability/CVE-2026-85091"
+    }
+  ],
+  "componentsWithoutCoverage": [
+    {
+      "component": "Scintilla",
+      "origin": "third_party\\scintilla",
+      "installedVersion": "5.7.0",
+      "revision": null,
+      "reason": "No verified Git revision or matching OSV package identity for this vendored snapshot."
+    },
+    {
+      "component": "WTL",
+      "origin": "third_party\\wtl",
+      "installedVersion": "10.0.1",
+      "revision": null,
+      "reason": "No verified Git revision or matching OSV package identity for this vendored snapshot."
+    },
+    {
+      "component": "UPX",
+      "origin": "tools\\upx",
+      "installedVersion": "5.3.1",
+      "revision": null,
+      "reason": "No verified Git revision or matching OSV package identity for this vendored snapshot."
+    },
+    {
+      "component": "LunaSVG",
+      "origin": "third_party\\lunasvg",
+      "installedVersion": "3.5.0",
+      "revision": null,
+      "reason": "No verified Git revision or matching OSV package identity for this vendored snapshot."
+    },
+    {
+      "component": "PlutoVG (vendored by LunaSVG)",
+      "origin": "third_party\\lunasvg\\plutovg",
+      "installedVersion": "1.3.3",
+      "revision": null,
+      "reason": "No verified Git revision or matching OSV package identity for this vendored snapshot."
+    },
+    {
+      "component": "NSIS UAC (FBE fork)",
+      "origin": "third_party/uac/FBE-REVISION.md",
+      "installedVersion": "0.2.4c (upstream baseline)",
+      "revision": null,
+      "reason": "The upstream snapshot and the FBE fork lack a verified OSV package identity."
+    }
+  ],
+  "strictOsvRun": 49501689912,
+  "strictOsvArtifact": 16860386634,
+  "auditedSourcePaths": [
+    "src/fbe/FBDoc.cpp",
+    "src/fbe/testing/RuntimeTestFileClose.inl"
+  ],
+  "packageSymbolsSha256": "A7A15A75E93ECFA48E51D5478032104E5A28C40CC641835D3232BE83D3FBE55E",
+  "packagePdbAuditSha256": "254227A65CCACEB7B5227AC45E286D5EA57465D02FF34668392B8C03722871F7"
+}

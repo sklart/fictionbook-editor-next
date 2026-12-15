@@ -5,7 +5,7 @@
     ".gitmodules": "7109d3fe1350a7e514829bc9f771684d9dc99c85",
     "FBE.sln": "8b2178c4111c619baf91b5849819fdad084dda60",
     ".github/workflows/build.yml": "6b1c465e9cbe25272aeab5e03da0e3e770e9a54d",
-    "src": "923879fca62896f1a1e9c21fe165f4f41da9acc9",
+    "src": "82c46de677e9f099630539b28a7d4887d29d6c00",
     "runtime": "00afd7e5511d57e0e503e1d3a97640a423152e60",
     "localization": "bb49f7fa9d605bf8b1c45290d4bfd29ad58e95f3",
     "packaging": "d29cfcc2b3dd828658a5ec290648ac774bf6d978",
@@ -69,7 +69,8 @@
       "evidence": [
         "https://osv.dev/vulnerability/OSV-2026-343",
         "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-triage.json",
-        "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-pdb-symbols.json"
+        "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-pdb-symbols.json",
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948/artifacts/16871352718"
       ],
       "checkedOn": "2026-12-15",
       "reviewBefore": "2027-03-15",
@@ -81,15 +82,17 @@
       "revision": "da607da739fa6047df13e66a2af6b8bec7c2a498",
       "status": "NOT_AFFECTED",
       "scope": "FBE Next 3.0.12 Win32 Release product and associated production packages",
-      "rationale": "Pinned revision predates df84af25dc1942490e1d1c899a07619152a46148. Product source has no gzopen/gzwrite consumers. Public symbols in all eleven checked Win32 Release PDBs lack these API entry points; compression code uses deflate/inflate.",
+      "rationale": "Pinned revision predates df84af25dc1942490e1d1c899a07619152a46148. Product source has no gzopen/gzwrite consumers. Public symbols in all 14 PDBs of the exact Win32 Release archive lack these API entry points. Positive controls in FBE.exe confirm deflate/inflate.",
       "evidence": [
         "https://osv.dev/vulnerability/CVE-2026-85091",
         "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-triage.json",
-        "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-pdb-symbols.json"
+        "https://github.com/sklart/fictionbook-editor-next/blob/9e4d9705e3c458dfbb9fb16bd96c474c0ad21e12/docs/evidence/ci-cd-optimization-2.1/security-pdb-symbols.json",
+        "https://github.com/sklart/fictionbook-editor-next/actions/runs/49501718948/artifacts/16871352718"
       ],
       "checkedOn": "2026-12-15",
       "reviewBefore": "2027-03-15",
       "reconsiderWhen": "Changes to gzip API use, static-link flags or redistributed zlib binaries."
     }
-  ]
+  ],
+  "reviewedRevision": "61d720ffa8811b465205fca4560f24537fe32967"
 }
