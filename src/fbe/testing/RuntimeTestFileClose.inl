@@ -373,6 +373,31 @@ if (IsFbeTestScenario(L"file-close-runtime")) {
         filtersPreserved();
         require(m_document_tree.m_tree.m_tree.GetCount()>0,"reopen restored document elements");
         require(bodyHistoryEmpty(true),"reopen history empty");
+        if (extensive && m_doc->GetDocumentFileType() == FictionBookFileType::Fb2) {
+            phase("Design undo and redo after reopen");
+            const MSHTML::IHTMLDocument3Ptr bodyDocument(m_doc->m_body.Document());
+            auto probe = [&]() {
+                MSHTML::IHTMLElementPtr element(bodyDocument->getElementById(L"close-probe"));
+                require(element != nullptr, "reopened Design probe paragraph");
+                return element;
+            };
+            auto probeText = [&]() { return CString(static_cast<LPCWSTR>(probe()->innerText)); };
+            const MSHTML::IHTMLElementPtr paragraph(probe());
+            const CString original = probeText();
+            const CString edited = original + L" CLOSE_DESIGN_EDIT";
+            m_doc->m_body.BeginUndoUnit(L"File Close Design edit");
+            try { paragraph->insertAdjacentText(L"beforeEnd", L" CLOSE_DESIGN_EDIT"); }
+            catch (...) { m_doc->m_body.EndUndoUnit(); throw; }
+            m_doc->m_body.EndUndoUnit();
+            require(probeText() == edited, "reopen Design edit recorded");
+            CheckError(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_UNDO)));
+            require(probeText() == original, "reopen Design undo restored text");
+            CheckError(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_REDO)));
+            require(probeText() == edited, "reopen Design redo restored edit");
+            CheckError(static_cast<HRESULT>(m_doc->m_body.ExecCommand(IDM_UNDO)));
+            require(probeText() == original, "reopen Design final undo restored text");
+            clean();
+        }
         HMENU fileMenu=::GetSubMenu(m_MenuBar.GetMenu(),0);wchar_t caption[256]={};::GetMenuStringW(fileMenu,ID_FILE_CLOSE,caption,_countof(caption),MF_BYCOMMAND);
         const CString localized=FbeLoadRuntimeStringByKey(L"fbe.menu.idr_mainframe.file.close",L"&Close");
         require(CString(caption).Find(localized)==0,"localized Close menu");
