@@ -56,6 +56,12 @@ Production-архив приёмочного SHA создан заданием P
 
 В репозитории уже существует исторический релиз v3.0.12, опубликованный 27 ноября 2026 года для коммита 15ea10263cf8. Данный комплект 3.0.12 проходит отдельную проверку в Actions. Проверяемый комплект идентифицируется отдельным SHA и архивом Actions. [Исторический релиз](https://github.com/sklart/fictionbook-editor-next/releases/tag/v3.0.12).
 
+## Решения перед публикацией
+
+- Подтвердить решение по трём открытым advisory Hunspell и HEIF/HEVC. Для закрытия записей нужны опубликованная граница исправления, доказанная применимость или отдельно принятое решение о риске. [Оценка безопасности](evidence/release-3.0.12-final-acceptance/product-security.json).
+- Для полноценного PVS использовать закреплённые версии и передать сопровождающим анализатор точные диагностические данные двух последовательных V006. После исправления повторить все 251 команду с нулём V006. [Измерения и входы PVS](pvs-studio-cpp-optimization-1.0.ru.md).
+- Сохранить привязку решения о публикации к SHA `61d720ffa8811b465205fca4560f24537fe32967` и SHA-256 всех трёх файлов. Версию будущей официальной публикации согласовать отдельно с учётом уже существующего 3.0.12. [Манифест кандидата](evidence/release-3.0.12-final-acceptance/windows7.json).
+
 ## Передача владельцу
 
 [Интеграция № 78](https://github.com/sklart/fictionbook-editor-next/pull/78), [Безопасность № 79](https://github.com/sklart/fictionbook-editor-next/pull/79), [PVS-Studio № 80](https://github.com/sklart/fictionbook-editor-next/pull/80), [Engineering Quality № 81](https://github.com/sklart/fictionbook-editor-next/pull/81).
