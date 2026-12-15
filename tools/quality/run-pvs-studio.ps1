@@ -4,6 +4,9 @@ param(
     [string[]]$File,
     [string]$Executable,
     [string]$LicenseFile,
+    [ValidateRange(1,64)][int]$Threads = 2,
+    [ValidateRange(1,1000)][int]$BatchSize = 24,
+    [ValidateRange(60,14400)][int]$AnalysisTimeoutSeconds = 1200,
     [switch]$UseExistingBuild
 )
 
@@ -46,22 +49,53 @@ foreach ($path in $File) { $selection += @('--file', $path.Replace('\', '/')) }
     --output $database --type-libraries $typeLibraries --msvc $compiler @selection
 if ($LASTEXITCODE) { throw "Compilation database export failed with exit $LASTEXITCODE." }
 
+. (Join-Path $PSScriptRoot 'PvsStudioChunk.ps1')
+$profile = Join-Path $output 'analysis.cfg'
+"timeout=$AnalysisTimeoutSeconds" | Set-Content -LiteralPath $profile -Encoding ascii
+$compilation = Join-Path $database 'compile_commands.json'
+$commands = @(Get-Content -Raw -LiteralPath $compilation | ConvertFrom-Json)
+$inputs = @(Get-Content -Raw -LiteralPath (Join-Path $database 'compilation-inputs.json') | ConvertFrom-Json)
+if (!$commands.Count -or $commands.Count -ne $inputs.Count) {
+    throw 'Compilation database is empty or disagrees with the exported input manifest.'
+}
+
 $report = Join-Path $output 'diagnostics.log'
 $analyzerLog = Join-Path $output 'analyzer.log'
-& $Executable analyze --file (Join-Path $database 'compile_commands.json') --output-file $report `
-    --project-root $root --threads 0 --exclude-path (Join-Path $root 'third_party') @licenseArguments `
-    *> $analyzerLog
-$result = $LASTEXITCODE
-$inputs = @(Get-Content -Raw -LiteralPath (Join-Path $database 'compilation-inputs.json') | ConvertFrom-Json)
-$reportedFiles = @(foreach ($line in (Get-Content -LiteralPath $analyzerLog)) {
-    if ($line -match '^\[\s*\d+%\]\s+Analyzing:\s+(.+)$') { $Matches[1].Trim().Replace('\', '/') }
-})
-$analyzedFiles = @($inputs | ForEach-Object {
-    $relative = [IO.Path]::GetRelativePath($root, $_.file).Replace('\', '/')
-    if ($relative -in $reportedFiles -or $_.file.Replace('\', '/') -in $reportedFiles) { $relative }
-} | Sort-Object -Unique)
-$hasReport = Test-Path -LiteralPath $report -PathType Leaf
-$completed = ($result -in 0, 2) -and $hasReport
+$chunks = [Collections.Generic.List[object]]::new()
+for ($offset = 0; $offset -lt $commands.Count; $offset += $BatchSize) {
+    $end = [Math]::Min($offset + $BatchSize, $commands.Count) - 1
+    $batch = @($commands[$offset..$end])
+    $heading = 'chunk-{0:D3}' -f ($chunks.Count + 1)
+    $folder = (New-Item -ItemType Directory -Force (Join-Path $output $heading)).FullName
+    $batchDatabase = Join-Path $folder 'compile_commands.json'
+    ConvertTo-Json -InputObject $batch -Depth 20 | Set-Content -LiteralPath $batchDatabase -Encoding utf8NoBOM
+    $batchReport = Join-Path $folder 'diagnostics.log'
+    $batchLog = Join-Path $folder 'analyzer.log'
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    & $Executable analyze --file $batchDatabase --output-file $batchReport --cfg $profile `
+        --project-root $root --threads $Threads --exclude-path (Join-Path $root 'third_party') @licenseArguments *> $batchLog
+    $exitCode = $LASTEXITCODE
+    $clock.Stop()
+    $hasReport = Test-Path -LiteralPath $batchReport -PathType Leaf
+    $diagnostics = @(if ($hasReport) { Get-Content -LiteralPath $batchReport })
+    $progress = @(Get-Content -LiteralPath $batchLog)
+    $progress | Add-Content -LiteralPath $analyzerLog -Encoding utf8NoBOM
+    if ($diagnostics.Count) { $diagnostics | Add-Content -LiteralPath $report -Encoding utf8NoBOM }
+    elseif (!(Test-Path -LiteralPath $report) -and $hasReport) {
+        New-Item -ItemType File -Path $report | Out-Null
+    }
+    $row = Get-FbePvsChunkResult -Root $root -Commands $batch -ProgressLines $progress `
+        -DiagnosticLines $diagnostics -ExitCode $exitCode -HasReport $hasReport
+    $row['offset'] = $offset
+    $row['seconds'] = $clock.Elapsed.TotalSeconds
+    $row['compilationSha256'] = (Get-FileHash -LiteralPath $batchDatabase).Hash
+    $chunks.Add($row)
+    ConvertTo-Json -InputObject $row -Depth 12 | Set-Content -LiteralPath (Join-Path $folder 'summary.json') -Encoding utf8NoBOM
+    Write-Host "PVS-Studio $heading $($row.status), started $($row.started)/$($row.units)."
+}
+
+$failed = @($chunks | Where-Object { $_.status -ne 'PASS' })
+$expiring = $chunks | Where-Object { $_.exitCode -eq 2 }
 [ordered]@{
     tool = 'PVS-Studio'
     version = $version
@@ -69,16 +103,22 @@ $completed = ($result -in 0, 2) -and $hasReport
     platform = 'Win32'
     configuration = 'Release'
     vcToolsVersion = $env:VCToolsVersion
-    status = if ($completed) { 'PASS' } else { 'FAIL' }
-    exitCode = $result
-    licenseExpiring = ($result -eq 2)
+    status = if ($failed.Count) { 'FAIL' } else { 'PASS' }
+    exitCode = if ($failed.Count) { $failed[0].exitCode } elseif ($expiring) { 2 } else { 0 }
+    licenseExpiring = [bool]$expiring
     units = $inputs.Count
-    analyzedFiles = $analyzedFiles
+    started = ($chunks | ForEach-Object { $_.started } | Measure-Object -Sum).Sum
+    analyzedFiles = @($chunks | Where-Object { $_.status -eq 'PASS' } | ForEach-Object { $_.analyzedFiles } | Sort-Object -Unique)
     components = @($inputs.project | Sort-Object -Unique)
-    diagnostics = if ($hasReport) { @(Get-Content -LiteralPath $report | Where-Object { $_.Trim() }).Count }
-} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $output 'summary.json') -Encoding utf8
+    diagnostics = ($chunks | ForEach-Object { $_.diagnostics } | Measure-Object -Sum).Sum
+    threads = $Threads
+    batchSize = $BatchSize
+    analysisTimeoutSeconds = $AnalysisTimeoutSeconds
+    compilationSha256 = (Get-FileHash -LiteralPath $compilation).Hash
+    chunks = $chunks.ToArray()
+} | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $output 'summary.json') -Encoding utf8NoBOM
 
 Write-Host "PVS-Studio reports: $output"
-if (!$completed) { throw "PVS-Studio did not complete (exit $result). See analyzer.log." }
-if ($result -eq 2) { Write-Warning 'The PVS-Studio license expires within a month.' }
+if ($failed.Count) { throw "PVS-Studio did not complete $($failed.Count) of $($chunks.Count) batches. See the saved reports." }
+if ($expiring) { Write-Warning 'The PVS-Studio license expires within a month.' }
 $global:LASTEXITCODE = 0
