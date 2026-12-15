@@ -1482,6 +1482,248 @@
           "operation": "search_after_reopen"
         }
       ]
+    },
+    "viewportProbe": {
+      "initialAttempt": "No scroll displacement before wrapped-line layout was ready.",
+      "method": "Follow Find All with explicit SCI_WRAPCOUNT and a 500 ms settle. Separate scroll dispatch and RedrawWindow with a consumed update rectangle on the private desktop. No measurement of desktop composition.",
+      "variants": {
+        "wrap": {
+          "scrollPaint": [
+            {
+              "start": 1,
+              "sample": 1,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 26,
+              "newPosition": 51,
+              "moved": true,
+              "scrollMs": 1.128,
+              "paintMs": 2.5025,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 1,
+              "sample": 2,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 51,
+              "newPosition": 26,
+              "moved": true,
+              "scrollMs": 0.5207,
+              "paintMs": 1.7582,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 1,
+              "sample": 3,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 26,
+              "newPosition": 51,
+              "moved": true,
+              "scrollMs": 0.4424,
+              "paintMs": 1.7884,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 1,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 26,
+              "newPosition": 51,
+              "moved": true,
+              "scrollMs": 0.5492,
+              "paintMs": 2.3078,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 2,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 51,
+              "newPosition": 26,
+              "moved": true,
+              "scrollMs": 0.4493,
+              "paintMs": 3.4654,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 3,
+              "wrap": true,
+              "wrappedSegments": 340445,
+              "width": 1501,
+              "height": 372,
+              "direction": "vertical",
+              "oldPosition": 26,
+              "newPosition": 51,
+              "moved": true,
+              "scrollMs": 0.7812,
+              "paintMs": 2.3451,
+              "paintRegionFlushed": true
+            }
+          ],
+          "closeResultsPane": [
+            {
+              "start": 1,
+              "wrap": true,
+              "hideMs": 1.9341,
+              "beforePrivateBytes": 1066057728,
+              "afterPrivateBytes": 1066057728,
+              "after500msPrivateBytes": 1065816064
+            },
+            {
+              "start": 2,
+              "wrap": true,
+              "hideMs": 1.8782,
+              "beforePrivateBytes": 1066221568,
+              "afterPrivateBytes": 1066221568,
+              "after500msPrivateBytes": 1065979904
+            }
+          ],
+          "scrollMedianMs": 0.53495,
+          "paintMedianMs": 2.32645,
+          "hashes": {
+            "scroll-paint.csv": "ce7c05e8d05d1091d8c35c5854dd6ad5dca720347fac501ea0ce466f20c1846b",
+            "pane-close.csv": "91b2a86ced029fc97d34415b154978cca598af82dfec5339f24752a5c03792a9"
+          }
+        },
+        "no-wrap": {
+          "scrollPaint": [
+            {
+              "start": 1,
+              "sample": 1,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 0,
+              "newPosition": 256,
+              "moved": true,
+              "scrollMs": 0.4206,
+              "paintMs": 0.8951,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 1,
+              "sample": 2,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 256,
+              "newPosition": 0,
+              "moved": true,
+              "scrollMs": 0.3649,
+              "paintMs": 5.0357,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 1,
+              "sample": 3,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 0,
+              "newPosition": 256,
+              "moved": true,
+              "scrollMs": 0.3654,
+              "paintMs": 1.2364,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 1,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 0,
+              "newPosition": 256,
+              "moved": true,
+              "scrollMs": 0.4276,
+              "paintMs": 4.1352,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 2,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 256,
+              "newPosition": 0,
+              "moved": true,
+              "scrollMs": 0.3743,
+              "paintMs": 1.1246,
+              "paintRegionFlushed": true
+            },
+            {
+              "start": 2,
+              "sample": 3,
+              "wrap": false,
+              "wrappedSegments": 1,
+              "width": 1501,
+              "height": 356,
+              "direction": "horizontal",
+              "oldPosition": 0,
+              "newPosition": 256,
+              "moved": true,
+              "scrollMs": 0.3607,
+              "paintMs": 0.9249,
+              "paintRegionFlushed": true
+            }
+          ],
+          "closeResultsPane": [
+            {
+              "start": 1,
+              "wrap": false,
+              "hideMs": 7.9933,
+              "beforePrivateBytes": 1063559168,
+              "afterPrivateBytes": 1063559168,
+              "after500msPrivateBytes": 1063333888
+            },
+            {
+              "start": 2,
+              "wrap": false,
+              "hideMs": 2.2902,
+              "beforePrivateBytes": 1062023168,
+              "afterPrivateBytes": 1062023168,
+              "after500msPrivateBytes": 1061670912
+            }
+          ],
+          "scrollMedianMs": 0.36985,
+          "paintMedianMs": 1.1804999999999999,
+          "hashes": {
+            "scroll-paint.csv": "66b39712a260b67ff2dcd6c38e3ef6b9f6a30ca8b13e53edcdc815e490afc3b0",
+            "pane-close.csv": "4cfbf542572a828ba3cd64f74fd1bf8fd0c49ab2d74b12893ff88dbcd2ac1d78"
+          }
+        }
+      }
     }
   },
   "exactCandidateHostedTracyAndRelease": {
