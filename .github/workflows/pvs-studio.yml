@@ -64,6 +64,8 @@ jobs:
           if ($LASTEXITCODE -or $installed -notmatch "^CompilerCommandsAnalyzer\s+$escaped\s+x86_64$") { throw 'Installed PVS-Studio CLI does not match the pin.' }
           "FBE_PVS_INSTALLER_VERSION=$version" >> $env:GITHUB_ENV
       - name: Analyze Win32 Release projects
+        # Leave time to upload finished batches before the job timeout.
+        timeout-minutes: 340
         shell: pwsh
         env:
           PVS_LICENSE: ${{ secrets.PVS_STUDIO_LICENSE }}

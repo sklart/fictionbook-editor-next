@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "revision": "1976232eade94bbf03b602e650fb734c92414cf5",
+  "workflowRun": 49506560065,
+  "job": 152410144593,
+  "observation": "Visible live GitHub Actions job log around 14:52 MSK, 2026-12-15",
+  "status": "IN_PROGRESS",
+  "expectedCompilationCommands": 251,
+  "components": 11,
+  "observedBatches": [
+    {
+      "batch": 1,
+      "status": "PASS",
+      "started": 24,
+      "units": 24
+    }
+  ],
+  "lines": [
+    "251 compiler commands, 11 components",
+    "PVS-Studio chunk-001 PASS, started 24/24."
+  ],
+  "source": "https://github.com/sklart/fictionbook-editor-next/actions/runs/49506560065/job/152410144593"
+}
