@@ -2,8 +2,10 @@
   "release": "8.02",
   "releasePage": "https://pvs-studio.com/en/whatsnew/",
   "installerUrl": "https://files.pvs-studio.com/PVS-Studio_setup.exe",
-  "installerProductVersion": "8.02.113439.2402",
-  "installerSha256": "8fbab2044a12f3e19e33eee7a26a86d6c18ec4c69c3da504c6e25f0e519981f9",
+  "installerProductVersion": "8.02.113575.2409",
+  "installerSha256": "0a6d7cdb3398255a12bce69d5538420fa033996c2005eb8230863ca0ed27b330",
   "compilerCommandsAnalyzerVersion": "8.02.113439.95",
-  "publisher": "PVS-STUDIO LLC"
+  "publisher": "PVS-STUDIO LLC",
+  "compilerCommandsAnalyzerSha256": "cf7db6405d938461e1fcaacefe1afc6a96090951f9eb3113e32b1a7e5d884e87",
+  "analyzerX64Sha256": "bc1e88dd2e9d459e745abded2f3b46c6b2ba6db021358b9bcf7e07202314edac"
 }
